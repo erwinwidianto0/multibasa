@@ -9,7 +9,15 @@
             <h1 class="text-2xl font-bold tracking-tight text-slate-900">Customer Portal</h1>
             <p class="text-sm text-slate-600 mt-0.5">Masuk sebagai {{ $user->name }} ({{ $user->email }})</p>
         </div>
-        <a href="{{ route('home') }}#harga" class="ui-btn-secondary !py-2 !px-4 !text-xs">Tambah / Upgrade Paket</a>
+        <div class="flex flex-wrap items-center gap-2">
+            @if(!empty($whatsappSupport))
+                <a href="https://wa.me/{{ $whatsappSupport }}?text={{ urlencode('Halo Support MultiBasa, saya butuh bantuan akun '.$user->email) }}"
+                   target="_blank" rel="noopener noreferrer" class="ui-btn-secondary !py-2 !px-3.5 !text-xs">
+                    WhatsApp Support
+                </a>
+            @endif
+            <a href="{{ route('home') }}#harga" class="ui-btn-secondary !py-2 !px-4 !text-xs">Beli Lisensi Baru</a>
+        </div>
     </div>
 
     {{-- Active Licenses --}}
@@ -43,6 +51,20 @@
                         </div>
 
                         <div class="flex flex-wrap items-center gap-2">
+                            @if(! $license->isRevoked() && $license->expires_at !== null)
+                                <a href="{{ route('portal.licenses.renew', ['license' => $license->id]) }}" class="ui-btn-secondary !py-2 !px-3.5 !text-xs">
+                                    Perpanjang (+1 Thn)
+                                </a>
+                            @endif
+                            @if(! $license->isRevoked())
+                                @foreach($plans as $upPlan)
+                                    @if((int) $upPlan->price_idr > (int) ($license->plan?->price_idr ?? 0))
+                                        <a href="{{ route('portal.licenses.upgrade', ['license' => $license->id, 'plan' => $upPlan->slug]) }}" class="ui-btn-secondary !py-2 !px-3.5 !text-xs">
+                                            Upgrade ke {{ $upPlan->name }}
+                                        </a>
+                                    @endif
+                                @endforeach
+                            @endif
                             @if($license->isUsable() && $latestRelease)
                                 <a href="{{ route('portal.licenses.download', ['license' => $license->id]) }}" class="ui-btn-primary !py-2 !px-4 !text-xs">
                                     Unduh MultiBasa Pro v{{ $latestRelease->version }} (.zip)
@@ -160,6 +182,32 @@
                 </tbody>
             </table>
         </div>
+    </section>
+
+    {{-- Account Security: Change Password --}}
+    <section class="ui-card p-6 space-y-4">
+        <div>
+            <h2 class="text-base font-semibold text-slate-900">Keamanan Akun — Ubah Kata Sandi</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Jika akun Anda dibuat otomatis saat checkout menggunakan kata sandi sementara dari email, segera ganti di sini.</p>
+        </div>
+        <form method="POST" action="{{ route('portal.password.update') }}" class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+            @csrf
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1" for="current_password">Kata Sandi Saat Ini</label>
+                <input id="current_password" name="current_password" type="password" required class="ui-input">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1" for="new_password">Kata Sandi Baru (Min. 8 Karakter)</label>
+                <input id="new_password" name="password" type="password" required minlength="8" class="ui-input">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1" for="new_password_confirmation">Ulangi Kata Sandi Baru</label>
+                <input id="new_password_confirmation" name="password_confirmation" type="password" required minlength="8" class="ui-input">
+            </div>
+            <div class="sm:col-span-3">
+                <button type="submit" class="ui-btn-secondary !py-2 !px-4 !text-xs">Simpan Kata Sandi Baru</button>
+            </div>
+        </form>
     </section>
 </div>
 @endsection

@@ -4,18 +4,31 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Models\BankAccount;
+use App\Models\Coupon;
 use App\Models\License;
 use App\Models\LicenseActivation;
 use App\Models\Order;
 use App\Models\Plan;
 use App\Models\PluginRelease;
+use App\Services\Payments\ManualBankTransferService;
+use App\Services\Payments\MidtransService;
+use App\Services\Payments\OrderFulfillmentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class CustomerPortalController extends Controller
 {
+    public function __construct(
+        private readonly OrderFulfillmentService $fulfillment,
+        private readonly MidtransService $midtrans,
+        private readonly ManualBankTransferService $manualBank,
+    ) {}
+
     public function dashboard(Request $request): View
     {
         $user = $request->user();
@@ -41,6 +54,7 @@ class CustomerPortalController extends Controller
         );
 
         $plans = Plan::query()->where('is_active', true)->orderBy('sort_order')->get();
+        $waSupport = preg_replace('/\D+/', '', (string) config('services.multibasa.whatsapp_support', '')) ?? '';
 
         return view('portal.dashboard', [
             'user' => $user,
@@ -48,7 +62,164 @@ class CustomerPortalController extends Controller
             'orders' => $orders,
             'latestRelease' => $latestRelease,
             'plans' => $plans,
+            'whatsappSupport' => $waSupport,
         ]);
+    }
+
+    public function updatePassword(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        abort_if($user === null, 403);
+
+        $data = $request->validate([
+            'current_password' => ['required', 'string'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        if (! Hash::check((string) $data['current_password'], (string) $user->password)) {
+            return back()->withErrors(['current_password' => 'Kata sandi saat ini tidak sesuai.']);
+        }
+
+        $user->forceFill([
+            'password' => Hash::make((string) $data['password']),
+            'remember_token' => Str::random(60),
+        ])->save();
+
+        $request->session()->regenerate();
+
+        return back()->with('status', 'Kata sandi akun Anda berhasil diperbarui.');
+    }
+
+    public function showRenewLicense(Request $request, License $license): View
+    {
+        $user = $request->user();
+        if ($user === null || ((int) $license->user_id !== (int) $user->id && ! $user->is_admin)) {
+            abort(403);
+        }
+        abort_if($license->isRevoked(), 403, 'Lisensi yang telah dicabut tidak dapat diperpanjang.');
+
+        $license->loadMissing('plan');
+        $plan = $license->plan ?? Plan::query()->where('is_active', true)->orderBy('sort_order')->firstOrFail();
+
+        return $this->renderLicenseCheckout($license, $plan, Order::TYPE_RENEWAL, (int) $plan->price_idr, 0);
+    }
+
+    public function showUpgradeLicense(Request $request, License $license, Plan $plan): View
+    {
+        $user = $request->user();
+        if ($user === null || ((int) $license->user_id !== (int) $user->id && ! $user->is_admin)) {
+            abort(403);
+        }
+        abort_if(! $plan->is_active || $license->isRevoked(), 403);
+
+        $license->loadMissing('plan');
+        $currentPlan = $license->plan;
+        if ($currentPlan !== null && (int) $plan->price_idr <= (int) $currentPlan->price_idr) {
+            abort(422, 'Pilih paket dengan tier lebih tinggi untuk melakukan upgrade.');
+        }
+
+        [$upgradeBaseIdr, $creditIdr] = $this->calculateUpgradePricing($license, $plan);
+
+        return $this->renderLicenseCheckout($license, $plan, Order::TYPE_UPGRADE, $upgradeBaseIdr, $creditIdr);
+    }
+
+    public function placeLicenseActionOrder(Request $request, License $license): RedirectResponse
+    {
+        $user = $request->user();
+        if ($user === null || ((int) $license->user_id !== (int) $user->id && ! $user->is_admin)) {
+            abort(403);
+        }
+        abort_if($license->isRevoked(), 403);
+
+        $validated = $request->validate([
+            'action_type' => ['required', 'in:renewal,upgrade'],
+            'plan_slug' => ['required', 'string', 'exists:plans,slug'],
+            'customer_whatsapp' => ['nullable', 'string', 'max:32'],
+            'coupon_code' => ['nullable', 'string', 'max:40'],
+            'gateway' => ['required', 'in:midtrans,manual_bank'],
+            'bank_account_id' => ['required_if:gateway,manual_bank', 'nullable', 'integer', 'exists:bank_accounts,id'],
+        ]);
+
+        $actionType = (string) $validated['action_type'];
+        $plan = Plan::query()->where('slug', (string) $validated['plan_slug'])->where('is_active', true)->firstOrFail();
+        $license->loadMissing('plan');
+
+        if ($actionType === Order::TYPE_UPGRADE) {
+            if ($license->plan !== null && (int) $plan->price_idr <= (int) $license->plan->price_idr) {
+                return back()->withErrors(['plan_slug' => 'Paket tujuan harus lebih tinggi dari paket saat ini.']);
+            }
+            [$amountIdr] = $this->calculateUpgradePricing($license, $plan);
+        } else {
+            $plan = $license->plan ?? $plan;
+            $amountIdr = (int) $plan->price_idr;
+        }
+
+        $discountIdr = 0;
+        $appliedCoupon = null;
+        $couponCode = strtoupper(trim((string) ($validated['coupon_code'] ?? '')));
+        if ($couponCode !== '') {
+            $coupon = Coupon::query()->where('code', $couponCode)->first();
+            if ($coupon === null || ! $coupon->isUsable()) {
+                return back()->withErrors(['coupon_code' => 'Kode kupon tidak valid atau sudah habis.'])->withInput();
+            }
+            $discountIdr = $coupon->calculateDiscount($amountIdr);
+            $appliedCoupon = $coupon->code;
+        }
+
+        $gateway = (string) $validated['gateway'];
+        $minPayable = $gateway === Order::GATEWAY_MIDTRANS ? 10000 : 1000;
+        $afterDiscount = max($minPayable, $amountIdr - $discountIdr);
+        $discountIdr = max(0, $amountIdr - $afterDiscount);
+        $uniqueCode = 0;
+        $bankAccountId = null;
+
+        if ($gateway === Order::GATEWAY_MANUAL_BANK) {
+            $bank = BankAccount::query()
+                ->where('id', (int) $validated['bank_account_id'])
+                ->where('is_active', true)
+                ->first();
+            if ($bank === null) {
+                return back()->withErrors(['bank_account_id' => 'Pilih rekening bank tujuan yang aktif.'])->withInput();
+            }
+            $bankAccountId = $bank->id;
+            $uniqueCode = $this->manualBank->generateUniqueCode($afterDiscount);
+        }
+
+        $order = Order::query()->create([
+            'order_number' => $this->fulfillment->generateOrderNumber(),
+            'order_type' => $actionType,
+            'user_id' => $user->id,
+            'plan_id' => $plan->id,
+            'target_license_id' => $license->id,
+            'bank_account_id' => $bankAccountId,
+            'customer_name' => $user->name,
+            'customer_email' => strtolower($user->email),
+            'customer_whatsapp' => isset($validated['customer_whatsapp']) ? (string) $validated['customer_whatsapp'] : $user->whatsapp,
+            'gateway' => $gateway,
+            'amount_idr' => $amountIdr,
+            'discount_idr' => $discountIdr,
+            'unique_code' => $uniqueCode,
+            'payable_amount_idr' => $afterDiscount + $uniqueCode,
+            'coupon_code' => $appliedCoupon,
+            'status' => Order::STATUS_PENDING,
+            'expires_at' => now()->addHours(24),
+        ]);
+
+        $request->session()->push('checkout_order_numbers', $order->order_number);
+
+        if ($gateway === Order::GATEWAY_MIDTRANS) {
+            $this->midtrans->createSnapTransaction($order);
+
+            return redirect()
+                ->route('orders.show', ['orderNumber' => $order->order_number])
+                ->with('status', 'Order dibuat. Selesaikan pembayaran untuk memperbarui lisensi '.$license->license_key.'.');
+        }
+
+        $this->manualBank->sendInstructionEmail($order);
+
+        return redirect()
+            ->route('orders.show', ['orderNumber' => $order->order_number])
+            ->with('status', 'Order berhasil dibuat. Transfer sesuai nominal persis lalu unggah bukti pembayaran.');
     }
 
     public function revokeActivation(Request $request, LicenseActivation $activation): RedirectResponse
@@ -106,8 +277,47 @@ class CustomerPortalController extends Controller
             abort(403);
         }
 
-        $order->load(['plan', 'bankAccount', 'license']);
+        $order->load(['plan', 'bankAccount', 'license', 'targetLicense']);
 
         return view('portal.invoice', ['order' => $order]);
+    }
+
+    /**
+     * Calculate prorated remaining-days credit when upgrading to a higher tier.
+     *
+     * @return array{0: int, 1: int} [upgradeBaseIdr, proratedCreditIdr]
+     */
+    private function calculateUpgradePricing(License $license, Plan $targetPlan): array
+    {
+        $currentPrice = (int) ($license->plan?->price_idr ?? 0);
+        $targetPrice = (int) $targetPlan->price_idr;
+        $creditIdr = 0;
+
+        if ($currentPrice > 0 && $license->expires_at !== null && $license->expires_at->isFuture()) {
+            $daysLeft = max(0, (int) now()->diffInDays($license->expires_at, false));
+            $ratio = min(1.0, $daysLeft / 365.0);
+            $creditIdr = (int) round($currentPrice * $ratio);
+        }
+
+        $payableBase = max(25000, $targetPrice - $creditIdr);
+        $actualCredit = max(0, $targetPrice - $payableBase);
+
+        return [$payableBase, $actualCredit];
+    }
+
+    private function renderLicenseCheckout(License $license, Plan $plan, string $actionType, int $baseIdr, int $creditIdr): View
+    {
+        $banks = BankAccount::query()->where('is_active', true)->orderBy('sort_order')->get();
+        $midtransReady = (string) config('services.midtrans.server_key', '') !== '';
+
+        return view('storefront.checkout', [
+            'plan' => $plan,
+            'banks' => $banks,
+            'midtransReady' => $midtransReady,
+            'targetLicense' => $license,
+            'actionType' => $actionType,
+            'overridePriceIdr' => $baseIdr,
+            'proratedCreditIdr' => $creditIdr,
+        ]);
     }
 }

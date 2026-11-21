@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Licensing\LicenseKeyGenerator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
@@ -44,13 +45,17 @@ final class OrderFulfillmentService
         $result = DB::transaction(function () use ($order, $gatewayReference, $verifiedBy): array {
             /** @var Order $lockedOrder */
             $lockedOrder = Order::query()
-                ->with(['plan', 'license'])
+                ->with(['plan', 'license', 'targetLicense'])
                 ->whereKey($order->id)
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if ($lockedOrder->status === Order::STATUS_PAID && $lockedOrder->license !== null) {
-                return ['license' => $lockedOrder->license, 'issued' => false, 'temp_password' => null];
+            if ($lockedOrder->status === Order::STATUS_PAID && ($lockedOrder->license !== null || $lockedOrder->targetLicense !== null)) {
+                return [
+                    'license' => $lockedOrder->license ?? $lockedOrder->targetLicense,
+                    'issued' => false,
+                    'temp_password' => null,
+                ];
             }
 
             $tempPassword = null;
@@ -97,12 +102,51 @@ final class OrderFulfillmentService
                 }
             }
 
+            $plan = $lockedOrder->plan;
+
+            // In-place Renewal (+1 Year) or Tier Upgrade on an existing License (preserves license_key & active WP domains!)
+            if (in_array($lockedOrder->order_type, [Order::TYPE_RENEWAL, Order::TYPE_UPGRADE], true) && $lockedOrder->target_license_id !== null) {
+                /** @var ?License $targetLicense */
+                $targetLicense = License::query()
+                    ->whereKey($lockedOrder->target_license_id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($targetLicense !== null) {
+                    if ($lockedOrder->order_type === Order::TYPE_RENEWAL) {
+                        $baseDate = ($targetLicense->expires_at !== null && $targetLicense->expires_at->isFuture())
+                            ? $targetLicense->expires_at->copy()
+                            : now();
+                        $newExpires = ($plan !== null && $plan->billing_cycle === 'lifetime')
+                            ? null
+                            : $baseDate->addYear();
+
+                        $targetLicense->update([
+                            'status' => License::STATUS_ACTIVE,
+                            'expires_at' => $newExpires,
+                        ]);
+                    } else {
+                        $upgradedExpires = ($targetLicense->expires_at !== null && $targetLicense->expires_at->isPast())
+                            ? now()->addYear()
+                            : $targetLicense->expires_at;
+
+                        $targetLicense->update([
+                            'plan_id' => $lockedOrder->plan_id,
+                            'max_activations' => (int) ($plan?->max_activations ?? 1),
+                            'status' => License::STATUS_ACTIVE,
+                            'expires_at' => $upgradedExpires,
+                        ]);
+                    }
+
+                    return ['license' => $targetLicense->fresh(), 'issued' => true, 'temp_password' => $tempPassword];
+                }
+            }
+
             $existingLicense = License::query()->where('order_id', $lockedOrder->id)->first();
             if ($existingLicense !== null) {
                 return ['license' => $existingLicense, 'issued' => false, 'temp_password' => null];
             }
 
-            $plan = $lockedOrder->plan;
             $expiresAt = $plan !== null && $plan->billing_cycle === 'lifetime'
                 ? null
                 : now()->addYear();
@@ -127,6 +171,21 @@ final class OrderFulfillmentService
             Mail::to($order->customer_email)->queue(
                 new LicenseIssuedMail($order, $license, $result['temp_password'])
             );
+
+            $waWebhook = trim((string) config('services.multibasa.whatsapp_webhook_url', ''));
+            if ($waWebhook !== '' && $order->customer_whatsapp !== null && $order->customer_whatsapp !== '') {
+                try {
+                    Http::timeout(8)->post($waWebhook, [
+                        'phone' => $order->customer_whatsapp,
+                        'order_number' => $order->order_number,
+                        'order_type' => $order->order_type ?? Order::TYPE_NEW,
+                        'plan' => $order->plan?->name,
+                        'license_key' => $license->license_key,
+                    ]);
+                } catch (\Throwable) {
+                    // Non-blocking optional WhatsApp webhook notification.
+                }
+            }
         }
 
         return $license;

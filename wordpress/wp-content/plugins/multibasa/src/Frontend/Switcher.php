@@ -34,10 +34,167 @@ final class Switcher {
 	 *
 	 * @return void
 	 */
+	public const MENU_PLACEHOLDER_URL = '#mlbs-language-switcher';
+
 	public function register_hooks(): void {
 		add_shortcode( 'mlbs_switcher', array( $this, 'shortcode_callback' ) );
 		add_action( 'init', array( $this, 'register_block' ) );
 		add_action( 'wp_footer', array( $this, 'render_floating_if_enabled' ) );
+		add_action( 'wp_footer', array( $this, 'render_auto_detect_banner_if_enabled' ) );
+		add_action( 'admin_head-nav-menus.php', array( $this, 'register_nav_menu_metabox' ) );
+		add_filter( 'wp_get_nav_menu_items', array( $this, 'expand_nav_menu_items' ), 20, 1 );
+	}
+
+	/**
+	 * Register Appearance -> Menus MetaBox allowing 1-click insertion of Language Switcher into classic WP Menus.
+	 */
+	public function register_nav_menu_metabox(): void {
+		if ( ! function_exists( 'add_meta_box' ) ) {
+			return;
+		}
+		add_meta_box(
+			'mlbs-nav-menu-switcher',
+			__( 'MultiBasa Language Switcher', 'multibasa' ),
+			array( $this, 'render_nav_menu_metabox' ),
+			'nav-menus',
+			'side',
+			'default'
+		);
+	}
+
+	/**
+	 * Output standard WordPress nav-menus.php checklist markup so core `wpNavMenu` JS adds it seamlessly.
+	 */
+	public function render_nav_menu_metabox(): void {
+		?>
+		<div id="posttype-mlbs-switcher" class="posttypediv">
+			<div id="tabs-panel-mlbs-switcher" class="tabs-panel tabs-panel-active">
+				<ul id="mlbs-switcher-checklist" class="categorychecklist form-no-clear">
+					<li>
+						<label class="menu-item-title">
+							<input type="checkbox" class="menu-item-checkbox" name="menu-item[-1][menu-item-object-id]" value="-1" checked="checked" />
+							<?php echo esc_html__( 'Pemilih Bahasa (Otomatis)', 'multibasa' ); ?>
+						</label>
+						<input type="hidden" class="menu-item-type" name="menu-item[-1][menu-item-type]" value="custom" />
+						<input type="hidden" class="menu-item-title" name="menu-item[-1][menu-item-title]" value="<?php echo esc_attr__( 'Bahasa', 'multibasa' ); ?>" />
+						<input type="hidden" class="menu-item-url" name="menu-item[-1][menu-item-url]" value="<?php echo esc_attr( self::MENU_PLACEHOLDER_URL ); ?>" />
+					</li>
+				</ul>
+			</div>
+			<p class="button-controls wp-clearfix">
+				<span class="add-to-menu">
+					<input type="submit" class="button submit-add-to-menu right" value="<?php echo esc_attr__( 'Tambahkan ke Menu', 'multibasa' ); ?>" name="add-post-type-menu-item" id="submit-posttype-mlbs-switcher" />
+					<span class="spinner"></span>
+				</span>
+			</p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Expand `#mlbs-language-switcher` placeholder menu items into live SEO-crawlable language submenu/links.
+	 *
+	 * @param mixed $items Menu items array.
+	 * @return mixed
+	 */
+	public function expand_nav_menu_items( mixed $items ): mixed {
+		if ( ! is_array( $items ) || ( function_exists( 'is_admin' ) && is_admin() ) ) {
+			return $items;
+		}
+
+		$lang_urls = $this->router->get_language_urls();
+		if ( count( $lang_urls ) < 2 ) {
+			return $items;
+		}
+
+		$show_native = (bool) $this->settings->get( 'switcher_show_native', true );
+		$current     = $lang_urls[0];
+		foreach ( $lang_urls as $lu ) {
+			if ( ! empty( $lu['active'] ) ) {
+				$current = $lu;
+				break;
+			}
+		}
+
+		$expanded = array();
+		$order    = 1;
+
+		foreach ( $items as $item ) {
+			if ( ! is_object( $item ) || (string) ( $item->url ?? '' ) !== self::MENU_PLACEHOLDER_URL ) {
+				if ( is_object( $item ) ) {
+					$item->menu_order = $order++;
+				}
+				$expanded[] = $item;
+				continue;
+			}
+
+			// Transform parent item into the active language trigger, with each language as a standard submenu item.
+			$parent_id              = (int) ( $item->ID ?? 990000 );
+			$parent                 = clone $item;
+			$parent->title          = $show_native ? (string) $current['native'] : strtoupper( (string) $current['code'] );
+			$parent->url            = (string) $current['url'];
+			$parent->menu_order     = $order++;
+			$existing_classes       = is_array( $parent->classes ?? null ) ? $parent->classes : array();
+			$parent->classes        = array_merge( $existing_classes, array( 'menu-item-has-children', 'mlbs-menu-switcher' ) );
+			$expanded[]             = $parent;
+
+			foreach ( $lang_urls as $idx => $lu ) {
+				$child                   = clone $item;
+				$child->ID               = $parent_id * 100 + $idx + 1;
+				$child->db_id            = $child->ID;
+				$child->menu_item_parent = (string) $parent_id;
+				$child->title            = $show_native ? (string) $lu['native'] : strtoupper( (string) $lu['code'] );
+				$child->attr_title       = (string) $lu['native'];
+				$child->url              = (string) $lu['url'];
+				$child->menu_order       = $order++;
+				$child->classes          = array( 'menu-item', 'mlbs-menu-lang-item' );
+				if ( ! empty( $lu['active'] ) ) {
+					$child->classes[] = 'current-menu-item';
+				}
+				$expanded[] = $child;
+			}
+		}
+
+		return $expanded;
+	}
+
+	/**
+	 * Render SEO-safe, non-redirecting browser language suggestion bar when `auto_detect_banner` is enabled.
+	 */
+	public function render_auto_detect_banner_if_enabled(): void {
+		if ( ! $this->settings->get( 'auto_detect_banner', false ) ) {
+			return;
+		}
+
+		$items = $this->router->get_language_urls();
+		if ( count( $items ) < 2 ) {
+			return;
+		}
+
+		$this->enqueue_assets();
+
+		$current_code = 'id';
+		$payload      = array();
+		foreach ( $items as $it ) {
+			if ( ! empty( $it['active'] ) ) {
+				$current_code = (string) $it['code'];
+			}
+			$payload[] = array(
+				'code'   => (string) $it['code'],
+				'native' => (string) $it['native'],
+				'url'    => esc_url_raw( (string) $it['url'] ),
+			);
+		}
+
+		$json = function_exists( 'wp_json_encode' ) ? (string) wp_json_encode( $payload ) : (string) json_encode( $payload );
+
+		printf(
+			'<div class="mlbs-detect-banner" hidden data-current="%s" data-langs="%s" role="region" aria-label="%s"><span class="mlbs-detect-text"></span><div class="mlbs-detect-actions"><a class="mlbs-detect-go" href="#"></a><button type="button" class="mlbs-detect-close" aria-label="%s">&times;</button></div></div>',
+			esc_attr( $current_code ),
+			esc_attr( $json ),
+			esc_attr( __( 'Language Suggestion', 'multibasa' ) ),
+			esc_attr( __( 'Dismiss', 'multibasa' ) )
+		);
 	}
 
 	/**

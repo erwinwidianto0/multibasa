@@ -3,13 +3,34 @@ import { api } from '../api/client';
 
 export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 	const targets = settings.target_locales || [];
+	const [mode, setMode] = useState('posts'); // posts | taxonomies
 	const [postType, setPostType] = useState('post');
 	const [targetLocale, setTargetLocale] = useState(targets[0] || 'en_US');
+	const [transStatus, setTransStatus] = useState('all');
+	const [wcCat, setWcCat] = useState('');
+	const [wcStock, setWcStock] = useState('');
 	const [search, setSearch] = useState('');
+	const [page, setPage] = useState(1);
+	const [pages, setPages] = useState(1);
+	const [total, setTotal] = useState(0);
 	const [posts, setPosts] = useState([]);
 	const [postTypes, setPostTypes] = useState(['post', 'page']);
+	const [productCategories, setProductCategories] = useState([]);
 	const [selected, setSelected] = useState([]);
 	const [loading, setLoading] = useState(false);
+
+	// Taxonomies & Site Identity state
+	const [taxList, setTaxList] = useState(['category', 'post_tag']);
+	const [taxonomy, setTaxonomy] = useState('category');
+	const [terms, setTerms] = useState([]);
+	const [selectedTerms, setSelectedTerms] = useState([]);
+	const [siteData, setSiteData] = useState({
+		source_blogname: '',
+		source_blogdescription: '',
+		blogname: '',
+		blogdescription: '',
+	});
+	const [busySite, setBusySite] = useState(false);
 
 	// Live async job state
 	const [activeJob, setActiveJob] = useState(null);
@@ -19,19 +40,53 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 	const [editorData, setEditorData] = useState(null);
 	const [savingEdit, setSavingEdit] = useState(false);
 
-	const loadPosts = () => {
+	const loadPosts = (targetPage = page) => {
 		setLoading(true);
-		api.listPosts({ post_type: postType, search })
+		const params = {
+			post_type: postType,
+			search,
+			page: String(targetPage),
+			trans_status: transStatus,
+			locale: targetLocale,
+		};
+		if (postType === 'product') {
+			if (wcCat) params.wc_cat = wcCat;
+			if (wcStock) params.wc_stock = wcStock;
+		}
+		api.listPosts(params)
 			.then((res) => {
 				setPosts(res.items || []);
+				setPage(Number(res.page || 1));
+				setPages(Number(res.pages || 1));
+				setTotal(Number(res.total || 0));
 				if (res.post_types?.length) setPostTypes(res.post_types);
+				setProductCategories(res.product_categories || []);
 				setSelected([]);
 			})
 			.catch((e) => onNotify(e.message || 'Gagal memuat daftar konten.', 'err'))
 			.finally(() => setLoading(false));
 	};
 
-	useEffect(loadPosts, [postType]);
+	const loadTaxonomies = () => {
+		setLoading(true);
+		api.listTaxonomies({ taxonomy, locale: targetLocale })
+			.then((res) => {
+				if (res.taxonomies?.length) setTaxList(res.taxonomies);
+				setTerms(res.terms || []);
+				if (res.site) setSiteData(res.site);
+				setSelectedTerms([]);
+			})
+			.catch((e) => onNotify(e.message || 'Gagal memuat taksonomi & identitas situs.', 'err'))
+			.finally(() => setLoading(false));
+	};
+
+	useEffect(() => {
+		if (mode === 'posts') {
+			loadPosts(1);
+		} else {
+			loadTaxonomies();
+		}
+	}, [mode, postType, transStatus, wcCat, wcStock, taxonomy, targetLocale]);
 
 	// Poll & drive AJAX tick heartbeat for active bulk translation job
 	useEffect(() => {
@@ -46,7 +101,8 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 						setActiveJob(res.job);
 						if (res.job.status === 'completed') {
 							onNotify('Terjemahan massal selesai.');
-							loadPosts();
+							if (mode === 'posts') loadPosts(page);
+							else loadTaxonomies();
 						}
 					}
 				})
@@ -57,6 +113,10 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 
 	const toggleSelect = (id) => {
 		setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+	};
+
+	const toggleSelectTerm = (id) => {
+		setSelectedTerms((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 	};
 
 	const startBulk = () => {
@@ -73,6 +133,40 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 				}
 			})
 			.catch((e) => onNotify(e.message || 'Gagal memulai antrean.', 'err'));
+	};
+
+	const startBulkTerms = () => {
+		if (!targetLocale || selectedTerms.length === 0) {
+			onNotify('Pilih minimal 1 kategori/tag terlebih dahulu.', 'err');
+			return;
+		}
+		api.startJob({ job_type: 'terms', target_locale: targetLocale, ids: selectedTerms })
+			.then((res) => {
+				if (res.job) {
+					setActiveJob(res.job);
+					onNotify(`Antrean #${res.job.id} dimulai untuk ${selectedTerms.length} istilah taksonomi.`);
+				}
+			})
+			.catch((e) => onNotify(e.message || 'Gagal memulai antrean taksonomi.', 'err'));
+	};
+
+	const runTranslateSite = () => {
+		setBusySite(true);
+		api.translateSite(targetLocale, false)
+			.then((res) => {
+				onNotify(res.message || 'Identitas situs & widget berhasil diterjemahkan.');
+				loadTaxonomies();
+			})
+			.catch((e) => onNotify(e.message || 'Gagal menerjemahkan identitas situs.', 'err'))
+			.finally(() => setBusySite(false));
+	};
+
+	const runSaveSiteManual = () => {
+		setBusySite(true);
+		api.saveManualSiteIdentity(targetLocale, siteData.blogname, siteData.blogdescription)
+			.then(() => onNotify('Judul & slogan situs tersimpan dan dikunci dari penimpaan AI.'))
+			.catch((e) => onNotify(e.message || 'Gagal menyimpan identitas situs.', 'err'))
+			.finally(() => setBusySite(false));
 	};
 
 	const controlJob = (action) => {
@@ -95,7 +189,7 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 			.then(() => {
 				onNotify('Edit manual tersimpan dan terkunci dari penimpaan AI.');
 				setEditorData(null);
-				loadPosts();
+				loadPosts(page);
 			})
 			.catch((e) => onNotify(e.message || 'Gagal menyimpan edit manual.', 'err'))
 			.finally(() => setSavingEdit(false));
@@ -145,127 +239,378 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 				</div>
 			)}
 
-			<div className="mlbs-card">
-				<div className="mlbs-card-head">
-					<div>
-						<h2 className="mlbs-card-title">Terjemahan Konten, Produk &amp; Editor Side-by-Side</h2>
-						<p className="mlbs-card-desc">Terjemahkan satuan atau massal di latar belakang. Edit manual otomatis dikunci agar tidak tertimpa AI.</p>
-					</div>
-				</div>
-
-				<div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '14px', alignItems: 'center' }}>
-					<select className="mlbs-select" style={{ maxWidth: '170px' }} value={postType} onChange={(e) => setPostType(e.target.value)}>
-						{postTypes.map((pt) => (
-							<option key={pt} value={pt}>
-								{pt}
-							</option>
-						))}
-					</select>
-					<select
-						className="mlbs-select"
-						style={{ maxWidth: '190px' }}
-						value={targetLocale}
-						onChange={(e) => setTargetLocale(e.target.value)}
+			<div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '12px' }}>
+				<div style={{ display: 'inline-flex', gap: '6px' }}>
+					<button
+						type="button"
+						className={`mlbs-btn mlbs-btn-sm ${mode === 'posts' ? 'mlbs-btn-primary' : ''}`}
+						onClick={() => setMode('posts')}
 					>
-						{targets.length === 0 && <option value="en_US">English (en_US)</option>}
-						{targets.map((loc) => (
-							<option key={loc} value={loc}>
-								{catalog?.[loc]?.native || loc} ({loc})
-							</option>
-						))}
-					</select>
-					<input
-						type="search"
-						className="mlbs-input"
-						style={{ maxWidth: '220px' }}
-						placeholder="Cari judul..."
-						value={search}
-						onChange={(e) => setSearch(e.target.value)}
-					/>
-					<button type="button" className="mlbs-btn" onClick={loadPosts}>
-						Cari
+						Konten &amp; Produk
 					</button>
 					<button
 						type="button"
-						className="mlbs-btn mlbs-btn-primary"
-						disabled={selected.length === 0}
-						onClick={startBulk}
+						className={`mlbs-btn mlbs-btn-sm ${mode === 'taxonomies' ? 'mlbs-btn-primary' : ''}`}
+						onClick={() => setMode('taxonomies')}
 					>
-						Terjemahkan Terpilih ({selected.length})
+						Kategori, Tag, Widget &amp; Identitas Situs
 					</button>
 				</div>
 
-				{loading ? (
-					<p className="mlbs-card-desc">Memuat daftar konten...</p>
-				) : (
-					<div className="mlbs-table-wrap">
-						<table className="mlbs-table">
-							<thead>
-								<tr>
-									<th style={{ width: '32px' }}>
-										<input
-											type="checkbox"
-											checked={posts.length > 0 && selected.length === posts.length}
-											onChange={(e) => setSelected(e.target.checked ? posts.map((p) => p.id) : [])}
-										/>
-									</th>
-									<th>Judul Konten</th>
-									<th>Status ({targetLocale})</th>
-									<th>Aksi</th>
-								</tr>
-							</thead>
-							<tbody>
-								{posts.map((p) => {
-									const st = p.locales?.[targetLocale]?.status || 'untranslated';
-									return (
-										<tr key={p.id}>
-											<td>
+				<select
+					className="mlbs-select"
+					style={{ maxWidth: '210px' }}
+					value={targetLocale}
+					onChange={(e) => setTargetLocale(e.target.value)}
+				>
+					{targets.length === 0 && <option value="en_US">English (en_US)</option>}
+					{targets.map((loc) => (
+						<option key={loc} value={loc}>
+							{catalog?.[loc]?.native || loc} ({loc})
+						</option>
+					))}
+				</select>
+			</div>
+
+			{mode === 'posts' ? (
+				<div className="mlbs-card">
+					<div className="mlbs-card-head">
+						<div>
+							<h2 className="mlbs-card-title">Terjemahan Konten, Produk &amp; Editor Side-by-Side</h2>
+							<p className="mlbs-card-desc">Terjemahkan satuan atau massal di latar belakang. Edit manual otomatis dikunci agar tidak tertimpa AI.</p>
+						</div>
+						<span className="mlbs-badge mlbs-num">Total: {total} item</span>
+					</div>
+
+					<div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '14px', alignItems: 'center' }}>
+						<select
+							className="mlbs-select"
+							style={{ maxWidth: '155px' }}
+							value={postType}
+							onChange={(e) => {
+								setPostType(e.target.value);
+								setWcCat('');
+								setWcStock('');
+								setPage(1);
+							}}
+						>
+							{postTypes.map((pt) => (
+								<option key={pt} value={pt}>
+									{pt}
+								</option>
+							))}
+						</select>
+
+						<select
+							className="mlbs-select"
+							style={{ maxWidth: '190px' }}
+							value={transStatus}
+							onChange={(e) => {
+								setTransStatus(e.target.value);
+								setPage(1);
+							}}
+						>
+							<option value="all">Semua Status</option>
+							<option value="untranslated">Belum Diterjemahkan</option>
+							<option value="outdated">Perlu Update (Outdated)</option>
+							<option value="translated">Tersimpan (AI)</option>
+							<option value="manual">Edit Manual</option>
+						</select>
+
+						{postType === 'product' && (
+							<>
+								<select
+									className="mlbs-select"
+									style={{ maxWidth: '180px' }}
+									value={wcCat}
+									onChange={(e) => {
+										setWcCat(e.target.value);
+										setPage(1);
+									}}
+								>
+									<option value="">Semua Kategori Produk</option>
+									{productCategories.map((c) => (
+										<option key={c.id} value={String(c.id)}>
+											{c.name}
+										</option>
+									))}
+								</select>
+								<select
+									className="mlbs-select"
+									style={{ maxWidth: '155px' }}
+									value={wcStock}
+									onChange={(e) => {
+										setWcStock(e.target.value);
+										setPage(1);
+									}}
+								>
+									<option value="">Semua Stok</option>
+									<option value="instock">Tersedia (In Stock)</option>
+									<option value="outofstock">Habis (Out of Stock)</option>
+								</select>
+							</>
+						)}
+
+						<input
+							type="search"
+							className="mlbs-input"
+							style={{ maxWidth: '200px' }}
+							placeholder="Cari judul..."
+							value={search}
+							onChange={(e) => setSearch(e.target.value)}
+						/>
+						<button type="button" className="mlbs-btn" onClick={() => loadPosts(1)}>
+							Cari
+						</button>
+						<button
+							type="button"
+							className="mlbs-btn mlbs-btn-primary"
+							disabled={selected.length === 0}
+							onClick={startBulk}
+						>
+							Terjemahkan Terpilih ({selected.length})
+						</button>
+					</div>
+
+					{loading ? (
+						<p className="mlbs-card-desc">Memuat daftar konten...</p>
+					) : posts.length === 0 ? (
+						<p className="mlbs-card-desc">Tidak ada konten yang cocok dengan filter saat ini.</p>
+					) : (
+						<>
+							<div className="mlbs-table-wrap">
+								<table className="mlbs-table">
+									<thead>
+										<tr>
+											<th style={{ width: '32px' }}>
 												<input
 													type="checkbox"
-													checked={selected.includes(p.id)}
-													onChange={() => toggleSelect(p.id)}
+													checked={posts.length > 0 && selected.length === posts.length}
+													onChange={(e) => setSelected(e.target.checked ? posts.map((p) => p.id) : [])}
 												/>
-											</td>
-											<td>
-												<strong>{p.title || `(Tanpa Judul #${p.id})`}</strong>
-												<div style={{ fontSize: '11.5px', color: 'var(--ui-ink-muted)' }}>
-													#{p.id} · {p.status}
-												</div>
-											</td>
-											<td>
-												<span
-													className={`mlbs-badge ${
-														st === 'translated' || st === 'manual'
-															? 'is-ok'
-															: st === 'outdated'
-																? 'is-warn'
-																: ''
-													}`}
-												>
-													{st === 'manual'
-														? 'Edit Manual'
-														: st === 'translated'
-															? 'Tersimpan (AI)'
-															: st === 'outdated'
-																? 'Perlu Update'
-																: 'Belum'}
-												</span>
-											</td>
-											<td>
-												<div style={{ display: 'flex', gap: '6px' }}>
-													<button type="button" className="mlbs-btn mlbs-btn-sm" onClick={() => openEditor(p.id)}>
-														Edit Side-by-Side
-													</button>
-												</div>
-											</td>
+											</th>
+											<th>Judul Konten</th>
+											<th>Status ({targetLocale})</th>
+											<th>Aksi</th>
 										</tr>
-									);
-								})}
-							</tbody>
-						</table>
+									</thead>
+									<tbody>
+										{posts.map((p) => {
+											const st = p.locales?.[targetLocale]?.status || 'untranslated';
+											return (
+												<tr key={p.id}>
+													<td>
+														<input
+															type="checkbox"
+															checked={selected.includes(p.id)}
+															onChange={() => toggleSelect(p.id)}
+														/>
+													</td>
+													<td>
+														<strong>{p.title || `(Tanpa Judul #${p.id})`}</strong>
+														<div style={{ fontSize: '11.5px', color: 'var(--ui-ink-muted)' }} className="mlbs-num">
+															#{p.id} · {p.status}
+														</div>
+													</td>
+													<td>
+														<span
+															className={`mlbs-badge ${
+																st === 'translated' || st === 'manual'
+																	? 'is-ok'
+																	: st === 'outdated'
+																		? 'is-warn'
+																		: ''
+															}`}
+														>
+															{st === 'manual'
+																? 'Edit Manual'
+																: st === 'translated'
+																	? 'Tersimpan (AI)'
+																	: st === 'outdated'
+																		? 'Perlu Update'
+																		: 'Belum'}
+														</span>
+													</td>
+													<td>
+														<button type="button" className="mlbs-btn mlbs-btn-sm" onClick={() => openEditor(p.id)}>
+															Edit Side-by-Side
+														</button>
+													</td>
+												</tr>
+											);
+										})}
+									</tbody>
+								</table>
+							</div>
+
+							{pages > 1 && (
+								<div
+									style={{
+										display: 'flex',
+										alignItems: 'center',
+										justifyContent: 'space-between',
+										marginTop: '14px',
+										gap: '10px',
+									}}
+									className="mlbs-num"
+								>
+									<span style={{ fontSize: '12.5px', color: 'var(--ui-ink-muted)' }}>
+										Halaman <strong>{page}</strong> dari <strong>{pages}</strong> ({total} item)
+									</span>
+									<div style={{ display: 'flex', gap: '6px' }}>
+										<button
+											type="button"
+											className="mlbs-btn mlbs-btn-sm"
+											disabled={page <= 1}
+											onClick={() => loadPosts(page - 1)}
+										>
+											Sebelumnya
+										</button>
+										<button
+											type="button"
+											className="mlbs-btn mlbs-btn-sm"
+											disabled={page >= pages}
+											onClick={() => loadPosts(page + 1)}
+										>
+											Berikutnya
+										</button>
+									</div>
+								</div>
+							)}
+						</>
+					)}
+				</div>
+			) : (
+				<>
+					<div className="mlbs-card">
+						<div className="mlbs-card-head">
+							<div>
+								<h2 className="mlbs-card-title">Identitas Situs &amp; Widget ({targetLocale})</h2>
+								<p className="mlbs-card-desc">
+									Terjemahkan Judul Situs (<code className="mlbs-mono">blogname</code>), Slogan (<code className="mlbs-mono">blogdescription</code>), serta seluruh Classic/Block Widget aktif.
+								</p>
+							</div>
+							<button type="button" className="mlbs-btn" disabled={busySite} onClick={runTranslateSite}>
+								{busySite ? 'Memproses...' : 'Terjemahkan Situs & Widget via AI'}
+							</button>
+						</div>
+
+						<div className="mlbs-row">
+							<div>
+								<div className="mlbs-row-label">Judul Situs</div>
+								<div className="mlbs-row-help">Asli: {siteData.source_blogname || '—'}</div>
+							</div>
+							<input
+								type="text"
+								className="mlbs-input"
+								value={siteData.blogname || ''}
+								onChange={(e) => setSiteData({ ...siteData, blogname: e.target.value })}
+								placeholder="Terjemahan judul situs..."
+							/>
+						</div>
+
+						<div className="mlbs-row">
+							<div>
+								<div className="mlbs-row-label">Slogan Situs (Tagline)</div>
+								<div className="mlbs-row-help">Asli: {siteData.source_blogdescription || '—'}</div>
+							</div>
+							<input
+								type="text"
+								className="mlbs-input"
+								value={siteData.blogdescription || ''}
+								onChange={(e) => setSiteData({ ...siteData, blogdescription: e.target.value })}
+								placeholder="Terjemahan slogan situs..."
+							/>
+						</div>
+
+						<div className="mlbs-actions">
+							<button type="button" className="mlbs-btn mlbs-btn-primary" disabled={busySite} onClick={runSaveSiteManual}>
+								Simpan &amp; Kunci Edit Manual Situs
+							</button>
+						</div>
 					</div>
-				)}
-			</div>
+
+					<div className="mlbs-card">
+						<div className="mlbs-card-head">
+							<div>
+								<h2 className="mlbs-card-title">Terjemahan Kategori, Tag &amp; Taksonomi Kustom</h2>
+								<p className="mlbs-card-desc">Pilih istilah taksonomi untuk diterjemahkan massal ke {targetLocale}.</p>
+							</div>
+							<div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+								<select className="mlbs-select" style={{ maxWidth: '200px' }} value={taxonomy} onChange={(e) => setTaxonomy(e.target.value)}>
+									{taxList.map((tx) => (
+										<option key={tx} value={tx}>
+											{tx}
+										</option>
+									))}
+								</select>
+								<button
+									type="button"
+									className="mlbs-btn mlbs-btn-primary"
+									disabled={selectedTerms.length === 0}
+									onClick={startBulkTerms}
+								>
+									Terjemahkan Terpilih ({selectedTerms.length})
+								</button>
+							</div>
+						</div>
+
+						{loading ? (
+							<p className="mlbs-card-desc">Memuat daftar taksonomi...</p>
+						) : terms.length === 0 ? (
+							<p className="mlbs-card-desc">Belum ada istilah pada taksonomi ini.</p>
+						) : (
+							<div className="mlbs-table-wrap">
+								<table className="mlbs-table">
+									<thead>
+										<tr>
+											<th style={{ width: '32px' }}>
+												<input
+													type="checkbox"
+													checked={terms.length > 0 && selectedTerms.length === terms.length}
+													onChange={(e) => setSelectedTerms(e.target.checked ? terms.map((t) => t.id) : [])}
+												/>
+											</th>
+											<th>Nama Istilah</th>
+											<th>Jumlah Konten</th>
+											<th>Status ({targetLocale})</th>
+										</tr>
+									</thead>
+									<tbody>
+										{terms.map((t) => {
+											const st = t.locales?.[targetLocale]?.status || 'untranslated';
+											return (
+												<tr key={t.id}>
+													<td>
+														<input
+															type="checkbox"
+															checked={selectedTerms.includes(t.id)}
+															onChange={() => toggleSelectTerm(t.id)}
+														/>
+													</td>
+													<td>
+														<strong>{t.name}</strong>
+													</td>
+													<td className="mlbs-num">{t.count}</td>
+													<td>
+														<span
+															className={`mlbs-badge ${
+																st === 'translated' || st === 'manual' ? 'is-ok' : st === 'outdated' ? 'is-warn' : ''
+															}`}
+														>
+															{st === 'manual' ? 'Edit Manual' : st === 'translated' ? 'Tersimpan (AI)' : st === 'outdated' ? 'Perlu Update' : 'Belum'}
+														</span>
+													</td>
+												</tr>
+											);
+										})}
+									</tbody>
+								</table>
+							</div>
+						)}
+					</div>
+				</>
+			)}
 
 			{editorData && (
 				<div className="mlbs-modal-backdrop" role="dialog" aria-modal="true">

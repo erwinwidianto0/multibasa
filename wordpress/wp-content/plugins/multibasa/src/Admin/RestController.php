@@ -108,13 +108,43 @@ final class RestController {
 			)
 		);
 
-		// Posts / CPT / WooCommerce listing & single/manual translation.
+		// Posts / CPT / WooCommerce / Taxonomies / Site Identity listing & translation.
 		register_rest_route(
 			self::NAMESPACE,
 			'/posts',
 			array(
 				'methods'             => 'GET',
 				'callback'            => array( $this, 'list_posts' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/taxonomies',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'list_taxonomies_and_site' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/translate/site',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'translate_site_and_widgets' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/translate/site/manual',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'save_manual_site_identity' ),
 				'permission_callback' => $admin_perm,
 			)
 		);
@@ -472,26 +502,59 @@ final class RestController {
 			$post_type = 'post';
 		}
 
-		$search = sanitize_text_field( (string) ( $request->get_param( 'search' ) ?: '' ) );
-		$page   = max( 1, absint( $request->get_param( 'page' ) ?: 1 ) );
+		$search       = sanitize_text_field( (string) ( $request->get_param( 'search' ) ?: '' ) );
+		$page         = max( 1, absint( $request->get_param( 'page' ) ?: 1 ) );
+		$per_page     = 25;
+		$trans_status = sanitize_key( (string) ( $request->get_param( 'trans_status' ) ?: 'all' ) );
+		$filter_loc   = sanitize_text_field( (string) ( $request->get_param( 'locale' ) ?: '' ) );
+		$wc_cat       = absint( $request->get_param( 'wc_cat' ) ?: 0 );
+		$wc_stock     = sanitize_key( (string) ( $request->get_param( 'wc_stock' ) ?: '' ) );
 
-		$query = new \WP_Query(
-			array(
-				'post_type'      => $post_type,
-				'post_status'    => array( 'publish', 'draft', 'private' ),
-				'posts_per_page' => 25,
-				'paged'          => $page,
-				's'              => $search,
-				'orderby'        => 'modified',
-				'order'          => 'DESC',
-			)
+		$query_args = array(
+			'post_type'      => $post_type,
+			'post_status'    => array( 'publish', 'draft', 'private' ),
+			's'              => $search,
+			'orderby'        => 'modified',
+			'order'          => 'DESC',
+			'posts_per_page' => 'all' === $trans_status ? $per_page : 250,
+			'paged'          => 'all' === $trans_status ? $page : 1,
 		);
 
+		if ( 'product' === $post_type ) {
+			if ( $wc_cat > 0 ) {
+				$query_args['tax_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
+					array(
+						'taxonomy' => 'product_cat',
+						'field'    => 'term_id',
+						'terms'    => array( $wc_cat ),
+					),
+				);
+			}
+			if ( in_array( $wc_stock, array( 'instock', 'outofstock' ), true ) ) {
+				$query_args['meta_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+					array(
+						'key'   => '_stock_status',
+						'value' => $wc_stock,
+					),
+				);
+			}
+		}
+
+		$query = new \WP_Query( $query_args );
 		$items = array();
+
 		foreach ( $query->posts as $post ) {
 			if ( ! ( $post instanceof \WP_Post ) ) {
 				continue;
 			}
+			$locales_map = $this->plugin->content()->get_post_status_map( (int) $post->ID );
+			if ( 'all' !== $trans_status && '' !== $filter_loc ) {
+				$cur_st = (string) ( $locales_map[ $filter_loc ]['status'] ?? 'untranslated' );
+				if ( $cur_st !== $trans_status ) {
+					continue;
+				}
+			}
+
 			$items[] = array(
 				'id'        => (int) $post->ID,
 				'title'     => (string) $post->post_title,
@@ -499,18 +562,172 @@ final class RestController {
 				'status'    => (string) $post->post_status,
 				'modified'  => (string) $post->post_modified,
 				'edit_link' => (string) get_edit_post_link( (int) $post->ID, 'raw' ),
-				'locales'   => $this->plugin->content()->get_post_status_map( (int) $post->ID ),
+				'locales'   => $locales_map,
 			);
+		}
+
+		if ( 'all' !== $trans_status ) {
+			$total = count( $items );
+			$pages = max( 1, (int) ceil( $total / $per_page ) );
+			$page  = min( $page, $pages );
+			$items = array_slice( $items, ( $page - 1 ) * $per_page, $per_page );
+		} else {
+			$total = (int) $query->found_posts;
+			$pages = max( 1, (int) $query->max_num_pages );
+		}
+
+		$product_cats = array();
+		if ( 'product' === $post_type && taxonomy_exists( 'product_cat' ) ) {
+			$raw_cats = get_terms( array( 'taxonomy' => 'product_cat', 'hide_empty' => false ) );
+			if ( is_array( $raw_cats ) ) {
+				foreach ( $raw_cats as $t ) {
+					if ( $t instanceof \WP_Term ) {
+						$product_cats[] = array(
+							'id'   => (int) $t->term_id,
+							'name' => (string) $t->name,
+						);
+					}
+				}
+			}
 		}
 
 		return rest_ensure_response(
 			array(
-				'items'      => $items,
-				'total'      => (int) $query->found_posts,
-				'pages'      => (int) $query->max_num_pages,
-				'post_types' => $allowed,
+				'items'              => $items,
+				'page'               => $page,
+				'total'              => $total,
+				'pages'              => $pages,
+				'post_types'         => $allowed,
+				'product_categories' => $product_cats,
 			)
 		);
+	}
+
+	public function list_taxonomies_and_site( \WP_REST_Request $request ): \WP_REST_Response {
+		$locale = sanitize_text_field( (string) ( $request->get_param( 'locale' ) ?: '' ) );
+		$tax    = sanitize_key( (string) ( $request->get_param( 'taxonomy' ) ?: 'category' ) );
+
+		$public_tax = get_taxonomies( array( 'public' => true, 'show_ui' => true ), 'names' );
+		unset( $public_tax['post_format'] );
+		$allowed_tax = array_values( $public_tax );
+		if ( ! in_array( $tax, $allowed_tax, true ) ) {
+			$tax = $allowed_tax[0] ?? 'category';
+		}
+
+		$raw_terms = get_terms(
+			array(
+				'taxonomy'   => $tax,
+				'hide_empty' => false,
+				'number'     => 100,
+			)
+		);
+
+		$terms = array();
+		if ( is_array( $raw_terms ) ) {
+			foreach ( $raw_terms as $t ) {
+				if ( ! ( $t instanceof \WP_Term ) ) {
+					continue;
+				}
+				$terms[] = array(
+					'id'       => (int) $t->term_id,
+					'name'     => (string) $t->name,
+					'taxonomy' => (string) $t->taxonomy,
+					'count'    => (int) $t->count,
+					'locales'  => $this->plugin->content()->get_term_status_map( $t ),
+				);
+			}
+		}
+
+		$blogname        = (string) get_option( 'blogname', '' );
+		$blogdescription = (string) get_option( 'blogdescription', '' );
+		$site_rows       = '' !== $locale ? $this->plugin->translations()->get_for_object( 'site', 0, $locale ) : array();
+
+		return rest_ensure_response(
+			array(
+				'taxonomies' => $allowed_tax,
+				'taxonomy'   => $tax,
+				'terms'      => $terms,
+				'site'       => array(
+					'source_blogname'        => $blogname,
+					'source_blogdescription' => $blogdescription,
+					'blogname'               => (string) ( $site_rows['blogname']['translated_text'] ?? '' ),
+					'blogdescription'        => (string) ( $site_rows['blogdescription']['translated_text'] ?? '' ),
+				),
+			)
+		);
+	}
+
+	public function translate_site_and_widgets( \WP_REST_Request $request ): \WP_REST_Response {
+		$body             = $request->get_json_params();
+		$target_locale    = sanitize_text_field( (string) ( $body['target_locale'] ?? '' ) );
+		$overwrite_manual = ! empty( $body['overwrite_manual'] );
+
+		if ( '' === $target_locale ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Pilih bahasa target terlebih dahulu.' ), 400 );
+		}
+
+		try {
+			$count = $this->plugin->content()->translate_site_identity( $target_locale, $overwrite_manual );
+			return rest_ensure_response(
+				array(
+					'ok'         => true,
+					'translated' => $count,
+					'message'    => sprintf( 'Judul situs, slogan, dan widget (%d elemen) berhasil diterjemahkan.', $count ),
+				)
+			);
+		} catch ( ProviderException $e ) {
+			return new \WP_REST_Response(
+				array(
+					'ok'      => false,
+					'message' => $e->getMessage(),
+				),
+				$e->get_http_status() >= 400 ? $e->get_http_status() : 502
+			);
+		}
+	}
+
+	public function save_manual_site_identity( \WP_REST_Request $request ): \WP_REST_Response {
+		$body          = $request->get_json_params();
+		$locale        = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
+		$source_locale = (string) $this->plugin->settings()->get( 'source_locale', 'id_ID' );
+
+		if ( '' === $locale ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Bahasa target wajib diisi.' ), 400 );
+		}
+
+		$pairs = array(
+			'blogname'        => array(
+				'src' => (string) get_option( 'blogname', '' ),
+				'val' => sanitize_text_field( (string) ( $body['blogname'] ?? '' ) ),
+			),
+			'blogdescription' => array(
+				'src' => (string) get_option( 'blogdescription', '' ),
+				'val' => sanitize_text_field( (string) ( $body['blogdescription'] ?? '' ) ),
+			),
+		);
+
+		foreach ( $pairs as $field_key => $item ) {
+			if ( '' === trim( $item['src'] ) ) {
+				continue;
+			}
+			$this->plugin->translations()->upsert(
+				array(
+					'object_type'     => 'site',
+					'object_id'       => 0,
+					'field_key'       => $field_key,
+					'source_locale'   => $source_locale,
+					'target_locale'   => $locale,
+					'source_text'     => $item['src'],
+					'translated_text' => $item['val'],
+					'status'          => 'published',
+					'is_manual'       => 1,
+					'provider'        => 'manual',
+				),
+				true
+			);
+		}
+
+		return rest_ensure_response( array( 'ok' => true ) );
 	}
 
 	public function translate_single_post( \WP_REST_Request $request ): \WP_REST_Response {

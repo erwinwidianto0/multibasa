@@ -66,6 +66,7 @@
                     <th class="py-2.5 px-3">SHA-256</th>
                     <th class="py-2.5 px-3">Syarat</th>
                     <th class="py-2.5 px-3">Status</th>
+                    <th class="py-2.5 px-3 text-right">Aksi</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-200">
@@ -76,9 +77,22 @@
                         <td class="py-2.5 px-3 font-mono-clean text-xs text-slate-600">{{ substr($rel->sha256, 0, 16) }}...</td>
                         <td class="py-2.5 px-3 text-xs">WP {{ $rel->requires_wp }}+ · PHP {{ $rel->requires_php }}+</td>
                         <td class="py-2.5 px-3"><span class="ui-badge {{ $rel->is_published ? 'ui-badge-ok' : '' }}">{{ $rel->is_published ? 'Published' : 'Draft' }}</span></td>
+                        <td class="py-2.5 px-3 text-right space-x-1.5 whitespace-nowrap">
+                            <form method="POST" action="{{ route('admin.releases.toggle', ['release' => $rel->id]) }}" class="inline">
+                                @csrf
+                                <button type="submit" class="ui-btn-secondary !py-1 !px-2.5 !text-xs">
+                                    {{ $rel->is_published ? 'Jadikan Draft' : 'Publikasikan' }}
+                                </button>
+                            </form>
+                            <form method="POST" action="{{ route('admin.releases.delete', ['release' => $rel->id]) }}" class="inline" onsubmit="return confirm('Hapus permanen rilis v{{ $rel->version }} beserta berkas .zip privatnya?');">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="ui-btn-danger !py-1 !px-2.5 !text-xs">Hapus</button>
+                            </form>
+                        </td>
                     </tr>
                 @empty
-                    <tr><td colspan="5" class="py-5 px-3 text-center text-slate-500">Belum ada arsip rilis Pro diunggah.</td></tr>
+                    <tr><td colspan="6" class="py-5 px-3 text-center text-slate-500">Belum ada arsip rilis Pro diunggah.</td></tr>
                 @endforelse
             </tbody>
         </table>

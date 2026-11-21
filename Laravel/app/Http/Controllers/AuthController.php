@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Mail\PasswordResetLinkMail;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class AuthController extends Controller
@@ -69,6 +74,82 @@ class AuthController extends Controller
         $request->session()->regenerate();
 
         return redirect()->route('dashboard')->with('status', 'Akun MultiBasa berhasil dibuat.');
+    }
+
+    public function showForgotPassword(): View
+    {
+        return view('auth.forgot-password');
+    }
+
+    public function sendResetLink(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'email' => ['required', 'email'],
+        ]);
+
+        $email = strtolower(trim((string) $data['email']));
+        $user = User::query()->where('email', $email)->first();
+
+        if ($user !== null) {
+            $plainToken = Str::random(64);
+            DB::table('password_reset_tokens')->updateOrInsert(
+                ['email' => $email],
+                [
+                    'token' => Hash::make($plainToken),
+                    'created_at' => now(),
+                ]
+            );
+
+            $resetUrl = route('password.reset', ['token' => $plainToken, 'email' => $email]);
+            Mail::to($email)->queue(new PasswordResetLinkMail($user->name, $resetUrl));
+        }
+
+        return back()->with('status', 'Jika alamat email tersebut terdaftar, tautan pengaturan ulang kata sandi telah dikirim.');
+    }
+
+    public function showResetPassword(Request $request, string $token): View
+    {
+        return view('auth.reset-password', [
+            'token' => $token,
+            'email' => (string) $request->query('email', ''),
+        ]);
+    }
+
+    public function resetPassword(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'token' => ['required', 'string'],
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $email = strtolower(trim((string) $data['email']));
+        $row = DB::table('password_reset_tokens')->where('email', $email)->first();
+
+        if ($row === null || ! Hash::check((string) $data['token'], (string) $row->token)) {
+            return back()->withErrors(['email' => 'Tautan reset kata sandi tidak valid atau sudah digunakan.'])->onlyInput('email');
+        }
+
+        $createdAt = isset($row->created_at) ? Carbon::parse((string) $row->created_at) : null;
+        if ($createdAt === null || $createdAt->addMinutes(60)->isPast()) {
+            DB::table('password_reset_tokens')->where('email', $email)->delete();
+
+            return back()->withErrors(['email' => 'Tautan reset kata sandi telah kedaluwarsa (lebih dari 60 menit).'])->onlyInput('email');
+        }
+
+        $user = User::query()->where('email', $email)->first();
+        if ($user === null) {
+            return back()->withErrors(['email' => 'Akun tidak ditemukan.'])->onlyInput('email');
+        }
+
+        $user->forceFill([
+            'password' => Hash::make((string) $data['password']),
+            'remember_token' => Str::random(60),
+        ])->save();
+
+        DB::table('password_reset_tokens')->where('email', $email)->delete();
+
+        return redirect()->route('login')->with('status', 'Kata sandi berhasil diperbarui. Silakan masuk dengan kata sandi baru Anda.');
     }
 
     public function logout(Request $request): RedirectResponse

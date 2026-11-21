@@ -21,7 +21,7 @@ Route::post('/orders/{orderNumber}/proof', [StorefrontController::class, 'upload
     ->middleware('throttle:proof-upload')
     ->name('orders.upload-proof');
 
-// Authentication
+// Authentication & Password Recovery
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])
@@ -31,6 +31,15 @@ Route::middleware('guest')->group(function (): void {
     Route::post('/register', [AuthController::class, 'register'])
         ->middleware('throttle:register')
         ->name('register.submit');
+
+    Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('password.request');
+    Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])
+        ->middleware('throttle:login')
+        ->name('password.email');
+    Route::get('/reset-password/{token}', [AuthController::class, 'showResetPassword'])->name('password.reset');
+    Route::post('/reset-password', [AuthController::class, 'resetPassword'])
+        ->middleware('throttle:login')
+        ->name('password.update');
 });
 
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
@@ -38,10 +47,21 @@ Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->n
 // Customer Portal (/dashboard)
 Route::middleware('auth')->prefix('dashboard')->group(function (): void {
     Route::get('/', [CustomerPortalController::class, 'dashboard'])->name('dashboard');
+    Route::post('/password', [CustomerPortalController::class, 'updatePassword'])
+        ->middleware('throttle:login')
+        ->name('portal.password.update');
     Route::post('/activations/{activation}/revoke', [CustomerPortalController::class, 'revokeActivation'])
         ->name('portal.activations.revoke');
     Route::get('/licenses/{license}/download', [CustomerPortalController::class, 'downloadRelease'])
         ->name('portal.licenses.download');
+    Route::get('/licenses/{license}/renew', [CustomerPortalController::class, 'showRenewLicense'])
+        ->name('portal.licenses.renew');
+    Route::get('/licenses/{license}/upgrade/{plan:slug}', [CustomerPortalController::class, 'showUpgradeLicense'])
+        ->withoutScopedBindings()
+        ->name('portal.licenses.upgrade');
+    Route::post('/licenses/{license}/checkout', [CustomerPortalController::class, 'placeLicenseActionOrder'])
+        ->middleware('throttle:checkout')
+        ->name('portal.licenses.checkout');
     Route::get('/orders/{order}/invoice', [CustomerPortalController::class, 'invoice'])
         ->name('portal.orders.invoice');
 });
@@ -63,10 +83,13 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/licenses', [AdminPanelController::class, 'licenses'])->name('licenses');
     Route::post('/licenses/issue', [AdminPanelController::class, 'issueLicense'])->name('licenses.issue');
     Route::post('/licenses/{license}/status', [AdminPanelController::class, 'updateLicenseStatus'])->name('licenses.status');
+    Route::post('/licenses/{license}/update', [AdminPanelController::class, 'updateLicense'])->name('licenses.update');
     Route::post('/activations/{activation}/revoke', [AdminPanelController::class, 'revokeActivation'])->name('activations.revoke');
 
     Route::get('/releases', [AdminPanelController::class, 'releases'])->name('releases');
     Route::post('/releases', [AdminPanelController::class, 'uploadRelease'])->name('releases.store');
+    Route::post('/releases/{release}/toggle', [AdminPanelController::class, 'toggleRelease'])->name('releases.toggle');
+    Route::delete('/releases/{release}', [AdminPanelController::class, 'deleteRelease'])->name('releases.delete');
 
     Route::get('/coupons', [AdminPanelController::class, 'coupons'])->name('coupons');
     Route::post('/coupons', [AdminPanelController::class, 'storeCoupon'])->name('coupons.store');

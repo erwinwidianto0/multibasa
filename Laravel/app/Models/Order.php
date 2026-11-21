@@ -26,13 +26,21 @@ class Order extends Model
 
     public const GATEWAY_MANUAL_BANK = 'manual_bank';
 
+    public const TYPE_NEW = 'new';
+
+    public const TYPE_RENEWAL = 'renewal';
+
+    public const TYPE_UPGRADE = 'upgrade';
+
     /**
      * @var list<string>
      */
     protected $fillable = [
         'order_number',
+        'order_type',
         'user_id',
         'plan_id',
+        'target_license_id',
         'bank_account_id',
         'customer_name',
         'customer_email',
@@ -64,6 +72,7 @@ class Order extends Model
         return [
             'user_id' => 'integer',
             'plan_id' => 'integer',
+            'target_license_id' => 'integer',
             'bank_account_id' => 'integer',
             'verified_by' => 'integer',
             'amount_idr' => 'integer',
@@ -115,6 +124,14 @@ class Order extends Model
     public function license(): HasOne
     {
         return $this->hasOne(License::class);
+    }
+
+    /**
+     * @return BelongsTo<License, $this>
+     */
+    public function targetLicense(): BelongsTo
+    {
+        return $this->belongsTo(License::class, 'target_license_id');
     }
 
     public function formattedPayableIdr(): string

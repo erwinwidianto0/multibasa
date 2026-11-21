@@ -111,7 +111,7 @@ flowchart LR
 * **Skill:** `wp-ai-translator-builder` | **Ref:** `features-full-spec.md`
 * [x] Implementasikan `Integrations\ContentTranslator` dan `Frontend\OutputFilter` untuk Posts, Pages, seluruh public CPT, Categories/Tags/Custom Taxonomies, Nav Menus, Site Title/Tagline, Media `alt`/caption, dan blok Gutenberg.
 * [x] Tambahkan deteksi status *Outdated* otomatis (bandingkan `source_hash` konten terbaru vs hash tersimpan) dan jaga baris `is_manual = 1` agar tidak tertimpa AI.
-* [ ] **[Gap Audit WP-1]** Tambahkan filter terjemahan **Classic & Block Widgets** (`widget_title`, `widget_text`, `widget_block`) di `Frontend\OutputFilter` serta panel terjemahan langsung untuk **Categories/Tags/Taxonomies & Site Title/Tagline (`blogname`/`blogdescription`)** di WP Admin SPA.
+* [x] **[Gap Audit WP-1]** Tambahkan filter terjemahan **Classic & Block Widgets** (`widget_title`, `widget_text`, `widget_block_content`) di `Frontend\OutputFilter` serta panel terjemahan langsung untuk **Categories/Tags/Taxonomies & Site Title/Tagline (`blogname`/`blogdescription`)** di WP Admin SPA.
 * **Gate Verifikasi:** Uji translate Post/Page/CPT/Menu/Taxonomy/Widget end-to-end dengan cache hit 100% pada kunjungan kedua.
 
 ### Fase I — Integrasi Elementor & WooCommerce Deep Sync (`src/Pro/`)
@@ -139,8 +139,8 @@ flowchart LR
 * [x] Bundel bendera SVG lokal minimalis di `assets/flags/*.svg` (nol CDN eksternal).
 * [x] Implementasikan `Frontend\Switcher`: Gutenberg Dynamic Block (`block.json` apiVersion 3 + `render.php`), Shortcode `[mlbs_switcher]`, dan Floating Pill `< 5 KB` vanilla JS (nol jQuery).
 * [x] Gunakan **CSS Logical Properties** agar tampilan otomatis rapi di mode LTR maupun RTL (Arab).
-* [ ] **[Gap Audit WP-2]** Tambahkan MetaBox **Appearance → Menus (`nav-menus.php`)** agar pemilih bahasa dapat ditambahkan langsung sebagai item menu navigasi klasik WordPress tanpa shortcode.
-* [ ] **[Gap Audit WP-3]** Implementasikan **Browser Language Auto-Detect Suggestion Banner** (`auto_detect_banner` — bar saran non-intrusif berbasis bahasa browser dengan dismiss `localStorage`, tanpa auto-redirect paksa agar aman bagi Googlebot) beserta toggle di `SwitcherTab`.
+* [x] **[Gap Audit WP-2]** Tambahkan MetaBox **Appearance → Menus (`nav-menus.php`)** agar pemilih bahasa dapat ditambahkan langsung sebagai item menu navigasi klasik WordPress tanpa shortcode (`#mlbs-language-switcher`).
+* [x] **[Gap Audit WP-3]** Implementasikan **Browser Language Auto-Detect Suggestion Banner** (`auto_detect_banner` — bar saran non-intrusif berbasis bahasa browser dengan dismiss `localStorage`, tanpa auto-redirect paksa agar aman bagi Googlebot) beserta toggle di `SwitcherTab`.
 * **Gate Verifikasi:** Switcher merender `<a href="..." hreflang="...">` SEO-crawlable, aksesibel via keyboard, dan responsif di mobile/desktop.
 
 ---
@@ -159,7 +159,7 @@ flowchart LR
 * [x] Terapkan **Craftsman Design System (Anti-AI-Slop):** palet netral `#FFFFFF`/`#F8FAFC`, garis tipis `1px` `#E2E8F0`, aksen tunggal `#0F766E`, `tabular-nums`, nol gradien ungu-pink, nol emoji pada tombol/heading.
 * [x] Bangun 7 tab inti (`DashboardTab` + *3-step First-Run Setup Card*, `LanguagesTab`, `ProvidersTab`, `BulkTranslateTab` dengan progress bar live, `GettextTab` editor *side-by-side*, `GlossaryTab`, `SwitcherTab` + Export/Import Settings & Cache Clear) + `LicenseTab` & panel *Agency White-Label* (khusus build Pro di `assets/src/pro/`).
 * [x] Bangun per-post Gutenberg `PluginDocumentSettingPanel` + Classic/WooCommerce MetaBox, serta sembunyikan seluruh toggle khusus Pro di edisi Free (patuh WordPress.org Guideline #5).
-* [ ] **[Gap Audit WP-4]** Lengkapi `BulkTranslateTab` dengan kontrol **Pagination** (`page` > 25 item), filter status (**Belum Diterjemahkan / Perlu Update**), dan filter kategori/stok khusus produk WooCommerce.
+* [x] **[Gap Audit WP-4]** Lengkapi `BulkTranslateTab` dengan kontrol **Pagination** (`page` > 25 item), filter status (**Belum Diterjemahkan / Perlu Update**), dan filter kategori/stok khusus produk WooCommerce.
 * **Gate Verifikasi:** `npm run build && npm run build:blocks` sukses 0 error; tampilan bersih tanpa console error.
 
 ### Fase O — Otomasi Pro License Client & 1-Klik Auto-Updater (`plugin/src/Pro/`)
@@ -209,18 +209,18 @@ flowchart LR
 * [x] Implementasikan `MidtransService` (Snap Token creation + mode Sandbox/Production via `config('services.midtrans.*')`) dan Webhook Controller di `routes/api.php`: verifikasi signature SHA-512 (pakai raw string `gross_amount`) via `hash_equals()`, cek nominal eksak, fulfillment idempoten di dalam `DB::transaction()` + `lockForUpdate()`, auto-revoke lisensi saat `refund`/`chargeback`, dan simpan audit ke `webhook_logs`.
 * [x] Implementasikan `ManualBankTransferService`: generator kode unik 3 digit anti-bentrok untuk order aktif, upload bukti transfer tervalidasi (`jpg`/`png`/`webp`/`pdf` maks. 3 MB) ke private storage `storage/app/private/payment-proofs/` (bukan `public/`), serta alur **Admin Approve** (idempoten di `DB::transaction()` + `lockForUpdate()` → terbitkan License Key) & **Admin Reject** (kirim alasan penolakan agar pembeli bisa upload ulang).
 * [x] Dispatch email otomatis (Queued Mailable `after_commit`) untuk instruksi transfer manual, konfirmasi lunas berisi License Key + panduan install + link Customer Portal.
-* [ ] **[Gap Audit LRV-1]** Buat **Scheduled Housekeeping Command** (`php artisan multibasa:housekeeping` terjadwal tiap 15 menit di `routes/console.php`) untuk menandai order `pending` > 24 jam menjadi `expired` (membebaskan kode unik 3 digit) dan menyinkronkan status lisensi kedaluwarsa.
-* [ ] **[Gap Audit LRV-2]** Hubungkan konfigurasi `services.multibasa.whatsapp_support` ke tombol bantuan cepat WhatsApp (`wa.me`) di halaman Order & Customer Portal (+ opsional webhook notifikasi WhatsApp).
+* [x] **[Gap Audit LRV-1]** Buat **Scheduled Housekeeping Command** (`php artisan multibasa:housekeeping` terjadwal tiap 15 menit di `routes/console.php`) untuk menandai order `pending` > 24 jam menjadi `expired` (membebaskan kode unik 3 digit) dan menyinkronkan status lisensi kedaluwarsa.
+* [x] **[Gap Audit LRV-2]** Hubungkan konfigurasi `services.multibasa.whatsapp_support` ke tombol bantuan cepat WhatsApp (`wa.me`) di halaman Order & Customer Portal (+ opsional webhook notifikasi WhatsApp).
 * **Gate Verifikasi:** Feature Test Midtrans webhook duplikat (idempoten 100%), signature palsu (`403`), refund auto-revoke, upload bukti transfer valid/invalid, dan Admin Approve/Reject lulus semua.
 
 ### Fase U — User Customer Portal & Admin Panel Laravel
 * **Skill:** `laravel-license-server` | **Ref:** `design-system-and-ux.md`
 * [x] Bangun **Customer Portal (`/dashboard`)**: kartu lisensi dengan 1-klik *Copy Key*, tombol *Download Pro vX.Y.Z (.zip)* (signed route), meteran domain (`1 / 5` seragam untuk seluruh domain aktif), 1-klik *Lepas Domain* dengan konfirmasi, status order transfer manual (bisa upload ulang bukti jika ditolak), dan riwayat invoice cetak/PDF.
 * [x] Bangun **Admin Panel (`/admin`)**: ringkasan omzet & order, antrean **Verifikasi Transfer Manual** (preview bukti transfer dari private storage ber-header `nosniff` + sandbox CSP + tombol 1-klik *Approve & Terbitkan Lisensi* / *Reject*), CRUD rekening bank (`bank_accounts`), manajemen lisensi manual (otomatis kirim email kredensial) lengkap dengan **daftar domain aktif & tombol 1-klik Lepas**, uploader rilis Pro (`dist/release-manifest.json`), kupon promo, dan inspektor `webhook_logs`.
-* [ ] **[Gap Audit LRV-3]** Tambahkan fitur **Lupa / Reset Kata Sandi via Email** (`/forgot-password`, `/reset-password/{token}`) dan form **Ubah Kata Sandi** (`/dashboard/password`) bagi Pelanggan & Admin.
-* [ ] **[Gap Audit LRV-4]** Implementasikan alur **Perpanjangan Lisensi In-Place (`+1 Tahun`) & Upgrade Tier Selisih Harga/Prorata (`Personal → Business → Agency`)** di `/dashboard` tanpa menerbitkan `license_key` terpisah baru.
-* [ ] **[Gap Audit LRV-5]** Tambahkan **Pencarian & Filter Lisensi** di `/admin/licenses` (cari `license_key`, email pemilik, atau domain aktif) serta aksi edit masa berlaku (`expires_at`) & batas kuota (`max_activations`).
-* [ ] **[Gap Audit LRV-6]** Tambahkan aksi **Publish/Unpublish Toggle & Hapus Rilis** di `/admin/releases`, serta **Collapsible JSON Payload Viewer** di `/admin/webhooks`.
+* [x] **[Gap Audit LRV-3]** Tambahkan fitur **Lupa / Reset Kata Sandi via Email** (`/forgot-password`, `/reset-password/{token}`) dan form **Ubah Kata Sandi** (`/dashboard/password`) bagi Pelanggan & Admin.
+* [x] **[Gap Audit LRV-4]** Implementasikan alur **Perpanjangan Lisensi In-Place (`+1 Tahun`) & Upgrade Tier Selisih Harga/Prorata (`Personal → Business → Agency`)** di `/dashboard` tanpa menerbitkan `license_key` terpisah baru.
+* [x] **[Gap Audit LRV-5]** Tambahkan **Pencarian & Filter Lisensi** di `/admin/licenses` (cari `license_key`, email pemilik, atau domain aktif) serta aksi edit masa berlaku (`expires_at`) & batas kuota (`max_activations`).
+* [x] **[Gap Audit LRV-6]** Tambahkan aksi **Publish/Unpublish Toggle & Hapus Rilis** di `/admin/releases`, serta **Collapsible JSON Payload Viewer** di `/admin/webhooks`.
 * **Gate Verifikasi:** Seluruh rute portal, preview bukti transfer privat, & admin terlindungi auth/policy/gate dan lulus Feature Tests.
 
 ---

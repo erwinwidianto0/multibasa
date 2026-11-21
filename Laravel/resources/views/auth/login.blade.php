@@ -15,7 +15,10 @@
                 <input id="email" name="email" type="email" value="{{ old('email') }}" required autofocus class="ui-input">
             </div>
             <div>
-                <label class="block text-sm font-medium text-slate-700 mb-1" for="password">Kata Sandi</label>
+                <div class="flex items-center justify-between mb-1">
+                    <label class="block text-sm font-medium text-slate-700" for="password">Kata Sandi</label>
+                    <a href="{{ route('password.request') }}" class="text-xs font-medium text-teal-700 hover:underline">Lupa kata sandi?</a>
+                </div>
                 <input id="password" name="password" type="password" required class="ui-input">
             </div>
             <label class="flex items-center gap-2 text-sm text-slate-600">

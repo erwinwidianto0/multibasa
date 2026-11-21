@@ -36,11 +36,28 @@
 </div>
 
 <div class="ui-card p-6">
-    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div>
             <h2 class="text-base font-bold text-slate-900">Daftar Lisensi &amp; Domain Teraktivasi</h2>
             <p class="text-xs text-slate-500 mt-0.5">Menampilkan kuota aktif dan seluruh domain WordPress yang sedang terhubung (termasuk localhost maupun domain produksi).</p>
         </div>
+
+        <form method="GET" action="{{ route('admin.licenses') }}" class="flex flex-wrap items-center gap-2">
+            <input type="search" name="q" value="{{ $search ?? '' }}" placeholder="Cari key, email, domain..." class="ui-input !w-48 sm:!w-56 !py-1.5 !text-xs">
+            <select name="status" class="ui-input !w-auto !py-1.5 !text-xs">
+                <option value="">Semua Status</option>
+                <option value="active" {{ ($statusFilter ?? '') === 'active' ? 'selected' : '' }}>Active</option>
+                <option value="expired" {{ ($statusFilter ?? '') === 'expired' ? 'selected' : '' }}>Expired</option>
+                <option value="revoked" {{ ($statusFilter ?? '') === 'revoked' ? 'selected' : '' }}>Revoked</option>
+            </select>
+            <select name="plan_id" class="ui-input !w-auto !py-1.5 !text-xs">
+                <option value="0">Semua Paket</option>
+                @foreach($plans as $plan)
+                    <option value="{{ $plan->id }}" {{ (int) ($planFilter ?? 0) === (int) $plan->id ? 'selected' : '' }}>{{ $plan->name }}</option>
+                @endforeach
+            </select>
+            <button type="submit" class="ui-btn-secondary !py-1.5 !px-3 !text-xs">Cari</button>
+        </form>
     </div>
 
     <div class="overflow-x-auto">
@@ -108,7 +125,7 @@
                                 {{ $lic->isRevoked() ? 'revoked' : ($lic->isExpired() ? 'expired' : 'active') }}
                             </span>
                         </td>
-                        <td class="py-3 px-3 text-right">
+                        <td class="py-3 px-3 text-right space-y-2">
                             <form method="POST" action="{{ route('admin.licenses.status', ['license' => $lic->id]) }}" class="inline" onsubmit="return confirm('Ubah status lisensi {{ $lic->license_key }}?');">
                                 @csrf
                                 <input type="hidden" name="status" value="{{ $lic->status === 'active' ? 'revoked' : 'active' }}">
@@ -116,6 +133,22 @@
                                     {{ $lic->status === 'active' ? 'Cabut' : 'Aktifkan' }}
                                 </button>
                             </form>
+
+                            <details class="text-left inline-block">
+                                <summary class="cursor-pointer text-[11px] font-semibold text-teal-700 hover:underline text-right">Edit Kuota/Exp</summary>
+                                <form method="POST" action="{{ route('admin.licenses.update', ['license' => $lic->id]) }}" class="mt-2 p-2.5 rounded-lg border border-slate-200 bg-slate-50 space-y-2 w-48">
+                                    @csrf
+                                    <div>
+                                        <label class="block text-[11px] font-semibold text-slate-700">Maks Domain (0=Unl.)</label>
+                                        <input type="number" name="max_activations" min="0" max="9999" value="{{ (int) $lic->max_activations }}" class="ui-input !py-1 !text-xs tabular-nums">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-semibold text-slate-700">Exp (Kosong=Lifetime)</label>
+                                        <input type="date" name="expires_at" value="{{ $lic->expires_at?->format('Y-m-d') ?? '' }}" class="ui-input !py-1 !text-xs tabular-nums">
+                                    </div>
+                                    <button type="submit" class="ui-btn-primary !py-1 !px-2.5 !text-xs w-full">Simpan</button>
+                                </form>
+                            </details>
                         </td>
                     </tr>
                 @empty

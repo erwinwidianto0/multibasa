@@ -29,7 +29,21 @@
                                 {{ $log->signature_valid ? 'Valid' : 'Invalid' }}
                             </span>
                         </td>
-                        <td class="py-2.5 px-3 text-slate-600">{{ $log->error ?: ($log->processed_at ? 'Diproses sukses' : 'Tercatat') }}</td>
+                        <td class="py-2.5 px-3 text-slate-600">
+                            <div>{{ $log->error ?: ($log->processed_at ? 'Diproses sukses' : 'Tercatat') }}</div>
+                            @if($log->payload)
+                                @php
+                                    $decodedPayload = json_decode((string) $log->payload, true);
+                                    $prettyPayload = is_array($decodedPayload)
+                                        ? json_encode($decodedPayload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)
+                                        : (string) $log->payload;
+                                @endphp
+                                <details class="mt-1">
+                                    <summary class="cursor-pointer text-[11px] font-semibold text-teal-700 hover:underline">Lihat Payload JSON</summary>
+                                    <pre class="mt-1.5 p-2.5 rounded-md bg-slate-900 text-slate-100 font-mono-clean text-[11px] overflow-x-auto max-w-md">{{ $prettyPayload }}</pre>
+                                </details>
+                            @endif
+                        </td>
                     </tr>
                 @empty
                     <tr><td colspan="5" class="py-6 px-3 text-center text-slate-500">Belum ada log webhook.</td></tr>

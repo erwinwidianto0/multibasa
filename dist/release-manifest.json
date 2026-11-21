@@ -4,8 +4,8 @@
   "edition": "pro",
   "version": "1.0.0",
   "zip_file": "multibasa-pro-1.0.0.zip",
-  "sha256": "7ba717eaf597a174a84f6177df0ec97f1b6cf8fbb34bc9f1069930f95b3876da",
+  "sha256": "49aa49487c80071ae947cb90f227941c96acf42a905cf863e27f3c04796e7962",
   "requires_wp": "6.4",
   "requires_php": "8.0",
-  "built_at": "2026-11-21T20:38:14Z"
+  "built_at": "2026-11-21T21:00:45Z"
 }

@@ -189,11 +189,49 @@ class AdminPanelController extends Controller
         return back()->with('status', 'Rekening bank dihapus.');
     }
 
-    public function licenses(): View
+    public function licenses(Request $request): View
     {
+        $search = trim((string) $request->query('q', ''));
+        $statusFilter = trim((string) $request->query('status', ''));
+        $planFilter = (int) $request->query('plan_id', 0);
+
+        $query = License::query()->with(['user', 'plan', 'activeActivations'])->latest();
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search): void {
+                $q->where('license_key', 'like', '%'.$search.'%')
+                    ->orWhereHas('user', function ($uq) use ($search): void {
+                        $uq->where('email', 'like', '%'.$search.'%')
+                            ->orWhere('name', 'like', '%'.$search.'%');
+                    })
+                    ->orWhereHas('activations', function ($aq) use ($search): void {
+                        $aq->whereNull('deactivated_at')
+                            ->where('domain', 'like', '%'.$search.'%');
+                    });
+            });
+        }
+
+        if ($statusFilter === 'expired') {
+            $query->where(function ($q): void {
+                $q->where('status', License::STATUS_EXPIRED)
+                    ->orWhere(function ($sq): void {
+                        $sq->whereNotNull('expires_at')->where('expires_at', '<=', now());
+                    });
+            });
+        } elseif (in_array($statusFilter, [License::STATUS_ACTIVE, License::STATUS_REVOKED], true)) {
+            $query->where('status', $statusFilter);
+        }
+
+        if ($planFilter > 0) {
+            $query->where('plan_id', $planFilter);
+        }
+
         return view('admin.licenses', [
-            'licenses' => License::query()->with(['user', 'plan', 'activeActivations'])->latest()->paginate(20),
+            'licenses' => $query->paginate(20)->withQueryString(),
             'plans' => Plan::query()->orderBy('sort_order')->get(),
+            'search' => $search,
+            'statusFilter' => $statusFilter,
+            'planFilter' => $planFilter,
         ]);
     }
 
@@ -265,6 +303,31 @@ class AdminPanelController extends Controller
         $license->update(['status' => (string) $data['status']]);
 
         return back()->with('status', 'Status lisensi '.$license->license_key.' diubah ke '.$license->status.'.');
+    }
+
+    public function updateLicense(Request $request, License $license): RedirectResponse
+    {
+        $data = $request->validate([
+            'max_activations' => ['required', 'integer', 'min:0', 'max:9999'],
+            'expires_at' => ['nullable', 'date'],
+        ]);
+
+        $expiresAt = isset($data['expires_at']) && trim((string) $data['expires_at']) !== ''
+            ? \Illuminate\Support\Carbon::parse((string) $data['expires_at'])->endOfDay()
+            : null;
+
+        $newStatus = $license->status;
+        if ($newStatus === License::STATUS_EXPIRED && ($expiresAt === null || $expiresAt->isFuture())) {
+            $newStatus = License::STATUS_ACTIVE;
+        }
+
+        $license->update([
+            'max_activations' => (int) $data['max_activations'],
+            'expires_at' => $expiresAt,
+            'status' => $newStatus,
+        ]);
+
+        return back()->with('status', 'Kuota & masa berlaku lisensi '.$license->license_key.' berhasil diperbarui.');
     }
 
     public function revokeActivation(LicenseActivation $activation): RedirectResponse
@@ -351,6 +414,28 @@ class AdminPanelController extends Controller
         );
 
         return back()->with('status', 'Rilis '.$safeSlug.' v'.$safeVer.' disimpan di penyimpanan privat (SHA-256: '.substr($sha256, 0, 12).'...).');
+    }
+
+    public function toggleRelease(PluginRelease $release): RedirectResponse
+    {
+        $next = ! $release->is_published;
+        $release->update([
+            'is_published' => $next,
+            'published_at' => $next ? ($release->published_at ?? now()) : null,
+        ]);
+
+        return back()->with('status', 'Status rilis v'.$release->version.' diubah ke '.($next ? 'Published' : 'Draft').'.');
+    }
+
+    public function deleteRelease(PluginRelease $release): RedirectResponse
+    {
+        if ($release->zip_path !== '' && Storage::disk('releases')->exists($release->zip_path)) {
+            Storage::disk('releases')->delete($release->zip_path);
+        }
+        $ver = $release->version;
+        $release->delete();
+
+        return back()->with('status', 'Arsip rilis v'.$ver.' berhasil dihapus.');
     }
 
     public function coupons(): View

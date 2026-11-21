@@ -48,6 +48,9 @@ final class OutputFilter {
 		add_filter( 'option_blogname', array( $this, 'filter_blogname' ), 20, 1 );
 		add_filter( 'option_blogdescription', array( $this, 'filter_blogdescription' ), 20, 1 );
 		add_filter( 'wp_get_attachment_image_attributes', array( $this, 'filter_image_alt' ), 20, 2 );
+		add_filter( 'widget_title', array( $this, 'filter_widget_title' ), 20, 1 );
+		add_filter( 'widget_text', array( $this, 'filter_widget_content' ), 20, 1 );
+		add_filter( 'widget_block_content', array( $this, 'filter_widget_content' ), 20, 1 );
 	}
 
 	public function filter_post_title( mixed $title, mixed $post_id = 0 ): string {
@@ -196,6 +199,28 @@ final class OutputFilter {
 			$attr['alt'] = (string) $row['translated_text'];
 		}
 		return $attr;
+	}
+
+	/**
+	 * Filter classic widget title on secondary languages.
+	 */
+	public function filter_widget_title( mixed $title ): mixed {
+		if ( ! is_string( $title ) || '' === trim( $title ) ) {
+			return $title;
+		}
+		$row = $this->translations->find_by_source( $title, $this->router->get_current_locale(), 'widget', 0, 'title' );
+		return is_array( $row ) && '' !== (string) $row['translated_text'] ? (string) $row['translated_text'] : $title;
+	}
+
+	/**
+	 * Filter classic text widget & block widget HTML content on secondary languages.
+	 */
+	public function filter_widget_content( mixed $content ): mixed {
+		if ( ! is_string( $content ) || '' === trim( $content ) ) {
+			return $content;
+		}
+		$row = $this->translations->find_by_source( $content, $this->router->get_current_locale(), 'widget', 0, 'content' );
+		return is_array( $row ) && '' !== (string) $row['translated_text'] ? (string) $row['translated_text'] : $content;
 	}
 
 	/**

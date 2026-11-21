@@ -47,6 +47,7 @@ return [
         'license_hmac_secret' => env('MULTIBASA_LICENSE_HMAC_SECRET', ''),
         'admin_email' => env('MULTIBASA_ADMIN_EMAIL', 'admin@multibasa.id'),
         'whatsapp_support' => env('MULTIBASA_WHATSAPP_SUPPORT', '6281200000000'),
+        'whatsapp_webhook_url' => env('MULTIBASA_WHATSAPP_WEBHOOK_URL', ''),
     ],
 
 ];

@@ -76,4 +76,38 @@ final class SwitcherTest {
 			throw new \RuntimeException( 'Inline switcher class missing.' );
 		}
 	}
+
+	public function test_nav_menu_placeholder_expands_to_child_language_items(): void {
+		$settings = new Settings();
+		$settings->update(
+			array(
+				'source_locale'  => 'id_ID',
+				'target_locales' => array( 'en_US', 'ja' ),
+				'url_mode'       => 'subdirectory',
+			)
+		);
+
+		$router   = new Router( $settings, new TranslationRepo() );
+		$switcher = new Switcher( $settings, $router );
+
+		$home_item        = new \stdClass();
+		$home_item->ID    = 10;
+		$home_item->title = 'Beranda';
+		$home_item->url   = 'http://localhost/';
+
+		$sw_item          = new \stdClass();
+		$sw_item->ID      = 25;
+		$sw_item->title   = 'Bahasa';
+		$sw_item->url     = Switcher::MENU_PLACEHOLDER_URL;
+		$sw_item->classes = array();
+
+		$expanded = $switcher->expand_nav_menu_items( array( $home_item, $sw_item ) );
+		// 1 normal item + 1 switcher parent + 3 language children (id, en, ja) = 5 items
+		if ( ! is_array( $expanded ) || 5 !== count( $expanded ) ) {
+			throw new \RuntimeException( 'Expected 5 expanded nav menu items, got: ' . count( (array) $expanded ) );
+		}
+		if ( '25' !== (string) ( $expanded[2]->menu_item_parent ?? '' ) ) {
+			throw new \RuntimeException( 'Expected child language menu items to reference parent ID 25.' );
+		}
+	}
 }

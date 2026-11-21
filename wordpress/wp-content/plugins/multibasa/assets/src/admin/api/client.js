@@ -19,6 +19,14 @@ export const api = {
 		const qs = new URLSearchParams(params).toString();
 		return apiFetch({ path: `${BASE}/posts${qs ? `?${qs}` : ''}` });
 	},
+	listTaxonomies: (params = {}) => {
+		const qs = new URLSearchParams(params).toString();
+		return apiFetch({ path: `${BASE}/taxonomies${qs ? `?${qs}` : ''}` });
+	},
+	translateSite: (target_locale, overwrite_manual = false) =>
+		apiFetch({ path: `${BASE}/translate/site`, method: 'POST', data: { target_locale, overwrite_manual } }),
+	saveManualSiteIdentity: (locale, blogname, blogdescription) =>
+		apiFetch({ path: `${BASE}/translate/site/manual`, method: 'POST', data: { locale, blogname, blogdescription } }),
 	translatePost: (post_id, target_locale, overwrite_manual = false) =>
 		apiFetch({ path: `${BASE}/translate/post`, method: 'POST', data: { post_id, target_locale, overwrite_manual } }),
 	getPostTranslations: (id, locale) =>

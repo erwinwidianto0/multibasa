@@ -167,21 +167,100 @@ final class ContentTranslator {
 	}
 
 	/**
-	 * Translate Site Title & Tagline (blogname & blogdescription).
+	 * Translate Site Title & Tagline (blogname & blogdescription) plus active Classic/Block Widgets.
 	 *
-	 * @param string $target_locale Target locale.
-	 * @return void
+	 * @param string $target_locale    Target locale.
+	 * @param bool   $overwrite_manual Overwrite manual edits flag.
+	 * @return int Count of translated site/widget fields.
 	 */
-	public function translate_site_identity( string $target_locale ): void {
-		$name = (string) get_option( 'blogname', '' );
-		$desc = (string) get_option( 'blogdescription', '' );
+	public function translate_site_identity( string $target_locale, bool $overwrite_manual = false ): int {
+		$count = 0;
+		$name  = (string) get_option( 'blogname', '' );
+		$desc  = (string) get_option( 'blogdescription', '' );
 
 		if ( '' !== trim( $name ) ) {
-			$this->service->translate_field( $name, $target_locale, 'site', 0, 'blogname', false, true );
+			$this->service->translate_field( $name, $target_locale, 'site', 0, 'blogname', $overwrite_manual, false );
+			++$count;
 		}
 		if ( '' !== trim( $desc ) ) {
-			$this->service->translate_field( $desc, $target_locale, 'site', 0, 'blogdescription', false, true );
+			$this->service->translate_field( $desc, $target_locale, 'site', 0, 'blogdescription', $overwrite_manual, false );
+			++$count;
 		}
+
+		$count += $this->translate_widgets( $target_locale, $overwrite_manual );
+		return $count;
+	}
+
+	/**
+	 * Translate active WordPress Classic Text Widgets & Block Widgets (`widget_text`, `widget_block`).
+	 *
+	 * @param string $target_locale    Target locale.
+	 * @param bool   $overwrite_manual Overwrite manual edits flag.
+	 * @return int Count of translated widget fragments.
+	 */
+	public function translate_widgets( string $target_locale, bool $overwrite_manual = false ): int {
+		$count       = 0;
+		$text_widgets = get_option( 'widget_text', array() );
+		if ( is_array( $text_widgets ) ) {
+			foreach ( $text_widgets as $instance ) {
+				if ( ! is_array( $instance ) ) {
+					continue;
+				}
+				if ( ! empty( $instance['title'] ) && '' !== trim( (string) $instance['title'] ) ) {
+					$this->service->translate_field( (string) $instance['title'], $target_locale, 'widget', 0, 'title', $overwrite_manual, false );
+					++$count;
+				}
+				if ( ! empty( $instance['text'] ) && '' !== trim( (string) $instance['text'] ) ) {
+					$this->service->translate_field( (string) $instance['text'], $target_locale, 'widget', 0, 'content', $overwrite_manual, true );
+					++$count;
+				}
+			}
+		}
+
+		$block_widgets = get_option( 'widget_block', array() );
+		if ( is_array( $block_widgets ) ) {
+			foreach ( $block_widgets as $instance ) {
+				if ( is_array( $instance ) && ! empty( $instance['content'] ) && '' !== trim( (string) $instance['content'] ) ) {
+					$this->service->translate_field( (string) $instance['content'], $target_locale, 'widget', 0, 'content', $overwrite_manual, true );
+					++$count;
+				}
+			}
+		}
+
+		return $count;
+	}
+
+	/**
+	 * Compute per-locale translation status for a taxonomy term.
+	 *
+	 * @param \WP_Term $term Term object.
+	 * @return array<string, array{status: string, is_manual: bool}>
+	 */
+	public function get_term_status_map( \WP_Term $term ): array {
+		$targets   = (array) $this->settings->get( 'target_locales', array() );
+		$name_hash = $this->translations->hash_text( (string) $term->name );
+		$statuses  = array();
+
+		foreach ( $targets as $locale ) {
+			$loc  = (string) $locale;
+			$rows = $this->translations->get_for_object( 'term', (int) $term->term_id, $loc );
+			$row  = $rows['name'] ?? null;
+
+			if ( ! is_array( $row ) ) {
+				$statuses[ $loc ] = array( 'status' => 'untranslated', 'is_manual' => false );
+				continue;
+			}
+
+			$is_manual = 1 === (int) ( $row['is_manual'] ?? 0 );
+			$outdated  = (string) ( $row['source_hash'] ?? '' ) !== $name_hash;
+
+			$statuses[ $loc ] = array(
+				'status'    => $outdated ? 'outdated' : ( $is_manual ? 'manual' : 'translated' ),
+				'is_manual' => $is_manual,
+			);
+		}
+
+		return $statuses;
 	}
 
 	/**

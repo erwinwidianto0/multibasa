@@ -158,22 +158,27 @@ class StorefrontController extends Controller
     public function showOrder(Request $request, string $orderNumber): View
     {
         $order = Order::query()
-            ->with(['plan', 'bankAccount', 'license'])
+            ->with(['plan', 'bankAccount', 'license', 'targetLicense'])
             ->where('order_number', $orderNumber)
             ->firstOrFail();
 
         $canManageOrder = $this->canAccessOrderSensitive($request, $order);
+        $effectiveLicense = $order->license ?? $order->targetLicense;
         $maskedKey = null;
-        if ($order->license !== null) {
-            $rawKey = (string) $order->license->license_key;
+        if ($effectiveLicense !== null) {
+            $rawKey = (string) $effectiveLicense->license_key;
             $maskedKey = substr($rawKey, 0, 5).'••••-••••-••••-'.substr($rawKey, -4);
         }
 
+        $waSupport = preg_replace('/\D+/', '', (string) config('services.multibasa.whatsapp_support', '')) ?? '';
+
         return view('storefront.order', [
             'order' => $order,
+            'effectiveLicense' => $effectiveLicense,
             'canViewFullKey' => $canManageOrder,
             'maskedLicenseKey' => $maskedKey,
             'canUploadProof' => $order->canUploadProof($canManageOrder),
+            'whatsappSupport' => $waSupport,
             'midtransClientKey' => (string) config('services.midtrans.client_key', ''),
             'midtransSnapJsUrl' => $this->midtrans->snapJsUrl(),
         ]);

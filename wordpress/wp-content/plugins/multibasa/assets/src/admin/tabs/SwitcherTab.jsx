@@ -241,6 +241,23 @@ export default function SwitcherTab({ settings, catalog, flagsUrl, isProBuild, o
 
 				<div className="mlbs-row">
 					<div>
+						<div className="mlbs-row-label">Saran Bahasa Browser (Ramah SEO)</div>
+						<div className="mlbs-row-help">
+							Tampilkan bar saran ringan bila bahasa browser pengunjung cocok dengan bahasa target (tanpa redirect paksa sehingga aman bagi Googlebot). Juga tersedia di menu klasik lewat <code className="mlbs-mono">Appearance &rarr; Menus</code>.
+						</div>
+					</div>
+					<label>
+						<input
+							type="checkbox"
+							checked={form.auto_detect_banner}
+							onChange={(e) => setForm({ ...form, auto_detect_banner: e.target.checked })}
+						/>{' '}
+						Aktifkan saran bahasa browser non-intrusif
+					</label>
+				</div>
+
+				<div className="mlbs-row">
+					<div>
 						<div className="mlbs-row-label">Integrasi Modul</div>
 						<div className="mlbs-row-help">Aktifkan integrasi otomatis untuk ekosistem WordPress Anda.</div>
 					</div>

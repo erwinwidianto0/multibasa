@@ -59,7 +59,15 @@
             <tbody class="divide-y divide-slate-100">
                 <tr>
                     <td class="py-3">
-                        <div class="font-semibold text-slate-900">Lisensi MultiBasa Pro — {{ $order->plan?->name }}</div>
+                        <div class="font-semibold text-slate-900">
+                            @if(($order->order_type ?? 'new') === 'renewal')
+                                Perpanjangan Lisensi (+1 Tahun) — MultiBasa Pro {{ $order->plan?->name }}
+                            @elseif(($order->order_type ?? 'new') === 'upgrade')
+                                Upgrade Paket Lisensi — MultiBasa Pro {{ $order->plan?->name }}
+                            @else
+                                Lisensi MultiBasa Pro — {{ $order->plan?->name }}
+                            @endif
+                        </div>
                         <div class="text-xs text-slate-500">Periode 1 Tahun ({{ $order->plan?->isUnlimited() ? 'Domain Unlimited' : ($order->plan?->max_activations.' Domain Aktif') }})</div>
                     </td>
                     <td class="py-3 text-right tabular-nums">Rp {{ number_format((int) $order->amount_idr, 0, ',', '.') }}</td>
@@ -84,10 +92,11 @@
             <span class="tabular-nums text-teal-800">{{ $order->formattedPayableIdr() }}</span>
         </div>
 
-        @if($order->license)
+        @php $invLic = $order->license ?? $order->targetLicense; @endphp
+        @if($invLic)
         <div class="p-4 rounded-lg bg-slate-50 border border-slate-200 text-xs">
             <span class="text-slate-500">License Key:</span>
-            <code class="font-mono-clean font-bold text-slate-900 ml-1">{{ $order->license->license_key }}</code>
+            <code class="font-mono-clean font-bold text-slate-900 ml-1">{{ $invLic->license_key }}</code>
         </div>
         @endif
     </div>

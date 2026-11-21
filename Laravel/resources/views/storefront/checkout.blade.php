@@ -3,28 +3,53 @@
 @section('title', 'Checkout Paket '.$plan->name.' — MultiBasa')
 
 @section('content')
+@php
+    $isLicenseAction = isset($targetLicense) && isset($actionType);
+    $effectiveBasePrice = isset($overridePriceIdr) ? (int) $overridePriceIdr : (int) $plan->price_idr;
+    $creditAmount = isset($proratedCreditIdr) ? (int) $proratedCreditIdr : 0;
+    $formattedEffectivePrice = 'Rp '.number_format($effectiveBasePrice, 0, ',', '.');
+@endphp
 <div class="max-w-5xl mx-auto px-4 sm:px-6 py-10">
     <div class="mb-6">
-        <a href="{{ route('home') }}#harga" class="text-sm text-slate-500 hover:text-slate-900">&larr; Kembali ke pilihan paket</a>
-        <h1 class="text-2xl font-bold tracking-tight text-slate-900 mt-2">Checkout MultiBasa Pro — {{ $plan->name }}</h1>
+        <a href="{{ $isLicenseAction ? route('dashboard') : route('home').'#harga' }}" class="text-sm text-slate-500 hover:text-slate-900">
+            &larr; {{ $isLicenseAction ? 'Kembali ke Customer Portal' : 'Kembali ke pilihan paket' }}
+        </a>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900 mt-2">
+            @if($isLicenseAction && $actionType === 'renewal')
+                Perpanjang Lisensi (+1 Tahun) — {{ $plan->name }}
+            @elseif($isLicenseAction && $actionType === 'upgrade')
+                Upgrade Lisensi ke Paket {{ $plan->name }}
+            @else
+                Checkout MultiBasa Pro — {{ $plan->name }}
+            @endif
+        </h1>
+        @if($isLicenseAction)
+            <p class="text-sm text-slate-600 mt-1">
+                License Key <code class="font-mono-clean font-semibold text-slate-900 bg-slate-100 px-2 py-0.5 rounded">{{ $targetLicense->license_key }}</code> tetap sama — Anda tidak perlu mengganti key di situs WordPress yang sudah aktif.
+            </p>
+        @endif
     </div>
 
-    <form method="POST" action="{{ route('checkout.store', ['plan' => $plan->slug]) }}" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <form method="POST" action="{{ $isLicenseAction ? route('portal.licenses.checkout', ['license' => $targetLicense->id]) : route('checkout.store', ['plan' => $plan->slug]) }}" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         @csrf
+        @if($isLicenseAction)
+            <input type="hidden" name="action_type" value="{{ $actionType }}">
+            <input type="hidden" name="plan_slug" value="{{ $plan->slug }}">
+        @endif
         <div class="lg:col-span-7 space-y-5">
             <div class="ui-card p-6 space-y-4">
                 <h2 class="text-base font-semibold text-slate-900 border-b border-slate-200 pb-3">1. Data Pembeli</h2>
 
                 <div>
                     <label class="block text-sm font-medium text-slate-700 mb-1" for="customer_name">Nama Lengkap</label>
-                    <input id="customer_name" name="customer_name" type="text" required
-                           value="{{ old('customer_name', auth()->user()?->name) }}" class="ui-input">
+                    <input id="customer_name" name="customer_name" type="text" required {{ $isLicenseAction ? 'readonly' : '' }}
+                           value="{{ old('customer_name', auth()->user()?->name) }}" class="ui-input {{ $isLicenseAction ? 'bg-slate-50' : '' }}">
                 </div>
 
                 <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1" for="customer_email">Email (Untuk Pengiriman License Key)</label>
-                    <input id="customer_email" name="customer_email" type="email" required
-                           value="{{ old('customer_email', auth()->user()?->email) }}" class="ui-input">
+                    <label class="block text-sm font-medium text-slate-700 mb-1" for="customer_email">Email (Untuk Pengiriman Konfirmasi)</label>
+                    <input id="customer_email" name="customer_email" type="email" required {{ $isLicenseAction ? 'readonly' : '' }}
+                           value="{{ old('customer_email', auth()->user()?->email) }}" class="ui-input {{ $isLicenseAction ? 'bg-slate-50' : '' }}">
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -94,7 +119,15 @@
                 <h2 class="text-base font-semibold text-slate-900 border-b border-slate-200 pb-3">Ringkasan Pesanan</h2>
                 <div class="flex items-start justify-between gap-3 text-sm">
                     <div>
-                        <div class="font-semibold text-slate-900">MultiBasa Pro — {{ $plan->name }}</div>
+                        <div class="font-semibold text-slate-900">
+                            @if($isLicenseAction && $actionType === 'renewal')
+                                Perpanjangan +1 Tahun — {{ $plan->name }}
+                            @elseif($isLicenseAction && $actionType === 'upgrade')
+                                Upgrade ke Paket {{ $plan->name }}
+                            @else
+                                MultiBasa Pro — {{ $plan->name }}
+                            @endif
+                        </div>
                         <div class="text-xs text-slate-500 mt-0.5">
                             {{ $plan->isUnlimited() ? 'Domain Unlimited' : $plan->max_activations.' Domain Aktif' }} · Lisensi 1 Tahun
                         </div>
@@ -102,9 +135,16 @@
                     <div class="font-semibold tabular-nums text-slate-900">{{ $plan->formattedPriceIdr() }}</div>
                 </div>
 
+                @if($creditAmount > 0)
+                    <div class="flex items-center justify-between text-xs text-teal-800 bg-teal-50 border border-teal-200 rounded-md px-3 py-2 tabular-nums">
+                        <span>Kredit Prorata Sisa Masa Aktif</span>
+                        <span class="font-semibold">- Rp {{ number_format($creditAmount, 0, ',', '.') }}</span>
+                    </div>
+                @endif
+
                 <div class="border-t border-slate-200 pt-3 flex items-center justify-between">
                     <span class="text-sm font-semibold text-slate-900">Total Tagihan</span>
-                    <span class="text-xl font-bold tabular-nums text-teal-800">{{ $plan->formattedPriceIdr() }}</span>
+                    <span class="text-xl font-bold tabular-nums text-teal-800">{{ $formattedEffectivePrice }}</span>
                 </div>
 
                 <p class="text-xs text-slate-500 leading-relaxed">

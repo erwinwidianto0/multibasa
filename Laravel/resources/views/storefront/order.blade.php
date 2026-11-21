@@ -47,12 +47,13 @@
             </div>
         </div>
 
-        @if($order->status === 'paid' && $order->license)
+        @php $lic = $effectiveLicense ?? $order->license; @endphp
+        @if($order->status === 'paid' && $lic)
             <div class="mt-5 p-5 rounded-xl bg-teal-50 border border-teal-200 space-y-3">
                 <div class="text-xs font-semibold uppercase tracking-wider text-teal-800">Lisensi MultiBasa Pro Anda Aktif</div>
                 @if(!empty($canViewFullKey))
                     <div class="flex flex-wrap items-center justify-between gap-3">
-                        <code class="font-mono-clean text-lg font-bold text-slate-900" id="issued-key">{{ $order->license->license_key }}</code>
+                        <code class="font-mono-clean text-lg font-bold text-slate-900" id="issued-key">{{ $lic->license_key }}</code>
                         <button type="button" class="ui-btn-secondary !py-1.5 !px-3 !text-xs" onclick="window.mlbsCopyText(this, document.getElementById('issued-key').textContent)">Salin Key</button>
                     </div>
                 @else
@@ -147,6 +148,16 @@
                         <button type="submit" class="ui-btn-primary">Kirim Bukti Transfer</button>
                     </form>
                 @endif
+            </div>
+        @endif
+
+        @if(!empty($whatsappSupport))
+            <div class="mt-5 pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+                <span>Butuh bantuan verifikasi atau kendala pembayaran untuk pesanan <code class="font-mono-clean font-semibold">{{ $order->order_number }}</code>?</span>
+                <a href="https://wa.me/{{ $whatsappSupport }}?text={{ urlencode('Halo Admin MultiBasa, mohon bantuan terkait pesanan '.$order->order_number) }}"
+                   target="_blank" rel="noopener noreferrer" class="ui-btn-secondary !py-1.5 !px-3 !text-xs">
+                    Hubungi WhatsApp Support
+                </a>
             </div>
         @endif
     </div>
