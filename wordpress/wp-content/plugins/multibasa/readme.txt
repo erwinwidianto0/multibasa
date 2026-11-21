@@ -1,0 +1,64 @@
+=== MultiBasa - AI WordPress Translator (BYOK) ===
+Contributors: multibasa
+Tags: translate, multilingual, ai translator, woocommerce, po mo
+Requires at least: 6.4
+Tested up to: 6.8
+Requires PHP: 8.0
+Stable tag: 1.0.0
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+Bring-Your-Own-Key (BYOK) AI translation plugin for WordPress posts, pages, Gutenberg blocks, SEO hreflang, and .po/.mo/.l10n.php catalogs.
+
+== Description ==
+
+MultiBasa lets you translate your WordPress website using your own AI API key (BYOK) — with zero per-word SaaS markups and all translations cached locally in your WordPress database.
+
+**Key Features (Free Edition):**
+
+* **BYOK Multi-Provider AI:** Connect Google Gemini, DeepL Free (`:fx`) / Pro, OpenAI / OpenRouter / Groq, or self-hosted LibreTranslate. API keys are encrypted at rest with AES-256-GCM.
+* **HTML, Gutenberg & Shortcode Shield:** Protects Gutenberg block comments, shortcodes, URLs, `printf` placeholders (`%s`, `%1$d`), and locked glossary terms so page markup never breaks.
+* **SEO Subdirectory & Query Routing:** Clean `/en/` URLs compatible with page caches, automatic `<link rel="alternate" hreflang="...">` + `x-default`, and RTL (`dir="rtl"`) support for Arabic.
+* **Manual Edit Lock:** Edit any translation side-by-side and automatically lock it against future AI overwrites.
+* **Theme & Plugin `.po` / `.mo` / WP 6.5+ `.l10n.php` Editor:** Scan installed themes/plugins and compile overrides safely into `wp-content/languages/multibasa/`.
+* **Zero-Bloat Language Switcher (`< 5 KB`):** Gutenberg block (`multibasa/language-switcher`), shortcode `[mlbs_switcher]`, and optional floating pill with bundled local SVG flags (zero jQuery, zero external CDN requests).
+
+== Third-Party Services ==
+
+This plugin connects to external AI translation APIs **only** when explicitly triggered by an administrator using their own configured API key (BYOK):
+
+* **Google Gemini API** — Used to translate selected text segments when Google Gemini is chosen as provider. Terms: https://ai.google.dev/gemini-api/terms | Privacy: https://policies.google.com/privacy
+* **DeepL API** — Used to translate selected text segments when DeepL is chosen. Terms: https://www.deepl.com/en/pro-license | Privacy: https://www.deepl.com/en/privacy
+* **OpenAI / OpenAI-Compatible API** — Used to translate selected text segments when configured by the site owner. Terms: https://openai.com/policies/terms-of-use | Privacy: https://openai.com/policies/privacy-policy
+
+No website content is sent to MultiBasa servers. All translations are stored locally inside your WordPress database.
+
+== Installation ==
+
+1. Upload the `multibasa` folder to `/wp-content/plugins/` or install via the WordPress Plugins screen.
+2. Activate the plugin through the **Plugins** menu in WordPress.
+3. Open **MultiBasa** in WP Admin, choose target languages, and enter your BYOK API key.
+
+== Frequently Asked Questions ==
+
+= Do I need to pay per translated word? =
+No. MultiBasa uses Bring-Your-Own-Key (BYOK), so you connect your own Gemini, DeepL Free (500,000 chars/month), OpenAI, or LibreTranslate endpoint directly.
+
+= Will my translations stay intact if I edit them manually? =
+Yes. Any manual change saved from the Side-by-Side Editor sets an `is_manual` lock so automated translation runs never overwrite your human edits.
+
+= Does MultiBasa remove my data on uninstall? =
+By default, your translation tables are kept safe on uninstall. You can opt in to permanent cleanup via **MultiBasa → Switcher & Sistem → Pembersihan Saat Uninstall**.
+
+== Screenshots ==
+
+1. MultiBasa Dashboard with 3-step onboarding and translation KPIs.
+2. Language & URL Routing settings with RTL support.
+3. BYOK AI Provider setup with AES-256-GCM encryption and connection test.
+4. Side-by-Side Translation Editor with manual edit lock.
+5. Theme & Plugin .po/.mo/.l10n.php catalog editor and frontend SVG language switcher.
+
+== Changelog ==
+
+= 1.0.0 =
+* Initial release with BYOK multi-provider AI engine, HTML/Shortcode Shield, SEO subdirectory & RTL routing, pure-PHP .po/.mo/.l10n.php compiler, Craftsman Admin React SPA, Gutenberg editor sidebar, and zero-jQuery SVG switcher.

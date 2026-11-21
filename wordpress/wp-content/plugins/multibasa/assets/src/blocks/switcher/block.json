@@ -1,0 +1,32 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "multibasa/language-switcher",
+  "version": "1.0.0",
+  "title": "MultiBasa Language Switcher",
+  "category": "widgets",
+  "icon": "translation",
+  "description": "Menampilkan pemilih bahasa SEO-friendly dengan bendera SVG lokal dan dukungan RTL.",
+  "keywords": ["language", "switcher", "translate", "multibasa", "bahasa"],
+  "textdomain": "multibasa",
+  "supports": {
+    "html": false,
+    "align": ["left", "center", "right"]
+  },
+  "attributes": {
+    "style": {
+      "type": "string",
+      "default": "dropdown"
+    },
+    "showFlags": {
+      "type": "boolean",
+      "default": true
+    },
+    "showNative": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "editorScript": "file:./index.js",
+  "render": "file:./render.php"
+}

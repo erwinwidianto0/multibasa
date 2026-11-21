@@ -1,0 +1,206 @@
+<?php
+/**
+ * Async translation job repository ({prefix}mlbs_jobs).
+ *
+ * @package MultiBasa\Database
+ */
+
+declare(strict_types=1);
+
+namespace MultiBasa\Database;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+final class JobRepo {
+
+	/**
+	 * Allowed job statuses.
+	 *
+	 * @var array<int, string>
+	 */
+	private const ALLOWED_STATUSES = array( 'queued', 'running', 'paused', 'completed', 'failed', 'cancelled' );
+
+	/**
+	 * Create a new queued background translation job.
+	 *
+	 * @param string               $job_type      Job type ('posts', 'woocommerce', 'gettext', 'elementor').
+	 * @param string               $target_locale Target locale.
+	 * @param array<string, mixed> $payload       Serialized queue payload (item IDs, options).
+	 * @param int                  $total_items   Total item count.
+	 * @return int Inserted Job ID, or 0 on failure.
+	 */
+	public function create( string $job_type, string $target_locale, array $payload, int $total_items ): int {
+		global $wpdb;
+		$table = Schema::jobs_table();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$ok = $wpdb->insert(
+			$table,
+			array(
+				'job_type'        => substr( sanitize_key( $job_type ), 0, 32 ),
+				'target_locale'   => substr( sanitize_text_field( $target_locale ), 0, 16 ),
+				'total_items'     => max( 0, $total_items ),
+				'processed_items' => 0,
+				'failed_items'    => 0,
+				'status'          => 'queued',
+				'payload'         => (string) wp_json_encode( $payload ),
+				'retry_count'     => 0,
+				'next_run_at'     => current_time( 'mysql', true ),
+			),
+			array( '%s', '%s', '%d', '%d', '%d', '%s', '%s', '%d', '%s' )
+		);
+
+		return false !== $ok ? (int) $wpdb->insert_id : 0;
+	}
+
+	/**
+	 * Find a job row by ID (with decoded payload array).
+	 *
+	 * @param int $job_id Job ID.
+	 * @return ?array<string, mixed>
+	 */
+	public function find( int $job_id ): ?array {
+		global $wpdb;
+		$table = Schema::jobs_table();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$row = $wpdb->get_row(
+			$wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d LIMIT 1", absint( $job_id ) ),
+			ARRAY_A
+		);
+
+		return is_array( $row ) ? $this->hydrate( $row ) : null;
+	}
+
+	/**
+	 * List recent jobs for the Dashboard & Bulk Translator tabs.
+	 *
+	 * @param int $limit Max jobs to return.
+	 * @return array<int, array<string, mixed>>
+	 */
+	public function list_recent( int $limit = 20 ): array {
+		global $wpdb;
+		$table = Schema::jobs_table();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$rows = $wpdb->get_results(
+			$wpdb->prepare( "SELECT * FROM {$table} ORDER BY id DESC LIMIT %d", max( 1, min( 100, $limit ) ) ),
+			ARRAY_A
+		);
+
+		if ( ! is_array( $rows ) ) {
+			return array();
+		}
+
+		return array_map( array( $this, 'hydrate' ), $rows );
+	}
+
+	/**
+	 * Find the next queued/running job ready for processing.
+	 *
+	 * @return ?array<string, mixed>
+	 */
+	public function get_next_runnable(): ?array {
+		global $wpdb;
+		$table = Schema::jobs_table();
+		$now   = current_time( 'mysql', true );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT * FROM {$table} WHERE status IN ('queued', 'running') AND (next_run_at IS NULL OR next_run_at <= %s) ORDER BY id ASC LIMIT 1",
+				$now
+			),
+			ARRAY_A
+		);
+
+		return is_array( $row ) ? $this->hydrate( $row ) : null;
+	}
+
+	/**
+	 * Update job progress counters, payload, status, and optional last error.
+	 *
+	 * @param int                  $job_id Job ID.
+	 * @param array<string, mixed> $fields Columns to update.
+	 * @return bool
+	 */
+	public function update( int $job_id, array $fields ): bool {
+		global $wpdb;
+		$table   = Schema::jobs_table();
+		$data    = array();
+		$formats = array();
+
+		if ( isset( $fields['processed_items'] ) ) {
+			$data['processed_items'] = absint( $fields['processed_items'] );
+			$formats[]               = '%d';
+		}
+		if ( isset( $fields['failed_items'] ) ) {
+			$data['failed_items'] = absint( $fields['failed_items'] );
+			$formats[]            = '%d';
+		}
+		if ( isset( $fields['retry_count'] ) ) {
+			$data['retry_count'] = absint( $fields['retry_count'] );
+			$formats[]           = '%d';
+		}
+		if ( isset( $fields['status'] ) && in_array( (string) $fields['status'], self::ALLOWED_STATUSES, true ) ) {
+			$data['status'] = (string) $fields['status'];
+			$formats[]      = '%s';
+		}
+		if ( array_key_exists( 'last_error', $fields ) ) {
+			$data['last_error'] = null !== $fields['last_error'] ? (string) $fields['last_error'] : null;
+			$formats[]          = '%s';
+		}
+		if ( isset( $fields['payload'] ) && is_array( $fields['payload'] ) ) {
+			$data['payload'] = (string) wp_json_encode( $fields['payload'] );
+			$formats[]       = '%s';
+		}
+		if ( array_key_exists( 'next_run_at', $fields ) ) {
+			$data['next_run_at'] = null !== $fields['next_run_at'] ? (string) $fields['next_run_at'] : null;
+			$formats[]           = '%s';
+		}
+
+		if ( empty( $data ) ) {
+			return false;
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		return false !== $wpdb->update( $table, $data, array( 'id' => absint( $job_id ) ), $formats, array( '%d' ) );
+	}
+
+	/**
+	 * Transition a job status cleanly (pause, resume, cancel, etc.).
+	 *
+	 * @param int    $job_id Job ID.
+	 * @param string $status Target status.
+	 * @return bool
+	 */
+	public function set_status( int $job_id, string $status ): bool {
+		if ( ! in_array( $status, self::ALLOWED_STATUSES, true ) ) {
+			return false;
+		}
+		$fields = array( 'status' => $status );
+		if ( 'queued' === $status ) {
+			$fields['next_run_at'] = current_time( 'mysql', true );
+		}
+		return $this->update( $job_id, $fields );
+	}
+
+	/**
+	 * Decode JSON payload and cast numeric fields cleanly.
+	 *
+	 * @param array<string, mixed> $row Raw DB row.
+	 * @return array<string, mixed>
+	 */
+	private function hydrate( array $row ): array {
+		$decoded               = json_decode( (string) ( $row['payload'] ?? '' ), true );
+		$row['id']             = (int) ( $row['id'] ?? 0 );
+		$row['total_items']    = (int) ( $row['total_items'] ?? 0 );
+		$row['processed_items'] = (int) ( $row['processed_items'] ?? 0 );
+		$row['failed_items']   = (int) ( $row['failed_items'] ?? 0 );
+		$row['retry_count']    = (int) ( $row['retry_count'] ?? 0 );
+		$row['payload']        = is_array( $decoded ) ? $decoded : array();
+		return $row;
+	}
+}

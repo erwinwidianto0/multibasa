@@ -1,0 +1,810 @@
+<?php
+/**
+ * Authenticated WordPress REST API Controller (/wp-json/multibasa/v1/*).
+ *
+ * Security: Every endpoint defines explicit `permission_callback` (manage_options or
+ * edit_post), strict input sanitization, and never exposes raw BYOK API keys.
+ *
+ * @package MultiBasa\Admin
+ */
+
+declare(strict_types=1);
+
+namespace MultiBasa\Admin;
+
+use MultiBasa\Core\Plugin;
+use MultiBasa\Core\Settings;
+use MultiBasa\Integrations\ContentTranslator;
+use MultiBasa\Providers\ProviderException;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+final class RestController {
+
+	public const NAMESPACE = 'multibasa/v1';
+
+	private Plugin $plugin;
+
+	public function __construct( Plugin $plugin ) {
+		$this->plugin = $plugin;
+	}
+
+	public function register_hooks(): void {
+		add_action( 'rest_api_init', array( $this, 'register_routes' ) );
+	}
+
+	public function register_routes(): void {
+		$admin_perm = array( $this, 'can_manage' );
+
+		// Dashboard & Overview stats.
+		register_rest_route(
+			self::NAMESPACE,
+			'/stats',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'get_stats' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+
+		// Settings + Export/Import + Cache Purge.
+		register_rest_route(
+			self::NAMESPACE,
+			'/settings',
+			array(
+				array(
+					'methods'             => 'GET',
+					'callback'            => array( $this, 'get_settings' ),
+					'permission_callback' => $admin_perm,
+				),
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( $this, 'save_settings' ),
+					'permission_callback' => $admin_perm,
+				),
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/settings/import',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'import_settings' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/cache/purge',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'purge_cache' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+
+		// BYOK AI Providers (encrypted save + test connection).
+		register_rest_route(
+			self::NAMESPACE,
+			'/providers/key',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'save_provider_key' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/providers/test',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'test_provider' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+
+		// Posts / CPT / WooCommerce listing & single/manual translation.
+		register_rest_route(
+			self::NAMESPACE,
+			'/posts',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'list_posts' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/translate/post',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'translate_single_post' ),
+				'permission_callback' => array( $this, 'can_edit_requested_post' ),
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/translate/post/(?P<id>\d+)',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'get_post_translations' ),
+				'permission_callback' => array( $this, 'can_edit_requested_post' ),
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/translate/post/(?P<id>\d+)/manual',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'save_manual_post_translation' ),
+				'permission_callback' => array( $this, 'can_edit_requested_post' ),
+			)
+		);
+
+		// Async Jobs Queue (Start, Poll, AJAX Tick Heartbeat, Pause/Resume/Cancel).
+		register_rest_route(
+			self::NAMESPACE,
+			'/jobs',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'list_jobs' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/jobs/start',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'start_job' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/jobs/(?P<id>\d+)',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'get_job' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/jobs/(?P<id>\d+)/tick',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'tick_job' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/jobs/(?P<id>\d+)/control',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'control_job' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+
+		// Theme & Plugin .po / .mo / .l10n.php Translator.
+		register_rest_route(
+			self::NAMESPACE,
+			'/gettext/domains',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'list_gettext_domains' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/gettext/strings',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'get_gettext_strings' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/gettext/save',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'save_gettext_strings' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/gettext/ai-batch',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'start_gettext_ai_batch' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+
+		// Glossary CRUD + CSV Import/Export.
+		register_rest_route(
+			self::NAMESPACE,
+			'/glossary',
+			array(
+				array(
+					'methods'             => 'GET',
+					'callback'            => array( $this, 'list_glossary' ),
+					'permission_callback' => $admin_perm,
+				),
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( $this, 'save_glossary_term' ),
+					'permission_callback' => $admin_perm,
+				),
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/glossary/(?P<id>\d+)',
+			array(
+				'methods'             => 'DELETE',
+				'callback'            => array( $this, 'delete_glossary_term' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/glossary/export-csv',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'export_glossary_csv' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/glossary/import-csv',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'import_glossary_csv' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+
+		// Pro License routes (registered only when Pro module exists).
+		if ( class_exists( '\MultiBasa\Pro\Bootstrap' ) ) {
+			register_rest_route(
+				self::NAMESPACE,
+				'/license',
+				array(
+					'methods'             => 'GET',
+					'callback'            => array( $this, 'get_license_state' ),
+					'permission_callback' => $admin_perm,
+				)
+			);
+			register_rest_route(
+				self::NAMESPACE,
+				'/license/activate',
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( $this, 'activate_license' ),
+					'permission_callback' => $admin_perm,
+				)
+			);
+			register_rest_route(
+				self::NAMESPACE,
+				'/license/deactivate',
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( $this, 'deactivate_license' ),
+					'permission_callback' => $admin_perm,
+				)
+			);
+			register_rest_route(
+				self::NAMESPACE,
+				'/license/validate',
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( $this, 'validate_license' ),
+					'permission_callback' => $admin_perm,
+				)
+			);
+		}
+	}
+
+	public function can_manage(): bool {
+		return current_user_can( 'manage_options' );
+	}
+
+	public function can_edit_requested_post( \WP_REST_Request $request ): bool {
+		$post_id = absint( $request->get_param( 'id' ) ?: $request->get_param( 'post_id' ) );
+		if ( $post_id > 0 ) {
+			return current_user_can( 'edit_post', $post_id );
+		}
+		return current_user_can( 'manage_options' );
+	}
+
+	public function get_stats(): \WP_REST_Response {
+		$settings   = $this->plugin->settings()->all();
+		$keys       = $this->plugin->crypto()->get_masked_status();
+		$trans      = $this->plugin->translations()->get_stats();
+		$usage      = $this->plugin->logs()->get_summary();
+		$jobs       = $this->plugin->jobs()->list_recent( 5 );
+		$has_any_key = false;
+		foreach ( $keys as $k ) {
+			if ( ! empty( $k['has_key'] ) ) {
+				$has_any_key = true;
+				break;
+			}
+		}
+
+		$onboarding = array(
+			'dismissed'        => ! empty( $settings['onboarding_dismissed'] ),
+			'step_languages'   => ! empty( $settings['target_locales'] ),
+			'step_provider'    => $has_any_key,
+			'step_translation' => $trans['total_entries'] > 0,
+		);
+
+		return rest_ensure_response(
+			array(
+				'translations' => $trans,
+				'usage'        => $usage,
+				'recent_jobs'  => $jobs,
+				'onboarding'   => $onboarding,
+				'is_pro_build' => defined( 'MLBS_IS_PRO_BUILD' ) && MLBS_IS_PRO_BUILD,
+				'woocommerce'  => class_exists( 'WooCommerce' ),
+				'elementor'    => defined( 'ELEMENTOR_VERSION' ),
+			)
+		);
+	}
+
+	public function get_settings(): \WP_REST_Response {
+		return rest_ensure_response(
+			array(
+				'settings' => $this->plugin->settings()->all(),
+				'keys'     => $this->plugin->crypto()->get_masked_status(),
+				'catalog'  => Settings::locale_catalog(),
+			)
+		);
+	}
+
+	public function save_settings( \WP_REST_Request $request ): \WP_REST_Response {
+		$body = $request->get_json_params();
+		if ( ! is_array( $body ) ) {
+			return new \WP_REST_Response( array( 'message' => 'Invalid JSON body.' ), 400 );
+		}
+
+		$saved = $this->plugin->settings()->update( $body );
+		return rest_ensure_response(
+			array(
+				'ok'       => true,
+				'settings' => $saved,
+			)
+		);
+	}
+
+	public function import_settings( \WP_REST_Request $request ): \WP_REST_Response {
+		$body = $request->get_json_params();
+		if ( ! is_array( $body ) || ! is_array( $body['settings'] ?? null ) ) {
+			return new \WP_REST_Response( array( 'message' => 'Format JSON pengaturan tidak valid.' ), 400 );
+		}
+
+		$saved = $this->plugin->settings()->update( $body['settings'] );
+		return rest_ensure_response(
+			array(
+				'ok'       => true,
+				'settings' => $saved,
+			)
+		);
+	}
+
+	public function purge_cache( \WP_REST_Request $request ): \WP_REST_Response {
+		$body           = $request->get_json_params();
+		$include_manual = is_array( $body ) && ! empty( $body['include_manual'] );
+		$deleted        = $this->plugin->translations()->purge( $include_manual );
+
+		return rest_ensure_response(
+			array(
+				'ok'      => true,
+				'deleted' => $deleted,
+			)
+		);
+	}
+
+	public function save_provider_key( \WP_REST_Request $request ): \WP_REST_Response {
+		$body     = $request->get_json_params();
+		$provider = sanitize_key( (string) ( $body['provider'] ?? '' ) );
+		$api_key  = (string) ( $body['api_key'] ?? '' );
+
+		if ( ! $this->plugin->crypto()->save_provider_key( $provider, $api_key ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Provider tidak valid.' ), 400 );
+		}
+
+		return rest_ensure_response(
+			array(
+				'ok'   => true,
+				'keys' => $this->plugin->crypto()->get_masked_status(),
+			)
+		);
+	}
+
+	public function test_provider( \WP_REST_Request $request ): \WP_REST_Response {
+		$body     = $request->get_json_params();
+		$provider = sanitize_key( (string) ( $body['provider'] ?? '' ) );
+		$adapter  = $this->plugin->provider_factory()->make( '' !== $provider ? $provider : null );
+		$result   = $adapter->test_connection();
+
+		$this->plugin->logs()->record(
+			$adapter->get_id(),
+			'test_connection',
+			'',
+			0,
+			0,
+			! empty( $result['ok'] ) ? 'ok' : 'error',
+			(string) ( $result['message'] ?? '' )
+		);
+
+		return rest_ensure_response( $result );
+	}
+
+	public function list_posts( \WP_REST_Request $request ): \WP_REST_Response {
+		$post_type = sanitize_key( (string) ( $request->get_param( 'post_type' ) ?: 'post' ) );
+		$allowed   = ContentTranslator::get_public_post_types();
+		if ( ! in_array( $post_type, $allowed, true ) ) {
+			$post_type = 'post';
+		}
+
+		$search = sanitize_text_field( (string) ( $request->get_param( 'search' ) ?: '' ) );
+		$page   = max( 1, absint( $request->get_param( 'page' ) ?: 1 ) );
+
+		$query = new \WP_Query(
+			array(
+				'post_type'      => $post_type,
+				'post_status'    => array( 'publish', 'draft', 'private' ),
+				'posts_per_page' => 25,
+				'paged'          => $page,
+				's'              => $search,
+				'orderby'        => 'modified',
+				'order'          => 'DESC',
+			)
+		);
+
+		$items = array();
+		foreach ( $query->posts as $post ) {
+			if ( ! ( $post instanceof \WP_Post ) ) {
+				continue;
+			}
+			$items[] = array(
+				'id'        => (int) $post->ID,
+				'title'     => (string) $post->post_title,
+				'type'      => (string) $post->post_type,
+				'status'    => (string) $post->post_status,
+				'modified'  => (string) $post->post_modified,
+				'edit_link' => (string) get_edit_post_link( (int) $post->ID, 'raw' ),
+				'locales'   => $this->plugin->content()->get_post_status_map( (int) $post->ID ),
+			);
+		}
+
+		return rest_ensure_response(
+			array(
+				'items'      => $items,
+				'total'      => (int) $query->found_posts,
+				'pages'      => (int) $query->max_num_pages,
+				'post_types' => $allowed,
+			)
+		);
+	}
+
+	public function translate_single_post( \WP_REST_Request $request ): \WP_REST_Response {
+		$body             = $request->get_json_params();
+		$post_id          = absint( $body['post_id'] ?? 0 );
+		$target_locale    = sanitize_text_field( (string) ( $body['target_locale'] ?? '' ) );
+		$overwrite_manual = ! empty( $body['overwrite_manual'] );
+
+		if ( $post_id <= 0 || '' === $target_locale ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'post_id dan target_locale wajib diisi.' ), 400 );
+		}
+
+		try {
+			$res = $this->plugin->content()->translate_post( $post_id, $target_locale, $overwrite_manual );
+			return rest_ensure_response( $res );
+		} catch ( ProviderException $e ) {
+			return new \WP_REST_Response(
+				array(
+					'ok'      => false,
+					'message' => $e->getMessage(),
+				),
+				$e->get_http_status() >= 400 ? $e->get_http_status() : 502
+			);
+		}
+	}
+
+	public function get_post_translations( \WP_REST_Request $request ): \WP_REST_Response {
+		$post_id = absint( $request->get_param( 'id' ) );
+		$locale  = sanitize_text_field( (string) ( $request->get_param( 'locale' ) ?: '' ) );
+		$post    = get_post( $post_id );
+
+		if ( ! ( $post instanceof \WP_Post ) ) {
+			return new \WP_REST_Response( array( 'message' => 'Post tidak ditemukan.' ), 404 );
+		}
+
+		$rows = '' !== $locale ? $this->plugin->translations()->get_for_object( 'post', $post_id, $locale ) : array();
+
+		return rest_ensure_response(
+			array(
+				'post_id'      => $post_id,
+				'locale'       => $locale,
+				'source'       => array(
+					'post_title'   => (string) $post->post_title,
+					'post_excerpt' => (string) $post->post_excerpt,
+					'post_content' => (string) $post->post_content,
+					'slug'         => (string) $post->post_name,
+				),
+				'translations' => array(
+					'post_title'   => (string) ( $rows['post_title']['translated_text'] ?? '' ),
+					'post_excerpt' => (string) ( $rows['post_excerpt']['translated_text'] ?? '' ),
+					'post_content' => (string) ( $rows['post_content']['translated_text'] ?? '' ),
+					'slug'         => (string) ( $rows['slug']['translated_text'] ?? '' ),
+				),
+				'is_manual'    => array(
+					'post_title'   => 1 === (int) ( $rows['post_title']['is_manual'] ?? 0 ),
+					'post_excerpt' => 1 === (int) ( $rows['post_excerpt']['is_manual'] ?? 0 ),
+					'post_content' => 1 === (int) ( $rows['post_content']['is_manual'] ?? 0 ),
+					'slug'         => 1 === (int) ( $rows['slug']['is_manual'] ?? 0 ),
+				),
+				'statuses'     => $this->plugin->content()->get_post_status_map( $post_id ),
+			)
+		);
+	}
+
+	public function save_manual_post_translation( \WP_REST_Request $request ): \WP_REST_Response {
+		$post_id = absint( $request->get_param( 'id' ) );
+		$body    = $request->get_json_params();
+		$locale  = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
+		$fields  = is_array( $body['translations'] ?? null ) ? $body['translations'] : array();
+		$post    = get_post( $post_id );
+
+		if ( ! ( $post instanceof \WP_Post ) || '' === $locale ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Parameter tidak valid.' ), 400 );
+		}
+
+		$source_locale = (string) $this->plugin->settings()->get( 'source_locale', 'id_ID' );
+		$map           = array(
+			'post_title'   => array( 'src' => (string) $post->post_title, 'sanitize' => 'text' ),
+			'post_excerpt' => array( 'src' => (string) $post->post_excerpt, 'sanitize' => 'kses' ),
+			'post_content' => array( 'src' => (string) $post->post_content, 'sanitize' => 'kses' ),
+			'slug'         => array( 'src' => (string) $post->post_name, 'sanitize' => 'slug' ),
+		);
+
+		foreach ( $map as $key => $meta ) {
+			if ( ! array_key_exists( $key, $fields ) ) {
+				continue;
+			}
+			$raw = (string) $fields[ $key ];
+			$val = match ( $meta['sanitize'] ) {
+				'slug'  => sanitize_title( $raw ),
+				'text'  => sanitize_text_field( $raw ),
+				default => wp_kses_post( $raw ),
+			};
+			if ( '' === trim( $meta['src'] ) ) {
+				continue;
+			}
+			$this->plugin->translations()->upsert(
+				array(
+					'object_type'     => 'post',
+					'object_id'       => $post_id,
+					'field_key'       => $key,
+					'source_locale'   => $source_locale,
+					'target_locale'   => $locale,
+					'source_text'     => $meta['src'],
+					'translated_text' => $val,
+					'status'          => 'published',
+					'is_manual'       => 1,
+					'provider'        => 'manual',
+				),
+				true
+			);
+		}
+
+		return rest_ensure_response( array( 'ok' => true ) );
+	}
+
+	public function list_jobs(): \WP_REST_Response {
+		return rest_ensure_response( array( 'jobs' => $this->plugin->jobs()->list_recent( 20 ) ) );
+	}
+
+	public function start_job( \WP_REST_Request $request ): \WP_REST_Response {
+		$body             = $request->get_json_params();
+		$job_type         = sanitize_key( (string) ( $body['job_type'] ?? 'posts' ) );
+		$target_locale    = sanitize_text_field( (string) ( $body['target_locale'] ?? '' ) );
+		$ids              = is_array( $body['ids'] ?? null ) ? array_map( 'absint', $body['ids'] ) : array();
+		$ids              = array_values( array_filter( $ids ) );
+		$overwrite_manual = ! empty( $body['overwrite_manual'] );
+
+		if ( '' === $target_locale || empty( $ids ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Pilih minimal 1 item dan bahasa target.' ), 400 );
+		}
+
+		$job_id = $this->plugin->queue()->enqueue(
+			$job_type,
+			$target_locale,
+			$ids,
+			array(
+				'overwrite_manual' => $overwrite_manual,
+				'batch_size'       => 3,
+			)
+		);
+
+		return rest_ensure_response(
+			array(
+				'ok'     => $job_id > 0,
+				'job_id' => $job_id,
+				'job'    => $this->plugin->jobs()->find( $job_id ),
+			)
+		);
+	}
+
+	public function get_job( \WP_REST_Request $request ): \WP_REST_Response {
+		$job = $this->plugin->jobs()->find( absint( $request->get_param( 'id' ) ) );
+		if ( null === $job ) {
+			return new \WP_REST_Response( array( 'message' => 'Job tidak ditemukan.' ), 404 );
+		}
+		return rest_ensure_response( array( 'job' => $job ) );
+	}
+
+	public function tick_job( \WP_REST_Request $request ): \WP_REST_Response {
+		$res = $this->plugin->queue()->tick( absint( $request->get_param( 'id' ) ), 3 );
+		return rest_ensure_response( $res );
+	}
+
+	public function control_job( \WP_REST_Request $request ): \WP_REST_Response {
+		$body   = $request->get_json_params();
+		$action = sanitize_key( (string) ( $body['action'] ?? '' ) );
+		$id     = absint( $request->get_param( 'id' ) );
+		$ok     = $this->plugin->queue()->control( $id, $action );
+
+		return rest_ensure_response(
+			array(
+				'ok'  => $ok,
+				'job' => $this->plugin->jobs()->find( $id ),
+			)
+		);
+	}
+
+	public function list_gettext_domains(): \WP_REST_Response {
+		return rest_ensure_response( array( 'domains' => $this->plugin->gettext()->scan_domains() ) );
+	}
+
+	public function get_gettext_strings( \WP_REST_Request $request ): \WP_REST_Response {
+		$domain = sanitize_key( (string) ( $request->get_param( 'domain' ) ?: '' ) );
+		$locale = sanitize_text_field( (string) ( $request->get_param( 'locale' ) ?: 'id_ID' ) );
+		if ( '' === $domain ) {
+			return new \WP_REST_Response( array( 'message' => 'Domain wajib dipilih.' ), 400 );
+		}
+		return rest_ensure_response( $this->plugin->gettext()->load_catalog( $domain, $locale ) );
+	}
+
+	public function save_gettext_strings( \WP_REST_Request $request ): \WP_REST_Response {
+		$body    = $request->get_json_params();
+		$domain  = sanitize_key( (string) ( $body['domain'] ?? '' ) );
+		$locale  = sanitize_text_field( (string) ( $body['locale'] ?? 'id_ID' ) );
+		$entries = is_array( $body['entries'] ?? null ) ? $body['entries'] : array();
+		$headers = is_array( $body['headers'] ?? null ) ? $body['headers'] : array();
+
+		if ( '' === $domain ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Domain tidak valid.' ), 400 );
+		}
+
+		$res = $this->plugin->gettext()->save_and_compile( $domain, $locale, $entries, $headers );
+		return rest_ensure_response( $res );
+	}
+
+	public function start_gettext_ai_batch( \WP_REST_Request $request ): \WP_REST_Response {
+		if ( ! class_exists( '\MultiBasa\Pro\Bootstrap' ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Fitur AI Auto-Translate .po/.mo tersedia di MultiBasa Pro.' ), 403 );
+		}
+		$body   = $request->get_json_params();
+		$domain = sanitize_key( (string) ( $body['domain'] ?? '' ) );
+		$locale = sanitize_text_field( (string) ( $body['locale'] ?? 'id_ID' ) );
+		$pro    = \MultiBasa\Pro\Bootstrap::instance( $this->plugin );
+		$job_id = $pro->gettext_ai()->enqueue_missing( $this->plugin->queue(), $domain, $locale, true );
+
+		return rest_ensure_response(
+			array(
+				'ok'     => $job_id > 0,
+				'job_id' => $job_id,
+				'job'    => $job_id > 0 ? $this->plugin->jobs()->find( $job_id ) : null,
+			)
+		);
+	}
+
+	public function list_glossary( \WP_REST_Request $request ): \WP_REST_Response {
+		$locale = sanitize_text_field( (string) ( $request->get_param( 'locale' ) ?: '' ) );
+		$search = sanitize_text_field( (string) ( $request->get_param( 'search' ) ?: '' ) );
+
+		return rest_ensure_response(
+			array(
+				'terms' => $this->plugin->glossary()->list_terms( '' !== $locale ? $locale : null, '' !== $search ? $search : null ),
+			)
+		);
+	}
+
+	public function save_glossary_term( \WP_REST_Request $request ): \WP_REST_Response {
+		$body = $request->get_json_params();
+		if ( ! is_array( $body ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Payload tidak valid.' ), 400 );
+		}
+		$id = $this->plugin->glossary()->upsert( $body );
+		return rest_ensure_response( array( 'ok' => $id > 0, 'id' => $id ) );
+	}
+
+	public function delete_glossary_term( \WP_REST_Request $request ): \WP_REST_Response {
+		$ok = $this->plugin->glossary()->delete( absint( $request->get_param( 'id' ) ) );
+		return rest_ensure_response( array( 'ok' => $ok ) );
+	}
+
+	public function export_glossary_csv(): \WP_REST_Response {
+		return rest_ensure_response( array( 'csv' => $this->plugin->glossary()->export_csv() ) );
+	}
+
+	public function import_glossary_csv( \WP_REST_Request $request ): \WP_REST_Response {
+		$body  = $request->get_json_params();
+		$csv   = (string) ( $body['csv'] ?? '' );
+		$count = $this->plugin->glossary()->import_csv( $csv );
+		return rest_ensure_response( array( 'ok' => true, 'imported' => $count ) );
+	}
+
+	public function get_license_state(): \WP_REST_Response {
+		$client = \MultiBasa\Pro\Bootstrap::instance( $this->plugin )->license();
+		return rest_ensure_response(
+			array(
+				'state'            => $client->get_state(),
+				'is_active'        => $client->is_active(),
+				'can_white_label'  => $client->is_active( 'white_label' ),
+				'current_domain'   => $client->normalize_domain( home_url() ),
+				'is_local_domain'  => $client->is_local_domain( $client->normalize_domain( home_url() ) ),
+			)
+		);
+	}
+
+	public function activate_license( \WP_REST_Request $request ): \WP_REST_Response {
+		$body   = $request->get_json_params();
+		$client = \MultiBasa\Pro\Bootstrap::instance( $this->plugin )->license();
+		return rest_ensure_response( $client->activate( (string) ( $body['license_key'] ?? '' ) ) );
+	}
+
+	public function deactivate_license(): \WP_REST_Response {
+		$client = \MultiBasa\Pro\Bootstrap::instance( $this->plugin )->license();
+		return rest_ensure_response( $client->deactivate() );
+	}
+
+	public function validate_license(): \WP_REST_Response {
+		$client = \MultiBasa\Pro\Bootstrap::instance( $this->plugin )->license();
+		$state  = $client->validate( true );
+		return rest_ensure_response(
+			array(
+				'ok'        => $client->is_active(),
+				'state'     => $state,
+				'is_active' => $client->is_active(),
+			)
+		);
+	}
+}

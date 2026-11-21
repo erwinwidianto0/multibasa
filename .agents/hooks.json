@@ -1,0 +1,48 @@
+{
+  "wp-dev-env-check": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "./hooks/session-start.sh",
+        "timeout": 10
+      }
+    ]
+  },
+  "wp-security-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file|run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./hooks/pre-tool-guard.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "roadmap-html-auto-sync": {
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./hooks/post-roadmap-sync.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "wp-php-quality-gate": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "./hooks/stop-php-lint.sh",
+        "timeout": 25
+      }
+    ]
+  }
+}

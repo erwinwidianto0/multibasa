@@ -1,0 +1,558 @@
+/* MultiBasa Admin SPA — Craftsman Design System (Anti-AI-Slop Standard) */
+.mlbs-admin {
+	--ui-canvas: #f8fafc;
+	--ui-surface: #ffffff;
+	--ui-subtle: #f1f5f9;
+	--ui-border: #e2e8f0;
+	--ui-border-strong: #cbd5e1;
+	--ui-ink: #0f172a;
+	--ui-ink-sec: #475569;
+	--ui-ink-muted: #64748b;
+	--ui-accent: #0f766e;
+	--ui-accent-hover: #115e59;
+	--ui-accent-soft: #f0fdfa;
+	--ui-accent-border: #99f6e4;
+	--ui-success: #15803d;
+	--ui-success-bg: #f0fdf4;
+	--ui-warning: #b45309;
+	--ui-warning-bg: #fffbeb;
+	--ui-danger: #b91c1c;
+	--ui-danger-bg: #fef2f2;
+	--ui-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+	color: var(--ui-ink);
+	max-width: 1160px;
+	margin: 12px 0 36px;
+}
+
+.mlbs-admin * {
+	box-sizing: border-box;
+}
+
+.mlbs-topbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	background: var(--ui-surface);
+	border: 1px solid var(--ui-border);
+	border-radius: 12px;
+	padding: 16px 20px;
+	margin-bottom: 18px;
+}
+
+.mlbs-brand {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.mlbs-brand-mark {
+	width: 36px;
+	height: 36px;
+	border-radius: 8px;
+	background: var(--ui-accent);
+	color: #ffffff;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	font-weight: 700;
+	font-size: 15px;
+	letter-spacing: -0.02em;
+}
+
+.mlbs-brand h1 {
+	margin: 0;
+	padding: 0;
+	font-size: 18px;
+	font-weight: 700;
+	letter-spacing: -0.02em;
+	color: var(--ui-ink);
+	line-height: 1.2;
+}
+
+.mlbs-brand-sub {
+	font-size: 12.5px;
+	color: var(--ui-ink-sec);
+	margin-top: 2px;
+}
+
+.mlbs-edition-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 11.5px;
+	font-weight: 600;
+	padding: 4px 10px;
+	border-radius: 999px;
+	background: var(--ui-subtle);
+	border: 1px solid var(--ui-border);
+	color: var(--ui-ink-sec);
+	font-variant-numeric: tabular-nums;
+}
+
+.mlbs-edition-pill.is-pro {
+	background: var(--ui-accent-soft);
+	border-color: var(--ui-accent-border);
+	color: var(--ui-accent);
+}
+
+.mlbs-layout {
+	display: grid;
+	grid-template-columns: 224px minmax(0, 1fr);
+	gap: 18px;
+	align-items: start;
+}
+
+.mlbs-nav {
+	background: var(--ui-surface);
+	border: 1px solid var(--ui-border);
+	border-radius: 12px;
+	padding: 8px;
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+}
+
+.mlbs-nav-btn {
+	appearance: none;
+	border: 1px solid transparent;
+	background: transparent;
+	color: var(--ui-ink-sec);
+	font-size: 13.5px;
+	font-weight: 500;
+	padding: 9px 12px;
+	border-radius: 8px;
+	text-align: left;
+	cursor: pointer;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	transition: background-color 120ms ease, color 120ms ease;
+}
+
+.mlbs-nav-btn:hover {
+	background: var(--ui-canvas);
+	color: var(--ui-ink);
+}
+
+.mlbs-nav-btn.is-active {
+	background: var(--ui-accent-soft);
+	border-color: var(--ui-accent-border);
+	color: var(--ui-accent);
+	font-weight: 600;
+}
+
+.mlbs-nav-icon {
+	width: 16px;
+	height: 16px;
+	flex: 0 0 16px;
+}
+
+.mlbs-main {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	min-width: 0;
+}
+
+.mlbs-card {
+	background: var(--ui-surface);
+	border: 1px solid var(--ui-border);
+	border-radius: 12px;
+	padding: 20px 22px;
+}
+
+.mlbs-card-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 16px;
+	padding-bottom: 12px;
+	border-bottom: 1px solid var(--ui-border);
+}
+
+.mlbs-card-title {
+	margin: 0;
+	font-size: 15.5px;
+	font-weight: 650;
+	letter-spacing: -0.015em;
+	color: var(--ui-ink);
+}
+
+.mlbs-card-desc {
+	margin: 3px 0 0;
+	font-size: 13px;
+	color: var(--ui-ink-sec);
+}
+
+.mlbs-kpi-grid {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 12px;
+}
+
+.mlbs-kpi {
+	background: var(--ui-surface);
+	border: 1px solid var(--ui-border);
+	border-radius: 10px;
+	padding: 15px 16px;
+}
+
+.mlbs-kpi-label {
+	font-size: 12px;
+	font-weight: 500;
+	color: var(--ui-ink-muted);
+	margin-bottom: 6px;
+}
+
+.mlbs-kpi-val {
+	font-size: 24px;
+	font-weight: 700;
+	letter-spacing: -0.02em;
+	font-variant-numeric: tabular-nums;
+	color: var(--ui-ink);
+}
+
+.mlbs-kpi-sub {
+	margin-top: 4px;
+	font-size: 12px;
+	color: var(--ui-ink-sec);
+}
+
+/* 2-Column Craftsman Settings Row */
+.mlbs-row {
+	display: grid;
+	grid-template-columns: 260px minmax(0, 1fr);
+	gap: 20px;
+	padding: 14px 0;
+	border-bottom: 1px solid var(--ui-border);
+	align-items: start;
+}
+
+.mlbs-row:last-child {
+	border-bottom: none;
+	padding-bottom: 0;
+}
+
+.mlbs-row-label {
+	font-size: 13.5px;
+	font-weight: 600;
+	color: var(--ui-ink);
+}
+
+.mlbs-row-help {
+	font-size: 12px;
+	color: var(--ui-ink-muted);
+	margin-top: 3px;
+	line-height: 1.45;
+}
+
+/* Form Controls */
+.mlbs-input,
+.mlbs-select,
+.mlbs-textarea {
+	width: 100%;
+	max-width: 480px;
+	padding: 8px 11px;
+	border: 1px solid var(--ui-border-strong);
+	border-radius: 7px;
+	font-size: 13.5px;
+	color: var(--ui-ink);
+	background: var(--ui-surface);
+}
+
+.mlbs-input:focus,
+.mlbs-select:focus,
+.mlbs-textarea:focus {
+	border-color: var(--ui-accent);
+	box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
+	outline: none;
+}
+
+.mlbs-mono {
+	font-family: var(--ui-mono);
+	font-size: 12.5px;
+}
+
+.mlbs-num {
+	font-variant-numeric: tabular-nums;
+}
+
+/* Buttons: 1 disciplined primary accent + clean secondary outlines */
+.mlbs-btn {
+	appearance: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 7px;
+	padding: 8px 14px;
+	border-radius: 7px;
+	font-size: 13px;
+	font-weight: 600;
+	cursor: pointer;
+	border: 1px solid var(--ui-border-strong);
+	background: var(--ui-surface);
+	color: var(--ui-ink);
+	transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.mlbs-btn:hover:not(:disabled) {
+	background: var(--ui-canvas);
+	border-color: var(--ui-ink-muted);
+}
+
+.mlbs-btn:disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+
+.mlbs-btn-primary {
+	background: var(--ui-accent);
+	border-color: var(--ui-accent);
+	color: #ffffff;
+}
+
+.mlbs-btn-primary:hover:not(:disabled) {
+	background: var(--ui-accent-hover);
+	border-color: var(--ui-accent-hover);
+	color: #ffffff;
+}
+
+.mlbs-btn-danger {
+	color: var(--ui-danger);
+	border-color: #fecaca;
+	background: var(--ui-danger-bg);
+}
+
+.mlbs-btn-sm {
+	padding: 5px 10px;
+	font-size: 12px;
+}
+
+.mlbs-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin-top: 16px;
+}
+
+/* Badges & Tables */
+.mlbs-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px 8px;
+	border-radius: 999px;
+	font-size: 11.5px;
+	font-weight: 600;
+	border: 1px solid var(--ui-border);
+	background: var(--ui-subtle);
+	color: var(--ui-ink-sec);
+}
+
+.mlbs-badge.is-ok {
+	background: var(--ui-success-bg);
+	border-color: #bbf7d0;
+	color: var(--ui-success);
+}
+
+.mlbs-badge.is-warn {
+	background: var(--ui-warning-bg);
+	border-color: #fde68a;
+	color: var(--ui-warning);
+}
+
+.mlbs-badge.is-err {
+	background: var(--ui-danger-bg);
+	border-color: #fecaca;
+	color: var(--ui-danger);
+}
+
+.mlbs-table-wrap {
+	overflow-x: auto;
+	border: 1px solid var(--ui-border);
+	border-radius: 8px;
+}
+
+.mlbs-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 13px;
+}
+
+.mlbs-table th {
+	text-align: left;
+	font-size: 11.5px;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	color: var(--ui-ink-muted);
+	background: var(--ui-canvas);
+	padding: 10px 12px;
+	border-bottom: 1px solid var(--ui-border);
+}
+
+.mlbs-table td {
+	padding: 10px 12px;
+	border-bottom: 1px solid var(--ui-border);
+	vertical-align: middle;
+}
+
+.mlbs-table tr:last-child td {
+	border-bottom: none;
+}
+
+/* Onboarding 3-Step Card */
+.mlbs-steps {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 12px;
+}
+
+.mlbs-step {
+	border: 1px solid var(--ui-border);
+	border-radius: 9px;
+	padding: 14px;
+	background: var(--ui-canvas);
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.mlbs-step.is-done {
+	background: var(--ui-accent-soft);
+	border-color: var(--ui-accent-border);
+}
+
+.mlbs-step-num {
+	font-size: 11px;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--ui-accent);
+}
+
+/* Language Picker Grid */
+.mlbs-lang-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 8px;
+}
+
+.mlbs-lang-item {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	padding: 9px 11px;
+	border: 1px solid var(--ui-border);
+	border-radius: 8px;
+	background: var(--ui-surface);
+	cursor: pointer;
+	font-size: 13px;
+}
+
+.mlbs-lang-item.is-selected {
+	border-color: var(--ui-accent);
+	background: var(--ui-accent-soft);
+}
+
+.mlbs-flag-sm {
+	width: 20px;
+	height: 14px;
+	border-radius: 2px;
+	border: 1px solid rgba(15, 23, 42, 0.12);
+}
+
+/* Progress Bar */
+.mlbs-progress {
+	height: 8px;
+	background: var(--ui-subtle);
+	border-radius: 999px;
+	overflow: hidden;
+	margin: 10px 0;
+}
+
+.mlbs-progress-fill {
+	height: 100%;
+	background: var(--ui-accent);
+	transition: width 220ms ease;
+}
+
+/* Side-by-Side Editor Modal */
+.mlbs-modal-backdrop {
+	position: fixed;
+	inset: 0;
+	background: rgba(15, 23, 42, 0.45);
+	z-index: 100000;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 20px;
+}
+
+.mlbs-modal {
+	background: var(--ui-surface);
+	border: 1px solid var(--ui-border);
+	border-radius: 12px;
+	width: 100%;
+	max-width: 920px;
+	max-height: 88vh;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+
+.mlbs-modal-body {
+	padding: 18px 20px;
+	overflow-y: auto;
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+.mlbs-split {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 12px;
+}
+
+.mlbs-source-box {
+	background: var(--ui-canvas);
+	border: 1px solid var(--ui-border);
+	border-radius: 7px;
+	padding: 10px 12px;
+	font-size: 13px;
+	color: var(--ui-ink-sec);
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+/* Toast Notification */
+.mlbs-toast {
+	position: fixed;
+	bottom: 24px;
+	right: 24px;
+	z-index: 100001;
+	background: var(--ui-ink);
+	color: #ffffff;
+	padding: 10px 16px;
+	border-radius: 8px;
+	font-size: 13px;
+	font-weight: 500;
+	box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
+}
+
+.mlbs-toast.is-err {
+	background: var(--ui-danger);
+}
+
+@media (max-width: 960px) {
+	.mlbs-layout { grid-template-columns: 1fr; }
+	.mlbs-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.mlbs-row { grid-template-columns: 1fr; gap: 8px; }
+	.mlbs-steps, .mlbs-lang-grid, .mlbs-split { grid-template-columns: 1fr; }
+}

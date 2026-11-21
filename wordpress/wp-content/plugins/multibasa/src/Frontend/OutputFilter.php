@@ -1,0 +1,211 @@
+<?php
+/**
+ * Frontend Output Filter applying cached translations cleanly on secondary languages.
+ *
+ * Adds zero overhead on the default language (hooks are registered ONLY when
+ * Router::is_secondary_language() is true).
+ *
+ * @package MultiBasa\Frontend
+ */
+
+declare(strict_types=1);
+
+namespace MultiBasa\Frontend;
+
+use MultiBasa\Database\TranslationRepo;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+final class OutputFilter {
+
+	private Router $router;
+	private TranslationRepo $translations;
+	private bool $filtering = false;
+
+	public function __construct( Router $router, TranslationRepo $translations ) {
+		$this->router       = $router;
+		$this->translations = $translations;
+	}
+
+	/**
+	 * Register frontend content filters strictly on secondary-language requests.
+	 *
+	 * @return void
+	 */
+	public function register_hooks(): void {
+		if ( ! $this->router->is_secondary_language() || is_admin() ) {
+			return;
+		}
+
+		add_filter( 'the_title', array( $this, 'filter_post_title' ), 20, 2 );
+		add_filter( 'single_post_title', array( $this, 'filter_single_post_title' ), 20, 2 );
+		add_filter( 'the_content', array( $this, 'filter_post_content' ), 5 );
+		add_filter( 'get_the_excerpt', array( $this, 'filter_post_excerpt' ), 20, 2 );
+		add_filter( 'wp_nav_menu_objects', array( $this, 'filter_nav_menu_objects' ), 20, 1 );
+		add_filter( 'get_term', array( $this, 'filter_term' ), 20, 1 );
+		add_filter( 'option_blogname', array( $this, 'filter_blogname' ), 20, 1 );
+		add_filter( 'option_blogdescription', array( $this, 'filter_blogdescription' ), 20, 1 );
+		add_filter( 'wp_get_attachment_image_attributes', array( $this, 'filter_image_alt' ), 20, 2 );
+	}
+
+	public function filter_post_title( mixed $title, mixed $post_id = 0 ): string {
+		$title_str = (string) ( $title ?? '' );
+		$id        = is_numeric( $post_id ) ? (int) $post_id : 0;
+		if ( $this->filtering || $id <= 0 || '' === trim( $title_str ) ) {
+			return $title_str;
+		}
+
+		$row = $this->lookup_post_field( $id, 'post_title', $title_str );
+		return null !== $row ? $row : $title_str;
+	}
+
+	public function filter_single_post_title( mixed $title, mixed $post = null ): string {
+		$title_str = (string) ( $title ?? '' );
+		if ( $this->filtering || ! ( $post instanceof \WP_Post ) ) {
+			return $title_str;
+		}
+		$row = $this->lookup_post_field( (int) $post->ID, 'post_title', $title_str );
+		return null !== $row ? $row : $title_str;
+	}
+
+	public function filter_post_content( mixed $content ): string {
+		$content_str = (string) ( $content ?? '' );
+		if ( $this->filtering || '' === trim( $content_str ) ) {
+			return $content_str;
+		}
+		$post_id = (int) get_the_ID();
+		if ( $post_id <= 0 ) {
+			return $content_str;
+		}
+
+		$post = get_post( $post_id );
+		if ( ! ( $post instanceof \WP_Post ) ) {
+			return $content_str;
+		}
+
+		$translated = $this->lookup_post_field( $post_id, 'post_content', (string) $post->post_content );
+		if ( null === $translated ) {
+			return $content_str;
+		}
+
+		return $translated;
+	}
+
+	public function filter_post_excerpt( mixed $excerpt, mixed $post = null ): string {
+		$excerpt_str = (string) ( $excerpt ?? '' );
+		if ( $this->filtering || ! ( $post instanceof \WP_Post ) ) {
+			return $excerpt_str;
+		}
+		$source = '' !== trim( (string) $post->post_excerpt ) ? (string) $post->post_excerpt : $excerpt_str;
+		if ( '' === trim( $source ) ) {
+			return $excerpt_str;
+		}
+		$translated = $this->lookup_post_field( (int) $post->ID, 'post_excerpt', $source );
+		return null !== $translated ? $translated : $excerpt_str;
+	}
+
+	/**
+	 * Filter navigation menu item titles cleanly.
+	 *
+	 * @param mixed $items Nav menu item objects.
+	 * @return mixed
+	 */
+	public function filter_nav_menu_objects( mixed $items ): mixed {
+		if ( ! is_array( $items ) ) {
+			return $items;
+		}
+		$locale = $this->router->get_current_locale();
+		foreach ( $items as $item ) {
+			if ( ! is_object( $item ) || empty( $item->title ) ) {
+				continue;
+			}
+			$item_id = (int) ( $item->ID ?? 0 );
+			$row     = $this->translations->find_by_source( (string) $item->title, $locale, 'post', $item_id, 'post_title' );
+			if ( null === $row && ! empty( $item->object_id ) && 'post_type' === ( $item->type ?? '' ) ) {
+				$row = $this->translations->find_by_source( (string) $item->title, $locale, 'post', (int) $item->object_id, 'post_title' );
+			}
+			if ( is_array( $row ) && '' !== (string) $row['translated_text'] ) {
+				$item->title = (string) $row['translated_text'];
+			}
+		}
+		return $items;
+	}
+
+	/**
+	 * Filter term name & description.
+	 *
+	 * @param mixed $term WP_Term object or error.
+	 * @return mixed
+	 */
+	public function filter_term( mixed $term ): mixed {
+		if ( $this->filtering || ! ( $term instanceof \WP_Term ) ) {
+			return $term;
+		}
+		$locale = $this->router->get_current_locale();
+		$rows   = $this->translations->get_for_object( 'term', (int) $term->term_id, $locale );
+
+		if ( isset( $rows['name']['translated_text'] ) && '' !== (string) $rows['name']['translated_text'] ) {
+			$term->name = (string) $rows['name']['translated_text'];
+		}
+		if ( isset( $rows['description']['translated_text'] ) && '' !== (string) $rows['description']['translated_text'] ) {
+			$term->description = (string) $rows['description']['translated_text'];
+		}
+
+		return $term;
+	}
+
+	public function filter_blogname( mixed $value ): mixed {
+		if ( ! is_string( $value ) || '' === trim( $value ) ) {
+			return $value;
+		}
+		$row = $this->translations->find_by_source( $value, $this->router->get_current_locale(), 'site', 0, 'blogname' );
+		return is_array( $row ) && '' !== (string) $row['translated_text'] ? (string) $row['translated_text'] : $value;
+	}
+
+	public function filter_blogdescription( mixed $value ): mixed {
+		if ( ! is_string( $value ) || '' === trim( $value ) ) {
+			return $value;
+		}
+		$row = $this->translations->find_by_source( $value, $this->router->get_current_locale(), 'site', 0, 'blogdescription' );
+		return is_array( $row ) && '' !== (string) $row['translated_text'] ? (string) $row['translated_text'] : $value;
+	}
+
+	/**
+	 * Filter rendered attachment image `alt` attribute.
+	 *
+	 * @param array<string, string> $attr       Image HTML attributes.
+	 * @param \WP_Post              $attachment Attachment post object.
+	 * @return array<string, string>
+	 */
+	public function filter_image_alt( array $attr, \WP_Post $attachment ): array {
+		$alt = (string) ( $attr['alt'] ?? '' );
+		if ( '' === trim( $alt ) ) {
+			return $attr;
+		}
+		$row = $this->translations->find_by_source( $alt, $this->router->get_current_locale(), 'media', (int) $attachment->ID, 'alt' );
+		if ( is_array( $row ) && '' !== (string) $row['translated_text'] ) {
+			$attr['alt'] = (string) $row['translated_text'];
+		}
+		return $attr;
+	}
+
+	/**
+	 * Lookup translated field for a post (tries exact hash match first, then object-level fallback).
+	 */
+	private function lookup_post_field( int $post_id, string $field_key, string $source_text ): ?string {
+		$locale = $this->router->get_current_locale();
+		$exact  = $this->translations->find_by_source( $source_text, $locale, 'post', $post_id, $field_key );
+		if ( is_array( $exact ) && '' !== (string) $exact['translated_text'] ) {
+			return (string) $exact['translated_text'];
+		}
+
+		$all = $this->translations->get_for_object( 'post', $post_id, $locale );
+		if ( isset( $all[ $field_key ]['translated_text'] ) && '' !== (string) $all[ $field_key ]['translated_text'] ) {
+			return (string) $all[ $field_key ]['translated_text'];
+		}
+
+		return null;
+	}
+}

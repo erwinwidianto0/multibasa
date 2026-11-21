@@ -1,0 +1,56 @@
+import apiFetch from '@wordpress/api-fetch';
+
+const BASE = '/multibasa/v1';
+
+export const api = {
+	getStats: () => apiFetch({ path: `${BASE}/stats` }),
+	getSettings: () => apiFetch({ path: `${BASE}/settings` }),
+	saveSettings: (data) => apiFetch({ path: `${BASE}/settings`, method: 'POST', data }),
+	importSettings: (settings) => apiFetch({ path: `${BASE}/settings/import`, method: 'POST', data: { settings } }),
+	purgeCache: (include_manual = false) =>
+		apiFetch({ path: `${BASE}/cache/purge`, method: 'POST', data: { include_manual } }),
+
+	saveProviderKey: (provider, api_key) =>
+		apiFetch({ path: `${BASE}/providers/key`, method: 'POST', data: { provider, api_key } }),
+	testProvider: (provider) =>
+		apiFetch({ path: `${BASE}/providers/test`, method: 'POST', data: { provider } }),
+
+	listPosts: (params = {}) => {
+		const qs = new URLSearchParams(params).toString();
+		return apiFetch({ path: `${BASE}/posts${qs ? `?${qs}` : ''}` });
+	},
+	translatePost: (post_id, target_locale, overwrite_manual = false) =>
+		apiFetch({ path: `${BASE}/translate/post`, method: 'POST', data: { post_id, target_locale, overwrite_manual } }),
+	getPostTranslations: (id, locale) =>
+		apiFetch({ path: `${BASE}/translate/post/${id}?locale=${encodeURIComponent(locale)}` }),
+	saveManualPostTranslation: (id, locale, translations) =>
+		apiFetch({ path: `${BASE}/translate/post/${id}/manual`, method: 'POST', data: { locale, translations } }),
+
+	listJobs: () => apiFetch({ path: `${BASE}/jobs` }),
+	startJob: (data) => apiFetch({ path: `${BASE}/jobs/start`, method: 'POST', data }),
+	getJob: (id) => apiFetch({ path: `${BASE}/jobs/${id}` }),
+	tickJob: (id) => apiFetch({ path: `${BASE}/jobs/${id}/tick`, method: 'POST' }),
+	controlJob: (id, action) => apiFetch({ path: `${BASE}/jobs/${id}/control`, method: 'POST', data: { action } }),
+
+	listGettextDomains: () => apiFetch({ path: `${BASE}/gettext/domains` }),
+	getGettextStrings: (domain, locale) =>
+		apiFetch({ path: `${BASE}/gettext/strings?domain=${encodeURIComponent(domain)}&locale=${encodeURIComponent(locale)}` }),
+	saveGettextStrings: (data) => apiFetch({ path: `${BASE}/gettext/save`, method: 'POST', data }),
+	startGettextAiBatch: (domain, locale) =>
+		apiFetch({ path: `${BASE}/gettext/ai-batch`, method: 'POST', data: { domain, locale } }),
+
+	listGlossary: (params = {}) => {
+		const qs = new URLSearchParams(params).toString();
+		return apiFetch({ path: `${BASE}/glossary${qs ? `?${qs}` : ''}` });
+	},
+	saveGlossaryTerm: (data) => apiFetch({ path: `${BASE}/glossary`, method: 'POST', data }),
+	deleteGlossaryTerm: (id) => apiFetch({ path: `${BASE}/glossary/${id}`, method: 'DELETE' }),
+	exportGlossaryCsv: () => apiFetch({ path: `${BASE}/glossary/export-csv` }),
+	importGlossaryCsv: (csv) => apiFetch({ path: `${BASE}/glossary/import-csv`, method: 'POST', data: { csv } }),
+
+	getLicense: () => apiFetch({ path: `${BASE}/license` }),
+	activateLicense: (license_key) =>
+		apiFetch({ path: `${BASE}/license/activate`, method: 'POST', data: { license_key } }),
+	deactivateLicense: () => apiFetch({ path: `${BASE}/license/deactivate`, method: 'POST' }),
+	validateLicense: () => apiFetch({ path: `${BASE}/license/validate`, method: 'POST' }),
+};

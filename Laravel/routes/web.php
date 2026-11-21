@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Http\Controllers\AdminPanelController;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CustomerPortalController;
+use App\Http\Controllers\StorefrontController;
+use Illuminate\Support\Facades\Route;
+
+// Public Storefront & 1-Page Checkout
+Route::get('/', [StorefrontController::class, 'home'])->name('home');
+Route::get('/checkout/{plan:slug}', [StorefrontController::class, 'checkout'])->name('checkout.show');
+Route::post('/checkout/{plan:slug}', [StorefrontController::class, 'placeOrder'])->name('checkout.store');
+Route::get('/orders/{orderNumber}', [StorefrontController::class, 'showOrder'])->name('orders.show');
+Route::post('/orders/{orderNumber}/proof', [StorefrontController::class, 'uploadProof'])->name('orders.upload-proof');
+
+// Authentication
+Route::middleware('guest')->group(function (): void {
+    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [AuthController::class, 'login'])->name('login.submit');
+    Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
+    Route::post('/register', [AuthController::class, 'register'])->name('register.submit');
+});
+
+Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
+
+// Customer Portal (/dashboard)
+Route::middleware('auth')->prefix('dashboard')->group(function (): void {
+    Route::get('/', [CustomerPortalController::class, 'dashboard'])->name('dashboard');
+    Route::post('/activations/{activation}/revoke', [CustomerPortalController::class, 'revokeActivation'])
+        ->name('portal.activations.revoke');
+    Route::get('/licenses/{license}/download', [CustomerPortalController::class, 'downloadRelease'])
+        ->name('portal.licenses.download');
+    Route::get('/orders/{order}/invoice', [CustomerPortalController::class, 'invoice'])
+        ->name('portal.orders.invoice');
+});
+
+// Admin Panel (/admin) — Strictly protected by auth + admin middleware
+Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function (): void {
+    Route::get('/', [AdminPanelController::class, 'index'])->name('index');
+
+    Route::get('/orders', [AdminPanelController::class, 'orders'])->name('orders');
+    Route::get('/orders/{order}/proof', [AdminPanelController::class, 'viewProof'])->name('orders.proof');
+    Route::post('/orders/{order}/approve', [AdminPanelController::class, 'approveOrder'])->name('orders.approve');
+    Route::post('/orders/{order}/reject', [AdminPanelController::class, 'rejectOrder'])->name('orders.reject');
+
+    Route::get('/bank-accounts', [AdminPanelController::class, 'bankAccounts'])->name('bank-accounts');
+    Route::post('/bank-accounts', [AdminPanelController::class, 'storeBankAccount'])->name('bank-accounts.store');
+    Route::post('/bank-accounts/{bankAccount}/toggle', [AdminPanelController::class, 'toggleBankAccount'])->name('bank-accounts.toggle');
+    Route::delete('/bank-accounts/{bankAccount}', [AdminPanelController::class, 'deleteBankAccount'])->name('bank-accounts.delete');
+
+    Route::get('/licenses', [AdminPanelController::class, 'licenses'])->name('licenses');
+    Route::post('/licenses/issue', [AdminPanelController::class, 'issueLicense'])->name('licenses.issue');
+    Route::post('/licenses/{license}/status', [AdminPanelController::class, 'updateLicenseStatus'])->name('licenses.status');
+
+    Route::get('/releases', [AdminPanelController::class, 'releases'])->name('releases');
+    Route::post('/releases', [AdminPanelController::class, 'uploadRelease'])->name('releases.store');
+
+    Route::get('/coupons', [AdminPanelController::class, 'coupons'])->name('coupons');
+    Route::post('/coupons', [AdminPanelController::class, 'storeCoupon'])->name('coupons.store');
+    Route::post('/coupons/{coupon}/toggle', [AdminPanelController::class, 'toggleCoupon'])->name('coupons.toggle');
+
+    Route::get('/webhooks', [AdminPanelController::class, 'webhooks'])->name('webhooks');
+});

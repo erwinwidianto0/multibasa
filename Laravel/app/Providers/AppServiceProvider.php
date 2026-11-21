@@ -1,0 +1,33 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Providers;
+
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\ServiceProvider;
+
+class AppServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        //
+    }
+
+    public function boot(): void
+    {
+        // Prevent brute-force guessing against license & release endpoints (30 req/min per IP + key prefix).
+        RateLimiter::for('license-api', function (Request $request): Limit {
+            $keyPrefix = substr(strtoupper(trim((string) $request->input('license_key', ''))), 0, 10);
+            $bucket = (string) $request->ip().'|'.$keyPrefix;
+
+            return Limit::perMinute(30)->by($bucket);
+        });
+
+        RateLimiter::for('webhook-api', function (Request $request): Limit {
+            return Limit::perMinute(120)->by((string) $request->ip());
+        });
+    }
+}

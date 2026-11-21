@@ -1,0 +1,107 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Models\License;
+use App\Models\LicenseActivation;
+use App\Models\Order;
+use App\Models\Plan;
+use App\Models\PluginRelease;
+use App\Models\User;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class PortalAndAdminTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(DatabaseSeeder::class);
+    }
+
+    public function test_customer_portal_isolation_revoke_domain_and_invoice_access(): void
+    {
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+        $plan = Plan::query()->where('slug', 'business')->firstOrFail();
+
+        $order = Order::query()->create([
+            'order_number' => 'MB-INV-001',
+            'user_id' => $owner->id,
+            'plan_id' => $plan->id,
+            'customer_name' => $owner->name,
+            'customer_email' => $owner->email,
+            'gateway' => Order::GATEWAY_MIDTRANS,
+            'amount_idr' => 499000,
+            'payable_amount_idr' => 499000,
+            'status' => Order::STATUS_PAID,
+            'paid_at' => now(),
+        ]);
+
+        $license = License::query()->create([
+            'order_id' => $order->id,
+            'user_id' => $owner->id,
+            'plan_id' => $plan->id,
+            'license_key' => 'MLBS-PORT-1111-2222-3333',
+            'status' => License::STATUS_ACTIVE,
+            'max_activations' => 5,
+            'expires_at' => now()->addYear(),
+        ]);
+
+        $activation = LicenseActivation::query()->create([
+            'license_id' => $license->id,
+            'domain' => 'tokoowner.id',
+            'is_local' => false,
+            'plugin_slug' => 'multibasa-pro',
+            'plugin_version' => '1.0.0',
+            'activated_at' => now(),
+            'last_seen_at' => now(),
+        ]);
+
+        // Guest redirected to login
+        $this->get('/dashboard')->assertRedirect('/login');
+
+        // Other user blocked from owner's invoice and domain revoke (403)
+        $this->actingAs($other)->get(route('portal.orders.invoice', ['order' => $order->id]))->assertStatus(403);
+        $this->actingAs($other)->post(route('portal.activations.revoke', ['activation' => $activation->id]))->assertStatus(403);
+
+        // Owner sees dashboard, invoice, and can revoke domain
+        $this->actingAs($owner)->get('/dashboard')->assertOk()->assertSee('MLBS-PORT-1111-2222-3333');
+        $this->actingAs($owner)->get(route('portal.orders.invoice', ['order' => $order->id]))->assertOk()->assertSee('MB-INV-001');
+        $this->actingAs($owner)->post(route('portal.activations.revoke', ['activation' => $activation->id]))->assertRedirect();
+
+        $this->assertNotNull($activation->fresh()->deactivated_at);
+    }
+
+    public function test_admin_can_upload_pro_release_into_private_disk(): void
+    {
+        Storage::fake('releases');
+        $admin = User::query()->where('is_admin', true)->firstOrFail();
+
+        $zip = UploadedFile::fake()->create('multibasa-pro-1.0.0.zip', 50, 'application/zip');
+
+        $this->actingAs($admin)
+            ->post(route('admin.releases.store'), [
+                'plugin_slug' => 'multibasa-pro',
+                'version' => '1.0.0',
+                'requires_wp' => '6.4',
+                'tested_up_to' => '6.8',
+                'requires_php' => '8.0',
+                'changelog_html' => '<h4>1.0.0</h4><ul><li>Initial Pro release</li></ul>',
+                'zip_file' => $zip,
+                'is_published' => 1,
+            ])
+            ->assertRedirect();
+
+        $release = PluginRelease::query()->where('version', '1.0.0')->firstOrFail();
+        Storage::disk('releases')->assertExists($release->zip_path);
+        $this->assertSame(64, strlen($release->sha256));
+    }
+}

@@ -1,0 +1,347 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers;
+
+use App\Models\BankAccount;
+use App\Models\Coupon;
+use App\Models\License;
+use App\Models\LicenseActivation;
+use App\Models\Order;
+use App\Models\Plan;
+use App\Models\PluginRelease;
+use App\Models\User;
+use App\Models\WebhookLog;
+use App\Services\Licensing\LicenseKeyGenerator;
+use App\Services\Payments\ManualBankTransferService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class AdminPanelController extends Controller
+{
+    public function __construct(
+        private readonly ManualBankTransferService $manualBank,
+        private readonly LicenseKeyGenerator $keyGenerator,
+    ) {}
+
+    public function index(): View
+    {
+        $totalRevenueIdr = (int) Order::query()->where('status', Order::STATUS_PAID)->sum('payable_amount_idr');
+        $paidOrdersCount = Order::query()->where('status', Order::STATUS_PAID)->count();
+        $pendingManualCount = Order::query()
+            ->where('gateway', Order::GATEWAY_MANUAL_BANK)
+            ->where('status', Order::STATUS_AWAITING_VERIFICATION)
+            ->count();
+        $activeLicensesCount = License::query()->where('status', License::STATUS_ACTIVE)->count();
+        $activeDomainsCount = LicenseActivation::query()->whereNull('deactivated_at')->count();
+
+        $pendingQueue = Order::query()
+            ->with(['plan', 'bankAccount'])
+            ->where('gateway', Order::GATEWAY_MANUAL_BANK)
+            ->where('status', Order::STATUS_AWAITING_VERIFICATION)
+            ->latest('payment_submitted_at')
+            ->limit(10)
+            ->get();
+
+        $recentOrders = Order::query()
+            ->with(['plan', 'bankAccount'])
+            ->latest()
+            ->limit(8)
+            ->get();
+
+        return view('admin.index', [
+            'stats' => [
+                'revenue_idr' => $totalRevenueIdr,
+                'paid_orders' => $paidOrdersCount,
+                'pending_manual' => $pendingManualCount,
+                'active_licenses' => $activeLicensesCount,
+                'active_domains' => $activeDomainsCount,
+            ],
+            'pendingQueue' => $pendingQueue,
+            'recentOrders' => $recentOrders,
+        ]);
+    }
+
+    public function orders(Request $request): View
+    {
+        $statusFilter = (string) $request->query('status', '');
+        $gatewayFilter = (string) $request->query('gateway', '');
+
+        $query = Order::query()->with(['plan', 'bankAccount', 'license', 'verifier'])->latest();
+        if ($statusFilter !== '') {
+            $query->where('status', $statusFilter);
+        }
+        if ($gatewayFilter !== '') {
+            $query->where('gateway', $gatewayFilter);
+        }
+
+        return view('admin.orders', [
+            'orders' => $query->paginate(20)->withQueryString(),
+            'statusFilter' => $statusFilter,
+            'gatewayFilter' => $gatewayFilter,
+        ]);
+    }
+
+    /**
+     * Stream customer's uploaded transfer proof strictly from private `payment_proofs` disk (Admin only!).
+     */
+    public function viewProof(Order $order): StreamedResponse
+    {
+        if ($order->payment_proof_path === null || $order->payment_proof_path === '') {
+            abort(404, 'Bukti transfer belum diunggah.');
+        }
+
+        if (! Storage::disk('payment_proofs')->exists($order->payment_proof_path)) {
+            abort(404, 'Berkas bukti transfer tidak ditemukan.');
+        }
+
+        return Storage::disk('payment_proofs')->response($order->payment_proof_path);
+    }
+
+    public function approveOrder(Request $request, Order $order): RedirectResponse
+    {
+        $admin = $request->user();
+        abort_if($admin === null, 403);
+
+        $license = $this->manualBank->approve($order, $admin);
+
+        return back()->with(
+            'status',
+            'Order '.$order->order_number.' disetujui. License Key '.$license->license_key.' diterbitkan & email dikirim.'
+        );
+    }
+
+    public function rejectOrder(Request $request, Order $order): RedirectResponse
+    {
+        $admin = $request->user();
+        abort_if($admin === null, 403);
+
+        $data = $request->validate([
+            'rejection_reason' => ['required', 'string', 'max:500'],
+        ]);
+
+        $this->manualBank->reject($order, $admin, (string) $data['rejection_reason']);
+
+        return back()->with('status', 'Order '.$order->order_number.' ditolak dan notifikasi unggah ulang telah dikirim.');
+    }
+
+    public function bankAccounts(): View
+    {
+        return view('admin.bank-accounts', [
+            'accounts' => BankAccount::query()->orderBy('sort_order')->orderBy('id')->get(),
+        ]);
+    }
+
+    public function storeBankAccount(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'bank_name' => ['required', 'string', 'max:64'],
+            'account_number' => ['required', 'string', 'max:64'],
+            'account_holder' => ['required', 'string', 'max:120'],
+            'branch' => ['nullable', 'string', 'max:100'],
+            'sort_order' => ['nullable', 'integer', 'min:0', 'max:999'],
+        ]);
+
+        BankAccount::query()->create([
+            'bank_name' => (string) $data['bank_name'],
+            'account_number' => (string) $data['account_number'],
+            'account_holder' => (string) $data['account_holder'],
+            'branch' => isset($data['branch']) ? (string) $data['branch'] : null,
+            'sort_order' => (int) ($data['sort_order'] ?? 0),
+            'is_active' => true,
+        ]);
+
+        return back()->with('status', 'Rekening bank berhasil ditambahkan.');
+    }
+
+    public function toggleBankAccount(BankAccount $bankAccount): RedirectResponse
+    {
+        $bankAccount->update(['is_active' => ! $bankAccount->is_active]);
+
+        return back()->with('status', 'Status rekening bank diperbarui.');
+    }
+
+    public function deleteBankAccount(BankAccount $bankAccount): RedirectResponse
+    {
+        $bankAccount->delete();
+
+        return back()->with('status', 'Rekening bank dihapus.');
+    }
+
+    public function licenses(): View
+    {
+        return view('admin.licenses', [
+            'licenses' => License::query()->with(['user', 'plan', 'activeActivations'])->latest()->paginate(20),
+            'plans' => Plan::query()->orderBy('sort_order')->get(),
+        ]);
+    }
+
+    public function issueLicense(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'customer_name' => ['required', 'string', 'max:120'],
+            'customer_email' => ['required', 'email', 'max:160'],
+            'plan_id' => ['required', 'integer', 'exists:plans,id'],
+            'expires_days' => ['nullable', 'integer', 'min:0', 'max:3650'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $plan = Plan::query()->findOrFail((int) $data['plan_id']);
+        $email = strtolower((string) $data['customer_email']);
+
+        $user = User::query()->firstOrCreate(
+            ['email' => $email],
+            [
+                'name' => (string) $data['customer_name'],
+                'password' => Hash::make(Str::password(14)),
+                'is_admin' => false,
+            ]
+        );
+
+        $days = (int) ($data['expires_days'] ?? 365);
+        $license = License::query()->create([
+            'user_id' => $user->id,
+            'plan_id' => $plan->id,
+            'license_key' => $this->keyGenerator->generate('MLBS'),
+            'status' => License::STATUS_ACTIVE,
+            'max_activations' => (int) $plan->max_activations,
+            'expires_at' => $days > 0 ? now()->addDays($days) : null,
+            'notes' => isset($data['notes']) ? (string) $data['notes'] : 'Diterbitkan manual oleh admin.',
+        ]);
+
+        return back()->with('status', 'Lisensi manual diterbitkan: '.$license->license_key);
+    }
+
+    public function updateLicenseStatus(Request $request, License $license): RedirectResponse
+    {
+        $data = $request->validate([
+            'status' => ['required', 'in:active,expired,revoked'],
+        ]);
+
+        $license->update(['status' => (string) $data['status']]);
+
+        return back()->with('status', 'Status lisensi '.$license->license_key.' diubah ke '.$license->status.'.');
+    }
+
+    public function releases(): View
+    {
+        return view('admin.releases', [
+            'releases' => PluginRelease::query()->latest()->get(),
+            'defaultSlug' => (string) config('services.multibasa.plugin_slug', 'multibasa-pro'),
+        ]);
+    }
+
+    public function uploadRelease(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'plugin_slug' => ['nullable', 'string', 'max:64'],
+            'version' => ['nullable', 'string', 'max:32'],
+            'requires_wp' => ['nullable', 'string', 'max:16'],
+            'tested_up_to' => ['nullable', 'string', 'max:16'],
+            'requires_php' => ['nullable', 'string', 'max:16'],
+            'changelog_html' => ['required', 'string'],
+            'zip_file' => ['required', 'file', 'mimes:zip', 'max:25600'],
+            'manifest_file' => ['nullable', 'file', 'mimes:json,txt', 'max:512'],
+            'is_published' => ['nullable', 'boolean'],
+        ]);
+
+        $manifest = [];
+        if ($request->hasFile('manifest_file')) {
+            $rawManifest = (string) file_get_contents((string) $request->file('manifest_file')?->getRealPath());
+            $decoded = json_decode($rawManifest, true);
+            if (is_array($decoded)) {
+                $manifest = $decoded;
+            }
+        }
+
+        $slug = (string) ($data['plugin_slug'] ?: ($manifest['plugin_slug'] ?? config('services.multibasa.plugin_slug', 'multibasa-pro')));
+        $version = (string) ($data['version'] ?: ($manifest['version'] ?? ''));
+
+        if ($version === '') {
+            return back()->withErrors(['version' => 'Isi nomor versi atau unggah release-manifest.json yang valid.'])->withInput();
+        }
+
+        $zip = $request->file('zip_file');
+        if ($zip === null) {
+            return back()->withErrors(['zip_file' => 'Berkas Pro .zip wajib diunggah.']);
+        }
+
+        $sha256 = (string) hash_file('sha256', (string) $zip->getRealPath());
+        $safeSlug = preg_replace('/[^a-z0-9_-]/i', '', $slug) ?: 'multibasa-pro';
+        $safeVer = preg_replace('/[^0-9A-Za-z._-]/', '', $version) ?: '1.0.0';
+        $targetFile = $safeSlug.'-'.$safeVer.'.zip';
+
+        // Store strictly in private `releases` disk (storage/app/private/releases/) — NEVER in public/!
+        $storedPath = Storage::disk('releases')->putFileAs($safeSlug, $zip, $targetFile);
+        if (! is_string($storedPath) || $storedPath === '') {
+            return back()->withErrors(['zip_file' => 'Gagal menyimpan arsip .zip ke penyimpanan privat.']);
+        }
+
+        $publish = $request->boolean('is_published', true);
+
+        PluginRelease::query()->updateOrCreate(
+            ['plugin_slug' => $safeSlug, 'version' => $safeVer],
+            [
+                'zip_path' => $storedPath,
+                'sha256' => $sha256,
+                'requires_wp' => (string) ($data['requires_wp'] ?: ($manifest['requires_wp'] ?? '6.4')),
+                'tested_up_to' => (string) ($data['tested_up_to'] ?: ($manifest['tested_up_to'] ?? '6.8')),
+                'requires_php' => (string) ($data['requires_php'] ?: ($manifest['requires_php'] ?? '8.0')),
+                'changelog_html' => (string) $data['changelog_html'],
+                'is_published' => $publish,
+                'published_at' => $publish ? now() : null,
+            ]
+        );
+
+        return back()->with('status', 'Rilis '.$safeSlug.' v'.$safeVer.' disimpan di penyimpanan privat (SHA-256: '.substr($sha256, 0, 12).'...).');
+    }
+
+    public function coupons(): View
+    {
+        return view('admin.coupons', [
+            'coupons' => Coupon::query()->latest()->get(),
+        ]);
+    }
+
+    public function storeCoupon(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:40', 'unique:coupons,code'],
+            'discount_type' => ['required', 'in:percent,fixed'],
+            'discount_value' => ['required', 'integer', 'min:1'],
+            'max_uses' => ['nullable', 'integer', 'min:0'],
+            'expires_at' => ['nullable', 'date'],
+        ]);
+
+        Coupon::query()->create([
+            'code' => strtoupper(trim((string) $data['code'])),
+            'discount_type' => (string) $data['discount_type'],
+            'discount_value' => (int) $data['discount_value'],
+            'max_uses' => (int) ($data['max_uses'] ?? 0),
+            'expires_at' => isset($data['expires_at']) && $data['expires_at'] !== '' ? $data['expires_at'] : null,
+            'is_active' => true,
+        ]);
+
+        return back()->with('status', 'Kupon promo berhasil dibuat.');
+    }
+
+    public function toggleCoupon(Coupon $coupon): RedirectResponse
+    {
+        $coupon->update(['is_active' => ! $coupon->is_active]);
+
+        return back()->with('status', 'Status kupon '.$coupon->code.' diperbarui.');
+    }
+
+    public function webhooks(): View
+    {
+        return view('admin.webhooks', [
+            'logs' => WebhookLog::query()->latest()->paginate(25),
+        ]);
+    }
+}

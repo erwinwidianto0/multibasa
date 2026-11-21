@@ -1,0 +1,74 @@
+<?php
+/**
+ * Zero-dependency strict E_ALL PHP 8.0-8.4+ unit test runner for MultiBasa.
+ *
+ * Run: php -d error_reporting=32767 -d display_errors=1 tests/run-tests.php
+ *
+ * @package MultiBasa\Tests
+ */
+
+declare(strict_types=1);
+
+if ( 'cli' !== PHP_SAPI ) {
+	exit( 1 );
+}
+
+if ( ! defined( 'ABSPATH' ) ) {
+	define( 'ABSPATH', dirname( __DIR__ ) . '/' );
+}
+
+// Convert every Warning, Notice, and E_DEPRECATED into an exception.
+set_error_handler(
+	static function ( int $severity, string $message, string $file, int $line ): bool {
+		if ( 0 === ( error_reporting() & $severity ) ) {
+			return false;
+		}
+		throw new \ErrorException( $message, 0, $severity, $file, $line );
+	}
+);
+
+spl_autoload_register(
+	static function ( string $class_name ): void {
+		$prefix   = 'MultiBasa\\';
+		$base_dir = dirname( __DIR__ ) . '/src/';
+		$len      = strlen( $prefix );
+		if ( 0 !== strncmp( $prefix, $class_name, $len ) ) {
+			return;
+		}
+		$file = $base_dir . str_replace( '\\', '/', substr( $class_name, $len ) ) . '.php';
+		if ( file_exists( $file ) ) {
+			require $file;
+		}
+	}
+);
+
+$passed = 0;
+$failed = 0;
+$files  = glob( __DIR__ . '/*Test.php' );
+if ( is_array( $files ) ) {
+	foreach ( $files as $test_file ) {
+		require_once $test_file;
+		$class_name = basename( $test_file, '.php' );
+		if ( ! class_exists( $class_name ) ) {
+			continue;
+		}
+		$instance = new $class_name();
+		foreach ( get_class_methods( $instance ) as $method ) {
+			if ( ! str_starts_with( $method, 'test_' ) ) {
+				continue;
+			}
+			try {
+				$instance->$method();
+				echo "PASS: {$class_name}::{$method}\n";
+				++$passed;
+			} catch ( \Throwable $e ) {
+				fwrite( STDERR, "FAIL: {$class_name}::{$method} — {$e->getMessage()} ({$e->getFile()}:{$e->getLine()})\n" );
+				++$failed;
+			}
+		}
+	}
+}
+
+echo "----------------------------------------\n";
+echo "PHP " . PHP_VERSION . " Test Summary: {$passed} passed, {$failed} failed.\n";
+exit( $failed > 0 ? 1 : 0 );

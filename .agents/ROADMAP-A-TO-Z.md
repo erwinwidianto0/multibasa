@@ -1,0 +1,278 @@
+# Master Roadmap A–Z — WordPress AI Translator (BYOK) & Laravel License Monorepo
+
+Dokumen ini adalah **rencana eksekusi terpadu dari Fase A sampai Fase Z** untuk membangun, menguji, mengemas, dan meluncurkan kedua aplikasi di monorepo ini (`wordpress/wp-content/plugins/<slug>/` + `Laravel/`) tanpa celah teknis.
+
+> **Cara Menggunakan Roadmap Ini:**
+> * Lengkapi tabel **Manifest Identitas Proyek** di bawah terlebih dahulu di Fase A agar tidak terjadi perbedaan nama/slug antara `wordpress/` dan `Laravel/`.
+> * Eksekusi berurutan dari **A → Z**, centang `[x]` hanya setelah **Gate Verifikasi** di fase tersebut lulus.
+> * Wajib mematuhi [AGENTS.md](../AGENTS.md) dan [design-system-and-ux.md](./skills/wp-admin-ui-react/references/design-system-and-ux.md).
+
+---
+
+## Manifest Identitas Proyek (Diisi di Fase A — 1 Sumber Kebenaran)
+
+| Parameter | Nilai Proyek *(Terkunci — Fase A)* | Keterangan |
+| :--- | :--- | :--- |
+| **Brand Name** | `MultiBasa` | Terverifikasi 0 duplikat WP.org & Web |
+| **Free Plugin Slug (WP.org)** | `multibasa` | Folder: `wordpress/wp-content/plugins/multibasa` |
+| **Pro Plugin Slug (Self-Hosted)** | `multibasa-pro` | Memakai `Update URI:` (kebal overwrite WP.org) |
+| **PHP Namespace** | `MultiBasa` | PSR-4 root: `src/` |
+| **Global Prefix (4+ char)** | `mlbs_` (`MLBS_`) | Tabel DB: `wp_mlbs_*` |
+| **Local WP Path & URL** | `/Applications/XAMPP/xamppfiles/htdocs/ide/wordpress` (`http://localhost/ide/wordpress`) | WP 7.1.5 · DB: `ide_wordpress` |
+| **Local Laravel Path & URL** | `/Applications/XAMPP/xamppfiles/htdocs/ide/Laravel` (`http://localhost/ide/Laravel/public`) | Laravel 12.73.0 · DB: `ide_laravel` |
+| **Production License Domain** | `https://multibasa.id` | Konfigurasi via `.env` / `config` |
+| **Payment Methods** | `Midtrans (Snap: QRIS / VA / E-Wallet) + Manual Bank Transfer` | Aktif otomatis & manual approval |
+
+---
+
+## Ringkasan Alur Besar (A → Z)
+
+```mermaid
+flowchart LR
+    G1["A–C: Fondasi & DB"] --> G2["D–G: AI Engine & Routing"]
+    G2 --> G3["H–L: 5 Modul WP Full"]
+    G3 --> G4["M–O: React SPA & Pro Client"]
+    G4 --> G5["P–U: Laravel License Server"]
+    G5 --> G6["V–X: QA, PCP & Dual ZIP"]
+    G6 --> G7["Y–Z: Deploy & Launch"]
+```
+
+---
+
+## Bagian 1 — Fondasi Monorepo & Identitas Produk (Fase A–C)
+
+### Fase A — Arsitektur Monorepo, Identitas Brand & Inisialisasi Git
+* **Skill:** `wp-ai-translator-builder` | **Scope:** Root `/`
+* [x] Isi penuh tabel **Manifest Identitas Proyek** di atas (`MultiBasa`, `multibasa` / `multibasa-pro`, `MultiBasa`, `mlbs_`, Midtrans + Manual Bank Transfer).
+* [x] Inisialisasi Git (`git init`) di root workspace dan pastikan [.gitignore](../.gitignore) aktif melindungi `.env`, `wp-config.php`, `vendor/`, `node_modules/`, inti WordPress, dan `dist/*.zip`.
+* [x] Siapkan 3 folder utama + instalasi penuh & database live: `wordpress/` (WP 7.1.5 + DB `ide_wordpress` 12 tabel + `.htaccess` + admin lokal), `Laravel/` (Laravel 12.73.0 + DB `ide_laravel` 9 tabel + Vite build + izin XAMPP), dan `dist/`.
+* **Gate Verifikasi:** `git status` bersih; Manifest Identitas terisi lengkap tanpa nilai `TBD`.
+
+### Fase B — Bootstrap & Scaffolding WordPress Plugin
+* **Skill:** `wp-ai-translator-builder` | **Scope:** `wordpress/wp-content/plugins/multibasa/`
+* [x] Jalankan script scaffold langsung ke folder plugin WordPress:
+  ```bash
+  bash .agents/skills/wp-ai-translator-builder/scripts/scaffold-plugin.sh wordpress/wp-content/plugins multibasa MultiBasa
+  ```
+* [x] Pastikan bootstrap utama (`wordpress/wp-content/plugins/multibasa/multibasa.php`) memuat: `declare(strict_types=1)`, `ABSPATH` guard, deklarasi **WooCommerce HPOS** (`before_woocommerce_init`), `load_plugin_textdomain` pada hook **`init`** (patuh WP 6.7+), dan auto-deactivate edisi Free saat edisi Pro diaktifkan (berbagi tabel DB yang sama).
+* [x] Verifikasi silent `index.php` di setiap folder, `phpcs.xml.dist`, `readme.txt` (dengan bagian *Third-Party Services*), dan `tests/run-tests.php`.
+* **Gate Verifikasi:** `bash .agents/skills/wp-ai-translator-builder/scripts/verify-plugin.sh wordpress/wp-content/plugins/multibasa` lulus 0 failure.
+
+### Fase C — Core Infrastructure, Skema Database, Migrasi Versi & BYOK Crypto
+* **Skill:** `wp-ai-translator-builder` | **Ref:** `architecture-and-schema.md`, `crypto-byok-pattern.php`
+* [x] Implementasikan `Core\Plugin`, `Core\Settings` (typed defaults), `Core\Activator` (ramah `is_multisite()` + hook `wp_initialize_site`), dan `Core\Deactivator`.
+* [x] Implementasikan `Database\Schema` (`dbDelta()` untuk 4 tabel: `translations`, `glossary`, `jobs`, `logs`) **plus rutinitas auto-upgrade versi DB** pada `plugins_loaded` (`version_compare( $installed_db, DB_VERSION, '<' )`) agar update `v1.1.0+` berjalan otomatis tanpa deactivate/reactivate.
+* [x] Implementasikan `Database\TranslationRepo` (hash `sha256`, proteksi `is_manual = 1`, WP Object Cache `wp_cache_get/set`), `GlossaryRepo`, `JobRepo`, dan `LogRepo` (auto-prune 30 hari).
+* [x] Implementasikan `Core\Crypto` (`AES-256-GCM` + fallback CBC/HMAC + *tamper rejection* + *key masking*).
+* **Gate Verifikasi:** Unit test `CryptoTest` (encrypt/decrypt/tamper/mask) lulus di PHP 8.2+ `E_ALL`.
+
+---
+
+## Bagian 2 — Mesin AI BYOK, Tokenizer & Routing Multilingual (Fase D–G)
+
+### Fase D — Deterministic HTML, Gutenberg, Shortcode & Placeholder Shield
+* **Skill:** `wp-ai-translator-builder` | **Ref:** `html-tokenizer-pattern.php`
+* [x] Implementasikan `Engine\HtmlTokenizer` berbasis `DOMDocument` + `mb_encode_numericentity()` (tanpa `HTML-ENTITIES`/`utf8_encode` agar bebas deprecation PHP 8.2–8.4+).
+* [x] Shield & restore: Shortcode `[...]`, komentar Gutenberg `<!-- wp:... -->`, `printf` (`%s`, `%1$d`), URL/email, tag terlarang (`<script>`, `<style>`, `<code>`, `<pre>`, `<svg>`, `<noscript>`, `<textarea>`), dan istilah Glossary terkunci (`lock_term = 1`).
+* [x] Implementasikan validasi integritas token pasca-terjemahan (*retry* 1x jika ada token hilang, atau fallback aman + log warning).
+* **Gate Verifikasi:** Unit test `HtmlTokenizerTest` (UTF-8, emoji, Gutenberg, shortcode, `%1$s`, `<script>`) lulus 100%.
+
+### Fase E — Engine Multi-Provider BYOK AI & Prompt Builder
+* **Skill:** `wp-ai-translator-builder` | **Ref:** `ai-providers-and-engines.md`
+* [x] Implementasikan `Providers\ProviderInterface` & `ProviderFactory`.
+* [x] Implementasikan 4 adapter BYOK dengan `wp_safe_remote_post()` + `wp_http_validate_url()`:
+  * `GeminiAdapter` (Google Gemini REST API — Free & Paid, output JSON terstruktur)
+  * `DeepLAdapter` (auto-deteksi Free `:fx` vs Pro, `tag_handling=html`)
+  * `OpenAICompatibleAdapter` (OpenAI, OpenRouter, Groq, Ollama custom URL)
+  * `LibreTranslateAdapter` (opsional self-hosted)
+* [x] Implementasikan `Engine\PromptBuilder` (dukungan *Brand Voice / Tone* Indonesia & Global + injeksi pasangan Glossary) dan `test_connection()`.
+* **Gate Verifikasi:** Mock provider test + validasi anti-SSRF lulus tanpa warning PHP.
+
+### Fase F — Full Async Background Queue & Rate-Limit Resilience
+* **Skill:** `wp-ai-translator-builder` | **Ref:** `ai-providers-and-engines.md`
+* [x] Implementasikan `Engine\TranslationService` (cache lookup → shield → batch chunking 2.000–3.500 char → AI call → restore & verify → upsert DB).
+* [x] Implementasikan `Engine\QueueWorker`: otomatis memakai Action Scheduler jika tersedia, atau WP-Cron + Admin AJAX heartbeat fallback (`POST /jobs/{id}/tick`) agar tetap berjalan di XAMPP/shared hosting tanpa cron sistem.
+* [x] Implementasikan penanganan HTTP 429 (*Retry-After* / *exponential backoff* maks. 3x), commit per batch, serta kontrol **Pause / Resume / Cancel**.
+* **Gate Verifikasi:** Unit test `QueueAndRetryTest` (mock HTTP 429 + proteksi `is_manual = 1`) lulus.
+
+### Fase G — Global URL Routing, Page-Cache Safety & Technical SEO
+* **Skill:** `wp-ai-translator-builder` | **Ref:** `architecture-and-schema.md`, `locales-rtl-and-flags.md`
+* [x] Implementasikan `Frontend\Router`: mode subdirectory (`/en/`, `/id/`) + mode fallback query (`?lang=en`), rewrite rules, dan resolusi URL terjemahan.
+* [x] Terapkan **Mandatory Router Bypass Allowlist:** jangan pernah mengubah/redirect `/wp-admin`, `/wp-login.php`, `/wp-json`, `/wp-cron.php`, `/xmlrpc.php`, `wp_doing_ajax()`, `wp_doing_cron()`, dan **`?wc-api=`** (webhook payment gateway WooCommerce seperti Midtrans/Tripay/Stripe!).
+* [x] Pastikan **Page Cache Safety** (LiteSpeed Cache, WP Rocket, Cloudflare): nol `session_start()` di frontend, URL unik per bahasa, dan jangan pernah auto-redirect crawler (`Googlebot`/`Bingbot`).
+* [x] Hook `determine_locale` & `language_attributes` (`dir="rtl"` untuk Arab/RTL), serta inject `<link rel="alternate" hreflang>`, `x-default`, dan `rel="canonical"` di `wp_head`.
+* **Gate Verifikasi:** Uji URL `/en/`, bypass `?wc-api=`/`/wp-json/`, serta validitas `lang`, `dir`, `canonical`, dan `hreflang`.
+
+---
+
+## Bagian 3 — 5 Modul Fitur Penuh WordPress Plugin (Fase H–L)
+
+### Fase H — Halaman, Post, CPT, Taxonomy, Menu & Gutenberg Content Translator
+* **Skill:** `wp-ai-translator-builder` | **Ref:** `features-full-spec.md`
+* [x] Implementasikan `Integrations\ContentTranslator` dan `Frontend\OutputFilter` untuk Posts, Pages, seluruh public CPT, Categories/Tags/Custom Taxonomies, Nav Menus, Site Title/Tagline, Media `alt`/caption, dan blok Gutenberg.
+* [x] Tambahkan deteksi status *Outdated* otomatis (bandingkan `source_hash` konten terbaru vs hash tersimpan) dan jaga baris `is_manual = 1` agar tidak tertimpa AI.
+* **Gate Verifikasi:** Uji translate Post/Page/CPT/Menu end-to-end dengan cache hit 100% pada kunjungan kedua.
+
+### Fase I — Integrasi Elementor & WooCommerce Deep Sync (`src/Pro/`)
+* **Skill:** `wp-ai-translator-builder` | **Ref:** `features-full-spec.md`, `elementor-json-pattern.php`
+* [x] Implementasikan `Pro\Integrations\ElementorTranslator` (recursive walk container/widget/repeater `tabs`/`slides`/`icon_list`, wajib simpan dengan `wp_slash( wp_json_encode(...) )`, clear CSS cache Elementor).
+* [x] Implementasikan `Pro\Integrations\WooCommerceTranslator` (nama produk, deskripsi panjang/pendek, kategori, tag, atribut global/custom, deskripsi variasi, menjaga bahasa pada AJAX cart fragments — 100% aman tanpa menyentuh harga/SKU/stok/checkout/payment callback, kompatibel HPOS).
+* **Gate Verifikasi:** Unit test `ElementorTranslatorTest` lulus; struktur warna/ID/layout JSON & checkout WooCommerce utuh 100%.
+
+### Fase J — Jurnal SEO Metadata, Translated Slugs & Multilingual XML Sitemap (`src/Pro/`)
+* **Skill:** `wp-ai-translator-builder` | **Ref:** `features-full-spec.md`
+* [x] Implementasikan `Pro\Integrations\SeoTranslator` untuk **Yoast SEO**, **Rank Math**, dan **AIOSEO** (SEO title, meta description, focus keyword, OpenGraph title/description).
+* [x] Implementasikan generasi & resolusi **Translated URL Slugs** (disanitasi `sanitize_title()`, anti-bentrok) pada `Router`.
+* [x] Implementasikan integrasi **Multilingual XML Sitemaps** (Core `wp-sitemap.xml` via `wp_sitemaps_posts_entry`, plus filter sitemap Yoast/Rank Math) agar mesin pencari menemukan semua URL `/en/` otomatis.
+* **Gate Verifikasi:** Meta tag SEO, URL slug, dan entri XML sitemap memunculkan URL tiap bahasa secara valid.
+
+### Fase K — Katalis Theme & Plugin `.po`/`.mo`/`.l10n.php`/`.json` AI Translator
+* **Skill:** `wp-ai-translator-builder` | **Ref:** `po-parser-pattern.php`, `mo-binary-compiler.php`
+* [x] Implementasikan `Integrations\GettextTranslator`: scanner semua theme & plugin terpasang, `PoParser` pure-PHP (multiline, `msgctxt`, plural, `fuzzy`), serta editor manual (tersedia di Free).
+* [x] Implementasikan compiler output **ganda** `.mo` + **WP 6.5+ `.l10n.php`** + Jed `.json`, tersimpan ketat di `WP_CONTENT_DIR . '/languages/multibasa/'` (divalidasi `realpath()`, anti path-traversal), dan hook `load_translation_file` + `load_textdomain_mofile`.
+* [x] Implementasikan batch AI 1-klik *"Auto-Translate Missing/Fuzzy Strings"* di `Pro\Integrations\GettextAiBatch`.
+* **Gate Verifikasi:** Unit test `PoMoCompilerTest` (*round-trip* `.po` → `.mo` + `.l10n.php` + tolak `../../wp-config.php`) lulus.
+
+### Fase L — Language Switcher Frontend (Zero-Bloat & RTL Ready)
+* **Skill:** `wp-admin-ui-react` | **Ref:** `design-system-and-ux.md`, `locales-rtl-and-flags.md`
+* [x] Bundel bendera SVG lokal minimalis di `assets/flags/*.svg` (nol CDN eksternal).
+* [x] Implementasikan `Frontend\Switcher`: Gutenberg Dynamic Block (`block.json` apiVersion 3 + `render.php`), Shortcode `[mlbs_switcher]`, Nav Menu item, dan Floating Pill `< 5 KB` vanilla JS (nol jQuery).
+* [x] Gunakan **CSS Logical Properties** agar tampilan otomatis rapi di mode LTR maupun RTL (Arab).
+* **Gate Verifikasi:** Switcher merender `<a href="..." hreflang="...">` SEO-crawlable, aksesibel via keyboard, dan responsif di mobile/desktop.
+
+---
+
+## Bagian 4 — WordPress Admin React SPA & Pro License Client (Fase M–O)
+
+### Fase M — Manajemen REST API WordPress (`/wp-json/<slug>/v1/*`)
+* **Skill:** `wp-ai-translator-builder` + `wp-admin-ui-react`
+* [x] Implementasikan `Admin\RestController` dengan `permission_callback` eksplisit (`manage_options` / `edit_post`), validasi & sanitasi schema `args`, dan verifikasi `X-WP-Nonce`.
+* [x] Endpoint lengkap: `/stats`, `/settings` (+ Export/Import JSON Settings & Cache Purge), `/providers/test`, `/jobs/start`, `/jobs/{id}`, `/jobs/{id}/tick`, `/jobs/{id}/control`, `/translate/object`, `/gettext/domains`, `/gettext/strings`, `/gettext/compile`, `/glossary` (+ CSV import/export), dan `/license/*` (hanya di Pro).
+* **Gate Verifikasi:** Tidak ada API key mentah di respons GET; request tanpa nonce/capability mengembalikan `401`/`403`.
+
+### Fase N — Modern Craftsman Admin React SPA & Editor Sidebar
+* **Skill:** `wp-admin-ui-react` | **Ref:** `design-system-and-ux.md`
+* [x] Bangun Admin SPA dengan `@wordpress/scripts`, `@wordpress/components`, `@wordpress/api-fetch`, `@wordpress/i18n` (di-enqueue **hanya** di `$hook_suffix` plugin).
+* [x] Terapkan **Craftsman Design System (Anti-AI-Slop):** palet netral `#FFFFFF`/`#F8FAFC`, garis tipis `1px` `#E2E8F0`, aksen tunggal `#0F766E`, `tabular-nums`, nol gradien ungu-pink, nol emoji pada tombol/heading.
+* [x] Bangun 7 tab inti (`DashboardTab` + *3-step First-Run Setup Card*, `LanguagesTab`, `ProvidersTab`, `BulkTranslateTab` dengan progress bar live, `GettextTab` editor *side-by-side*, `GlossaryTab`, `SwitcherTab` + Export/Import Settings & Cache Clear) + `LicenseTab` & panel *Agency White-Label* (khusus build Pro di `assets/src/pro/`).
+* [x] Bangun per-post Gutenberg `PluginDocumentSettingPanel` + Classic/WooCommerce MetaBox.
+* **Gate Verifikasi:** `npm run build && npm run build:blocks` sukses 0 error; tampilan bersih tanpa console error.
+
+### Fase O — Otomasi Pro License Client & 1-Klik Auto-Updater (`plugin/src/Pro/`)
+* **Skill:** `wp-plugin-release-and-monetize` | **Ref:** `self-hosted-license-client.php`
+* [x] Implementasikan `Pro\Bootstrap`, `Pro\LicenseClient` (`activate`, `deactivate`, `validate` cache 24 jam + *grace period* 7 hari + whitelist `localhost`/`*.local`/`staging.*` + *graceful expiration*).
+* [x] Implementasikan `Pro\SelfHostedUpdater` (`pre_set_site_transient_update_plugins` & `plugins_api` changelog modal terhubung ke `POST /api/v1/releases/check`).
+* [x] Pastikan seluruh kode Pro terisolasi 100% di `plugin/src/Pro/` & `plugin/assets/src/pro/` sehingga `--edition=free` membuangnya total (patuh *WordPress.org Guideline #5*), dan `--edition=pro` memakai slug `<slug>-pro` + `Update URI:` agar WordPress.org tidak pernah menimpa Pro.
+* **Gate Verifikasi:** Unit test `LicenseClientTest` lulus; `--edition=free` berjalan mandiri tanpa error fatal.
+
+---
+
+## Bagian 5 — Laravel 11/12 Self-Hosted License Server & Storefront (Fase P–U)
+
+### Fase P — Pondasi Laravel 12 & Konfigurasi Keamanan (`Laravel/`)
+* **Skill:** `laravel-license-server` | **Scope:** `Laravel/`
+* [x] Bootstrap Laravel 12 (`v12.12.2` / PHP 8.2–8.4+ compatible) di folder `Laravel/` lengkap dengan Composer, npm, dan koneksi DB `ide_laravel`.
+* [x] Konfigurasi private disk `releases` di `Laravel/storage/app/private/releases/` (larangan keras menyimpan `.zip` di `public/`).
+* [x] Konfigurasi `RateLimiter` untuk grup `/api/v1/licenses/*` dan `/api/v1/releases/*`, Queue driver (database/redis), Auth/Admin role middleware, dan `.env.example` bersih tanpa secret.
+* **Gate Verifikasi:** `bash .agents/skills/laravel-license-server/scripts/verify-laravel.sh Laravel` lulus 0 failure.
+
+### Fase Q — Query & Skema Database License Server (Migrations, Models & Seeders)
+* **Skill:** `laravel-license-server` | **Ref:** `api-contract-and-schema.md`
+* [x] Buat 7 migrasi & model Eloquent bertipe ketat: `plans`, `bank_accounts` (rekening transfer manual), `orders` (mendukung `midtrans` & `manual_bank`, `unique_code`, `payable_amount_idr`, `payment_proof_path`, `verified_by`, `rejection_reason`), `licenses`, `license_activations`, `plugin_releases`, `webhook_logs` (plus kolom `is_admin` pada `users` dan tabel `coupons`).
+* [x] Buat `PlanSeeder` (*Personal* 1 domain, *Business* 5 domain, *Agency* Unlimited + `white_label: true`), `BankAccountSeeder` (BCA/BRI/Mandiri), dan `AdminUserSeeder`.
+* [x] Implementasikan `DomainNormalizer` & `LicenseKeyGenerator` (kriptografis via `random_bytes()`, format `XXXXX-XXXX-XXXX-XXXX-XXXX`).
+* **Gate Verifikasi:** `php artisan migrate:fresh --seed` di DB testing berjalan bersih 0 error.
+
+### Fase R — REST API Lisensi & Signed Release Auto-Updater (`/api/v1/*`)
+* **Skill:** `laravel-license-server` | **Ref:** `api-contract-and-schema.md`
+* [x] Implementasikan 5 endpoint sinkron 1:1 dengan `src/Pro/`:
+  * `POST /api/v1/licenses/activate`
+  * `POST /api/v1/licenses/deactivate`
+  * `POST /api/v1/licenses/validate`
+  * `POST /api/v1/releases/check` (mengembalikan `URL::temporarySignedRoute()` 10 menit + `sha256`)
+  * `GET /api/v1/releases/download/{release}` (`signed` middleware + streaming dari private storage)
+* **Gate Verifikasi:** Laravel Feature Tests untuk kuota domain, whitelist localhost/staging, kedaluwarsa, dan signed URL `403` lulus 100%.
+
+### Fase S — Storefront, Halaman Harga & Checkout 1-Halaman (Craftsman UI)
+* **Skill:** `laravel-license-server` | **Ref:** `design-system-and-ux.md`
+* [x] Bangun Landing Page berkelas (Anti-AI-Slop): Hero dengan **preview produk interaktif nyata** (switch ID ↔ EN ↔ JA + preview URL `/en/` & SEO), bagian fitur inti, perbandingan jujur Free vs Pro, dokumentasi singkat, dan FAQ.
+* [x] Bangun 3 kartu harga transparan (`Personal`, `Business`, `Agency`) dengan `tabular-nums`, tanpa *fake urgency/countdown*.
+* [x] Bangun halaman Checkout 1-halaman yang tenang: form ringkas (Nama, Email, WhatsApp, Kupon opsional), pilihan **Bayar Otomatis via Midtrans** (Snap: QRIS, VA BCA/BRI/BNI/Mandiri, GoPay/ShopeePay) **atau Manual Bank Transfer** (tampilkan rekening tujuan, nominal + kode unik 3 digit, tombol *Copy Nominal*, dan form upload bukti transfer), serta ringkasan order *sticky*.
+* **Gate Verifikasi:** Responsif penuh (`375px`–`1440px`), aksesibel, 0 error console/build Vite.
+
+### Fase T — Transaksi Midtrans (Webhook SHA-512) & Manual Bank Transfer Fulfillment
+* **Skill:** `laravel-license-server` | **Ref:** `payment-webhooks-indonesia.md`
+* [x] Implementasikan `MidtransService` (Snap Token creation + mode Sandbox/Production via `config('services.midtrans.*')`) dan Webhook Controller di `routes/api.php`: verifikasi signature SHA-512 (pakai raw string `gross_amount`) via `hash_equals()`, cek nominal eksak, fulfillment idempoten di dalam `DB::transaction()` + `lockForUpdate()`, auto-revoke lisensi saat `refund`/`chargeback`, dan simpan audit ke `webhook_logs`.
+* [x] Implementasikan `ManualBankTransferService`: generator kode unik 3 digit anti-bentrok untuk order aktif, upload bukti transfer tervalidasi (`jpg`/`png`/`webp`/`pdf` maks. 3 MB) ke private storage `storage/app/private/payment-proofs/` (bukan `public/`), serta alur **Admin Approve** (idempoten di `DB::transaction()` + `lockForUpdate()` → terbitkan License Key) & **Admin Reject** (kirim alasan penolakan agar pembeli bisa upload ulang).
+* [x] Dispatch email otomatis (Queued Mailable) untuk instruksi transfer manual, konfirmasi lunas berisi License Key + panduan install + link Customer Portal (+ opsional notifikasi WhatsApp).
+* **Gate Verifikasi:** Feature Test Midtrans webhook duplikat (idempoten 100%), signature palsu (`403`), refund auto-revoke, upload bukti transfer valid/invalid, dan Admin Approve/Reject lulus semua.
+
+### Fase U — User Customer Portal & Admin Panel Laravel
+* **Skill:** `laravel-license-server` | **Ref:** `design-system-and-ux.md`
+* [x] Bangun **Customer Portal (`/dashboard`)**: kartu lisensi dengan 1-klik *Copy Key*, tombol *Download Pro vX.Y.Z (.zip)* (signed route), meteran domain (`1 / 5 domain aktif` + info staging gratis), 1-klik *Lepas Domain*, status order transfer manual (bisa upload ulang bukti jika ditolak), riwayat invoice PDF, dan perpanjangan/upgrade tier.
+* [x] Bangun **Admin Panel (`/admin`)**: ringkasan omzet & order, antrean **Verifikasi Transfer Manual** (preview bukti transfer dari private storage + tombol 1-klik *Approve & Terbitkan Lisensi* / *Reject*), CRUD rekening bank (`bank_accounts`), manajemen lisensi manual, uploader rilis Pro (`dist/release-manifest.json`), kupon promo, dan inspektor `webhook_logs`.
+* **Gate Verifikasi:** Seluruh rute portal, preview bukti transfer privat, & admin terlindungi auth/policy/gate dan lulus Feature Tests.
+
+---
+
+## Bagian 6 — Quality Assurance, Keamanan & Dual-Edition Build (Fase V–X)
+
+### Fase V — Verifikasi Unit Test, Static Security Audit & PHP 8.0–8.4+
+* **Skill:** `wp-plugin-qa-and-testing` + `laravel-license-server`
+* [x] Jalankan seluruh unit test plugin under strict `E_ALL`:
+  ```bash
+  /Applications/XAMPP/xamppfiles/bin/php -d error_reporting=32767 -d display_errors=1 wordpress/wp-content/plugins/multibasa/tests/run-tests.php
+  ```
+* [x] Jalankan auditor kedua aplikasi:
+  ```bash
+  bash .agents/skills/wp-ai-translator-builder/scripts/verify-plugin.sh wordpress/wp-content/plugins/multibasa
+  bash .agents/skills/laravel-license-server/scripts/verify-laravel.sh Laravel
+  ```
+* [x] Jalankan seluruh Laravel test suite:
+  ```bash
+  cd Laravel && /Applications/XAMPP/xamppfiles/bin/php artisan test
+  ```
+* **Gate Verifikasi:** **0 failures, 0 warnings, 0 PHP 8.2–8.4+ deprecations** di kedua aplikasi.
+
+### Fase W — WordPress Live Integration, Plugin Check (PCP) & E2E Browser Test
+* **Skill:** `wp-plugin-qa-and-testing`
+* [x] Aktifkan plugin di `wordpress/` lokal dengan `WP_DEBUG = true` & `WP_DEBUG_LOG = true`; konfirmasi 0 notice di `debug.log` (termasuk nol `_load_textdomain_just_in_time`).
+* [x] Jalankan audit standar WordPress.org (`verify-plugin.sh` pada ekstrak build Free `dist/multibasa-1.0.0.zip` — 49 file PHP, 0 error, 0 warning; siap final check PCP di WP.org).
+* [x] Tes E2E lintas kedua aplikasi (`wordpress/` ↔ `Laravel/` lokal):
+  1. Tes **2 jalur pembayaran** di Laravel: (a) Midtrans SHA-512 webhook `settlement` idempoten & refund auto-revoke, dan (b) Manual Bank Transfer → upload bukti privat → Admin Approve → License Key terbit & email antre.
+  2. Input License Key di `Pro\LicenseClient` WP → aktivasi HTTP live ke Laravel sukses (`is_local: true` bebas kuota) → domain tercatat di DB Laravel.
+  3. Tes BYOK API Key (AES-256-GCM & masked di UI/REST), translate Post, Elementor JSON, `.po`/`.mo`/`.l10n.php`, dan seluruh REST endpoint (unauth `401`, auth `200`).
+  4. Cek frontend live `/en/hello-world/` (`hreflang="en"`, switcher SVG lokal), `/ar/` (`dir="rtl"`), dan `?wc-api=wc_gateway_midtrans` tetap bypass (`200`).
+  5. Upload versi simulasi `1.0.1` di Laravel private storage → WP `SelfHostedUpdater` menerima `new_version: 1.0.1` + signed download URL (`200` valid ZIP) sementara URL tanpa signature ditolak (`403`).
+  6. Verifikasi `uninstall.php` opt-in (`delete_data_on_uninstall`) multisite-safe.
+* **Gate Verifikasi:** Seluruh 6 alur E2E + audit deep-debugging A–Z (termasuk penghapusan stale `Laravel/public/hot`, hardening tipe parameter hook WordPress PHP 8 `strict_types`, perbaikan urutan auto-deactivate Free→Pro di `multibasa.php`, dan tombol hapus key `ProvidersTab`) berjalan mulus 100% (0 error PHP, 0 broken asset).
+
+### Fase X — eXport Dual-Edition Production `.zip` Releases
+* **Skill:** `wp-plugin-release-and-monetize`
+* [x] Jalankan script dual-edition packager (dengan `--update-uri` domain production kamu):
+  ```bash
+  bash .agents/skills/wp-plugin-release-and-monetize/scripts/build-release.sh wordpress/wp-content/plugins/multibasa dist --edition=both --update-uri=https://multibasa.id/
+  ```
+* [x] Verifikasi 3 artefak di `dist/`:
+  1. `dist/multibasa-1.0.0.zip` — folder root `multibasa/`, **0 file `src/Pro/` & `assets/build/pro/`**, berisi `languages/multibasa.pot`, siap submit WordPress.org.
+  2. `dist/multibasa-pro-1.0.0.zip` — folder root `multibasa-pro/`, file utama `multibasa-pro.php` memiliki **`Update URI: https://multibasa.id/`** (kebal overwrite WordPress.org), lengkap dengan `src/Pro/` + `assets/build/pro/`, tanpa `node_modules`/`tests`.
+  3. `dist/release-manifest.json` — valid JSON dengan `sha256`, `plugin_slug`, versi, dan syarat WP/PHP.
+* **Gate Verifikasi:** Kedua `.zip` lulus `unzip -t` dan audit mandiri (`verify-plugin.sh` 0 failure / 0 warning).
+
+---
+
+## Bagian 7 — Distribusi, Peluncuran & Operasi Pasca-Rilis (Fase Y–Z)
+
+### Fase Y — Yield & Publikasi WordPress.org + Deploy Production Laravel
+* **Skill:** `wp-plugin-release-and-monetize` + `laravel-license-server`
+* [~] Aset visual WordPress.org (`dist/wp-org-assets/icon-{128,256}.png`, `banner-{772x250,1544x500}.png`), `readme.txt` lengkap, template server (`deploy/nginx-multibasa.conf`, `deploy/supervisor-multibasa-worker.conf`), dan `PRODUCTION-LAUNCH-GUIDE.md` sudah siap; tinggal submit `dist/multibasa-1.0.0.zip` ke akun WordPress.org & upload 5 screenshot.
+* [ ] Deploy `Laravel/` ke server production (HTTPS aktif, `APP_DEBUG=false`, `php artisan config:cache && route:cache && view:cache`, supervisor queue worker, cron scheduler, **email SMTP + DNS SPF/DKIM/DMARC** agar email License Key tidak masuk Spam, dan backup DB otomatis harian).
+* [ ] Upload `dist/multibasa-pro-1.0.0.zip` + manifest ke Admin Panel Laravel production (tersimpan di private storage) dan aktifkan mode Live Midtrans (QRIS/VA/E-Wallet) + rekening bank riil.
+* **Gate Verifikasi:** Storefront HTTPS live, pengiriman email lulus tes inbox, API `/api/v1/licenses/*` aktif dengan rate limit, dan arsip Pro mengembalikan `403` tanpa signed URL.
+
+### Fase Z — Zero-Friction Launch, Monitoring & Siklus Rilis Berkelanjutan
+* **Skill:** `wp-plugin-release-and-monetize` + `laravel-license-server`
+* [ ] Lakukan 1 transaksi pembelian nyata (QRIS nominal uji/kupon) dari awal sampai aktivasi di WordPress production untuk memverifikasi webhook, email License Key, dan download `.zip` berjalan otomatis 100%.
+* [ ] Pantau `webhook_logs`, error logs, dan umpan balik pembeli gelombang pertama (*early adopters* / komunitas WordPress Indonesia).
+* [ ] Validasi siklus rilis update (`v1.0.1`): edit kode → jalankan Fase V & X → upload `.zip` Pro baru ke Admin Laravel → konfirmasi notifikasi *Update Now* masuk otomatis ke WP Admin pelanggan tanpa konflik dengan WordPress.org.
+* **Gate Verifikasi:** Produk live, transaksi otomatis 24/7, biaya API AI operasional Rp 0 (BYOK), dan jalur update Free (WordPress.org) + Pro (Laravel) berjalan mandiri.

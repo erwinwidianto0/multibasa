@@ -1,0 +1,52 @@
+# Monorepo .gitignore — MultiBasa WordPress Plugin & Laravel 12 License Server
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# Secrets & Environment
+.env
+.env.*
+!.env.example
+wp-config.php
+wordpress/wp-config.php
+
+# Dependencies
+node_modules/
+vendor/
+
+# WordPress Core & Third-Party Files (track ONLY our custom MultiBasa plugin source)
+wordpress/*
+!wordpress/wp-content/
+wordpress/wp-content/*
+!wordpress/wp-content/plugins/
+wordpress/wp-content/plugins/*
+!wordpress/wp-content/plugins/multibasa/
+wordpress/wp-content/plugins/multibasa/assets/build/
+wordpress/wp-content/plugins/multibasa/vendor/
+wordpress/wp-content/plugins/multibasa/node_modules/
+
+# Build & Release Artifacts
+dist/*.zip
+Laravel/public/build/
+Laravel/public/hot
+
+# Laravel Runtime & Private Storage
+Laravel/storage/*.key
+Laravel/storage/app/private/releases/*.zip
+Laravel/storage/app/private/payment-proofs/
+Laravel/storage/framework/cache/*
+Laravel/storage/framework/sessions/*
+Laravel/storage/framework/testing/*
+Laravel/storage/framework/views/*
+Laravel/storage/logs/*.log
+Laravel/bootstrap/cache/*.php
+
+# Test & Debug Logs
+*.log
+.phpunit.result.cache
+coverage/

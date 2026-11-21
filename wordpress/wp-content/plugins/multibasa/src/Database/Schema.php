@@ -1,0 +1,152 @@
+<?php
+/**
+ * Custom database schema creation and versioned auto-upgrade via dbDelta().
+ *
+ * @package MultiBasa\Database
+ */
+
+declare(strict_types=1);
+
+namespace MultiBasa\Database;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+final class Schema {
+
+	public const DB_VERSION_OPTION = 'mlbs_db_version';
+
+	/**
+	 * Table name helpers (always hardcoded prefix + constant suffix).
+	 */
+	public static function translations_table(): string {
+		global $wpdb;
+		return $wpdb->prefix . 'mlbs_translations';
+	}
+
+	public static function glossary_table(): string {
+		global $wpdb;
+		return $wpdb->prefix . 'mlbs_glossary';
+	}
+
+	public static function jobs_table(): string {
+		global $wpdb;
+		return $wpdb->prefix . 'mlbs_jobs';
+	}
+
+	public static function logs_table(): string {
+		global $wpdb;
+		return $wpdb->prefix . 'mlbs_logs';
+	}
+
+	/**
+	 * Create or upgrade all 4 MultiBasa custom tables using dbDelta().
+	 *
+	 * @return void
+	 */
+	public static function install(): void {
+		global $wpdb;
+
+		if ( ! function_exists( 'dbDelta' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+		}
+
+		$charset_collate = $wpdb->get_charset_collate();
+		$t_trans         = self::translations_table();
+		$t_glossary      = self::glossary_table();
+		$t_jobs          = self::jobs_table();
+		$t_logs          = self::logs_table();
+
+		$sql_translations = "CREATE TABLE {$t_trans} (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			object_type VARCHAR(32) NOT NULL DEFAULT 'string',
+			object_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			field_key VARCHAR(100) NOT NULL DEFAULT '',
+			source_locale VARCHAR(16) NOT NULL,
+			target_locale VARCHAR(16) NOT NULL,
+			source_hash CHAR(64) NOT NULL,
+			source_text LONGTEXT NOT NULL,
+			translated_text LONGTEXT NOT NULL,
+			status VARCHAR(20) NOT NULL DEFAULT 'published',
+			is_manual TINYINT(1) NOT NULL DEFAULT 0,
+			provider VARCHAR(32) NOT NULL DEFAULT '',
+			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+			PRIMARY KEY  (id),
+			UNIQUE KEY uniq_hash_locale_ctx (source_hash, target_locale, object_type, object_id, field_key),
+			KEY idx_object_locale (object_type, object_id, target_locale),
+			KEY idx_slug_lookup (object_type, field_key, target_locale),
+			KEY idx_status (status)
+		) {$charset_collate};";
+
+		$sql_glossary = "CREATE TABLE {$t_glossary} (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			source_term VARCHAR(191) NOT NULL,
+			target_term VARCHAR(191) NOT NULL DEFAULT '',
+			target_locale VARCHAR(16) NOT NULL,
+			lock_term TINYINT(1) NOT NULL DEFAULT 0,
+			case_sensitive TINYINT(1) NOT NULL DEFAULT 0,
+			notes VARCHAR(255) NOT NULL DEFAULT '',
+			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+			PRIMARY KEY  (id),
+			UNIQUE KEY uniq_term_locale (source_term, target_locale),
+			KEY idx_locale (target_locale)
+		) {$charset_collate};";
+
+		$sql_jobs = "CREATE TABLE {$t_jobs} (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			job_type VARCHAR(32) NOT NULL,
+			target_locale VARCHAR(16) NOT NULL,
+			total_items INT UNSIGNED NOT NULL DEFAULT 0,
+			processed_items INT UNSIGNED NOT NULL DEFAULT 0,
+			failed_items INT UNSIGNED NOT NULL DEFAULT 0,
+			status VARCHAR(20) NOT NULL DEFAULT 'queued',
+			payload LONGTEXT NULL,
+			last_error TEXT NULL,
+			retry_count TINYINT UNSIGNED NOT NULL DEFAULT 0,
+			next_run_at DATETIME NULL,
+			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+			PRIMARY KEY  (id),
+			KEY idx_status_next (status, next_run_at)
+		) {$charset_collate};";
+
+		$sql_logs = "CREATE TABLE {$t_logs} (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			provider VARCHAR(32) NOT NULL DEFAULT '',
+			action VARCHAR(48) NOT NULL DEFAULT 'translate',
+			target_locale VARCHAR(16) NOT NULL DEFAULT '',
+			chars_in INT UNSIGNED NOT NULL DEFAULT 0,
+			chars_out INT UNSIGNED NOT NULL DEFAULT 0,
+			status VARCHAR(20) NOT NULL DEFAULT 'ok',
+			message TEXT NULL,
+			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			PRIMARY KEY  (id),
+			KEY idx_created_at (created_at),
+			KEY idx_provider_status (provider, status)
+		) {$charset_collate};";
+
+		dbDelta( $sql_translations );
+		dbDelta( $sql_glossary );
+		dbDelta( $sql_jobs );
+		dbDelta( $sql_logs );
+
+		update_option( self::DB_VERSION_OPTION, defined( 'MLBS_DB_VERSION' ) ? MLBS_DB_VERSION : '1.0.0', false );
+	}
+
+	/**
+	 * Automatically run incremental DB upgrades after 1-click plugin updates without reactivation.
+	 *
+	 * @return void
+	 */
+	public static function maybe_upgrade(): void {
+		$target    = defined( 'MLBS_DB_VERSION' ) ? MLBS_DB_VERSION : '1.0.0';
+		$installed = (string) get_option( self::DB_VERSION_OPTION, '' );
+
+		if ( '' === $installed || version_compare( $installed, $target, '<' ) ) {
+			self::install();
+		}
+	}
+}

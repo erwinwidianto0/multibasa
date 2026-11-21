@@ -1,0 +1,255 @@
+<?php
+/**
+ * Core Content, CPT, Taxonomy, Menu, Media & Gutenberg Translator.
+ *
+ * Handles on-demand and queued translation of Posts, Pages, public CPTs,
+ * Categories/Tags/Taxonomies, Nav Menu items, Media alt/captions, and Site Info.
+ * Tracks per-locale status: untranslated | translated | manual | outdated.
+ *
+ * @package MultiBasa\Integrations
+ */
+
+declare(strict_types=1);
+
+namespace MultiBasa\Integrations;
+
+use MultiBasa\Core\Settings;
+use MultiBasa\Database\TranslationRepo;
+use MultiBasa\Engine\QueueWorker;
+use MultiBasa\Engine\TranslationService;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+final class ContentTranslator {
+
+	private Settings $settings;
+	private TranslationRepo $translations;
+	private TranslationService $service;
+
+	public function __construct( Settings $settings, TranslationRepo $translations, TranslationService $service ) {
+		$this->settings     = $settings;
+		$this->translations = $translations;
+		$this->service      = $service;
+	}
+
+	/**
+	 * Register async queue handlers for bulk post & term translation.
+	 *
+	 * @param QueueWorker $queue Queue worker instance.
+	 * @return void
+	 */
+	public function register_queue_handlers( QueueWorker $queue ): void {
+		$queue->register_handler(
+			'posts',
+			function ( mixed $post_id, string $target_locale, array $options ): void {
+				$this->translate_post(
+					(int) $post_id,
+					$target_locale,
+					! empty( $options['overwrite_manual'] )
+				);
+			}
+		);
+
+		$queue->register_handler(
+			'terms',
+			function ( mixed $term_id, string $target_locale, array $options ): void {
+				$this->translate_term(
+					(int) $term_id,
+					$target_locale,
+					! empty( $options['overwrite_manual'] )
+				);
+			}
+		);
+	}
+
+	/**
+	 * Translate a WordPress Post, Page, CPT, or Attachment for a target locale.
+	 *
+	 * @param int    $post_id          WordPress post ID.
+	 * @param string $target_locale    Target locale (e.g., 'en_US').
+	 * @param bool   $overwrite_manual Whether to overwrite manual human edits.
+	 * @return array{ok: bool, post_id: int, locale: string, fields: array<string, string>}
+	 */
+	public function translate_post( int $post_id, string $target_locale, bool $overwrite_manual = false ): array {
+		$post = get_post( $post_id );
+		if ( ! ( $post instanceof \WP_Post ) ) {
+			return array(
+				'ok'      => false,
+				'post_id' => $post_id,
+				'locale'  => $target_locale,
+				'fields'  => array(),
+			);
+		}
+
+		$translated_fields = array();
+		$fields_to_process = array(
+			'post_title'   => (string) $post->post_title,
+			'post_content' => (string) $post->post_content,
+			'post_excerpt' => (string) $post->post_excerpt,
+		);
+
+		foreach ( $fields_to_process as $field_key => $source_text ) {
+			if ( '' === trim( $source_text ) ) {
+				continue;
+			}
+			$res                             = $this->service->translate_field(
+				$source_text,
+				$target_locale,
+				'post',
+				$post_id,
+				$field_key,
+				$overwrite_manual,
+				true
+			);
+			$translated_fields[ $field_key ] = $res['text'];
+		}
+
+		// Translate featured image alt text if attached.
+		$thumb_id = (int) get_post_thumbnail_id( $post_id );
+		if ( $thumb_id > 0 ) {
+			$alt = (string) get_post_meta( $thumb_id, '_wp_attachment_image_alt', true );
+			if ( '' !== trim( $alt ) ) {
+				$alt_res = $this->service->translate_field(
+					$alt,
+					$target_locale,
+					'media',
+					$thumb_id,
+					'alt',
+					$overwrite_manual,
+					true
+				);
+				$translated_fields['thumbnail_alt'] = $alt_res['text'];
+			}
+		}
+
+		/**
+		 * Fires after core post fields have been translated so Pro modules
+		 * (Elementor, WooCommerce, SEO/Slugs) can translate their extended data.
+		 *
+		 * @param \WP_Post $post             WordPress post object.
+		 * @param string   $target_locale    Target WP locale.
+		 * @param bool     $overwrite_manual Whether manual edits may be overwritten.
+		 */
+		do_action( 'mlbs_after_translate_post', $post, $target_locale, $overwrite_manual );
+
+		return array(
+			'ok'      => true,
+			'post_id' => $post_id,
+			'locale'  => $target_locale,
+			'fields'  => $translated_fields,
+		);
+	}
+
+	/**
+	 * Translate a WordPress Term (Category, Tag, Product Category, Custom Taxonomy).
+	 *
+	 * @param int    $term_id          Term ID.
+	 * @param string $target_locale    Target locale.
+	 * @param bool   $overwrite_manual Overwrite manual edits flag.
+	 * @return bool
+	 */
+	public function translate_term( int $term_id, string $target_locale, bool $overwrite_manual = false ): bool {
+		$term = get_term( $term_id );
+		if ( ! ( $term instanceof \WP_Term ) ) {
+			return false;
+		}
+
+		if ( '' !== trim( $term->name ) ) {
+			$this->service->translate_field( $term->name, $target_locale, 'term', $term_id, 'name', $overwrite_manual, true );
+		}
+		if ( '' !== trim( $term->description ) ) {
+			$this->service->translate_field( $term->description, $target_locale, 'term', $term_id, 'description', $overwrite_manual, true );
+		}
+
+		return true;
+	}
+
+	/**
+	 * Translate Site Title & Tagline (blogname & blogdescription).
+	 *
+	 * @param string $target_locale Target locale.
+	 * @return void
+	 */
+	public function translate_site_identity( string $target_locale ): void {
+		$name = (string) get_option( 'blogname', '' );
+		$desc = (string) get_option( 'blogdescription', '' );
+
+		if ( '' !== trim( $name ) ) {
+			$this->service->translate_field( $name, $target_locale, 'site', 0, 'blogname', false, true );
+		}
+		if ( '' !== trim( $desc ) ) {
+			$this->service->translate_field( $desc, $target_locale, 'site', 0, 'blogdescription', false, true );
+		}
+	}
+
+	/**
+	 * Compute per-locale translation status for a post (untranslated | translated | manual | outdated).
+	 *
+	 * @param int $post_id WordPress post ID.
+	 * @return array<string, array{status: string, updated_at: ?string, is_manual: bool}>
+	 */
+	public function get_post_status_map( int $post_id ): array {
+		$post = get_post( $post_id );
+		if ( ! ( $post instanceof \WP_Post ) ) {
+			return array();
+		}
+
+		$targets      = (array) $this->settings->get( 'target_locales', array() );
+		$title_hash   = $this->translations->hash_text( (string) $post->post_title );
+		$content_hash = '' !== trim( (string) $post->post_content )
+			? $this->translations->hash_text( (string) $post->post_content )
+			: '';
+
+		$statuses = array();
+		foreach ( $targets as $locale ) {
+			$loc  = (string) $locale;
+			$rows = $this->translations->get_for_object( 'post', $post_id, $loc );
+
+			if ( empty( $rows ) ) {
+				$statuses[ $loc ] = array(
+					'status'     => 'untranslated',
+					'updated_at' => null,
+					'is_manual'  => false,
+				);
+				continue;
+			}
+
+			$title_row   = $rows['post_title'] ?? null;
+			$content_row = $rows['post_content'] ?? null;
+
+			$is_manual = ( is_array( $title_row ) && 1 === (int) $title_row['is_manual'] )
+				|| ( is_array( $content_row ) && 1 === (int) $content_row['is_manual'] );
+
+			$outdated = false;
+			if ( is_array( $title_row ) && (string) $title_row['source_hash'] !== $title_hash ) {
+				$outdated = true;
+			}
+			if ( '' !== $content_hash && is_array( $content_row ) && (string) $content_row['source_hash'] !== $content_hash ) {
+				$outdated = true;
+			}
+
+			$updated_at = (string) ( $content_row['updated_at'] ?? ( $title_row['updated_at'] ?? '' ) );
+
+			$statuses[ $loc ] = array(
+				'status'     => $outdated ? 'outdated' : ( $is_manual ? 'manual' : 'translated' ),
+				'updated_at' => '' !== $updated_at ? $updated_at : null,
+				'is_manual'  => $is_manual,
+			);
+		}
+
+		return $statuses;
+	}
+
+	/**
+	 * Return all public translatable post type slugs (excluding attachments & revisions).
+	 *
+	 * @return array<int, string>
+	 */
+	public static function get_public_post_types(): array {
+		$types = get_post_types( array( 'public' => true ), 'names' );
+		unset( $types['attachment'] );
+		return array_values( $types );
+	}
+}

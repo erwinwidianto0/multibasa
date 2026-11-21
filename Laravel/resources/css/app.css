@@ -1,0 +1,160 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../**/*.blade.php';
+@source '../**/*.js';
+
+:root {
+    --ui-canvas: #f8fafc;
+    --ui-surface: #ffffff;
+    --ui-subtle: #f1f5f9;
+    --ui-border: #e2e8f0;
+    --ui-border-strong: #cbd5e1;
+    --ui-ink: #0f172a;
+    --ui-ink-sec: #475569;
+    --ui-ink-muted: #64748b;
+    --ui-accent: #0f766e;
+    --ui-accent-hover: #115e59;
+    --ui-accent-soft: #f0fdfa;
+    --ui-accent-border: #99f6e4;
+    --ui-success: #15803d;
+    --ui-success-bg: #f0fdf4;
+    --ui-warning: #b45309;
+    --ui-warning-bg: #fffbeb;
+    --ui-danger: #b91c1c;
+    --ui-danger-bg: #fef2f2;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif;
+    background-color: var(--ui-canvas);
+    color: var(--ui-ink);
+    -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+    font-variant-numeric: tabular-nums;
+}
+
+.font-mono-clean {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.ui-card {
+    background: var(--ui-surface);
+    border: 1px solid var(--ui-border);
+    border-radius: 12px;
+}
+
+.ui-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: var(--ui-accent);
+    color: #ffffff;
+    border: 1px solid var(--ui-accent);
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 14px;
+    padding: 10px 18px;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease;
+    text-decoration: none;
+}
+
+.ui-btn-primary:hover {
+    background: var(--ui-accent-hover);
+    border-color: var(--ui-accent-hover);
+}
+
+.ui-btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: var(--ui-surface);
+    color: var(--ui-ink);
+    border: 1px solid var(--ui-border-strong);
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 14px;
+    padding: 10px 18px;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease;
+    text-decoration: none;
+}
+
+.ui-btn-secondary:hover {
+    background: var(--ui-canvas);
+    border-color: var(--ui-ink-muted);
+}
+
+.ui-btn-danger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: var(--ui-danger-bg);
+    color: var(--ui-danger);
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 13px;
+    padding: 7px 13px;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.ui-input {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid var(--ui-border-strong);
+    border-radius: 8px;
+    font-size: 14px;
+    color: var(--ui-ink);
+    background: var(--ui-surface);
+}
+
+.ui-input:focus {
+    outline: none;
+    border-color: var(--ui-accent);
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
+}
+
+.ui-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid var(--ui-border);
+    background: var(--ui-subtle);
+    color: var(--ui-ink-sec);
+}
+
+.ui-badge-ok {
+    background: var(--ui-success-bg);
+    border-color: #bbf7d0;
+    color: var(--ui-success);
+}
+
+.ui-badge-warn {
+    background: var(--ui-warning-bg);
+    border-color: #fde68a;
+    color: var(--ui-warning);
+}
+
+.ui-badge-err {
+    background: var(--ui-danger-bg);
+    border-color: #fecaca;
+    color: var(--ui-danger);
+}
+
+.ui-badge-accent {
+    background: var(--ui-accent-soft);
+    border-color: var(--ui-accent-border);
+    color: var(--ui-accent);
+}

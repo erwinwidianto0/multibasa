@@ -1,0 +1,371 @@
+<?php
+/**
+ * Repository for cached translations ({prefix}mlbs_translations) with WP Object Cache
+ * and strict protection for manually edited rows (is_manual = 1).
+ *
+ * @package MultiBasa\Database
+ */
+
+declare(strict_types=1);
+
+namespace MultiBasa\Database;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+final class TranslationRepo {
+
+	private const CACHE_GROUP = 'mlbs_translations';
+	private const CACHE_TTL   = 3600;
+
+	/**
+	 * Deterministic SHA-256 content hash for cache lookups and outdated detection.
+	 *
+	 * @param string $source_text Source string.
+	 * @return string 64-char hex hash.
+	 */
+	public function hash_text( string $source_text ): string {
+		return hash( 'sha256', $source_text );
+	}
+
+	/**
+	 * Look up a translation by content hash, target locale, and object context.
+	 *
+	 * @param string $source_text   Original source text.
+	 * @param string $target_locale Target locale (e.g., 'en_US').
+	 * @param string $object_type   Object type ('post', 'term', 'menu_item', 'elementor', 'seo', 'string').
+	 * @param int    $object_id     WordPress object ID (0 for generic strings).
+	 * @param string $field_key     Field identifier (e.g., 'post_title', 'post_content', 'slug').
+	 * @return ?array<string, mixed> Row associative array or null if miss.
+	 */
+	public function find_by_source(
+		string $source_text,
+		string $target_locale,
+		string $object_type = 'string',
+		int $object_id = 0,
+		string $field_key = ''
+	): ?array {
+		$hash      = $this->hash_text( $source_text );
+		$cache_key = $this->make_cache_key( $hash, $target_locale, $object_type, $object_id, $field_key );
+		$cached    = wp_cache_get( $cache_key, self::CACHE_GROUP );
+		if ( is_array( $cached ) ) {
+			return $cached;
+		}
+		if ( '__MISS__' === $cached ) {
+			return null;
+		}
+
+		global $wpdb;
+		$table = Schema::translations_table();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT * FROM {$table} WHERE source_hash = %s AND target_locale = %s AND object_type = %s AND object_id = %d AND field_key = %s LIMIT 1",
+				$hash,
+				$target_locale,
+				$object_type,
+				$object_id,
+				$field_key
+			),
+			ARRAY_A
+		);
+
+		if ( is_array( $row ) ) {
+			wp_cache_set( $cache_key, $row, self::CACHE_GROUP, self::CACHE_TTL );
+			return $row;
+		}
+
+		wp_cache_set( $cache_key, '__MISS__', self::CACHE_GROUP, 300 );
+		return null;
+	}
+
+	/**
+	 * Fetch all stored translations for a given object and locale, keyed by field_key.
+	 *
+	 * @param string $object_type   Object type (e.g., 'post', 'term', 'seo', 'elementor').
+	 * @param int    $object_id     Object ID.
+	 * @param string $target_locale Target locale.
+	 * @return array<string, array<string, mixed>>
+	 */
+	public function get_for_object( string $object_type, int $object_id, string $target_locale ): array {
+		global $wpdb;
+		$table = Schema::translations_table();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT * FROM {$table} WHERE object_type = %s AND object_id = %d AND target_locale = %s ORDER BY id DESC",
+				$object_type,
+				$object_id,
+				$target_locale
+			),
+			ARRAY_A
+		);
+
+		$indexed = array();
+		if ( is_array( $rows ) ) {
+			foreach ( $rows as $row ) {
+				$fk = (string) ( $row['field_key'] ?? '' );
+				if ( ! isset( $indexed[ $fk ] ) ) {
+					$indexed[ $fk ] = $row;
+				}
+			}
+		}
+
+		return $indexed;
+	}
+
+	/**
+	 * Reverse-lookup an object ID from a translated SEO URL slug.
+	 *
+	 * @param string $translated_slug Sanitized translated slug.
+	 * @param string $target_locale   Target locale.
+	 * @param string $object_type     Object type ('post' or 'term').
+	 * @return ?int Matching WordPress object ID or null.
+	 */
+	public function find_object_by_slug( string $translated_slug, string $target_locale, string $object_type = 'post' ): ?int {
+		global $wpdb;
+		$table = Schema::translations_table();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$id = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT object_id FROM {$table} WHERE object_type = %s AND field_key = 'slug' AND target_locale = %s AND translated_text = %s AND status = 'published' ORDER BY id DESC LIMIT 1",
+				$object_type,
+				$target_locale,
+				$translated_slug
+			)
+		);
+
+		return null !== $id ? (int) $id : null;
+	}
+
+	/**
+	 * Insert or update a translation row.
+	 *
+	 * Respects `is_manual = 1`: automated AI writes NEVER overwrite manually edited
+	 * translations unless `$force_overwrite_manual` is explicitly true.
+	 *
+	 * @param array<string, mixed> $data                   Translation payload.
+	 * @param bool                 $force_overwrite_manual Whether to overwrite manual edits.
+	 * @return bool True if saved or skipped due to manual lock; false on DB error.
+	 */
+	public function upsert( array $data, bool $force_overwrite_manual = false ): bool {
+		global $wpdb;
+		$table = Schema::translations_table();
+
+		$object_type     = sanitize_key( (string) ( $data['object_type'] ?? 'string' ) );
+		$object_id       = absint( $data['object_id'] ?? 0 );
+		$field_key       = substr( sanitize_key( (string) ( $data['field_key'] ?? '' ) ), 0, 100 );
+		$source_locale   = substr( (string) ( $data['source_locale'] ?? 'id_ID' ), 0, 16 );
+		$target_locale   = substr( (string) ( $data['target_locale'] ?? '' ), 0, 16 );
+		$source_text     = (string) ( $data['source_text'] ?? '' );
+		$translated_text = (string) ( $data['translated_text'] ?? '' );
+		$status          = in_array( (string) ( $data['status'] ?? 'published' ), array( 'published', 'draft', 'outdated' ), true )
+			? (string) ( $data['status'] ?? 'published' )
+			: 'published';
+		$is_manual       = ! empty( $data['is_manual'] ) ? 1 : 0;
+		$provider        = substr( sanitize_key( (string) ( $data['provider'] ?? '' ) ), 0, 32 );
+		$source_hash     = $this->hash_text( $source_text );
+
+		if ( '' === $target_locale || '' === $source_text ) {
+			return false;
+		}
+
+		// Check existing row for manual lock protection (either exact hash or same object+field).
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$existing = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT id, is_manual, source_hash FROM {$table} WHERE target_locale = %s AND object_type = %s AND object_id = %d AND field_key = %s AND (source_hash = %s OR object_id > 0) ORDER BY id DESC LIMIT 1",
+				$target_locale,
+				$object_type,
+				$object_id,
+				$field_key,
+				$source_hash
+			),
+			ARRAY_A
+		);
+
+		if ( is_array( $existing ) ) {
+			$was_manual = 1 === (int) $existing['is_manual'];
+			if ( $was_manual && 0 === $is_manual && ! $force_overwrite_manual ) {
+				// Preserve manual human edit!
+				return true;
+			}
+
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$updated = $wpdb->update(
+				$table,
+				array(
+					'source_locale'   => $source_locale,
+					'source_hash'     => $source_hash,
+					'source_text'     => $source_text,
+					'translated_text' => $translated_text,
+					'status'          => $status,
+					'is_manual'       => $is_manual,
+					'provider'        => $provider,
+				),
+				array( 'id' => (int) $existing['id'] ),
+				array( '%s', '%s', '%s', '%s', '%s', '%d', '%s' ),
+				array( '%d' )
+			);
+
+			$this->invalidate_cache_entry( (string) $existing['source_hash'], $target_locale, $object_type, $object_id, $field_key );
+			$this->invalidate_cache_entry( $source_hash, $target_locale, $object_type, $object_id, $field_key );
+
+			return false !== $updated;
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$inserted = $wpdb->insert(
+			$table,
+			array(
+				'object_type'     => $object_type,
+				'object_id'       => $object_id,
+				'field_key'       => $field_key,
+				'source_locale'   => $source_locale,
+				'target_locale'   => $target_locale,
+				'source_hash'     => $source_hash,
+				'source_text'     => $source_text,
+				'translated_text' => $translated_text,
+				'status'          => $status,
+				'is_manual'       => $is_manual,
+				'provider'        => $provider,
+			),
+			array( '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s' )
+		);
+
+		$this->invalidate_cache_entry( $source_hash, $target_locale, $object_type, $object_id, $field_key );
+
+		return false !== $inserted;
+	}
+
+	/**
+	 * Delete translations for an object (optionally limited to one locale).
+	 *
+	 * @param string  $object_type   Object type.
+	 * @param int     $object_id     Object ID.
+	 * @param ?string $target_locale Optional locale filter.
+	 * @return int Number of deleted rows.
+	 */
+	public function delete_for_object( string $object_type, int $object_id, ?string $target_locale = null ): int {
+		global $wpdb;
+		$table = Schema::translations_table();
+
+		if ( null !== $target_locale && '' !== $target_locale ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$deleted = $wpdb->query(
+				$wpdb->prepare(
+					"DELETE FROM {$table} WHERE object_type = %s AND object_id = %d AND target_locale = %s",
+					$object_type,
+					$object_id,
+					$target_locale
+				)
+			);
+		} else {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$deleted = $wpdb->query(
+				$wpdb->prepare(
+					"DELETE FROM {$table} WHERE object_type = %s AND object_id = %d",
+					$object_type,
+					$object_id
+				)
+			);
+		}
+
+		wp_cache_flush_group( self::CACHE_GROUP );
+		return is_int( $deleted ) ? $deleted : 0;
+	}
+
+	/**
+	 * Purge non-manual cached translations (or all when requested).
+	 *
+	 * @param bool $include_manual Whether to delete manually edited rows as well.
+	 * @return int Deleted row count.
+	 */
+	public function purge( bool $include_manual = false ): int {
+		global $wpdb;
+		$table = Schema::translations_table();
+
+		if ( $include_manual ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$deleted = $wpdb->query( "DELETE FROM {$table}" );
+		} else {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$deleted = $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE is_manual = %d", 0 ) );
+		}
+
+		if ( function_exists( 'wp_cache_flush_group' ) ) {
+			wp_cache_flush_group( self::CACHE_GROUP );
+		}
+
+		return is_int( $deleted ) ? $deleted : 0;
+	}
+
+	/**
+	 * Return dashboard summary metrics for translations.
+	 *
+	 * @return array{total_entries: int, manual_entries: int, translated_objects: int, by_locale: array<string, int>}
+	 */
+	public function get_stats(): array {
+		global $wpdb;
+		$table = Schema::translations_table();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$summary = $wpdb->get_row(
+			"SELECT COUNT(*) AS total_entries, SUM(is_manual) AS manual_entries, COUNT(DISTINCT CONCAT(object_type, ':', object_id)) AS translated_objects FROM {$table}",
+			ARRAY_A
+		);
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$locale_rows = $wpdb->get_results(
+			"SELECT target_locale, COUNT(*) AS cnt FROM {$table} GROUP BY target_locale",
+			ARRAY_A
+		);
+
+		$by_locale = array();
+		if ( is_array( $locale_rows ) ) {
+			foreach ( $locale_rows as $r ) {
+				$by_locale[ (string) $r['target_locale'] ] = (int) $r['cnt'];
+			}
+		}
+
+		return array(
+			'total_entries'      => (int) ( $summary['total_entries'] ?? 0 ),
+			'manual_entries'     => (int) ( $summary['manual_entries'] ?? 0 ),
+			'translated_objects' => (int) ( $summary['translated_objects'] ?? 0 ),
+			'by_locale'          => $by_locale,
+		);
+	}
+
+	/**
+	 * Build deterministic cache key.
+	 */
+	private function make_cache_key(
+		string $hash,
+		string $target_locale,
+		string $object_type,
+		int $object_id,
+		string $field_key
+	): string {
+		return md5( $hash . '|' . $target_locale . '|' . $object_type . '|' . $object_id . '|' . $field_key );
+	}
+
+	/**
+	 * Delete one cache key cleanly.
+	 */
+	private function invalidate_cache_entry(
+		string $hash,
+		string $target_locale,
+		string $object_type,
+		int $object_id,
+		string $field_key
+	): void {
+		wp_cache_delete(
+			$this->make_cache_key( $hash, $target_locale, $object_type, $object_id, $field_key ),
+			self::CACHE_GROUP
+		);
+	}
+}

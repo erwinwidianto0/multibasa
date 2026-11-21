@@ -1,0 +1,231 @@
+<?php
+/**
+ * Main plugin service container and lifecycle orchestrator for MultiBasa.
+ *
+ * @package MultiBasa\Core
+ */
+
+declare(strict_types=1);
+
+namespace MultiBasa\Core;
+
+use MultiBasa\Admin\AdminMenu;
+use MultiBasa\Admin\MetaBox;
+use MultiBasa\Admin\RestController;
+use MultiBasa\Database\GlossaryRepo;
+use MultiBasa\Database\JobRepo;
+use MultiBasa\Database\LogRepo;
+use MultiBasa\Database\Schema;
+use MultiBasa\Database\TranslationRepo;
+use MultiBasa\Engine\HtmlTokenizer;
+use MultiBasa\Engine\PromptBuilder;
+use MultiBasa\Engine\QueueWorker;
+use MultiBasa\Engine\TranslationService;
+use MultiBasa\Frontend\OutputFilter;
+use MultiBasa\Frontend\Router;
+use MultiBasa\Frontend\Switcher;
+use MultiBasa\Integrations\ContentTranslator;
+use MultiBasa\Integrations\GettextTranslator;
+use MultiBasa\Providers\ProviderFactory;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+final class Plugin {
+
+	private static ?self $instance = null;
+
+	private bool $booted = false;
+	private Settings $settings;
+	private Crypto $crypto;
+	private TranslationRepo $translations;
+	private GlossaryRepo $glossary;
+	private JobRepo $jobs;
+	private LogRepo $logs;
+	private HtmlTokenizer $tokenizer;
+	private PromptBuilder $prompts;
+	private ProviderFactory $provider_factory;
+	private TranslationService $translator;
+	private QueueWorker $queue;
+	private Router $router;
+	private OutputFilter $output_filter;
+	private ContentTranslator $content;
+	private GettextTranslator $gettext;
+	private Switcher $switcher;
+	private AdminMenu $admin_menu;
+	private MetaBox $metabox;
+	private RestController $rest;
+
+	private function __construct() {
+		$this->settings         = new Settings();
+		$this->crypto           = new Crypto();
+		$this->translations     = new TranslationRepo();
+		$this->glossary         = new GlossaryRepo();
+		$this->jobs             = new JobRepo();
+		$this->logs             = new LogRepo();
+		$this->tokenizer        = new HtmlTokenizer();
+		$this->prompts          = new PromptBuilder();
+		$this->provider_factory = new ProviderFactory( $this->settings, $this->crypto, $this->prompts );
+		$this->translator       = new TranslationService(
+			$this->settings,
+			$this->translations,
+			$this->glossary,
+			$this->logs,
+			$this->tokenizer,
+			$this->provider_factory
+		);
+		$this->queue            = new QueueWorker( $this->jobs );
+		$this->router           = new Router( $this->settings, $this->translations );
+		$this->output_filter    = new OutputFilter( $this->router, $this->translations );
+		$this->content          = new ContentTranslator( $this->settings, $this->translations, $this->translator );
+		$this->gettext          = new GettextTranslator( $this->settings );
+		$this->switcher         = new Switcher( $this->settings, $this->router );
+		$this->admin_menu       = new AdminMenu( $this );
+		$this->metabox          = new MetaBox( $this );
+		$this->rest             = new RestController( $this );
+	}
+
+	/**
+	 * Singleton accessor.
+	 */
+	public static function instance(): self {
+		if ( null === self::$instance ) {
+			self::$instance = new self();
+		}
+		return self::$instance;
+	}
+
+	/**
+	 * Boot core infrastructure and register subsystems cleanly.
+	 *
+	 * @return void
+	 */
+	public function boot(): void {
+		if ( $this->booted ) {
+			return;
+		}
+		$this->booted = true;
+
+		// Auto-run versioned DB schema migrations after 1-click plugin updates.
+		Schema::maybe_upgrade();
+
+		// Boot multilingual URL router, locale switching, RTL & SEO hreflang early.
+		$this->router->register_hooks();
+
+		// Boot frontend translation output filter (no-op on default language).
+		$this->output_filter->register_hooks();
+
+		// Boot theme/plugin .mo/.l10n.php override hooks.
+		$this->gettext->register_hooks();
+
+		// Boot frontend switcher (block, shortcode, floating pill).
+		$this->switcher->register_hooks();
+
+		// Boot WP Admin SPA menu, per-post MetaBox, and authenticated REST API.
+		$this->admin_menu->register_hooks();
+		$this->metabox->register_hooks();
+		$this->rest->register_hooks();
+
+		// Boot asynchronous queue worker & core content handlers.
+		$this->queue->register_hooks();
+		$this->content->register_queue_handlers( $this->queue );
+
+		// Support automatic activation for newly created Multisite sub-sites.
+		if ( is_multisite() ) {
+			add_action( 'wp_initialize_site', array( Activator::class, 'on_new_site' ), 20 );
+		}
+
+		// Daily 30-day log retention cleanup.
+		add_action(
+			'mlbs_prune_logs',
+			function (): void {
+				$this->logs->prune_older_than( 30 );
+			}
+		);
+
+		// Deferred rewrite rule flush on 'init' after activation or routing settings change.
+		add_action(
+			'init',
+			static function (): void {
+				if ( get_option( 'mlbs_flush_rewrite_rules' ) ) {
+					delete_option( 'mlbs_flush_rewrite_rules' );
+					flush_rewrite_rules( false );
+				}
+			},
+			99
+		);
+
+		// Boot Pro extension module when present (stripped automatically from Free WP.org builds).
+		if ( class_exists( '\MultiBasa\Pro\Bootstrap' ) ) {
+			\MultiBasa\Pro\Bootstrap::instance( $this )->boot();
+		}
+
+		/**
+		 * Fires after MultiBasa core services finish booting.
+		 *
+		 * @param self $plugin MultiBasa plugin container instance.
+		 */
+		do_action( 'mlbs_booted', $this );
+	}
+
+	public function settings(): Settings {
+		return $this->settings;
+	}
+
+	public function crypto(): Crypto {
+		return $this->crypto;
+	}
+
+	public function translations(): TranslationRepo {
+		return $this->translations;
+	}
+
+	public function glossary(): GlossaryRepo {
+		return $this->glossary;
+	}
+
+	public function jobs(): JobRepo {
+		return $this->jobs;
+	}
+
+	public function logs(): LogRepo {
+		return $this->logs;
+	}
+
+	public function tokenizer(): HtmlTokenizer {
+		return $this->tokenizer;
+	}
+
+	public function prompts(): PromptBuilder {
+		return $this->prompts;
+	}
+
+	public function provider_factory(): ProviderFactory {
+		return $this->provider_factory;
+	}
+
+	public function translator(): TranslationService {
+		return $this->translator;
+	}
+
+	public function queue(): QueueWorker {
+		return $this->queue;
+	}
+
+	public function router(): Router {
+		return $this->router;
+	}
+
+	public function content(): ContentTranslator {
+		return $this->content;
+	}
+
+	public function gettext(): GettextTranslator {
+		return $this->gettext;
+	}
+
+	public function switcher(): Switcher {
+		return $this->switcher;
+	}
+}

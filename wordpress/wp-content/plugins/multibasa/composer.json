@@ -1,0 +1,18 @@
+{
+  "name": "local/multibasa",
+  "description": "Full BYOK AI WordPress Translation Plugin (PHP 8.0-8.4+ compatible)",
+  "type": "wordpress-plugin",
+  "license": "GPL-2.0-or-later",
+  "require": {
+    "php": ">=8.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "MultiBasa\\": "src/"
+    }
+  },
+  "scripts": {
+    "lint": "find src tests -name '*.php' -print0 | xargs -0 -n1 php -l",
+    "test": "php -d error_reporting=32767 -d display_errors=1 tests/run-tests.php"
+  }
+}
