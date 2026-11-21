@@ -44,7 +44,7 @@ flowchart LR
 ### Fase A — Arsitektur Monorepo, Identitas Brand & Inisialisasi Git
 * **Skill:** `wp-ai-translator-builder` | **Scope:** Root `/`
 * [x] Isi penuh tabel **Manifest Identitas Proyek** di atas (`MultiBasa`, `multibasa` / `multibasa-pro`, `MultiBasa`, `mlbs_`, Midtrans + Manual Bank Transfer).
-* [x] Inisialisasi Git (`git init`) di root workspace dan pastikan [.gitignore](../.gitignore) aktif melindungi `.env`, `wp-config.php`, `vendor/`, `node_modules/`, inti WordPress, dan `dist/*.zip`.
+* [x] Inisialisasi Git (`git init`) di root workspace, pastikan [.gitignore](../.gitignore) aktif melindungi `.env`, `wp-config.php`, `vendor/`, `node_modules/`, inti WordPress, dan `dist/*.zip`, serta push rilis awal `v1.0.0` ke `https://github.com/erwinwidianto0/multibasa`.
 * [x] Siapkan 3 folder utama + instalasi penuh & database live: `wordpress/` (WP 7.1.5 + DB `ide_wordpress` 12 tabel + `.htaccess` + admin lokal), `Laravel/` (Laravel 12.73.0 + DB `ide_laravel` 9 tabel + Vite build + izin XAMPP), dan `dist/`.
 * **Gate Verifikasi:** `git status` bersih; Manifest Identitas terisi lengkap tanpa nilai `TBD`.
 
