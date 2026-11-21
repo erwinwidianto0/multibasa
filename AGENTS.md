@@ -9,7 +9,7 @@ These rules are **always active** for every conversation in this workspace, rega
 **WAJIB dijalankan pada SETIAP perubahan kode, perbaikan bug, atau penambahan fitur:**
 
 1. **Selalu Cek Ulang `AGENTS.md`:** Sebelum merancang perubahan dan sebelum menutup turn, selalu tinjau ulang seluruh aturan di `AGENTS.md` (Scope Separation, PHP 8.2–8.4+, WP Rules, Laravel Rules, Craftsman UI, dan Roadmap Sync) agar tidak ada satu pun persyaratan atau integrasi yang terlewat.
-2. **Verifikasi Integrasi Lintas Aplikasi End-to-End (WordPress ↔ Laravel):** Setiap fitur/perbaikan yang menyentuh koneksi antara `wordpress/wp-content/plugins/multibasa/` dan `Laravel/` **WAJIB** diverifikasi sampai lapisan UI di **kedua sisi** (WP Admin SPA, Laravel Customer Portal `/dashboard`, DAN Laravel Admin Panel `/admin/*`), bukan hanya di API/DB saja — termasuk kasus khusus seperti aktivasi domain lokal/staging (`localhost`, `is_local = true`) vs domain produksi.
+2. **Verifikasi Integrasi Lintas Aplikasi End-to-End (WordPress ↔ Laravel):** Setiap fitur/perbaikan yang menyentuh koneksi antara `wordpress/wp-content/plugins/multibasa/` dan `Laravel/` **WAJIB** diverifikasi sampai lapisan UI di **kedua sisi** (WP Admin SPA, Laravel Customer Portal `/dashboard`, DAN Laravel Admin Panel `/admin/*`), bukan hanya di API/DB saja — termasuk memastikan counter kuota aktivasi (`activations_used / max_activations`) konsisten di seluruh layar.
 3. **Verifikasi Aset & Runtime Nyata:** Pastikan tidak ada berkas dev tertinggal (`Laravel/public/hot`), seluruh aset build (`npm run build` di WP & Vite di Laravel) merender HTTP 200, dan jalankan ulang test suite terkait sebelum melapor selesai.
 
 ---
@@ -76,7 +76,7 @@ All PHP code across **both** our WordPress plugin (`wordpress/wp-content/plugins
    - **Manual Bank Transfer:** Support configurable bank accounts (`bank_accounts` table), collision-free 3-digit unique transfer code, and payment proof upload (`jpg`/`jpeg`/`png`/`webp`/`pdf`, max 3 MB) stored strictly in **private storage** (`storage/app/private/payment-proofs/` — never `public/`!). Only authenticated Admins can view proofs (via signed/authorized controller route) and execute 1-click **Approve** (inside `DB::transaction()` + `lockForUpdate()` → generates License Key & queues email) or **Reject** (with reason).
 3. **Protected Pro `.zip` Delivery:** Store release `.zip` archives exclusively in private storage (`storage/app/private/releases/`) and serve downloads only via short-lived `URL::temporarySignedRoute()` after validating an active license.
 4. **Rate Limiting & Privacy:** Rate-limit `/api/v1/licenses/*` and `/api/v1/releases/*` endpoints, accept `license_key` strictly via `POST` JSON body (never URL query strings), and never leak secrets into logs or `.env.example`.
-5. **Local/Staging Whitelist:** Exclude `localhost`, `127.0.0.1`, `*.local`, `*.test`, and `staging.*` from consuming customer domain quotas.
+5. **Strict Activation Quota (All Domains Counted):** Every active WordPress site activation — including `localhost`, `127.0.0.1`, `*.local`, `*.test`, and `staging.*` — counts directly toward `activations_used / max_activations` (unlimited when `max_activations === 0`). Deactivating a site frees the slot immediately for migration.
 
 ---
 

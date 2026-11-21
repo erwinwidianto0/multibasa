@@ -81,12 +81,14 @@ class License extends Model
         return $this->hasMany(LicenseActivation::class)->whereNull('deactivated_at');
     }
 
+    public function activeActivationsCount(): int
+    {
+        return $this->activeActivations()->count();
+    }
+
     public function productionActivationsCount(): int
     {
-        return $this->activations()
-            ->whereNull('deactivated_at')
-            ->where('is_local', false)
-            ->count();
+        return $this->activeActivationsCount();
     }
 
     public function isUnlimited(): bool

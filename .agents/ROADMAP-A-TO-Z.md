@@ -240,7 +240,7 @@ flowchart LR
 * [x] Jalankan audit standar WordPress.org (`verify-plugin.sh` pada ekstrak build Free `dist/multibasa-1.0.0.zip` — 49 file PHP, 0 error, 0 warning; siap final check PCP di WP.org).
 * [x] Tes E2E lintas kedua aplikasi (`wordpress/` ↔ `Laravel/` lokal):
   1. Tes **2 jalur pembayaran** di Laravel: (a) Midtrans SHA-512 webhook `settlement` idempoten & refund auto-revoke, dan (b) Manual Bank Transfer → upload bukti privat → Admin Approve → License Key terbit & email antre.
-  2. Input License Key di `Pro\LicenseClient` WP → aktivasi HTTP live ke Laravel sukses (`is_local: true` bebas kuota) → domain tercatat di DB Laravel.
+  2. Input License Key di `Pro\LicenseClient` WP → aktivasi HTTP live ke Laravel sukses (seluruh domain aktif termasuk `localhost` terhitung langsung ke kuota `activations_used / max_activations`) → domain & angka kuota sinkron 1:1 di WP Admin SPA, Customer Portal `/dashboard`, dan Admin Panel `/admin/licenses`.
   3. Tes BYOK API Key (AES-256-GCM & masked di UI/REST), translate Post, Elementor JSON, `.po`/`.mo`/`.l10n.php`, dan seluruh REST endpoint (unauth `401`, auth `200`).
   4. Cek frontend live `/en/hello-world/` (`hreflang="en"`, switcher SVG lokal), `/ar/` (`dir="rtl"`), dan `?wc-api=wc_gateway_midtrans` tetap bypass (`200`).
   5. Upload versi simulasi `1.0.1` di Laravel private storage → WP `SelfHostedUpdater` menerima `new_version: 1.0.1` + signed download URL (`200` valid ZIP) sementara URL tanpa signature ditolak (`403`).

@@ -15,7 +15,7 @@ final class LicenseService
     ) {}
 
     /**
-     * Activate a license key for a domain with strict quota & local/staging whitelist enforcement.
+     * Activate a license key for a domain with strict quota enforcement across all domains.
      *
      * @return array{http_status: int, body: array<string, mixed>}
      */
@@ -93,10 +93,10 @@ final class LicenseService
                 ->where('plugin_slug', $pluginSlug)
                 ->first();
 
-            $alreadyActiveProd = $existing !== null && $existing->deactivated_at === null && ! $existing->is_local;
-            $prodUsed = $license->productionActivationsCount();
+            $alreadyActive = $existing !== null && $existing->deactivated_at === null;
+            $activeUsed = $license->activeActivationsCount();
 
-            if (! $isLocal && ! $alreadyActiveProd && ! $license->isUnlimited() && $prodUsed >= $license->max_activations) {
+            if (! $alreadyActive && ! $license->isUnlimited() && $activeUsed >= $license->max_activations) {
                 return [
                     'http_status' => 409,
                     'body' => [
@@ -104,7 +104,7 @@ final class LicenseService
                         'code' => 'activation_limit_reached',
                         'message' => sprintf(
                             'Kuota domain aktif penuh (%d/%d). Lepas domain lama di Customer Portal atau WP Admin terlebih dahulu.',
-                            $prodUsed,
+                            $activeUsed,
                             $license->max_activations
                         ),
                     ],
@@ -177,7 +177,7 @@ final class LicenseService
             'body' => [
                 'ok' => true,
                 'status' => 'deactivated',
-                'activations_used' => $license->productionActivationsCount(),
+                'activations_used' => $license->activeActivationsCount(),
                 'max_activations' => $license->isUnlimited() ? 9999 : (int) $license->max_activations,
             ],
         ];
@@ -277,7 +277,7 @@ final class LicenseService
         $checkedAt = time();
         $planSlug = $license->plan?->slug ?? 'personal';
         $features = is_array($license->plan?->features) ? $license->plan->features : [];
-        $used = $license->productionActivationsCount();
+        $used = $license->activeActivationsCount();
         $max = $license->isUnlimited() ? 9999 : (int) $license->max_activations;
 
         $secret = (string) config('services.multibasa.license_hmac_secret', '');

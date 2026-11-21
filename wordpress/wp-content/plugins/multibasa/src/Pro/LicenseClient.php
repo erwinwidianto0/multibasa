@@ -5,7 +5,7 @@
  * Lives strictly inside src/Pro/ (stripped automatically from WordPress.org Free builds).
  * Pairs 1:1 with Laravel /api/v1/licenses/* REST API.
  * Features: 24h validation cache, 7-day outage grace period, graceful expiration
- * (existing translations never break!), localhost/staging domain whitelist, and
+ * (existing translations never break!), strict per-domain quota tracking, and
  * encrypted license key storage via Core\Crypto.
  *
  * @package MultiBasa\Pro
@@ -98,7 +98,7 @@ final class LicenseClient {
 	}
 
 	/**
-	 * Check whether the normalized domain is local/staging (does NOT consume production domain quota).
+	 * Check whether the normalized domain is local/staging (informational environment label; still counts toward quota).
 	 */
 	public function is_local_domain( string $domain ): bool {
 		if ( in_array( $domain, array( 'localhost', '127.0.0.1', '::1' ), true ) ) {

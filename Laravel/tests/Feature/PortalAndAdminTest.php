@@ -94,12 +94,17 @@ class PortalAndAdminTest extends TestCase
             ->assertOk()
             ->assertSee('tokoowner.id')
             ->assertSee('localhost')
-            ->assertSee('+ 1 lokal/staging');
+            ->assertSee('2 / 5');
 
         $this->actingAs($admin)
             ->post(route('admin.activations.revoke', ['activation' => $localActivation->id]))
             ->assertRedirect();
         $this->assertNotNull($localActivation->fresh()->deactivated_at);
+
+        $this->actingAs($admin)
+            ->get(route('admin.licenses'))
+            ->assertOk()
+            ->assertSee('1 / 5');
 
         $this->actingAs($owner)->post(route('portal.activations.revoke', ['activation' => $activation->id]))->assertRedirect();
 

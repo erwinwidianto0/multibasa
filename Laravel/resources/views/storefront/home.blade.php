@@ -186,8 +186,8 @@
             <p class="text-sm text-slate-600 mt-1.5">Seluruh terjemahan yang sudah tersimpan di website Anda tetap tampil normal 100% di halaman depan. Anda hanya perlu memperpanjang jika ingin menerima pembaruan plugin dan menjalankan fitur Pro baru.</p>
         </div>
         <div class="ui-card p-5">
-            <h3 class="text-sm font-semibold text-slate-900">Apakah domain localhost atau staging memotong kuota lisensi?</h3>
-            <p class="text-sm text-slate-600 mt-1.5">Tidak. Domain <code class="font-mono-clean text-xs">localhost</code>, <code class="font-mono-clean text-xs">*.local</code>, <code class="font-mono-clean text-xs">*.test</code>, dan <code class="font-mono-clean text-xs">staging.*</code> bebas kuota sehingga nyaman untuk pengujian sebelum live.</p>
+            <h3 class="text-sm font-semibold text-slate-900">Bisakah saya memindahkan lisensi ke domain atau situs baru?</h3>
+            <p class="text-sm text-slate-600 mt-1.5">Ya. Setiap domain aktif (termasuk <code class="font-mono-clean text-xs">localhost</code> maupun domain produksi) dihitung sebagai 1 slot kuota, dan Anda bisa melepas domain lama kapan saja dalam 1 klik melalui WP Admin atau Customer Portal untuk langsung memindahkannya ke situs baru.</p>
         </div>
     </div>
 </section>

@@ -113,7 +113,7 @@ export default function LicenseTab({ settings, onUpdated, onNotify }) {
 					<div>
 						<div className="mlbs-row-label">Domain Situs Ini</div>
 						<div className="mlbs-row-help">
-							Domain lokal dan staging tidak memotong kuota lisensi Anda.
+							Setiap situs aktif (termasuk localhost) dihitung sebagai 1 slot kuota dan dapat dilepas kapan saja.
 							{data.api_base_url && (
 								<span style={{ display: 'block', marginTop: '2px' }}>
 									Server lisensi: <code className="mlbs-mono">{data.api_base_url}</code>
@@ -126,7 +126,7 @@ export default function LicenseTab({ settings, onUpdated, onNotify }) {
 							{data.current_domain || '—'}
 						</code>
 						{data.is_local_domain && (
-							<span className="mlbs-badge is-ok">Lokal / Staging (Bebas Kuota)</span>
+							<span className="mlbs-badge">Lokal / Staging</span>
 						)}
 					</div>
 				</div>
@@ -149,15 +149,10 @@ export default function LicenseTab({ settings, onUpdated, onNotify }) {
 							<div style={{ maxWidth: '420px' }}>
 								<div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', gap: '12px', flexWrap: 'wrap' }} className="mlbs-num">
 									<span>
-										Kuota produksi:{' '}
+										Kuota domain aktif:{' '}
 										<strong>
 											{usedAct} / {maxAct === 0 || maxAct >= 9999 ? 'Unlimited' : maxAct}
 										</strong>
-										{data.is_local_domain && (
-											<span style={{ color: 'var(--ui-accent)', marginLeft: '6px' }}>
-												(Situs lokal aktif · bebas kuota)
-											</span>
-										)}
 									</span>
 									<span>{st.expires_at ? `Berlaku s/d ${st.expires_at.slice(0, 10)}` : 'Seumur Hidup (Lifetime)'}</span>
 								</div>

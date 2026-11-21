@@ -23,10 +23,9 @@
         @else
             @foreach($licenses as $license)
                 @php
-                    $usedProd = $license->activeActivations->where('is_local', false)->count();
-                    $usedLocal = $license->activeActivations->where('is_local', true)->count();
+                    $usedAct = $license->activeActivations->count();
                     $maxAct = $license->isUnlimited() ? 0 : (int) $license->max_activations;
-                    $pct = $maxAct > 0 ? min(100, (int) round(($usedProd / $maxAct) * 100)) : 0;
+                    $pct = $maxAct > 0 ? min(100, (int) round(($usedAct / $maxAct) * 100)) : 0;
                 @endphp
                 <div class="ui-card p-6 space-y-5">
                     <div class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
@@ -56,12 +55,9 @@
                         <div>
                             <div class="flex items-center justify-between text-xs text-slate-600 tabular-nums">
                                 <span>
-                                    Kuota Domain Produksi: <strong class="text-slate-900">{{ $usedProd }} / {{ $license->isUnlimited() ? 'Unlimited' : $maxAct }}</strong>
-                                    @if($usedLocal > 0)
-                                        <span class="text-teal-700 font-semibold ml-1">(+ {{ $usedLocal }} lokal/staging)</span>
-                                    @endif
+                                    Kuota Domain Aktif: <strong class="text-slate-900">{{ $usedAct }} / {{ $license->isUnlimited() ? 'Unlimited' : $maxAct }}</strong>
                                 </span>
-                                <span class="text-teal-700">localhost &amp; staging gratis</span>
+                                <span class="text-slate-500">Lepas domain kapan saja untuk pindah situs</span>
                             </div>
                             @if(! $license->isUnlimited())
                                 <div class="h-2 bg-slate-100 rounded-full overflow-hidden mt-2">
@@ -99,7 +95,7 @@
                                                 <td class="py-2.5 px-3 font-mono-clean font-medium text-slate-900">{{ $act->domain }}</td>
                                                 <td class="py-2.5 px-3">
                                                     <span class="ui-badge {{ $act->is_local ? 'ui-badge-accent' : '' }}">
-                                                        {{ $act->is_local ? 'Lokal / Staging (Gratis)' : 'Produksi' }}
+                                                        {{ $act->is_local ? 'Lokal / Staging' : 'Produksi' }}
                                                     </span>
                                                 </td>
                                                 <td class="py-2.5 px-3 font-mono-clean">v{{ $act->plugin_version }}</td>

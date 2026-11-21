@@ -23,7 +23,7 @@ class LicenseApiTest extends TestCase
         $this->seed(DatabaseSeeder::class);
     }
 
-    public function test_activation_enforces_domain_quota_and_whitelists_local_staging(): void
+    public function test_activation_enforces_domain_quota_including_localhost(): void
     {
         $user = User::factory()->create();
         $personal = Plan::query()->where('slug', 'personal')->firstOrFail();
@@ -37,57 +37,54 @@ class LicenseApiTest extends TestCase
             'expires_at' => now()->addYear(),
         ]);
 
-        // 1. Activate 1st production domain -> 200 OK (1/1 used).
-        $res1 = $this->postJson('/api/v1/licenses/activate', [
+        // 1. Activate localhost -> counts immediately toward quota (1/1 used).
+        $resLocal = $this->postJson('/api/v1/licenses/activate', [
             'license_key' => $license->license_key,
-            'domain' => 'https://www.TokoKopi.id/shop/',
+            'domain' => 'http://localhost/ide/wordpress',
             'plugin_slug' => 'multibasa-pro',
             'plugin_version' => '1.0.0',
         ]);
-        $res1->assertOk()
+        $resLocal->assertOk()
             ->assertJsonPath('ok', true)
             ->assertJsonPath('status', 'active')
             ->assertJsonPath('activations_used', 1)
             ->assertJsonPath('max_activations', 1)
-            ->assertJsonPath('is_local', false);
+            ->assertJsonPath('is_local', true);
 
-        // 2. Activate localhost, *.local, *.test, and staging.* -> ALL allowed without consuming quota!
-        foreach (['http://localhost/ide/wordpress', 'http://127.0.0.1:8080', 'https://client.local', 'https://dev.toko.test', 'https://staging.tokokopi.id'] as $localUrl) {
-            $resLocal = $this->postJson('/api/v1/licenses/activate', [
-                'license_key' => $license->license_key,
-                'domain' => $localUrl,
-                'plugin_slug' => 'multibasa-pro',
-            ]);
-            $resLocal->assertOk()
-                ->assertJsonPath('is_local', true)
-                ->assertJsonPath('activations_used', 1);
-        }
+        // 2. Re-activating the SAME localhost domain is idempotent and stays 1/1.
+        $this->postJson('/api/v1/licenses/activate', [
+            'license_key' => $license->license_key,
+            'domain' => 'http://localhost/ide/wordpress',
+            'plugin_slug' => 'multibasa-pro',
+        ])->assertOk()->assertJsonPath('activations_used', 1);
 
-        // 3. 2nd production domain MUST be rejected with 409 activation_limit_reached.
+        // 3. Another domain (production or staging) MUST be rejected with 409 activation_limit_reached.
         $res2 = $this->postJson('/api/v1/licenses/activate', [
             'license_key' => $license->license_key,
-            'domain' => 'https://situslain.com',
+            'domain' => 'https://www.TokoKopi.id/shop/',
             'plugin_slug' => 'multibasa-pro',
         ]);
         $res2->assertStatus(409)
             ->assertJsonPath('ok', false)
             ->assertJsonPath('code', 'activation_limit_reached');
 
-        // 4. Deactivate 1st production domain -> frees slot immediately.
+        // 4. Deactivate localhost -> frees slot immediately (0/1).
         $deact = $this->postJson('/api/v1/licenses/deactivate', [
             'license_key' => $license->license_key,
-            'domain' => 'tokokopi.id',
+            'domain' => 'localhost',
             'plugin_slug' => 'multibasa-pro',
         ]);
         $deact->assertOk()->assertJsonPath('activations_used', 0);
 
-        // 5. Now 2nd production domain activates cleanly!
+        // 5. Now production domain activates cleanly (1/1)!
         $res3 = $this->postJson('/api/v1/licenses/activate', [
             'license_key' => $license->license_key,
-            'domain' => 'https://situslain.com',
+            'domain' => 'https://www.TokoKopi.id/shop/',
             'plugin_slug' => 'multibasa-pro',
         ]);
-        $res3->assertOk()->assertJsonPath('activations_used', 1);
+        $res3->assertOk()
+            ->assertJsonPath('activations_used', 1)
+            ->assertJsonPath('is_local', false);
     }
 
     public function test_expired_license_is_rejected_and_release_download_requires_valid_signature(): void

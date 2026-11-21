@@ -34,7 +34,7 @@ final class DomainNormalizer
     }
 
     /**
-     * Whitelist local and staging environments so they never consume production license quota.
+     * Detect local/staging hostnames for informational environment tagging.
      */
     public function isLocalOrStaging(string $normalizedDomain): bool
     {

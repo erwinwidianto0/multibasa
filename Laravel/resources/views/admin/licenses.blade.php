@@ -39,7 +39,7 @@
     <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div>
             <h2 class="text-base font-bold text-slate-900">Daftar Lisensi &amp; Domain Teraktivasi</h2>
-            <p class="text-xs text-slate-500 mt-0.5">Menampilkan kuota domain produksi sekaligus seluruh domain lokal/staging yang sedang terhubung dari WordPress.</p>
+            <p class="text-xs text-slate-500 mt-0.5">Menampilkan kuota aktif dan seluruh domain WordPress yang sedang terhubung (termasuk localhost maupun domain produksi).</p>
         </div>
     </div>
 
@@ -57,8 +57,7 @@
             <tbody class="divide-y divide-slate-200">
                 @forelse($licenses as $lic)
                     @php
-                        $prodCount = $lic->activeActivations->where('is_local', false)->count();
-                        $localCount = $lic->activeActivations->where('is_local', true)->count();
+                        $activeCount = $lic->activeActivations->count();
                     @endphp
                     <tr class="align-top">
                         <td class="py-3 px-3">
@@ -75,11 +74,9 @@
                         <td class="py-3 px-3 text-xs space-y-2">
                             <div class="flex flex-wrap items-center gap-1.5 tabular-nums">
                                 <span class="font-semibold text-slate-900">
-                                    {{ $prodCount }} / {{ $lic->isUnlimited() ? 'Unlimited' : $lic->max_activations }} produksi
+                                    {{ $activeCount }} / {{ $lic->isUnlimited() ? 'Unlimited' : $lic->max_activations }}
                                 </span>
-                                @if($localCount > 0)
-                                    <span class="ui-badge ui-badge-accent">+ {{ $localCount }} lokal/staging</span>
-                                @endif
+                                <span class="text-[11px] text-slate-500">domain aktif</span>
                             </div>
 
                             @if($lic->activeActivations->isEmpty())
@@ -91,7 +88,7 @@
                                             <div>
                                                 <span class="font-mono-clean font-semibold text-slate-900">{{ $act->domain }}</span>
                                                 <span class="ui-badge {{ $act->is_local ? 'ui-badge-accent' : '' }} !text-[10px] !py-0 ml-1">
-                                                    {{ $act->is_local ? 'Lokal/Staging' : 'Produksi' }}
+                                                    {{ $act->is_local ? 'Lokal' : 'Produksi' }}
                                                 </span>
                                                 <div class="text-[11px] text-slate-500 tabular-nums mt-0.5">
                                                     v{{ $act->plugin_version }} · WP {{ $act->wp_version ?? '-' }} · Terakhir: {{ $act->last_seen_at?->format('d M H:i') ?? '-' }}
