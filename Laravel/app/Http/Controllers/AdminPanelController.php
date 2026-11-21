@@ -229,6 +229,13 @@ class AdminPanelController extends Controller
         return back()->with('status', 'Status lisensi '.$license->license_key.' diubah ke '.$license->status.'.');
     }
 
+    public function revokeActivation(LicenseActivation $activation): RedirectResponse
+    {
+        $activation->update(['deactivated_at' => now()]);
+
+        return back()->with('status', 'Aktivasi domain '.$activation->domain.' berhasil dilepas oleh admin.');
+    }
+
     public function releases(): View
     {
         return view('admin.releases', [

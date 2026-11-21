@@ -210,7 +210,7 @@ flowchart LR
 ### Fase U — User Customer Portal & Admin Panel Laravel
 * **Skill:** `laravel-license-server` | **Ref:** `design-system-and-ux.md`
 * [x] Bangun **Customer Portal (`/dashboard`)**: kartu lisensi dengan 1-klik *Copy Key*, tombol *Download Pro vX.Y.Z (.zip)* (signed route), meteran domain (`1 / 5 domain aktif` + info staging gratis), 1-klik *Lepas Domain*, status order transfer manual (bisa upload ulang bukti jika ditolak), riwayat invoice PDF, dan perpanjangan/upgrade tier.
-* [x] Bangun **Admin Panel (`/admin`)**: ringkasan omzet & order, antrean **Verifikasi Transfer Manual** (preview bukti transfer dari private storage + tombol 1-klik *Approve & Terbitkan Lisensi* / *Reject*), CRUD rekening bank (`bank_accounts`), manajemen lisensi manual, uploader rilis Pro (`dist/release-manifest.json`), kupon promo, dan inspektor `webhook_logs`.
+* [x] Bangun **Admin Panel (`/admin`)**: ringkasan omzet & order, antrean **Verifikasi Transfer Manual** (preview bukti transfer dari private storage + tombol 1-klik *Approve & Terbitkan Lisensi* / *Reject*), CRUD rekening bank (`bank_accounts`), manajemen lisensi manual lengkap dengan **daftar domain aktif (produksi + lokal/staging) & tombol 1-klik Lepas**, uploader rilis Pro (`dist/release-manifest.json`), kupon promo, dan inspektor `webhook_logs`.
 * **Gate Verifikasi:** Seluruh rute portal, preview bukti transfer privat, & admin terlindungi auth/policy/gate dan lulus Feature Tests.
 
 ---

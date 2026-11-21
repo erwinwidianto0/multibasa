@@ -36,32 +36,80 @@
 </div>
 
 <div class="ui-card p-6">
-    <h2 class="text-base font-bold text-slate-900 mb-3">Daftar Lisensi</h2>
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+            <h2 class="text-base font-bold text-slate-900">Daftar Lisensi &amp; Domain Teraktivasi</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Menampilkan kuota domain produksi sekaligus seluruh domain lokal/staging yang sedang terhubung dari WordPress.</p>
+        </div>
+    </div>
+
     <div class="overflow-x-auto">
         <table class="w-full text-sm text-left border-collapse">
             <thead>
                 <tr class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
                     <th class="py-2.5 px-3">License Key</th>
-                    <th class="py-2.5 px-3">Pemilik</th>
-                    <th class="py-2.5 px-3">Paket</th>
-                    <th class="py-2.5 px-3">Domain</th>
+                    <th class="py-2.5 px-3">Pemilik &amp; Paket</th>
+                    <th class="py-2.5 px-3">Kuota &amp; Domain Aktif</th>
                     <th class="py-2.5 px-3">Status</th>
                     <th class="py-2.5 px-3 text-right">Aksi</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-200">
                 @forelse($licenses as $lic)
-                    <tr>
-                        <td class="py-2.5 px-3 font-mono-clean font-semibold text-xs">{{ $lic->license_key }}</td>
-                        <td class="py-2.5 px-3 text-xs">{{ $lic->user?->name }}<div class="text-slate-500">{{ $lic->user?->email }}</div></td>
-                        <td class="py-2.5 px-3 text-xs">{{ $lic->plan?->name }}</td>
-                        <td class="py-2.5 px-3 tabular-nums text-xs">
-                            {{ $lic->productionActivationsCount() }} / {{ $lic->isUnlimited() ? 'Unlimited' : $lic->max_activations }}
+                    @php
+                        $prodCount = $lic->activeActivations->where('is_local', false)->count();
+                        $localCount = $lic->activeActivations->where('is_local', true)->count();
+                    @endphp
+                    <tr class="align-top">
+                        <td class="py-3 px-3">
+                            <code class="font-mono-clean font-semibold text-xs text-slate-900">{{ $lic->license_key }}</code>
+                            <div class="text-[11px] text-slate-500 mt-1 tabular-nums">
+                                Exp: {{ $lic->expires_at ? $lic->expires_at->format('d M Y') : 'Lifetime' }}
+                            </div>
                         </td>
-                        <td class="py-2.5 px-3">
+                        <td class="py-3 px-3 text-xs">
+                            <div class="font-semibold text-slate-900">{{ $lic->user?->name }}</div>
+                            <div class="text-slate-500">{{ $lic->user?->email }}</div>
+                            <div class="mt-1"><span class="ui-badge">{{ $lic->plan?->name }}</span></div>
+                        </td>
+                        <td class="py-3 px-3 text-xs space-y-2">
+                            <div class="flex flex-wrap items-center gap-1.5 tabular-nums">
+                                <span class="font-semibold text-slate-900">
+                                    {{ $prodCount }} / {{ $lic->isUnlimited() ? 'Unlimited' : $lic->max_activations }} produksi
+                                </span>
+                                @if($localCount > 0)
+                                    <span class="ui-badge ui-badge-accent">+ {{ $localCount }} lokal/staging</span>
+                                @endif
+                            </div>
+
+                            @if($lic->activeActivations->isEmpty())
+                                <div class="text-[11px] text-slate-400">Belum ada situs WordPress aktif.</div>
+                            @else
+                                <div class="space-y-1.5">
+                                    @foreach($lic->activeActivations as $act)
+                                        <div class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-md border border-slate-200 bg-slate-50">
+                                            <div>
+                                                <span class="font-mono-clean font-semibold text-slate-900">{{ $act->domain }}</span>
+                                                <span class="ui-badge {{ $act->is_local ? 'ui-badge-accent' : '' }} !text-[10px] !py-0 ml-1">
+                                                    {{ $act->is_local ? 'Lokal/Staging' : 'Produksi' }}
+                                                </span>
+                                                <div class="text-[11px] text-slate-500 tabular-nums mt-0.5">
+                                                    v{{ $act->plugin_version }} · WP {{ $act->wp_version ?? '-' }} · Terakhir: {{ $act->last_seen_at?->format('d M H:i') ?? '-' }}
+                                                </div>
+                                            </div>
+                                            <form method="POST" action="{{ route('admin.activations.revoke', ['activation' => $act->id]) }}" class="inline">
+                                                @csrf
+                                                <button type="submit" class="ui-btn-danger !py-0.5 !px-2 !text-[11px]">Lepas</button>
+                                            </form>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @endif
+                        </td>
+                        <td class="py-3 px-3">
                             <span class="ui-badge {{ $lic->status === 'active' ? 'ui-badge-ok' : 'ui-badge-err' }}">{{ $lic->status }}</span>
                         </td>
-                        <td class="py-2.5 px-3 text-right">
+                        <td class="py-3 px-3 text-right">
                             <form method="POST" action="{{ route('admin.licenses.status', ['license' => $lic->id]) }}" class="inline">
                                 @csrf
                                 <input type="hidden" name="status" value="{{ $lic->status === 'active' ? 'revoked' : 'active' }}">
@@ -72,7 +120,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6" class="py-5 px-3 text-center text-slate-500">Belum ada lisensi.</td></tr>
+                    <tr><td colspan="5" class="py-5 px-3 text-center text-slate-500">Belum ada lisensi.</td></tr>
                 @endforelse
             </tbody>
         </table>

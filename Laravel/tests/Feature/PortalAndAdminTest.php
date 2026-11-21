@@ -75,6 +75,32 @@ class PortalAndAdminTest extends TestCase
         // Owner sees dashboard, invoice, and can revoke domain
         $this->actingAs($owner)->get('/dashboard')->assertOk()->assertSee('MLBS-PORT-1111-2222-3333');
         $this->actingAs($owner)->get(route('portal.orders.invoice', ['order' => $order->id]))->assertOk()->assertSee('MB-INV-001');
+
+        // Admin licenses page MUST visibly show both production and local/staging active domains & allow admin revoke
+        $localActivation = LicenseActivation::query()->create([
+            'license_id' => $license->id,
+            'domain' => 'localhost',
+            'is_local' => true,
+            'plugin_slug' => 'multibasa-pro',
+            'plugin_version' => '1.0.0',
+            'wp_version' => '7.1.5',
+            'activated_at' => now(),
+            'last_seen_at' => now(),
+        ]);
+
+        $admin = User::query()->where('is_admin', true)->firstOrFail();
+        $this->actingAs($admin)
+            ->get(route('admin.licenses'))
+            ->assertOk()
+            ->assertSee('tokoowner.id')
+            ->assertSee('localhost')
+            ->assertSee('+ 1 lokal/staging');
+
+        $this->actingAs($admin)
+            ->post(route('admin.activations.revoke', ['activation' => $localActivation->id]))
+            ->assertRedirect();
+        $this->assertNotNull($localActivation->fresh()->deactivated_at);
+
         $this->actingAs($owner)->post(route('portal.activations.revoke', ['activation' => $activation->id]))->assertRedirect();
 
         $this->assertNotNull($activation->fresh()->deactivated_at);

@@ -147,12 +147,17 @@ export default function LicenseTab({ settings, onUpdated, onNotify }) {
 								<div className="mlbs-row-help">Pembaruan plugin otomatis dikirim langsung dari server resmi MultiBasa.</div>
 							</div>
 							<div style={{ maxWidth: '420px' }}>
-								<div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }} className="mlbs-num">
+								<div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', gap: '12px', flexWrap: 'wrap' }} className="mlbs-num">
 									<span>
-										Domain aktif:{' '}
+										Kuota produksi:{' '}
 										<strong>
 											{usedAct} / {maxAct === 0 || maxAct >= 9999 ? 'Unlimited' : maxAct}
 										</strong>
+										{data.is_local_domain && (
+											<span style={{ color: 'var(--ui-accent)', marginLeft: '6px' }}>
+												(Situs lokal aktif · bebas kuota)
+											</span>
+										)}
 									</span>
 									<span>{st.expires_at ? `Berlaku s/d ${st.expires_at.slice(0, 10)}` : 'Seumur Hidup (Lifetime)'}</span>
 								</div>

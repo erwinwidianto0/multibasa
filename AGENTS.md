@@ -4,6 +4,16 @@ These rules are **always active** for every conversation in this workspace, rega
 
 ---
 
+## 0. Mandatory Pre/Post-Change Discipline (ZERO-OVERSIGHT RULE)
+
+**WAJIB dijalankan pada SETIAP perubahan kode, perbaikan bug, atau penambahan fitur:**
+
+1. **Selalu Cek Ulang `AGENTS.md`:** Sebelum merancang perubahan dan sebelum menutup turn, selalu tinjau ulang seluruh aturan di `AGENTS.md` (Scope Separation, PHP 8.2–8.4+, WP Rules, Laravel Rules, Craftsman UI, dan Roadmap Sync) agar tidak ada satu pun persyaratan atau integrasi yang terlewat.
+2. **Verifikasi Integrasi Lintas Aplikasi End-to-End (WordPress ↔ Laravel):** Setiap fitur/perbaikan yang menyentuh koneksi antara `wordpress/wp-content/plugins/multibasa/` dan `Laravel/` **WAJIB** diverifikasi sampai lapisan UI di **kedua sisi** (WP Admin SPA, Laravel Customer Portal `/dashboard`, DAN Laravel Admin Panel `/admin/*`), bukan hanya di API/DB saja — termasuk kasus khusus seperti aktivasi domain lokal/staging (`localhost`, `is_local = true`) vs domain produksi.
+3. **Verifikasi Aset & Runtime Nyata:** Pastikan tidak ada berkas dev tertinggal (`Laravel/public/hot`), seluruh aset build (`npm run build` di WP & Vite di Laravel) merender HTTP 200, dan jalankan ulang test suite terkait sebelum melapor selesai.
+
+---
+
 ## 1. Monorepo Architecture & Directory Scopes
 
 This workspace houses **two distinct PHP applications** sharing one strict API contract:

@@ -23,7 +23,8 @@
         @else
             @foreach($licenses as $license)
                 @php
-                    $usedProd = $license->productionActivationsCount();
+                    $usedProd = $license->activeActivations->where('is_local', false)->count();
+                    $usedLocal = $license->activeActivations->where('is_local', true)->count();
                     $maxAct = $license->isUnlimited() ? 0 : (int) $license->max_activations;
                     $pct = $maxAct > 0 ? min(100, (int) round(($usedProd / $maxAct) * 100)) : 0;
                 @endphp
@@ -54,7 +55,12 @@
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-5 items-center text-sm">
                         <div>
                             <div class="flex items-center justify-between text-xs text-slate-600 tabular-nums">
-                                <span>Kuota Domain Produksi: <strong class="text-slate-900">{{ $usedProd }} / {{ $license->isUnlimited() ? 'Unlimited' : $maxAct }}</strong></span>
+                                <span>
+                                    Kuota Domain Produksi: <strong class="text-slate-900">{{ $usedProd }} / {{ $license->isUnlimited() ? 'Unlimited' : $maxAct }}</strong>
+                                    @if($usedLocal > 0)
+                                        <span class="text-teal-700 font-semibold ml-1">(+ {{ $usedLocal }} lokal/staging)</span>
+                                    @endif
+                                </span>
                                 <span class="text-teal-700">localhost &amp; staging gratis</span>
                             </div>
                             @if(! $license->isUnlimited())

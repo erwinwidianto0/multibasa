@@ -53,6 +53,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/licenses', [AdminPanelController::class, 'licenses'])->name('licenses');
     Route::post('/licenses/issue', [AdminPanelController::class, 'issueLicense'])->name('licenses.issue');
     Route::post('/licenses/{license}/status', [AdminPanelController::class, 'updateLicenseStatus'])->name('licenses.status');
+    Route::post('/activations/{activation}/revoke', [AdminPanelController::class, 'revokeActivation'])->name('activations.revoke');
 
     Route::get('/releases', [AdminPanelController::class, 'releases'])->name('releases');
     Route::post('/releases', [AdminPanelController::class, 'uploadRelease'])->name('releases.store');
