@@ -43,8 +43,8 @@ return [
             'root' => storage_path('app/private/releases'),
             'visibility' => 'private',
             'permissions' => [
-                'file' => ['public' => 0644, 'private' => 0644],
-                'dir' => ['public' => 0755, 'private' => 0755],
+                'file' => ['public' => 0664, 'private' => 0664],
+                'dir' => ['public' => 0775, 'private' => 0775],
             ],
             'throw' => true,
             'report' => true,
@@ -55,8 +55,8 @@ return [
             'root' => storage_path('app/private/payment-proofs'),
             'visibility' => 'private',
             'permissions' => [
-                'file' => ['public' => 0644, 'private' => 0644],
-                'dir' => ['public' => 0755, 'private' => 0755],
+                'file' => ['public' => 0664, 'private' => 0664],
+                'dir' => ['public' => 0775, 'private' => 0775],
             ],
             'throw' => true,
             'report' => true,

@@ -103,5 +103,25 @@ class PortalAndAdminTest extends TestCase
         $release = PluginRelease::query()->where('version', '1.0.0')->firstOrFail();
         Storage::disk('releases')->assertExists($release->zip_path);
         $this->assertSame(64, strlen($release->sha256));
+
+        // Regression test: manifest-only upload with omitted version/requires_wp fields
+        $manifest = UploadedFile::fake()->createWithContent(
+            'release-manifest.json',
+            (string) json_encode(['plugin_slug' => 'multibasa-pro', 'version' => '1.0.1', 'requires_wp' => '6.5', 'requires_php' => '8.1'])
+        );
+        $zip2 = UploadedFile::fake()->create('multibasa-pro-1.0.1.zip', 50, 'application/zip');
+
+        $this->actingAs($admin)
+            ->post(route('admin.releases.store'), [
+                'changelog_html' => '<h4>1.0.1</h4><ul><li>Manifest regression check</li></ul>',
+                'zip_file' => $zip2,
+                'manifest_file' => $manifest,
+                'is_published' => 1,
+            ])
+            ->assertRedirect();
+
+        $rel2 = PluginRelease::query()->where('version', '1.0.1')->firstOrFail();
+        $this->assertSame('6.5', $rel2->requires_wp);
+        $this->assertSame('8.1', $rel2->requires_php);
     }
 }

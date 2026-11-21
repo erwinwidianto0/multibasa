@@ -260,8 +260,8 @@ class AdminPanelController extends Controller
             }
         }
 
-        $slug = (string) ($data['plugin_slug'] ?: ($manifest['plugin_slug'] ?? config('services.multibasa.plugin_slug', 'multibasa-pro')));
-        $version = (string) ($data['version'] ?: ($manifest['version'] ?? ''));
+        $slug = (string) (($data['plugin_slug'] ?? null) ?: ($manifest['plugin_slug'] ?? config('services.multibasa.plugin_slug', 'multibasa-pro')));
+        $version = (string) (($data['version'] ?? null) ?: ($manifest['version'] ?? ''));
 
         if ($version === '') {
             return back()->withErrors(['version' => 'Isi nomor versi atau unggah release-manifest.json yang valid.'])->withInput();
@@ -278,7 +278,13 @@ class AdminPanelController extends Controller
         $targetFile = $safeSlug.'-'.$safeVer.'.zip';
 
         // Store strictly in private `releases` disk (storage/app/private/releases/) — NEVER in public/!
-        $storedPath = Storage::disk('releases')->putFileAs($safeSlug, $zip, $targetFile);
+        try {
+            $storedPath = Storage::disk('releases')->putFileAs($safeSlug, $zip, $targetFile);
+        } catch (\Throwable $e) {
+            return back()->withErrors([
+                'zip_file' => 'Gagal menulis ke penyimpanan privat releases/: periksa izin folder storage/app/private/releases/.',
+            ])->withInput();
+        }
         if (! is_string($storedPath) || $storedPath === '') {
             return back()->withErrors(['zip_file' => 'Gagal menyimpan arsip .zip ke penyimpanan privat.']);
         }
@@ -290,9 +296,9 @@ class AdminPanelController extends Controller
             [
                 'zip_path' => $storedPath,
                 'sha256' => $sha256,
-                'requires_wp' => (string) ($data['requires_wp'] ?: ($manifest['requires_wp'] ?? '6.4')),
-                'tested_up_to' => (string) ($data['tested_up_to'] ?: ($manifest['tested_up_to'] ?? '6.8')),
-                'requires_php' => (string) ($data['requires_php'] ?: ($manifest['requires_php'] ?? '8.0')),
+                'requires_wp' => (string) (($data['requires_wp'] ?? null) ?: ($manifest['requires_wp'] ?? '6.4')),
+                'tested_up_to' => (string) (($data['tested_up_to'] ?? null) ?: ($manifest['tested_up_to'] ?? '6.8')),
+                'requires_php' => (string) (($data['requires_php'] ?? null) ?: ($manifest['requires_php'] ?? '8.0')),
                 'changelog_html' => (string) $data['changelog_html'],
                 'is_published' => $publish,
                 'published_at' => $publish ? now() : null,

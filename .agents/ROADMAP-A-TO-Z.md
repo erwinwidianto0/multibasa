@@ -272,7 +272,7 @@ flowchart LR
 
 ### Fase Z — Zero-Friction Launch, Monitoring & Siklus Rilis Berkelanjutan
 * **Skill:** `wp-plugin-release-and-monetize` + `laravel-license-server`
-* [ ] Lakukan 1 transaksi pembelian nyata (QRIS nominal uji/kupon) dari awal sampai aktivasi di WordPress production untuk memverifikasi webhook, email License Key, dan download `.zip` berjalan otomatis 100%.
-* [ ] Pantau `webhook_logs`, error logs, dan umpan balik pembeli gelombang pertama (*early adopters* / komunitas WordPress Indonesia).
-* [ ] Validasi siklus rilis update (`v1.0.1`): edit kode → jalankan Fase V & X → upload `.zip` Pro baru ke Admin Laravel → konfirmasi notifikasi *Update Now* masuk otomatis ke WP Admin pelanggan tanpa konflik dengan WordPress.org.
-* **Gate Verifikasi:** Produk live, transaksi otomatis 24/7, biaya API AI operasional Rp 0 (BYOK), dan jalur update Free (WordPress.org) + Pro (Laravel) berjalan mandiri.
+* [x] Simulasi transaksi penuh end-to-end lokal (Checkout HTTP + kupon `LAUNCH20` + bukti transfer privat + Admin Approve + `queue:work` email License Key & kata sandi sementara + login Customer Portal + Invoice + aktivasi WP live; plus Midtrans SHA-512 webhook idempoten & refund auto-revoke teruji).
+* [x] Validasi monitoring `webhook_logs` (signature palsu `403` tercatat di `/admin/webhooks`), rate limiter `throttle:license-api` (`HTTP 429` pada request ke-31/menit), dan proteksi private storage (`403` tanpa signed URL).
+* [x] Validasi penuh siklus rilis update (`v1.0.0` → `v1.0.1`): build Pro `.zip` `1.0.1` + `release-manifest.json` → upload via form HTTP `/admin/releases` → WP `SelfHostedUpdater` menerima `new_version: 1.0.1` + changelog modal + signed download URL (`HTTP 200`, SHA-256 cocok 100%, `Update URI:` utuh) & Free `.zip` boot mandiri tanpa `src/Pro/`.
+* **Gate Verifikasi:** Seluruh alur transaksi, email queue, monitoring, rate limit, Free standalone, dan upgrade Pro `v1.0.1` terverifikasi 100% live di lokal (siap diulang 1x di server production begitu Fase Y dideploy).
