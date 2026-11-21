@@ -781,6 +781,7 @@ final class RestController {
 				'can_white_label'  => $client->is_active( 'white_label' ),
 				'current_domain'   => $client->normalize_domain( home_url() ),
 				'is_local_domain'  => $client->is_local_domain( $client->normalize_domain( home_url() ) ),
+				'api_base_url'     => $client->get_api_base_url(),
 			)
 		);
 	}

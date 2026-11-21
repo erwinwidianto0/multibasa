@@ -38,7 +38,7 @@ final class LicenseClient {
 		string $plugin_slug = 'multibasa-pro',
 		?string $current_version = null
 	) {
-		$default_url = defined( 'MLBS_LICENSE_API_URL' ) ? (string) MLBS_LICENSE_API_URL : 'https://multibasa.id';
+		$default_url = $this->resolve_default_api_url();
 		if ( null === $api_base_url && function_exists( 'apply_filters' ) ) {
 			$default_url = (string) apply_filters( 'mlbs_license_api_url', $default_url );
 		}
@@ -47,6 +47,34 @@ final class LicenseClient {
 		$this->api_base_url    = rtrim( null !== $api_base_url ? $api_base_url : $default_url, '/' );
 		$this->plugin_slug     = $plugin_slug;
 		$this->current_version = $current_version ?? ( defined( 'MLBS_VERSION' ) ? (string) MLBS_VERSION : '1.0.0' );
+	}
+
+	/**
+	 * Resolve default License Server base URL (production `https://multibasa.id`, or auto-detected
+	 * local sibling `Laravel/public` when testing inside local localhost monorepo).
+	 */
+	private function resolve_default_api_url(): string {
+		if ( defined( 'MLBS_LICENSE_API_URL' ) && '' !== trim( (string) MLBS_LICENSE_API_URL ) ) {
+			return (string) MLBS_LICENSE_API_URL;
+		}
+
+		// Local monorepo convenience: if WP is running on localhost/127.0.0.1 and sibling Laravel/public exists.
+		if ( function_exists( 'home_url' ) && defined( 'ABSPATH' ) ) {
+			$home   = (string) home_url();
+			$host   = $this->normalize_domain( $home );
+			$parent = dirname( rtrim( (string) ABSPATH, '/\\' ) );
+			if ( in_array( $host, array( 'localhost', '127.0.0.1' ), true ) && file_exists( $parent . '/Laravel/public/index.php' ) ) {
+				$scheme    = (string) ( parse_url( $home, PHP_URL_SCHEME ) ?: 'http' );
+				$port      = parse_url( $home, PHP_URL_PORT );
+				$home_path = rtrim( (string) ( parse_url( $home, PHP_URL_PATH ) ?: '' ), '/' );
+				$base_path = dirname( $home_path );
+				$base_path = ( '/' === $base_path || '.' === $base_path || '\\' === $base_path ) ? '' : rtrim( $base_path, '/' );
+
+				return $scheme . '://' . $host . ( $port ? ':' . (int) $port : '' ) . $base_path . '/Laravel/public';
+			}
+		}
+
+		return 'https://multibasa.id';
 	}
 
 	/**
@@ -294,17 +322,23 @@ final class LicenseClient {
 	 * @return array<string, mixed>
 	 */
 	public function post_json( string $path, array $body ): array {
-		$url = $this->api_base_url . $path;
-		if ( ! wp_http_validate_url( $url ) ) {
+		$url          = $this->api_base_url . $path;
+		$is_local_dev = str_starts_with( $url, 'http://localhost/' )
+			|| str_starts_with( $url, 'http://localhost:' )
+			|| str_starts_with( $url, 'http://127.0.0.1' );
+
+		$valid_url = $is_local_dev
+			? ( false !== filter_var( $url, FILTER_VALIDATE_URL ) )
+			: (bool) wp_http_validate_url( $url );
+
+		if ( ! $valid_url ) {
 			return array(
 				'ok'      => false,
-				'message' => 'URL server lisensi tidak valid.',
+				'message' => 'URL server lisensi tidak valid: ' . $this->api_base_url,
 			);
 		}
 
-		// Allow local Laravel dev server (http://localhost / 127.0.0.1) during local XAMPP E2E testing when explicitly configured.
-		$is_local_dev = str_starts_with( $url, 'http://localhost/' ) || str_starts_with( $url, 'http://127.0.0.1' );
-		$args         = array(
+		$args = array(
 			'timeout' => 15,
 			'headers' => array(
 				'Accept'       => 'application/json',
@@ -318,11 +352,17 @@ final class LicenseClient {
 		if ( is_wp_error( $res ) ) {
 			return array(
 				'ok'      => false,
-				'message' => $res->get_error_message(),
+				'message' => 'Tidak dapat menghubungi server lisensi (' . $this->api_base_url . '): ' . $res->get_error_message(),
 			);
 		}
 
+		$code    = (int) wp_remote_retrieve_response_code( $res );
 		$decoded = json_decode( (string) wp_remote_retrieve_body( $res ), true );
-		return is_array( $decoded ) ? $decoded : array( 'ok' => false, 'message' => 'Respons server lisensi tidak valid.' );
+		return is_array( $decoded )
+			? $decoded
+			: array(
+				'ok'      => false,
+				'message' => sprintf( 'Respons server lisensi (%s) tidak valid (HTTP %d).', $this->api_base_url, $code ),
+			);
 	}
 }

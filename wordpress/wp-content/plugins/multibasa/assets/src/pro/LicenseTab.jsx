@@ -112,7 +112,14 @@ export default function LicenseTab({ settings, onUpdated, onNotify }) {
 				<div className="mlbs-row">
 					<div>
 						<div className="mlbs-row-label">Domain Situs Ini</div>
-						<div className="mlbs-row-help">Domain lokal dan staging tidak memotong kuota lisensi Anda.</div>
+						<div className="mlbs-row-help">
+							Domain lokal dan staging tidak memotong kuota lisensi Anda.
+							{data.api_base_url && (
+								<span style={{ display: 'block', marginTop: '2px' }}>
+									Server lisensi: <code className="mlbs-mono">{data.api_base_url}</code>
+								</span>
+							)}
+						</div>
 					</div>
 					<div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
 						<code className="mlbs-mono" style={{ fontSize: '13.5px', fontWeight: 600 }}>

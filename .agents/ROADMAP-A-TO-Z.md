@@ -160,7 +160,7 @@ flowchart LR
 
 ### Fase O — Otomasi Pro License Client & 1-Klik Auto-Updater (`plugin/src/Pro/`)
 * **Skill:** `wp-plugin-release-and-monetize` | **Ref:** `self-hosted-license-client.php`
-* [x] Implementasikan `Pro\Bootstrap`, `Pro\LicenseClient` (`activate`, `deactivate`, `validate` cache 24 jam + *grace period* 7 hari + whitelist `localhost`/`*.local`/`staging.*` + *graceful expiration*).
+* [x] Implementasikan `Pro\Bootstrap`, `Pro\LicenseClient` (`activate`, `deactivate`, `validate` cache 24 jam + *grace period* 7 hari + whitelist `localhost`/`*.local`/`staging.*` + auto-deteksi server Laravel monorepo lokal saat pengujian di `localhost` sambil tetap default ke `https://multibasa.id` di production + *graceful expiration*).
 * [x] Implementasikan `Pro\SelfHostedUpdater` (`pre_set_site_transient_update_plugins` & `plugins_api` changelog modal terhubung ke `POST /api/v1/releases/check`).
 * [x] Pastikan seluruh kode Pro terisolasi 100% di `plugin/src/Pro/` & `plugin/assets/src/pro/` sehingga `--edition=free` membuangnya total (patuh *WordPress.org Guideline #5*), dan `--edition=pro` memakai slug `<slug>-pro` + `Update URI:` agar WordPress.org tidak pernah menimpa Pro.
 * **Gate Verifikasi:** Unit test `LicenseClientTest` lulus; `--edition=free` berjalan mandiri tanpa error fatal.
