@@ -1,7 +1,7 @@
 import { useState } from '@wordpress/element';
 import { api } from '../api/client';
 
-export default function SwitcherTab({ settings, catalog, flagsUrl, onUpdated, onNotify }) {
+export default function SwitcherTab({ settings, catalog, flagsUrl, isProBuild, onUpdated, onNotify }) {
 	const [form, setForm] = useState({
 		switcher_style: settings.switcher_style || 'dropdown',
 		switcher_show_flags: Boolean(settings.switcher_show_flags),
@@ -245,30 +245,34 @@ export default function SwitcherTab({ settings, catalog, flagsUrl, onUpdated, on
 						<div className="mlbs-row-help">Aktifkan integrasi otomatis untuk ekosistem WordPress Anda.</div>
 					</div>
 					<div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
-						<label>
-							<input
-								type="checkbox"
-								checked={form.enable_woocommerce}
-								onChange={(e) => setForm({ ...form, enable_woocommerce: e.target.checked })}
-							/>{' '}
-							WooCommerce (Produk, variasi &amp; atribut — kompatibel HPOS)
-						</label>
-						<label>
-							<input
-								type="checkbox"
-								checked={form.enable_elementor}
-								onChange={(e) => setForm({ ...form, enable_elementor: e.target.checked })}
-							/>{' '}
-							Elementor (JSON <code className="mlbs-mono">_elementor_data</code> aman)
-						</label>
-						<label>
-							<input
-								type="checkbox"
-								checked={form.enable_seo}
-								onChange={(e) => setForm({ ...form, enable_seo: e.target.checked })}
-							/>{' '}
-							SEO Metadata (Yoast, RankMath, AIOSEO &amp; tag hreflang)
-						</label>
+						{isProBuild && (
+							<>
+								<label>
+									<input
+										type="checkbox"
+										checked={form.enable_woocommerce}
+										onChange={(e) => setForm({ ...form, enable_woocommerce: e.target.checked })}
+									/>{' '}
+									WooCommerce (Produk, variasi &amp; atribut — kompatibel HPOS)
+								</label>
+								<label>
+									<input
+										type="checkbox"
+										checked={form.enable_elementor}
+										onChange={(e) => setForm({ ...form, enable_elementor: e.target.checked })}
+									/>{' '}
+									Elementor (JSON <code className="mlbs-mono">_elementor_data</code> aman)
+								</label>
+								<label>
+									<input
+										type="checkbox"
+										checked={form.enable_seo}
+										onChange={(e) => setForm({ ...form, enable_seo: e.target.checked })}
+									/>{' '}
+									SEO Metadata (Yoast, RankMath, AIOSEO &amp; tag hreflang)
+								</label>
+							</>
+						)}
 						<label>
 							<input
 								type="checkbox"

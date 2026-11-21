@@ -8,7 +8,7 @@
 </head>
 <body class="min-h-screen flex flex-col">
     <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 min-h-16 py-2.5 flex flex-wrap items-center justify-between gap-3">
             <a href="{{ route('home') }}" class="flex items-center gap-2.5 text-slate-900 no-underline">
                 <span class="w-8 h-8 rounded-lg bg-teal-700 text-white font-bold text-sm inline-flex items-center justify-center tracking-tight">MB</span>
                 <span class="font-bold text-base tracking-tight">MultiBasa</span>
@@ -21,22 +21,28 @@
                 <a href="{{ route('home') }}#faq" class="hover:text-slate-900">FAQ</a>
             </nav>
 
-            <div class="flex items-center gap-2.5">
+            <div class="flex flex-wrap items-center gap-2">
                 @auth
                     @if(auth()->user()->is_admin)
-                        <a href="{{ route('admin.index') }}" class="ui-btn-secondary !py-1.5 !px-3 !text-xs">Admin Panel</a>
+                        <a href="{{ route('admin.index') }}" class="ui-btn-secondary !py-1.5 !px-2.5 sm:!px-3 !text-xs">Admin</a>
                     @endif
-                    <a href="{{ route('dashboard') }}" class="ui-btn-primary !py-1.5 !px-3.5 !text-xs">Customer Portal</a>
+                    <a href="{{ route('dashboard') }}" class="ui-btn-primary !py-1.5 !px-3 !text-xs">Portal</a>
                     <form method="POST" action="{{ route('logout') }}" class="inline">
                         @csrf
-                        <button type="submit" class="ui-btn-secondary !py-1.5 !px-3 !text-xs">Keluar</button>
+                        <button type="submit" class="ui-btn-secondary !py-1.5 !px-2.5 sm:!px-3 !text-xs">Keluar</button>
                     </form>
                 @else
-                    <a href="{{ route('login') }}" class="ui-btn-secondary !py-1.5 !px-3.5 !text-xs">Masuk</a>
-                    <a href="{{ route('home') }}#harga" class="ui-btn-primary !py-1.5 !px-3.5 !text-xs">Beli Lisensi</a>
+                    <a href="{{ route('login') }}" class="ui-btn-secondary !py-1.5 !px-3 !text-xs">Masuk</a>
+                    <a href="{{ route('home') }}#harga" class="ui-btn-primary !py-1.5 !px-3 !text-xs">Beli Lisensi</a>
                 @endauth
             </div>
         </div>
+        <nav class="md:hidden border-t border-slate-100 bg-slate-50/70 px-4 py-2 flex items-center justify-between gap-3 text-xs font-medium text-slate-600 overflow-x-auto" aria-label="Navigasi Mobile">
+            <a href="{{ route('home') }}#fitur" class="hover:text-slate-900 whitespace-nowrap">Fitur</a>
+            <a href="{{ route('home') }}#harga" class="hover:text-slate-900 whitespace-nowrap">Harga</a>
+            <a href="{{ route('home') }}#perbandingan" class="hover:text-slate-900 whitespace-nowrap">Free vs Pro</a>
+            <a href="{{ route('home') }}#faq" class="hover:text-slate-900 whitespace-nowrap">FAQ</a>
+        </nav>
     </header>
 
     <main class="flex-1">
@@ -75,5 +81,30 @@
             </div>
         </div>
     </footer>
+    <script>
+        window.mlbsCopyText = function (btn, text) {
+            const value = String(text || '').trim();
+            if (!value) return;
+            const done = function () {
+                if (!btn) return;
+                const orig = btn.dataset.origLabel || btn.textContent;
+                btn.dataset.origLabel = orig;
+                btn.textContent = 'Tersalin';
+                setTimeout(function () { btn.textContent = orig; }, 1600);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(value).then(done).catch(function () {});
+                return;
+            }
+            const ta = document.createElement('textarea');
+            ta.value = value;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); done(); } catch (e) {}
+            document.body.removeChild(ta);
+        };
+    </script>
 </body>
 </html>

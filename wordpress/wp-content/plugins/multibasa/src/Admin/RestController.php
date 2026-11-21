@@ -643,6 +643,18 @@ final class RestController {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Pilih minimal 1 item dan bahasa target.' ), 400 );
 		}
 
+		if ( 'woocommerce' === $job_type ) {
+			if ( ! class_exists( '\MultiBasa\Pro\Bootstrap' ) || ! \MultiBasa\Pro\Bootstrap::instance( $this->plugin )->license()->is_active() ) {
+				return new \WP_REST_Response(
+					array(
+						'ok'      => false,
+						'message' => 'Aktifkan License Key MultiBasa Pro terlebih dahulu untuk menerjemahkan produk WooCommerce.',
+					),
+					403
+				);
+			}
+		}
+
 		$job_id = $this->plugin->queue()->enqueue(
 			$job_type,
 			$target_locale,
@@ -721,10 +733,19 @@ final class RestController {
 		if ( ! class_exists( '\MultiBasa\Pro\Bootstrap' ) ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Fitur AI Auto-Translate .po/.mo tersedia di MultiBasa Pro.' ), 403 );
 		}
+		$pro = \MultiBasa\Pro\Bootstrap::instance( $this->plugin );
+		if ( ! $pro->license()->is_active() ) {
+			return new \WP_REST_Response(
+				array(
+					'ok'      => false,
+					'message' => 'Aktifkan License Key MultiBasa Pro terlebih dahulu di tab Lisensi & Pro.',
+				),
+				403
+			);
+		}
 		$body   = $request->get_json_params();
 		$domain = sanitize_key( (string) ( $body['domain'] ?? '' ) );
 		$locale = sanitize_text_field( (string) ( $body['locale'] ?? 'id_ID' ) );
-		$pro    = \MultiBasa\Pro\Bootstrap::instance( $this->plugin );
 		$job_id = $pro->gettext_ai()->enqueue_missing( $this->plugin->queue(), $domain, $locale, true );
 
 		return rest_ensure_response(
@@ -774,9 +795,11 @@ final class RestController {
 
 	public function get_license_state(): \WP_REST_Response {
 		$client = \MultiBasa\Pro\Bootstrap::instance( $this->plugin )->license();
+		// Sync live with Laravel License Server when admin opens License tab (gracefully preserves state if offline).
+		$state  = $client->validate( true );
 		return rest_ensure_response(
 			array(
-				'state'            => $client->get_state(),
+				'state'            => $state,
 				'is_active'        => $client->is_active(),
 				'can_white_label'  => $client->is_active( 'white_label' ),
 				'current_domain'   => $client->normalize_domain( home_url() ),

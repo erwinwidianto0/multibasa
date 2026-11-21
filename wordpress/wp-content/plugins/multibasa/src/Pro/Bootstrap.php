@@ -40,20 +40,23 @@ final class Bootstrap {
 			$plugin->settings(),
 			$plugin->translations(),
 			$plugin->translator(),
-			$plugin->router()
+			$plugin->router(),
+			$this->license
 		);
 		$this->woocommerce = new WooCommerceTranslator(
 			$plugin->settings(),
 			$plugin->translations(),
 			$plugin->translator(),
 			$plugin->content(),
-			$plugin->router()
+			$plugin->router(),
+			$this->license
 		);
 		$this->seo         = new SeoTranslator(
 			$plugin->settings(),
 			$plugin->translations(),
 			$plugin->translator(),
-			$plugin->router()
+			$plugin->router(),
+			$this->license
 		);
 		$this->gettext_ai  = new GettextAiBatch(
 			$plugin->gettext(),

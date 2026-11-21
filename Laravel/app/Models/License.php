@@ -36,6 +36,9 @@ class License extends Model
     protected function casts(): array
     {
         return [
+            'order_id' => 'integer',
+            'user_id' => 'integer',
+            'plan_id' => 'integer',
             'max_activations' => 'integer',
             'expires_at' => 'datetime',
         ];

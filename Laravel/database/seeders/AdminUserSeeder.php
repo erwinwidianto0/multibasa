@@ -12,17 +12,16 @@ class AdminUserSeeder extends Seeder
 {
     public function run(): void
     {
-        $adminEmail = (string) config('services.multibasa.admin_email', 'admin@multibasa.id');
+        $adminEmail = strtolower((string) config('services.multibasa.admin_email', 'admin@multibasa.id'));
+        $initialPassword = (string) config('services.multibasa.admin_initial_password', 'Admin12345!');
 
-        User::query()->updateOrCreate(
-            ['email' => $adminEmail],
-            [
-                'name' => 'Admin MultiBasa',
-                'password' => Hash::make('Admin12345!'),
-                'is_admin' => true,
-                'whatsapp' => '6281200000000',
-                'email_verified_at' => now(),
-            ]
-        );
+        $admin = User::query()->firstOrNew(['email' => $adminEmail]);
+        if (! $admin->exists) {
+            $admin->name = 'Admin MultiBasa';
+            $admin->password = Hash::make($initialPassword !== '' ? $initialPassword : 'Admin12345!');
+            $admin->whatsapp = '6281200000000';
+            $admin->email_verified_at = now();
+        }
+        $admin->forceFill(['is_admin' => true])->save();
     }
 }

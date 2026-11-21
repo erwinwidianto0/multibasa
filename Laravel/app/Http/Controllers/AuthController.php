@@ -63,7 +63,6 @@ class AuthController extends Controller
             'email' => strtolower((string) $data['email']),
             'whatsapp' => isset($data['whatsapp']) ? (string) $data['whatsapp'] : null,
             'password' => Hash::make((string) $data['password']),
-            'is_admin' => false,
         ]);
 
         Auth::login($user);

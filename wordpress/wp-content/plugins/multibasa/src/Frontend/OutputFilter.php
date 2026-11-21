@@ -173,18 +173,25 @@ final class OutputFilter {
 	}
 
 	/**
-	 * Filter rendered attachment image `alt` attribute.
+	 * Filter rendered attachment image `alt` attribute (null/int-safe under PHP 8 strict_types).
 	 *
-	 * @param array<string, string> $attr       Image HTML attributes.
-	 * @param \WP_Post              $attachment Attachment post object.
-	 * @return array<string, string>
+	 * @param mixed $attr       Image HTML attributes.
+	 * @param mixed $attachment Attachment post object or ID.
+	 * @return mixed
 	 */
-	public function filter_image_alt( array $attr, \WP_Post $attachment ): array {
+	public function filter_image_alt( mixed $attr, mixed $attachment = null ): mixed {
+		if ( ! is_array( $attr ) ) {
+			return $attr;
+		}
 		$alt = (string) ( $attr['alt'] ?? '' );
 		if ( '' === trim( $alt ) ) {
 			return $attr;
 		}
-		$row = $this->translations->find_by_source( $alt, $this->router->get_current_locale(), 'media', (int) $attachment->ID, 'alt' );
+		$att_id = $attachment instanceof \WP_Post ? (int) $attachment->ID : ( is_numeric( $attachment ) ? (int) $attachment : 0 );
+		if ( $att_id <= 0 ) {
+			return $attr;
+		}
+		$row = $this->translations->find_by_source( $alt, $this->router->get_current_locale(), 'media', $att_id, 'alt' );
 		if ( is_array( $row ) && '' !== (string) $row['translated_text'] ) {
 			$attr['alt'] = (string) $row['translated_text'];
 		}

@@ -92,8 +92,10 @@ class StorefrontController extends Controller
             $appliedCoupon = $coupon->code;
         }
 
-        $afterDiscount = max(1000, $amountIdr - $discountIdr);
         $gateway = (string) $validated['gateway'];
+        $minPayable = $gateway === Order::GATEWAY_MIDTRANS ? 10000 : 1000;
+        $afterDiscount = max($minPayable, $amountIdr - $discountIdr);
+        $discountIdr = max(0, $amountIdr - $afterDiscount);
         $uniqueCode = 0;
         $bankAccountId = null;
 
@@ -133,6 +135,8 @@ class StorefrontController extends Controller
             'expires_at' => now()->addHours(24),
         ]);
 
+        $request->session()->push('checkout_order_numbers', $order->order_number);
+
         if ($gateway === Order::GATEWAY_MIDTRANS) {
             $snap = $this->midtrans->createSnapTransaction($order);
             $flash = $snap['ok']
@@ -151,15 +155,25 @@ class StorefrontController extends Controller
             ->with('status', 'Order berhasil dibuat. Silakan transfer sesuai nominal persis lalu unggah bukti transfer.');
     }
 
-    public function showOrder(string $orderNumber): View
+    public function showOrder(Request $request, string $orderNumber): View
     {
         $order = Order::query()
             ->with(['plan', 'bankAccount', 'license'])
             ->where('order_number', $orderNumber)
             ->firstOrFail();
 
+        $canManageOrder = $this->canAccessOrderSensitive($request, $order);
+        $maskedKey = null;
+        if ($order->license !== null) {
+            $rawKey = (string) $order->license->license_key;
+            $maskedKey = substr($rawKey, 0, 5).'••••-••••-••••-'.substr($rawKey, -4);
+        }
+
         return view('storefront.order', [
             'order' => $order,
+            'canViewFullKey' => $canManageOrder,
+            'maskedLicenseKey' => $maskedKey,
+            'canUploadProof' => $order->canUploadProof($canManageOrder),
             'midtransClientKey' => (string) config('services.midtrans.client_key', ''),
             'midtransSnapJsUrl' => $this->midtrans->snapJsUrl(),
         ]);
@@ -168,8 +182,9 @@ class StorefrontController extends Controller
     public function uploadProof(Request $request, string $orderNumber): RedirectResponse
     {
         $order = Order::query()->where('order_number', $orderNumber)->firstOrFail();
+        $canManageOrder = $this->canAccessOrderSensitive($request, $order);
 
-        if (! $order->canUploadProof()) {
+        if (! $order->canUploadProof($canManageOrder)) {
             return back()->withErrors(['proof' => 'Order ini tidak lagi menerima upload bukti transfer.']);
         }
 
@@ -185,10 +200,22 @@ class StorefrontController extends Controller
             return back()->withErrors(['proof' => 'Berkas bukti transfer wajib diunggah.']);
         }
 
-        $this->manualBank->attachProof($order, $file);
+        $this->manualBank->attachProof($order, $file, $canManageOrder);
 
         return redirect()
             ->route('orders.show', ['orderNumber' => $order->order_number])
             ->with('status', 'Bukti transfer berhasil diterima dan sedang menunggu verifikasi admin.');
+    }
+
+    private function canAccessOrderSensitive(Request $request, Order $order): bool
+    {
+        $user = $request->user();
+        if ($user !== null && ($user->is_admin || ($order->user_id !== null && (int) $order->user_id === (int) $user->id) || strtolower($order->customer_email) === strtolower($user->email))) {
+            return true;
+        }
+
+        $placedInSession = (array) $request->session()->get('checkout_order_numbers', []);
+
+        return in_array($order->order_number, $placedInSession, true);
     }
 }

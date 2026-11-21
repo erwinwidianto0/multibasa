@@ -50,7 +50,7 @@
                             {{ $ord->customer_name }} ({{ $ord->customer_email }}) · {{ $ord->plan?->name }} · {{ $ord->bankAccount?->bank_name }}
                         </div>
                         <div class="text-sm font-bold text-teal-800 tabular-nums">
-                            {{ $ord->formattedPayableIdr() }} <span class="text-xs font-normal text-slate-500">(kode unik: {{ $ord->unique_code }})</span>
+                            {{ $ord->formattedPayableIdr() }} <span class="text-xs font-normal text-slate-500 tabular-nums">(kode unik: {{ $ord->unique_code }})</span>
                         </div>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
@@ -88,7 +88,7 @@
                         <td class="py-2.5 px-3 text-xs">{{ $ord->customer_name }}<div class="text-slate-500">{{ $ord->customer_email }}</div></td>
                         <td class="py-2.5 px-3 text-xs">{{ $ord->gateway === 'midtrans' ? 'Midtrans' : 'Transfer Manual' }}</td>
                         <td class="py-2.5 px-3 tabular-nums font-semibold">{{ $ord->formattedPayableIdr() }}</td>
-                        <td class="py-2.5 px-3"><span class="ui-badge {{ $ord->status === 'paid' ? 'ui-badge-ok' : 'ui-badge-warn' }}">{{ $ord->status }}</span></td>
+                        <td class="py-2.5 px-3"><span class="ui-badge {{ $ord->status === 'paid' ? 'ui-badge-ok' : (in_array($ord->status, ['rejected', 'expired', 'refunded'], true) ? 'ui-badge-err' : 'ui-badge-warn') }}">{{ $ord->status }}</span></td>
                     </tr>
                 @empty
                     <tr><td colspan="5" class="py-5 px-3 text-center text-slate-500">Belum ada order.</td></tr>

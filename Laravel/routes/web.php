@@ -11,16 +11,26 @@ use Illuminate\Support\Facades\Route;
 // Public Storefront & 1-Page Checkout
 Route::get('/', [StorefrontController::class, 'home'])->name('home');
 Route::get('/checkout/{plan:slug}', [StorefrontController::class, 'checkout'])->name('checkout.show');
-Route::post('/checkout/{plan:slug}', [StorefrontController::class, 'placeOrder'])->name('checkout.store');
-Route::get('/orders/{orderNumber}', [StorefrontController::class, 'showOrder'])->name('orders.show');
-Route::post('/orders/{orderNumber}/proof', [StorefrontController::class, 'uploadProof'])->name('orders.upload-proof');
+Route::post('/checkout/{plan:slug}', [StorefrontController::class, 'placeOrder'])
+    ->middleware('throttle:checkout')
+    ->name('checkout.store');
+Route::get('/orders/{orderNumber}', [StorefrontController::class, 'showOrder'])
+    ->middleware('throttle:orders')
+    ->name('orders.show');
+Route::post('/orders/{orderNumber}/proof', [StorefrontController::class, 'uploadProof'])
+    ->middleware('throttle:proof-upload')
+    ->name('orders.upload-proof');
 
 // Authentication
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-    Route::post('/login', [AuthController::class, 'login'])->name('login.submit');
+    Route::post('/login', [AuthController::class, 'login'])
+        ->middleware('throttle:login')
+        ->name('login.submit');
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
-    Route::post('/register', [AuthController::class, 'register'])->name('register.submit');
+    Route::post('/register', [AuthController::class, 'register'])
+        ->middleware('throttle:register')
+        ->name('register.submit');
 });
 
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');

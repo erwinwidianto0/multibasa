@@ -68,6 +68,18 @@ class PortalAndAdminTest extends TestCase
         // Guest redirected to login
         $this->get('/dashboard')->assertRedirect('/login');
 
+        // Guest viewing public /orders/{orderNumber} MUST only see masked license key (never full plaintext key!)
+        $this->get(route('orders.show', ['orderNumber' => $order->order_number]))
+            ->assertOk()
+            ->assertDontSee('MLBS-PORT-1111-2222-3333')
+            ->assertSee('MLBS-••••-••••-••••-3333');
+
+        // Authenticated owner viewing /orders/{orderNumber} sees their full license key
+        $this->actingAs($owner)
+            ->get(route('orders.show', ['orderNumber' => $order->order_number]))
+            ->assertOk()
+            ->assertSee('MLBS-PORT-1111-2222-3333');
+
         // Other user blocked from owner's invoice and domain revoke (403)
         $this->actingAs($other)->get(route('portal.orders.invoice', ['order' => $order->id]))->assertStatus(403);
         $this->actingAs($other)->post(route('portal.activations.revoke', ['activation' => $activation->id]))->assertStatus(403);

@@ -16,6 +16,7 @@ use MultiBasa\Core\Settings;
 use MultiBasa\Database\TranslationRepo;
 use MultiBasa\Engine\TranslationService;
 use MultiBasa\Frontend\Router;
+use MultiBasa\Pro\LicenseClient;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -27,6 +28,7 @@ final class SeoTranslator {
 	private TranslationRepo $translations;
 	private TranslationService $service;
 	private Router $router;
+	private ?LicenseClient $license;
 
 	/**
 	 * Supported SEO plugin post-meta keys.
@@ -55,12 +57,14 @@ final class SeoTranslator {
 		Settings $settings,
 		TranslationRepo $translations,
 		TranslationService $service,
-		Router $router
+		Router $router,
+		?LicenseClient $license = null
 	) {
 		$this->settings     = $settings;
 		$this->translations = $translations;
 		$this->service      = $service;
 		$this->router       = $router;
+		$this->license      = $license;
 	}
 
 	/**
@@ -100,6 +104,9 @@ final class SeoTranslator {
 	}
 
 	public function on_after_translate_post( \WP_Post $post, string $target_locale, bool $overwrite_manual ): void {
+		if ( null !== $this->license && ! $this->license->is_active() ) {
+			return;
+		}
 		$this->translate_post_seo( $post, $target_locale, $overwrite_manual );
 	}
 

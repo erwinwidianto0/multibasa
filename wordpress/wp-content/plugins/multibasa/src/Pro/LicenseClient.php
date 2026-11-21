@@ -269,11 +269,12 @@ final class LicenseClient {
 			return $state;
 		}
 
-		$state['status']           = ! empty( $response['ok'] ) ? (string) ( $response['status'] ?? 'active' ) : (string) ( $response['code'] ?? 'invalid' );
+		$state['status']           = ! empty( $response['ok'] ) ? (string) ( $response['status'] ?? 'active' ) : (string) ( $response['status'] ?? ( $response['code'] ?? 'invalid' ) );
 		$state['plan']             = (string) ( $response['plan'] ?? ( $state['plan'] ?? 'personal' ) );
-		$state['features']         = is_array( $response['features'] ?? null ) ? $response['features'] : array();
-		$state['activations_used'] = (int) ( $response['activations_used'] ?? ( $state['activations_used'] ?? 0 ) );
+		$state['features']         = is_array( $response['features'] ?? null ) ? $response['features'] : ( 'active' === $state['status'] ? ( $state['features'] ?? array() ) : array() );
+		$state['activations_used'] = (int) ( $response['activations_used'] ?? ( 'active' === $state['status'] ? ( $state['activations_used'] ?? 0 ) : 0 ) );
 		$state['max_activations']  = (int) ( $response['max_activations'] ?? ( $state['max_activations'] ?? 1 ) );
+		$state['is_local']         = (bool) ( $response['is_local'] ?? ( $state['is_local'] ?? false ) );
 		$state['expires_at']       = isset( $response['expires_at'] ) ? (string) $response['expires_at'] : ( $state['expires_at'] ?? null );
 		$state['next_check_at']    = time() + self::CACHE_TTL_SECONDS;
 

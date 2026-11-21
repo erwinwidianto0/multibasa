@@ -62,13 +62,13 @@ final class ManualBankTransferService
     /**
      * Store customer's payment proof strictly in private `payment_proofs` disk (NEVER in public/).
      */
-    public function attachProof(Order $order, UploadedFile $file): Order
+    public function attachProof(Order $order, UploadedFile $file, bool $allowOverwriteAwaiting = false): Order
     {
-        if (! $order->canUploadProof()) {
+        if (! $order->canUploadProof($allowOverwriteAwaiting)) {
             throw new \RuntimeException('Order ini tidak lagi menerima upload bukti transfer.');
         }
 
-        $ext = strtolower($file->getClientOriginalExtension() ?: ($file->extension() ?: 'jpg'));
+        $ext = strtolower(($file->extension() ?: $file->getClientOriginalExtension()) ?: 'jpg');
         $safeExt = in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'pdf'], true) ? $ext : 'bin';
         $relativeDir = now()->format('Y/m');
         $filename = Str::uuid()->toString().'.'.$safeExt;
@@ -98,6 +98,10 @@ final class ManualBankTransferService
      */
     public function approve(Order $order, User $admin): License
     {
+        if ($order->status === Order::STATUS_REFUNDED) {
+            throw new \RuntimeException('Order yang sudah di-refund tidak dapat disetujui kembali.');
+        }
+
         return $this->fulfillment->fulfill($order, 'MANUAL-'.$order->order_number, $admin);
     }
 

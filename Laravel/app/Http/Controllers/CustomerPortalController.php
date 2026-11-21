@@ -56,7 +56,7 @@ class CustomerPortalController extends Controller
         $user = $request->user();
         $activation->loadMissing('license');
 
-        if ($user === null || $activation->license === null || ($activation->license->user_id !== $user->id && ! $user->is_admin)) {
+        if ($user === null || $activation->license === null || ((int) $activation->license->user_id !== (int) $user->id && ! $user->is_admin)) {
             abort(403);
         }
 
@@ -68,7 +68,7 @@ class CustomerPortalController extends Controller
     public function downloadRelease(Request $request, License $license): RedirectResponse
     {
         $user = $request->user();
-        if ($user === null || ($license->user_id !== $user->id && ! $user->is_admin)) {
+        if ($user === null || ((int) $license->user_id !== (int) $user->id && ! $user->is_admin)) {
             abort(403);
         }
 
@@ -98,7 +98,7 @@ class CustomerPortalController extends Controller
         $user = $request->user();
         $ownsOrder = $user !== null && (
             $user->is_admin
-            || $order->user_id === $user->id
+            || ($order->user_id !== null && (int) $order->user_id === (int) $user->id)
             || strtolower($order->customer_email) === strtolower($user->email)
         );
 

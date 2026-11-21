@@ -68,10 +68,19 @@ final class MidtransService
             ],
         ];
 
-        $response = Http::withBasicAuth($serverKey, '')
-            ->acceptJson()
-            ->timeout(20)
-            ->post($this->snapApiBaseUrl().'/snap/v1/transactions', $payload);
+        try {
+            $response = Http::withBasicAuth($serverKey, '')
+                ->acceptJson()
+                ->timeout(20)
+                ->post($this->snapApiBaseUrl().'/snap/v1/transactions', $payload);
+        } catch (\Throwable $e) {
+            return [
+                'ok' => false,
+                'snap_token' => null,
+                'redirect_url' => null,
+                'message' => 'Koneksi ke server Midtrans sedang gangguan sementara. Silakan muat ulang halaman order atau gunakan Transfer Manual.',
+            ];
+        }
 
         if (! $response->successful()) {
             return [

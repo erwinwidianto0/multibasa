@@ -140,6 +140,20 @@ class LicenseApiTest extends TestCase
         // Signed URL succeeds (200)
         $this->get($downloadUrl)->assertOk();
 
+        // Query-string license_key MUST be rejected (400) per AGENTS.md Rule 4.4
+        $this->postJson('/api/v1/licenses/validate?license_key='.$activeLicense->license_key, [
+            'license_key' => $activeLicense->license_key,
+            'domain' => 'tokosaya.id',
+        ])->assertStatus(400)->assertJsonPath('code', 'query_key_forbidden');
+
+        // Signed URL without lid parameter MUST be rejected (403)
+        $noLidSigned = \Illuminate\Support\Facades\URL::temporarySignedRoute(
+            'api.releases.download',
+            now()->addMinutes(5),
+            ['release' => $release->id]
+        );
+        $this->get($noLidSigned)->assertStatus(403);
+
         // Tampered or unsigned URL returns 403 Forbidden
         $this->get('/api/v1/releases/download/'.$release->id)->assertStatus(403);
         $this->get($downloadUrl.'tampered')->assertStatus(403);

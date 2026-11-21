@@ -33,6 +33,7 @@ class LicenseActivation extends Model
     protected function casts(): array
     {
         return [
+            'license_id' => 'integer',
             'is_local' => 'boolean',
             'activated_at' => 'datetime',
             'last_seen_at' => 'datetime',

@@ -33,12 +33,12 @@
                             <div class="flex items-center gap-2">
                                 <span class="font-bold text-slate-900">Paket {{ $license->plan?->name ?? 'Pro' }}</span>
                                 <span class="ui-badge {{ $license->isUsable() ? 'ui-badge-ok' : 'ui-badge-err' }}">
-                                    {{ $license->isUsable() ? 'Aktif' : ucfirst($license->status) }}
+                                    {{ $license->isRevoked() ? 'Dicabut' : ($license->isExpired() ? 'Kedaluwarsa' : 'Aktif') }}
                                 </span>
                             </div>
                             <div class="flex flex-wrap items-center gap-2 pt-1">
                                 <code class="font-mono-clean text-base font-bold bg-slate-100 px-3 py-1 rounded-md text-slate-900" id="key-{{ $license->id }}">{{ $license->license_key }}</code>
-                                <button type="button" class="ui-btn-secondary !py-1 !px-2.5 !text-xs" onclick="navigator.clipboard?.writeText(document.getElementById('key-{{ $license->id }}').textContent)">Salin Key</button>
+                                <button type="button" class="ui-btn-secondary !py-1 !px-2.5 !text-xs" onclick="window.mlbsCopyText(this, document.getElementById('key-{{ $license->id }}').textContent)">Salin Key</button>
                             </div>
                         </div>
 
@@ -101,7 +101,7 @@
                                                 <td class="py-2.5 px-3 font-mono-clean">v{{ $act->plugin_version }}</td>
                                                 <td class="py-2.5 px-3 text-slate-500 tabular-nums">{{ $act->last_seen_at?->format('d M Y H:i') ?? '-' }}</td>
                                                 <td class="py-2.5 px-3 text-right">
-                                                    <form method="POST" action="{{ route('portal.activations.revoke', ['activation' => $act->id]) }}" class="inline">
+                                                    <form method="POST" action="{{ route('portal.activations.revoke', ['activation' => $act->id]) }}" class="inline" onsubmit="return confirm('Lepas domain {{ $act->domain }} dari lisensi ini?');">
                                                         @csrf
                                                         <button type="submit" class="ui-btn-danger !py-1 !px-2.5 !text-xs">Lepas Domain</button>
                                                     </form>
@@ -141,7 +141,7 @@
                             <td class="py-3 px-4 text-xs text-slate-600">{{ $ord->gateway === 'midtrans' ? 'Midtrans' : 'Transfer Manual' }}</td>
                             <td class="py-3 px-4 tabular-nums font-semibold">{{ $ord->formattedPayableIdr() }}</td>
                             <td class="py-3 px-4">
-                                <span class="ui-badge {{ $ord->status === 'paid' ? 'ui-badge-ok' : ($ord->status === 'rejected' ? 'ui-badge-err' : 'ui-badge-warn') }}">
+                                <span class="ui-badge {{ $ord->status === 'paid' ? 'ui-badge-ok' : (in_array($ord->status, ['rejected', 'expired', 'refunded'], true) ? 'ui-badge-err' : 'ui-badge-warn') }}">
                                     {{ $ord->status }}
                                 </span>
                             </td>

@@ -2,10 +2,10 @@
 /**
  * Plugin Name:       MultiBasa - AI Multilingual & Translation Studio (BYOK)
  * Plugin URI:        https://multibasa.id
- * Description:       Production-grade Bring-Your-Own-Key (BYOK) AI translation plugin for WordPress, Gutenberg, Elementor, WooCommerce, SEO metadata, and .po/.mo/.l10n.php strings.
+ * Description:       Bring-Your-Own-Key (BYOK) AI translation plugin for WordPress posts, pages, Gutenberg blocks, SEO hreflang, and .po/.mo/.l10n.php catalogs.
  * Version:           1.0.0
  * Requires at least: 6.4
- * Tested up to:      7.1
+ * Tested up to:      6.8
  * Requires PHP:      8.0
  * Author:            MultiBasa
  * Author URI:        https://multibasa.id

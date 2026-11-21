@@ -62,6 +62,10 @@ class Order extends Model
     protected function casts(): array
     {
         return [
+            'user_id' => 'integer',
+            'plan_id' => 'integer',
+            'bank_account_id' => 'integer',
+            'verified_by' => 'integer',
             'amount_idr' => 'integer',
             'discount_idr' => 'integer',
             'unique_code' => 'integer',
@@ -123,9 +127,20 @@ class Order extends Model
         return $this->status === self::STATUS_PAID;
     }
 
-    public function canUploadProof(): bool
+    public function canUploadProof(bool $allowOverwriteAwaiting = false): bool
     {
-        return $this->gateway === self::GATEWAY_MANUAL_BANK
-            && in_array($this->status, [self::STATUS_PENDING, self::STATUS_REJECTED, self::STATUS_AWAITING_VERIFICATION], true);
+        if ($this->gateway !== self::GATEWAY_MANUAL_BANK) {
+            return false;
+        }
+
+        if ($this->status !== self::STATUS_REJECTED && $this->expires_at !== null && $this->expires_at->isPast()) {
+            return false;
+        }
+
+        $allowed = $allowOverwriteAwaiting
+            ? [self::STATUS_PENDING, self::STATUS_REJECTED, self::STATUS_AWAITING_VERIFICATION]
+            : [self::STATUS_PENDING, self::STATUS_REJECTED];
+
+        return in_array($this->status, $allowed, true);
     }
 }

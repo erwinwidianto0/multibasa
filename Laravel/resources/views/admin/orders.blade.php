@@ -21,6 +21,7 @@
                 <option value="pending" {{ $statusFilter === 'pending' ? 'selected' : '' }}>Pending</option>
                 <option value="paid" {{ $statusFilter === 'paid' ? 'selected' : '' }}>Paid</option>
                 <option value="rejected" {{ $statusFilter === 'rejected' ? 'selected' : '' }}>Rejected</option>
+                <option value="expired" {{ $statusFilter === 'expired' ? 'selected' : '' }}>Expired</option>
                 <option value="refunded" {{ $statusFilter === 'refunded' ? 'selected' : '' }}>Refunded</option>
             </select>
             <button type="submit" class="ui-btn-secondary !py-1.5 !px-3 !text-xs">Filter</button>
@@ -34,7 +35,7 @@
                     <div>
                         <div class="flex items-center gap-2">
                             <span class="font-mono-clean font-bold text-slate-900">{{ $ord->order_number }}</span>
-                            <span class="ui-badge {{ $ord->status === 'paid' ? 'ui-badge-ok' : ($ord->status === 'rejected' || $ord->status === 'refunded' ? 'ui-badge-err' : 'ui-badge-warn') }}">
+                            <span class="ui-badge {{ $ord->status === 'paid' ? 'ui-badge-ok' : (in_array($ord->status, ['rejected', 'expired', 'refunded'], true) ? 'ui-badge-err' : 'ui-badge-warn') }}">
                                 {{ $ord->status }}
                             </span>
                             <span class="ui-badge">{{ $ord->gateway === 'midtrans' ? 'Midtrans' : 'Transfer Manual' }}</span>
@@ -49,7 +50,7 @@
                     <div class="text-right">
                         <div class="font-bold text-teal-800 tabular-nums">{{ $ord->formattedPayableIdr() }}</div>
                         @if($ord->unique_code > 0)
-                            <div class="text-xs text-slate-500">Kode unik: {{ $ord->unique_code }}</div>
+                            <div class="text-xs text-slate-500 tabular-nums">Kode unik: {{ $ord->unique_code }}</div>
                         @endif
                     </div>
                 </div>
@@ -67,18 +68,18 @@
                                 Lihat Bukti Transfer (Privat)
                             </a>
                         @endif
-                        @if($ord->status !== 'paid')
-                            <form method="POST" action="{{ route('admin.orders.approve', ['order' => $ord->id]) }}" class="inline">
+                        @if(!in_array($ord->status, ['paid', 'refunded'], true))
+                            <form method="POST" action="{{ route('admin.orders.approve', ['order' => $ord->id]) }}" class="inline" onsubmit="return confirm('Setujui order {{ $ord->order_number }} dan terbitkan lisensi?');">
                                 @csrf
                                 <button type="submit" class="ui-btn-primary !py-1.5 !px-3 !text-xs">Approve &amp; Terbitkan Lisensi</button>
                             </form>
                         @endif
                     </div>
 
-                    @if($ord->gateway === 'manual_bank' && $ord->status !== 'paid')
-                        <form method="POST" action="{{ route('admin.orders.reject', ['order' => $ord->id]) }}" class="flex items-center gap-2">
+                    @if($ord->gateway === 'manual_bank' && !in_array($ord->status, ['paid', 'refunded'], true))
+                        <form method="POST" action="{{ route('admin.orders.reject', ['order' => $ord->id]) }}" class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                             @csrf
-                            <input type="text" name="rejection_reason" required placeholder="Alasan penolakan..." class="ui-input !w-56 !py-1.5 !text-xs">
+                            <input type="text" name="rejection_reason" required placeholder="Alasan penolakan..." class="ui-input w-full sm:!w-56 !py-1.5 !text-xs">
                             <button type="submit" class="ui-btn-danger !py-1.5 !px-3 !text-xs">Tolak</button>
                         </form>
                     @endif

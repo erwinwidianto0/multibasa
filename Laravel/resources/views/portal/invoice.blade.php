@@ -40,7 +40,11 @@
             </div>
             <div class="text-right">
                 <div class="text-xs text-slate-500">Status &amp; Metode</div>
-                <div class="mt-1"><span class="ui-badge ui-badge-ok">{{ strtoupper($order->status) }}</span></div>
+                <div class="mt-1">
+                    <span class="ui-badge {{ $order->status === 'paid' ? 'ui-badge-ok' : (in_array($order->status, ['rejected', 'expired', 'refunded'], true) ? 'ui-badge-err' : 'ui-badge-warn') }}">
+                        {{ strtoupper($order->status) }}
+                    </span>
+                </div>
                 <div class="text-xs text-slate-600 mt-1">{{ $order->gateway === 'midtrans' ? 'Midtrans (Otomatis)' : 'Manual Bank Transfer' }}</div>
             </div>
         </div>
@@ -76,7 +80,7 @@
         </table>
 
         <div class="flex items-center justify-between text-base font-bold text-slate-900">
-            <span>Total Dibayar</span>
+            <span>{{ $order->status === 'paid' ? 'Total Dibayar' : 'Total Tagihan' }}</span>
             <span class="tabular-nums text-teal-800">{{ $order->formattedPayableIdr() }}</span>
         </div>
 

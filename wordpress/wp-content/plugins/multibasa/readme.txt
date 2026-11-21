@@ -29,7 +29,9 @@ This plugin connects to external AI translation APIs **only** when explicitly tr
 
 * **Google Gemini API** — Used to translate selected text segments when Google Gemini is chosen as provider. Terms: https://ai.google.dev/gemini-api/terms | Privacy: https://policies.google.com/privacy
 * **DeepL API** — Used to translate selected text segments when DeepL is chosen. Terms: https://www.deepl.com/en/pro-license | Privacy: https://www.deepl.com/en/privacy
-* **OpenAI / OpenAI-Compatible API** — Used to translate selected text segments when configured by the site owner. Terms: https://openai.com/policies/terms-of-use | Privacy: https://openai.com/policies/privacy-policy
+* **OpenAI API** — Used to translate selected text segments when OpenAI is chosen. Terms: https://openai.com/policies/terms-of-use | Privacy: https://openai.com/policies/privacy-policy
+* **OpenRouter / Groq (Optional OpenAI-Compatible Endpoints)** — Only contacted if the administrator explicitly enters an OpenRouter or Groq base URL and API key. OpenRouter Terms: https://openrouter.ai/terms & Privacy: https://openrouter.ai/privacy | Groq Terms: https://groq.com/terms-of-use/ & Privacy: https://groq.com/privacy-policy/
+* **LibreTranslate (Optional Self-Hosted)** — Connects strictly to the custom LibreTranslate URL entered by the site administrator; no default external server is contacted.
 
 No website content is sent to MultiBasa servers. All translations are stored locally inside your WordPress database.
 

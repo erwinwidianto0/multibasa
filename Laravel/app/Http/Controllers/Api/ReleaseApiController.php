@@ -26,6 +26,14 @@ class ReleaseApiController extends Controller
      */
     public function check(Request $request): JsonResponse
     {
+        if ($request->query->has('license_key')) {
+            return response()->json([
+                'ok' => false,
+                'code' => 'query_key_forbidden',
+                'message' => 'Kirim license_key hanya melalui JSON body POST (bukan URL query string).',
+            ], 400);
+        }
+
         $validated = $request->validate([
             'license_key' => ['nullable', 'string', 'max:64'],
             'domain' => ['nullable', 'string', 'max:255'],
@@ -94,11 +102,13 @@ class ReleaseApiController extends Controller
         }
 
         $licenseId = (int) $request->query('lid', 0);
-        if ($licenseId > 0) {
-            $license = License::query()->find($licenseId);
-            if ($license === null || ! $license->isUsable()) {
-                abort(403, 'Lisensi tidak lagi aktif untuk mengunduh rilis Pro.');
-            }
+        if ($licenseId <= 0) {
+            abort(403, 'Parameter lisensi pada tautan unduhan tidak valid.');
+        }
+
+        $license = License::query()->find($licenseId);
+        if ($license === null || ! $license->isUsable()) {
+            abort(403, 'Lisensi tidak lagi aktif untuk mengunduh rilis Pro.');
         }
 
         if (! Storage::disk('releases')->exists($release->zip_path)) {

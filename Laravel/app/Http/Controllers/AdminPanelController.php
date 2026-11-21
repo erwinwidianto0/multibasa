@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Mail\LicenseIssuedMail;
 use App\Models\BankAccount;
 use App\Models\Coupon;
 use App\Models\License;
@@ -18,6 +19,7 @@ use App\Services\Payments\ManualBankTransferService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -38,7 +40,12 @@ class AdminPanelController extends Controller
             ->where('gateway', Order::GATEWAY_MANUAL_BANK)
             ->where('status', Order::STATUS_AWAITING_VERIFICATION)
             ->count();
-        $activeLicensesCount = License::query()->where('status', License::STATUS_ACTIVE)->count();
+        $activeLicensesCount = License::query()
+            ->where('status', License::STATUS_ACTIVE)
+            ->where(function ($q): void {
+                $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
+            })
+            ->count();
         $activeDomainsCount = LicenseActivation::query()->whereNull('deactivated_at')->count();
 
         $pendingQueue = Order::query()
@@ -101,7 +108,11 @@ class AdminPanelController extends Controller
             abort(404, 'Berkas bukti transfer tidak ditemukan.');
         }
 
-        return Storage::disk('payment_proofs')->response($order->payment_proof_path);
+        return Storage::disk('payment_proofs')->response($order->payment_proof_path, null, [
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+            'Content-Security-Policy' => "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
+        ]);
     }
 
     public function approveOrder(Request $request, Order $order): RedirectResponse
@@ -109,7 +120,11 @@ class AdminPanelController extends Controller
         $admin = $request->user();
         abort_if($admin === null, 403);
 
-        $license = $this->manualBank->approve($order, $admin);
+        try {
+            $license = $this->manualBank->approve($order, $admin);
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['order' => $e->getMessage()]);
+        }
 
         return back()->with(
             'status',
@@ -195,14 +210,16 @@ class AdminPanelController extends Controller
         $plan = Plan::query()->findOrFail((int) $data['plan_id']);
         $email = strtolower((string) $data['customer_email']);
 
-        $user = User::query()->firstOrCreate(
-            ['email' => $email],
-            [
+        $tempPassword = null;
+        $user = User::query()->where('email', $email)->first();
+        if ($user === null) {
+            $tempPassword = Str::password(12, true, true, false, false);
+            $user = User::query()->create([
                 'name' => (string) $data['customer_name'],
-                'password' => Hash::make(Str::password(14)),
-                'is_admin' => false,
-            ]
-        );
+                'email' => $email,
+                'password' => Hash::make($tempPassword),
+            ]);
+        }
 
         $days = (int) ($data['expires_days'] ?? 365);
         $license = License::query()->create([
@@ -215,7 +232,28 @@ class AdminPanelController extends Controller
             'notes' => isset($data['notes']) ? (string) $data['notes'] : 'Diterbitkan manual oleh admin.',
         ]);
 
-        return back()->with('status', 'Lisensi manual diterbitkan: '.$license->license_key);
+        // Create a zero-amount complimentary order record & queue LicenseIssuedMail so customer receives key + portal credentials.
+        $compOrder = Order::query()->create([
+            'order_number' => 'MB-MANUAL-'.strtoupper(Str::random(8)),
+            'user_id' => $user->id,
+            'plan_id' => $plan->id,
+            'customer_name' => $user->name,
+            'customer_email' => $user->email,
+            'gateway' => Order::GATEWAY_MANUAL_BANK,
+            'amount_idr' => 0,
+            'discount_idr' => 0,
+            'unique_code' => 0,
+            'payable_amount_idr' => 0,
+            'status' => Order::STATUS_PAID,
+            'paid_at' => now(),
+            'verified_by' => $request->user()?->id,
+            'verified_at' => now(),
+        ]);
+        $license->update(['order_id' => $compOrder->id]);
+        $compOrder->load('plan');
+        Mail::to($user->email)->queue(new LicenseIssuedMail($compOrder, $license, $tempPassword));
+
+        return back()->with('status', 'Lisensi manual diterbitkan & dikirim ke email pemilik: '.$license->license_key);
     }
 
     public function updateLicenseStatus(Request $request, License $license): RedirectResponse
@@ -324,10 +362,16 @@ class AdminPanelController extends Controller
 
     public function storeCoupon(Request $request): RedirectResponse
     {
+        $request->merge([
+            'code' => strtoupper(trim((string) $request->input('code', ''))),
+        ]);
+
+        $maxValRule = $request->input('discount_type') === 'percent' ? ['max:100'] : [];
+
         $data = $request->validate([
             'code' => ['required', 'string', 'max:40', 'unique:coupons,code'],
             'discount_type' => ['required', 'in:percent,fixed'],
-            'discount_value' => ['required', 'integer', 'min:1'],
+            'discount_value' => array_merge(['required', 'integer', 'min:1'], $maxValRule),
             'max_uses' => ['nullable', 'integer', 'min:0'],
             'expires_at' => ['nullable', 'date'],
         ]);

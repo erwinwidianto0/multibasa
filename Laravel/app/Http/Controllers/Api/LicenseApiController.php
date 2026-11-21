@@ -17,6 +17,14 @@ class LicenseApiController extends Controller
 
     public function activate(Request $request): JsonResponse
     {
+        if ($request->query->has('license_key')) {
+            return response()->json([
+                'ok' => false,
+                'code' => 'query_key_forbidden',
+                'message' => 'Kirim license_key hanya melalui JSON body POST (bukan URL query string).',
+            ], 400);
+        }
+
         $validated = $request->validate([
             'license_key' => ['required', 'string', 'max:64'],
             'domain' => ['required', 'string', 'max:255'],
@@ -40,6 +48,14 @@ class LicenseApiController extends Controller
 
     public function deactivate(Request $request): JsonResponse
     {
+        if ($request->query->has('license_key')) {
+            return response()->json([
+                'ok' => false,
+                'code' => 'query_key_forbidden',
+                'message' => 'Kirim license_key hanya melalui JSON body POST (bukan URL query string).',
+            ], 400);
+        }
+
         $validated = $request->validate([
             'license_key' => ['required', 'string', 'max:64'],
             'domain' => ['required', 'string', 'max:255'],
@@ -57,6 +73,14 @@ class LicenseApiController extends Controller
 
     public function validateLicense(Request $request): JsonResponse
     {
+        if ($request->query->has('license_key')) {
+            return response()->json([
+                'ok' => false,
+                'code' => 'query_key_forbidden',
+                'message' => 'Kirim license_key hanya melalui JSON body POST (bukan URL query string).',
+            ], 400);
+        }
+
         $validated = $request->validate([
             'license_key' => ['required', 'string', 'max:64'],
             'domain' => ['required', 'string', 'max:255'],

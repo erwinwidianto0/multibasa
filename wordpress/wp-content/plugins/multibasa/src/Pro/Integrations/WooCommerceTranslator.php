@@ -19,6 +19,7 @@ use MultiBasa\Engine\QueueWorker;
 use MultiBasa\Engine\TranslationService;
 use MultiBasa\Frontend\Router;
 use MultiBasa\Integrations\ContentTranslator;
+use MultiBasa\Pro\LicenseClient;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -31,19 +32,22 @@ final class WooCommerceTranslator {
 	private TranslationService $service;
 	private ContentTranslator $content;
 	private Router $router;
+	private ?LicenseClient $license;
 
 	public function __construct(
 		Settings $settings,
 		TranslationRepo $translations,
 		TranslationService $service,
 		ContentTranslator $content,
-		Router $router
+		Router $router,
+		?LicenseClient $license = null
 	) {
 		$this->settings     = $settings;
 		$this->translations = $translations;
 		$this->service      = $service;
 		$this->content      = $content;
 		$this->router       = $router;
+		$this->license      = $license;
 	}
 
 	/**
@@ -60,6 +64,9 @@ final class WooCommerceTranslator {
 		$queue->register_handler(
 			'woocommerce',
 			function ( mixed $product_id, string $target_locale, array $options ): void {
+				if ( null !== $this->license && ! $this->license->is_active() ) {
+					return;
+				}
 				$this->translate_product(
 					(int) $product_id,
 					$target_locale,

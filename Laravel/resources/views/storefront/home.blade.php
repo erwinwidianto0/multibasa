@@ -18,9 +18,9 @@
                 <a href="#perbandingan" class="ui-btn-secondary">Bandingkan Free vs Pro</a>
             </div>
             <div class="pt-2 flex flex-wrap gap-x-6 gap-y-2 text-xs text-slate-500">
-                <span>Kompatibel WordPress 6.4–7.x &amp; PHP 8.0–8.4+</span>
+                <span>Kompatibel WordPress 6.4–6.8+ &amp; PHP 8.0–8.4+</span>
                 <span>WooCommerce HPOS Ready</span>
-                <span>Domain localhost &amp; staging gratis</span>
+                <span>Pindah domain fleksibel 1-klik</span>
             </div>
         </div>
 
@@ -57,7 +57,7 @@
                         <span class="font-mono-clean text-[11px] text-slate-500" id="demo-hreflang">hreflang="id-ID"</span>
                     </div>
                     <div class="border-t border-slate-200 pt-3.5">
-                        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Pratinjau SEO Google (Yoast / RankMath)</div>
+                        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Pratinjau SEO Google (Yoast / RankMath)</div>
                         <div class="text-sm font-semibold text-teal-800 mt-1" id="demo-seo-title">Jual Kopi Arabika Gayo Aceh Asli — Kopi Nusantara</div>
                         <div class="text-xs text-slate-600 mt-0.5" id="demo-seo-desc">Pesan biji kopi Arabika Gayo sangrai segar langsung dari petani Aceh. Pengiriman cepat ke seluruh Indonesia.</div>
                     </div>
@@ -119,7 +119,7 @@
                                 {{ $plan->formattedPriceIdr() }}
                             </div>
                             <div class="text-xs text-slate-500 mt-1">
-                                per tahun · {{ $plan->isUnlimited() ? 'Domain Unlimited' : $plan->max_activations.' Domain Aktif' }} (+ staging/localhost gratis)
+                                per tahun · {{ $plan->isUnlimited() ? 'Domain Unlimited' : $plan->max_activations.' Domain Aktif' }} (bebas pindah domain)
                             </div>
                         </div>
 
@@ -165,10 +165,10 @@
                 <tr><td class="py-3 px-4 font-medium">Terjemahan Post &amp; Page (BYOK AI)</td><td class="py-3 px-4">Ya (satuan)</td><td class="py-3 px-4 font-semibold text-teal-800">Ya (satuan + Bulk Queue)</td></tr>
                 <tr><td class="py-3 px-4 font-medium">Routing URL /en/ &amp; Switcher SVG Lokal</td><td class="py-3 px-4">Ya</td><td class="py-3 px-4 font-semibold text-teal-800">Ya</td></tr>
                 <tr><td class="py-3 px-4 font-medium">Editor Manual .po / .mo / .l10n.php</td><td class="py-3 px-4">Ya (manual)</td><td class="py-3 px-4 font-semibold text-teal-800">Ya + AI Auto-Translate Batch</td></tr>
-                <tr><td class="py-3 px-4 font-medium">WooCommerce Produk, Variasi &amp; HPOS</td><td class="py-3 px-4 text-slate-400">Tidak</td><td class="py-3 px-4 font-semibold text-teal-800">Lengkap</td></tr>
-                <tr><td class="py-3 px-4 font-medium">Elementor Builder JSON Aman</td><td class="py-3 px-4 text-slate-400">Tidak</td><td class="py-3 px-4 font-semibold text-teal-800">Lengkap</td></tr>
-                <tr><td class="py-3 px-4 font-medium">SEO Yoast/RankMath &amp; Slug Terjemahan</td><td class="py-3 px-4 text-slate-400">Dasar (hreflang)</td><td class="py-3 px-4 font-semibold text-teal-800">Lengkap + XML Sitemap</td></tr>
-                <tr><td class="py-3 px-4 font-medium">Agency White-Label</td><td class="py-3 px-4 text-slate-400">Tidak</td><td class="py-3 px-4 font-semibold text-teal-800">Paket Agency</td></tr>
+                <tr><td class="py-3 px-4 font-medium">WooCommerce Produk, Variasi &amp; HPOS</td><td class="py-3 px-4 text-slate-500">Tidak</td><td class="py-3 px-4 font-semibold text-teal-800">Lengkap</td></tr>
+                <tr><td class="py-3 px-4 font-medium">Elementor Builder JSON Aman</td><td class="py-3 px-4 text-slate-500">Tidak</td><td class="py-3 px-4 font-semibold text-teal-800">Lengkap</td></tr>
+                <tr><td class="py-3 px-4 font-medium">SEO Yoast/RankMath &amp; Slug Terjemahan</td><td class="py-3 px-4 text-slate-500">Dasar (hreflang)</td><td class="py-3 px-4 font-semibold text-teal-800">Lengkap + XML Sitemap</td></tr>
+                <tr><td class="py-3 px-4 font-medium">Agency White-Label</td><td class="py-3 px-4 text-slate-500">Tidak</td><td class="py-3 px-4 font-semibold text-teal-800">Paket Agency</td></tr>
             </tbody>
         </table>
     </div>

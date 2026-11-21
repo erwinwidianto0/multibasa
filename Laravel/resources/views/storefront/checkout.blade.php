@@ -72,7 +72,7 @@
                             <div id="bank-picker" class="mt-3 space-y-2 {{ $selectedGateway === 'manual_bank' ? '' : 'hidden' }}">
                                 <div class="text-xs font-semibold text-slate-700">Pilih Rekening Tujuan:</div>
                                 @foreach($banks as $idx => $bank)
-                                    <label class="flex items-center justify-between gap-3 p-2.5 rounded-md border border-slate-200 bg-white text-xs">
+                                    <label class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-md border border-slate-200 bg-white text-xs">
                                         <span class="flex items-center gap-2">
                                             <input type="radio" name="bank_account_id" value="{{ $bank->id }}"
                                                    {{ (int) old('bank_account_id', $idx === 0 ? $bank->id : 0) === $bank->id ? 'checked' : '' }}>
@@ -125,10 +125,21 @@
 (function () {
     const radios = document.querySelectorAll('input[name="gateway"]');
     const bankPicker = document.getElementById('bank-picker');
+    const optMidtrans = document.getElementById('opt-midtrans');
+    const optManual = document.getElementById('opt-manual');
+    function toggleCard(el, active) {
+        if (!el) return;
+        el.classList.toggle('border-teal-600', active);
+        el.classList.toggle('bg-teal-50/40', active);
+        el.classList.toggle('border-slate-200', !active);
+    }
     function sync() {
         const checked = document.querySelector('input[name="gateway"]:checked');
-        if (!checked || !bankPicker) return;
-        bankPicker.classList.toggle('hidden', checked.value !== 'manual_bank');
+        if (!checked) return;
+        const isManual = checked.value === 'manual_bank';
+        if (bankPicker) bankPicker.classList.toggle('hidden', !isManual);
+        toggleCard(optMidtrans, !isManual);
+        toggleCard(optManual, isManual);
     }
     radios.forEach(function (r) { r.addEventListener('change', sync); });
 })();

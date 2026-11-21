@@ -20,7 +20,7 @@ Route::prefix('v1')->group(function (): void {
     });
 
     Route::get('/releases/download/{release}', [ReleaseApiController::class, 'download'])
-        ->middleware('signed')
+        ->middleware(['throttle:license-api', 'signed'])
         ->name('api.releases.download');
 
     Route::post('/webhooks/midtrans', [MidtransWebhookController::class, 'handle'])

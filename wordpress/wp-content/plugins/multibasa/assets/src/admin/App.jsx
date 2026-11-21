@@ -171,6 +171,7 @@ export default function App({ config }) {
 									settings={settings}
 									catalog={catalog}
 									flagsUrl={config.flagsUrl || ''}
+									isProBuild={isProBuild}
 									onUpdated={setSettings}
 									onNotify={notify}
 								/>
@@ -194,6 +195,7 @@ export default function App({ config }) {
 									settings={settings}
 									catalog={catalog}
 									flagsUrl={config.flagsUrl || ''}
+									isProBuild={isProBuild}
 									onUpdated={setSettings}
 									onNotify={notify}
 								/>

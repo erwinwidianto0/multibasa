@@ -1,7 +1,7 @@
 import { useState } from '@wordpress/element';
 import { api } from '../api/client';
 
-export default function LanguagesTab({ settings, catalog, flagsUrl, onUpdated, onNotify }) {
+export default function LanguagesTab({ settings, catalog, flagsUrl, isProBuild, onUpdated, onNotify }) {
 	const [form, setForm] = useState({
 		source_locale: settings.source_locale || 'id_ID',
 		target_locales: settings.target_locales || [],
@@ -126,20 +126,22 @@ export default function LanguagesTab({ settings, catalog, flagsUrl, onUpdated, o
 				</div>
 			</div>
 
-			<div className="mlbs-row">
-				<div>
-					<div className="mlbs-row-label">Opsi SEO Slug</div>
-					<div className="mlbs-row-help">Otomatis menerjemahkan slug URL artikel &amp; produk ke bahasa target.</div>
+			{isProBuild && (
+				<div className="mlbs-row">
+					<div>
+						<div className="mlbs-row-label">Opsi SEO Slug</div>
+						<div className="mlbs-row-help">Otomatis menerjemahkan slug URL artikel &amp; produk ke bahasa target.</div>
+					</div>
+					<label>
+						<input
+							type="checkbox"
+							checked={form.auto_translate_slugs}
+							onChange={(e) => setForm({ ...form, auto_translate_slugs: e.target.checked })}
+						/>{' '}
+						Aktifkan terjemahan URL slug
+					</label>
 				</div>
-				<label>
-					<input
-						type="checkbox"
-						checked={form.auto_translate_slugs}
-						onChange={(e) => setForm({ ...form, auto_translate_slugs: e.target.checked })}
-					/>{' '}
-					Aktifkan terjemahan URL slug (Pro)
-				</label>
-			</div>
+			)}
 
 			<div className="mlbs-actions">
 				<button type="button" className="mlbs-btn mlbs-btn-primary" disabled={saving} onClick={save}>

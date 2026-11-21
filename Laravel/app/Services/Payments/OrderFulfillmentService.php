@@ -24,13 +24,13 @@ final class OrderFulfillmentService
     public function generateOrderNumber(): string
     {
         for ($i = 0; $i < 10; $i++) {
-            $candidate = 'MB-'.now()->format('Ymd').'-'.strtoupper(Str::random(5));
+            $candidate = 'MB-'.now()->format('Ymd').'-'.strtoupper(Str::random(10));
             if (! Order::query()->where('order_number', $candidate)->exists()) {
                 return $candidate;
             }
         }
 
-        return 'MB-'.now()->format('YmdHis').'-'.random_int(100, 999);
+        return 'MB-'.now()->format('YmdHis').'-'.strtoupper(Str::random(10));
     }
 
     /**
@@ -65,7 +65,6 @@ final class OrderFulfillmentService
                     'email' => strtolower($lockedOrder->customer_email),
                     'whatsapp' => $lockedOrder->customer_whatsapp,
                     'password' => Hash::make($tempPassword),
-                    'is_admin' => false,
                 ]);
             } elseif ($lockedOrder->customer_whatsapp !== null && $user->whatsapp === null) {
                 $user->update(['whatsapp' => $lockedOrder->customer_whatsapp]);
@@ -89,9 +88,13 @@ final class OrderFulfillmentService
             $lockedOrder->update($update);
 
             if ($lockedOrder->coupon_code !== null && $lockedOrder->coupon_code !== '') {
-                Coupon::query()
+                $lockedCoupon = Coupon::query()
                     ->where('code', $lockedOrder->coupon_code)
-                    ->increment('used_count');
+                    ->lockForUpdate()
+                    ->first();
+                if ($lockedCoupon !== null) {
+                    $lockedCoupon->increment('used_count');
+                }
             }
 
             $existingLicense = License::query()->where('order_id', $lockedOrder->id)->first();

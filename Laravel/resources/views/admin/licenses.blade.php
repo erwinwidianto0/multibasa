@@ -80,7 +80,7 @@
                             </div>
 
                             @if($lic->activeActivations->isEmpty())
-                                <div class="text-[11px] text-slate-400">Belum ada situs WordPress aktif.</div>
+                                <div class="text-[11px] text-slate-500">Belum ada situs WordPress aktif.</div>
                             @else
                                 <div class="space-y-1.5">
                                     @foreach($lic->activeActivations as $act)
@@ -94,9 +94,9 @@
                                                     v{{ $act->plugin_version }} · WP {{ $act->wp_version ?? '-' }} · Terakhir: {{ $act->last_seen_at?->format('d M H:i') ?? '-' }}
                                                 </div>
                                             </div>
-                                            <form method="POST" action="{{ route('admin.activations.revoke', ['activation' => $act->id]) }}" class="inline">
+                                            <form method="POST" action="{{ route('admin.activations.revoke', ['activation' => $act->id]) }}" class="inline" onsubmit="return confirm('Lepas aktivasi domain {{ $act->domain }}?');">
                                                 @csrf
-                                                <button type="submit" class="ui-btn-danger !py-0.5 !px-2 !text-[11px]">Lepas</button>
+                                                <button type="submit" class="ui-btn-danger !py-0.5 !px-2 !text-xs">Lepas</button>
                                             </form>
                                         </div>
                                     @endforeach
@@ -104,10 +104,12 @@
                             @endif
                         </td>
                         <td class="py-3 px-3">
-                            <span class="ui-badge {{ $lic->status === 'active' ? 'ui-badge-ok' : 'ui-badge-err' }}">{{ $lic->status }}</span>
+                            <span class="ui-badge {{ $lic->isUsable() ? 'ui-badge-ok' : 'ui-badge-err' }}">
+                                {{ $lic->isRevoked() ? 'revoked' : ($lic->isExpired() ? 'expired' : 'active') }}
+                            </span>
                         </td>
                         <td class="py-3 px-3 text-right">
-                            <form method="POST" action="{{ route('admin.licenses.status', ['license' => $lic->id]) }}" class="inline">
+                            <form method="POST" action="{{ route('admin.licenses.status', ['license' => $lic->id]) }}" class="inline" onsubmit="return confirm('Ubah status lisensi {{ $lic->license_key }}?');">
                                 @csrf
                                 <input type="hidden" name="status" value="{{ $lic->status === 'active' ? 'revoked' : 'active' }}">
                                 <button type="submit" class="ui-btn-secondary !py-1 !px-2.5 !text-xs">
