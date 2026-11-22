@@ -1,0 +1,59 @@
+/**
+ * Lightweight bilingual UI helper (Indonesian & English) for MultiBasa WP Admin SPA.
+ * Automatically follows WordPress's active admin locale when `admin_language === 'auto'`.
+ */
+
+export function resolveAdminLang(adminLanguage, wpAdminLocale = 'en_US') {
+	if (adminLanguage === 'id_ID') return 'id';
+	if (adminLanguage === 'en_US') return 'en';
+	const loc = String(wpAdminLocale || 'en_US').toLowerCase();
+	return loc.startsWith('id') || loc.startsWith('ms') ? 'id' : 'en';
+}
+
+export const NAV_LABELS = {
+	id: {
+		dashboard: 'Ringkasan',
+		wizard: 'Panduan Setup',
+		languages: 'Bahasa & URL',
+		providers: 'Provider AI',
+		bulk: 'Terjemahan Massal',
+		gettext: 'Tema & Plugin',
+		glossary: 'Glosarium',
+		switcher: 'Switcher & Sistem',
+		license: 'Lisensi & Pro',
+	},
+	en: {
+		dashboard: 'Overview',
+		wizard: 'Setup Wizard',
+		languages: 'Languages & URLs',
+		providers: 'AI Providers',
+		bulk: 'Bulk Translate',
+		gettext: 'Theme & Plugins',
+		glossary: 'Glossary',
+		switcher: 'Switcher & Settings',
+		license: 'License & Pro',
+	},
+};
+
+export function syncWpSubmenuLabels(lang, tabSlugs) {
+	const menu = document.getElementById('toplevel_page_multibasa');
+	if (!menu) return;
+	const labels = NAV_LABELS[lang] || NAV_LABELS.en;
+	const slugToTab = {};
+	Object.entries(tabSlugs || {}).forEach(([tabId, slug]) => {
+		slugToTab[slug] = tabId;
+	});
+	menu.querySelectorAll('.wp-submenu li a').forEach((link) => {
+		const href = link.getAttribute('href') || '';
+		const match = href.match(/[?&]page=([^&]+)/);
+		if (!match) return;
+		const tabId = slugToTab[match[1]];
+		if (tabId && labels[tabId]) {
+			link.textContent = labels[tabId];
+		}
+	});
+}
+
+export function pickText(lang, idText, enText) {
+	return lang === 'en' ? enText : idText;
+}

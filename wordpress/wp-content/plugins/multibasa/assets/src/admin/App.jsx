@@ -1,5 +1,6 @@
 import { useEffect, useState } from '@wordpress/element';
 import { api } from './api/client';
+import { NAV_LABELS, pickText, resolveAdminLang, syncWpSubmenuLabels } from './i18n/ui';
 import DashboardTab from './tabs/DashboardTab';
 import SetupWizard from './tabs/SetupWizard';
 import LanguagesTab from './tabs/LanguagesTab';
@@ -209,6 +210,12 @@ export default function App({ config }) {
 
 	const hasProModule = Boolean(config.isProBuild && window.mlbsProComponents?.LicenseTab);
 	const ProLicenseTab = window.mlbsProComponents?.LicenseTab || null;
+	const wpAdminLocale = config.wpAdminLocale || config.siteLocale || 'en_US';
+	const uiLang = settings
+		? resolveAdminLang(settings.admin_language || 'auto', wpAdminLocale)
+		: config.adminLang || resolveAdminLang('auto', wpAdminLocale);
+	const t = (idText, enText) => pickText(uiLang, idText, enText);
+	const navLabels = NAV_LABELS[uiLang] || NAV_LABELS.en;
 	const brandName = config.brandName || 'MultiBasa';
 	const monogram = brandName
 		.split(/\s+/)
@@ -217,16 +224,20 @@ export default function App({ config }) {
 		.slice(0, 2)
 		.toUpperCase();
 
+	useEffect(() => {
+		syncWpSubmenuLabels(uiLang, tabSlugs);
+	}, [uiLang]);
+
 	const navItems = [
-		{ id: 'dashboard', label: 'Ringkasan' },
-		{ id: 'wizard', label: 'Panduan Setup' },
-		{ id: 'languages', label: 'Bahasa & URL' },
-		{ id: 'providers', label: 'Provider AI' },
-		{ id: 'bulk', label: 'Terjemahan Massal' },
-		{ id: 'gettext', label: 'Tema & Plugin' },
-		{ id: 'glossary', label: 'Glosarium' },
-		{ id: 'switcher', label: 'Switcher & Sistem' },
-		...(hasProModule ? [{ id: 'license', label: 'Lisensi & Pro' }] : []),
+		{ id: 'dashboard', label: navLabels.dashboard },
+		{ id: 'wizard', label: navLabels.wizard },
+		{ id: 'languages', label: navLabels.languages },
+		{ id: 'providers', label: navLabels.providers },
+		{ id: 'bulk', label: navLabels.bulk },
+		{ id: 'gettext', label: navLabels.gettext },
+		{ id: 'glossary', label: navLabels.glossary },
+		{ id: 'switcher', label: navLabels.switcher },
+		...(hasProModule ? [{ id: 'license', label: navLabels.license }] : []),
 	];
 
 	return (
@@ -238,7 +249,9 @@ export default function App({ config }) {
 					</span>
 					<div>
 						<h1>{brandName}</h1>
-						<div className="mlbs-brand-sub">Terjemahan AI WordPress BYOK · Tanpa Biaya Per Kata</div>
+						<div className="mlbs-brand-sub">
+							{t('Terjemahan AI WordPress BYOK · Tanpa Biaya Per Kata', 'BYOK WordPress AI Translation · Zero Per-Word Fees')}
+						</div>
 					</div>
 				</div>
 				<div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
@@ -253,7 +266,7 @@ export default function App({ config }) {
 								navigateTab('wizard');
 							}}
 						>
-							Panduan Setup
+							{navLabels.wizard}
 						</a>
 					)}
 					<span className={`mlbs-edition-pill ${isProActive ? 'is-pro' : ''}`}>
@@ -349,6 +362,8 @@ export default function App({ config }) {
 										settings={settings}
 										catalog={catalog}
 										flagsUrl={config.flagsUrl || ''}
+										uiLang={uiLang}
+										wpAdminLocale={wpAdminLocale}
 										onUpdated={setSettings}
 										onNotify={notify}
 									/>

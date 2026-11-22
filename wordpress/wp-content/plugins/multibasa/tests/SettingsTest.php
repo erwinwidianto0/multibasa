@@ -78,4 +78,29 @@ final class SettingsTest {
 			throw new \RuntimeException( 'Pro mode must allow unlimited target_locales.' );
 		}
 	}
+
+	public function test_admin_language_defaults_to_wordpress_locale_and_supports_overrides(): void {
+		$settings = new Settings();
+
+		// Default is 'auto' -> follows WordPress active locale.
+		$clean_default = $settings->sanitize( array( 'admin_language' => 'invalid_lang' ) );
+		if ( 'auto' !== $clean_default['admin_language'] ) {
+			throw new \RuntimeException( 'Invalid admin_language must fall back to auto.' );
+		}
+
+		$settings->update( array( 'admin_language' => 'auto' ) );
+		if ( 'en' !== $settings->resolve_admin_language( 'en_US' ) || 'id' !== $settings->resolve_admin_language( 'id_ID' ) ) {
+			throw new \RuntimeException( 'Auto admin_language must follow WordPress locale (en_US -> en, id_ID -> id).' );
+		}
+
+		$settings->update( array( 'admin_language' => 'id_ID' ) );
+		if ( 'id' !== $settings->resolve_admin_language( 'en_US' ) ) {
+			throw new \RuntimeException( 'Explicit id_ID admin_language must override en_US WordPress locale.' );
+		}
+
+		$settings->update( array( 'admin_language' => 'en_US' ) );
+		if ( 'en' !== $settings->resolve_admin_language( 'id_ID' ) ) {
+			throw new \RuntimeException( 'Explicit en_US admin_language must override id_ID WordPress locale.' );
+		}
+	}
 }

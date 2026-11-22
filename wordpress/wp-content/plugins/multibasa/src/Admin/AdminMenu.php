@@ -114,18 +114,30 @@ final class AdminMenu {
 			$this->page_hooks[ $top_hook ] = 'dashboard';
 		}
 
-		$submenus = array(
-			'dashboard' => 'Ringkasan',
-			'wizard'    => 'Panduan Setup',
-			'languages' => 'Bahasa & URL',
-			'providers' => 'Provider AI',
-			'bulk'      => 'Terjemahan Massal',
-			'gettext'   => 'Tema & Plugin',
-			'glossary'  => 'Glosarium',
-			'switcher'  => 'Switcher & Sistem',
-		);
+		$admin_lang = $this->plugin->settings()->resolve_admin_language();
+		$submenus   = 'en' === $admin_lang
+			? array(
+				'dashboard' => 'Overview',
+				'wizard'    => 'Setup Wizard',
+				'languages' => 'Languages & URLs',
+				'providers' => 'AI Providers',
+				'bulk'      => 'Bulk Translate',
+				'gettext'   => 'Theme & Plugins',
+				'glossary'  => 'Glossary',
+				'switcher'  => 'Switcher & Settings',
+			)
+			: array(
+				'dashboard' => 'Ringkasan',
+				'wizard'    => 'Panduan Setup',
+				'languages' => 'Bahasa & URL',
+				'providers' => 'Provider AI',
+				'bulk'      => 'Terjemahan Massal',
+				'gettext'   => 'Tema & Plugin',
+				'glossary'  => 'Glosarium',
+				'switcher'  => 'Switcher & Sistem',
+			);
 		if ( $is_pro ) {
-			$submenus['license'] = 'Lisensi & Pro';
+			$submenus['license'] = 'en' === $admin_lang ? 'License & Pro' : 'Lisensi & Pro';
 		}
 
 		foreach ( $submenus as $tab_id => $label ) {
@@ -220,6 +232,8 @@ final class AdminMenu {
 					'initialTab'       => $initial_tab,
 					'tabSlugs'         => $tab_slugs,
 					'siteLocale'       => (string) get_locale(),
+					'wpAdminLocale'    => function_exists( 'determine_locale' ) ? (string) determine_locale() : (string) get_locale(),
+					'adminLang'        => $this->plugin->settings()->resolve_admin_language(),
 					'version'          => MLBS_VERSION,
 					'isProBuild'       => $is_pro,
 					'isProActive'      => $is_pro_active,

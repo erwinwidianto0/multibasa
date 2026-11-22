@@ -58,6 +58,7 @@ final class Settings {
 			'switcher_show_native'     => true,
 			'switcher_floating'        => false,
 			'switcher_floating_pos'    => 'bottom-end',   // bottom-end | bottom-start
+			'admin_language'           => 'auto',         // auto (follow WP) | id_ID | en_US
 			'enable_woocommerce'       => true,
 			'enable_elementor'         => true,
 			'enable_seo'               => true,
@@ -609,6 +610,11 @@ final class Settings {
 			? (string) $raw['switcher_floating_pos']
 			: 'bottom-end';
 
+		$admin_langs    = array( 'auto', 'id_ID', 'en_US' );
+		$admin_language = in_array( (string) ( $raw['admin_language'] ?? '' ), $admin_langs, true )
+			? (string) $raw['admin_language']
+			: 'auto';
+
 		$models_in  = is_array( $raw['provider_models'] ?? null ) ? $raw['provider_models'] : array();
 		$models_out = array();
 		foreach ( $defaults['provider_models'] as $prov_key => $def_model ) {
@@ -642,6 +648,7 @@ final class Settings {
 			'switcher_show_native'     => ! empty( $raw['switcher_show_native'] ),
 			'switcher_floating'        => ! empty( $raw['switcher_floating'] ),
 			'switcher_floating_pos'    => $floating_pos,
+			'admin_language'           => $admin_language,
 			'enable_woocommerce'       => ! empty( $raw['enable_woocommerce'] ),
 			'enable_elementor'         => ! empty( $raw['enable_elementor'] ),
 			'enable_seo'               => ! empty( $raw['enable_seo'] ),
@@ -650,6 +657,38 @@ final class Settings {
 			'delete_data_on_uninstall' => ! empty( $raw['delete_data_on_uninstall'] ),
 			'white_label'              => $wl_out,
 		);
+	}
+
+	/**
+	 * Resolve effective admin UI language ('id' | 'en').
+	 * Defaults to WordPress's own active locale when `admin_language === 'auto'`.
+	 *
+	 * @param ?string $wp_locale_override Optional WP locale override for unit testing.
+	 * @return string 'id' | 'en'
+	 */
+	public function resolve_admin_language( ?string $wp_locale_override = null ): string {
+		$pref = (string) $this->get( 'admin_language', 'auto' );
+		if ( 'id_ID' === $pref ) {
+			return 'id';
+		}
+		if ( 'en_US' === $pref ) {
+			return 'en';
+		}
+
+		if ( null !== $wp_locale_override && '' !== trim( $wp_locale_override ) ) {
+			$wp_loc = trim( $wp_locale_override );
+		} elseif ( function_exists( 'determine_locale' ) ) {
+			$wp_loc = (string) determine_locale();
+		} elseif ( function_exists( 'get_user_locale' ) ) {
+			$wp_loc = (string) get_user_locale();
+		} elseif ( function_exists( 'get_locale' ) ) {
+			$wp_loc = (string) get_locale();
+		} else {
+			$wp_loc = 'en_US';
+		}
+
+		$lower = strtolower( $wp_loc );
+		return ( str_starts_with( $lower, 'id' ) || str_starts_with( $lower, 'ms' ) ) ? 'id' : 'en';
 	}
 
 	/**
