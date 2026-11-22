@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-INPUT="$(cat)"
+# Read JSON from stdin with a 1s non-blocking guard so manual/shell calls never hang waiting for EOF.
+if [ -t 0 ]; then
+  INPUT="{}"
+else
+  INPUT="$(python3 -c 'import select,sys; r,_,_=select.select([sys.stdin],[],[],1.0); sys.stdout.write(sys.stdin.read() if r else "{}")' 2>/dev/null || echo "{}")"
+fi
+[ -z "${INPUT// }" ] && INPUT="{}"
 CONTINUATION="$(printf '%s' "$INPUT" | jq -r '.continuationActive // false')"
 REASON="$(printf '%s' "$INPUT" | jq -r '.terminationReason // ""')"
 CWD="$(printf '%s' "$INPUT" | jq -r '.cwd // ""')"
