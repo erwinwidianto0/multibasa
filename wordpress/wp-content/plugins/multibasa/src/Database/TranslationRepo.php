@@ -143,6 +143,113 @@ final class TranslationRepo {
 	}
 
 	/**
+	 * Reverse-lookup an object ID from a translated slug across ANY locale (404 prevention fallback).
+	 *
+	 * @param string $translated_slug Sanitized slug.
+	 * @param string $object_type     Object type ('post' or 'term').
+	 * @return ?int Matching WordPress object ID or null.
+	 */
+	public function find_object_by_slug_any_locale( string $translated_slug, string $object_type = 'post' ): ?int {
+		global $wpdb;
+		$table = Schema::translations_table();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$id = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT object_id FROM {$table} WHERE object_type = %s AND field_key = 'slug' AND translated_text = %s AND status = 'published' ORDER BY id DESC LIMIT 1",
+				$object_type,
+				$translated_slug
+			)
+		);
+
+		return null !== $id ? (int) $id : null;
+	}
+
+	/**
+	 * Delete a specific field translation (e.g., stale slug) for an object and optional locale.
+	 *
+	 * @param string  $object_type   Object type.
+	 * @param int     $object_id     Object ID.
+	 * @param string  $field_key     Field key (e.g., 'slug').
+	 * @param ?string $target_locale Optional locale filter.
+	 * @return int Deleted row count.
+	 */
+	public function delete_field_for_object( string $object_type, int $object_id, string $field_key, ?string $target_locale = null ): int {
+		global $wpdb;
+		$table = Schema::translations_table();
+
+		if ( null !== $target_locale && '' !== $target_locale ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$deleted = $wpdb->query(
+				$wpdb->prepare(
+					"DELETE FROM {$table} WHERE object_type = %s AND object_id = %d AND field_key = %s AND target_locale = %s",
+					$object_type,
+					$object_id,
+					$field_key,
+					$target_locale
+				)
+			);
+		} else {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$deleted = $wpdb->query(
+				$wpdb->prepare(
+					"DELETE FROM {$table} WHERE object_type = %s AND object_id = %d AND field_key = %s",
+					$object_type,
+					$object_id,
+					$field_key
+				)
+			);
+		}
+
+		if ( function_exists( 'wp_cache_flush_group' ) ) {
+			wp_cache_flush_group( self::CACHE_GROUP );
+		}
+		return is_int( $deleted ) ? $deleted : 0;
+	}
+
+	/**
+	 * Remove any stored `slug` rows that belong to non-Latin locales or contain non-ASCII/percent-encoded characters.
+	 *
+	 * @return int Deleted row count.
+	 */
+	public function purge_non_latin_slugs(): int {
+		global $wpdb;
+		$table = Schema::translations_table();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$rows = $wpdb->get_results(
+			"SELECT id, target_locale, translated_text FROM {$table} WHERE field_key = 'slug'",
+			ARRAY_A
+		);
+
+		if ( ! is_array( $rows ) || empty( $rows ) ) {
+			return 0;
+		}
+
+		$bad_ids = array();
+		foreach ( $rows as $row ) {
+			$loc  = (string) ( $row['target_locale'] ?? '' );
+			$slug = (string) ( $row['translated_text'] ?? '' );
+			if ( ! \MultiBasa\Core\Settings::supports_translated_slug( $loc ) || ! \MultiBasa\Core\Settings::is_latin_ascii_slug( $slug ) ) {
+				$bad_ids[] = (int) $row['id'];
+			}
+		}
+
+		if ( empty( $bad_ids ) ) {
+			return 0;
+		}
+
+		$placeholders = implode( ',', array_fill( 0, count( $bad_ids ), '%d' ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+		$deleted = $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE id IN ({$placeholders})", ...$bad_ids ) );
+
+		if ( function_exists( 'wp_cache_flush_group' ) ) {
+			wp_cache_flush_group( self::CACHE_GROUP );
+		}
+		return is_int( $deleted ) ? $deleted : 0;
+	}
+
+	/**
 	 * Insert or update a translation row.
 	 *
 	 * Respects `is_manual = 1`: automated AI writes NEVER overwrite manually edited

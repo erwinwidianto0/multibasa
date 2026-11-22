@@ -25,6 +25,13 @@ if ( ! function_exists( 'esc_attr' ) ) {
 		return htmlspecialchars( $text, ENT_QUOTES, 'UTF-8' );
 	}
 }
+if ( ! class_exists( 'WP_Post' ) ) {
+	class WP_Post {
+		public int $ID = 0;
+		public string $post_type = 'post';
+		public string $post_name = '';
+	}
+}
 
 final class RouterTest {
 
@@ -103,6 +110,48 @@ final class RouterTest {
 		}
 		if ( ! Router::is_crawler( 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' ) ) {
 			throw new \RuntimeException( 'Googlebot crawler detection failed.' );
+		}
+	}
+
+	public function test_non_latin_locales_preserve_ascii_slugs_and_page_query_vars_strip_name(): void {
+		// Non-Latin scripts (Arabic, Korean, Japanese, Chinese, Thai, Russian, Hindi) must NOT translate slugs.
+		foreach ( array( 'ar', 'ko_KR', 'ja', 'zh_CN', 'th', 'ru_RU', 'hi_IN' ) as $non_latin ) {
+			if ( Settings::supports_translated_slug( $non_latin ) ) {
+				throw new \RuntimeException( 'Non-Latin locale should not translate slugs: ' . $non_latin );
+			}
+		}
+		// Latin locales support clean ASCII translated slugs.
+		foreach ( array( 'en_US', 'id_ID', 'ms_MY', 'de_DE', 'fr_FR', 'es_ES', 'nl_NL' ) as $latin ) {
+			if ( ! Settings::supports_translated_slug( $latin ) ) {
+				throw new \RuntimeException( 'Latin locale should support translated slugs: ' . $latin );
+			}
+		}
+
+		// ASCII slug validator rejects percent-encoded Arabic/Korean/Japanese slugs.
+		if ( ! Settings::is_latin_ascii_slug( 'halaman-contoh' ) || ! Settings::is_latin_ascii_slug( 'sample-page-2' ) ) {
+			throw new \RuntimeException( 'Valid ASCII slug rejected.' );
+		}
+		if ( Settings::is_latin_ascii_slug( '%d8%b5%d9%81%d8%ad%d8%a9' ) || Settings::is_latin_ascii_slug( '안녕하세요' ) || Settings::is_latin_ascii_slug( '' ) ) {
+			throw new \RuntimeException( 'Non-Latin/percent-encoded slug should be rejected.' );
+		}
+
+		// Ensure resolving a Page slug strips conflicting `name` & `attachment` vars to prevent 404s.
+		$page            = new \WP_Post();
+		$page->ID        = 2;
+		$page->post_type = 'page';
+		$page->post_name = 'sample-page';
+
+		$router = new Router( new Settings(), new TranslationRepo() );
+		$fixed  = $router->apply_resolved_post_query_vars(
+			array(
+				'page'       => '',
+				'name'       => 'halaman-contoh',
+				'attachment' => 'halaman-contoh',
+			),
+			$page
+		);
+		if ( isset( $fixed['name'] ) || isset( $fixed['attachment'] ) || ( $fixed['pagename'] ?? '' ) !== 'sample-page' ) {
+			throw new \RuntimeException( 'Page slug query_vars normalization failed: ' . json_encode( $fixed ) );
 		}
 	}
 }

@@ -78,6 +78,7 @@ final class Router {
 			add_filter( 'page_link', array( $this, 'filter_permalink' ), 20, 1 );
 			add_filter( 'post_type_link', array( $this, 'filter_permalink' ), 20, 1 );
 			add_filter( 'term_link', array( $this, 'filter_permalink' ), 20, 1 );
+			add_filter( 'redirect_canonical', array( $this, 'filter_redirect_canonical' ), 20, 2 );
 		}
 	}
 
@@ -260,9 +261,17 @@ final class Router {
 	 * @return array<int, array{locale: string, code: string, hreflang: string, name: string, native: string, dir: string, flag: string, url: string, active: bool}>
 	 */
 	public function get_language_urls( ?string $current_url = null ): array {
-		$base_url = $current_url ?? $this->get_current_request_url();
-		$catalog  = Settings::locale_catalog();
-		$items    = array();
+		$base_url     = $current_url ?? $this->get_current_request_url();
+		$catalog      = Settings::locale_catalog();
+		$items        = array();
+		$context_post = null;
+
+		if ( null === $current_url && function_exists( 'is_singular' ) && is_singular() ) {
+			$queried = get_queried_object();
+			if ( $queried instanceof \WP_Post && '' !== (string) $queried->post_name ) {
+				$context_post = $queried;
+			}
+		}
 
 		foreach ( $this->get_active_language_map() as $code => $locale ) {
 			$meta    = $catalog[ $locale ] ?? array(
@@ -272,6 +281,10 @@ final class Router {
 				'dir'    => 'ltr',
 				'flag'   => $code,
 			);
+			$loc_url = null !== $context_post
+				? $this->get_post_url_for_locale( $context_post, $locale, $base_url )
+				: $this->get_url_for_locale( $base_url, $locale );
+
 			$items[] = array(
 				'locale'   => $locale,
 				'code'     => $code,
@@ -280,12 +293,65 @@ final class Router {
 				'native'   => (string) $meta['native'],
 				'dir'      => (string) $meta['dir'],
 				'flag'     => (string) $meta['flag'],
-				'url'      => $this->get_url_for_locale( $base_url, $locale ),
+				'url'      => $loc_url,
 				'active'   => ( $locale === $this->current_locale ),
 			);
 		}
 
 		return $items;
+	}
+
+	/**
+	 * Build an accurate localized permalink for a singular Post/Page/CPT across any target locale.
+	 *
+	 * - Normalizes any currently active translated slug back to the canonical ASCII `post_name`.
+	 * - Applies the target locale's translated slug ONLY for Latin-script locales with valid ASCII slugs.
+	 * - Preserves the original ASCII `post_name` for the default locale and all non-Latin locales (AR, KO, JA, ZH, etc.).
+	 *
+	 * @param \WP_Post $post          Current singular post object.
+	 * @param string   $target_locale Target locale.
+	 * @param string   $current_url   Current request URL.
+	 * @return string
+	 */
+	public function get_post_url_for_locale( \WP_Post $post, string $target_locale, string $current_url ): string {
+		$orig_slug = (string) $post->post_name;
+		$base_url  = $current_url;
+
+		// If the current URL uses a translated slug for the active locale, restore canonical `post_name` first.
+		if ( '' !== $orig_slug && $this->is_secondary ) {
+			$cur_rows = $this->translations->get_for_object( 'post', (int) $post->ID, $this->current_locale );
+			$cur_slug = (string) ( $cur_rows['slug']['translated_text'] ?? '' );
+			if ( '' !== $cur_slug && $cur_slug !== $orig_slug ) {
+				$decoded_base = rawurldecode( $base_url );
+				$pattern      = '#/' . preg_quote( $cur_slug, '#' ) . '(?=/|$|\?|\#)#';
+				$restored     = preg_replace( $pattern, '/' . $orig_slug, $decoded_base, 1 );
+				if ( is_string( $restored ) ) {
+					$base_url = $restored;
+				}
+			}
+		}
+
+		$localized = $this->get_url_for_locale( $base_url, $target_locale );
+
+		// Apply translated slug strictly for secondary Latin-script locales when enabled.
+		if (
+			'' !== $orig_slug &&
+			$target_locale !== $this->default_locale &&
+			! empty( $this->settings->get( 'auto_translate_slugs', true ) ) &&
+			Settings::supports_translated_slug( $target_locale )
+		) {
+			$target_rows = $this->translations->get_for_object( 'post', (int) $post->ID, $target_locale );
+			$target_slug = (string) ( $target_rows['slug']['translated_text'] ?? '' );
+			if ( '' !== $target_slug && $target_slug !== $orig_slug && Settings::is_latin_ascii_slug( $target_slug ) ) {
+				$pattern = '#/' . preg_quote( $orig_slug, '#' ) . '(?=/|$|\?|\#)#';
+				$swapped = preg_replace( $pattern, '/' . $target_slug, $localized, 1 );
+				if ( is_string( $swapped ) ) {
+					return $swapped;
+				}
+			}
+		}
+
+		return $localized;
 	}
 
 	/**
@@ -372,42 +438,131 @@ final class Router {
 	}
 
 	/**
-	 * Resolve translated post slugs back to their canonical WordPress post_name when browsing secondary languages.
+	 * Resolve translated post/page/CPT slugs back to their canonical WordPress query vars without 404s.
+	 *
+	 * Handles Posts, Pages (including child pages where `/%postname%/` places unknown slugs in `name`),
+	 * Attachments fallback, and Custom Post Types / WooCommerce products cleanly by unsetting conflicting vars.
 	 *
 	 * @param array<string, mixed> $query_vars WP main query vars.
 	 * @return array<string, mixed>
 	 */
 	public function resolve_translated_slug_query( array $query_vars ): array {
-		if ( ! $this->is_secondary ) {
+		$raw_slug = '';
+		if ( ! empty( $query_vars['name'] ) ) {
+			$raw_slug = (string) $query_vars['name'];
+		} elseif ( ! empty( $query_vars['pagename'] ) ) {
+			$parts    = explode( '/', (string) $query_vars['pagename'] );
+			$raw_slug = (string) end( $parts );
+		} elseif ( ! empty( $query_vars['attachment'] ) ) {
+			$raw_slug = (string) $query_vars['attachment'];
+		} elseif ( ! empty( $query_vars['post_type'] ) && is_string( $query_vars['post_type'] ) && ! empty( $query_vars[ $query_vars['post_type'] ] ) ) {
+			$raw_slug = (string) $query_vars[ $query_vars['post_type'] ];
+		}
+
+		if ( '' === $raw_slug ) {
 			return $query_vars;
 		}
 
-		$slug = '';
-		if ( ! empty( $query_vars['name'] ) ) {
-			$slug = sanitize_title( (string) $query_vars['name'] );
-		} elseif ( ! empty( $query_vars['pagename'] ) ) {
-			$parts = explode( '/', (string) $query_vars['pagename'] );
-			$slug  = sanitize_title( (string) end( $parts ) );
-		}
-
+		$slug = sanitize_title( rawurldecode( $raw_slug ) );
 		if ( '' === $slug ) {
 			return $query_vars;
 		}
 
-		$post_id = $this->translations->find_object_by_slug( $slug, $this->current_locale, 'post' );
+		$post_id = null;
+		if ( $this->is_secondary ) {
+			$post_id = $this->translations->find_object_by_slug( $slug, $this->current_locale, 'post' );
+		}
+
+		// 404-prevention fallback: if slug matches a translated slug from another locale and no native post owns it, resolve cleanly.
+		if ( null === $post_id ) {
+			$any_id = $this->translations->find_object_by_slug_any_locale( $slug, 'post' );
+			if ( null !== $any_id && ! $this->native_post_slug_exists( $slug ) ) {
+				$post_id = $any_id;
+			}
+		}
+
 		if ( null !== $post_id && $post_id > 0 ) {
 			$post = get_post( $post_id );
 			if ( $post instanceof \WP_Post ) {
-				if ( 'page' === $post->post_type ) {
-					$query_vars['pagename'] = get_page_uri( $post );
-				} else {
-					$query_vars['name']      = $post->post_name;
-					$query_vars['post_type'] = $post->post_type;
+				return $this->apply_resolved_post_query_vars( $query_vars, $post );
+			}
+		}
+
+		return $query_vars;
+	}
+
+	/**
+	 * Prevent `redirect_canonical` from stripping the active secondary language prefix or creating redirect loops.
+	 *
+	 * @param mixed $redirect_url  Proposed canonical redirect URL.
+	 * @param mixed $requested_url Original requested URL.
+	 * @return mixed
+	 */
+	public function filter_redirect_canonical( mixed $redirect_url, mixed $requested_url ): mixed {
+		if ( ! $this->is_secondary || ! is_string( $redirect_url ) || '' === $redirect_url ) {
+			return $redirect_url;
+		}
+
+		$localized = $this->get_url_for_locale( $redirect_url, $this->current_locale );
+		$req_str   = is_string( $requested_url ) ? $requested_url : '';
+
+		// Avoid self-redirect loops when trailing-slash/path already matches.
+		if ( '' !== $req_str && rtrim( $localized, '/' ) === rtrim( $req_str, '/' ) && str_ends_with( $req_str, '/' ) === str_ends_with( $localized, '/' ) ) {
+			return false;
+		}
+
+		return $localized;
+	}
+
+	/**
+	 * Normalize WP query_vars for a resolved post/page/CPT while stripping conflicting keys that would cause 404s.
+	 *
+	 * @param array<string, mixed> $query_vars Existing query vars.
+	 * @param \WP_Post             $post       Resolved post object.
+	 * @return array<string, mixed>
+	 */
+	public function apply_resolved_post_query_vars( array $query_vars, \WP_Post $post ): array {
+		unset(
+			$query_vars['name'],
+			$query_vars['pagename'],
+			$query_vars['attachment'],
+			$query_vars['error'],
+			$query_vars['category_name']
+		);
+
+		if ( 'page' === $post->post_type ) {
+			unset( $query_vars['post_type'] );
+			$query_vars['pagename'] = function_exists( 'get_page_uri' ) ? get_page_uri( $post ) : $post->post_name;
+		} else {
+			$query_vars['name'] = $post->post_name;
+			if ( 'post' !== $post->post_type ) {
+				$query_vars['post_type'] = $post->post_type;
+				$pto                     = function_exists( 'get_post_type_object' ) ? get_post_type_object( $post->post_type ) : null;
+				if ( is_object( $pto ) && ! empty( $pto->query_var ) && is_string( $pto->query_var ) ) {
+					$query_vars[ $pto->query_var ] = $post->post_name;
 				}
 			}
 		}
 
 		return $query_vars;
+	}
+
+	/**
+	 * Check whether any published native post/page/CPT already owns `$slug` as its canonical `post_name`.
+	 */
+	private function native_post_slug_exists( string $slug ): bool {
+		global $wpdb;
+		if ( ! ( $wpdb instanceof \wpdb ) ) {
+			return false;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$exists = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT ID FROM {$wpdb->posts} WHERE post_name = %s AND post_status = 'publish' LIMIT 1",
+				$slug
+			)
+		);
+		return null !== $exists;
 	}
 
 	/**

@@ -97,9 +97,10 @@ final class SeoTranslator {
 			add_filter( 'aioseo_title', fn( mixed $v ): mixed => $this->filter_seo_field( '_aioseo_title', $v ), 20 );
 			add_filter( 'aioseo_description', fn( mixed $v ): mixed => $this->filter_seo_field( '_aioseo_description', $v ), 20 );
 
-			// Translated URL slugs on generated links.
+			// Translated URL slugs on generated links (Posts, Pages, and Custom Post Types / WooCommerce Products).
 			add_filter( 'post_link', array( $this, 'apply_translated_slug' ), 25, 2 );
 			add_filter( 'page_link', array( $this, 'apply_translated_page_slug' ), 25, 2 );
+			add_filter( 'post_type_link', array( $this, 'apply_translated_slug' ), 25, 2 );
 		}
 	}
 
@@ -129,13 +130,22 @@ final class SeoTranslator {
 			$this->service->translate_field( $val, $target_locale, 'seo', $post_id, $meta_key, $overwrite_manual, true );
 		}
 
-		// Optionally generate SEO-friendly translated URL slug from translated post title.
+		// Optionally generate SEO-friendly translated URL slug strictly for Latin-script locales.
+		// Non-Latin locales (Arabic, Korean, Japanese, Chinese, etc.) ALWAYS keep the original ASCII slug.
 		if ( ! empty( $this->settings->get( 'auto_translate_slugs', true ) ) && '' !== trim( (string) $post->post_name ) ) {
+			if ( ! Settings::supports_translated_slug( $target_locale ) ) {
+				// Purge any previously stored non-Latin slug so original ASCII slug is always used.
+				$this->translations->delete_field_for_object( 'post', $post_id, 'slug', $target_locale );
+				return;
+			}
+
 			$post_rows  = $this->translations->get_for_object( 'post', $post_id, $target_locale );
 			$base_title = (string) ( $post_rows['post_title']['translated_text'] ?? '' );
 			if ( '' !== $base_title ) {
-				$candidate = sanitize_title( $base_title );
-				if ( '' !== $candidate && $candidate !== $post->post_name ) {
+				$ascii_title = function_exists( 'remove_accents' ) ? remove_accents( $base_title ) : $base_title;
+				$candidate   = sanitize_title( $ascii_title );
+				// Strictly enforce clean ASCII Latin slug (never percent-encoded or non-ASCII characters).
+				if ( '' !== $candidate && Settings::is_latin_ascii_slug( $candidate ) && $candidate !== $post->post_name ) {
 					$collision = $this->translations->find_object_by_slug( $candidate, $target_locale, 'post' );
 					if ( null !== $collision && $collision !== $post_id ) {
 						$candidate .= '-' . $post_id;
@@ -216,14 +226,21 @@ final class SeoTranslator {
 	}
 
 	private function replace_slug_in_url( string $url, int $post_id, string $orig_slug ): string {
-		if ( '' === $orig_slug ) {
+		$locale = $this->router->get_current_locale();
+		if (
+			'' === $orig_slug ||
+			empty( $this->settings->get( 'auto_translate_slugs', true ) ) ||
+			! Settings::supports_translated_slug( $locale )
+		) {
 			return $url;
 		}
-		$rows = $this->translations->get_for_object( 'post', $post_id, $this->router->get_current_locale() );
+		$rows = $this->translations->get_for_object( 'post', $post_id, $locale );
 		$slug = (string) ( $rows['slug']['translated_text'] ?? '' );
-		if ( '' === $slug || $slug === $orig_slug ) {
+		if ( '' === $slug || $slug === $orig_slug || ! Settings::is_latin_ascii_slug( $slug ) ) {
 			return $url;
 		}
-		return str_replace( '/' . $orig_slug . '/', '/' . rawurlencode( $slug ) . '/', $url );
+		$pattern = '#/' . preg_quote( $orig_slug, '#' ) . '(?=/|$|\?|\#)#';
+		$updated = preg_replace( $pattern, '/' . $slug, $url, 1 );
+		return is_string( $updated ) ? $updated : $url;
 	}
 }

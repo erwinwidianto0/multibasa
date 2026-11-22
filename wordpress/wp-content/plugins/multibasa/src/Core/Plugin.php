@@ -110,6 +110,12 @@ final class Plugin {
 		// Auto-run versioned DB schema migrations after 1-click plugin updates.
 		Schema::maybe_upgrade();
 
+		// One-time safe cleanup: purge any legacy non-Latin/percent-encoded slug rows so AR/KO/JA/ZH keep ASCII slugs.
+		if ( function_exists( 'get_option' ) && ! get_option( 'mlbs_slug_cleanup_v1' ) ) {
+			$this->translations->purge_non_latin_slugs();
+			update_option( 'mlbs_slug_cleanup_v1', 1, false );
+		}
+
 		// Boot multilingual URL router, locale switching, RTL & SEO hreflang early.
 		$this->router->register_hooks();
 

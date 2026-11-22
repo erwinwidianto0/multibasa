@@ -74,6 +74,46 @@ final class Settings {
 	}
 
 	/**
+	 * Language codes using non-Latin scripts where URL permalinks must keep their original
+	 * ASCII/Latin slug rather than percent-encoded Unicode characters.
+	 *
+	 * @var array<int, string>
+	 */
+	private const NON_LATIN_LANG_CODES = array(
+		'ar', 'ko', 'ja', 'zh', 'th', 'ru', 'uk', 'hi', 'he', 'fa',
+		'ur', 'el', 'bg', 'sr', 'mk', 'ka', 'hy', 'bn', 'ta', 'te',
+		'ml', 'kn', 'gu', 'pa', 'si', 'km', 'lo', 'my', 'am', 'ti',
+	);
+
+	/**
+	 * Determine whether a locale uses Latin script and is safe for translated ASCII URL slugs.
+	 *
+	 * Non-Latin locales (Arabic, Korean, Japanese, Chinese, Thai, Russian, Hindi, etc.)
+	 * intentionally keep the original ASCII permalink slug (e.g., `/ar/hello-world/`, `/ko/hello-world/`).
+	 *
+	 * @param string $locale WordPress locale (e.g., 'id_ID', 'ar', 'ko_KR', 'ja').
+	 * @return bool
+	 */
+	public static function supports_translated_slug( string $locale ): bool {
+		$code = strtolower( substr( trim( $locale ), 0, 2 ) );
+		if ( '' === $code ) {
+			return false;
+		}
+		return ! in_array( $code, self::NON_LATIN_LANG_CODES, true );
+	}
+
+	/**
+	 * Verify that a URL slug consists strictly of clean ASCII Latin characters (`a-z`, `0-9`, `-`).
+	 * Rejects percent-encoded (`%d8%...`) or non-ASCII characters.
+	 *
+	 * @param string $slug Candidate slug.
+	 * @return bool
+	 */
+	public static function is_latin_ascii_slug( string $slug ): bool {
+		return 1 === preg_match( '/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug );
+	}
+
+	/**
 	 * Built-in catalog of supported locales (Indonesia, Regional, and Global including RTL).
 	 *
 	 * @return array<string, array{code: string, name: string, native: string, dir: string, flag: string}>
