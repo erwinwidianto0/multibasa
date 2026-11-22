@@ -151,6 +151,7 @@ final class Plugin {
 		$this->elementor->register_hooks();
 		$this->woocommerce->register_hooks( $this->queue );
 		$this->seo->register_hooks();
+		$this->seo->register_queue_handlers( $this->queue );
 		$this->gettext_ai->register_queue_handler( $this->queue );
 
 		// Support automatic activation for newly created Multisite sub-sites.

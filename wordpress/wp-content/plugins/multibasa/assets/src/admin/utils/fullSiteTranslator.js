@@ -97,21 +97,18 @@ async function runTypedJobToCompletion({ jobType, targetLocale, ids, stageLabel,
 }
 
 /**
- * Full-Site 1-Click Auto Translate ALL runner:
- * Covers 100% of scopes per target locale:
- * 1. WordPress Core language packs
- * 2. Site Identity & Widgets
- * 3. Posts, Pages, CPTs (+ Elementor v3/v4, SEO Title/Meta/Focus KW, UTF-8 Slugs)
- * 4. WooCommerce Products
- * 5. Categories, Tags & Custom Taxonomies
- * 6. Navigation Menus
- * 7. Media Library (Alt Text & Captions)
- * 8. WordPress Core (default), Active Theme & Active Plugins (.po/.mo/.l10n.php)
+ * Full-Site 1-Click Auto Translate ALL runner with selectable scope checklist:
+ * - content    : Posts, Pages, CPTs (+ Elementor), WooCommerce Products, Comments/Reviews, Users, Archives
+ * - slugs      : Clean UTF-8 URL Slugs for all Posts, Pages, CPTs & Products
+ * - seo        : SEO Title, Meta Description, Focus Keyword & OpenGraph
+ * - menusMedia : Navigation Menus & Media Library (Alt Text + Captions)
+ * - termsSite  : Categories, Tags, Custom Taxonomies, Site Identity, Widgets, WP Core Packs & Active Theme/Plugin .po/.mo
  */
 export async function runFullSiteTranslation({
 	locales = [],
 	catalog = {},
 	uiLang = 'id',
+	scopes = null,
 	cancelRef,
 	onProgress,
 	onNotify,
@@ -122,11 +119,30 @@ export async function runFullSiteTranslation({
 		return { ok: false, cancelled: false, okCount: 0, errCount: 0 };
 	}
 
+	const activeScopes = {
+		content: scopes ? Boolean(scopes.content) : true,
+		slugs: scopes ? Boolean(scopes.slugs) : true,
+		seo: scopes ? Boolean(scopes.seo) : true,
+		menusMedia: scopes ? Boolean(scopes.menusMedia) : true,
+		termsSite: scopes ? Boolean(scopes.termsSite) : true,
+	};
+
+	if (
+		!activeScopes.content &&
+		!activeScopes.slugs &&
+		!activeScopes.seo &&
+		!activeScopes.menusMedia &&
+		!activeScopes.termsSite
+	) {
+		onNotify?.(t('Pilih minimal 1 cakupan terjemahan terlebih dahulu.', 'Select at least 1 translation scope first.'), 'err');
+		return { ok: false, cancelled: false, okCount: 0, errCount: 0 };
+	}
+
 	cancelRef.current = false;
 	const baseTitle = t('Auto Translate ALL', 'Auto Translate ALL');
 
 	onProgress?.({
-		title: `${baseTitle} · ${t('Memindai seluruh situs...', 'Scanning full site...')}`,
+		title: `${baseTitle} · ${t('Memindai cakupan situs...', 'Scanning site inventory...')}`,
 		locale: `${locales.length} ${t('bahasa', 'languages')}`,
 		processed: 0,
 		total: locales.length,
@@ -137,7 +153,7 @@ export async function runFullSiteTranslation({
 
 	const inv = await api.getWizardInventory();
 	const nonEnLocales = locales.filter((l) => l !== 'en_US');
-	if (nonEnLocales.length > 0 && !cancelRef.current) {
+	if (activeScopes.termsSite && nonEnLocales.length > 0 && !cancelRef.current) {
 		onProgress?.({
 			title: `${baseTitle} · ${t('Memasang Paket Bahasa WP Core', 'Installing WP Core Packs')}`,
 			locale: `${nonEnLocales.length} ${t('bahasa', 'languages')}`,
@@ -150,24 +166,35 @@ export async function runFullSiteTranslation({
 		await api.installCoreLanguagePacks(nonEnLocales).catch(() => null);
 	}
 
-	const postIds = inv?.post_ids || [];
-	const productIds = inv?.can_translate_woocommerce ? inv?.product_ids || [] : [];
-	const termIds = inv?.term_ids || [];
-	const commentIds = inv?.comment_ids || [];
-	const userIds = inv?.user_ids || [];
-	const archiveSlugs = inv?.archive_slugs || [];
-	const menuItemIds = inv?.menu_item_ids || [];
-	const mediaIds = inv?.media_ids || [];
-	const gettextDomains = inv?.gettext_domains || [];
+	const rawPostIds = inv?.post_ids || [];
+	const rawProductIds = inv?.can_translate_woocommerce ? inv?.product_ids || [] : [];
+	const allPostAndProductIds = Array.from(new Set([...rawPostIds, ...rawProductIds]));
+
+	const postIds = activeScopes.content ? rawPostIds : [];
+	const productIds = activeScopes.content ? rawProductIds : [];
+	const commentIds = activeScopes.content ? inv?.comment_ids || [] : [];
+	const userIds = activeScopes.content ? inv?.user_ids || [] : [];
+	const archiveSlugs = activeScopes.content ? inv?.archive_slugs || [] : [];
+
+	const slugPostIds = activeScopes.slugs ? allPostAndProductIds : [];
+	const seoPostIds = activeScopes.seo ? allPostAndProductIds : [];
+
+	const menuItemIds = activeScopes.menusMedia ? inv?.menu_item_ids || [] : [];
+	const mediaIds = activeScopes.menusMedia ? inv?.media_ids || [] : [];
+
+	const termIds = activeScopes.termsSite ? inv?.term_ids || [] : [];
+	const gettextDomains = activeScopes.termsSite ? inv?.gettext_domains || [] : [];
 
 	const stagesPerLang =
-		1 +
+		(activeScopes.termsSite ? 1 : 0) +
 		(postIds.length > 0 ? 1 : 0) +
 		(productIds.length > 0 ? 1 : 0) +
-		(termIds.length > 0 ? 1 : 0) +
 		(commentIds.length > 0 ? 1 : 0) +
 		(userIds.length > 0 ? 1 : 0) +
 		(archiveSlugs.length > 0 ? 1 : 0) +
+		(slugPostIds.length > 0 ? 1 : 0) +
+		(seoPostIds.length > 0 ? 1 : 0) +
+		(termIds.length > 0 ? 1 : 0) +
 		(menuItemIds.length > 0 ? 1 : 0) +
 		(mediaIds.length > 0 ? 1 : 0) +
 		gettextDomains.length;
@@ -198,7 +225,7 @@ export async function runFullSiteTranslation({
 		try {
 			const stages = [
 				{
-					enabled: true,
+					enabled: activeScopes.termsSite,
 					type: 'site',
 					ids: [1],
 					label: `${prefix} · Identitas Situs & Widget`,
@@ -207,19 +234,13 @@ export async function runFullSiteTranslation({
 					enabled: postIds.length > 0,
 					type: 'posts',
 					ids: postIds,
-					label: `${prefix} · Post, Halaman, Elementor, SEO & Slug`,
+					label: `${prefix} · Konten (Post, Halaman, CPT & Elementor)`,
 				},
 				{
 					enabled: productIds.length > 0,
 					type: 'woocommerce',
 					ids: productIds,
 					label: `${prefix} · Produk WooCommerce`,
-				},
-				{
-					enabled: termIds.length > 0,
-					type: 'terms',
-					ids: termIds,
-					label: `${prefix} · Kategori & Tag`,
 				},
 				{
 					enabled: commentIds.length > 0,
@@ -238,6 +259,24 @@ export async function runFullSiteTranslation({
 					type: 'archives',
 					ids: archiveSlugs,
 					label: `${prefix} · Arsip Tipe Konten`,
+				},
+				{
+					enabled: slugPostIds.length > 0,
+					type: 'slugs',
+					ids: slugPostIds,
+					label: `${prefix} · Slug URL (UTF-8)`,
+				},
+				{
+					enabled: seoPostIds.length > 0,
+					type: 'seo',
+					ids: seoPostIds,
+					label: `${prefix} · SEO & Meta Deskripsi`,
+				},
+				{
+					enabled: termIds.length > 0,
+					type: 'terms',
+					ids: termIds,
+					label: `${prefix} · Kategori & Tag`,
 				},
 				{
 					enabled: menuItemIds.length > 0,

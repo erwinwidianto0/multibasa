@@ -334,9 +334,14 @@ export default function App({ config }) {
 		});
 	};
 
-	const handleStartFullSiteAll = async () => {
+	const handleStartFullSiteAll = async (options = null) => {
 		if (fullSiteRunning) return;
-		const locales = settings?.target_locales || [];
+		const configuredLocales = settings?.target_locales || [];
+		const locales =
+			options && Array.isArray(options.locales) && options.locales.length > 0
+				? options.locales
+				: configuredLocales;
+		const scopes = options && options.scopes ? options.scopes : null;
 		if (locales.length === 0) {
 			notify(t('Pilih minimal 1 bahasa target terlebih dahulu di tab Bahasa & URL.', 'Configure at least 1 target language first.'), 'err');
 			return;
@@ -347,6 +352,7 @@ export default function App({ config }) {
 				locales,
 				catalog,
 				uiLang,
+				scopes,
 				cancelRef: fullSiteCancelRef,
 				onProgress: setLocalProgress,
 				onNotify: notify,

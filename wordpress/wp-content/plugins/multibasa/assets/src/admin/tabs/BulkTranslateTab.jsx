@@ -57,6 +57,41 @@ export default function BulkTranslateTab({
 	const [itemEditorData, setItemEditorData] = useState(null);
 	const [savingEdit, setSavingEdit] = useState(false);
 
+	// Auto Translate ALL scope checklist modal
+	const [allModalOpen, setAllModalOpen] = useState(false);
+	const [allInventory, setAllInventory] = useState(null);
+	const [allLangMode, setAllLangMode] = useState('all'); // all | current
+	const [allScopes, setAllScopes] = useState({
+		content: true,
+		slugs: true,
+		seo: true,
+		menusMedia: true,
+		termsSite: true,
+	});
+
+	const openAllModal = () => {
+		setAllModalOpen(true);
+		api.getWizardInventory()
+			.then((res) => setAllInventory(res || null))
+			.catch(() => {});
+	};
+
+	const toggleAllScope = (key) => {
+		setAllScopes((prev) => ({ ...prev, [key]: !prev[key] }));
+	};
+
+	const selectedScopeCount = Object.values(allScopes).filter(Boolean).length;
+
+	const confirmStartAutoAll = () => {
+		if (selectedScopeCount === 0) {
+			onNotify(t('Centang minimal 1 pilihan yang ingin diterjemahkan.', 'Check at least 1 item to translate.'), 'err');
+			return;
+		}
+		const chosenLocales = allLangMode === 'current' && targetLocale ? [targetLocale] : targets;
+		setAllModalOpen(false);
+		onStartFullSiteAll?.({ scopes: { ...allScopes }, locales: chosenLocales });
+	};
+
 	const loadPosts = (targetPage = page) => {
 		setLoading(true);
 		const params = {
@@ -343,10 +378,10 @@ export default function BulkTranslateTab({
 							className="mlbs-btn mlbs-btn-primary mlbs-bulk-all-btn"
 							disabled={targets.length === 0}
 							title={t(
-								'Terjemahkan otomatis seluruh Post, Halaman, Elementor, SEO, Slug, Produk, Kategori/Tag, Menu, Media, WP Core, Tema & Plugin ke semua bahasa target.',
-								'Auto-translate all Posts, Pages, Elementor, SEO, Slugs, Products, Terms, Menus, Media, WP Core, Theme & Plugins across all target languages.'
+								'Pilih cakupan yang ingin diterjemahkan otomatis (Konten & Produk, Slug URL, SEO & Meta, Menu & Media, Kategori & Situs).',
+								'Choose scopes to auto-translate (Content & Products, URL Slugs, SEO & Meta, Menus & Media, Terms & Site).'
 							)}
-							onClick={onStartFullSiteAll}
+							onClick={openAllModal}
 						>
 							<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
 								<circle cx="12" cy="12" r="9" />
@@ -887,6 +922,198 @@ export default function BulkTranslateTab({
 								</button>
 								<button type="button" className="mlbs-btn" onClick={() => setEditorData(null)}>
 									Batal
+								</button>
+							</div>
+						</div>
+					</div>
+				</div>
+			)}
+
+			{allModalOpen && (
+				<div
+					className="mlbs-modal-backdrop"
+					role="dialog"
+					aria-modal="true"
+					aria-labelledby="mlbs-auto-all-title"
+					onClick={(e) => {
+						if (e.target === e.currentTarget) setAllModalOpen(false);
+					}}
+				>
+					<div className="mlbs-modal mlbs-modal-sm">
+						<div className="mlbs-card-head" style={{ padding: '16px 20px', marginBottom: 0 }}>
+							<div>
+								<h3 id="mlbs-auto-all-title" className="mlbs-card-title">
+									{t('Pilih Cakupan Auto Translate ALL', 'Choose Auto Translate ALL Scopes')}
+								</h3>
+								<p className="mlbs-card-desc">
+									{t(
+										'Centang bagian yang ingin diterjemahkan otomatis di latar belakang.',
+										'Select which sections you want to auto-translate in the background.'
+									)}
+								</p>
+							</div>
+							<button type="button" className="mlbs-btn mlbs-btn-sm" onClick={() => setAllModalOpen(false)}>
+								{t('Tutup', 'Close')}
+							</button>
+						</div>
+
+						<div className="mlbs-modal-body">
+							<div className="mlbs-scope-langbar">
+								<span className="mlbs-scope-langbar-label">{t('Target Bahasa:', 'Target Languages:')}</span>
+								<label className={`mlbs-scope-pill ${allLangMode === 'all' ? 'is-active' : ''}`}>
+									<input
+										type="radio"
+										name="mlbs_all_lang_mode"
+										checked={allLangMode === 'all'}
+										onChange={() => setAllLangMode('all')}
+									/>
+									<span className="mlbs-num">
+										{t(`Semua Bahasa (${targets.length})`, `All Languages (${targets.length})`)}
+									</span>
+								</label>
+								<label className={`mlbs-scope-pill ${allLangMode === 'current' ? 'is-active' : ''}`}>
+									<input
+										type="radio"
+										name="mlbs_all_lang_mode"
+										checked={allLangMode === 'current'}
+										onChange={() => setAllLangMode('current')}
+									/>
+									<span>{catalog?.[targetLocale]?.native || targetLocale}</span>
+								</label>
+							</div>
+
+							<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+								<span style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--ui-ink-sec)' }}>
+									{t(`Daftar Pilihan (${selectedScopeCount}/5 dipilih)`, `Checklist (${selectedScopeCount}/5 selected)`)}
+								</span>
+								<div style={{ display: 'flex', gap: '8px' }}>
+									<button
+										type="button"
+										className="mlbs-btn mlbs-btn-sm"
+										onClick={() =>
+											setAllScopes({ content: true, slugs: true, seo: true, menusMedia: true, termsSite: true })
+										}
+									>
+										{t('Pilih Semua', 'Select All')}
+									</button>
+									<button
+										type="button"
+										className="mlbs-btn mlbs-btn-sm"
+										onClick={() =>
+											setAllScopes({ content: false, slugs: false, seo: false, menusMedia: false, termsSite: false })
+										}
+									>
+										{t('Kosongkan', 'Clear')}
+									</button>
+								</div>
+							</div>
+
+							<div className="mlbs-scope-checklist">
+								{[
+									{
+										key: 'content',
+										title: t('Konten & Produk', 'Content & Products'),
+										desc: t(
+											'Post, Halaman, CPT, Elementor, Produk WooCommerce, Komentar, User & Arsip.',
+											'Posts, Pages, CPTs, Elementor, WooCommerce Products, Comments, Users & Archives.'
+										),
+										count: allInventory?.counts
+											? (allInventory.counts.posts || 0) +
+												(allInventory.counts.pages || 0) +
+												(allInventory.counts.products || 0) +
+												(allInventory.counts.other_cpts || 0) +
+												(allInventory.counts.comments || 0) +
+												(allInventory.counts.users || 0) +
+												(allInventory.counts.archives || 0)
+											: null,
+									},
+									{
+										key: 'slugs',
+										title: t('Slug URL', 'URL Slugs'),
+										desc: t(
+											'Permalink UTF-8 bersih untuk seluruh Post, Halaman, CPT & Produk.',
+											'Clean UTF-8 permalinks for all Posts, Pages, CPTs & Products.'
+										),
+										count: allInventory?.counts
+											? (allInventory.counts.posts || 0) +
+												(allInventory.counts.pages || 0) +
+												(allInventory.counts.products || 0) +
+												(allInventory.counts.other_cpts || 0)
+											: null,
+									},
+									{
+										key: 'seo',
+										title: t('SEO & Meta', 'SEO & Meta'),
+										desc: t(
+											'SEO Title, Meta Description, Focus Keyword & OpenGraph (Yoast/Rank Math/AIOSEO/Core).',
+											'SEO Title, Meta Description, Focus Keyword & OpenGraph (Yoast/Rank Math/AIOSEO/Core).'
+										),
+										count: allInventory?.counts
+											? (allInventory.counts.posts || 0) +
+												(allInventory.counts.pages || 0) +
+												(allInventory.counts.products || 0) +
+												(allInventory.counts.other_cpts || 0)
+											: null,
+									},
+									{
+										key: 'menusMedia',
+										title: t('Menu & Media', 'Menus & Media'),
+										desc: t(
+											'Item Menu Navigasi, Alt Text & Caption gambar di Media Library.',
+											'Navigation Menu items, image Alt Text & Captions in Media Library.'
+										),
+										count: allInventory?.counts
+											? (allInventory.counts.menu_items || 0) + (allInventory.counts.media || 0)
+											: null,
+									},
+									{
+										key: 'termsSite',
+										title: t('Kategori & Situs', 'Terms & Site'),
+										desc: t(
+											'Kategori, Tag, Taksonomi, Identitas Situs, Widget & paket bahasa WP Core/Tema/Plugin.',
+											'Categories, Tags, Taxonomies, Site Identity, Widgets & WP Core/Theme/Plugin strings.'
+										),
+										count: allInventory?.counts
+											? (allInventory.counts.terms || 0) + (allInventory.counts.gettext_domains || 0) + 1
+											: null,
+									},
+								].map((opt) => (
+									<label
+										key={opt.key}
+										className={`mlbs-scope-item ${allScopes[opt.key] ? 'is-checked' : ''}`}
+									>
+										<input
+											type="checkbox"
+											checked={Boolean(allScopes[opt.key])}
+											onChange={() => toggleAllScope(opt.key)}
+										/>
+										<div className="mlbs-scope-item-body">
+											<div className="mlbs-scope-item-head">
+												<strong>{opt.title}</strong>
+												{opt.count !== null && (
+													<span className="mlbs-badge mlbs-num">{opt.count} item</span>
+												)}
+											</div>
+											<div className="mlbs-scope-item-desc">{opt.desc}</div>
+										</div>
+									</label>
+								))}
+							</div>
+
+							<div className="mlbs-actions" style={{ marginTop: '4px', justifyContent: 'flex-end' }}>
+								<button type="button" className="mlbs-btn" onClick={() => setAllModalOpen(false)}>
+									{t('Batal', 'Cancel')}
+								</button>
+								<button
+									type="button"
+									className="mlbs-btn mlbs-btn-primary"
+									disabled={selectedScopeCount === 0}
+									onClick={confirmStartAutoAll}
+								>
+									{t(
+										`Mulai Translate (${selectedScopeCount} Pilihan)`,
+										`Start Translate (${selectedScopeCount} Selected)`
+									)}
 								</button>
 							</div>
 						</div>
