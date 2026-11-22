@@ -30,6 +30,14 @@ final class LiveEditor {
 
 	private Plugin $plugin;
 
+	/**
+	 * Reverse lookup map (`rendered translated gettext string => original source string`)
+	 * captured strictly during `?mlbs_live_preview=1` admin requests.
+	 *
+	 * @var array<string, string>
+	 */
+	private array $preview_gettext_reverse = array();
+
 	public function __construct( Plugin $plugin ) {
 		$this->plugin = $plugin;
 	}
@@ -148,6 +156,10 @@ final class LiveEditor {
 
 		if ( $is_preview ) {
 			show_admin_bar( false );
+			add_filter( 'gettext', array( $this, 'capture_preview_gettext' ), 998, 3 );
+			add_filter( 'gettext_with_context', array( $this, 'capture_preview_gettext_ctx' ), 998, 4 );
+			add_filter( 'ngettext', array( $this, 'capture_preview_ngettext' ), 998, 5 );
+			add_filter( 'ngettext_with_context', array( $this, 'capture_preview_ngettext_ctx' ), 998, 6 );
 			add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_preview_bridge_assets' ), 999 );
 			add_action( 'wp_footer', array( $this, 'output_preview_context_script' ), 999 );
 			return;
@@ -170,10 +182,61 @@ final class LiveEditor {
 	}
 
 	/**
+	 * Capture translated WP Core / WooCommerce / Theme / Plugin gettext strings -> original source strings
+	 * strictly during `?mlbs_live_preview=1` so the sidebar always displays the true default-language source.
+	 */
+	public function capture_preview_gettext( mixed $translation, mixed $text, mixed $domain = 'default' ): string {
+		$tr  = (string) ( $translation ?? '' );
+		$src = (string) ( $text ?? '' );
+		$this->record_preview_pair( $tr, $src );
+		return $tr;
+	}
+
+	public function capture_preview_gettext_ctx( mixed $translation, mixed $text, mixed $context = '', mixed $domain = 'default' ): string {
+		$tr  = (string) ( $translation ?? '' );
+		$src = (string) ( $text ?? '' );
+		$this->record_preview_pair( $tr, $src );
+		return $tr;
+	}
+
+	public function capture_preview_ngettext( mixed $translation, mixed $single, mixed $plural, mixed $number = 1, mixed $domain = 'default' ): string {
+		$tr  = (string) ( $translation ?? '' );
+		$src = 1 === (int) $number ? (string) ( $single ?? '' ) : (string) ( $plural ?? '' );
+		$this->record_preview_pair( $tr, $src );
+		return $tr;
+	}
+
+	public function capture_preview_ngettext_ctx( mixed $translation, mixed $single, mixed $plural, mixed $number = 1, mixed $context = '', mixed $domain = 'default' ): string {
+		$tr  = (string) ( $translation ?? '' );
+		$src = 1 === (int) $number ? (string) ( $single ?? '' ) : (string) ( $plural ?? '' );
+		$this->record_preview_pair( $tr, $src );
+		return $tr;
+	}
+
+	private function record_preview_pair( string $translated, string $original ): void {
+		if ( count( $this->preview_gettext_reverse ) >= 600 ) {
+			return;
+		}
+		$tr_clean  = trim( wp_strip_all_tags( $translated ) );
+		$src_clean = trim( wp_strip_all_tags( $original ) );
+		if ( '' === $tr_clean || '' === $src_clean || $tr_clean === $src_clean ) {
+			return;
+		}
+		// Skip raw sprintf templates containing `%s` / `%d` placeholders (handled by default-page DOM snapshot).
+		if ( str_contains( $tr_clean, '%' ) && 1 === preg_match( '/%(?:\d+\$)?[sdfo]/', $tr_clean ) ) {
+			return;
+		}
+		if ( ! isset( $this->preview_gettext_reverse[ $tr_clean ] ) ) {
+			$this->preview_gettext_reverse[ $tr_clean ] = $src_clean;
+		}
+	}
+
+	/**
 	 * Output safe, non-sensitive page context JSON inside the preview iframe footer.
 	 */
 	public function output_preview_context_script(): void {
-		$ctx = $this->build_current_page_context();
+		$ctx                   = $this->build_current_page_context();
+		$ctx['gettextReverse'] = $this->preview_gettext_reverse;
 		printf(
 			'<script id="mlbs-live-preview-ctx">window.mlbsLivePreviewContext=%s;</script>',
 			wp_json_encode( $ctx, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES )
@@ -281,9 +344,18 @@ final class LiveEditor {
 			}
 		}
 
-		$clean_url = $this->get_clean_current_url();
-		$rel_path  = $this->plugin->router()->get_canonical_relative_path( $clean_url );
-		$page_key  = TranslationRepo::build_page_key( $rel_path, $post_id, $term_id );
+		$clean_url   = $this->get_clean_current_url();
+		$router      = $this->plugin->router();
+		$rel_path    = $router->get_canonical_relative_path( $clean_url );
+		$page_key    = TranslationRepo::build_page_key( $rel_path, $post_id, $term_id );
+		$default_loc = $router->get_default_locale();
+		$default_url = $clean_url;
+		foreach ( $router->get_language_urls() as $lu ) {
+			if ( (string) ( $lu['locale'] ?? '' ) === $default_loc && ! empty( $lu['url'] ) ) {
+				$default_url = Router::strip_tracking_params( (string) $lu['url'] );
+				break;
+			}
+		}
 
 		return array(
 			'postId'        => $post_id,
@@ -292,8 +364,10 @@ final class LiveEditor {
 			'pageKey'       => $page_key,
 			'pageTitle'     => $title,
 			'currentUrl'    => $clean_url,
+			'defaultUrl'    => $default_url,
 			'canonicalPath' => $rel_path,
-			'currentLocale' => $this->plugin->router()->get_current_locale(),
+			'currentLocale' => $router->get_current_locale(),
+			'defaultLocale' => $default_loc,
 			'isElementor'   => $post_id > 0 && 'builder' === (string) get_post_meta( $post_id, '_elementor_edit_mode', true ),
 			'isProduct'     => 'product' === $post_type,
 		);

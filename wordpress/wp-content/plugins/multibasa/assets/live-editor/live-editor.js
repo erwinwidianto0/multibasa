@@ -62,8 +62,11 @@
 			site_fields: [],
 			visual_map: {},
 			visual_rows: [],
+			reverse_map: {},
 		},
 		domItems: [],
+		defaultDomBuckets: {}, // { 'region|attr': [text1, text2, ...] } from default-language page HTML
+		defaultSnapshotUrl: '',
 		selected: null, // unified editable item
 		draftText: '',
 		draftGlobal: false, // STRICTLY per-page by default!
@@ -93,6 +96,104 @@
 		}
 	}
 
+	function detectRegionOnNode(el) {
+		if (!el || el.nodeType !== 1) return 'content';
+		if (el.closest('header, [role="banner"], .site-header, .ast-above-header-bar, .ast-primary-header-bar, .elementor-location-header, nav, .main-navigation')) {
+			return 'header';
+		}
+		if (el.closest('footer, [role="contentinfo"], .site-footer, .ast-footer-overlay, .elementor-location-footer')) {
+			return 'footer';
+		}
+		if (el.closest('aside, [role="complementary"], .widget-area, .sidebar, .widget')) {
+			return 'sidebar';
+		}
+		return 'content';
+	}
+
+	function extractDefaultDomBuckets(htmlStr) {
+		var buckets = {};
+		function pushBucket(region, attr, val) {
+			var s = String(val || '').replace(/\s+/g, ' ').trim();
+			if (s.length < 2 || /^[\d\s.,:;!?@#$%^&*()_+=\-\/\\|<>~`'"•·–—]+$/.test(s)) return;
+			var key = region + '|' + attr;
+			if (!buckets[key]) buckets[key] = [];
+			buckets[key].push(s);
+		}
+		try {
+			var doc = new DOMParser().parseFromString(htmlStr, 'text/html');
+			if (doc.title) pushBucket('meta', 'document_title', doc.title);
+			['meta[name="description"]', 'meta[property="og:title"]', 'meta[property="og:description"]', 'meta[name="twitter:title"]', 'meta[name="twitter:description"]'].forEach(function (sel) {
+				var m = doc.querySelector(sel);
+				if (m && m.getAttribute('content')) pushBucket('meta', 'content', m.getAttribute('content'));
+			});
+			if (doc.body) {
+				var skipTags = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, CODE: 1, PRE: 1, SVG: 1, TEXTAREA: 1, IFRAME: 1, TEMPLATE: 1 };
+				var walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT, {
+					acceptNode: function (node) {
+						var p = node.parentElement;
+						if (!p || skipTags[p.tagName]) return NodeFilter.FILTER_REJECT;
+						if (p.closest('#wpadminbar, .mlbs-switcher')) return NodeFilter.FILTER_REJECT;
+						var s = String(node.nodeValue || '').replace(/\s+/g, ' ').trim();
+						if (s.length < 2 || /^[\d\s.,:;!?@#$%^&*()_+=\-\/\\|<>~`'"•·–—]+$/.test(s)) return NodeFilter.FILTER_REJECT;
+						return NodeFilter.FILTER_ACCEPT;
+					},
+				});
+				var tn;
+				while ((tn = walker.nextNode())) {
+					pushBucket(detectRegionOnNode(tn.parentElement), 'text', tn.nodeValue);
+				}
+				doc.body.querySelectorAll('img, input, textarea, button, a[aria-label], a[title]').forEach(function (el) {
+					if (el.closest('#wpadminbar, .mlbs-switcher')) return;
+					var tag = el.tagName.toLowerCase();
+					var reg = detectRegionOnNode(el);
+					if (tag === 'img') {
+						if (el.getAttribute('alt')) pushBucket('media', 'alt', el.getAttribute('alt'));
+						if (el.getAttribute('title')) pushBucket('media', 'title', el.getAttribute('title'));
+					} else if (tag === 'input' || tag === 'textarea') {
+						if (el.getAttribute('placeholder')) pushBucket('media', 'placeholder', el.getAttribute('placeholder'));
+						if (tag === 'input' && ['submit', 'button', 'reset'].indexOf((el.type || '').toLowerCase()) !== -1 && el.value) {
+							pushBucket(reg === 'header' || reg === 'footer' ? reg : 'media', 'value', el.value);
+						}
+					} else if (el.getAttribute('aria-label')) {
+						pushBucket(reg === 'header' || reg === 'footer' ? reg : 'media', 'aria-label', el.getAttribute('aria-label'));
+					}
+				});
+			}
+		} catch (_e) {}
+		return buckets;
+	}
+
+	function refreshSelectedFromFreshItems() {
+		if (!state.selected) return;
+		var items = buildUnifiedItems();
+		var updated = items.find(function (it) { return it.uid === state.selected.uid; });
+		if (updated) {
+			var wasPristine = state.draftText === (state.selected.translated || '');
+			state.selected = updated;
+			if (wasPristine && updated.translated) {
+				state.draftText = updated.translated;
+			}
+		}
+	}
+
+	function loadDefaultLanguageSnapshot(defaultUrl) {
+		if (!defaultUrl || defaultUrl === state.defaultSnapshotUrl) return;
+		state.defaultSnapshotUrl = defaultUrl;
+		var clean = new URL(defaultUrl, ORIGIN);
+		clean.searchParams.delete('mlbs_live_editor');
+		clean.searchParams.delete('mlbs_live_preview');
+		fetch(clean.toString(), { credentials: 'same-origin' })
+			.then(function (r) { return r.ok ? r.text() : ''; })
+			.then(function (html) {
+				if (html) {
+					state.defaultDomBuckets = extractDefaultDomBuckets(html);
+					refreshSelectedFromFreshItems();
+					renderSidebar();
+				}
+			})
+			.catch(function () {});
+	}
+
 	function buildUnifiedItems() {
 		var list = [];
 		var ctx = state.contextData || {};
@@ -103,6 +204,7 @@
 			list.push({
 				uid: 'post:' + f.key,
 				kind: 'post_field',
+				objectId: state.pageContext.postId || 0,
 				fieldKey: f.key,
 				region: f.key === 'slug' ? 'meta' : 'content',
 				typeLabel: f.label || f.key,
@@ -119,6 +221,7 @@
 			list.push({
 				uid: 'el:' + ef.path,
 				kind: 'elementor',
+				objectId: state.pageContext.postId || 0,
 				fieldKey: ef.path,
 				region: 'content',
 				typeLabel: ef.label || 'Blok Elementor',
@@ -136,6 +239,7 @@
 			list.push({
 				uid: 'seo:' + sf.key,
 				kind: 'seo',
+				objectId: state.pageContext.postId || 0,
 				fieldKey: sf.key,
 				region: 'meta',
 				typeLabel: 'SEO · ' + (sf.label || sf.key),
@@ -153,6 +257,7 @@
 			list.push({
 				uid: 'site:' + stf.key,
 				kind: 'site',
+				objectId: 0,
 				fieldKey: stf.key,
 				region: 'header',
 				typeLabel: 'Header · ' + (stf.label || stf.key),
@@ -164,44 +269,81 @@
 			});
 		});
 
-		// 5. ALL Scanned Rendered DOM Elements (Header, Meta, Content, Images alt/title, Placeholders, Sidebar, Footer)
+		// 5. ALL Scanned Rendered DOM Elements — ALWAYS resolved back to true Default Language (`source_locale`)!
 		var visualMap = ctx.visual_map || {};
+		var reverseMap = ctx.reverse_map || {};
+		var gettextRev = (state.pageContext && state.pageContext.gettextReverse) || {};
 		var seenDomKeys = {};
+		var bucketCursor = {};
+
 		(state.domItems || []).forEach(function (d) {
-			var norm = String(d.source || '').trim();
-			if (!norm) return;
-			var dedupeKey = d.region + '|' + d.attr + '|' + norm;
+			var rendered = String(d.source || '').replace(/\s+/g, ' ').trim();
+			if (!rendered) return;
+
+			var bKey = (d.region || 'content') + '|' + (d.attr || 'text');
+			var bIdx = bucketCursor[bKey] || 0;
+			bucketCursor[bKey] = bIdx + 1;
+
+			var dedupeKey = d.region + '|' + d.attr + '|' + rendered;
 			if (seenDomKeys[dedupeKey]) return;
 			seenDomKeys[dedupeKey] = true;
 
-			// Find matching visual_row to know if saved per-page or global
-			var existingTr = visualMap[norm] || '';
+			// 3-Layer Source Resolution (strictly pulls original text from Default Language, NEVER the active target locale!)
+			var trueSource = rendered;
+			var currentTr = '';
+			var resolvedKind = 'visual_string';
+			var resolvedObjId = 0;
+			var resolvedFieldKey = '';
 			var isGlobal = false;
-			if (!existingTr) {
-				// If already rendered in translated language, reverse-check visual_rows
-				(ctx.visual_rows || []).forEach(function (vr) {
-					if (vr.translated_text === norm) {
-						existingTr = vr.translated_text;
-						isGlobal = Boolean(vr.is_global);
-					}
-				});
+			var isManual = false;
+
+			// Layer 1: Exact DB reverse lookup (Posts, Products, Terms, Comments, Elementor, Site, SEO, saved visual_string)
+			var revHit = reverseMap[rendered];
+			if (revHit && revHit.source) {
+				trueSource = revHit.source;
+				currentTr = revHit.translated || rendered;
+				resolvedKind = revHit.kind || 'visual_string';
+				resolvedObjId = Number(revHit.object_id || 0);
+				resolvedFieldKey = revHit.field_key || '';
+				isGlobal = Boolean(revHit.is_global);
+				isManual = Boolean(revHit.is_manual);
+			} else if (gettextRev[rendered]) {
+				// Layer 2: WP Core / WooCommerce / Theme / Plugin `.mo` gettext reverse map
+				trueSource = gettextRev[rendered];
+				currentTr = visualMap[trueSource] || rendered;
+				isManual = Boolean(visualMap[trueSource]);
+			} else if (visualMap[rendered]) {
+				// Already matched as default source text with a saved visual translation
+				trueSource = rendered;
+				currentTr = visualMap[rendered];
+				isManual = true;
+			} else {
+				// Layer 3: Structural pair against the rendered Default Language (`source_locale`) page snapshot
+				var defBucket = state.defaultDomBuckets[bKey] || [];
+				if (defBucket[bIdx] && defBucket[bIdx] !== rendered) {
+					trueSource = defBucket[bIdx];
+					currentTr = visualMap[trueSource] || rendered;
+					isManual = Boolean(visualMap[trueSource]);
+				}
 			}
 
 			var mappedRegion = d.region === 'sidebar' ? 'footer' : d.region;
 			list.push({
 				uid: 'dom:' + d.id,
 				domId: d.id,
-				kind: 'visual_string',
-				fieldKey: '',
+				kind: resolvedKind,
+				objectId: resolvedObjId,
+				fieldKey: resolvedFieldKey,
 				region: mappedRegion,
 				typeLabel: d.typeLabel || 'Teks Halaman',
 				attr: d.attr || 'text',
-				source: norm,
-				translated: existingTr,
-				multiline: norm.length > 90,
+				renderedText: rendered,
+				source: trueSource,
+				translated: currentTr,
+				multiline: trueSource.length > 90,
 				isSlug: false,
 				isGlobal: isGlobal,
-				isManual: Boolean(existingTr),
+				isManual: isManual,
 			});
 		});
 
@@ -236,6 +378,7 @@
 				if (res.page_key) {
 					state.pageContext.pageKey = res.page_key;
 				}
+				refreshSelectedFromFreshItems();
 				renderSidebar();
 			})
 			.catch(function (err) {
@@ -277,6 +420,7 @@
 				kind: item.kind,
 				locale: state.editLocale,
 				post_id: state.pageContext.postId || 0,
+				object_id: item.objectId || state.pageContext.postId || 0,
 				page_key: state.pageContext.pageKey || '',
 				field_key: item.fieldKey || '',
 				source_text: item.source || '',
@@ -290,7 +434,7 @@
 				item.translated = savedVal;
 				state.draftText = savedVal;
 				if (item.domId) {
-					postToFrame({ type: 'mlbs:patch-item', id: item.domId, value: savedVal, matchSource: item.source });
+					postToFrame({ type: 'mlbs:patch-item', id: item.domId, value: savedVal, matchSource: item.renderedText || item.source });
 				}
 				state.notice = {
 					type: 'ok',
@@ -346,7 +490,9 @@
 			: [state.editLocale];
 
 		var visualList = state.autoScopes.visual
-			? (state.domItems || []).map(function (d) { return d.source; })
+			? buildUnifiedItems()
+				.filter(function (it) { return it.kind === 'visual_string' && !it.translated; })
+				.map(function (it) { return it.source; })
 			: [];
 
 		state.autoRunning = true;
@@ -474,6 +620,8 @@
 		var targets = Array.isArray(cfg.targetLocales) ? cfg.targetLocales : [];
 		var items = buildUnifiedItems();
 		var curMeta = (cfg.catalog && cfg.catalog[state.editLocale]) || { native: state.editLocale, dir: 'ltr' };
+		var defLocale = (state.contextData && state.contextData.default_locale) || cfg.defaultLocale || 'en_US';
+		var defMeta = (cfg.catalog && cfg.catalog[defLocale]) || { native: defLocale };
 		var dir = curMeta.dir === 'rtl' ? 'rtl' : 'ltr';
 		var exitHref = (cfg.languageUrls && cfg.languageUrls[state.editLocale]) || cfg.exitUrl || '/';
 
@@ -534,7 +682,7 @@
 							'<span class="mlbs-le-badge">' + esc(sel.kind === 'visual_string' ? t('Per Halaman', 'Per Page') : sel.kind) + '</span>' +
 						'</div>' +
 						'<div>' +
-							'<div class="mlbs-le-label" style="margin-bottom:4px;"><span>' + esc(t('Teks Asli / Sumber', 'Source Text')) + '</span></div>' +
+							'<div class="mlbs-le-label" style="margin-bottom:4px;"><span>' + esc(t('Teks Asli / Default (' + (defMeta.native || defLocale) + ')', 'Original / Default (' + (defMeta.native || defLocale) + ')')) + '</span></div>' +
 							'<div class="mlbs-le-srcbox">' + esc(sel.source || '—') + '</div>' +
 						'</div>' +
 						'<div>' +
@@ -766,6 +914,10 @@
 				if (pill && msg.pageContext.currentUrl) {
 					pill.textContent = msg.pageContext.currentUrl;
 				}
+				var defUrl = msg.pageContext.defaultUrl || (cfg.languageUrls && cfg.languageUrls[cfg.defaultLocale]);
+				if (defUrl) {
+					loadDefaultLanguageSnapshot(defUrl);
+				}
 				if (changedPage) {
 					state.selected = null;
 					loadContext();
@@ -810,4 +962,7 @@
 	mountShell();
 	renderSidebar();
 	loadContext();
+	if (cfg.languageUrls && cfg.languageUrls[cfg.defaultLocale]) {
+		loadDefaultLanguageSnapshot(cfg.languageUrls[cfg.defaultLocale]);
+	}
 })();

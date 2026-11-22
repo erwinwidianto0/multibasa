@@ -24,6 +24,13 @@ final class OutputFilter {
 	private TranslationRepo $translations;
 	private bool $filtering = false;
 
+	/**
+	 * Active per-page visual string overrides (`source_text => translated_text`) for the current request.
+	 *
+	 * @var array<string, string>
+	 */
+	private array $active_visual_map = array();
+
 	public function __construct( Router $router, TranslationRepo $translations ) {
 		$this->router       = $router;
 		$this->translations = $translations;
@@ -669,7 +676,16 @@ final class OutputFilter {
 			return;
 		}
 
-		$map = $bundle['map'];
+		$map                     = $bundle['map'];
+		$this->active_visual_map = $map;
+
+		// Also override WP Core / WooCommerce / Theme `.mo` gettext calls on this exact page so manual
+		// per-page edits of gettext strings (e.g., "Showing the single result") always win cleanly!
+		add_filter( 'gettext', array( $this, 'filter_visual_gettext' ), 999, 3 );
+		add_filter( 'gettext_with_context', array( $this, 'filter_visual_gettext_ctx' ), 999, 4 );
+		add_filter( 'ngettext', array( $this, 'filter_visual_ngettext' ), 999, 5 );
+		add_filter( 'ngettext_with_context', array( $this, 'filter_visual_ngettext_ctx' ), 999, 6 );
+
 		ob_start(
 			function ( string $buffer ) use ( $map ): string {
 				if ( '' === trim( $buffer ) || ! str_contains( $buffer, '<' ) ) {
@@ -678,6 +694,33 @@ final class OutputFilter {
 				return self::apply_visual_strings_to_html( $buffer, $map );
 			}
 		);
+	}
+
+	public function filter_visual_gettext( mixed $translation, mixed $text, mixed $domain = 'default' ): string {
+		$tr  = (string) ( $translation ?? '' );
+		$src = trim( (string) ( $text ?? '' ) );
+		if ( '' !== $src && isset( $this->active_visual_map[ $src ] ) ) {
+			return $this->active_visual_map[ $src ];
+		}
+		$tr_trim = trim( $tr );
+		if ( '' !== $tr_trim && isset( $this->active_visual_map[ $tr_trim ] ) ) {
+			return $this->active_visual_map[ $tr_trim ];
+		}
+		return $tr;
+	}
+
+	public function filter_visual_gettext_ctx( mixed $translation, mixed $text, mixed $context = '', mixed $domain = 'default' ): string {
+		return $this->filter_visual_gettext( $translation, $text, $domain );
+	}
+
+	public function filter_visual_ngettext( mixed $translation, mixed $single, mixed $plural, mixed $number = 1, mixed $domain = 'default' ): string {
+		$orig = 1 === (int) $number ? $single : $plural;
+		return $this->filter_visual_gettext( $translation, $orig, $domain );
+	}
+
+	public function filter_visual_ngettext_ctx( mixed $translation, mixed $single, mixed $plural, mixed $number = 1, mixed $context = '', mixed $domain = 'default' ): string {
+		$orig = 1 === (int) $number ? $single : $plural;
+		return $this->filter_visual_gettext( $translation, $orig, $domain );
 	}
 
 	/**

@@ -2471,10 +2471,108 @@ final class RestController {
 
 		$visual_bundle = $this->plugin->translations()->get_visual_strings( $locale, $page_key );
 
+		// Build deterministic reverse lookup map (`rendered translated text => true default-language source + native target`)
+		// so clicking ANY translated element on a secondary-language preview ALWAYS displays the default-language source text
+		// and pre-fills the current translation in the editor!
+		$reverse_map = array();
+		$add_rev     = static function ( string $translated_val, array $entry ) use ( &$reverse_map ): void {
+			$tr_plain = trim( wp_strip_all_tags( $translated_val ) );
+			if ( '' === $tr_plain || '' === trim( (string) ( $entry['source'] ?? '' ) ) ) {
+				return;
+			}
+			$reverse_map[ $tr_plain ] = $entry;
+			$norm                     = preg_replace( '/\s+/u', ' ', $tr_plain ) ?? $tr_plain;
+			if ( $norm !== $tr_plain && ! isset( $reverse_map[ $norm ] ) ) {
+				$reverse_map[ $norm ] = $entry;
+			}
+		};
+
+		// 1. All stored DB translations for this locale (posts, products, terms, comments, menus, widgets, site, archives).
+		global $wpdb;
+		$t_table = \MultiBasa\Database\Schema::translations_table();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$db_rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT object_type, object_id, field_key, source_text, translated_text, is_manual FROM {$t_table} WHERE target_locale = %s AND status = 'published' AND object_type IN ('post','term','comment','user','archive','site','widget','seo') ORDER BY is_manual DESC, id DESC LIMIT 1500",
+				$locale
+			),
+			ARRAY_A
+		);
+		if ( is_array( $db_rows ) ) {
+			foreach ( $db_rows as $r ) {
+				$otype = (string) ( $r['object_type'] ?? '' );
+				$oid   = (int) ( $r['object_id'] ?? 0 );
+				$fk    = (string) ( $r['field_key'] ?? '' );
+				if ( 'slug' === $fk ) {
+					continue;
+				}
+				$src_plain = trim( wp_strip_all_tags( (string) ( $r['source_text'] ?? '' ) ) );
+				$tr_plain  = trim( wp_strip_all_tags( (string) ( $r['translated_text'] ?? '' ) ) );
+				if ( '' === $src_plain || '' === $tr_plain || mb_strlen( $tr_plain, 'UTF-8' ) > 500 ) {
+					continue;
+				}
+				$kind = match ( $otype ) {
+					'post'  => 'post_field',
+					'site'  => 'site',
+					'seo'   => 'seo',
+					default => $otype,
+				};
+				$add_rev(
+					$tr_plain,
+					array(
+						'source'     => $src_plain,
+						'translated' => $tr_plain,
+						'kind'       => $kind,
+						'object_id'  => $oid,
+						'field_key'  => $fk,
+						'is_manual'  => 1 === (int) ( $r['is_manual'] ?? 0 ),
+						'is_global'  => false,
+					)
+				);
+			}
+		}
+
+		// 2. Current page Elementor blocks (`strings_map`).
+		foreach ( $elementor_fields as $ef ) {
+			$tr_el  = (string) ( $ef['translated'] ?? '' );
+			$src_el = (string) ( $ef['source'] ?? '' );
+			if ( '' !== trim( $tr_el ) && '' !== trim( $src_el ) ) {
+				$add_rev(
+					$tr_el,
+					array(
+						'source'     => trim( wp_strip_all_tags( $src_el ) ),
+						'translated' => $tr_el,
+						'kind'       => 'elementor',
+						'object_id'  => $post_id,
+						'field_key'  => (string) ( $ef['path'] ?? '' ),
+						'is_manual'  => false,
+						'is_global'  => false,
+					)
+				);
+			}
+		}
+
+		// 3. Per-page (and opt-in global) visual_string rows for this exact page (highest priority!).
+		foreach ( $visual_bundle['rows'] as $vr ) {
+			$add_rev(
+				(string) $vr['translated_text'],
+				array(
+					'source'     => (string) $vr['source_text'],
+					'translated' => (string) $vr['translated_text'],
+					'kind'       => 'visual_string',
+					'object_id'  => 0,
+					'field_key'  => (string) $vr['field_key'],
+					'is_manual'  => ! empty( $vr['is_manual'] ),
+					'is_global'  => ! empty( $vr['is_global'] ),
+				)
+			);
+		}
+
 		return rest_ensure_response(
 			array(
 				'ok'               => true,
 				'locale'           => $locale,
+				'default_locale'   => (string) $this->plugin->settings()->get( 'source_locale', 'id_ID' ),
 				'page_key'         => $page_key,
 				'post_id'          => $post_id,
 				'term_id'          => $term_id,
@@ -2484,6 +2582,7 @@ final class RestController {
 				'site_fields'      => $site_fields,
 				'visual_map'       => $visual_bundle['map'],
 				'visual_rows'      => $visual_bundle['rows'],
+				'reverse_map'      => $reverse_map,
 				'statuses'         => $statuses,
 			)
 		);
@@ -2498,6 +2597,7 @@ final class RestController {
 		$kind          = sanitize_key( (string) ( $body['kind'] ?? 'visual_string' ) );
 		$locale        = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
 		$post_id       = absint( $body['post_id'] ?? 0 );
+		$object_id     = absint( $body['object_id'] ?? $post_id );
 		$page_key      = sanitize_key( (string) ( $body['page_key'] ?? '' ) );
 		$field_key     = sanitize_text_field( (string) ( $body['field_key'] ?? '' ) );
 		$source_text   = (string) ( $body['source_text'] ?? '' );
@@ -2509,8 +2609,8 @@ final class RestController {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Bahasa target wajib diisi.' ), 400 );
 		}
 
-		if ( 'post_field' === $kind && $post_id > 0 && '' !== $field_key ) {
-			$post = get_post( $post_id );
+		if ( 'post_field' === $kind && $object_id > 0 && '' !== $field_key ) {
+			$post = get_post( $object_id );
 			if ( ! ( $post instanceof \WP_Post ) ) {
 				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Konten tidak ditemukan.' ), 404 );
 			}
@@ -2529,11 +2629,33 @@ final class RestController {
 			$this->plugin->translations()->upsert(
 				array(
 					'object_type'     => 'post',
-					'object_id'       => $post_id,
+					'object_id'       => $object_id,
 					'field_key'       => $field_key,
 					'source_locale'   => $source_locale,
 					'target_locale'   => $locale,
 					'source_text'     => '' !== trim( $src ) ? $src : $clean,
+					'translated_text' => $clean,
+					'status'          => 'published',
+					'is_manual'       => 1,
+					'provider'        => 'manual',
+				),
+				true
+			);
+			return rest_ensure_response( array( 'ok' => true, 'translated_text' => $clean ) );
+		}
+
+		if ( in_array( $kind, array( 'term', 'comment', 'user', 'archive', 'widget' ), true ) && '' !== $field_key ) {
+			$clean = in_array( $field_key, array( 'name', 'title' ), true )
+				? sanitize_text_field( $translated )
+				: wp_kses_post( $translated );
+			$this->plugin->translations()->upsert(
+				array(
+					'object_type'     => $kind,
+					'object_id'       => in_array( $kind, array( 'archive', 'widget' ), true ) ? 0 : $object_id,
+					'field_key'       => $field_key,
+					'source_locale'   => $source_locale,
+					'target_locale'   => $locale,
+					'source_text'     => '' !== trim( $source_text ) ? $source_text : $clean,
 					'translated_text' => $clean,
 					'status'          => 'published',
 					'is_manual'       => 1,
