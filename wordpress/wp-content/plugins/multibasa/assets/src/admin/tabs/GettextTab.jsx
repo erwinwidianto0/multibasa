@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { useEffect, useMemo, useState } from '@wordpress/element';
 import { api } from '../api/client';
 import { pickText } from '../i18n/ui';
 
@@ -32,7 +32,7 @@ function HighlightPlaceholders({ text }) {
 	);
 }
 
-export default function GettextTab({ settings, catalog, uiLang = 'id', onNotify }) {
+export default function GettextTab({ settings, catalog, uiLang = 'id', jobCompletedTick = 0, onTrackJob, onNotify }) {
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
 	const locales = useMemo(() => {
 		const list = [settings.source_locale || 'id_ID', ...(settings.target_locales || [])];
@@ -53,9 +53,6 @@ export default function GettextTab({ settings, catalog, uiLang = 'id', onNotify 
 	const [sourceMode, setSourceMode] = useState('');
 	const [loading, setLoading] = useState(false);
 	const [saving, setSaving] = useState(false);
-
-	const [aiJob, setAiJob] = useState(null);
-	const pollRef = useRef(null);
 
 	useEffect(() => {
 		api.listGettextDomains()
@@ -127,30 +124,10 @@ export default function GettextTab({ settings, catalog, uiLang = 'id', onNotify 
 	}, [domain, locale]);
 
 	useEffect(() => {
-		if (!aiJob || ['completed', 'failed', 'cancelled', 'paused'].includes(aiJob.status)) {
-			if (pollRef.current) clearInterval(pollRef.current);
-			return;
+		if (jobCompletedTick > 0 && domain && locale) {
+			loadCatalog(domain, locale);
 		}
-		pollRef.current = setInterval(() => {
-			api.tickJob(aiJob.id)
-				.then((res) => {
-					if (res.job) {
-						setAiJob(res.job);
-						if (res.job.status === 'completed') {
-							onNotify(
-								t(
-									'Terjemahan otomatis string selesai dan dikompilasi ke .mo + .l10n.php.',
-									'Automatic string translation completed and compiled to .mo + .l10n.php.'
-								)
-							);
-							loadCatalog(domain, locale);
-						}
-					}
-				})
-				.catch(() => {});
-		}, 2500);
-		return () => clearInterval(pollRef.current);
-	}, [aiJob?.id, aiJob?.status]);
+	}, [jobCompletedTick]);
 
 	const updateEntry = (originalIdx, value, clearFuzzy = true) => {
 		setEntries((prev) =>
@@ -208,7 +185,7 @@ export default function GettextTab({ settings, catalog, uiLang = 'id', onNotify 
 		api.startGettextAiBatch(domain, locale)
 			.then((res) => {
 				if (res.ok && res.job) {
-					setAiJob(res.job);
+					onTrackJob?.(res.job);
 					onNotify(
 						t(
 							`Antrean AI string #${res.job.id} dimulai untuk domain ${domain}.`,
@@ -251,28 +228,8 @@ export default function GettextTab({ settings, catalog, uiLang = 'id', onNotify 
 		return { total: entries.length, translated, missing: entries.length - translated, fuzzy };
 	}, [entries]);
 
-	const pct = aiJob && aiJob.total_items > 0 ? Math.round((aiJob.processed_items / aiJob.total_items) * 100) : 0;
-
 	return (
 		<>
-			{aiJob && (
-				<div className="mlbs-card">
-					<div className="mlbs-card-head">
-						<div>
-							<h2 className="mlbs-card-title">
-								{t('Terjemahan AI String', 'AI String Translation')} <span className="mlbs-mono">#{aiJob.id}</span> ({domain} · {locale})
-							</h2>
-							<p className="mlbs-card-desc mlbs-num">
-								{aiJob.processed_items} / {aiJob.total_items} {t('batch selesai', 'batches done')} ({pct}%) · Status: <strong>{aiJob.status}</strong>
-							</p>
-						</div>
-					</div>
-					<div className="mlbs-progress">
-						<div className="mlbs-progress-fill" style={{ width: `${pct}%` }} />
-					</div>
-				</div>
-			)}
-
 			<div className="mlbs-card">
 				<div className="mlbs-card-head">
 					<div>

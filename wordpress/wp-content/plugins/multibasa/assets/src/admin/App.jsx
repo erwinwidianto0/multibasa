@@ -1,6 +1,7 @@
-import { useEffect, useState } from '@wordpress/element';
+import { useEffect, useRef, useState } from '@wordpress/element';
 import { api } from './api/client';
 import { NAV_LABELS, pickText, resolveAdminLang, syncWpSubmenuLabels } from './i18n/ui';
+import ActiveProgressCard from './components/ActiveProgressCard';
 import DashboardTab from './tabs/DashboardTab';
 import SetupWizard from './tabs/SetupWizard';
 import LanguagesTab from './tabs/LanguagesTab';
@@ -152,6 +153,16 @@ export default function App({ config }) {
 	);
 	const [toast, setToast] = useState(null);
 
+	// Persistent global queue & batch progress state (visible & running across ALL tabs)
+	const [activeJob, setActiveJob] = useState(null);
+	const [waitSeconds, setWaitSeconds] = useState(0);
+	const [remainingLocales, setRemainingLocales] = useState(0);
+	const [localProgress, setLocalProgress] = useState(null);
+	const [jobCompletedTick, setJobCompletedTick] = useState(0);
+	const multiQueueRef = useRef({ locales: [], jobType: 'posts', ids: [] });
+	const pollRef = useRef(null);
+	const countdownRef = useRef(null);
+
 	const getTabUrl = (tabId) => {
 		const slug = tabSlugs[tabId] || 'multibasa';
 		return `${adminBaseUrl}?page=${encodeURIComponent(slug)}`;
@@ -200,7 +211,125 @@ export default function App({ config }) {
 				if (typeof res.max_target_locales === 'number') setMaxTargetLocales(res.max_target_locales);
 			})
 			.catch((e) => notify(e.message || 'Gagal memuat konfigurasi MultiBasa.', 'err'));
+
+		// Restore any active background job so progress stays visible on every tab after reload
+		api.listJobs()
+			.then((res) => {
+				const list = Array.isArray(res?.jobs) ? res.jobs : [];
+				const live = list.find((j) => ['queued', 'running', 'paused'].includes(j.status));
+				if (live) {
+					setActiveJob(live);
+				}
+			})
+			.catch(() => {});
 	}, []);
+
+	// Live 1-second countdown while waiting for token/rate-limit cooldown
+	useEffect(() => {
+		if (countdownRef.current) clearInterval(countdownRef.current);
+		if (waitSeconds <= 0) return undefined;
+		countdownRef.current = setInterval(() => {
+			setWaitSeconds((prev) => (prev > 1 ? prev - 1 : 0));
+		}, 1000);
+		return () => clearInterval(countdownRef.current);
+	}, [waitSeconds > 0]);
+
+	// Global AJAX tick heartbeat for active queue job (continues uninterrupted across ALL tabs)
+	useEffect(() => {
+		if (pollRef.current) clearTimeout(pollRef.current);
+		if (!activeJob || ['completed', 'failed', 'cancelled', 'paused'].includes(activeJob.status)) {
+			setWaitSeconds(0);
+			return undefined;
+		}
+		if (waitSeconds > 0) {
+			return undefined;
+		}
+
+		let cancelled = false;
+		pollRef.current = setTimeout(() => {
+			api.tickJob(activeJob.id)
+				.then((res) => {
+					if (cancelled) return;
+					if (res.job) {
+						setActiveJob(res.job);
+						if (res.waiting && Number(res.wait_seconds || 0) > 0) {
+							setWaitSeconds(Number(res.wait_seconds));
+							return;
+						}
+						if (res.job.status === 'completed') {
+							setWaitSeconds(0);
+							if (multiQueueRef.current.locales.length > 0) {
+								const [nextLocale, ...restLocales] = multiQueueRef.current.locales;
+								multiQueueRef.current.locales = restLocales;
+								setRemainingLocales(restLocales.length);
+								api.startJob({
+									job_type: multiQueueRef.current.jobType,
+									target_locale: nextLocale,
+									ids: multiQueueRef.current.ids,
+								})
+									.then((nextRes) => {
+										if (nextRes.job) {
+											setActiveJob(nextRes.job);
+										}
+									})
+									.catch((err) => notify(err.message || `Gagal memulai antrean untuk ${nextLocale}.`, 'err'));
+							} else {
+								setJobCompletedTick((n) => n + 1);
+								notify(
+									pickText(
+										uiLang,
+										`Antrean #${res.job.id} (${res.job.target_locale}) selesai.`,
+										`Queue #${res.job.id} (${res.job.target_locale}) completed.`
+									)
+								);
+							}
+						}
+					}
+				})
+				.catch(() => {
+					if (!cancelled) {
+						setWaitSeconds(5);
+					}
+				});
+		}, 1800);
+
+		return () => {
+			cancelled = true;
+			clearTimeout(pollRef.current);
+		};
+	}, [activeJob?.id, activeJob?.status, activeJob?.processed_items, activeJob?.retry_count, waitSeconds]);
+
+	const handleTrackJob = (job, multiMeta = null) => {
+		if (!job) return;
+		if (multiMeta && Array.isArray(multiMeta.locales)) {
+			multiQueueRef.current = {
+				locales: [...multiMeta.locales],
+				jobType: multiMeta.jobType || 'posts',
+				ids: [...(multiMeta.ids || [])],
+			};
+			setRemainingLocales(multiMeta.locales.length);
+		} else {
+			multiQueueRef.current = { locales: [], jobType: 'posts', ids: [] };
+			setRemainingLocales(0);
+		}
+		setWaitSeconds(0);
+		setActiveJob(job);
+	};
+
+	const handleControlJob = (action) => {
+		if (!activeJob) return;
+		if (action === 'cancel') {
+			multiQueueRef.current = { locales: [], jobType: 'posts', ids: [] };
+			setRemainingLocales(0);
+			setWaitSeconds(0);
+		}
+		if (action === 'resume') {
+			setWaitSeconds(0);
+		}
+		api.controlJob(activeJob.id, action).then((res) => {
+			if (res.job) setActiveJob(res.job);
+		});
+	};
 
 	const handleLicenseChanged = (active) => {
 		const nextActive = Boolean(active);
@@ -277,6 +406,16 @@ export default function App({ config }) {
 
 			{tab === 'wizard' ? (
 				<main className="mlbs-main">
+					<ActiveProgressCard
+						job={activeJob}
+						localProgress={localProgress}
+						waitSeconds={waitSeconds}
+						remainingLocales={remainingLocales}
+						uiLang={uiLang}
+						onControlJob={handleControlJob}
+						onDismissJob={() => setActiveJob(null)}
+						onDismissLocal={() => setLocalProgress(null)}
+					/>
 					{!settings ? (
 						<div className="mlbs-card">
 							<p className="mlbs-card-desc">Menyiapkan panduan konfigurasi {brandName}...</p>
@@ -324,6 +463,16 @@ export default function App({ config }) {
 					</nav>
 
 					<main className="mlbs-main">
+						<ActiveProgressCard
+							job={activeJob}
+							localProgress={localProgress}
+							waitSeconds={waitSeconds}
+							remainingLocales={remainingLocales}
+							uiLang={uiLang}
+							onControlJob={handleControlJob}
+							onDismissJob={() => setActiveJob(null)}
+							onDismissLocal={() => setLocalProgress(null)}
+						/>
 						{!settings ? (
 							<div className="mlbs-card">
 								<p className="mlbs-card-desc">
@@ -332,7 +481,14 @@ export default function App({ config }) {
 							</div>
 						) : (
 							<>
-								{tab === 'dashboard' && <DashboardTab uiLang={uiLang} onNavigate={navigateTab} onNotify={notify} />}
+								{tab === 'dashboard' && (
+									<DashboardTab
+										uiLang={uiLang}
+										jobCompletedTick={jobCompletedTick}
+										onNavigate={navigateTab}
+										onNotify={notify}
+									/>
+								)}
 								{tab === 'languages' && (
 									<LanguagesTab
 										settings={settings}
@@ -358,10 +514,25 @@ export default function App({ config }) {
 									/>
 								)}
 								{tab === 'bulk' && (
-									<BulkTranslateTab settings={settings} catalog={catalog} uiLang={uiLang} onNotify={notify} />
+									<BulkTranslateTab
+										settings={settings}
+										catalog={catalog}
+										uiLang={uiLang}
+										jobCompletedTick={jobCompletedTick}
+										onTrackJob={handleTrackJob}
+										onLocalProgress={setLocalProgress}
+										onNotify={notify}
+									/>
 								)}
 								{tab === 'gettext' && (
-									<GettextTab settings={settings} catalog={catalog} uiLang={uiLang} onNotify={notify} />
+									<GettextTab
+										settings={settings}
+										catalog={catalog}
+										uiLang={uiLang}
+										jobCompletedTick={jobCompletedTick}
+										onTrackJob={handleTrackJob}
+										onNotify={notify}
+									/>
 								)}
 								{tab === 'glossary' && (
 									<GlossaryTab settings={settings} catalog={catalog} uiLang={uiLang} onNotify={notify} />

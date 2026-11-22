@@ -2,7 +2,7 @@ import { useEffect, useState } from '@wordpress/element';
 import { api } from '../api/client';
 import { pickText } from '../i18n/ui';
 
-export default function DashboardTab({ uiLang = 'id', onNavigate, onNotify }) {
+export default function DashboardTab({ uiLang = 'id', jobCompletedTick = 0, onNavigate, onNotify }) {
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
 	const numLocale = uiLang === 'en' ? 'en-US' : 'id-ID';
 	const [stats, setStats] = useState(null);
@@ -16,7 +16,7 @@ export default function DashboardTab({ uiLang = 'id', onNavigate, onNotify }) {
 			.finally(() => setLoading(false));
 	};
 
-	useEffect(load, []);
+	useEffect(load, [jobCompletedTick]);
 
 	const dismissOnboarding = () => {
 		api.saveSettings({ onboarding_dismissed: true }).then(() => {

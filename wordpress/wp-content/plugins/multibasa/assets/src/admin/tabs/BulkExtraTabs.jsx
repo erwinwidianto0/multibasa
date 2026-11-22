@@ -2,7 +2,7 @@ import { useEffect, useState } from '@wordpress/element';
 import { api } from '../api/client';
 import { pickText } from '../i18n/ui';
 
-export function SlugsPanel({ targetLocale, catalog, uiLang = 'id', onNotify }) {
+export function SlugsPanel({ targetLocale, catalog, uiLang = 'id', onLocalProgress, onNotify }) {
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
 	const isRtl = catalog?.[targetLocale]?.dir === 'rtl';
 	const [postType, setPostType] = useState('all');
@@ -65,7 +65,11 @@ export function SlugsPanel({ targetLocale, catalog, uiLang = 'id', onNotify }) {
 			return;
 		}
 		setBulkBusy(true);
+		const title = t('Terjemahan Slug URL', 'URL Slug Translation');
 		let okCount = 0;
+		let failed = 0;
+		let lastError = '';
+		onLocalProgress?.({ title, locale: targetLocale, processed: 0, total: missing.length, failed: 0, status: 'running' });
 		for (const item of missing) {
 			try {
 				const res = await api.saveSlug({ post_id: item.id, locale: targetLocale, action: 'ai' });
@@ -74,13 +78,34 @@ export function SlugsPanel({ targetLocale, catalog, uiLang = 'id', onNotify }) {
 					setItems((prev) =>
 						prev.map((it) => (it.id === item.id ? { ...it, translated_slug: res.slug ?? '', is_manual: false } : it))
 					);
+				} else {
+					failed += 1;
 				}
+				onLocalProgress?.({
+					title,
+					locale: targetLocale,
+					processed: okCount + failed,
+					total: missing.length,
+					failed,
+					status: 'running',
+				});
 			} catch (e) {
-				onNotify(e.message || t('Terhenti saat menerjemahkan slug.', 'Stopped while translating slugs.'), 'err');
+				failed += 1;
+				lastError = e.message || t('Terhenti saat menerjemahkan slug.', 'Stopped while translating slugs.');
+				onNotify(lastError, 'err');
 				break;
 			}
 		}
 		setBulkBusy(false);
+		onLocalProgress?.({
+			title,
+			locale: targetLocale,
+			processed: okCount + failed,
+			total: missing.length,
+			failed,
+			status: lastError ? 'failed' : 'completed',
+			lastError,
+		});
 		onNotify(t(`${okCount} slug berhasil diterjemahkan via AI.`, `${okCount} slugs translated via AI.`));
 	};
 
@@ -193,7 +218,7 @@ export function SlugsPanel({ targetLocale, catalog, uiLang = 'id', onNotify }) {
 	);
 }
 
-export function SeoMetaPanel({ targetLocale, catalog, uiLang = 'id', onNotify }) {
+export function SeoMetaPanel({ targetLocale, catalog, uiLang = 'id', onLocalProgress, onNotify }) {
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
 	const isRtl = catalog?.[targetLocale]?.dir === 'rtl';
 	const [postType, setPostType] = useState('all');
@@ -272,7 +297,11 @@ export function SeoMetaPanel({ targetLocale, catalog, uiLang = 'id', onNotify })
 			return;
 		}
 		setBulkBusy(true);
+		const title = t('Terjemahan SEO & Meta Deskripsi', 'SEO & Meta Description Translation');
 		let okCount = 0;
+		let failed = 0;
+		let lastError = '';
+		onLocalProgress?.({ title, locale: targetLocale, processed: 0, total: missing.length, failed: 0, status: 'running' });
 		for (const item of missing) {
 			try {
 				const res = await api.saveSeoMeta({ post_id: item.id, locale: targetLocale, action: 'ai' });
@@ -293,13 +322,34 @@ export function SeoMetaPanel({ targetLocale, catalog, uiLang = 'id', onNotify })
 								: it
 						)
 					);
+				} else {
+					failed += 1;
 				}
+				onLocalProgress?.({
+					title,
+					locale: targetLocale,
+					processed: okCount + failed,
+					total: missing.length,
+					failed,
+					status: 'running',
+				});
 			} catch (e) {
-				onNotify(e.message || t('Terhenti saat menerjemahkan SEO.', 'Stopped while translating SEO metadata.'), 'err');
+				failed += 1;
+				lastError = e.message || t('Terhenti saat menerjemahkan SEO.', 'Stopped while translating SEO metadata.');
+				onNotify(lastError, 'err');
 				break;
 			}
 		}
 		setBulkBusy(false);
+		onLocalProgress?.({
+			title,
+			locale: targetLocale,
+			processed: okCount + failed,
+			total: missing.length,
+			failed,
+			status: lastError ? 'failed' : 'completed',
+			lastError,
+		});
 		onNotify(t(`${okCount} metadata SEO berhasil diterjemahkan via AI.`, `${okCount} SEO metadata entries translated via AI.`));
 	};
 
@@ -485,13 +535,14 @@ export function SeoMetaPanel({ targetLocale, catalog, uiLang = 'id', onNotify })
 	);
 }
 
-export function MenusMediaPanel({ targetLocale, catalog, uiLang = 'id', onNotify }) {
+export function MenusMediaPanel({ targetLocale, catalog, uiLang = 'id', onLocalProgress, onNotify }) {
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
 	const isRtl = catalog?.[targetLocale]?.dir === 'rtl';
 	const [menus, setMenus] = useState([]);
 	const [media, setMedia] = useState([]);
 	const [loading, setLoading] = useState(false);
 	const [busyKey, setBusyKey] = useState('');
+	const [bulkBusy, setBulkBusy] = useState(false);
 
 	const load = () => {
 		setLoading(true);
@@ -593,6 +644,125 @@ export function MenusMediaPanel({ targetLocale, catalog, uiLang = 'id', onNotify
 			.finally(() => setBusyKey(''));
 	};
 
+	const aiTranslateMissingMenus = async () => {
+		const missing = [];
+		menus.forEach((m) => {
+			(m.items || []).forEach((it) => {
+				if (!String(it.translated_title || '').trim()) {
+					missing.push({ menuId: m.id, item: it });
+				}
+			});
+		});
+		if (missing.length === 0) {
+			onNotify(t('Semua label menu sudah diterjemahkan.', 'All menu labels are already translated.'));
+			return;
+		}
+		setBulkBusy(true);
+		const title = t('Terjemahan Menu Navigasi', 'Navigation Menu Translation');
+		let okCount = 0;
+		let failed = 0;
+		let lastError = '';
+		onLocalProgress?.({ title, locale: targetLocale, processed: 0, total: missing.length, failed: 0, status: 'running' });
+		for (const entry of missing) {
+			try {
+				const res = await api.saveMenuMedia({ kind: 'menu', id: entry.item.id, locale: targetLocale, action: 'ai' });
+				if (res.ok) {
+					okCount += 1;
+					setMenus((prev) =>
+						prev.map((m) =>
+							m.id === entry.menuId
+								? {
+										...m,
+										items: m.items.map((it) =>
+											it.id === entry.item.id
+												? { ...it, translated_title: res.translated_title ?? it.translated_title, is_manual: false }
+												: it
+										),
+									}
+								: m
+						)
+					);
+				} else {
+					failed += 1;
+				}
+				onLocalProgress?.({ title, locale: targetLocale, processed: okCount + failed, total: missing.length, failed, status: 'running' });
+			} catch (e) {
+				failed += 1;
+				lastError = e.message || t('Terhenti saat menerjemahkan menu.', 'Stopped while translating menus.');
+				onNotify(lastError, 'err');
+				break;
+			}
+		}
+		setBulkBusy(false);
+		onLocalProgress?.({
+			title,
+			locale: targetLocale,
+			processed: okCount + failed,
+			total: missing.length,
+			failed,
+			status: lastError ? 'failed' : 'completed',
+			lastError,
+		});
+		onNotify(t(`${okCount} label menu berhasil diterjemahkan via AI.`, `${okCount} menu labels translated via AI.`));
+	};
+
+	const aiTranslateMissingMedia = async () => {
+		const missing = media.filter(
+			(m) =>
+				(String(m.source_alt || '').trim() && !String(m.translated_alt || '').trim()) ||
+				(String(m.source_caption || '').trim() && !String(m.translated_caption || '').trim())
+		);
+		if (missing.length === 0) {
+			onNotify(t('Semua Alt Text & Caption media sudah diterjemahkan.', 'All media Alt Text & Captions are already translated.'));
+			return;
+		}
+		setBulkBusy(true);
+		const title = t('Terjemahan Media (Alt Text & Caption)', 'Media Translation (Alt Text & Captions)');
+		let okCount = 0;
+		let failed = 0;
+		let lastError = '';
+		onLocalProgress?.({ title, locale: targetLocale, processed: 0, total: missing.length, failed: 0, status: 'running' });
+		for (const item of missing) {
+			try {
+				const res = await api.saveMenuMedia({ kind: 'media', id: item.id, locale: targetLocale, action: 'ai' });
+				if (res.ok) {
+					okCount += 1;
+					setMedia((prev) =>
+						prev.map((m) =>
+							m.id === item.id
+								? {
+										...m,
+										translated_alt: res.translated_alt ?? m.translated_alt,
+										translated_caption: res.translated_caption ?? m.translated_caption,
+										is_manual: false,
+									}
+								: m
+						)
+					);
+				} else {
+					failed += 1;
+				}
+				onLocalProgress?.({ title, locale: targetLocale, processed: okCount + failed, total: missing.length, failed, status: 'running' });
+			} catch (e) {
+				failed += 1;
+				lastError = e.message || t('Terhenti saat menerjemahkan media.', 'Stopped while translating media.');
+				onNotify(lastError, 'err');
+				break;
+			}
+		}
+		setBulkBusy(false);
+		onLocalProgress?.({
+			title,
+			locale: targetLocale,
+			processed: okCount + failed,
+			total: missing.length,
+			failed,
+			status: lastError ? 'failed' : 'completed',
+			lastError,
+		});
+		onNotify(t(`${okCount} media berhasil diterjemahkan via AI.`, `${okCount} media items translated via AI.`));
+	};
+
 	return (
 		<>
 			<div className="mlbs-card">
@@ -606,6 +776,9 @@ export function MenusMediaPanel({ targetLocale, catalog, uiLang = 'id', onNotify
 							)}
 						</p>
 					</div>
+					<button type="button" className="mlbs-btn mlbs-btn-primary mlbs-btn-sm" disabled={bulkBusy || loading} onClick={aiTranslateMissingMenus}>
+						{bulkBusy ? t('Menerjemahkan...', 'Translating...') : t('AI Terjemahkan Menu Kosong', 'AI Translate Missing Menus')}
+					</button>
 				</div>
 
 				{loading ? (
@@ -689,6 +862,9 @@ export function MenusMediaPanel({ targetLocale, catalog, uiLang = 'id', onNotify
 							)}
 						</p>
 					</div>
+					<button type="button" className="mlbs-btn mlbs-btn-primary mlbs-btn-sm" disabled={bulkBusy || loading} onClick={aiTranslateMissingMedia}>
+						{bulkBusy ? t('Menerjemahkan...', 'Translating...') : t('AI Terjemahkan Media Kosong', 'AI Translate Missing Media')}
+					</button>
 				</div>
 
 				{loading ? (

@@ -1,9 +1,17 @@
-import { useEffect, useRef, useState } from '@wordpress/element';
+import { useEffect, useState } from '@wordpress/element';
 import { api } from '../api/client';
 import { pickText } from '../i18n/ui';
 import { MenusMediaPanel, SeoMetaPanel, SlugsPanel } from './BulkExtraTabs';
 
-export default function BulkTranslateTab({ settings, catalog, uiLang = 'id', onNotify }) {
+export default function BulkTranslateTab({
+	settings,
+	catalog,
+	uiLang = 'id',
+	jobCompletedTick = 0,
+	onTrackJob,
+	onLocalProgress,
+	onNotify,
+}) {
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
 	const targets = settings.target_locales || [];
 	const [mode, setMode] = useState('posts'); // posts | taxonomies
@@ -34,14 +42,6 @@ export default function BulkTranslateTab({ settings, catalog, uiLang = 'id', onN
 		blogdescription: '',
 	});
 	const [busySite, setBusySite] = useState(false);
-
-	// Live async job state (+ optional multi-locale sequential queue & token cooldown countdown)
-	const [activeJob, setActiveJob] = useState(null);
-	const [waitSeconds, setWaitSeconds] = useState(0);
-	const [remainingLocales, setRemainingLocales] = useState(0);
-	const multiQueueRef = useRef({ locales: [], jobType: 'posts', ids: [] });
-	const pollRef = useRef(null);
-	const countdownRef = useRef(null);
 
 	// Side-by-side manual edit modal
 	const [editorData, setEditorData] = useState(null);
@@ -95,88 +95,12 @@ export default function BulkTranslateTab({ settings, catalog, uiLang = 'id', onN
 		}
 	}, [mode, postType, transStatus, wcCat, wcStock, taxonomy, targetLocale]);
 
-	// Auto-restore any active queued/running job on mount (so token-limit auto-resume continues after page refresh)
 	useEffect(() => {
-		api.listJobs()
-			.then((res) => {
-				const list = Array.isArray(res?.jobs) ? res.jobs : [];
-				const live = list.find((j) => ['queued', 'running'].includes(j.status));
-				if (live) {
-					setActiveJob(live);
-				}
-			})
-			.catch(() => {});
-	}, []);
-
-	// Live 1-second countdown while waiting for token/rate-limit cooldown
-	useEffect(() => {
-		if (countdownRef.current) clearInterval(countdownRef.current);
-		if (waitSeconds <= 0) return undefined;
-		countdownRef.current = setInterval(() => {
-			setWaitSeconds((prev) => (prev > 1 ? prev - 1 : 0));
-		}, 1000);
-		return () => clearInterval(countdownRef.current);
-	}, [waitSeconds > 0]);
-
-	// Poll & drive AJAX tick heartbeat for active bulk translation job (honors token-limit cooldown & auto-resumes)
-	useEffect(() => {
-		if (pollRef.current) clearTimeout(pollRef.current);
-		if (!activeJob || ['completed', 'failed', 'cancelled', 'paused'].includes(activeJob.status)) {
-			setWaitSeconds(0);
-			return undefined;
+		if (jobCompletedTick > 0) {
+			if (mode === 'posts') loadPosts(page);
+			else if (mode === 'taxonomies') loadTaxonomies();
 		}
-		if (waitSeconds > 0) {
-			return undefined;
-		}
-
-		let cancelled = false;
-		pollRef.current = setTimeout(() => {
-			api.tickJob(activeJob.id)
-				.then((res) => {
-					if (cancelled) return;
-					if (res.job) {
-						setActiveJob(res.job);
-						if (res.waiting && Number(res.wait_seconds || 0) > 0) {
-							setWaitSeconds(Number(res.wait_seconds));
-							return;
-						}
-						if (res.job.status === 'completed') {
-							setWaitSeconds(0);
-							if (multiQueueRef.current.locales.length > 0) {
-								const [nextLocale, ...restLocales] = multiQueueRef.current.locales;
-								multiQueueRef.current.locales = restLocales;
-								setRemainingLocales(restLocales.length);
-								api.startJob({
-									job_type: multiQueueRef.current.jobType,
-									target_locale: nextLocale,
-									ids: multiQueueRef.current.ids,
-								})
-									.then((nextRes) => {
-										if (nextRes.job) {
-											setActiveJob(nextRes.job);
-										}
-									})
-									.catch((err) => onNotify(err.message || `Gagal memulai antrean untuk ${nextLocale}.`, 'err'));
-							} else {
-								onNotify('Terjemahan massal selesai untuk semua bahasa yang dipilih.');
-								if (mode === 'posts') loadPosts(page);
-								else loadTaxonomies();
-							}
-						}
-					}
-				})
-				.catch(() => {
-					if (!cancelled) {
-						setWaitSeconds(5);
-					}
-				});
-		}, 1800);
-
-		return () => {
-			cancelled = true;
-			clearTimeout(pollRef.current);
-		};
-	}, [activeJob?.id, activeJob?.status, activeJob?.processed_items, activeJob?.retry_count, waitSeconds]);
+	}, [jobCompletedTick]);
 
 	const toggleSelect = (id) => {
 		setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -192,12 +116,10 @@ export default function BulkTranslateTab({ settings, catalog, uiLang = 'id', onN
 			return;
 		}
 		const jobType = postType === 'product' ? 'woocommerce' : 'posts';
-		multiQueueRef.current = { locales: [], jobType, ids: [] };
-		setRemainingLocales(0);
 		api.startJob({ job_type: jobType, target_locale: targetLocale, ids: selected })
 			.then((res) => {
 				if (res.job) {
-					setActiveJob(res.job);
+					onTrackJob?.(res.job);
 					onNotify(`Antrean #${res.job.id} dimulai untuk ${selected.length} konten (${targetLocale}).`);
 				}
 			})
@@ -211,12 +133,10 @@ export default function BulkTranslateTab({ settings, catalog, uiLang = 'id', onN
 		}
 		const jobType = postType === 'product' ? 'woocommerce' : 'posts';
 		const [firstLocale, ...restLocales] = targets;
-		multiQueueRef.current = { locales: restLocales, jobType, ids: [...selected] };
-		setRemainingLocales(restLocales.length);
 		api.startJob({ job_type: jobType, target_locale: firstLocale, ids: selected })
 			.then((res) => {
 				if (res.job) {
-					setActiveJob(res.job);
+					onTrackJob?.(res.job, { locales: restLocales, jobType, ids: [...selected] });
 					onNotify(`Antrean semua bahasa (${targets.length} bahasa) dimulai untuk ${selected.length} konten.`);
 				}
 			})
@@ -231,7 +151,7 @@ export default function BulkTranslateTab({ settings, catalog, uiLang = 'id', onN
 		api.startJob({ job_type: 'terms', target_locale: targetLocale, ids: selectedTerms })
 			.then((res) => {
 				if (res.job) {
-					setActiveJob(res.job);
+					onTrackJob?.(res.job);
 					onNotify(`Antrean #${res.job.id} dimulai untuk ${selectedTerms.length} istilah taksonomi.`);
 				}
 			})
@@ -240,12 +160,39 @@ export default function BulkTranslateTab({ settings, catalog, uiLang = 'id', onN
 
 	const runTranslateSite = () => {
 		setBusySite(true);
+		onLocalProgress?.({
+			title: t('Identitas Situs & Widget', 'Site Identity & Widgets'),
+			locale: targetLocale,
+			processed: 0,
+			total: 1,
+			failed: 0,
+			status: 'running',
+		});
 		api.translateSite(targetLocale, false)
 			.then((res) => {
+				onLocalProgress?.({
+					title: t('Identitas Situs & Widget', 'Site Identity & Widgets'),
+					locale: targetLocale,
+					processed: 1,
+					total: 1,
+					failed: 0,
+					status: 'completed',
+				});
 				onNotify(res.message || 'Identitas situs & widget berhasil diterjemahkan.');
 				loadTaxonomies();
 			})
-			.catch((e) => onNotify(e.message || 'Gagal menerjemahkan identitas situs.', 'err'))
+			.catch((e) => {
+				onLocalProgress?.({
+					title: t('Identitas Situs & Widget', 'Site Identity & Widgets'),
+					locale: targetLocale,
+					processed: 0,
+					total: 1,
+					failed: 1,
+					status: 'failed',
+					lastError: e.message || '',
+				});
+				onNotify(e.message || 'Gagal menerjemahkan identitas situs.', 'err');
+			})
 			.finally(() => setBusySite(false));
 	};
 
@@ -255,21 +202,6 @@ export default function BulkTranslateTab({ settings, catalog, uiLang = 'id', onN
 			.then(() => onNotify('Judul & slogan situs tersimpan dan dikunci dari penimpaan AI.'))
 			.catch((e) => onNotify(e.message || 'Gagal menyimpan identitas situs.', 'err'))
 			.finally(() => setBusySite(false));
-	};
-
-	const controlJob = (action) => {
-		if (!activeJob) return;
-		if (action === 'cancel') {
-			multiQueueRef.current = { locales: [], jobType: 'posts', ids: [] };
-			setRemainingLocales(0);
-			setWaitSeconds(0);
-		}
-		if (action === 'resume') {
-			setWaitSeconds(0);
-		}
-		api.controlJob(activeJob.id, action).then((res) => {
-			if (res.job) setActiveJob(res.job);
-		});
 	};
 
 	const openEditor = (postId) => {
@@ -297,78 +229,8 @@ export default function BulkTranslateTab({ settings, catalog, uiLang = 'id', onN
 			.finally(() => setSavingEdit(false));
 	};
 
-	const pct =
-		activeJob && activeJob.total_items > 0
-			? Math.round((activeJob.processed_items / activeJob.total_items) * 100)
-			: 0;
-
 	return (
 		<>
-			{activeJob && (
-				<div className="mlbs-card">
-					<div className="mlbs-card-head">
-						<div>
-							<h2 className="mlbs-card-title">
-								{t('Antrean Aktif', 'Active Queue')} <span className="mlbs-mono">#{activeJob.id}</span> ({activeJob.target_locale})
-							</h2>
-							<p className="mlbs-card-desc mlbs-num">
-								{activeJob.processed_items} / {activeJob.total_items} {t('selesai', 'done')} ({pct}%)
-								{Number(activeJob.failed_items || 0) > 0 ? ` · ${activeJob.failed_items} ${t('gagal', 'failed')}` : ''} · Status:{' '}
-								<strong>
-									{waitSeconds > 0
-										? t(`menunggu kuota token (${waitSeconds} dtk)`, `waiting for token quota (${waitSeconds}s)`)
-										: activeJob.status}
-								</strong>
-								{remainingLocales > 0
-									? t(` · Sisa antrean: ${remainingLocales} bahasa`, ` · Remaining: ${remainingLocales} languages`)
-									: ''}
-							</p>
-						</div>
-						<div style={{ display: 'flex', gap: '6px' }}>
-							{waitSeconds > 0 && activeJob.status === 'queued' && (
-								<button type="button" className="mlbs-btn mlbs-btn-sm mlbs-btn-primary" onClick={() => controlJob('resume')}>
-									{t('Coba Sekarang', 'Retry Now')}
-								</button>
-							)}
-							{activeJob.status === 'paused' ? (
-								<button type="button" className="mlbs-btn mlbs-btn-sm mlbs-btn-primary" onClick={() => controlJob('resume')}>
-									{t('Lanjutkan', 'Resume')}
-								</button>
-							) : (
-								!['completed', 'cancelled', 'failed'].includes(activeJob.status) && (
-									<button type="button" className="mlbs-btn mlbs-btn-sm" onClick={() => controlJob('pause')}>
-										{t('Jeda', 'Pause')}
-									</button>
-								)
-							)}
-							{!['completed', 'cancelled'].includes(activeJob.status) && (
-								<button type="button" className="mlbs-btn mlbs-btn-sm mlbs-btn-danger" onClick={() => controlJob('cancel')}>
-									{t('Batalkan', 'Cancel')}
-								</button>
-							)}
-						</div>
-					</div>
-					<div className="mlbs-progress">
-						<div className="mlbs-progress-fill" style={{ width: `${pct}%` }} />
-					</div>
-					{waitSeconds > 0 && (
-						<p style={{ color: '#92400E', fontSize: '12px', margin: '8px 0 0', fontWeight: 500 }}>
-							{t(
-								'Kuota token API sementara tercapai — antrean akan otomatis melanjutkan dalam',
-								'API token quota temporarily reached — queue will auto-resume in'
-							)}{' '}
-							<span className="mlbs-mono">{waitSeconds} {t('detik', 'seconds')}</span>{' '}
-							{t('(tetap berjalan otomatis di latar belakang walau tab ditutup).', '(continues automatically in background even if you close this tab).')}
-						</p>
-					)}
-					{activeJob.last_error && (
-						<p style={{ color: waitSeconds > 0 ? 'var(--ui-ink-muted)' : 'var(--ui-danger)', fontSize: '12px', margin: '6px 0 0' }}>
-							{activeJob.last_error}
-						</p>
-					)}
-				</div>
-			)}
-
 			<div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '12px' }}>
 				<div style={{ display: 'inline-flex', gap: '6px', flexWrap: 'wrap' }}>
 					<button
@@ -424,11 +286,29 @@ export default function BulkTranslateTab({ settings, catalog, uiLang = 'id', onN
 			</div>
 
 			{mode === 'slugs' ? (
-				<SlugsPanel targetLocale={targetLocale} catalog={catalog} uiLang={uiLang} onNotify={onNotify} />
+				<SlugsPanel
+					targetLocale={targetLocale}
+					catalog={catalog}
+					uiLang={uiLang}
+					onLocalProgress={onLocalProgress}
+					onNotify={onNotify}
+				/>
 			) : mode === 'seo' ? (
-				<SeoMetaPanel targetLocale={targetLocale} catalog={catalog} uiLang={uiLang} onNotify={onNotify} />
+				<SeoMetaPanel
+					targetLocale={targetLocale}
+					catalog={catalog}
+					uiLang={uiLang}
+					onLocalProgress={onLocalProgress}
+					onNotify={onNotify}
+				/>
 			) : mode === 'menus_media' ? (
-				<MenusMediaPanel targetLocale={targetLocale} catalog={catalog} uiLang={uiLang} onNotify={onNotify} />
+				<MenusMediaPanel
+					targetLocale={targetLocale}
+					catalog={catalog}
+					uiLang={uiLang}
+					onLocalProgress={onLocalProgress}
+					onNotify={onNotify}
+				/>
 			) : mode === 'posts' ? (
 				<div className="mlbs-card">
 					<div className="mlbs-card-head">
