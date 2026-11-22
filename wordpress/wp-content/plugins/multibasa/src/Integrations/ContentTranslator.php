@@ -179,11 +179,11 @@ final class ContentTranslator {
 		$desc  = (string) get_option( 'blogdescription', '' );
 
 		if ( '' !== trim( $name ) ) {
-			$this->service->translate_field( $name, $target_locale, 'site', 0, 'blogname', $overwrite_manual, false );
+			$this->service->translate_field( $name, $target_locale, 'site', 0, 'blogname', $overwrite_manual, true );
 			++$count;
 		}
 		if ( '' !== trim( $desc ) ) {
-			$this->service->translate_field( $desc, $target_locale, 'site', 0, 'blogdescription', $overwrite_manual, false );
+			$this->service->translate_field( $desc, $target_locale, 'site', 0, 'blogdescription', $overwrite_manual, true );
 			++$count;
 		}
 
@@ -207,7 +207,7 @@ final class ContentTranslator {
 					continue;
 				}
 				if ( ! empty( $instance['title'] ) && '' !== trim( (string) $instance['title'] ) ) {
-					$this->service->translate_field( (string) $instance['title'], $target_locale, 'widget', 0, 'title', $overwrite_manual, false );
+					$this->service->translate_field( (string) $instance['title'], $target_locale, 'widget', 0, 'title', $overwrite_manual, true );
 					++$count;
 				}
 				if ( ! empty( $instance['text'] ) && '' !== trim( (string) $instance['text'] ) ) {
