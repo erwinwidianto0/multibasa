@@ -41,10 +41,16 @@ final class OutputFilter {
 
 		add_filter( 'the_title', array( $this, 'filter_post_title' ), 20, 2 );
 		add_filter( 'single_post_title', array( $this, 'filter_single_post_title' ), 20, 2 );
+		add_filter( 'document_title_parts', array( $this, 'filter_document_title_parts' ), 20, 1 );
 		add_filter( 'the_content', array( $this, 'filter_post_content' ), 5 );
 		add_filter( 'get_the_excerpt', array( $this, 'filter_post_excerpt' ), 20, 2 );
 		add_filter( 'wp_nav_menu_objects', array( $this, 'filter_nav_menu_objects' ), 20, 1 );
+		add_filter( 'render_block_core/navigation-link', array( $this, 'filter_navigation_link_block' ), 20, 2 );
+		add_filter( 'render_block_core/navigation-submenu', array( $this, 'filter_navigation_link_block' ), 20, 2 );
 		add_filter( 'get_term', array( $this, 'filter_term' ), 20, 1 );
+		add_filter( 'single_term_title', array( $this, 'filter_single_term_title' ), 20, 1 );
+		add_filter( 'single_cat_title', array( $this, 'filter_single_term_title' ), 20, 1 );
+		add_filter( 'single_tag_title', array( $this, 'filter_single_term_title' ), 20, 1 );
 		add_filter( 'option_blogname', array( $this, 'filter_blogname' ), 20, 1 );
 		add_filter( 'option_blogdescription', array( $this, 'filter_blogdescription' ), 20, 1 );
 		add_filter( 'wp_get_attachment_image_attributes', array( $this, 'filter_image_alt' ), 20, 2 );
@@ -71,6 +77,95 @@ final class OutputFilter {
 		}
 		$row = $this->lookup_post_field( (int) $post->ID, 'post_title', $title_str );
 		return null !== $row ? $row : $title_str;
+	}
+
+	/**
+	 * Translate HTML `<title>` document title parts (singular post/page title & term title).
+	 *
+	 * @param mixed $parts Document title parts array.
+	 * @return mixed
+	 */
+	public function filter_document_title_parts( mixed $parts ): mixed {
+		if ( $this->filtering || ! is_array( $parts ) ) {
+			return $parts;
+		}
+		$queried = function_exists( 'get_queried_object' ) ? get_queried_object() : null;
+		if ( $queried instanceof \WP_Post && isset( $parts['title'] ) ) {
+			$translated = $this->lookup_post_field( (int) $queried->ID, 'post_title', (string) $queried->post_title );
+			if ( null !== $translated ) {
+				$parts['title'] = $translated;
+			}
+		} elseif ( $queried instanceof \WP_Term && isset( $parts['title'] ) ) {
+			$rows = $this->translations->get_for_object( 'term', (int) $queried->term_id, $this->router->get_current_locale() );
+			if ( ! empty( $rows['name']['translated_text'] ) ) {
+				$parts['title'] = (string) $rows['name']['translated_text'];
+			}
+		}
+		return $parts;
+	}
+
+	/**
+	 * Translate Gutenberg FSE `core/navigation-link` & `core/navigation-submenu` labels and localize their href URLs.
+	 *
+	 * @param mixed $block_content Rendered block HTML.
+	 * @param mixed $block         Parsed block array.
+	 * @return string
+	 */
+	public function filter_navigation_link_block( mixed $block_content, mixed $block ): string {
+		$html = (string) ( $block_content ?? '' );
+		if ( '' === $html || ! is_array( $block ) ) {
+			return $html;
+		}
+		$attrs = is_array( $block['attrs'] ?? null ) ? $block['attrs'] : array();
+		$id    = isset( $attrs['id'] ) ? (int) $attrs['id'] : 0;
+		$kind  = (string) ( $attrs['kind'] ?? '' );
+		$label = (string) ( $attrs['label'] ?? '' );
+		$url   = (string) ( $attrs['url'] ?? '' );
+
+		if ( $id > 0 && 'post-type' === $kind ) {
+			$translated_title = $this->lookup_post_field( $id, 'post_title', $label );
+			if ( null !== $translated_title && '' !== $label && $translated_title !== $label ) {
+				$html = str_replace( '>' . esc_html( $label ) . '<', '>' . esc_html( $translated_title ) . '<', $html );
+			}
+			$localized_url = get_permalink( $id );
+			if ( is_string( $localized_url ) && '' !== $localized_url && '' !== $url ) {
+				$html = str_replace( 'href="' . esc_url( $url ) . '"', 'href="' . esc_url( $localized_url ) . '"', $html );
+			}
+		} elseif ( $id > 0 && 'taxonomy' === $kind ) {
+			$rows = $this->translations->get_for_object( 'term', $id, $this->router->get_current_locale() );
+			if ( ! empty( $rows['name']['translated_text'] ) && '' !== $label ) {
+				$html = str_replace( '>' . esc_html( $label ) . '<', '>' . esc_html( (string) $rows['name']['translated_text'] ) . '<', $html );
+			}
+			if ( '' !== $url ) {
+				$localized_url = $this->router->get_url_for_locale( $url, $this->router->get_current_locale() );
+				$html          = str_replace( 'href="' . esc_url( $url ) . '"', 'href="' . esc_url( $localized_url ) . '"', $html );
+			}
+		} elseif ( '' !== $url ) {
+			$localized_url = $this->router->get_url_for_locale( $url, $this->router->get_current_locale() );
+			if ( $localized_url !== $url ) {
+				$html = str_replace( 'href="' . esc_url( $url ) . '"', 'href="' . esc_url( $localized_url ) . '"', $html );
+			}
+		}
+
+		return $html;
+	}
+
+	/**
+	 * Translate taxonomy archive titles (`single_term_title`, `single_cat_title`, `single_tag_title`).
+	 */
+	public function filter_single_term_title( mixed $title ): string {
+		$title_str = (string) ( $title ?? '' );
+		if ( $this->filtering || '' === trim( $title_str ) ) {
+			return $title_str;
+		}
+		$queried = function_exists( 'get_queried_object' ) ? get_queried_object() : null;
+		if ( $queried instanceof \WP_Term ) {
+			$rows = $this->translations->get_for_object( 'term', (int) $queried->term_id, $this->router->get_current_locale() );
+			if ( ! empty( $rows['name']['translated_text'] ) ) {
+				return (string) $rows['name']['translated_text'];
+			}
+		}
+		return $title_str;
 	}
 
 	public function filter_post_content( mixed $content ): string {

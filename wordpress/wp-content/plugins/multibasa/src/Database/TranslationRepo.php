@@ -272,7 +272,7 @@ final class TranslationRepo {
 						continue;
 					}
 					$candidate = \MultiBasa\Core\Settings::sanitize_unicode_slug( (string) ( $tr['translated_text'] ?? '' ) );
-					if ( '' === $candidate || $candidate === rawurldecode( (string) $post->post_name ) ) {
+					if ( '' === $candidate ) {
 						continue;
 					}
 					$collision = $this->find_object_by_slug( $candidate, $loc, 'post' );

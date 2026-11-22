@@ -111,7 +111,7 @@ flowchart LR
 * **Skill:** `wp-ai-translator-builder` | **Ref:** `features-full-spec.md`
 * [x] Implementasikan `Integrations\ContentTranslator` dan `Frontend\OutputFilter` untuk Posts, Pages, seluruh public CPT, Categories/Tags/Custom Taxonomies, Nav Menus, Site Title/Tagline, Media `alt`/caption, dan blok Gutenberg.
 * [x] Tambahkan deteksi status *Outdated* otomatis (bandingkan `source_hash` konten terbaru vs hash tersimpan) dan jaga baris `is_manual = 1` agar tidak tertimpa AI.
-* [x] **[Gap Audit WP-1]** Tambahkan filter terjemahan **Classic & Block Widgets** (`widget_title`, `widget_text`, `widget_block_content`) di `Frontend\OutputFilter` serta panel terjemahan langsung untuk **Categories/Tags/Taxonomies & Site Title/Tagline (`blogname`/`blogdescription`)** di WP Admin SPA.
+* [x] **[Gap Audit WP-1]** Tambahkan filter terjemahan **Classic & Block Widgets** (`widget_title`, `widget_text`, `widget_block_content`), **FSE Block Navigation** (`render_block_core/navigation-link`, `navigation-submenu`), **HTML `<title>` (`document_title_parts`)**, & **Taxonomy Archives** (`single_term_title`/`single_cat_title`/`single_tag_title`) di `Frontend\OutputFilter` serta panel terjemahan langsung untuk **Categories/Tags/Taxonomies & Site Title/Tagline (`blogname`/`blogdescription`)** di WP Admin SPA.
 * **Gate Verifikasi:** Uji translate Post/Page/CPT/Menu/Taxonomy/Widget end-to-end dengan cache hit 100% pada kunjungan kedua.
 
 ### Fase I — Integrasi Elementor & WooCommerce Deep Sync (`src/Pro/`)
@@ -159,7 +159,7 @@ flowchart LR
 * [x] Terapkan **Craftsman Design System (Anti-AI-Slop):** palet netral `#FFFFFF`/`#F8FAFC`, garis tipis `1px` `#E2E8F0`, aksen tunggal `#0F766E`, `tabular-nums`, nol gradien ungu-pink, nol emoji pada tombol/heading.
 * [x] Bangun 7 tab inti (`DashboardTab` + *3-step First-Run Setup Card*, `LanguagesTab`, `ProvidersTab`, `BulkTranslateTab` dengan progress bar live, `GettextTab` editor *side-by-side*, `GlossaryTab`, `SwitcherTab` + Export/Import Settings & Cache Clear) + `LicenseTab` & panel *Agency White-Label* (khusus build Pro di `assets/src/pro/`).
 * [x] Bangun per-post Gutenberg `PluginDocumentSettingPanel` + Classic/WooCommerce MetaBox, serta sembunyikan seluruh toggle khusus Pro di edisi Free (patuh WordPress.org Guideline #5).
-* [x] **[Gap Audit WP-4]** Lengkapi `BulkTranslateTab` dengan kontrol **Pagination** (`page` > 25 item), filter status (**Belum Diterjemahkan / Perlu Update**), dan filter kategori/stok khusus produk WooCommerce.
+* [x] **[Gap Audit WP-4]** Lengkapi `BulkTranslateTab` dengan kontrol **Pagination** (`page` > 25 item), filter status (**Belum Diterjemahkan / Perlu Update**), filter kategori/stok khusus produk WooCommerce, tombol 1-klik **Semua Bahasa** (antrean otomatis seluruh bahasa target aktif), dan indikator cakupan bahasa (`X/Y bahasa`) per konten.
 * **Gate Verifikasi:** `npm run build && npm run build:blocks` sukses 0 error; tampilan bersih tanpa console error.
 
 ### Fase O — Otomasi Pro License Client & 1-Klik Auto-Updater (`plugin/src/Pro/`)

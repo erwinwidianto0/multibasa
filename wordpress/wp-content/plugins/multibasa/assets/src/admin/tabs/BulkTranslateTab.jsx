@@ -32,8 +32,10 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 	});
 	const [busySite, setBusySite] = useState(false);
 
-	// Live async job state
+	// Live async job state (+ optional multi-locale sequential queue)
 	const [activeJob, setActiveJob] = useState(null);
+	const [remainingLocales, setRemainingLocales] = useState(0);
+	const multiQueueRef = useRef({ locales: [], jobType: 'posts', ids: [] });
 	const pollRef = useRef(null);
 
 	// Side-by-side manual edit modal
@@ -100,9 +102,26 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 					if (res.job) {
 						setActiveJob(res.job);
 						if (res.job.status === 'completed') {
-							onNotify('Terjemahan massal selesai.');
-							if (mode === 'posts') loadPosts(page);
-							else loadTaxonomies();
+							if (multiQueueRef.current.locales.length > 0) {
+								const [nextLocale, ...restLocales] = multiQueueRef.current.locales;
+								multiQueueRef.current.locales = restLocales;
+								setRemainingLocales(restLocales.length);
+								api.startJob({
+									job_type: multiQueueRef.current.jobType,
+									target_locale: nextLocale,
+									ids: multiQueueRef.current.ids,
+								})
+									.then((nextRes) => {
+										if (nextRes.job) {
+											setActiveJob(nextRes.job);
+										}
+									})
+									.catch((err) => onNotify(err.message || `Gagal memulai antrean untuk ${nextLocale}.`, 'err'));
+							} else {
+								onNotify('Terjemahan massal selesai untuk semua bahasa yang dipilih.');
+								if (mode === 'posts') loadPosts(page);
+								else loadTaxonomies();
+							}
 						}
 					}
 				})
@@ -125,14 +144,35 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 			return;
 		}
 		const jobType = postType === 'product' ? 'woocommerce' : 'posts';
+		multiQueueRef.current = { locales: [], jobType, ids: [] };
+		setRemainingLocales(0);
 		api.startJob({ job_type: jobType, target_locale: targetLocale, ids: selected })
 			.then((res) => {
 				if (res.job) {
 					setActiveJob(res.job);
-					onNotify(`Antrean #${res.job.id} dimulai untuk ${selected.length} konten.`);
+					onNotify(`Antrean #${res.job.id} dimulai untuk ${selected.length} konten (${targetLocale}).`);
 				}
 			})
 			.catch((e) => onNotify(e.message || 'Gagal memulai antrean.', 'err'));
+	};
+
+	const startBulkAllLanguages = () => {
+		if (targets.length === 0 || selected.length === 0) {
+			onNotify('Pilih minimal 1 konten dan pastikan bahasa target sudah aktif.', 'err');
+			return;
+		}
+		const jobType = postType === 'product' ? 'woocommerce' : 'posts';
+		const [firstLocale, ...restLocales] = targets;
+		multiQueueRef.current = { locales: restLocales, jobType, ids: [...selected] };
+		setRemainingLocales(restLocales.length);
+		api.startJob({ job_type: jobType, target_locale: firstLocale, ids: selected })
+			.then((res) => {
+				if (res.job) {
+					setActiveJob(res.job);
+					onNotify(`Antrean semua bahasa (${targets.length} bahasa) dimulai untuk ${selected.length} konten.`);
+				}
+			})
+			.catch((e) => onNotify(e.message || 'Gagal memulai antrean semua bahasa.', 'err'));
 	};
 
 	const startBulkTerms = () => {
@@ -171,6 +211,10 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 
 	const controlJob = (action) => {
 		if (!activeJob) return;
+		if (action === 'cancel') {
+			multiQueueRef.current = { locales: [], jobType: 'posts', ids: [] };
+			setRemainingLocales(0);
+		}
 		api.controlJob(activeJob.id, action).then((res) => {
 			if (res.job) setActiveJob(res.job);
 		});
@@ -211,6 +255,7 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 							</h2>
 							<p className="mlbs-card-desc mlbs-num">
 								{activeJob.processed_items} / {activeJob.total_items} selesai ({pct}%) · Status: <strong>{activeJob.status}</strong>
+								{remainingLocales > 0 ? ` · Sisa antrean: ${remainingLocales} bahasa` : ''}
 							</p>
 						</div>
 						<div style={{ display: 'flex', gap: '6px' }}>
@@ -368,8 +413,18 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 							disabled={selected.length === 0}
 							onClick={startBulk}
 						>
-							Terjemahkan Terpilih ({selected.length})
+							Terjemahkan ({selected.length})
 						</button>
+						{targets.length > 1 && (
+							<button
+								type="button"
+								className="mlbs-btn"
+								disabled={selected.length === 0}
+								onClick={startBulkAllLanguages}
+							>
+								Semua Bahasa ({targets.length})
+							</button>
+						)}
 					</div>
 
 					{loading ? (
@@ -397,6 +452,9 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 									<tbody>
 										{posts.map((p) => {
 											const st = p.locales?.[targetLocale]?.status || 'untranslated';
+											const doneCount = targets.filter((loc) =>
+												['translated', 'manual'].includes(p.locales?.[loc]?.status)
+											).length;
 											return (
 												<tr key={p.id}>
 													<td>
@@ -409,7 +467,7 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 													<td>
 														<strong>{p.title || `(Tanpa Judul #${p.id})`}</strong>
 														<div style={{ fontSize: '11.5px', color: 'var(--ui-ink-muted)' }} className="mlbs-num">
-															#{p.id} · {p.status}
+															#{p.id} · {p.status} · {doneCount}/{targets.length} bahasa
 														</div>
 													</td>
 													<td>

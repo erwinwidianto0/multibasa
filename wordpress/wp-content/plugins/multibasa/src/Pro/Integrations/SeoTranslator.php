@@ -131,33 +131,34 @@ final class SeoTranslator {
 		}
 
 		// Optionally generate clean human-readable Unicode URL slug from translated post title.
-		// Stored as decoded UTF-8 (e.g., `مرحبًا-بالعالم`, `안녕하세요`, `halaman-contoh`) — never percent-encoded `%d9%...`.
+		// Stored as decoded UTF-8 (e.g., `مرحبًا-بالعالم`, `안녕하세요-세상아`, `ハロー-ワールド`, `halaman-contoh`) — never percent-encoded `%d9%...`.
 		if ( ! empty( $this->settings->get( 'auto_translate_slugs', true ) ) && '' !== trim( (string) $post->post_name ) ) {
 			$post_rows  = $this->translations->get_for_object( 'post', $post_id, $target_locale );
 			$base_title = (string) ( $post_rows['post_title']['translated_text'] ?? '' );
-			if ( '' !== $base_title ) {
-				$candidate = Settings::sanitize_unicode_slug( $base_title );
-				if ( '' !== $candidate && Settings::is_clean_unicode_slug( $candidate ) && $candidate !== rawurldecode( (string) $post->post_name ) ) {
-					$collision = $this->translations->find_object_by_slug( $candidate, $target_locale, 'post' );
-					if ( null !== $collision && $collision !== $post_id ) {
-						$candidate .= '-' . $post_id;
-					}
-					$this->translations->upsert(
-						array(
-							'object_type'     => 'post',
-							'object_id'       => $post_id,
-							'field_key'       => 'slug',
-							'source_locale'   => (string) $this->settings->get( 'source_locale', 'id_ID' ),
-							'target_locale'   => $target_locale,
-							'source_text'     => (string) $post->post_name,
-							'translated_text' => $candidate,
-							'status'          => 'published',
-							'is_manual'       => 0,
-							'provider'        => 'slug',
-						),
-						$overwrite_manual
-					);
+			$candidate  = '' !== trim( $base_title )
+				? Settings::sanitize_unicode_slug( $base_title )
+				: Settings::sanitize_unicode_slug( (string) $post->post_name );
+
+			if ( '' !== $candidate && Settings::is_clean_unicode_slug( $candidate ) ) {
+				$collision = $this->translations->find_object_by_slug( $candidate, $target_locale, 'post' );
+				if ( null !== $collision && $collision !== $post_id ) {
+					$candidate .= '-' . $post_id;
 				}
+				$this->translations->upsert(
+					array(
+						'object_type'     => 'post',
+						'object_id'       => $post_id,
+						'field_key'       => 'slug',
+						'source_locale'   => (string) $this->settings->get( 'source_locale', 'id_ID' ),
+						'target_locale'   => $target_locale,
+						'source_text'     => (string) $post->post_name,
+						'translated_text' => $candidate,
+						'status'          => 'published',
+						'is_manual'       => 0,
+						'provider'        => 'slug',
+					),
+					$overwrite_manual
+				);
 			}
 		}
 	}

@@ -104,7 +104,8 @@ final class TranslationService {
 				$field_key
 			);
 			if ( is_array( $cached ) && '' !== (string) ( $cached['translated_text'] ?? '' ) ) {
-				if ( 1 === (int) $cached['is_manual'] && ! $force_overwrite_manual ) {
+				$is_manual = 1 === (int) $cached['is_manual'];
+				if ( $is_manual && ! $force_overwrite_manual ) {
 					return array(
 						'text'     => (string) $cached['translated_text'],
 						'cached'   => true,
@@ -112,12 +113,18 @@ final class TranslationService {
 						'intact'   => true,
 					);
 				}
-				return array(
-					'text'     => (string) $cached['translated_text'],
-					'cached'   => true,
-					'provider' => (string) ( $cached['provider'] ?? 'cache' ),
-					'intact'   => true,
-				);
+
+				$same_source_locale = (string) ( $cached['source_locale'] ?? '' ) === $source_locale;
+				$echoed_untranslated = ! $is_manual && trim( (string) $cached['translated_text'] ) === trim( $source_text );
+
+				if ( ! $force_overwrite_manual && $same_source_locale && ! $echoed_untranslated ) {
+					return array(
+						'text'     => (string) $cached['translated_text'],
+						'cached'   => true,
+						'provider' => (string) ( $cached['provider'] ?? 'cache' ),
+						'intact'   => true,
+					);
+				}
 			}
 		}
 

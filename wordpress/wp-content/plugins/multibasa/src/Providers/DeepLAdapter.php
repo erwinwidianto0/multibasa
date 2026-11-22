@@ -26,14 +26,23 @@ final class DeepLAdapter implements ProviderInterface {
 		'id_ID' => 'ID',
 		'en_US' => 'EN-US',
 		'en_GB' => 'EN-GB',
+		'ms_MY' => 'MS',
 		'ja'    => 'JA',
 		'ko_KR' => 'KO',
 		'zh_CN' => 'ZH-HANS',
+		'zh_TW' => 'ZH-HANT',
 		'fr_FR' => 'FR',
 		'de_DE' => 'DE',
 		'es_ES' => 'ES',
 		'nl_NL' => 'NL',
 		'ar'    => 'AR',
+		'pt_BR' => 'PT-BR',
+		'pt_PT' => 'PT-PT',
+		'ru_RU' => 'RU',
+		'tr_TR' => 'TR',
+		'vi'    => 'VI',
+		'th'    => 'TH',
+		'he_IL' => 'HE',
 	);
 
 	public function __construct( string $api_key ) {
@@ -78,11 +87,21 @@ final class DeepLAdapter implements ProviderInterface {
 		$keys        = array_keys( $items );
 		$texts       = array_values( $items );
 
+		$has_html = false;
+		foreach ( $texts as $t ) {
+			if ( str_contains( (string) $t, '<' ) ) {
+				$has_html = true;
+				break;
+			}
+		}
+
 		$payload = array(
 			'text'        => $texts,
 			'target_lang' => $target_lang,
-			'tag_handling' => 'html',
 		);
+		if ( $has_html ) {
+			$payload['tag_handling'] = 'html';
+		}
 		if ( '' !== $source_lang && strlen( $source_lang ) === 2 ) {
 			$payload['source_lang'] = $source_lang;
 		}
