@@ -8,6 +8,9 @@ export default function BulkTranslateTab({
 	catalog,
 	uiLang = 'id',
 	jobCompletedTick = 0,
+	fullSiteRunning = false,
+	onStartFullSiteAll,
+	onStopFullSiteAll,
 	onTrackJob,
 	onLocalProgress,
 	onNotify,
@@ -270,19 +273,39 @@ export default function BulkTranslateTab({
 					</button>
 				</div>
 
-				<select
-					className="mlbs-select"
-					style={{ maxWidth: '210px' }}
-					value={targetLocale}
-					onChange={(e) => setTargetLocale(e.target.value)}
-				>
-					{targets.length === 0 && <option value="en_US">English (en_US)</option>}
-					{targets.map((loc) => (
-						<option key={loc} value={loc}>
-							{catalog?.[loc]?.native || loc} ({loc})
-						</option>
-					))}
-				</select>
+				<div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+					{fullSiteRunning ? (
+						<button type="button" className="mlbs-btn mlbs-btn-sm mlbs-btn-danger" onClick={onStopFullSiteAll}>
+							{t('Hentikan Auto Translate ALL', 'Stop Auto Translate ALL')}
+						</button>
+					) : (
+						<button
+							type="button"
+							className="mlbs-btn mlbs-btn-sm mlbs-btn-primary"
+							disabled={targets.length === 0}
+							title={t(
+								'Terjemahkan otomatis seluruh Post, Halaman, Elementor, SEO, Slug, Produk, Kategori/Tag, Menu, Media, WP Core, Tema & Plugin ke semua bahasa target.',
+								'Auto-translate all Posts, Pages, Elementor, SEO, Slugs, Products, Terms, Menus, Media, WP Core, Theme & Plugins across all target languages.'
+							)}
+							onClick={onStartFullSiteAll}
+						>
+							{t(`Auto Translate ALL (${targets.length} Bahasa)`, `Auto Translate ALL (${targets.length} Languages)`)}
+						</button>
+					)}
+					<select
+						className="mlbs-select"
+						style={{ maxWidth: '210px' }}
+						value={targetLocale}
+						onChange={(e) => setTargetLocale(e.target.value)}
+					>
+						{targets.length === 0 && <option value="en_US">English (en_US)</option>}
+						{targets.map((loc) => (
+							<option key={loc} value={loc}>
+								{catalog?.[loc]?.native || loc} ({loc})
+							</option>
+						))}
+					</select>
+				</div>
 			</div>
 
 			{mode === 'slugs' ? (

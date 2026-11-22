@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from '@wordpress/element';
 import { api } from './api/client';
 import { NAV_LABELS, pickText, resolveAdminLang, syncWpSubmenuLabels } from './i18n/ui';
 import ActiveProgressCard from './components/ActiveProgressCard';
+import { runFullSiteTranslation } from './utils/fullSiteTranslator';
 import DashboardTab from './tabs/DashboardTab';
 import SetupWizard from './tabs/SetupWizard';
 import LanguagesTab from './tabs/LanguagesTab';
@@ -159,6 +160,8 @@ export default function App({ config }) {
 	const [remainingLocales, setRemainingLocales] = useState(0);
 	const [localProgress, setLocalProgress] = useState(null);
 	const [jobCompletedTick, setJobCompletedTick] = useState(0);
+	const [fullSiteRunning, setFullSiteRunning] = useState(false);
+	const fullSiteCancelRef = useRef(false);
 	const multiQueueRef = useRef({ locales: [], jobType: 'posts', ids: [] });
 	const pollRef = useRef(null);
 	const countdownRef = useRef(null);
@@ -331,6 +334,35 @@ export default function App({ config }) {
 		});
 	};
 
+	const handleStartFullSiteAll = async () => {
+		if (fullSiteRunning) return;
+		const locales = settings?.target_locales || [];
+		if (locales.length === 0) {
+			notify(t('Pilih minimal 1 bahasa target terlebih dahulu di tab Bahasa & URL.', 'Configure at least 1 target language first.'), 'err');
+			return;
+		}
+		setFullSiteRunning(true);
+		try {
+			await runFullSiteTranslation({
+				locales,
+				catalog,
+				uiLang,
+				cancelRef: fullSiteCancelRef,
+				onProgress: setLocalProgress,
+				onNotify: notify,
+			});
+			setJobCompletedTick((n) => n + 1);
+		} catch (err) {
+			notify(err?.message || t('Gagal menjalankan Auto Translate ALL.', 'Failed to run Auto Translate ALL.'), 'err');
+		} finally {
+			setFullSiteRunning(false);
+		}
+	};
+
+	const handleStopFullSiteAll = () => {
+		fullSiteCancelRef.current = true;
+	};
+
 	const handleLicenseChanged = (active) => {
 		const nextActive = Boolean(active);
 		setIsProActive(nextActive);
@@ -418,6 +450,7 @@ export default function App({ config }) {
 						uiLang={uiLang}
 						onControlJob={handleControlJob}
 						onDismissJob={() => setActiveJob(null)}
+						onCancelLocal={handleStopFullSiteAll}
 						onDismissLocal={() => setLocalProgress(null)}
 					/>
 					{!settings ? (
@@ -476,6 +509,7 @@ export default function App({ config }) {
 							uiLang={uiLang}
 							onControlJob={handleControlJob}
 							onDismissJob={() => setActiveJob(null)}
+							onCancelLocal={handleStopFullSiteAll}
 							onDismissLocal={() => setLocalProgress(null)}
 						/>
 						{!settings ? (
@@ -524,6 +558,9 @@ export default function App({ config }) {
 										catalog={catalog}
 										uiLang={uiLang}
 										jobCompletedTick={jobCompletedTick}
+										fullSiteRunning={fullSiteRunning}
+										onStartFullSiteAll={handleStartFullSiteAll}
+										onStopFullSiteAll={handleStopFullSiteAll}
 										onTrackJob={handleTrackJob}
 										onLocalProgress={setLocalProgress}
 										onNotify={notify}

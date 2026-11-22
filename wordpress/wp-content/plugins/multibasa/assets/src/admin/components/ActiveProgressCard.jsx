@@ -8,6 +8,7 @@ export default function ActiveProgressCard({
 	uiLang = 'id',
 	onControlJob,
 	onDismissJob,
+	onCancelLocal,
 	onDismissLocal,
 }) {
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
@@ -117,11 +118,18 @@ export default function ActiveProgressCard({
 							<strong>{localProgress.status || 'running'}</strong>
 						</p>
 					</div>
-					{isDone && onDismissLocal && (
-						<button type="button" className="mlbs-btn mlbs-btn-sm" onClick={onDismissLocal}>
-							{t('Tutup', 'Dismiss')}
-						</button>
-					)}
+					<div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+						{!isDone && localProgress.cancellable && onCancelLocal && (
+							<button type="button" className="mlbs-btn mlbs-btn-sm mlbs-btn-danger" onClick={onCancelLocal}>
+								{t('Hentikan', 'Stop')}
+							</button>
+						)}
+						{isDone && onDismissLocal && (
+							<button type="button" className="mlbs-btn mlbs-btn-sm" onClick={onDismissLocal}>
+								{t('Tutup', 'Dismiss')}
+							</button>
+						)}
+					</div>
 				</div>
 				<div className="mlbs-progress">
 					<div className="mlbs-progress-fill" style={{ width: `${pct}%` }} />
