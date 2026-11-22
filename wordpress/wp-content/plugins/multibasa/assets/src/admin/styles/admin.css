@@ -1,4 +1,9 @@
 /* MultiBasa Admin SPA — Craftsman Design System (Anti-AI-Slop Standard) */
+.wrap.mlbs-wrap {
+	margin: 12px 20px 0 2px;
+	max-width: none;
+}
+
 .mlbs-admin {
 	--ui-canvas: #f8fafc;
 	--ui-surface: #ffffff;
@@ -22,8 +27,9 @@
 
 	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
 	color: var(--ui-ink);
-	max-width: 1160px;
-	margin: 12px 0 36px;
+	width: 100%;
+	max-width: none;
+	margin: 8px 0 36px;
 }
 
 .mlbs-admin * {
@@ -113,6 +119,8 @@
 	display: flex;
 	flex-direction: column;
 	gap: 3px;
+	position: sticky;
+	top: 46px;
 }
 
 .mlbs-nav-btn {
@@ -125,6 +133,7 @@
 	padding: 9px 12px;
 	border-radius: 8px;
 	text-align: left;
+	text-decoration: none;
 	cursor: pointer;
 	display: flex;
 	align-items: center;
@@ -132,16 +141,27 @@
 	transition: background-color 120ms ease, color 120ms ease;
 }
 
-.mlbs-nav-btn:hover {
+.mlbs-nav-btn:hover,
+.mlbs-nav-btn:focus {
 	background: var(--ui-canvas);
 	color: var(--ui-ink);
+	text-decoration: none;
+	box-shadow: none;
 }
 
-.mlbs-nav-btn.is-active {
+.mlbs-nav-btn:focus-visible {
+	outline: 2px solid var(--ui-accent);
+	outline-offset: 1px;
+}
+
+.mlbs-nav-btn.is-active,
+.mlbs-nav-btn.is-active:hover,
+.mlbs-nav-btn.is-active:focus {
 	background: var(--ui-accent-soft);
 	border-color: var(--ui-accent-border);
 	color: var(--ui-accent);
 	font-weight: 600;
+	text-decoration: none;
 }
 
 .mlbs-nav-icon {
@@ -439,7 +459,7 @@
 /* Language Picker Grid */
 .mlbs-lang-grid {
 	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
 	gap: 8px;
 }
 
@@ -550,9 +570,20 @@
 	background: var(--ui-danger);
 }
 
+@media (max-width: 1120px) {
+	.mlbs-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 @media (max-width: 960px) {
+	.wrap.mlbs-wrap { margin: 10px 12px 0 0; }
 	.mlbs-layout { grid-template-columns: 1fr; }
+	.mlbs-nav { position: static; flex-direction: row; flex-wrap: wrap; }
+	.mlbs-nav-btn { flex: 1 1 auto; justify-content: center; }
 	.mlbs-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	.mlbs-row { grid-template-columns: 1fr; gap: 8px; }
 	.mlbs-steps, .mlbs-lang-grid, .mlbs-split { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 600px) {
+	.mlbs-kpi-grid { grid-template-columns: 1fr; }
 }

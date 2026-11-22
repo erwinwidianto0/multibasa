@@ -87,7 +87,7 @@ Applies to **both** our WordPress plugin (`wordpress/wp-content/plugins/<slug>/`
 
 1. **No AI-Slop Aesthetics:** Never use purple/pink/cyan neon gradients, blurred decorative blobs, heavy colored glow shadows, glassmorphism gimmicks, or emojis (`✨🚀🔥`) inside headings, tabs, buttons, or badges.
 2. **Calm, High-Craft Palette:** 90% clean neutral surfaces (`#FFFFFF`, `#F8FAFC`, `#F1F5F9`) with crisp `1px` borders (`#E2E8F0`), WCAG AA+ ink typography (`#0F172A` / `#475569`), and **one** disciplined accent color (`#0F766E` deep teal-emerald).
-3. **Simple & Immediately Understandable:** Prioritize progressive disclosure (3-step first-run onboarding card, max 1 primary CTA per view, clean 2-column settings rows, `tabular-nums` on all prices/counters, monospace for license keys/slugs/placeholders).
+3. **Simple & Immediately Understandable:** Prioritize progressive disclosure (3-step first-run onboarding card, max 1 primary CTA per view, fluid full-width WP Admin workspace adapting 100% to viewport width without right-side dead space, dedicated WordPress Admin submenus & bookmarkable URLs `admin.php?page=multibasa-*` synced via `history.pushState`/`popstate` with WP's left submenu highlight, clean 2-column settings rows, `tabular-nums` on all prices/counters, monospace for license keys/slugs/placeholders).
 4. **Human Microcopy & Clean Icons:** Write short, direct, jargon-free labels (no *"Unleash AI Magic"* fluff). Use consistent `1.5px`-stroke monochrome local SVG icons (`@wordpress/icons` or bundled Lucide SVGs). Read `.agents/skills/wp-admin-ui-react/references/design-system-and-ux.md` before building any screen.
 
 ---

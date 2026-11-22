@@ -81,12 +81,92 @@ function NavIcon({ name }) {
 	}
 }
 
+const DEFAULT_TAB_SLUGS = {
+	dashboard: 'multibasa',
+	languages: 'multibasa-languages',
+	providers: 'multibasa-providers',
+	bulk: 'multibasa-bulk',
+	gettext: 'multibasa-gettext',
+	glossary: 'multibasa-glossary',
+	switcher: 'multibasa-switcher',
+	license: 'multibasa-license',
+};
+
+function resolveTabFromUrl(tabSlugs, fallbackTab = 'dashboard') {
+	try {
+		const params = new URLSearchParams(window.location.search);
+		const pageParam = params.get('page') || '';
+		const tabParam = params.get('tab') || '';
+		if (tabParam && Object.prototype.hasOwnProperty.call(tabSlugs, tabParam)) {
+			return tabParam;
+		}
+		const found = Object.entries(tabSlugs).find(([, slug]) => slug === pageParam);
+		if (found) return found[0];
+	} catch (e) {
+		// Ignore URL parse issues.
+	}
+	return fallbackTab;
+}
+
+function syncWpSubmenuHighlight(pageSlug) {
+	const menu = document.getElementById('toplevel_page_multibasa');
+	if (!menu) return;
+	const items = menu.querySelectorAll('.wp-submenu li');
+	items.forEach((li) => {
+		const link = li.querySelector('a');
+		if (!link) return;
+		const href = link.getAttribute('href') || '';
+		const matches = href.endsWith(`page=${pageSlug}`);
+		li.classList.toggle('current', matches);
+		link.classList.toggle('current', matches);
+		if (matches) {
+			link.setAttribute('aria-current', 'page');
+		} else {
+			link.removeAttribute('aria-current');
+		}
+	});
+}
+
 export default function App({ config }) {
-	const [tab, setTab] = useState('dashboard');
+	const tabSlugs = config.tabSlugs || DEFAULT_TAB_SLUGS;
+	const adminBaseUrl = config.adminBaseUrl || 'admin.php';
+	const [tab, setTab] = useState(() => resolveTabFromUrl(tabSlugs, config.initialTab || 'dashboard'));
 	const [settings, setSettings] = useState(null);
 	const [keys, setKeys] = useState({});
 	const [catalog, setCatalog] = useState(config.catalog || {});
 	const [toast, setToast] = useState(null);
+
+	const getTabUrl = (tabId) => {
+		const slug = tabSlugs[tabId] || 'multibasa';
+		return `${adminBaseUrl}?page=${encodeURIComponent(slug)}`;
+	};
+
+	const navigateTab = (tabId, pushHistory = true) => {
+		const safeId = Object.prototype.hasOwnProperty.call(tabSlugs, tabId) ? tabId : 'dashboard';
+		const slug = tabSlugs[safeId] || 'multibasa';
+		setTab(safeId);
+		syncWpSubmenuHighlight(slug);
+		if (pushHistory && window.history && typeof window.history.pushState === 'function') {
+			const nextUrl = getTabUrl(safeId);
+			if (window.location.href !== nextUrl) {
+				window.history.pushState({ mlbsTab: safeId }, '', nextUrl);
+			}
+		}
+	};
+
+	useEffect(() => {
+		syncWpSubmenuHighlight(tabSlugs[tab] || 'multibasa');
+	}, [tab]);
+
+	useEffect(() => {
+		const onPopState = () => {
+			const next = resolveTabFromUrl(tabSlugs, 'dashboard');
+			setTab(next);
+			syncWpSubmenuHighlight(tabSlugs[next] || 'multibasa');
+		};
+		window.addEventListener('popstate', onPopState);
+		return () => window.removeEventListener('popstate', onPopState);
+	}, []);
 
 	const notify = (text, type = 'ok') => {
 		setToast({ text, type });
@@ -145,16 +225,22 @@ export default function App({ config }) {
 			<div className="mlbs-layout">
 				<nav className="mlbs-nav" aria-label="Navigasi MultiBasa">
 					{navItems.map((item) => (
-						<button
+						<a
 							key={item.id}
-							type="button"
+							href={getTabUrl(item.id)}
 							className={`mlbs-nav-btn ${tab === item.id ? 'is-active' : ''}`}
 							aria-current={tab === item.id ? 'page' : undefined}
-							onClick={() => setTab(item.id)}
+							onClick={(e) => {
+								if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+									return;
+								}
+								e.preventDefault();
+								navigateTab(item.id);
+							}}
 						>
 							<NavIcon name={item.id} />
 							<span>{item.label}</span>
-						</button>
+						</a>
 					))}
 				</nav>
 
@@ -165,7 +251,7 @@ export default function App({ config }) {
 						</div>
 					) : (
 						<>
-							{tab === 'dashboard' && <DashboardTab onNavigate={setTab} onNotify={notify} />}
+							{tab === 'dashboard' && <DashboardTab onNavigate={navigateTab} onNotify={notify} />}
 							{tab === 'languages' && (
 								<LanguagesTab
 									settings={settings}

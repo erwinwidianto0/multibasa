@@ -22,7 +22,29 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class AdminMenu {
 
 	private Plugin $plugin;
-	private string $page_hook = '';
+
+	/**
+	 * Map of registered WP Admin `$hook_suffix` => SPA tab ID.
+	 *
+	 * @var array<string, string>
+	 */
+	private array $page_hooks = array();
+
+	/**
+	 * Map of SPA tab ID => WordPress Admin `page` query slug.
+	 *
+	 * @var array<string, string>
+	 */
+	private const TAB_SLUGS = array(
+		'dashboard' => 'multibasa',
+		'languages' => 'multibasa-languages',
+		'providers' => 'multibasa-providers',
+		'bulk'      => 'multibasa-bulk',
+		'gettext'   => 'multibasa-gettext',
+		'glossary'  => 'multibasa-glossary',
+		'switcher'  => 'multibasa-switcher',
+		'license'   => 'multibasa-license',
+	);
 
 	public function __construct( Plugin $plugin ) {
 		$this->plugin = $plugin;
@@ -34,17 +56,49 @@ final class AdminMenu {
 	}
 
 	public function register_menu(): void {
-		$brand = $this->resolve_brand_label();
+		$brand  = $this->resolve_brand_label();
+		$is_pro = defined( 'MLBS_IS_PRO_BUILD' ) && MLBS_IS_PRO_BUILD;
 
-		$this->page_hook = (string) add_menu_page(
+		$top_hook = (string) add_menu_page(
 			$brand,
 			$brand,
 			'manage_options',
-			'multibasa',
+			self::TAB_SLUGS['dashboard'],
 			array( $this, 'render_page' ),
 			'dashicons-translation',
 			58
 		);
+		if ( '' !== $top_hook ) {
+			$this->page_hooks[ $top_hook ] = 'dashboard';
+		}
+
+		$submenus = array(
+			'dashboard' => 'Ringkasan',
+			'languages' => 'Bahasa & URL',
+			'providers' => 'Provider AI',
+			'bulk'      => 'Terjemahan Massal',
+			'gettext'   => 'Tema & Plugin',
+			'glossary'  => 'Glosarium',
+			'switcher'  => 'Switcher & Sistem',
+		);
+		if ( $is_pro ) {
+			$submenus['license'] = 'Lisensi & Pro';
+		}
+
+		foreach ( $submenus as $tab_id => $label ) {
+			$slug = self::TAB_SLUGS[ $tab_id ];
+			$hook = (string) add_submenu_page(
+				self::TAB_SLUGS['dashboard'],
+				$label . ' — ' . $brand,
+				$label,
+				'manage_options',
+				$slug,
+				array( $this, 'render_page' )
+			);
+			if ( '' !== $hook ) {
+				$this->page_hooks[ $hook ] = $tab_id;
+			}
+		}
 	}
 
 	public function render_page(): void {
@@ -52,18 +106,25 @@ final class AdminMenu {
 			wp_die( esc_html__( 'Anda tidak memiliki izin mengakses halaman ini.', 'multibasa' ) );
 		}
 
-		echo '<div class="wrap"><div id="mlbs-admin-root"></div></div>';
+		echo '<div class="wrap mlbs-wrap"><div id="mlbs-admin-root"></div></div>';
 	}
 
 	/**
-	 * Enqueue compiled @wordpress/scripts React SPA strictly on MultiBasa's own admin page.
+	 * Enqueue compiled @wordpress/scripts React SPA strictly on MultiBasa's own admin pages.
 	 *
 	 * @param string $hook_suffix Current WP Admin page hook.
 	 * @return void
 	 */
 	public function enqueue_assets( string $hook_suffix ): void {
-		if ( '' === $this->page_hook || $hook_suffix !== $this->page_hook ) {
+		if ( ! isset( $this->page_hooks[ $hook_suffix ] ) ) {
 			return;
+		}
+
+		$initial_tab = $this->page_hooks[ $hook_suffix ];
+		$is_pro      = defined( 'MLBS_IS_PRO_BUILD' ) && MLBS_IS_PRO_BUILD;
+		$tab_slugs   = self::TAB_SLUGS;
+		if ( ! $is_pro ) {
+			unset( $tab_slugs['license'] );
 		}
 
 		$asset_path = MLBS_DIR . 'assets/build/admin/index.asset.php';
@@ -108,14 +169,17 @@ final class AdminMenu {
 				'mlbs-admin-spa',
 				'mlbsAdminConfig',
 				array(
-					'restUrl'    => esc_url_raw( rest_url( RestController::NAMESPACE ) ),
-					'nonce'      => wp_create_nonce( 'wp_rest' ),
-					'flagsUrl'   => esc_url_raw( MLBS_URL . 'assets/flags/' ),
-					'siteLocale' => (string) get_locale(),
-					'version'    => MLBS_VERSION,
-					'isProBuild' => defined( 'MLBS_IS_PRO_BUILD' ) && MLBS_IS_PRO_BUILD,
-					'brandName'  => $this->resolve_brand_label(),
-					'catalog'    => Settings::locale_catalog(),
+					'restUrl'      => esc_url_raw( rest_url( RestController::NAMESPACE ) ),
+					'nonce'        => wp_create_nonce( 'wp_rest' ),
+					'flagsUrl'     => esc_url_raw( MLBS_URL . 'assets/flags/' ),
+					'adminBaseUrl' => esc_url_raw( admin_url( 'admin.php' ) ),
+					'initialTab'   => $initial_tab,
+					'tabSlugs'     => $tab_slugs,
+					'siteLocale'   => (string) get_locale(),
+					'version'      => MLBS_VERSION,
+					'isProBuild'   => $is_pro,
+					'brandName'    => $this->resolve_brand_label(),
+					'catalog'      => Settings::locale_catalog(),
 				)
 			);
 		}

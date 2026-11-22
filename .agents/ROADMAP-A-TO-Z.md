@@ -155,7 +155,7 @@ flowchart LR
 
 ### Fase N — Modern Craftsman Admin React SPA & Editor Sidebar
 * **Skill:** `wp-admin-ui-react` | **Ref:** `design-system-and-ux.md`
-* [x] Bangun Admin SPA dengan `@wordpress/scripts`, `@wordpress/components`, `@wordpress/api-fetch`, `@wordpress/i18n` (di-enqueue **hanya** di `$hook_suffix` plugin).
+* [x] Bangun Admin SPA dengan `@wordpress/scripts`, `@wordpress/components`, `@wordpress/api-fetch`, `@wordpress/i18n` (di-enqueue **hanya** di `$hook_suffix` halaman MultiBasa), layout **fluid full-width responsif** tanpa ruang kosong kanan, serta **submenu WordPress & URL permalink tersendiri** per tab (`admin.php?page=multibasa`, `multibasa-languages`, `multibasa-providers`, `multibasa-bulk`, `multibasa-gettext`, `multibasa-glossary`, `multibasa-switcher`, dan `multibasa-license` khusus Pro) yang sinkron dua arah via `history.pushState`/`popstate`.
 * [x] Terapkan **Craftsman Design System (Anti-AI-Slop):** palet netral `#FFFFFF`/`#F8FAFC`, garis tipis `1px` `#E2E8F0`, aksen tunggal `#0F766E`, `tabular-nums`, nol gradien ungu-pink, nol emoji pada tombol/heading.
 * [x] Bangun 7 tab inti (`DashboardTab` + *3-step First-Run Setup Card*, `LanguagesTab`, `ProvidersTab`, `BulkTranslateTab` dengan progress bar live, `GettextTab` editor *side-by-side*, `GlossaryTab`, `SwitcherTab` + Export/Import Settings & Cache Clear) + `LicenseTab` & panel *Agency White-Label* (khusus build Pro di `assets/src/pro/`).
 * [x] Bangun per-post Gutenberg `PluginDocumentSettingPanel` + Classic/WooCommerce MetaBox, serta sembunyikan seluruh toggle khusus Pro di edisi Free (patuh WordPress.org Guideline #5).
