@@ -2,10 +2,25 @@ import { useState } from '@wordpress/element';
 import { api } from '../api/client';
 
 const PROVIDERS = [
-	{ id: 'gemini', label: 'Google Gemini', desc: 'Tersedia tier gratis & berbayar, kualitas bahasa Indonesia sangat luwes.' },
+	{ id: 'gemini', label: 'Google AI Studio (Gemini API)', desc: 'Interactions API v1 terbaru — mendukung Gemini 4 Hydrogen/Argon/Neon/Carbon, 3.5 Flash-Lite, dan Gemma 4.' },
 	{ id: 'deepl', label: 'DeepL API', desc: 'Otomatis mendeteksi key Free (:fx, 500rb karakter/bulan) atau Pro.' },
 	{ id: 'openai', label: 'OpenAI / Compatible', desc: 'Mendukung OpenAI, OpenRouter, Groq, atau endpoint kompatibel lainnya.' },
 	{ id: 'libretranslate', label: 'LibreTranslate', desc: 'Opsi self-hosted open-source di server Anda sendiri.' },
+];
+
+const GEMINI_MODELS = [
+	{ id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen — Direkomendasikan (Cepat & Seimbang)' },
+	{ id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite — Tercepat & Paling Hemat' },
+	{ id: 'gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash-Lite — Hemat Volume Tinggi' },
+	{ id: 'gemini-4-argon', label: 'Gemini 4 Argon — Penalaran Efisien' },
+	{ id: 'gemini-4-neon', label: 'Gemini 4 Neon — Frontier Cepat (Paid Tier)' },
+	{ id: 'gemini-4-carbon', label: 'Gemini 4 Carbon — Penalaran Terkuat' },
+	{ id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash' },
+	{ id: 'gemini-flash-latest', label: 'Gemini Flash Latest (Alias Otomatis)' },
+	{ id: 'gemini-flash-lite-latest', label: 'Gemini Flash-Lite Latest (Alias Otomatis)' },
+	{ id: 'gemini-pro-latest', label: 'Gemini Pro Latest (Alias Otomatis)' },
+	{ id: 'gemma-4-31b-it', label: 'Gemma 4 31B IT (Open Model)' },
+	{ id: 'gemma-4-26b-a4b-it', label: 'Gemma 4 26B A4B MoE (Open Model)' },
 ];
 
 export default function ProvidersTab({ settings, keys, onUpdated, onKeysUpdated, onNotify }) {
@@ -129,19 +144,70 @@ export default function ProvidersTab({ settings, keys, onUpdated, onKeysUpdated,
 				</div>
 			</div>
 
-			{(provider === 'gemini' || provider === 'openai') && (
+			{provider === 'gemini' && (() => {
+				const currentGemini = models.gemini || 'gemini-4-hydrogen';
+				const isPreset = GEMINI_MODELS.some((m) => m.id === currentGemini);
+				return (
+					<div className="mlbs-row">
+						<div>
+							<div className="mlbs-row-label">Model Google AI Studio</div>
+							<div className="mlbs-row-help">
+								Menggunakan Gemini Interactions API (<code className="mlbs-mono">v1/interactions</code>).{' '}
+								<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">
+									Buat API Key
+								</a>{' '}
+								·{' '}
+								<a href="https://aistudio.google.com/api-reference" target="_blank" rel="noopener noreferrer">
+									API Reference
+								</a>
+							</div>
+						</div>
+						<div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxWidth: '480px', width: '100%' }}>
+							<select
+								className="mlbs-select"
+								value={isPreset ? currentGemini : '__custom__'}
+								onChange={(e) => {
+									const val = e.target.value;
+									setModels({
+										...models,
+										gemini: val === '__custom__' ? (isPreset ? '' : currentGemini) : val,
+									});
+								}}
+							>
+								{GEMINI_MODELS.map((m) => (
+									<option key={m.id} value={m.id}>
+										{m.label} ({m.id})
+									</option>
+								))}
+								<option value="__custom__">Model Kustom (ketik ID model lain)...</option>
+							</select>
+							{!isPreset && (
+								<input
+									type="text"
+									className="mlbs-input mlbs-mono"
+									placeholder="Contoh: gemini-4-hydrogen atau gemini-3.5-flash-lite"
+									value={models.gemini || ''}
+									onChange={(e) => setModels({ ...models, gemini: e.target.value })}
+								/>
+							)}
+						</div>
+					</div>
+				);
+			})()}
+
+			{provider === 'openai' && (
 				<div className="mlbs-row">
 					<div>
 						<div className="mlbs-row-label">Nama Model</div>
 						<div className="mlbs-row-help">
-							{provider === 'gemini' ? 'Contoh: gemini-2.5-flash atau gemini-2.5-pro' : 'Contoh: gpt-4o-mini, gpt-4.1-mini, atau model OpenRouter'}
+							Contoh: gpt-4o-mini, gpt-4.1-mini, atau model OpenRouter / Groq
 						</div>
 					</div>
 					<input
 						type="text"
 						className="mlbs-input mlbs-mono"
-						value={models[provider] || ''}
-						onChange={(e) => setModels({ ...models, [provider]: e.target.value })}
+						value={models.openai || ''}
+						onChange={(e) => setModels({ ...models, openai: e.target.value })}
 					/>
 				</div>
 			)}

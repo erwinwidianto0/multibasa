@@ -55,7 +55,7 @@ final class ProviderFactory {
 			),
 			default          => new GeminiAdapter(
 				$key,
-				(string) ( $models['gemini'] ?? 'gemini-2.5-flash' ),
+				(string) ( $models['gemini'] ?? GeminiAdapter::DEFAULT_MODEL ),
 				$this->prompts
 			),
 		};

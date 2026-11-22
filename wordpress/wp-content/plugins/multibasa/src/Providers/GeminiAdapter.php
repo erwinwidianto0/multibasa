@@ -1,8 +1,9 @@
 <?php
 /**
- * Google Gemini REST API BYOK Adapter (Free & Paid tiers, structured JSON output).
+ * Google AI Studio / Gemini Interactions API BYOK Adapter (v1 Interactions API, structured JSON output).
  *
- * Security: API key is sent via the `x-goog-api-key` header (never in the URL query string).
+ * Security: API key is sent strictly via the `x-goog-api-key` header (never in the URL query string).
+ * Endpoint: `POST https://generativelanguage.googleapis.com/v1/interactions` (`Api-Revision: 2026-05-20`).
  *
  * @package MultiBasa\Providers
  */
@@ -19,13 +20,17 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class GeminiAdapter implements ProviderInterface {
 
+	public const DEFAULT_MODEL = 'gemini-4-hydrogen';
+	public const ENDPOINT_URL  = 'https://generativelanguage.googleapis.com/v1/interactions';
+	public const API_REVISION  = '2026-05-20';
+
 	private string $api_key;
 	private string $model;
 	private PromptBuilder $prompts;
 
-	public function __construct( string $api_key, string $model = 'gemini-2.5-flash', ?PromptBuilder $prompts = null ) {
+	public function __construct( string $api_key, string $model = self::DEFAULT_MODEL, ?PromptBuilder $prompts = null ) {
 		$this->api_key = trim( $api_key );
-		$this->model   = '' !== trim( $model ) ? trim( $model ) : 'gemini-2.5-flash';
+		$this->model   = self::normalize_model( $model );
 		$this->prompts = $prompts ?? new PromptBuilder();
 	}
 
@@ -34,7 +39,163 @@ final class GeminiAdapter implements ProviderInterface {
 	}
 
 	public function get_label(): string {
-		return 'Google Gemini';
+		return 'Google AI Studio (Gemini API)';
+	}
+
+	public function get_model(): string {
+		return $this->model;
+	}
+
+	/**
+	 * Official Google AI Studio text & multilingual models supported on the Interactions API.
+	 *
+	 * @return array<string, string> Map of model_id => human label.
+	 */
+	public static function recommended_models(): array {
+		return array(
+			'gemini-4-hydrogen'        => 'Gemini 4 Hydrogen (Direkomendasikan · Cepat & Seimbang)',
+			'gemini-3.5-flash-lite'    => 'Gemini 3.5 Flash-Lite (Tercepat & Paling Hemat)',
+			'gemini-3.1-flash-lite'    => 'Gemini 3.1 Flash-Lite (Hemat Volume Tinggi)',
+			'gemini-4-argon'           => 'Gemini 4 Argon (Penalaran Efisien)',
+			'gemini-4-neon'            => 'Gemini 4 Neon (Frontier Cepat · Paid Tier)',
+			'gemini-4-carbon'          => 'Gemini 4 Carbon (Penalaran Terkuat)',
+			'gemini-3.8-flash'         => 'Gemini 3.8 Flash',
+			'gemini-flash-latest'      => 'Gemini Flash Latest (Alias Otomatis)',
+			'gemini-flash-lite-latest' => 'Gemini Flash-Lite Latest (Alias Otomatis)',
+			'gemini-pro-latest'        => 'Gemini Pro Latest (Alias Otomatis)',
+			'gemma-4-31b-it'           => 'Gemma 4 31B IT (Open Model)',
+			'gemma-4-26b-a4b-it'       => 'Gemma 4 26B A4B MoE (Open Model)',
+		);
+	}
+
+	/**
+	 * Sanitize a model ID and transparently upgrade deprecated 1.5/2.0/2.5 model strings
+	 * to current Google AI Studio equivalents.
+	 *
+	 * @param string $model Raw configured model string.
+	 * @return string Safe current model ID.
+	 */
+	public static function normalize_model( string $model ): string {
+		$clean = (string) preg_replace( '/[^a-zA-Z0-9._-]/', '', trim( $model ) );
+		if ( '' === $clean ) {
+			return self::DEFAULT_MODEL;
+		}
+
+		$lower = strtolower( $clean );
+		if ( str_starts_with( $lower, 'gemini-2.0-flash-lite' ) || str_starts_with( $lower, 'gemini-2.5-flash-lite' ) ) {
+			return 'gemini-3.5-flash-lite';
+		}
+		if (
+			str_starts_with( $lower, 'gemini-1.5-' ) ||
+			str_starts_with( $lower, 'gemini-2.0-' ) ||
+			str_starts_with( $lower, 'gemini-2.5-' )
+		) {
+			return self::DEFAULT_MODEL;
+		}
+
+		return $clean;
+	}
+
+	/**
+	 * Build a spec-compliant Interactions API (`POST /v1/interactions`) request payload.
+	 *
+	 * @param array<string, string> $items         Keyed strings to translate.
+	 * @param string                $source_locale Source WordPress locale.
+	 * @param string                $target_locale Target WordPress locale.
+	 * @param array<string, mixed>  $context       Prompt context (brand_voice, glossary, etc.).
+	 * @return array<string, mixed>
+	 */
+	public function build_interaction_payload(
+		array $items,
+		string $source_locale,
+		string $target_locale,
+		array $context = array()
+	): array {
+		$schema_props = array();
+		$required     = array();
+		foreach ( array_keys( $items ) as $k ) {
+			$key                  = (string) $k;
+			$schema_props[ $key ] = array( 'type' => 'string' );
+			$required[]           = $key;
+		}
+
+		$payload = array(
+			'model'              => $this->model,
+			'system_instruction' => $this->prompts->build_system_prompt( $source_locale, $target_locale, $context ),
+			'input'              => $this->prompts->build_user_prompt( $items ),
+			'store'              => false,
+			'response_format'    => array(
+				'type'      => 'text',
+				'mime_type' => 'application/json',
+				'schema'    => array(
+					'type'       => 'object',
+					'properties' => $schema_props,
+					'required'   => $required,
+				),
+			),
+		);
+
+		// Keep Gemini 4 latency fast for batch translation (`low` is supported across all Gemini 4 models; `minimal` is rejected on Gemini 4).
+		if ( str_starts_with( strtolower( $this->model ), 'gemini-4-' ) ) {
+			$payload['generation_config'] = array(
+				'thinking_level' => 'low',
+			);
+		}
+
+		return $payload;
+	}
+
+	/**
+	 * Extract the final model text output from an Interactions API response (`steps[]`),
+	 * with safe fallback for legacy `outputs[]` / `candidates[]` payloads.
+	 *
+	 * @param array<string, mixed> $data Decoded JSON API response.
+	 * @return string Extracted model text.
+	 */
+	public static function extract_interaction_text( array $data ): string {
+		// Primary Interactions API schema (`Api-Revision: 2026-05-20`): trailing `model_output` steps.
+		if ( isset( $data['steps'] ) && is_array( $data['steps'] ) ) {
+			$chunks = array();
+			for ( $i = count( $data['steps'] ) - 1; $i >= 0; $i-- ) {
+				$step = $data['steps'][ $i ];
+				if ( ! is_array( $step ) ) {
+					continue;
+				}
+				if ( 'model_output' === (string) ( $step['type'] ?? '' ) ) {
+					$step_text = '';
+					foreach ( (array) ( $step['content'] ?? array() ) as $part ) {
+						if ( is_array( $part ) && 'text' === (string) ( $part['type'] ?? '' ) && isset( $part['text'] ) ) {
+							$step_text .= (string) $part['text'];
+						}
+					}
+					if ( '' !== $step_text ) {
+						array_unshift( $chunks, $step_text );
+					}
+				} elseif ( ! empty( $chunks ) ) {
+					break;
+				}
+			}
+			$joined = trim( implode( '', $chunks ) );
+			if ( '' !== $joined ) {
+				return $joined;
+			}
+		}
+
+		// Secondary fallback: pre-revision `outputs[]` schema.
+		if ( isset( $data['outputs'] ) && is_array( $data['outputs'] ) ) {
+			$out = '';
+			foreach ( $data['outputs'] as $item ) {
+				if ( is_array( $item ) && 'text' === (string) ( $item['type'] ?? '' ) && isset( $item['text'] ) ) {
+					$out .= (string) $item['text'];
+				}
+			}
+			if ( '' !== trim( $out ) ) {
+				return trim( $out );
+			}
+		}
+
+		// Legacy generateContent fallback.
+		return trim( (string) ( $data['candidates'][0]['content']['parts'][0]['text'] ?? '' ) );
 	}
 
 	/**
@@ -50,39 +211,19 @@ final class GeminiAdapter implements ProviderInterface {
 			return array();
 		}
 		if ( '' === $this->api_key ) {
-			throw new ProviderException( 'Google Gemini API key is not configured.', 401 );
+			throw new ProviderException( 'Google AI Studio (Gemini) API key is not configured.', 401 );
 		}
 
-		$safe_model = (string) preg_replace( '/[^a-zA-Z0-9._-]/', '', $this->model );
-		$endpoint   = 'https://generativelanguage.googleapis.com/v1beta/models/' . $safe_model . ':generateContent';
-
-		$payload = array(
-			'systemInstruction' => array(
-				'parts' => array(
-					array( 'text' => $this->prompts->build_system_prompt( $source_locale, $target_locale, $context ) ),
-				),
-			),
-			'contents'          => array(
-				array(
-					'role'  => 'user',
-					'parts' => array(
-						array( 'text' => $this->prompts->build_user_prompt( $items ) ),
-					),
-				),
-			),
-			'generationConfig'  => array(
-				'temperature'      => 0.2,
-				'responseMimeType' => 'application/json',
-			),
-		);
+		$payload = $this->build_interaction_payload( $items, $source_locale, $target_locale, $context );
 
 		$response = wp_safe_remote_post(
-			$endpoint,
+			self::ENDPOINT_URL,
 			array(
-				'timeout' => 45,
+				'timeout' => 60,
 				'headers' => array(
 					'Content-Type'   => 'application/json',
 					'x-goog-api-key' => $this->api_key,
+					'Api-Revision'   => self::API_REVISION,
 				),
 				'body'    => (string) wp_json_encode( $payload ),
 			)
@@ -105,7 +246,7 @@ final class GeminiAdapter implements ProviderInterface {
 		}
 
 		$data = json_decode( $body, true );
-		$text = (string) ( $data['candidates'][0]['content']['parts'][0]['text'] ?? '' );
+		$text = is_array( $data ) ? self::extract_interaction_text( $data ) : '';
 		if ( '' === $text ) {
 			throw new ProviderException( 'Gemini returned an empty response.', 502 );
 		}
@@ -129,13 +270,13 @@ final class GeminiAdapter implements ProviderInterface {
 			if ( empty( $out['ping'] ) ) {
 				return array(
 					'ok'         => false,
-					'message'    => 'Gemini responded without translated output.',
+					'message'    => 'Google AI Studio (Gemini) responded without translated output.',
 					'latency_ms' => $ms,
 				);
 			}
 			return array(
 				'ok'         => true,
-				'message'    => sprintf( 'Terhubung ke Google Gemini (%s) — %dms', $this->model, $ms ),
+				'message'    => sprintf( 'Terhubung ke Google AI Studio / Gemini Interactions API (%s) — %dms', $this->model, $ms ),
 				'latency_ms' => $ms,
 			);
 		} catch ( ProviderException $e ) {

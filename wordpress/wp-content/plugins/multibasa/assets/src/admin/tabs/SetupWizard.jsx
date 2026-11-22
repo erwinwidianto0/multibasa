@@ -12,9 +12,9 @@ const STEPS = [
 const PROVIDERS = [
 	{
 		id: 'gemini',
-		label: 'Google Gemini',
+		label: 'Google AI Studio (Gemini)',
 		tag: 'Direkomendasikan',
-		desc: 'Bahasa Indonesia & Asia sangat natural, tersedia kuota gratis & tarif hemat.',
+		desc: 'Interactions API v1 — Gemini 4 Hydrogen/Argon/Neon/Carbon, 3.5 Flash-Lite, & Gemma 4.',
 	},
 	{
 		id: 'deepl',
@@ -34,6 +34,21 @@ const PROVIDERS = [
 		tag: 'Self-Hosted',
 		desc: 'Open-source mandiri di server Anda tanpa ketergantungan pihak ketiga.',
 	},
+];
+
+const GEMINI_MODELS = [
+	{ id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (Direkomendasikan)' },
+	{ id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (Tercepat & Hemat)' },
+	{ id: 'gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash-Lite' },
+	{ id: 'gemini-4-argon', label: 'Gemini 4 Argon (Penalaran Efisien)' },
+	{ id: 'gemini-4-neon', label: 'Gemini 4 Neon (Paid Tier)' },
+	{ id: 'gemini-4-carbon', label: 'Gemini 4 Carbon (Penalaran Terkuat)' },
+	{ id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash' },
+	{ id: 'gemini-flash-latest', label: 'Gemini Flash Latest' },
+	{ id: 'gemini-flash-lite-latest', label: 'Gemini Flash-Lite Latest' },
+	{ id: 'gemini-pro-latest', label: 'Gemini Pro Latest' },
+	{ id: 'gemma-4-31b-it', label: 'Gemma 4 31B IT' },
+	{ id: 'gemma-4-26b-a4b-it', label: 'Gemma 4 26B A4B MoE' },
 ];
 
 const BRAND_VOICES = [
@@ -1209,7 +1224,56 @@ export default function SetupWizard({
 										</div>
 
 										<div className="mlbs-wiz-split-2" style={{ marginTop: '14px' }}>
-											{(form.provider === 'gemini' || form.provider === 'openai') && (
+											{form.provider === 'gemini' && (() => {
+												const curGemini = form.provider_models?.gemini || 'gemini-4-hydrogen';
+												const isPreset = GEMINI_MODELS.some((m) => m.id === curGemini);
+												return (
+													<div>
+														<label className="mlbs-row-label" htmlFor="mlbs-wiz-model" style={{ display: 'block', marginBottom: '6px' }}>
+															Model Google AI Studio
+														</label>
+														<select
+															id="mlbs-wiz-model"
+															className="mlbs-select"
+															style={{ maxWidth: '100%' }}
+															value={isPreset ? curGemini : '__custom__'}
+															onChange={(e) => {
+																const val = e.target.value;
+																setForm({
+																	...form,
+																	provider_models: {
+																		...form.provider_models,
+																		gemini: val === '__custom__' ? (isPreset ? '' : curGemini) : val,
+																	},
+																});
+															}}
+														>
+															{GEMINI_MODELS.map((m) => (
+																<option key={m.id} value={m.id}>
+																	{m.label} ({m.id})
+																</option>
+															))}
+															<option value="__custom__">Model Kustom (ketik ID model)...</option>
+														</select>
+														{!isPreset && (
+															<input
+																type="text"
+																className="mlbs-input mlbs-mono"
+																style={{ maxWidth: '100%', marginTop: '6px' }}
+																placeholder="gemini-4-hydrogen"
+																value={form.provider_models?.gemini || ''}
+																onChange={(e) =>
+																	setForm({
+																		...form,
+																		provider_models: { ...form.provider_models, gemini: e.target.value },
+																	})
+																}
+															/>
+														)}
+													</div>
+												);
+											})()}
+											{form.provider === 'openai' && (
 												<div>
 													<label className="mlbs-row-label" htmlFor="mlbs-wiz-model" style={{ display: 'block', marginBottom: '6px' }}>
 														Model AI
@@ -1219,11 +1283,11 @@ export default function SetupWizard({
 														type="text"
 														className="mlbs-input mlbs-mono"
 														style={{ maxWidth: '100%' }}
-														value={form.provider_models?.[form.provider] || ''}
+														value={form.provider_models?.openai || ''}
 														onChange={(e) =>
 															setForm({
 																...form,
-																provider_models: { ...form.provider_models, [form.provider]: e.target.value },
+																provider_models: { ...form.provider_models, openai: e.target.value },
 															})
 														}
 													/>

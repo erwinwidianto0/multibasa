@@ -81,7 +81,7 @@ flowchart LR
 * **Skill:** `wp-ai-translator-builder` | **Ref:** `ai-providers-and-engines.md`
 * [x] Implementasikan `Providers\ProviderInterface` & `ProviderFactory`.
 * [x] Implementasikan 4 adapter BYOK dengan `wp_safe_remote_post()` + `wp_http_validate_url()`:
-  * `GeminiAdapter` (Google Gemini REST API — Free & Paid, output JSON terstruktur)
+  * `GeminiAdapter` (Google AI Studio — Gemini **Interactions API v1** `POST /v1/interactions` + `Api-Revision: 2026-05-20`, structured JSON `response_format`, dropdown model resmi `gemini-4-hydrogen`, `gemini-3.5-flash-lite`, `gemini-4-argon/neon/carbon`, `gemma-4-*`, + input model kustom)
   * `DeepLAdapter` (auto-deteksi Free `:fx` vs Pro, `tag_handling=html`)
   * `OpenAICompatibleAdapter` (OpenAI, OpenRouter, Groq, Ollama custom URL)
   * `LibreTranslateAdapter` (opsional self-hosted)

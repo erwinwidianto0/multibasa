@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 use MultiBasa\Engine\PromptBuilder;
 use MultiBasa\Providers\DeepLAdapter;
+use MultiBasa\Providers\GeminiAdapter;
 use MultiBasa\Providers\ProviderException;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -70,6 +71,64 @@ final class ProvidersAndPromptTest {
 		}
 		if ( $unauthorized->is_retryable() ) {
 			throw new \RuntimeException( 'HTTP 401 should NOT be retryable.' );
+		}
+	}
+
+	public function test_gemini_interactions_api_v1_payload_models_and_steps_extraction(): void {
+		$models = GeminiAdapter::recommended_models();
+		foreach ( array( 'gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-4-argon', 'gemini-4-neon', 'gemini-4-carbon', 'gemma-4-31b-it' ) as $expected ) {
+			if ( ! isset( $models[ $expected ] ) ) {
+				throw new \RuntimeException( "Missing Google AI Studio model in catalog: {$expected}" );
+			}
+		}
+
+		// Deprecated model strings upgrade transparently.
+		if ( 'gemini-4-hydrogen' !== GeminiAdapter::normalize_model( 'gemini-2.5-flash' ) ) {
+			throw new \RuntimeException( 'Deprecated gemini-2.5-flash should map to gemini-4-hydrogen.' );
+		}
+		if ( 'gemini-3.5-flash-lite' !== GeminiAdapter::normalize_model( 'gemini-2.5-flash-lite' ) ) {
+			throw new \RuntimeException( 'Deprecated gemini-2.5-flash-lite should map to gemini-3.5-flash-lite.' );
+		}
+
+		// Interactions API v1 payload uses `store: false`, `response_format` JSON schema, and zero deprecated `temperature`.
+		$adapter = new GeminiAdapter( 'demo-gemini-key', 'gemini-4-hydrogen' );
+		$payload = $adapter->build_interaction_payload( array( 'title' => 'Halo Dunia' ), 'id_ID', 'en_US' );
+
+		if ( 'gemini-4-hydrogen' !== ( $payload['model'] ?? '' ) || false !== ( $payload['store'] ?? true ) ) {
+			throw new \RuntimeException( 'Interactions API payload missing model or stateless store=false.' );
+		}
+		if ( 'application/json' !== ( $payload['response_format']['mime_type'] ?? '' ) || ! isset( $payload['response_format']['schema']['properties']['title'] ) ) {
+			throw new \RuntimeException( 'Interactions API payload missing structured JSON response_format schema.' );
+		}
+		if ( isset( $payload['generation_config']['temperature'] ) || 'low' !== ( $payload['generation_config']['thinking_level'] ?? '' ) ) {
+			throw new \RuntimeException( 'Gemini 4 payload must use thinking_level=low without deprecated temperature.' );
+		}
+
+		// Non-Gemini-4 model (e.g., Gemma 4) omits Gemini-4 thinking_level.
+		$gemma   = new GeminiAdapter( 'demo-gemini-key', 'gemma-4-31b-it' );
+		$g_pay   = $gemma->build_interaction_payload( array( 'title' => 'Halo' ), 'id_ID', 'en_US' );
+		if ( isset( $g_pay['generation_config'] ) ) {
+			throw new \RuntimeException( 'Gemma 4 payload should not force Gemini-4 thinking_level.' );
+		}
+
+		// Multi-step response extraction ignores `thought` steps and joins trailing `model_output` text.
+		$extracted = GeminiAdapter::extract_interaction_text(
+			array(
+				'status' => 'completed',
+				'steps'  => array(
+					array( 'type' => 'thought', 'summary' => 'Translating title...' ),
+					array(
+						'type'    => 'model_output',
+						'content' => array(
+							array( 'type' => 'text', 'text' => '{"title":' ),
+							array( 'type' => 'text', 'text' => '"Hello World"}' ),
+						),
+					),
+				),
+			)
+		);
+		if ( '{"title":"Hello World"}' !== $extracted ) {
+			throw new \RuntimeException( 'Failed to extract model_output text from Interactions API steps: ' . $extracted );
 		}
 	}
 }

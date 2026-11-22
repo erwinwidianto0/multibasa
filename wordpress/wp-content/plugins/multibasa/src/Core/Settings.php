@@ -42,7 +42,7 @@ final class Settings {
 			'prefix_default_locale'    => false,
 			'provider'                 => 'gemini',       // gemini | deepl | openai | libretranslate
 			'provider_models'          => array(
-				'gemini'         => 'gemini-2.5-flash',
+				'gemini'         => 'gemini-4-hydrogen',
 				'deepl'          => 'default',
 				'openai'         => 'gpt-4o-mini',
 				'libretranslate' => 'default',
