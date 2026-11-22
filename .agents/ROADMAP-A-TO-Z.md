@@ -20,7 +20,7 @@ Dokumen ini adalah **rencana eksekusi terpadu dari Fase A sampai Fase Z** untuk 
 | **Global Prefix (4+ char)** | `mlbs_` (`MLBS_`) | Tabel DB: `wp_mlbs_*` |
 | **Local WP Path & URL** | `/Applications/XAMPP/xamppfiles/htdocs/ide/wordpress` (`http://localhost/ide/wordpress`) | WP 7.1.5 · DB: `ide_wordpress` |
 | **Local Laravel Path & URL** | `/Applications/XAMPP/xamppfiles/htdocs/ide/Laravel` (`http://localhost/ide/Laravel/public`) | Laravel 12.73.0 · DB: `ide_laravel` |
-| **Production License Domain** | `https://multibasa.id` | Konfigurasi via `.env` / `config` |
+| **Production License Domain** | `https://multibasa.com` | Konfigurasi via `.env` / `config` |
 | **Payment Methods** | `Midtrans (Snap: QRIS / VA / E-Wallet) + Manual Bank Transfer` | Aktif otomatis & manual approval |
 
 ---
@@ -164,7 +164,7 @@ flowchart LR
 
 ### Fase O — Otomasi Pro License Client & 1-Klik Auto-Updater (`plugin/src/Pro/`)
 * **Skill:** `wp-plugin-release-and-monetize` | **Ref:** `self-hosted-license-client.php`
-* [x] Implementasikan `Pro\Bootstrap`, `Pro\LicenseClient` (`activate`, `deactivate`, `validate` cache 24 jam + validasi live saat tab `Lisensi & Pro` dibuka + *grace period* 7 hari + seluruh domain aktif termasuk `localhost` dihitung ke kuota + auto-deteksi server Laravel monorepo lokal di `localhost` sambil tetap default ke `https://multibasa.id` di production + *graceful expiration*).
+* [x] Implementasikan `Pro\Bootstrap`, `Pro\LicenseClient` (`activate`, `deactivate`, `validate` cache 24 jam + validasi live saat tab `Lisensi & Pro` dibuka + *grace period* 7 hari + seluruh domain aktif termasuk `localhost` dihitung ke kuota + auto-deteksi server Laravel monorepo lokal di `localhost` sambil tetap default ke `https://multibasa.com` di production + *graceful expiration*).
 * [x] Implementasikan `Pro\SelfHostedUpdater` (`pre_set_site_transient_update_plugins` & `plugins_api` changelog modal terhubung ke `POST /api/v1/releases/check`).
 * [x] Pastikan seluruh modul terjemahan (Posts/Pages/CPT, WooCommerce HPOS, Elementor v3/v4, SEO + Slug UTF-8 + XML Sitemap, & Sistem/Tema/Plugin AI Batch) tersedia penuh di **Free Edition** (`src/Integrations/`) dengan batas **maksimal 1 bahasa target** (Default + 1 bahasa switcher) dan tanpa White-Label; hanya lisensi, pembuka bahasa tanpa batas, Agency White-Label, & Auto-Updater yang berada di `plugin/src/Pro/` & `plugin/assets/src/pro/` (`--edition=free` membuangnya total sesuai *WordPress.org Guideline #5*), dan instalasi tanpa lisensi aktif selalu tampil sebagai **Free Edition** (`is_pro_active = false`).
 * **Gate Verifikasi:** Unit test `LicenseClientTest` lulus; `--edition=free` berjalan mandiri tanpa error fatal.
@@ -261,11 +261,11 @@ flowchart LR
 * **Skill:** `wp-plugin-release-and-monetize`
 * [x] Jalankan script dual-edition packager (dengan `--update-uri` domain production kamu):
   ```bash
-  bash .agents/skills/wp-plugin-release-and-monetize/scripts/build-release.sh wordpress/wp-content/plugins/multibasa dist --edition=both --update-uri=https://multibasa.id/
+  bash .agents/skills/wp-plugin-release-and-monetize/scripts/build-release.sh wordpress/wp-content/plugins/multibasa dist --edition=both --update-uri=https://multibasa.com/
   ```
 * [x] Verifikasi 3 artefak di `dist/`:
   1. `dist/multibasa-1.0.0.zip` — folder root `multibasa/`, **0 file `src/Pro/` & `assets/build/pro/`**, berisi `languages/multibasa.pot`, siap submit WordPress.org.
-  2. `dist/multibasa-pro-1.0.0.zip` — folder root `multibasa-pro/`, file utama `multibasa-pro.php` memiliki **`Update URI: https://multibasa.id/`** (kebal overwrite WordPress.org), lengkap dengan `src/Pro/` + `assets/build/pro/`, tanpa `node_modules`/`tests`.
+  2. `dist/multibasa-pro-1.0.0.zip` — folder root `multibasa-pro/`, file utama `multibasa-pro.php` memiliki **`Update URI: https://multibasa.com/`** (kebal overwrite WordPress.org), lengkap dengan `src/Pro/` + `assets/build/pro/`, tanpa `node_modules`/`tests`.
   3. `dist/release-manifest.json` — valid JSON dengan `sha256`, `plugin_slug`, versi, dan syarat WP/PHP.
 * **Gate Verifikasi:** Kedua `.zip` lulus `unzip -t` dan audit mandiri (`verify-plugin.sh` 0 failure / 0 warning).
 

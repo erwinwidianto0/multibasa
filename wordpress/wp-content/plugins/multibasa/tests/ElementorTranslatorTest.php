@@ -54,7 +54,7 @@ final class ElementorTranslatorTest {
 						'settings'   => array(
 							'title'       => 'Produk Unggulan',
 							'button_text' => 'Pesan Sekarang',
-							'link'        => array( 'url' => 'https://multibasa.id/order' ),
+							'link'        => array( 'url' => 'https://multibasa.com/order' ),
 							'tabs'        => array(
 								array(
 									'_id'         => 'tab_a',
@@ -86,7 +86,7 @@ final class ElementorTranslatorTest {
 		if ( '#0F766E' !== $updated[0]['settings']['background_color'] || 'hero-band' !== $updated[0]['settings']['css_classes'] ) {
 			throw new \RuntimeException( 'CSS color or classes were corrupted.' );
 		}
-		if ( 'https://multibasa.id/order' !== $updated[0]['elements'][0]['settings']['link']['url'] ) {
+		if ( 'https://multibasa.com/order' !== $updated[0]['elements'][0]['settings']['link']['url'] ) {
 			throw new \RuntimeException( 'Widget URL was altered.' );
 		}
 		if ( 'Featured Products' !== $updated[0]['elements'][0]['settings']['title'] || 'tab_a' !== $updated[0]['elements'][0]['settings']['tabs'][0]['_id'] ) {

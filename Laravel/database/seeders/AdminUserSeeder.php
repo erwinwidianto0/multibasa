@@ -12,7 +12,7 @@ class AdminUserSeeder extends Seeder
 {
     public function run(): void
     {
-        $adminEmail = strtolower((string) config('services.multibasa.admin_email', 'admin@multibasa.id'));
+        $adminEmail = strtolower((string) config('services.multibasa.admin_email', 'admin@multibasa.com'));
         $initialPassword = (string) config('services.multibasa.admin_initial_password', 'Admin12345!');
 
         $admin = User::query()->firstOrNew(['email' => $adminEmail]);

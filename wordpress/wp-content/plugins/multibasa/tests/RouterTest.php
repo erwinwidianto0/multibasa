@@ -90,13 +90,13 @@ final class RouterTest {
 			throw new \RuntimeException( 'Switching back to default locale failed: ' . $back_id );
 		}
 
-		// Root domain install: https://multibasa.id
+		// Root domain install: https://multibasa.com
 		$ar_root = $router->get_url_for_locale(
-			'https://multibasa.id/en/pricing/?ref=nav',
+			'https://multibasa.com/en/pricing/?ref=nav',
 			'ar',
-			'https://multibasa.id'
+			'https://multibasa.com'
 		);
-		if ( 'https://multibasa.id/ar/pricing/?ref=nav' !== $ar_root ) {
+		if ( 'https://multibasa.com/ar/pricing/?ref=nav' !== $ar_root ) {
 			throw new \RuntimeException( 'Root domain AR URL mismatch: ' . $ar_root );
 		}
 	}
@@ -185,7 +185,7 @@ final class RouterTest {
 		$untouched = array(
 			'https://google.com/search?q=multibasa',
 			'#pricing',
-			'mailto:support@multibasa.id',
+			'mailto:support@multibasa.com',
 			'http://localhost/ide/wordpress/wp-admin/options.php',
 			'http://localhost/ide/wordpress/?wc-api=wc_gateway_midtrans',
 			'http://localhost/ide/wordpress/wp-content/uploads/brochure.pdf',
@@ -230,8 +230,8 @@ final class RouterTest {
 		}
 
 		// Canonical/hreflang URLs must strip tracking query noise (`utm_*`, `fbclid`, `gclid`) while preserving `lang` & `paged`.
-		$cleaned = Router::strip_tracking_params( 'https://multibasa.id/ja/pricing/?utm_source=google&fbclid=abc&gclid=xyz&paged=2&lang=ja' );
-		if ( 'https://multibasa.id/ja/pricing/?paged=2&lang=ja' !== $cleaned ) {
+		$cleaned = Router::strip_tracking_params( 'https://multibasa.com/ja/pricing/?utm_source=google&fbclid=abc&gclid=xyz&paged=2&lang=ja' );
+		if ( 'https://multibasa.com/ja/pricing/?paged=2&lang=ja' !== $cleaned ) {
 			throw new \RuntimeException( 'Tracking parameter stripping failed: ' . $cleaned );
 		}
 

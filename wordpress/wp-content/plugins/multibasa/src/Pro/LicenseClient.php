@@ -50,7 +50,7 @@ final class LicenseClient {
 	}
 
 	/**
-	 * Resolve default License Server base URL (production `https://multibasa.id`, or auto-detected
+	 * Resolve default License Server base URL (production `https://multibasa.com`, or auto-detected
 	 * local sibling `Laravel/public` when testing inside local localhost monorepo).
 	 */
 	private function resolve_default_api_url(): string {
@@ -74,7 +74,7 @@ final class LicenseClient {
 			}
 		}
 
-		return 'https://multibasa.id';
+		return 'https://multibasa.com';
 	}
 
 	/**

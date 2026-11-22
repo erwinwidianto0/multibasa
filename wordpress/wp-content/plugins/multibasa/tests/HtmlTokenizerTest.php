@@ -17,11 +17,11 @@ final class HtmlTokenizerTest {
 
 	public function test_shield_and_restore_preserves_shortcodes_urls_placeholders_and_glossary(): void {
 		$tok   = new HtmlTokenizer();
-		$input = 'Selamat datang %1$s di MultiBasa! Cek https://multibasa.id atau email halo@multibasa.id [gallery ids="1,2"] 100%% {{count}}';
+		$input = 'Selamat datang %1$s di MultiBasa! Cek https://multibasa.com atau email halo@multibasa.com [gallery ids="1,2"] 100%% {{count}}';
 
 		$shielded = $tok->shield_inline( $input, array( 'MultiBasa' ) );
 
-		if ( str_contains( $shielded['text'], '[gallery' ) || str_contains( $shielded['text'], 'https://multibasa.id' ) ) {
+		if ( str_contains( $shielded['text'], '[gallery' ) || str_contains( $shielded['text'], 'https://multibasa.com' ) ) {
 			throw new \RuntimeException( 'Shortcode or URL was not shielded.' );
 		}
 		if ( str_contains( $shielded['text'], 'MultiBasa' ) || str_contains( $shielded['text'], '%1$s' ) ) {

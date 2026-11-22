@@ -10,13 +10,13 @@ Bangun ulang kapan saja setelah perubahan kode:
 
 ```bash
 bash .agents/skills/wp-plugin-release-and-monetize/scripts/build-release.sh \
-  wordpress/wp-content/plugins/multibasa dist --edition=both --update-uri=https://multibasa.id/
+  wordpress/wp-content/plugins/multibasa dist --edition=both --update-uri=https://multibasa.com/
 ```
 
 | Artefak | Tujuan | Catatan Compliance |
 | :--- | :--- | :--- |
 | `dist/multibasa-1.0.0.zip` | Submit ke **WordPress.org Plugin Directory** | Folder root `multibasa/`, 0 file `src/Pro/` & `assets/build/pro/`, berisi `languages/multibasa.pot` |
-| `dist/multibasa-pro-1.0.0.zip` | Upload ke **Admin Panel Laravel (`/admin/releases`)** | Folder root `multibasa-pro/`, header `Update URI: https://multibasa.id/` (kebal overwrite WP.org) |
+| `dist/multibasa-pro-1.0.0.zip` | Upload ke **Admin Panel Laravel (`/admin/releases`)** | Folder root `multibasa-pro/`, header `Update URI: https://multibasa.com/` (kebal overwrite WP.org) |
 | `dist/release-manifest.json` | Metadata rilis (SHA-256, versi, syarat WP/PHP) | Diupload bersamaan saat rilis baru di `/admin/releases` |
 
 ---
@@ -40,7 +40,7 @@ bash .agents/skills/wp-plugin-release-and-monetize/scripts/build-release.sh \
    ```env
    APP_ENV=production
    APP_DEBUG=false
-   APP_URL=https://multibasa.id
+   APP_URL=https://multibasa.com
 
    QUEUE_CONNECTION=database
    MAIL_MAILER=smtp
@@ -53,7 +53,7 @@ bash .agents/skills/wp-plugin-release-and-monetize/scripts/build-release.sh \
 
    MULTIBASA_PRO_SLUG=multibasa-pro
    MULTIBASA_LICENSE_HMAC_SECRET=<random-64-char-hex>
-   MULTIBASA_ADMIN_EMAIL=admin@multibasa.id
+   MULTIBASA_ADMIN_EMAIL=admin@multibasa.com
    ```
 3. **Migrasi, Seed & Optimasi Cache:**
    ```bash
@@ -67,12 +67,12 @@ bash .agents/skills/wp-plugin-release-and-monetize/scripts/build-release.sh \
    - Cron tiap menit: `* * * * * cd /path/to/Laravel && php artisan schedule:run >> /dev/null 2>&1`.
    - Backup database harian otomatis untuk `orders`, `licenses`, dan `license_activations`.
 5. **Konfigurasi Midtrans Dashboard (Production):**
-   - Set **Payment Notification URL** ke: `https://multibasa.id/api/v1/webhooks/midtrans`
-   - Set **Finish Redirect URL** ke: `https://multibasa.id/dashboard`
+   - Set **Payment Notification URL** ke: `https://multibasa.com/api/v1/webhooks/midtrans`
+   - Set **Finish Redirect URL** ke: `https://multibasa.com/dashboard`
 6. **Upload Rilis Pro & Verifikasi Private Storage:**
-   - Login ke `https://multibasa.id/admin/releases` (ganti password admin default segera!).
+   - Login ke `https://multibasa.com/admin/releases` (ganti password admin default segera!).
    - Upload `dist/multibasa-pro-1.0.0.zip` + `dist/release-manifest.json`.
-   - Pastikan URL tanpa signature `https://multibasa.id/api/v1/releases/download/1` mengembalikan **HTTP 403**.
+   - Pastikan URL tanpa signature `https://multibasa.com/api/v1/releases/download/1` mengembalikan **HTTP 403**.
 
 ---
 

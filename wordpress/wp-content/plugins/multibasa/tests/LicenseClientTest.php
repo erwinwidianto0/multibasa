@@ -24,7 +24,7 @@ if ( ! function_exists( 'get_option' ) ) {
 final class LicenseClientTest {
 
 	public function test_domain_normalization_and_local_staging_whitelist(): void {
-		$client = new LicenseClient( new Crypto(), 'https://multibasa.id', 'multibasa-pro', '1.0.0' );
+		$client = new LicenseClient( new Crypto(), 'https://multibasa.com', 'multibasa-pro', '1.0.0' );
 
 		if ( 'tokosaya.id' !== $client->normalize_domain( 'https://www.TokoSaya.ID/shop/' ) ) {
 			throw new \RuntimeException( 'Domain normalization failed.' );
@@ -42,7 +42,7 @@ final class LicenseClientTest {
 	}
 
 	public function test_active_feature_gating_and_grace_period_enforcement(): void {
-		$client = new LicenseClient( new Crypto(), 'https://multibasa.id', 'multibasa-pro', '1.0.0' );
+		$client = new LicenseClient( new Crypto(), 'https://multibasa.com', 'multibasa-pro', '1.0.0' );
 
 		$GLOBALS['mlbs_test_options'][ LicenseClient::STATE_OPTION ] = array(
 			'status'     => 'active',
