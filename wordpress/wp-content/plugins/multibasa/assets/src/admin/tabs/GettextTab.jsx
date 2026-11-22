@@ -46,6 +46,7 @@ export default function GettextTab({ settings, catalog, isProBuild, onNotify }) 
 	const [headers, setHeaders] = useState({});
 	const [entries, setEntries] = useState([]);
 	const [sourcePath, setSourcePath] = useState('');
+	const [sourceMode, setSourceMode] = useState('');
 	const [loading, setLoading] = useState(false);
 	const [saving, setSaving] = useState(false);
 
@@ -59,21 +60,25 @@ export default function GettextTab({ settings, catalog, isProBuild, onNotify }) 
 				const list = res.domains || [];
 				setDomains(list);
 				if (list.length > 0 && !domain) {
-					const withPot = list.find((d) => d.has_pot) || list[0];
-					setDomain(withPot.domain);
+					const preferred = list.find((d) => d.is_active) || list[0];
+					setDomain(preferred.domain);
 				}
 			})
 			.catch((e) => onNotify(e.message || 'Gagal memindai tema & plugin.', 'err'));
 	}, []);
 
-	const loadCatalog = (targetDomain = domain, targetLocale = locale) => {
+	const loadCatalog = (targetDomain = domain, targetLocale = locale, rescan = false) => {
 		if (!targetDomain) return;
 		setLoading(true);
-		api.getGettextStrings(targetDomain, targetLocale)
+		api.getGettextStrings(targetDomain, targetLocale, rescan)
 			.then((res) => {
 				setHeaders(res.headers || {});
 				setEntries(Array.isArray(res.entries) ? res.entries : []);
 				setSourcePath(res.source || '');
+				setSourceMode(res.source_mode || '');
+				if (rescan) {
+					onNotify(`Pemindaian kode sumber selesai: ${(res.entries || []).length} string terdeteksi.`);
+				}
 			})
 			.catch((e) => onNotify(e.message || 'Gagal memuat katalog string.', 'err'))
 			.finally(() => setLoading(false));
@@ -222,6 +227,14 @@ export default function GettextTab({ settings, catalog, isProBuild, onNotify }) 
 						</p>
 					</div>
 					<div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+						<button
+							type="button"
+							className="mlbs-btn"
+							disabled={!domain || loading}
+							onClick={() => loadCatalog(domain, locale, true)}
+						>
+							Pindai Ulang Sumber
+						</button>
 						{isProBuild && (
 							<button
 								type="button"
@@ -246,15 +259,14 @@ export default function GettextTab({ settings, catalog, isProBuild, onNotify }) 
 				<div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '14px', alignItems: 'center' }}>
 					<select
 						className="mlbs-select"
-						style={{ maxWidth: '280px' }}
+						style={{ maxWidth: '310px' }}
 						value={domain}
 						onChange={(e) => setDomain(e.target.value)}
 					>
 						{domains.length === 0 && <option value="">Memindai domain...</option>}
 						{domains.map((d) => (
 							<option key={`${d.type}-${d.slug}`} value={d.domain}>
-								[{d.type === 'theme' ? 'Tema' : 'Plugin'}] {d.name} ({d.domain})
-								{d.has_pot ? '' : ' · tanpa .pot'}
+								[{d.type === 'theme' ? 'Tema' : 'Plugin'}{d.is_active ? ' · Aktif' : ''}] {d.name} ({d.domain})
 							</option>
 						))}
 					</select>
@@ -295,7 +307,13 @@ export default function GettextTab({ settings, catalog, isProBuild, onNotify }) 
 
 				{sourcePath && (
 					<div style={{ fontSize: '12px', color: 'var(--ui-ink-muted)', marginBottom: '12px' }}>
-						Sumber katalog: <code className="mlbs-mono">{sourcePath}</code> ·{' '}
+						Sumber katalog:{' '}
+						{sourceMode === 'source_scan' ? (
+							<strong>Ekstraksi langsung dari kode sumber PHP/JSON</strong>
+						) : (
+							<code className="mlbs-mono">{sourcePath}</code>
+						)}{' '}
+						·{' '}
 						<span className="mlbs-num">
 							{stats.translated}/{stats.total} diterjemahkan
 						</span>
@@ -303,10 +321,10 @@ export default function GettextTab({ settings, catalog, isProBuild, onNotify }) 
 				)}
 
 				{loading ? (
-					<p className="mlbs-card-desc">Memuat string dari katalog...</p>
+					<p className="mlbs-card-desc">Memindai string dari tema/plugin...</p>
 				) : entries.length === 0 ? (
 					<p className="mlbs-card-desc">
-						Katalog <code className="mlbs-mono">.pot/.po</code> belum ditemukan untuk domain ini. Pilih tema atau plugin lain yang menyediakan berkas bahasa.
+						Tidak ditemukan string <code className="mlbs-mono">gettext</code> yang dapat diterjemahkan pada tema/plugin ini. Klik <strong>Pindai Ulang Sumber</strong> untuk memeriksa ulang berkas PHP-nya.
 					</p>
 				) : (
 					<div className="mlbs-table-wrap">

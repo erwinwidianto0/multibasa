@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 use MultiBasa\Integrations\MoCompiler;
 use MultiBasa\Integrations\PoParser;
+use MultiBasa\Integrations\SourceStringExtractor;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -102,5 +103,36 @@ PO;
 		// Cleanup temp folder.
 		unlink( $tmp_dir . '/shop-id_ID.l10n.php' );
 		rmdir( $tmp_dir );
+	}
+
+	public function test_live_php_source_extractor_discovers_strings_without_pot(): void {
+		$tmp_dir = sys_get_temp_dir() . '/mlbs-extract-' . bin2hex( random_bytes( 4 ) );
+		mkdir( $tmp_dir . '/patterns', 0755, true );
+
+		$sample_php = <<<'PHP'
+<?php
+$a = __( 'Buy Now', 'demo-theme' );
+$b = esc_html_x( 'Sign up', 'CTA button', 'demo-theme' );
+$c = _n( '%d product', '%d products', 2, 'demo-theme' );
+$d = __( 'Other plugin string', 'other-plugin' );
+$e = esc_attr__( 'Concat ' . 'String', 'demo-theme' );
+PHP;
+		file_put_contents( $tmp_dir . '/patterns/hero.php', $sample_php );
+
+		$extractor = new SourceStringExtractor();
+		$entries   = $extractor->extract_from_path( $tmp_dir, 'demo-theme' );
+
+		unlink( $tmp_dir . '/patterns/hero.php' );
+		rmdir( $tmp_dir . '/patterns' );
+		rmdir( $tmp_dir );
+
+		// Must find 4 entries for 'demo-theme' and skip 'other-plugin'.
+		if ( 4 !== count( $entries ) ) {
+			throw new \RuntimeException( 'Expected 4 extracted PHP strings for demo-theme, got ' . count( $entries ) );
+		}
+		$originals = array_column( $entries, 'original' );
+		if ( ! in_array( 'Buy Now', $originals, true ) || ! in_array( 'Concat String', $originals, true ) || in_array( 'Other plugin string', $originals, true ) ) {
+			throw new \RuntimeException( 'Extracted PHP strings mismatch: ' . implode( ', ', $originals ) );
+		}
 	}
 }

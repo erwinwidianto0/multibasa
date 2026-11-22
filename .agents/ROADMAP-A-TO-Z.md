@@ -129,8 +129,8 @@ flowchart LR
 
 ### Fase K — Katalis Theme & Plugin `.po`/`.mo`/`.l10n.php`/`.json` AI Translator
 * **Skill:** `wp-ai-translator-builder` | **Ref:** `po-parser-pattern.php`, `mo-binary-compiler.php`
-* [x] Implementasikan `Integrations\GettextTranslator`: scanner semua theme & plugin terpasang, `PoParser` pure-PHP (multiline, `msgctxt`, plural, `fuzzy`), serta editor manual (tersedia di Free).
-* [x] Implementasikan compiler output **ganda** `.mo` + **WP 6.5+ `.l10n.php`** + Jed `.json`, tersimpan ketat di `WP_CONTENT_DIR . '/languages/multibasa/'` (divalidasi `realpath()`, anti path-traversal), dan hook `load_translation_file` + `load_textdomain_mofile`.
+* [x] Implementasikan `Integrations\GettextTranslator` & `Integrations\SourceStringExtractor`: scanner 100% tema (aktif/induk/non-aktif), plugin folder, plugin single-file, dan MU-plugin (diurutkan aktif di atas), ekstraksi otomatis string langsung dari kode sumber PHP (`token_get_all()`) + `block.json` + `theme.json` untuk tema/plugin modern tanpa berkas `.pot`, merge katalog paket bahasa WP + override MultiBasa, `PoParser` pure-PHP (multiline, `msgctxt`, plural, `fuzzy`), serta editor manual + tombol *Pindai Ulang Sumber* (`rescan=1`) (tersedia di Free).
+* [x] Implementasikan compiler output **ganda** `.mo` + **WP 6.5+ `.l10n.php`** + Jed `.json`, tersimpan ketat di `WP_CONTENT_DIR . '/languages/multibasa/'` (divalidasi `realpath()`, anti path-traversal), hook `load_translation_file` + `load_textdomain_mofile`, dan preload override terkompilasi pada `init` (`preload_compiled_overrides()`).
 * [x] Implementasikan batch AI 1-klik *"Auto-Translate Missing/Fuzzy Strings"* di `Pro\Integrations\GettextAiBatch`.
 * **Gate Verifikasi:** Unit test `PoMoCompilerTest` (*round-trip* `.po` → `.mo` + `.l10n.php` + tolak `../../wp-config.php`) lulus.
 

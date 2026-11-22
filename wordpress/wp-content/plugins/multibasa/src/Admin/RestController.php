@@ -925,10 +925,11 @@ final class RestController {
 	public function get_gettext_strings( \WP_REST_Request $request ): \WP_REST_Response {
 		$domain = sanitize_key( (string) ( $request->get_param( 'domain' ) ?: '' ) );
 		$locale = sanitize_text_field( (string) ( $request->get_param( 'locale' ) ?: 'id_ID' ) );
+		$rescan = (bool) $request->get_param( 'rescan' );
 		if ( '' === $domain ) {
 			return new \WP_REST_Response( array( 'message' => 'Domain wajib dipilih.' ), 400 );
 		}
-		return rest_ensure_response( $this->plugin->gettext()->load_catalog( $domain, $locale ) );
+		return rest_ensure_response( $this->plugin->gettext()->load_catalog( $domain, $locale, $rescan ) );
 	}
 
 	public function save_gettext_strings( \WP_REST_Request $request ): \WP_REST_Response {
