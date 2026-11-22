@@ -13,7 +13,7 @@ export function resolveAdminLang(adminLanguage, wpAdminLocale = 'en_US') {
 export const NAV_LABELS = {
 	id: {
 		dashboard: 'Ringkasan',
-		wizard: 'Panduan Setup',
+		wizard: 'Mulai Setup',
 		languages: 'Bahasa & URL',
 		providers: 'Provider AI',
 		bulk: 'Terjemahan Massal',

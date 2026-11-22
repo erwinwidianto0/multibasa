@@ -51,7 +51,7 @@ export default function DashboardTab({ uiLang = 'id', jobCompletedTick = 0, onNa
 						</div>
 						<div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
 							<button type="button" className="mlbs-btn mlbs-btn-primary mlbs-btn-sm" onClick={() => onNavigate('wizard')}>
-								{t('Buka Panduan Setup (5 Langkah)', 'Open Setup Wizard (5 Steps)')}
+								{t('Mulai Setup (5 Langkah)', 'Open Setup Wizard (5 Steps)')}
 							</button>
 							<button type="button" className="mlbs-btn mlbs-btn-sm" onClick={dismissOnboarding}>
 								{t('Tutup Panduan', 'Dismiss Guide')}

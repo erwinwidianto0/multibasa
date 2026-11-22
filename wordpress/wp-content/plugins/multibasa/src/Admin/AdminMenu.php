@@ -128,7 +128,7 @@ final class AdminMenu {
 			)
 			: array(
 				'dashboard' => 'Ringkasan',
-				'wizard'    => 'Panduan Setup',
+				'wizard'    => 'Mulai Setup',
 				'languages' => 'Bahasa & URL',
 				'providers' => 'Provider AI',
 				'bulk'      => 'Terjemahan Massal',
