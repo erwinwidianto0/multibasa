@@ -468,6 +468,145 @@ final class TranslationRepo {
 	}
 
 	/**
+	 * Build a deterministic, language-agnostic page key for per-page visual string scoping.
+	 *
+	 * Ensures `/hello-world/` and `/ko/안녕하세요-세상아/` resolve to the exact same key (`p1`)
+	 * so per-page translations remain strictly isolated from other pages and never cause cross-page drift.
+	 *
+	 * @param string $url_path Canonical relative path (with language prefix already stripped).
+	 * @param int    $post_id  Queried singular WP_Post ID (0 if non-singular).
+	 * @param int    $term_id  Queried WP_Term ID (0 if non-taxonomy).
+	 * @return string Short page key (e.g., 'p25', 't4', 'u9f86d081884c').
+	 */
+	public static function build_page_key( string $url_path = '/', int $post_id = 0, int $term_id = 0 ): string {
+		if ( $post_id > 0 ) {
+			return 'p' . $post_id;
+		}
+		if ( $term_id > 0 ) {
+			return 't' . $term_id;
+		}
+		$parsed_path = function_exists( 'wp_parse_url' )
+			? wp_parse_url( $url_path, PHP_URL_PATH )
+			: parse_url( $url_path, PHP_URL_PATH ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url
+		$norm        = '/' . trim( rawurldecode( (string) ( $parsed_path ?? '/' ) ), '/' );
+		return 'u' . substr( hash( 'sha256', strtolower( $norm ) ), 0, 12 );
+	}
+
+	/**
+	 * Fetch all active visual string translations for a locale + page_key.
+	 * Per-page entries (`{$page_key}:*`) strictly take precedence over any opt-in `global:*` entry.
+	 *
+	 * @param string $target_locale Target WP locale.
+	 * @param string $page_key      Page key from `self::build_page_key()`.
+	 * @return array{map: array<string, string>, rows: array<int, array<string, mixed>>}
+	 */
+	public function get_visual_strings( string $target_locale, string $page_key ): array {
+		$safe_page = preg_replace( '/[^a-zA-Z0-9_-]/', '', $page_key ) ?? 'u0';
+		$cache_key = 'vs_' . md5( $target_locale . '|' . $safe_page );
+		$cached    = wp_cache_get( $cache_key, self::CACHE_GROUP );
+		if ( is_array( $cached ) && isset( $cached['map'], $cached['rows'] ) ) {
+			return $cached;
+		}
+
+		global $wpdb;
+		$table      = Schema::translations_table();
+		$page_like  = $wpdb->esc_like( $safe_page . '__' ) . '%';
+		$global_lik = $wpdb->esc_like( 'global__' ) . '%';
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT * FROM {$table} WHERE object_type = 'visual_string' AND target_locale = %s AND status = 'published' AND (field_key LIKE %s OR field_key LIKE %s) ORDER BY id ASC",
+				$target_locale,
+				$global_lik,
+				$page_like
+			),
+			ARRAY_A
+		);
+
+		$global_map = array();
+		$page_map   = array();
+		$clean_rows = array();
+
+		if ( is_array( $rows ) ) {
+			foreach ( $rows as $r ) {
+				$src = trim( (string) ( $r['source_text'] ?? '' ) );
+				$tr  = (string) ( $r['translated_text'] ?? '' );
+				$fk  = (string) ( $r['field_key'] ?? '' );
+				if ( '' === $src || '' === trim( $tr ) ) {
+					continue;
+				}
+				$is_global = str_starts_with( $fk, 'global__' );
+				if ( $is_global ) {
+					$global_map[ $src ] = $tr;
+				} else {
+					$page_map[ $src ] = $tr;
+				}
+				$clean_rows[] = array(
+					'id'              => (int) ( $r['id'] ?? 0 ),
+					'field_key'       => $fk,
+					'source_text'     => $src,
+					'translated_text' => $tr,
+					'is_global'       => $is_global,
+					'is_manual'       => 1 === (int) ( $r['is_manual'] ?? 0 ),
+				);
+			}
+		}
+
+		// Per-page overrides always win over any optional global visual string.
+		$merged = array_merge( $global_map, $page_map );
+		$out    = array(
+			'map'  => $merged,
+			'rows' => $clean_rows,
+		);
+		wp_cache_set( $cache_key, $out, self::CACHE_GROUP, self::CACHE_TTL );
+		return $out;
+	}
+
+	/**
+	 * Upsert a visual string translation scoped strictly to `$page_key` by default (or `global` if explicitly requested).
+	 */
+	public function upsert_visual_string(
+		string $source_text,
+		string $translated_text,
+		string $target_locale,
+		string $source_locale,
+		string $page_key,
+		bool $is_global = false,
+		bool $is_manual = true,
+		string $provider = 'manual',
+		bool $force_overwrite = true
+	): bool {
+		$src = trim( $source_text );
+		if ( '' === $src || '' === $target_locale ) {
+			return false;
+		}
+		$safe_scope = $is_global ? 'global' : ( preg_replace( '/[^a-zA-Z0-9_-]/', '', $page_key ) ?? 'u0' );
+		$field_key  = strtolower( $safe_scope ) . '__' . substr( $this->hash_text( $src ), 0, 24 );
+
+		$ok = $this->upsert(
+			array(
+				'object_type'     => 'visual_string',
+				'object_id'       => 0,
+				'field_key'       => $field_key,
+				'source_locale'   => $source_locale,
+				'target_locale'   => $target_locale,
+				'source_text'     => $src,
+				'translated_text' => $translated_text,
+				'status'          => 'published',
+				'is_manual'       => $is_manual ? 1 : 0,
+				'provider'        => $provider,
+			),
+			$force_overwrite
+		);
+
+		if ( function_exists( 'wp_cache_flush_group' ) ) {
+			wp_cache_flush_group( self::CACHE_GROUP );
+		}
+		return $ok;
+	}
+
+	/**
 	 * Return dashboard summary metrics for translations.
 	 *
 	 * @return array{total_entries: int, manual_entries: int, translated_objects: int, by_locale: array<string, int>}

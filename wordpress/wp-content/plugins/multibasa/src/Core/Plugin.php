@@ -21,6 +21,7 @@ use MultiBasa\Engine\HtmlTokenizer;
 use MultiBasa\Engine\PromptBuilder;
 use MultiBasa\Engine\QueueWorker;
 use MultiBasa\Engine\TranslationService;
+use MultiBasa\Frontend\LiveEditor;
 use MultiBasa\Frontend\OutputFilter;
 use MultiBasa\Frontend\Router;
 use MultiBasa\Frontend\Switcher;
@@ -61,6 +62,7 @@ final class Plugin {
 	private SeoTranslator $seo;
 	private GettextAiBatch $gettext_ai;
 	private Switcher $switcher;
+	private LiveEditor $live_editor;
 	private AdminMenu $admin_menu;
 	private MetaBox $metabox;
 	private RestController $rest;
@@ -93,6 +95,7 @@ final class Plugin {
 		$this->seo              = new SeoTranslator( $this->settings, $this->translations, $this->translator, $this->router );
 		$this->gettext_ai       = new GettextAiBatch( $this->gettext, $this->translator );
 		$this->switcher         = new Switcher( $this->settings, $this->router );
+		$this->live_editor      = new LiveEditor( $this );
 		$this->admin_menu       = new AdminMenu( $this );
 		$this->metabox          = new MetaBox( $this );
 		$this->rest             = new RestController( $this );
@@ -137,8 +140,9 @@ final class Plugin {
 		// Boot theme/plugin .mo/.l10n.php override hooks.
 		$this->gettext->register_hooks();
 
-		// Boot frontend switcher (block, shortcode, floating pill).
+		// Boot frontend switcher (block, shortcode, floating pill) & Admin Bar Live Visual Translator.
 		$this->switcher->register_hooks();
+		$this->live_editor->register_hooks();
 
 		// Boot WP Admin SPA menu, per-post MetaBox, and authenticated REST API.
 		$this->admin_menu->register_hooks();

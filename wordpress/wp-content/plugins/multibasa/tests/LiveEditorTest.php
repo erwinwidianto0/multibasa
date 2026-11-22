@@ -1,0 +1,92 @@
+<?php
+/**
+ * Unit tests for Live Visual Page Translator server-side HTML rewriting and per-page scoping.
+ */
+
+declare(strict_types=1);
+
+use MultiBasa\Database\TranslationRepo;
+use MultiBasa\Frontend\OutputFilter;
+
+final class LiveEditorTest {
+
+	public function test_visual_strings_translate_full_rendered_page_head_header_body_alt_placeholder_footer_safely(): void {
+		$html = '<!DOCTYPE html><html lang="ko"><head>'
+			. '<title>Original Page Title</title>'
+			. '<meta name="description" content="Original Meta Desc" />'
+			. '<meta property="og:title" content="Original OG Title" />'
+			. '</head><body>'
+			. '<header><a href="/home">Home Menu</a></header>'
+			. '<main>'
+			. '<h1>Hero Heading</h1>'
+			. '<img src="a.jpg" alt="Product Banner Alt" title="Banner Tooltip" />'
+			. '<input type="search" placeholder="Search products..." />'
+			. '<input type="submit" value="Subscribe Now" />'
+			. '<script>var x = "Hero Heading";</script>'
+			. '<style>.a{content:"Hero Heading";}</style>'
+			. '<code>Hero Heading</code>'
+			. '<nav class="mlbs-switcher"><a href="/en/">Hero Heading</a></nav>'
+			. '</main>'
+			. '<footer><p>All rights reserved</p></footer>'
+			. '</body></html>';
+
+		$map = array(
+			'Original Page Title' => '원본 페이지 제목',
+			'Original Meta Desc'  => '원본 메타 설명',
+			'Original OG Title'   => '원본 OG 제목',
+			'Home Menu'           => '홈 메뉴',
+			'Hero Heading'        => '히어로 제목',
+			'Product Banner Alt'  => '제품 배너 대체 텍스트',
+			'Banner Tooltip'      => '배너 툴팁',
+			'Search products...'  => '상품 검색...',
+			'Subscribe Now'       => '지금 구독',
+			'All rights reserved' => '모든 권리 보유',
+		);
+
+		$out = OutputFilter::apply_visual_strings_to_html( $html, $map );
+
+		$this->assertTrue( str_contains( $out, '<title>원본 페이지 제목</title>' ), 'Head <title> must be translated.' );
+		$this->assertTrue( str_contains( $out, 'content="원본 메타 설명"' ), 'Meta description must be translated.' );
+		$this->assertTrue( str_contains( $out, 'content="원본 OG 제목"' ), 'OG title must be translated.' );
+		$this->assertTrue( str_contains( $out, '>홈 메뉴</a>' ), 'Header navigation text must be translated.' );
+		$this->assertTrue( str_contains( $out, '<h1>히어로 제목</h1>' ), 'Main heading must be translated.' );
+		$this->assertTrue( str_contains( $out, 'alt="제품 배너 대체 텍스트"' ), 'Image alt attribute must be translated.' );
+		$this->assertTrue( str_contains( $out, 'title="배너 툴팁"' ), 'Image title attribute must be translated.' );
+		$this->assertTrue( str_contains( $out, 'placeholder="상품 검색..."' ), 'Input placeholder must be translated.' );
+		$this->assertTrue( str_contains( $out, 'value="지금 구독"' ), 'Submit button value must be translated.' );
+		$this->assertTrue( str_contains( $out, '<p>모든 권리 보유</p>' ), 'Footer text must be translated.' );
+
+		// Strictly untouched technical / switcher regions
+		$this->assertTrue( str_contains( $out, 'var x = "Hero Heading";' ), '<script> contents must never be altered.' );
+		$this->assertTrue( str_contains( $out, 'content:"Hero Heading";' ), '<style> contents must never be altered.' );
+		$this->assertTrue( str_contains( $out, '<code>Hero Heading</code>' ), '<code> contents must never be altered.' );
+		$this->assertTrue( str_contains( $out, '<nav class="mlbs-switcher"><a href="/en/">Hero Heading</a></nav>' ), 'Switcher markup must never be altered.' );
+	}
+
+	public function test_build_page_key_isolates_pages_and_is_language_agnostic(): void {
+		$p1_en = TranslationRepo::build_page_key( '/hello-world/', 1, 0 );
+		$p1_ko = TranslationRepo::build_page_key( '/안녕하세요-세상아/', 1, 0 );
+		$p2    = TranslationRepo::build_page_key( '/sample-page/', 2, 0 );
+		$t4    = TranslationRepo::build_page_key( '/category/news/', 0, 4 );
+		$home  = TranslationRepo::build_page_key( '/', 0, 0 );
+		$shop  = TranslationRepo::build_page_key( '/shop/', 0, 0 );
+
+		$this->assertSame( 'p1', $p1_en, 'Singular post key uses post ID.' );
+		$this->assertSame( $p1_en, $p1_ko, 'Same post across languages shares the same page key.' );
+		$this->assertTrue( $p1_en !== $p2, 'Different posts have strictly isolated page keys.' );
+		$this->assertSame( 't4', $t4, 'Taxonomy archive key uses term ID.' );
+		$this->assertTrue( $home !== $shop, 'Different non-singular URLs have isolated page keys.' );
+	}
+
+	private function assertTrue( bool $cond, string $msg ): void {
+		if ( ! $cond ) {
+			throw new \RuntimeException( $msg );
+		}
+	}
+
+	private function assertSame( mixed $expected, mixed $actual, string $msg ): void {
+		if ( $expected !== $actual ) {
+			throw new \RuntimeException( $msg . ' (expected ' . var_export( $expected, true ) . ', got ' . var_export( $actual, true ) . ')' );
+		}
+	}
+}

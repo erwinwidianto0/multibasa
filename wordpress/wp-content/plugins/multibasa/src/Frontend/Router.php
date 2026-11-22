@@ -550,7 +550,8 @@ final class Router {
 			$target_s = (string) $parts[ $n_parts - 3 ];
 		}
 		if ( '' !== $target_s && $target_s !== $orig_slug ) {
-			$pattern  = '#/' . preg_quote( $target_s, '#' ) . '(?=/|$|\?|\#)#u';
+			$u_flag   = ( function_exists( 'mb_check_encoding' ) && mb_check_encoding( $target_s, 'UTF-8' ) && mb_check_encoding( $decoded, 'UTF-8' ) ) ? 'u' : '';
+			$pattern  = '#/' . preg_quote( $target_s, '#' ) . '(?=/|$|\?|\#)#' . $u_flag;
 			$restored = preg_replace( $pattern, '/' . $orig_slug, $decoded, 1 );
 			if ( is_string( $restored ) ) {
 				return $restored;
@@ -687,7 +688,7 @@ final class Router {
 			$lk = strtolower( (string) $k );
 			if (
 				str_starts_with( $lk, 'utm_' ) ||
-				in_array( $lk, array( 'fbclid', 'gclid', 'gbraid', 'wbraid', 'msclkid', 'mc_cid', 'mc_eid', 'yclid' ), true )
+				in_array( $lk, array( 'fbclid', 'gclid', 'gbraid', 'wbraid', 'msclkid', 'mc_cid', 'mc_eid', 'yclid', 'mlbs_live_editor', 'mlbs_live_preview' ), true )
 			) {
 				continue;
 			}
@@ -1211,6 +1212,27 @@ final class Router {
 			$this->current_locale = $lang_map[ $m[1] ];
 			$this->is_secondary   = ( $this->current_locale !== $this->default_locale );
 		}
+	}
+
+	/**
+	 * Return language-prefix-stripped canonical relative path (e.g., `/ko/sample-page/` -> `/sample-page/`).
+	 *
+	 * @param string $url_or_uri Full URL or REQUEST_URI.
+	 * @return string Normalized relative path starting with `/`.
+	 */
+	public function get_canonical_relative_path( string $url_or_uri ): string {
+		$home_path = rtrim( (string) ( wp_parse_url( $this->raw_home_url(), PHP_URL_PATH ) ?? '' ), '/' );
+		$req_path  = (string) ( wp_parse_url( $url_or_uri, PHP_URL_PATH ) ?? '/' );
+		$rel       = $req_path;
+		if ( '' !== $home_path && str_starts_with( $rel, $home_path ) ) {
+			$rel = substr( $rel, strlen( $home_path ) );
+		}
+		$rel      = '/' . ltrim( $rel, '/' );
+		$lang_map = $this->get_active_language_map();
+		if ( preg_match( '#^/([a-z]{2})(/.*)?$#', $rel, $m ) && isset( $lang_map[ $m[1] ] ) ) {
+			$rel = ! empty( $m[2] ) ? (string) $m[2] : '/';
+		}
+		return '/' . ltrim( rawurldecode( $rel ), '/' );
 	}
 
 	/**
