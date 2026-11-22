@@ -234,67 +234,59 @@ export default function BulkTranslateTab({
 
 	return (
 		<>
-			<div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '12px' }}>
-				<div style={{ display: 'inline-flex', gap: '6px', flexWrap: 'wrap' }}>
+			<div className="mlbs-bulk-toolbar">
+				<div className="mlbs-subtabs" role="tablist" aria-label={t('Kategori Terjemahan', 'Translation Categories')}>
 					<button
 						type="button"
-						className={`mlbs-btn mlbs-btn-sm ${mode === 'posts' ? 'mlbs-btn-primary' : ''}`}
+						role="tab"
+						aria-selected={mode === 'posts'}
+						className={`mlbs-subtab ${mode === 'posts' ? 'is-active' : ''}`}
 						onClick={() => setMode('posts')}
 					>
 						{t('Konten & Produk', 'Content & Products')}
 					</button>
 					<button
 						type="button"
-						className={`mlbs-btn mlbs-btn-sm ${mode === 'slugs' ? 'mlbs-btn-primary' : ''}`}
+						role="tab"
+						aria-selected={mode === 'slugs'}
+						className={`mlbs-subtab ${mode === 'slugs' ? 'is-active' : ''}`}
 						onClick={() => setMode('slugs')}
 					>
 						{t('Slug URL', 'URL Slugs')}
 					</button>
 					<button
 						type="button"
-						className={`mlbs-btn mlbs-btn-sm ${mode === 'seo' ? 'mlbs-btn-primary' : ''}`}
+						role="tab"
+						aria-selected={mode === 'seo'}
+						className={`mlbs-subtab ${mode === 'seo' ? 'is-active' : ''}`}
 						onClick={() => setMode('seo')}
 					>
-						{t('SEO & Meta Deskripsi', 'SEO & Meta Description')}
+						{t('SEO & Meta', 'SEO & Meta')}
 					</button>
 					<button
 						type="button"
-						className={`mlbs-btn mlbs-btn-sm ${mode === 'menus_media' ? 'mlbs-btn-primary' : ''}`}
+						role="tab"
+						aria-selected={mode === 'menus_media'}
+						className={`mlbs-subtab ${mode === 'menus_media' ? 'is-active' : ''}`}
 						onClick={() => setMode('menus_media')}
 					>
 						{t('Menu & Media', 'Menus & Media')}
 					</button>
 					<button
 						type="button"
-						className={`mlbs-btn mlbs-btn-sm ${mode === 'taxonomies' ? 'mlbs-btn-primary' : ''}`}
+						role="tab"
+						aria-selected={mode === 'taxonomies'}
+						className={`mlbs-subtab ${mode === 'taxonomies' ? 'is-active' : ''}`}
 						onClick={() => setMode('taxonomies')}
 					>
-						{t('Kategori, Tag, Widget & Identitas Situs', 'Categories, Tags, Widgets & Site Identity')}
+						{t('Kategori & Situs', 'Terms & Site')}
 					</button>
 				</div>
 
-				<div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-					{fullSiteRunning ? (
-						<button type="button" className="mlbs-btn mlbs-btn-sm mlbs-btn-danger" onClick={onStopFullSiteAll}>
-							{t('Hentikan Auto Translate ALL', 'Stop Auto Translate ALL')}
-						</button>
-					) : (
-						<button
-							type="button"
-							className="mlbs-btn mlbs-btn-sm mlbs-btn-primary"
-							disabled={targets.length === 0}
-							title={t(
-								'Terjemahkan otomatis seluruh Post, Halaman, Elementor, SEO, Slug, Produk, Kategori/Tag, Menu, Media, WP Core, Tema & Plugin ke semua bahasa target.',
-								'Auto-translate all Posts, Pages, Elementor, SEO, Slugs, Products, Terms, Menus, Media, WP Core, Theme & Plugins across all target languages.'
-							)}
-							onClick={onStartFullSiteAll}
-						>
-							{t(`Auto Translate ALL (${targets.length} Bahasa)`, `Auto Translate ALL (${targets.length} Languages)`)}
-						</button>
-					)}
+				<div className="mlbs-bulk-toolbar-right">
 					<select
-						className="mlbs-select"
-						style={{ maxWidth: '210px' }}
+						className="mlbs-select mlbs-bulk-locale-select"
+						aria-label={t('Bahasa Target', 'Target Language')}
 						value={targetLocale}
 						onChange={(e) => setTargetLocale(e.target.value)}
 					>
@@ -305,6 +297,29 @@ export default function BulkTranslateTab({
 							</option>
 						))}
 					</select>
+
+					{fullSiteRunning ? (
+						<button type="button" className="mlbs-btn mlbs-btn-danger mlbs-bulk-all-btn" onClick={onStopFullSiteAll}>
+							{t('Hentikan Auto ALL', 'Stop Auto ALL')}
+						</button>
+					) : (
+						<button
+							type="button"
+							className="mlbs-btn mlbs-btn-primary mlbs-bulk-all-btn"
+							disabled={targets.length === 0}
+							title={t(
+								'Terjemahkan otomatis seluruh Post, Halaman, Elementor, SEO, Slug, Produk, Kategori/Tag, Menu, Media, WP Core, Tema & Plugin ke semua bahasa target.',
+								'Auto-translate all Posts, Pages, Elementor, SEO, Slugs, Products, Terms, Menus, Media, WP Core, Theme & Plugins across all target languages.'
+							)}
+							onClick={onStartFullSiteAll}
+						>
+							<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+								<circle cx="12" cy="12" r="9" />
+								<path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 0 0 18M12 3a14 14 0 0 1 0 18" />
+							</svg>
+							<span>{t(`Auto Translate ALL (${targets.length})`, `Auto Translate ALL (${targets.length})`)}</span>
+						</button>
+					)}
 				</div>
 			</div>
 

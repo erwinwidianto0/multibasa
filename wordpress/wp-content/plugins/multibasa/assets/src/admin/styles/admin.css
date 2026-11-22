@@ -192,6 +192,87 @@
 	padding: 20px 22px;
 }
 
+/* Bulk Translate Unified Craftsman Toolbar */
+.mlbs-bulk-toolbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 10px 14px;
+	background: var(--ui-surface);
+	border: 1px solid var(--ui-border);
+	border-radius: 12px;
+	padding: 10px 14px;
+}
+
+.mlbs-subtabs {
+	display: inline-flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 3px;
+	padding: 3px;
+	border-radius: 9px;
+	background: var(--ui-canvas);
+	border: 1px solid var(--ui-border);
+}
+
+.mlbs-subtab {
+	appearance: none;
+	border: 1px solid transparent;
+	background: transparent;
+	color: var(--ui-ink-sec);
+	font-family: inherit;
+	font-size: 12.5px;
+	font-weight: 500;
+	height: 30px;
+	padding: 0 11px;
+	border-radius: 7px;
+	cursor: pointer;
+	white-space: nowrap;
+	transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.mlbs-subtab:hover {
+	color: var(--ui-ink);
+	background: rgba(15, 23, 42, 0.04);
+}
+
+.mlbs-subtab.is-active {
+	background: var(--ui-surface);
+	color: var(--ui-accent);
+	border-color: var(--ui-border);
+	font-weight: 600;
+	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+.mlbs-bulk-toolbar-right {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	flex-shrink: 0;
+}
+
+.mlbs-bulk-locale-select {
+	width: auto !important;
+	min-width: 170px;
+	max-width: 210px;
+	height: 36px !important;
+	min-height: 36px !important;
+	padding: 0 28px 0 10px !important;
+	font-size: 12.5px !important;
+	line-height: 34px !important;
+}
+
+.mlbs-bulk-all-btn {
+	height: 36px;
+	padding: 0 13px;
+	font-size: 12.5px;
+	white-space: nowrap;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
 .mlbs-card-head {
 	display: flex;
 	flex-wrap: wrap;
