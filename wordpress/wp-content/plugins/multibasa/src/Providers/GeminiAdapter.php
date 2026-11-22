@@ -233,15 +233,19 @@ final class GeminiAdapter implements ProviderInterface {
 			throw new ProviderException( 'Gemini network error: ' . $response->get_error_message(), 503 );
 		}
 
-		$code        = (int) wp_remote_retrieve_response_code( $response );
-		$body        = (string) wp_remote_retrieve_body( $response );
-		$retry_after = $this->parse_retry_after( wp_remote_retrieve_header( $response, 'retry-after' ) );
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		$body = (string) wp_remote_retrieve_body( $response );
 
 		if ( $code < 200 || $code >= 300 ) {
-			$decoded = json_decode( $body, true );
-			$msg     = is_array( $decoded ) && isset( $decoded['error']['message'] )
+			$decoded     = json_decode( $body, true );
+			$msg         = is_array( $decoded ) && isset( $decoded['error']['message'] )
 				? (string) $decoded['error']['message']
 				: "Gemini API returned HTTP {$code}.";
+			$retry_after = ProviderException::parse_retry_after(
+				wp_remote_retrieve_header( $response, 'retry-after' ),
+				$body,
+				$msg
+			);
 			throw new ProviderException( $msg, $code, $retry_after );
 		}
 

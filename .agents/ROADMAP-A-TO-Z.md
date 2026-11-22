@@ -92,7 +92,7 @@ flowchart LR
 * **Skill:** `wp-ai-translator-builder` | **Ref:** `ai-providers-and-engines.md`
 * [x] Implementasikan `Engine\TranslationService` (cache lookup → shield → batch chunking 2.000–3.500 char → AI call → restore & verify → upsert DB).
 * [x] Implementasikan `Engine\QueueWorker`: otomatis memakai Action Scheduler jika tersedia, atau WP-Cron + Admin AJAX heartbeat fallback (`POST /jobs/{id}/tick`) agar tetap berjalan di XAMPP/shared hosting tanpa cron sistem.
-* [x] Implementasikan penanganan HTTP 429 (*Retry-After* / *exponential backoff* maks. 3x), commit per batch, serta kontrol **Pause / Resume / Cancel**.
+* [x] Implementasikan penanganan HTTP 429 / Token Limit (*Retry-After* + parsing `retryDelay`/`Please retry in Xs` + cooldown bertingkat hingga 12x percobaan otomatis dengan guard `next_run_at` agar polling tidak membakar retry, auto-resume via countdown UI & WP-Cron/Action Scheduler, zero-skip item saat kuota habis → jeda tepat di item tersebut), commit per batch, serta kontrol **Pause / Resume / Cancel**.
 * **Gate Verifikasi:** Unit test `QueueAndRetryTest` (mock HTTP 429 + proteksi `is_manual = 1`) lulus.
 
 ### Fase G — Global URL Routing, Page-Cache Safety & Technical SEO

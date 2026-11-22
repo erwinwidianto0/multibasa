@@ -22,15 +22,23 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class QueueWorker {
 
-	public const CRON_HOOK   = 'mlbs_process_queue';
-	public const MAX_RETRIES = 3;
+	public const CRON_HOOK              = 'mlbs_process_queue';
+	public const MAX_RETRIES            = 3;
+	public const MAX_RATE_LIMIT_RETRIES = 12;
 
 	/**
-	 * Exponential backoff schedule in seconds (retry 1 -> 5s, retry 2 -> 15s, retry 3 -> 45s).
+	 * Exponential backoff schedule in seconds for transient 5xx errors (retry 1 -> 5s, retry 2 -> 15s, retry 3 -> 45s).
 	 *
 	 * @var array<int, int>
 	 */
 	private const BACKOFF_SECONDS = array( 5, 15, 45 );
+
+	/**
+	 * Cooldown schedule in seconds for token/rate-limit (HTTP 429 / TPM / RPM) auto-resume.
+	 *
+	 * @var array<int, int>
+	 */
+	private const RATE_LIMIT_BACKOFF_SECONDS = array( 15, 30, 45, 60, 60, 60, 90, 90, 120, 120, 180, 180 );
 
 	private JobRepo $jobs;
 
@@ -151,6 +159,20 @@ final class QueueWorker {
 			);
 		}
 
+		// Strictly honor scheduled cooldown (`next_run_at`) so Admin heartbeat polling never burns retries while waiting for token limits to reset.
+		if ( 'queued' === $job['status'] && ! empty( $job['next_run_at'] ) && (int) ( $job['retry_count'] ?? 0 ) > 0 ) {
+			$next_ts = strtotime( (string) $job['next_run_at'] . ' UTC' );
+			if ( false !== $next_ts && $next_ts > time() ) {
+				return array(
+					'ok'           => true,
+					'waiting'      => true,
+					'retrying'     => true,
+					'wait_seconds' => max( 1, $next_ts - time() ),
+					'job'          => $job,
+				);
+			}
+		}
+
 		$job_type = (string) $job['job_type'];
 		if ( ! isset( $this->handlers[ $job_type ] ) ) {
 			$this->jobs->update(
@@ -209,10 +231,28 @@ final class QueueWorker {
 					)
 				);
 			} catch ( ProviderException $e ) {
-				if ( $e->is_retryable() && $retries < self::MAX_RETRIES ) {
-					$delay = self::calculate_backoff( $retries, $e->get_retry_after() );
+				$is_rate_limit = $e->is_rate_limit();
+				$max_retries   = $is_rate_limit ? self::MAX_RATE_LIMIT_RETRIES : self::MAX_RETRIES;
+
+				if ( $e->is_retryable() && $retries < $max_retries ) {
+					$delay = self::calculate_backoff( $retries, $e->get_retry_after(), $is_rate_limit );
 					++$retries;
 					$next_at = gmdate( 'Y-m-d H:i:s', time() + $delay );
+					$msg     = $is_rate_limit
+						? sprintf(
+							'Kuota token / rate limit tercapai — melanjutkan otomatis dalam %d dtk (percobaan %d/%d): %s',
+							$delay,
+							$retries,
+							$max_retries,
+							$e->getMessage()
+						)
+						: sprintf(
+							'Gangguan sementara API — mencoba ulang dalam %d dtk (percobaan %d/%d): %s',
+							$delay,
+							$retries,
+							$max_retries,
+							$e->getMessage()
+						);
 
 					$this->jobs->update(
 						$job_id,
@@ -220,16 +260,40 @@ final class QueueWorker {
 							'status'      => 'queued',
 							'retry_count' => $retries,
 							'next_run_at' => $next_at,
-							'last_error'  => sprintf( 'Rate limited / transient error (retry %d/%d in %ds): %s', $retries, self::MAX_RETRIES, $delay, $e->getMessage() ),
+							'last_error'  => $msg,
 						)
 					);
 					$this->schedule_tick( $job_id, $delay );
 
 					return array(
-						'ok'       => true,
-						'retrying' => true,
-						'delay'    => $delay,
-						'job'      => $this->jobs->find( $job_id ),
+						'ok'           => true,
+						'retrying'     => true,
+						'waiting'      => true,
+						'wait_seconds' => $delay,
+						'delay'        => $delay,
+						'job'          => $this->jobs->find( $job_id ),
+					);
+				}
+
+				// If token/rate-limit still persists after all automatic cooldown retries, PAUSE on the exact item (never skip or falsely mark completed).
+				if ( $is_rate_limit ) {
+					$this->jobs->update(
+						$job_id,
+						array(
+							'status'      => 'paused',
+							'retry_count' => 0,
+							'next_run_at' => null,
+							'last_error'  => sprintf(
+								'Kuota token API masih habis setelah %d kali percobaan otomatis. Antrean dijeda tepat di item #%d — klik Lanjutkan saat kuota siap: %s',
+								$max_retries,
+								$cursor + 1,
+								$e->getMessage()
+							),
+						)
+					);
+					return array(
+						'ok'  => true,
+						'job' => $this->jobs->find( $job_id ),
 					);
 				}
 
@@ -304,21 +368,33 @@ final class QueueWorker {
 	}
 
 	/**
-	 * Compute retry delay in seconds (honors Retry-After header when present).
+	 * Compute retry delay in seconds (honors Retry-After header/body when present).
 	 *
-	 * @param int  $retry_index Zero-based retry attempt index (0, 1, 2).
-	 * @param ?int $retry_after Provider Retry-After header value in seconds.
+	 * @param int  $retry_index   Zero-based retry attempt index.
+	 * @param ?int $retry_after   Provider Retry-After value in seconds.
+	 * @param bool $is_rate_limit Whether the failure is a token/quota rate limit (uses longer cooldown window).
 	 * @return int Seconds to wait before next tick.
 	 */
-	public static function calculate_backoff( int $retry_index, ?int $retry_after = null ): int {
+	public static function calculate_backoff( int $retry_index, ?int $retry_after = null, bool $is_rate_limit = false ): int {
 		if ( null !== $retry_after && $retry_after > 0 ) {
 			return min( 300, $retry_after );
+		}
+		if ( $is_rate_limit ) {
+			return self::RATE_LIMIT_BACKOFF_SECONDS[ $retry_index ] ?? 180;
 		}
 		return self::BACKOFF_SECONDS[ $retry_index ] ?? 45;
 	}
 
 	private function resume( int $job_id ): bool {
-		$ok = $this->jobs->set_status( $job_id, 'queued' );
+		$ok = $this->jobs->update(
+			$job_id,
+			array(
+				'status'      => 'queued',
+				'retry_count' => 0,
+				'next_run_at' => function_exists( 'current_time' ) ? current_time( 'mysql', true ) : gmdate( 'Y-m-d H:i:s' ),
+				'last_error'  => null,
+			)
+		);
 		if ( $ok ) {
 			$this->schedule_tick( $job_id, 0 );
 		}

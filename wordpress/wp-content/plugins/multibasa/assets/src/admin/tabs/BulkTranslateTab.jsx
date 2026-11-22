@@ -32,11 +32,13 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 	});
 	const [busySite, setBusySite] = useState(false);
 
-	// Live async job state (+ optional multi-locale sequential queue)
+	// Live async job state (+ optional multi-locale sequential queue & token cooldown countdown)
 	const [activeJob, setActiveJob] = useState(null);
+	const [waitSeconds, setWaitSeconds] = useState(0);
 	const [remainingLocales, setRemainingLocales] = useState(0);
 	const multiQueueRef = useRef({ locales: [], jobType: 'posts', ids: [] });
 	const pollRef = useRef(null);
+	const countdownRef = useRef(null);
 
 	// Side-by-side manual edit modal
 	const [editorData, setEditorData] = useState(null);
@@ -90,18 +92,53 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 		}
 	}, [mode, postType, transStatus, wcCat, wcStock, taxonomy, targetLocale]);
 
-	// Poll & drive AJAX tick heartbeat for active bulk translation job
+	// Auto-restore any active queued/running job on mount (so token-limit auto-resume continues after page refresh)
 	useEffect(() => {
+		api.listJobs()
+			.then((res) => {
+				const list = Array.isArray(res?.jobs) ? res.jobs : [];
+				const live = list.find((j) => ['queued', 'running'].includes(j.status));
+				if (live) {
+					setActiveJob(live);
+				}
+			})
+			.catch(() => {});
+	}, []);
+
+	// Live 1-second countdown while waiting for token/rate-limit cooldown
+	useEffect(() => {
+		if (countdownRef.current) clearInterval(countdownRef.current);
+		if (waitSeconds <= 0) return undefined;
+		countdownRef.current = setInterval(() => {
+			setWaitSeconds((prev) => (prev > 1 ? prev - 1 : 0));
+		}, 1000);
+		return () => clearInterval(countdownRef.current);
+	}, [waitSeconds > 0]);
+
+	// Poll & drive AJAX tick heartbeat for active bulk translation job (honors token-limit cooldown & auto-resumes)
+	useEffect(() => {
+		if (pollRef.current) clearTimeout(pollRef.current);
 		if (!activeJob || ['completed', 'failed', 'cancelled', 'paused'].includes(activeJob.status)) {
-			if (pollRef.current) clearInterval(pollRef.current);
-			return;
+			setWaitSeconds(0);
+			return undefined;
 		}
-		pollRef.current = setInterval(() => {
+		if (waitSeconds > 0) {
+			return undefined;
+		}
+
+		let cancelled = false;
+		pollRef.current = setTimeout(() => {
 			api.tickJob(activeJob.id)
 				.then((res) => {
+					if (cancelled) return;
 					if (res.job) {
 						setActiveJob(res.job);
+						if (res.waiting && Number(res.wait_seconds || 0) > 0) {
+							setWaitSeconds(Number(res.wait_seconds));
+							return;
+						}
 						if (res.job.status === 'completed') {
+							setWaitSeconds(0);
 							if (multiQueueRef.current.locales.length > 0) {
 								const [nextLocale, ...restLocales] = multiQueueRef.current.locales;
 								multiQueueRef.current.locales = restLocales;
@@ -125,10 +162,18 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 						}
 					}
 				})
-				.catch(() => {});
-		}, 2500);
-		return () => clearInterval(pollRef.current);
-	}, [activeJob?.id, activeJob?.status]);
+				.catch(() => {
+					if (!cancelled) {
+						setWaitSeconds(5);
+					}
+				});
+		}, 1800);
+
+		return () => {
+			cancelled = true;
+			clearTimeout(pollRef.current);
+		};
+	}, [activeJob?.id, activeJob?.status, activeJob?.processed_items, activeJob?.retry_count, waitSeconds]);
 
 	const toggleSelect = (id) => {
 		setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -214,6 +259,10 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 		if (action === 'cancel') {
 			multiQueueRef.current = { locales: [], jobType: 'posts', ids: [] };
 			setRemainingLocales(0);
+			setWaitSeconds(0);
+		}
+		if (action === 'resume') {
+			setWaitSeconds(0);
 		}
 		api.controlJob(activeJob.id, action).then((res) => {
 			if (res.job) setActiveJob(res.job);
@@ -260,11 +309,18 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 								Antrean Aktif <span className="mlbs-mono">#{activeJob.id}</span> ({activeJob.target_locale})
 							</h2>
 							<p className="mlbs-card-desc mlbs-num">
-								{activeJob.processed_items} / {activeJob.total_items} selesai ({pct}%) · Status: <strong>{activeJob.status}</strong>
+								{activeJob.processed_items} / {activeJob.total_items} selesai ({pct}%)
+								{Number(activeJob.failed_items || 0) > 0 ? ` · ${activeJob.failed_items} gagal` : ''} · Status:{' '}
+								<strong>{waitSeconds > 0 ? `menunggu kuota token (${waitSeconds} dtk)` : activeJob.status}</strong>
 								{remainingLocales > 0 ? ` · Sisa antrean: ${remainingLocales} bahasa` : ''}
 							</p>
 						</div>
 						<div style={{ display: 'flex', gap: '6px' }}>
+							{waitSeconds > 0 && activeJob.status === 'queued' && (
+								<button type="button" className="mlbs-btn mlbs-btn-sm mlbs-btn-primary" onClick={() => controlJob('resume')}>
+									Coba Sekarang
+								</button>
+							)}
 							{activeJob.status === 'paused' ? (
 								<button type="button" className="mlbs-btn mlbs-btn-sm mlbs-btn-primary" onClick={() => controlJob('resume')}>
 									Lanjutkan
@@ -286,7 +342,16 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 					<div className="mlbs-progress">
 						<div className="mlbs-progress-fill" style={{ width: `${pct}%` }} />
 					</div>
-					{activeJob.last_error && <p style={{ color: 'var(--ui-danger)', fontSize: '12px', margin: 0 }}>{activeJob.last_error}</p>}
+					{waitSeconds > 0 && (
+						<p style={{ color: '#92400E', fontSize: '12px', margin: '8px 0 0', fontWeight: 500 }}>
+							Kuota token API sementara tercapai — antrean akan otomatis melanjutkan dalam <span className="mlbs-mono">{waitSeconds} detik</span> (tetap berjalan otomatis di latar belakang walau tab ditutup).
+						</p>
+					)}
+					{activeJob.last_error && (
+						<p style={{ color: waitSeconds > 0 ? 'var(--ui-ink-muted)' : 'var(--ui-danger)', fontSize: '12px', margin: '6px 0 0' }}>
+							{activeJob.last_error}
+						</p>
+					)}
 				</div>
 			)}
 

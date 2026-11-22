@@ -16,6 +16,7 @@ use MultiBasa\Engine\HtmlTokenizer;
 use MultiBasa\Engine\PromptBuilder;
 use MultiBasa\Engine\QueueWorker;
 use MultiBasa\Engine\TranslationService;
+use MultiBasa\Providers\ProviderException;
 use MultiBasa\Providers\ProviderFactory;
 use MultiBasa\Providers\ProviderInterface;
 
@@ -93,6 +94,23 @@ final class QueueAndRetryTest {
 		}
 		if ( 300 !== QueueWorker::calculate_backoff( 0, 9999 ) ) {
 			throw new \RuntimeException( 'Retry-After must cap cleanly at 300s.' );
+		}
+		if ( 15 !== QueueWorker::calculate_backoff( 0, null, true ) || 60 !== QueueWorker::calculate_backoff( 3, null, true ) ) {
+			throw new \RuntimeException( 'Rate-limit cooldown backoff schedule mismatch.' );
+		}
+
+		// Verify token/quota rate-limit detection & provider retryDelay/message parsing.
+		$rate_ex = new ProviderException( 'Quota exceeded for tokens per minute (TPM). Please retry in 38.4s.', 429 );
+		if ( ! $rate_ex->is_rate_limit() || ! $rate_ex->is_retryable() ) {
+			throw new \RuntimeException( 'HTTP 429 token quota exception must be detected as rate_limit & retryable.' );
+		}
+		$parsed_google = ProviderException::parse_retry_after( null, '{"error":{"details":[{"retryDelay":"42s"}]}}', '' );
+		if ( 44 !== $parsed_google ) {
+			throw new \RuntimeException( 'Google retryDelay parsing mismatch: ' . var_export( $parsed_google, true ) );
+		}
+		$parsed_msg = ProviderException::parse_retry_after( null, '', 'Rate limit reached. Please try again in 1m20s.' );
+		if ( 82 !== $parsed_msg ) {
+			throw new \RuntimeException( 'Message 1m20s retry parsing mismatch: ' . var_export( $parsed_msg, true ) );
 		}
 	}
 }

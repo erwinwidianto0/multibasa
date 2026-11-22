@@ -122,16 +122,19 @@ final class DeepLAdapter implements ProviderInterface {
 			throw new ProviderException( 'DeepL network error: ' . $response->get_error_message(), 503 );
 		}
 
-		$code        = (int) wp_remote_retrieve_response_code( $response );
-		$body        = (string) wp_remote_retrieve_body( $response );
-		$retry_hdr   = wp_remote_retrieve_header( $response, 'retry-after' );
-		$retry_after = is_string( $retry_hdr ) && ctype_digit( trim( $retry_hdr ) ) ? (int) trim( $retry_hdr ) : null;
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		$body = (string) wp_remote_retrieve_body( $response );
 
 		if ( $code < 200 || $code >= 300 ) {
-			$decoded = json_decode( $body, true );
-			$msg     = is_array( $decoded ) && isset( $decoded['message'] )
+			$decoded     = json_decode( $body, true );
+			$msg         = is_array( $decoded ) && isset( $decoded['message'] )
 				? (string) $decoded['message']
 				: "DeepL API returned HTTP {$code}.";
+			$retry_after = ProviderException::parse_retry_after(
+				wp_remote_retrieve_header( $response, 'retry-after' ),
+				$body,
+				$msg
+			);
 			throw new ProviderException( $msg, $code, $retry_after );
 		}
 

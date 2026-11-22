@@ -296,19 +296,32 @@ export default function SetupWizard({
 		}
 
 		let safetyTicks = 0;
-		while (!cancelOneClickRef.current && safetyTicks < 120) {
-			safetyTicks += 1;
+		while (!cancelOneClickRef.current && safetyTicks < 240) {
 			const tickRes = await api.tickJob(jobId);
 			const job = tickRes?.job;
 			if (!job) break;
 			if (onTickUpdate) onTickUpdate(job);
-			if (['completed', 'failed', 'cancelled'].includes(job.status)) {
-				if (job.status === 'failed') {
-					throw new Error(job.last_error || `Antrean #${jobId} gagal pada ${targetLocale}.`);
+
+			if (tickRes.waiting && Number(tickRes.wait_seconds || 0) > 0) {
+				let remain = Math.min(300, Number(tickRes.wait_seconds));
+				while (remain > 0 && !cancelOneClickRef.current) {
+					setOneClickStatusText(
+						`Kuota token API sementara tercapai (${targetLocale}) — melanjutkan otomatis dalam ${remain} dtk...`
+					);
+					await new Promise((r) => setTimeout(r, 1000));
+					remain -= 1;
+				}
+				continue;
+			}
+
+			safetyTicks += 1;
+			if (['completed', 'failed', 'cancelled', 'paused'].includes(job.status)) {
+				if (job.status === 'failed' || job.status === 'paused') {
+					throw new Error(job.last_error || `Antrean #${jobId} terhenti pada ${targetLocale}.`);
 				}
 				break;
 			}
-			await new Promise((r) => setTimeout(r, 350));
+			await new Promise((r) => setTimeout(r, 450));
 		}
 
 		if (cancelOneClickRef.current) {
