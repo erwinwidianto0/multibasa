@@ -1,10 +1,12 @@
 import { useState } from '@wordpress/element';
 import { api } from '../api/client';
+import { pickText } from '../i18n/ui';
 
 export default function LanguagesTab({
 	settings,
 	catalog,
 	flagsUrl,
+	uiLang = 'id',
 	isProActive,
 	hasProModule,
 	maxTargetLocales = 1,
@@ -12,6 +14,7 @@ export default function LanguagesTab({
 	onNavigate,
 	onNotify,
 }) {
+	const t = (idText, enText) => pickText(uiLang, idText, enText);
 	const limit = isProActive ? 0 : Math.max(1, Number(maxTargetLocales || 1));
 	const initialTargets = Array.isArray(settings.target_locales)
 		? limit > 0
@@ -32,7 +35,10 @@ export default function LanguagesTab({
 		const exists = form.target_locales.includes(locale);
 		if (!exists && limit > 0 && form.target_locales.length >= limit) {
 			onNotify(
-				'Mode Free mendukung maksimal 1 bahasa target (1 bahasa utama + 1 bahasa switch). Hapus centang bahasa saat ini untuk mengganti, atau aktifkan Lisensi Pro untuk bahasa tanpa batas.',
+				t(
+					'Mode Free mendukung maksimal 1 bahasa target (1 bahasa utama + 1 bahasa switch). Hapus centang bahasa saat ini untuk mengganti, atau aktifkan Lisensi Pro untuk bahasa tanpa batas.',
+					'Free Edition supports up to 1 target language (1 default + 1 switcher language). Uncheck the current language to swap, or activate a Pro License for unlimited languages.'
+				),
 				'err'
 			);
 			return;
@@ -50,9 +56,9 @@ export default function LanguagesTab({
 		api.saveSettings(form)
 			.then((res) => {
 				onUpdated(res.settings);
-				onNotify('Pengaturan bahasa & routing tersimpan.');
+				onNotify(t('Pengaturan bahasa & routing tersimpan.', 'Language & routing settings saved.'));
 			})
-			.catch((e) => onNotify(e.message || 'Gagal menyimpan.', 'err'))
+			.catch((e) => onNotify(e.message || t('Gagal menyimpan.', 'Failed to save.'), 'err'))
 			.finally(() => setSaving(false));
 	};
 
@@ -62,15 +68,20 @@ export default function LanguagesTab({
 		<div className="mlbs-card">
 			<div className="mlbs-card-head">
 				<div>
-					<h2 className="mlbs-card-title">Bahasa &amp; Routing URL</h2>
-					<p className="mlbs-card-desc">Pilih bahasa asal website, bahasa target, dan format URL yang ramah SEO &amp; page cache.</p>
+					<h2 className="mlbs-card-title">{t('Bahasa & Routing URL', 'Languages & URL Routing')}</h2>
+					<p className="mlbs-card-desc">
+						{t(
+							'Pilih bahasa asal website, bahasa target, dan format URL yang ramah SEO & page cache.',
+							'Choose your site source language, target languages, and SEO & page-cache friendly URL structure.'
+						)}
+					</p>
 				</div>
 			</div>
 
 			<div className="mlbs-row">
 				<div>
-					<div className="mlbs-row-label">Bahasa Utama (Asal)</div>
-					<div className="mlbs-row-help">Bahasa default konten asli di WordPress Anda.</div>
+					<div className="mlbs-row-label">{t('Bahasa Utama (Asal)', 'Primary (Source) Language')}</div>
+					<div className="mlbs-row-help">{t('Bahasa default konten asli di WordPress Anda.', 'Default language of your original WordPress content.')}</div>
 				</div>
 				<select
 					className="mlbs-select"
@@ -94,10 +105,13 @@ export default function LanguagesTab({
 
 			<div className="mlbs-row">
 				<div>
-					<div className="mlbs-row-label">Bahasa Target Aktif</div>
+					<div className="mlbs-row-label">{t('Bahasa Target Aktif', 'Active Target Languages')}</div>
 					<div className="mlbs-row-help">
-						Terpilih: <strong className="mlbs-num">{form.target_locales.length}</strong>
-						{limit > 0 ? ` / ${limit} bahasa target (Mode Free: 1 default + 1 switch)` : ' bahasa (Pro Unlimited)'}. Bahasa Arab otomatis mengaktifkan mode RTL.
+						{t('Terpilih:', 'Selected:')} <strong className="mlbs-num">{form.target_locales.length}</strong>
+						{limit > 0
+							? t(` / ${limit} bahasa target (Mode Free: 1 default + 1 switch)`, ` / ${limit} target language (Free Edition: 1 default + 1 switch)`)
+							: t(' bahasa (Pro Unlimited)', ' languages (Pro Unlimited)')}
+						. {t('Bahasa Arab otomatis mengaktifkan mode RTL.', 'Arabic automatically enables RTL layout.')}
 						{limit > 0 && hasProModule && onNavigate && (
 							<span style={{ display: 'block', marginTop: '6px' }}>
 								<button
@@ -105,7 +119,7 @@ export default function LanguagesTab({
 									className="mlbs-wiz-edit-link"
 									onClick={() => onNavigate('license')}
 								>
-									Aktifkan Lisensi Pro untuk bahasa tanpa batas &rarr;
+									{t('Aktifkan Lisensi Pro untuk bahasa tanpa batas', 'Activate Pro License for unlimited languages')} &rarr;
 								</button>
 							</span>
 						)}
@@ -139,8 +153,13 @@ export default function LanguagesTab({
 
 			<div className="mlbs-row">
 				<div>
-					<div className="mlbs-row-label">Mode URL Multilingual</div>
-					<div className="mlbs-row-help">Subdirectory (/en/produk/) disarankan untuk SEO dan kompatibel penuh dengan LiteSpeed &amp; WP Rocket.</div>
+					<div className="mlbs-row-label">{t('Mode URL Multilingual', 'Multilingual URL Mode')}</div>
+					<div className="mlbs-row-help">
+						{t(
+							'Subdirectory (/en/produk/) disarankan untuk SEO dan kompatibel penuh dengan LiteSpeed & WP Rocket.',
+							'Subdirectory (/en/product/) is recommended for SEO and fully compatible with LiteSpeed & WP Rocket.'
+						)}
+					</div>
 				</div>
 				<div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
 					<label>
@@ -150,7 +169,7 @@ export default function LanguagesTab({
 							checked={form.url_mode === 'subdirectory'}
 							onChange={() => setForm({ ...form, url_mode: 'subdirectory' })}
 						/>{' '}
-						Subdirectory <code className="mlbs-mono">/en/halaman/</code> (Direkomendasikan)
+						Subdirectory <code className="mlbs-mono">/en/page/</code> ({t('Direkomendasikan', 'Recommended')})
 					</label>
 					<label>
 						<input
@@ -166,9 +185,13 @@ export default function LanguagesTab({
 
 			<div className="mlbs-row">
 				<div>
-					<div className="mlbs-row-label">Opsi SEO Slug</div>
+					<div className="mlbs-row-label">{t('Opsi SEO Slug', 'SEO Slug Translation')}</div>
 					<div className="mlbs-row-help">
-						Otomatis menerjemahkan slug URL artikel, halaman &amp; produk ke bahasa target dalam format UTF-8 asli yang bersih (termasuk Arab, Korea, Jepang, Mandarin — tanpa kode <code className="mlbs-mono">%d9%...</code>).
+						{t(
+							'Otomatis menerjemahkan slug URL artikel, halaman & produk ke bahasa target dalam format UTF-8 asli yang bersih (termasuk Arab, Korea, Jepang, Mandarin — tanpa kode',
+							'Automatically translate post, page & product URL slugs into clean native UTF-8 scripts (including Arabic, Korean, Japanese, Chinese — without'
+						)}{' '}
+						<code className="mlbs-mono">%d9%...</code>).
 					</div>
 				</div>
 				<label>
@@ -177,13 +200,13 @@ export default function LanguagesTab({
 						checked={form.auto_translate_slugs}
 						onChange={(e) => setForm({ ...form, auto_translate_slugs: e.target.checked })}
 					/>{' '}
-					Aktifkan terjemahan URL slug
+					{t('Aktifkan terjemahan URL slug', 'Enable automatic URL slug translation')}
 				</label>
 			</div>
 
 			<div className="mlbs-actions">
 				<button type="button" className="mlbs-btn mlbs-btn-primary" disabled={saving} onClick={save}>
-					{saving ? 'Menyimpan...' : 'Simpan Pengaturan Bahasa'}
+					{saving ? t('Menyimpan...', 'Saving...') : t('Simpan Pengaturan Bahasa', 'Save Language Settings')}
 				</button>
 			</div>
 		</div>

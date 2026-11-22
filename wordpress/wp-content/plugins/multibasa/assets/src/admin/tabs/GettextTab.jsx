@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { api } from '../api/client';
+import { pickText } from '../i18n/ui';
 
 /**
  * Highlight printf / WordPress placeholders (%s, %1$d, %2$s) in monospace inline badges.
@@ -31,7 +32,8 @@ function HighlightPlaceholders({ text }) {
 	);
 }
 
-export default function GettextTab({ settings, catalog, onNotify }) {
+export default function GettextTab({ settings, catalog, uiLang = 'id', onNotify }) {
+	const t = (idText, enText) => pickText(uiLang, idText, enText);
 	const locales = useMemo(() => {
 		const list = [settings.source_locale || 'id_ID', ...(settings.target_locales || [])];
 		return Array.from(new Set(list));
@@ -52,7 +54,6 @@ export default function GettextTab({ settings, catalog, onNotify }) {
 	const [loading, setLoading] = useState(false);
 	const [saving, setSaving] = useState(false);
 
-	// Pro AI auto-translate batch job state
 	const [aiJob, setAiJob] = useState(null);
 	const pollRef = useRef(null);
 
@@ -67,7 +68,7 @@ export default function GettextTab({ settings, catalog, onNotify }) {
 					setDomain(preferred.domain);
 				}
 			})
-			.catch((e) => onNotify(e.message || 'Gagal memindai sistem, tema & plugin.', 'err'));
+			.catch((e) => onNotify(e.message || t('Gagal memindai sistem, tema & plugin.', 'Failed to scan core, themes & plugins.'), 'err'));
 	}, []);
 
 	const installCorePacks = () => {
@@ -80,14 +81,20 @@ export default function GettextTab({ settings, catalog, onNotify }) {
 				const newlyInstalled = summary.filter((s) => s === 'installed').length;
 				onNotify(
 					newlyInstalled > 0
-						? `Berhasil memasang ${newlyInstalled} paket bahasa resmi WordPress Core.`
-						: 'Seluruh paket bahasa resmi WordPress Core yang tersedia sudah terpasang.'
+						? t(
+								`Berhasil memasang ${newlyInstalled} paket bahasa resmi WordPress Core.`,
+								`Installed ${newlyInstalled} official WordPress Core language packs.`
+							)
+						: t(
+								'Seluruh paket bahasa resmi WordPress Core yang tersedia sudah terpasang.',
+								'All available official WordPress Core language packs are already installed.'
+							)
 				);
 				if (domain === 'default') {
 					loadCatalog('default', locale, false);
 				}
 			})
-			.catch((e) => onNotify(e.message || 'Gagal memasang paket bahasa WordPress Core.', 'err'))
+			.catch((e) => onNotify(e.message || t('Gagal memasang paket bahasa WordPress Core.', 'Failed to install WordPress Core language packs.'), 'err'))
 			.finally(() => setInstallingPacks(false));
 	};
 
@@ -101,10 +108,15 @@ export default function GettextTab({ settings, catalog, onNotify }) {
 				setSourcePath(res.source || '');
 				setSourceMode(res.source_mode || '');
 				if (rescan) {
-					onNotify(`Pemindaian kode sumber selesai: ${(res.entries || []).length} string terdeteksi.`);
+					onNotify(
+						t(
+							`Pemindaian kode sumber selesai: ${(res.entries || []).length} string terdeteksi.`,
+							`Source code scan complete: ${(res.entries || []).length} strings detected.`
+						)
+					);
 				}
 			})
-			.catch((e) => onNotify(e.message || 'Gagal memuat katalog string.', 'err'))
+			.catch((e) => onNotify(e.message || t('Gagal memuat katalog string.', 'Failed to load string catalog.'), 'err'))
 			.finally(() => setLoading(false));
 	};
 
@@ -114,7 +126,6 @@ export default function GettextTab({ settings, catalog, onNotify }) {
 		}
 	}, [domain, locale]);
 
-	// Poll Pro AI gettext batch job if active
 	useEffect(() => {
 		if (!aiJob || ['completed', 'failed', 'cancelled', 'paused'].includes(aiJob.status)) {
 			if (pollRef.current) clearInterval(pollRef.current);
@@ -126,7 +137,12 @@ export default function GettextTab({ settings, catalog, onNotify }) {
 					if (res.job) {
 						setAiJob(res.job);
 						if (res.job.status === 'completed') {
-							onNotify('Terjemahan otomatis string selesai dan dikompilasi ke .mo + .l10n.php.');
+							onNotify(
+								t(
+									'Terjemahan otomatis string selesai dan dikompilasi ke .mo + .l10n.php.',
+									'Automatic string translation completed and compiled to .mo + .l10n.php.'
+								)
+							);
 							loadCatalog(domain, locale);
 						}
 					}
@@ -167,12 +183,23 @@ export default function GettextTab({ settings, catalog, onNotify }) {
 		api.saveGettextStrings({ domain, locale, entries, headers })
 			.then((res) => {
 				if (res.ok) {
-					onNotify(`Berhasil dikompilasi ke ${(res.files || []).length} berkas (.po, .mo, .l10n.php, .json).`);
+					onNotify(
+						t(
+							`Berhasil dikompilasi ke ${(res.files || []).length} berkas (.po, .mo, .l10n.php, .json).`,
+							`Compiled successfully to ${(res.files || []).length} files (.po, .mo, .l10n.php, .json).`
+						)
+					);
 				} else {
-					onNotify('Sebagian berkas gagal ditulis. Periksa izin direktori wp-content/languages/multibasa/.', 'err');
+					onNotify(
+						t(
+							'Sebagian berkas gagal ditulis. Periksa izin direktori wp-content/languages/multibasa/.',
+							'Some files failed to write. Check permissions for wp-content/languages/multibasa/.'
+						),
+						'err'
+					);
 				}
 			})
-			.catch((e) => onNotify(e.message || 'Gagal mengompilasi katalog.', 'err'))
+			.catch((e) => onNotify(e.message || t('Gagal mengompilasi katalog.', 'Failed to compile catalog.'), 'err'))
 			.finally(() => setSaving(false));
 	};
 
@@ -182,12 +209,17 @@ export default function GettextTab({ settings, catalog, onNotify }) {
 			.then((res) => {
 				if (res.ok && res.job) {
 					setAiJob(res.job);
-					onNotify(`Antrean AI string #${res.job.id} dimulai untuk domain ${domain}.`);
+					onNotify(
+						t(
+							`Antrean AI string #${res.job.id} dimulai untuk domain ${domain}.`,
+							`AI string job #${res.job.id} started for domain ${domain}.`
+						)
+					);
 				} else {
-					onNotify('Tidak ada string kosong yang perlu diterjemahkan pada domain ini.');
+					onNotify(t('Tidak ada string kosong yang perlu diterjemahkan pada domain ini.', 'No untranslated strings remaining for this domain.'));
 				}
 			})
-			.catch((e) => onNotify(e.message || 'Gagal memulai terjemahan AI batch.', 'err'));
+			.catch((e) => onNotify(e.message || t('Gagal memulai terjemahan AI batch.', 'Failed to start AI batch translation.'), 'err'));
 	};
 
 	const indexedEntries = useMemo(() => {
@@ -228,10 +260,10 @@ export default function GettextTab({ settings, catalog, onNotify }) {
 					<div className="mlbs-card-head">
 						<div>
 							<h2 className="mlbs-card-title">
-								Terjemahan AI String <span className="mlbs-mono">#{aiJob.id}</span> ({domain} · {locale})
+								{t('Terjemahan AI String', 'AI String Translation')} <span className="mlbs-mono">#{aiJob.id}</span> ({domain} · {locale})
 							</h2>
 							<p className="mlbs-card-desc mlbs-num">
-								{aiJob.processed_items} / {aiJob.total_items} batch selesai ({pct}%) · Status: <strong>{aiJob.status}</strong>
+								{aiJob.processed_items} / {aiJob.total_items} {t('batch selesai', 'batches done')} ({pct}%) · Status: <strong>{aiJob.status}</strong>
 							</p>
 						</div>
 					</div>
@@ -244,10 +276,14 @@ export default function GettextTab({ settings, catalog, onNotify }) {
 			<div className="mlbs-card">
 				<div className="mlbs-card-head">
 					<div>
-						<h2 className="mlbs-card-title">Terjemahan Sistem, Tema &amp; Plugin</h2>
+						<h2 className="mlbs-card-title">{t('Terjemahan Sistem, Tema & Plugin', 'Core, Theme & Plugin Strings')}</h2>
 						<p className="mlbs-card-desc">
-							Edit string teks antarmuka WordPress Core, Tema, dan Plugin langsung di WordPress. Berkas dikompilasi ke direktori aman{' '}
-							<code className="mlbs-mono">wp-content/languages/multibasa/</code> sehingga tidak hilang saat update.
+							{t(
+								'Edit string teks antarmuka WordPress Core, Tema, dan Plugin langsung di WordPress. Berkas dikompilasi ke direktori aman',
+								'Edit WordPress Core, Theme, and Plugin UI strings directly in WordPress. Files compile to the safe directory'
+							)}{' '}
+							<code className="mlbs-mono">wp-content/languages/multibasa/</code>{' '}
+							{t('sehingga tidak hilang saat update.', 'so overrides survive updates.')}
 						</p>
 					</div>
 					<div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -258,7 +294,7 @@ export default function GettextTab({ settings, catalog, onNotify }) {
 								disabled={installingPacks}
 								onClick={installCorePacks}
 							>
-								{installingPacks ? 'Memasang Paket WP...' : 'Pasang Paket Bahasa WP'}
+								{installingPacks ? t('Memasang Paket WP...', 'Installing WP Packs...') : t('Pasang Paket Bahasa WP', 'Install WP Language Packs')}
 							</button>
 						)}
 						<button
@@ -267,7 +303,7 @@ export default function GettextTab({ settings, catalog, onNotify }) {
 							disabled={!domain || loading}
 							onClick={() => loadCatalog(domain, locale, true)}
 						>
-							Pindai Ulang Sumber
+							{t('Pindai Ulang Sumber', 'Rescan Source')}
 						</button>
 						<button
 							type="button"
@@ -275,7 +311,7 @@ export default function GettextTab({ settings, catalog, onNotify }) {
 							disabled={!domain || loading || stats.missing === 0}
 							onClick={startAiAutoTranslate}
 						>
-							Terjemahkan Kosong via AI ({stats.missing})
+							{t(`Terjemahkan Kosong via AI (${stats.missing})`, `AI Translate Missing (${stats.missing})`)}
 						</button>
 						<button
 							type="button"
@@ -283,7 +319,7 @@ export default function GettextTab({ settings, catalog, onNotify }) {
 							disabled={!domain || saving || entries.length === 0}
 							onClick={saveAndCompile}
 						>
-							{saving ? 'Mengompilasi...' : 'Simpan & Kompilasi'}
+							{saving ? t('Mengompilasi...', 'Compiling...') : t('Simpan & Kompilasi', 'Save & Compile')}
 						</button>
 					</div>
 				</div>
@@ -295,10 +331,12 @@ export default function GettextTab({ settings, catalog, onNotify }) {
 						value={domain}
 						onChange={(e) => setDomain(e.target.value)}
 					>
-						{domains.length === 0 && <option value="">Memindai domain...</option>}
+						{domains.length === 0 && <option value="">{t('Memindai domain...', 'Scanning domains...')}</option>}
 						{domains.map((d) => (
 							<option key={`${d.type}-${d.slug}`} value={d.domain}>
-								[{d.type === 'core' ? 'Sistem' : d.type === 'theme' ? 'Tema' : 'Plugin'}{d.is_active ? ' · Aktif' : ''}] {d.name} ({d.domain})
+								[
+								{d.type === 'core' ? t('Sistem', 'Core') : d.type === 'theme' ? t('Tema', 'Theme') : 'Plugin'}
+								{d.is_active ? t(' · Aktif', ' · Active') : ''}] {d.name} ({d.domain})
 							</option>
 						))}
 					</select>
@@ -322,8 +360,8 @@ export default function GettextTab({ settings, catalog, onNotify }) {
 						value={filter}
 						onChange={(e) => setFilter(e.target.value)}
 					>
-						<option value="all">Semua ({stats.total})</option>
-						<option value="missing">Belum ({stats.missing})</option>
+						<option value="all">{t(`Semua (${stats.total})`, `All (${stats.total})`)}</option>
+						<option value="missing">{t(`Belum (${stats.missing})`, `Missing (${stats.missing})`)}</option>
 						<option value="fuzzy">Fuzzy ({stats.fuzzy})</option>
 					</select>
 
@@ -331,7 +369,7 @@ export default function GettextTab({ settings, catalog, onNotify }) {
 						type="search"
 						className="mlbs-input"
 						style={{ maxWidth: '220px' }}
-						placeholder="Cari teks string..."
+						placeholder={t('Cari teks string...', 'Search strings...')}
 						value={search}
 						onChange={(e) => setSearch(e.target.value)}
 					/>
@@ -339,21 +377,22 @@ export default function GettextTab({ settings, catalog, onNotify }) {
 
 				{sourcePath && (
 					<div style={{ fontSize: '12px', color: 'var(--ui-ink-muted)', marginBottom: '12px' }}>
-						Sumber katalog:{' '}
+						{t('Sumber katalog:', 'Catalog source:')}{' '}
 						{sourceMode === 'source_scan' ? (
-							<strong>Ekstraksi langsung dari kode sumber PHP/JSON</strong>
+							<strong>{t('Ekstraksi langsung dari kode sumber PHP/JSON', 'Live extraction from PHP/JSON source code')}</strong>
 						) : (
 							<code className="mlbs-mono">{sourcePath}</code>
 						)}{' '}
 						·{' '}
 						<span className="mlbs-num">
-							{stats.translated}/{stats.total} diterjemahkan
+							{stats.translated}/{stats.total} {t('diterjemahkan', 'translated')}
 						</span>
 						{domain === 'default' && (
 							<>
 								{' · '}
 								<span className="mlbs-num">
-									Paket WP Core terpasang: <strong>{installedCoreLocales.length}</strong> bahasa
+									{t('Paket WP Core terpasang:', 'Installed WP Core packs:')} <strong>{installedCoreLocales.length}</strong>{' '}
+									{t('bahasa', 'languages')}
 								</span>
 							</>
 						)}
@@ -361,18 +400,22 @@ export default function GettextTab({ settings, catalog, onNotify }) {
 				)}
 
 				{loading ? (
-					<p className="mlbs-card-desc">Memindai string dari tema/plugin...</p>
+					<p className="mlbs-card-desc">{t('Memindai string dari tema/plugin...', 'Scanning strings from theme/plugin...')}</p>
 				) : entries.length === 0 ? (
 					<p className="mlbs-card-desc">
-						Tidak ditemukan string <code className="mlbs-mono">gettext</code> yang dapat diterjemahkan pada tema/plugin ini. Klik <strong>Pindai Ulang Sumber</strong> untuk memeriksa ulang berkas PHP-nya.
+						{t('Tidak ditemukan string', 'No translatable')} <code className="mlbs-mono">gettext</code>{' '}
+						{t(
+							'yang dapat diterjemahkan pada tema/plugin ini. Klik Pindai Ulang Sumber untuk memeriksa ulang berkas PHP-nya.',
+							'strings found for this theme/plugin. Click Rescan Source to inspect its PHP source files.'
+						)}
 					</p>
 				) : (
 					<div className="mlbs-table-wrap">
 						<table className="mlbs-table">
 							<thead>
 								<tr>
-									<th style={{ width: '44%' }}>Teks Asli (Source)</th>
-									<th style={{ width: '46%' }}>Terjemahan ({locale})</th>
+									<th style={{ width: '44%' }}>{t('Teks Asli (Source)', 'Source Text')}</th>
+									<th style={{ width: '46%' }}>{t(`Terjemahan (${locale})`, `Translation (${locale})`)}</th>
 									<th style={{ width: '10%' }}>Status</th>
 								</tr>
 							</thead>
@@ -389,7 +432,7 @@ export default function GettextTab({ settings, catalog, onNotify }) {
 												</div>
 												{entry.plural && (
 													<div style={{ fontSize: '12px', color: 'var(--ui-ink-muted)', marginTop: '4px' }}>
-														Jamak: <HighlightPlaceholders text={entry.plural} />
+														{t('Jamak:', 'Plural:')} <HighlightPlaceholders text={entry.plural} />
 													</div>
 												)}
 												{entry.context && (
@@ -405,7 +448,7 @@ export default function GettextTab({ settings, catalog, onNotify }) {
 															type="text"
 															className="mlbs-input"
 															style={{ maxWidth: '100%' }}
-															placeholder="Bentuk tunggal [0]"
+															placeholder={t('Bentuk tunggal [0]', 'Singular [0]')}
 															value={entry.translations?.[0] || ''}
 															onChange={(e) => updatePlural(idx, 0, e.target.value)}
 														/>
@@ -413,7 +456,7 @@ export default function GettextTab({ settings, catalog, onNotify }) {
 															type="text"
 															className="mlbs-input"
 															style={{ maxWidth: '100%' }}
-															placeholder="Bentuk jamak [1]"
+															placeholder={t('Bentuk jamak [1]', 'Plural [1]')}
 															value={entry.translations?.[1] || ''}
 															onChange={(e) => updatePlural(idx, 1, e.target.value)}
 														/>
@@ -423,7 +466,7 @@ export default function GettextTab({ settings, catalog, onNotify }) {
 														className="mlbs-textarea"
 														style={{ maxWidth: '100%' }}
 														rows={entry.original.length > 75 ? 3 : 1}
-														placeholder="Tulis terjemahan..."
+														placeholder={t('Tulis terjemahan...', 'Enter translation...')}
 														value={entry.translation || ''}
 														onChange={(e) => updateEntry(idx, e.target.value)}
 													/>
@@ -433,9 +476,9 @@ export default function GettextTab({ settings, catalog, onNotify }) {
 												{entry.fuzzy ? (
 													<span className="mlbs-badge is-warn">Fuzzy</span>
 												) : hasVal ? (
-													<span className="mlbs-badge is-ok">Siap</span>
+													<span className="mlbs-badge is-ok">{t('Siap', 'Ready')}</span>
 												) : (
-													<span className="mlbs-badge">Kosong</span>
+													<span className="mlbs-badge">{t('Kosong', 'Empty')}</span>
 												)}
 											</td>
 										</tr>
@@ -447,7 +490,8 @@ export default function GettextTab({ settings, catalog, onNotify }) {
 				)}
 				{indexedEntries.length > 150 && (
 					<p className="mlbs-row-help" style={{ marginTop: '10px' }}>
-						Menampilkan 150 dari <span className="mlbs-num">{indexedEntries.length}</span> string. Gunakan kotak pencarian untuk menyaring string tertentu.
+						{t('Menampilkan 150 dari', 'Showing 150 of')} <span className="mlbs-num">{indexedEntries.length}</span>{' '}
+						{t('string. Gunakan kotak pencarian untuk menyaring string tertentu.', 'strings. Use the search box to filter specific strings.')}
 					</p>
 				)}
 			</div>

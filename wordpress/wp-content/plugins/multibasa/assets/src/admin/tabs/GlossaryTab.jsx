@@ -1,7 +1,9 @@
 import { useEffect, useState } from '@wordpress/element';
 import { api } from '../api/client';
+import { pickText } from '../i18n/ui';
 
-export default function GlossaryTab({ settings, catalog, onNotify }) {
+export default function GlossaryTab({ settings, catalog, uiLang = 'id', onNotify }) {
+	const t = (idText, enText) => pickText(uiLang, idText, enText);
 	const targets = settings.target_locales || [];
 	const [terms, setTerms] = useState([]);
 	const [loading, setLoading] = useState(true);
@@ -17,7 +19,6 @@ export default function GlossaryTab({ settings, catalog, onNotify }) {
 	});
 	const [saving, setSaving] = useState(false);
 
-	// CSV Import panel toggle
 	const [showImport, setShowImport] = useState(false);
 	const [csvText, setCsvText] = useState('');
 	const [importing, setImporting] = useState(false);
@@ -26,7 +27,7 @@ export default function GlossaryTab({ settings, catalog, onNotify }) {
 		setLoading(true);
 		api.listGlossary(q ? { search: q } : {})
 			.then((res) => setTerms(res.terms || []))
-			.catch((e) => onNotify(e.message || 'Gagal memuat glosarium.', 'err'))
+			.catch((e) => onNotify(e.message || t('Gagal memuat glosarium.', 'Failed to load glossary.'), 'err'))
 			.finally(() => setLoading(false));
 	};
 
@@ -37,7 +38,7 @@ export default function GlossaryTab({ settings, catalog, onNotify }) {
 	const addTerm = (e) => {
 		e.preventDefault();
 		if (!form.source_term.trim()) {
-			onNotify('Istilah sumber wajib diisi.', 'err');
+			onNotify(t('Istilah sumber wajib diisi.', 'Source term is required.'), 'err');
 			return;
 		}
 		setSaving(true);
@@ -52,21 +53,21 @@ export default function GlossaryTab({ settings, catalog, onNotify }) {
 						case_sensitive: false,
 						notes: '',
 					});
-					onNotify('Istilah glosarium berhasil disimpan.');
+					onNotify(t('Istilah glosarium berhasil disimpan.', 'Glossary term saved.'));
 					loadTerms();
 				}
 			})
-			.catch((err) => onNotify(err.message || 'Gagal menyimpan istilah.', 'err'))
+			.catch((err) => onNotify(err.message || t('Gagal menyimpan istilah.', 'Failed to save term.'), 'err'))
 			.finally(() => setSaving(false));
 	};
 
 	const removeTerm = (id) => {
 		api.deleteGlossaryTerm(id)
 			.then(() => {
-				setTerms((prev) => prev.filter((t) => Number(t.id) !== Number(id)));
-				onNotify('Istilah dihapus dari glosarium.');
+				setTerms((prev) => prev.filter((item) => Number(item.id) !== Number(id)));
+				onNotify(t('Istilah dihapus dari glosarium.', 'Term removed from glossary.'));
 			})
-			.catch((err) => onNotify(err.message || 'Gagal menghapus istilah.', 'err'));
+			.catch((err) => onNotify(err.message || t('Gagal menghapus istilah.', 'Failed to remove term.'), 'err'));
 	};
 
 	const exportCsv = () => {
@@ -81,25 +82,25 @@ export default function GlossaryTab({ settings, catalog, onNotify }) {
 				a.click();
 				document.body.removeChild(a);
 				URL.revokeObjectURL(url);
-				onNotify('Glosarium diekspor ke multibasa-glossary.csv.');
+				onNotify(t('Glosarium diekspor ke multibasa-glossary.csv.', 'Glossary exported to multibasa-glossary.csv.'));
 			})
-			.catch((err) => onNotify(err.message || 'Gagal mengekspor CSV.', 'err'));
+			.catch((err) => onNotify(err.message || t('Gagal mengekspor CSV.', 'Failed to export CSV.'), 'err'));
 	};
 
 	const importCsv = () => {
 		if (!csvText.trim()) {
-			onNotify('Tempel isi CSV terlebih dahulu.', 'err');
+			onNotify(t('Tempel isi CSV terlebih dahulu.', 'Paste CSV content first.'), 'err');
 			return;
 		}
 		setImporting(true);
 		api.importGlossaryCsv(csvText)
 			.then((res) => {
-				onNotify(`${res.imported || 0} istilah berhasil diimpor.`);
+				onNotify(t(`${res.imported || 0} istilah berhasil diimpor.`, `${res.imported || 0} terms imported.`));
 				setCsvText('');
 				setShowImport(false);
 				loadTerms();
 			})
-			.catch((err) => onNotify(err.message || 'Gagal mengimpor CSV.', 'err'))
+			.catch((err) => onNotify(err.message || t('Gagal mengimpor CSV.', 'Failed to import CSV.'), 'err'))
 			.finally(() => setImporting(false));
 	};
 
@@ -108,17 +109,20 @@ export default function GlossaryTab({ settings, catalog, onNotify }) {
 			<div className="mlbs-card">
 				<div className="mlbs-card-head">
 					<div>
-						<h2 className="mlbs-card-title">Glosarium &amp; Istilah Terkunci (Brand Terms)</h2>
+						<h2 className="mlbs-card-title">{t('Glosarium & Istilah Terkunci (Brand Terms)', 'Glossary & Locked Brand Terms')}</h2>
 						<p className="mlbs-card-desc">
-							Jaga konsistensi nama merek, istilah teknis, atau padanan khusus agar AI selalu mengikuti aturan terminologi Anda.
+							{t(
+								'Jaga konsistensi nama merek, istilah teknis, atau padanan khusus agar AI selalu mengikuti aturan terminologi Anda.',
+								'Keep brand names, technical terms, and preferred translations consistent across all AI batches.'
+							)}
 						</p>
 					</div>
 					<div style={{ display: 'flex', gap: '8px' }}>
 						<button type="button" className="mlbs-btn mlbs-btn-sm" onClick={exportCsv}>
-							Ekspor CSV
+							{t('Ekspor CSV', 'Export CSV')}
 						</button>
 						<button type="button" className="mlbs-btn mlbs-btn-sm" onClick={() => setShowImport((v) => !v)}>
-							{showImport ? 'Tutup Impor' : 'Impor CSV'}
+							{showImport ? t('Tutup Impor', 'Close Import') : t('Impor CSV', 'Import CSV')}
 						</button>
 					</div>
 				</div>
@@ -134,22 +138,23 @@ export default function GlossaryTab({ settings, catalog, onNotify }) {
 						}}
 					>
 						<div className="mlbs-row-label" style={{ marginBottom: '4px' }}>
-							Impor CSV Glosarium
+							{t('Impor CSV Glosarium', 'Import Glossary CSV')}
 						</div>
 						<div className="mlbs-row-help" style={{ marginBottom: '8px' }}>
-							Format header: <code className="mlbs-mono">source_term,target_term,target_locale,lock_term,case_sensitive,notes</code>
+							{t('Format header:', 'Header format:')}{' '}
+							<code className="mlbs-mono">source_term,target_term,target_locale,lock_term,case_sensitive,notes</code>
 						</div>
 						<textarea
 							className="mlbs-textarea mlbs-mono"
 							style={{ maxWidth: '100%' }}
 							rows={4}
-							placeholder={'source_term,target_term,target_locale,lock_term,case_sensitive,notes\nMultiBasa,,*,1,1,Nama brand\nOngkir,Shipping fee,en_US,0,0,Istilah toko'}
+							placeholder={'source_term,target_term,target_locale,lock_term,case_sensitive,notes\nMultiBasa,,*,1,1,Brand name\nOngkir,Shipping fee,en_US,0,0,Store term'}
 							value={csvText}
 							onChange={(e) => setCsvText(e.target.value)}
 						/>
 						<div className="mlbs-actions" style={{ marginTop: '10px' }}>
 							<button type="button" className="mlbs-btn mlbs-btn-primary mlbs-btn-sm" disabled={importing} onClick={importCsv}>
-								{importing ? 'Mengimpor...' : 'Proses Impor CSV'}
+								{importing ? t('Mengimpor...', 'Importing...') : t('Proses Impor CSV', 'Run CSV Import')}
 							</button>
 						</div>
 					</div>
@@ -158,13 +163,13 @@ export default function GlossaryTab({ settings, catalog, onNotify }) {
 				<form onSubmit={addTerm}>
 					<div className="mlbs-row">
 						<div>
-							<div className="mlbs-row-label">Istilah Asli</div>
-							<div className="mlbs-row-help">Kata atau frasa yang muncul di konten asli.</div>
+							<div className="mlbs-row-label">{t('Istilah Asli', 'Source Term')}</div>
+							<div className="mlbs-row-help">{t('Kata atau frasa yang muncul di konten asli.', 'Word or phrase appearing in your original content.')}</div>
 						</div>
 						<input
 							type="text"
 							className="mlbs-input"
-							placeholder="Contoh: MultiBasa atau Keranjang Belanja"
+							placeholder={t('Contoh: MultiBasa atau Keranjang Belanja', 'Example: MultiBasa or Shopping Cart')}
 							value={form.source_term}
 							onChange={(e) => setForm({ ...form, source_term: e.target.value })}
 						/>
@@ -172,8 +177,8 @@ export default function GlossaryTab({ settings, catalog, onNotify }) {
 
 					<div className="mlbs-row">
 						<div>
-							<div className="mlbs-row-label">Aturan Terjemahan</div>
-							<div className="mlbs-row-help">Kunci agar tidak diterjemahkan, atau tentukan terjemahan wajib.</div>
+							<div className="mlbs-row-label">{t('Aturan Terjemahan', 'Translation Rule')}</div>
+							<div className="mlbs-row-help">{t('Kunci agar tidak diterjemahkan, atau tentukan terjemahan wajib.', 'Lock to keep untranslated, or specify an exact translation.')}</div>
 						</div>
 						<div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
 							<label>
@@ -182,13 +187,13 @@ export default function GlossaryTab({ settings, catalog, onNotify }) {
 									checked={form.lock_term}
 									onChange={(e) => setForm({ ...form, lock_term: e.target.checked })}
 								/>{' '}
-								Jangan terjemahkan istilah ini (Kunci nama brand / kode produk)
+								{t('Jangan terjemahkan istilah ini (Kunci nama brand / kode produk)', 'Do not translate this term (Lock brand name / product SKU)')}
 							</label>
 							{!form.lock_term && (
 								<input
 									type="text"
 									className="mlbs-input"
-									placeholder="Padanan terjemahan wajib..."
+									placeholder={t('Padanan terjemahan wajib...', 'Required translation...')}
 									value={form.target_term}
 									onChange={(e) => setForm({ ...form, target_term: e.target.value })}
 								/>
@@ -198,8 +203,8 @@ export default function GlossaryTab({ settings, catalog, onNotify }) {
 
 					<div className="mlbs-row">
 						<div>
-							<div className="mlbs-row-label">Berlaku Untuk Bahasa</div>
-							<div className="mlbs-row-help">Pilih semua bahasa (*) atau spesifik satu bahasa target.</div>
+							<div className="mlbs-row-label">{t('Berlaku Untuk Bahasa', 'Applies to Language')}</div>
+							<div className="mlbs-row-help">{t('Pilih semua bahasa (*) atau spesifik satu bahasa target.', 'Apply to all languages (*) or a specific target locale.')}</div>
 						</div>
 						<div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
 							<select
@@ -208,7 +213,7 @@ export default function GlossaryTab({ settings, catalog, onNotify }) {
 								value={form.target_locale}
 								onChange={(e) => setForm({ ...form, target_locale: e.target.value })}
 							>
-								<option value="*">Semua Bahasa (*)</option>
+								<option value="*">{t('Semua Bahasa (*)', 'All Languages (*)')}</option>
 								{targets.map((loc) => (
 									<option key={loc} value={loc}>
 										{catalog?.[loc]?.native || loc} ({loc})
@@ -219,7 +224,7 @@ export default function GlossaryTab({ settings, catalog, onNotify }) {
 								type="text"
 								className="mlbs-input"
 								style={{ maxWidth: '250px' }}
-								placeholder="Catatan singkat (opsional)"
+								placeholder={t('Catatan singkat (opsional)', 'Short note (optional)')}
 								value={form.notes}
 								onChange={(e) => setForm({ ...form, notes: e.target.value })}
 							/>
@@ -228,7 +233,7 @@ export default function GlossaryTab({ settings, catalog, onNotify }) {
 
 					<div className="mlbs-actions">
 						<button type="submit" className="mlbs-btn mlbs-btn-primary" disabled={saving}>
-							{saving ? 'Menyimpan...' : 'Tambah ke Glosarium'}
+							{saving ? t('Menyimpan...', 'Saving...') : t('Tambah ke Glosarium', 'Add to Glossary')}
 						</button>
 					</div>
 				</form>
@@ -237,61 +242,66 @@ export default function GlossaryTab({ settings, catalog, onNotify }) {
 			<div className="mlbs-card">
 				<div className="mlbs-card-head">
 					<div>
-						<h2 className="mlbs-card-title">Daftar Istilah Aktif ({terms.length})</h2>
+						<h2 className="mlbs-card-title">{t(`Daftar Istilah Aktif (${terms.length})`, `Active Terms (${terms.length})`)}</h2>
 					</div>
 					<div style={{ display: 'flex', gap: '8px' }}>
 						<input
 							type="search"
 							className="mlbs-input"
 							style={{ maxWidth: '220px' }}
-							placeholder="Cari istilah..."
+							placeholder={t('Cari istilah...', 'Search terms...')}
 							value={search}
 							onChange={(e) => setSearch(e.target.value)}
 						/>
 						<button type="button" className="mlbs-btn mlbs-btn-sm" onClick={() => loadTerms(search)}>
-							Cari
+							{t('Cari', 'Search')}
 						</button>
 					</div>
 				</div>
 
 				{loading ? (
-					<p className="mlbs-card-desc">Memuat daftar glosarium...</p>
+					<p className="mlbs-card-desc">{t('Memuat daftar glosarium...', 'Loading glossary terms...')}</p>
 				) : terms.length === 0 ? (
-					<p className="mlbs-card-desc">Belum ada istilah di glosarium. Tambahkan nama merek atau istilah penting di atas.</p>
+					<p className="mlbs-card-desc">
+						{t(
+							'Belum ada istilah di glosarium. Tambahkan nama merek atau istilah penting di atas.',
+							'No glossary terms yet. Add brand names or preferred terms above.'
+						)}
+					</p>
 				) : (
 					<div className="mlbs-table-wrap">
 						<table className="mlbs-table">
 							<thead>
 								<tr>
-									<th>Istilah Asli</th>
-									<th>Padanan / Mode</th>
-									<th>Bahasa</th>
-									<th>Catatan</th>
-									<th style={{ width: '90px' }}>Aksi</th>
+									<th>{t('Istilah Asli', 'Source Term')}</th>
+									<th>{t('Padanan / Mode', 'Translation / Mode')}</th>
+									<th>{t('Bahasa', 'Locale')}</th>
+									<th>{t('Catatan', 'Notes')}</th>
+									<th style={{ width: '90px' }}>{t('Aksi', 'Action')}</th>
 								</tr>
 							</thead>
 							<tbody>
-								{terms.map((t) => (
-									<tr key={t.id}>
+								{terms.map((item) => (
+									<tr key={item.id}>
 										<td>
-											<strong>{t.source_term}</strong>
+											<strong>{item.source_term}</strong>
 										</td>
 										<td>
-											{Number(t.lock_term) === 1 ? (
-												<span className="mlbs-badge is-ok">Terkunci (Tidak Diterjemahkan)</span>
+											{Number(item.lock_term) === 1 ? (
+												<span className="mlbs-badge is-ok">{t('Terkunci (Tidak Diterjemahkan)', 'Locked (Untranslated)')}</span>
 											) : (
-												<span>{t.target_term}</span>
+												<span>{item.target_term}</span>
 											)}
 										</td>
-										<td className="mlbs-mono">{t.target_locale}</td>
-										<td style={{ color: 'var(--ui-ink-sec)' }}>{t.notes || '—'}</td>
+										<td className="mlbs-mono">{item.target_locale}</td>
+										<td style={{ color: 'var(--ui-ink-sec)' }}>{item.notes || '—'}</td>
 										<td>
 											<button
 												type="button"
 												className="mlbs-btn mlbs-btn-sm mlbs-btn-danger"
-												onClick={() => removeTerm(t.id)}
+												onClick={() => removeTerm(item.id)}
 											>
-												Hapus
+												{t('Hapus', 'Delete')}
 											</button>
 										</td>
 									</tr>

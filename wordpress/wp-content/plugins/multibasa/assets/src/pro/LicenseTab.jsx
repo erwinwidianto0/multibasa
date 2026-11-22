@@ -1,7 +1,9 @@
 import { useEffect, useState } from '@wordpress/element';
 import { api } from '../admin/api/client';
+import { pickText } from '../admin/i18n/ui';
 
-export default function LicenseTab({ settings, onUpdated, onLicenseChanged, onNotify }) {
+export default function LicenseTab({ settings, uiLang = 'id', onUpdated, onLicenseChanged, onNotify }) {
+	const t = (idText, enText) => pickText(uiLang, idText, enText);
 	const [data, setData] = useState(null);
 	const [loading, setLoading] = useState(true);
 	const [keyInput, setKeyInput] = useState('');
@@ -22,7 +24,7 @@ export default function LicenseTab({ settings, onUpdated, onLicenseChanged, onNo
 				setData(res);
 				if (onLicenseChanged) onLicenseChanged(Boolean(res?.is_active));
 			})
-			.catch((e) => onNotify(e.message || 'Gagal memuat status lisensi.', 'err'))
+			.catch((e) => onNotify(e.message || t('Gagal memuat status lisensi.', 'Failed to load license status.'), 'err'))
 			.finally(() => setLoading(false));
 	};
 
@@ -31,7 +33,7 @@ export default function LicenseTab({ settings, onUpdated, onLicenseChanged, onNo
 	const activate = (e) => {
 		e.preventDefault();
 		if (!keyInput.trim()) {
-			onNotify('Masukkan License Key terlebih dahulu.', 'err');
+			onNotify(t('Masukkan License Key terlebih dahulu.', 'Please enter a License Key first.'), 'err');
 			return;
 		}
 		setBusy(true);
@@ -39,13 +41,13 @@ export default function LicenseTab({ settings, onUpdated, onLicenseChanged, onNo
 			.then((res) => {
 				if (res.ok) {
 					setKeyInput('');
-					onNotify(res.message || 'Lisensi berhasil diaktifkan.');
+					onNotify(res.message || t('Lisensi berhasil diaktifkan.', 'License activated successfully.'));
 					load();
 				} else {
-					onNotify(res.message || 'Aktivasi lisensi gagal.', 'err');
+					onNotify(res.message || t('Aktivasi lisensi gagal.', 'License activation failed.'), 'err');
 				}
 			})
-			.catch((err) => onNotify(err.message || 'Gagal menghubungi server lisensi.', 'err'))
+			.catch((err) => onNotify(err.message || t('Gagal menghubungi server lisensi.', 'Failed to reach license server.'), 'err'))
 			.finally(() => setBusy(false));
 	};
 
@@ -53,10 +55,10 @@ export default function LicenseTab({ settings, onUpdated, onLicenseChanged, onNo
 		setBusy(true);
 		api.deactivateLicense()
 			.then((res) => {
-				onNotify(res.message || 'Lisensi dilepas dari domain ini.');
+				onNotify(res.message || t('Lisensi dilepas dari domain ini.', 'License deactivated from this domain.'));
 				load();
 			})
-			.catch((err) => onNotify(err.message || 'Gagal melepas lisensi.', 'err'))
+			.catch((err) => onNotify(err.message || t('Gagal melepas lisensi.', 'Failed to deactivate license.'), 'err'))
 			.finally(() => setBusy(false));
 	};
 
@@ -64,10 +66,10 @@ export default function LicenseTab({ settings, onUpdated, onLicenseChanged, onNo
 		setBusy(true);
 		api.validateLicense()
 			.then(() => {
-				onNotify('Status lisensi diperbarui dari server.');
+				onNotify(t('Status lisensi diperbarui dari server.', 'License status refreshed from server.'));
 				load();
 			})
-			.catch((err) => onNotify(err.message || 'Gagal memvalidasi lisensi.', 'err'))
+			.catch((err) => onNotify(err.message || t('Gagal memvalidasi lisensi.', 'Failed to validate license.'), 'err'))
 			.finally(() => setBusy(false));
 	};
 
@@ -76,16 +78,21 @@ export default function LicenseTab({ settings, onUpdated, onLicenseChanged, onNo
 		api.saveSettings({ white_label: whiteLabel })
 			.then((res) => {
 				onUpdated(res.settings);
-				onNotify('Pengaturan White-Label tersimpan. Muat ulang halaman untuk melihat nama menu baru.');
+				onNotify(
+					t(
+						'Pengaturan White-Label tersimpan. Muat ulang halaman untuk melihat nama menu baru.',
+						'White-Label settings saved. Reload the page to see the updated menu label.'
+					)
+				);
 			})
-			.catch((err) => onNotify(err.message || 'Gagal menyimpan White-Label.', 'err'))
+			.catch((err) => onNotify(err.message || t('Gagal menyimpan White-Label.', 'Failed to save White-Label settings.'), 'err'))
 			.finally(() => setSavingWl(false));
 	};
 
 	if (loading || !data) {
 		return (
 			<div className="mlbs-card">
-				<p className="mlbs-card-desc">Memuat informasi lisensi MultiBasa Pro...</p>
+				<p className="mlbs-card-desc">{t('Memuat informasi lisensi MultiBasa Pro...', 'Loading MultiBasa Pro license details...')}</p>
 			</div>
 		);
 	}
@@ -102,24 +109,37 @@ export default function LicenseTab({ settings, onUpdated, onLicenseChanged, onNo
 			<div className="mlbs-card">
 				<div className="mlbs-card-head">
 					<div>
-						<h2 className="mlbs-card-title">Lisensi &amp; Pembaruan MultiBasa Pro</h2>
+						<h2 className="mlbs-card-title">{t('Lisensi & Pembaruan MultiBasa Pro', 'MultiBasa Pro License & Updates')}</h2>
 						<p className="mlbs-card-desc">
-							Tanpa lisensi aktif, MultiBasa berjalan dalam <strong>Mode Free</strong> (semua fitur terjemahan aktif, maksimal 1 bahasa target). Aktifkan License Key Pro untuk membuka <strong>bahasa target tanpa batas</strong>, <strong>Agency White-Label</strong>, dan <strong>pembaruan 1-klik</strong>.
+							{uiLang === 'en' ? (
+								<>
+									Without an active license, MultiBasa runs in <strong>Free Mode</strong> (all translation modules enabled, max 1 target language). Activate a Pro License Key to unlock <strong>unlimited target languages</strong>, <strong>Agency White-Label</strong>, and <strong>1-click updates</strong>.
+								</>
+							) : (
+								<>
+									Tanpa lisensi aktif, MultiBasa berjalan dalam <strong>Mode Free</strong> (semua fitur terjemahan aktif, maksimal 1 bahasa target). Aktifkan License Key Pro untuk membuka <strong>bahasa target tanpa batas</strong>, <strong>Agency White-Label</strong>, dan <strong>pembaruan 1-klik</strong>.
+								</>
+							)}
 						</p>
 					</div>
 					<span className={`mlbs-badge ${isActive ? 'is-ok' : 'is-warn'}`}>
-						{isActive ? `Aktif · ${String(st.plan || 'Pro').toUpperCase()}` : 'Belum Aktif'}
+						{isActive
+							? `${t('Aktif', 'Active')} · ${String(st.plan || 'Pro').toUpperCase()}`
+							: t('Belum Aktif', 'Not Active')}
 					</span>
 				</div>
 
 				<div className="mlbs-row">
 					<div>
-						<div className="mlbs-row-label">Domain Situs Ini</div>
+						<div className="mlbs-row-label">{t('Domain Situs Ini', 'Current Site Domain')}</div>
 						<div className="mlbs-row-help">
-							Setiap situs aktif (termasuk localhost) dihitung sebagai 1 slot kuota dan dapat dilepas kapan saja.
+							{t(
+								'Setiap situs aktif (termasuk localhost) dihitung sebagai 1 slot kuota dan dapat dilepas kapan saja.',
+								'Every active site (including localhost) counts as 1 quota slot and can be deactivated anytime.'
+							)}
 							{data.api_base_url && (
 								<span style={{ display: 'block', marginTop: '2px' }}>
-									Server lisensi: <code className="mlbs-mono">{data.api_base_url}</code>
+									{t('Server lisensi:', 'License server:')} <code className="mlbs-mono">{data.api_base_url}</code>
 								</span>
 							)}
 						</div>
@@ -129,7 +149,7 @@ export default function LicenseTab({ settings, onUpdated, onLicenseChanged, onNo
 							{data.current_domain || '—'}
 						</code>
 						{data.is_local_domain && (
-							<span className="mlbs-badge">Lokal / Staging</span>
+							<span className="mlbs-badge">{t('Lokal / Staging', 'Local / Staging')}</span>
 						)}
 					</div>
 				</div>
@@ -138,26 +158,35 @@ export default function LicenseTab({ settings, onUpdated, onLicenseChanged, onNo
 					<>
 						<div className="mlbs-row">
 							<div>
-								<div className="mlbs-row-label">License Key Terdaftar</div>
-								<div className="mlbs-row-help">Disimpan terenkripsi dengan AES-256-GCM.</div>
+								<div className="mlbs-row-label">{t('License Key Terdaftar', 'Registered License Key')}</div>
+								<div className="mlbs-row-help">{t('Disimpan terenkripsi dengan AES-256-GCM.', 'Stored encrypted with AES-256-GCM.')}</div>
 							</div>
 							<span className="mlbs-badge mlbs-mono">{st.key_masked || 'MLBS-••••'}</span>
 						</div>
 
 						<div className="mlbs-row">
 							<div>
-								<div className="mlbs-row-label">Kuota Domain &amp; Masa Berlaku</div>
-								<div className="mlbs-row-help">Pembaruan plugin otomatis dikirim langsung dari server resmi MultiBasa.</div>
+								<div className="mlbs-row-label">{t('Kuota Domain & Masa Berlaku', 'Domain Quota & Validity')}</div>
+								<div className="mlbs-row-help">
+									{t(
+										'Pembaruan plugin otomatis dikirim langsung dari server resmi MultiBasa.',
+										'Automatic plugin updates are delivered directly from the official MultiBasa server.'
+									)}
+								</div>
 							</div>
 							<div style={{ maxWidth: '420px' }}>
 								<div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', gap: '12px', flexWrap: 'wrap' }} className="mlbs-num">
 									<span>
-										Kuota domain aktif:{' '}
+										{t('Kuota domain aktif:', 'Active domain quota:')}{' '}
 										<strong>
 											{usedAct} / {maxAct === 0 || maxAct >= 9999 ? 'Unlimited' : maxAct}
 										</strong>
 									</span>
-									<span>{st.expires_at ? `Berlaku s/d ${st.expires_at.slice(0, 10)}` : 'Seumur Hidup (Lifetime)'}</span>
+									<span>
+										{st.expires_at
+											? `${t('Berlaku s/d', 'Valid until')} ${st.expires_at.slice(0, 10)}`
+											: t('Seumur Hidup (Lifetime)', 'Lifetime')}
+									</span>
 								</div>
 								{maxAct > 0 && maxAct < 9999 && (
 									<div className="mlbs-progress">
@@ -169,10 +198,10 @@ export default function LicenseTab({ settings, onUpdated, onLicenseChanged, onNo
 
 						<div className="mlbs-actions">
 							<button type="button" className="mlbs-btn" disabled={busy} onClick={revalidate}>
-								{busy ? 'Memeriksa...' : 'Periksa Status Lisensi'}
+								{busy ? t('Memeriksa...', 'Checking...') : t('Periksa Status Lisensi', 'Check License Status')}
 							</button>
 							<button type="button" className="mlbs-btn mlbs-btn-danger" disabled={busy} onClick={deactivate}>
-								Lepas Lisensi dari Domain Ini
+								{t('Lepas Lisensi dari Domain Ini', 'Deactivate from This Domain')}
 							</button>
 						</div>
 					</>
@@ -180,8 +209,13 @@ export default function LicenseTab({ settings, onUpdated, onLicenseChanged, onNo
 					<form onSubmit={activate}>
 						<div className="mlbs-row">
 							<div>
-								<div className="mlbs-row-label">Masukkan License Key</div>
-								<div className="mlbs-row-help">Salin License Key dari email pembelian atau Customer Portal MultiBasa.</div>
+								<div className="mlbs-row-label">{t('Masukkan License Key', 'Enter License Key')}</div>
+								<div className="mlbs-row-help">
+									{t(
+										'Salin License Key dari email pembelian atau Customer Portal MultiBasa.',
+										'Copy your License Key from your purchase email or MultiBasa Customer Portal.'
+									)}
+								</div>
 							</div>
 							<input
 								type="text"
@@ -194,7 +228,7 @@ export default function LicenseTab({ settings, onUpdated, onLicenseChanged, onNo
 						</div>
 						<div className="mlbs-actions">
 							<button type="submit" className="mlbs-btn mlbs-btn-primary" disabled={busy}>
-								{busy ? 'Mengaktifkan...' : 'Aktifkan Lisensi Pro'}
+								{busy ? t('Mengaktifkan...', 'Activating...') : t('Aktifkan Lisensi Pro', 'Activate Pro License')}
 							</button>
 						</div>
 					</form>
@@ -206,18 +240,23 @@ export default function LicenseTab({ settings, onUpdated, onLicenseChanged, onNo
 					<div>
 						<h2 className="mlbs-card-title">Agency White-Label</h2>
 						<p className="mlbs-card-desc">
-							Ubah nama plugin dan menu admin WordPress sesuai identitas agensi Anda. Tersedia khusus paket Agency (Unlimited &amp; Lifetime).
+							{t(
+								'Ubah nama plugin dan menu admin WordPress sesuai identitas agensi Anda. Tersedia khusus paket Agency (Unlimited & Lifetime).',
+								'Customize plugin and WordPress admin menu branding for client sites. Available exclusively on the Agency plan (Unlimited & Lifetime).'
+							)}
 						</p>
 					</div>
 					<span className={`mlbs-badge ${canWhiteLabel ? 'is-ok' : ''}`}>
-						{canWhiteLabel ? 'Tersedia di Paket Anda' : 'Khusus Paket Agency'}
+						{canWhiteLabel ? t('Tersedia di Paket Anda', 'Included in Your Plan') : t('Khusus Paket Agency', 'Agency Plan Only')}
 					</span>
 				</div>
 
 				<div className="mlbs-row">
 					<div>
-						<div className="mlbs-row-label">Aktifkan White-Label</div>
-						<div className="mlbs-row-help">Ganti nama MultiBasa di sidebar dan header admin situs klien.</div>
+						<div className="mlbs-row-label">{t('Aktifkan White-Label', 'Enable White-Label')}</div>
+						<div className="mlbs-row-help">
+							{t('Ganti nama MultiBasa di sidebar dan header admin situs klien.', 'Replace the MultiBasa brand in the client admin sidebar and header.')}
+						</div>
 					</div>
 					<label>
 						<input
@@ -226,21 +265,23 @@ export default function LicenseTab({ settings, onUpdated, onLicenseChanged, onNo
 							checked={whiteLabel.enabled}
 							onChange={(e) => setWhiteLabel({ ...whiteLabel, enabled: e.target.checked })}
 						/>{' '}
-						Gunakan nama merek kustom
+						{t('Gunakan nama merek kustom', 'Use custom brand name')}
 					</label>
 				</div>
 
 				<div className="mlbs-row">
 					<div>
-						<div className="mlbs-row-label">Nama Plugin &amp; Label Menu</div>
-						<div className="mlbs-row-help">Akan tampil di sidebar kiri WordPress Admin dan header halaman ini.</div>
+						<div className="mlbs-row-label">{t('Nama Plugin & Label Menu', 'Plugin Name & Menu Label')}</div>
+						<div className="mlbs-row-help">
+							{t('Akan tampil di sidebar kiri WordPress Admin dan header halaman ini.', 'Displayed in the WordPress Admin left sidebar and page header.')}
+						</div>
 					</div>
 					<div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
 						<input
 							type="text"
 							className="mlbs-input"
 							disabled={!canWhiteLabel}
-							placeholder="Nama Plugin (misal: Studio Translate)"
+							placeholder={t('Nama Plugin (misal: Studio Translate)', 'Plugin Name (e.g. Studio Translate)')}
 							value={whiteLabel.plugin_name}
 							onChange={(e) => setWhiteLabel({ ...whiteLabel, plugin_name: e.target.value })}
 						/>
@@ -248,7 +289,7 @@ export default function LicenseTab({ settings, onUpdated, onLicenseChanged, onNo
 							type="text"
 							className="mlbs-input"
 							disabled={!canWhiteLabel}
-							placeholder="Label Menu Admin"
+							placeholder={t('Label Menu Admin', 'Admin Menu Label')}
 							value={whiteLabel.menu_label}
 							onChange={(e) => setWhiteLabel({ ...whiteLabel, menu_label: e.target.value })}
 						/>
@@ -259,7 +300,7 @@ export default function LicenseTab({ settings, onUpdated, onLicenseChanged, onNo
 								checked={whiteLabel.hide_links}
 								onChange={(e) => setWhiteLabel({ ...whiteLabel, hide_links: e.target.checked })}
 							/>{' '}
-							Sembunyikan tautan eksternal merek MultiBasa
+							{t('Sembunyikan tautan eksternal merek MultiBasa', 'Hide external MultiBasa brand links')}
 						</label>
 					</div>
 				</div>
@@ -271,7 +312,7 @@ export default function LicenseTab({ settings, onUpdated, onLicenseChanged, onNo
 						disabled={!canWhiteLabel || savingWl}
 						onClick={saveWhiteLabel}
 					>
-						{savingWl ? 'Menyimpan...' : 'Simpan Pengaturan White-Label'}
+						{savingWl ? t('Menyimpan...', 'Saving...') : t('Simpan Pengaturan White-Label', 'Save White-Label Settings')}
 					</button>
 				</div>
 			</div>

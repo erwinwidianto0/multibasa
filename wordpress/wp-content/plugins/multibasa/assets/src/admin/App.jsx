@@ -287,6 +287,7 @@ export default function App({ config }) {
 							keys={keys}
 							catalog={catalog}
 							flagsUrl={config.flagsUrl || ''}
+							uiLang={uiLang}
 							isProBuild={hasProModule}
 							isProActive={isProActive}
 							maxTargetLocales={maxTargetLocales}
@@ -325,16 +326,19 @@ export default function App({ config }) {
 					<main className="mlbs-main">
 						{!settings ? (
 							<div className="mlbs-card">
-								<p className="mlbs-card-desc">Menyiapkan ruang kerja {brandName}...</p>
+								<p className="mlbs-card-desc">
+									{t(`Menyiapkan ruang kerja ${brandName}...`, `Preparing ${brandName} workspace...`)}
+								</p>
 							</div>
 						) : (
 							<>
-								{tab === 'dashboard' && <DashboardTab onNavigate={navigateTab} onNotify={notify} />}
+								{tab === 'dashboard' && <DashboardTab uiLang={uiLang} onNavigate={navigateTab} onNotify={notify} />}
 								{tab === 'languages' && (
 									<LanguagesTab
 										settings={settings}
 										catalog={catalog}
 										flagsUrl={config.flagsUrl || ''}
+										uiLang={uiLang}
 										isProActive={isProActive}
 										hasProModule={hasProModule}
 										maxTargetLocales={maxTargetLocales}
@@ -347,16 +351,21 @@ export default function App({ config }) {
 									<ProvidersTab
 										settings={settings}
 										keys={keys}
+										uiLang={uiLang}
 										onUpdated={setSettings}
 										onKeysUpdated={setKeys}
 										onNotify={notify}
 									/>
 								)}
-								{tab === 'bulk' && <BulkTranslateTab settings={settings} catalog={catalog} onNotify={notify} />}
-								{tab === 'gettext' && (
-									<GettextTab settings={settings} catalog={catalog} onNotify={notify} />
+								{tab === 'bulk' && (
+									<BulkTranslateTab settings={settings} catalog={catalog} uiLang={uiLang} onNotify={notify} />
 								)}
-								{tab === 'glossary' && <GlossaryTab settings={settings} catalog={catalog} onNotify={notify} />}
+								{tab === 'gettext' && (
+									<GettextTab settings={settings} catalog={catalog} uiLang={uiLang} onNotify={notify} />
+								)}
+								{tab === 'glossary' && (
+									<GlossaryTab settings={settings} catalog={catalog} uiLang={uiLang} onNotify={notify} />
+								)}
 								{tab === 'switcher' && (
 									<SwitcherTab
 										settings={settings}
@@ -371,6 +380,7 @@ export default function App({ config }) {
 								{tab === 'license' && hasProModule && ProLicenseTab && (
 									<ProLicenseTab
 										settings={settings}
+										uiLang={uiLang}
 										onUpdated={setSettings}
 										onLicenseChanged={handleLicenseChanged}
 										onNotify={notify}

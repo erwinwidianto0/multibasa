@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { api } from '../api/client';
+import { pickText } from '../i18n/ui';
 
 const STEPS = [
 	{ id: 1, num: '01', title: 'Paket & Aktivasi', sub: 'Pilih edisi & lisensi' },
@@ -83,6 +84,7 @@ export default function SetupWizard({
 	keys,
 	catalog,
 	flagsUrl,
+	uiLang = 'id',
 	isProBuild,
 	isProActive = false,
 	maxTargetLocales = 1,
@@ -93,6 +95,17 @@ export default function SetupWizard({
 	onNavigate,
 	onNotify,
 }) {
+	const t = (idText, enText) => pickText(uiLang, idText, enText);
+	const wizardSteps = useMemo(
+		() => [
+			{ id: 1, num: '01', title: t('Paket & Aktivasi', 'Plan & Activation'), sub: t('Pilih edisi & lisensi', 'Choose edition & license') },
+			{ id: 2, num: '02', title: t('Bahasa & URL', 'Languages & URLs'), sub: t('Bahasa target & permalink', 'Target locales & permalinks') },
+			{ id: 3, num: '03', title: t('Provider AI', 'AI Provider'), sub: t('API key BYOK & gaya bahasa', 'BYOK API key & brand voice') },
+			{ id: 4, num: '04', title: t('Switcher & Sistem', 'Switcher & Core'), sub: t('Tampilan & WordPress Core', 'Display & WordPress Core') },
+			{ id: 5, num: '05', title: t('Selesai', 'Finish'), sub: t('Tinjau & mulai terjemahkan', 'Review & start translating') },
+		],
+		[uiLang]
+	);
 	const isPreviouslyConfigured = Boolean(settings.onboarding_dismissed);
 	const [step, setStep] = useState(isPreviouslyConfigured ? 5 : 1);
 	const [planChoice, setPlanChoice] = useState(isProActive ? 'pro' : isProBuild ? 'free' : 'standard');
@@ -756,9 +769,9 @@ export default function SetupWizard({
 	return (
 		<div className="mlbs-wiz-shell">
 			{/* Left Architectural Step Rail */}
-			<aside className="mlbs-wiz-rail" aria-label="Tahapan Setup">
+			<aside className="mlbs-wiz-rail" aria-label={t('Tahapan Setup', 'Setup Steps')}>
 				<div className="mlbs-wiz-rail-head">
-					<div className="mlbs-wiz-eyebrow">PANDUAN KONFIGURASI</div>
+					<div className="mlbs-wiz-eyebrow">{t('PANDUAN KONFIGURASI', 'CONFIGURATION WIZARD')}</div>
 					<div className="mlbs-wiz-rail-title">{brandName} Setup</div>
 					<div className="mlbs-wiz-progress-track" aria-hidden="true">
 						<div className="mlbs-wiz-progress-fill" style={{ width: `${progressPct}%` }} />
@@ -766,7 +779,7 @@ export default function SetupWizard({
 				</div>
 
 				<ol className="mlbs-wiz-stepper">
-					{STEPS.map((s) => {
+					{wizardSteps.map((s) => {
 						const isDone = completed || s.id < step;
 						const isActive = !completed && s.id === step;
 						return (
@@ -796,7 +809,7 @@ export default function SetupWizard({
 				<div className="mlbs-wiz-rail-foot" style={{ display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'flex-start' }}>
 					{completed ? (
 						<button type="button" className="mlbs-wiz-skip" disabled={oneClickRunning} onClick={handleReconfigure}>
-							Konfigurasi Ulang
+							{t('Konfigurasi Ulang', 'Reconfigure')}
 						</button>
 					) : (
 						isPreviouslyConfigured && (
@@ -806,12 +819,12 @@ export default function SetupWizard({
 								disabled={oneClickRunning}
 								onClick={() => setCompleted(true)}
 							>
-								Kembali ke Ringkasan Selesai
+								{t('Kembali ke Ringkasan Selesai', 'Back to Completed Summary')}
 							</button>
 						)
 					)}
 					<button type="button" className="mlbs-wiz-skip" onClick={() => onNavigate('dashboard')}>
-						Keluar ke Ringkasan
+						{t('Keluar ke Ringkasan', 'Exit to Overview')}
 					</button>
 				</div>
 			</aside>
@@ -825,10 +838,13 @@ export default function SetupWizard({
 								<div className="mlbs-wiz-done-icon" aria-hidden="true">
 									<CheckSvg size={24} />
 								</div>
-								<div className="mlbs-wiz-eyebrow">KONFIGURASI SELESAI</div>
-								<h2 className="mlbs-wiz-heading">Situs multibahasa Anda siap dijalankan</h2>
+								<div className="mlbs-wiz-eyebrow">{t('KONFIGURASI SELESAI', 'SETUP COMPLETED')}</div>
+								<h2 className="mlbs-wiz-heading">{t('Situs multibahasa Anda siap dijalankan', 'Your multilingual site is ready')}</h2>
 								<p className="mlbs-wiz-sub">
-									Seluruh pengaturan bahasa, routing URL, provider AI, switcher frontend, dan paket sistem WordPress Core telah tersimpan. Anda dapat langsung menjalankan terjemahan 1-klik atau mengubah konfigurasi kapan saja.
+									{t(
+										'Seluruh pengaturan bahasa, routing URL, provider AI, switcher frontend, dan paket sistem WordPress Core telah tersimpan. Anda dapat langsung menjalankan terjemahan 1-klik atau mengubah konfigurasi kapan saja.',
+										'All language, URL routing, AI provider, frontend switcher, and WordPress Core pack settings are saved. You can run 1-click translation now or reconfigure anytime.'
+									)}
 								</p>
 							</div>
 							<button
@@ -837,7 +853,7 @@ export default function SetupWizard({
 								disabled={oneClickRunning}
 								onClick={handleReconfigure}
 							>
-								Konfigurasi Ulang
+								{t('Konfigurasi Ulang', 'Reconfigure')}
 							</button>
 						</div>
 
@@ -1551,21 +1567,21 @@ export default function SetupWizard({
 										disabled={oneClickRunning}
 										onClick={() => setStep((s) => Math.max(1, s - 1))}
 									>
-										Kembali
+										{t('Kembali', 'Back')}
 									</button>
 								) : (
 									<button type="button" className="mlbs-btn" onClick={() => onNavigate('dashboard')}>
-										Lewati Setup
+										{t('Lewati Setup', 'Skip Setup')}
 									</button>
 								)}
 							</div>
 							<div className="mlbs-wiz-footer-meta mlbs-num">
-								Langkah {step} dari {STEPS.length}
+								{t(`Langkah ${step} dari ${wizardSteps.length}`, `Step ${step} of ${wizardSteps.length}`)}
 							</div>
 							<div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
 								{step < 5 ? (
 									<button type="button" className="mlbs-btn mlbs-btn-primary" onClick={handleNext}>
-										Lanjutkan
+										{t('Lanjutkan', 'Continue')}
 									</button>
 								) : (
 									<button
@@ -1574,7 +1590,7 @@ export default function SetupWizard({
 										disabled={finishing || oneClickRunning}
 										onClick={handleFinish}
 									>
-										{finishing ? 'Menyimpan...' : 'Simpan Saja & Selesai'}
+										{finishing ? t('Menyimpan...', 'Saving...') : t('Simpan Saja & Selesai', 'Save & Finish')}
 									</button>
 								)}
 							</div>

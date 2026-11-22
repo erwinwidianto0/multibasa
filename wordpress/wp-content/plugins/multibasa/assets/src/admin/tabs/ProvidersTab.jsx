@@ -1,29 +1,31 @@
 import { useState } from '@wordpress/element';
 import { api } from '../api/client';
+import { pickText } from '../i18n/ui';
 
 const PROVIDERS = [
-	{ id: 'gemini', label: 'Google AI Studio (Gemini API)', desc: 'Interactions API v1 terbaru — mendukung Gemini 4 Hydrogen/Argon/Neon/Carbon, 3.5 Flash-Lite, dan Gemma 4.' },
-	{ id: 'deepl', label: 'DeepL API', desc: 'Otomatis mendeteksi key Free (:fx, 500rb karakter/bulan) atau Pro.' },
-	{ id: 'openai', label: 'OpenAI / Compatible', desc: 'Mendukung OpenAI, OpenRouter, Groq, atau endpoint kompatibel lainnya.' },
-	{ id: 'libretranslate', label: 'LibreTranslate', desc: 'Opsi self-hosted open-source di server Anda sendiri.' },
+	{ id: 'gemini', label: 'Google AI Studio (Gemini API)' },
+	{ id: 'deepl', label: 'DeepL API' },
+	{ id: 'openai', label: 'OpenAI / Compatible' },
+	{ id: 'libretranslate', label: 'LibreTranslate' },
 ];
 
 const GEMINI_MODELS = [
-	{ id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen — Direkomendasikan (Cepat & Seimbang)' },
-	{ id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite — Tercepat & Paling Hemat' },
-	{ id: 'gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash-Lite — Hemat Volume Tinggi' },
-	{ id: 'gemini-4-argon', label: 'Gemini 4 Argon — Penalaran Efisien' },
-	{ id: 'gemini-4-neon', label: 'Gemini 4 Neon — Frontier Cepat (Paid Tier)' },
-	{ id: 'gemini-4-carbon', label: 'Gemini 4 Carbon — Penalaran Terkuat' },
-	{ id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash' },
-	{ id: 'gemini-flash-latest', label: 'Gemini Flash Latest (Alias Otomatis)' },
-	{ id: 'gemini-flash-lite-latest', label: 'Gemini Flash-Lite Latest (Alias Otomatis)' },
-	{ id: 'gemini-pro-latest', label: 'Gemini Pro Latest (Alias Otomatis)' },
-	{ id: 'gemma-4-31b-it', label: 'Gemma 4 31B IT (Open Model)' },
-	{ id: 'gemma-4-26b-a4b-it', label: 'Gemma 4 26B A4B MoE (Open Model)' },
+	{ id: 'gemini-4-hydrogen', idLabel: 'Gemini 4 Hydrogen — Direkomendasikan (Cepat & Seimbang)', enLabel: 'Gemini 4 Hydrogen — Recommended (Fast & Balanced)' },
+	{ id: 'gemini-3.5-flash-lite', idLabel: 'Gemini 3.5 Flash-Lite — Tercepat & Paling Hemat', enLabel: 'Gemini 3.5 Flash-Lite — Fastest & Most Affordable' },
+	{ id: 'gemini-3.1-flash-lite', idLabel: 'Gemini 3.1 Flash-Lite — Hemat Volume Tinggi', enLabel: 'Gemini 3.1 Flash-Lite — High-Volume Cost-Efficient' },
+	{ id: 'gemini-4-argon', idLabel: 'Gemini 4 Argon — Penalaran Efisien', enLabel: 'Gemini 4 Argon — Efficient Reasoning' },
+	{ id: 'gemini-4-neon', idLabel: 'Gemini 4 Neon — Frontier Cepat (Paid Tier)', enLabel: 'Gemini 4 Neon — Fast Frontier (Paid Tier)' },
+	{ id: 'gemini-4-carbon', idLabel: 'Gemini 4 Carbon — Penalaran Terkuat', enLabel: 'Gemini 4 Carbon — Strongest Reasoning' },
+	{ id: 'gemini-3.8-flash', idLabel: 'Gemini 3.8 Flash', enLabel: 'Gemini 3.8 Flash' },
+	{ id: 'gemini-flash-latest', idLabel: 'Gemini Flash Latest (Alias Otomatis)', enLabel: 'Gemini Flash Latest (Auto Alias)' },
+	{ id: 'gemini-flash-lite-latest', idLabel: 'Gemini Flash-Lite Latest (Alias Otomatis)', enLabel: 'Gemini Flash-Lite Latest (Auto Alias)' },
+	{ id: 'gemini-pro-latest', idLabel: 'Gemini Pro Latest (Alias Otomatis)', enLabel: 'Gemini Pro Latest (Auto Alias)' },
+	{ id: 'gemma-4-31b-it', idLabel: 'Gemma 4 31B IT (Open Model)', enLabel: 'Gemma 4 31B IT (Open Model)' },
+	{ id: 'gemma-4-26b-a4b-it', idLabel: 'Gemma 4 26B A4B MoE (Open Model)', enLabel: 'Gemma 4 26B A4B MoE (Open Model)' },
 ];
 
-export default function ProvidersTab({ settings, keys, onUpdated, onKeysUpdated, onNotify }) {
+export default function ProvidersTab({ settings, keys, uiLang = 'id', onUpdated, onKeysUpdated, onNotify }) {
+	const t = (idText, enText) => pickText(uiLang, idText, enText);
 	const [provider, setProvider] = useState(settings.provider || 'gemini');
 	const [models, setModels] = useState(settings.provider_models || {});
 	const [openaiUrl, setOpenaiUrl] = useState(settings.openai_base_url || 'https://api.openai.com/v1');
@@ -47,9 +49,9 @@ export default function ProvidersTab({ settings, keys, onUpdated, onKeysUpdated,
 		})
 			.then((res) => {
 				onUpdated(res.settings);
-				onNotify('Konfigurasi provider AI & gaya bahasa tersimpan.');
+				onNotify(t('Konfigurasi provider AI & gaya bahasa tersimpan.', 'AI provider & brand voice settings saved.'));
 			})
-			.catch((e) => onNotify(e.message || 'Gagal menyimpan.', 'err'))
+			.catch((e) => onNotify(e.message || t('Gagal menyimpan.', 'Failed to save.'), 'err'))
 			.finally(() => setSaving(false));
 	};
 
@@ -59,9 +61,13 @@ export default function ProvidersTab({ settings, keys, onUpdated, onKeysUpdated,
 			.then((res) => {
 				onKeysUpdated(res.keys);
 				setKeyInputs((prev) => ({ ...prev, [provId]: '' }));
-				onNotify(val ? `API key ${provId} terenkripsi (AES-256-GCM) dan tersimpan.` : `API key ${provId} dihapus.`);
+				onNotify(
+					val
+						? t(`API key ${provId} terenkripsi (AES-256-GCM) dan tersimpan.`, `${provId} API key encrypted (AES-256-GCM) and saved.`)
+						: t(`API key ${provId} dihapus.`, `${provId} API key removed.`)
+				);
 			})
-			.catch((e) => onNotify(e.message || 'Gagal menyimpan API key.', 'err'));
+			.catch((e) => onNotify(e.message || t('Gagal menyimpan API key.', 'Failed to save API key.'), 'err'));
 	};
 
 	const clearKey = (provId) => {
@@ -69,9 +75,9 @@ export default function ProvidersTab({ settings, keys, onUpdated, onKeysUpdated,
 			.then((res) => {
 				onKeysUpdated(res.keys);
 				setKeyInputs((prev) => ({ ...prev, [provId]: '' }));
-				onNotify(`API key ${provId} dihapus.`);
+				onNotify(t(`API key ${provId} dihapus.`, `${provId} API key removed.`));
 			})
-			.catch((e) => onNotify(e.message || 'Gagal menghapus API key.', 'err'));
+			.catch((e) => onNotify(e.message || t('Gagal menghapus API key.', 'Failed to remove API key.'), 'err'));
 	};
 
 	const runTest = () => {
@@ -79,7 +85,7 @@ export default function ProvidersTab({ settings, keys, onUpdated, onKeysUpdated,
 		setTestResult(null);
 		api.testProvider(provider)
 			.then((res) => setTestResult(res))
-			.catch((e) => setTestResult({ ok: false, message: e.message || 'Koneksi gagal.' }))
+			.catch((e) => setTestResult({ ok: false, message: e.message || t('Koneksi gagal.', 'Connection failed.') }))
 			.finally(() => setTesting(false));
 	};
 
@@ -89,15 +95,20 @@ export default function ProvidersTab({ settings, keys, onUpdated, onKeysUpdated,
 		<div className="mlbs-card">
 			<div className="mlbs-card-head">
 				<div>
-					<h2 className="mlbs-card-title">Provider AI (BYOK — Bring Your Own Key)</h2>
-					<p className="mlbs-card-desc">API key dienkripsi dengan AES-256-GCM di database Anda sendiri dan tidak pernah dikirim ke server pihak ketiga selain provider pilihan Anda.</p>
+					<h2 className="mlbs-card-title">{t('Provider AI (BYOK — Bring Your Own Key)', 'AI Providers (BYOK — Bring Your Own Key)')}</h2>
+					<p className="mlbs-card-desc">
+						{t(
+							'API key dienkripsi dengan AES-256-GCM di database Anda sendiri dan tidak pernah dikirim ke server pihak ketiga selain provider pilihan Anda.',
+							'API keys are encrypted with AES-256-GCM in your own database and are only sent directly to your chosen provider.'
+						)}
+					</p>
 				</div>
 			</div>
 
 			<div className="mlbs-row">
 				<div>
-					<div className="mlbs-row-label">Provider Aktif</div>
-					<div className="mlbs-row-help">Pilih mesin AI utama untuk semua terjemahan otomatis.</div>
+					<div className="mlbs-row-label">{t('Provider Aktif', 'Active Provider')}</div>
+					<div className="mlbs-row-help">{t('Pilih mesin AI utama untuk semua terjemahan otomatis.', 'Select the primary AI engine for automatic translations.')}</div>
 				</div>
 				<select className="mlbs-select" value={provider} onChange={(e) => setProvider(e.target.value)}>
 					{PROVIDERS.map((p) => (
@@ -116,7 +127,7 @@ export default function ProvidersTab({ settings, keys, onUpdated, onKeysUpdated,
 						{currentKeyInfo.has_key ? (
 							<span className="mlbs-badge is-ok mlbs-mono">{currentKeyInfo.masked}</span>
 						) : (
-							<span className="mlbs-badge">Belum diisi</span>
+							<span className="mlbs-badge">{t('Belum diisi', 'Not set')}</span>
 						)}
 					</div>
 				</div>
@@ -125,19 +136,23 @@ export default function ProvidersTab({ settings, keys, onUpdated, onKeysUpdated,
 						<input
 							type="password"
 							className="mlbs-input mlbs-mono"
-							placeholder={currentKeyInfo.has_key ? 'Masukkan key baru untuk mengganti...' : 'Tempel API key di sini...'}
+							placeholder={
+								currentKeyInfo.has_key
+									? t('Masukkan key baru untuk mengganti...', 'Enter a new key to replace...')
+									: t('Tempel API key di sini...', 'Paste your API key here...')
+							}
 							value={keyInputs[provider] || ''}
 							onChange={(e) => setKeyInputs({ ...keyInputs, [provider]: e.target.value })}
 							autoComplete="off"
 						/>
 						<button type="button" className="mlbs-btn" onClick={() => saveKey(provider)}>
-							Simpan Key
+							{t('Simpan Key', 'Save Key')}
 						</button>
 					</div>
 					{currentKeyInfo.has_key && (
 						<div>
 							<button type="button" className="mlbs-btn mlbs-btn-sm mlbs-btn-danger" onClick={() => clearKey(provider)}>
-								Hapus Key Tersimpan
+								{t('Hapus Key Tersimpan', 'Remove Saved Key')}
 							</button>
 						</div>
 					)}
@@ -150,11 +165,11 @@ export default function ProvidersTab({ settings, keys, onUpdated, onKeysUpdated,
 				return (
 					<div className="mlbs-row">
 						<div>
-							<div className="mlbs-row-label">Model Google AI Studio</div>
+							<div className="mlbs-row-label">{t('Model Google AI Studio', 'Google AI Studio Model')}</div>
 							<div className="mlbs-row-help">
-								Menggunakan Gemini Interactions API (<code className="mlbs-mono">v1/interactions</code>).{' '}
+								{t('Menggunakan Gemini Interactions API', 'Uses Gemini Interactions API')} (<code className="mlbs-mono">v1/interactions</code>).{' '}
 								<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">
-									Buat API Key
+									{t('Buat API Key', 'Get API Key')}
 								</a>{' '}
 								·{' '}
 								<a href="https://aistudio.google.com/api-reference" target="_blank" rel="noopener noreferrer">
@@ -176,16 +191,16 @@ export default function ProvidersTab({ settings, keys, onUpdated, onKeysUpdated,
 							>
 								{GEMINI_MODELS.map((m) => (
 									<option key={m.id} value={m.id}>
-										{m.label} ({m.id})
+										{uiLang === 'en' ? m.enLabel : m.idLabel} ({m.id})
 									</option>
 								))}
-								<option value="__custom__">Model Kustom (ketik ID model lain)...</option>
+								<option value="__custom__">{t('Model Kustom (ketik ID model lain)...', 'Custom Model (type another model ID)...')}</option>
 							</select>
 							{!isPreset && (
 								<input
 									type="text"
 									className="mlbs-input mlbs-mono"
-									placeholder="Contoh: gemini-4-hydrogen atau gemini-3.5-flash-lite"
+									placeholder={t('Contoh: gemini-4-hydrogen atau gemini-3.5-flash-lite', 'Example: gemini-4-hydrogen or gemini-3.5-flash-lite')}
 									value={models.gemini || ''}
 									onChange={(e) => setModels({ ...models, gemini: e.target.value })}
 								/>
@@ -198,9 +213,9 @@ export default function ProvidersTab({ settings, keys, onUpdated, onKeysUpdated,
 			{provider === 'openai' && (
 				<div className="mlbs-row">
 					<div>
-						<div className="mlbs-row-label">Nama Model</div>
+						<div className="mlbs-row-label">{t('Nama Model', 'Model Name')}</div>
 						<div className="mlbs-row-help">
-							Contoh: gpt-4o-mini, gpt-4.1-mini, atau model OpenRouter / Groq
+							{t('Contoh: gpt-4o-mini, gpt-4.1-mini, atau model OpenRouter / Groq', 'Example: gpt-4o-mini, gpt-4.1-mini, or an OpenRouter / Groq model')}
 						</div>
 					</div>
 					<input
@@ -216,7 +231,9 @@ export default function ProvidersTab({ settings, keys, onUpdated, onKeysUpdated,
 				<div className="mlbs-row">
 					<div>
 						<div className="mlbs-row-label">Base URL (OpenAI-Compatible)</div>
-						<div className="mlbs-row-help">Ubah jika memakai OpenRouter, Groq, atau server lokal.</div>
+						<div className="mlbs-row-help">
+							{t('Ubah jika memakai OpenRouter, Groq, atau server lokal.', 'Change this when using OpenRouter, Groq, or a local endpoint.')}
+						</div>
 					</div>
 					<input
 						type="url"
@@ -230,13 +247,15 @@ export default function ProvidersTab({ settings, keys, onUpdated, onKeysUpdated,
 			{provider === 'libretranslate' && (
 				<div className="mlbs-row">
 					<div>
-						<div className="mlbs-row-label">URL Server LibreTranslate</div>
-						<div className="mlbs-row-help">Masukkan URL endpoint LibreTranslate self-hosted Anda.</div>
+						<div className="mlbs-row-label">{t('URL Server LibreTranslate', 'LibreTranslate Server URL')}</div>
+						<div className="mlbs-row-help">
+							{t('Masukkan URL endpoint LibreTranslate self-hosted Anda.', 'Enter your self-hosted LibreTranslate endpoint URL.')}
+						</div>
 					</div>
 					<input
 						type="url"
 						className="mlbs-input mlbs-mono"
-						placeholder="https://translate.domainanda.com"
+						placeholder="https://translate.yourdomain.com"
 						value={libreUrl}
 						onChange={(e) => setLibreUrl(e.target.value)}
 					/>
@@ -245,23 +264,30 @@ export default function ProvidersTab({ settings, keys, onUpdated, onKeysUpdated,
 
 			<div className="mlbs-row">
 				<div>
-					<div className="mlbs-row-label">Gaya Bahasa (Brand Voice)</div>
-					<div className="mlbs-row-help">Mengatur nuansa terjemahan AI agar sesuai karakter bisnis Anda.</div>
+					<div className="mlbs-row-label">{t('Gaya Bahasa (Brand Voice)', 'Brand Voice & Tone')}</div>
+					<div className="mlbs-row-help">
+						{t('Mengatur nuansa terjemahan AI agar sesuai karakter bisnis Anda.', 'Shapes AI translation tone to match your brand personality.')}
+					</div>
 				</div>
 				<select className="mlbs-select" value={brandVoice} onChange={(e) => setBrandVoice(e.target.value)}>
-					<option value="natural_professional">Natural &amp; Profesional (Default)</option>
-					<option value="friendly_umkm">Ramah UMKM &amp; Toko Online</option>
-					<option value="formal_business">Formal Korporat / B2B</option>
-					<option value="casual">Santai &amp; Percakapan Modern</option>
-					<option value="hospitality">Pariwisata, Hotel &amp; Kuliner</option>
-					<option value="academic">Akademis &amp; Teknis</option>
+					<option value="natural_professional">{t('Natural & Profesional (Default)', 'Natural & Professional (Default)')}</option>
+					<option value="friendly_umkm">{t('Ramah UMKM & Toko Online', 'Friendly E-Commerce & SMB')}</option>
+					<option value="formal_business">{t('Formal Korporat / B2B', 'Formal Corporate / B2B')}</option>
+					<option value="casual">{t('Santai & Percakapan Modern', 'Casual & Conversational')}</option>
+					<option value="hospitality">{t('Pariwisata, Hotel & Kuliner', 'Travel, Hospitality & Culinary')}</option>
+					<option value="academic">{t('Akademis & Teknis', 'Academic & Technical')}</option>
 				</select>
 			</div>
 
 			<div className="mlbs-row">
 				<div>
-					<div className="mlbs-row-label">Instruksi Khusus (Opsional)</div>
-					<div className="mlbs-row-help">Contoh: &ldquo;Gunakan sapaan Anda, jangan terjemahkan nama menu khas Indonesia.&rdquo;</div>
+					<div className="mlbs-row-label">{t('Instruksi Khusus (Opsional)', 'Custom Instructions (Optional)')}</div>
+					<div className="mlbs-row-help">
+						{t(
+							'Contoh: "Gunakan sapaan Anda, jangan terjemahkan nama menu khas Indonesia."',
+							'Example: "Keep product names untranslated and use concise CTA button labels."'
+						)}
+					</div>
 				</div>
 				<textarea
 					className="mlbs-textarea"
@@ -273,10 +299,10 @@ export default function ProvidersTab({ settings, keys, onUpdated, onKeysUpdated,
 
 			<div className="mlbs-actions">
 				<button type="button" className="mlbs-btn mlbs-btn-primary" disabled={saving} onClick={saveConfig}>
-					{saving ? 'Menyimpan...' : 'Simpan Pengaturan AI'}
+					{saving ? t('Menyimpan...', 'Saving...') : t('Simpan Pengaturan AI', 'Save AI Settings')}
 				</button>
 				<button type="button" className="mlbs-btn" disabled={testing} onClick={runTest}>
-					{testing ? 'Menguji Koneksi...' : 'Tes Koneksi'}
+					{testing ? t('Menguji Koneksi...', 'Testing Connection...') : t('Tes Koneksi', 'Test Connection')}
 				</button>
 				{testResult && (
 					<span className={`mlbs-badge ${testResult.ok ? 'is-ok' : 'is-err'}`}>{testResult.message}</span>

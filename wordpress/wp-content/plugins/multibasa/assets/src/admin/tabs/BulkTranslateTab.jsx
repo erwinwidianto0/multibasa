@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { api } from '../api/client';
+import { pickText } from '../i18n/ui';
 
-export default function BulkTranslateTab({ settings, catalog, onNotify }) {
+export default function BulkTranslateTab({ settings, catalog, uiLang = 'id', onNotify }) {
+	const t = (idText, enText) => pickText(uiLang, idText, enText);
 	const targets = settings.target_locales || [];
 	const [mode, setMode] = useState('posts'); // posts | taxonomies
 	const [postType, setPostType] = useState('post');
@@ -306,35 +308,41 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 					<div className="mlbs-card-head">
 						<div>
 							<h2 className="mlbs-card-title">
-								Antrean Aktif <span className="mlbs-mono">#{activeJob.id}</span> ({activeJob.target_locale})
+								{t('Antrean Aktif', 'Active Queue')} <span className="mlbs-mono">#{activeJob.id}</span> ({activeJob.target_locale})
 							</h2>
 							<p className="mlbs-card-desc mlbs-num">
-								{activeJob.processed_items} / {activeJob.total_items} selesai ({pct}%)
-								{Number(activeJob.failed_items || 0) > 0 ? ` · ${activeJob.failed_items} gagal` : ''} · Status:{' '}
-								<strong>{waitSeconds > 0 ? `menunggu kuota token (${waitSeconds} dtk)` : activeJob.status}</strong>
-								{remainingLocales > 0 ? ` · Sisa antrean: ${remainingLocales} bahasa` : ''}
+								{activeJob.processed_items} / {activeJob.total_items} {t('selesai', 'done')} ({pct}%)
+								{Number(activeJob.failed_items || 0) > 0 ? ` · ${activeJob.failed_items} ${t('gagal', 'failed')}` : ''} · Status:{' '}
+								<strong>
+									{waitSeconds > 0
+										? t(`menunggu kuota token (${waitSeconds} dtk)`, `waiting for token quota (${waitSeconds}s)`)
+										: activeJob.status}
+								</strong>
+								{remainingLocales > 0
+									? t(` · Sisa antrean: ${remainingLocales} bahasa`, ` · Remaining: ${remainingLocales} languages`)
+									: ''}
 							</p>
 						</div>
 						<div style={{ display: 'flex', gap: '6px' }}>
 							{waitSeconds > 0 && activeJob.status === 'queued' && (
 								<button type="button" className="mlbs-btn mlbs-btn-sm mlbs-btn-primary" onClick={() => controlJob('resume')}>
-									Coba Sekarang
+									{t('Coba Sekarang', 'Retry Now')}
 								</button>
 							)}
 							{activeJob.status === 'paused' ? (
 								<button type="button" className="mlbs-btn mlbs-btn-sm mlbs-btn-primary" onClick={() => controlJob('resume')}>
-									Lanjutkan
+									{t('Lanjutkan', 'Resume')}
 								</button>
 							) : (
 								!['completed', 'cancelled', 'failed'].includes(activeJob.status) && (
 									<button type="button" className="mlbs-btn mlbs-btn-sm" onClick={() => controlJob('pause')}>
-										Jeda
+										{t('Jeda', 'Pause')}
 									</button>
 								)
 							)}
 							{!['completed', 'cancelled'].includes(activeJob.status) && (
 								<button type="button" className="mlbs-btn mlbs-btn-sm mlbs-btn-danger" onClick={() => controlJob('cancel')}>
-									Batalkan
+									{t('Batalkan', 'Cancel')}
 								</button>
 							)}
 						</div>
@@ -344,7 +352,12 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 					</div>
 					{waitSeconds > 0 && (
 						<p style={{ color: '#92400E', fontSize: '12px', margin: '8px 0 0', fontWeight: 500 }}>
-							Kuota token API sementara tercapai — antrean akan otomatis melanjutkan dalam <span className="mlbs-mono">{waitSeconds} detik</span> (tetap berjalan otomatis di latar belakang walau tab ditutup).
+							{t(
+								'Kuota token API sementara tercapai — antrean akan otomatis melanjutkan dalam',
+								'API token quota temporarily reached — queue will auto-resume in'
+							)}{' '}
+							<span className="mlbs-mono">{waitSeconds} {t('detik', 'seconds')}</span>{' '}
+							{t('(tetap berjalan otomatis di latar belakang walau tab ditutup).', '(continues automatically in background even if you close this tab).')}
 						</p>
 					)}
 					{activeJob.last_error && (
@@ -362,14 +375,14 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 						className={`mlbs-btn mlbs-btn-sm ${mode === 'posts' ? 'mlbs-btn-primary' : ''}`}
 						onClick={() => setMode('posts')}
 					>
-						Konten &amp; Produk
+						{t('Konten & Produk', 'Content & Products')}
 					</button>
 					<button
 						type="button"
 						className={`mlbs-btn mlbs-btn-sm ${mode === 'taxonomies' ? 'mlbs-btn-primary' : ''}`}
 						onClick={() => setMode('taxonomies')}
 					>
-						Kategori, Tag, Widget &amp; Identitas Situs
+						{t('Kategori, Tag, Widget & Identitas Situs', 'Categories, Tags, Widgets & Site Identity')}
 					</button>
 				</div>
 
@@ -392,10 +405,15 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 				<div className="mlbs-card">
 					<div className="mlbs-card-head">
 						<div>
-							<h2 className="mlbs-card-title">Terjemahan Konten, Produk &amp; Editor Side-by-Side</h2>
-							<p className="mlbs-card-desc">Terjemahkan satuan atau massal di latar belakang. Edit manual otomatis dikunci agar tidak tertimpa AI.</p>
+							<h2 className="mlbs-card-title">{t('Terjemahan Konten, Produk & Editor Side-by-Side', 'Content, Products & Side-by-Side Editor')}</h2>
+							<p className="mlbs-card-desc">
+								{t(
+									'Terjemahkan satuan atau massal di latar belakang. Edit manual otomatis dikunci agar tidak tertimpa AI.',
+									'Translate individual items or bulk queues in the background. Manual edits are locked from AI overwrites.'
+								)}
+							</p>
 						</div>
-						<span className="mlbs-badge mlbs-num">Total: {total} item</span>
+						<span className="mlbs-badge mlbs-num">Total: {total} {t('item', 'items')}</span>
 					</div>
 
 					<div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '14px', alignItems: 'center' }}>
@@ -426,11 +444,11 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 								setPage(1);
 							}}
 						>
-							<option value="all">Semua Status</option>
-							<option value="untranslated">Belum Diterjemahkan</option>
-							<option value="outdated">Perlu Update (Outdated)</option>
-							<option value="translated">Tersimpan (AI)</option>
-							<option value="manual">Edit Manual</option>
+							<option value="all">{t('Semua Status', 'All Statuses')}</option>
+							<option value="untranslated">{t('Belum Diterjemahkan', 'Untranslated')}</option>
+							<option value="outdated">{t('Perlu Update (Outdated)', 'Needs Update (Outdated)')}</option>
+							<option value="translated">{t('Tersimpan (AI)', 'Translated (AI)')}</option>
+							<option value="manual">{t('Edit Manual', 'Manual Edit')}</option>
 						</select>
 
 						{postType === 'product' && (
@@ -471,12 +489,12 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 							type="search"
 							className="mlbs-input"
 							style={{ maxWidth: '200px' }}
-							placeholder="Cari judul..."
+							placeholder={t('Cari judul...', 'Search title...')}
 							value={search}
 							onChange={(e) => setSearch(e.target.value)}
 						/>
 						<button type="button" className="mlbs-btn" onClick={() => loadPosts(1)}>
-							Cari
+							{t('Cari', 'Search')}
 						</button>
 						<button
 							type="button"
@@ -484,7 +502,7 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 							disabled={selected.length === 0}
 							onClick={startBulk}
 						>
-							Terjemahkan ({selected.length})
+							{t(`Terjemahkan (${selected.length})`, `Translate (${selected.length})`)}
 						</button>
 						{targets.length > 1 && (
 							<button
@@ -493,15 +511,15 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 								disabled={selected.length === 0}
 								onClick={startBulkAllLanguages}
 							>
-								Semua Bahasa ({targets.length})
+								{t(`Semua Bahasa (${targets.length})`, `All Languages (${targets.length})`)}
 							</button>
 						)}
 					</div>
 
 					{loading ? (
-						<p className="mlbs-card-desc">Memuat daftar konten...</p>
+						<p className="mlbs-card-desc">{t('Memuat daftar konten...', 'Loading content list...')}</p>
 					) : posts.length === 0 ? (
-						<p className="mlbs-card-desc">Tidak ada konten yang cocok dengan filter saat ini.</p>
+						<p className="mlbs-card-desc">{t('Tidak ada konten yang cocok dengan filter saat ini.', 'No content matches the current filter.')}</p>
 					) : (
 						<>
 							<div className="mlbs-table-wrap">
@@ -515,9 +533,9 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 													onChange={(e) => setSelected(e.target.checked ? posts.map((p) => p.id) : [])}
 												/>
 											</th>
-											<th>Judul Konten</th>
+											<th>{t('Judul Konten', 'Content Title')}</th>
 											<th>Status ({targetLocale})</th>
-											<th>Aksi</th>
+											<th>{t('Aksi', 'Action')}</th>
 										</tr>
 									</thead>
 									<tbody>
@@ -557,17 +575,17 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 															}`}
 														>
 															{st === 'manual'
-																? 'Edit Manual'
+																? t('Edit Manual', 'Manual Edit')
 																: st === 'translated'
-																	? 'Tersimpan (AI)'
+																	? t('Tersimpan (AI)', 'Translated (AI)')
 																	: st === 'outdated'
-																		? 'Perlu Update'
-																		: 'Belum'}
+																		? t('Perlu Update', 'Needs Update')
+																		: t('Belum', 'Pending')}
 														</span>
 													</td>
 													<td>
 														<button type="button" className="mlbs-btn mlbs-btn-sm" onClick={() => openEditor(p.id)}>
-															Edit Side-by-Side
+															{t('Edit Side-by-Side', 'Side-by-Side Edit')}
 														</button>
 													</td>
 												</tr>
