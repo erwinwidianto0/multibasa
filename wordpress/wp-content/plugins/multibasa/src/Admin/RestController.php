@@ -1773,13 +1773,56 @@ final class RestController {
 		$post_id          = absint( $body['post_id'] ?? 0 );
 		$target_locale    = sanitize_text_field( (string) ( $body['target_locale'] ?? '' ) );
 		$overwrite_manual = ! empty( $body['overwrite_manual'] );
+		$include_seo      = ! array_key_exists( 'include_seo', is_array( $body ) ? $body : array() ) || ! empty( $body['include_seo'] );
+		$include_comments = ! empty( $body['include_comments'] );
 
 		if ( $post_id <= 0 || '' === $target_locale ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'post_id dan target_locale wajib diisi.' ), 400 );
 		}
 
+		if ( ! current_user_can( 'edit_post', $post_id ) && ! current_user_can( 'manage_options' ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin menerjemahkan konten ini.' ), 403 );
+		}
+
+		$post = get_post( $post_id );
+		if ( ! ( $post instanceof \WP_Post ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Konten tidak ditemukan.' ), 404 );
+		}
+
 		try {
-			$res = $this->plugin->content()->translate_post( $post_id, $target_locale, $overwrite_manual );
+			if ( 'product' === $post->post_type && class_exists( 'WooCommerce' ) ) {
+				$ok  = $this->plugin->woocommerce()->translate_product( $post_id, $target_locale, $overwrite_manual );
+				$res = array(
+					'ok'      => $ok,
+					'post_id' => $post_id,
+					'locale'  => $target_locale,
+				);
+			} else {
+				$res = $this->plugin->content()->translate_post( $post_id, $target_locale, $overwrite_manual );
+			}
+
+			if ( $include_seo ) {
+				$this->plugin->seo()->translate_post_slug( $post_id, $target_locale, $overwrite_manual );
+				$this->plugin->seo()->translate_post_seo_full( $post_id, $target_locale, $overwrite_manual );
+			}
+
+			if ( $include_comments ) {
+				$comments = get_comments(
+					array(
+						'post_id' => $post_id,
+						'status'  => 'approve',
+						'fields'  => 'ids',
+						'number'  => 100,
+					)
+				);
+				if ( is_array( $comments ) ) {
+					foreach ( $comments as $cid ) {
+						$this->plugin->content()->translate_comment( (int) $cid, $target_locale, $overwrite_manual );
+					}
+				}
+			}
+
+			$res['statuses'] = $this->plugin->content()->get_post_status_map( $post_id );
 			return rest_ensure_response( $res );
 		} catch ( ProviderException $e ) {
 			return new \WP_REST_Response(
