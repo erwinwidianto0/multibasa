@@ -447,13 +447,17 @@ export default function SetupWizard({
 															<div>
 																<div className="mlbs-row-label" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
 																	<span>Lisensi Pro Aktif</span>
-																	<span className="mlbs-badge is-ok">{licState.plan_name || 'Pro'}</span>
+																	<span className="mlbs-badge is-ok">
+																		{String(licState.plan || 'Pro').toUpperCase()}
+																	</span>
 																</div>
 																<div className="mlbs-row-help mlbs-num">
-																	Key: <code className="mlbs-mono">{licState.masked_key || 'MLBS-****'}</code> · Kuota:{' '}
+																	Key: <code className="mlbs-mono">{licState.key_masked || 'MLBS-••••'}</code> · Kuota:{' '}
 																	<strong>
 																		{licState.activations_used || 1} /{' '}
-																		{Number(licState.max_activations || 0) === 0 ? 'Unlimited' : licState.max_activations}
+																		{Number(licState.max_activations || 0) === 0 || Number(licState.max_activations || 0) >= 9999
+																			? 'Unlimited'
+																			: licState.max_activations}
 																	</strong>{' '}
 																	domain
 																	{licState.expires_at ? ` · Berlaku hingga ${String(licState.expires_at).slice(0, 10)}` : ''}
@@ -987,7 +991,7 @@ export default function SetupWizard({
 												{isProBuild
 													? planChoice === 'pro'
 														? licActive
-															? `MultiBasa Pro (${licState.plan_name || 'Aktif'})`
+															? `MultiBasa Pro (${String(licState.plan || 'Aktif').toUpperCase()})`
 															: 'MultiBasa Pro (Belum Aktivasi)'
 														: 'Free Core'
 													: planChoice === 'portal'
@@ -996,7 +1000,7 @@ export default function SetupWizard({
 											</strong>
 											<span className="mlbs-row-help">
 												{isProBuild && licActive
-													? `Key ${licState.masked_key || ''} terverifikasi`
+													? `Key ${licState.key_masked || ''} terverifikasi`
 													: 'Dapat ditingkatkan kapan saja'}
 											</span>
 										</div>
