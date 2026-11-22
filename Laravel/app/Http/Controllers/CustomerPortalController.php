@@ -104,6 +104,7 @@ class CustomerPortalController extends Controller
 
         $license->loadMissing('plan');
         $plan = $license->plan ?? Plan::query()->where('is_active', true)->orderBy('sort_order')->firstOrFail();
+        abort_if($license->expires_at === null || $plan->isLifetime(), 422, 'Lisensi Lifetime berlaku seumur hidup dan tidak memerlukan perpanjangan.');
 
         return $this->renderLicenseCheckout($license, $plan, Order::TYPE_RENEWAL, (int) $plan->price_idr, 0);
     }
@@ -155,6 +156,9 @@ class CustomerPortalController extends Controller
             [$amountIdr] = $this->calculateUpgradePricing($license, $plan);
         } else {
             $plan = $license->plan ?? $plan;
+            if ($license->expires_at === null || $plan->isLifetime()) {
+                return back()->withErrors(['license' => 'Lisensi Lifetime berlaku seumur hidup dan tidak memerlukan perpanjangan.']);
+            }
             $amountIdr = (int) $plan->price_idr;
         }
 

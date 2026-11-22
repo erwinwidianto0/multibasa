@@ -117,7 +117,7 @@ final class OrderFulfillmentService
                         $baseDate = ($targetLicense->expires_at !== null && $targetLicense->expires_at->isFuture())
                             ? $targetLicense->expires_at->copy()
                             : now();
-                        $newExpires = ($plan !== null && $plan->billing_cycle === 'lifetime')
+                        $newExpires = ($plan !== null && $plan->isLifetime())
                             ? null
                             : $baseDate->addYear();
 
@@ -126,9 +126,11 @@ final class OrderFulfillmentService
                             'expires_at' => $newExpires,
                         ]);
                     } else {
-                        $upgradedExpires = ($targetLicense->expires_at !== null && $targetLicense->expires_at->isPast())
-                            ? now()->addYear()
-                            : $targetLicense->expires_at;
+                        $upgradedExpires = ($plan !== null && $plan->isLifetime())
+                            ? null
+                            : (($targetLicense->expires_at !== null && $targetLicense->expires_at->isPast())
+                                ? now()->addYear()
+                                : $targetLicense->expires_at);
 
                         $targetLicense->update([
                             'plan_id' => $lockedOrder->plan_id,

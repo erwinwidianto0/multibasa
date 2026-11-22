@@ -67,4 +67,14 @@ class Plan extends Model
     {
         return (int) $this->max_activations === 0;
     }
+
+    public function isLifetime(): bool
+    {
+        return strtolower((string) $this->billing_cycle) === 'lifetime';
+    }
+
+    public function billingLabel(): string
+    {
+        return $this->isLifetime() ? 'sekali bayar (Lifetime)' : 'per tahun';
+    }
 }

@@ -43,6 +43,9 @@
                                 <span class="ui-badge {{ $license->isUsable() ? 'ui-badge-ok' : 'ui-badge-err' }}">
                                     {{ $license->isRevoked() ? 'Dicabut' : ($license->isExpired() ? 'Kedaluwarsa' : 'Aktif') }}
                                 </span>
+                                @if($license->expires_at === null)
+                                    <span class="ui-badge ui-badge-accent">Lifetime</span>
+                                @endif
                             </div>
                             <div class="flex flex-wrap items-center gap-2 pt-1">
                                 <code class="font-mono-clean text-base font-bold bg-slate-100 px-3 py-1 rounded-md text-slate-900" id="key-{{ $license->id }}">{{ $license->license_key }}</code>

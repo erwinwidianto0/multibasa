@@ -19,20 +19,36 @@
         </div>
         <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Paket</label>
-            <select name="plan_id" class="ui-input">
+            <select name="plan_id" id="admin-issue-plan" class="ui-input">
                 @foreach($plans as $plan)
-                    <option value="{{ $plan->id }}">{{ $plan->name }} ({{ $plan->isUnlimited() ? 'Unlimited' : $plan->max_activations.' domain' }})</option>
+                    <option value="{{ $plan->id }}" data-lifetime="{{ $plan->isLifetime() ? '1' : '0' }}">
+                        {{ $plan->name }} ({{ $plan->isUnlimited() ? 'Unlimited' : $plan->max_activations.' domain' }} · {{ $plan->isLifetime() ? 'Lifetime' : 'Tahunan' }})
+                    </option>
                 @endforeach
             </select>
         </div>
         <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Durasi Hari (0 = Lifetime)</label>
-            <input type="number" name="expires_days" value="365" min="0" class="ui-input tabular-nums">
+            <input type="number" name="expires_days" id="admin-issue-days" value="365" min="0" class="ui-input tabular-nums">
         </div>
         <div class="sm:col-span-2">
             <button type="submit" class="ui-btn-primary">Buat License Key Baru</button>
         </div>
     </form>
+    <script>
+        (function () {
+            var sel = document.getElementById('admin-issue-plan');
+            var days = document.getElementById('admin-issue-days');
+            if (!sel || !days) return;
+            function syncDays() {
+                var opt = sel.options[sel.selectedIndex];
+                if (!opt) return;
+                days.value = opt.getAttribute('data-lifetime') === '1' ? '0' : '365';
+            }
+            sel.addEventListener('change', syncDays);
+            syncDays();
+        })();
+    </script>
 </div>
 
 <div class="ui-card p-6">

@@ -72,6 +72,13 @@ final class LicenseClientTest {
 			throw new \RuntimeException( 'Expired license should be inactive.' );
 		}
 
+		// Lifetime Agency license (expires_at = null, max_activations = 0) -> must report active.
+		$GLOBALS['mlbs_test_options'][ LicenseClient::STATE_OPTION ]['expires_at']      = null;
+		$GLOBALS['mlbs_test_options'][ LicenseClient::STATE_OPTION ]['max_activations'] = 0;
+		if ( ! $client->is_active() || ! $client->is_active( 'white_label' ) ) {
+			throw new \RuntimeException( 'Lifetime Agency license should remain active with white_label.' );
+		}
+
 		unset( $GLOBALS['mlbs_test_options'][ LicenseClient::STATE_OPTION ] );
 	}
 }

@@ -206,7 +206,7 @@ export default function LicenseTab({ settings, onUpdated, onLicenseChanged, onNo
 					<div>
 						<h2 className="mlbs-card-title">Agency White-Label</h2>
 						<p className="mlbs-card-desc">
-							Ubah nama plugin dan menu admin WordPress sesuai identitas agensi Anda. Tersedia khusus paket Agency.
+							Ubah nama plugin dan menu admin WordPress sesuai identitas agensi Anda. Tersedia khusus paket Agency (Unlimited &amp; Lifetime).
 						</p>
 					</div>
 					<span className={`mlbs-badge ${canWhiteLabel ? 'is-ok' : ''}`}>

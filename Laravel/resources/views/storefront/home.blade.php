@@ -101,9 +101,9 @@
 <section id="harga" class="bg-white border-y border-slate-200 py-16">
     <div class="max-w-6xl mx-auto px-4 sm:px-6">
         <div class="max-w-2xl">
-            <h2 class="text-2xl font-bold tracking-tight text-slate-900">Harga Transparan — Sekali Bayar per Tahun</h2>
+            <h2 class="text-2xl font-bold tracking-tight text-slate-900">Harga Transparan — Tahunan atau Lifetime (Sekali Bayar)</h2>
             <p class="text-sm text-slate-600 mt-2">
-                Tidak ada biaya tersembunyi per kata. Pembayaran otomatis via <strong>Midtrans (QRIS, VA BCA/BRI/BNI/Mandiri, E-Wallet)</strong> atau <strong>Transfer Bank Manual</strong>.
+                Tidak ada biaya bulanan atau biaya per kata. Pilih lisensi tahunan atau <strong>Paket Agency Unlimited &amp; Lifetime</strong> (sekali bayar seumur hidup). Pembayaran otomatis via <strong>Midtrans (QRIS, VA BCA/BRI/BNI/Mandiri, E-Wallet)</strong> atau <strong>Transfer Bank Manual</strong>.
             </p>
         </div>
 
@@ -115,6 +115,8 @@
                             <h3 class="text-lg font-bold text-slate-900">{{ $plan->name }}</h3>
                             @if($plan->is_featured)
                                 <span class="ui-badge ui-badge-accent">Paling Populer</span>
+                            @elseif($plan->isLifetime())
+                                <span class="ui-badge ui-badge-ok">Unlimited · Lifetime</span>
                             @endif
                         </div>
                         <p class="text-sm text-slate-600 mt-1.5">{{ $plan->tagline }}</p>
@@ -124,7 +126,11 @@
                                 {{ $plan->formattedPriceIdr() }}
                             </div>
                             <div class="text-xs text-slate-500 mt-1">
-                                per tahun · {{ $plan->isUnlimited() ? 'Domain Unlimited' : $plan->max_activations.' Domain Aktif' }} (bebas pindah domain)
+                                @if($plan->isLifetime())
+                                    sekali bayar (Lifetime) · Domain Unlimited (tanpa perpanjangan)
+                                @else
+                                    per tahun · {{ $plan->isUnlimited() ? 'Domain Unlimited' : $plan->max_activations.' Domain Aktif' }} (bebas pindah domain)
+                                @endif
                             </div>
                         </div>
 
@@ -134,7 +140,12 @@
                             <li>&#10003; Integrasi WooCommerce HPOS &amp; Elementor</li>
                             <li>&#10003; SEO Yoast / RankMath + terjemahan URL slug</li>
                             <li>&#10003; AI Auto-Translate string tema/plugin (.po/.mo)</li>
-                            <li>&#10003; Pembaruan 1-klik langsung dari WP Admin</li>
+                            @if($plan->isLifetime())
+                                <li class="font-semibold text-teal-800">&#10003; Domain Unlimited &amp; Lisensi Seumur Hidup (Lifetime)</li>
+                                <li class="font-semibold text-teal-800">&#10003; Pembaruan 1-klik seumur hidup tanpa biaya tahunan</li>
+                            @else
+                                <li>&#10003; Pembaruan 1-klik langsung dari WP Admin</li>
+                            @endif
                             @if(!empty($plan->features['white_label']))
                                 <li class="font-semibold text-teal-800">&#10003; Agency White-Label (ganti merek di situs klien)</li>
                             @endif
@@ -180,8 +191,8 @@
                 <tr><td class="py-3 px-4 font-medium">Elementor v3 &amp; v4 Atomic (Style 100% Utuh)</td><td class="py-3 px-4">Ya (Lengkap)</td><td class="py-3 px-4 font-semibold text-teal-800">Ya (Lengkap)</td></tr>
                 <tr><td class="py-3 px-4 font-medium">SEO Yoast/RankMath, Slug UTF-8 &amp; XML Sitemap</td><td class="py-3 px-4">Ya (Lengkap)</td><td class="py-3 px-4 font-semibold text-teal-800">Ya (Lengkap)</td></tr>
                 <tr><td class="py-3 px-4 font-medium">Sistem WP Core, Tema &amp; Plugin (.mo/.l10n.php + AI)</td><td class="py-3 px-4">Ya (Lengkap)</td><td class="py-3 px-4 font-semibold text-teal-800">Ya (Lengkap)</td></tr>
-                <tr><td class="py-3 px-4 font-medium">Pembaruan 1-Klik &amp; Prioritas Dukungan</td><td class="py-3 px-4 text-slate-500">Tidak</td><td class="py-3 px-4 font-semibold text-teal-800">Ya</td></tr>
-                <tr><td class="py-3 px-4 font-medium">Agency White-Label (Ganti Merek di Situs Klien)</td><td class="py-3 px-4 text-slate-500">Tidak</td><td class="py-3 px-4 font-semibold text-teal-800">Paket Agency</td></tr>
+                <tr><td class="py-3 px-4 font-medium">Pembaruan 1-Klik &amp; Prioritas Dukungan</td><td class="py-3 px-4 text-slate-500">Tidak</td><td class="py-3 px-4 font-semibold text-teal-800">Ya (Tahunan / Lifetime di Agency)</td></tr>
+                <tr><td class="py-3 px-4 font-medium">Agency White-Label (Ganti Merek di Situs Klien)</td><td class="py-3 px-4 text-slate-500">Tidak</td><td class="py-3 px-4 font-semibold text-teal-800">Paket Agency (Unlimited &amp; Lifetime)</td></tr>
             </tbody>
         </table>
     </div>
@@ -196,7 +207,7 @@
         </div>
         <div class="ui-card p-5">
             <h3 class="text-sm font-semibold text-slate-900">Apa yang terjadi jika masa lisensi Pro saya habis?</h3>
-            <p class="text-sm text-slate-600 mt-1.5">Seluruh terjemahan yang sudah tersimpan di website Anda tetap tampil normal 100% di halaman depan. Anda hanya perlu memperpanjang jika ingin menerima pembaruan plugin dan menjalankan fitur Pro baru.</p>
+            <p class="text-sm text-slate-600 mt-1.5">Seluruh terjemahan yang sudah tersimpan di website Anda tetap tampil normal 100% di halaman depan. Untuk paket Personal/Business Anda dapat memperpanjang tahunan bila ingin menerima pembaruan plugin, sedangkan <strong>Paket Agency bersifat Unlimited &amp; Lifetime (sekali bayar seumur hidup tanpa perpanjangan)</strong>.</p>
         </div>
         <div class="ui-card p-5">
             <h3 class="text-sm font-semibold text-slate-900">Bisakah saya memindahkan lisensi ke domain atau situs baru?</h3>

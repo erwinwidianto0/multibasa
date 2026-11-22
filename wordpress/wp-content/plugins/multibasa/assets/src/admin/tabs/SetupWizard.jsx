@@ -895,7 +895,7 @@ export default function SetupWizard({
 																</span>
 															</div>
 															<div className="mlbs-wiz-plan-price mlbs-num">
-																Lisensi Tahunan <span>· 1 / 5 / Unlimited situs</span>
+																Tahunan &amp; Lifetime (Agency) <span>· 1 / 5 / Unlimited situs</span>
 															</div>
 														</div>
 														<span className="mlbs-wiz-radio" aria-hidden="true" />
@@ -906,7 +906,7 @@ export default function SetupWizard({
 													<ul className="mlbs-wiz-plan-list">
 														<li><CheckSvg size={13} /> Semua fitur Free Edition tanpa batasan</li>
 														<li><CheckSvg size={13} /> Bahasa target tanpa batas (13+ bahasa termasuk RTL Arab)</li>
-														<li><CheckSvg size={13} /> Agency White-Label (ganti merek di situs klien)</li>
+														<li><CheckSvg size={13} /> Agency White-Label + Unlimited Domain &amp; Lifetime</li>
 														<li><CheckSvg size={13} /> Pembaruan 1-klik otomatis langsung dari WP Admin</li>
 													</ul>
 												</button>
@@ -932,7 +932,7 @@ export default function SetupWizard({
 																			: licState.max_activations}
 																	</strong>{' '}
 																	domain
-																	{licState.expires_at ? ` · Berlaku hingga ${String(licState.expires_at).slice(0, 10)}` : ''}
+																	{licState.expires_at ? ` · Berlaku hingga ${String(licState.expires_at).slice(0, 10)}` : ' · Seumur Hidup (Lifetime)'}
 																</div>
 															</div>
 															<span className="mlbs-badge is-ok">Terverifikasi</span>

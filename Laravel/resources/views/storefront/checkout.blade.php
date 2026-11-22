@@ -129,7 +129,7 @@
                             @endif
                         </div>
                         <div class="text-xs text-slate-500 mt-0.5">
-                            {{ $plan->isUnlimited() ? 'Domain Unlimited' : $plan->max_activations.' Domain Aktif' }} · Lisensi 1 Tahun
+                            {{ $plan->isUnlimited() ? 'Domain Unlimited' : $plan->max_activations.' Domain Aktif' }} · {{ $plan->isLifetime() ? 'Lisensi Seumur Hidup (Lifetime)' : 'Lisensi 1 Tahun' }}
                         </div>
                     </div>
                     <div class="font-semibold tabular-nums text-slate-900">{{ $plan->formattedPriceIdr() }}</div>

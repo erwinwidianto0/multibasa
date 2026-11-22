@@ -259,7 +259,10 @@ class AdminPanelController extends Controller
             ]);
         }
 
-        $days = (int) ($data['expires_days'] ?? 365);
+        $defaultDays = $plan->isLifetime() ? 0 : 365;
+        $days = array_key_exists('expires_days', $data) && $data['expires_days'] !== null && $data['expires_days'] !== ''
+            ? (int) $data['expires_days']
+            : $defaultDays;
         $license = License::query()->create([
             'user_id' => $user->id,
             'plan_id' => $plan->id,

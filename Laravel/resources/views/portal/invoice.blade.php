@@ -68,7 +68,7 @@
                                 Lisensi MultiBasa Pro — {{ $order->plan?->name }}
                             @endif
                         </div>
-                        <div class="text-xs text-slate-500">Periode 1 Tahun ({{ $order->plan?->isUnlimited() ? 'Domain Unlimited' : ($order->plan?->max_activations.' Domain Aktif') }})</div>
+                        <div class="text-xs text-slate-500">{{ $order->plan?->isLifetime() ? 'Seumur Hidup (Lifetime)' : 'Periode 1 Tahun' }} ({{ $order->plan?->isUnlimited() ? 'Domain Unlimited' : ($order->plan?->max_activations.' Domain Aktif') }})</div>
                     </td>
                     <td class="py-3 text-right tabular-nums">Rp {{ number_format((int) $order->amount_idr, 0, ',', '.') }}</td>
                 </tr>

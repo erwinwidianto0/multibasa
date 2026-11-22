@@ -183,7 +183,7 @@ flowchart LR
 ### Fase Q — Query & Skema Database License Server (Migrations, Models & Seeders)
 * **Skill:** `laravel-license-server` | **Ref:** `api-contract-and-schema.md`
 * [x] Buat 7 migrasi & model Eloquent bertipe ketat: `plans`, `bank_accounts` (rekening transfer manual), `orders` (mendukung `midtrans` & `manual_bank`, `unique_code`, `payable_amount_idr`, `payment_proof_path`, `verified_by`, `rejection_reason`), `licenses`, `license_activations`, `plugin_releases`, `webhook_logs` (plus kolom `is_admin` pada `users` dan tabel `coupons`).
-* [x] Buat `PlanSeeder` (*Personal* 1 domain, *Business* 5 domain, *Agency* Unlimited + `white_label: true`), `BankAccountSeeder` (BCA/BRI/Mandiri), dan `AdminUserSeeder`.
+* [x] Buat `PlanSeeder` (*Personal* 1 domain tahunan, *Business* 5 domain tahunan, *Agency* Unlimited domain & **Lifetime** sekali bayar + `white_label: true`), `BankAccountSeeder` (BCA/BRI/Mandiri), dan `AdminUserSeeder`.
 * [x] Implementasikan `DomainNormalizer` & `LicenseKeyGenerator` (kriptografis via `random_bytes()`, format `XXXXX-XXXX-XXXX-XXXX-XXXX`).
 * **Gate Verifikasi:** `php artisan migrate:fresh --seed` di DB testing berjalan bersih 0 error.
 

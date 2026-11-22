@@ -194,7 +194,7 @@ final class LicenseClient {
 			'activations_used' => (int) ( $response['activations_used'] ?? 1 ),
 			'max_activations'  => (int) ( $response['max_activations'] ?? 1 ),
 			'is_local'         => (bool) ( $response['is_local'] ?? $this->is_local_domain( $domain ) ),
-			'expires_at'       => isset( $response['expires_at'] ) ? (string) $response['expires_at'] : null,
+			'expires_at'       => ! empty( $response['expires_at'] ) ? (string) $response['expires_at'] : null,
 			'last_ok_at'       => time(),
 			'next_check_at'    => time() + self::CACHE_TTL_SECONDS,
 		);
@@ -275,7 +275,9 @@ final class LicenseClient {
 		$state['activations_used'] = (int) ( $response['activations_used'] ?? ( 'active' === $state['status'] ? ( $state['activations_used'] ?? 0 ) : 0 ) );
 		$state['max_activations']  = (int) ( $response['max_activations'] ?? ( $state['max_activations'] ?? 1 ) );
 		$state['is_local']         = (bool) ( $response['is_local'] ?? ( $state['is_local'] ?? false ) );
-		$state['expires_at']       = isset( $response['expires_at'] ) ? (string) $response['expires_at'] : ( $state['expires_at'] ?? null );
+		$state['expires_at']       = array_key_exists( 'expires_at', $response )
+			? ( ! empty( $response['expires_at'] ) ? (string) $response['expires_at'] : null )
+			: ( $state['expires_at'] ?? null );
 		$state['next_check_at']    = time() + self::CACHE_TTL_SECONDS;
 
 		if ( 'active' === $state['status'] ) {

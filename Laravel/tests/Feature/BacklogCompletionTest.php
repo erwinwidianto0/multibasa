@@ -177,6 +177,40 @@ class BacklogCompletionTest extends TestCase
         $this->assertSame('MLBS-KEEP-SAME-KEY9-9999', $license->license_key);
         $this->assertGreaterThan($beforeRenewTs + (360 * 86400), (int) $license->expires_at?->getTimestamp());
         $this->assertSame(1, License::query()->where('user_id', $owner->id)->count());
+
+        // 3. Upgrade Business -> Agency (Unlimited & Lifetime) converts existing license in-place to Lifetime (expires_at = null, max_activations = 0)
+        $agency = Plan::query()->where('slug', 'agency')->firstOrFail();
+        $this->assertTrue($agency->isLifetime());
+        $this->assertTrue($agency->isUnlimited());
+
+        $this->actingAs($owner)
+            ->post(route('portal.licenses.checkout', ['license' => $license->id]), [
+                'action_type' => Order::TYPE_UPGRADE,
+                'plan_slug' => $agency->slug,
+                'gateway' => Order::GATEWAY_MANUAL_BANK,
+                'bank_account_id' => $bank->id,
+            ])
+            ->assertRedirect();
+
+        $agencyUpgradeOrder = Order::query()
+            ->where('target_license_id', $license->id)
+            ->where('plan_id', $agency->id)
+            ->where('order_type', Order::TYPE_UPGRADE)
+            ->firstOrFail();
+
+        $this->actingAs($admin)->post(route('admin.orders.approve', ['order' => $agencyUpgradeOrder->id]))->assertRedirect();
+
+        $license->refresh();
+        $this->assertSame('MLBS-KEEP-SAME-KEY9-9999', $license->license_key);
+        $this->assertSame((int) $agency->id, (int) $license->plan_id);
+        $this->assertSame(0, (int) $license->max_activations);
+        $this->assertNull($license->expires_at);
+        $this->assertTrue($license->isUsable());
+
+        // 4. Lifetime license cannot be renewed
+        $this->actingAs($owner)
+            ->get(route('portal.licenses.renew', ['license' => $license->id]))
+            ->assertStatus(422);
     }
 
     public function test_admin_license_search_update_release_controls_and_webhook_viewer(): void
