@@ -271,6 +271,16 @@ final class RestController {
 			)
 		);
 
+		register_rest_route(
+			self::NAMESPACE,
+			'/gettext/install-core-packs',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'install_core_language_packs' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+
 		// Glossary CRUD + CSV Import/Export.
 		register_rest_route(
 			self::NAMESPACE,
@@ -919,7 +929,36 @@ final class RestController {
 	}
 
 	public function list_gettext_domains(): \WP_REST_Response {
-		return rest_ensure_response( array( 'domains' => $this->plugin->gettext()->scan_domains() ) );
+		return rest_ensure_response(
+			array(
+				'domains'                => $this->plugin->gettext()->scan_domains(),
+				'installed_core_locales' => $this->plugin->gettext()->get_installed_core_locales(),
+			)
+		);
+	}
+
+	public function install_core_language_packs( \WP_REST_Request $request ): \WP_REST_Response {
+		$body    = $request->get_json_params();
+		$locales = is_array( $body['locales'] ?? null ) ? array_map( 'strval', $body['locales'] ) : array();
+		if ( empty( $locales ) ) {
+			$locales = array_values(
+				array_unique(
+					array_merge(
+						array( (string) $this->plugin->settings()->get( 'source_locale', 'id_ID' ) ),
+						(array) $this->plugin->settings()->get( 'target_locales', array() )
+					)
+				)
+			);
+		}
+
+		$results = $this->plugin->gettext()->install_core_language_packs( $locales );
+		return rest_ensure_response(
+			array(
+				'ok'                     => true,
+				'results'                => $results,
+				'installed_core_locales' => $this->plugin->gettext()->get_installed_core_locales(),
+			)
+		);
 	}
 
 	public function get_gettext_strings( \WP_REST_Request $request ): \WP_REST_Response {

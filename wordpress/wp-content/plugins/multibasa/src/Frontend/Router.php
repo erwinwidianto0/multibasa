@@ -71,14 +71,58 @@ final class Router {
 		add_filter( 'request', array( $this, 'resolve_translated_slug_query' ), 10, 1 );
 		add_action( 'wp_head', array( $this, 'render_seo_head_tags' ), 2 );
 
-		// Rewrite internal generated links & WP parse_request home_path cleanly when viewing a secondary language.
+		// Rewrite internal generated links & reload WP Core locale cleanly when viewing a secondary language.
 		if ( $this->is_secondary ) {
+			add_action( 'init', array( $this, 'reload_core_locale' ), 1 );
 			add_filter( 'home_url', array( $this, 'filter_home_url' ), 20, 4 );
 			add_filter( 'post_link', array( $this, 'filter_permalink' ), 20, 1 );
 			add_filter( 'page_link', array( $this, 'filter_permalink' ), 20, 1 );
 			add_filter( 'post_type_link', array( $this, 'filter_permalink' ), 20, 1 );
 			add_filter( 'term_link', array( $this, 'filter_permalink' ), 20, 1 );
 			add_filter( 'redirect_canonical', array( $this, 'filter_redirect_canonical' ), 20, 2 );
+		}
+	}
+
+	/**
+	 * Reload WordPress Core (`default`) translations and `WP_Locale` (months, weekdays, RTL)
+	 * on secondary languages because WP runs `load_default_textdomain()` before `plugins_loaded`.
+	 *
+	 * Loads MultiBasa's custom `default-{locale}` override FIRST (highest precedence in WP 6.5+
+	 * `WP_Translation_Controller`), then layers WordPress's official core language pack behind it.
+	 *
+	 * @return void
+	 */
+	public function reload_core_locale(): void {
+		if ( ! $this->is_secondary ) {
+			return;
+		}
+
+		$safe_locale = preg_replace( '/[^a-zA-Z0-9_-]/', '', $this->current_locale ) ?? '';
+		if ( '' === $safe_locale ) {
+			return;
+		}
+
+		if ( function_exists( 'unload_textdomain' ) ) {
+			unload_textdomain( 'default', true );
+		}
+
+		// 1. Load MultiBasa custom WordPress Core override first so user/AI edits win over stock strings.
+		if ( defined( 'WP_CONTENT_DIR' ) && function_exists( 'load_textdomain' ) ) {
+			$override_mo = WP_CONTENT_DIR . '/languages/multibasa/default-' . $safe_locale . '.mo';
+			if ( file_exists( $override_mo ) ) {
+				load_textdomain( 'default', $override_mo, $safe_locale );
+			}
+		}
+
+		// 2. Load official WordPress Core language pack (WP_LANG_DIR/{locale}.l10n.php or .mo).
+		if ( function_exists( 'load_default_textdomain' ) ) {
+			load_default_textdomain( $safe_locale );
+		}
+
+		// 3. Re-initialize WP_Locale so localized month names, weekday names, and date formats apply.
+		if ( class_exists( '\WP_Locale' ) ) {
+			global $wp_locale;
+			$wp_locale = new \WP_Locale();
 		}
 	}
 

@@ -48,6 +48,8 @@ export const api = {
 	saveGettextStrings: (data) => apiFetch({ path: `${BASE}/gettext/save`, method: 'POST', data }),
 	startGettextAiBatch: (domain, locale) =>
 		apiFetch({ path: `${BASE}/gettext/ai-batch`, method: 'POST', data: { domain, locale } }),
+	installCoreLanguagePacks: (locales = []) =>
+		apiFetch({ path: `${BASE}/gettext/install-core-packs`, method: 'POST', data: { locales } }),
 
 	listGlossary: (params = {}) => {
 		const qs = new URLSearchParams(params).toString();

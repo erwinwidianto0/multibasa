@@ -61,6 +61,54 @@ final class SourceStringExtractor {
 	);
 
 	/**
+	 * Core WordPress frontend template & block files scanned for `default` text-domain strings.
+	 *
+	 * @var array<int, string>
+	 */
+	private const CORE_FRONTEND_FILES = array(
+		'comment-template.php',
+		'general-template.php',
+		'link-template.php',
+		'post-template.php',
+		'category-template.php',
+		'locale.php',
+		'nav-menu-template.php',
+		'blocks/comments.php',
+		'blocks/post-comments-form.php',
+		'blocks/search.php',
+		'blocks/query-pagination-next.php',
+		'blocks/query-pagination-previous.php',
+		'blocks/loginout.php',
+		'blocks/read-more.php',
+		'blocks/post-navigation-link.php',
+		'blocks/post-author.php',
+		'blocks/post-date.php',
+	);
+
+	/**
+	 * Extract translatable frontend WordPress Core (`default` domain) strings directly from `wp-includes/`.
+	 *
+	 * @param string $wpinc_dir Absolute path to `wp-includes/`.
+	 * @return array<int, array<string, mixed>>
+	 */
+	public function extract_core_frontend( string $wpinc_dir ): array {
+		$real = realpath( $wpinc_dir );
+		if ( false === $real || ! is_dir( $real ) ) {
+			return array();
+		}
+
+		$entries = array();
+		foreach ( self::CORE_FRONTEND_FILES as $rel ) {
+			$fpath = $real . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $rel );
+			if ( is_file( $fpath ) && is_readable( $fpath ) ) {
+				$this->extract_php_file( $fpath, 'wp-includes/' . $rel, 'default', $entries );
+			}
+		}
+
+		return array_values( $entries );
+	}
+
+	/**
 	 * Extract translatable gettext entries from a theme/plugin directory or single PHP file.
 	 *
 	 * @param string $path   Absolute path to theme/plugin folder or single `.php` file.
@@ -205,8 +253,13 @@ final class SourceStringExtractor {
 			$context_arg = isset( $spec['context'] ) ? ( $args[ $spec['context'] ] ?? null ) : null;
 			$domain_arg  = $args[ $spec['domain'] ] ?? null;
 
-			// If an explicit string literal domain is provided, ensure it matches this theme/plugin's domain.
-			if ( is_string( $domain_arg ) && '' !== $domain && strtolower( trim( $domain_arg ) ) !== $domain ) {
+			// Match domain strictly: for WP Core (`default`), accept omitted/empty/'default' domain;
+			// for themes/plugins, require matching explicit string literal domain (or omitted/constant).
+			if ( 'default' === $domain ) {
+				if ( is_string( $domain_arg ) && '' !== trim( $domain_arg ) && 'default' !== strtolower( trim( $domain_arg ) ) ) {
+					continue;
+				}
+			} elseif ( is_string( $domain_arg ) && '' !== $domain && strtolower( trim( $domain_arg ) ) !== $domain ) {
 				continue;
 			}
 

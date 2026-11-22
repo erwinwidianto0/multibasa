@@ -38,6 +38,8 @@ export default function GettextTab({ settings, catalog, isProBuild, onNotify }) 
 	}, [settings.source_locale, settings.target_locales]);
 
 	const [domains, setDomains] = useState([]);
+	const [installedCoreLocales, setInstalledCoreLocales] = useState([]);
+	const [installingPacks, setInstallingPacks] = useState(false);
 	const [domain, setDomain] = useState('');
 	const [locale, setLocale] = useState(locales[0] || 'id_ID');
 	const [filter, setFilter] = useState('all'); // all | missing | fuzzy
@@ -59,13 +61,35 @@ export default function GettextTab({ settings, catalog, isProBuild, onNotify }) 
 			.then((res) => {
 				const list = res.domains || [];
 				setDomains(list);
+				setInstalledCoreLocales(res.installed_core_locales || []);
 				if (list.length > 0 && !domain) {
 					const preferred = list.find((d) => d.is_active) || list[0];
 					setDomain(preferred.domain);
 				}
 			})
-			.catch((e) => onNotify(e.message || 'Gagal memindai tema & plugin.', 'err'));
+			.catch((e) => onNotify(e.message || 'Gagal memindai sistem, tema & plugin.', 'err'));
 	}, []);
+
+	const installCorePacks = () => {
+		setInstallingPacks(true);
+		api.installCoreLanguagePacks(locales)
+			.then((res) => {
+				const installedList = res.installed_core_locales || [];
+				setInstalledCoreLocales(installedList);
+				const summary = Object.values(res.results || {});
+				const newlyInstalled = summary.filter((s) => s === 'installed').length;
+				onNotify(
+					newlyInstalled > 0
+						? `Berhasil memasang ${newlyInstalled} paket bahasa resmi WordPress Core.`
+						: 'Seluruh paket bahasa resmi WordPress Core yang tersedia sudah terpasang.'
+				);
+				if (domain === 'default') {
+					loadCatalog('default', locale, false);
+				}
+			})
+			.catch((e) => onNotify(e.message || 'Gagal memasang paket bahasa WordPress Core.', 'err'))
+			.finally(() => setInstallingPacks(false));
+	};
 
 	const loadCatalog = (targetDomain = domain, targetLocale = locale, rescan = false) => {
 		if (!targetDomain) return;
@@ -220,13 +244,23 @@ export default function GettextTab({ settings, catalog, isProBuild, onNotify }) 
 			<div className="mlbs-card">
 				<div className="mlbs-card-head">
 					<div>
-						<h2 className="mlbs-card-title">Terjemahan Tema &amp; Plugin</h2>
+						<h2 className="mlbs-card-title">Terjemahan Sistem, Tema &amp; Plugin</h2>
 						<p className="mlbs-card-desc">
-							Edit string teks antarmuka langsung di WordPress. Berkas dikompilasi ke direktori aman{' '}
-							<code className="mlbs-mono">wp-content/languages/multibasa/</code> sehingga tidak hilang saat update tema/plugin.
+							Edit string teks antarmuka WordPress Core, Tema, dan Plugin langsung di WordPress. Berkas dikompilasi ke direktori aman{' '}
+							<code className="mlbs-mono">wp-content/languages/multibasa/</code> sehingga tidak hilang saat update.
 						</p>
 					</div>
 					<div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+						{domain === 'default' && (
+							<button
+								type="button"
+								className="mlbs-btn"
+								disabled={installingPacks}
+								onClick={installCorePacks}
+							>
+								{installingPacks ? 'Memasang Paket WP...' : 'Pasang Paket Bahasa WP'}
+							</button>
+						)}
 						<button
 							type="button"
 							className="mlbs-btn"
@@ -266,7 +300,7 @@ export default function GettextTab({ settings, catalog, isProBuild, onNotify }) 
 						{domains.length === 0 && <option value="">Memindai domain...</option>}
 						{domains.map((d) => (
 							<option key={`${d.type}-${d.slug}`} value={d.domain}>
-								[{d.type === 'theme' ? 'Tema' : 'Plugin'}{d.is_active ? ' · Aktif' : ''}] {d.name} ({d.domain})
+								[{d.type === 'core' ? 'Sistem' : d.type === 'theme' ? 'Tema' : 'Plugin'}{d.is_active ? ' · Aktif' : ''}] {d.name} ({d.domain})
 							</option>
 						))}
 					</select>
@@ -317,6 +351,14 @@ export default function GettextTab({ settings, catalog, isProBuild, onNotify }) 
 						<span className="mlbs-num">
 							{stats.translated}/{stats.total} diterjemahkan
 						</span>
+						{domain === 'default' && (
+							<>
+								{' · '}
+								<span className="mlbs-num">
+									Paket WP Core terpasang: <strong>{installedCoreLocales.length}</strong> bahasa
+								</span>
+							</>
+						)}
 					</div>
 				)}
 

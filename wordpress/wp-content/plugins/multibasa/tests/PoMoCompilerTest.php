@@ -135,4 +135,31 @@ PHP;
 			throw new \RuntimeException( 'Extracted PHP strings mismatch: ' . implode( ', ', $originals ) );
 		}
 	}
+
+	public function test_core_frontend_extractor_discovers_default_domain_wordpress_strings(): void {
+		$tmp_inc = sys_get_temp_dir() . '/mlbs-wpinc-' . bin2hex( random_bytes( 4 ) );
+		mkdir( $tmp_inc . '/blocks', 0755, true );
+
+		file_put_contents(
+			$tmp_inc . '/comment-template.php',
+			"<?php\n\$a = __( 'Leave a Reply' );\n\$b = _x( 'Post Comment', 'noun' );\n\$c = __( 'Plugin Only', 'other-plugin' );\n"
+		);
+		file_put_contents(
+			$tmp_inc . '/blocks/search.php',
+			"<?php\n\$s = __( 'Search' );\n"
+		);
+
+		$extractor = new SourceStringExtractor();
+		$entries   = $extractor->extract_core_frontend( $tmp_inc );
+
+		unlink( $tmp_inc . '/comment-template.php' );
+		unlink( $tmp_inc . '/blocks/search.php' );
+		rmdir( $tmp_inc . '/blocks' );
+		rmdir( $tmp_inc );
+
+		$originals = array_column( $entries, 'original' );
+		if ( 3 !== count( $entries ) || ! in_array( 'Leave a Reply', $originals, true ) || ! in_array( 'Search', $originals, true ) || in_array( 'Plugin Only', $originals, true ) ) {
+			throw new \RuntimeException( 'WordPress Core frontend extraction mismatch: ' . implode( ', ', $originals ) );
+		}
+	}
 }
