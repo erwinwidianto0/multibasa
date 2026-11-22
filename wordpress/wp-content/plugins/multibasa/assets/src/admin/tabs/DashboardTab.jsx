@@ -8,35 +8,35 @@ const JOB_TYPE_LABELS = {
 		woocommerce: 'Produk WooCommerce',
 		terms: 'Kategori & Tag',
 		menus: 'Menu Navigasi',
-		media: 'Media (Alt & Caption)',
-		site: 'Identitas Situs & Widget',
-		slugs: 'Slug URL (UTF-8)',
+		media: 'Media',
+		site: 'Identitas Situs',
+		slugs: 'Slug URL',
 		seo: 'SEO & Meta',
-		comments: 'Komentar & Ulasan',
+		comments: 'Komentar',
 		users: 'Profil Penulis',
-		archives: 'Arsip Tipe Konten',
-		gettext: 'Tema & Plugin (.po/.mo)',
+		archives: 'Arsip',
+		gettext: 'Tema & Plugin',
 	},
 	en: {
 		posts: 'Posts & Pages',
 		woocommerce: 'WooCommerce Products',
 		terms: 'Categories & Tags',
 		menus: 'Navigation Menus',
-		media: 'Media (Alt & Caption)',
-		site: 'Site Identity & Widgets',
-		slugs: 'URL Slugs (UTF-8)',
+		media: 'Media',
+		site: 'Site Identity',
+		slugs: 'URL Slugs',
 		seo: 'SEO & Meta',
-		comments: 'Comments & Reviews',
+		comments: 'Comments',
 		users: 'Author Profiles',
-		archives: 'Post Type Archives',
-		gettext: 'Theme & Plugins (.po/.mo)',
+		archives: 'Archives',
+		gettext: 'Theme & Plugins',
 	},
 };
 
 const PROVIDER_LABELS = {
 	gemini: 'Google Gemini',
 	deepl: 'DeepL',
-	openai: 'OpenAI / Compatible',
+	openai: 'OpenAI',
 	libretranslate: 'LibreTranslate',
 };
 
@@ -58,7 +58,7 @@ export default function DashboardTab({
 	const [flushingPerma, setFlushingPerma] = useState(false);
 	const [retryingId, setRetryingId] = useState(0);
 	const [clearingJobs, setClearingJobs] = useState(false);
-	const [logsExpanded, setLogsExpanded] = useState(false);
+	const [activityTab, setActivityTab] = useState('jobs'); // jobs | logs
 
 	const load = () => {
 		setLoading(true);
@@ -113,7 +113,7 @@ export default function DashboardTab({
 			.then((res) => {
 				if (res.job) {
 					onTrackJob?.(res.job);
-					onNotify(t(`Antrean baru #${res.job.id} dimulai untuk mencoba ulang #${jobId}.`, `New queue #${res.job.id} started to retry #${jobId}.`));
+					onNotify(t(`Antrean #${res.job.id} dimulai untuk mencoba ulang #${jobId}.`, `Queue #${res.job.id} started to retry #${jobId}.`));
 					load();
 				}
 			})
@@ -127,7 +127,7 @@ export default function DashboardTab({
 			.then((res) => {
 				onNotify(
 					t(
-						`${res.deleted || 0} riwayat antrean selesai berhasil dibersihkan.`,
+						`${res.deleted || 0} riwayat antrean dibersihkan.`,
 						`Cleared ${res.deleted || 0} finished queue entries.`
 					)
 				);
@@ -142,31 +142,54 @@ export default function DashboardTab({
 		return map[type] || type;
 	};
 
-	const renderJobStatusBadge = (job) => {
+	const renderJobStatus = (job) => {
 		const failed = Number(job.failed_items || 0);
 		if (job.status === 'completed' && failed > 0) {
 			return (
-				<span className="mlbs-badge is-warn">
-					{t(`Selesai · ${failed} gagal`, `Partial · ${failed} failed`)}
+				<span className="mlbs-status-inline is-warn">
+					<span className="mlbs-dot" aria-hidden="true" />
+					{t(`Parsial (${failed} gagal)`, `Partial (${failed} failed)`)}
 				</span>
 			);
 		}
 		if (job.status === 'completed') {
-			return <span className="mlbs-badge is-ok">{t('Selesai', 'Completed')}</span>;
+			return (
+				<span className="mlbs-status-inline is-ok">
+					<span className="mlbs-dot" aria-hidden="true" />
+					{t('Selesai', 'Done')}
+				</span>
+			);
 		}
 		if (job.status === 'failed') {
-			return <span className="mlbs-badge is-err">{t('Gagal', 'Failed')}</span>;
+			return (
+				<span className="mlbs-status-inline is-err">
+					<span className="mlbs-dot" aria-hidden="true" />
+					{t('Gagal', 'Failed')}
+				</span>
+			);
 		}
 		if (job.status === 'cancelled') {
-			return <span className="mlbs-badge">{t('Dibatalkan', 'Cancelled')}</span>;
+			return (
+				<span className="mlbs-status-inline">
+					<span className="mlbs-dot" aria-hidden="true" />
+					{t('Dibatalkan', 'Cancelled')}
+				</span>
+			);
 		}
 		if (job.status === 'paused') {
-			return <span className="mlbs-badge is-warn">{t('Dijeda', 'Paused')}</span>;
+			return (
+				<span className="mlbs-status-inline is-warn">
+					<span className="mlbs-dot" aria-hidden="true" />
+					{t('Dijeda', 'Paused')}
+				</span>
+			);
 		}
-		if (job.status === 'running') {
-			return <span className="mlbs-badge is-warn">{t('Berjalan', 'Running')}</span>;
-		}
-		return <span className="mlbs-badge">{t('Menunggu', 'Queued')}</span>;
+		return (
+			<span className="mlbs-status-inline is-warn">
+				<span className="mlbs-dot" aria-hidden="true" />
+				{job.status === 'running' ? t('Berjalan', 'Running') : t('Menunggu', 'Queued')}
+			</span>
+		);
 	};
 
 	if (loading || !stats) {
@@ -187,26 +210,27 @@ export default function DashboardTab({
 	const reqErrors = Number(stats.usage?.requests_error || 0);
 	const hasFinishedJobs = recentJobs.some((j) => ['completed', 'failed', 'cancelled'].includes(j.status));
 	const providerName = PROVIDER_LABELS[health.provider] || health.provider || 'AI';
+	const packsComplete = (health.core_packs_needed || 0) === 0 || (health.core_packs_installed || 0) >= (health.core_packs_needed || 0);
 
 	return (
-		<>
-			{/* 1. Quick Actions Command Bar */}
-			<div className="mlbs-quickbar">
-				<div className="mlbs-quickbar-info">
-					<strong>{t('Aksi Cepat MultiBasa', 'MultiBasa Quick Actions')}</strong>
-					<span>
+		<div className="mlbs-ov">
+			{/* 1. Flat Editorial Page Header (Zero Card Wrapper) */}
+			<div className="mlbs-ov-header">
+				<div>
+					<h2 className="mlbs-ov-title">{t('Ringkasan', 'Overview')}</h2>
+					<p className="mlbs-ov-sub">
 						{outdatedTotal > 0
 							? t(
 									`${outdatedTotal} terjemahan perlu diperbarui karena konten sumber berubah.`,
-									`${outdatedTotal} translations are outdated after source updates.`
+									`${outdatedTotal} translations are outdated after source changes.`
 								)
 							: t(
-									'Kelola terjemahan massal, edit visual langsung di halaman, atau jalankan setup.',
-									'Run bulk translations, edit pages visually live, or revisit setup.'
+									`${coverage.length} bahasa target aktif · ${providerName}${health.model ? ` (${health.model})` : ''}`,
+									`${coverage.length} active target languages · ${providerName}${health.model ? ` (${health.model})` : ''}`
 								)}
-					</span>
+					</p>
 				</div>
-				<div className="mlbs-quickbar-actions">
+				<div className="mlbs-ov-actions">
 					{health.home_live_editor_url && (
 						<a
 							href={health.home_live_editor_url}
@@ -215,15 +239,12 @@ export default function DashboardTab({
 							className="mlbs-btn mlbs-btn-sm"
 							style={{ textDecoration: 'none' }}
 						>
-							{t('Buka Live Visual Translator', 'Open Live Visual Translator')}
+							{t('Live Visual Translator', 'Live Visual Translator')}
 						</a>
 					)}
-					<button type="button" className="mlbs-btn mlbs-btn-sm" onClick={() => onNavigate('wizard')}>
-						{t('Mulai Setup', 'Setup Wizard')}
-					</button>
 					<button type="button" className="mlbs-btn mlbs-btn-primary mlbs-btn-sm" onClick={() => onNavigate('bulk')}>
 						{outdatedTotal > 0
-							? t(`Perbarui Konten (${outdatedTotal} Outdated)`, `Update Content (${outdatedTotal} Outdated)`)
+							? t(`Perbarui (${outdatedTotal} Outdated)`, `Update (${outdatedTotal} Outdated)`)
 							: t('Terjemahan Massal', 'Bulk Translate')}
 					</button>
 				</div>
@@ -233,417 +254,447 @@ export default function DashboardTab({
 				<div className="mlbs-card">
 					<div className="mlbs-card-head">
 						<div>
-							<h2 className="mlbs-card-title">{t('Mulai dalam 3 Langkah', 'Get Started in 3 Steps')}</h2>
+							<h3 className="mlbs-card-title">{t('Mulai dalam 3 Langkah', 'Get Started in 3 Steps')}</h3>
 							<p className="mlbs-card-desc">
 								{t(
-									'Siapkan terjemahan otomatis BYOK tanpa biaya langganan per kata.',
-									'Set up BYOK automatic translation with zero per-word subscription fees.'
+									'Siapkan terjemahan otomatis BYOK tanpa biaya per kata.',
+									'Set up BYOK automatic translation with zero per-word fees.'
 								)}
 							</p>
 						</div>
-						<div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+						<div style={{ display: 'flex', gap: '8px' }}>
 							<button type="button" className="mlbs-btn mlbs-btn-primary mlbs-btn-sm" onClick={() => onNavigate('wizard')}>
-								{t('Mulai Setup (5 Langkah)', 'Open Setup Wizard (5 Steps)')}
+								{t('Mulai Setup', 'Setup Wizard')}
 							</button>
 							<button type="button" className="mlbs-btn mlbs-btn-sm" onClick={dismissOnboarding}>
-								{t('Tutup Panduan', 'Dismiss Guide')}
+								{t('Tutup', 'Dismiss')}
 							</button>
 						</div>
 					</div>
 					<div className="mlbs-steps">
 						<div className={`mlbs-step ${ob.step_languages ? 'is-done' : ''}`}>
 							<span className="mlbs-step-num">
-								{t('Langkah 1', 'Step 1')} {ob.step_languages ? t('· Selesai', '· Done') : ''}
+								01 {ob.step_languages ? t('· Selesai', '· Done') : ''}
 							</span>
 							<strong>{t('Pilih Bahasa Target', 'Choose Target Languages')}</strong>
-							<span className="mlbs-row-help">
-								{t('Aktifkan bahasa tujuan (misal English, Arab, Jepang).', 'Enable destination languages (e.g. Indonesian, Arabic, Japanese).')}
-							</span>
 							<button type="button" className="mlbs-btn mlbs-btn-sm" onClick={() => onNavigate('languages')}>
-								{t('Atur Bahasa', 'Configure Languages')}
+								{t('Atur Bahasa', 'Configure')}
 							</button>
 						</div>
 						<div className={`mlbs-step ${ob.step_provider ? 'is-done' : ''}`}>
 							<span className="mlbs-step-num">
-								{t('Langkah 2', 'Step 2')} {ob.step_provider ? t('· Selesai', '· Done') : ''}
+								02 {ob.step_provider ? t('· Selesai', '· Done') : ''}
 							</span>
-							<strong>{t('Hubungkan API Key BYOK', 'Connect BYOK API Key')}</strong>
-							<span className="mlbs-row-help">
-								{t('Masukkan key Gemini, DeepL, atau OpenAI lalu klik Tes Koneksi.', 'Enter your Gemini, DeepL, or OpenAI key and click Test Connection.')}
-							</span>
+							<strong>{t('Hubungkan API Key', 'Connect API Key')}</strong>
 							<button type="button" className="mlbs-btn mlbs-btn-sm" onClick={() => onNavigate('providers')}>
-								{t('Atur Provider AI', 'Configure AI Provider')}
+								{t('Atur Provider', 'Configure')}
 							</button>
 						</div>
 						<div className={`mlbs-step ${ob.step_translation ? 'is-done' : ''}`}>
 							<span className="mlbs-step-num">
-								{t('Langkah 3', 'Step 3')} {ob.step_translation ? t('· Selesai', '· Done') : ''}
+								03 {ob.step_translation ? t('· Selesai', '· Done') : ''}
 							</span>
-							<strong>{t('Terjemahkan Halaman Pertama', 'Translate Your First Page')}</strong>
-							<span className="mlbs-row-help">
-								{t('Pilih artikel atau produk untuk diterjemahkan dan lihat hasilnya.', 'Select a post or product to translate and preview the result.')}
-							</span>
+							<strong>{t('Terjemahkan Konten', 'Translate Content')}</strong>
 							<button type="button" className="mlbs-btn mlbs-btn-primary mlbs-btn-sm" onClick={() => onNavigate('bulk')}>
-								{t('Mulai Terjemahkan', 'Start Translating')}
+								{t('Mulai', 'Start')}
 							</button>
 						</div>
 					</div>
 				</div>
 			)}
 
-			{/* 2. 4 Accurate KPI Cards */}
-			<div className="mlbs-kpi-grid">
-				<div className="mlbs-kpi">
-					<div className="mlbs-kpi-label">{t('Entri Tersimpan di Cache', 'Cached Translation Entries')}</div>
-					<div className="mlbs-kpi-val">{Number(stats.translations?.total_entries || 0).toLocaleString(numLocale)}</div>
-					<div className="mlbs-kpi-sub">
-						{t('Edit manual terkunci:', 'Locked manual edits:')}{' '}
-						<strong className="mlbs-num">{stats.translations?.manual_entries || 0}</strong>
-					</div>
+			{/* 2. Unified Metric Ledger Strip (Single Surface, Thin 1px Dividers) */}
+			<div className="mlbs-metric-strip">
+				<div className="mlbs-metric-cell">
+					<span className="mlbs-metric-label">{t('Entri Cache', 'Cached Entries')}</span>
+					<strong className="mlbs-metric-val mlbs-num">
+						{Number(stats.translations?.total_entries || 0).toLocaleString(numLocale)}
+					</strong>
+					<span className="mlbs-metric-note mlbs-num">
+						{stats.translations?.manual_entries || 0} {t('edit manual terkunci', 'manual locks')}
+					</span>
 				</div>
-				<div className="mlbs-kpi">
-					<div className="mlbs-kpi-label">{t('Objek Diterjemahkan', 'Translated Objects')}</div>
-					<div className="mlbs-kpi-val">{Number(stats.translations?.translated_objects || 0).toLocaleString(numLocale)}</div>
-					<div className="mlbs-kpi-sub">
+				<div className="mlbs-metric-cell">
+					<span className="mlbs-metric-label">{t('Objek Diterjemahkan', 'Translated Objects')}</span>
+					<strong className="mlbs-metric-val mlbs-num">
+						{Number(stats.translations?.translated_objects || 0).toLocaleString(numLocale)}
+					</strong>
+					<span className="mlbs-metric-note">
 						{outdatedTotal > 0 ? (
-							<span style={{ color: '#b45309', fontWeight: 600 }} className="mlbs-num">
-								{t(`${outdatedTotal} perlu update (outdated)`, `${outdatedTotal} outdated`)}
+							<span className="mlbs-text-warn mlbs-num">
+								{outdatedTotal} {t('outdated', 'outdated')}
 							</span>
 						) : (
-							t('Post, halaman, produk, SEO & visual', 'Posts, pages, products, SEO & visual')
+							t('Semua sinkron', 'All up to date')
 						)}
-					</div>
+					</span>
 				</div>
-				<div className="mlbs-kpi">
-					<div className="mlbs-kpi-label">
-						{t(`Karakter Diproses (${stats.usage?.window_days || 30} Hari)`, `Characters Processed (${stats.usage?.window_days || 30} Days)`)}
-					</div>
-					<div className="mlbs-kpi-val">{Number(stats.usage?.chars_in || 0).toLocaleString(numLocale)}</div>
-					<div className="mlbs-kpi-sub mlbs-num">
-						{t('Sukses:', 'OK:')} <strong>{stats.usage?.requests_ok || 0}</strong>
-						{' · '}
-						<span style={reqErrors > 0 ? { color: '#b91c1c', fontWeight: 600 } : undefined}>
-							{t('Error:', 'Errors:')} {reqErrors}
-						</span>
-					</div>
+				<div className="mlbs-metric-cell">
+					<span className="mlbs-metric-label">
+						{t(`Karakter (${stats.usage?.window_days || 30} hari)`, `Characters (${stats.usage?.window_days || 30}d)`)}
+					</span>
+					<strong className="mlbs-metric-val mlbs-num">
+						{Number(stats.usage?.chars_in || 0).toLocaleString(numLocale)}
+					</strong>
+					<span className="mlbs-metric-note mlbs-num">
+						{stats.usage?.requests_ok || 0} OK
+						{reqErrors > 0 && (
+							<>
+								{' · '}
+								<button
+									type="button"
+									className="mlbs-link-inline is-err"
+									onClick={() => setActivityTab('logs')}
+								>
+									{reqErrors} error
+								</button>
+							</>
+						)}
+					</span>
 				</div>
-				<div className="mlbs-kpi">
-					<div className="mlbs-kpi-label">{t('Edisi & Integrasi', 'Edition & Integrations')}</div>
-					<div className="mlbs-kpi-val">{stats.is_pro_active ? 'Pro' : 'Free'}</div>
-					<div className="mlbs-kpi-sub">
+				<div className="mlbs-metric-cell">
+					<span className="mlbs-metric-label">{t('Edisi', 'Edition')}</span>
+					<strong className="mlbs-metric-val">
+						{stats.is_pro_active ? 'Pro' : 'Free'}
+					</strong>
+					<span className="mlbs-metric-note">
 						{stats.is_pro_active
 							? health.license_plan
 								? `${String(health.license_plan).toUpperCase()}${health.license_expires_at === null ? ' · Lifetime' : ''}`
 								: t('Bahasa Unlimited', 'Unlimited Languages')
 							: t('Maks. 1 bahasa target', 'Max 1 target language')}
-						{' · '}WC: {stats.woocommerce ? t('Aktif', 'On') : t('Tidak', 'Off')} · Elementor:{' '}
-						{stats.elementor ? t('Aktif', 'On') : t('Tidak', 'Off')}
-					</div>
-				</div>
-			</div>
-
-			{/* 3. Per-Language Coverage Matrix */}
-			<div className="mlbs-card">
-				<div className="mlbs-card-head">
-					<div>
-						<h2 className="mlbs-card-title">
-							{t(`Cakupan Terjemahan per Bahasa (${coverage.length})`, `Per-Language Translation Coverage (${coverage.length})`)}
-						</h2>
-						<p className="mlbs-card-desc">
-							{t(
-								'Pantau progres terjemahan konten publik tiap bahasa aktif, buka situs langsung, atau luncurkan Live Visual Translator.',
-								'Track published content coverage for each active language, visit the localized storefront, or launch Live Visual Translator.'
-							)}
-						</p>
-					</div>
-					<button type="button" className="mlbs-btn mlbs-btn-sm" onClick={() => onNavigate('languages')}>
-						{t('Kelola Bahasa', 'Manage Languages')}
-					</button>
-				</div>
-
-				{coverage.length === 0 ? (
-					<p className="mlbs-card-desc">
-						{t(
-							'Belum ada bahasa target aktif. Tambahkan minimal 1 bahasa di tab Bahasa & URL.',
-							'No active target languages yet. Add at least 1 language in Languages & URLs.'
-						)}
-					</p>
-				) : (
-					<div className="mlbs-cov-grid">
-						{coverage.map((item) => (
-							<div key={item.locale} className="mlbs-cov-card">
-								<div className="mlbs-cov-head">
-									<div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-										{flagsUrl && (
-											<img
-												className="mlbs-flag-sm"
-												src={`${flagsUrl}${item.flag}.svg`}
-												alt=""
-												aria-hidden="true"
-											/>
-										)}
-										<div style={{ minWidth: 0 }}>
-											<div className="mlbs-cov-name">{item.native}</div>
-											<div className="mlbs-cov-code mlbs-mono">
-												/{item.code}/ · {item.locale}
-											</div>
-										</div>
-									</div>
-									<strong className="mlbs-cov-pct mlbs-num">{item.percent}%</strong>
-								</div>
-
-								<div className="mlbs-progress" style={{ margin: '8px 0 6px' }}>
-									<div className="mlbs-progress-fill" style={{ width: `${item.percent}%` }} />
-								</div>
-
-								<div className="mlbs-cov-meta mlbs-num">
-									<span>
-										{item.translated_posts}/{item.total_posts} {t('konten', 'items')}
-									</span>
-									<span>
-										{item.total_entries} {t('entri cache', 'cached')}
-									</span>
-									{item.manual_entries > 0 && (
-										<span>
-											{item.manual_entries} {t('manual', 'manual')}
-										</span>
-									)}
-									{item.outdated_posts > 0 && (
-										<span style={{ color: '#b45309', fontWeight: 600 }}>
-											{item.outdated_posts} {t('outdated', 'outdated')}
-										</span>
-									)}
-								</div>
-
-								<div className="mlbs-cov-actions">
-									<a
-										href={item.url}
-										target="_blank"
-										rel="noopener noreferrer"
-										className="mlbs-btn mlbs-btn-sm"
-										style={{ textDecoration: 'none' }}
-									>
-										{t('Lihat Situs', 'View Site')}
-									</a>
-									<a
-										href={item.live_editor_url}
-										target="_blank"
-										rel="noopener noreferrer"
-										className="mlbs-btn mlbs-btn-sm"
-										style={{ textDecoration: 'none', color: 'var(--ui-accent)', borderColor: 'var(--ui-accent-border)' }}
-									>
-										{t('Live Translate', 'Live Translate')}
-									</a>
-								</div>
-							</div>
-						))}
-					</div>
-				)}
-			</div>
-
-			{/* 4. System Health & Readiness Diagnostics */}
-			<div className="mlbs-card">
-				<div className="mlbs-card-head">
-					<div>
-						<h2 className="mlbs-card-title">{t('Kesehatan Sistem & Kesiapan', 'System Health & Readiness')}</h2>
-						<p className="mlbs-card-desc">
-							{t(
-								'Pemeriksaan cepat provider AI aktif, aturan permalink, paket bahasa resmi, lisensi, dan antrean latar belakang.',
-								'Quick readiness checks for active AI provider, permalink rules, official language packs, license, and background queue.'
-							)}
-						</p>
-					</div>
-					<span className="mlbs-badge mlbs-mono">
-						PHP {health.php_version || '8.2'} · WP {health.wp_version || '6.x'}
 					</span>
 				</div>
+			</div>
 
-				<div className="mlbs-health-grid">
-					<div className="mlbs-health-item">
-						<div>
-							<div className="mlbs-health-title">{t('Provider AI Aktif', 'Active AI Provider')}</div>
-							<div className="mlbs-health-sub">
-								{providerName}
-								{health.model ? <code className="mlbs-mono" style={{ marginLeft: '6px' }}>{health.model}</code> : ''}
-							</div>
-						</div>
-						<div className="mlbs-health-right">
-							<span className={`mlbs-badge ${health.has_active_key ? 'is-ok' : 'is-err'}`}>
-								{health.has_active_key ? t('Siap', 'Ready') : t('Belum Diatur', 'Missing Key')}
-							</span>
-							<button
-								type="button"
-								className="mlbs-btn mlbs-btn-sm"
-								disabled={testingAi || !health.has_active_key}
-								onClick={runQuickAiTest}
-							>
-								{testingAi ? t('Menguji...', 'Testing...') : t('Tes Koneksi', 'Test')}
-							</button>
-						</div>
+			{/* 3. Asymmetric 2-Column Editorial Split: Language Table (Left) + System Status List (Right) */}
+			<div className="mlbs-ov-split">
+				<div className="mlbs-panel">
+					<div className="mlbs-panel-head">
+						<h3>{t('Bahasa Aktif', 'Active Languages')}</h3>
+						<button type="button" className="mlbs-link-inline" onClick={() => onNavigate('languages')}>
+							{t('Kelola', 'Manage')}
+						</button>
 					</div>
 
-					<div className="mlbs-health-item">
-						<div>
-							<div className="mlbs-health-title">{t('Permalink & Routing URL', 'Permalinks & URL Routing')}</div>
-							<div className="mlbs-health-sub">
-								{t('Mode:', 'Mode:')}{' '}
-								<code className="mlbs-mono">
-									{health.url_mode === 'query' ? '?lang=xx' : '/xx/ (Subdirectory)'}
-								</code>
-							</div>
+					{coverage.length === 0 ? (
+						<div className="mlbs-panel-empty">
+							{t('Belum ada bahasa target. Tambahkan di tab Bahasa & URL.', 'No target languages configured yet.')}
 						</div>
-						<div className="mlbs-health-right">
-							<span className={`mlbs-badge ${health.permalink_ok ? 'is-ok' : 'is-err'}`}>
-								{health.permalink_ok ? t('OK', 'OK') : t('Permalink Plain', 'Plain Permalinks')}
-							</span>
-							<button
-								type="button"
-								className="mlbs-btn mlbs-btn-sm"
-								disabled={flushingPerma}
-								onClick={runFlushPermalinks}
-							>
-								{flushingPerma ? t('Menyegarkan...', 'Flushing...') : t('Flush Permalink', 'Flush Rules')}
-							</button>
+					) : (
+						<div className="mlbs-table-wrap mlbs-table-flush">
+							<table className="mlbs-table mlbs-table-clean">
+								<thead>
+									<tr>
+										<th>{t('Bahasa', 'Language')}</th>
+										<th style={{ width: '34%' }}>{t('Cakupan', 'Coverage')}</th>
+										<th>{t('Cache', 'Cache')}</th>
+										<th style={{ textAlign: 'right' }}>{t('Buka', 'Open')}</th>
+									</tr>
+								</thead>
+								<tbody>
+									{coverage.map((item) => (
+										<tr key={item.locale}>
+											<td>
+												<div className="mlbs-lang-cell">
+													{flagsUrl && (
+														<img
+															className="mlbs-flag-sm"
+															src={`${flagsUrl}${item.flag}.svg`}
+															alt=""
+															aria-hidden="true"
+														/>
+													)}
+													<div>
+														<div className="mlbs-lang-cell-name">{item.native}</div>
+														<div className="mlbs-lang-cell-sub mlbs-mono">/{item.code}/</div>
+													</div>
+												</div>
+											</td>
+											<td>
+												<div className="mlbs-cov-line">
+													<div className="mlbs-cov-track">
+														<div className="mlbs-cov-fill" style={{ width: `${item.percent}%` }} />
+													</div>
+													<span className="mlbs-num mlbs-cov-pct-sm">{item.percent}%</span>
+												</div>
+												<div className="mlbs-lang-cell-sub mlbs-num">
+													{item.translated_posts}/{item.total_posts} {t('konten', 'items')}
+													{item.outdated_posts > 0 ? ` · ${item.outdated_posts} outdated` : ''}
+												</div>
+											</td>
+											<td className="mlbs-num">
+												<div>{item.total_entries}</div>
+												{item.manual_entries > 0 && (
+													<div className="mlbs-lang-cell-sub">{item.manual_entries} manual</div>
+												)}
+											</td>
+											<td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+												<a
+													href={item.url}
+													target="_blank"
+													rel="noopener noreferrer"
+													className="mlbs-link-inline"
+													style={{ marginRight: '10px' }}
+												>
+													{t('Situs', 'Site')}
+												</a>
+												<a
+													href={item.live_editor_url}
+													target="_blank"
+													rel="noopener noreferrer"
+													className="mlbs-link-inline is-accent"
+												>
+													{t('Live Edit', 'Live Edit')}
+												</a>
+											</td>
+										</tr>
+									))}
+								</tbody>
+							</table>
 						</div>
+					)}
+				</div>
+
+				<div className="mlbs-panel">
+					<div className="mlbs-panel-head">
+						<h3>{t('Status Sistem', 'System Status')}</h3>
+						<span className="mlbs-mono" style={{ fontSize: '11.5px', color: 'var(--ui-ink-muted)' }}>
+							PHP {health.php_version || '8.2'} · WP {health.wp_version || '6.x'}
+						</span>
 					</div>
 
-					<div className="mlbs-health-item">
-						<div>
-							<div className="mlbs-health-title">{t('Paket Bahasa WordPress Core', 'WordPress Core Language Packs')}</div>
-							<div className="mlbs-health-sub mlbs-num">
-								{t(
-									`${health.core_packs_installed || 0} dari ${health.core_packs_needed || 0} bahasa non-English terpasang.`,
-									`${health.core_packs_installed || 0} of ${health.core_packs_needed || 0} non-English packs installed.`
-								)}
-							</div>
+					<dl className="mlbs-kv-list">
+						<div className="mlbs-kv-row">
+							<dt>
+								<span className={`mlbs-dot ${health.has_active_key ? 'is-ok' : 'is-err'}`} aria-hidden="true" />
+								{t('Provider AI', 'AI Provider')}
+							</dt>
+							<dd>
+								<span className="mlbs-kv-val">
+									{providerName}
+									{health.model ? <span className="mlbs-kv-sub mlbs-mono">{health.model}</span> : null}
+								</span>
+								<button
+									type="button"
+									className="mlbs-link-inline is-accent"
+									disabled={testingAi || !health.has_active_key}
+									onClick={runQuickAiTest}
+								>
+									{testingAi ? '...' : t('Tes', 'Test')}
+								</button>
+							</dd>
 						</div>
-						<div className="mlbs-health-right">
-							<span
-								className={`mlbs-badge ${
-									(health.core_packs_needed || 0) === 0 || (health.core_packs_installed || 0) >= (health.core_packs_needed || 0)
-										? 'is-ok'
-										: 'is-warn'
-								}`}
-							>
-								{(health.core_packs_installed || 0) >= (health.core_packs_needed || 0)
-									? t('Lengkap', 'Complete')
-									: t('Sebagian', 'Partial')}
-							</span>
-							<button type="button" className="mlbs-btn mlbs-btn-sm" onClick={() => onNavigate('gettext')}>
-								{t('Tema & Plugin', 'Theme & Plugins')}
-							</button>
-						</div>
-					</div>
 
-					<div className="mlbs-health-item">
-						<div>
-							<div className="mlbs-health-title">{t('Mesin Antrean Latar Belakang', 'Background Queue Engine')}</div>
-							<div className="mlbs-health-sub">
-								{health.cron_engine || 'WP-Cron'}
-								{health.wp_cron_disabled
-									? t(' · DISABLE_WP_CRON aktif (gunakan system cron)', ' · DISABLE_WP_CRON enabled (ensure system cron)')
-									: t(' · Batch aman anti-timeout aktif', ' · Safe timeout-free batching active')}
-							</div>
+						<div className="mlbs-kv-row">
+							<dt>
+								<span className={`mlbs-dot ${health.permalink_ok ? 'is-ok' : 'is-err'}`} aria-hidden="true" />
+								{t('Permalink', 'Permalinks')}
+							</dt>
+							<dd>
+								<span className="mlbs-kv-val mlbs-mono">
+									{health.url_mode === 'query' ? '?lang=xx' : '/xx/'}
+								</span>
+								<button
+									type="button"
+									className="mlbs-link-inline is-accent"
+									disabled={flushingPerma}
+									onClick={runFlushPermalinks}
+								>
+									{flushingPerma ? '...' : t('Flush', 'Flush')}
+								</button>
+							</dd>
 						</div>
-						<div className="mlbs-health-right">
-							<span className={`mlbs-badge ${health.wp_cron_disabled ? 'is-warn' : 'is-ok'}`}>
-								{health.wp_cron_disabled ? t('Cek Cron', 'Check Cron') : t('Normal', 'Healthy')}
-							</span>
+
+						<div className="mlbs-kv-row">
+							<dt>
+								<span className={`mlbs-dot ${packsComplete ? 'is-ok' : 'is-warn'}`} aria-hidden="true" />
+								{t('WP Core', 'WP Core')}
+							</dt>
+							<dd>
+								<span className="mlbs-kv-val mlbs-num">
+									{health.core_packs_installed || 0}/{health.core_packs_needed || 0} {t('paket', 'packs')}
+								</span>
+								<button type="button" className="mlbs-link-inline" onClick={() => onNavigate('gettext')}>
+									{t('Kelola', 'Manage')}
+								</button>
+							</dd>
 						</div>
-					</div>
+
+						<div className="mlbs-kv-row">
+							<dt>
+								<span className={`mlbs-dot ${health.wp_cron_disabled ? 'is-warn' : 'is-ok'}`} aria-hidden="true" />
+								{t('Antrean', 'Queue')}
+							</dt>
+							<dd>
+								<span className="mlbs-kv-val">{health.cron_engine || 'WP-Cron'}</span>
+								<span className="mlbs-kv-sub">
+									{health.wp_cron_disabled ? 'DISABLE_WP_CRON' : t('Normal', 'Ready')}
+								</span>
+							</dd>
+						</div>
+
+						<div className="mlbs-kv-row">
+							<dt>
+								<span className="mlbs-dot is-ok" aria-hidden="true" />
+								{t('Integrasi', 'Integrations')}
+							</dt>
+							<dd>
+								<span className="mlbs-kv-val">
+									WooCommerce: {stats.woocommerce ? t('Aktif', 'On') : t('Tidak', 'Off')} · Elementor:{' '}
+									{stats.elementor ? t('Aktif', 'On') : t('Tidak', 'Off')}
+								</span>
+							</dd>
+						</div>
+					</dl>
 				</div>
 			</div>
 
-			{/* 5. Upgraded Translation Queue History (Partial Error Details, Retry & Clear) */}
-			<div className="mlbs-card">
-				<div className="mlbs-card-head">
-					<div>
-						<h2 className="mlbs-card-title">{t('Riwayat Antrean Terjemahan (10 Terbaru)', 'Translation Queue History (Latest 10)')}</h2>
-						<p className="mlbs-card-desc">
-							{t(
-								'Pemrosesan massal latar belakang berjalan per batch aman tanpa timeout. Antrean gagal/parsial dapat diulang langsung.',
-								'Background bulk processing runs in safe timeout-free batches. Failed or partial jobs can be retried directly.'
+			{/* 4. Single Unified Activity Panel (Tabs: Queue History | API Logs) */}
+			<div className="mlbs-panel">
+				<div className="mlbs-panel-head">
+					<div className="mlbs-inline-tabs" role="tablist">
+						<button
+							type="button"
+							role="tab"
+							aria-selected={activityTab === 'jobs'}
+							className={`mlbs-inline-tab ${activityTab === 'jobs' ? 'is-active' : ''}`}
+							onClick={() => setActivityTab('jobs')}
+						>
+							{t('Riwayat Antrean', 'Queue History')}
+							<span className="mlbs-inline-count mlbs-num">{recentJobs.length}</span>
+						</button>
+						<button
+							type="button"
+							role="tab"
+							aria-selected={activityTab === 'logs'}
+							className={`mlbs-inline-tab ${activityTab === 'logs' ? 'is-active' : ''}`}
+							onClick={() => setActivityTab('logs')}
+						>
+							{t('Log API', 'API Logs')}
+							{reqErrors > 0 ? (
+								<span className="mlbs-inline-count is-err mlbs-num">{reqErrors} err</span>
+							) : (
+								<span className="mlbs-inline-count mlbs-num">{recentLogs.length}</span>
 							)}
-						</p>
+						</button>
 					</div>
-					<div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-						{hasFinishedJobs && (
+
+					<div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+						{activityTab === 'jobs' && hasFinishedJobs && (
 							<button
 								type="button"
-								className="mlbs-btn mlbs-btn-sm"
+								className="mlbs-link-inline"
 								disabled={clearingJobs}
 								onClick={handleClearHistory}
 							>
-								{clearingJobs ? t('Membersihkan...', 'Clearing...') : t('Bersihkan Riwayat', 'Clear History')}
+								{clearingJobs ? '...' : t('Bersihkan riwayat', 'Clear history')}
 							</button>
 						)}
-						<button type="button" className="mlbs-btn mlbs-btn-sm" onClick={load}>
-							{t('Muat Ulang', 'Refresh')}
+						<button type="button" className="mlbs-link-inline is-accent" onClick={load}>
+							{t('Muat ulang', 'Refresh')}
 						</button>
 					</div>
 				</div>
-				{recentJobs.length === 0 ? (
-					<p className="mlbs-card-desc">
-						{t(
-							'Belum ada antrean terjemahan massal. Mulai dari tab Terjemahan Massal.',
-							'No bulk translation jobs yet. Start one from the Bulk Translate tab.'
-						)}
-					</p>
+
+				{activityTab === 'jobs' ? (
+					recentJobs.length === 0 ? (
+						<div className="mlbs-panel-empty">
+							{t('Belum ada antrean terjemahan massal.', 'No bulk translation jobs yet.')}
+						</div>
+					) : (
+						<div className="mlbs-table-wrap mlbs-table-flush">
+							<table className="mlbs-table mlbs-table-clean">
+								<thead>
+									<tr>
+										<th>ID</th>
+										<th>{t('Cakupan', 'Scope')}</th>
+										<th>{t('Bahasa', 'Language')}</th>
+										<th>{t('Progres', 'Progress')}</th>
+										<th>Status</th>
+										<th>{t('Waktu', 'Updated')}</th>
+										<th style={{ textAlign: 'right' }}>{t('Aksi', 'Action')}</th>
+									</tr>
+								</thead>
+								<tbody>
+									{recentJobs.map((job) => (
+										<tr key={job.id}>
+											<td className="mlbs-mono">#{job.id}</td>
+											<td>
+												<span style={{ fontWeight: 500 }}>{renderJobType(job.job_type)}</span>
+												{job.last_error && (
+													<div className="mlbs-job-err-line" title={job.last_error}>
+														{job.last_error}
+													</div>
+												)}
+											</td>
+											<td>
+												{job.target_native || job.target_locale}{' '}
+												<span className="mlbs-lang-cell-sub mlbs-mono">{job.target_locale}</span>
+											</td>
+											<td className="mlbs-num">
+												{job.processed_items}/{job.total_items}
+											</td>
+											<td>{renderJobStatus(job)}</td>
+											<td className="mlbs-mono" style={{ color: 'var(--ui-ink-muted)', fontSize: '12px' }}>
+												{job.updated_at}
+											</td>
+											<td style={{ textAlign: 'right' }}>
+												{job.can_retry ? (
+													<button
+														type="button"
+														className="mlbs-link-inline is-accent"
+														disabled={retryingId === job.id}
+														onClick={() => handleRetryJob(job.id)}
+													>
+														{retryingId === job.id ? '...' : t('Coba ulang', 'Retry')}
+													</button>
+												) : (
+													<span style={{ color: 'var(--ui-ink-muted)' }}>—</span>
+												)}
+											</td>
+										</tr>
+									))}
+								</tbody>
+							</table>
+						</div>
+					)
+				) : recentLogs.length === 0 ? (
+					<div className="mlbs-panel-empty">{t('Belum ada catatan log API.', 'No API log entries yet.')}</div>
 				) : (
-					<div className="mlbs-table-wrap">
-						<table className="mlbs-table">
+					<div className="mlbs-table-wrap mlbs-table-flush">
+						<table className="mlbs-table mlbs-table-clean">
 							<thead>
 								<tr>
-									<th>ID</th>
-									<th>{t('Cakupan', 'Scope')}</th>
-									<th>{t('Bahasa', 'Language')}</th>
-									<th>{t('Progres', 'Progress')}</th>
-									<th>Status</th>
-									<th>{t('Waktu', 'Updated')}</th>
+									<th>{t('Waktu', 'Time')}</th>
+									<th>Provider</th>
 									<th>{t('Aksi', 'Action')}</th>
+									<th>{t('Bahasa', 'Locale')}</th>
+									<th>{t('Karakter', 'Chars')}</th>
+									<th>Status</th>
+									<th>{t('Keterangan', 'Message')}</th>
 								</tr>
 							</thead>
 							<tbody>
-								{recentJobs.map((job) => (
-									<tr key={job.id}>
-										<td className="mlbs-mono">#{job.id}</td>
+								{recentLogs.map((lg) => (
+									<tr key={lg.id}>
+										<td className="mlbs-mono" style={{ color: 'var(--ui-ink-muted)', fontSize: '12px' }}>
+											{lg.created_at}
+										</td>
+										<td>{PROVIDER_LABELS[lg.provider] || lg.provider}</td>
+										<td className="mlbs-mono">{lg.action}</td>
+										<td className="mlbs-mono">{lg.target_locale || '—'}</td>
+										<td className="mlbs-num">{Number(lg.chars_in || 0).toLocaleString(numLocale)}</td>
 										<td>
-											<strong>{renderJobType(job.job_type)}</strong>
-											{job.last_error && (
-												<div className="mlbs-job-err" title={job.last_error}>
-													{job.last_error}
-												</div>
-											)}
+											<span className={`mlbs-status-inline ${lg.status === 'ok' ? 'is-ok' : lg.status === 'error' ? 'is-err' : 'is-warn'}`}>
+												<span className="mlbs-dot" aria-hidden="true" />
+												{lg.status}
+											</span>
 										</td>
 										<td>
-											<div>{job.target_native || job.target_locale}</div>
-											<div style={{ fontSize: '11px', color: 'var(--ui-ink-muted)' }} className="mlbs-mono">
-												{job.target_locale}
+											<div className="mlbs-log-msg" title={lg.message || ''}>
+												{lg.message || '—'}
 											</div>
-										</td>
-										<td className="mlbs-num">
-											{job.processed_items} / {job.total_items}
-											{Number(job.failed_items || 0) > 0 && (
-												<div style={{ fontSize: '11px', color: '#b91c1c', fontWeight: 600 }}>
-													{job.failed_items} {t('gagal', 'failed')}
-												</div>
-											)}
-										</td>
-										<td>{renderJobStatusBadge(job)}</td>
-										<td className="mlbs-mono">{job.updated_at}</td>
-										<td>
-											{job.can_retry ? (
-												<button
-													type="button"
-													className="mlbs-btn mlbs-btn-sm"
-													disabled={retryingId === job.id}
-													onClick={() => handleRetryJob(job.id)}
-												>
-													{retryingId === job.id ? '...' : t('Coba Ulang', 'Retry')}
-												</button>
-											) : (
-												<span style={{ color: 'var(--ui-ink-muted)', fontSize: '12px' }}>—</span>
-											)}
 										</td>
 									</tr>
 								))}
@@ -652,80 +703,6 @@ export default function DashboardTab({
 					</div>
 				)}
 			</div>
-
-			{/* 6. Recent API Activity & Error Diagnostics Log */}
-			<div className="mlbs-card">
-				<div className="mlbs-card-head" style={{ marginBottom: logsExpanded ? '14px' : 0, paddingBottom: logsExpanded ? '12px' : 0, borderBottom: logsExpanded ? '1px solid var(--ui-border)' : 'none' }}>
-					<div>
-						<h2 className="mlbs-card-title">
-							{t('Log Aktivitas & Diagnostik API Terbaru', 'Recent API Activity & Error Logs')}
-						</h2>
-						<p className="mlbs-card-desc">
-							{reqErrors > 0
-								? t(
-										`Tercatat ${reqErrors} error API dalam 30 hari terakhir. Buka log untuk melihat detail penyebab (rate limit / provider).`,
-										`${reqErrors} API errors logged in the last 30 days. Expand to inspect diagnostics.`
-									)
-								: t(
-										'Menampilkan 10 permintaan AI terbaru (tanpa API key) untuk pemantauan kuota & troubleshooting.',
-										'Shows the 10 most recent AI requests (zero API keys logged) for monitoring and troubleshooting.'
-									)}
-						</p>
-					</div>
-					<button
-						type="button"
-						className="mlbs-btn mlbs-btn-sm"
-						onClick={() => setLogsExpanded((prev) => !prev)}
-					>
-						{logsExpanded
-							? t('Sembunyikan Log', 'Hide Logs')
-							: t(`Lihat Log (${recentLogs.length})`, `View Logs (${recentLogs.length})`)}
-					</button>
-				</div>
-
-				{logsExpanded && (
-					recentLogs.length === 0 ? (
-						<p className="mlbs-card-desc">{t('Belum ada catatan log API.', 'No API log entries yet.')}</p>
-					) : (
-						<div className="mlbs-table-wrap">
-							<table className="mlbs-table">
-								<thead>
-									<tr>
-										<th>{t('Waktu', 'Time')}</th>
-										<th>Provider</th>
-										<th>{t('Aksi', 'Action')}</th>
-										<th>{t('Bahasa', 'Locale')}</th>
-										<th>{t('Karakter', 'Chars')}</th>
-										<th>Status</th>
-										<th>{t('Keterangan', 'Message')}</th>
-									</tr>
-								</thead>
-								<tbody>
-									{recentLogs.map((lg) => (
-										<tr key={lg.id}>
-											<td className="mlbs-mono">{lg.created_at}</td>
-											<td>{PROVIDER_LABELS[lg.provider] || lg.provider}</td>
-											<td className="mlbs-mono">{lg.action}</td>
-											<td className="mlbs-mono">{lg.target_locale || '—'}</td>
-											<td className="mlbs-num">{Number(lg.chars_in || 0).toLocaleString(numLocale)}</td>
-											<td>
-												<span className={`mlbs-badge ${lg.status === 'ok' ? 'is-ok' : lg.status === 'error' ? 'is-err' : 'is-warn'}`}>
-													{lg.status}
-												</span>
-											</td>
-											<td>
-												<div className="mlbs-log-msg" title={lg.message || ''}>
-													{lg.message || '—'}
-												</div>
-											</td>
-										</tr>
-									))}
-								</tbody>
-							</table>
-						</div>
-					)
-				)}
-			</div>
-		</>
+		</div>
 	);
 }
