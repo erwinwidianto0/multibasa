@@ -85,14 +85,25 @@ final class GettextTranslator {
 				// WordPress Core (`default`) override is layered first in Router::reload_core_locale().
 				continue;
 			}
+			// 1. Load MultiBasa override first (highest precedence in WP 6.5+ WP_Translation_Controller).
 			if ( ! is_textdomain_loaded( $domain ) ) {
 				load_textdomain( $domain, $mo_file, $safe );
+			}
+			// 2. Also layer official WordPress.org plugin/theme language pack behind it so partial overrides never fall back to English!
+			foreach ( array( WP_LANG_DIR . '/plugins/' . $domain . '-' . $safe . '.mo', WP_LANG_DIR . '/themes/' . $domain . '-' . $safe . '.mo' ) as $official_mo ) {
+				if ( file_exists( $official_mo ) ) {
+					load_textdomain( $domain, $official_mo, $safe );
+					break;
+				}
 			}
 		}
 	}
 
 	/**
 	 * Override translation file path with MultiBasa's safe compiled file when present.
+	 *
+	 * Preserves official WordPress.org `WP_LANG_DIR/{plugins,themes}/` packs as fallback behind
+	 * MultiBasa's preloaded override so partial overrides never hide full official translations.
 	 *
 	 * @param mixed $file   Resolved translation file path.
 	 * @param mixed $domain Text domain.
@@ -104,6 +115,15 @@ final class GettextTranslator {
 		$safe_locale = preg_replace( '/[^a-zA-Z0-9_-]/', '', (string) ( $locale ?? '' ) ) ?? '';
 		if ( '' === $safe_domain || '' === $safe_locale || 'default' === $safe_domain ) {
 			return is_string( $file ) ? $file : false;
+		}
+
+		// Never replace an official WP_LANG_DIR/{plugins,themes}/ pack file — MultiBasa overrides are already layered first in preload_compiled_overrides()!
+		if (
+			is_string( $file ) &&
+			( str_contains( $file, '/languages/plugins/' ) || str_contains( $file, '/languages/themes/' ) ) &&
+			file_exists( $file )
+		) {
+			return $file;
 		}
 
 		$base = $this->get_override_dir();
@@ -130,6 +150,9 @@ final class GettextTranslator {
 		$mo_str      = (string) ( $mofile ?? '' );
 		$safe_domain = sanitize_key( (string) ( $domain ?? '' ) );
 		if ( '' === $safe_domain || 'default' === $safe_domain ) {
+			return $mo_str;
+		}
+		if ( ( str_contains( $mo_str, '/languages/plugins/' ) || str_contains( $mo_str, '/languages/themes/' ) ) && file_exists( $mo_str ) ) {
 			return $mo_str;
 		}
 		$locale = function_exists( 'determine_locale' ) ? determine_locale() : get_locale();
@@ -309,7 +332,155 @@ final class GettextTranslator {
 			$results[ $loc ] = ( is_string( $downloaded ) && '' !== $downloaded ) ? 'installed' : 'unavailable';
 		}
 
+		// Also install official WordPress.org Plugin & Theme language packs (WooCommerce, Elementor, Yoast, Astra, etc.)
+		// so 100% of official human translations apply instantly with zero wasted AI tokens!
+		$this->install_official_plugin_theme_packs( $locales );
+
 		return $results;
+	}
+
+	/**
+	 * Download and extract official WordPress.org language packs for ALL active plugins & active theme.
+	 *
+	 * @param array<int, string> $locales Target WP locales (e.g., ['id_ID', 'ko_KR', 'ja']).
+	 * @return array<string, int> Count of installed packs per locale.
+	 */
+	public function install_official_plugin_theme_packs( array $locales ): array {
+		if ( ! function_exists( 'translations_api' ) && file_exists( ABSPATH . 'wp-admin/includes/translation-install.php' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/translation-install.php';
+		}
+		if ( ! function_exists( 'translations_api' ) || ! class_exists( '\ZipArchive' ) ) {
+			return array();
+		}
+
+		$wanted_locales = array();
+		foreach ( $locales as $raw ) {
+			$loc = preg_replace( '/[^a-zA-Z0-9_-]/', '', (string) $raw ) ?? '';
+			if ( '' !== $loc && 'en_US' !== $loc ) {
+				$wanted_locales[ $loc ] = true;
+			}
+		}
+		if ( empty( $wanted_locales ) ) {
+			return array();
+		}
+
+		$domains = $this->scan_domains();
+		$counts  = array();
+
+		foreach ( $domains as $dom ) {
+			if ( empty( $dom['is_active'] ) || 'core' === $dom['type'] ) {
+				continue;
+			}
+			$slug = sanitize_key( (string) ( $dom['slug'] ?? '' ) );
+			if ( '' === $slug || 'multibasa' === $slug || 'multibasa-pro' === $slug ) {
+				continue;
+			}
+
+			$api_type   = 'theme' === $dom['type'] ? 'themes' : 'plugins';
+			$target_dir = WP_LANG_DIR . ( 'theme' === $dom['type'] ? '/themes' : '/plugins' );
+			if ( ! is_dir( $target_dir ) ) {
+				wp_mkdir_p( $target_dir );
+			}
+			// Fall back cleanly to MultiBasa's own safe languages dir if WP_LANG_DIR/{plugins,themes} is not writable (e.g. CLI or strict host).
+			if ( ! is_dir( $target_dir ) || ! is_writable( $target_dir ) ) {
+				$target_dir = $this->get_override_dir();
+				if ( ! is_dir( $target_dir ) ) {
+					wp_mkdir_p( $target_dir );
+				}
+			}
+			if ( ! is_dir( $target_dir ) || ! is_writable( $target_dir ) ) {
+				continue;
+			}
+
+			$is_fallback_dir = ( $target_dir === $this->get_override_dir() );
+
+			// Skip API call if every requested locale already has an installed official pack.
+			$missing_for_slug = array();
+			$std_dir          = WP_LANG_DIR . ( 'theme' === $dom['type'] ? '/themes' : '/plugins' );
+			foreach ( array_keys( $wanted_locales ) as $loc ) {
+				$has_std = file_exists( $std_dir . '/' . $slug . '-' . $loc . '.l10n.php' )
+					|| file_exists( $std_dir . '/' . $slug . '-' . $loc . '.mo' );
+				$has_mrk = file_exists( $this->get_override_dir() . '/.' . $slug . '-' . $loc . '.official' );
+				if ( ! $has_std && ! $has_mrk ) {
+					$missing_for_slug[ $loc ] = true;
+				}
+			}
+			if ( empty( $missing_for_slug ) ) {
+				continue;
+			}
+
+			$api_res = translations_api(
+				$api_type,
+				array(
+					'slug'    => $slug,
+					'version' => (string) ( $dom['version'] ?? '1.0.0' ),
+				)
+			);
+			if ( is_wp_error( $api_res ) || ! is_array( $api_res['translations'] ?? null ) ) {
+				continue;
+			}
+
+			foreach ( $api_res['translations'] as $tr ) {
+				$lang = (string) ( $tr['language'] ?? '' );
+				$pkg  = (string) ( $tr['package'] ?? '' );
+				if ( ! isset( $missing_for_slug[ $lang ] ) || '' === $pkg || ! wp_http_validate_url( $pkg ) ) {
+					continue;
+				}
+
+				$resp = wp_safe_remote_get( $pkg, array( 'timeout' => 25 ) );
+				if ( is_wp_error( $resp ) || 200 !== (int) wp_remote_retrieve_response_code( $resp ) ) {
+					continue;
+				}
+				$zip_body = (string) wp_remote_retrieve_body( $resp );
+				if ( '' === $zip_body ) {
+					continue;
+				}
+
+				$tmp_zip = wp_tempnam( $slug . '-' . $lang . '.zip' );
+				if ( ! is_string( $tmp_zip ) || '' === $tmp_zip ) {
+					continue;
+				}
+
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+				file_put_contents( $tmp_zip, $zip_body );
+				$zip = new \ZipArchive();
+				if ( true === $zip->open( $tmp_zip ) ) {
+					$real_target = realpath( $target_dir );
+					if ( false !== $real_target ) {
+						for ( $i = 0; $i < $zip->numFiles; $i++ ) {
+							$entry_name = (string) $zip->getNameIndex( $i );
+							$base_name  = basename( $entry_name );
+							if ( '' === $base_name || str_contains( $entry_name, '..' ) || str_contains( $entry_name, '/' ) ) {
+								continue;
+							}
+							if ( $is_fallback_dir && str_ends_with( strtolower( $base_name ), '.json' ) ) {
+								continue;
+							}
+							if ( ! preg_match( '/\.(po|mo|l10n\.php|json)$/i', $base_name ) ) {
+								continue;
+							}
+							$stream = $zip->getFromIndex( $i );
+							$dest   = $real_target . DIRECTORY_SEPARATOR . $base_name;
+							if ( is_string( $stream ) && is_writable( $real_target ) && ( ! file_exists( $dest ) || is_writable( $dest ) ) ) {
+								// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+								file_put_contents( $dest, $stream );
+							}
+						}
+						if ( $is_fallback_dir && is_writable( $real_target ) ) {
+							// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+							file_put_contents( $real_target . DIRECTORY_SEPARATOR . '.' . $slug . '-' . $lang . '.official', gmdate( 'c' ) );
+						}
+						$counts[ $lang ] = ( $counts[ $lang ] ?? 0 ) + 1;
+					}
+					$zip->close();
+				}
+				if ( file_exists( $tmp_zip ) ) {
+					wp_delete_file( $tmp_zip );
+				}
+			}
+		}
+
+		return $counts;
 	}
 
 	/**
@@ -411,12 +582,14 @@ final class GettextTranslator {
 			}
 		}
 
-		// Step B: Overlay WP Core `.l10n.php` language pack translations (only matching base keys for Core so UI stays focused).
+		// Step B: Overlay WP Core / official WP.org Plugin & Theme `.l10n.php` language pack translations.
+		// When base came from MultiBasa's own override `.po`, only fill EMPTY translations so user/AI edits always win!
+		$only_fill_empty = ( 'override' === $source_mode );
 		foreach ( $wp_lang_php as $l10n_path ) {
 			if ( $this->is_allowed_read_path( $l10n_path ) && is_readable( $l10n_path ) ) {
 				$loaded = include $l10n_path;
 				if ( is_array( $loaded ) && is_array( $loaded['messages'] ?? null ) ) {
-					$this->merge_l10n_messages( $base_map, $loaded['messages'], $is_core && ! empty( $base_map ) );
+					$this->merge_l10n_messages( $base_map, $loaded['messages'], $is_core && ! empty( $base_map ), $only_fill_empty );
 					if ( '' === $source_used ) {
 						$source_used = $l10n_path;
 						$source_mode = 'wp_l10n_php';
@@ -430,7 +603,7 @@ final class GettextTranslator {
 		foreach ( $wp_lang_po as $path ) {
 			if ( $path !== $source_used && $this->is_allowed_read_path( $path ) && is_readable( $path ) ) {
 				$parsed = $this->parser->parse( (string) file_get_contents( $path ) );
-				$this->merge_po_translations( $base_map, $parsed['entries'], $is_core && ! empty( $base_map ) );
+				$this->merge_po_translations( $base_map, $parsed['entries'], $is_core && ! empty( $base_map ), $only_fill_empty );
 			}
 		}
 		if ( $override_po !== $source_used && $this->is_allowed_read_path( $override_po ) && is_readable( $override_po ) ) {
@@ -560,7 +733,7 @@ final class GettextTranslator {
 	 * @param array<int, array<string, mixed>>    $overlay       Existing translated entries.
 	 * @param bool                                $existing_only When true, only fill keys already in `$base_map`.
 	 */
-	private function merge_po_translations( array &$base_map, array $overlay, bool $existing_only = false ): void {
+	private function merge_po_translations( array &$base_map, array $overlay, bool $existing_only = false, bool $only_fill_empty = false ): void {
 		foreach ( $overlay as $e ) {
 			$orig = (string) ( $e['original'] ?? '' );
 			if ( '' === $orig ) {
@@ -571,11 +744,15 @@ final class GettextTranslator {
 
 			if ( isset( $base_map[ $key ] ) ) {
 				if ( ! empty( $e['plural'] ) && ! empty( $e['translations'] ) ) {
-					$base_map[ $key ]['translations'] = $e['translations'];
-					$base_map[ $key ]['fuzzy']        = ! empty( $e['fuzzy'] );
+					if ( ! $only_fill_empty || empty( $base_map[ $key ]['translations'] ) ) {
+						$base_map[ $key ]['translations'] = $e['translations'];
+						$base_map[ $key ]['fuzzy']        = ! empty( $e['fuzzy'] );
+					}
 				} elseif ( '' !== trim( (string) ( $e['translation'] ?? '' ) ) ) {
-					$base_map[ $key ]['translation'] = (string) $e['translation'];
-					$base_map[ $key ]['fuzzy']       = ! empty( $e['fuzzy'] );
+					if ( ! $only_fill_empty || '' === trim( (string) ( $base_map[ $key ]['translation'] ?? '' ) ) ) {
+						$base_map[ $key ]['translation'] = (string) $e['translation'];
+						$base_map[ $key ]['fuzzy']       = ! empty( $e['fuzzy'] );
+					}
 				}
 			} elseif ( ! $existing_only && ( '' !== trim( (string) ( $e['translation'] ?? '' ) ) || ! empty( $e['translations'] ) ) ) {
 				$base_map[ $key ] = $e;
@@ -586,11 +763,12 @@ final class GettextTranslator {
 	/**
 	 * Overlay WP 6.5+ `.l10n.php` messages array onto `$base_map`.
 	 *
-	 * @param array<string, array<string, mixed>> $base_map      Target entries map (by ref).
-	 * @param array<string, string>               $messages      Messages from `.l10n.php`.
-	 * @param bool                                $existing_only When true, only fill keys already in `$base_map`.
+	 * @param array<string, array<string, mixed>> $base_map        Target entries map (by ref).
+	 * @param array<string, string>               $messages        Messages from `.l10n.php`.
+	 * @param bool                                $existing_only   When true, only fill keys already in `$base_map`.
+	 * @param bool                                $only_fill_empty When true, never overwrite existing non-empty translations.
 	 */
-	private function merge_l10n_messages( array &$base_map, array $messages, bool $existing_only = false ): void {
+	private function merge_l10n_messages( array &$base_map, array $messages, bool $existing_only = false, bool $only_fill_empty = false ): void {
 		foreach ( $messages as $raw_key => $raw_val ) {
 			$k_str = (string) $raw_key;
 			$v_str = (string) $raw_val;
@@ -606,8 +784,10 @@ final class GettextTranslator {
 
 			if ( isset( $base_map[ $key ] ) ) {
 				if ( str_contains( $v_str, "\x00" ) ) {
-					$base_map[ $key ]['translations'] = explode( "\x00", $v_str );
-				} else {
+					if ( ! $only_fill_empty || empty( $base_map[ $key ]['translations'] ) ) {
+						$base_map[ $key ]['translations'] = explode( "\x00", $v_str );
+					}
+				} elseif ( ! $only_fill_empty || '' === trim( (string) ( $base_map[ $key ]['translation'] ?? '' ) ) ) {
 					$base_map[ $key ]['translation'] = $v_str;
 				}
 			} elseif ( ! $existing_only ) {

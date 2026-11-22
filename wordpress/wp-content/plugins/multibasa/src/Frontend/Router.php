@@ -331,10 +331,18 @@ final class Router {
 		$items        = array();
 		$context_post = null;
 
-		if ( null === $current_url && function_exists( 'is_singular' ) && is_singular() ) {
-			$queried = get_queried_object();
-			if ( $queried instanceof \WP_Post && '' !== (string) $queried->post_name ) {
-				$context_post = $queried;
+		if ( null === $current_url ) {
+			if ( function_exists( 'is_shop' ) && function_exists( 'wc_get_page_id' ) && is_shop() ) {
+				$shop_id = (int) wc_get_page_id( 'shop' );
+				$shop_p  = $shop_id > 0 ? get_post( $shop_id ) : null;
+				if ( $shop_p instanceof \WP_Post && '' !== (string) $shop_p->post_name ) {
+					$context_post = $shop_p;
+				}
+			} elseif ( function_exists( 'is_singular' ) && is_singular() ) {
+				$queried = get_queried_object();
+				if ( $queried instanceof \WP_Post && '' !== (string) $queried->post_name ) {
+					$context_post = $queried;
+				}
 			}
 		}
 
@@ -530,9 +538,19 @@ final class Router {
 			return $abs_url;
 		}
 		$parts    = explode( '/', $path );
-		$last_seg = (string) end( $parts );
-		if ( '' !== $last_seg && $last_seg !== $orig_slug ) {
-			$pattern  = '#/' . preg_quote( $last_seg, '#' ) . '(?=/|$|\?|\#)#u';
+		$target_s = (string) end( $parts );
+		$wc_eps   = $this->get_woocommerce_endpoints();
+		// Preserve WooCommerce endpoint suffixes (/my-account/orders/, /내-계정/orders/) & /page/N/ pagination!
+		$n_parts = count( $parts );
+		if ( $n_parts >= 2 && isset( $wc_eps[ $parts[ $n_parts - 1 ] ] ) ) {
+			$target_s = (string) $parts[ $n_parts - 2 ];
+		} elseif ( $n_parts >= 3 && isset( $wc_eps[ $parts[ $n_parts - 2 ] ] ) ) {
+			$target_s = (string) $parts[ $n_parts - 3 ];
+		} elseif ( $n_parts >= 3 && 'page' === $parts[ $n_parts - 2 ] && ctype_digit( (string) $parts[ $n_parts - 1 ] ) ) {
+			$target_s = (string) $parts[ $n_parts - 3 ];
+		}
+		if ( '' !== $target_s && $target_s !== $orig_slug ) {
+			$pattern  = '#/' . preg_quote( $target_s, '#' ) . '(?=/|$|\?|\#)#u';
 			$restored = preg_replace( $pattern, '/' . $orig_slug, $decoded, 1 );
 			if ( is_string( $restored ) ) {
 				return $restored;
@@ -568,6 +586,15 @@ final class Router {
 
 		$parts    = explode( '/', $clean_rel );
 		$last_seg = Settings::sanitize_unicode_slug( (string) end( $parts ) );
+		// Handle WooCommerce My Account / Checkout endpoints (e.g. /my-account/orders/ or /내-계정/orders/) by resolving the parent page segment!
+		$wc_ep_map = $this->get_woocommerce_endpoints();
+		if ( count( $parts ) >= 2 ) {
+			if ( isset( $wc_ep_map[ $parts[1] ] ) ) {
+				$last_seg = Settings::sanitize_unicode_slug( (string) $parts[0] );
+			} elseif ( 'page' === $parts[ count( $parts ) - 2 ] && ctype_digit( (string) end( $parts ) ) && count( $parts ) >= 3 ) {
+				$last_seg = Settings::sanitize_unicode_slug( (string) $parts[ count( $parts ) - 3 ] );
+			}
+		}
 		if ( '' === $last_seg ) {
 			$this->url_post_id_cache[ $clean_rel ] = 0;
 			return 0;
@@ -768,6 +795,13 @@ final class Router {
 	 * @return array<string, mixed>
 	 */
 	public function resolve_translated_slug_query( array $query_vars ): array {
+		// 1. Handle multi-segment WooCommerce endpoints & pagination on translated page slugs:
+		//    e.g., /ko/내-계정/orders/, /ko/내-계정/view-order/42/, /ko/결제하기/order-received/42/, /ko/쇼핑하기/page/2/
+		$endpoint_resolved = $this->resolve_woocommerce_or_paged_translated_route( $query_vars );
+		if ( null !== $endpoint_resolved ) {
+			return $endpoint_resolved;
+		}
+
 		$raw_slug = '';
 		if ( ! empty( $query_vars['name'] ) ) {
 			$raw_slug = (string) $query_vars['name'];
@@ -789,19 +823,7 @@ final class Router {
 			return $query_vars;
 		}
 
-		$post_id = null;
-		if ( $this->is_secondary ) {
-			$post_id = $this->translations->find_object_by_slug( $slug, $this->current_locale, 'post' );
-		}
-
-		// 404-prevention fallback: if slug matches a translated slug from another locale and no native post owns it, resolve cleanly.
-		if ( null === $post_id ) {
-			$any_id = $this->translations->find_object_by_slug_any_locale( $slug, 'post' );
-			if ( null !== $any_id && ! $this->native_post_slug_exists( $slug ) ) {
-				$post_id = $any_id;
-			}
-		}
-
+		$post_id = $this->find_post_id_for_translated_slug( $slug );
 		if ( null !== $post_id && $post_id > 0 ) {
 			$post = get_post( $post_id );
 			if ( $post instanceof \WP_Post ) {
@@ -810,6 +832,129 @@ final class Router {
 		}
 
 		return $query_vars;
+	}
+
+	/**
+	 * Lookup a Post/Page/CPT ID matching a translated slug (active locale first, then cross-locale 404-prevention fallback).
+	 */
+	private function find_post_id_for_translated_slug( string $slug ): ?int {
+		$post_id = null;
+		if ( $this->is_secondary ) {
+			$post_id = $this->translations->find_object_by_slug( $slug, $this->current_locale, 'post' );
+		}
+		if ( null === $post_id ) {
+			$any_id = $this->translations->find_object_by_slug_any_locale( $slug, 'post' );
+			if ( null !== $any_id && ! $this->native_post_slug_exists( $slug ) ) {
+				$post_id = $any_id;
+			}
+		}
+		return ( null !== $post_id && $post_id > 0 ) ? $post_id : null;
+	}
+
+	/**
+	 * Return map of WooCommerce endpoint slug => query_var key (e.g., ['orders' => 'orders', 'edit-account' => 'edit-account']).
+	 *
+	 * @return array<string, string>
+	 */
+	private function get_woocommerce_endpoints(): array {
+		$defaults = array(
+			'order-pay'                  => 'order-pay',
+			'order-received'             => 'order-received',
+			'orders'                     => 'orders',
+			'view-order'                 => 'view-order',
+			'downloads'                  => 'downloads',
+			'edit-account'               => 'edit-account',
+			'edit-address'               => 'edit-address',
+			'payment-methods'            => 'payment-methods',
+			'lost-password'              => 'lost-password',
+			'customer-logout'            => 'customer-logout',
+			'add-payment-method'         => 'add-payment-method',
+			'delete-payment-method'      => 'delete-payment-method',
+			'set-default-payment-method' => 'set-default-payment-method',
+		);
+
+		if ( function_exists( 'WC' ) && is_object( WC() ) && isset( WC()->query ) && is_object( WC()->query ) && method_exists( WC()->query, 'get_query_vars' ) ) {
+			foreach ( (array) WC()->query->get_query_vars() as $qvar => $ep_slug ) {
+				$ep_str = trim( (string) $ep_slug );
+				if ( '' !== $ep_str ) {
+					$defaults[ $ep_str ] = (string) $qvar;
+				}
+			}
+		}
+
+		return $defaults;
+	}
+
+	/**
+	 * Resolve WooCommerce My Account / Checkout endpoints and `/page/N/` pagination when the parent page uses a translated slug.
+	 *
+	 * Prevents 404s on URLs such as `/ko/내-계정/orders/`, `/ko/결제하기/order-received/123/`, or `/ko/쇼핑하기/page/2/`.
+	 *
+	 * @param array<string, mixed> $query_vars WP query vars.
+	 * @return ?array<string, mixed> Resolved query vars or null if not matched.
+	 */
+	private function resolve_woocommerce_or_paged_translated_route( array $query_vars ): ?array {
+		$rel_path = '';
+		if ( ! empty( $query_vars['pagename'] ) && str_contains( (string) $query_vars['pagename'], '/' ) ) {
+			$rel_path = trim( (string) $query_vars['pagename'], '/' );
+		} elseif ( isset( $_SERVER['REQUEST_URI'] ) ) {
+			$req_path  = rawurldecode( (string) ( wp_parse_url( (string) wp_unslash( $_SERVER['REQUEST_URI'] ), PHP_URL_PATH ) ?? '' ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			$home_path = rtrim( (string) ( wp_parse_url( $this->raw_home_url(), PHP_URL_PATH ) ?? '' ), '/' );
+			if ( '' !== $home_path && str_starts_with( $req_path, $home_path ) ) {
+				$req_path = substr( $req_path, strlen( $home_path ) );
+			}
+			$req_path  = '/' . ltrim( $req_path, '/' );
+			$all_codes = array_keys( $this->get_active_language_map() );
+			if ( preg_match( '#^/([a-z]{2})(?:/(.*))?$#', $req_path, $m ) && in_array( $m[1], $all_codes, true ) ) {
+				$req_path = (string) ( $m[2] ?? '' );
+			}
+			$rel_path = trim( $req_path, '/' );
+		}
+
+		if ( '' === $rel_path || ! str_contains( $rel_path, '/' ) ) {
+			return null;
+		}
+
+		$segments = array_values( array_filter( explode( '/', $rel_path ), static fn( string $s ): bool => '' !== $s ) );
+		if ( count( $segments ) < 2 ) {
+			return null;
+		}
+
+		$first_slug = Settings::sanitize_unicode_slug( $segments[0] );
+		if ( '' === $first_slug ) {
+			return null;
+		}
+
+		// Case A: /{translated-page}/{wc-endpoint}[/{value}] (e.g. /ko/내-계정/orders/ or /ko/내-계정/edit-address/billing/)
+		$wc_endpoints = $this->get_woocommerce_endpoints();
+		$ep_segment   = $segments[1];
+		if ( isset( $wc_endpoints[ $ep_segment ] ) ) {
+			$post_id = $this->find_post_id_for_translated_slug( $first_slug );
+			if ( null !== $post_id ) {
+				$post = get_post( $post_id );
+				if ( $post instanceof \WP_Post && 'page' === $post->post_type ) {
+					$resolved                       = $this->apply_resolved_post_query_vars( $query_vars, $post );
+					$ep_qvar                        = $wc_endpoints[ $ep_segment ];
+					$resolved[ $ep_qvar ]           = count( $segments ) > 2 ? implode( '/', array_slice( $segments, 2 ) ) : '';
+					return $resolved;
+				}
+			}
+		}
+
+		// Case B: /{translated-shop-or-page}/page/{N}/
+		if ( 'page' === $segments[1] && isset( $segments[2] ) && ctype_digit( $segments[2] ) ) {
+			$post_id = $this->find_post_id_for_translated_slug( $first_slug );
+			if ( null !== $post_id ) {
+				$post = get_post( $post_id );
+				if ( $post instanceof \WP_Post ) {
+					$resolved          = $this->apply_resolved_post_query_vars( $query_vars, $post );
+					$resolved['paged'] = max( 1, (int) $segments[2] );
+					return $resolved;
+				}
+			}
+		}
+
+		return null;
 	}
 
 	/**
@@ -854,6 +999,18 @@ final class Router {
 			$query_vars['error'],
 			$query_vars['category_name']
 		);
+
+		// WooCommerce Shop Page must resolve to the `product` post type archive (not a blank `pagename=shop` page!).
+		if (
+			'page' === $post->post_type &&
+			function_exists( 'wc_get_page_id' ) &&
+			(int) $post->ID > 0 &&
+			(int) $post->ID === (int) wc_get_page_id( 'shop' )
+		) {
+			unset( $query_vars['page'], $query_vars['pagename'] );
+			$query_vars['post_type'] = 'product';
+			return $query_vars;
+		}
 
 		if ( 'page' === $post->post_type ) {
 			unset( $query_vars['post_type'] );

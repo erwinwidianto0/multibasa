@@ -241,4 +241,26 @@ final class RouterTest {
 			throw new \RuntimeException( 'SEO slug exceeded 80-character limit: ' . mb_strlen( $long_slug, 'UTF-8' ) );
 		}
 	}
+
+	public function test_woocommerce_translated_endpoint_urls_preserve_endpoints(): void {
+		$settings = new Settings();
+		$settings->update(
+			array(
+				'source_locale'  => 'en_US',
+				'target_locales' => array( 'id_ID', 'ko_KR' ),
+				'url_mode'       => 'subdirectory',
+			)
+		);
+		$router = new Router( $settings, new TranslationRepo() );
+		$home   = 'http://localhost/ide/wordpress';
+
+		$ep_url = $router->localize_internal_url( 'http://localhost/ide/wordpress/my-account/orders/', 'ko_KR', $home );
+		if ( 'http://localhost/ide/wordpress/ko/my-account/orders/' !== $ep_url ) {
+			throw new \RuntimeException( 'WooCommerce My Account endpoint URL failed to localize cleanly: ' . $ep_url );
+		}
+		$ep_val = $router->localize_internal_url( 'http://localhost/ide/wordpress/checkout/order-received/42/', 'id_ID', $home );
+		if ( 'http://localhost/ide/wordpress/id/checkout/order-received/42/' !== $ep_val ) {
+			throw new \RuntimeException( 'WooCommerce Checkout order-received endpoint URL failed to localize cleanly: ' . $ep_val );
+		}
+	}
 }

@@ -1204,7 +1204,7 @@ final class RestController {
 			$src_desc  = (string) ( get_post_meta( $pid, '_yoast_wpseo_metadesc', true )
 				?: get_post_meta( $pid, 'rank_math_description', true )
 				?: get_post_meta( $pid, '_aioseo_description', true )
-				?: ( '' !== trim( (string) $post->post_excerpt ) ? $post->post_excerpt : wp_trim_words( wp_strip_all_tags( (string) $post->post_content ), 24, '' ) ) );
+				?: ( '' !== trim( (string) $post->post_excerpt ) ? $post->post_excerpt : wp_trim_words( wp_strip_all_tags( strip_shortcodes( (string) $post->post_content ) ), 24, '' ) ) );
 			$src_kw    = (string) ( get_post_meta( $pid, '_yoast_wpseo_focuskw', true )
 				?: get_post_meta( $pid, 'rank_math_focus_keyword', true )
 				?: '' );
@@ -1273,7 +1273,7 @@ final class RestController {
 		$src_desc      = (string) ( get_post_meta( $post_id, '_yoast_wpseo_metadesc', true )
 			?: get_post_meta( $post_id, 'rank_math_description', true )
 			?: get_post_meta( $post_id, '_aioseo_description', true )
-			?: ( '' !== trim( (string) $post->post_excerpt ) ? $post->post_excerpt : wp_trim_words( wp_strip_all_tags( (string) $post->post_content ), 24, '' ) ) );
+			?: ( '' !== trim( (string) $post->post_excerpt ) ? $post->post_excerpt : wp_trim_words( wp_strip_all_tags( strip_shortcodes( (string) $post->post_content ) ), 24, '' ) ) );
 		$src_kw        = (string) ( get_post_meta( $post_id, '_yoast_wpseo_focuskw', true )
 			?: get_post_meta( $post_id, 'rank_math_focus_keyword', true )
 			?: '' );
