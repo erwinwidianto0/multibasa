@@ -241,6 +241,252 @@ final class Settings {
 	}
 
 	/**
+	 * Resolve the display name of `$target_locale` translated into the currently active `$display_locale`.
+	 *
+	 * Example:
+	 * - Active `en_US`: `id_ID` -> "Indonesian", `ja` -> "Japanese", `en_US` -> "English".
+	 * - Active `id_ID`: `en_US` -> "Bahasa Inggris", `ja` -> "Bahasa Jepang", `id_ID` -> "Bahasa Indonesia".
+	 * - Active `ja`:    `en_US` -> "英語", `id_ID` -> "インドネシア語", `ja` -> "日本語".
+	 *
+	 * @param string $target_locale  Locale being listed in the switcher.
+	 * @param string $display_locale Currently active page locale.
+	 * @return string Localized display name.
+	 */
+	public static function get_localized_language_name( string $target_locale, string $display_locale ): string {
+		$matrix = self::localized_language_names();
+		if ( isset( $matrix[ $display_locale ][ $target_locale ] ) ) {
+			return $matrix[ $display_locale ][ $target_locale ];
+		}
+
+		// Match by 2-letter language prefix when regional variant differs (e.g. en_GB -> en_US).
+		$display_lang = strtolower( substr( $display_locale, 0, 2 ) );
+		foreach ( $matrix as $disp_key => $map ) {
+			if ( strtolower( substr( $disp_key, 0, 2 ) ) === $display_lang && isset( $map[ $target_locale ] ) ) {
+				return $map[ $target_locale ];
+			}
+		}
+
+		// Dynamic fallback via PHP intl extension if installed.
+		if ( class_exists( '\Locale' ) ) {
+			$intl_name = \Locale::getDisplayLanguage( $target_locale, $display_locale );
+			if ( is_string( $intl_name ) && '' !== trim( $intl_name ) && strtolower( $intl_name ) !== strtolower( $target_locale ) ) {
+				$first = function_exists( 'mb_substr' ) ? mb_substr( $intl_name, 0, 1, 'UTF-8' ) : substr( $intl_name, 0, 1 );
+				$rest  = function_exists( 'mb_substr' ) ? mb_substr( $intl_name, 1, null, 'UTF-8' ) : substr( $intl_name, 1 );
+				$upper = function_exists( 'mb_strtoupper' ) ? mb_strtoupper( $first, 'UTF-8' ) : strtoupper( $first );
+				return $upper . $rest;
+			}
+		}
+
+		$catalog = self::locale_catalog();
+		return (string) ( $catalog[ $target_locale ]['native'] ?? $catalog[ $target_locale ]['name'] ?? $target_locale );
+	}
+
+	/**
+	 * Built-in localized language name matrix (display_locale => [target_locale => localized_label]).
+	 *
+	 * @return array<string, array<string, string>>
+	 */
+	private static function localized_language_names(): array {
+		return array(
+			'en_US' => array(
+				'id_ID' => 'Indonesian',
+				'en_US' => 'English',
+				'ms_MY' => 'Malay',
+				'ar'    => 'Arabic',
+				'ja'    => 'Japanese',
+				'ko_KR' => 'Korean',
+				'zh_CN' => 'Chinese (Simplified)',
+				'fr_FR' => 'French',
+				'de_DE' => 'German',
+				'es_ES' => 'Spanish',
+				'nl_NL' => 'Dutch',
+				'jv_ID' => 'Javanese',
+				'su_ID' => 'Sundanese',
+			),
+			'id_ID' => array(
+				'id_ID' => 'Bahasa Indonesia',
+				'en_US' => 'Bahasa Inggris',
+				'ms_MY' => 'Bahasa Melayu',
+				'ar'    => 'Bahasa Arab',
+				'ja'    => 'Bahasa Jepang',
+				'ko_KR' => 'Bahasa Korea',
+				'zh_CN' => 'Bahasa Mandarin',
+				'fr_FR' => 'Bahasa Prancis',
+				'de_DE' => 'Bahasa Jerman',
+				'es_ES' => 'Bahasa Spanyol',
+				'nl_NL' => 'Bahasa Belanda',
+				'jv_ID' => 'Bahasa Jawa',
+				'su_ID' => 'Bahasa Sunda',
+			),
+			'ms_MY' => array(
+				'id_ID' => 'Bahasa Indonesia',
+				'en_US' => 'Bahasa Inggeris',
+				'ms_MY' => 'Bahasa Melayu',
+				'ar'    => 'Bahasa Arab',
+				'ja'    => 'Bahasa Jepun',
+				'ko_KR' => 'Bahasa Korea',
+				'zh_CN' => 'Bahasa Cina',
+				'fr_FR' => 'Bahasa Perancis',
+				'de_DE' => 'Bahasa Jerman',
+				'es_ES' => 'Bahasa Sepanyol',
+				'nl_NL' => 'Bahasa Belanda',
+				'jv_ID' => 'Bahasa Jawa',
+				'su_ID' => 'Bahasa Sunda',
+			),
+			'ar'    => array(
+				'id_ID' => 'الإندونيسية',
+				'en_US' => 'الإنجليزية',
+				'ms_MY' => 'الماليزية',
+				'ar'    => 'العربية',
+				'ja'    => 'اليابانية',
+				'ko_KR' => 'الكورية',
+				'zh_CN' => 'الصينية',
+				'fr_FR' => 'الفرنسية',
+				'de_DE' => 'الألمانية',
+				'es_ES' => 'الإسبانية',
+				'nl_NL' => 'الهولندية',
+				'jv_ID' => 'الجاوية',
+				'su_ID' => 'السوندانية',
+			),
+			'ja'    => array(
+				'id_ID' => 'インドネシア語',
+				'en_US' => '英語',
+				'ms_MY' => 'マレー語',
+				'ar'    => 'アラビア語',
+				'ja'    => '日本語',
+				'ko_KR' => '韓国語',
+				'zh_CN' => '中国語',
+				'fr_FR' => 'フランス語',
+				'de_DE' => 'ドイツ語',
+				'es_ES' => 'スペイン語',
+				'nl_NL' => 'オランダ語',
+				'jv_ID' => 'ジャワ語',
+				'su_ID' => 'スンダ語',
+			),
+			'ko_KR' => array(
+				'id_ID' => '인도네시아어',
+				'en_US' => '영어',
+				'ms_MY' => '말레이어',
+				'ar'    => '아랍어',
+				'ja'    => '일본어',
+				'ko_KR' => '한국어',
+				'zh_CN' => '중국어',
+				'fr_FR' => '프랑스어',
+				'de_DE' => '독일어',
+				'es_ES' => '스페인어',
+				'nl_NL' => '네덜란드어',
+				'jv_ID' => '자바어',
+				'su_ID' => '순다어',
+			),
+			'zh_CN' => array(
+				'id_ID' => '印度尼西亚语',
+				'en_US' => '英语',
+				'ms_MY' => '马来语',
+				'ar'    => '阿拉伯语',
+				'ja'    => '日语',
+				'ko_KR' => '韩语',
+				'zh_CN' => '简体中文',
+				'fr_FR' => '法语',
+				'de_DE' => '德语',
+				'es_ES' => '西班牙语',
+				'nl_NL' => '荷兰语',
+				'jv_ID' => '爪哇语',
+				'su_ID' => '巽他语',
+			),
+			'fr_FR' => array(
+				'id_ID' => 'Indonésien',
+				'en_US' => 'Anglais',
+				'ms_MY' => 'Malais',
+				'ar'    => 'Arabe',
+				'ja'    => 'Japonais',
+				'ko_KR' => 'Coréen',
+				'zh_CN' => 'Chinois',
+				'fr_FR' => 'Français',
+				'de_DE' => 'Allemand',
+				'es_ES' => 'Espagnol',
+				'nl_NL' => 'Néerlandais',
+				'jv_ID' => 'Javanais',
+				'su_ID' => 'Soundanais',
+			),
+			'de_DE' => array(
+				'id_ID' => 'Indonesisch',
+				'en_US' => 'Englisch',
+				'ms_MY' => 'Malaiisch',
+				'ar'    => 'Arabisch',
+				'ja'    => 'Japanisch',
+				'ko_KR' => 'Koreanisch',
+				'zh_CN' => 'Chinesisch',
+				'fr_FR' => 'Französisch',
+				'de_DE' => 'Deutsch',
+				'es_ES' => 'Spanisch',
+				'nl_NL' => 'Niederländisch',
+				'jv_ID' => 'Javanisch',
+				'su_ID' => 'Sundanesisch',
+			),
+			'es_ES' => array(
+				'id_ID' => 'Indonesio',
+				'en_US' => 'Inglés',
+				'ms_MY' => 'Malayo',
+				'ar'    => 'Árabe',
+				'ja'    => 'Japonés',
+				'ko_KR' => 'Coreano',
+				'zh_CN' => 'Chino',
+				'fr_FR' => 'Francés',
+				'de_DE' => 'Alemán',
+				'es_ES' => 'Español',
+				'nl_NL' => 'Neerlandés',
+				'jv_ID' => 'Javanés',
+				'su_ID' => 'Sundanés',
+			),
+			'nl_NL' => array(
+				'id_ID' => 'Indonesisch',
+				'en_US' => 'Engels',
+				'ms_MY' => 'Maleis',
+				'ar'    => 'Arabisch',
+				'ja'    => 'Japans',
+				'ko_KR' => 'Koreaans',
+				'zh_CN' => 'Chinees',
+				'fr_FR' => 'Frans',
+				'de_DE' => 'Duits',
+				'es_ES' => 'Spaans',
+				'nl_NL' => 'Nederlands',
+				'jv_ID' => 'Javaans',
+				'su_ID' => 'Soendanees',
+			),
+			'jv_ID' => array(
+				'id_ID' => 'Basa Indonesia',
+				'en_US' => 'Basa Inggris',
+				'ms_MY' => 'Basa Melayu',
+				'ar'    => 'Basa Arab',
+				'ja'    => 'Basa Jepang',
+				'ko_KR' => 'Basa Korea',
+				'zh_CN' => 'Basa Mandarin',
+				'fr_FR' => 'Basa Prancis',
+				'de_DE' => 'Basa Jerman',
+				'es_ES' => 'Basa Spanyol',
+				'nl_NL' => 'Basa Walanda',
+				'jv_ID' => 'Basa Jawa',
+				'su_ID' => 'Basa Sunda',
+			),
+			'su_ID' => array(
+				'id_ID' => 'Basa Indonésia',
+				'en_US' => 'Basa Inggris',
+				'ms_MY' => 'Basa Malayu',
+				'ar'    => 'Basa Arab',
+				'ja'    => 'Basa Jepang',
+				'ko_KR' => 'Basa Koréa',
+				'zh_CN' => 'Basa Mandarin',
+				'fr_FR' => 'Basa Perancis',
+				'de_DE' => 'Basa Jérman',
+				'es_ES' => 'Basa Spanyol',
+				'nl_NL' => 'Basa Walanda',
+				'jv_ID' => 'Basa Jawa',
+				'su_ID' => 'Basa Sunda',
+			),
+		);
+	}
+
+	/**
 	 * Retrieve all settings merged with defaults.
 	 *
 	 * @return array<string, mixed>

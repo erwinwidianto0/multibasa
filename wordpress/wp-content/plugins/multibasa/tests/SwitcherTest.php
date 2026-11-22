@@ -71,10 +71,24 @@ final class SwitcherTest {
 			! str_contains( $html, 'hreflang="en"' ) ||
 			! str_contains( $html, 'hreflang="ar"' ) ||
 			! str_contains( $html, 'Bahasa Indonesia' ) ||
+			! str_contains( $html, 'Bahasa Inggris' ) ||
+			! str_contains( $html, 'Bahasa Arab' ) ||
 			! str_contains( $html, 'assets/flags/id.svg' ) ||
 			! str_contains( $html, 'aria-expanded="false"' )
 		) {
-			throw new \RuntimeException( 'Switcher dropdown output missing required SEO/a11y markup: ' . $html );
+			throw new \RuntimeException( 'Switcher dropdown output missing required SEO/a11y/localized labels: ' . $html );
+		}
+
+		// Verify dynamic localized language names adapt to the active language (EN -> "Indonesian", JA -> "インドネシア語", AR -> "الإندونيسية").
+		if (
+			'Indonesian' !== Settings::get_localized_language_name( 'id_ID', 'en_US' ) ||
+			'Japanese' !== Settings::get_localized_language_name( 'ja', 'en_US' ) ||
+			'Bahasa Inggris' !== Settings::get_localized_language_name( 'en_US', 'id_ID' ) ||
+			'インドネシア語' !== Settings::get_localized_language_name( 'id_ID', 'ja' ) ||
+			'英語' !== Settings::get_localized_language_name( 'en_US', 'ja' ) ||
+			'الإندونيسية' !== Settings::get_localized_language_name( 'id_ID', 'ar' )
+		) {
+			throw new \RuntimeException( 'Dynamic localized language names mismatch.' );
 		}
 
 		$inline = $switcher->render(

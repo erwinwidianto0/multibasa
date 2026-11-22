@@ -137,9 +137,11 @@ final class Switcher {
 			}
 
 			// Transform parent item into the active language trigger, with each language as a standard submenu item.
+			$active_locale          = (string) ( $current['locale'] ?? $this->router->get_current_locale() );
+			$parent_label           = Settings::get_localized_language_name( $active_locale, $active_locale );
 			$parent_id              = (int) ( $item->ID ?? 990000 );
 			$parent                 = clone $item;
-			$parent->title          = $show_native ? (string) $current['native'] : strtoupper( (string) $current['code'] );
+			$parent->title          = $show_native ? $parent_label : strtoupper( (string) $current['code'] );
 			$parent->url            = (string) $current['url'];
 			$parent->menu_order     = $order++;
 			$existing_classes       = is_array( $parent->classes ?? null ) ? $parent->classes : array();
@@ -147,12 +149,13 @@ final class Switcher {
 			$expanded[]             = $parent;
 
 			foreach ( $lang_urls as $idx => $lu ) {
+				$loc_label               = Settings::get_localized_language_name( (string) $lu['locale'], $active_locale );
 				$child                   = clone $item;
 				$child->ID               = $parent_id * 100 + $idx + 1;
 				$child->db_id            = $child->ID;
 				$child->menu_item_parent = (string) $parent_id;
-				$child->title            = $show_native ? (string) $lu['native'] : strtoupper( (string) $lu['code'] );
-				$child->attr_title       = (string) $lu['native'];
+				$child->title            = $show_native ? $loc_label : strtoupper( (string) $lu['code'] );
+				$child->attr_title       = $loc_label;
 				$child->url              = (string) $lu['url'];
 				$child->menu_order       = $order++;
 				$child->classes          = array( 'menu-item', 'mlbs-menu-lang-item' );
@@ -348,11 +351,21 @@ final class Switcher {
 		$show_native = ! isset( $args['show_native'] ) || (bool) $args['show_native'];
 		$extra_class = isset( $args['extra_class'] ) ? ' ' . esc_attr( (string) $args['extra_class'] ) : '';
 
+		$current = $items[0];
+		foreach ( $items as $item ) {
+			if ( ! empty( $item['active'] ) ) {
+				$current = $item;
+				break;
+			}
+		}
+		$active_locale = (string) ( $current['locale'] ?? $this->router->get_current_locale() );
+
 		if ( 'inline' === $style || 'flags' === $style ) {
 			$li = '';
 			foreach ( $items as $item ) {
 				$active_cls = $item['active'] ? ' is-active' : '';
-				$label      = 'flags' === $style ? '' : ( $show_native ? $item['native'] : strtoupper( $item['code'] ) );
+				$loc_name   = Settings::get_localized_language_name( (string) $item['locale'], $active_locale );
+				$label      = 'flags' === $style ? '' : ( $show_native ? $loc_name : strtoupper( $item['code'] ) );
 				$flag_html  = ( $show_flags || 'flags' === $style ) ? $this->flag_img( $item['flag'] ) : '';
 				$aria_cur   = $item['active'] ? ' aria-current="page"' : '';
 
@@ -363,7 +376,7 @@ final class Switcher {
 					esc_attr( $item['hreflang'] ),
 					esc_attr( $item['hreflang'] ),
 					$aria_cur,
-					esc_attr( $item['native'] ),
+					esc_attr( $loc_name ),
 					$flag_html,
 					'' !== $label ? '<span>' . esc_html( $label ) . '</span>' : ''
 				);
@@ -378,22 +391,16 @@ final class Switcher {
 		}
 
 		// Default: Craftsman Dropdown style.
-		$current = $items[0];
-		foreach ( $items as $item ) {
-			if ( $item['active'] ) {
-				$current = $item;
-				break;
-			}
-		}
-
-		$cur_label = $show_native ? $current['native'] : strtoupper( $current['code'] );
+		$cur_name  = Settings::get_localized_language_name( (string) $current['locale'], $active_locale );
+		$cur_label = $show_native ? $cur_name : strtoupper( $current['code'] );
 		$cur_flag  = $show_flags ? $this->flag_img( $current['flag'] ) : '';
 		$chevron   = '<svg class="mlbs-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6L8 10L12 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 		$menu_li = '';
 		foreach ( $items as $item ) {
 			$active_cls = $item['active'] ? ' is-active' : '';
-			$label      = $show_native ? $item['native'] : strtoupper( $item['code'] );
+			$loc_name   = Settings::get_localized_language_name( (string) $item['locale'], $active_locale );
+			$label      = $show_native ? $loc_name : strtoupper( $item['code'] );
 			$flag_html  = $show_flags ? $this->flag_img( $item['flag'] ) : '';
 			$aria_cur   = $item['active'] ? ' aria-current="page"' : '';
 

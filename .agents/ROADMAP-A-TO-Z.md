@@ -137,7 +137,7 @@ flowchart LR
 ### Fase L — Language Switcher Frontend (Zero-Bloat & RTL Ready)
 * **Skill:** `wp-admin-ui-react` | **Ref:** `design-system-and-ux.md`, `locales-rtl-and-flags.md`
 * [x] Bundel bendera SVG lokal minimalis di `assets/flags/*.svg` (nol CDN eksternal).
-* [x] Implementasikan `Frontend\Switcher`: Gutenberg Dynamic Block (`block.json` apiVersion 3 + `render.php`), Shortcode `[mlbs_switcher]`, dan Floating Pill `< 5 KB` vanilla JS (nol jQuery).
+* [x] Implementasikan `Frontend\Switcher`: Gutenberg Dynamic Block (`block.json` apiVersion 3 + `render.php`), Shortcode `[mlbs_switcher]`, Floating Pill `< 5 KB` vanilla JS (nol jQuery), dan **nama bahasa dinamis sesuai bahasa aktif** (`Settings::get_localized_language_name()`, misal saat aktif `English` maka `id_ID` tampil sebagai `Indonesian`, saat aktif `日本語` tampil `インドネシア語`, dll.).
 * [x] Gunakan **CSS Logical Properties** agar tampilan otomatis rapi di mode LTR maupun RTL (Arab).
 * [x] **[Gap Audit WP-2]** Tambahkan MetaBox **Appearance → Menus (`nav-menus.php`)** agar pemilih bahasa dapat ditambahkan langsung sebagai item menu navigasi klasik WordPress tanpa shortcode (`#mlbs-language-switcher`).
 * [x] **[Gap Audit WP-3]** Implementasikan **Browser Language Auto-Detect Suggestion Banner** (`auto_detect_banner` — bar saran non-intrusif berbasis bahasa browser dengan dismiss `localStorage`, tanpa auto-redirect paksa agar aman bagi Googlebot) beserta toggle di `SwitcherTab`.

@@ -3,14 +3,14 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: multibasa\n"
-"POT-Creation-Date: 2026-11-22 10:53+0000\n"
+"POT-Creation-Date: 2026-11-22 11:00+0000\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Domain: multibasa\n"
 
 #: src/Frontend/Switcher.php:65
-#: src/Frontend/Switcher.php:256
+#: src/Frontend/Switcher.php:259
 msgid "MultiBasa Language Switcher"
 msgstr ""
 
@@ -26,16 +26,16 @@ msgstr ""
 msgid "Tambahkan ke Menu"
 msgstr ""
 
-#: src/Frontend/Switcher.php:232
+#: src/Frontend/Switcher.php:235
 msgid "Language Suggestion"
 msgstr ""
 
-#: src/Frontend/Switcher.php:233
+#: src/Frontend/Switcher.php:236
 msgid "Dismiss"
 msgstr ""
 
-#: src/Frontend/Switcher.php:375
-#: src/Frontend/Switcher.php:415
+#: src/Frontend/Switcher.php:388
+#: src/Frontend/Switcher.php:422
 msgid "Language Switcher"
 msgstr ""
 
