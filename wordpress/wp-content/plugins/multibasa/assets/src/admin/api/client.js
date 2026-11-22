@@ -53,6 +53,12 @@ export const api = {
 			method: 'POST',
 			data: { locale, translations, elementor_fields },
 		}),
+	getItemTranslations: (kind, id, locale) =>
+		apiFetch({
+			path: `${BASE}/translate/item?kind=${encodeURIComponent(kind)}&id=${encodeURIComponent(id)}&locale=${encodeURIComponent(locale)}`,
+		}),
+	saveItemTranslations: (data) =>
+		apiFetch({ path: `${BASE}/translate/item`, method: 'POST', data }),
 
 	listJobs: () => apiFetch({ path: `${BASE}/jobs` }),
 	startJob: (data) => apiFetch({ path: `${BASE}/jobs/start`, method: 'POST', data }),

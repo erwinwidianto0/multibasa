@@ -153,6 +153,9 @@ export async function runFullSiteTranslation({
 	const postIds = inv?.post_ids || [];
 	const productIds = inv?.can_translate_woocommerce ? inv?.product_ids || [] : [];
 	const termIds = inv?.term_ids || [];
+	const commentIds = inv?.comment_ids || [];
+	const userIds = inv?.user_ids || [];
+	const archiveSlugs = inv?.archive_slugs || [];
 	const menuItemIds = inv?.menu_item_ids || [];
 	const mediaIds = inv?.media_ids || [];
 	const gettextDomains = inv?.gettext_domains || [];
@@ -162,6 +165,9 @@ export async function runFullSiteTranslation({
 		(postIds.length > 0 ? 1 : 0) +
 		(productIds.length > 0 ? 1 : 0) +
 		(termIds.length > 0 ? 1 : 0) +
+		(commentIds.length > 0 ? 1 : 0) +
+		(userIds.length > 0 ? 1 : 0) +
+		(archiveSlugs.length > 0 ? 1 : 0) +
 		(menuItemIds.length > 0 ? 1 : 0) +
 		(mediaIds.length > 0 ? 1 : 0) +
 		gettextDomains.length;
@@ -214,6 +220,24 @@ export async function runFullSiteTranslation({
 					type: 'terms',
 					ids: termIds,
 					label: `${prefix} · Kategori & Tag`,
+				},
+				{
+					enabled: commentIds.length > 0,
+					type: 'comments',
+					ids: commentIds,
+					label: `${prefix} · Komentar & Ulasan`,
+				},
+				{
+					enabled: userIds.length > 0,
+					type: 'users',
+					ids: userIds,
+					label: `${prefix} · Biografi User / Penulis`,
+				},
+				{
+					enabled: archiveSlugs.length > 0,
+					type: 'archives',
+					ids: archiveSlugs,
+					label: `${prefix} · Arsip Tipe Konten`,
 				},
 				{
 					enabled: menuItemIds.length > 0,

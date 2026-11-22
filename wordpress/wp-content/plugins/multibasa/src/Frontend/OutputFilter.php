@@ -54,6 +54,14 @@ final class OutputFilter {
 		add_filter( 'single_term_title', array( $this, 'filter_single_term_title' ), 20, 1 );
 		add_filter( 'single_cat_title', array( $this, 'filter_single_term_title' ), 20, 1 );
 		add_filter( 'single_tag_title', array( $this, 'filter_single_term_title' ), 20, 1 );
+		add_filter( 'term_description', array( $this, 'filter_term_description' ), 20, 2 );
+		add_filter( 'post_type_archive_title', array( $this, 'filter_post_type_archive_title' ), 20, 2 );
+		add_filter( 'get_the_archive_title', array( $this, 'filter_archive_title' ), 20, 1 );
+		add_filter( 'get_the_archive_description', array( $this, 'filter_archive_description' ), 20, 1 );
+		add_filter( 'comment_text', array( $this, 'filter_comment_text' ), 20, 2 );
+		add_filter( 'get_comment_text', array( $this, 'filter_comment_text' ), 20, 2 );
+		add_filter( 'get_the_author_description', array( $this, 'filter_author_description' ), 20, 2 );
+		add_filter( 'get_user_metadata', array( $this, 'filter_user_bio_meta' ), 20, 4 );
 		add_filter( 'option_blogname', array( $this, 'filter_blogname' ), 20, 1 );
 		add_filter( 'option_blogdescription', array( $this, 'filter_blogdescription' ), 20, 1 );
 		add_filter( 'wp_get_attachment_image_attributes', array( $this, 'filter_image_alt' ), 20, 2 );
@@ -468,6 +476,171 @@ final class OutputFilter {
 		}
 		$row = $this->translations->find_by_source( $content, $this->router->get_current_locale(), 'widget', 0, 'content' );
 		return is_array( $row ) && '' !== (string) $row['translated_text'] ? (string) $row['translated_text'] : $content;
+	}
+
+	/**
+	 * Filter WordPress comments & WooCommerce product reviews on secondary languages.
+	 */
+	public function filter_comment_text( mixed $text, mixed $comment = null ): string {
+		$str = (string) ( $text ?? '' );
+		if ( $this->filtering || '' === trim( $str ) ) {
+			return $str;
+		}
+		$cid = 0;
+		if ( $comment instanceof \WP_Comment ) {
+			$cid = (int) $comment->comment_ID;
+		} elseif ( is_numeric( $comment ) ) {
+			$cid = (int) $comment;
+		} elseif ( function_exists( 'get_comment_ID' ) ) {
+			$cid = (int) get_comment_ID();
+		}
+		if ( $cid <= 0 ) {
+			return $str;
+		}
+		$rows = $this->translations->get_for_object( 'comment', $cid, $this->router->get_current_locale() );
+		if ( ! empty( $rows['comment_content']['translated_text'] ) ) {
+			return (string) $rows['comment_content']['translated_text'];
+		}
+		return $str;
+	}
+
+	/**
+	 * Filter Author biography (`get_the_author_description`).
+	 */
+	public function filter_author_description( mixed $desc, mixed $user_id = 0 ): string {
+		$str = (string) ( $desc ?? '' );
+		if ( $this->filtering || '' === trim( $str ) ) {
+			return $str;
+		}
+		$uid = is_numeric( $user_id ) && (int) $user_id > 0
+			? (int) $user_id
+			: ( function_exists( 'get_the_author_meta' ) ? (int) get_the_author_meta( 'ID' ) : 0 );
+		if ( $uid <= 0 ) {
+			return $str;
+		}
+		$rows = $this->translations->get_for_object( 'user', $uid, $this->router->get_current_locale() );
+		if ( ! empty( $rows['description']['translated_text'] ) ) {
+			return (string) $rows['description']['translated_text'];
+		}
+		return $str;
+	}
+
+	/**
+	 * Filter `get_user_meta( $user_id, 'description', true )` on secondary frontend pages.
+	 */
+	public function filter_user_bio_meta( mixed $value, mixed $object_id, mixed $meta_key, mixed $single ): mixed {
+		if ( $this->filtering || 'description' !== (string) ( $meta_key ?? '' ) || ! is_numeric( $object_id ) ) {
+			return $value;
+		}
+		$uid = (int) $object_id;
+		if ( $uid <= 0 ) {
+			return $value;
+		}
+		$rows = $this->translations->get_for_object( 'user', $uid, $this->router->get_current_locale() );
+		if ( ! empty( $rows['description']['translated_text'] ) ) {
+			$tr = (string) $rows['description']['translated_text'];
+			return $single ? $tr : array( $tr );
+		}
+		return $value;
+	}
+
+	/**
+	 * Filter taxonomy term descriptions (`term_description`).
+	 */
+	public function filter_term_description( mixed $desc, mixed $term_id = 0 ): string {
+		$str = (string) ( $desc ?? '' );
+		if ( $this->filtering || '' === trim( $str ) ) {
+			return $str;
+		}
+		$tid = $term_id instanceof \WP_Term ? (int) $term_id->term_id : ( is_numeric( $term_id ) ? (int) $term_id : 0 );
+		if ( $tid <= 0 && function_exists( 'get_queried_object' ) ) {
+			$q   = get_queried_object();
+			$tid = ( $q instanceof \WP_Term ) ? (int) $q->term_id : 0;
+		}
+		if ( $tid <= 0 ) {
+			return $str;
+		}
+		$rows = $this->translations->get_for_object( 'term', $tid, $this->router->get_current_locale() );
+		if ( ! empty( $rows['description']['translated_text'] ) ) {
+			return (string) $rows['description']['translated_text'];
+		}
+		return $str;
+	}
+
+	/**
+	 * Filter Post Type Archive title (`post_type_archive_title`).
+	 */
+	public function filter_post_type_archive_title( mixed $title, mixed $post_type = '' ): string {
+		$str  = (string) ( $title ?? '' );
+		$slug = sanitize_key( (string) ( $post_type ?? '' ) );
+		if ( $this->filtering || '' === $slug ) {
+			return $str;
+		}
+		$rows = $this->translations->get_for_object( 'archive', 0, $this->router->get_current_locale() );
+		$key  = $slug . ':label';
+		if ( ! empty( $rows[ $key ]['translated_text'] ) ) {
+			return (string) $rows[ $key ]['translated_text'];
+		}
+		return $str;
+	}
+
+	/**
+	 * Filter Archive page heading (`get_the_archive_title`) for Post Type Archives & Taxonomy Archives.
+	 */
+	public function filter_archive_title( mixed $title ): string {
+		$str = (string) ( $title ?? '' );
+		if ( $this->filtering ) {
+			return $str;
+		}
+		if ( function_exists( 'is_post_type_archive' ) && is_post_type_archive() ) {
+			$pt = get_query_var( 'post_type' );
+			if ( is_array( $pt ) ) {
+				$pt = reset( $pt );
+			}
+			$slug = sanitize_key( (string) $pt );
+			if ( '' !== $slug ) {
+				$rows = $this->translations->get_for_object( 'archive', 0, $this->router->get_current_locale() );
+				$key  = $slug . ':label';
+				if ( ! empty( $rows[ $key ]['translated_text'] ) ) {
+					return (string) $rows[ $key ]['translated_text'];
+				}
+			}
+		}
+		return $str;
+	}
+
+	/**
+	 * Filter Archive page description (`get_the_archive_description`) for Post Type, Taxonomy & Author archives.
+	 */
+	public function filter_archive_description( mixed $desc ): string {
+		$str = (string) ( $desc ?? '' );
+		if ( $this->filtering ) {
+			return $str;
+		}
+		$locale = $this->router->get_current_locale();
+		if ( function_exists( 'is_author' ) && is_author() ) {
+			$author_id = (int) get_queried_object_id();
+			if ( $author_id > 0 ) {
+				$rows = $this->translations->get_for_object( 'user', $author_id, $locale );
+				if ( ! empty( $rows['description']['translated_text'] ) ) {
+					return wpautop( (string) $rows['description']['translated_text'] );
+				}
+			}
+		} elseif ( function_exists( 'is_post_type_archive' ) && is_post_type_archive() ) {
+			$pt = get_query_var( 'post_type' );
+			if ( is_array( $pt ) ) {
+				$pt = reset( $pt );
+			}
+			$slug = sanitize_key( (string) $pt );
+			if ( '' !== $slug ) {
+				$rows = $this->translations->get_for_object( 'archive', 0, $locale );
+				$key  = $slug . ':description';
+				if ( ! empty( $rows[ $key ]['translated_text'] ) ) {
+					return wpautop( (string) $rows[ $key ]['translated_text'] );
+				}
+			}
+		}
+		return $str;
 	}
 
 	/**

@@ -94,6 +94,39 @@ final class ContentTranslator {
 				);
 			}
 		);
+
+		$queue->register_handler(
+			'comments',
+			function ( mixed $comment_id, string $target_locale, array $options ): void {
+				$this->translate_comment(
+					(int) $comment_id,
+					$target_locale,
+					! empty( $options['overwrite_manual'] )
+				);
+			}
+		);
+
+		$queue->register_handler(
+			'users',
+			function ( mixed $user_id, string $target_locale, array $options ): void {
+				$this->translate_user(
+					(int) $user_id,
+					$target_locale,
+					! empty( $options['overwrite_manual'] )
+				);
+			}
+		);
+
+		$queue->register_handler(
+			'archives',
+			function ( mixed $archive_slug, string $target_locale, array $options ): void {
+				$this->translate_archive(
+					sanitize_key( (string) $archive_slug ),
+					$target_locale,
+					! empty( $options['overwrite_manual'] )
+				);
+			}
+		);
 	}
 
 	/**
@@ -287,6 +320,194 @@ final class ContentTranslator {
 		}
 
 		return $did;
+	}
+
+	/**
+	 * Translate a WordPress Comment or WooCommerce Product Review (`comment_content`).
+	 */
+	public function translate_comment( int $comment_id, string $target_locale, bool $overwrite_manual = false ): bool {
+		$comment = get_comment( $comment_id );
+		if ( ! ( $comment instanceof \WP_Comment ) ) {
+			return false;
+		}
+		$content = trim( (string) $comment->comment_content );
+		if ( '' === $content ) {
+			return false;
+		}
+		$this->service->translate_field( $content, $target_locale, 'comment', $comment_id, 'comment_content', $overwrite_manual, true );
+		return true;
+	}
+
+	/**
+	 * Translate a WordPress User / Author profile biography (`description` user meta).
+	 */
+	public function translate_user( int $user_id, string $target_locale, bool $overwrite_manual = false ): bool {
+		$user = get_userdata( $user_id );
+		if ( ! ( $user instanceof \WP_User ) ) {
+			return false;
+		}
+		$bio = trim( (string) get_user_meta( $user_id, 'description', true ) );
+		if ( '' === $bio ) {
+			return false;
+		}
+		$this->service->translate_field( $bio, $target_locale, 'user', $user_id, 'description', $overwrite_manual, true );
+		return true;
+	}
+
+	/**
+	 * Translate a WordPress Post Type Archive title & description (`object_type = 'archive'`).
+	 */
+	public function translate_archive( string $post_type_slug, string $target_locale, bool $overwrite_manual = false ): bool {
+		$slug = sanitize_key( $post_type_slug );
+		if ( '' === $slug ) {
+			return false;
+		}
+		$pto = get_post_type_object( $slug );
+		if ( ! is_object( $pto ) ) {
+			return false;
+		}
+
+		$label = trim( (string) ( $pto->labels->name ?? $pto->label ?? $slug ) );
+		$desc  = trim( (string) ( $pto->description ?? '' ) );
+		$did   = false;
+
+		if ( '' !== $label ) {
+			$this->service->translate_field( $label, $target_locale, 'archive', 0, $slug . ':label', $overwrite_manual, true );
+			$did = true;
+		}
+		if ( '' !== $desc ) {
+			$this->service->translate_field( $desc, $target_locale, 'archive', 0, $slug . ':description', $overwrite_manual, true );
+			$did = true;
+		}
+
+		return $did;
+	}
+
+	/**
+	 * Compute per-locale translation status for a WordPress Comment.
+	 *
+	 * @return array<string, array{status: string, is_manual: bool}>
+	 */
+	public function get_comment_status_map( \WP_Comment $comment ): array {
+		$targets = (array) $this->settings->get( 'target_locales', array() );
+		$hash    = $this->translations->hash_text( trim( (string) $comment->comment_content ) );
+		$out     = array();
+		foreach ( $targets as $loc ) {
+			$l    = (string) $loc;
+			$rows = $this->translations->get_for_object( 'comment', (int) $comment->comment_ID, $l );
+			$row  = $rows['comment_content'] ?? null;
+			if ( ! is_array( $row ) ) {
+				$out[ $l ] = array( 'status' => 'untranslated', 'is_manual' => false );
+				continue;
+			}
+			$is_manual = 1 === (int) ( $row['is_manual'] ?? 0 );
+			$outdated  = (string) ( $row['source_hash'] ?? '' ) !== $hash;
+			$out[ $l ] = array(
+				'status'    => $outdated ? 'outdated' : ( $is_manual ? 'manual' : 'translated' ),
+				'is_manual' => $is_manual,
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * Compute per-locale translation status for a WordPress User biography.
+	 *
+	 * @return array<string, array{status: string, is_manual: bool}>
+	 */
+	public function get_user_status_map( \WP_User $user ): array {
+		$targets = (array) $this->settings->get( 'target_locales', array() );
+		$bio     = trim( (string) get_user_meta( (int) $user->ID, 'description', true ) );
+		$hash    = '' !== $bio ? $this->translations->hash_text( $bio ) : '';
+		$out     = array();
+		foreach ( $targets as $loc ) {
+			$l    = (string) $loc;
+			$rows = $this->translations->get_for_object( 'user', (int) $user->ID, $l );
+			$row  = $rows['description'] ?? null;
+			if ( ! is_array( $row ) ) {
+				$out[ $l ] = array( 'status' => 'untranslated', 'is_manual' => false );
+				continue;
+			}
+			$is_manual = 1 === (int) ( $row['is_manual'] ?? 0 );
+			$outdated  = '' !== $hash && (string) ( $row['source_hash'] ?? '' ) !== $hash;
+			$out[ $l ] = array(
+				'status'    => $outdated ? 'outdated' : ( $is_manual ? 'manual' : 'translated' ),
+				'is_manual' => $is_manual,
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * Compute per-locale translation status for a Post Type Archive.
+	 *
+	 * @return array<string, array{status: string, is_manual: bool}>
+	 */
+	public function get_archive_status_map( string $post_type_slug, string $label ): array {
+		$targets = (array) $this->settings->get( 'target_locales', array() );
+		$key     = sanitize_key( $post_type_slug ) . ':label';
+		$hash    = $this->translations->hash_text( trim( $label ) );
+		$out     = array();
+		foreach ( $targets as $loc ) {
+			$l    = (string) $loc;
+			$rows = $this->translations->get_for_object( 'archive', 0, $l );
+			$row  = $rows[ $key ] ?? null;
+			if ( ! is_array( $row ) ) {
+				$out[ $l ] = array( 'status' => 'untranslated', 'is_manual' => false );
+				continue;
+			}
+			$is_manual = 1 === (int) ( $row['is_manual'] ?? 0 );
+			$outdated  = (string) ( $row['source_hash'] ?? '' ) !== $hash;
+			$out[ $l ] = array(
+				'status'    => $outdated ? 'outdated' : ( $is_manual ? 'manual' : 'translated' ),
+				'is_manual' => $is_manual,
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * Return all public translatable taxonomies (Categories, Tags, Product Cats/Tags, Custom Taxonomies).
+	 *
+	 * @return array<int, array{slug: string, label: string}>
+	 */
+	public static function get_public_taxonomies(): array {
+		$taxes = get_taxonomies( array( 'public' => true ), 'objects' );
+		unset( $taxes['post_format'] );
+		$list = array();
+		foreach ( $taxes as $slug => $obj ) {
+			if ( is_object( $obj ) ) {
+				$list[] = array(
+					'slug'  => (string) $slug,
+					'label' => (string) ( $obj->labels->name ?? $obj->label ?? $slug ),
+				);
+			}
+		}
+		return $list;
+	}
+
+	/**
+	 * Return all public translatable Post Type Archives.
+	 *
+	 * @return array<int, array{slug: string, label: string, description: string}>
+	 */
+	public static function get_translatable_archives(): array {
+		$types = self::get_public_post_types();
+		$list  = array();
+		foreach ( $types as $slug ) {
+			$pto = get_post_type_object( $slug );
+			if ( ! is_object( $pto ) ) {
+				continue;
+			}
+			if ( 'post' === $slug || 'product' === $slug || ! empty( $pto->has_archive ) ) {
+				$list[] = array(
+					'slug'        => $slug,
+					'label'       => (string) ( $pto->labels->name ?? $pto->label ?? $slug ),
+					'description' => (string) ( $pto->description ?? '' ),
+				);
+			}
+		}
+		return $list;
 	}
 
 	/**

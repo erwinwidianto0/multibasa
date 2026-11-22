@@ -218,6 +218,23 @@ final class RestController {
 
 		register_rest_route(
 			self::NAMESPACE,
+			'/translate/item',
+			array(
+				array(
+					'methods'             => 'GET',
+					'callback'            => array( $this, 'get_item_translations' ),
+					'permission_callback' => $admin_perm,
+				),
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( $this, 'save_item_translations' ),
+					'permission_callback' => $admin_perm,
+				),
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
 			'/translate/post',
 			array(
 				'methods'             => 'POST',
@@ -637,6 +654,30 @@ final class RestController {
 			);
 		}
 
+		// Approved WordPress Comments & WooCommerce Product Reviews.
+		$raw_comments = get_comments(
+			array(
+				'status' => 'approve',
+				'number' => 250,
+				'fields' => 'ids',
+			)
+		);
+		$comment_ids  = array_values( array_map( 'intval', is_array( $raw_comments ) ? $raw_comments : array() ) );
+
+		// WordPress Users with non-empty author biographies.
+		$user_ids  = array();
+		$raw_users = get_users( array( 'number' => 200 ) );
+		if ( is_array( $raw_users ) ) {
+			foreach ( $raw_users as $u ) {
+				if ( $u instanceof \WP_User && '' !== trim( (string) get_user_meta( (int) $u->ID, 'description', true ) ) ) {
+					$user_ids[] = (int) $u->ID;
+				}
+			}
+		}
+
+		// Public Post Type Archives (Blog, Shop/Product, CPTs).
+		$archive_slugs = array_values( array_map( static fn( array $a ): string => (string) $a['slug'], ContentTranslator::get_translatable_archives() ) );
+
 		return rest_ensure_response(
 			array(
 				'post_ids'                  => $post_ids,
@@ -644,6 +685,9 @@ final class RestController {
 				'term_ids'                  => $term_ids,
 				'menu_item_ids'             => $menu_item_ids,
 				'media_ids'                 => $media_ids,
+				'comment_ids'               => $comment_ids,
+				'user_ids'                  => $user_ids,
+				'archive_slugs'             => $archive_slugs,
 				'gettext_domains'           => $gettext_domains,
 				'active_theme_domain'       => $theme_domain,
 				'can_translate_woocommerce' => $can_translate_wc,
@@ -656,8 +700,11 @@ final class RestController {
 					'terms'           => count( $term_ids ),
 					'menu_items'      => count( $menu_item_ids ),
 					'media'           => count( $media_ids ),
+					'comments'        => count( $comment_ids ),
+					'users'           => count( $user_ids ),
+					'archives'        => count( $archive_slugs ),
 					'gettext_domains' => count( $gettext_domains ),
-					'total_items'     => count( $post_ids ) + count( $product_ids ) + count( $term_ids ) + count( $menu_item_ids ) + count( $media_ids ),
+					'total_items'     => count( $post_ids ) + count( $product_ids ) + count( $term_ids ) + count( $menu_item_ids ) + count( $media_ids ) + count( $comment_ids ) + count( $user_ids ) + count( $archive_slugs ),
 				),
 			)
 		);
@@ -783,12 +830,9 @@ final class RestController {
 	}
 
 	public function list_posts( \WP_REST_Request $request ): \WP_REST_Response {
-		$post_type = sanitize_key( (string) ( $request->get_param( 'post_type' ) ?: 'post' ) );
-		$allowed   = ContentTranslator::get_public_post_types();
-		if ( ! in_array( $post_type, $allowed, true ) ) {
-			$post_type = 'post';
-		}
-
+		$raw_type     = trim( (string) ( $request->get_param( 'post_type' ) ?: 'post' ) );
+		$allowed      = ContentTranslator::get_public_post_types();
+		$taxonomies   = ContentTranslator::get_public_taxonomies();
 		$search       = sanitize_text_field( (string) ( $request->get_param( 'search' ) ?: '' ) );
 		$page         = max( 1, absint( $request->get_param( 'page' ) ?: 1 ) );
 		$per_page     = 25;
@@ -796,6 +840,20 @@ final class RestController {
 		$filter_loc   = sanitize_text_field( (string) ( $request->get_param( 'locale' ) ?: '' ) );
 		$wc_cat       = absint( $request->get_param( 'wc_cat' ) ?: 0 );
 		$wc_stock     = sanitize_key( (string) ( $request->get_param( 'wc_stock' ) ?: '' ) );
+
+		// Support ALL WordPress content types directly inside the Content & Products dropdown:
+		// 1) Taxonomies (`tax:category`, `tax:post_tag`, `tax:product_cat`, `tax:product_tag`, custom)
+		// 2) Comments & WooCommerce Reviews (`comments`)
+		// 3) Users / Author Profiles (`users`)
+		// 4) Post Type Archives (`archives`)
+		if ( str_starts_with( $raw_type, 'tax:' ) || in_array( $raw_type, array( 'comments', 'users', 'archives' ), true ) ) {
+			return $this->list_non_post_content( $raw_type, $search, $page, $per_page, $trans_status, $filter_loc, $allowed, $taxonomies );
+		}
+
+		$post_type = sanitize_key( $raw_type );
+		if ( ! in_array( $post_type, $allowed, true ) ) {
+			$post_type = 'post';
+		}
 
 		$query_args = array(
 			'post_type'      => $post_type,
@@ -899,7 +957,166 @@ final class RestController {
 				'total'              => $total,
 				'pages'              => $pages,
 				'post_types'         => $allowed,
+				'taxonomies'         => $taxonomies,
+				'item_kind'          => 'post',
+				'job_type'           => 'product' === $post_type ? 'woocommerce' : 'posts',
 				'product_categories' => $product_cats,
+			)
+		);
+	}
+
+	/**
+	 * Unified list provider for Taxonomies/Tags (`tax:*`), Comments (`comments`), Users (`users`), and Archives (`archives`).
+	 *
+	 * @param array<int, string>                         $allowed_post_types Public post types.
+	 * @param array<int, array{slug: string, label: string}> $taxonomies     Public taxonomies.
+	 */
+	private function list_non_post_content(
+		string $raw_type,
+		string $search,
+		int $page,
+		int $per_page,
+		string $trans_status,
+		string $filter_loc,
+		array $allowed_post_types,
+		array $taxonomies
+	): \WP_REST_Response {
+		$items     = array();
+		$item_kind = 'term';
+		$job_type  = 'terms';
+
+		if ( str_starts_with( $raw_type, 'tax:' ) ) {
+			$tax       = sanitize_key( substr( $raw_type, 4 ) );
+			$item_kind = 'term';
+			$job_type  = 'terms';
+			$raw_terms = taxonomy_exists( $tax ) ? get_terms(
+				array(
+					'taxonomy'   => $tax,
+					'hide_empty' => false,
+					'search'     => $search,
+					'number'     => 250,
+				)
+			) : array();
+			if ( is_array( $raw_terms ) ) {
+				foreach ( $raw_terms as $term ) {
+					if ( ! ( $term instanceof \WP_Term ) ) {
+						continue;
+					}
+					$locales_map = $this->plugin->content()->get_term_status_map( $term );
+					if ( 'all' !== $trans_status && '' !== $filter_loc && ( $locales_map[ $filter_loc ]['status'] ?? 'untranslated' ) !== $trans_status ) {
+						continue;
+					}
+					$items[] = array(
+						'id'        => (int) $term->term_id,
+						'title'     => (string) $term->name,
+						'subtitle'  => '' !== trim( (string) $term->description ) ? wp_trim_words( wp_strip_all_tags( (string) $term->description ), 12 ) : '',
+						'type'      => $tax,
+						'status'    => sprintf( '%d konten', (int) $term->count ),
+						'item_kind' => 'term',
+						'locales'   => $locales_map,
+					);
+				}
+			}
+		} elseif ( 'comments' === $raw_type ) {
+			$item_kind    = 'comment';
+			$job_type     = 'comments';
+			$raw_comments = get_comments(
+				array(
+					'status' => 'approve',
+					'search' => $search,
+					'number' => 250,
+				)
+			);
+			if ( is_array( $raw_comments ) ) {
+				foreach ( $raw_comments as $c ) {
+					if ( ! ( $c instanceof \WP_Comment ) ) {
+						continue;
+					}
+					$locales_map = $this->plugin->content()->get_comment_status_map( $c );
+					if ( 'all' !== $trans_status && '' !== $filter_loc && ( $locales_map[ $filter_loc ]['status'] ?? 'untranslated' ) !== $trans_status ) {
+						continue;
+					}
+					$post_title = get_the_title( (int) $c->comment_post_ID );
+					$items[]    = array(
+						'id'        => (int) $c->comment_ID,
+						'title'     => wp_trim_words( wp_strip_all_tags( (string) $c->comment_content ), 16 ),
+						'subtitle'  => trim( (string) $c->comment_author . ( '' !== $post_title ? ' · ' . $post_title : '' ) ),
+						'type'      => 'review' === $c->comment_type ? 'review' : 'comment',
+						'status'    => 'approved',
+						'item_kind' => 'comment',
+						'locales'   => $locales_map,
+					);
+				}
+			}
+		} elseif ( 'users' === $raw_type ) {
+			$item_kind = 'user';
+			$job_type  = 'users';
+			$args      = array( 'number' => 200 );
+			if ( '' !== $search ) {
+				$args['search'] = '*' . $search . '*';
+			}
+			$raw_users = get_users( $args );
+			if ( is_array( $raw_users ) ) {
+				foreach ( $raw_users as $u ) {
+					if ( ! ( $u instanceof \WP_User ) ) {
+						continue;
+					}
+					$locales_map = $this->plugin->content()->get_user_status_map( $u );
+					if ( 'all' !== $trans_status && '' !== $filter_loc && ( $locales_map[ $filter_loc ]['status'] ?? 'untranslated' ) !== $trans_status ) {
+						continue;
+					}
+					$bio     = trim( (string) get_user_meta( (int) $u->ID, 'description', true ) );
+					$roles   = is_array( $u->roles ) ? implode( ', ', $u->roles ) : 'user';
+					$items[] = array(
+						'id'        => (int) $u->ID,
+						'title'     => (string) $u->display_name . ' (' . (string) $u->user_login . ')',
+						'subtitle'  => '' !== $bio ? wp_trim_words( wp_strip_all_tags( $bio ), 14 ) : 'Belum ada bio profil',
+						'type'      => 'user',
+						'status'    => $roles,
+						'item_kind' => 'user',
+						'locales'   => $locales_map,
+					);
+				}
+			}
+		} elseif ( 'archives' === $raw_type ) {
+			$item_kind = 'archive';
+			$job_type  = 'archives';
+			foreach ( ContentTranslator::get_translatable_archives() as $arch ) {
+				if ( '' !== $search && false === stripos( $arch['label'] . ' ' . $arch['slug'], $search ) ) {
+					continue;
+				}
+				$locales_map = $this->plugin->content()->get_archive_status_map( $arch['slug'], $arch['label'] );
+				if ( 'all' !== $trans_status && '' !== $filter_loc && ( $locales_map[ $filter_loc ]['status'] ?? 'untranslated' ) !== $trans_status ) {
+					continue;
+				}
+				$items[] = array(
+					'id'        => $arch['slug'],
+					'title'     => $arch['label'],
+					'subtitle'  => '' !== trim( $arch['description'] ) ? wp_trim_words( wp_strip_all_tags( $arch['description'] ), 14 ) : 'Arsip CPT: ' . $arch['slug'],
+					'type'      => 'archive',
+					'status'    => 'archive',
+					'item_kind' => 'archive',
+					'locales'   => $locales_map,
+				);
+			}
+		}
+
+		$total = count( $items );
+		$pages = max( 1, (int) ceil( $total / $per_page ) );
+		$page  = min( $page, $pages );
+		$slice = array_slice( $items, ( $page - 1 ) * $per_page, $per_page );
+
+		return rest_ensure_response(
+			array(
+				'items'              => $slice,
+				'page'               => $page,
+				'total'              => $total,
+				'pages'              => $pages,
+				'post_types'         => $allowed_post_types,
+				'taxonomies'         => $taxonomies,
+				'item_kind'          => $item_kind,
+				'job_type'           => $job_type,
+				'product_categories' => array(),
 			)
 		);
 	}
@@ -1674,6 +1891,148 @@ final class RestController {
 		return rest_ensure_response( array( 'ok' => true ) );
 	}
 
+	/**
+	 * Load side-by-side translation fields for non-post items (`term`, `comment`, `user`, `archive`).
+	 */
+	public function get_item_translations( \WP_REST_Request $request ): \WP_REST_Response {
+		$kind   = sanitize_key( (string) ( $request->get_param( 'kind' ) ?: '' ) );
+		$raw_id = trim( (string) ( $request->get_param( 'id' ) ?: '' ) );
+		$locale = sanitize_text_field( (string) ( $request->get_param( 'locale' ) ?: '' ) );
+
+		if ( '' === $kind || '' === $raw_id || '' === $locale ) {
+			return new \WP_REST_Response( array( 'message' => 'Parameter tidak lengkap.' ), 400 );
+		}
+
+		if ( 'term' === $kind ) {
+			$tid  = absint( $raw_id );
+			$term = get_term( $tid );
+			if ( ! ( $term instanceof \WP_Term ) ) {
+				return new \WP_REST_Response( array( 'message' => 'Istilah tidak ditemukan.' ), 404 );
+			}
+			$rows = $this->plugin->translations()->get_for_object( 'term', $tid, $locale );
+			return rest_ensure_response(
+				array(
+					'item_kind'    => 'term',
+					'item_id'      => $tid,
+					'locale'       => $locale,
+					'fields'       => array(
+						array( 'key' => 'name', 'label' => 'Nama Istilah', 'multiline' => false, 'source' => (string) $term->name, 'translated' => (string) ( $rows['name']['translated_text'] ?? '' ) ),
+						array( 'key' => 'description', 'label' => 'Deskripsi', 'multiline' => true, 'source' => (string) $term->description, 'translated' => (string) ( $rows['description']['translated_text'] ?? '' ) ),
+					),
+				)
+			);
+		}
+
+		if ( 'comment' === $kind ) {
+			$cid     = absint( $raw_id );
+			$comment = get_comment( $cid );
+			if ( ! ( $comment instanceof \WP_Comment ) ) {
+				return new \WP_REST_Response( array( 'message' => 'Komentar tidak ditemukan.' ), 404 );
+			}
+			$rows = $this->plugin->translations()->get_for_object( 'comment', $cid, $locale );
+			return rest_ensure_response(
+				array(
+					'item_kind' => 'comment',
+					'item_id'   => $cid,
+					'locale'    => $locale,
+					'fields'    => array(
+						array( 'key' => 'comment_content', 'label' => 'Isi Komentar (' . (string) $comment->comment_author . ')', 'multiline' => true, 'source' => (string) $comment->comment_content, 'translated' => (string) ( $rows['comment_content']['translated_text'] ?? '' ) ),
+					),
+				)
+			);
+		}
+
+		if ( 'user' === $kind ) {
+			$uid  = absint( $raw_id );
+			$user = get_userdata( $uid );
+			if ( ! ( $user instanceof \WP_User ) ) {
+				return new \WP_REST_Response( array( 'message' => 'Pengguna tidak ditemukan.' ), 404 );
+			}
+			$bio  = (string) get_user_meta( $uid, 'description', true );
+			$rows = $this->plugin->translations()->get_for_object( 'user', $uid, $locale );
+			return rest_ensure_response(
+				array(
+					'item_kind' => 'user',
+					'item_id'   => $uid,
+					'locale'    => $locale,
+					'fields'    => array(
+						array( 'key' => 'description', 'label' => 'Biografi Penulis (' . (string) $user->display_name . ')', 'multiline' => true, 'source' => $bio, 'translated' => (string) ( $rows['description']['translated_text'] ?? '' ) ),
+					),
+				)
+			);
+		}
+
+		if ( 'archive' === $kind ) {
+			$slug = sanitize_key( $raw_id );
+			$pto  = get_post_type_object( $slug );
+			if ( ! is_object( $pto ) ) {
+				return new \WP_REST_Response( array( 'message' => 'Arsip tidak ditemukan.' ), 404 );
+			}
+			$rows  = $this->plugin->translations()->get_for_object( 'archive', 0, $locale );
+			$label = (string) ( $pto->labels->name ?? $pto->label ?? $slug );
+			$desc  = (string) ( $pto->description ?? '' );
+			return rest_ensure_response(
+				array(
+					'item_kind' => 'archive',
+					'item_id'   => $slug,
+					'locale'    => $locale,
+					'fields'    => array(
+						array( 'key' => $slug . ':label', 'label' => 'Judul Arsip', 'multiline' => false, 'source' => $label, 'translated' => (string) ( $rows[ $slug . ':label' ]['translated_text'] ?? '' ) ),
+						array( 'key' => $slug . ':description', 'label' => 'Deskripsi Arsip', 'multiline' => true, 'source' => $desc, 'translated' => (string) ( $rows[ $slug . ':description' ]['translated_text'] ?? '' ) ),
+					),
+				)
+			);
+		}
+
+		return new \WP_REST_Response( array( 'message' => 'Tipe item tidak didukung.' ), 400 );
+	}
+
+	/**
+	 * Save manual side-by-side edits for `term`, `comment`, `user`, or `archive` (locked with `is_manual = 1`).
+	 */
+	public function save_item_translations( \WP_REST_Request $request ): \WP_REST_Response {
+		$body          = $request->get_json_params();
+		$kind          = sanitize_key( (string) ( $body['item_kind'] ?? '' ) );
+		$raw_id        = trim( (string) ( $body['item_id'] ?? '' ) );
+		$locale        = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
+		$fields        = is_array( $body['fields'] ?? null ) ? $body['fields'] : array();
+		$source_locale = (string) $this->plugin->settings()->get( 'source_locale', 'id_ID' );
+
+		if ( ! in_array( $kind, array( 'term', 'comment', 'user', 'archive' ), true ) || '' === $raw_id || '' === $locale ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Parameter tidak valid.' ), 400 );
+		}
+
+		$obj_id = 'archive' === $kind ? 0 : absint( $raw_id );
+		foreach ( $fields as $f ) {
+			if ( ! is_array( $f ) || empty( $f['key'] ) ) {
+				continue;
+			}
+			$key = sanitize_text_field( (string) $f['key'] );
+			$src = (string) ( $f['source'] ?? '' );
+			$val = ! empty( $f['multiline'] ) ? wp_kses_post( (string) ( $f['translated'] ?? '' ) ) : sanitize_text_field( (string) ( $f['translated'] ?? '' ) );
+			if ( '' === trim( $src ) && '' === trim( $val ) ) {
+				continue;
+			}
+			$this->plugin->translations()->upsert(
+				array(
+					'object_type'     => $kind,
+					'object_id'       => $obj_id,
+					'field_key'       => $key,
+					'source_locale'   => $source_locale,
+					'target_locale'   => $locale,
+					'source_text'     => '' !== trim( $src ) ? $src : $val,
+					'translated_text' => $val,
+					'status'          => 'published',
+					'is_manual'       => 1,
+					'provider'        => 'manual',
+				),
+				true
+			);
+		}
+
+		return rest_ensure_response( array( 'ok' => true ) );
+	}
+
 	public function list_jobs(): \WP_REST_Response {
 		return rest_ensure_response( array( 'jobs' => $this->plugin->jobs()->list_recent( 20 ) ) );
 	}
@@ -1682,8 +2041,10 @@ final class RestController {
 		$body             = $request->get_json_params();
 		$job_type         = sanitize_key( (string) ( $body['job_type'] ?? 'posts' ) );
 		$target_locale    = sanitize_text_field( (string) ( $body['target_locale'] ?? '' ) );
-		$ids              = is_array( $body['ids'] ?? null ) ? array_map( 'absint', $body['ids'] ) : array();
-		$ids              = array_values( array_filter( $ids ) );
+		$raw_ids          = is_array( $body['ids'] ?? null ) ? $body['ids'] : array();
+		$ids              = 'archives' === $job_type
+			? array_values( array_filter( array_map( static fn( mixed $v ): string => sanitize_key( (string) $v ), $raw_ids ) ) )
+			: array_values( array_filter( array_map( 'absint', $raw_ids ) ) );
 		$overwrite_manual = ! empty( $body['overwrite_manual'] );
 
 		if ( '' === $target_locale || empty( $ids ) ) {

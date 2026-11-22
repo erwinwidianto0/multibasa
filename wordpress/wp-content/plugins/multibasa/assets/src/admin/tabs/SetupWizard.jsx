@@ -491,6 +491,9 @@ export default function SetupWizard({
 			const postIds = scopePosts ? inv?.post_ids || [] : [];
 			const productIds = scopePosts && inv?.can_translate_woocommerce ? inv?.product_ids || [] : [];
 			const termIds = scopeSiteTerms ? inv?.term_ids || [] : [];
+			const commentIds = scopePosts ? inv?.comment_ids || [] : [];
+			const userIds = scopeSiteTerms ? inv?.user_ids || [] : [];
+			const archiveSlugs = scopeSiteTerms ? inv?.archive_slugs || [] : [];
 			const menuItemIds = scopeSiteTerms ? inv?.menu_item_ids || [] : [];
 			const mediaIds = scopeSiteTerms ? inv?.media_ids || [] : [];
 			const gettextDomains = scopeGettext ? inv?.gettext_domains || [] : [];
@@ -500,6 +503,9 @@ export default function SetupWizard({
 				(postIds.length > 0 ? 1 : 0) +
 				(productIds.length > 0 ? 1 : 0) +
 				(termIds.length > 0 ? 1 : 0) +
+				(commentIds.length > 0 ? 1 : 0) +
+				(userIds.length > 0 ? 1 : 0) +
+				(archiveSlugs.length > 0 ? 1 : 0) +
 				(menuItemIds.length > 0 ? 1 : 0) +
 				(mediaIds.length > 0 ? 1 : 0) +
 				gettextDomains.length;
@@ -612,6 +618,84 @@ export default function SetupWizard({
 							(job) => {
 								setOneClickStatusText(
 									`[${idx + 1}/${totalLangs}] ${nativeName} · Kategori & Tag ${job.processed_items}/${job.total_items}...`
+								);
+							},
+							{
+								title: `${t('Terjemahan Penuh 1-Klik', 'One-Click Full-Site')} · ${stage}`,
+								locale: loc,
+								processed: completedUnits,
+								total: totalUnits,
+								failed: errCount,
+							}
+						);
+						completedUnits += 1;
+						reportProgress(loc, stage);
+					}
+
+					if (commentIds.length > 0 && !cancelOneClickRef.current) {
+						const stage = 'Komentar & Ulasan';
+						setOneClickStatusText(`[${idx + 1}/${totalLangs}] ${nativeName} · ${stage} (${commentIds.length})...`);
+						reportProgress(loc, stage);
+						await runJobToCompletion(
+							'comments',
+							loc,
+							commentIds,
+							stage,
+							(job) => {
+								setOneClickStatusText(
+									`[${idx + 1}/${totalLangs}] ${nativeName} · Komentar ${job.processed_items}/${job.total_items}...`
+								);
+							},
+							{
+								title: `${t('Terjemahan Penuh 1-Klik', 'One-Click Full-Site')} · ${stage}`,
+								locale: loc,
+								processed: completedUnits,
+								total: totalUnits,
+								failed: errCount,
+							}
+						);
+						completedUnits += 1;
+						reportProgress(loc, stage);
+					}
+
+					if (userIds.length > 0 && !cancelOneClickRef.current) {
+						const stage = 'Biografi User & Penulis';
+						setOneClickStatusText(`[${idx + 1}/${totalLangs}] ${nativeName} · ${stage} (${userIds.length})...`);
+						reportProgress(loc, stage);
+						await runJobToCompletion(
+							'users',
+							loc,
+							userIds,
+							stage,
+							(job) => {
+								setOneClickStatusText(
+									`[${idx + 1}/${totalLangs}] ${nativeName} · User ${job.processed_items}/${job.total_items}...`
+								);
+							},
+							{
+								title: `${t('Terjemahan Penuh 1-Klik', 'One-Click Full-Site')} · ${stage}`,
+								locale: loc,
+								processed: completedUnits,
+								total: totalUnits,
+								failed: errCount,
+							}
+						);
+						completedUnits += 1;
+						reportProgress(loc, stage);
+					}
+
+					if (archiveSlugs.length > 0 && !cancelOneClickRef.current) {
+						const stage = 'Arsip Tipe Konten';
+						setOneClickStatusText(`[${idx + 1}/${totalLangs}] ${nativeName} · ${stage} (${archiveSlugs.length})...`);
+						reportProgress(loc, stage);
+						await runJobToCompletion(
+							'archives',
+							loc,
+							archiveSlugs,
+							stage,
+							(job) => {
+								setOneClickStatusText(
+									`[${idx + 1}/${totalLangs}] ${nativeName} · Arsip ${job.processed_items}/${job.total_items}...`
 								);
 							},
 							{
@@ -917,7 +1001,7 @@ export default function SetupWizard({
 						Terjemahkan seluruh situs ke semua bahasa dalam 1 klik
 					</h3>
 					<p className="mlbs-wiz-oneclick-desc">
-						Otomatis menyimpan pengaturan lalu menerjemahkan <strong>Post, Halaman, Elementor, SEO &amp; Slug, Produk, Kategori/Tag, Menu, Media, Identitas Situs, Widget, WordPress Core, Tema Aktif &amp; Plugin Aktif</strong> ke{' '}
+						Otomatis menyimpan pengaturan lalu menerjemahkan <strong>Post, Halaman, Elementor, SEO &amp; Slug, Produk, Kategori/Tag, Komentar/Ulasan, Profil Penulis, Arsip, Menu, Media, Identitas Situs, Widget, WordPress Core, Tema Aktif &amp; Plugin Aktif</strong> ke{' '}
 						<strong className="mlbs-num">{form.target_locales.length} bahasa target</strong> secara berurutan dengan retry otomatis saat kuota AI limit.
 					</p>
 				</div>
@@ -953,6 +1037,9 @@ export default function SetupWizard({
 					)}
 					<span className="mlbs-wiz-inv-pill">
 						<strong>{invCounts.terms || 0}</strong> Kategori &amp; Tag
+					</span>
+					<span className="mlbs-wiz-inv-pill">
+						<strong>{(invCounts.comments || 0) + (invCounts.users || 0) + (invCounts.archives || 0)}</strong> Komentar, User &amp; Arsip
 					</span>
 					<span className="mlbs-wiz-inv-pill">
 						<strong>{(invCounts.menu_items || 0) + (invCounts.media || 0)}</strong> Menu &amp; Media

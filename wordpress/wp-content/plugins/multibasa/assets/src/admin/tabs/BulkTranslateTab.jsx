@@ -29,6 +29,12 @@ export default function BulkTranslateTab({
 	const [total, setTotal] = useState(0);
 	const [posts, setPosts] = useState([]);
 	const [postTypes, setPostTypes] = useState(['post', 'page']);
+	const [taxonomies, setTaxonomies] = useState([
+		{ slug: 'category', label: 'Categories' },
+		{ slug: 'post_tag', label: 'Tags' },
+	]);
+	const [itemKind, setItemKind] = useState('post');
+	const [currentJobType, setCurrentJobType] = useState('posts');
 	const [productCategories, setProductCategories] = useState([]);
 	const [selected, setSelected] = useState([]);
 	const [loading, setLoading] = useState(false);
@@ -46,8 +52,9 @@ export default function BulkTranslateTab({
 	});
 	const [busySite, setBusySite] = useState(false);
 
-	// Side-by-side manual edit modal
+	// Side-by-side manual edit modals (post + unified non-post items: term/comment/user/archive)
 	const [editorData, setEditorData] = useState(null);
+	const [itemEditorData, setItemEditorData] = useState(null);
 	const [savingEdit, setSavingEdit] = useState(false);
 
 	const loadPosts = (targetPage = page) => {
@@ -70,6 +77,9 @@ export default function BulkTranslateTab({
 				setPages(Number(res.pages || 1));
 				setTotal(Number(res.total || 0));
 				if (res.post_types?.length) setPostTypes(res.post_types);
+				if (res.taxonomies?.length) setTaxonomies(res.taxonomies);
+				setItemKind(res.item_kind || 'post');
+				setCurrentJobType(res.job_type || (postType === 'product' ? 'woocommerce' : 'posts'));
 				setProductCategories(res.product_categories || []);
 				setSelected([]);
 			})
@@ -115,15 +125,15 @@ export default function BulkTranslateTab({
 
 	const startBulk = () => {
 		if (!targetLocale || selected.length === 0) {
-			onNotify('Pilih minimal 1 konten dan bahasa target.', 'err');
+			onNotify('Pilih minimal 1 item dan bahasa target.', 'err');
 			return;
 		}
-		const jobType = postType === 'product' ? 'woocommerce' : 'posts';
+		const jobType = currentJobType || (postType === 'product' ? 'woocommerce' : 'posts');
 		api.startJob({ job_type: jobType, target_locale: targetLocale, ids: selected })
 			.then((res) => {
 				if (res.job) {
 					onTrackJob?.(res.job);
-					onNotify(`Antrean #${res.job.id} dimulai untuk ${selected.length} konten (${targetLocale}).`);
+					onNotify(`Antrean #${res.job.id} dimulai untuk ${selected.length} item (${targetLocale}).`);
 				}
 			})
 			.catch((e) => onNotify(e.message || 'Gagal memulai antrean.', 'err'));
@@ -131,16 +141,16 @@ export default function BulkTranslateTab({
 
 	const startBulkAllLanguages = () => {
 		if (targets.length === 0 || selected.length === 0) {
-			onNotify('Pilih minimal 1 konten dan pastikan bahasa target sudah aktif.', 'err');
+			onNotify('Pilih minimal 1 item dan pastikan bahasa target sudah aktif.', 'err');
 			return;
 		}
-		const jobType = postType === 'product' ? 'woocommerce' : 'posts';
+		const jobType = currentJobType || (postType === 'product' ? 'woocommerce' : 'posts');
 		const [firstLocale, ...restLocales] = targets;
 		api.startJob({ job_type: jobType, target_locale: firstLocale, ids: selected })
 			.then((res) => {
 				if (res.job) {
 					onTrackJob?.(res.job, { locales: restLocales, jobType, ids: [...selected] });
-					onNotify(`Antrean semua bahasa (${targets.length} bahasa) dimulai untuk ${selected.length} konten.`);
+					onNotify(`Antrean semua bahasa (${targets.length} bahasa) dimulai untuk ${selected.length} item.`);
 				}
 			})
 			.catch((e) => onNotify(e.message || 'Gagal memulai antrean semua bahasa.', 'err'));
@@ -207,10 +217,35 @@ export default function BulkTranslateTab({
 			.finally(() => setBusySite(false));
 	};
 
-	const openEditor = (postId) => {
-		api.getPostTranslations(postId, targetLocale)
-			.then((data) => setEditorData(data))
+	const openEditor = (item) => {
+		const kind = item?.item_kind || itemKind || 'post';
+		if (kind === 'post') {
+			api.getPostTranslations(item.id, targetLocale)
+				.then((data) => setEditorData(data))
+				.catch((e) => onNotify(e.message || 'Gagal membuka editor.', 'err'));
+			return;
+		}
+		api.getItemTranslations(kind, item.id, targetLocale)
+			.then((data) => setItemEditorData({ ...data, item_title: item.title || String(item.id) }))
 			.catch((e) => onNotify(e.message || 'Gagal membuka editor.', 'err'));
+	};
+
+	const saveItemManualEdit = () => {
+		if (!itemEditorData) return;
+		setSavingEdit(true);
+		api.saveItemTranslations({
+			item_kind: itemEditorData.item_kind,
+			item_id: itemEditorData.item_id,
+			locale: itemEditorData.locale,
+			fields: itemEditorData.fields || [],
+		})
+			.then(() => {
+				onNotify('Edit manual tersimpan dan terkunci dari penimpaan AI.');
+				setItemEditorData(null);
+				loadPosts(page);
+			})
+			.catch((e) => onNotify(e.message || 'Gagal menyimpan edit manual.', 'err'))
+			.finally(() => setSavingEdit(false));
 	};
 
 	const saveManualEdit = () => {
@@ -365,7 +400,8 @@ export default function BulkTranslateTab({
 					<div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '14px', alignItems: 'center' }}>
 						<select
 							className="mlbs-select"
-							style={{ maxWidth: '155px' }}
+							style={{ maxWidth: '220px' }}
+							aria-label={t('Jenis Konten WordPress', 'WordPress Content Type')}
 							value={postType}
 							onChange={(e) => {
 								setPostType(e.target.value);
@@ -374,11 +410,33 @@ export default function BulkTranslateTab({
 								setPage(1);
 							}}
 						>
-							{postTypes.map((pt) => (
-								<option key={pt} value={pt}>
-									{pt}
-								</option>
-							))}
+							<optgroup label={t('Konten & CPT', 'Content & CPTs')}>
+								{postTypes.map((pt) => (
+									<option key={pt} value={pt}>
+										{pt === 'post'
+											? t('Post (Artikel)', 'Posts')
+											: pt === 'page'
+												? t('Halaman (Page)', 'Pages')
+												: pt === 'product'
+													? t('Produk (WooCommerce)', 'Products (WooCommerce)')
+													: pt}
+									</option>
+								))}
+							</optgroup>
+							{taxonomies.length > 0 && (
+								<optgroup label={t('Taksonomi & Tag', 'Taxonomies & Tags')}>
+									{taxonomies.map((tx) => (
+										<option key={`tax:${tx.slug}`} value={`tax:${tx.slug}`}>
+											{tx.label} ({tx.slug})
+										</option>
+									))}
+								</optgroup>
+							)}
+							<optgroup label={t('Komentar, User & Arsip', 'Comments, Users & Archives')}>
+								<option value="comments">{t('Komentar & Ulasan', 'Comments & Reviews')}</option>
+								<option value="users">{t('User & Profil Penulis', 'Users & Author Profiles')}</option>
+								<option value="archives">{t('Arsip Tipe Konten', 'Post Type Archives')}</option>
+							</optgroup>
 						</select>
 
 						<select
@@ -506,6 +564,11 @@ export default function BulkTranslateTab({
 																Elementor · {p.elementor_widgets || 0} blok
 															</span>
 														)}
+														{p.subtitle && (
+															<div style={{ fontSize: '12px', color: 'var(--ui-ink-muted)', marginTop: '2px' }}>
+																{p.subtitle}
+															</div>
+														)}
 														<div style={{ fontSize: '11.5px', color: 'var(--ui-ink-muted)' }} className="mlbs-num">
 															#{p.id} · {p.status} · {doneCount}/{targets.length} bahasa
 														</div>
@@ -530,7 +593,7 @@ export default function BulkTranslateTab({
 														</span>
 													</td>
 													<td>
-														<button type="button" className="mlbs-btn mlbs-btn-sm" onClick={() => openEditor(p.id)}>
+														<button type="button" className="mlbs-btn mlbs-btn-sm" onClick={() => openEditor(p)}>
 															{t('Edit Side-by-Side', 'Side-by-Side Edit')}
 														</button>
 													</td>
@@ -824,6 +887,81 @@ export default function BulkTranslateTab({
 								</button>
 								<button type="button" className="mlbs-btn" onClick={() => setEditorData(null)}>
 									Batal
+								</button>
+							</div>
+						</div>
+					</div>
+				</div>
+			)}
+
+			{itemEditorData && (
+				<div className="mlbs-modal-backdrop" role="dialog" aria-modal="true">
+					<div className="mlbs-modal">
+						<div className="mlbs-card-head" style={{ padding: '14px 20px', marginBottom: 0 }}>
+							<div>
+								<h3 className="mlbs-card-title">
+									{t('Editor Terjemahan', 'Translation Editor')} — {itemEditorData.item_title} ({itemEditorData.locale})
+								</h3>
+								<p className="mlbs-card-desc">
+									{t(
+										'Menyimpan dari sini otomatis mengunci terjemahan sebagai Edit Manual agar tidak tertimpa AI.',
+										'Saving here locks the translation as a Manual Edit so AI will not overwrite it.'
+									)}
+								</p>
+							</div>
+							<button type="button" className="mlbs-btn mlbs-btn-sm" onClick={() => setItemEditorData(null)}>
+								{t('Tutup', 'Close')}
+							</button>
+						</div>
+						<div className="mlbs-modal-body">
+							{(itemEditorData.fields || []).map((f, idx) => (
+								<div key={f.key}>
+									<div className="mlbs-row-label" style={{ marginBottom: '6px' }}>
+										{f.label}
+									</div>
+									<div className="mlbs-split">
+										<div className="mlbs-source-box">{f.source || '—'}</div>
+										{f.multiline ? (
+											<textarea
+												className="mlbs-textarea"
+												dir={catalog?.[itemEditorData.locale]?.dir === 'rtl' ? 'rtl' : 'ltr'}
+												style={{ maxWidth: '100%' }}
+												rows={4}
+												value={f.translated || ''}
+												onChange={(e) => {
+													const next = [...(itemEditorData.fields || [])];
+													next[idx] = { ...f, translated: e.target.value };
+													setItemEditorData({ ...itemEditorData, fields: next });
+												}}
+											/>
+										) : (
+											<input
+												type="text"
+												className="mlbs-input"
+												dir={catalog?.[itemEditorData.locale]?.dir === 'rtl' ? 'rtl' : 'ltr'}
+												style={{ maxWidth: '100%' }}
+												value={f.translated || ''}
+												onChange={(e) => {
+													const next = [...(itemEditorData.fields || [])];
+													next[idx] = { ...f, translated: e.target.value };
+													setItemEditorData({ ...itemEditorData, fields: next });
+												}}
+											/>
+										)}
+									</div>
+								</div>
+							))}
+							<div className="mlbs-actions" style={{ marginTop: '4px' }}>
+								<button
+									type="button"
+									className="mlbs-btn mlbs-btn-primary"
+									disabled={savingEdit}
+									onClick={saveItemManualEdit}
+								>
+									{savingEdit ? t('Menyimpan...', 'Saving...') : t('Simpan Edit Manual', 'Save Manual Edit')}
+								</button>
+								<button type="button" className="mlbs-btn" onClick={() => setItemEditorData(null)}>
+									{t('Batal', 'Cancel')}
 								</button>
 							</div>
 						</div>
