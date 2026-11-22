@@ -257,9 +257,14 @@ final class OutputFilter {
 			return $content_str;
 		}
 
-		// Never replace `the_content` on Elementor-built documents; Elementor renders directly
+		// Never replace `the_content` on singular Elementor-built documents; Elementor renders directly
 		// via `apply_builder_in_content()` and `ElementorTranslator::filter_builder_content_data()`.
-		if ( 'builder' === (string) get_post_meta( $post_id, '_elementor_edit_mode', true ) ) {
+		// On archive cards / excerpt generation (`! is_singular()` or `doing_filter('get_the_excerpt')`),
+		// Elementor does NOT run its builder renderer, so allow translated content for excerpts/cards!
+		$is_elementor_doc = 'builder' === (string) get_post_meta( $post_id, '_elementor_edit_mode', true );
+		$is_excerpt_ctx   = ( function_exists( 'doing_filter' ) && ( doing_filter( 'get_the_excerpt' ) || doing_filter( 'the_excerpt' ) ) )
+			|| ( function_exists( 'is_singular' ) && ! is_singular() );
+		if ( $is_elementor_doc && ! $is_excerpt_ctx ) {
 			return $content_str;
 		}
 
@@ -273,15 +278,65 @@ final class OutputFilter {
 
 	public function filter_post_excerpt( mixed $excerpt, mixed $post = null ): string {
 		$excerpt_str = (string) ( $excerpt ?? '' );
-		if ( $this->filtering || ! ( $post instanceof \WP_Post ) ) {
+		if ( $this->filtering ) {
 			return $excerpt_str;
 		}
+		if ( ! ( $post instanceof \WP_Post ) && function_exists( 'get_post' ) ) {
+			$post = get_post();
+		}
+		if ( ! ( $post instanceof \WP_Post ) ) {
+			return $excerpt_str;
+		}
+
+		$post_id = (int) $post->ID;
+
+		// 1. Explicit manual/translated `post_excerpt` row takes highest priority.
 		$source = '' !== trim( (string) $post->post_excerpt ) ? (string) $post->post_excerpt : $excerpt_str;
-		if ( '' === trim( $source ) ) {
-			return $excerpt_str;
+		if ( '' !== trim( $source ) ) {
+			$translated = $this->lookup_post_field( $post_id, 'post_excerpt', $source );
+			if ( null !== $translated ) {
+				return $translated;
+			}
 		}
-		$translated = $this->lookup_post_field( (int) $post->ID, 'post_excerpt', $source );
-		return null !== $translated ? $translated : $excerpt_str;
+
+		// 2. When `post_excerpt` is empty (standard WP & Elementor posts), derive localized excerpt from
+		//    translated Elementor `strings_map` or translated `post_content` so archive cards never fall back to source language!
+		$plain_source = '';
+		$locale       = $this->router->get_current_locale();
+		if ( 'builder' === (string) get_post_meta( $post_id, '_elementor_edit_mode', true ) ) {
+			$el_rows = $this->translations->get_for_object( 'elementor', $post_id, $locale );
+			if ( ! empty( $el_rows['strings_map']['translated_text'] ) ) {
+				$decoded = json_decode( (string) $el_rows['strings_map']['translated_text'], true );
+				if ( is_array( $decoded ) && ! empty( $decoded ) ) {
+					$parts = array();
+					foreach ( $decoded as $val ) {
+						$spaced = (string) preg_replace( '/<\/?(?:p|div|h[1-6]|li|br|tr|td|blockquote|section)\b[^>]*>/i', ' ', (string) $val );
+						$clean  = trim( wp_strip_all_tags( strip_shortcodes( $spaced ) ) );
+						if ( '' !== $clean ) {
+							$parts[] = $clean;
+						}
+					}
+					$plain_source = implode( ' ', $parts );
+				}
+			}
+		}
+
+		if ( '' === $plain_source ) {
+			$tr_content = $this->lookup_post_field( $post_id, 'post_content', (string) $post->post_content );
+			if ( null !== $tr_content && '' !== trim( $tr_content ) ) {
+				$spaced       = (string) preg_replace( '/<\/?(?:p|div|h[1-6]|li|br|tr|td|blockquote|section)\b[^>]*>/i', ' ', $tr_content );
+				$plain_source = trim( wp_strip_all_tags( strip_shortcodes( $spaced ) ) );
+			}
+		}
+
+		if ( '' !== $plain_source ) {
+			$plain_source = preg_replace( '/\s+/u', ' ', str_replace( "\xC2\xA0", ' ', $plain_source ) ) ?? $plain_source;
+			$length       = (int) apply_filters( 'excerpt_length', 55 );
+			$more         = (string) apply_filters( 'excerpt_more', ' [&hellip;]' );
+			return wp_trim_words( trim( $plain_source ), max( 10, $length ), $more );
+		}
+
+		return $excerpt_str;
 	}
 
 	/**
