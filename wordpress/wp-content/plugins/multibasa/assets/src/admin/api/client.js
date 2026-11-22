@@ -65,6 +65,9 @@ export const api = {
 	getJob: (id) => apiFetch({ path: `${BASE}/jobs/${id}` }),
 	tickJob: (id) => apiFetch({ path: `${BASE}/jobs/${id}/tick`, method: 'POST' }),
 	controlJob: (id, action) => apiFetch({ path: `${BASE}/jobs/${id}/control`, method: 'POST', data: { action } }),
+	retryJob: (id) => apiFetch({ path: `${BASE}/jobs/${id}/retry`, method: 'POST' }),
+	clearJobHistory: () => apiFetch({ path: `${BASE}/jobs/clear-history`, method: 'POST' }),
+	flushPermalinks: () => apiFetch({ path: `${BASE}/system/flush-permalinks`, method: 'POST' }),
 
 	listGettextDomains: () => apiFetch({ path: `${BASE}/gettext/domains` }),
 	getGettextStrings: (domain, locale, rescan = false) =>

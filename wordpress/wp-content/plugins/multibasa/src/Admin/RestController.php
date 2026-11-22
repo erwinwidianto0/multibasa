@@ -355,6 +355,36 @@ final class RestController {
 			)
 		);
 
+		register_rest_route(
+			self::NAMESPACE,
+			'/jobs/(?P<id>\d+)/retry',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'retry_job' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/jobs/clear-history',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'clear_job_history' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			'/system/flush-permalinks',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'flush_permalinks' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+
 		// Theme & Plugin .po / .mo / .l10n.php Translator.
 		register_rest_route(
 			self::NAMESPACE,
@@ -508,23 +538,195 @@ final class RestController {
 	}
 
 	public function get_stats(): \WP_REST_Response {
-		$settings   = $this->plugin->settings()->all();
-		$keys       = $this->plugin->crypto()->get_masked_status();
-		$trans      = $this->plugin->translations()->get_stats();
-		$usage      = $this->plugin->logs()->get_summary();
-		$jobs       = $this->plugin->jobs()->list_recent( 5 );
-		$has_any_key = false;
-		foreach ( $keys as $k ) {
-			if ( ! empty( $k['has_key'] ) ) {
-				$has_any_key = true;
-				break;
+		$settings        = $this->plugin->settings()->all();
+		$keys            = $this->plugin->crypto()->get_masked_status();
+		$trans           = $this->plugin->translations()->get_stats();
+		$usage           = $this->plugin->logs()->get_summary( 30 );
+		$raw_jobs        = $this->plugin->jobs()->list_recent( 10 );
+		$catalog         = Settings::locale_catalog();
+		$active_provider = (string) ( $settings['provider'] ?? 'gemini' );
+		$provider_models = is_array( $settings['provider_models'] ?? null ) ? $settings['provider_models'] : array();
+		$active_model    = (string) ( $provider_models[ $active_provider ] ?? '' );
+
+		// Accurately check whether the ACTIVE provider is configured (not just any dormant key).
+		$has_active_key = 'libretranslate' === $active_provider
+			? '' !== trim( (string) ( $settings['libretranslate_url'] ?? '' ) )
+			: ! empty( $keys[ $active_provider ]['has_key'] );
+
+		$targets     = array_values( (array) ( $settings['target_locales'] ?? array() ) );
+		$max_targets = $this->plugin->max_target_locales();
+		if ( $max_targets > 0 && count( $targets ) > $max_targets ) {
+			$targets = array_slice( $targets, 0, $max_targets );
+		}
+
+		// Compute per-language coverage matrix across all published public posts, pages, products & CPTs.
+		$public_types  = \MultiBasa\Integrations\ContentTranslator::get_public_post_types();
+		$published_ids = get_posts(
+			array(
+				'post_type'      => $public_types,
+				'post_status'    => 'publish',
+				'posts_per_page' => 250,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+			)
+		);
+		$published_ids = array_values( array_map( 'intval', is_array( $published_ids ) ? $published_ids : array() ) );
+		$total_posts   = count( $published_ids );
+
+		$per_loc_counts = array();
+		foreach ( $targets as $tloc ) {
+			$per_loc_counts[ (string) $tloc ] = array(
+				'translated' => 0,
+				'outdated'   => 0,
+			);
+		}
+
+		$outdated_total = 0;
+		foreach ( $published_ids as $pid ) {
+			$status_map = $this->plugin->content()->get_post_status_map( $pid );
+			foreach ( $targets as $tloc ) {
+				$loc_str = (string) $tloc;
+				$st      = (string) ( $status_map[ $loc_str ]['status'] ?? 'untranslated' );
+				if ( in_array( $st, array( 'translated', 'manual' ), true ) ) {
+					++$per_loc_counts[ $loc_str ]['translated'];
+				} elseif ( 'outdated' === $st ) {
+					++$per_loc_counts[ $loc_str ]['outdated'];
+					++$outdated_total;
+				}
 			}
 		}
 
+		// Count manual entries per locale via prepared SQL.
+		global $wpdb;
+		$t_table        = \MultiBasa\Database\Schema::translations_table();
+		$manual_by_loc  = array();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$manual_rows = $wpdb->get_results(
+			"SELECT target_locale, COUNT(*) AS cnt FROM {$t_table} WHERE is_manual = 1 GROUP BY target_locale",
+			ARRAY_A
+		);
+		if ( is_array( $manual_rows ) ) {
+			foreach ( $manual_rows as $mr ) {
+				$manual_by_loc[ (string) $mr['target_locale'] ] = (int) $mr['cnt'];
+			}
+		}
+
+		$home_raw          = (string) get_option( 'home', home_url( '/' ) );
+		$language_coverage = array();
+		foreach ( $targets as $tloc ) {
+			$loc_str    = (string) $tloc;
+			$meta       = $catalog[ $loc_str ] ?? array(
+				'code'   => strtolower( substr( $loc_str, 0, 2 ) ),
+				'native' => $loc_str,
+				'flag'   => 'en',
+			);
+			$loc_url    = $this->plugin->router()->get_url_for_locale( trailingslashit( $home_raw ), $loc_str );
+			$tr_posts   = (int) ( $per_loc_counts[ $loc_str ]['translated'] ?? 0 );
+			$out_posts  = (int) ( $per_loc_counts[ $loc_str ]['outdated'] ?? 0 );
+			$pct        = $total_posts > 0 ? (int) round( ( $tr_posts / $total_posts ) * 100 ) : 0;
+
+			$language_coverage[] = array(
+				'locale'           => $loc_str,
+				'code'             => (string) ( $meta['code'] ?? substr( $loc_str, 0, 2 ) ),
+				'native'           => (string) ( $meta['native'] ?? $loc_str ),
+				'flag'             => (string) ( $meta['flag'] ?? 'en' ),
+				'url'              => esc_url_raw( $loc_url ),
+				'live_editor_url'  => esc_url_raw( add_query_arg( 'mlbs_live_editor', '1', $loc_url ) ),
+				'total_posts'      => $total_posts,
+				'translated_posts' => $tr_posts,
+				'outdated_posts'   => $out_posts,
+				'manual_entries'   => (int) ( $manual_by_loc[ $loc_str ] ?? 0 ),
+				'total_entries'    => (int) ( $trans['by_locale'][ $loc_str ] ?? 0 ),
+				'percent'          => min( 100, max( 0, $pct ) ),
+			);
+		}
+
+		// Slim recent_jobs (omit bulky payload array while keeping can_retry, failed_items, and last_error).
+		$recent_jobs = array();
+		foreach ( $raw_jobs as $j ) {
+			$items_list = is_array( $j['payload']['items'] ?? null ) ? $j['payload']['items'] : array();
+			$j_status   = (string) ( $j['status'] ?? 'queued' );
+			$j_failed   = (int) ( $j['failed_items'] ?? 0 );
+			$updated_ts = strtotime( (string) ( $j['updated_at'] ?? '' ) . ' UTC' );
+			$recent_jobs[] = array(
+				'id'              => (int) ( $j['id'] ?? 0 ),
+				'job_type'        => (string) ( $j['job_type'] ?? 'posts' ),
+				'target_locale'   => (string) ( $j['target_locale'] ?? '' ),
+				'target_native'   => (string) ( $catalog[ (string) ( $j['target_locale'] ?? '' ) ]['native'] ?? (string) ( $j['target_locale'] ?? '' ) ),
+				'total_items'     => (int) ( $j['total_items'] ?? 0 ),
+				'processed_items' => (int) ( $j['processed_items'] ?? 0 ),
+				'failed_items'    => $j_failed,
+				'status'          => $j_status,
+				'last_error'      => $j['last_error'] ?? null,
+				'can_retry'       => ! empty( $items_list ) && ( 'failed' === $j_status || 'cancelled' === $j_status || ( 'completed' === $j_status && $j_failed > 0 ) ),
+				'updated_at'      => $updated_ts ? wp_date( 'Y-m-d H:i', $updated_ts ) : (string) ( $j['updated_at'] ?? '' ),
+			);
+		}
+
+		// Recent API logs & diagnostics (10 latest entries — never contains API keys).
+		$raw_logs    = $this->plugin->logs()->list_recent( 10 );
+		$recent_logs = array();
+		foreach ( $raw_logs as $lg ) {
+			$ts = strtotime( (string) ( $lg['created_at'] ?? '' ) . ' UTC' );
+			$recent_logs[] = array(
+				'id'            => (int) ( $lg['id'] ?? 0 ),
+				'provider'      => (string) ( $lg['provider'] ?? '' ),
+				'action'        => (string) ( $lg['action'] ?? '' ),
+				'target_locale' => (string) ( $lg['target_locale'] ?? '' ),
+				'chars_in'      => (int) ( $lg['chars_in'] ?? 0 ),
+				'status'        => (string) ( $lg['status'] ?? 'ok' ),
+				'message'       => (string) ( $lg['message'] ?? '' ),
+				'created_at'    => $ts ? wp_date( 'Y-m-d H:i', $ts ) : (string) ( $lg['created_at'] ?? '' ),
+			);
+		}
+
+		// System health & readiness diagnostics.
+		$permalink_struct = (string) get_option( 'permalink_structure', '' );
+		$url_mode         = (string) ( $settings['url_mode'] ?? 'subdirectory' );
+		$permalink_ok     = 'query' === $url_mode || '' !== trim( $permalink_struct );
+
+		$installed_core      = function_exists( 'get_available_languages' ) ? (array) get_available_languages() : array();
+		$non_en_targets      = array_values( array_filter( $targets, static fn( string $l ): bool => 'en_US' !== $l ) );
+		$core_packs_installed = 0;
+		foreach ( $non_en_targets as $nl ) {
+			if ( in_array( $nl, $installed_core, true ) ) {
+				++$core_packs_installed;
+			}
+		}
+
+		$license_plan       = '';
+		$license_expires_at = null;
+		if ( class_exists( '\MultiBasa\Pro\Bootstrap' ) ) {
+			$lic_state          = \MultiBasa\Pro\Bootstrap::instance( $this->plugin )->license()->get_state();
+			$license_plan       = (string) ( $lic_state['plan'] ?? '' );
+			$license_expires_at = $lic_state['expires_at'] ?? null;
+		}
+
+		$first_live_url = ! empty( $language_coverage[0]['live_editor_url'] )
+			? (string) $language_coverage[0]['live_editor_url']
+			: esc_url_raw( add_query_arg( 'mlbs_live_editor', '1', trailingslashit( $home_raw ) ) );
+
+		$system_health = array(
+			'provider'             => $active_provider,
+			'model'                => $active_model,
+			'has_active_key'       => $has_active_key,
+			'url_mode'             => $url_mode,
+			'permalink_ok'         => $permalink_ok,
+			'cron_engine'          => function_exists( 'as_enqueue_async_action' ) ? 'Action Scheduler' : 'WP-Cron',
+			'wp_cron_disabled'     => defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON,
+			'core_packs_installed' => $core_packs_installed,
+			'core_packs_needed'    => count( $non_en_targets ),
+			'license_plan'         => $license_plan,
+			'license_expires_at'   => $license_expires_at,
+			'php_version'          => PHP_VERSION,
+			'wp_version'           => function_exists( 'get_bloginfo' ) ? (string) get_bloginfo( 'version' ) : '',
+			'home_live_editor_url' => $first_live_url,
+		);
+
 		$onboarding = array(
 			'dismissed'        => ! empty( $settings['onboarding_dismissed'] ),
-			'step_languages'   => ! empty( $settings['target_locales'] ),
-			'step_provider'    => $has_any_key,
+			'step_languages'   => ! empty( $targets ),
+			'step_provider'    => $has_active_key,
 			'step_translation' => $trans['total_entries'] > 0,
 		);
 
@@ -532,7 +734,11 @@ final class RestController {
 			array(
 				'translations'       => $trans,
 				'usage'              => $usage,
-				'recent_jobs'        => $jobs,
+				'outdated_total'     => $outdated_total,
+				'language_coverage'  => $language_coverage,
+				'system_health'      => $system_health,
+				'recent_jobs'        => $recent_jobs,
+				'recent_logs'        => $recent_logs,
 				'onboarding'         => $onboarding,
 				'is_pro_build'       => defined( 'MLBS_IS_PRO_BUILD' ) && MLBS_IS_PRO_BUILD,
 				'is_pro_active'      => $this->plugin->is_pro_licensed(),
@@ -2177,6 +2383,64 @@ final class RestController {
 			array(
 				'ok'  => $ok,
 				'job' => $this->plugin->jobs()->find( $id ),
+			)
+		);
+	}
+
+	/**
+	 * Re-enqueue a failed, cancelled, or partially failed background translation job.
+	 */
+	public function retry_job( \WP_REST_Request $request ): \WP_REST_Response {
+		$job_id = absint( $request->get_param( 'id' ) );
+		$orig   = $this->plugin->jobs()->find( $job_id );
+		if ( null === $orig ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Antrean tidak ditemukan.' ), 404 );
+		}
+
+		$items = is_array( $orig['payload']['items'] ?? null ) ? $orig['payload']['items'] : array();
+		if ( empty( $items ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Daftar item pada antrean ini kosong.' ), 400 );
+		}
+
+		$options = is_array( $orig['payload']['options'] ?? null ) ? $orig['payload']['options'] : array();
+		$new_id  = $this->plugin->queue()->enqueue(
+			(string) $orig['job_type'],
+			(string) $orig['target_locale'],
+			$items,
+			$options
+		);
+
+		return rest_ensure_response(
+			array(
+				'ok'     => $new_id > 0,
+				'job_id' => $new_id,
+				'job'    => $new_id > 0 ? $this->plugin->jobs()->find( $new_id ) : null,
+			)
+		);
+	}
+
+	/**
+	 * Clear finished (completed / failed / cancelled) jobs from the queue history table.
+	 */
+	public function clear_job_history(): \WP_REST_Response {
+		$deleted = $this->plugin->jobs()->clear_finished();
+		return rest_ensure_response(
+			array(
+				'ok'      => true,
+				'deleted' => $deleted,
+			)
+		);
+	}
+
+	/**
+	 * Flush WordPress rewrite rules on demand from the Dashboard System Health panel.
+	 */
+	public function flush_permalinks(): \WP_REST_Response {
+		flush_rewrite_rules( false );
+		return rest_ensure_response(
+			array(
+				'ok'      => true,
+				'message' => 'Aturan permalink & rewrite WordPress berhasil disegarkan.',
 			)
 		);
 	}

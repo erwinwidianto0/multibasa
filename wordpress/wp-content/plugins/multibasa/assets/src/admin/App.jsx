@@ -528,8 +528,12 @@ export default function App({ config }) {
 							<>
 								{tab === 'dashboard' && (
 									<DashboardTab
+										settings={settings}
+										flagsUrl={config.flagsUrl || ''}
 										uiLang={uiLang}
 										jobCompletedTick={jobCompletedTick}
+										onTrackJob={handleTrackJob}
+										onSettingsUpdated={setSettings}
 										onNavigate={navigateTab}
 										onNotify={notify}
 									/>

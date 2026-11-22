@@ -94,17 +94,23 @@ final class LogRepo {
 	}
 
 	/**
-	 * Aggregate 30-day character usage & error metrics for the Dashboard.
+	 * Aggregate character usage & error metrics strictly within the rolling N-day window (default 30 days).
 	 *
-	 * @return array{chars_in: int, chars_out: int, requests_ok: int, requests_error: int}
+	 * @param int $days Rolling window in days.
+	 * @return array{chars_in: int, chars_out: int, requests_ok: int, requests_error: int, window_days: int}
 	 */
-	public function get_summary(): array {
+	public function get_summary( int $days = 30 ): array {
 		global $wpdb;
-		$table = Schema::logs_table();
+		$table       = Schema::logs_table();
+		$window_days = max( 1, min( 365, $days ) );
+		$cutoff      = gmdate( 'Y-m-d H:i:s', time() - ( $window_days * DAY_IN_SECONDS ) );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$row = $wpdb->get_row(
-			"SELECT SUM(chars_in) AS chars_in, SUM(chars_out) AS chars_out, SUM(CASE WHEN status = 'ok' THEN 1 ELSE 0 END) AS requests_ok, SUM(CASE WHEN status = 'error' THEN 1 ELSE 0 END) AS requests_error FROM {$table}",
+			$wpdb->prepare(
+				"SELECT SUM(chars_in) AS chars_in, SUM(chars_out) AS chars_out, SUM(CASE WHEN status = 'ok' THEN 1 ELSE 0 END) AS requests_ok, SUM(CASE WHEN status = 'error' THEN 1 ELSE 0 END) AS requests_error FROM {$table} WHERE created_at >= %s",
+				$cutoff
+			),
 			ARRAY_A
 		);
 
@@ -113,6 +119,7 @@ final class LogRepo {
 			'chars_out'      => (int) ( $row['chars_out'] ?? 0 ),
 			'requests_ok'    => (int) ( $row['requests_ok'] ?? 0 ),
 			'requests_error' => (int) ( $row['requests_error'] ?? 0 ),
+			'window_days'    => $window_days,
 		);
 	}
 }

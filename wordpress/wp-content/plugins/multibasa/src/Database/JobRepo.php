@@ -188,6 +188,23 @@ final class JobRepo {
 	}
 
 	/**
+	 * Delete finished/cancelled/failed historical jobs while preserving active queued/running/paused jobs.
+	 *
+	 * @return int Number of deleted job rows.
+	 */
+	public function clear_finished(): int {
+		global $wpdb;
+		$table = Schema::jobs_table();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$deleted = $wpdb->query(
+			"DELETE FROM {$table} WHERE status IN ('completed', 'failed', 'cancelled')"
+		);
+
+		return is_int( $deleted ) ? $deleted : 0;
+	}
+
+	/**
 	 * Decode JSON payload and cast numeric fields cleanly.
 	 *
 	 * @param array<string, mixed> $row Raw DB row.
