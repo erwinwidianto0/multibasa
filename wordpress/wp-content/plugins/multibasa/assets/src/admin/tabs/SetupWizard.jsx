@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { api } from '../api/client';
 import { pickText } from '../i18n/ui';
+import SwitcherPreview from '../components/SwitcherPreview';
 
 const STEPS = [
 	{ id: 1, num: '01', title: 'Paket & Aktivasi', sub: 'Pilih edisi & lisensi' },
@@ -1652,46 +1653,18 @@ export default function SetupWizard({
 										</p>
 									</div>
 
-									{/* Live Interactive Switcher Preview */}
-									<div className="mlbs-wiz-preview-box">
-										<div className="mlbs-wiz-preview-bar">
-											<span className="mlbs-wiz-preview-label">PRATINJAU LANGSUNG</span>
-											<span className="mlbs-row-help" style={{ margin: 0 }}>
-												Posisi melayang: {form.switcher_floating ? (form.switcher_floating_pos === 'bottom-start' ? 'Kiri Bawah' : 'Kanan Bawah') : 'Nonaktif'}
-											</span>
-										</div>
-										<div
-											className="mlbs-wiz-preview-canvas"
-											style={{
-												justifyContent: form.switcher_floating && form.switcher_floating_pos === 'bottom-start' ? 'flex-start' : 'flex-end',
-											}}
-										>
-											{form.switcher_style === 'dropdown' ? (
-												<div className="mlbs-wiz-sw-pill">
-													{form.switcher_show_flags && (
-														<img className="mlbs-flag-sm" src={`${flagsUrl}${previewLangs[0]?.flag || 'en'}.svg`} alt="" />
-													)}
-													<span>{form.switcher_show_native ? previewLangs[0]?.native : previewLangs[0]?.code?.toUpperCase()}</span>
-													<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-														<polyline points="6 9 12 15 18 9" />
-													</svg>
-												</div>
-											) : (
-												<div className="mlbs-wiz-sw-inline">
-													{previewLangs.map((item, idx) => (
-														<span key={item.loc} className={`mlbs-wiz-sw-chip ${idx === 0 ? 'is-active' : ''}`}>
-															{(form.switcher_show_flags || form.switcher_style === 'flags') && (
-																<img className="mlbs-flag-sm" src={`${flagsUrl}${item.flag}.svg`} alt="" />
-															)}
-															{form.switcher_style !== 'flags' && (
-																<span>{form.switcher_show_native ? item.native : item.code.toUpperCase()}</span>
-															)}
-														</span>
-													))}
-												</div>
-											)}
-										</div>
-									</div>
+									{/* Exact 1:1 Live Interactive Frontend Switcher Preview */}
+									<SwitcherPreview
+										locales={[form.source_locale, ...form.target_locales]}
+										catalog={catalog}
+										flagsUrl={flagsUrl}
+										style={form.switcher_style}
+										showFlags={form.switcher_show_flags}
+										showNative={form.switcher_show_native}
+										floating={form.switcher_floating}
+										floatingPos={form.switcher_floating_pos}
+										uiLang={uiLang}
+									/>
 
 									<div className="mlbs-wiz-split-2" style={{ marginTop: '16px' }}>
 										<div>

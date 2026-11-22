@@ -317,7 +317,7 @@ final class Switcher {
 
 		$html = $this->render(
 			array(
-				'style'       => 'dropdown',
+				'style'       => (string) $this->settings->get( 'switcher_style', 'dropdown' ),
 				'show_flags'  => (bool) $this->settings->get( 'switcher_show_flags', true ),
 				'show_native' => (bool) $this->settings->get( 'switcher_show_native', true ),
 				'extra_class' => $class,

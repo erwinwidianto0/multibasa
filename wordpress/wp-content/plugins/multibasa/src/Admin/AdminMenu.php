@@ -198,6 +198,10 @@ final class AdminMenu {
 		if ( file_exists( MLBS_DIR . 'assets/build/admin/index.css' ) ) {
 			wp_enqueue_style( 'mlbs-admin-spa', MLBS_URL . 'assets/build/admin/index.css', array( 'wp-components' ), $ver );
 		}
+		// Load the exact frontend switcher stylesheet so Admin Live Preview matches the real frontend 1:1.
+		if ( file_exists( MLBS_DIR . 'assets/frontend/switcher.css' ) ) {
+			wp_enqueue_style( 'mlbs-switcher-preview', MLBS_URL . 'assets/frontend/switcher.css', array( 'mlbs-admin-spa' ), $ver );
+		}
 
 		// Enqueue isolated Pro UI bundle strictly on Pro builds (stripped from WP.org Free .zip).
 		if ( defined( 'MLBS_IS_PRO_BUILD' ) && MLBS_IS_PRO_BUILD && file_exists( MLBS_DIR . 'assets/build/pro/index.js' ) ) {

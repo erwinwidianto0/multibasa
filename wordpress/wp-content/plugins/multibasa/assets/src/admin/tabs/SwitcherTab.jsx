@@ -1,6 +1,7 @@
 import { useState } from '@wordpress/element';
 import { api } from '../api/client';
 import { pickText } from '../i18n/ui';
+import SwitcherPreview from '../components/SwitcherPreview';
 
 export default function SwitcherTab({ settings, catalog, flagsUrl, uiLang = 'id', wpAdminLocale = 'en_US', onUpdated, onNotify }) {
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
@@ -26,7 +27,7 @@ export default function SwitcherTab({ settings, catalog, flagsUrl, uiLang = 'id'
 	const [importJson, setImportJson] = useState('');
 	const [importing, setImporting] = useState(false);
 
-	const previewLocales = [settings.source_locale || 'id_ID', ...(settings.target_locales || ['en_US'])].slice(0, 4);
+	const previewLocales = Array.from(new Set([settings.source_locale || 'id_ID', ...(settings.target_locales || ['en_US'])]));
 	const wpLocaleIsId = String(wpAdminLocale || '').toLowerCase().startsWith('id') || String(wpAdminLocale || '').toLowerCase().startsWith('ms');
 	const detectedWpLabel = wpLocaleIsId ? `Bahasa Indonesia (${wpAdminLocale})` : `English (${wpAdminLocale})`;
 
@@ -100,85 +101,18 @@ export default function SwitcherTab({ settings, catalog, flagsUrl, uiLang = 'id'
 					</div>
 				</div>
 
-				{/* Live Craftsman Preview Box */}
-				<div
-					style={{
-						background: 'var(--ui-canvas)',
-						border: '1px solid var(--ui-border)',
-						borderRadius: '10px',
-						padding: '16px 18px',
-						marginBottom: '16px',
-						display: 'flex',
-						flexDirection: 'column',
-						gap: '10px',
-					}}
-				>
-					<div style={{ fontSize: '11.5px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--ui-ink-muted)' }}>
-						{t('Pratinjau Langsung', 'Live Preview')}
-					</div>
-					<div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
-						{form.switcher_style === 'dropdown' ? (
-							<div
-								style={{
-									display: 'inline-flex',
-									alignItems: 'center',
-									gap: '8px',
-									background: '#ffffff',
-									border: '1px solid var(--ui-border-strong)',
-									borderRadius: '999px',
-									padding: '7px 14px',
-									fontSize: '13px',
-									fontWeight: 500,
-								}}
-							>
-								{form.switcher_show_flags && (
-									<img
-										className="mlbs-flag-sm"
-										src={`${flagsUrl}${catalog?.[previewLocales[0]]?.flag || 'id'}.svg`}
-										alt=""
-										aria-hidden="true"
-									/>
-								)}
-								<span>
-									{form.switcher_show_native
-										? catalog?.[previewLocales[0]]?.native || previewLocales[0]
-										: (catalog?.[previewLocales[0]]?.code || 'ID').toUpperCase()}
-								</span>
-								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
-									<path d="m6 9 6 6 6-6" />
-								</svg>
-							</div>
-						) : (
-							previewLocales.map((loc, idx) => {
-								const meta = catalog?.[loc] || { flag: 'id', native: loc, code: loc.slice(0, 2) };
-								return (
-									<span
-										key={loc}
-										style={{
-											display: 'inline-flex',
-											alignItems: 'center',
-											gap: '6px',
-											background: idx === 0 ? 'var(--ui-accent-soft)' : '#ffffff',
-											border: `1px solid ${idx === 0 ? 'var(--ui-accent)' : 'var(--ui-border-strong)'}`,
-											color: idx === 0 ? 'var(--ui-accent)' : 'var(--ui-ink)',
-											borderRadius: '8px',
-											padding: '6px 10px',
-											fontSize: '12.5px',
-											fontWeight: idx === 0 ? 600 : 500,
-										}}
-									>
-										{(form.switcher_show_flags || form.switcher_style === 'flags') && (
-											<img className="mlbs-flag-sm" src={`${flagsUrl}${meta.flag}.svg`} alt="" aria-hidden="true" />
-										)}
-										{form.switcher_style !== 'flags' && (
-											<span>{form.switcher_show_native ? meta.native : meta.code.toUpperCase()}</span>
-										)}
-									</span>
-								);
-							})
-						)}
-					</div>
-				</div>
+				{/* Exact 1:1 Live Frontend Switcher Preview */}
+				<SwitcherPreview
+					locales={previewLocales}
+					catalog={catalog}
+					flagsUrl={flagsUrl}
+					style={form.switcher_style}
+					showFlags={form.switcher_show_flags}
+					showNative={form.switcher_show_native}
+					floating={form.switcher_floating}
+					floatingPos={form.switcher_floating_pos}
+					uiLang={uiLang}
+				/>
 
 				<div className="mlbs-row">
 					<div>
