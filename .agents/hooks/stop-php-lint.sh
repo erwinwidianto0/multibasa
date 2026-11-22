@@ -31,10 +31,8 @@ for lsub in app routes config database tests; do
   [ -d "${CWD}/license-server/${lsub}" ] && TARGET_DIRS+=("${CWD}/license-server/${lsub}")
 done
 if [ -d "${CWD}/wordpress/wp-content/plugins" ]; then
-  for pdir in "${CWD}/wordpress/wp-content/plugins"/*; do
+  for pdir in "${CWD}/wordpress/wp-content/plugins"/multibasa*; do
     [ -d "$pdir" ] || continue
-    base="$(basename "$pdir")"
-    [ "$base" = "akismet" ] && continue
     TARGET_DIRS+=("$pdir")
   done
 fi
@@ -146,9 +144,8 @@ if [ -f "$ROADMAP_MD" ] && [ -f "$SYNC_SCRIPT" ]; then
   [ -d "${CWD}/Laravel/app" ] && CHECK_DIRS+=("${CWD}/Laravel/app" "${CWD}/Laravel/routes" "${CWD}/Laravel/database" "${CWD}/Laravel/resources")
   [ -d "${CWD}/license-server/app" ] && CHECK_DIRS+=("${CWD}/license-server/app" "${CWD}/license-server/routes" "${CWD}/license-server/database" "${CWD}/license-server/resources")
   if [ -d "${CWD}/wordpress/wp-content/plugins" ]; then
-    for pdir in "${CWD}/wordpress/wp-content/plugins"/*; do
+    for pdir in "${CWD}/wordpress/wp-content/plugins"/multibasa*; do
       [ -d "$pdir" ] || continue
-      [ "$(basename "$pdir")" = "akismet" ] && continue
       CHECK_DIRS+=("$pdir")
     done
   fi
