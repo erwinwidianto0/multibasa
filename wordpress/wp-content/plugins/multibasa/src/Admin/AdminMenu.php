@@ -221,6 +221,7 @@ final class AdminMenu {
 
 			// Pass ONLY non-sensitive boot config — NEVER pass BYOK API keys or license keys!
 			$is_pro_active = $this->plugin->is_pro_licensed();
+			$brand_label   = $this->resolve_brand_label();
 			wp_localize_script(
 				'mlbs-admin-spa',
 				'mlbsAdminConfig',
@@ -228,6 +229,8 @@ final class AdminMenu {
 					'restUrl'          => esc_url_raw( rest_url( RestController::NAMESPACE ) ),
 					'nonce'            => wp_create_nonce( 'wp_rest' ),
 					'flagsUrl'         => esc_url_raw( MLBS_URL . 'assets/flags/' ),
+					'logoUrl'          => esc_url_raw( MLBS_URL . 'assets/images/logo.svg' ),
+					'isWhiteLabel'     => 'MultiBasa' !== $brand_label,
 					'adminBaseUrl'     => esc_url_raw( admin_url( 'admin.php' ) ),
 					'initialTab'       => $initial_tab,
 					'tabSlugs'         => $tab_slugs,
@@ -238,7 +241,7 @@ final class AdminMenu {
 					'isProBuild'       => $is_pro,
 					'isProActive'      => $is_pro_active,
 					'maxTargetLocales' => $this->plugin->max_target_locales(),
-					'brandName'        => $this->resolve_brand_label(),
+					'brandName'        => $brand_label,
 					'catalog'          => Settings::locale_catalog(),
 				)
 			);

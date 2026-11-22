@@ -373,9 +373,13 @@ export default function App({ config }) {
 		<div className="mlbs-admin">
 			<header className="mlbs-topbar">
 				<div className="mlbs-brand">
-					<span className="mlbs-brand-mark" aria-hidden="true">
-						{monogram || 'MB'}
-					</span>
+					{!config.isWhiteLabel && config.logoUrl ? (
+						<img src={config.logoUrl} alt={brandName} className="mlbs-brand-logo" width="38" height="38" />
+					) : (
+						<span className="mlbs-brand-mark" aria-hidden="true">
+							{monogram || 'MB'}
+						</span>
+					)}
 					<div>
 						<h1>{brandName}</h1>
 						<div className="mlbs-brand-sub">

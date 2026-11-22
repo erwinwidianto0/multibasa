@@ -4,6 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'Admin Panel — MultiBasa')</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('images/multibasa-logo.svg') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/multibasa-logo.png') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-slate-50">
@@ -11,7 +13,7 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 h-15 flex items-center justify-between gap-4">
             <div class="flex items-center gap-3">
                 <a href="{{ route('admin.index') }}" class="flex items-center gap-2 text-slate-900 no-underline">
-                    <span class="w-7 h-7 rounded-md bg-teal-700 text-white font-bold text-xs inline-flex items-center justify-center">MB</span>
+                    <img src="{{ asset('images/multibasa-logo.svg') }}" alt="MultiBasa" class="w-7 h-7 rounded-md shrink-0" width="28" height="28">
                     <span class="font-bold text-sm">MultiBasa Admin</span>
                 </a>
                 <span class="ui-badge ui-badge-accent">License Server</span>

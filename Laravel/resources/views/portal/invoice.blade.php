@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Invoice {{ $order->order_number }} — MultiBasa</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('images/multibasa-logo.svg') }}">
     @vite(['resources/css/app.css'])
     <style>
         @media print { .no-print { display: none !important; } body { background: #fff !important; } }
@@ -18,9 +19,12 @@
 
     <div class="ui-card p-8 space-y-6">
         <div class="flex items-start justify-between border-b border-slate-200 pb-5">
-            <div>
-                <div class="font-bold text-lg text-slate-900">MultiBasa</div>
-                <div class="text-xs text-slate-500">PT MultiBasa Digital Nusantara · Indonesia</div>
+            <div class="flex items-center gap-3">
+                <img src="{{ asset('images/multibasa-logo.svg') }}" alt="MultiBasa" class="w-10 h-10 rounded-lg shrink-0" width="40" height="40">
+                <div>
+                    <div class="font-bold text-lg text-slate-900 leading-tight">MultiBasa</div>
+                    <div class="text-xs text-slate-500">PT MultiBasa Digital Nusantara · Indonesia</div>
+                </div>
             </div>
             <div class="text-right">
                 <div class="text-xs uppercase text-slate-500 font-semibold">Invoice</div>

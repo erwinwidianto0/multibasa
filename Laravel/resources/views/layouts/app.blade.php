@@ -4,13 +4,15 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'MultiBasa — Plugin Terjemahan AI WordPress BYOK')</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('images/multibasa-logo.svg') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/multibasa-logo.png') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen flex flex-col">
     <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 min-h-16 py-2.5 flex flex-wrap items-center justify-between gap-3">
             <a href="{{ route('home') }}" class="flex items-center gap-2.5 text-slate-900 no-underline">
-                <span class="w-8 h-8 rounded-lg bg-teal-700 text-white font-bold text-sm inline-flex items-center justify-center tracking-tight">MB</span>
+                <img src="{{ asset('images/multibasa-logo.svg') }}" alt="MultiBasa" class="w-8 h-8 rounded-lg shrink-0" width="32" height="32">
                 <span class="font-bold text-base tracking-tight">MultiBasa</span>
             </a>
 
@@ -71,8 +73,9 @@
 
     <footer class="bg-white border-t border-slate-200 mt-16">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-sm text-slate-500">
-            <div>
-                <strong class="text-slate-800">MultiBasa</strong> — Plugin Terjemahan AI WordPress BYOK (Tanpa Biaya Per Kata).
+            <div class="flex items-center gap-2.5">
+                <img src="{{ asset('images/multibasa-logo.svg') }}" alt="MultiBasa" class="w-6 h-6 rounded-md shrink-0" width="24" height="24">
+                <span><strong class="text-slate-800">MultiBasa</strong> — Plugin Terjemahan AI WordPress BYOK (Tanpa Biaya Per Kata).</span>
             </div>
             <div class="flex items-center gap-5">
                 <a href="{{ route('home') }}#harga" class="hover:text-slate-900">Paket Harga</a>

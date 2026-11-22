@@ -54,6 +54,14 @@
 	gap: 12px;
 }
 
+.mlbs-brand-logo {
+	width: 38px;
+	height: 38px;
+	border-radius: 9px;
+	display: block;
+	flex-shrink: 0;
+}
+
 .mlbs-brand-mark {
 	width: 36px;
 	height: 36px;
