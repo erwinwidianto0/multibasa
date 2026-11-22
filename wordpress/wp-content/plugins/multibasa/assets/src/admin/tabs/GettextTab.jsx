@@ -251,7 +251,7 @@ export default function GettextTab({ settings, catalog, isProBuild, onNotify }) 
 							disabled={!domain || saving || entries.length === 0}
 							onClick={saveAndCompile}
 						>
-							{saving ? 'Mengompilasi...' : 'Simpan & Kompilasi (.mo + .l10n.php)'}
+							{saving ? 'Mengompilasi...' : 'Simpan & Kompilasi'}
 						</button>
 					</div>
 				</div>
