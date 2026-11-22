@@ -100,10 +100,10 @@ export default function DashboardTab({ onNavigate, onNotify }) {
 					</div>
 				</div>
 				<div className="mlbs-kpi">
-					<div className="mlbs-kpi-label">Integrasi Terdeteksi</div>
-					<div className="mlbs-kpi-val">{stats.is_pro_build ? 'Pro' : 'Free'}</div>
+					<div className="mlbs-kpi-label">Edisi &amp; Integrasi</div>
+					<div className="mlbs-kpi-val">{stats.is_pro_active ? 'Pro' : 'Free'}</div>
 					<div className="mlbs-kpi-sub">
-						WooCommerce: {stats.woocommerce ? 'Aktif' : 'Tidak'} · Elementor: {stats.elementor ? 'Aktif' : 'Tidak'}
+						{stats.is_pro_active ? 'Bahasa Unlimited' : 'Maks. 1 bahasa target'} · WC: {stats.woocommerce ? 'Aktif' : 'Tidak'} · Elementor: {stats.elementor ? 'Aktif' : 'Tidak'}
 					</div>
 				</div>
 			</div>

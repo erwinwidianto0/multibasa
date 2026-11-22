@@ -416,13 +416,15 @@ final class RestController {
 
 		return rest_ensure_response(
 			array(
-				'translations' => $trans,
-				'usage'        => $usage,
-				'recent_jobs'  => $jobs,
-				'onboarding'   => $onboarding,
-				'is_pro_build' => defined( 'MLBS_IS_PRO_BUILD' ) && MLBS_IS_PRO_BUILD,
-				'woocommerce'  => class_exists( 'WooCommerce' ),
-				'elementor'    => defined( 'ELEMENTOR_VERSION' ),
+				'translations'       => $trans,
+				'usage'              => $usage,
+				'recent_jobs'        => $jobs,
+				'onboarding'         => $onboarding,
+				'is_pro_build'       => defined( 'MLBS_IS_PRO_BUILD' ) && MLBS_IS_PRO_BUILD,
+				'is_pro_active'      => $this->plugin->is_pro_licensed(),
+				'max_target_locales' => $this->plugin->max_target_locales(),
+				'woocommerce'        => class_exists( 'WooCommerce' ),
+				'elementor'          => defined( 'ELEMENTOR_VERSION' ),
 			)
 		);
 	}
@@ -448,10 +450,8 @@ final class RestController {
 		$public_types = get_post_types( array( 'public' => true ), 'names' );
 		$public_types = array_values( array_diff( $public_types, $excluded_types ) );
 
-		$pro_active    = class_exists( '\MultiBasa\Pro\Bootstrap' )
-			&& \MultiBasa\Pro\Bootstrap::instance( $this->plugin )->license()->is_active();
-		$has_wc        = class_exists( 'WooCommerce' );
-		$can_translate_wc = $has_wc && $pro_active;
+		$has_wc           = class_exists( 'WooCommerce' );
+		$can_translate_wc = $has_wc;
 
 		$product_ids = array();
 		if ( $can_translate_wc && in_array( 'product', $public_types, true ) ) {
@@ -526,7 +526,7 @@ final class RestController {
 				'term_ids'                  => $term_ids,
 				'active_theme_domain'       => $theme_domain,
 				'can_translate_woocommerce' => $can_translate_wc,
-				'can_translate_gettext_ai'  => $pro_active,
+				'can_translate_gettext_ai'  => true,
 				'counts'                    => array(
 					'posts'       => $post_count,
 					'pages'       => $page_count,
@@ -542,9 +542,11 @@ final class RestController {
 	public function get_settings(): \WP_REST_Response {
 		return rest_ensure_response(
 			array(
-				'settings' => $this->plugin->settings()->all(),
-				'keys'     => $this->plugin->crypto()->get_masked_status(),
-				'catalog'  => Settings::locale_catalog(),
+				'settings'           => $this->plugin->settings()->all(),
+				'keys'               => $this->plugin->crypto()->get_masked_status(),
+				'catalog'            => Settings::locale_catalog(),
+				'is_pro_active'      => $this->plugin->is_pro_licensed(),
+				'max_target_locales' => $this->plugin->max_target_locales(),
 			)
 		);
 	}
@@ -555,11 +557,34 @@ final class RestController {
 			return new \WP_REST_Response( array( 'message' => 'Invalid JSON body.' ), 400 );
 		}
 
-		$saved = $this->plugin->settings()->update( $body );
+		$max_targets = $this->plugin->max_target_locales();
+		if ( $max_targets > 0 && isset( $body['target_locales'] ) && is_array( $body['target_locales'] ) ) {
+			$source = (string) ( $body['source_locale'] ?? $this->plugin->settings()->get( 'source_locale', 'id_ID' ) );
+			$unique = array_values( array_unique( array_filter( array_map( 'strval', $body['target_locales'] ), static fn( string $l ): bool => '' !== $l && $l !== $source ) ) );
+			if ( count( $unique ) > $max_targets ) {
+				return new \WP_REST_Response(
+					array(
+						'ok'      => false,
+						'code'    => 'free_language_limit',
+						'message' => 'Mode Free mendukung maksimal 1 bahasa target (1 bahasa utama + 1 bahasa switch). Aktifkan Lisensi Pro untuk bahasa tanpa batas.',
+					),
+					403
+				);
+			}
+		}
+
+		// Strictly gate White-Label activation behind verified Pro Agency license.
+		if ( isset( $body['white_label'] ) && is_array( $body['white_label'] ) && ! $this->plugin->is_pro_licensed( 'white_label' ) ) {
+			$body['white_label']['enabled'] = false;
+		}
+
+		$saved = $this->plugin->settings()->update( $body, $max_targets );
 		return rest_ensure_response(
 			array(
-				'ok'       => true,
-				'settings' => $saved,
+				'ok'                 => true,
+				'settings'           => $saved,
+				'is_pro_active'      => $this->plugin->is_pro_licensed(),
+				'max_target_locales' => $max_targets,
 			)
 		);
 	}
@@ -570,7 +595,12 @@ final class RestController {
 			return new \WP_REST_Response( array( 'message' => 'Format JSON pengaturan tidak valid.' ), 400 );
 		}
 
-		$saved = $this->plugin->settings()->update( $body['settings'] );
+		$import_data = $body['settings'];
+		if ( isset( $import_data['white_label'] ) && is_array( $import_data['white_label'] ) && ! $this->plugin->is_pro_licensed( 'white_label' ) ) {
+			$import_data['white_label']['enabled'] = false;
+		}
+
+		$saved = $this->plugin->settings()->update( $import_data, $this->plugin->max_target_locales() );
 		return rest_ensure_response(
 			array(
 				'ok'       => true,
@@ -690,12 +720,12 @@ final class RestController {
 
 			$is_elementor    = 'builder' === (string) get_post_meta( (int) $post->ID, '_elementor_edit_mode', true );
 			$el_widget_count = 0;
-			if ( $is_elementor && class_exists( '\MultiBasa\Pro\Bootstrap' ) ) {
+			if ( $is_elementor ) {
 				$raw_el = (string) get_post_meta( (int) $post->ID, '_elementor_data', true );
 				if ( '' !== trim( $raw_el ) ) {
 					$el_tree = json_decode( $raw_el, true );
 					if ( is_array( $el_tree ) ) {
-						$el_widget_count = count( \MultiBasa\Pro\Bootstrap::instance( $this->plugin )->elementor()->extract_strings( $el_tree ) );
+						$el_widget_count = count( $this->plugin->elementor()->extract_strings( $el_tree ) );
 					}
 				}
 			}
@@ -912,10 +942,7 @@ final class RestController {
 
 		$rows             = '' !== $locale ? $this->plugin->translations()->get_for_object( 'post', $post_id, $locale ) : array();
 		$is_elementor     = 'builder' === (string) get_post_meta( $post_id, '_elementor_edit_mode', true );
-		$elementor_fields = array();
-		if ( $is_elementor && class_exists( '\MultiBasa\Pro\Bootstrap' ) ) {
-			$elementor_fields = \MultiBasa\Pro\Bootstrap::instance( $this->plugin )->elementor()->get_editor_fields( $post_id, $locale );
-		}
+		$elementor_fields = $is_elementor ? $this->plugin->elementor()->get_editor_fields( $post_id, $locale ) : array();
 
 		return rest_ensure_response(
 			array(
@@ -996,8 +1023,8 @@ final class RestController {
 			);
 		}
 
-		if ( ! empty( $elementor_edits ) && class_exists( '\MultiBasa\Pro\Bootstrap' ) ) {
-			\MultiBasa\Pro\Bootstrap::instance( $this->plugin )->elementor()->save_manual_fields( $post_id, $locale, $elementor_edits );
+		if ( ! empty( $elementor_edits ) ) {
+			$this->plugin->elementor()->save_manual_fields( $post_id, $locale, $elementor_edits );
 		}
 
 		return rest_ensure_response( array( 'ok' => true ) );
@@ -1017,18 +1044,6 @@ final class RestController {
 
 		if ( '' === $target_locale || empty( $ids ) ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Pilih minimal 1 item dan bahasa target.' ), 400 );
-		}
-
-		if ( 'woocommerce' === $job_type ) {
-			if ( ! class_exists( '\MultiBasa\Pro\Bootstrap' ) || ! \MultiBasa\Pro\Bootstrap::instance( $this->plugin )->license()->is_active() ) {
-				return new \WP_REST_Response(
-					array(
-						'ok'      => false,
-						'message' => 'Aktifkan License Key MultiBasa Pro terlebih dahulu untuk menerjemahkan produk WooCommerce.',
-					),
-					403
-				);
-			}
 		}
 
 		$job_id = $this->plugin->queue()->enqueue(
@@ -1136,23 +1151,10 @@ final class RestController {
 	}
 
 	public function start_gettext_ai_batch( \WP_REST_Request $request ): \WP_REST_Response {
-		if ( ! class_exists( '\MultiBasa\Pro\Bootstrap' ) ) {
-			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Fitur AI Auto-Translate .po/.mo tersedia di MultiBasa Pro.' ), 403 );
-		}
-		$pro = \MultiBasa\Pro\Bootstrap::instance( $this->plugin );
-		if ( ! $pro->license()->is_active() ) {
-			return new \WP_REST_Response(
-				array(
-					'ok'      => false,
-					'message' => 'Aktifkan License Key MultiBasa Pro terlebih dahulu di tab Lisensi & Pro.',
-				),
-				403
-			);
-		}
 		$body   = $request->get_json_params();
 		$domain = sanitize_key( (string) ( $body['domain'] ?? '' ) );
 		$locale = sanitize_text_field( (string) ( $body['locale'] ?? 'id_ID' ) );
-		$job_id = $pro->gettext_ai()->enqueue_missing( $this->plugin->queue(), $domain, $locale, true );
+		$job_id = $this->plugin->gettext_ai()->enqueue_missing( $this->plugin->queue(), $domain, $locale, true );
 
 		return rest_ensure_response(
 			array(

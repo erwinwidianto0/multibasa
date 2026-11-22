@@ -162,13 +162,14 @@
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-200">
-                <tr><td class="py-3 px-4 font-medium">Terjemahan Post &amp; Page (BYOK AI)</td><td class="py-3 px-4">Ya (satuan)</td><td class="py-3 px-4 font-semibold text-teal-800">Ya (satuan + Bulk Queue)</td></tr>
-                <tr><td class="py-3 px-4 font-medium">Routing URL /en/ &amp; Switcher SVG Lokal</td><td class="py-3 px-4">Ya</td><td class="py-3 px-4 font-semibold text-teal-800">Ya</td></tr>
-                <tr><td class="py-3 px-4 font-medium">Editor Manual .po / .mo / .l10n.php</td><td class="py-3 px-4">Ya (manual)</td><td class="py-3 px-4 font-semibold text-teal-800">Ya + AI Auto-Translate Batch</td></tr>
-                <tr><td class="py-3 px-4 font-medium">WooCommerce Produk, Variasi &amp; HPOS</td><td class="py-3 px-4 text-slate-500">Tidak</td><td class="py-3 px-4 font-semibold text-teal-800">Lengkap</td></tr>
-                <tr><td class="py-3 px-4 font-medium">Elementor Builder JSON Aman</td><td class="py-3 px-4 text-slate-500">Tidak</td><td class="py-3 px-4 font-semibold text-teal-800">Lengkap</td></tr>
-                <tr><td class="py-3 px-4 font-medium">SEO Yoast/RankMath &amp; Slug Terjemahan</td><td class="py-3 px-4 text-slate-500">Dasar (hreflang)</td><td class="py-3 px-4 font-semibold text-teal-800">Lengkap + XML Sitemap</td></tr>
-                <tr><td class="py-3 px-4 font-medium">Agency White-Label</td><td class="py-3 px-4 text-slate-500">Tidak</td><td class="py-3 px-4 font-semibold text-teal-800">Paket Agency</td></tr>
+                <tr><td class="py-3 px-4 font-medium">Jumlah Bahasa Target</td><td class="py-3 px-4">Maks. 1 bahasa target (Default + 1 switch)</td><td class="py-3 px-4 font-semibold text-teal-800">Tanpa Batas (Unlimited Bahasa)</td></tr>
+                <tr><td class="py-3 px-4 font-medium">Post, Page, CPT, Bulk Queue &amp; One-Click Wizard</td><td class="py-3 px-4">Ya (Lengkap)</td><td class="py-3 px-4 font-semibold text-teal-800">Ya (Lengkap)</td></tr>
+                <tr><td class="py-3 px-4 font-medium">WooCommerce Produk, Variasi &amp; HPOS</td><td class="py-3 px-4">Ya (Lengkap)</td><td class="py-3 px-4 font-semibold text-teal-800">Ya (Lengkap)</td></tr>
+                <tr><td class="py-3 px-4 font-medium">Elementor v3 &amp; v4 Atomic (Style 100% Utuh)</td><td class="py-3 px-4">Ya (Lengkap)</td><td class="py-3 px-4 font-semibold text-teal-800">Ya (Lengkap)</td></tr>
+                <tr><td class="py-3 px-4 font-medium">SEO Yoast/RankMath, Slug UTF-8 &amp; XML Sitemap</td><td class="py-3 px-4">Ya (Lengkap)</td><td class="py-3 px-4 font-semibold text-teal-800">Ya (Lengkap)</td></tr>
+                <tr><td class="py-3 px-4 font-medium">Sistem WP Core, Tema &amp; Plugin (.mo/.l10n.php + AI)</td><td class="py-3 px-4">Ya (Lengkap)</td><td class="py-3 px-4 font-semibold text-teal-800">Ya (Lengkap)</td></tr>
+                <tr><td class="py-3 px-4 font-medium">Pembaruan 1-Klik &amp; Prioritas Dukungan</td><td class="py-3 px-4 text-slate-500">Tidak</td><td class="py-3 px-4 font-semibold text-teal-800">Ya</td></tr>
+                <tr><td class="py-3 px-4 font-medium">Agency White-Label (Ganti Merek di Situs Klien)</td><td class="py-3 px-4 text-slate-500">Tidak</td><td class="py-3 px-4 font-semibold text-teal-800">Paket Agency</td></tr>
             </tbody>
         </table>
     </div>

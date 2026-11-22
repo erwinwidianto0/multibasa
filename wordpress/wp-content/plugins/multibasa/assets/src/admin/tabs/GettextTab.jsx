@@ -31,7 +31,7 @@ function HighlightPlaceholders({ text }) {
 	);
 }
 
-export default function GettextTab({ settings, catalog, isProBuild, onNotify }) {
+export default function GettextTab({ settings, catalog, onNotify }) {
 	const locales = useMemo(() => {
 		const list = [settings.source_locale || 'id_ID', ...(settings.target_locales || [])];
 		return Array.from(new Set(list));
@@ -269,16 +269,14 @@ export default function GettextTab({ settings, catalog, isProBuild, onNotify }) 
 						>
 							Pindai Ulang Sumber
 						</button>
-						{isProBuild && (
-							<button
-								type="button"
-								className="mlbs-btn"
-								disabled={!domain || loading || stats.missing === 0}
-								onClick={startAiAutoTranslate}
-							>
-								Terjemahkan Kosong via AI ({stats.missing})
-							</button>
-						)}
+						<button
+							type="button"
+							className="mlbs-btn"
+							disabled={!domain || loading || stats.missing === 0}
+							onClick={startAiAutoTranslate}
+						>
+							Terjemahkan Kosong via AI ({stats.missing})
+						</button>
 						<button
 							type="button"
 							className="mlbs-btn mlbs-btn-primary"

@@ -1,7 +1,7 @@
 import { useEffect, useState } from '@wordpress/element';
 import { api } from '../admin/api/client';
 
-export default function LicenseTab({ settings, onUpdated, onNotify }) {
+export default function LicenseTab({ settings, onUpdated, onLicenseChanged, onNotify }) {
 	const [data, setData] = useState(null);
 	const [loading, setLoading] = useState(true);
 	const [keyInput, setKeyInput] = useState('');
@@ -18,7 +18,10 @@ export default function LicenseTab({ settings, onUpdated, onNotify }) {
 	const load = () => {
 		setLoading(true);
 		api.getLicense()
-			.then(setData)
+			.then((res) => {
+				setData(res);
+				if (onLicenseChanged) onLicenseChanged(Boolean(res?.is_active));
+			})
 			.catch((e) => onNotify(e.message || 'Gagal memuat status lisensi.', 'err'))
 			.finally(() => setLoading(false));
 	};
@@ -101,7 +104,7 @@ export default function LicenseTab({ settings, onUpdated, onNotify }) {
 					<div>
 						<h2 className="mlbs-card-title">Lisensi &amp; Pembaruan MultiBasa Pro</h2>
 						<p className="mlbs-card-desc">
-							Aktifkan License Key untuk membuka pembaruan 1-klik, WooCommerce &amp; Elementor Pro, serta AI batch string. Terjemahan yang sudah ada tidak pernah hilang meski lisensi berakhir.
+							Tanpa lisensi aktif, MultiBasa berjalan dalam <strong>Mode Free</strong> (semua fitur terjemahan aktif, maksimal 1 bahasa target). Aktifkan License Key Pro untuk membuka <strong>bahasa target tanpa batas</strong>, <strong>Agency White-Label</strong>, dan <strong>pembaruan 1-klik</strong>.
 						</p>
 					</div>
 					<span className={`mlbs-badge ${isActive ? 'is-ok' : 'is-warn'}`}>

@@ -53,4 +53,29 @@ final class SettingsTest {
 			throw new \RuntimeException( 'Arabic locale must be marked RTL.' );
 		}
 	}
+
+	public function test_free_mode_strictly_caps_target_locales_to_one(): void {
+		$settings = new Settings();
+		$free     = $settings->sanitize(
+			array(
+				'source_locale'  => 'en_US',
+				'target_locales' => array( 'id_ID', 'ja', 'ar', 'ko_KR' ),
+			),
+			1
+		);
+		if ( array( 'id_ID' ) !== $free['target_locales'] ) {
+			throw new \RuntimeException( 'Free mode must cap target_locales to max 1 language, got: ' . json_encode( $free['target_locales'] ) );
+		}
+
+		$pro = $settings->sanitize(
+			array(
+				'source_locale'  => 'en_US',
+				'target_locales' => array( 'id_ID', 'ja', 'ar', 'ko_KR' ),
+			),
+			0
+		);
+		if ( 4 !== count( $pro['target_locales'] ) ) {
+			throw new \RuntimeException( 'Pro mode must allow unlimited target_locales.' );
+		}
+	}
 }

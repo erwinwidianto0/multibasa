@@ -167,21 +167,24 @@ final class AdminMenu {
 			wp_set_script_translations( 'mlbs-admin-spa', 'multibasa', MLBS_DIR . 'languages' );
 
 			// Pass ONLY non-sensitive boot config — NEVER pass BYOK API keys or license keys!
+			$is_pro_active = $this->plugin->is_pro_licensed();
 			wp_localize_script(
 				'mlbs-admin-spa',
 				'mlbsAdminConfig',
 				array(
-					'restUrl'      => esc_url_raw( rest_url( RestController::NAMESPACE ) ),
-					'nonce'        => wp_create_nonce( 'wp_rest' ),
-					'flagsUrl'     => esc_url_raw( MLBS_URL . 'assets/flags/' ),
-					'adminBaseUrl' => esc_url_raw( admin_url( 'admin.php' ) ),
-					'initialTab'   => $initial_tab,
-					'tabSlugs'     => $tab_slugs,
-					'siteLocale'   => (string) get_locale(),
-					'version'      => MLBS_VERSION,
-					'isProBuild'   => $is_pro,
-					'brandName'    => $this->resolve_brand_label(),
-					'catalog'      => Settings::locale_catalog(),
+					'restUrl'          => esc_url_raw( rest_url( RestController::NAMESPACE ) ),
+					'nonce'            => wp_create_nonce( 'wp_rest' ),
+					'flagsUrl'         => esc_url_raw( MLBS_URL . 'assets/flags/' ),
+					'adminBaseUrl'     => esc_url_raw( admin_url( 'admin.php' ) ),
+					'initialTab'       => $initial_tab,
+					'tabSlugs'         => $tab_slugs,
+					'siteLocale'       => (string) get_locale(),
+					'version'          => MLBS_VERSION,
+					'isProBuild'       => $is_pro,
+					'isProActive'      => $is_pro_active,
+					'maxTargetLocales' => $this->plugin->max_target_locales(),
+					'brandName'        => $this->resolve_brand_label(),
+					'catalog'          => Settings::locale_catalog(),
 				)
 			);
 		}

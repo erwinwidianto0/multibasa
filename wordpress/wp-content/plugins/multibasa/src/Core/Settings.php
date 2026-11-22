@@ -284,12 +284,13 @@ final class Settings {
 	/**
 	 * Sanitize and persist updated settings.
 	 *
-	 * @param array<string, mixed> $input Raw partial or full settings array.
+	 * @param array<string, mixed> $input       Raw partial or full settings array.
+	 * @param int                  $max_targets Optional cap on target locales (1 for Free mode, 0 for unlimited).
 	 * @return array<string, mixed> Sanitized persisted settings.
 	 */
-	public function update( array $input ): array {
+	public function update( array $input, int $max_targets = 0 ): array {
 		$current   = $this->all();
-		$sanitized = $this->sanitize( array_merge( $current, $input ) );
+		$sanitized = $this->sanitize( array_merge( $current, $input ), $max_targets );
 
 		if ( function_exists( 'update_option' ) ) {
 			update_option( self::OPTION_KEY, $sanitized, false );
@@ -313,10 +314,11 @@ final class Settings {
 	/**
 	 * Sanitize settings strictly against allowed schemas and enums.
 	 *
-	 * @param array<string, mixed> $raw Raw input array.
+	 * @param array<string, mixed> $raw         Raw input array.
+	 * @param int                  $max_targets Optional cap on target locales (1 for Free mode, 0 for unlimited).
 	 * @return array<string, mixed>
 	 */
-	public function sanitize( array $raw ): array {
+	public function sanitize( array $raw, int $max_targets = 0 ): array {
 		$defaults = $this->defaults();
 		$catalog  = self::locale_catalog();
 
@@ -334,6 +336,9 @@ final class Settings {
 			}
 		}
 		$targets = array_values( array_unique( $targets ) );
+		if ( $max_targets > 0 && count( $targets ) > $max_targets ) {
+			$targets = array_slice( $targets, 0, $max_targets );
+		}
 
 		$url_mode = in_array( (string) ( $raw['url_mode'] ?? '' ), array( 'subdirectory', 'query' ), true )
 			? (string) $raw['url_mode']

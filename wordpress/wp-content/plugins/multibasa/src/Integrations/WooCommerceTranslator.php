@@ -1,25 +1,23 @@
 <?php
 /**
- * Pro Module: WooCommerce Deep Sync Translator (HPOS Compatible).
+ * WooCommerce Deep Sync Translator (HPOS Compatible).
  *
- * Lives strictly inside src/Pro/. Translates product titles, descriptions,
+ * Included in BOTH Free and Pro editions. Translates product titles, descriptions,
  * short descriptions, categories, tags, attribute labels, and variation descriptions.
  * STRICTLY NEVER alters product prices, SKUs, stock quantities, or ?wc-api= payment webhooks.
  *
- * @package MultiBasa\Pro\Integrations
+ * @package MultiBasa\Integrations
  */
 
 declare(strict_types=1);
 
-namespace MultiBasa\Pro\Integrations;
+namespace MultiBasa\Integrations;
 
 use MultiBasa\Core\Settings;
 use MultiBasa\Database\TranslationRepo;
 use MultiBasa\Engine\QueueWorker;
 use MultiBasa\Engine\TranslationService;
 use MultiBasa\Frontend\Router;
-use MultiBasa\Integrations\ContentTranslator;
-use MultiBasa\Pro\LicenseClient;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -32,22 +30,19 @@ final class WooCommerceTranslator {
 	private TranslationService $service;
 	private ContentTranslator $content;
 	private Router $router;
-	private ?LicenseClient $license;
 
 	public function __construct(
 		Settings $settings,
 		TranslationRepo $translations,
 		TranslationService $service,
 		ContentTranslator $content,
-		Router $router,
-		?LicenseClient $license = null
+		Router $router
 	) {
 		$this->settings     = $settings;
 		$this->translations = $translations;
 		$this->service      = $service;
 		$this->content      = $content;
 		$this->router       = $router;
-		$this->license      = $license;
 	}
 
 	/**
@@ -64,9 +59,6 @@ final class WooCommerceTranslator {
 		$queue->register_handler(
 			'woocommerce',
 			function ( mixed $product_id, string $target_locale, array $options ): void {
-				if ( null !== $this->license && ! $this->license->is_active() ) {
-					return;
-				}
 				$this->translate_product(
 					(int) $product_id,
 					$target_locale,
@@ -97,13 +89,11 @@ final class WooCommerceTranslator {
 	 * @return bool
 	 */
 	public function translate_product( int $product_id, string $target_locale, bool $overwrite_manual = false ): bool {
-		// 1. Core product title, full description, short description (post_excerpt), and thumbnail alt.
 		$res = $this->content->translate_post( $product_id, $target_locale, $overwrite_manual );
 		if ( empty( $res['ok'] ) ) {
 			return false;
 		}
 
-		// 2. Product categories & tags.
 		foreach ( array( 'product_cat', 'product_tag' ) as $taxonomy ) {
 			if ( taxonomy_exists( $taxonomy ) ) {
 				$terms = wp_get_post_terms( $product_id, $taxonomy, array( 'fields' => 'ids' ) );
@@ -115,7 +105,6 @@ final class WooCommerceTranslator {
 			}
 		}
 
-		// 3. Custom product attributes & variation descriptions (prices/SKUs/stock untouched!).
 		if ( function_exists( 'wc_get_product' ) ) {
 			$product = wc_get_product( $product_id );
 			if ( is_object( $product ) ) {

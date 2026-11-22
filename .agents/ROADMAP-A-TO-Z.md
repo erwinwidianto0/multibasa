@@ -166,7 +166,7 @@ flowchart LR
 * **Skill:** `wp-plugin-release-and-monetize` | **Ref:** `self-hosted-license-client.php`
 * [x] Implementasikan `Pro\Bootstrap`, `Pro\LicenseClient` (`activate`, `deactivate`, `validate` cache 24 jam + validasi live saat tab `Lisensi & Pro` dibuka + *grace period* 7 hari + seluruh domain aktif termasuk `localhost` dihitung ke kuota + auto-deteksi server Laravel monorepo lokal di `localhost` sambil tetap default ke `https://multibasa.id` di production + *graceful expiration*).
 * [x] Implementasikan `Pro\SelfHostedUpdater` (`pre_set_site_transient_update_plugins` & `plugins_api` changelog modal terhubung ke `POST /api/v1/releases/check`).
-* [x] Pastikan seluruh kode Pro terisolasi 100% di `plugin/src/Pro/` & `plugin/assets/src/pro/` sehingga `--edition=free` membuangnya total (patuh *WordPress.org Guideline #5*), dan `--edition=pro` memakai slug `<slug>-pro` + `Update URI:` agar WordPress.org tidak pernah menimpa Pro.
+* [x] Pastikan seluruh modul terjemahan (Posts/Pages/CPT, WooCommerce HPOS, Elementor v3/v4, SEO + Slug UTF-8 + XML Sitemap, & Sistem/Tema/Plugin AI Batch) tersedia penuh di **Free Edition** (`src/Integrations/`) dengan batas **maksimal 1 bahasa target** (Default + 1 bahasa switcher) dan tanpa White-Label; hanya lisensi, pembuka bahasa tanpa batas, Agency White-Label, & Auto-Updater yang berada di `plugin/src/Pro/` & `plugin/assets/src/pro/` (`--edition=free` membuangnya total sesuai *WordPress.org Guideline #5*), dan instalasi tanpa lisensi aktif selalu tampil sebagai **Free Edition** (`is_pro_active = false`).
 * **Gate Verifikasi:** Unit test `LicenseClientTest` lulus; `--edition=free` berjalan mandiri tanpa error fatal.
 
 ---

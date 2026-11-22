@@ -14,14 +14,15 @@ Bring-Your-Own-Key (BYOK) AI translation plugin for WordPress posts, pages, Gute
 
 MultiBasa lets you translate your WordPress website using your own AI API key (BYOK) — with zero per-word SaaS markups and all translations cached locally in your WordPress database.
 
-**Key Features (Free Edition):**
+**Key Features (Free Edition — Default Language + 1 Target Language):**
 
+* **All Translation Modules Included:** Full support for Posts, Pages, CPTs, Menus, Widgets, **WooCommerce (HPOS)**, **Elementor v3 & v4 Atomic** (non-destructive zero-style-breakage), **Yoast/Rank Math/AIOSEO metadata + native UTF-8 translated URL slugs + per-language XML Sitemaps**, and **WordPress Core / Theme / Plugin `.po`/`.mo`/`.l10n.php` + AI Batch**.
 * **BYOK Multi-Provider AI:** Connect Google Gemini, DeepL Free (`:fx`) / Pro, OpenAI / OpenRouter / Groq, or self-hosted LibreTranslate. API keys are encrypted at rest with AES-256-GCM.
 * **HTML, Gutenberg & Shortcode Shield:** Protects Gutenberg block comments, shortcodes, URLs, `printf` placeholders (`%s`, `%1$d`), and locked glossary terms so page markup never breaks.
-* **SEO Subdirectory & Query Routing:** Clean `/en/` URLs compatible with page caches, automatic `<link rel="alternate" hreflang="...">` + `x-default`, and RTL (`dir="rtl"`) support for Arabic.
-* **Manual Edit Lock:** Edit any translation side-by-side and automatically lock it against future AI overwrites.
-* **Theme & Plugin `.po` / `.mo` / WP 6.5+ `.l10n.php` Editor:** Scan installed themes/plugins and compile overrides safely into `wp-content/languages/multibasa/`.
-* **Zero-Bloat Language Switcher (`< 5 KB`):** Gutenberg block (`multibasa/language-switcher`), shortcode `[mlbs_switcher]`, and optional floating pill with bundled local SVG flags (zero jQuery, zero external CDN requests).
+* **SEO Subdirectory & Query Routing:** Clean ISO 639-1 `/en/`, `/ja/`, `/ar/` URLs compatible with page caches, automatic `<link rel="alternate" hreflang="...">` + `x-default`, self-referencing canonicals, OpenGraph `og:locale`, and RTL (`dir="rtl"`) support for Arabic.
+* **Manual Edit Lock:** Edit any translation (including Elementor widget blocks) side-by-side and automatically lock it against future AI overwrites.
+* **Zero-Bloat Language Switcher (`< 5 KB`):** Gutenberg block (`multibasa/language-switcher`), classic WP Menu switcher, shortcode `[mlbs_switcher]`, and optional floating pill with bundled local SVG flags (zero jQuery, zero external CDN requests).
+* **Free Edition Language Scope:** Activate your default site language plus 1 target switcher language (2 languages total). Upgrade to MultiBasa Pro for unlimited target languages and Agency White-Label branding.
 
 == Third-Party Services ==
 

@@ -1,8 +1,8 @@
 <?php
 /**
- * Pro Module: Elementor v3 (Classic) & Elementor v4 (Atomic) Non-Destructive JSON Translator.
+ * Elementor v3 (Classic) & Elementor v4 (Atomic) Non-Destructive JSON Translator.
  *
- * Lives strictly inside src/Pro/ (stripped automatically from WordPress.org Free builds).
+ * Included in BOTH Free and Pro editions.
  *
  * Architecture guarantees ZERO Elementor style corruption:
  * 1. NEVER mutates `_elementor_data` in wp_postmeta and NEVER deletes `_elementor_css` or clears Elementor CSS files.
@@ -14,18 +14,17 @@
  * 5. Supports both Classic v3 widgets and Elementor v4 Atomic typed props (`$$type: "escaped-html"|"html"|"string"`),
  *    protecting all HTML markup through `HtmlTokenizer` and strictly skipping `styles`, `classes`, `props`, and layout keys.
  *
- * @package MultiBasa\Pro\Integrations
+ * @package MultiBasa\Integrations
  */
 
 declare(strict_types=1);
 
-namespace MultiBasa\Pro\Integrations;
+namespace MultiBasa\Integrations;
 
 use MultiBasa\Core\Settings;
 use MultiBasa\Database\TranslationRepo;
 use MultiBasa\Engine\TranslationService;
 use MultiBasa\Frontend\Router;
-use MultiBasa\Pro\LicenseClient;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -37,7 +36,6 @@ final class ElementorTranslator {
 	private TranslationRepo $translations;
 	private TranslationService $service;
 	private Router $router;
-	private ?LicenseClient $license;
 
 	/**
 	 * Known Elementor v3 & v4 widget setting keys containing user-facing translatable text/HTML.
@@ -124,14 +122,12 @@ final class ElementorTranslator {
 		Settings $settings,
 		TranslationRepo $translations,
 		TranslationService $service,
-		Router $router,
-		?LicenseClient $license = null
+		Router $router
 	) {
 		$this->settings     = $settings;
 		$this->translations = $translations;
 		$this->service      = $service;
 		$this->router       = $router;
-		$this->license      = $license;
 	}
 
 	/**
@@ -161,9 +157,6 @@ final class ElementorTranslator {
 	 * Hook callback triggered after core post translation completes.
 	 */
 	public function on_after_translate_post( \WP_Post $post, string $target_locale, bool $overwrite_manual ): void {
-		if ( null !== $this->license && ! $this->license->is_active() ) {
-			return;
-		}
 		$this->translate_post_elementor( (int) $post->ID, $target_locale, $overwrite_manual );
 	}
 
@@ -197,8 +190,6 @@ final class ElementorTranslator {
 		$provider_used  = (string) $this->settings->get( 'provider', 'gemini' );
 
 		foreach ( $strings as $dot_path => $text ) {
-			// Protect any HTML-bearing widget field (`editor`, `tab_content`, Atomic `escaped-html` / `<br>`, `html`)
-			// using full HtmlTokenizer DOM shielding so tags/classes/inline attributes are never mangled.
 			if ( str_contains( $text, '<' ) && str_contains( $text, '>' ) ) {
 				$field_key = 'el_' . substr( md5( $dot_path ), 0, 16 );
 				$res       = $this->service->translate_field(
@@ -260,16 +251,12 @@ final class ElementorTranslator {
 		if ( '' === $json ) {
 			return false;
 		}
-		// CRITICAL WordPress rule: always wrap wp_json_encode() with wp_slash() for _elementor_data.
 		$updated = update_post_meta( $post_id, '_elementor_data', wp_slash( $json ) );
 		return false !== $updated;
 	}
 
 	/**
 	 * Filter `elementor/frontend/builder_content_data` on secondary languages.
-	 *
-	 * Overlays ONLY translated text leaves onto Elementor's live `$data` array so 100% of
-	 * Elementor v3/v4 styles, Atomic `styles`, `classes`, `variants`, `props`, and IDs stay intact.
 	 *
 	 * @param mixed $data    Live Elementor elements array.
 	 * @param mixed $post_id Document post ID.
@@ -289,15 +276,12 @@ final class ElementorTranslator {
 
 		$map = array();
 
-		// Preferred format: compact non-destructive `strings_map` ({ dot_path => translated_text }).
 		if ( ! empty( $rows['strings_map']['translated_text'] ) ) {
 			$decoded = json_decode( (string) $rows['strings_map']['translated_text'], true );
 			if ( is_array( $decoded ) ) {
 				$map = $decoded;
 			}
 		} elseif ( ! empty( $rows['_elementor_data']['translated_text'] ) ) {
-			// Backward-compatible fallback for legacy cached `_elementor_data` rows:
-			// extract ONLY text leaves and overlay them onto LIVE `$data` (never replacing styles!).
 			$legacy_tree = json_decode( (string) $rows['_elementor_data']['translated_text'], true );
 			if ( is_array( $legacy_tree ) ) {
 				$map = $this->extract_strings( $legacy_tree );
@@ -475,7 +459,6 @@ final class ElementorTranslator {
 		if ( in_array( $key_str, self::TRANSLATABLE_KEYS, true ) ) {
 			return true;
 		}
-		// Never match color/style/css/url/icon/id/size/border/margin/padding/shadow/font keys.
 		if ( 1 === preg_match( '/(color|css|class|url|link|href|icon|svg|img|image|size|width|height|margin|padding|radius|border|shadow|font|typo|align|position|bg|background|hover|active|focus|tablet|mobile|_id|^_|animation|transition|delay|duration|z_index|opacity|order|gap|columns|ratio|format|type|mode|skin|tag)/i', $key_str ) ) {
 			return false;
 		}
@@ -495,7 +478,6 @@ final class ElementorTranslator {
 		if ( in_array( strtolower( $trimmed ), self::NON_TEXT_TOKENS, true ) ) {
 			return false;
 		}
-		// Skip hex colors, URLs, CSS units (12px, 1.5rem, 100%), and bare shortcodes/IDs.
 		if ( 1 === preg_match( '/^(#[0-9a-f]{3,8}|https?:\/\/\S+|rgba?\([^)]+\)|var\(--[^)]+\)|-?\d+(\.\d+)?(px|em|rem|%|vh|vw|deg|s|ms))$/i', $trimmed ) ) {
 			return false;
 		}
@@ -509,7 +491,6 @@ final class ElementorTranslator {
 		if ( empty( $val ) || ! array_is_list( $val ) ) {
 			return false;
 		}
-		// Universal Elementor repeater signature: numeric list of associative arrays containing `_id`.
 		$first = $val[0] ?? null;
 		return is_array( $first ) && isset( $first['_id'] ) && is_string( $first['_id'] );
 	}
@@ -521,7 +502,6 @@ final class ElementorTranslator {
 				continue;
 			}
 
-			// 1. Classic Elementor v3 & third-party addon string setting.
 			if ( is_string( $val ) && $this->is_translatable_key( $key_str ) ) {
 				if ( $this->is_translatable_text_value( $val ) ) {
 					$collected[ $path . '.' . $key_str ] = $val;
@@ -533,7 +513,6 @@ final class ElementorTranslator {
 				continue;
 			}
 
-			// 2. Elementor v4 Atomic typed prop (`{ "$$type": "escaped-html"|"html"|"html-v2"|"html-v3"|"string", "value": ... }`).
 			if ( isset( $val['$$type'] ) && is_string( $val['$$type'] ) && array_key_exists( 'value', $val ) ) {
 				$prop_type = $val['$$type'];
 				$is_html   = in_array( $prop_type, self::ATOMIC_HTML_TYPES, true );
@@ -549,7 +528,6 @@ final class ElementorTranslator {
 				continue;
 			}
 
-			// 3. Classic, Pro & third-party repeater list (`tabs`, `slides`, `icon_list`, or any `_id` list).
 			if ( $this->is_repeater_array( $key_str, $val ) ) {
 				foreach ( $val as $r_idx => $item ) {
 					if ( is_array( $item ) ) {
@@ -586,7 +564,6 @@ final class ElementorTranslator {
 
 			$full_path = $path . '.' . $key_str;
 
-			// 1. Classic Elementor v3 string setting.
 			if ( is_string( $val ) && isset( $translations[ $full_path ] ) && is_string( $translations[ $full_path ] ) ) {
 				$val = $translations[ $full_path ];
 				continue;
@@ -596,7 +573,6 @@ final class ElementorTranslator {
 				continue;
 			}
 
-			// 2. Elementor v4 Atomic typed prop.
 			if ( isset( $val['$$type'] ) && is_string( $val['$$type'] ) && array_key_exists( 'value', $val ) ) {
 				$val_path     = $full_path . '.value';
 				$content_path = $full_path . '.value.content';
@@ -609,7 +585,6 @@ final class ElementorTranslator {
 				continue;
 			}
 
-			// 3. Repeater list (named OR `_id` repeater signature).
 			if ( $this->is_repeater_array( $key_str, $val ) ) {
 				foreach ( $val as $r_idx => &$item ) {
 					if ( is_array( $item ) ) {

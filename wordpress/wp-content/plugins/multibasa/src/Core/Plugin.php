@@ -25,7 +25,11 @@ use MultiBasa\Frontend\OutputFilter;
 use MultiBasa\Frontend\Router;
 use MultiBasa\Frontend\Switcher;
 use MultiBasa\Integrations\ContentTranslator;
+use MultiBasa\Integrations\ElementorTranslator;
+use MultiBasa\Integrations\GettextAiBatch;
 use MultiBasa\Integrations\GettextTranslator;
+use MultiBasa\Integrations\SeoTranslator;
+use MultiBasa\Integrations\WooCommerceTranslator;
 use MultiBasa\Providers\ProviderFactory;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -52,6 +56,10 @@ final class Plugin {
 	private OutputFilter $output_filter;
 	private ContentTranslator $content;
 	private GettextTranslator $gettext;
+	private ElementorTranslator $elementor;
+	private WooCommerceTranslator $woocommerce;
+	private SeoTranslator $seo;
+	private GettextAiBatch $gettext_ai;
 	private Switcher $switcher;
 	private AdminMenu $admin_menu;
 	private MetaBox $metabox;
@@ -80,6 +88,10 @@ final class Plugin {
 		$this->output_filter    = new OutputFilter( $this->router, $this->translations );
 		$this->content          = new ContentTranslator( $this->settings, $this->translations, $this->translator );
 		$this->gettext          = new GettextTranslator( $this->settings );
+		$this->elementor        = new ElementorTranslator( $this->settings, $this->translations, $this->translator, $this->router );
+		$this->woocommerce      = new WooCommerceTranslator( $this->settings, $this->translations, $this->translator, $this->content, $this->router );
+		$this->seo              = new SeoTranslator( $this->settings, $this->translations, $this->translator, $this->router );
+		$this->gettext_ai       = new GettextAiBatch( $this->gettext, $this->translator );
 		$this->switcher         = new Switcher( $this->settings, $this->router );
 		$this->admin_menu       = new AdminMenu( $this );
 		$this->metabox          = new MetaBox( $this );
@@ -133,9 +145,13 @@ final class Plugin {
 		$this->metabox->register_hooks();
 		$this->rest->register_hooks();
 
-		// Boot asynchronous queue worker & core content handlers.
+		// Boot asynchronous queue worker & all translation integrations (available in Free & Pro).
 		$this->queue->register_hooks();
 		$this->content->register_queue_handlers( $this->queue );
+		$this->elementor->register_hooks();
+		$this->woocommerce->register_hooks( $this->queue );
+		$this->seo->register_hooks();
+		$this->gettext_ai->register_queue_handler( $this->queue );
 
 		// Support automatic activation for newly created Multisite sub-sites.
 		if ( is_multisite() ) {
@@ -231,7 +247,42 @@ final class Plugin {
 		return $this->gettext;
 	}
 
+	public function elementor(): ElementorTranslator {
+		return $this->elementor;
+	}
+
+	public function woocommerce(): WooCommerceTranslator {
+		return $this->woocommerce;
+	}
+
+	public function seo(): SeoTranslator {
+		return $this->seo;
+	}
+
+	public function gettext_ai(): GettextAiBatch {
+		return $this->gettext_ai;
+	}
+
 	public function switcher(): Switcher {
 		return $this->switcher;
+	}
+
+	/**
+	 * True ONLY when a verified Pro license is currently activated on this site.
+	 * Unlicensed installations (even with Pro files present) run in Free Edition mode.
+	 */
+	public function is_pro_licensed( ?string $feature = null ): bool {
+		if ( ! class_exists( '\MultiBasa\Pro\Bootstrap' ) ) {
+			return false;
+		}
+		return \MultiBasa\Pro\Bootstrap::instance( $this )->license()->is_active( $feature );
+	}
+
+	/**
+	 * Maximum allowed target languages (excluding default site language).
+	 * Free / unlicensed mode = 1 target language (default + 1 switcher language); Pro active = 0 (unlimited).
+	 */
+	public function max_target_locales(): int {
+		return $this->is_pro_licensed() ? 0 : 1;
 	}
 }

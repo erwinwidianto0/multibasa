@@ -165,9 +165,19 @@ final class Router {
 	 */
 	public function get_active_language_map(): array {
 		$catalog = Settings::locale_catalog();
+		$targets = (array) $this->settings->get( 'target_locales', array() );
+
+		// Enforce Free Edition cap (1 default + 1 target language) strictly at live WP runtime when unlicensed.
+		if ( defined( 'MLBS_FILE' ) && class_exists( '\MultiBasa\Core\Plugin' ) ) {
+			$max_targets = \MultiBasa\Core\Plugin::instance()->max_target_locales();
+			if ( $max_targets > 0 && count( $targets ) > $max_targets ) {
+				$targets = array_slice( $targets, 0, $max_targets );
+			}
+		}
+
 		$locales = array_merge(
 			array( $this->default_locale ),
-			(array) $this->settings->get( 'target_locales', array() )
+			$targets
 		);
 
 		$map = array();

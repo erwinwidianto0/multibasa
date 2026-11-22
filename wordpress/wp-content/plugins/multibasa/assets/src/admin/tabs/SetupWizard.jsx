@@ -69,15 +69,18 @@ export default function SetupWizard({
 	catalog,
 	flagsUrl,
 	isProBuild,
+	isProActive = false,
+	maxTargetLocales = 1,
 	brandName,
 	onUpdated,
 	onKeysUpdated,
+	onLicenseChanged,
 	onNavigate,
 	onNotify,
 }) {
 	const isPreviouslyConfigured = Boolean(settings.onboarding_dismissed);
 	const [step, setStep] = useState(isPreviouslyConfigured ? 5 : 1);
-	const [planChoice, setPlanChoice] = useState(isProBuild ? 'pro' : 'standard');
+	const [planChoice, setPlanChoice] = useState(isProActive ? 'pro' : isProBuild ? 'free' : 'standard');
 
 	// Pro license live state (loaded strictly on Pro build)
 	const [licenseData, setLicenseData] = useState(null);
@@ -150,7 +153,8 @@ export default function SetupWizard({
 	const catalogEntries = useMemo(() => Object.entries(catalog || {}), [catalog]);
 	const currentKeyInfo = (keys && keys[form.provider]) || { has_key: false, masked: '' };
 	const licState = licenseData?.state || {};
-	const licActive = Boolean(licenseData?.is_active);
+	const licActive = licenseData !== null ? Boolean(licenseData?.is_active) : Boolean(isProActive);
+	const targetLimit = licActive ? 0 : Math.max(1, Number(maxTargetLocales || 1));
 
 	const previewLocale = form.target_locales[0] || (form.source_locale === 'en_US' ? 'id_ID' : 'en_US');
 	const previewCode = catalog?.[previewLocale]?.code || 'en';
@@ -161,13 +165,18 @@ export default function SetupWizard({
 
 	const toggleTargetLocale = (loc) => {
 		if (loc === form.source_locale) return;
-		setForm((prev) => {
-			const exists = prev.target_locales.includes(loc);
-			return {
-				...prev,
-				target_locales: exists ? prev.target_locales.filter((x) => x !== loc) : [...prev.target_locales, loc],
-			};
-		});
+		const exists = form.target_locales.includes(loc);
+		if (!exists && targetLimit > 0 && form.target_locales.length >= targetLimit) {
+			onNotify(
+				'Mode Free mendukung maksimal 1 bahasa target (1 bahasa utama + 1 bahasa switch). Hapus centang bahasa saat ini untuk mengganti, atau aktifkan Lisensi Pro di Langkah 01.',
+				'err'
+			);
+			return;
+		}
+		setForm((prev) => ({
+			...prev,
+			target_locales: exists ? prev.target_locales.filter((x) => x !== loc) : [...prev.target_locales, loc],
+		}));
 	};
 
 	const handleActivateLicense = (e) => {
@@ -183,7 +192,10 @@ export default function SetupWizard({
 				if (res.ok) {
 					setLicenseInput('');
 					onNotify(res.message || 'Lisensi MultiBasa Pro berhasil diaktifkan.');
-					return api.getLicense().then(setLicenseData);
+					return api.getLicense().then((licRes) => {
+						setLicenseData(licRes);
+						if (onLicenseChanged) onLicenseChanged(Boolean(licRes?.is_active));
+					});
 				}
 				onNotify(res.message || 'Aktivasi lisensi gagal. Periksa kembali key Anda.', 'err');
 				return null;
@@ -295,10 +307,12 @@ export default function SetupWizard({
 			if (keyRes.keys) onKeysUpdated(keyRes.keys);
 			setApiKeyInput('');
 		}
-		const res = await api.saveSettings({
+		const payload = {
 			...form,
+			target_locales: targetLimit > 0 ? (form.target_locales || []).slice(0, targetLimit) : form.target_locales,
 			onboarding_dismissed: true,
-		});
+		};
+		const res = await api.saveSettings(payload);
 		if (res.settings) onUpdated(res.settings);
 	};
 
@@ -849,21 +863,21 @@ export default function SetupWizard({
 												>
 													<div className="mlbs-wiz-plan-top">
 														<div>
-															<div className="mlbs-wiz-plan-name">Paket Free Core</div>
+															<div className="mlbs-wiz-plan-name">Paket Free Edition</div>
 															<div className="mlbs-wiz-plan-price mlbs-num">
-																Rp 0 <span>/ selamanya</span>
+																Rp 0 <span>/ selamanya · Maks. 1 bahasa target</span>
 															</div>
 														</div>
 														<span className="mlbs-wiz-radio" aria-hidden="true" />
 													</div>
 													<p className="mlbs-wiz-plan-desc">
-														Cocok untuk blog, company profile, dan situs konten standar berbasis BYOK AI.
+														Semua fitur terjemahan aktif penuh (1 bahasa utama + 1 bahasa switch), tanpa White-Label.
 													</p>
 													<ul className="mlbs-wiz-plan-list">
 														<li><CheckSvg size={13} /> Post, Halaman, CPT, Menu, Kategori &amp; Widget</li>
-														<li><CheckSvg size={13} /> Gemini, DeepL, OpenAI/OpenRouter &amp; LibreTranslate</li>
-														<li><CheckSvg size={13} /> Routing Subdirectory (/en/) + hreflang + RTL Arab</li>
-														<li><CheckSvg size={13} /> Editor manual Sistem, Tema &amp; Plugin (.mo + .l10n.php)</li>
+														<li><CheckSvg size={13} /> WooCommerce HPOS, Elementor v3/v4 &amp; SEO + Slug UTF-8</li>
+														<li><CheckSvg size={13} /> Sistem WP Core, Tema &amp; Plugin AI (.mo + .l10n.php)</li>
+														<li><CheckSvg size={13} /> Maksimal 1 bahasa target (Default + 1 bahasa switcher)</li>
 													</ul>
 												</button>
 
@@ -877,7 +891,7 @@ export default function SetupWizard({
 															<div className="mlbs-wiz-plan-name">
 																Paket MultiBasa Pro{' '}
 																<span className="mlbs-badge is-ok" style={{ marginLeft: '6px' }}>
-																	Lengkap
+																	Unlimited Bahasa
 																</span>
 															</div>
 															<div className="mlbs-wiz-plan-price mlbs-num">
@@ -887,13 +901,13 @@ export default function SetupWizard({
 														<span className="mlbs-wiz-radio" aria-hidden="true" />
 													</div>
 													<p className="mlbs-wiz-plan-desc">
-														Dirancang untuk toko WooCommerce, landing page Elementor, SEO internasional, dan agensi.
+														Untuk website multibahasa global (&gt;1 bahasa target), toko lintas negara, dan agensi klien.
 													</p>
 													<ul className="mlbs-wiz-plan-list">
-														<li><CheckSvg size={13} /> Semua fitur Free + WooCommerce HPOS Deep Sync</li>
-														<li><CheckSvg size={13} /> Elementor JSON Builder + Yoast/Rank Math/AIOSEO</li>
-														<li><CheckSvg size={13} /> Terjemahan URL Slug UTF-8 Asli + Multilingual Sitemap</li>
-														<li><CheckSvg size={13} /> AI Batch Sistem/Tema/Plugin + Auto-Updater &amp; White-Label</li>
+														<li><CheckSvg size={13} /> Semua fitur Free Edition tanpa batasan</li>
+														<li><CheckSvg size={13} /> Bahasa target tanpa batas (13+ bahasa termasuk RTL Arab)</li>
+														<li><CheckSvg size={13} /> Agency White-Label (ganti merek di situs klien)</li>
+														<li><CheckSvg size={13} /> Pembaruan 1-klik otomatis langsung dari WP Admin</li>
 													</ul>
 												</button>
 											</div>
@@ -1048,17 +1062,25 @@ export default function SetupWizard({
 									</div>
 
 									<div className="mlbs-wiz-field-group">
-										<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+										<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px', gap: '8px', flexWrap: 'wrap' }}>
 											<div className="mlbs-row-label">Bahasa Target Aktif</div>
-											<span className="mlbs-badge mlbs-num">Terpilih: {form.target_locales.length} bahasa</span>
+											<span className="mlbs-badge mlbs-num">
+												Terpilih: {form.target_locales.length}
+												{targetLimit > 0 ? ` / ${targetLimit} (Mode Free)` : ' bahasa (Pro Unlimited)'}
+											</span>
 										</div>
 										<div className="mlbs-lang-grid">
 											{catalogEntries
 												.filter(([loc]) => loc !== form.source_locale)
 												.map(([loc, meta]) => {
 													const checked = form.target_locales.includes(loc);
+													const atLimit = !checked && targetLimit > 0 && form.target_locales.length >= targetLimit;
 													return (
-														<label key={loc} className={`mlbs-lang-item ${checked ? 'is-selected' : ''}`}>
+														<label
+															key={loc}
+															className={`mlbs-lang-item ${checked ? 'is-selected' : ''}`}
+															style={atLimit ? { opacity: 0.55 } : undefined}
+														>
 															<input type="checkbox" checked={checked} onChange={() => toggleTargetLocale(loc)} />
 															<img className="mlbs-flag-sm" src={`${flagsUrl}${meta.flag}.svg`} alt="" aria-hidden="true" />
 															<span>
@@ -1096,21 +1118,19 @@ export default function SetupWizard({
 											</button>
 										</div>
 
-										{isProBuild && (
-											<label className="mlbs-wiz-check-row" style={{ marginTop: '12px' }}>
-												<input
-													type="checkbox"
-													checked={form.auto_translate_slugs}
-													onChange={(e) => setForm({ ...form, auto_translate_slugs: e.target.checked })}
-												/>
-												<span>
-													<strong>Terjemahkan URL Slug Otomatis (UTF-8 Asli)</strong>
-													<span className="mlbs-row-help" style={{ display: 'block' }}>
-														Permalink artikel &amp; halaman otomatis diterjemahkan (termasuk aksara Arab, Korea, Jepang, Mandarin tanpa kode <code className="mlbs-mono">%d9%...</code>).
-													</span>
+										<label className="mlbs-wiz-check-row" style={{ marginTop: '12px' }}>
+											<input
+												type="checkbox"
+												checked={form.auto_translate_slugs}
+												onChange={(e) => setForm({ ...form, auto_translate_slugs: e.target.checked })}
+											/>
+											<span>
+												<strong>Terjemahkan URL Slug Otomatis (UTF-8 Asli)</strong>
+												<span className="mlbs-row-help" style={{ display: 'block' }}>
+													Permalink artikel &amp; halaman otomatis diterjemahkan (termasuk aksara Arab, Korea, Jepang, Mandarin tanpa kode <code className="mlbs-mono">%d9%...</code>).
 												</span>
-											</label>
-										)}
+											</span>
+										</label>
 									</div>
 								</>
 							)}

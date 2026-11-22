@@ -145,6 +145,10 @@ export default function App({ config }) {
 	const [settings, setSettings] = useState(null);
 	const [keys, setKeys] = useState({});
 	const [catalog, setCatalog] = useState(config.catalog || {});
+	const [isProActive, setIsProActive] = useState(Boolean(config.isProActive));
+	const [maxTargetLocales, setMaxTargetLocales] = useState(
+		typeof config.maxTargetLocales === 'number' ? config.maxTargetLocales : config.isProActive ? 0 : 1
+	);
 	const [toast, setToast] = useState(null);
 
 	const getTabUrl = (tabId) => {
@@ -191,11 +195,19 @@ export default function App({ config }) {
 				setSettings(res.settings || {});
 				setKeys(res.keys || {});
 				if (res.catalog) setCatalog(res.catalog);
+				if (typeof res.is_pro_active === 'boolean') setIsProActive(res.is_pro_active);
+				if (typeof res.max_target_locales === 'number') setMaxTargetLocales(res.max_target_locales);
 			})
 			.catch((e) => notify(e.message || 'Gagal memuat konfigurasi MultiBasa.', 'err'));
 	}, []);
 
-	const isProBuild = Boolean(config.isProBuild && window.mlbsProComponents?.LicenseTab);
+	const handleLicenseChanged = (active) => {
+		const nextActive = Boolean(active);
+		setIsProActive(nextActive);
+		setMaxTargetLocales(nextActive ? 0 : 1);
+	};
+
+	const hasProModule = Boolean(config.isProBuild && window.mlbsProComponents?.LicenseTab);
 	const ProLicenseTab = window.mlbsProComponents?.LicenseTab || null;
 	const brandName = config.brandName || 'MultiBasa';
 	const monogram = brandName
@@ -214,7 +226,7 @@ export default function App({ config }) {
 		{ id: 'gettext', label: 'Tema & Plugin' },
 		{ id: 'glossary', label: 'Glosarium' },
 		{ id: 'switcher', label: 'Switcher & Sistem' },
-		...(isProBuild ? [{ id: 'license', label: 'Lisensi & Pro' }] : []),
+		...(hasProModule ? [{ id: 'license', label: 'Lisensi & Pro' }] : []),
 	];
 
 	return (
@@ -244,8 +256,8 @@ export default function App({ config }) {
 							Panduan Setup
 						</a>
 					)}
-					<span className={`mlbs-edition-pill ${isProBuild ? 'is-pro' : ''}`}>
-						{isProBuild ? 'Pro Edition' : 'Free Edition'} · v{config.version || '1.0.0'}
+					<span className={`mlbs-edition-pill ${isProActive ? 'is-pro' : ''}`}>
+						{isProActive ? 'Pro Edition' : 'Free Edition'} · v{config.version || '1.0.0'}
 					</span>
 				</div>
 			</header>
@@ -262,10 +274,13 @@ export default function App({ config }) {
 							keys={keys}
 							catalog={catalog}
 							flagsUrl={config.flagsUrl || ''}
-							isProBuild={isProBuild}
+							isProBuild={hasProModule}
+							isProActive={isProActive}
+							maxTargetLocales={maxTargetLocales}
 							brandName={brandName}
 							onUpdated={setSettings}
 							onKeysUpdated={setKeys}
+							onLicenseChanged={handleLicenseChanged}
 							onNavigate={navigateTab}
 							onNotify={notify}
 						/>
@@ -307,8 +322,11 @@ export default function App({ config }) {
 										settings={settings}
 										catalog={catalog}
 										flagsUrl={config.flagsUrl || ''}
-										isProBuild={isProBuild}
+										isProActive={isProActive}
+										hasProModule={hasProModule}
+										maxTargetLocales={maxTargetLocales}
 										onUpdated={setSettings}
+										onNavigate={navigateTab}
 										onNotify={notify}
 									/>
 								)}
@@ -323,7 +341,7 @@ export default function App({ config }) {
 								)}
 								{tab === 'bulk' && <BulkTranslateTab settings={settings} catalog={catalog} onNotify={notify} />}
 								{tab === 'gettext' && (
-									<GettextTab settings={settings} catalog={catalog} isProBuild={isProBuild} onNotify={notify} />
+									<GettextTab settings={settings} catalog={catalog} onNotify={notify} />
 								)}
 								{tab === 'glossary' && <GlossaryTab settings={settings} catalog={catalog} onNotify={notify} />}
 								{tab === 'switcher' && (
@@ -331,13 +349,17 @@ export default function App({ config }) {
 										settings={settings}
 										catalog={catalog}
 										flagsUrl={config.flagsUrl || ''}
-										isProBuild={isProBuild}
 										onUpdated={setSettings}
 										onNotify={notify}
 									/>
 								)}
-								{tab === 'license' && isProBuild && ProLicenseTab && (
-									<ProLicenseTab settings={settings} onUpdated={setSettings} onNotify={notify} />
+								{tab === 'license' && hasProModule && ProLicenseTab && (
+									<ProLicenseTab
+										settings={settings}
+										onUpdated={setSettings}
+										onLicenseChanged={handleLicenseChanged}
+										onNotify={notify}
+									/>
 								)}
 							</>
 						)}

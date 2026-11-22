@@ -2,6 +2,10 @@
 /**
  * Pro Extension Bootstrap (lives strictly inside src/Pro/ — stripped from WP.org Free builds).
  *
+ * Powers Pro License activation/validation (unlocking Unlimited Target Languages & Agency White-Label)
+ * and 1-click self-hosted Pro auto-updates. All core translation integrations (WooCommerce, Elementor,
+ * SEO, Gettext AI) live in src/Integrations/ and work in both Free (max 1 target language) and Pro.
+ *
  * @package MultiBasa\Pro
  */
 
@@ -10,10 +14,10 @@ declare(strict_types=1);
 namespace MultiBasa\Pro;
 
 use MultiBasa\Core\Plugin;
-use MultiBasa\Pro\Integrations\ElementorTranslator;
-use MultiBasa\Pro\Integrations\GettextAiBatch;
-use MultiBasa\Pro\Integrations\SeoTranslator;
-use MultiBasa\Pro\Integrations\WooCommerceTranslator;
+use MultiBasa\Integrations\ElementorTranslator;
+use MultiBasa\Integrations\GettextAiBatch;
+use MultiBasa\Integrations\SeoTranslator;
+use MultiBasa\Integrations\WooCommerceTranslator;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -27,41 +31,11 @@ final class Bootstrap {
 
 	private LicenseClient $license;
 	private SelfHostedUpdater $updater;
-	private ElementorTranslator $elementor;
-	private WooCommerceTranslator $woocommerce;
-	private SeoTranslator $seo;
-	private GettextAiBatch $gettext_ai;
 
 	private function __construct( Plugin $plugin ) {
-		$this->plugin      = $plugin;
-		$this->license     = new LicenseClient( $plugin->crypto() );
-		$this->updater     = new SelfHostedUpdater( $this->license );
-		$this->elementor   = new ElementorTranslator(
-			$plugin->settings(),
-			$plugin->translations(),
-			$plugin->translator(),
-			$plugin->router(),
-			$this->license
-		);
-		$this->woocommerce = new WooCommerceTranslator(
-			$plugin->settings(),
-			$plugin->translations(),
-			$plugin->translator(),
-			$plugin->content(),
-			$plugin->router(),
-			$this->license
-		);
-		$this->seo         = new SeoTranslator(
-			$plugin->settings(),
-			$plugin->translations(),
-			$plugin->translator(),
-			$plugin->router(),
-			$this->license
-		);
-		$this->gettext_ai  = new GettextAiBatch(
-			$plugin->gettext(),
-			$plugin->translator()
-		);
+		$this->plugin  = $plugin;
+		$this->license = new LicenseClient( $plugin->crypto() );
+		$this->updater = new SelfHostedUpdater( $this->license );
 	}
 
 	public static function instance( Plugin $plugin ): self {
@@ -72,7 +46,7 @@ final class Bootstrap {
 	}
 
 	/**
-	 * Boot Pro integrations, license daily check, and 1-click Pro auto-updater cleanly.
+	 * Boot Pro license daily validation and 1-click Pro auto-updater cleanly.
 	 *
 	 * @return void
 	 */
@@ -82,7 +56,6 @@ final class Bootstrap {
 		}
 		$this->booted = true;
 
-		// Schedule daily non-blocking license validation.
 		if ( ! wp_next_scheduled( 'mlbs_daily_license_check' ) ) {
 			wp_schedule_event( time() + DAY_IN_SECONDS, 'daily', 'mlbs_daily_license_check' );
 		}
@@ -94,10 +67,6 @@ final class Bootstrap {
 		);
 
 		$this->updater->register_hooks();
-		$this->elementor->register_hooks();
-		$this->woocommerce->register_hooks( $this->plugin->queue() );
-		$this->seo->register_hooks();
-		$this->gettext_ai->register_queue_handler( $this->plugin->queue() );
 
 		do_action( 'mlbs_pro_booted', $this );
 	}
@@ -111,18 +80,18 @@ final class Bootstrap {
 	}
 
 	public function elementor(): ElementorTranslator {
-		return $this->elementor;
+		return $this->plugin->elementor();
 	}
 
 	public function woocommerce(): WooCommerceTranslator {
-		return $this->woocommerce;
+		return $this->plugin->woocommerce();
 	}
 
 	public function seo(): SeoTranslator {
-		return $this->seo;
+		return $this->plugin->seo();
 	}
 
 	public function gettext_ai(): GettextAiBatch {
-		return $this->gettext_ai;
+		return $this->plugin->gettext_ai();
 	}
 }

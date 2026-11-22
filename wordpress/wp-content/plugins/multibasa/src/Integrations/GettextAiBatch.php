@@ -1,21 +1,20 @@
 <?php
 /**
- * Pro Module: 1-Click AI Batch Translator for Theme & Plugin .po/.mo/.l10n.php Strings.
+ * 1-Click AI Batch Translator for WordPress Core, Theme & Plugin .po/.mo/.l10n.php Strings.
  *
- * Lives strictly inside src/Pro/. Translates untranslated & fuzzy gettext strings
+ * Included in BOTH Free and Pro editions. Translates untranslated & fuzzy gettext strings
  * using BYOK AI while preserving %s / %1$d / plural placeholders, then automatically
  * compiles .po + .mo + WP 6.5+ .l10n.php + Jed .json.
  *
- * @package MultiBasa\Pro\Integrations
+ * @package MultiBasa\Integrations
  */
 
 declare(strict_types=1);
 
-namespace MultiBasa\Pro\Integrations;
+namespace MultiBasa\Integrations;
 
 use MultiBasa\Engine\QueueWorker;
 use MultiBasa\Engine\TranslationService;
-use MultiBasa\Integrations\GettextTranslator;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -31,12 +30,6 @@ final class GettextAiBatch {
 		$this->service = $service;
 	}
 
-	/**
-	 * Register the 'gettext' async queue handler for large .po catalogs (e.g. WooCommerce 3,000+ strings).
-	 *
-	 * @param QueueWorker $queue Async queue worker.
-	 * @return void
-	 */
 	public function register_queue_handler( QueueWorker $queue ): void {
 		$queue->register_handler(
 			'gettext',
@@ -54,15 +47,6 @@ final class GettextAiBatch {
 		);
 	}
 
-	/**
-	 * Enqueue all untranslated & fuzzy strings of a domain in batches of 40 strings.
-	 *
-	 * @param QueueWorker $queue         Queue worker.
-	 * @param string      $domain        Text domain.
-	 * @param string      $target_locale Target locale (e.g., 'id_ID').
-	 * @param bool        $include_fuzzy Whether to re-translate fuzzy entries.
-	 * @return int Job ID (or 0 if nothing to translate).
-	 */
 	public function enqueue_missing( QueueWorker $queue, string $domain, string $target_locale, bool $include_fuzzy = true ): int {
 		$catalog = $this->gettext->load_catalog( $domain, $target_locale );
 		$indices = array();
@@ -95,8 +79,6 @@ final class GettextAiBatch {
 	}
 
 	/**
-	 * Translate specific entry indices in a domain catalog and compile .po/.mo/.l10n.php/.json.
-	 *
 	 * @param string          $domain        Text domain.
 	 * @param string          $target_locale Target locale.
 	 * @param array<int, int> $indices       Entry indices to translate.

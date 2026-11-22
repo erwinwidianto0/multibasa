@@ -1,10 +1,26 @@
 import { useState } from '@wordpress/element';
 import { api } from '../api/client';
 
-export default function LanguagesTab({ settings, catalog, flagsUrl, isProBuild, onUpdated, onNotify }) {
+export default function LanguagesTab({
+	settings,
+	catalog,
+	flagsUrl,
+	isProActive,
+	hasProModule,
+	maxTargetLocales = 1,
+	onUpdated,
+	onNavigate,
+	onNotify,
+}) {
+	const limit = isProActive ? 0 : Math.max(1, Number(maxTargetLocales || 1));
+	const initialTargets = Array.isArray(settings.target_locales)
+		? limit > 0
+			? settings.target_locales.slice(0, limit)
+			: settings.target_locales
+		: [];
 	const [form, setForm] = useState({
 		source_locale: settings.source_locale || 'id_ID',
-		target_locales: settings.target_locales || [],
+		target_locales: initialTargets,
 		url_mode: settings.url_mode || 'subdirectory',
 		prefix_default_locale: Boolean(settings.prefix_default_locale),
 		auto_translate_slugs: Boolean(settings.auto_translate_slugs),
@@ -13,15 +29,20 @@ export default function LanguagesTab({ settings, catalog, flagsUrl, isProBuild, 
 
 	const toggleTarget = (locale) => {
 		if (locale === form.source_locale) return;
-		setForm((prev) => {
-			const exists = prev.target_locales.includes(locale);
-			return {
-				...prev,
-				target_locales: exists
-					? prev.target_locales.filter((l) => l !== locale)
-					: [...prev.target_locales, locale],
-			};
-		});
+		const exists = form.target_locales.includes(locale);
+		if (!exists && limit > 0 && form.target_locales.length >= limit) {
+			onNotify(
+				'Mode Free mendukung maksimal 1 bahasa target (1 bahasa utama + 1 bahasa switch). Hapus centang bahasa saat ini untuk mengganti, atau aktifkan Lisensi Pro untuk bahasa tanpa batas.',
+				'err'
+			);
+			return;
+		}
+		setForm((prev) => ({
+			...prev,
+			target_locales: exists
+				? prev.target_locales.filter((l) => l !== locale)
+				: [...prev.target_locales, locale],
+		}));
 	};
 
 	const save = () => {
@@ -75,7 +96,19 @@ export default function LanguagesTab({ settings, catalog, flagsUrl, isProBuild, 
 				<div>
 					<div className="mlbs-row-label">Bahasa Target Aktif</div>
 					<div className="mlbs-row-help">
-						Terpilih: <strong className="mlbs-num">{form.target_locales.length}</strong> bahasa. Bahasa Arab otomatis mengaktifkan mode RTL.
+						Terpilih: <strong className="mlbs-num">{form.target_locales.length}</strong>
+						{limit > 0 ? ` / ${limit} bahasa target (Mode Free: 1 default + 1 switch)` : ' bahasa (Pro Unlimited)'}. Bahasa Arab otomatis mengaktifkan mode RTL.
+						{limit > 0 && hasProModule && onNavigate && (
+							<span style={{ display: 'block', marginTop: '6px' }}>
+								<button
+									type="button"
+									className="mlbs-wiz-edit-link"
+									onClick={() => onNavigate('license')}
+								>
+									Aktifkan Lisensi Pro untuk bahasa tanpa batas &rarr;
+								</button>
+							</span>
+						)}
 					</div>
 				</div>
 				<div className="mlbs-lang-grid">
@@ -83,8 +116,13 @@ export default function LanguagesTab({ settings, catalog, flagsUrl, isProBuild, 
 						.filter(([loc]) => loc !== form.source_locale)
 						.map(([loc, meta]) => {
 							const checked = form.target_locales.includes(loc);
+							const atLimit = !checked && limit > 0 && form.target_locales.length >= limit;
 							return (
-								<label key={loc} className={`mlbs-lang-item ${checked ? 'is-selected' : ''}`}>
+								<label
+									key={loc}
+									className={`mlbs-lang-item ${checked ? 'is-selected' : ''}`}
+									style={atLimit ? { opacity: 0.55 } : undefined}
+								>
 									<input type="checkbox" checked={checked} onChange={() => toggleTarget(loc)} />
 									<img className="mlbs-flag-sm" src={`${flagsUrl}${meta.flag}.svg`} alt="" aria-hidden="true" />
 									<span>
@@ -126,24 +164,22 @@ export default function LanguagesTab({ settings, catalog, flagsUrl, isProBuild, 
 				</div>
 			</div>
 
-			{isProBuild && (
-				<div className="mlbs-row">
-					<div>
-						<div className="mlbs-row-label">Opsi SEO Slug</div>
-						<div className="mlbs-row-help">
-							Otomatis menerjemahkan slug URL artikel, halaman &amp; produk ke bahasa target dalam format UTF-8 asli yang bersih (termasuk Arab, Korea, Jepang, Mandarin — tanpa kode <code className="mlbs-mono">%d9%...</code>).
-						</div>
+			<div className="mlbs-row">
+				<div>
+					<div className="mlbs-row-label">Opsi SEO Slug</div>
+					<div className="mlbs-row-help">
+						Otomatis menerjemahkan slug URL artikel, halaman &amp; produk ke bahasa target dalam format UTF-8 asli yang bersih (termasuk Arab, Korea, Jepang, Mandarin — tanpa kode <code className="mlbs-mono">%d9%...</code>).
 					</div>
-					<label>
-						<input
-							type="checkbox"
-							checked={form.auto_translate_slugs}
-							onChange={(e) => setForm({ ...form, auto_translate_slugs: e.target.checked })}
-						/>{' '}
-						Aktifkan terjemahan URL slug
-					</label>
 				</div>
-			)}
+				<label>
+					<input
+						type="checkbox"
+						checked={form.auto_translate_slugs}
+						onChange={(e) => setForm({ ...form, auto_translate_slugs: e.target.checked })}
+					/>{' '}
+					Aktifkan terjemahan URL slug
+				</label>
+			</div>
 
 			<div className="mlbs-actions">
 				<button type="button" className="mlbs-btn mlbs-btn-primary" disabled={saving} onClick={save}>
