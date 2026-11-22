@@ -304,9 +304,8 @@ final class Router {
 	/**
 	 * Build an accurate localized permalink for a singular Post/Page/CPT across any target locale.
 	 *
-	 * - Normalizes any currently active translated slug back to the canonical ASCII `post_name`.
-	 * - Applies the target locale's translated slug ONLY for Latin-script locales with valid ASCII slugs.
-	 * - Preserves the original ASCII `post_name` for the default locale and all non-Latin locales (AR, KO, JA, ZH, etc.).
+	 * - Normalizes any currently active translated slug (Latin or Unicode Arabic/Korean/Japanese) back to `post_name`.
+	 * - Applies the target locale's translated slug encoded once (RFC 3986) so browsers render native Arabic/Korean/Japanese URLs cleanly with zero 404s.
 	 *
 	 * @param \WP_Post $post          Current singular post object.
 	 * @param string   $target_locale Target locale.
@@ -320,10 +319,10 @@ final class Router {
 		// If the current URL uses a translated slug for the active locale, restore canonical `post_name` first.
 		if ( '' !== $orig_slug && $this->is_secondary ) {
 			$cur_rows = $this->translations->get_for_object( 'post', (int) $post->ID, $this->current_locale );
-			$cur_slug = (string) ( $cur_rows['slug']['translated_text'] ?? '' );
-			if ( '' !== $cur_slug && $cur_slug !== $orig_slug ) {
+			$cur_slug = Settings::sanitize_unicode_slug( (string) ( $cur_rows['slug']['translated_text'] ?? '' ) );
+			if ( '' !== $cur_slug && $cur_slug !== rawurldecode( $orig_slug ) ) {
 				$decoded_base = rawurldecode( $base_url );
-				$pattern      = '#/' . preg_quote( $cur_slug, '#' ) . '(?=/|$|\?|\#)#';
+				$pattern      = '#/' . preg_quote( $cur_slug, '#' ) . '(?=/|$|\?|\#)#u';
 				$restored     = preg_replace( $pattern, '/' . $orig_slug, $decoded_base, 1 );
 				if ( is_string( $restored ) ) {
 					$base_url = $restored;
@@ -333,18 +332,18 @@ final class Router {
 
 		$localized = $this->get_url_for_locale( $base_url, $target_locale );
 
-		// Apply translated slug strictly for secondary Latin-script locales when enabled.
+		// Apply clean UTF-8 translated slug (encoded once for RFC 3986 HTTP wire format) for secondary locales.
 		if (
 			'' !== $orig_slug &&
 			$target_locale !== $this->default_locale &&
-			! empty( $this->settings->get( 'auto_translate_slugs', true ) ) &&
-			Settings::supports_translated_slug( $target_locale )
+			! empty( $this->settings->get( 'auto_translate_slugs', true ) )
 		) {
 			$target_rows = $this->translations->get_for_object( 'post', (int) $post->ID, $target_locale );
-			$target_slug = (string) ( $target_rows['slug']['translated_text'] ?? '' );
-			if ( '' !== $target_slug && $target_slug !== $orig_slug && Settings::is_latin_ascii_slug( $target_slug ) ) {
-				$pattern = '#/' . preg_quote( $orig_slug, '#' ) . '(?=/|$|\?|\#)#';
-				$swapped = preg_replace( $pattern, '/' . $target_slug, $localized, 1 );
+			$target_slug = Settings::sanitize_unicode_slug( (string) ( $target_rows['slug']['translated_text'] ?? '' ) );
+			if ( '' !== $target_slug && $target_slug !== rawurldecode( $orig_slug ) && Settings::is_clean_unicode_slug( $target_slug ) ) {
+				$wire_slug = rawurlencode( $target_slug );
+				$pattern   = '#/' . preg_quote( $orig_slug, '#' ) . '(?=/|$|\?|\#)#';
+				$swapped   = preg_replace( $pattern, '/' . $wire_slug, $localized, 1 );
 				if ( is_string( $swapped ) ) {
 					return $swapped;
 				}
@@ -463,7 +462,7 @@ final class Router {
 			return $query_vars;
 		}
 
-		$slug = sanitize_title( rawurldecode( $raw_slug ) );
+		$slug = Settings::sanitize_unicode_slug( $raw_slug );
 		if ( '' === $slug ) {
 			return $query_vars;
 		}
@@ -492,7 +491,7 @@ final class Router {
 	}
 
 	/**
-	 * Prevent `redirect_canonical` from stripping the active secondary language prefix or creating redirect loops.
+	 * Prevent `redirect_canonical` from stripping the active secondary language prefix or looping on UTF-8 Unicode slugs.
 	 *
 	 * @param mixed $redirect_url  Proposed canonical redirect URL.
 	 * @param mixed $requested_url Original requested URL.
@@ -506,8 +505,12 @@ final class Router {
 		$localized = $this->get_url_for_locale( $redirect_url, $this->current_locale );
 		$req_str   = is_string( $requested_url ) ? $requested_url : '';
 
-		// Avoid self-redirect loops when trailing-slash/path already matches.
-		if ( '' !== $req_str && rtrim( $localized, '/' ) === rtrim( $req_str, '/' ) && str_ends_with( $req_str, '/' ) === str_ends_with( $localized, '/' ) ) {
+		// Compare decoded UTF-8 URLs so uppercase/lowercase percent-hex (`%D9%85` vs `%d9%85`) never causes redirect loops.
+		if (
+			'' !== $req_str &&
+			rawurldecode( rtrim( $localized, '/' ) ) === rawurldecode( rtrim( $req_str, '/' ) ) &&
+			str_ends_with( $req_str, '/' ) === str_ends_with( $localized, '/' )
+		) {
 			return false;
 		}
 

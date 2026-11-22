@@ -645,6 +645,7 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 										{field === 'post_content' || field === 'post_excerpt' ? (
 											<textarea
 												className="mlbs-textarea"
+												dir={catalog?.[editorData.locale]?.dir === 'rtl' ? 'rtl' : 'ltr'}
 												style={{ maxWidth: '100%' }}
 												rows={field === 'post_content' ? 7 : 3}
 												value={editorData.translations[field] || ''}
@@ -658,7 +659,8 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 										) : (
 											<input
 												type="text"
-												className={`mlbs-input ${field === 'slug' ? 'mlbs-mono' : ''}`}
+												className={`mlbs-input ${field === 'slug' && catalog?.[editorData.locale]?.dir !== 'rtl' ? 'mlbs-mono' : ''}`}
+												dir={catalog?.[editorData.locale]?.dir === 'rtl' ? 'rtl' : 'ltr'}
 												style={{ maxWidth: '100%' }}
 												value={editorData.translations[field] || ''}
 												onChange={(e) =>

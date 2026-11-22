@@ -131,7 +131,7 @@ export default function LanguagesTab({ settings, catalog, flagsUrl, isProBuild, 
 					<div>
 						<div className="mlbs-row-label">Opsi SEO Slug</div>
 						<div className="mlbs-row-help">
-							Otomatis menerjemahkan slug URL untuk bahasa beraksara Latin (EN, ID, DE, FR, ES, NL, MS). Bahasa non-Latin (Arab, Korea, Jepang, Mandarin, dll.) otomatis mempertahankan slug asli berkarakter Latin agar URL bersih &amp; bebas 404.
+							Otomatis menerjemahkan slug URL artikel, halaman &amp; produk ke bahasa target dalam format UTF-8 asli yang bersih (termasuk Arab, Korea, Jepang, Mandarin — tanpa kode <code className="mlbs-mono">%d9%...</code>).
 						</div>
 					</div>
 					<label>

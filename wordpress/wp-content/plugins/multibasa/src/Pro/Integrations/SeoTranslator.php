@@ -130,22 +130,14 @@ final class SeoTranslator {
 			$this->service->translate_field( $val, $target_locale, 'seo', $post_id, $meta_key, $overwrite_manual, true );
 		}
 
-		// Optionally generate SEO-friendly translated URL slug strictly for Latin-script locales.
-		// Non-Latin locales (Arabic, Korean, Japanese, Chinese, etc.) ALWAYS keep the original ASCII slug.
+		// Optionally generate clean human-readable Unicode URL slug from translated post title.
+		// Stored as decoded UTF-8 (e.g., `مرحبًا-بالعالم`, `안녕하세요`, `halaman-contoh`) — never percent-encoded `%d9%...`.
 		if ( ! empty( $this->settings->get( 'auto_translate_slugs', true ) ) && '' !== trim( (string) $post->post_name ) ) {
-			if ( ! Settings::supports_translated_slug( $target_locale ) ) {
-				// Purge any previously stored non-Latin slug so original ASCII slug is always used.
-				$this->translations->delete_field_for_object( 'post', $post_id, 'slug', $target_locale );
-				return;
-			}
-
 			$post_rows  = $this->translations->get_for_object( 'post', $post_id, $target_locale );
 			$base_title = (string) ( $post_rows['post_title']['translated_text'] ?? '' );
 			if ( '' !== $base_title ) {
-				$ascii_title = function_exists( 'remove_accents' ) ? remove_accents( $base_title ) : $base_title;
-				$candidate   = sanitize_title( $ascii_title );
-				// Strictly enforce clean ASCII Latin slug (never percent-encoded or non-ASCII characters).
-				if ( '' !== $candidate && Settings::is_latin_ascii_slug( $candidate ) && $candidate !== $post->post_name ) {
+				$candidate = Settings::sanitize_unicode_slug( $base_title );
+				if ( '' !== $candidate && Settings::is_clean_unicode_slug( $candidate ) && $candidate !== rawurldecode( (string) $post->post_name ) ) {
 					$collision = $this->translations->find_object_by_slug( $candidate, $target_locale, 'post' );
 					if ( null !== $collision && $collision !== $post_id ) {
 						$candidate .= '-' . $post_id;
@@ -229,18 +221,19 @@ final class SeoTranslator {
 		$locale = $this->router->get_current_locale();
 		if (
 			'' === $orig_slug ||
-			empty( $this->settings->get( 'auto_translate_slugs', true ) ) ||
-			! Settings::supports_translated_slug( $locale )
+			empty( $this->settings->get( 'auto_translate_slugs', true ) )
 		) {
 			return $url;
 		}
 		$rows = $this->translations->get_for_object( 'post', $post_id, $locale );
-		$slug = (string) ( $rows['slug']['translated_text'] ?? '' );
-		if ( '' === $slug || $slug === $orig_slug || ! Settings::is_latin_ascii_slug( $slug ) ) {
+		$slug = Settings::sanitize_unicode_slug( (string) ( $rows['slug']['translated_text'] ?? '' ) );
+		if ( '' === $slug || $slug === rawurldecode( $orig_slug ) || ! Settings::is_clean_unicode_slug( $slug ) ) {
 			return $url;
 		}
-		$pattern = '#/' . preg_quote( $orig_slug, '#' ) . '(?=/|$|\?|\#)#';
-		$updated = preg_replace( $pattern, '/' . $slug, $url, 1 );
+		// Encode exactly ONCE for RFC 3986 HTTP wire compatibility (browsers display native Arabic/Korean/Japanese script).
+		$wire_slug = rawurlencode( $slug );
+		$pattern   = '#/' . preg_quote( $orig_slug, '#' ) . '(?=/|$|\?|\#)#';
+		$updated   = preg_replace( $pattern, '/' . $wire_slug, $url, 1 );
 		return is_string( $updated ) ? $updated : $url;
 	}
 }

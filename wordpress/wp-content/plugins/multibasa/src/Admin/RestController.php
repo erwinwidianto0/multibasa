@@ -773,13 +773,13 @@ final class RestController {
 					'post_title'   => (string) $post->post_title,
 					'post_excerpt' => (string) $post->post_excerpt,
 					'post_content' => (string) $post->post_content,
-					'slug'         => (string) $post->post_name,
+					'slug'         => rawurldecode( (string) $post->post_name ),
 				),
 				'translations' => array(
 					'post_title'   => (string) ( $rows['post_title']['translated_text'] ?? '' ),
 					'post_excerpt' => (string) ( $rows['post_excerpt']['translated_text'] ?? '' ),
 					'post_content' => (string) ( $rows['post_content']['translated_text'] ?? '' ),
-					'slug'         => (string) ( $rows['slug']['translated_text'] ?? '' ),
+					'slug'         => Settings::sanitize_unicode_slug( (string) ( $rows['slug']['translated_text'] ?? '' ) ),
 				),
 				'is_manual'    => array(
 					'post_title'   => 1 === (int) ( $rows['post_title']['is_manual'] ?? 0 ),
@@ -817,7 +817,7 @@ final class RestController {
 			}
 			$raw = (string) $fields[ $key ];
 			$val = match ( $meta['sanitize'] ) {
-				'slug'  => sanitize_title( $raw ),
+				'slug'  => Settings::sanitize_unicode_slug( $raw ),
 				'text'  => sanitize_text_field( $raw ),
 				default => wp_kses_post( $raw ),
 			};

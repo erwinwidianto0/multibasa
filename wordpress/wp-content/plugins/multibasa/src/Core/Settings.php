@@ -74,43 +74,68 @@ final class Settings {
 	}
 
 	/**
-	 * Language codes using non-Latin scripts where URL permalinks must keep their original
-	 * ASCII/Latin slug rather than percent-encoded Unicode characters.
+	 * Build a clean, human-readable Unicode URL slug (never percent-encoded `%d9%85...`).
 	 *
-	 * @var array<int, string>
+	 * - Latin-script titles (EN, ID, DE, FR, ES, NL, MS, etc.) are transliterated cleanly to ASCII (`a-z`, `0-9`, `-`).
+	 * - Non-Latin titles (Arabic, Korean, Japanese, Chinese, Thai, Russian, Hindi, etc.) preserve their
+	 *   native readable script characters (e.g., `مرحبًا-بالعالم`, `안녕하세요`, `ハロー-ワールド`) without `%xx` codes.
+	 *
+	 * @param string $text Raw title, slug, or percent-encoded slug.
+	 * @return string Clean UTF-8 slug.
 	 */
-	private const NON_LATIN_LANG_CODES = array(
-		'ar', 'ko', 'ja', 'zh', 'th', 'ru', 'uk', 'hi', 'he', 'fa',
-		'ur', 'el', 'bg', 'sr', 'mk', 'ka', 'hy', 'bn', 'ta', 'te',
-		'ml', 'kn', 'gu', 'pa', 'si', 'km', 'lo', 'my', 'am', 'ti',
-	);
+	public static function sanitize_unicode_slug( string $text ): string {
+		$decoded = rawurldecode( trim( $text ) );
+		if ( '' === $decoded ) {
+			return '';
+		}
+		$decoded = strip_tags( $decoded );
+
+		// If the string contains only Latin/ASCII + Latin diacritics, strip accents cleanly (e.g., política -> politica).
+		if ( 1 === preg_match( '/^[\p{Latin}\p{N}\p{P}\p{S}\s]+$/u', $decoded ) ) {
+			if ( function_exists( 'remove_accents' ) ) {
+				$decoded = remove_accents( $decoded );
+			}
+		}
+
+		if ( function_exists( 'mb_strtolower' ) ) {
+			$decoded = mb_strtolower( $decoded, 'UTF-8' );
+		} else {
+			$decoded = strtolower( $decoded );
+		}
+
+		// Preserve Unicode letters (\p{L}), combining marks (\p{M}), and digits (\p{N}); collapse separators to '-'.
+		$slug = preg_replace( '/[^\p{L}\p{M}\p{N}-]+/u', '-', $decoded );
+		$slug = is_string( $slug ) ? preg_replace( '/-{2,}/', '-', $slug ) : '';
+		$slug = is_string( $slug ) ? trim( $slug, '-' ) : '';
+
+		if ( function_exists( 'mb_substr' ) ) {
+			$slug = mb_substr( $slug, 0, 180, 'UTF-8' );
+		}
+
+		return trim( $slug, '-' );
+	}
 
 	/**
-	 * Determine whether a locale uses Latin script and is safe for translated ASCII URL slugs.
-	 *
-	 * Non-Latin locales (Arabic, Korean, Japanese, Chinese, Thai, Russian, Hindi, etc.)
-	 * intentionally keep the original ASCII permalink slug (e.g., `/ar/hello-world/`, `/ko/hello-world/`).
+	 * Determine whether a locale supports translated URL slugs (all active locales supported with clean Unicode slugs).
 	 *
 	 * @param string $locale WordPress locale (e.g., 'id_ID', 'ar', 'ko_KR', 'ja').
 	 * @return bool
 	 */
 	public static function supports_translated_slug( string $locale ): bool {
-		$code = strtolower( substr( trim( $locale ), 0, 2 ) );
-		if ( '' === $code ) {
-			return false;
-		}
-		return ! in_array( $code, self::NON_LATIN_LANG_CODES, true );
+		return '' !== trim( $locale );
 	}
 
 	/**
-	 * Verify that a URL slug consists strictly of clean ASCII Latin characters (`a-z`, `0-9`, `-`).
-	 * Rejects percent-encoded (`%d8%...`) or non-ASCII characters.
+	 * Verify that a URL slug is a clean decoded UTF-8 slug (contains no raw `%xx` percent-encoding, whitespace, or slashes).
 	 *
 	 * @param string $slug Candidate slug.
 	 * @return bool
 	 */
-	public static function is_latin_ascii_slug( string $slug ): bool {
-		return 1 === preg_match( '/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug );
+	public static function is_clean_unicode_slug( string $slug ): bool {
+		if ( '' === $slug || str_contains( $slug, '%' ) || str_contains( $slug, '/' ) ) {
+			return false;
+		}
+		return 1 === preg_match( '/^[\p{L}\p{M}\p{N}]+(?:-[\p{L}\p{M}\p{N}]+)*$/u', $slug );
 	}
 
 	/**

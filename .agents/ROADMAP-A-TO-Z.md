@@ -123,7 +123,7 @@ flowchart LR
 ### Fase J — Jurnal SEO Metadata, Translated Slugs & Multilingual XML Sitemap (`src/Pro/`)
 * **Skill:** `wp-ai-translator-builder` | **Ref:** `features-full-spec.md`
 * [x] Implementasikan `Pro\Integrations\SeoTranslator` untuk **Yoast SEO**, **Rank Math**, dan **AIOSEO** (SEO title, meta description, focus keyword, OpenGraph title/description).
-* [x] Implementasikan generasi & resolusi **Translated URL Slugs** (khusus bahasa beraksara Latin dengan validasi ASCII ketat `Settings::supports_translated_slug()` + `is_latin_ascii_slug()`, sementara bahasa non-Latin seperti Arab, Korea, Jepang, Mandarin mempertahankan slug asli ASCII tanpa *percent-encoding*, pembersihan konflik `name`/`pagename`/`attachment` agar bebas 404 di Post/Page/CPT, dan sinkronisasi slug otomatis pada Switcher & `hreflang`).
+* [x] Implementasikan generasi & resolusi **Translated URL Slugs** (native UTF-8 Unicode bersih via `Settings::sanitize_unicode_slug()` untuk seluruh bahasa termasuk Arab, Korea, Jepang, Mandarin — tampil asli tanpa kode `%d9%85...` di Editor & browser, single-encode RFC 3986 anti-double-encode, pembersihan konflik `name`/`pagename`/`attachment` agar bebas 404 di Post/Page/CPT, proteksi loop `redirect_canonical`, dan sinkronisasi slug otomatis pada Switcher & `hreflang`).
 * [x] Implementasikan integrasi **Multilingual XML Sitemaps** (Core `wp-sitemap.xml` via `wp_sitemaps_posts_entry`, plus filter sitemap Yoast/Rank Math) agar mesin pencari menemukan semua URL `/en/` otomatis.
 * **Gate Verifikasi:** Meta tag SEO, URL slug, dan entri XML sitemap memunculkan URL tiap bahasa secara valid.
 

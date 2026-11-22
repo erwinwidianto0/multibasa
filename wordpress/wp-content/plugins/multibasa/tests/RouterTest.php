@@ -113,26 +113,30 @@ final class RouterTest {
 		}
 	}
 
-	public function test_non_latin_locales_preserve_ascii_slugs_and_page_query_vars_strip_name(): void {
-		// Non-Latin scripts (Arabic, Korean, Japanese, Chinese, Thai, Russian, Hindi) must NOT translate slugs.
-		foreach ( array( 'ar', 'ko_KR', 'ja', 'zh_CN', 'th', 'ru_RU', 'hi_IN' ) as $non_latin ) {
-			if ( Settings::supports_translated_slug( $non_latin ) ) {
-				throw new \RuntimeException( 'Non-Latin locale should not translate slugs: ' . $non_latin );
+	public function test_unicode_slugs_decode_cleanly_for_arabic_korean_japanese_and_page_query_vars_strip_name(): void {
+		// Arabic, Korean, Japanese, Chinese, and percent-encoded legacy slugs MUST produce clean readable UTF-8 (zero `%d9%...`).
+		$cases = array(
+			'مرحبًا بالعالم!'                                                                    => 'مرحبًا-بالعالم',
+			'%d9%85%d8%b1%d8%ad%d8%a8%d9%8b%d8%a7-%d8%a8%d8%a7%d9%84%d8%b9%d8%a7%d9%84%d9%85' => 'مرحبًا-بالعالم',
+			'안녕하세요 세계!'                                                                    => '안녕하세요-세계',
+			'ハロー・ワールド！'                                                                    => 'ハロー-ワールド',
+			'你好，世界！'                                                                         => '你好-世界',
+			'Halaman Contoh #1'                                                                  => 'halaman-contoh-1',
+		);
+
+		foreach ( $cases as $input => $expected ) {
+			$got = Settings::sanitize_unicode_slug( $input );
+			if ( $expected !== $got ) {
+				throw new \RuntimeException( "Unicode slug mismatch for '{$input}': expected '{$expected}', got '{$got}'" );
 			}
-		}
-		// Latin locales support clean ASCII translated slugs.
-		foreach ( array( 'en_US', 'id_ID', 'ms_MY', 'de_DE', 'fr_FR', 'es_ES', 'nl_NL' ) as $latin ) {
-			if ( ! Settings::supports_translated_slug( $latin ) ) {
-				throw new \RuntimeException( 'Latin locale should support translated slugs: ' . $latin );
+			if ( ! Settings::is_clean_unicode_slug( $got ) ) {
+				throw new \RuntimeException( "Sanitized Unicode slug failed cleanliness check: {$got}" );
 			}
 		}
 
-		// ASCII slug validator rejects percent-encoded Arabic/Korean/Japanese slugs.
-		if ( ! Settings::is_latin_ascii_slug( 'halaman-contoh' ) || ! Settings::is_latin_ascii_slug( 'sample-page-2' ) ) {
-			throw new \RuntimeException( 'Valid ASCII slug rejected.' );
-		}
-		if ( Settings::is_latin_ascii_slug( '%d8%b5%d9%81%d8%ad%d8%a9' ) || Settings::is_latin_ascii_slug( '안녕하세요' ) || Settings::is_latin_ascii_slug( '' ) ) {
-			throw new \RuntimeException( 'Non-Latin/percent-encoded slug should be rejected.' );
+		// Percent-encoded strings MUST fail cleanliness check.
+		if ( Settings::is_clean_unicode_slug( '%d8%b5%d9%81%d8%ad%d8%a9' ) || Settings::is_clean_unicode_slug( '' ) ) {
+			throw new \RuntimeException( 'Percent-encoded or empty slug should be rejected.' );
 		}
 
 		// Ensure resolving a Page slug strips conflicting `name` & `attachment` vars to prevent 404s.
@@ -145,8 +149,8 @@ final class RouterTest {
 		$fixed  = $router->apply_resolved_post_query_vars(
 			array(
 				'page'       => '',
-				'name'       => 'halaman-contoh',
-				'attachment' => 'halaman-contoh',
+				'name'       => 'صفحة-نموذجية',
+				'attachment' => 'صفحة-نموذجية',
 			),
 			$page
 		);

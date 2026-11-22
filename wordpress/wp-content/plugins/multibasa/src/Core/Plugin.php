@@ -110,10 +110,10 @@ final class Plugin {
 		// Auto-run versioned DB schema migrations after 1-click plugin updates.
 		Schema::maybe_upgrade();
 
-		// One-time safe cleanup: purge any legacy non-Latin/percent-encoded slug rows so AR/KO/JA/ZH keep ASCII slugs.
-		if ( function_exists( 'get_option' ) && ! get_option( 'mlbs_slug_cleanup_v1' ) ) {
-			$this->translations->purge_non_latin_slugs();
-			update_option( 'mlbs_slug_cleanup_v1', 1, false );
+		// One-time safe normalization: decode legacy `%xx` slugs to clean UTF-8 & backfill missing slugs from translated titles.
+		if ( function_exists( 'get_option' ) && ! get_option( 'mlbs_slug_unicode_v2' ) ) {
+			$this->translations->normalize_and_backfill_unicode_slugs( ! empty( $this->settings->get( 'auto_translate_slugs', true ) ) );
+			update_option( 'mlbs_slug_unicode_v2', 1, false );
 		}
 
 		// Boot multilingual URL router, locale switching, RTL & SEO hreflang early.
