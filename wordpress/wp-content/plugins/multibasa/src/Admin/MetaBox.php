@@ -260,6 +260,14 @@ final class MetaBox {
 	}
 
 	public function add_box(): void {
+		// Gutenberg Block Editor already renders our native React `PluginDocumentSettingPanel`
+		// ("MultiBasa — Terjemahan"). Register the Classic MetaBox strictly for Classic Editor
+		// and WooCommerce Product Editor so there is never a duplicate panel.
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( is_object( $screen ) && method_exists( $screen, 'is_block_editor' ) && $screen->is_block_editor() ) {
+			return;
+		}
+
 		foreach ( ContentTranslator::get_public_post_types() as $post_type ) {
 			add_meta_box(
 				'mlbs_post_translations',
@@ -267,7 +275,8 @@ final class MetaBox {
 				array( $this, 'render_box' ),
 				$post_type,
 				'side',
-				'default'
+				'default',
+				array( '__back_compat_meta_box' => true )
 			);
 		}
 	}
