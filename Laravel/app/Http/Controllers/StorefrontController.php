@@ -12,9 +12,12 @@ use App\Models\PluginRelease;
 use App\Services\Payments\ManualBankTransferService;
 use App\Services\Payments\MidtransService;
 use App\Services\Payments\OrderFulfillmentService;
+use App\Services\Releases\ReleaseSyncService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class StorefrontController extends Controller
 {
@@ -22,10 +25,13 @@ class StorefrontController extends Controller
         private readonly OrderFulfillmentService $fulfillment,
         private readonly MidtransService $midtrans,
         private readonly ManualBankTransferService $manualBank,
+        private readonly ReleaseSyncService $releaseSync,
     ) {}
 
     public function home(): View
     {
+        $this->releaseSync->syncFromMonorepoDist();
+
         $plans = Plan::query()
             ->where('is_active', true)
             ->orderBy('sort_order')
@@ -38,6 +44,34 @@ class StorefrontController extends Controller
         return view('storefront.home', [
             'plans' => $plans,
             'latestRelease' => $latestRelease,
+        ]);
+    }
+
+    /**
+     * Public 1-click download of the all-in-one MultiBasa plugin .zip.
+     * Runs strictly in Free Edition (max 1 target language, no White-Label) until a verified Pro License Key is activated.
+     */
+    public function downloadFree(): StreamedResponse|RedirectResponse
+    {
+        $this->releaseSync->syncFromMonorepoDist();
+
+        $release = PluginRelease::latestPublished(
+            (string) config('services.multibasa.plugin_slug', 'multibasa-pro')
+        );
+
+        if ($release === null || ! Storage::disk('releases')->exists($release->zip_path)) {
+            return redirect()
+                ->route('home')
+                ->withErrors(['download' => 'Berkas instalasi MultiBasa belum tersedia saat ini.']);
+        }
+
+        $filename = 'multibasa-'.$release->version.'.zip';
+
+        return Storage::disk('releases')->download($release->zip_path, $filename, [
+            'Content-Type' => 'application/zip',
+            'X-Checksum-SHA256' => $release->sha256,
+            'Cache-Control' => 'private, no-store, no-cache, must-revalidate',
+            'Pragma' => 'no-cache',
         ]);
     }
 

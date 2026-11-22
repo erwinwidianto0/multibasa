@@ -14,13 +14,18 @@
                 Hubungkan API Key milik Anda sendiri. Terjemahkan artikel, halaman Elementor, produk WooCommerce, SEO Yoast/RankMath, hingga string tema <code class="font-mono-clean text-sm bg-slate-100 px-1.5 py-0.5 rounded">.po/.mo/.l10n.php</code> dan simpan permanen di database WordPress Anda.
             </p>
             <div class="flex flex-wrap items-center gap-3 pt-1">
-                <a href="#harga" class="ui-btn-primary">Lihat Paket Harga</a>
-                <a href="#perbandingan" class="ui-btn-secondary">Bandingkan Free vs Pro</a>
+                <a href="{{ route('download.free') }}" class="ui-btn-primary">
+                    Download Gratis (.zip){{ $latestRelease ? ' · v'.$latestRelease->version : '' }}
+                </a>
+                <a href="#harga" class="ui-btn-secondary">Lihat Paket Pro</a>
+                <a href="#perbandingan" class="text-sm font-medium text-slate-600 hover:text-teal-700 px-2 py-1">
+                    Bandingkan Free vs Pro
+                </a>
             </div>
             <div class="pt-2 flex flex-wrap gap-x-6 gap-y-2 text-xs text-slate-500">
-                <span>Kompatibel WordPress 6.4–6.8+ &amp; PHP 8.0–8.4+</span>
-                <span>WooCommerce HPOS Ready</span>
-                <span>Pindah domain fleksibel 1-klik</span>
+                <span>1 file plugin: langsung gratis (maks. 1 bahasa target), upgrade Pro cukup masukkan License Key</span>
+                <span>WordPress 6.4–6.8+ &amp; PHP 8.0–8.4+</span>
+                <span>WooCommerce HPOS &amp; Elementor v4 Ready</span>
             </div>
         </div>
 
@@ -149,8 +154,15 @@
 </section>
 
 <section id="perbandingan" class="max-w-6xl mx-auto px-4 sm:px-6 py-16">
-    <h2 class="text-2xl font-bold tracking-tight text-slate-900">Perbandingan Jujur: Free vs Pro</h2>
-    <p class="text-sm text-slate-600 mt-2">Edisi Free tetap berguna untuk situs sederhana dan patuh 100% aturan WordPress.org.</p>
+    <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+            <h2 class="text-2xl font-bold tracking-tight text-slate-900">Perbandingan Jujur: Free vs Pro</h2>
+            <p class="text-sm text-slate-600 mt-2">Cukup pasang 1 file plugin — otomatis berjalan sebagai Free Edition (semua fitur aktif, maks. 1 bahasa target) dan langsung terbuka Unlimited Bahasa begitu License Key diaktifkan.</p>
+        </div>
+        <a href="{{ route('download.free') }}" class="ui-btn-secondary">
+            Download Gratis (.zip){{ $latestRelease ? ' · v'.$latestRelease->version : '' }}
+        </a>
+    </div>
 
     <div class="ui-card overflow-x-auto mt-6">
         <table class="w-full text-sm text-left border-collapse">

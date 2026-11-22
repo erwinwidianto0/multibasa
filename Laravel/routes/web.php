@@ -10,6 +10,9 @@ use Illuminate\Support\Facades\Route;
 
 // Public Storefront & 1-Page Checkout
 Route::get('/', [StorefrontController::class, 'home'])->name('home');
+Route::get('/download', [StorefrontController::class, 'downloadFree'])
+    ->middleware('throttle:orders')
+    ->name('download.free');
 Route::get('/checkout/{plan:slug}', [StorefrontController::class, 'checkout'])->name('checkout.show');
 Route::post('/checkout/{plan:slug}', [StorefrontController::class, 'placeOrder'])
     ->middleware('throttle:checkout')
