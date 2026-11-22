@@ -46,11 +46,45 @@ final class Switcher {
 	public function register_hooks(): void {
 		add_shortcode( 'mlbs_switcher', array( $this, 'shortcode_callback' ) );
 		add_action( 'init', array( $this, 'register_block' ) );
+		add_action( 'wp_enqueue_scripts', array( $this, 'register_assets' ), 5 );
+		add_action( 'elementor/frontend/after_register_styles', array( $this, 'register_assets' ) );
+		add_action( 'elementor/frontend/after_register_scripts', array( $this, 'register_assets' ) );
+		add_action( 'elementor/widgets/register', array( $this, 'register_elementor_widget' ) );
 		add_action( 'wp_footer', array( $this, 'render_floating_if_enabled' ) );
 		add_action( 'wp_footer', array( $this, 'render_auto_detect_banner_if_enabled' ) );
 		add_action( 'admin_head-nav-menus.php', array( $this, 'register_nav_menu_metabox' ) );
 		add_filter( 'wp_get_nav_menu_items', array( $this, 'expand_nav_menu_items' ), 20, 1 );
 		add_filter( 'nav_menu_link_attributes', array( $this, 'filter_nav_menu_link_attributes' ), 20, 2 );
+	}
+
+	/**
+	 * Register switcher CSS/JS handles early so Elementor Free & Pro widgets can declare them as dependencies.
+	 */
+	public function register_assets(): void {
+		if ( ! function_exists( 'wp_register_style' ) || ! defined( 'MLBS_URL' ) ) {
+			return;
+		}
+		$ver = defined( 'MLBS_VERSION' ) ? MLBS_VERSION : '1.0.0';
+		wp_register_style( 'mlbs-switcher', MLBS_URL . 'assets/frontend/switcher.css', array(), $ver );
+		wp_register_script( 'mlbs-switcher', MLBS_URL . 'assets/frontend/switcher.js', array(), $ver, true );
+	}
+
+	/**
+	 * Register native Elementor Widget ("MultiBasa") for both Elementor Free and Elementor Pro.
+	 *
+	 * @param mixed $widgets_manager Elementor Widgets_Manager instance.
+	 */
+	public function register_elementor_widget( mixed $widgets_manager ): void {
+		if ( ! is_object( $widgets_manager ) || ! method_exists( $widgets_manager, 'register' ) ) {
+			return;
+		}
+		if ( ! class_exists( '\Elementor\Widget_Base' ) ) {
+			return;
+		}
+		if ( ! class_exists( '\MultiBasa\Integrations\ElementorSwitcherWidget' ) ) {
+			return;
+		}
+		$widgets_manager->register( new \MultiBasa\Integrations\ElementorSwitcherWidget() );
 	}
 
 	/**
