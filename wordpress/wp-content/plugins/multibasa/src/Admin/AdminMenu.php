@@ -37,6 +37,7 @@ final class AdminMenu {
 	 */
 	private const TAB_SLUGS = array(
 		'dashboard' => 'multibasa',
+		'wizard'    => 'multibasa-wizard',
 		'languages' => 'multibasa-languages',
 		'providers' => 'multibasa-providers',
 		'bulk'      => 'multibasa-bulk',
@@ -74,6 +75,7 @@ final class AdminMenu {
 
 		$submenus = array(
 			'dashboard' => 'Ringkasan',
+			'wizard'    => 'Panduan Setup',
 			'languages' => 'Bahasa & URL',
 			'providers' => 'Provider AI',
 			'bulk'      => 'Terjemahan Massal',

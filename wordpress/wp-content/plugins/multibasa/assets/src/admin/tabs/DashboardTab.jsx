@@ -41,9 +41,14 @@ export default function DashboardTab({ onNavigate, onNotify }) {
 							<h2 className="mlbs-card-title">Mulai dalam 3 Langkah</h2>
 							<p className="mlbs-card-desc">Siapkan terjemahan otomatis BYOK tanpa biaya langganan per kata.</p>
 						</div>
-						<button type="button" className="mlbs-btn mlbs-btn-sm" onClick={dismissOnboarding}>
-							Tutup Panduan
-						</button>
+						<div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+							<button type="button" className="mlbs-btn mlbs-btn-primary mlbs-btn-sm" onClick={() => onNavigate('wizard')}>
+								Buka Panduan Setup (5 Langkah)
+							</button>
+							<button type="button" className="mlbs-btn mlbs-btn-sm" onClick={dismissOnboarding}>
+								Tutup Panduan
+							</button>
+						</div>
 					</div>
 					<div className="mlbs-steps">
 						<div className={`mlbs-step ${ob.step_languages ? 'is-done' : ''}`}>

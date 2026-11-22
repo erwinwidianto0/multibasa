@@ -1,6 +1,7 @@
 import { useEffect, useState } from '@wordpress/element';
 import { api } from './api/client';
 import DashboardTab from './tabs/DashboardTab';
+import SetupWizard from './tabs/SetupWizard';
 import LanguagesTab from './tabs/LanguagesTab';
 import ProvidersTab from './tabs/ProvidersTab';
 import BulkTranslateTab from './tabs/BulkTranslateTab';
@@ -28,6 +29,15 @@ function NavIcon({ name }) {
 					<rect x="14" y="3" width="7" height="7" rx="1.5" />
 					<rect x="3" y="14" width="7" height="7" rx="1.5" />
 					<rect x="14" y="14" width="7" height="7" rx="1.5" />
+				</svg>
+			);
+		case 'wizard':
+			return (
+				<svg {...common}>
+					<circle cx="6" cy="6" r="2.2" />
+					<circle cx="6" cy="18" r="2.2" />
+					<circle cx="18" cy="12" r="2.2" />
+					<path d="M8.2 6.8 15.8 11.2M8.2 17.2l7.6-4.4" />
 				</svg>
 			);
 		case 'languages':
@@ -83,6 +93,7 @@ function NavIcon({ name }) {
 
 const DEFAULT_TAB_SLUGS = {
 	dashboard: 'multibasa',
+	wizard: 'multibasa-wizard',
 	languages: 'multibasa-languages',
 	providers: 'multibasa-providers',
 	bulk: 'multibasa-bulk',
@@ -196,6 +207,7 @@ export default function App({ config }) {
 
 	const navItems = [
 		{ id: 'dashboard', label: 'Ringkasan' },
+		{ id: 'wizard', label: 'Panduan Setup' },
 		{ id: 'languages', label: 'Bahasa & URL' },
 		{ id: 'providers', label: 'Provider AI' },
 		{ id: 'bulk', label: 'Terjemahan Massal' },
@@ -217,82 +229,121 @@ export default function App({ config }) {
 						<div className="mlbs-brand-sub">Terjemahan AI WordPress BYOK · Tanpa Biaya Per Kata</div>
 					</div>
 				</div>
-				<span className={`mlbs-edition-pill ${isProBuild ? 'is-pro' : ''}`}>
-					{isProBuild ? 'Pro Edition' : 'Free Edition'} · v{config.version || '1.0.0'}
-				</span>
-			</header>
-
-			<div className="mlbs-layout">
-				<nav className="mlbs-nav" aria-label="Navigasi MultiBasa">
-					{navItems.map((item) => (
+				<div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+					{tab !== 'wizard' && (
 						<a
-							key={item.id}
-							href={getTabUrl(item.id)}
-							className={`mlbs-nav-btn ${tab === item.id ? 'is-active' : ''}`}
-							aria-current={tab === item.id ? 'page' : undefined}
+							href={getTabUrl('wizard')}
+							className="mlbs-btn mlbs-btn-sm"
+							style={{ textDecoration: 'none' }}
 							onClick={(e) => {
-								if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
-									return;
-								}
+								if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
 								e.preventDefault();
-								navigateTab(item.id);
+								navigateTab('wizard');
 							}}
 						>
-							<NavIcon name={item.id} />
-							<span>{item.label}</span>
+							Panduan Setup
 						</a>
-					))}
-				</nav>
+					)}
+					<span className={`mlbs-edition-pill ${isProBuild ? 'is-pro' : ''}`}>
+						{isProBuild ? 'Pro Edition' : 'Free Edition'} · v{config.version || '1.0.0'}
+					</span>
+				</div>
+			</header>
 
+			{tab === 'wizard' ? (
 				<main className="mlbs-main">
 					{!settings ? (
 						<div className="mlbs-card">
-							<p className="mlbs-card-desc">Menyiapkan ruang kerja {brandName}...</p>
+							<p className="mlbs-card-desc">Menyiapkan panduan konfigurasi {brandName}...</p>
 						</div>
 					) : (
-						<>
-							{tab === 'dashboard' && <DashboardTab onNavigate={navigateTab} onNotify={notify} />}
-							{tab === 'languages' && (
-								<LanguagesTab
-									settings={settings}
-									catalog={catalog}
-									flagsUrl={config.flagsUrl || ''}
-									isProBuild={isProBuild}
-									onUpdated={setSettings}
-									onNotify={notify}
-								/>
-							)}
-							{tab === 'providers' && (
-								<ProvidersTab
-									settings={settings}
-									keys={keys}
-									onUpdated={setSettings}
-									onKeysUpdated={setKeys}
-									onNotify={notify}
-								/>
-							)}
-							{tab === 'bulk' && <BulkTranslateTab settings={settings} catalog={catalog} onNotify={notify} />}
-							{tab === 'gettext' && (
-								<GettextTab settings={settings} catalog={catalog} isProBuild={isProBuild} onNotify={notify} />
-							)}
-							{tab === 'glossary' && <GlossaryTab settings={settings} catalog={catalog} onNotify={notify} />}
-							{tab === 'switcher' && (
-								<SwitcherTab
-									settings={settings}
-									catalog={catalog}
-									flagsUrl={config.flagsUrl || ''}
-									isProBuild={isProBuild}
-									onUpdated={setSettings}
-									onNotify={notify}
-								/>
-							)}
-							{tab === 'license' && isProBuild && ProLicenseTab && (
-								<ProLicenseTab settings={settings} onUpdated={setSettings} onNotify={notify} />
-							)}
-						</>
+						<SetupWizard
+							settings={settings}
+							keys={keys}
+							catalog={catalog}
+							flagsUrl={config.flagsUrl || ''}
+							isProBuild={isProBuild}
+							brandName={brandName}
+							onUpdated={setSettings}
+							onKeysUpdated={setKeys}
+							onNavigate={navigateTab}
+							onNotify={notify}
+						/>
 					)}
 				</main>
-			</div>
+			) : (
+				<div className="mlbs-layout">
+					<nav className="mlbs-nav" aria-label="Navigasi MultiBasa">
+						{navItems.map((item) => (
+							<a
+								key={item.id}
+								href={getTabUrl(item.id)}
+								className={`mlbs-nav-btn ${tab === item.id ? 'is-active' : ''}`}
+								aria-current={tab === item.id ? 'page' : undefined}
+								onClick={(e) => {
+									if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+										return;
+									}
+									e.preventDefault();
+									navigateTab(item.id);
+								}}
+							>
+								<NavIcon name={item.id} />
+								<span>{item.label}</span>
+							</a>
+						))}
+					</nav>
+
+					<main className="mlbs-main">
+						{!settings ? (
+							<div className="mlbs-card">
+								<p className="mlbs-card-desc">Menyiapkan ruang kerja {brandName}...</p>
+							</div>
+						) : (
+							<>
+								{tab === 'dashboard' && <DashboardTab onNavigate={navigateTab} onNotify={notify} />}
+								{tab === 'languages' && (
+									<LanguagesTab
+										settings={settings}
+										catalog={catalog}
+										flagsUrl={config.flagsUrl || ''}
+										isProBuild={isProBuild}
+										onUpdated={setSettings}
+										onNotify={notify}
+									/>
+								)}
+								{tab === 'providers' && (
+									<ProvidersTab
+										settings={settings}
+										keys={keys}
+										onUpdated={setSettings}
+										onKeysUpdated={setKeys}
+										onNotify={notify}
+									/>
+								)}
+								{tab === 'bulk' && <BulkTranslateTab settings={settings} catalog={catalog} onNotify={notify} />}
+								{tab === 'gettext' && (
+									<GettextTab settings={settings} catalog={catalog} isProBuild={isProBuild} onNotify={notify} />
+								)}
+								{tab === 'glossary' && <GlossaryTab settings={settings} catalog={catalog} onNotify={notify} />}
+								{tab === 'switcher' && (
+									<SwitcherTab
+										settings={settings}
+										catalog={catalog}
+										flagsUrl={config.flagsUrl || ''}
+										isProBuild={isProBuild}
+										onUpdated={setSettings}
+										onNotify={notify}
+									/>
+								)}
+								{tab === 'license' && isProBuild && ProLicenseTab && (
+									<ProLicenseTab settings={settings} onUpdated={setSettings} onNotify={notify} />
+								)}
+							</>
+						)}
+					</main>
+				</div>
+			)}
 
 			{toast && (
 				<div className={`mlbs-toast ${toast.type === 'err' ? 'is-err' : ''}`} role="status" aria-live="polite">

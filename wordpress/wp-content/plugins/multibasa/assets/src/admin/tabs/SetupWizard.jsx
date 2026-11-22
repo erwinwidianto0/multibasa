@@ -1,0 +1,1096 @@
+import { useEffect, useMemo, useState } from '@wordpress/element';
+import { api } from '../api/client';
+
+const STEPS = [
+	{ id: 1, num: '01', title: 'Paket & Aktivasi', sub: 'Pilih edisi & lisensi' },
+	{ id: 2, num: '02', title: 'Bahasa & URL', sub: 'Bahasa target & permalink' },
+	{ id: 3, num: '03', title: 'Provider AI', sub: 'API key BYOK & gaya bahasa' },
+	{ id: 4, num: '04', title: 'Switcher & Sistem', sub: 'Tampilan & WordPress Core' },
+	{ id: 5, num: '05', title: 'Selesai', sub: 'Tinjau & mulai terjemahkan' },
+];
+
+const PROVIDERS = [
+	{
+		id: 'gemini',
+		label: 'Google Gemini',
+		tag: 'Direkomendasikan',
+		desc: 'Bahasa Indonesia & Asia sangat natural, tersedia kuota gratis & tarif hemat.',
+	},
+	{
+		id: 'deepl',
+		label: 'DeepL API',
+		tag: '500rb/bln Free',
+		desc: 'Otomatis mendeteksi API Free (:fx) atau Pro dengan akurasi tinggi.',
+	},
+	{
+		id: 'openai',
+		label: 'OpenAI / Compatible',
+		tag: 'OpenRouter · Groq',
+		desc: 'Gunakan GPT-4o mini, OpenRouter, Groq, atau endpoint OpenAI-compatible.',
+	},
+	{
+		id: 'libretranslate',
+		label: 'LibreTranslate',
+		tag: 'Self-Hosted',
+		desc: 'Open-source mandiri di server Anda tanpa ketergantungan pihak ketiga.',
+	},
+];
+
+const BRAND_VOICES = [
+	{ value: 'natural_professional', label: 'Natural & Profesional (Default)' },
+	{ value: 'friendly_umkm', label: 'Ramah UMKM & Toko Online' },
+	{ value: 'formal_business', label: 'Formal Korporat / B2B' },
+	{ value: 'casual', label: 'Santai & Percakapan Modern' },
+	{ value: 'hospitality', label: 'Pariwisata, Hotel & Kuliner' },
+	{ value: 'academic', label: 'Akademis & Teknis' },
+];
+
+function CheckSvg({ size = 14 }) {
+	return (
+		<svg
+			width={size}
+			height={size}
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			strokeWidth="2.2"
+			strokeLinecap="round"
+			strokeLinejoin="round"
+			aria-hidden="true"
+		>
+			<polyline points="20 6 9 17 4 12" />
+		</svg>
+	);
+}
+
+export default function SetupWizard({
+	settings,
+	keys,
+	catalog,
+	flagsUrl,
+	isProBuild,
+	brandName,
+	onUpdated,
+	onKeysUpdated,
+	onNavigate,
+	onNotify,
+}) {
+	const [step, setStep] = useState(1);
+	const [planChoice, setPlanChoice] = useState(isProBuild ? 'pro' : 'standard');
+
+	// Pro license live state (loaded strictly on Pro build)
+	const [licenseData, setLicenseData] = useState(null);
+	const [licenseInput, setLicenseInput] = useState('');
+	const [activatingLic, setActivatingLic] = useState(false);
+
+	// Step 2–4 unified draft settings state
+	const [form, setForm] = useState({
+		source_locale: settings.source_locale || 'id_ID',
+		target_locales: Array.isArray(settings.target_locales) ? settings.target_locales : [],
+		url_mode: settings.url_mode || 'subdirectory',
+		prefix_default_locale: Boolean(settings.prefix_default_locale),
+		auto_translate_slugs: Boolean(settings.auto_translate_slugs ?? true),
+		provider: settings.provider || 'gemini',
+		provider_models: { ...(settings.provider_models || {}) },
+		openai_base_url: settings.openai_base_url || 'https://api.openai.com/v1',
+		libretranslate_url: settings.libretranslate_url || '',
+		brand_voice: settings.brand_voice || 'natural_professional',
+		switcher_style: settings.switcher_style || 'dropdown',
+		switcher_show_flags: Boolean(settings.switcher_show_flags ?? true),
+		switcher_show_native: Boolean(settings.switcher_show_native ?? true),
+		switcher_floating: Boolean(settings.switcher_floating ?? true),
+		switcher_floating_pos: settings.switcher_floating_pos || 'bottom-end',
+		auto_detect_banner: Boolean(settings.auto_detect_banner),
+	});
+
+	// Step 3 API key & live test state
+	const [apiKeyInput, setApiKeyInput] = useState('');
+	const [testingAi, setTestingAi] = useState(false);
+	const [aiTestResult, setAiTestResult] = useState(null);
+
+	// Step 4 WordPress Core language pack installer
+	const [installedCore, setInstalledCore] = useState([]);
+	const [autoInstallCorePacks, setAutoInstallCorePacks] = useState(true);
+	const [installingCore, setInstallingCore] = useState(false);
+
+	// Final save & done state
+	const [finishing, setFinishing] = useState(false);
+	const [completed, setCompleted] = useState(false);
+
+	useEffect(() => {
+		if (isProBuild) {
+			api.getLicense()
+				.then((res) => {
+					setLicenseData(res);
+					if (res?.is_active) setPlanChoice('pro');
+				})
+				.catch(() => {});
+		}
+		api.listGettextDomains()
+			.then((res) => setInstalledCore(res.installed_core_locales || []))
+			.catch(() => {});
+	}, [isProBuild]);
+
+	const catalogEntries = useMemo(() => Object.entries(catalog || {}), [catalog]);
+	const currentKeyInfo = (keys && keys[form.provider]) || { has_key: false, masked: '' };
+	const licState = licenseData?.state || {};
+	const licActive = Boolean(licenseData?.is_active);
+
+	const previewLocale = form.target_locales[0] || (form.source_locale === 'en_US' ? 'id_ID' : 'en_US');
+	const previewCode = catalog?.[previewLocale]?.code || 'en';
+	const previewUrl =
+		form.url_mode === 'query'
+			? `${window.location.origin}/halaman-contoh/?lang=${previewCode}`
+			: `${window.location.origin}/${previewCode}/halaman-contoh/`;
+
+	const toggleTargetLocale = (loc) => {
+		if (loc === form.source_locale) return;
+		setForm((prev) => {
+			const exists = prev.target_locales.includes(loc);
+			return {
+				...prev,
+				target_locales: exists ? prev.target_locales.filter((x) => x !== loc) : [...prev.target_locales, loc],
+			};
+		});
+	};
+
+	const handleActivateLicense = (e) => {
+		e.preventDefault();
+		const cleaned = licenseInput.trim();
+		if (!cleaned) {
+			onNotify('Masukkan License Key terlebih dahulu.', 'err');
+			return;
+		}
+		setActivatingLic(true);
+		api.activateLicense(cleaned)
+			.then((res) => {
+				if (res.ok) {
+					setLicenseInput('');
+					onNotify(res.message || 'Lisensi MultiBasa Pro berhasil diaktifkan.');
+					return api.getLicense().then(setLicenseData);
+				}
+				onNotify(res.message || 'Aktivasi lisensi gagal. Periksa kembali key Anda.', 'err');
+				return null;
+			})
+			.catch((err) => onNotify(err.message || 'Gagal menghubungi server lisensi.', 'err'))
+			.finally(() => setActivatingLic(false));
+	};
+
+	const handleSaveAndTestAi = async () => {
+		setTestingAi(true);
+		setAiTestResult(null);
+		try {
+			if (apiKeyInput.trim()) {
+				const keyRes = await api.saveProviderKey(form.provider, apiKeyInput.trim());
+				if (keyRes.keys) onKeysUpdated(keyRes.keys);
+				setApiKeyInput('');
+			}
+			const saveRes = await api.saveSettings({
+				provider: form.provider,
+				provider_models: form.provider_models,
+				openai_base_url: form.openai_base_url,
+				libretranslate_url: form.libretranslate_url,
+				brand_voice: form.brand_voice,
+			});
+			if (saveRes.settings) onUpdated(saveRes.settings);
+			const testRes = await api.testProvider(form.provider);
+			setAiTestResult(testRes);
+			if (testRes.ok) {
+				onNotify('Koneksi AI berhasil diverifikasi.');
+			} else {
+				onNotify(testRes.message || 'Uji koneksi AI gagal.', 'err');
+			}
+		} catch (err) {
+			setAiTestResult({ ok: false, message: err.message || 'Koneksi ke provider AI gagal.' });
+			onNotify(err.message || 'Gagal menguji koneksi AI.', 'err');
+		} finally {
+			setTestingAi(false);
+		}
+	};
+
+	const handleInstallCoreNow = () => {
+		const targetList = Array.from(new Set([form.source_locale, ...form.target_locales]));
+		if (targetList.length === 0) return;
+		setInstallingCore(true);
+		api.installCoreLanguagePacks(targetList)
+			.then((res) => {
+				setInstalledCore(res.installed_core_locales || []);
+				const newly = Object.values(res.results || {}).filter((s) => s === 'installed').length;
+				onNotify(
+					newly > 0
+						? `Berhasil memasang ${newly} paket bahasa resmi WordPress Core.`
+						: 'Semua paket bahasa resmi WordPress Core yang tersedia sudah terpasang.'
+				);
+			})
+			.catch((err) => onNotify(err.message || 'Gagal memasang paket bahasa WordPress Core.', 'err'))
+			.finally(() => setInstallingCore(false));
+	};
+
+	const handleNext = () => {
+		if (step === 1 && !isProBuild) {
+			// Apply clean editorial preset defaults on Free edition without locking anything.
+			if (planChoice === 'portal') {
+				setForm((prev) => ({ ...prev, switcher_floating: true, switcher_style: 'dropdown' }));
+			}
+		}
+		if (step === 2 && form.target_locales.length === 0) {
+			onNotify('Pilih minimal 1 bahasa target terlebih dahulu.', 'err');
+			return;
+		}
+		setStep((s) => Math.min(5, s + 1));
+	};
+
+	const handleFinish = async () => {
+		setFinishing(true);
+		try {
+			if (apiKeyInput.trim()) {
+				const keyRes = await api.saveProviderKey(form.provider, apiKeyInput.trim());
+				if (keyRes.keys) onKeysUpdated(keyRes.keys);
+				setApiKeyInput('');
+			}
+			const res = await api.saveSettings({
+				...form,
+				onboarding_dismissed: true,
+			});
+			if (res.settings) onUpdated(res.settings);
+
+			if (autoInstallCorePacks && form.target_locales.length > 0) {
+				const missingCore = form.target_locales.filter((l) => l !== 'en_US' && !installedCore.includes(l));
+				if (missingCore.length > 0) {
+					const packRes = await api.installCoreLanguagePacks(missingCore);
+					if (packRes.installed_core_locales) setInstalledCore(packRes.installed_core_locales);
+				}
+			}
+
+			setCompleted(true);
+			onNotify('Konfigurasi MultiBasa selesai disimpan dan siap digunakan.');
+		} catch (err) {
+			onNotify(err.message || 'Gagal menyimpan konfigurasi.', 'err');
+		} finally {
+			setFinishing(false);
+		}
+	};
+
+	const previewLangs = useMemo(() => {
+		const list = [form.source_locale, ...form.target_locales.slice(0, 3)];
+		return Array.from(new Set(list)).map((loc) => ({
+			loc,
+			code: catalog?.[loc]?.code || loc.slice(0, 2),
+			native: catalog?.[loc]?.native || loc,
+			flag: catalog?.[loc]?.flag || 'en',
+		}));
+	}, [form.source_locale, form.target_locales, catalog]);
+
+	const progressPct = Math.round(((completed ? 5 : step) / 5) * 100);
+	const activeProviderMeta = PROVIDERS.find((p) => p.id === form.provider) || PROVIDERS[0];
+	const activeVoiceLabel = BRAND_VOICES.find((v) => v.value === form.brand_voice)?.label || form.brand_voice;
+
+	return (
+		<div className="mlbs-wiz-shell">
+			{/* Left Architectural Step Rail */}
+			<aside className="mlbs-wiz-rail" aria-label="Tahapan Setup">
+				<div className="mlbs-wiz-rail-head">
+					<div className="mlbs-wiz-eyebrow">PANDUAN KONFIGURASI</div>
+					<div className="mlbs-wiz-rail-title">{brandName} Setup</div>
+					<div className="mlbs-wiz-progress-track" aria-hidden="true">
+						<div className="mlbs-wiz-progress-fill" style={{ width: `${progressPct}%` }} />
+					</div>
+				</div>
+
+				<ol className="mlbs-wiz-stepper">
+					{STEPS.map((s) => {
+						const isDone = completed || s.id < step;
+						const isActive = !completed && s.id === step;
+						return (
+							<li key={s.id}>
+								<button
+									type="button"
+									className={`mlbs-wiz-step-item ${isActive ? 'is-active' : ''} ${isDone ? 'is-done' : ''}`}
+									onClick={() => {
+										setCompleted(false);
+										setStep(s.id);
+									}}
+									aria-current={isActive ? 'step' : undefined}
+								>
+									<span className="mlbs-wiz-step-dot mlbs-num">
+										{isDone ? <CheckSvg size={13} /> : s.num}
+									</span>
+									<span className="mlbs-wiz-step-text">
+										<strong>{s.title}</strong>
+										<span>{s.sub}</span>
+									</span>
+								</button>
+							</li>
+						);
+					})}
+				</ol>
+
+				<div className="mlbs-wiz-rail-foot">
+					<button type="button" className="mlbs-wiz-skip" onClick={() => onNavigate('dashboard')}>
+						Keluar ke Ringkasan
+					</button>
+				</div>
+			</aside>
+
+			{/* Right Editorial Stage */}
+			<section className="mlbs-wiz-stage">
+				{completed ? (
+					<div className="mlbs-wiz-body mlbs-wiz-done">
+						<div className="mlbs-wiz-done-icon" aria-hidden="true">
+							<CheckSvg size={24} />
+						</div>
+						<div className="mlbs-wiz-eyebrow">KONFIGURASI SELESAI</div>
+						<h2 className="mlbs-wiz-heading">Situs multibahasa Anda siap dijalankan</h2>
+						<p className="mlbs-wiz-sub">
+							Seluruh pengaturan bahasa, routing URL, provider AI, switcher frontend, dan paket sistem WordPress Core telah tersimpan dengan aman.
+						</p>
+
+						<div className="mlbs-wiz-launch-grid">
+							<button type="button" className="mlbs-wiz-launch-card" onClick={() => onNavigate('bulk')}>
+								<span className="mlbs-wiz-launch-tag">LANGKAH BERIKUTNYA</span>
+								<strong>Terjemahkan Konten Massal</strong>
+								<span>Terjemahkan artikel, halaman &amp; produk ke seluruh bahasa target dalam 1 klik.</span>
+							</button>
+							<button type="button" className="mlbs-wiz-launch-card" onClick={() => onNavigate('gettext')}>
+								<span className="mlbs-wiz-launch-tag">ANTARMUKA</span>
+								<strong>Edit Sistem, Tema &amp; Plugin</strong>
+								<span>Sesuaikan teks tombol, menu tema, dan sistem WordPress Core.</span>
+							</button>
+							<button type="button" className="mlbs-wiz-launch-card" onClick={() => onNavigate('dashboard')}>
+								<span className="mlbs-wiz-launch-tag">RINGKASAN</span>
+								<strong>Buka Dashboard Utama</strong>
+								<span>Pantau statistik cache, kuota karakter, dan riwayat antrean.</span>
+							</button>
+						</div>
+					</div>
+				) : (
+					<>
+						<div className="mlbs-wiz-body">
+							{/* STEP 1: PILIH PAKET & AKTIVASI */}
+							{step === 1 && (
+								<>
+									<div className="mlbs-wiz-stage-head">
+										<div className="mlbs-wiz-eyebrow">LANGKAH 01 DARI 05</div>
+										<h2 className="mlbs-wiz-heading">
+											{isProBuild ? 'Pilih Paket & Aktivasi MultiBasa' : 'Pilih Profil Penggunaan Situs'}
+										</h2>
+										<p className="mlbs-wiz-sub">
+											{isProBuild
+												? 'Tentukan mode paket yang ingin Anda gunakan. Anda dapat mulai dengan fitur inti gratis atau langsung mengaktifkan lisensi Pro.'
+												: 'Pilih pola konfigurasi awal yang paling sesuai dengan kebutuhan website WordPress Anda.'}
+										</p>
+									</div>
+
+									{isProBuild ? (
+										<>
+											<div className="mlbs-wiz-plan-grid">
+												<button
+													type="button"
+													className={`mlbs-wiz-plan-card ${planChoice === 'free' ? 'is-selected' : ''}`}
+													onClick={() => setPlanChoice('free')}
+												>
+													<div className="mlbs-wiz-plan-top">
+														<div>
+															<div className="mlbs-wiz-plan-name">Paket Free Core</div>
+															<div className="mlbs-wiz-plan-price mlbs-num">
+																Rp 0 <span>/ selamanya</span>
+															</div>
+														</div>
+														<span className="mlbs-wiz-radio" aria-hidden="true" />
+													</div>
+													<p className="mlbs-wiz-plan-desc">
+														Cocok untuk blog, company profile, dan situs konten standar berbasis BYOK AI.
+													</p>
+													<ul className="mlbs-wiz-plan-list">
+														<li><CheckSvg size={13} /> Post, Halaman, CPT, Menu, Kategori &amp; Widget</li>
+														<li><CheckSvg size={13} /> Gemini, DeepL, OpenAI/OpenRouter &amp; LibreTranslate</li>
+														<li><CheckSvg size={13} /> Routing Subdirectory (/en/) + hreflang + RTL Arab</li>
+														<li><CheckSvg size={13} /> Editor manual Sistem, Tema &amp; Plugin (.mo + .l10n.php)</li>
+													</ul>
+												</button>
+
+												<button
+													type="button"
+													className={`mlbs-wiz-plan-card ${planChoice === 'pro' ? 'is-selected' : ''}`}
+													onClick={() => setPlanChoice('pro')}
+												>
+													<div className="mlbs-wiz-plan-top">
+														<div>
+															<div className="mlbs-wiz-plan-name">
+																Paket MultiBasa Pro{' '}
+																<span className="mlbs-badge is-ok" style={{ marginLeft: '6px' }}>
+																	Lengkap
+																</span>
+															</div>
+															<div className="mlbs-wiz-plan-price mlbs-num">
+																Lisensi Tahunan <span>· 1 / 5 / Unlimited situs</span>
+															</div>
+														</div>
+														<span className="mlbs-wiz-radio" aria-hidden="true" />
+													</div>
+													<p className="mlbs-wiz-plan-desc">
+														Dirancang untuk toko WooCommerce, landing page Elementor, SEO internasional, dan agensi.
+													</p>
+													<ul className="mlbs-wiz-plan-list">
+														<li><CheckSvg size={13} /> Semua fitur Free + WooCommerce HPOS Deep Sync</li>
+														<li><CheckSvg size={13} /> Elementor JSON Builder + Yoast/Rank Math/AIOSEO</li>
+														<li><CheckSvg size={13} /> Terjemahan URL Slug UTF-8 Asli + Multilingual Sitemap</li>
+														<li><CheckSvg size={13} /> AI Batch Sistem/Tema/Plugin + Auto-Updater &amp; White-Label</li>
+													</ul>
+												</button>
+											</div>
+
+											{planChoice === 'pro' && (
+												<div className="mlbs-wiz-license-panel">
+													{licActive ? (
+														<div className="mlbs-wiz-license-active">
+															<div>
+																<div className="mlbs-row-label" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+																	<span>Lisensi Pro Aktif</span>
+																	<span className="mlbs-badge is-ok">{licState.plan_name || 'Pro'}</span>
+																</div>
+																<div className="mlbs-row-help mlbs-num">
+																	Key: <code className="mlbs-mono">{licState.masked_key || 'MLBS-****'}</code> · Kuota:{' '}
+																	<strong>
+																		{licState.activations_used || 1} /{' '}
+																		{Number(licState.max_activations || 0) === 0 ? 'Unlimited' : licState.max_activations}
+																	</strong>{' '}
+																	domain
+																	{licState.expires_at ? ` · Berlaku hingga ${String(licState.expires_at).slice(0, 10)}` : ''}
+																</div>
+															</div>
+															<span className="mlbs-badge is-ok">Terverifikasi</span>
+														</div>
+													) : (
+														<form onSubmit={handleActivateLicense} className="mlbs-wiz-license-form">
+															<div style={{ marginBottom: '10px' }}>
+																<div className="mlbs-row-label">Aktivasi License Key Pro</div>
+																<div className="mlbs-row-help">
+																	Tempel License Key dari email pembelian atau Customer Portal Anda. Anda juga dapat melewati langkah ini dan mengaktifkannya nanti.
+																</div>
+															</div>
+															<div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+																<input
+																	type="text"
+																	className="mlbs-input mlbs-mono"
+																	style={{ maxWidth: '380px' }}
+																	placeholder="MLBS-XXXX-XXXX-XXXX-XXXX"
+																	value={licenseInput}
+																	onChange={(e) => setLicenseInput(e.target.value)}
+																	autoComplete="off"
+																/>
+																<button type="submit" className="mlbs-btn mlbs-btn-primary" disabled={activatingLic}>
+																	{activatingLic ? 'Memverifikasi...' : 'Aktifkan Lisensi'}
+																</button>
+															</div>
+														</form>
+													)}
+												</div>
+											)}
+										</>
+									) : (
+										<div className="mlbs-wiz-plan-grid">
+											<button
+												type="button"
+												className={`mlbs-wiz-plan-card ${planChoice === 'standard' ? 'is-selected' : ''}`}
+												onClick={() => setPlanChoice('standard')}
+											>
+												<div className="mlbs-wiz-plan-top">
+													<div>
+														<div className="mlbs-wiz-plan-name">Blog &amp; Profil Bisnis</div>
+														<div className="mlbs-wiz-plan-price">Konfigurasi Ringkas</div>
+													</div>
+													<span className="mlbs-wiz-radio" aria-hidden="true" />
+												</div>
+												<p className="mlbs-wiz-plan-desc">
+													Ideal untuk website profil perusahaan, blog, dan portofolio dengan URL subdirectory ramah SEO.
+												</p>
+												<ul className="mlbs-wiz-plan-list">
+													<li><CheckSvg size={13} /> Terjemahan Post, Halaman, Menu, Kategori &amp; Widget</li>
+													<li><CheckSvg size={13} /> BYOK Gemini, DeepL, OpenAI/OpenRouter &amp; LibreTranslate</li>
+													<li><CheckSvg size={13} /> Editor string Sistem WordPress, Tema &amp; Plugin</li>
+												</ul>
+											</button>
+
+											<button
+												type="button"
+												className={`mlbs-wiz-plan-card ${planChoice === 'portal' ? 'is-selected' : ''}`}
+												onClick={() => setPlanChoice('portal')}
+											>
+												<div className="mlbs-wiz-plan-top">
+													<div>
+														<div className="mlbs-wiz-plan-name">Portal Multibahasa &amp; Dokumentasi</div>
+														<div className="mlbs-wiz-plan-price">Navigasi Cepat</div>
+													</div>
+													<span className="mlbs-wiz-radio" aria-hidden="true" />
+												</div>
+												<p className="mlbs-wiz-plan-desc">
+													Mengaktifkan floating language switcher yang selalu mudah dijangkau pengunjung di setiap halaman.
+												</p>
+												<ul className="mlbs-wiz-plan-list">
+													<li><CheckSvg size={13} /> Floating Language Switcher otomatis aktif di pojok layar</li>
+													<li><CheckSvg size={13} /> Dukungan penuh RTL (Arab) + hreflang otomatis</li>
+													<li><CheckSvg size={13} /> Glosarium istilah &amp; penguncian edit manual</li>
+												</ul>
+											</button>
+										</div>
+									)}
+								</>
+							)}
+
+							{/* STEP 2: BAHASA & STRUKTUR URL */}
+							{step === 2 && (
+								<>
+									<div className="mlbs-wiz-stage-head">
+										<div className="mlbs-wiz-eyebrow">LANGKAH 02 DARI 05</div>
+										<h2 className="mlbs-wiz-heading">Tentukan Bahasa &amp; Struktur URL</h2>
+										<p className="mlbs-wiz-sub">
+											Pilih bahasa asal konten Anda, aktifkan bahasa tujuan yang diinginkan, dan tentukan format permalink SEO.
+										</p>
+									</div>
+
+									<div className="mlbs-wiz-field-group">
+										<div className="mlbs-wiz-split-2">
+											<div>
+												<label className="mlbs-row-label" htmlFor="mlbs-wiz-source" style={{ display: 'block', marginBottom: '6px' }}>
+													Bahasa Utama (Asal Konten)
+												</label>
+												<select
+													id="mlbs-wiz-source"
+													className="mlbs-select"
+													style={{ maxWidth: '100%' }}
+													value={form.source_locale}
+													onChange={(e) => {
+														const src = e.target.value;
+														setForm((prev) => ({
+															...prev,
+															source_locale: src,
+															target_locales: prev.target_locales.filter((l) => l !== src),
+														}));
+													}}
+												>
+													{catalogEntries.map(([loc, meta]) => (
+														<option key={loc} value={loc}>
+															{meta.native} ({loc})
+														</option>
+													))}
+												</select>
+											</div>
+											<div>
+												<div className="mlbs-row-label" style={{ marginBottom: '6px' }}>
+													Pratinjau Format URL
+												</div>
+												<div className="mlbs-wiz-url-preview mlbs-mono">{previewUrl}</div>
+											</div>
+										</div>
+									</div>
+
+									<div className="mlbs-wiz-field-group">
+										<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+											<div className="mlbs-row-label">Bahasa Target Aktif</div>
+											<span className="mlbs-badge mlbs-num">Terpilih: {form.target_locales.length} bahasa</span>
+										</div>
+										<div className="mlbs-lang-grid">
+											{catalogEntries
+												.filter(([loc]) => loc !== form.source_locale)
+												.map(([loc, meta]) => {
+													const checked = form.target_locales.includes(loc);
+													return (
+														<label key={loc} className={`mlbs-lang-item ${checked ? 'is-selected' : ''}`}>
+															<input type="checkbox" checked={checked} onChange={() => toggleTargetLocale(loc)} />
+															<img className="mlbs-flag-sm" src={`${flagsUrl}${meta.flag}.svg`} alt="" aria-hidden="true" />
+															<span>
+																<strong>{meta.native}</strong>
+																<span style={{ display: 'block', fontSize: '11px', color: 'var(--ui-ink-muted)' }}>
+																	/{meta.code}/ {meta.dir === 'rtl' ? '· RTL' : ''}
+																</span>
+															</span>
+														</label>
+													);
+												})}
+										</div>
+									</div>
+
+									<div className="mlbs-wiz-field-group">
+										<div className="mlbs-row-label" style={{ marginBottom: '8px' }}>
+											Struktur URL Multilingual
+										</div>
+										<div className="mlbs-wiz-option-row">
+											<button
+												type="button"
+												className={`mlbs-wiz-mini-card ${form.url_mode === 'subdirectory' ? 'is-selected' : ''}`}
+												onClick={() => setForm({ ...form, url_mode: 'subdirectory' })}
+											>
+												<strong>Subdirectory <code className="mlbs-mono">/en/halaman/</code></strong>
+												<span>Direkomendasikan untuk SEO Google &amp; kompatibel penuh dengan page cache.</span>
+											</button>
+											<button
+												type="button"
+												className={`mlbs-wiz-mini-card ${form.url_mode === 'query' ? 'is-selected' : ''}`}
+												onClick={() => setForm({ ...form, url_mode: 'query' })}
+											>
+												<strong>Query Parameter <code className="mlbs-mono">?lang=en</code></strong>
+												<span>Alternatif tanpa mengubah rewrite rule server.</span>
+											</button>
+										</div>
+
+										{isProBuild && (
+											<label className="mlbs-wiz-check-row" style={{ marginTop: '12px' }}>
+												<input
+													type="checkbox"
+													checked={form.auto_translate_slugs}
+													onChange={(e) => setForm({ ...form, auto_translate_slugs: e.target.checked })}
+												/>
+												<span>
+													<strong>Terjemahkan URL Slug Otomatis (UTF-8 Asli)</strong>
+													<span className="mlbs-row-help" style={{ display: 'block' }}>
+														Permalink artikel &amp; halaman otomatis diterjemahkan (termasuk aksara Arab, Korea, Jepang, Mandarin tanpa kode <code className="mlbs-mono">%d9%...</code>).
+													</span>
+												</span>
+											</label>
+										)}
+									</div>
+								</>
+							)}
+
+							{/* STEP 3: PROVIDER AI (BYOK) */}
+							{step === 3 && (
+								<>
+									<div className="mlbs-wiz-stage-head">
+										<div className="mlbs-wiz-eyebrow">LANGKAH 03 DARI 05</div>
+										<h2 className="mlbs-wiz-heading">Hubungkan Mesin AI (BYOK)</h2>
+										<p className="mlbs-wiz-sub">
+											Gunakan API key Anda sendiri tanpa biaya per kata. Key dienkripsi AES-256-GCM langsung di database WordPress Anda.
+										</p>
+									</div>
+
+									<div className="mlbs-wiz-provider-grid">
+										{PROVIDERS.map((p) => {
+											const active = form.provider === p.id;
+											const hasStored = Boolean(keys?.[p.id]?.has_key);
+											return (
+												<button
+													key={p.id}
+													type="button"
+													className={`mlbs-wiz-mini-card ${active ? 'is-selected' : ''}`}
+													onClick={() => {
+														setForm({ ...form, provider: p.id });
+														setAiTestResult(null);
+													}}
+												>
+													<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+														<strong>{p.label}</strong>
+														<span className={`mlbs-badge ${hasStored ? 'is-ok' : ''}`}>
+															{hasStored ? 'Key Aktif' : p.tag}
+														</span>
+													</div>
+													<span>{p.desc}</span>
+												</button>
+											);
+										})}
+									</div>
+
+									<div className="mlbs-wiz-subpanel">
+										<div className="mlbs-wiz-field-group">
+											<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
+												<label className="mlbs-row-label" htmlFor="mlbs-wiz-apikey">
+													API Key — {activeProviderMeta.label}
+												</label>
+												{currentKeyInfo.has_key ? (
+													<span className="mlbs-badge is-ok mlbs-mono">Tersimpan: {currentKeyInfo.masked}</span>
+												) : (
+													<span className="mlbs-badge">Belum diisi</span>
+												)}
+											</div>
+											<div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+												<input
+													id="mlbs-wiz-apikey"
+													type="password"
+													className="mlbs-input mlbs-mono"
+													style={{ flex: '1 1 280px', maxWidth: '460px' }}
+													placeholder={currentKeyInfo.has_key ? 'Biarkan kosong untuk memakai key tersimpan, atau tempel key baru...' : 'Tempel API key Anda di sini...'}
+													value={apiKeyInput}
+													onChange={(e) => setApiKeyInput(e.target.value)}
+													autoComplete="off"
+												/>
+												<button type="button" className="mlbs-btn" disabled={testingAi} onClick={handleSaveAndTestAi}>
+													{testingAi ? 'Menguji...' : 'Simpan & Uji Koneksi'}
+												</button>
+											</div>
+											{aiTestResult && (
+												<div style={{ marginTop: '8px' }}>
+													<span className={`mlbs-badge ${aiTestResult.ok ? 'is-ok' : 'is-err'}`}>
+														{aiTestResult.message}
+													</span>
+												</div>
+											)}
+										</div>
+
+										<div className="mlbs-wiz-split-2" style={{ marginTop: '14px' }}>
+											{(form.provider === 'gemini' || form.provider === 'openai') && (
+												<div>
+													<label className="mlbs-row-label" htmlFor="mlbs-wiz-model" style={{ display: 'block', marginBottom: '6px' }}>
+														Model AI
+													</label>
+													<input
+														id="mlbs-wiz-model"
+														type="text"
+														className="mlbs-input mlbs-mono"
+														style={{ maxWidth: '100%' }}
+														value={form.provider_models?.[form.provider] || ''}
+														onChange={(e) =>
+															setForm({
+																...form,
+																provider_models: { ...form.provider_models, [form.provider]: e.target.value },
+															})
+														}
+													/>
+												</div>
+											)}
+											{form.provider === 'openai' && (
+												<div>
+													<label className="mlbs-row-label" htmlFor="mlbs-wiz-oaiurl" style={{ display: 'block', marginBottom: '6px' }}>
+														Base URL Endpoint
+													</label>
+													<input
+														id="mlbs-wiz-oaiurl"
+														type="url"
+														className="mlbs-input mlbs-mono"
+														style={{ maxWidth: '100%' }}
+														value={form.openai_base_url}
+														onChange={(e) => setForm({ ...form, openai_base_url: e.target.value })}
+													/>
+												</div>
+											)}
+											{form.provider === 'libretranslate' && (
+												<div>
+													<label className="mlbs-row-label" htmlFor="mlbs-wiz-lturl" style={{ display: 'block', marginBottom: '6px' }}>
+														URL Server LibreTranslate
+													</label>
+													<input
+														id="mlbs-wiz-lturl"
+														type="url"
+														className="mlbs-input mlbs-mono"
+														style={{ maxWidth: '100%' }}
+														placeholder="https://translate.domainanda.com"
+														value={form.libretranslate_url}
+														onChange={(e) => setForm({ ...form, libretranslate_url: e.target.value })}
+													/>
+												</div>
+											)}
+											<div>
+												<label className="mlbs-row-label" htmlFor="mlbs-wiz-voice" style={{ display: 'block', marginBottom: '6px' }}>
+													Gaya Bahasa (Brand Voice)
+												</label>
+												<select
+													id="mlbs-wiz-voice"
+													className="mlbs-select"
+													style={{ maxWidth: '100%' }}
+													value={form.brand_voice}
+													onChange={(e) => setForm({ ...form, brand_voice: e.target.value })}
+												>
+													{BRAND_VOICES.map((v) => (
+														<option key={v.value} value={v.value}>
+															{v.label}
+														</option>
+													))}
+												</select>
+											</div>
+										</div>
+									</div>
+								</>
+							)}
+
+							{/* STEP 4: SWITCHER & SISTEM WORDPRESS CORE */}
+							{step === 4 && (
+								<>
+									<div className="mlbs-wiz-stage-head">
+										<div className="mlbs-wiz-eyebrow">LANGKAH 04 DARI 05</div>
+										<h2 className="mlbs-wiz-heading">Tampilan Pemilih Bahasa &amp; Sistem</h2>
+										<p className="mlbs-wiz-sub">
+											Atur gaya pemilih bahasa di halaman pengunjung (ringan &lt; 5 KB, tanpa jQuery) sekaligus paket bahasa sistem WordPress Core.
+										</p>
+									</div>
+
+									{/* Live Interactive Switcher Preview */}
+									<div className="mlbs-wiz-preview-box">
+										<div className="mlbs-wiz-preview-bar">
+											<span className="mlbs-wiz-preview-label">PRATINJAU LANGSUNG</span>
+											<span className="mlbs-row-help" style={{ margin: 0 }}>
+												Posisi melayang: {form.switcher_floating ? (form.switcher_floating_pos === 'bottom-start' ? 'Kiri Bawah' : 'Kanan Bawah') : 'Nonaktif'}
+											</span>
+										</div>
+										<div
+											className="mlbs-wiz-preview-canvas"
+											style={{
+												justifyContent: form.switcher_floating && form.switcher_floating_pos === 'bottom-start' ? 'flex-start' : 'flex-end',
+											}}
+										>
+											{form.switcher_style === 'dropdown' ? (
+												<div className="mlbs-wiz-sw-pill">
+													{form.switcher_show_flags && (
+														<img className="mlbs-flag-sm" src={`${flagsUrl}${previewLangs[0]?.flag || 'en'}.svg`} alt="" />
+													)}
+													<span>{form.switcher_show_native ? previewLangs[0]?.native : previewLangs[0]?.code?.toUpperCase()}</span>
+													<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+														<polyline points="6 9 12 15 18 9" />
+													</svg>
+												</div>
+											) : (
+												<div className="mlbs-wiz-sw-inline">
+													{previewLangs.map((item, idx) => (
+														<span key={item.loc} className={`mlbs-wiz-sw-chip ${idx === 0 ? 'is-active' : ''}`}>
+															{(form.switcher_show_flags || form.switcher_style === 'flags') && (
+																<img className="mlbs-flag-sm" src={`${flagsUrl}${item.flag}.svg`} alt="" />
+															)}
+															{form.switcher_style !== 'flags' && (
+																<span>{form.switcher_show_native ? item.native : item.code.toUpperCase()}</span>
+															)}
+														</span>
+													))}
+												</div>
+											)}
+										</div>
+									</div>
+
+									<div className="mlbs-wiz-split-2" style={{ marginTop: '16px' }}>
+										<div>
+											<label className="mlbs-row-label" htmlFor="mlbs-wiz-swstyle" style={{ display: 'block', marginBottom: '6px' }}>
+												Gaya Tampilan Switcher
+											</label>
+											<select
+												id="mlbs-wiz-swstyle"
+												className="mlbs-select"
+												style={{ maxWidth: '100%' }}
+												value={form.switcher_style}
+												onChange={(e) => setForm({ ...form, switcher_style: e.target.value })}
+											>
+												<option value="dropdown">Dropdown Ringkas (Direkomendasikan)</option>
+												<option value="inline">Baris Teks (Inline)</option>
+												<option value="flags">Bendera Minimalis</option>
+											</select>
+										</div>
+										<div>
+											<label className="mlbs-row-label" htmlFor="mlbs-wiz-swpos" style={{ display: 'block', marginBottom: '6px' }}>
+												Posisi Floating Switcher
+											</label>
+											<select
+												id="mlbs-wiz-swpos"
+												className="mlbs-select"
+												style={{ maxWidth: '100%' }}
+												disabled={!form.switcher_floating}
+												value={form.switcher_floating_pos}
+												onChange={(e) => setForm({ ...form, switcher_floating_pos: e.target.value })}
+											>
+												<option value="bottom-end">Kanan Bawah (Otomatis Kiri di RTL)</option>
+												<option value="bottom-start">Kiri Bawah (Otomatis Kanan di RTL)</option>
+											</select>
+										</div>
+									</div>
+
+									<div className="mlbs-wiz-checks-stack">
+										<label className="mlbs-wiz-check-row">
+											<input
+												type="checkbox"
+												checked={form.switcher_floating}
+												onChange={(e) => setForm({ ...form, switcher_floating: e.target.checked })}
+											/>
+											<span>
+												<strong>Tampilkan Floating Switcher Otomatis di Semua Halaman</strong>
+												<span className="mlbs-row-help" style={{ display: 'block' }}>
+													Anda juga bisa menaruh switcher di Menu WordPress, Blok Gutenberg, atau shortcode <code className="mlbs-mono">[mlbs_switcher]</code>.
+												</span>
+											</span>
+										</label>
+
+										<div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap', padding: '4px 0' }}>
+											<label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}>
+												<input
+													type="checkbox"
+													checked={form.switcher_show_flags}
+													onChange={(e) => setForm({ ...form, switcher_show_flags: e.target.checked })}
+												/>
+												Tampilkan Bendera SVG Lokal
+											</label>
+											<label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}>
+												<input
+													type="checkbox"
+													checked={form.switcher_show_native}
+													onChange={(e) => setForm({ ...form, switcher_show_native: e.target.checked })}
+												/>
+												Tampilkan Nama Bahasa Asli
+											</label>
+										</div>
+
+										<label className="mlbs-wiz-check-row">
+											<input
+												type="checkbox"
+												checked={form.auto_detect_banner}
+												onChange={(e) => setForm({ ...form, auto_detect_banner: e.target.checked })}
+											/>
+											<span>
+												<strong>Banner Saran Bahasa Browser (Ramah SEO)</strong>
+												<span className="mlbs-row-help" style={{ display: 'block' }}>
+													Menampilkan bar halus bila bahasa browser pengunjung cocok dengan bahasa target, tanpa redirect paksa.
+												</span>
+											</span>
+										</label>
+
+										<div className="mlbs-wiz-core-row">
+											<label className="mlbs-wiz-check-row" style={{ margin: 0, flex: 1 }}>
+												<input
+													type="checkbox"
+													checked={autoInstallCorePacks}
+													onChange={(e) => setAutoInstallCorePacks(e.target.checked)}
+												/>
+												<span>
+													<strong>Pasang Paket Bahasa Resmi WordPress Core Otomatis</strong>
+													<span className="mlbs-row-help mlbs-num" style={{ display: 'block' }}>
+														Menerjemahkan elemen sistem WordPress (komentar, pencarian, nama bulan/hari). Saat ini terpasang:{' '}
+														<strong>{installedCore.length}</strong> bahasa.
+													</span>
+												</span>
+											</label>
+											<button
+												type="button"
+												className="mlbs-btn mlbs-btn-sm"
+												disabled={installingCore}
+												onClick={handleInstallCoreNow}
+											>
+												{installingCore ? 'Memasang...' : 'Pasang Sekarang'}
+											</button>
+										</div>
+									</div>
+								</>
+							)}
+
+							{/* STEP 5: RINGKASAN & SELESAI */}
+							{step === 5 && (
+								<>
+									<div className="mlbs-wiz-stage-head">
+										<div className="mlbs-wiz-eyebrow">LANGKAH 05 DARI 05</div>
+										<h2 className="mlbs-wiz-heading">Tinjau Konfigurasi &amp; Selesaikan</h2>
+										<p className="mlbs-wiz-sub">
+											Pastikan ringkasan di bawah sudah sesuai. Seluruh pengaturan tetap dapat diubah kapan saja melalui menu MultiBasa.
+										</p>
+									</div>
+
+									<div className="mlbs-wiz-summary-grid">
+										<div className="mlbs-wiz-summary-card">
+											<div className="mlbs-wiz-summary-head">
+												<span>Paket &amp; Edisi</span>
+												<button type="button" className="mlbs-wiz-edit-link" onClick={() => setStep(1)}>
+													Ubah
+												</button>
+											</div>
+											<strong>
+												{isProBuild
+													? planChoice === 'pro'
+														? licActive
+															? `MultiBasa Pro (${licState.plan_name || 'Aktif'})`
+															: 'MultiBasa Pro (Belum Aktivasi)'
+														: 'Free Core'
+													: planChoice === 'portal'
+														? 'Portal Multibahasa'
+														: 'Blog & Profil Bisnis'}
+											</strong>
+											<span className="mlbs-row-help">
+												{isProBuild && licActive
+													? `Key ${licState.masked_key || ''} terverifikasi`
+													: 'Dapat ditingkatkan kapan saja'}
+											</span>
+										</div>
+
+										<div className="mlbs-wiz-summary-card">
+											<div className="mlbs-wiz-summary-head">
+												<span>Bahasa &amp; URL</span>
+												<button type="button" className="mlbs-wiz-edit-link" onClick={() => setStep(2)}>
+													Ubah
+												</button>
+											</div>
+											<strong className="mlbs-num">
+												{catalog?.[form.source_locale]?.native || form.source_locale} → {form.target_locales.length} Bahasa Target
+											</strong>
+											<span className="mlbs-row-help">
+												Mode: {form.url_mode === 'query' ? 'Query (?lang=)' : 'Subdirectory (/en/)'}
+												{isProBuild && form.auto_translate_slugs ? ' · Slug UTF-8 aktif' : ''}
+											</span>
+										</div>
+
+										<div className="mlbs-wiz-summary-card">
+											<div className="mlbs-wiz-summary-head">
+												<span>Provider AI (BYOK)</span>
+												<button type="button" className="mlbs-wiz-edit-link" onClick={() => setStep(3)}>
+													Ubah
+												</button>
+											</div>
+											<strong>{activeProviderMeta.label}</strong>
+											<span className="mlbs-row-help">
+												{currentKeyInfo.has_key || apiKeyInput.trim() ? 'API key siap' : 'API key belum diisi'} · {activeVoiceLabel}
+											</span>
+										</div>
+
+										<div className="mlbs-wiz-summary-card">
+											<div className="mlbs-wiz-summary-head">
+												<span>Switcher &amp; Sistem WP</span>
+												<button type="button" className="mlbs-wiz-edit-link" onClick={() => setStep(4)}>
+													Ubah
+												</button>
+											</div>
+											<strong>
+												{form.switcher_style === 'dropdown'
+													? 'Dropdown'
+													: form.switcher_style === 'inline'
+														? 'Baris Teks'
+														: 'Bendera'}{' '}
+												{form.switcher_floating ? '· Floating Aktif' : '· Manual'}
+											</strong>
+											<span className="mlbs-row-help mlbs-num">
+												WP Core: {installedCore.length} bahasa terpasang
+												{autoInstallCorePacks ? ' (auto-sinkron saat simpan)' : ''}
+											</span>
+										</div>
+									</div>
+								</>
+							)}
+						</div>
+
+						{/* Footer Action Bar */}
+						<footer className="mlbs-wiz-footer">
+							<div>
+								{step > 1 ? (
+									<button type="button" className="mlbs-btn" onClick={() => setStep((s) => Math.max(1, s - 1))}>
+										Kembali
+									</button>
+								) : (
+									<button type="button" className="mlbs-btn" onClick={() => onNavigate('dashboard')}>
+										Lewati Setup
+									</button>
+								)}
+							</div>
+							<div className="mlbs-wiz-footer-meta mlbs-num">
+								Langkah {step} dari {STEPS.length}
+							</div>
+							<div>
+								{step < 5 ? (
+									<button type="button" className="mlbs-btn mlbs-btn-primary" onClick={handleNext}>
+										Lanjutkan
+									</button>
+								) : (
+									<button
+										type="button"
+										className="mlbs-btn mlbs-btn-primary"
+										disabled={finishing}
+										onClick={handleFinish}
+									>
+										{finishing ? 'Menyimpan Konfigurasi...' : 'Simpan & Selesaikan Setup'}
+									</button>
+								)}
+							</div>
+						</footer>
+					</>
+				)}
+			</section>
+		</div>
+	);
+}
