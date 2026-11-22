@@ -117,15 +117,14 @@ build_one() {
     if [ "$staged_main" != "$pro_main" ] && [ -f "$staged_main" ]; then
       mv "$staged_main" "$pro_main"
     fi
-    # Inject Update URI header & Pro title marker if not already present (WP 5.8+ standard)
+    # Inject Update URI header (WP 5.8+ standard) without hardcoding "Pro" in Plugin Name
+    # so the all-in-one package displays cleanly as MultiBasa (Free) until a Pro license is activated.
     python3 - "$pro_main" "$UPDATE_URI" <<'PY'
 import re, sys
 path, uri = sys.argv[1], sys.argv[2]
 txt = open(path, encoding="utf-8").read()
 if not re.search(r'^\s*\*\s*Update URI:', txt, re.M):
     txt = re.sub(r'(^\s*\*\s*Text Domain:.*$)', r'\1\n * Update URI:        ' + uri, txt, count=1, flags=re.M)
-if not re.search(r'^\s*\*\s*Plugin Name:.*\bPro\b', txt, re.M):
-    txt = re.sub(r'(^\s*\*\s*Plugin Name:.*)$', r'\1 Pro', txt, count=1, flags=re.M)
 txt = re.sub(
     r'^\s*\*\s*Description:.*$',
     ' * Description:       Production-grade Bring-Your-Own-Key (BYOK) AI translation plugin for WordPress, Gutenberg, Elementor, WooCommerce, SEO metadata, and .po/.mo/.l10n.php strings.',

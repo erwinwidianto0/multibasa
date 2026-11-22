@@ -54,6 +54,47 @@ final class AdminMenu {
 	public function register_hooks(): void {
 		add_action( 'admin_menu', array( $this, 'register_menu' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
+		add_filter( 'all_plugins', array( $this, 'filter_plugin_list_name' ), 20, 1 );
+	}
+
+	/**
+	 * Dynamically reflect active edition (or Agency White-Label name) on WP Admin -> Plugins screen.
+	 * Unlicensed installs always display cleanly without a "Pro" suffix.
+	 *
+	 * @param mixed $plugins All installed plugins array.
+	 * @return mixed
+	 */
+	public function filter_plugin_list_name( mixed $plugins ): mixed {
+		if ( ! is_array( $plugins ) || ! defined( 'MLBS_BASENAME' ) || ! isset( $plugins[ MLBS_BASENAME ] ) ) {
+			return $plugins;
+		}
+
+		$wl = $this->plugin->settings()->get( 'white_label', array() );
+		if ( is_array( $wl ) && ! empty( $wl['enabled'] ) && $this->plugin->is_pro_licensed( 'white_label' ) ) {
+			$custom_name = trim( (string) ( $wl['plugin_name'] ?? '' ) );
+			if ( '' !== $custom_name ) {
+				$plugins[ MLBS_BASENAME ]['Name']  = $custom_name;
+				$plugins[ MLBS_BASENAME ]['Title'] = $custom_name;
+			}
+			if ( ! empty( $wl['hide_links'] ) ) {
+				$plugins[ MLBS_BASENAME ]['Author']    = $custom_name ?: 'Agency';
+				$plugins[ MLBS_BASENAME ]['AuthorURI'] = '';
+				$plugins[ MLBS_BASENAME ]['PluginURI'] = '';
+			}
+			return $plugins;
+		}
+
+		if ( $this->plugin->is_pro_licensed() ) {
+			$pro_title                         = 'MultiBasa Pro - AI Multilingual & Translation Studio (BYOK)';
+			$plugins[ MLBS_BASENAME ]['Name']  = $pro_title;
+			$plugins[ MLBS_BASENAME ]['Title'] = $pro_title;
+		} else {
+			$free_title                        = 'MultiBasa - AI Multilingual & Translation Studio (BYOK)';
+			$plugins[ MLBS_BASENAME ]['Name']  = $free_title;
+			$plugins[ MLBS_BASENAME ]['Title'] = $free_title;
+		}
+
+		return $plugins;
 	}
 
 	public function register_menu(): void {
