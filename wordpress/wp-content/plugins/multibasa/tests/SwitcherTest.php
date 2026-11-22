@@ -70,9 +70,9 @@ final class SwitcherTest {
 		if (
 			! str_contains( $html, 'hreflang="en"' ) ||
 			! str_contains( $html, 'hreflang="ar"' ) ||
-			! str_contains( $html, 'Bahasa Indonesia' ) ||
-			! str_contains( $html, 'Bahasa Inggris' ) ||
-			! str_contains( $html, 'Bahasa Arab' ) ||
+			! str_contains( $html, '>Indonesia<' ) ||
+			! str_contains( $html, '>Inggris<' ) ||
+			! str_contains( $html, '>Arab<' ) ||
 			! str_contains( $html, 'assets/flags/id.svg' ) ||
 			! str_contains( $html, 'aria-expanded="false"' )
 		) {
@@ -83,7 +83,8 @@ final class SwitcherTest {
 		if (
 			'Indonesian' !== Settings::get_localized_language_name( 'id_ID', 'en_US' ) ||
 			'Japanese' !== Settings::get_localized_language_name( 'ja', 'en_US' ) ||
-			'Bahasa Inggris' !== Settings::get_localized_language_name( 'en_US', 'id_ID' ) ||
+			'Inggris' !== Settings::get_localized_language_name( 'en_US', 'id_ID' ) ||
+			'Indonesia' !== Settings::get_localized_language_name( 'id_ID', 'id_ID' ) ||
 			'インドネシア語' !== Settings::get_localized_language_name( 'id_ID', 'ja' ) ||
 			'英語' !== Settings::get_localized_language_name( 'en_US', 'ja' ) ||
 			'الإندونيسية' !== Settings::get_localized_language_name( 'id_ID', 'ar' )
