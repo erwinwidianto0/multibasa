@@ -140,6 +140,62 @@ final class RestController {
 			)
 		);
 
+		// Dedicated URL Slugs, SEO Meta Description & Menus/Media management tabs.
+		register_rest_route(
+			self::NAMESPACE,
+			'/slugs',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'list_slugs' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+		register_rest_route(
+			self::NAMESPACE,
+			'/slugs/save',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'save_or_translate_slug' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+		register_rest_route(
+			self::NAMESPACE,
+			'/seo-meta',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'list_seo_meta' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+		register_rest_route(
+			self::NAMESPACE,
+			'/seo-meta/save',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'save_or_translate_seo_meta' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+		register_rest_route(
+			self::NAMESPACE,
+			'/menus-media',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'list_menus_and_media' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+		register_rest_route(
+			self::NAMESPACE,
+			'/menus-media/save',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'save_or_translate_menu_media' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+
 		register_rest_route(
 			self::NAMESPACE,
 			'/translate/site',
@@ -905,6 +961,526 @@ final class RestController {
 		}
 
 		return rest_ensure_response( array( 'ok' => true ) );
+	}
+
+	/**
+	 * List published content URL slugs & their translated UTF-8 slugs for the dedicated URL Slugs sub-tab.
+	 */
+	public function list_slugs( \WP_REST_Request $request ): \WP_REST_Response {
+		$locale    = sanitize_text_field( (string) ( $request->get_param( 'locale' ) ?: '' ) );
+		$post_type = sanitize_key( (string) ( $request->get_param( 'post_type' ) ?: 'all' ) );
+		$search    = sanitize_text_field( (string) ( $request->get_param( 'search' ) ?: '' ) );
+
+		$public_types = get_post_types( array( 'public' => true ), 'names' );
+		unset( $public_types['attachment'], $public_types['elementor_library'], $public_types['e-floating-buttons'] );
+		$allowed = array_values( $public_types );
+		$types   = ( 'all' === $post_type || ! in_array( $post_type, $allowed, true ) ) ? $allowed : array( $post_type );
+
+		$query = new \WP_Query(
+			array(
+				'post_type'      => $types,
+				'post_status'    => array( 'publish', 'draft' ),
+				'posts_per_page' => 60,
+				's'              => $search,
+				'orderby'        => 'modified',
+				'order'          => 'DESC',
+			)
+		);
+
+		$catalog   = Settings::locale_catalog();
+		$lang_code = (string) ( $catalog[ $locale ]['code'] ?? substr( $locale, 0, 2 ) );
+		$items     = array();
+
+		foreach ( $query->posts as $post ) {
+			if ( ! ( $post instanceof \WP_Post ) ) {
+				continue;
+			}
+			$rows = '' !== $locale ? $this->plugin->translations()->get_for_object( 'post', (int) $post->ID, $locale ) : array();
+			$items[] = array(
+				'id'              => (int) $post->ID,
+				'title'           => (string) $post->post_title,
+				'type'            => (string) $post->post_type,
+				'source_slug'     => rawurldecode( (string) $post->post_name ),
+				'translated_slug' => Settings::sanitize_unicode_slug( (string) ( $rows['slug']['translated_text'] ?? '' ) ),
+				'is_manual'       => 1 === (int) ( $rows['slug']['is_manual'] ?? 0 ),
+			);
+		}
+
+		return rest_ensure_response(
+			array(
+				'items'      => $items,
+				'post_types' => $allowed,
+				'lang_code'  => $lang_code,
+			)
+		);
+	}
+
+	/**
+	 * Save manual UTF-8 slug or AI-translate a post's URL slug in 1 click.
+	 */
+	public function save_or_translate_slug( \WP_REST_Request $request ): \WP_REST_Response {
+		$body    = $request->get_json_params();
+		$post_id = absint( $body['post_id'] ?? 0 );
+		$locale  = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
+		$action  = sanitize_key( (string) ( $body['action'] ?? 'manual' ) );
+		$post    = get_post( $post_id );
+
+		if ( ! ( $post instanceof \WP_Post ) || '' === $locale ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Parameter tidak valid.' ), 400 );
+		}
+
+		$source_locale = (string) $this->plugin->settings()->get( 'source_locale', 'id_ID' );
+
+		if ( 'ai' === $action ) {
+			try {
+				$title_src = '' !== trim( (string) $post->post_title ) ? (string) $post->post_title : str_replace( '-', ' ', rawurldecode( (string) $post->post_name ) );
+				$tr        = $this->plugin->translator()->translate_field( $title_src, $locale, 'post', $post_id, 'post_title', false, true );
+				$candidate = Settings::sanitize_unicode_slug( (string) ( $tr['text'] ?? '' ) );
+				if ( '' === $candidate ) {
+					$candidate = Settings::sanitize_unicode_slug( (string) $post->post_name );
+				}
+				$collision = $this->plugin->translations()->find_object_by_slug( $candidate, $locale, 'post' );
+				if ( null !== $collision && $collision !== $post_id ) {
+					$candidate .= '-' . $post_id;
+				}
+				$this->plugin->translations()->upsert(
+					array(
+						'object_type'     => 'post',
+						'object_id'       => $post_id,
+						'field_key'       => 'slug',
+						'source_locale'   => $source_locale,
+						'target_locale'   => $locale,
+						'source_text'     => (string) $post->post_name,
+						'translated_text' => $candidate,
+						'status'          => 'published',
+						'is_manual'       => 0,
+						'provider'        => 'slug',
+					),
+					true
+				);
+				return rest_ensure_response( array( 'ok' => true, 'slug' => $candidate, 'is_manual' => false ) );
+			} catch ( ProviderException $e ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => $e->getMessage() ), $e->get_http_status() >= 400 ? $e->get_http_status() : 502 );
+			}
+		}
+
+		$clean_slug = Settings::sanitize_unicode_slug( (string) ( $body['slug'] ?? '' ) );
+		if ( '' !== $clean_slug ) {
+			$collision = $this->plugin->translations()->find_object_by_slug( $clean_slug, $locale, 'post' );
+			if ( null !== $collision && $collision !== $post_id ) {
+				$clean_slug .= '-' . $post_id;
+			}
+		}
+
+		$this->plugin->translations()->upsert(
+			array(
+				'object_type'     => 'post',
+				'object_id'       => $post_id,
+				'field_key'       => 'slug',
+				'source_locale'   => $source_locale,
+				'target_locale'   => $locale,
+				'source_text'     => (string) $post->post_name,
+				'translated_text' => $clean_slug,
+				'status'          => 'published',
+				'is_manual'       => 1,
+				'provider'        => 'manual',
+			),
+			true
+		);
+
+		return rest_ensure_response( array( 'ok' => true, 'slug' => $clean_slug, 'is_manual' => true ) );
+	}
+
+	/**
+	 * Detect active SEO plugin and list SEO Title, Meta Description & Focus Keyword for all published content.
+	 */
+	public function list_seo_meta( \WP_REST_Request $request ): \WP_REST_Response {
+		$locale    = sanitize_text_field( (string) ( $request->get_param( 'locale' ) ?: '' ) );
+		$post_type = sanitize_key( (string) ( $request->get_param( 'post_type' ) ?: 'all' ) );
+		$search    = sanitize_text_field( (string) ( $request->get_param( 'search' ) ?: '' ) );
+
+		$public_types = get_post_types( array( 'public' => true ), 'names' );
+		unset( $public_types['attachment'], $public_types['elementor_library'], $public_types['e-floating-buttons'] );
+		$allowed = array_values( $public_types );
+		$types   = ( 'all' === $post_type || ! in_array( $post_type, $allowed, true ) ) ? $allowed : array( $post_type );
+
+		$seo_plugin = defined( 'WPSEO_VERSION' )
+			? 'yoast'
+			: ( defined( 'RANK_MATH_VERSION' )
+				? 'rankmath'
+				: ( defined( 'AIOSEO_VERSION' ) ? 'aioseo' : 'core' ) );
+
+		$query = new \WP_Query(
+			array(
+				'post_type'      => $types,
+				'post_status'    => array( 'publish', 'draft' ),
+				'posts_per_page' => 50,
+				's'              => $search,
+				'orderby'        => 'modified',
+				'order'          => 'DESC',
+			)
+		);
+
+		$items = array();
+		foreach ( $query->posts as $post ) {
+			if ( ! ( $post instanceof \WP_Post ) ) {
+				continue;
+			}
+			$pid  = (int) $post->ID;
+			$rows = '' !== $locale ? $this->plugin->translations()->get_for_object( 'seo', $pid, $locale ) : array();
+
+			$src_title = (string) ( get_post_meta( $pid, '_yoast_wpseo_title', true )
+				?: get_post_meta( $pid, 'rank_math_title', true )
+				?: get_post_meta( $pid, '_aioseo_title', true )
+				?: $post->post_title );
+			$src_desc  = (string) ( get_post_meta( $pid, '_yoast_wpseo_metadesc', true )
+				?: get_post_meta( $pid, 'rank_math_description', true )
+				?: get_post_meta( $pid, '_aioseo_description', true )
+				?: ( '' !== trim( (string) $post->post_excerpt ) ? $post->post_excerpt : wp_trim_words( wp_strip_all_tags( (string) $post->post_content ), 24, '' ) ) );
+			$src_kw    = (string) ( get_post_meta( $pid, '_yoast_wpseo_focuskw', true )
+				?: get_post_meta( $pid, 'rank_math_focus_keyword', true )
+				?: '' );
+
+			$tr_title = (string) ( $rows['_mlbs_seo_title']['translated_text']
+				?? $rows['_yoast_wpseo_title']['translated_text']
+				?? $rows['rank_math_title']['translated_text']
+				?? $rows['_aioseo_title']['translated_text']
+				?? '' );
+			$tr_desc  = (string) ( $rows['_mlbs_meta_desc']['translated_text']
+				?? $rows['_yoast_wpseo_metadesc']['translated_text']
+				?? $rows['rank_math_description']['translated_text']
+				?? $rows['_aioseo_description']['translated_text']
+				?? '' );
+			$tr_kw    = (string) ( $rows['_mlbs_focus_kw']['translated_text']
+				?? $rows['_yoast_wpseo_focuskw']['translated_text']
+				?? $rows['rank_math_focus_keyword']['translated_text']
+				?? '' );
+
+			$items[] = array(
+				'id'         => $pid,
+				'title'      => (string) $post->post_title,
+				'type'       => (string) $post->post_type,
+				'source'     => array(
+					'seo_title'        => $src_title,
+					'meta_description' => $src_desc,
+					'focus_keyword'    => $src_kw,
+				),
+				'translated' => array(
+					'seo_title'        => $tr_title,
+					'meta_description' => $tr_desc,
+					'focus_keyword'    => $tr_kw,
+				),
+				'is_manual'  => 1 === (int) ( $rows['_mlbs_meta_desc']['is_manual'] ?? $rows['_mlbs_seo_title']['is_manual'] ?? 0 ),
+			);
+		}
+
+		return rest_ensure_response(
+			array(
+				'items'      => $items,
+				'post_types' => $allowed,
+				'seo_plugin' => $seo_plugin,
+			)
+		);
+	}
+
+	/**
+	 * Save manual SEO Title / Meta Description / Focus Keyword or AI-translate them in 1 click.
+	 */
+	public function save_or_translate_seo_meta( \WP_REST_Request $request ): \WP_REST_Response {
+		$body    = $request->get_json_params();
+		$post_id = absint( $body['post_id'] ?? 0 );
+		$locale  = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
+		$action  = sanitize_key( (string) ( $body['action'] ?? 'manual' ) );
+		$post    = get_post( $post_id );
+
+		if ( ! ( $post instanceof \WP_Post ) || '' === $locale ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Parameter tidak valid.' ), 400 );
+		}
+
+		$source_locale = (string) $this->plugin->settings()->get( 'source_locale', 'id_ID' );
+		$src_title     = (string) ( get_post_meta( $post_id, '_yoast_wpseo_title', true )
+			?: get_post_meta( $post_id, 'rank_math_title', true )
+			?: get_post_meta( $post_id, '_aioseo_title', true )
+			?: $post->post_title );
+		$src_desc      = (string) ( get_post_meta( $post_id, '_yoast_wpseo_metadesc', true )
+			?: get_post_meta( $post_id, 'rank_math_description', true )
+			?: get_post_meta( $post_id, '_aioseo_description', true )
+			?: ( '' !== trim( (string) $post->post_excerpt ) ? $post->post_excerpt : wp_trim_words( wp_strip_all_tags( (string) $post->post_content ), 24, '' ) ) );
+		$src_kw        = (string) ( get_post_meta( $post_id, '_yoast_wpseo_focuskw', true )
+			?: get_post_meta( $post_id, 'rank_math_focus_keyword', true )
+			?: '' );
+
+		$is_manual = 'ai' !== $action;
+		$provider  = $is_manual ? 'manual' : 'ai';
+
+		if ( 'ai' === $action ) {
+			try {
+				$batch_in = array();
+				if ( '' !== trim( $src_title ) ) {
+					$batch_in['seo_title'] = $src_title;
+				}
+				if ( '' !== trim( $src_desc ) ) {
+					$batch_in['meta_description'] = $src_desc;
+				}
+				if ( '' !== trim( $src_kw ) ) {
+					$batch_in['focus_keyword'] = $src_kw;
+				}
+				$res        = ! empty( $batch_in ) ? $this->plugin->translator()->translate_plain_batch( $batch_in, $locale ) : array( 'translations' => array(), 'provider' => 'ai' );
+				$tr_map     = $res['translations'] ?? array();
+				$provider   = (string) ( $res['provider'] ?? 'ai' );
+				$seo_title  = sanitize_text_field( (string) ( $tr_map['seo_title'] ?? '' ) );
+				$meta_desc  = sanitize_textarea_field( (string) ( $tr_map['meta_description'] ?? '' ) );
+				$focus_kw   = sanitize_text_field( (string) ( $tr_map['focus_keyword'] ?? '' ) );
+			} catch ( ProviderException $e ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => $e->getMessage() ), $e->get_http_status() >= 400 ? $e->get_http_status() : 502 );
+			}
+		} else {
+			$seo_title = sanitize_text_field( (string) ( $body['seo_title'] ?? '' ) );
+			$meta_desc = sanitize_textarea_field( (string) ( $body['meta_description'] ?? '' ) );
+			$focus_kw  = sanitize_text_field( (string) ( $body['focus_keyword'] ?? '' ) );
+		}
+
+		$writes = array(
+			array( 'keys' => array( '_mlbs_seo_title', '_yoast_wpseo_title', 'rank_math_title', '_aioseo_title' ), 'src' => $src_title, 'val' => $seo_title ),
+			array( 'keys' => array( '_mlbs_meta_desc', '_yoast_wpseo_metadesc', 'rank_math_description', '_aioseo_description' ), 'src' => $src_desc, 'val' => $meta_desc ),
+			array( 'keys' => array( '_mlbs_focus_kw', '_yoast_wpseo_focuskw', 'rank_math_focus_keyword' ), 'src' => $src_kw, 'val' => $focus_kw ),
+		);
+
+		foreach ( $writes as $w ) {
+			if ( '' === trim( $w['val'] ) && '' === trim( $w['src'] ) ) {
+				continue;
+			}
+			foreach ( $w['keys'] as $fk ) {
+				$this->plugin->translations()->upsert(
+					array(
+						'object_type'     => 'seo',
+						'object_id'       => $post_id,
+						'field_key'       => $fk,
+						'source_locale'   => $source_locale,
+						'target_locale'   => $locale,
+						'source_text'     => '' !== trim( $w['src'] ) ? $w['src'] : $w['val'],
+						'translated_text' => $w['val'],
+						'status'          => 'published',
+						'is_manual'       => $is_manual ? 1 : 0,
+						'provider'        => $provider,
+					),
+					true
+				);
+			}
+		}
+
+		return rest_ensure_response(
+			array(
+				'ok'               => true,
+				'seo_title'        => $seo_title,
+				'meta_description' => $meta_desc,
+				'focus_keyword'    => $focus_kw,
+				'is_manual'        => $is_manual,
+			)
+		);
+	}
+
+	/**
+	 * List WordPress Navigation Menu items and Media Library image alt/caption entries for inline translation.
+	 */
+	public function list_menus_and_media( \WP_REST_Request $request ): \WP_REST_Response {
+		$locale = sanitize_text_field( (string) ( $request->get_param( 'locale' ) ?: '' ) );
+
+		// 1. Navigation Menu items across all registered menus (skip MultiBasa switcher placeholder).
+		$menus_out = array();
+		$wp_menus  = function_exists( 'wp_get_nav_menus' ) ? wp_get_nav_menus() : array();
+		if ( is_array( $wp_menus ) ) {
+			foreach ( $wp_menus as $menu ) {
+				if ( ! ( $menu instanceof \WP_Term ) ) {
+					continue;
+				}
+				$raw_items = wp_get_nav_menu_items( $menu->term_id );
+				$m_items   = array();
+				if ( is_array( $raw_items ) ) {
+					foreach ( $raw_items as $it ) {
+						if ( ! is_object( $it ) || '#mlbs-language-switcher' === (string) ( $it->url ?? '' ) ) {
+							continue;
+						}
+						$mid  = (int) ( $it->ID ?? 0 );
+						$rows = '' !== $locale ? $this->plugin->translations()->get_for_object( 'post', $mid, $locale ) : array();
+						$m_items[] = array(
+							'id'               => $mid,
+							'title'            => (string) ( $it->title ?? '' ),
+							'translated_title' => (string) ( $rows['post_title']['translated_text'] ?? '' ),
+							'is_manual'        => 1 === (int) ( $rows['post_title']['is_manual'] ?? 0 ),
+						);
+					}
+				}
+				$menus_out[] = array(
+					'id'    => (int) $menu->term_id,
+					'name'  => (string) $menu->name,
+					'items' => $m_items,
+				);
+			}
+		}
+
+		// 2. Media Library images (Alt Text & Caption).
+		$media_posts = get_posts(
+			array(
+				'post_type'      => 'attachment',
+				'post_mime_type' => 'image',
+				'post_status'    => 'inherit',
+				'posts_per_page' => 40,
+				'orderby'        => 'date',
+				'order'          => 'DESC',
+			)
+		);
+
+		$media_out = array();
+		foreach ( $media_posts as $att ) {
+			if ( ! ( $att instanceof \WP_Post ) ) {
+				continue;
+			}
+			$aid   = (int) $att->ID;
+			$rows  = '' !== $locale ? $this->plugin->translations()->get_for_object( 'post', $aid, $locale ) : array();
+			$thumb = wp_get_attachment_image_url( $aid, 'thumbnail' );
+			$media_out[] = array(
+				'id'                 => $aid,
+				'title'              => (string) $att->post_title,
+				'thumb'              => is_string( $thumb ) ? $thumb : '',
+				'source_alt'         => (string) get_post_meta( $aid, '_wp_attachment_image_alt', true ),
+				'source_caption'     => (string) $att->post_excerpt,
+				'translated_alt'     => (string) ( $rows['_wp_attachment_image_alt']['translated_text'] ?? '' ),
+				'translated_caption' => (string) ( $rows['post_excerpt']['translated_text'] ?? '' ),
+				'is_manual'          => 1 === (int) ( $rows['_wp_attachment_image_alt']['is_manual'] ?? $rows['post_excerpt']['is_manual'] ?? 0 ),
+			);
+		}
+
+		return rest_ensure_response(
+			array(
+				'menus' => $menus_out,
+				'media' => $media_out,
+			)
+		);
+	}
+
+	/**
+	 * Save manual translation or 1-click AI-translate a Nav Menu item or Media Library image Alt/Caption.
+	 */
+	public function save_or_translate_menu_media( \WP_REST_Request $request ): \WP_REST_Response {
+		$body    = $request->get_json_params();
+		$kind    = sanitize_key( (string) ( $body['kind'] ?? 'menu' ) );
+		$id      = absint( $body['id'] ?? 0 );
+		$locale  = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
+		$action  = sanitize_key( (string) ( $body['action'] ?? 'manual' ) );
+		$post    = get_post( $id );
+
+		if ( ! ( $post instanceof \WP_Post ) || '' === $locale ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Parameter tidak valid.' ), 400 );
+		}
+
+		$source_locale = (string) $this->plugin->settings()->get( 'source_locale', 'id_ID' );
+
+		if ( 'menu' === $kind ) {
+			$src_title = (string) ( '' !== trim( (string) $post->post_title ) ? $post->post_title : get_the_title( (int) get_post_meta( $id, '_menu_item_object_id', true ) ) );
+			if ( 'ai' === $action ) {
+				try {
+					$res = $this->plugin->translator()->translate_field( $src_title, $locale, 'post', $id, 'post_title', true, true );
+					return rest_ensure_response( array( 'ok' => true, 'translated_title' => (string) ( $res['text'] ?? '' ), 'is_manual' => false ) );
+				} catch ( ProviderException $e ) {
+					return new \WP_REST_Response( array( 'ok' => false, 'message' => $e->getMessage() ), $e->get_http_status() >= 400 ? $e->get_http_status() : 502 );
+				}
+			}
+
+			$val = sanitize_text_field( (string) ( $body['translated_title'] ?? '' ) );
+			$this->plugin->translations()->upsert(
+				array(
+					'object_type'     => 'post',
+					'object_id'       => $id,
+					'field_key'       => 'post_title',
+					'source_locale'   => $source_locale,
+					'target_locale'   => $locale,
+					'source_text'     => '' !== trim( $src_title ) ? $src_title : $val,
+					'translated_text' => $val,
+					'status'          => 'published',
+					'is_manual'       => 1,
+					'provider'        => 'manual',
+				),
+				true
+			);
+			return rest_ensure_response( array( 'ok' => true, 'translated_title' => $val, 'is_manual' => true ) );
+		}
+
+		// Media attachment Alt Text & Caption.
+		$src_alt     = (string) get_post_meta( $id, '_wp_attachment_image_alt', true );
+		$src_caption = (string) $post->post_excerpt;
+
+		if ( 'ai' === $action ) {
+			try {
+				$batch_in = array();
+				if ( '' !== trim( $src_alt ) ) {
+					$batch_in['alt'] = $src_alt;
+				}
+				if ( '' !== trim( $src_caption ) ) {
+					$batch_in['caption'] = $src_caption;
+				}
+				if ( empty( $batch_in ) && '' !== trim( (string) $post->post_title ) ) {
+					$batch_in['alt'] = (string) $post->post_title;
+				}
+				$res        = ! empty( $batch_in ) ? $this->plugin->translator()->translate_plain_batch( $batch_in, $locale ) : array( 'translations' => array(), 'provider' => 'ai' );
+				$tr_map     = $res['translations'] ?? array();
+				$provider   = (string) ( $res['provider'] ?? 'ai' );
+				$tr_alt     = sanitize_text_field( (string) ( $tr_map['alt'] ?? '' ) );
+				$tr_caption = sanitize_textarea_field( (string) ( $tr_map['caption'] ?? '' ) );
+				$is_manual  = false;
+			} catch ( ProviderException $e ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => $e->getMessage() ), $e->get_http_status() >= 400 ? $e->get_http_status() : 502 );
+			}
+		} else {
+			$tr_alt     = sanitize_text_field( (string) ( $body['translated_alt'] ?? '' ) );
+			$tr_caption = sanitize_textarea_field( (string) ( $body['translated_caption'] ?? '' ) );
+			$provider   = 'manual';
+			$is_manual  = true;
+		}
+
+		if ( '' !== trim( $tr_alt ) || '' !== trim( $src_alt ) ) {
+			$this->plugin->translations()->upsert(
+				array(
+					'object_type'     => 'post',
+					'object_id'       => $id,
+					'field_key'       => '_wp_attachment_image_alt',
+					'source_locale'   => $source_locale,
+					'target_locale'   => $locale,
+					'source_text'     => '' !== trim( $src_alt ) ? $src_alt : (string) $post->post_title,
+					'translated_text' => $tr_alt,
+					'status'          => 'published',
+					'is_manual'       => $is_manual ? 1 : 0,
+					'provider'        => $provider,
+				),
+				true
+			);
+		}
+		if ( '' !== trim( $tr_caption ) || '' !== trim( $src_caption ) ) {
+			$this->plugin->translations()->upsert(
+				array(
+					'object_type'     => 'post',
+					'object_id'       => $id,
+					'field_key'       => 'post_excerpt',
+					'source_locale'   => $source_locale,
+					'target_locale'   => $locale,
+					'source_text'     => '' !== trim( $src_caption ) ? $src_caption : $tr_caption,
+					'translated_text' => $tr_caption,
+					'status'          => 'published',
+					'is_manual'       => $is_manual ? 1 : 0,
+					'provider'        => $provider,
+				),
+				true
+			);
+		}
+
+		return rest_ensure_response(
+			array(
+				'ok'                 => true,
+				'translated_alt'     => $tr_alt,
+				'translated_caption' => $tr_caption,
+				'is_manual'          => $is_manual,
+			)
+		);
 	}
 
 	public function translate_single_post( \WP_REST_Request $request ): \WP_REST_Response {

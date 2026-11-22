@@ -1,0 +1,780 @@
+import { useEffect, useState } from '@wordpress/element';
+import { api } from '../api/client';
+import { pickText } from '../i18n/ui';
+
+export function SlugsPanel({ targetLocale, catalog, uiLang = 'id', onNotify }) {
+	const t = (idText, enText) => pickText(uiLang, idText, enText);
+	const isRtl = catalog?.[targetLocale]?.dir === 'rtl';
+	const [postType, setPostType] = useState('all');
+	const [postTypes, setPostTypes] = useState(['post', 'page']);
+	const [search, setSearch] = useState('');
+	const [langCode, setLangCode] = useState(catalog?.[targetLocale]?.code || 'en');
+	const [items, setItems] = useState([]);
+	const [loading, setLoading] = useState(false);
+	const [busyId, setBusyId] = useState(0);
+	const [bulkBusy, setBulkBusy] = useState(false);
+
+	const load = () => {
+		setLoading(true);
+		api.listSlugs({ locale: targetLocale, post_type: postType, search })
+			.then((res) => {
+				setItems(res.items || []);
+				if (res.post_types?.length) setPostTypes(res.post_types);
+				if (res.lang_code) setLangCode(res.lang_code);
+			})
+			.catch((e) => onNotify(e.message || t('Gagal memuat daftar slug.', 'Failed to load slugs.'), 'err'))
+			.finally(() => setLoading(false));
+	};
+
+	useEffect(load, [targetLocale, postType]);
+
+	const updateSlugDraft = (id, val) => {
+		setItems((prev) => prev.map((it) => (it.id === id ? { ...it, translated_slug: val } : it)));
+	};
+
+	const saveRow = (item, action = 'manual') => {
+		setBusyId(item.id);
+		api.saveSlug({
+			post_id: item.id,
+			locale: targetLocale,
+			slug: item.translated_slug,
+			action,
+		})
+			.then((res) => {
+				if (res.ok) {
+					setItems((prev) =>
+						prev.map((it) =>
+							it.id === item.id ? { ...it, translated_slug: res.slug ?? it.translated_slug, is_manual: Boolean(res.is_manual) } : it
+						)
+					);
+					onNotify(
+						action === 'ai'
+							? t(`Slug #${item.id} berhasil diterjemahkan via AI.`, `Slug #${item.id} translated via AI.`)
+							: t(`Slug #${item.id} tersimpan & dikunci manual.`, `Slug #${item.id} saved & locked manually.`)
+					);
+				}
+			})
+			.catch((e) => onNotify(e.message || t('Gagal menyimpan slug.', 'Failed to save slug.'), 'err'))
+			.finally(() => setBusyId(0));
+	};
+
+	const aiTranslateMissing = async () => {
+		const missing = items.filter((it) => !String(it.translated_slug || '').trim());
+		if (missing.length === 0) {
+			onNotify(t('Semua slug pada daftar ini sudah terisi.', 'All slugs in this list are already filled.'));
+			return;
+		}
+		setBulkBusy(true);
+		let okCount = 0;
+		for (const item of missing) {
+			try {
+				const res = await api.saveSlug({ post_id: item.id, locale: targetLocale, action: 'ai' });
+				if (res.ok) {
+					okCount += 1;
+					setItems((prev) =>
+						prev.map((it) => (it.id === item.id ? { ...it, translated_slug: res.slug ?? '', is_manual: false } : it))
+					);
+				}
+			} catch (e) {
+				onNotify(e.message || t('Terhenti saat menerjemahkan slug.', 'Stopped while translating slugs.'), 'err');
+				break;
+			}
+		}
+		setBulkBusy(false);
+		onNotify(t(`${okCount} slug berhasil diterjemahkan via AI.`, `${okCount} slugs translated via AI.`));
+	};
+
+	return (
+		<div className="mlbs-card">
+			<div className="mlbs-card-head">
+				<div>
+					<h2 className="mlbs-card-title">{t(`Manajer Slug URL (${targetLocale})`, `URL Slug Manager (${targetLocale})`)}</h2>
+					<p className="mlbs-card-desc">
+						{t(
+							'Edit atau terjemahkan slug permalink secara langsung dalam format UTF-8 asli yang bersih (termasuk Arab, Korea, Jepang, Mandarin — tanpa kode %d9%...).',
+							'Edit or AI-translate URL slugs directly in clean native UTF-8 script (including Arabic, Korean, Japanese, Chinese — zero %d9% encoding).'
+						)}
+					</p>
+				</div>
+				<button type="button" className="mlbs-btn mlbs-btn-primary mlbs-btn-sm" disabled={bulkBusy || loading} onClick={aiTranslateMissing}>
+					{bulkBusy ? t('Menerjemahkan...', 'Translating...') : t('AI Terjemahkan Slug Kosong', 'AI Translate Missing Slugs')}
+				</button>
+			</div>
+
+			<div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '14px', alignItems: 'center' }}>
+				<select className="mlbs-select" style={{ maxWidth: '160px' }} value={postType} onChange={(e) => setPostType(e.target.value)}>
+					<option value="all">{t('Semua Tipe', 'All Types')}</option>
+					{postTypes.map((pt) => (
+						<option key={pt} value={pt}>
+							{pt}
+						</option>
+					))}
+				</select>
+				<input
+					type="search"
+					className="mlbs-input"
+					style={{ maxWidth: '220px' }}
+					placeholder={t('Cari judul / slug...', 'Search title / slug...')}
+					value={search}
+					onChange={(e) => setSearch(e.target.value)}
+				/>
+				<button type="button" className="mlbs-btn" onClick={load}>
+					{t('Cari', 'Search')}
+				</button>
+			</div>
+
+			{loading ? (
+				<p className="mlbs-card-desc">{t('Memuat daftar slug...', 'Loading slugs...')}</p>
+			) : items.length === 0 ? (
+				<p className="mlbs-card-desc">{t('Tidak ada konten ditemukan.', 'No content found.')}</p>
+			) : (
+				<div className="mlbs-table-wrap">
+					<table className="mlbs-table">
+						<thead>
+							<tr>
+								<th style={{ width: '28%' }}>{t('Konten & Slug Asli', 'Content & Source Slug')}</th>
+								<th style={{ width: '48%' }}>{t(`Slug Terjemahan (/${langCode}/...)`, `Translated Slug (/${langCode}/...)`)}</th>
+								<th style={{ width: '24%' }}>{t('Aksi', 'Action')}</th>
+							</tr>
+						</thead>
+						<tbody>
+							{items.map((item) => (
+								<tr key={item.id}>
+									<td>
+										<strong>{item.title || `#${item.id}`}</strong>
+										<div style={{ fontSize: '11.5px', color: 'var(--ui-ink-muted)', marginTop: '2px' }} className="mlbs-mono">
+											/{item.source_slug}/
+										</div>
+									</td>
+									<td>
+										<input
+											type="text"
+											className={`mlbs-input ${!isRtl ? 'mlbs-mono' : ''}`}
+											dir={isRtl ? 'rtl' : 'ltr'}
+											style={{ maxWidth: '100%' }}
+											placeholder={t('Masukkan slug terjemahan...', 'Enter translated slug...')}
+											value={item.translated_slug || ''}
+											onChange={(e) => updateSlugDraft(item.id, e.target.value)}
+										/>
+										{item.translated_slug && (
+											<div style={{ fontSize: '11.5px', color: 'var(--ui-accent)', marginTop: '4px' }}>
+												/{langCode}/{item.translated_slug}/{' '}
+												{item.is_manual && <span className="mlbs-badge is-ok" style={{ marginLeft: '4px' }}>Manual</span>}
+											</div>
+										)}
+									</td>
+									<td>
+										<div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+											<button
+												type="button"
+												className="mlbs-btn mlbs-btn-sm mlbs-btn-primary"
+												disabled={busyId === item.id}
+												onClick={() => saveRow(item, 'manual')}
+											>
+												{t('Simpan', 'Save')}
+											</button>
+											<button
+												type="button"
+												className="mlbs-btn mlbs-btn-sm"
+												disabled={busyId === item.id}
+												onClick={() => saveRow(item, 'ai')}
+											>
+												{busyId === item.id ? '...' : 'AI'}
+											</button>
+										</div>
+									</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+			)}
+		</div>
+	);
+}
+
+export function SeoMetaPanel({ targetLocale, catalog, uiLang = 'id', onNotify }) {
+	const t = (idText, enText) => pickText(uiLang, idText, enText);
+	const isRtl = catalog?.[targetLocale]?.dir === 'rtl';
+	const [postType, setPostType] = useState('all');
+	const [postTypes, setPostTypes] = useState(['post', 'page']);
+	const [seoPlugin, setSeoPlugin] = useState('core');
+	const [search, setSearch] = useState('');
+	const [items, setItems] = useState([]);
+	const [loading, setLoading] = useState(false);
+	const [busyId, setBusyId] = useState(0);
+	const [bulkBusy, setBulkBusy] = useState(false);
+
+	const load = () => {
+		setLoading(true);
+		api.listSeoMeta({ locale: targetLocale, post_type: postType, search })
+			.then((res) => {
+				setItems(res.items || []);
+				if (res.post_types?.length) setPostTypes(res.post_types);
+				if (res.seo_plugin) setSeoPlugin(res.seo_plugin);
+			})
+			.catch((e) => onNotify(e.message || t('Gagal memuat metadata SEO.', 'Failed to load SEO metadata.'), 'err'))
+			.finally(() => setLoading(false));
+	};
+
+	useEffect(load, [targetLocale, postType]);
+
+	const updateField = (id, field, val) => {
+		setItems((prev) =>
+			prev.map((it) => (it.id === id ? { ...it, translated: { ...it.translated, [field]: val } } : it))
+		);
+	};
+
+	const saveRow = (item, action = 'manual') => {
+		setBusyId(item.id);
+		api.saveSeoMeta({
+			post_id: item.id,
+			locale: targetLocale,
+			seo_title: item.translated?.seo_title || '',
+			meta_description: item.translated?.meta_description || '',
+			focus_keyword: item.translated?.focus_keyword || '',
+			action,
+		})
+			.then((res) => {
+				if (res.ok) {
+					setItems((prev) =>
+						prev.map((it) =>
+							it.id === item.id
+								? {
+										...it,
+										translated: {
+											seo_title: res.seo_title ?? it.translated.seo_title,
+											meta_description: res.meta_description ?? it.translated.meta_description,
+											focus_keyword: res.focus_keyword ?? it.translated.focus_keyword,
+										},
+										is_manual: Boolean(res.is_manual),
+									}
+								: it
+						)
+					);
+					onNotify(
+						action === 'ai'
+							? t(`SEO & Meta Deskripsi #${item.id} diterjemahkan via AI.`, `SEO & Meta Description #${item.id} translated via AI.`)
+							: t(`SEO & Meta Deskripsi #${item.id} tersimpan & dikunci.`, `SEO & Meta Description #${item.id} saved & locked.`)
+					);
+				}
+			})
+			.catch((e) => onNotify(e.message || t('Gagal menyimpan metadata SEO.', 'Failed to save SEO metadata.'), 'err'))
+			.finally(() => setBusyId(0));
+	};
+
+	const aiTranslateMissing = async () => {
+		const missing = items.filter(
+			(it) => !String(it.translated?.seo_title || '').trim() || !String(it.translated?.meta_description || '').trim()
+		);
+		if (missing.length === 0) {
+			onNotify(t('Semua SEO Title & Meta Deskripsi sudah terisi.', 'All SEO Titles & Meta Descriptions are already filled.'));
+			return;
+		}
+		setBulkBusy(true);
+		let okCount = 0;
+		for (const item of missing) {
+			try {
+				const res = await api.saveSeoMeta({ post_id: item.id, locale: targetLocale, action: 'ai' });
+				if (res.ok) {
+					okCount += 1;
+					setItems((prev) =>
+						prev.map((it) =>
+							it.id === item.id
+								? {
+										...it,
+										translated: {
+											seo_title: res.seo_title ?? '',
+											meta_description: res.meta_description ?? '',
+											focus_keyword: res.focus_keyword ?? '',
+										},
+										is_manual: false,
+									}
+								: it
+						)
+					);
+				}
+			} catch (e) {
+				onNotify(e.message || t('Terhenti saat menerjemahkan SEO.', 'Stopped while translating SEO metadata.'), 'err');
+				break;
+			}
+		}
+		setBulkBusy(false);
+		onNotify(t(`${okCount} metadata SEO berhasil diterjemahkan via AI.`, `${okCount} SEO metadata entries translated via AI.`));
+	};
+
+	const seoBadgeLabel =
+		seoPlugin === 'yoast' ? 'Yoast SEO' : seoPlugin === 'rankmath' ? 'Rank Math' : seoPlugin === 'aioseo' ? 'AIOSEO' : 'WordPress Core';
+
+	return (
+		<div className="mlbs-card">
+			<div className="mlbs-card-head">
+				<div>
+					<h2 className="mlbs-card-title">
+						{t(`SEO Title, Meta Deskripsi & Focus Keyword (${targetLocale})`, `SEO Title, Meta Description & Focus Keyword (${targetLocale})`)}{' '}
+						<span className="mlbs-badge is-ok" style={{ marginLeft: '6px' }}>
+							{seoBadgeLabel}
+						</span>
+					</h2>
+					<p className="mlbs-card-desc">
+						{t(
+							'Sinkron otomatis dengan Yoast SEO, Rank Math, AIOSEO, serta tag <title> & <meta name="description"> bawaan WordPress.',
+							'Syncs automatically with Yoast SEO, Rank Math, AIOSEO, and native WordPress <title> & <meta name="description"> tags.'
+						)}
+					</p>
+				</div>
+				<button type="button" className="mlbs-btn mlbs-btn-primary mlbs-btn-sm" disabled={bulkBusy || loading} onClick={aiTranslateMissing}>
+					{bulkBusy ? t('Menerjemahkan...', 'Translating...') : t('AI Terjemahkan SEO Kosong', 'AI Translate Missing SEO')}
+				</button>
+			</div>
+
+			<div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '14px', alignItems: 'center' }}>
+				<select className="mlbs-select" style={{ maxWidth: '160px' }} value={postType} onChange={(e) => setPostType(e.target.value)}>
+					<option value="all">{t('Semua Tipe', 'All Types')}</option>
+					{postTypes.map((pt) => (
+						<option key={pt} value={pt}>
+							{pt}
+						</option>
+					))}
+				</select>
+				<input
+					type="search"
+					className="mlbs-input"
+					style={{ maxWidth: '220px' }}
+					placeholder={t('Cari judul konten...', 'Search content title...')}
+					value={search}
+					onChange={(e) => setSearch(e.target.value)}
+				/>
+				<button type="button" className="mlbs-btn" onClick={load}>
+					{t('Cari', 'Search')}
+				</button>
+			</div>
+
+			{loading ? (
+				<p className="mlbs-card-desc">{t('Memuat metadata SEO...', 'Loading SEO metadata...')}</p>
+			) : items.length === 0 ? (
+				<p className="mlbs-card-desc">{t('Tidak ada konten ditemukan.', 'No content found.')}</p>
+			) : (
+				<div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+					{items.map((item) => {
+						const titleLen = String(item.translated?.seo_title || '').length;
+						const descLen = String(item.translated?.meta_description || '').length;
+						return (
+							<div
+								key={item.id}
+								style={{
+									border: '1px solid var(--ui-border)',
+									borderRadius: '10px',
+									padding: '14px 16px',
+									background: 'var(--ui-canvas)',
+									display: 'flex',
+									flexDirection: 'column',
+									gap: '10px',
+								}}
+							>
+								<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+									<div>
+										<strong>{item.title || `#${item.id}`}</strong>{' '}
+										<span className="mlbs-badge mlbs-mono">{item.type} · #{item.id}</span>
+										{item.is_manual && (
+											<span className="mlbs-badge is-ok" style={{ marginLeft: '6px' }}>
+												Manual
+											</span>
+										)}
+									</div>
+									<div style={{ display: 'flex', gap: '6px' }}>
+										<button
+											type="button"
+											className="mlbs-btn mlbs-btn-sm"
+											disabled={busyId === item.id}
+											onClick={() => saveRow(item, 'ai')}
+										>
+											{busyId === item.id ? '...' : t('Terjemahkan via AI', 'Translate via AI')}
+										</button>
+										<button
+											type="button"
+											className="mlbs-btn mlbs-btn-sm mlbs-btn-primary"
+											disabled={busyId === item.id}
+											onClick={() => saveRow(item, 'manual')}
+										>
+											{t('Simpan & Kunci', 'Save & Lock')}
+										</button>
+									</div>
+								</div>
+
+								<div className="mlbs-split">
+									<div>
+										<div style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--ui-ink-muted)', marginBottom: '4px' }}>
+											{t('SEO Title Asli', 'Source SEO Title')}
+										</div>
+										<div className="mlbs-source-box">{item.source?.seo_title || '—'}</div>
+									</div>
+									<div>
+										<div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', fontWeight: 600, color: 'var(--ui-ink-muted)', marginBottom: '4px' }}>
+											<span>SEO Title ({targetLocale})</span>
+											<span className="mlbs-num" style={{ color: titleLen > 60 ? 'var(--ui-danger)' : 'var(--ui-accent)' }}>
+												{titleLen} / 60
+											</span>
+										</div>
+										<input
+											type="text"
+											className="mlbs-input"
+											dir={isRtl ? 'rtl' : 'ltr'}
+											style={{ maxWidth: '100%' }}
+											placeholder={t('Judul SEO terjemahan...', 'Translated SEO title...')}
+											value={item.translated?.seo_title || ''}
+											onChange={(e) => updateField(item.id, 'seo_title', e.target.value)}
+										/>
+									</div>
+								</div>
+
+								<div className="mlbs-split">
+									<div>
+										<div style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--ui-ink-muted)', marginBottom: '4px' }}>
+											{t('Meta Deskripsi Asli', 'Source Meta Description')}
+										</div>
+										<div className="mlbs-source-box">{item.source?.meta_description || '—'}</div>
+									</div>
+									<div>
+										<div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', fontWeight: 600, color: 'var(--ui-ink-muted)', marginBottom: '4px' }}>
+											<span>{t('Meta Deskripsi', 'Meta Description')} ({targetLocale})</span>
+											<span className="mlbs-num" style={{ color: descLen > 160 ? 'var(--ui-danger)' : 'var(--ui-accent)' }}>
+												{descLen} / 160
+											</span>
+										</div>
+										<textarea
+											className="mlbs-textarea"
+											dir={isRtl ? 'rtl' : 'ltr'}
+											style={{ maxWidth: '100%' }}
+											rows={2}
+											placeholder={t('Deskripsi singkat untuk hasil pencarian Google...', 'Concise summary for Google search snippets...')}
+											value={item.translated?.meta_description || ''}
+											onChange={(e) => updateField(item.id, 'meta_description', e.target.value)}
+										/>
+									</div>
+								</div>
+
+								<div className="mlbs-split">
+									<div>
+										<div style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--ui-ink-muted)', marginBottom: '4px' }}>
+											Focus Keyword ({t('Asli', 'Source')})
+										</div>
+										<div className="mlbs-source-box">{item.source?.focus_keyword || '—'}</div>
+									</div>
+									<div>
+										<div style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--ui-ink-muted)', marginBottom: '4px' }}>
+											Focus Keyword ({targetLocale})
+										</div>
+										<input
+											type="text"
+											className="mlbs-input"
+											dir={isRtl ? 'rtl' : 'ltr'}
+											style={{ maxWidth: '100%' }}
+											placeholder={t('Kata kunci fokus (opsional)...', 'Focus keyword (optional)...')}
+											value={item.translated?.focus_keyword || ''}
+											onChange={(e) => updateField(item.id, 'focus_keyword', e.target.value)}
+										/>
+									</div>
+								</div>
+							</div>
+						);
+					})}
+				</div>
+			)}
+		</div>
+	);
+}
+
+export function MenusMediaPanel({ targetLocale, catalog, uiLang = 'id', onNotify }) {
+	const t = (idText, enText) => pickText(uiLang, idText, enText);
+	const isRtl = catalog?.[targetLocale]?.dir === 'rtl';
+	const [menus, setMenus] = useState([]);
+	const [media, setMedia] = useState([]);
+	const [loading, setLoading] = useState(false);
+	const [busyKey, setBusyKey] = useState('');
+
+	const load = () => {
+		setLoading(true);
+		api.listMenusMedia({ locale: targetLocale })
+			.then((res) => {
+				setMenus(res.menus || []);
+				setMedia(res.media || []);
+			})
+			.catch((e) => onNotify(e.message || t('Gagal memuat menu & media.', 'Failed to load menus & media.'), 'err'))
+			.finally(() => setLoading(false));
+	};
+
+	useEffect(load, [targetLocale]);
+
+	const updateMenuDraft = (menuId, itemId, val) => {
+		setMenus((prev) =>
+			prev.map((m) =>
+				m.id === menuId
+					? { ...m, items: m.items.map((it) => (it.id === itemId ? { ...it, translated_title: val } : it)) }
+					: m
+			)
+		);
+	};
+
+	const saveMenuItem = (menuId, item, action = 'manual') => {
+		const key = `menu-${item.id}`;
+		setBusyKey(key);
+		api.saveMenuMedia({
+			kind: 'menu',
+			id: item.id,
+			locale: targetLocale,
+			translated_title: item.translated_title,
+			action,
+		})
+			.then((res) => {
+				if (res.ok) {
+					setMenus((prev) =>
+						prev.map((m) =>
+							m.id === menuId
+								? {
+										...m,
+										items: m.items.map((it) =>
+											it.id === item.id
+												? { ...it, translated_title: res.translated_title ?? it.translated_title, is_manual: Boolean(res.is_manual) }
+												: it
+										),
+									}
+								: m
+						)
+					);
+					onNotify(
+						action === 'ai'
+							? t('Label menu diterjemahkan via AI.', 'Menu label translated via AI.')
+							: t('Label menu tersimpan & dikunci.', 'Menu label saved & locked.')
+					);
+				}
+			})
+			.catch((e) => onNotify(e.message || t('Gagal menyimpan label menu.', 'Failed to save menu label.'), 'err'))
+			.finally(() => setBusyKey(''));
+	};
+
+	const updateMediaDraft = (id, field, val) => {
+		setMedia((prev) => prev.map((m) => (m.id === id ? { ...m, [field]: val } : m)));
+	};
+
+	const saveMediaItem = (item, action = 'manual') => {
+		const key = `media-${item.id}`;
+		setBusyKey(key);
+		api.saveMenuMedia({
+			kind: 'media',
+			id: item.id,
+			locale: targetLocale,
+			translated_alt: item.translated_alt,
+			translated_caption: item.translated_caption,
+			action,
+		})
+			.then((res) => {
+				if (res.ok) {
+					setMedia((prev) =>
+						prev.map((m) =>
+							m.id === item.id
+								? {
+										...m,
+										translated_alt: res.translated_alt ?? m.translated_alt,
+										translated_caption: res.translated_caption ?? m.translated_caption,
+										is_manual: Boolean(res.is_manual),
+									}
+								: m
+						)
+					);
+					onNotify(
+						action === 'ai'
+							? t('Alt Text & Caption gambar diterjemahkan via AI.', 'Image Alt Text & Caption translated via AI.')
+							: t('Alt Text & Caption gambar tersimpan & dikunci.', 'Image Alt Text & Caption saved & locked.')
+					);
+				}
+			})
+			.catch((e) => onNotify(e.message || t('Gagal menyimpan media.', 'Failed to save media.'), 'err'))
+			.finally(() => setBusyKey(''));
+	};
+
+	return (
+		<>
+			<div className="mlbs-card">
+				<div className="mlbs-card-head">
+					<div>
+						<h2 className="mlbs-card-title">{t(`Terjemahan Menu Navigasi (${targetLocale})`, `Navigation Menus (${targetLocale})`)}</h2>
+						<p className="mlbs-card-desc">
+							{t(
+								'Terjemahkan label item menu navigasi WordPress Anda secara langsung tanpa menduplikasi menu.',
+								'Translate WordPress navigation menu item labels directly without duplicating menus.'
+							)}
+						</p>
+					</div>
+				</div>
+
+				{loading ? (
+					<p className="mlbs-card-desc">{t('Memuat menu navigasi...', 'Loading navigation menus...')}</p>
+				) : menus.length === 0 ? (
+					<p className="mlbs-card-desc">{t('Belum ada menu navigasi di Appearance → Menus.', 'No navigation menus found in Appearance → Menus.')}</p>
+				) : (
+					menus.map((menu) => (
+						<div key={menu.id} style={{ marginBottom: '16px' }}>
+							<div className="mlbs-row-label" style={{ marginBottom: '8px' }}>
+								{menu.name} <span className="mlbs-badge mlbs-num">{menu.items.length} item</span>
+							</div>
+							{menu.items.length === 0 ? (
+								<p className="mlbs-row-help">{t('Tidak ada item menu untuk diterjemahkan.', 'No menu items to translate.')}</p>
+							) : (
+								<div className="mlbs-table-wrap">
+									<table className="mlbs-table">
+										<thead>
+											<tr>
+												<th style={{ width: '34%' }}>{t('Label Asli', 'Original Label')}</th>
+												<th style={{ width: '44%' }}>{t(`Terjemahan (${targetLocale})`, `Translation (${targetLocale})`)}</th>
+												<th style={{ width: '22%' }}>{t('Aksi', 'Action')}</th>
+											</tr>
+										</thead>
+										<tbody>
+											{menu.items.map((it) => (
+												<tr key={it.id}>
+													<td>
+														<strong>{it.title}</strong>
+													</td>
+													<td>
+														<input
+															type="text"
+															className="mlbs-input"
+															dir={isRtl ? 'rtl' : 'ltr'}
+															style={{ maxWidth: '100%' }}
+															placeholder={t('Terjemahan label menu...', 'Translated menu label...')}
+															value={it.translated_title || ''}
+															onChange={(e) => updateMenuDraft(menu.id, it.id, e.target.value)}
+														/>
+													</td>
+													<td>
+														<div style={{ display: 'flex', gap: '6px' }}>
+															<button
+																type="button"
+																className="mlbs-btn mlbs-btn-sm mlbs-btn-primary"
+																disabled={busyKey === `menu-${it.id}`}
+																onClick={() => saveMenuItem(menu.id, it, 'manual')}
+															>
+																{t('Simpan', 'Save')}
+															</button>
+															<button
+																type="button"
+																className="mlbs-btn mlbs-btn-sm"
+																disabled={busyKey === `menu-${it.id}`}
+																onClick={() => saveMenuItem(menu.id, it, 'ai')}
+															>
+																{busyKey === `menu-${it.id}` ? '...' : 'AI'}
+															</button>
+														</div>
+													</td>
+												</tr>
+											))}
+										</tbody>
+									</table>
+								</div>
+							)}
+						</div>
+					))
+				)}
+			</div>
+
+			<div className="mlbs-card">
+				<div className="mlbs-card-head">
+					<div>
+						<h2 className="mlbs-card-title">{t(`Media Library — Alt Text & Caption (${targetLocale})`, `Media Library — Alt Text & Captions (${targetLocale})`)}</h2>
+						<p className="mlbs-card-desc">
+							{t(
+								'Terjemahkan teks alternatif (alt) dan keterangan gambar untuk meningkatkan SEO Gambar & aksesibilitas lintas bahasa.',
+								'Translate image alt text and captions to boost multilingual Image SEO and accessibility.'
+							)}
+						</p>
+					</div>
+				</div>
+
+				{loading ? (
+					<p className="mlbs-card-desc">{t('Memuat pustaka media...', 'Loading media library...')}</p>
+				) : media.length === 0 ? (
+					<p className="mlbs-card-desc">{t('Belum ada gambar di Media Library.', 'No images found in Media Library.')}</p>
+				) : (
+					<div className="mlbs-table-wrap">
+						<table className="mlbs-table">
+							<thead>
+								<tr>
+									<th style={{ width: '24%' }}>{t('Gambar', 'Image')}</th>
+									<th style={{ width: '28%' }}>Alt Text ({targetLocale})</th>
+									<th style={{ width: '28%' }}>Caption ({targetLocale})</th>
+									<th style={{ width: '20%' }}>{t('Aksi', 'Action')}</th>
+								</tr>
+							</thead>
+							<tbody>
+								{media.map((m) => (
+									<tr key={m.id}>
+										<td>
+											<div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+												{m.thumb && (
+													<img
+														src={m.thumb}
+														alt=""
+														style={{ width: '42px', height: '42px', objectFit: 'cover', borderRadius: '6px', border: '1px solid var(--ui-border)' }}
+													/>
+												)}
+												<div>
+													<strong style={{ fontSize: '12.5px' }}>{m.title || `#${m.id}`}</strong>
+													<div style={{ fontSize: '11px', color: 'var(--ui-ink-muted)' }}>
+														Alt: {m.source_alt || '—'}
+													</div>
+												</div>
+											</div>
+										</td>
+										<td>
+											<input
+												type="text"
+												className="mlbs-input"
+												dir={isRtl ? 'rtl' : 'ltr'}
+												style={{ maxWidth: '100%' }}
+												placeholder={t('Terjemahan Alt Text...', 'Translated Alt Text...')}
+												value={m.translated_alt || ''}
+												onChange={(e) => updateMediaDraft(m.id, 'translated_alt', e.target.value)}
+											/>
+										</td>
+										<td>
+											<input
+												type="text"
+												className="mlbs-input"
+												dir={isRtl ? 'rtl' : 'ltr'}
+												style={{ maxWidth: '100%' }}
+												placeholder={t('Terjemahan Caption...', 'Translated Caption...')}
+												value={m.translated_caption || ''}
+												onChange={(e) => updateMediaDraft(m.id, 'translated_caption', e.target.value)}
+											/>
+										</td>
+										<td>
+											<div style={{ display: 'flex', gap: '6px' }}>
+												<button
+													type="button"
+													className="mlbs-btn mlbs-btn-sm mlbs-btn-primary"
+													disabled={busyKey === `media-${m.id}`}
+													onClick={() => saveMediaItem(m, 'manual')}
+												>
+													{t('Simpan', 'Save')}
+												</button>
+												<button
+													type="button"
+													className="mlbs-btn mlbs-btn-sm"
+													disabled={busyKey === `media-${m.id}`}
+													onClick={() => saveMediaItem(m, 'ai')}
+												>
+													{busyKey === `media-${m.id}` ? '...' : 'AI'}
+												</button>
+											</div>
+										</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</div>
+				)}
+			</div>
+		</>
+	);
+}

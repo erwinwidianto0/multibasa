@@ -24,6 +24,21 @@ export const api = {
 		const qs = new URLSearchParams(params).toString();
 		return apiFetch({ path: `${BASE}/taxonomies${qs ? `?${qs}` : ''}` });
 	},
+	listSlugs: (params = {}) => {
+		const qs = new URLSearchParams(params).toString();
+		return apiFetch({ path: `${BASE}/slugs${qs ? `?${qs}` : ''}` });
+	},
+	saveSlug: (data) => apiFetch({ path: `${BASE}/slugs/save`, method: 'POST', data }),
+	listSeoMeta: (params = {}) => {
+		const qs = new URLSearchParams(params).toString();
+		return apiFetch({ path: `${BASE}/seo-meta${qs ? `?${qs}` : ''}` });
+	},
+	saveSeoMeta: (data) => apiFetch({ path: `${BASE}/seo-meta/save`, method: 'POST', data }),
+	listMenusMedia: (params = {}) => {
+		const qs = new URLSearchParams(params).toString();
+		return apiFetch({ path: `${BASE}/menus-media${qs ? `?${qs}` : ''}` });
+	},
+	saveMenuMedia: (data) => apiFetch({ path: `${BASE}/menus-media/save`, method: 'POST', data }),
 	translateSite: (target_locale, overwrite_manual = false) =>
 		apiFetch({ path: `${BASE}/translate/site`, method: 'POST', data: { target_locale, overwrite_manual } }),
 	saveManualSiteIdentity: (locale, blogname, blogdescription) =>

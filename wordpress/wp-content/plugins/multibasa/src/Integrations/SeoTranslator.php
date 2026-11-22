@@ -46,6 +46,9 @@ final class SeoTranslator {
 		'rank_math_facebook_description',
 		'_aioseo_title',
 		'_aioseo_description',
+		'_mlbs_seo_title',
+		'_mlbs_meta_desc',
+		'_mlbs_focus_kw',
 	);
 
 	public function __construct(
@@ -89,6 +92,9 @@ final class SeoTranslator {
 			add_filter( 'aioseo_title', fn( mixed $v ): mixed => $this->filter_seo_field( '_aioseo_title', $v ), 20 );
 			add_filter( 'aioseo_description', fn( mixed $v ): mixed => $this->filter_seo_field( '_aioseo_description', $v ), 20 );
 			add_filter( 'aioseo_canonical_url', array( $this, 'filter_external_canonical' ), 20 );
+
+			add_filter( 'document_title_parts', array( $this, 'filter_core_seo_title' ), 25 );
+			add_action( 'wp_head', array( $this, 'output_core_meta_description' ), 6 );
 
 			add_filter( 'post_link', array( $this, 'apply_translated_slug' ), 25, 2 );
 			add_filter( 'page_link', array( $this, 'apply_translated_page_slug' ), 25, 2 );
@@ -200,7 +206,56 @@ final class SeoTranslator {
 		if ( ! empty( $rows[ $meta_key ]['translated_text'] ) ) {
 			return (string) $rows[ $meta_key ]['translated_text'];
 		}
+		// Fallback to unified MultiBasa SEO title / meta description if edited in MultiBasa SEO tab.
+		if ( str_contains( $meta_key, 'title' ) && ! empty( $rows['_mlbs_seo_title']['translated_text'] ) ) {
+			return (string) $rows['_mlbs_seo_title']['translated_text'];
+		}
+		if ( ( str_contains( $meta_key, 'desc' ) || str_contains( $meta_key, 'metadesc' ) ) && ! empty( $rows['_mlbs_meta_desc']['translated_text'] ) ) {
+			return (string) $rows['_mlbs_meta_desc']['translated_text'];
+		}
 		return $current_val;
+	}
+
+	/**
+	 * Apply translated MultiBasa SEO Title on WordPress Core `<title>` when no third-party SEO plugin overrides it.
+	 *
+	 * @param mixed $parts Document title parts array.
+	 * @return mixed
+	 */
+	public function filter_core_seo_title( mixed $parts ): mixed {
+		if ( ! is_array( $parts ) || ! is_singular() || ! $this->router->is_secondary_language() ) {
+			return $parts;
+		}
+		$post_id = (int) get_queried_object_id();
+		if ( $post_id <= 0 ) {
+			return $parts;
+		}
+		$rows = $this->translations->get_for_object( 'seo', $post_id, $this->router->get_current_locale() );
+		if ( ! empty( $rows['_mlbs_seo_title']['translated_text'] ) ) {
+			$parts['title'] = (string) $rows['_mlbs_seo_title']['translated_text'];
+		}
+		return $parts;
+	}
+
+	/**
+	 * Output translated `<meta name="description">` on secondary languages when no external SEO plugin manages it.
+	 */
+	public function output_core_meta_description(): void {
+		if ( ! is_singular() || ! $this->router->is_secondary_language() ) {
+			return;
+		}
+		if ( defined( 'WPSEO_VERSION' ) || defined( 'RANK_MATH_VERSION' ) || defined( 'AIOSEO_VERSION' ) ) {
+			return;
+		}
+		$post_id = (int) get_queried_object_id();
+		if ( $post_id <= 0 ) {
+			return;
+		}
+		$rows = $this->translations->get_for_object( 'seo', $post_id, $this->router->get_current_locale() );
+		$desc = trim( (string) ( $rows['_mlbs_meta_desc']['translated_text'] ?? '' ) );
+		if ( '' !== $desc ) {
+			echo '<meta name="description" content="' . esc_attr( $desc ) . '" />' . "\n";
+		}
 	}
 
 	private function replace_slug_in_url( string $url, int $post_id, string $orig_slug ): string {

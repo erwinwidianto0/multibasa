@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { api } from '../api/client';
 import { pickText } from '../i18n/ui';
+import { MenusMediaPanel, SeoMetaPanel, SlugsPanel } from './BulkExtraTabs';
 
 export default function BulkTranslateTab({ settings, catalog, uiLang = 'id', onNotify }) {
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
@@ -89,7 +90,7 @@ export default function BulkTranslateTab({ settings, catalog, uiLang = 'id', onN
 	useEffect(() => {
 		if (mode === 'posts') {
 			loadPosts(1);
-		} else {
+		} else if (mode === 'taxonomies') {
 			loadTaxonomies();
 		}
 	}, [mode, postType, transStatus, wcCat, wcStock, taxonomy, targetLocale]);
@@ -369,13 +370,34 @@ export default function BulkTranslateTab({ settings, catalog, uiLang = 'id', onN
 			)}
 
 			<div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '12px' }}>
-				<div style={{ display: 'inline-flex', gap: '6px' }}>
+				<div style={{ display: 'inline-flex', gap: '6px', flexWrap: 'wrap' }}>
 					<button
 						type="button"
 						className={`mlbs-btn mlbs-btn-sm ${mode === 'posts' ? 'mlbs-btn-primary' : ''}`}
 						onClick={() => setMode('posts')}
 					>
 						{t('Konten & Produk', 'Content & Products')}
+					</button>
+					<button
+						type="button"
+						className={`mlbs-btn mlbs-btn-sm ${mode === 'slugs' ? 'mlbs-btn-primary' : ''}`}
+						onClick={() => setMode('slugs')}
+					>
+						{t('Slug URL', 'URL Slugs')}
+					</button>
+					<button
+						type="button"
+						className={`mlbs-btn mlbs-btn-sm ${mode === 'seo' ? 'mlbs-btn-primary' : ''}`}
+						onClick={() => setMode('seo')}
+					>
+						{t('SEO & Meta Deskripsi', 'SEO & Meta Description')}
+					</button>
+					<button
+						type="button"
+						className={`mlbs-btn mlbs-btn-sm ${mode === 'menus_media' ? 'mlbs-btn-primary' : ''}`}
+						onClick={() => setMode('menus_media')}
+					>
+						{t('Menu & Media', 'Menus & Media')}
 					</button>
 					<button
 						type="button"
@@ -401,7 +423,13 @@ export default function BulkTranslateTab({ settings, catalog, uiLang = 'id', onN
 				</select>
 			</div>
 
-			{mode === 'posts' ? (
+			{mode === 'slugs' ? (
+				<SlugsPanel targetLocale={targetLocale} catalog={catalog} uiLang={uiLang} onNotify={onNotify} />
+			) : mode === 'seo' ? (
+				<SeoMetaPanel targetLocale={targetLocale} catalog={catalog} uiLang={uiLang} onNotify={onNotify} />
+			) : mode === 'menus_media' ? (
+				<MenusMediaPanel targetLocale={targetLocale} catalog={catalog} uiLang={uiLang} onNotify={onNotify} />
+			) : mode === 'posts' ? (
 				<div className="mlbs-card">
 					<div className="mlbs-card-head">
 						<div>
