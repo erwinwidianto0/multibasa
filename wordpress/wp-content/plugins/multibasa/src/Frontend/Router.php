@@ -34,6 +34,13 @@ final class Router {
 	private bool $is_secondary = false;
 
 	/**
+	 * Per-request in-memory cache mapping normalized relative paths to resolved WP Post IDs.
+	 *
+	 * @var array<string, int>
+	 */
+	private array $url_post_id_cache = array();
+
+	/**
 	 * Static file extensions that must bypass language routing.
 	 *
 	 * @var array<int, string>
@@ -395,6 +402,189 @@ final class Router {
 		}
 
 		return $localized;
+	}
+
+	/**
+	 * Dynamically localize ANY internal URL (absolute or root-relative) to `$target_locale`,
+	 * including resolving its target Post/Page/CPT and swapping in that language's translated UTF-8 slug.
+	 *
+	 * Safely skips external domains, `#anchors`, `mailto:`, `tel:`, `javascript:`, admin/REST/AJAX/wc-api,
+	 * and static media files.
+	 *
+	 * @param string  $url           Raw href URL (absolute or root-relative).
+	 * @param string  $target_locale Target WP locale (e.g., 'ar', 'ko_KR', 'id_ID').
+	 * @param ?string $home_base_url Optional home URL override (for unit tests).
+	 * @return string Dynamically localized URL for the active language.
+	 */
+	public function localize_internal_url( string $url, string $target_locale, ?string $home_base_url = null ): string {
+		$trimmed = trim( $url );
+		if (
+			'' === $trimmed ||
+			str_starts_with( $trimmed, '#' ) ||
+			str_starts_with( $trimmed, '//' ) ||
+			1 === preg_match( '/^(mailto|tel|javascript|data|sms|whatsapp):/i', $trimmed )
+		) {
+			return $url;
+		}
+
+		$home        = null !== $home_base_url ? rtrim( $home_base_url, '/' ) : rtrim( $this->raw_home_url(), '/' );
+		$parsed_home = wp_parse_url( $home );
+		if ( ! is_array( $parsed_home ) ) {
+			return $url;
+		}
+
+		$is_relative = str_starts_with( $trimmed, '/' );
+		$scheme      = (string) ( $parsed_home['scheme'] ?? 'http' );
+		$host        = (string) ( $parsed_home['host'] ?? 'localhost' );
+		$port        = isset( $parsed_home['port'] ) ? ':' . (int) $parsed_home['port'] : '';
+		$origin      = $scheme . '://' . $host . $port;
+		$home_path   = rtrim( (string) ( $parsed_home['path'] ?? '' ), '/' );
+
+		$abs_url = $is_relative ? $origin . $trimmed : $trimmed;
+		$parsed  = wp_parse_url( $abs_url );
+		if ( ! is_array( $parsed ) || empty( $parsed['host'] ) ) {
+			return $url;
+		}
+
+		// Never touch external hosts.
+		if ( strtolower( (string) $parsed['host'] ) !== strtolower( $host ) ) {
+			return $url;
+		}
+
+		$path_only = (string) ( $parsed['path'] ?? '/' );
+		if ( '' !== $home_path && ! str_starts_with( $path_only, $home_path ) ) {
+			return $url;
+		}
+
+		// Respect mandatory bypass allowlist (wp-admin, wp-json, wc-api, uploads, static files).
+		$uri_check = $path_only . ( ! empty( $parsed['query'] ) ? '?' . (string) $parsed['query'] : '' );
+		if ( $this->should_bypass_request( $uri_check ) ) {
+			return $url;
+		}
+
+		// Attempt to resolve the target Post/Page/CPT so its translated slug updates dynamically too!
+		$post_id = $this->resolve_post_id_from_path( $path_only, $home_path );
+		if ( $post_id > 0 && function_exists( 'get_post' ) ) {
+			$post = get_post( $post_id );
+			if ( $post instanceof \WP_Post && '' !== (string) $post->post_name ) {
+				$canonical_url = $this->restore_canonical_slug_in_url( $abs_url, $post );
+				$localized     = $this->get_url_for_locale( $canonical_url, $target_locale, $home_base_url );
+
+				if (
+					$target_locale !== $this->default_locale &&
+					! empty( $this->settings->get( 'auto_translate_slugs', true ) )
+				) {
+					$target_rows = $this->translations->get_for_object( 'post', $post_id, $target_locale );
+					$target_slug = Settings::sanitize_unicode_slug( (string) ( $target_rows['slug']['translated_text'] ?? '' ) );
+					if ( '' !== $target_slug && $target_slug !== rawurldecode( (string) $post->post_name ) && Settings::is_clean_unicode_slug( $target_slug ) ) {
+						$pattern = '#/' . preg_quote( (string) $post->post_name, '#' ) . '(?=/|$|\?|\#)#';
+						$swapped = preg_replace( $pattern, '/' . rawurlencode( $target_slug ), $localized, 1 );
+						if ( is_string( $swapped ) ) {
+							$localized = $swapped;
+						}
+					}
+				}
+
+				return $is_relative && str_starts_with( $localized, $origin )
+					? substr( $localized, strlen( $origin ) )
+					: $localized;
+			}
+		}
+
+		$localized = $this->get_url_for_locale( $abs_url, $target_locale, $home_base_url );
+		return $is_relative && str_starts_with( $localized, $origin )
+			? substr( $localized, strlen( $origin ) )
+			: $localized;
+	}
+
+	/**
+	 * Restore a post's canonical `post_name` inside an internal URL if it currently contains any translated slug.
+	 */
+	private function restore_canonical_slug_in_url( string $abs_url, \WP_Post $post ): string {
+		$orig_slug = (string) $post->post_name;
+		if ( '' === $orig_slug ) {
+			return $abs_url;
+		}
+		$decoded = rawurldecode( $abs_url );
+		if ( str_contains( $decoded, '/' . $orig_slug ) ) {
+			return $abs_url;
+		}
+
+		$parsed = wp_parse_url( $decoded );
+		$path   = trim( (string) ( $parsed['path'] ?? '' ), '/' );
+		if ( '' === $path ) {
+			return $abs_url;
+		}
+		$parts    = explode( '/', $path );
+		$last_seg = (string) end( $parts );
+		if ( '' !== $last_seg && $last_seg !== $orig_slug ) {
+			$pattern  = '#/' . preg_quote( $last_seg, '#' ) . '(?=/|$|\?|\#)#u';
+			$restored = preg_replace( $pattern, '/' . $orig_slug, $decoded, 1 );
+			if ( is_string( $restored ) ) {
+				return $restored;
+			}
+		}
+
+		return $abs_url;
+	}
+
+	/**
+	 * Resolve a WordPress Post/Page/CPT ID from an internal URL path with per-request caching.
+	 */
+	private function resolve_post_id_from_path( string $path, string $home_path ): int {
+		$rel = $path;
+		if ( '' !== $home_path && str_starts_with( $rel, $home_path ) ) {
+			$rel = substr( $rel, strlen( $home_path ) );
+		}
+		$rel = '/' . ltrim( $rel, '/' );
+
+		$all_codes = array_keys( $this->get_active_language_map() );
+		if ( preg_match( '#^/([a-z]{2})(?:/(.*))?$#', $rel, $m ) && in_array( $m[1], $all_codes, true ) ) {
+			$rel = '/' . ltrim( (string) ( $m[2] ?? '' ), '/' );
+		}
+
+		$clean_rel = trim( $rel, '/' );
+		if ( '' === $clean_rel ) {
+			return 0;
+		}
+
+		if ( array_key_exists( $clean_rel, $this->url_post_id_cache ) ) {
+			return $this->url_post_id_cache[ $clean_rel ];
+		}
+
+		$parts    = explode( '/', $clean_rel );
+		$last_seg = Settings::sanitize_unicode_slug( (string) end( $parts ) );
+		if ( '' === $last_seg ) {
+			$this->url_post_id_cache[ $clean_rel ] = 0;
+			return 0;
+		}
+
+		$found_id = 0;
+		global $wpdb;
+		if ( $wpdb instanceof \wpdb ) {
+			$raw_encoded = strtolower( rawurlencode( $last_seg ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$native_id = $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT ID FROM {$wpdb->posts} WHERE (post_name = %s OR post_name = %s) AND post_status = 'publish' AND post_type NOT IN ('revision','nav_menu_item','attachment') LIMIT 1",
+					$last_seg,
+					$raw_encoded
+				)
+			);
+			if ( null !== $native_id ) {
+				$found_id = (int) $native_id;
+			}
+		}
+
+		if ( 0 === $found_id && $wpdb instanceof \wpdb ) {
+			$trans_id = $this->translations->find_object_by_slug_any_locale( $last_seg, 'post' );
+			if ( null !== $trans_id && $trans_id > 0 ) {
+				$found_id = $trans_id;
+			}
+		}
+
+		$this->url_post_id_cache[ $clean_rel ] = $found_id;
+		return $found_id;
 	}
 
 	/**

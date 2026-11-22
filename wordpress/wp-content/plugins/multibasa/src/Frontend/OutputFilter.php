@@ -43,10 +43,13 @@ final class OutputFilter {
 		add_filter( 'single_post_title', array( $this, 'filter_single_post_title' ), 20, 2 );
 		add_filter( 'document_title_parts', array( $this, 'filter_document_title_parts' ), 20, 1 );
 		add_filter( 'the_content', array( $this, 'filter_post_content' ), 5 );
+		add_filter( 'the_content', array( $this, 'rewrite_internal_links_in_html' ), 99 );
 		add_filter( 'get_the_excerpt', array( $this, 'filter_post_excerpt' ), 20, 2 );
 		add_filter( 'wp_nav_menu_objects', array( $this, 'filter_nav_menu_objects' ), 20, 1 );
 		add_filter( 'render_block_core/navigation-link', array( $this, 'filter_navigation_link_block' ), 20, 2 );
 		add_filter( 'render_block_core/navigation-submenu', array( $this, 'filter_navigation_link_block' ), 20, 2 );
+		add_filter( 'render_block', array( $this, 'filter_block_internal_links' ), 25, 2 );
+		add_filter( 'elementor/frontend/the_content', array( $this, 'rewrite_internal_links_in_html' ), 99 );
 		add_filter( 'get_term', array( $this, 'filter_term' ), 20, 1 );
 		add_filter( 'single_term_title', array( $this, 'filter_single_term_title' ), 20, 1 );
 		add_filter( 'single_cat_title', array( $this, 'filter_single_term_title' ), 20, 1 );
@@ -56,7 +59,9 @@ final class OutputFilter {
 		add_filter( 'wp_get_attachment_image_attributes', array( $this, 'filter_image_alt' ), 20, 2 );
 		add_filter( 'widget_title', array( $this, 'filter_widget_title' ), 20, 1 );
 		add_filter( 'widget_text', array( $this, 'filter_widget_content' ), 20, 1 );
+		add_filter( 'widget_text', array( $this, 'rewrite_internal_links_in_html' ), 99 );
 		add_filter( 'widget_block_content', array( $this, 'filter_widget_content' ), 20, 1 );
+		add_filter( 'widget_block_content', array( $this, 'rewrite_internal_links_in_html' ), 99 );
 	}
 
 	public function filter_post_title( mixed $title, mixed $post_id = 0 ): string {
@@ -141,13 +146,82 @@ final class OutputFilter {
 				$html          = str_replace( 'href="' . esc_url( $url ) . '"', 'href="' . esc_url( $localized_url ) . '"', $html );
 			}
 		} elseif ( '' !== $url ) {
-			$localized_url = $this->router->get_url_for_locale( $url, $this->router->get_current_locale() );
+			$localized_url = $this->router->localize_internal_url( $url, $this->router->get_current_locale() );
 			if ( $localized_url !== $url ) {
 				$html = str_replace( 'href="' . esc_url( $url ) . '"', 'href="' . esc_url( $localized_url ) . '"', $html );
 			}
 		}
 
 		return $html;
+	}
+
+	/**
+	 * Dynamically localize internal `<a href="...">` links inside Gutenberg blocks (skipping Language Switcher).
+	 *
+	 * @param mixed $block_content Rendered block HTML.
+	 * @param mixed $block         Parsed block array.
+	 * @return string
+	 */
+	public function filter_block_internal_links( mixed $block_content, mixed $block ): string {
+		$html = (string) ( $block_content ?? '' );
+		if ( '' === $html || ! str_contains( $html, 'href=' ) ) {
+			return $html;
+		}
+		if ( is_array( $block ) && 'multibasa/language-switcher' === (string) ( $block['blockName'] ?? '' ) ) {
+			return $html;
+		}
+		return $this->rewrite_internal_links_in_html( $html );
+	}
+
+	/**
+	 * Dynamically rewrite all internal `<a href="...">` links in rendered HTML to match the active language
+	 * (including translated post/page/CPT slugs), while preserving Language Switcher, external, and bypassed links.
+	 *
+	 * @param mixed $html Rendered HTML fragment.
+	 * @return string
+	 */
+	public function rewrite_internal_links_in_html( mixed $html ): string {
+		$html_str = (string) ( $html ?? '' );
+		if ( $this->filtering || '' === $html_str || ! str_contains( $html_str, 'href=' ) ) {
+			return $html_str;
+		}
+
+		$locale = $this->router->get_current_locale();
+		$result = preg_replace_callback(
+			'/<a\b[^>]*>/i',
+			function ( array $tag_match ) use ( $locale ): string {
+				$tag = $tag_match[0];
+				// Never touch MultiBasa Language Switcher links or explicit opt-out links.
+				if (
+					str_contains( $tag, 'mlbs-switcher-link' ) ||
+					str_contains( $tag, 'data-mlbs-no-rewrite' ) ||
+					1 === preg_match( '/\bhreflang\s*=/i', $tag )
+				) {
+					return $tag;
+				}
+
+				$rewritten = preg_replace_callback(
+					'/\bhref\s*=\s*(["\'])([^"\']+)\1/i',
+					function ( array $href_match ) use ( $locale ): string {
+						$quote   = $href_match[1];
+						$raw_url = html_entity_decode( $href_match[2], ENT_QUOTES, 'UTF-8' );
+						$new_url = $this->router->localize_internal_url( $raw_url, $locale );
+						if ( $new_url === $raw_url ) {
+							return $href_match[0];
+						}
+						$safe_url = function_exists( 'esc_url' ) ? esc_url( $new_url ) : htmlspecialchars( $new_url, ENT_QUOTES, 'UTF-8' );
+						return 'href=' . $quote . $safe_url . $quote;
+					},
+					$tag,
+					1
+				);
+
+				return is_string( $rewritten ) ? $rewritten : $tag;
+			},
+			$html_str
+		);
+
+		return is_string( $result ) ? $result : $html_str;
 	}
 
 	/**
@@ -216,7 +290,17 @@ final class OutputFilter {
 		}
 		$locale = $this->router->get_current_locale();
 		foreach ( $items as $item ) {
-			if ( ! is_object( $item ) || empty( $item->title ) ) {
+			if ( ! is_object( $item ) ) {
+				continue;
+			}
+			// Dynamically localize nav menu item URLs (skipping Language Switcher links).
+			if ( ! empty( $item->url ) && is_string( $item->url ) ) {
+				$classes = is_array( $item->classes ?? null ) ? $item->classes : array();
+				if ( ! in_array( 'mlbs-menu-switcher-item', $classes, true ) && ! in_array( 'mlbs-menu-switcher-child', $classes, true ) ) {
+					$item->url = $this->router->localize_internal_url( $item->url, $locale );
+				}
+			}
+			if ( empty( $item->title ) ) {
 				continue;
 			}
 			$item_id = (int) ( $item->ID ?? 0 );

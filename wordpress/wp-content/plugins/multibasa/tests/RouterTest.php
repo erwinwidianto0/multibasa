@@ -158,4 +158,43 @@ final class RouterTest {
 			throw new \RuntimeException( 'Page slug query_vars normalization failed: ' . json_encode( $fixed ) );
 		}
 	}
+
+	public function test_dynamic_internal_url_localization_preserves_external_admin_and_switcher_links(): void {
+		$settings = new Settings();
+		$settings->update(
+			array(
+				'source_locale'  => 'en_US',
+				'target_locales' => array( 'id_ID', 'ar', 'ko_KR' ),
+				'url_mode'       => 'subdirectory',
+			)
+		);
+		$router = new Router( $settings, new TranslationRepo() );
+		$home   = 'http://localhost/ide/wordpress';
+
+		// Absolute & root-relative internal links localize dynamically to active language.
+		$abs_id = $router->localize_internal_url( 'http://localhost/ide/wordpress/about/?ref=1#team', 'id_ID', $home );
+		if ( 'http://localhost/ide/wordpress/id/about/?ref=1#team' !== $abs_id ) {
+			throw new \RuntimeException( 'Absolute internal link failed to localize: ' . $abs_id );
+		}
+		$rel_ar = $router->localize_internal_url( '/ide/wordpress/contact/', 'ar', $home );
+		if ( '/ide/wordpress/ar/contact/' !== $rel_ar ) {
+			throw new \RuntimeException( 'Root-relative internal link failed to localize: ' . $rel_ar );
+		}
+
+		// External, anchor, mailto, wp-admin, and wc-api URLs MUST remain untouched.
+		$untouched = array(
+			'https://google.com/search?q=multibasa',
+			'#pricing',
+			'mailto:support@multibasa.id',
+			'http://localhost/ide/wordpress/wp-admin/options.php',
+			'http://localhost/ide/wordpress/?wc-api=wc_gateway_midtrans',
+			'http://localhost/ide/wordpress/wp-content/uploads/brochure.pdf',
+		);
+		foreach ( $untouched as $u ) {
+			$got = $router->localize_internal_url( $u, 'ar', $home );
+			if ( $got !== $u ) {
+				throw new \RuntimeException( "URL should NOT be modified: {$u} -> {$got}" );
+			}
+		}
+	}
 }
