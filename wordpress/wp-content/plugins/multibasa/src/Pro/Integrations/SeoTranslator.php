@@ -88,14 +88,19 @@ final class SeoTranslator {
 			add_filter( 'wpseo_metadesc', fn( mixed $v ): mixed => $this->filter_seo_field( '_yoast_wpseo_metadesc', $v ), 20 );
 			add_filter( 'wpseo_opengraph_title', fn( mixed $v ): mixed => $this->filter_seo_field( '_yoast_wpseo_opengraph-title', $v ), 20 );
 			add_filter( 'wpseo_opengraph_desc', fn( mixed $v ): mixed => $this->filter_seo_field( '_yoast_wpseo_opengraph-description', $v ), 20 );
+			add_filter( 'wpseo_locale', fn(): string => Router::locale_to_og_locale( $this->router->get_current_locale() ), 20 );
+			add_filter( 'wpseo_canonical', array( $this, 'filter_external_canonical' ), 20 );
 
 			// Rank Math filters.
 			add_filter( 'rank_math/frontend/title', fn( mixed $v ): mixed => $this->filter_seo_field( 'rank_math_title', $v ), 20 );
 			add_filter( 'rank_math/frontend/description', fn( mixed $v ): mixed => $this->filter_seo_field( 'rank_math_description', $v ), 20 );
+			add_filter( 'rank_math/opengraph/facebook/og_locale', fn(): string => Router::locale_to_og_locale( $this->router->get_current_locale() ), 20 );
+			add_filter( 'rank_math/frontend/canonical', array( $this, 'filter_external_canonical' ), 20 );
 
 			// AIOSEO filters.
 			add_filter( 'aioseo_title', fn( mixed $v ): mixed => $this->filter_seo_field( '_aioseo_title', $v ), 20 );
 			add_filter( 'aioseo_description', fn( mixed $v ): mixed => $this->filter_seo_field( '_aioseo_description', $v ), 20 );
+			add_filter( 'aioseo_canonical_url', array( $this, 'filter_external_canonical' ), 20 );
 
 			// Translated URL slugs on generated links (Posts, Pages, and Custom Post Types / WooCommerce Products).
 			add_filter( 'post_link', array( $this, 'apply_translated_slug' ), 25, 2 );
@@ -188,6 +193,21 @@ final class SeoTranslator {
 			return $url;
 		}
 		return $this->replace_slug_in_url( $url, $id, (string) $post->post_name );
+	}
+
+	/**
+	 * Localize external SEO plugin canonical URLs (Yoast/Rank Math/AIOSEO) on secondary languages.
+	 *
+	 * @param mixed $canonical Existing canonical URL.
+	 * @return mixed
+	 */
+	public function filter_external_canonical( mixed $canonical ): mixed {
+		if ( ! is_string( $canonical ) || '' === trim( $canonical ) || ! $this->router->is_secondary_language() ) {
+			return $canonical;
+		}
+		return Router::strip_tracking_params(
+			$this->router->localize_internal_url( $canonical, $this->router->get_current_locale() )
+		);
 	}
 
 	/**

@@ -109,7 +109,8 @@ final class Settings {
 		$slug = is_string( $slug ) ? trim( $slug, '-' ) : '';
 
 		if ( function_exists( 'mb_substr' ) ) {
-			$slug = mb_substr( $slug, 0, 180, 'UTF-8' );
+			// Cap at 80 Unicode characters for concise, SEO-friendly URLs (prevents overly long RFC 3986 CJK/Arabic slugs).
+			$slug = mb_substr( $slug, 0, 80, 'UTF-8' );
 		}
 
 		return trim( $slug, '-' );

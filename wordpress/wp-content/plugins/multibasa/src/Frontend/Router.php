@@ -63,6 +63,10 @@ final class Router {
 	 * @return void
 	 */
 	public function register_hooks(): void {
+		// Always register Multilingual Core XML Sitemaps (/wp-sitemap.xml -> /wp-sitemap-multibasa-{lang}-1.xml),
+		// even though `.xml` requests bypass frontend locale rewriting below.
+		add_action( 'wp_sitemaps_init', array( $this, 'register_multilingual_sitemap' ) );
+
 		$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '/'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 
 		if ( $this->should_bypass_request( $request_uri ) ) {
@@ -588,7 +592,9 @@ final class Router {
 	}
 
 	/**
-	 * Format WP locale to BCP 47 hreflang code (e.g., id_ID -> id, en_US -> en, zh_CN -> zh-Hans).
+	 * Format WP locale to BCP 47 hreflang code (e.g., id_ID -> id, en_US -> en, ja -> ja, zh_CN -> zh-Hans).
+	 *
+	 * Strictly follows ISO 639-1 / BCP 47 language codes (e.g., Japanese = `ja`, NOT country code `jp`).
 	 *
 	 * @param string $locale WP locale.
 	 * @return string
@@ -599,6 +605,78 @@ final class Router {
 			'zh_TW' => 'zh-Hant',
 			default => strtolower( substr( $locale, 0, 2 ) ),
 		};
+	}
+
+	/**
+	 * Format WP locale to standard OpenGraph `og:locale` format (`language_TERRITORY`, e.g., `ja_JP`, `ar_AR`, `id_ID`).
+	 *
+	 * @param string $locale WP locale.
+	 * @return string
+	 */
+	public static function locale_to_og_locale( string $locale ): string {
+		if ( str_contains( $locale, '_' ) ) {
+			return $locale;
+		}
+		return match ( strtolower( $locale ) ) {
+			'ja'    => 'ja_JP',
+			'ar'    => 'ar_AR',
+			'ko'    => 'ko_KR',
+			'id'    => 'id_ID',
+			'en'    => 'en_US',
+			'ms'    => 'ms_MY',
+			'zh'    => 'zh_CN',
+			'fr'    => 'fr_FR',
+			'de'    => 'de_DE',
+			'es'    => 'es_ES',
+			'nl'    => 'nl_NL',
+			default => strtolower( substr( $locale, 0, 2 ) ) . '_' . strtoupper( substr( $locale, 0, 2 ) ),
+		};
+	}
+
+	/**
+	 * Strip marketing/tracking query parameters (`utm_*`, `fbclid`, `gclid`, `mc_*`) from canonical & hreflang URLs.
+	 *
+	 * @param string $url Raw URL.
+	 * @return string Clean canonical URL.
+	 */
+	public static function strip_tracking_params( string $url ): string {
+		$parsed = wp_parse_url( $url );
+		if ( ! is_array( $parsed ) || empty( $parsed['query'] ) ) {
+			return $url;
+		}
+		parse_str( (string) $parsed['query'], $qvars );
+		$cleaned = array();
+		foreach ( $qvars as $k => $v ) {
+			$lk = strtolower( (string) $k );
+			if (
+				str_starts_with( $lk, 'utm_' ) ||
+				in_array( $lk, array( 'fbclid', 'gclid', 'gbraid', 'wbraid', 'msclkid', 'mc_cid', 'mc_eid', 'yclid' ), true )
+			) {
+				continue;
+			}
+			$cleaned[ $k ] = $v;
+		}
+		$base = explode( '?', $url, 2 )[0];
+		$frag = ! empty( $parsed['fragment'] ) ? '#' . (string) $parsed['fragment'] : '';
+		return empty( $cleaned ) ? $base . $frag : $base . '?' . http_build_query( $cleaned ) . $frag;
+	}
+
+	/**
+	 * Register MultiBasa's per-language XML sitemap provider with WordPress Core Sitemaps (`/wp-sitemap.xml`).
+	 *
+	 * @return void
+	 */
+	public function register_multilingual_sitemap(): void {
+		if ( ! function_exists( 'wp_register_sitemap_provider' ) || ! class_exists( '\WP_Sitemaps_Provider' ) ) {
+			return;
+		}
+		if ( count( $this->get_active_language_map() ) < 2 ) {
+			return;
+		}
+		wp_register_sitemap_provider(
+			'multibasa',
+			new MultilingualSitemapProvider( $this->settings, $this->translations, $this )
+		);
 	}
 
 	/**
@@ -803,33 +881,101 @@ final class Router {
 	}
 
 	/**
-	 * Emit `<link rel="alternate" hreflang="...">` and `x-default` into `wp_head`.
+	 * Check whether an external full SEO plugin already emits canonical and OpenGraph locale tags.
+	 */
+	private function has_external_seo_plugin(): bool {
+		return defined( 'WPSEO_VERSION' ) ||
+			defined( 'RANK_MATH_VERSION' ) ||
+			defined( 'AIOSEO_VERSION' ) ||
+			defined( 'SEOPRESS_VERSION' );
+	}
+
+	/**
+	 * Emit Google Search Central compliant `<link rel="canonical">` (homepage/archive),
+	 * bidirectional `<link rel="alternate" hreflang="...">` + `x-default`, and OpenGraph
+	 * `og:locale` / `og:locale:alternate` tags into `wp_head`.
+	 *
+	 * Never emits hreflang/canonical on 404, search results, preview, or feed endpoints.
 	 *
 	 * @return void
 	 */
 	public function render_seo_head_tags(): void {
+		if (
+			( function_exists( 'is_404' ) && is_404() ) ||
+			( function_exists( 'is_search' ) && is_search() ) ||
+			( function_exists( 'is_preview' ) && is_preview() ) ||
+			( function_exists( 'is_feed' ) && is_feed() )
+		) {
+			return;
+		}
+
 		$items = $this->get_language_urls();
 		if ( count( $items ) < 2 ) {
 			return;
 		}
 
+		$has_seo_plugin = $this->has_external_seo_plugin();
+		$active_url     = '';
+		$default_url    = '';
+
 		echo "\n<!-- MultiBasa Multilingual SEO -->\n";
-		$default_url = '';
+
 		foreach ( $items as $item ) {
+			$clean_url = self::strip_tracking_params( (string) $item['url'] );
+			if ( $item['active'] ) {
+				$active_url = $clean_url;
+			}
 			if ( $item['locale'] === $this->default_locale ) {
-				$default_url = $item['url'];
+				$default_url = $clean_url;
 			}
 			printf(
 				'<link rel="alternate" hreflang="%s" href="%s" />' . "\n",
 				esc_attr( $item['hreflang'] ),
-				esc_url( $item['url'] )
+				esc_url( $clean_url )
 			);
 		}
+
 		if ( '' !== $default_url ) {
 			printf(
 				'<link rel="alternate" hreflang="x-default" href="%s" />' . "\n",
 				esc_url( $default_url )
 			);
+		}
+
+		// WordPress Core `rel_canonical()` only runs on `is_singular()`. Emit self-referencing canonical
+		// on localized homepages & archive pages when no external SEO plugin handles canonicals.
+		if (
+			! $has_seo_plugin &&
+			'' !== $active_url &&
+			function_exists( 'is_singular' ) &&
+			! is_singular() &&
+			(
+				( function_exists( 'is_front_page' ) && is_front_page() ) ||
+				( function_exists( 'is_home' ) && is_home() ) ||
+				( function_exists( 'is_archive' ) && is_archive() )
+			)
+		) {
+			printf(
+				'<link rel="canonical" href="%s" />' . "\n",
+				esc_url( $active_url )
+			);
+		}
+
+		// Emit OpenGraph `og:locale` & `og:locale:alternate` when no external SEO plugin handles OpenGraph.
+		if ( ! $has_seo_plugin ) {
+			printf(
+				'<meta property="og:locale" content="%s" />' . "\n",
+				esc_attr( self::locale_to_og_locale( $this->current_locale ) )
+			);
+			foreach ( $items as $item ) {
+				if ( $item['active'] ) {
+					continue;
+				}
+				printf(
+					'<meta property="og:locale:alternate" content="%s" />' . "\n",
+					esc_attr( self::locale_to_og_locale( $item['locale'] ) )
+				);
+			}
 		}
 	}
 

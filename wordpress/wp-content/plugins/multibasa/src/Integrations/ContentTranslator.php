@@ -275,18 +275,22 @@ final class ContentTranslator {
 			return array();
 		}
 
-		$targets      = (array) $this->settings->get( 'target_locales', array() );
-		$title_hash   = $this->translations->hash_text( (string) $post->post_title );
-		$content_hash = '' !== trim( (string) $post->post_content )
+		$targets       = (array) $this->settings->get( 'target_locales', array() );
+		$title_hash    = $this->translations->hash_text( (string) $post->post_title );
+		$is_elementor  = 'builder' === (string) get_post_meta( $post_id, '_elementor_edit_mode', true );
+		$elementor_raw = $is_elementor ? (string) get_post_meta( $post_id, '_elementor_data', true ) : '';
+		$el_hash       = '' !== trim( $elementor_raw ) ? $this->translations->hash_text( $elementor_raw ) : '';
+		$content_hash  = ! $is_elementor && '' !== trim( (string) $post->post_content )
 			? $this->translations->hash_text( (string) $post->post_content )
 			: '';
 
 		$statuses = array();
 		foreach ( $targets as $locale ) {
-			$loc  = (string) $locale;
-			$rows = $this->translations->get_for_object( 'post', $post_id, $loc );
+			$loc     = (string) $locale;
+			$rows    = $this->translations->get_for_object( 'post', $post_id, $loc );
+			$el_rows = '' !== $el_hash ? $this->translations->get_for_object( 'elementor', $post_id, $loc ) : array();
 
-			if ( empty( $rows ) ) {
+			if ( empty( $rows ) && empty( $el_rows ) ) {
 				$statuses[ $loc ] = array(
 					'status'     => 'untranslated',
 					'updated_at' => null,
@@ -297,6 +301,7 @@ final class ContentTranslator {
 
 			$title_row   = $rows['post_title'] ?? null;
 			$content_row = $rows['post_content'] ?? null;
+			$el_row      = $el_rows['strings_map'] ?? $el_rows['_elementor_data'] ?? null;
 
 			$is_manual = ( is_array( $title_row ) && 1 === (int) $title_row['is_manual'] )
 				|| ( is_array( $content_row ) && 1 === (int) $content_row['is_manual'] );
@@ -308,8 +313,11 @@ final class ContentTranslator {
 			if ( '' !== $content_hash && is_array( $content_row ) && (string) $content_row['source_hash'] !== $content_hash ) {
 				$outdated = true;
 			}
+			if ( '' !== $el_hash && ( ! is_array( $el_row ) || (string) ( $el_row['source_hash'] ?? '' ) !== $el_hash ) ) {
+				$outdated = true;
+			}
 
-			$updated_at = (string) ( $content_row['updated_at'] ?? ( $title_row['updated_at'] ?? '' ) );
+			$updated_at = (string) ( $el_row['updated_at'] ?? ( $content_row['updated_at'] ?? ( $title_row['updated_at'] ?? '' ) ) );
 
 			$statuses[ $loc ] = array(
 				'status'     => $outdated ? 'outdated' : ( $is_manual ? 'manual' : 'translated' ),
@@ -322,13 +330,21 @@ final class ContentTranslator {
 	}
 
 	/**
-	 * Return all public translatable post type slugs (excluding attachments & revisions).
+	 * Return all public translatable post type slugs (excluding attachments, revisions & internal builder kits).
 	 *
 	 * @return array<int, string>
 	 */
 	public static function get_public_post_types(): array {
 		$types = get_post_types( array( 'public' => true ), 'names' );
-		unset( $types['attachment'] );
+		unset(
+			$types['attachment'],
+			$types['e-floating-buttons'],
+			$types['wp_block'],
+			$types['wp_navigation'],
+			$types['wp_template'],
+			$types['wp_template_part'],
+			$types['oembed_cache']
+		);
 		return array_values( $types );
 	}
 }

@@ -229,7 +229,13 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 	const saveManualEdit = () => {
 		if (!editorData) return;
 		setSavingEdit(true);
-		api.saveManualPostTranslation(editorData.post_id, editorData.locale, editorData.translations)
+		const elEdits = {};
+		if (Array.isArray(editorData.elementor_fields)) {
+			editorData.elementor_fields.forEach((f) => {
+				elEdits[f.path] = f.translated || '';
+			});
+		}
+		api.saveManualPostTranslation(editorData.post_id, editorData.locale, editorData.translations, elEdits)
 			.then(() => {
 				onNotify('Edit manual tersimpan dan terkunci dari penimpaan AI.');
 				setEditorData(null);
@@ -466,6 +472,11 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 													</td>
 													<td>
 														<strong>{p.title || `(Tanpa Judul #${p.id})`}</strong>
+														{p.is_elementor && (
+															<span className="mlbs-badge" style={{ marginLeft: '6px' }}>
+																Elementor · {p.elementor_widgets || 0} blok
+															</span>
+														)}
 														<div style={{ fontSize: '11.5px', color: 'var(--ui-ink-muted)' }} className="mlbs-num">
 															#{p.id} · {p.status} · {doneCount}/{targets.length} bahasa
 														</div>
@@ -685,7 +696,10 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 							</button>
 						</div>
 						<div className="mlbs-modal-body">
-							{['post_title', 'slug', 'post_excerpt', 'post_content'].map((field) => (
+							{(editorData.is_elementor && Array.isArray(editorData.elementor_fields) && editorData.elementor_fields.length > 0
+								? ['post_title', 'slug', 'post_excerpt']
+								: ['post_title', 'slug', 'post_excerpt', 'post_content']
+							).map((field) => (
 								<div key={field}>
 									<div className="mlbs-row-label" style={{ marginBottom: '6px' }}>
 										{field === 'post_title'
@@ -732,6 +746,44 @@ export default function BulkTranslateTab({ settings, catalog, onNotify }) {
 									</div>
 								</div>
 							))}
+
+							{editorData.is_elementor && Array.isArray(editorData.elementor_fields) && editorData.elementor_fields.length > 0 && (
+								<>
+									<div
+										className="mlbs-row-label"
+										style={{
+											marginTop: '10px',
+											paddingTop: '12px',
+											borderTop: '1px solid var(--ui-border)',
+											color: 'var(--ui-accent)',
+										}}
+									>
+										Konten Elementor Terdeteksi ({editorData.elementor_fields.length} blok — style &amp; layout tetap utuh 100%)
+									</div>
+									{editorData.elementor_fields.map((ef, idx) => (
+										<div key={ef.path}>
+											<div className="mlbs-row-label" style={{ marginBottom: '6px' }}>
+												{ef.label}
+											</div>
+											<div className="mlbs-split">
+												<div className="mlbs-source-box">{ef.source}</div>
+												<textarea
+													className="mlbs-textarea"
+													dir={catalog?.[editorData.locale]?.dir === 'rtl' ? 'rtl' : 'ltr'}
+													style={{ maxWidth: '100%' }}
+													rows={ef.source.length > 160 ? 6 : 3}
+													value={ef.translated || ''}
+													onChange={(e) => {
+														const next = [...editorData.elementor_fields];
+														next[idx] = { ...ef, translated: e.target.value };
+														setEditorData({ ...editorData, elementor_fields: next });
+													}}
+												/>
+											</div>
+										</div>
+									))}
+								</>
+							)}
 							<div className="mlbs-actions" style={{ marginTop: '4px' }}>
 								<button
 									type="button"

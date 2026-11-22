@@ -197,4 +197,48 @@ final class RouterTest {
 			}
 		}
 	}
+
+	public function test_international_seo_codes_og_locale_tracking_strip_and_slug_length_cap(): void {
+		// Verify all 13 catalog locales emit strict ISO 639-1 / BCP 47 URL codes & hreflang (e.g., Japanese = `ja`, NOT `jp`).
+		$expected_hreflang = array(
+			'id_ID' => array( 'code' => 'id', 'hreflang' => 'id', 'og' => 'id_ID' ),
+			'en_US' => array( 'code' => 'en', 'hreflang' => 'en', 'og' => 'en_US' ),
+			'ms_MY' => array( 'code' => 'ms', 'hreflang' => 'ms', 'og' => 'ms_MY' ),
+			'ar'    => array( 'code' => 'ar', 'hreflang' => 'ar', 'og' => 'ar_AR' ),
+			'ja'    => array( 'code' => 'ja', 'hreflang' => 'ja', 'og' => 'ja_JP' ),
+			'ko_KR' => array( 'code' => 'ko', 'hreflang' => 'ko', 'og' => 'ko_KR' ),
+			'zh_CN' => array( 'code' => 'zh', 'hreflang' => 'zh-Hans', 'og' => 'zh_CN' ),
+			'fr_FR' => array( 'code' => 'fr', 'hreflang' => 'fr', 'og' => 'fr_FR' ),
+			'de_DE' => array( 'code' => 'de', 'hreflang' => 'de', 'og' => 'de_DE' ),
+			'es_ES' => array( 'code' => 'es', 'hreflang' => 'es', 'og' => 'es_ES' ),
+			'nl_NL' => array( 'code' => 'nl', 'hreflang' => 'nl', 'og' => 'nl_NL' ),
+			'jv_ID' => array( 'code' => 'jv', 'hreflang' => 'jv', 'og' => 'jv_ID' ),
+			'su_ID' => array( 'code' => 'su', 'hreflang' => 'su', 'og' => 'su_ID' ),
+		);
+
+		$catalog = Settings::locale_catalog();
+		foreach ( $expected_hreflang as $locale => $exp ) {
+			if ( ( $catalog[ $locale ]['code'] ?? '' ) !== $exp['code'] ) {
+				throw new \RuntimeException( "ISO 639-1 URL code mismatch for {$locale}" );
+			}
+			if ( Router::locale_to_hreflang( $locale ) !== $exp['hreflang'] ) {
+				throw new \RuntimeException( "BCP 47 hreflang mismatch for {$locale}" );
+			}
+			if ( Router::locale_to_og_locale( $locale ) !== $exp['og'] ) {
+				throw new \RuntimeException( "OpenGraph og:locale mismatch for {$locale}: got " . Router::locale_to_og_locale( $locale ) );
+			}
+		}
+
+		// Canonical/hreflang URLs must strip tracking query noise (`utm_*`, `fbclid`, `gclid`) while preserving `lang` & `paged`.
+		$cleaned = Router::strip_tracking_params( 'https://multibasa.id/ja/pricing/?utm_source=google&fbclid=abc&gclid=xyz&paged=2&lang=ja' );
+		if ( 'https://multibasa.id/ja/pricing/?paged=2&lang=ja' !== $cleaned ) {
+			throw new \RuntimeException( 'Tracking parameter stripping failed: ' . $cleaned );
+		}
+
+		// SEO Unicode slug cap <= 80 characters.
+		$long_slug = Settings::sanitize_unicode_slug( str_repeat( '日本語テスト-', 25 ) );
+		if ( mb_strlen( $long_slug, 'UTF-8' ) > 80 ) {
+			throw new \RuntimeException( 'SEO slug exceeded 80-character limit: ' . mb_strlen( $long_slug, 'UTF-8' ) );
+		}
+	}
 }

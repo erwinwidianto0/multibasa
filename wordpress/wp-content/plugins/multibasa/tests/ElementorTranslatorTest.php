@@ -92,5 +92,81 @@ final class ElementorTranslatorTest {
 		if ( 'Featured Products' !== $updated[0]['elements'][0]['settings']['title'] || 'tab_a' !== $updated[0]['elements'][0]['settings']['tabs'][0]['_id'] ) {
 			throw new \RuntimeException( 'Translated text or repeater _id mismatch.' );
 		}
+
+		// Elementor v4 Atomic Elements (`e-flexbox`, `e-paragraph`, `e-heading`, `e-button`) with `$$type` typed props & `styles`.
+		$v4_tree = array(
+			array(
+				'id'       => 'ccf1cb9',
+				'elType'   => 'e-flexbox',
+				'settings' => array(
+					'classes' => array( '$$type' => 'classes', 'value' => array( 'e-ce2649a' ) ),
+					'tag'     => array( '$$type' => 'string', 'value' => 'section' ),
+				),
+				'elements' => array(
+					array(
+						'id'         => 'dd93522',
+						'elType'     => 'widget',
+						'widgetType' => 'e-paragraph',
+						'settings'   => array(
+							'paragraph' => array( '$$type' => 'escaped-html', 'value' => '<br>Where does it come from?' ),
+							'link'      => array( '$$type' => 'link', 'value' => array( 'isTargetBlank' => null ) ),
+						),
+						'elements'   => array(),
+						'version'    => '0.0',
+					),
+					array(
+						'id'         => 'btn001',
+						'elType'     => 'widget',
+						'widgetType' => 'e-button',
+						'settings'   => array(
+							'text' => array( '$$type' => 'string', 'value' => 'Get Started' ),
+						),
+						'elements'   => array(),
+						'version'    => '0.0',
+					),
+				),
+				'styles'   => array(
+					'e-ce2649a' => array(
+						'id'       => 'e-ce2649a',
+						'label'    => 'local',
+						'type'     => 'class',
+						'variants' => array(
+							array(
+								'meta'  => array( 'breakpoint' => 'desktop', 'state' => null ),
+								'props' => array(
+									'flex-direction' => array( '$$type' => 'string', 'value' => 'column' ),
+								),
+							),
+						),
+					),
+				),
+				'version'  => '0.0',
+			),
+		);
+
+		$v4_extracted = $el->extract_strings( $v4_tree );
+		if (
+			2 !== count( $v4_extracted ) ||
+			'<br>Where does it come from?' !== ( $v4_extracted['0.elements.0.settings.paragraph.value'] ?? '' ) ||
+			'Get Started' !== ( $v4_extracted['0.elements.1.settings.text.value'] ?? '' )
+		) {
+			throw new \RuntimeException( 'Elementor v4 Atomic prop extraction failed: ' . json_encode( $v4_extracted ) );
+		}
+
+		$v4_updated = $el->apply_translations(
+			$v4_tree,
+			array(
+				'0.elements.0.settings.paragraph.value' => '<br>Dari mana asalnya?',
+				'0.elements.1.settings.text.value'      => 'Mulai Sekarang',
+			)
+		);
+		if (
+			'<br>Dari mana asalnya?' !== $v4_updated[0]['elements'][0]['settings']['paragraph']['value'] ||
+			'Mulai Sekarang' !== $v4_updated[0]['elements'][1]['settings']['text']['value'] ||
+			'section' !== $v4_updated[0]['settings']['tag']['value'] ||
+			'column' !== $v4_updated[0]['styles']['e-ce2649a']['variants'][0]['props']['flex-direction']['value']
+		) {
+			throw new \RuntimeException( 'Elementor v4 Atomic translation corrupted styles or failed to apply.' );
+		}
 	}
 }

@@ -4,6 +4,7 @@ const BASE = '/multibasa/v1';
 
 export const api = {
 	getStats: () => apiFetch({ path: `${BASE}/stats` }),
+	getWizardInventory: () => apiFetch({ path: `${BASE}/wizard/site-inventory` }),
 	getSettings: () => apiFetch({ path: `${BASE}/settings` }),
 	saveSettings: (data) => apiFetch({ path: `${BASE}/settings`, method: 'POST', data }),
 	importSettings: (settings) => apiFetch({ path: `${BASE}/settings/import`, method: 'POST', data: { settings } }),
@@ -31,8 +32,12 @@ export const api = {
 		apiFetch({ path: `${BASE}/translate/post`, method: 'POST', data: { post_id, target_locale, overwrite_manual } }),
 	getPostTranslations: (id, locale) =>
 		apiFetch({ path: `${BASE}/translate/post/${id}?locale=${encodeURIComponent(locale)}` }),
-	saveManualPostTranslation: (id, locale, translations) =>
-		apiFetch({ path: `${BASE}/translate/post/${id}/manual`, method: 'POST', data: { locale, translations } }),
+	saveManualPostTranslation: (id, locale, translations, elementor_fields = {}) =>
+		apiFetch({
+			path: `${BASE}/translate/post/${id}/manual`,
+			method: 'POST',
+			data: { locale, translations, elementor_fields },
+		}),
 
 	listJobs: () => apiFetch({ path: `${BASE}/jobs` }),
 	startJob: (data) => apiFetch({ path: `${BASE}/jobs/start`, method: 'POST', data }),

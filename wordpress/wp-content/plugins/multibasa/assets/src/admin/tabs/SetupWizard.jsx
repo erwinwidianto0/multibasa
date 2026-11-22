@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from '@wordpress/element';
+import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { api } from '../api/client';
 
 const STEPS = [
@@ -75,7 +75,8 @@ export default function SetupWizard({
 	onNavigate,
 	onNotify,
 }) {
-	const [step, setStep] = useState(1);
+	const isPreviouslyConfigured = Boolean(settings.onboarding_dismissed);
+	const [step, setStep] = useState(isPreviouslyConfigured ? 5 : 1);
 	const [planChoice, setPlanChoice] = useState(isProBuild ? 'pro' : 'standard');
 
 	// Pro license live state (loaded strictly on Pro build)
@@ -113,9 +114,21 @@ export default function SetupWizard({
 	const [autoInstallCorePacks, setAutoInstallCorePacks] = useState(true);
 	const [installingCore, setInstallingCore] = useState(false);
 
-	// Final save & done state
+	// Final save & done state (resume in Completed view if wizard was already finished)
 	const [finishing, setFinishing] = useState(false);
-	const [completed, setCompleted] = useState(false);
+	const [completed, setCompleted] = useState(isPreviouslyConfigured);
+
+	// One-Click Translate Entire Site to All Languages state
+	const [inventory, setInventory] = useState(null);
+	const [scopePosts, setScopePosts] = useState(true);
+	const [scopeSiteTerms, setScopeSiteTerms] = useState(true);
+	const [scopeCorePacks, setScopeCorePacks] = useState(true);
+	const [oneClickRunning, setOneClickRunning] = useState(false);
+	const [oneClickDone, setOneClickDone] = useState(false);
+	const [oneClickStatusText, setOneClickStatusText] = useState('');
+	const [oneClickPct, setOneClickPct] = useState(0);
+	const [langProgress, setLangProgress] = useState({});
+	const cancelOneClickRef = useRef(false);
 
 	useEffect(() => {
 		if (isProBuild) {
@@ -128,6 +141,9 @@ export default function SetupWizard({
 		}
 		api.listGettextDomains()
 			.then((res) => setInstalledCore(res.installed_core_locales || []))
+			.catch(() => {});
+		api.getWizardInventory()
+			.then(setInventory)
 			.catch(() => {});
 	}, [isProBuild]);
 
@@ -240,19 +256,56 @@ export default function SetupWizard({
 		setStep((s) => Math.min(5, s + 1));
 	};
 
+	const runJobToCompletion = async (jobType, targetLocale, ids, onTickUpdate) => {
+		if (!ids || ids.length === 0 || cancelOneClickRef.current) return;
+		const startRes = await api.startJob({
+			job_type: jobType,
+			target_locale: targetLocale,
+			ids,
+		});
+		const jobId = startRes?.job?.id || startRes?.job_id;
+		if (!jobId) {
+			throw new Error(startRes?.message || `Gagal memulai antrean ${jobType} (${targetLocale}).`);
+		}
+
+		let safetyTicks = 0;
+		while (!cancelOneClickRef.current && safetyTicks < 120) {
+			safetyTicks += 1;
+			const tickRes = await api.tickJob(jobId);
+			const job = tickRes?.job;
+			if (!job) break;
+			if (onTickUpdate) onTickUpdate(job);
+			if (['completed', 'failed', 'cancelled'].includes(job.status)) {
+				if (job.status === 'failed') {
+					throw new Error(job.last_error || `Antrean #${jobId} gagal pada ${targetLocale}.`);
+				}
+				break;
+			}
+			await new Promise((r) => setTimeout(r, 350));
+		}
+
+		if (cancelOneClickRef.current) {
+			await api.controlJob(jobId, 'cancel').catch(() => {});
+		}
+	};
+
+	const saveWizardConfig = async () => {
+		if (apiKeyInput.trim()) {
+			const keyRes = await api.saveProviderKey(form.provider, apiKeyInput.trim());
+			if (keyRes.keys) onKeysUpdated(keyRes.keys);
+			setApiKeyInput('');
+		}
+		const res = await api.saveSettings({
+			...form,
+			onboarding_dismissed: true,
+		});
+		if (res.settings) onUpdated(res.settings);
+	};
+
 	const handleFinish = async () => {
 		setFinishing(true);
 		try {
-			if (apiKeyInput.trim()) {
-				const keyRes = await api.saveProviderKey(form.provider, apiKeyInput.trim());
-				if (keyRes.keys) onKeysUpdated(keyRes.keys);
-				setApiKeyInput('');
-			}
-			const res = await api.saveSettings({
-				...form,
-				onboarding_dismissed: true,
-			});
-			if (res.settings) onUpdated(res.settings);
+			await saveWizardConfig();
 
 			if (autoInstallCorePacks && form.target_locales.length > 0) {
 				const missingCore = form.target_locales.filter((l) => l !== 'en_US' && !installedCore.includes(l));
@@ -271,6 +324,265 @@ export default function SetupWizard({
 		}
 	};
 
+	const handleOneClickTranslateAll = async () => {
+		const locales = form.target_locales || [];
+		if (locales.length === 0) {
+			onNotify('Pilih minimal 1 bahasa target terlebih dahulu di Langkah 02.', 'err');
+			setStep(2);
+			setCompleted(false);
+			return;
+		}
+		if (!currentKeyInfo.has_key && !apiKeyInput.trim() && form.provider !== 'libretranslate') {
+			onNotify('Masukkan dan simpan API Key AI terlebih dahulu di Langkah 03.', 'err');
+			setStep(3);
+			setCompleted(false);
+			return;
+		}
+		if (!scopePosts && !scopeSiteTerms && !scopeCorePacks) {
+			onNotify('Centang minimal 1 cakupan terjemahan terlebih dahulu.', 'err');
+			return;
+		}
+
+		cancelOneClickRef.current = false;
+		setOneClickRunning(true);
+		setOneClickDone(false);
+		setOneClickPct(2);
+		setOneClickStatusText('Menyimpan konfigurasi & memindai seluruh konten situs...');
+
+		const initialMap = {};
+		locales.forEach((loc) => {
+			initialMap[loc] = { status: 'queued', label: 'Menunggu' };
+		});
+		setLangProgress(initialMap);
+
+		try {
+			await saveWizardConfig();
+
+			const inv = inventory || (await api.getWizardInventory());
+			if (inv && !inventory) setInventory(inv);
+
+			if (scopeCorePacks && !cancelOneClickRef.current) {
+				const missingCore = locales.filter((l) => l !== 'en_US' && !installedCore.includes(l));
+				if (missingCore.length > 0) {
+					setOneClickStatusText(`Memasang ${missingCore.length} paket bahasa resmi WordPress Core...`);
+					const packRes = await api.installCoreLanguagePacks(missingCore).catch(() => null);
+					if (packRes?.installed_core_locales) setInstalledCore(packRes.installed_core_locales);
+				}
+			}
+
+			const postIds = scopePosts ? inv?.post_ids || [] : [];
+			const productIds = scopePosts && inv?.can_translate_woocommerce ? inv?.product_ids || [] : [];
+			const termIds = scopeSiteTerms ? inv?.term_ids || [] : [];
+			const totalLangs = locales.length;
+			let okCount = 0;
+			let errCount = 0;
+
+			for (let idx = 0; idx < totalLangs; idx += 1) {
+				if (cancelOneClickRef.current) break;
+				const loc = locales[idx];
+				const nativeName = catalog?.[loc]?.native || loc;
+				const basePct = Math.round((idx / totalLangs) * 95) + 5;
+				setOneClickPct(basePct);
+				setLangProgress((prev) => ({
+					...prev,
+					[loc]: { status: 'running', label: 'Memproses...' },
+				}));
+
+				try {
+					if (scopeSiteTerms && !cancelOneClickRef.current) {
+						setOneClickStatusText(`[${idx + 1}/${totalLangs}] ${nativeName} · Identitas situs & widget...`);
+						await api.translateSite(loc, false);
+					}
+
+					if (postIds.length > 0 && !cancelOneClickRef.current) {
+						setOneClickStatusText(`[${idx + 1}/${totalLangs}] ${nativeName} · Menerjemahkan ${postIds.length} konten...`);
+						await runJobToCompletion('posts', loc, postIds, (job) => {
+							setOneClickStatusText(
+								`[${idx + 1}/${totalLangs}] ${nativeName} · Konten ${job.processed_items}/${job.total_items}...`
+							);
+						});
+					}
+
+					if (productIds.length > 0 && !cancelOneClickRef.current) {
+						setOneClickStatusText(`[${idx + 1}/${totalLangs}] ${nativeName} · Produk WooCommerce (${productIds.length})...`);
+						await runJobToCompletion('woocommerce', loc, productIds, (job) => {
+							setOneClickStatusText(
+								`[${idx + 1}/${totalLangs}] ${nativeName} · Produk ${job.processed_items}/${job.total_items}...`
+							);
+						});
+					}
+
+					if (termIds.length > 0 && !cancelOneClickRef.current) {
+						setOneClickStatusText(`[${idx + 1}/${totalLangs}] ${nativeName} · Kategori & tag (${termIds.length})...`);
+						await runJobToCompletion('terms', loc, termIds);
+					}
+
+					if (!cancelOneClickRef.current) {
+						okCount += 1;
+						setLangProgress((prev) => ({
+							...prev,
+							[loc]: { status: 'done', label: 'Selesai' },
+						}));
+					}
+				} catch (langErr) {
+					errCount += 1;
+					setLangProgress((prev) => ({
+						...prev,
+						[loc]: { status: 'error', label: 'Gagal' },
+					}));
+					onNotify(`${nativeName}: ${langErr.message || 'Terjemahan gagal.'}`, 'err');
+				}
+			}
+
+			if (cancelOneClickRef.current) {
+				setOneClickStatusText('Proses terjemahan dihentikan oleh pengguna. Progres sebelumnya tetap tersimpan.');
+				onNotify('Terjemahan massal dihentikan. Hasil yang sudah selesai tetap aman di cache.');
+			} else {
+				setOneClickPct(100);
+				setOneClickDone(true);
+				setCompleted(true);
+				setOneClickStatusText(
+					errCount === 0
+						? `Seluruh situs berhasil diterjemahkan ke ${okCount} bahasa target.`
+						: `Selesai untuk ${okCount} bahasa (${errCount} bahasa perlu dicek ulang).`
+				);
+				onNotify(
+					errCount === 0
+						? `One-Click Translate selesai: ${okCount} bahasa aktif siap dikunjungi.`
+						: `Selesai untuk ${okCount} bahasa, ${errCount} bahasa gagal.`,
+					errCount > 0 ? 'err' : 'ok'
+				);
+			}
+		} catch (err) {
+			onNotify(err.message || 'Gagal menjalankan terjemahan 1-klik.', 'err');
+			setOneClickStatusText(err.message || 'Gagal menjalankan proses terjemahan.');
+		} finally {
+			setOneClickRunning(false);
+		}
+	};
+
+	const stopOneClick = () => {
+		cancelOneClickRef.current = true;
+		setOneClickStatusText('Menghentikan antrean dengan aman...');
+	};
+
+	const handleReconfigure = () => {
+		if (oneClickRunning) return;
+		setCompleted(false);
+		setStep(1);
+	};
+
+	const renderSummaryLedger = () => (
+		<div className="mlbs-wiz-summary-grid" style={{ width: '100%' }}>
+			<div className="mlbs-wiz-summary-card">
+				<div className="mlbs-wiz-summary-head">
+					<span>Paket &amp; Edisi</span>
+					<button
+						type="button"
+						className="mlbs-wiz-edit-link"
+						disabled={oneClickRunning}
+						onClick={() => {
+							setCompleted(false);
+							setStep(1);
+						}}
+					>
+						Ubah
+					</button>
+				</div>
+				<strong>
+					{isProBuild
+						? planChoice === 'pro'
+							? licActive
+								? `MultiBasa Pro (${String(licState.plan || 'Aktif').toUpperCase()})`
+								: 'MultiBasa Pro (Belum Aktivasi)'
+							: 'Free Core'
+						: planChoice === 'portal'
+							? 'Portal Multibahasa'
+							: 'Blog & Profil Bisnis'}
+				</strong>
+				<span className="mlbs-row-help">
+					{isProBuild && licActive
+						? `Key ${licState.key_masked || ''} terverifikasi`
+						: 'Dapat ditingkatkan kapan saja'}
+				</span>
+			</div>
+
+			<div className="mlbs-wiz-summary-card">
+				<div className="mlbs-wiz-summary-head">
+					<span>Bahasa &amp; URL</span>
+					<button
+						type="button"
+						className="mlbs-wiz-edit-link"
+						disabled={oneClickRunning}
+						onClick={() => {
+							setCompleted(false);
+							setStep(2);
+						}}
+					>
+						Ubah
+					</button>
+				</div>
+				<strong className="mlbs-num">
+					{catalog?.[form.source_locale]?.native || form.source_locale} → {form.target_locales.length} Bahasa Target
+				</strong>
+				<span className="mlbs-row-help">
+					Mode: {form.url_mode === 'query' ? 'Query (?lang=)' : 'Subdirectory (/en/)'}
+					{isProBuild && form.auto_translate_slugs ? ' · Slug UTF-8 aktif' : ''}
+				</span>
+			</div>
+
+			<div className="mlbs-wiz-summary-card">
+				<div className="mlbs-wiz-summary-head">
+					<span>Provider AI (BYOK)</span>
+					<button
+						type="button"
+						className="mlbs-wiz-edit-link"
+						disabled={oneClickRunning}
+						onClick={() => {
+							setCompleted(false);
+							setStep(3);
+						}}
+					>
+						Ubah
+					</button>
+				</div>
+				<strong>{activeProviderMeta.label}</strong>
+				<span className="mlbs-row-help">
+					{currentKeyInfo.has_key || apiKeyInput.trim() ? 'API key siap' : 'API key belum diisi'} · {activeVoiceLabel}
+				</span>
+			</div>
+
+			<div className="mlbs-wiz-summary-card">
+				<div className="mlbs-wiz-summary-head">
+					<span>Switcher &amp; Sistem WP</span>
+					<button
+						type="button"
+						className="mlbs-wiz-edit-link"
+						disabled={oneClickRunning}
+						onClick={() => {
+							setCompleted(false);
+							setStep(4);
+						}}
+					>
+						Ubah
+					</button>
+				</div>
+				<strong>
+					{form.switcher_style === 'dropdown'
+						? 'Dropdown'
+						: form.switcher_style === 'inline'
+							? 'Baris Teks'
+							: 'Bendera'}{' '}
+					{form.switcher_floating ? '· Floating Aktif' : '· Manual'}
+				</strong>
+				<span className="mlbs-row-help mlbs-num">
+					WP Core: {installedCore.length} bahasa terpasang
+					{autoInstallCorePacks ? ' (auto-sinkron saat simpan)' : ''}
+				</span>
+			</div>
+		</div>
+	);
+
 	const previewLangs = useMemo(() => {
 		const list = [form.source_locale, ...form.target_locales.slice(0, 3)];
 		return Array.from(new Set(list)).map((loc) => ({
@@ -284,6 +596,120 @@ export default function SetupWizard({
 	const progressPct = Math.round(((completed ? 5 : step) / 5) * 100);
 	const activeProviderMeta = PROVIDERS.find((p) => p.id === form.provider) || PROVIDERS[0];
 	const activeVoiceLabel = BRAND_VOICES.find((v) => v.value === form.brand_voice)?.label || form.brand_voice;
+	const invCounts = inventory?.counts || { posts: 0, pages: 0, products: 0, other_cpts: 0, terms: 0, total_items: 0 };
+	const totalContentCount = (invCounts.posts || 0) + (invCounts.pages || 0) + (invCounts.other_cpts || 0);
+
+	const renderOneClickConsole = () => (
+		<div className="mlbs-wiz-oneclick">
+			<div className="mlbs-wiz-oneclick-head">
+				<div>
+					<div className="mlbs-wiz-eyebrow" style={{ marginBottom: '2px' }}>
+						ONE-CLICK FULL-SITE TRANSLATION
+					</div>
+					<h3 className="mlbs-wiz-oneclick-title">
+						Terjemahkan seluruh situs ke semua bahasa dalam 1 klik
+					</h3>
+					<p className="mlbs-wiz-oneclick-desc">
+						Otomatis menyimpan pengaturan lalu menerjemahkan Post, Halaman, Produk, Kategori/Tag, Identitas Situs, Widget, dan paket WordPress Core ke{' '}
+						<strong className="mlbs-num">{form.target_locales.length} bahasa target</strong> secara berurutan tanpa timeout.
+					</p>
+				</div>
+				<div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+					{oneClickRunning ? (
+						<button type="button" className="mlbs-btn mlbs-btn-danger" onClick={stopOneClick}>
+							Hentikan
+						</button>
+					) : (
+						<button
+							type="button"
+							className="mlbs-btn mlbs-btn-primary"
+							disabled={finishing || form.target_locales.length === 0}
+							onClick={handleOneClickTranslateAll}
+						>
+							{oneClickDone
+								? `Jalankan Ulang Semua (${form.target_locales.length} Bahasa)`
+								: `Terjemahkan Semua Bahasa (${form.target_locales.length})`}
+						</button>
+					)}
+				</div>
+			</div>
+
+			<div className="mlbs-wiz-oneclick-body">
+				<div className="mlbs-wiz-inv-bar mlbs-num">
+					<span className="mlbs-wiz-inv-pill">
+						<strong>{totalContentCount}</strong> Post &amp; Halaman
+					</span>
+					{invCounts.products > 0 && (
+						<span className="mlbs-wiz-inv-pill">
+							<strong>{invCounts.products}</strong> Produk WooCommerce
+						</span>
+					)}
+					<span className="mlbs-wiz-inv-pill">
+						<strong>{invCounts.terms || 0}</strong> Kategori &amp; Tag
+					</span>
+					<span className="mlbs-wiz-inv-pill">
+						<strong>{form.target_locales.length}</strong> Bahasa Target
+					</span>
+				</div>
+
+				{!oneClickRunning && (
+					<div className="mlbs-wiz-scope-row">
+						<label>
+							<input
+								type="checkbox"
+								checked={scopePosts}
+								onChange={(e) => setScopePosts(e.target.checked)}
+							/>
+							Konten (Post, Halaman, CPT{invCounts.products > 0 ? ' & Produk' : ''})
+						</label>
+						<label>
+							<input
+								type="checkbox"
+								checked={scopeSiteTerms}
+								onChange={(e) => setScopeSiteTerms(e.target.checked)}
+							/>
+							Identitas Situs, Widget &amp; Kategori/Tag
+						</label>
+						<label>
+							<input
+								type="checkbox"
+								checked={scopeCorePacks}
+								onChange={(e) => setScopeCorePacks(e.target.checked)}
+							/>
+							Paket Bahasa Resmi WordPress Core
+						</label>
+					</div>
+				)}
+
+				{(oneClickRunning || oneClickDone || Object.keys(langProgress).length > 0) && (
+					<div className="mlbs-wiz-run-box">
+						<div className="mlbs-wiz-run-top">
+							<span>{oneClickStatusText || 'Siap dijalankan.'}</span>
+							<strong className="mlbs-num">{oneClickPct}%</strong>
+						</div>
+						<div className="mlbs-progress" style={{ margin: 0 }}>
+							<div className="mlbs-progress-fill" style={{ width: `${oneClickPct}%` }} />
+						</div>
+						<div className="mlbs-wiz-lang-status-grid">
+							{form.target_locales.map((loc) => {
+								const meta = catalog?.[loc] || { native: loc, code: loc.slice(0, 2), flag: 'en' };
+								const st = langProgress[loc] || { status: 'queued', label: 'Menunggu' };
+								return (
+									<div key={loc} className={`mlbs-wiz-lang-status is-${st.status}`}>
+										<span className="mlbs-wiz-lang-status-left">
+											<img className="mlbs-flag-sm" src={`${flagsUrl}${meta.flag}.svg`} alt="" aria-hidden="true" />
+											<span>{meta.native}</span>
+										</span>
+										<span className="mlbs-wiz-lang-state">{st.label}</span>
+									</div>
+								);
+							})}
+						</div>
+					</div>
+				)}
+			</div>
+		</div>
+	);
 
 	return (
 		<div className="mlbs-wiz-shell">
@@ -325,7 +751,23 @@ export default function SetupWizard({
 					})}
 				</ol>
 
-				<div className="mlbs-wiz-rail-foot">
+				<div className="mlbs-wiz-rail-foot" style={{ display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'flex-start' }}>
+					{completed ? (
+						<button type="button" className="mlbs-wiz-skip" disabled={oneClickRunning} onClick={handleReconfigure}>
+							Konfigurasi Ulang
+						</button>
+					) : (
+						isPreviouslyConfigured && (
+							<button
+								type="button"
+								className="mlbs-wiz-skip"
+								disabled={oneClickRunning}
+								onClick={() => setCompleted(true)}
+							>
+								Kembali ke Ringkasan Selesai
+							</button>
+						)
+					)}
 					<button type="button" className="mlbs-wiz-skip" onClick={() => onNavigate('dashboard')}>
 						Keluar ke Ringkasan
 					</button>
@@ -336,14 +778,30 @@ export default function SetupWizard({
 			<section className="mlbs-wiz-stage">
 				{completed ? (
 					<div className="mlbs-wiz-body mlbs-wiz-done">
-						<div className="mlbs-wiz-done-icon" aria-hidden="true">
-							<CheckSvg size={24} />
+						<div className="mlbs-wiz-done-head">
+							<div>
+								<div className="mlbs-wiz-done-icon" aria-hidden="true">
+									<CheckSvg size={24} />
+								</div>
+								<div className="mlbs-wiz-eyebrow">KONFIGURASI SELESAI</div>
+								<h2 className="mlbs-wiz-heading">Situs multibahasa Anda siap dijalankan</h2>
+								<p className="mlbs-wiz-sub">
+									Seluruh pengaturan bahasa, routing URL, provider AI, switcher frontend, dan paket sistem WordPress Core telah tersimpan. Anda dapat langsung menjalankan terjemahan 1-klik atau mengubah konfigurasi kapan saja.
+								</p>
+							</div>
+							<button
+								type="button"
+								className="mlbs-btn"
+								disabled={oneClickRunning}
+								onClick={handleReconfigure}
+							>
+								Konfigurasi Ulang
+							</button>
 						</div>
-						<div className="mlbs-wiz-eyebrow">KONFIGURASI SELESAI</div>
-						<h2 className="mlbs-wiz-heading">Situs multibahasa Anda siap dijalankan</h2>
-						<p className="mlbs-wiz-sub">
-							Seluruh pengaturan bahasa, routing URL, provider AI, switcher frontend, dan paket sistem WordPress Core telah tersimpan dengan aman.
-						</p>
+
+						{renderSummaryLedger()}
+
+						{renderOneClickConsole()}
 
 						<div className="mlbs-wiz-launch-grid">
 							<button type="button" className="mlbs-wiz-launch-card" onClick={() => onNavigate('bulk')}>
@@ -979,82 +1437,9 @@ export default function SetupWizard({
 										</p>
 									</div>
 
-									<div className="mlbs-wiz-summary-grid">
-										<div className="mlbs-wiz-summary-card">
-											<div className="mlbs-wiz-summary-head">
-												<span>Paket &amp; Edisi</span>
-												<button type="button" className="mlbs-wiz-edit-link" onClick={() => setStep(1)}>
-													Ubah
-												</button>
-											</div>
-											<strong>
-												{isProBuild
-													? planChoice === 'pro'
-														? licActive
-															? `MultiBasa Pro (${String(licState.plan || 'Aktif').toUpperCase()})`
-															: 'MultiBasa Pro (Belum Aktivasi)'
-														: 'Free Core'
-													: planChoice === 'portal'
-														? 'Portal Multibahasa'
-														: 'Blog & Profil Bisnis'}
-											</strong>
-											<span className="mlbs-row-help">
-												{isProBuild && licActive
-													? `Key ${licState.key_masked || ''} terverifikasi`
-													: 'Dapat ditingkatkan kapan saja'}
-											</span>
-										</div>
+									{renderSummaryLedger()}
 
-										<div className="mlbs-wiz-summary-card">
-											<div className="mlbs-wiz-summary-head">
-												<span>Bahasa &amp; URL</span>
-												<button type="button" className="mlbs-wiz-edit-link" onClick={() => setStep(2)}>
-													Ubah
-												</button>
-											</div>
-											<strong className="mlbs-num">
-												{catalog?.[form.source_locale]?.native || form.source_locale} → {form.target_locales.length} Bahasa Target
-											</strong>
-											<span className="mlbs-row-help">
-												Mode: {form.url_mode === 'query' ? 'Query (?lang=)' : 'Subdirectory (/en/)'}
-												{isProBuild && form.auto_translate_slugs ? ' · Slug UTF-8 aktif' : ''}
-											</span>
-										</div>
-
-										<div className="mlbs-wiz-summary-card">
-											<div className="mlbs-wiz-summary-head">
-												<span>Provider AI (BYOK)</span>
-												<button type="button" className="mlbs-wiz-edit-link" onClick={() => setStep(3)}>
-													Ubah
-												</button>
-											</div>
-											<strong>{activeProviderMeta.label}</strong>
-											<span className="mlbs-row-help">
-												{currentKeyInfo.has_key || apiKeyInput.trim() ? 'API key siap' : 'API key belum diisi'} · {activeVoiceLabel}
-											</span>
-										</div>
-
-										<div className="mlbs-wiz-summary-card">
-											<div className="mlbs-wiz-summary-head">
-												<span>Switcher &amp; Sistem WP</span>
-												<button type="button" className="mlbs-wiz-edit-link" onClick={() => setStep(4)}>
-													Ubah
-												</button>
-											</div>
-											<strong>
-												{form.switcher_style === 'dropdown'
-													? 'Dropdown'
-													: form.switcher_style === 'inline'
-														? 'Baris Teks'
-														: 'Bendera'}{' '}
-												{form.switcher_floating ? '· Floating Aktif' : '· Manual'}
-											</strong>
-											<span className="mlbs-row-help mlbs-num">
-												WP Core: {installedCore.length} bahasa terpasang
-												{autoInstallCorePacks ? ' (auto-sinkron saat simpan)' : ''}
-											</span>
-										</div>
-									</div>
+									{renderOneClickConsole()}
 								</>
 							)}
 						</div>
@@ -1063,7 +1448,12 @@ export default function SetupWizard({
 						<footer className="mlbs-wiz-footer">
 							<div>
 								{step > 1 ? (
-									<button type="button" className="mlbs-btn" onClick={() => setStep((s) => Math.max(1, s - 1))}>
+									<button
+										type="button"
+										className="mlbs-btn"
+										disabled={oneClickRunning}
+										onClick={() => setStep((s) => Math.max(1, s - 1))}
+									>
 										Kembali
 									</button>
 								) : (
@@ -1075,7 +1465,7 @@ export default function SetupWizard({
 							<div className="mlbs-wiz-footer-meta mlbs-num">
 								Langkah {step} dari {STEPS.length}
 							</div>
-							<div>
+							<div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
 								{step < 5 ? (
 									<button type="button" className="mlbs-btn mlbs-btn-primary" onClick={handleNext}>
 										Lanjutkan
@@ -1083,11 +1473,11 @@ export default function SetupWizard({
 								) : (
 									<button
 										type="button"
-										className="mlbs-btn mlbs-btn-primary"
-										disabled={finishing}
+										className="mlbs-btn"
+										disabled={finishing || oneClickRunning}
 										onClick={handleFinish}
 									>
-										{finishing ? 'Menyimpan Konfigurasi...' : 'Simpan & Selesaikan Setup'}
+										{finishing ? 'Menyimpan...' : 'Simpan Saja & Selesai'}
 									</button>
 								)}
 							</div>

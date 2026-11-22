@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 use MultiBasa\Core\Settings;
 use MultiBasa\Database\TranslationRepo;
+use MultiBasa\Frontend\OutputFilter;
 use MultiBasa\Frontend\Router;
 use MultiBasa\Frontend\Switcher;
 
@@ -29,6 +30,16 @@ if ( ! function_exists( 'esc_html' ) ) {
 if ( ! function_exists( 'esc_url' ) ) {
 	function esc_url( string $url ): string {
 		return htmlspecialchars( $url, ENT_QUOTES, 'UTF-8' );
+	}
+}
+if ( ! function_exists( 'wp_cache_get' ) ) {
+	function wp_cache_get( string $key, string $group = '' ): mixed {
+		return false;
+	}
+}
+if ( ! function_exists( 'wp_cache_set' ) ) {
+	function wp_cache_set( string $key, mixed $data, string $group = '', int $expire = 0 ): bool {
+		return true;
 	}
 }
 
@@ -108,6 +119,34 @@ final class SwitcherTest {
 		}
 		if ( '25' !== (string) ( $expanded[2]->menu_item_parent ?? '' ) ) {
 			throw new \RuntimeException( 'Expected child language menu items to reference parent ID 25.' );
+		}
+
+		// Verify `nav_menu_link_attributes` adds hreflang, lang & data-mlbs-no-rewrite="1".
+		$en_atts = $switcher->filter_nav_menu_link_attributes( array( 'href' => $expanded[3]->url ), $expanded[3] );
+		if ( ( $en_atts['hreflang'] ?? '' ) !== 'en' || ( $en_atts['data-mlbs-no-rewrite'] ?? '' ) !== '1' ) {
+			throw new \RuntimeException( 'Nav menu language item missing hreflang or data-mlbs-no-rewrite attribute.' );
+		}
+
+		// Regression guard: OutputFilter::filter_nav_menu_objects() on a secondary language MUST NOT overwrite switcher child URLs!
+		$expanded[0]->title = '';
+		$ref                = new \ReflectionClass( $router );
+		$cur = $ref->getProperty( 'current_locale' );
+		$cur->setAccessible( true );
+		$cur->setValue( $router, 'ja' );
+		$sec = $ref->getProperty( 'is_secondary' );
+		$sec->setAccessible( true );
+		$sec->setValue( $router, true );
+
+		$output_filter = new OutputFilter( $router, new TranslationRepo() );
+		$filtered      = $output_filter->filter_nav_menu_objects( $expanded );
+
+		// Normal menu item ("Beranda") MUST localize to /ja/, while switcher children keep their own distinct target URLs.
+		if ( ! str_contains( (string) $filtered[0]->url, '/ja/' ) ) {
+			throw new \RuntimeException( 'Normal nav menu item failed to localize to /ja/: ' . (string) $filtered[0]->url );
+		}
+		$child_urls = array( (string) $filtered[2]->url, (string) $filtered[3]->url, (string) $filtered[4]->url );
+		if ( count( array_unique( $child_urls ) ) !== 3 ) {
+			throw new \RuntimeException( 'Switcher nav menu child URLs were overwritten to the same URL: ' . implode( ', ', $child_urls ) );
 		}
 	}
 }

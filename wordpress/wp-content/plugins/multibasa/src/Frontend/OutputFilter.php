@@ -257,6 +257,12 @@ final class OutputFilter {
 			return $content_str;
 		}
 
+		// Never replace `the_content` on Elementor-built documents; Elementor renders directly
+		// via `apply_builder_in_content()` and `ElementorTranslator::filter_builder_content_data()`.
+		if ( 'builder' === (string) get_post_meta( $post_id, '_elementor_edit_mode', true ) ) {
+			return $content_str;
+		}
+
 		$translated = $this->lookup_post_field( $post_id, 'post_content', (string) $post->post_content );
 		if ( null === $translated ) {
 			return $content_str;
@@ -293,12 +299,19 @@ final class OutputFilter {
 			if ( ! is_object( $item ) ) {
 				continue;
 			}
-			// Dynamically localize nav menu item URLs (skipping Language Switcher links).
+			// Never rewrite URLs or titles of MultiBasa Language Switcher menu items!
+			$classes = is_array( $item->classes ?? null ) ? $item->classes : array();
+			if (
+				in_array( 'mlbs-menu-switcher', $classes, true ) ||
+				in_array( 'mlbs-menu-lang-item', $classes, true ) ||
+				in_array( 'mlbs-menu-switcher-item', $classes, true ) ||
+				in_array( 'mlbs-menu-switcher-child', $classes, true )
+			) {
+				continue;
+			}
+			// Dynamically localize normal nav menu item URLs to match the active language.
 			if ( ! empty( $item->url ) && is_string( $item->url ) ) {
-				$classes = is_array( $item->classes ?? null ) ? $item->classes : array();
-				if ( ! in_array( 'mlbs-menu-switcher-item', $classes, true ) && ! in_array( 'mlbs-menu-switcher-child', $classes, true ) ) {
-					$item->url = $this->router->localize_internal_url( $item->url, $locale );
-				}
+				$item->url = $this->router->localize_internal_url( $item->url, $locale );
 			}
 			if ( empty( $item->title ) ) {
 				continue;

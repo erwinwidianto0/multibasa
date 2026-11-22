@@ -24,6 +24,13 @@ final class Switcher {
 	private Router $router;
 	private bool $assets_enqueued = false;
 
+	/**
+	 * Per-request metadata for expanded nav menu language items (avoids dynamic properties on WP_Post in PHP 8.2+).
+	 *
+	 * @var array<int, array{hreflang: string, active: bool}>
+	 */
+	private array $nav_item_meta = array();
+
 	public function __construct( Settings $settings, Router $router ) {
 		$this->settings = $settings;
 		$this->router   = $router;
@@ -43,6 +50,7 @@ final class Switcher {
 		add_action( 'wp_footer', array( $this, 'render_auto_detect_banner_if_enabled' ) );
 		add_action( 'admin_head-nav-menus.php', array( $this, 'register_nav_menu_metabox' ) );
 		add_filter( 'wp_get_nav_menu_items', array( $this, 'expand_nav_menu_items' ), 20, 1 );
+		add_filter( 'nav_menu_link_attributes', array( $this, 'filter_nav_menu_link_attributes' ), 20, 2 );
 	}
 
 	/**
@@ -151,11 +159,40 @@ final class Switcher {
 				if ( ! empty( $lu['active'] ) ) {
 					$child->classes[] = 'current-menu-item';
 				}
+				$this->nav_item_meta[ (int) $child->ID ] = array(
+					'hreflang' => (string) $lu['hreflang'],
+					'active'   => ! empty( $lu['active'] ),
+				);
 				$expanded[] = $child;
 			}
 		}
 
 		return $expanded;
+	}
+
+	/**
+	 * Add SEO `hreflang`, `lang`, `aria-current`, and `data-mlbs-no-rewrite="1"` attributes
+	 * to expanded WordPress navigation menu language switcher links.
+	 *
+	 * @param mixed $atts HTML link attributes.
+	 * @param mixed $item Menu item object.
+	 * @return mixed
+	 */
+	public function filter_nav_menu_link_attributes( mixed $atts, mixed $item ): mixed {
+		if ( ! is_array( $atts ) || ! is_object( $item ) ) {
+			return $atts;
+		}
+		$id = (int) ( $item->ID ?? 0 );
+		if ( isset( $this->nav_item_meta[ $id ] ) ) {
+			$meta                         = $this->nav_item_meta[ $id ];
+			$atts['hreflang']             = $meta['hreflang'];
+			$atts['lang']                 = $meta['hreflang'];
+			$atts['data-mlbs-no-rewrite'] = '1';
+			if ( $meta['active'] ) {
+				$atts['aria-current'] = 'page';
+			}
+		}
+		return $atts;
 	}
 
 	/**

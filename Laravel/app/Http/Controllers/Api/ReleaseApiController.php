@@ -9,6 +9,7 @@ use App\Models\License;
 use App\Models\LicenseActivation;
 use App\Models\PluginRelease;
 use App\Services\Licensing\DomainNormalizer;
+use App\Services\Releases\ReleaseSyncService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -19,6 +20,7 @@ class ReleaseApiController extends Controller
 {
     public function __construct(
         private readonly DomainNormalizer $normalizer,
+        private readonly ReleaseSyncService $releaseSync,
     ) {}
 
     /**
@@ -40,6 +42,8 @@ class ReleaseApiController extends Controller
             'plugin_slug' => ['nullable', 'string', 'max:64'],
             'current_version' => ['nullable', 'string', 'max:32'],
         ]);
+
+        $this->releaseSync->syncFromMonorepoDist();
 
         $slug = (string) ($validated['plugin_slug'] ?? config('services.multibasa.plugin_slug', 'multibasa-pro'));
         $release = PluginRelease::latestPublished($slug);
@@ -111,6 +115,9 @@ class ReleaseApiController extends Controller
             abort(403, 'Lisensi tidak lagi aktif untuk mengunduh rilis Pro.');
         }
 
+        $this->releaseSync->syncFromMonorepoDist();
+        $release->refresh();
+
         if (! Storage::disk('releases')->exists($release->zip_path)) {
             abort(404, 'Berkas arsip rilis tidak ditemukan di penyimpanan privat.');
         }
@@ -120,6 +127,8 @@ class ReleaseApiController extends Controller
         return Storage::disk('releases')->download($release->zip_path, $filename, [
             'Content-Type' => 'application/zip',
             'X-Checksum-SHA256' => $release->sha256,
+            'Cache-Control' => 'private, no-store, no-cache, must-revalidate',
+            'Pragma' => 'no-cache',
         ]);
     }
 }

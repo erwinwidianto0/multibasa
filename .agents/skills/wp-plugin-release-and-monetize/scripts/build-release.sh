@@ -170,6 +170,19 @@ PY
         built_at: $built_at
       }' > "${OUT_DIR%/}/release-manifest.json"
     echo "MANIFEST: ${OUT_DIR%/}/release-manifest.json"
+
+    # Auto-sync freshly built Pro .zip into sibling Laravel private releases storage & DB if present in monorepo.
+    local laravel_dir
+    laravel_dir="$(dirname "$OUT_DIR")/Laravel"
+    if [ -f "${laravel_dir}/artisan" ]; then
+      mkdir -p "${laravel_dir}/storage/app/private/releases"
+      cp -f "$zip_path" "${laravel_dir}/storage/app/private/releases/${zip_name}"
+      local php_bin="/Applications/XAMPP/xamppfiles/bin/php"
+      [ -x "$php_bin" ] || php_bin="$(command -v php || true)"
+      if [ -n "$php_bin" ]; then
+        (cd "$laravel_dir" && "$php_bin" artisan multibasa:sync-release) || true
+      fi
+    fi
   fi
 
   rm -rf "$stage_root"

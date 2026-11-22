@@ -14,6 +14,7 @@ use App\Models\PluginRelease;
 use App\Services\Payments\ManualBankTransferService;
 use App\Services\Payments\MidtransService;
 use App\Services\Payments\OrderFulfillmentService;
+use App\Services\Releases\ReleaseSyncService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -27,12 +28,15 @@ class CustomerPortalController extends Controller
         private readonly OrderFulfillmentService $fulfillment,
         private readonly MidtransService $midtrans,
         private readonly ManualBankTransferService $manualBank,
+        private readonly ReleaseSyncService $releaseSync,
     ) {}
 
     public function dashboard(Request $request): View
     {
         $user = $request->user();
         abort_if($user === null, 403);
+
+        $this->releaseSync->syncFromMonorepoDist();
 
         $licenses = License::query()
             ->with(['plan', 'activeActivations'])
@@ -246,6 +250,8 @@ class CustomerPortalController extends Controller
         if (! $license->isUsable()) {
             return back()->withErrors(['license' => 'Lisensi tidak aktif atau telah kedaluwarsa.']);
         }
+
+        $this->releaseSync->syncFromMonorepoDist();
 
         $release = PluginRelease::latestPublished(
             (string) config('services.multibasa.plugin_slug', 'multibasa-pro')
