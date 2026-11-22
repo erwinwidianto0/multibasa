@@ -119,7 +119,7 @@ export default function App({ config }) {
 		{ id: 'languages', label: 'Bahasa & URL' },
 		{ id: 'providers', label: 'Provider AI' },
 		{ id: 'bulk', label: 'Terjemahan Massal' },
-		{ id: 'gettext', label: 'Tema & Plugin (.po)' },
+		{ id: 'gettext', label: 'Tema & Plugin' },
 		{ id: 'glossary', label: 'Glosarium' },
 		{ id: 'switcher', label: 'Switcher & Sistem' },
 		...(isProBuild ? [{ id: 'license', label: 'Lisensi & Pro' }] : []),

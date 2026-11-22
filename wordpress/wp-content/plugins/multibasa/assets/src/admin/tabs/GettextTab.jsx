@@ -220,7 +220,7 @@ export default function GettextTab({ settings, catalog, isProBuild, onNotify }) 
 			<div className="mlbs-card">
 				<div className="mlbs-card-head">
 					<div>
-						<h2 className="mlbs-card-title">Terjemahan Tema &amp; Plugin (.po / .mo / .l10n.php)</h2>
+						<h2 className="mlbs-card-title">Terjemahan Tema &amp; Plugin</h2>
 						<p className="mlbs-card-desc">
 							Edit string teks antarmuka langsung di WordPress. Berkas dikompilasi ke direktori aman{' '}
 							<code className="mlbs-mono">wp-content/languages/multibasa/</code> sehingga tidak hilang saat update tema/plugin.
