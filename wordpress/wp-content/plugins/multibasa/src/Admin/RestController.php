@@ -575,21 +575,89 @@ final class RestController {
 		$active_theme = wp_get_theme();
 		$theme_domain = sanitize_key( (string) $active_theme->get( 'TextDomain' ) );
 
+		// Navigation Menu items (excluding MultiBasa switcher placeholder).
+		$menu_item_ids = array();
+		$nav_menus     = wp_get_nav_menus();
+		if ( is_array( $nav_menus ) ) {
+			foreach ( $nav_menus as $menu ) {
+				$m_items = wp_get_nav_menu_items( $menu->term_id );
+				if ( ! is_array( $m_items ) ) {
+					continue;
+				}
+				foreach ( $m_items as $mi ) {
+					if ( '#mlbs-language-switcher' === (string) ( $mi->url ?? '' ) ) {
+						continue;
+					}
+					if ( '' !== trim( (string) ( $mi->title ?? '' ) ) ) {
+						$menu_item_ids[] = (int) $mi->ID;
+					}
+				}
+			}
+		}
+		$menu_item_ids = array_values( array_unique( $menu_item_ids ) );
+
+		// Media Library images with translatable Alt Text or Caption.
+		$media_ids   = array();
+		$attachments = get_posts(
+			array(
+				'post_type'      => 'attachment',
+				'post_mime_type' => 'image',
+				'post_status'    => 'inherit',
+				'posts_per_page' => 200,
+				'orderby'        => 'ID',
+				'order'          => 'ASC',
+			)
+		);
+		foreach ( $attachments as $att ) {
+			if ( ! ( $att instanceof \WP_Post ) ) {
+				continue;
+			}
+			$alt = trim( (string) get_post_meta( (int) $att->ID, '_wp_attachment_image_alt', true ) );
+			$cap = trim( (string) $att->post_excerpt );
+			if ( '' !== $alt || '' !== $cap ) {
+				$media_ids[] = (int) $att->ID;
+			}
+		}
+
+		// Active Gettext domains: WordPress Core (default) + Active Theme + Active Plugins.
+		$gettext_domains = array();
+		$scanned         = $this->plugin->gettext()->scan_domains();
+		foreach ( $scanned as $dom ) {
+			if ( empty( $dom['is_active'] ) ) {
+				continue;
+			}
+			$d_key = sanitize_key( (string) ( $dom['domain'] ?? '' ) );
+			if ( '' === $d_key || 'multibasa' === $d_key ) {
+				continue;
+			}
+			$gettext_domains[] = array(
+				'domain' => $d_key,
+				'name'   => (string) ( $dom['name'] ?? $d_key ),
+				'type'   => (string) ( $dom['type'] ?? 'plugin' ),
+			);
+		}
+
 		return rest_ensure_response(
 			array(
 				'post_ids'                  => $post_ids,
 				'product_ids'               => $product_ids,
 				'term_ids'                  => $term_ids,
+				'menu_item_ids'             => $menu_item_ids,
+				'media_ids'                 => $media_ids,
+				'gettext_domains'           => $gettext_domains,
 				'active_theme_domain'       => $theme_domain,
 				'can_translate_woocommerce' => $can_translate_wc,
 				'can_translate_gettext_ai'  => true,
 				'counts'                    => array(
-					'posts'       => $post_count,
-					'pages'       => $page_count,
-					'products'    => count( $product_ids ),
-					'other_cpts'  => $cpt_count,
-					'terms'       => count( $term_ids ),
-					'total_items' => count( $post_ids ) + count( $product_ids ) + count( $term_ids ),
+					'posts'           => $post_count,
+					'pages'           => $page_count,
+					'products'        => count( $product_ids ),
+					'other_cpts'      => $cpt_count,
+					'terms'           => count( $term_ids ),
+					'menu_items'      => count( $menu_item_ids ),
+					'media'           => count( $media_ids ),
+					'gettext_domains' => count( $gettext_domains ),
+					'total_items'     => count( $post_ids ) + count( $product_ids ) + count( $term_ids ) + count( $menu_item_ids ) + count( $media_ids ),
 				),
 			)
 		);

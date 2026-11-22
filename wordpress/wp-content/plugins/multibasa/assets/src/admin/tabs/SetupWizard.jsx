@@ -92,6 +92,7 @@ export default function SetupWizard({
 	onUpdated,
 	onKeysUpdated,
 	onLicenseChanged,
+	onLocalProgress,
 	onNavigate,
 	onNotify,
 }) {
@@ -154,6 +155,7 @@ export default function SetupWizard({
 	const [scopePosts, setScopePosts] = useState(true);
 	const [scopeSiteTerms, setScopeSiteTerms] = useState(true);
 	const [scopeCorePacks, setScopeCorePacks] = useState(true);
+	const [scopeGettext, setScopeGettext] = useState(true);
 	const [oneClickRunning, setOneClickRunning] = useState(false);
 	const [oneClickDone, setOneClickDone] = useState(false);
 	const [oneClickStatusText, setOneClickStatusText] = useState('');
@@ -296,7 +298,91 @@ export default function SetupWizard({
 		setStep((s) => Math.min(5, s + 1));
 	};
 
-	const runJobToCompletion = async (jobType, targetLocale, ids, onTickUpdate) => {
+	const runJobIdToCompletion = async (jobId, targetLocale, stageLabel, onTickUpdate, globalProgressCtx = null) => {
+		if (!jobId || cancelOneClickRef.current) return;
+
+		let safetyTicks = 0;
+		while (!cancelOneClickRef.current && safetyTicks < 5000) {
+			let tickRes;
+			try {
+				tickRes = await api.tickJob(jobId);
+			} catch (netErr) {
+				let remain = 8;
+				while (remain > 0 && !cancelOneClickRef.current) {
+					const msg = `${stageLabel} (${targetLocale}) — koneksi API terganggu, mencoba ulang otomatis dalam ${remain} dtk...`;
+					setOneClickStatusText(msg);
+					if (globalProgressCtx) {
+						onLocalProgress?.({ ...globalProgressCtx, status: `retrying (${remain}s)`, lastError: netErr?.message || '' });
+					}
+					await new Promise((r) => setTimeout(r, 1000));
+					remain -= 1;
+				}
+				continue;
+			}
+
+			const job = tickRes?.job;
+			if (!job) break;
+			if (onTickUpdate) onTickUpdate(job);
+
+			if (tickRes.waiting && Number(tickRes.wait_seconds || 0) > 0) {
+				let remain = Math.min(300, Number(tickRes.wait_seconds));
+				while (remain > 0 && !cancelOneClickRef.current) {
+					setOneClickStatusText(
+						`Kuota token API sementara tercapai (${targetLocale} · ${stageLabel}) — melanjutkan otomatis dalam ${remain} dtk...`
+					);
+					if (globalProgressCtx) {
+						onLocalProgress?.({
+							...globalProgressCtx,
+							status: `menunggu kuota token (${remain} dtk)`,
+							lastError: job.last_error || '',
+						});
+					}
+					await new Promise((r) => setTimeout(r, 1000));
+					remain -= 1;
+				}
+				continue;
+			}
+
+			safetyTicks += 1;
+
+			// If server paused job after exhausting 12 consecutive rate-limit cooldowns, wait 90s then auto-resume until truly succeeded.
+			if (job.status === 'paused' && !cancelOneClickRef.current) {
+				let remain = 90;
+				while (remain > 0 && !cancelOneClickRef.current) {
+					setOneClickStatusText(
+						`Kuota token API masih penuh (${targetLocale} · ${stageLabel}) — auto-resume dalam ${remain} dtk...`
+					);
+					if (globalProgressCtx) {
+						onLocalProgress?.({
+							...globalProgressCtx,
+							status: `auto-resume (${remain} dtk)`,
+							lastError: job.last_error || '',
+						});
+					}
+					await new Promise((r) => setTimeout(r, 1000));
+					remain -= 1;
+				}
+				if (!cancelOneClickRef.current) {
+					await api.controlJob(jobId, 'resume').catch(() => {});
+					continue;
+				}
+			}
+
+			if (['completed', 'failed', 'cancelled'].includes(job.status)) {
+				if (job.status === 'failed') {
+					throw new Error(job.last_error || `Antrean #${jobId} gagal pada ${targetLocale} (${stageLabel}).`);
+				}
+				break;
+			}
+			await new Promise((r) => setTimeout(r, 450));
+		}
+
+		if (cancelOneClickRef.current) {
+			await api.controlJob(jobId, 'cancel').catch(() => {});
+		}
+	};
+
+	const runJobToCompletion = async (jobType, targetLocale, ids, stageLabel, onTickUpdate, globalProgressCtx = null) => {
 		if (!ids || ids.length === 0 || cancelOneClickRef.current) return;
 		const startRes = await api.startJob({
 			job_type: jobType,
@@ -307,39 +393,7 @@ export default function SetupWizard({
 		if (!jobId) {
 			throw new Error(startRes?.message || `Gagal memulai antrean ${jobType} (${targetLocale}).`);
 		}
-
-		let safetyTicks = 0;
-		while (!cancelOneClickRef.current && safetyTicks < 240) {
-			const tickRes = await api.tickJob(jobId);
-			const job = tickRes?.job;
-			if (!job) break;
-			if (onTickUpdate) onTickUpdate(job);
-
-			if (tickRes.waiting && Number(tickRes.wait_seconds || 0) > 0) {
-				let remain = Math.min(300, Number(tickRes.wait_seconds));
-				while (remain > 0 && !cancelOneClickRef.current) {
-					setOneClickStatusText(
-						`Kuota token API sementara tercapai (${targetLocale}) — melanjutkan otomatis dalam ${remain} dtk...`
-					);
-					await new Promise((r) => setTimeout(r, 1000));
-					remain -= 1;
-				}
-				continue;
-			}
-
-			safetyTicks += 1;
-			if (['completed', 'failed', 'cancelled', 'paused'].includes(job.status)) {
-				if (job.status === 'failed' || job.status === 'paused') {
-					throw new Error(job.last_error || `Antrean #${jobId} terhenti pada ${targetLocale}.`);
-				}
-				break;
-			}
-			await new Promise((r) => setTimeout(r, 450));
-		}
-
-		if (cancelOneClickRef.current) {
-			await api.controlJob(jobId, 'cancel').catch(() => {});
-		}
+		await runJobIdToCompletion(jobId, targetLocale, stageLabel, onTickUpdate, globalProgressCtx);
 	};
 
 	const saveWizardConfig = async () => {
@@ -393,7 +447,7 @@ export default function SetupWizard({
 			setCompleted(false);
 			return;
 		}
-		if (!scopePosts && !scopeSiteTerms && !scopeCorePacks) {
+		if (!scopePosts && !scopeSiteTerms && !scopeCorePacks && !scopeGettext) {
 			onNotify('Centang minimal 1 cakupan terjemahan terlebih dahulu.', 'err');
 			return;
 		}
@@ -402,7 +456,15 @@ export default function SetupWizard({
 		setOneClickRunning(true);
 		setOneClickDone(false);
 		setOneClickPct(2);
-		setOneClickStatusText('Menyimpan konfigurasi & memindai seluruh konten situs...');
+		setOneClickStatusText('Menyimpan konfigurasi & memindai seluruh konten, menu, media, tema & plugin...');
+		onLocalProgress?.({
+			title: t('Terjemahan Penuh 1-Klik Semua Bahasa', 'One-Click Full-Site Translation'),
+			locale: `${locales.length} ${t('bahasa', 'languages')}`,
+			processed: 0,
+			total: locales.length,
+			failed: 0,
+			status: 'running',
+		});
 
 		const initialMap = {};
 		locales.forEach((loc) => {
@@ -413,8 +475,8 @@ export default function SetupWizard({
 		try {
 			await saveWizardConfig();
 
-			const inv = inventory || (await api.getWizardInventory());
-			if (inv && !inventory) setInventory(inv);
+			const inv = (await api.getWizardInventory().catch(() => null)) || inventory;
+			if (inv) setInventory(inv);
 
 			if (scopeCorePacks && !cancelOneClickRef.current) {
 				const missingCore = locales.filter((l) => l !== 'en_US' && !installedCore.includes(l));
@@ -428,16 +490,42 @@ export default function SetupWizard({
 			const postIds = scopePosts ? inv?.post_ids || [] : [];
 			const productIds = scopePosts && inv?.can_translate_woocommerce ? inv?.product_ids || [] : [];
 			const termIds = scopeSiteTerms ? inv?.term_ids || [] : [];
+			const menuItemIds = scopeSiteTerms ? inv?.menu_item_ids || [] : [];
+			const mediaIds = scopeSiteTerms ? inv?.media_ids || [] : [];
+			const gettextDomains = scopeGettext ? inv?.gettext_domains || [] : [];
+
+			const stagesPerLang =
+				(scopeSiteTerms ? 1 : 0) +
+				(postIds.length > 0 ? 1 : 0) +
+				(productIds.length > 0 ? 1 : 0) +
+				(termIds.length > 0 ? 1 : 0) +
+				(menuItemIds.length > 0 ? 1 : 0) +
+				(mediaIds.length > 0 ? 1 : 0) +
+				gettextDomains.length;
+			const totalUnits = Math.max(1, locales.length * Math.max(1, stagesPerLang));
+			let completedUnits = 0;
+
 			const totalLangs = locales.length;
 			let okCount = 0;
 			let errCount = 0;
+
+			const reportProgress = (loc, stageDesc) => {
+				const pctNow = Math.min(99, Math.max(3, Math.round((completedUnits / totalUnits) * 100)));
+				setOneClickPct(pctNow);
+				onLocalProgress?.({
+					title: `${t('Terjemahan Penuh 1-Klik', 'One-Click Full-Site')} · ${stageDesc}`,
+					locale: loc,
+					processed: completedUnits,
+					total: totalUnits,
+					failed: errCount,
+					status: 'running',
+				});
+			};
 
 			for (let idx = 0; idx < totalLangs; idx += 1) {
 				if (cancelOneClickRef.current) break;
 				const loc = locales[idx];
 				const nativeName = catalog?.[loc]?.native || loc;
-				const basePct = Math.round((idx / totalLangs) * 95) + 5;
-				setOneClickPct(basePct);
 				setLangProgress((prev) => ({
 					...prev,
 					[loc]: { status: 'running', label: 'Memproses...' },
@@ -445,31 +533,178 @@ export default function SetupWizard({
 
 				try {
 					if (scopeSiteTerms && !cancelOneClickRef.current) {
-						setOneClickStatusText(`[${idx + 1}/${totalLangs}] ${nativeName} · Identitas situs & widget...`);
-						await api.translateSite(loc, false);
+						const stage = 'Identitas Situs & Widget';
+						setOneClickStatusText(`[${idx + 1}/${totalLangs}] ${nativeName} · ${stage}...`);
+						reportProgress(loc, stage);
+						await runJobToCompletion('site', loc, [1], stage, null, {
+							title: `${t('Terjemahan Penuh 1-Klik', 'One-Click Full-Site')} · ${stage}`,
+							locale: loc,
+							processed: completedUnits,
+							total: totalUnits,
+							failed: errCount,
+						});
+						completedUnits += 1;
+						reportProgress(loc, stage);
 					}
 
 					if (postIds.length > 0 && !cancelOneClickRef.current) {
-						setOneClickStatusText(`[${idx + 1}/${totalLangs}] ${nativeName} · Menerjemahkan ${postIds.length} konten...`);
-						await runJobToCompletion('posts', loc, postIds, (job) => {
-							setOneClickStatusText(
-								`[${idx + 1}/${totalLangs}] ${nativeName} · Konten ${job.processed_items}/${job.total_items}...`
-							);
-						});
+						const stage = 'Post, Halaman, Elementor, SEO & Slug';
+						setOneClickStatusText(`[${idx + 1}/${totalLangs}] ${nativeName} · ${stage} (${postIds.length})...`);
+						reportProgress(loc, stage);
+						await runJobToCompletion(
+							'posts',
+							loc,
+							postIds,
+							stage,
+							(job) => {
+								setOneClickStatusText(
+									`[${idx + 1}/${totalLangs}] ${nativeName} · Konten, Elementor, SEO & Slug ${job.processed_items}/${job.total_items}...`
+								);
+							},
+							{
+								title: `${t('Terjemahan Penuh 1-Klik', 'One-Click Full-Site')} · ${stage}`,
+								locale: loc,
+								processed: completedUnits,
+								total: totalUnits,
+								failed: errCount,
+							}
+						);
+						completedUnits += 1;
+						reportProgress(loc, stage);
 					}
 
 					if (productIds.length > 0 && !cancelOneClickRef.current) {
-						setOneClickStatusText(`[${idx + 1}/${totalLangs}] ${nativeName} · Produk WooCommerce (${productIds.length})...`);
-						await runJobToCompletion('woocommerce', loc, productIds, (job) => {
-							setOneClickStatusText(
-								`[${idx + 1}/${totalLangs}] ${nativeName} · Produk ${job.processed_items}/${job.total_items}...`
-							);
-						});
+						const stage = 'Produk WooCommerce';
+						setOneClickStatusText(`[${idx + 1}/${totalLangs}] ${nativeName} · ${stage} (${productIds.length})...`);
+						reportProgress(loc, stage);
+						await runJobToCompletion(
+							'woocommerce',
+							loc,
+							productIds,
+							stage,
+							(job) => {
+								setOneClickStatusText(
+									`[${idx + 1}/${totalLangs}] ${nativeName} · Produk ${job.processed_items}/${job.total_items}...`
+								);
+							},
+							{
+								title: `${t('Terjemahan Penuh 1-Klik', 'One-Click Full-Site')} · ${stage}`,
+								locale: loc,
+								processed: completedUnits,
+								total: totalUnits,
+								failed: errCount,
+							}
+						);
+						completedUnits += 1;
+						reportProgress(loc, stage);
 					}
 
 					if (termIds.length > 0 && !cancelOneClickRef.current) {
-						setOneClickStatusText(`[${idx + 1}/${totalLangs}] ${nativeName} · Kategori & tag (${termIds.length})...`);
-						await runJobToCompletion('terms', loc, termIds);
+						const stage = 'Kategori & Tag';
+						setOneClickStatusText(`[${idx + 1}/${totalLangs}] ${nativeName} · ${stage} (${termIds.length})...`);
+						reportProgress(loc, stage);
+						await runJobToCompletion(
+							'terms',
+							loc,
+							termIds,
+							stage,
+							(job) => {
+								setOneClickStatusText(
+									`[${idx + 1}/${totalLangs}] ${nativeName} · Kategori & Tag ${job.processed_items}/${job.total_items}...`
+								);
+							},
+							{
+								title: `${t('Terjemahan Penuh 1-Klik', 'One-Click Full-Site')} · ${stage}`,
+								locale: loc,
+								processed: completedUnits,
+								total: totalUnits,
+								failed: errCount,
+							}
+						);
+						completedUnits += 1;
+						reportProgress(loc, stage);
+					}
+
+					if (menuItemIds.length > 0 && !cancelOneClickRef.current) {
+						const stage = 'Menu Navigasi';
+						setOneClickStatusText(`[${idx + 1}/${totalLangs}] ${nativeName} · ${stage} (${menuItemIds.length})...`);
+						reportProgress(loc, stage);
+						await runJobToCompletion(
+							'menus',
+							loc,
+							menuItemIds,
+							stage,
+							(job) => {
+								setOneClickStatusText(
+									`[${idx + 1}/${totalLangs}] ${nativeName} · Menu Navigasi ${job.processed_items}/${job.total_items}...`
+								);
+							},
+							{
+								title: `${t('Terjemahan Penuh 1-Klik', 'One-Click Full-Site')} · ${stage}`,
+								locale: loc,
+								processed: completedUnits,
+								total: totalUnits,
+								failed: errCount,
+							}
+						);
+						completedUnits += 1;
+						reportProgress(loc, stage);
+					}
+
+					if (mediaIds.length > 0 && !cancelOneClickRef.current) {
+						const stage = 'Media (Alt Text & Caption)';
+						setOneClickStatusText(`[${idx + 1}/${totalLangs}] ${nativeName} · ${stage} (${mediaIds.length})...`);
+						reportProgress(loc, stage);
+						await runJobToCompletion(
+							'media',
+							loc,
+							mediaIds,
+							stage,
+							(job) => {
+								setOneClickStatusText(
+									`[${idx + 1}/${totalLangs}] ${nativeName} · Media ${job.processed_items}/${job.total_items}...`
+								);
+							},
+							{
+								title: `${t('Terjemahan Penuh 1-Klik', 'One-Click Full-Site')} · ${stage}`,
+								locale: loc,
+								processed: completedUnits,
+								total: totalUnits,
+								failed: errCount,
+							}
+						);
+						completedUnits += 1;
+						reportProgress(loc, stage);
+					}
+
+					for (const dom of gettextDomains) {
+						if (cancelOneClickRef.current) break;
+						const stage = `${dom.type === 'core' ? 'WP Core' : dom.type === 'theme' ? 'Tema' : 'Plugin'}: ${dom.name}`;
+						setOneClickStatusText(`[${idx + 1}/${totalLangs}] ${nativeName} · ${stage}...`);
+						reportProgress(loc, stage);
+						const gRes = await api.startGettextAiBatch(dom.domain, loc).catch(() => null);
+						const gJobId = gRes?.job?.id || gRes?.job_id || 0;
+						if (gJobId > 0) {
+							await runJobIdToCompletion(
+								gJobId,
+								loc,
+								stage,
+								(job) => {
+									setOneClickStatusText(
+										`[${idx + 1}/${totalLangs}] ${nativeName} · ${stage} (${job.processed_items}/${job.total_items} batch)...`
+									);
+								},
+								{
+									title: `${t('Terjemahan Penuh 1-Klik', 'One-Click Full-Site')} · ${stage}`,
+									locale: loc,
+									processed: completedUnits,
+									total: totalUnits,
+									failed: errCount,
+								}
+							);
+						}
+						completedUnits += 1;
+						reportProgress(loc, stage);
 					}
 
 					if (!cancelOneClickRef.current) {
@@ -491,6 +726,14 @@ export default function SetupWizard({
 
 			if (cancelOneClickRef.current) {
 				setOneClickStatusText('Proses terjemahan dihentikan oleh pengguna. Progres sebelumnya tetap tersimpan.');
+				onLocalProgress?.({
+					title: t('Terjemahan Penuh 1-Klik Semua Bahasa', 'One-Click Full-Site Translation'),
+					locale: `${locales.length} ${t('bahasa', 'languages')}`,
+					processed: completedUnits,
+					total: totalUnits,
+					failed: errCount,
+					status: 'cancelled',
+				});
 				onNotify('Terjemahan massal dihentikan. Hasil yang sudah selesai tetap aman di cache.');
 			} else {
 				setOneClickPct(100);
@@ -498,9 +741,17 @@ export default function SetupWizard({
 				setCompleted(true);
 				setOneClickStatusText(
 					errCount === 0
-						? `Seluruh situs berhasil diterjemahkan ke ${okCount} bahasa target.`
+						? `Seluruh situs (Konten, Elementor, SEO, Slug, Menu, Media, WP Core, Tema & Plugin) berhasil diterjemahkan ke ${okCount} bahasa target.`
 						: `Selesai untuk ${okCount} bahasa (${errCount} bahasa perlu dicek ulang).`
 				);
+				onLocalProgress?.({
+					title: t('Terjemahan Penuh 1-Klik Semua Bahasa', 'One-Click Full-Site Translation'),
+					locale: `${okCount}/${locales.length} ${t('bahasa', 'languages')}`,
+					processed: totalUnits,
+					total: totalUnits,
+					failed: errCount,
+					status: errCount > 0 ? 'failed' : 'completed',
+				});
 				onNotify(
 					errCount === 0
 						? `One-Click Translate selesai: ${okCount} bahasa aktif siap dikunjungi.`
@@ -665,8 +916,8 @@ export default function SetupWizard({
 						Terjemahkan seluruh situs ke semua bahasa dalam 1 klik
 					</h3>
 					<p className="mlbs-wiz-oneclick-desc">
-						Otomatis menyimpan pengaturan lalu menerjemahkan Post, Halaman, Produk, Kategori/Tag, Identitas Situs, Widget, dan paket WordPress Core ke{' '}
-						<strong className="mlbs-num">{form.target_locales.length} bahasa target</strong> secara berurutan tanpa timeout.
+						Otomatis menyimpan pengaturan lalu menerjemahkan <strong>Post, Halaman, Elementor, SEO &amp; Slug, Produk, Kategori/Tag, Menu, Media, Identitas Situs, Widget, WordPress Core, Tema Aktif &amp; Plugin Aktif</strong> ke{' '}
+						<strong className="mlbs-num">{form.target_locales.length} bahasa target</strong> secara berurutan dengan retry otomatis saat kuota AI limit.
 					</p>
 				</div>
 				<div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
@@ -703,6 +954,12 @@ export default function SetupWizard({
 						<strong>{invCounts.terms || 0}</strong> Kategori &amp; Tag
 					</span>
 					<span className="mlbs-wiz-inv-pill">
+						<strong>{(invCounts.menu_items || 0) + (invCounts.media || 0)}</strong> Menu &amp; Media
+					</span>
+					<span className="mlbs-wiz-inv-pill">
+						<strong>{invCounts.gettext_domains || 0}</strong> WP Core, Tema &amp; Plugin Aktif
+					</span>
+					<span className="mlbs-wiz-inv-pill">
 						<strong>{form.target_locales.length}</strong> Bahasa Target
 					</span>
 				</div>
@@ -715,7 +972,7 @@ export default function SetupWizard({
 								checked={scopePosts}
 								onChange={(e) => setScopePosts(e.target.checked)}
 							/>
-							Konten (Post, Halaman, CPT{invCounts.products > 0 ? ' & Produk' : ''})
+							Post, Halaman, Elementor, SEO, Slug{invCounts.products > 0 ? ' & Produk' : ''}
 						</label>
 						<label>
 							<input
@@ -723,7 +980,15 @@ export default function SetupWizard({
 								checked={scopeSiteTerms}
 								onChange={(e) => setScopeSiteTerms(e.target.checked)}
 							/>
-							Identitas Situs, Widget &amp; Kategori/Tag
+							Identitas Situs, Widget, Kategori/Tag, Menu &amp; Media
+						</label>
+						<label>
+							<input
+								type="checkbox"
+								checked={scopeGettext}
+								onChange={(e) => setScopeGettext(e.target.checked)}
+							/>
+							String WP Core, Tema Aktif &amp; Plugin Aktif (.po/.mo)
 						</label>
 						<label>
 							<input

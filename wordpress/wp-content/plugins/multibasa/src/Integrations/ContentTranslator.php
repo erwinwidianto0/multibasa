@@ -62,6 +62,38 @@ final class ContentTranslator {
 				);
 			}
 		);
+
+		$queue->register_handler(
+			'site',
+			function ( mixed $item_id, string $target_locale, array $options ): void {
+				$this->translate_site_identity(
+					$target_locale,
+					! empty( $options['overwrite_manual'] )
+				);
+			}
+		);
+
+		$queue->register_handler(
+			'menus',
+			function ( mixed $menu_item_id, string $target_locale, array $options ): void {
+				$this->translate_menu_item(
+					(int) $menu_item_id,
+					$target_locale,
+					! empty( $options['overwrite_manual'] )
+				);
+			}
+		);
+
+		$queue->register_handler(
+			'media',
+			function ( mixed $attachment_id, string $target_locale, array $options ): void {
+				$this->translate_media_item(
+					(int) $attachment_id,
+					$target_locale,
+					! empty( $options['overwrite_manual'] )
+				);
+			}
+		);
 	}
 
 	/**
@@ -189,6 +221,72 @@ final class ContentTranslator {
 
 		$count += $this->translate_widgets( $target_locale, $overwrite_manual );
 		return $count;
+	}
+
+	/**
+	 * Translate a WordPress Navigation Menu item label (`nav_menu_item`).
+	 *
+	 * @param int    $menu_item_id     Nav menu item post ID.
+	 * @param string $target_locale    Target locale.
+	 * @param bool   $overwrite_manual Overwrite manual edits flag.
+	 * @return bool
+	 */
+	public function translate_menu_item( int $menu_item_id, string $target_locale, bool $overwrite_manual = false ): bool {
+		$item = get_post( $menu_item_id );
+		if ( ! ( $item instanceof \WP_Post ) || 'nav_menu_item' !== $item->post_type ) {
+			return false;
+		}
+		$url = (string) get_post_meta( $menu_item_id, '_menu_item_url', true );
+		if ( '#mlbs-language-switcher' === $url ) {
+			return false;
+		}
+		$label = trim( (string) $item->post_title );
+		if ( '' === $label ) {
+			$obj_id = (int) get_post_meta( $menu_item_id, '_menu_item_object_id', true );
+			$obj_ty = (string) get_post_meta( $menu_item_id, '_menu_item_type', true );
+			if ( 'post_type' === $obj_ty && $obj_id > 0 ) {
+				$label = trim( (string) get_the_title( $obj_id ) );
+			} elseif ( 'taxonomy' === $obj_ty && $obj_id > 0 ) {
+				$term  = get_term( $obj_id );
+				$label = ( $term instanceof \WP_Term ) ? trim( (string) $term->name ) : '';
+			}
+		}
+		if ( '' === $label ) {
+			return false;
+		}
+
+		$this->service->translate_field( $label, $target_locale, 'post', $menu_item_id, 'post_title', $overwrite_manual, true );
+		return true;
+	}
+
+	/**
+	 * Translate a Media Library image attachment's Alt Text & Caption.
+	 *
+	 * @param int    $attachment_id    Attachment post ID.
+	 * @param string $target_locale    Target locale.
+	 * @param bool   $overwrite_manual Overwrite manual edits flag.
+	 * @return bool
+	 */
+	public function translate_media_item( int $attachment_id, string $target_locale, bool $overwrite_manual = false ): bool {
+		$post = get_post( $attachment_id );
+		if ( ! ( $post instanceof \WP_Post ) || 'attachment' !== $post->post_type ) {
+			return false;
+		}
+
+		$src_alt     = trim( (string) get_post_meta( $attachment_id, '_wp_attachment_image_alt', true ) );
+		$src_caption = trim( (string) $post->post_excerpt );
+		$did         = false;
+
+		if ( '' !== $src_alt ) {
+			$this->service->translate_field( $src_alt, $target_locale, 'post', $attachment_id, '_wp_attachment_image_alt', $overwrite_manual, true );
+			$did = true;
+		}
+		if ( '' !== $src_caption ) {
+			$this->service->translate_field( $src_caption, $target_locale, 'post', $attachment_id, 'post_excerpt', $overwrite_manual, true );
+			$did = true;
+		}
+
+		return $did;
 	}
 
 	/**

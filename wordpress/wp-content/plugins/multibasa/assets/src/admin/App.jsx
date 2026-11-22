@@ -434,6 +434,7 @@ export default function App({ config }) {
 							onUpdated={setSettings}
 							onKeysUpdated={setKeys}
 							onLicenseChanged={handleLicenseChanged}
+							onLocalProgress={setLocalProgress}
 							onNavigate={navigateTab}
 							onNotify={notify}
 						/>
