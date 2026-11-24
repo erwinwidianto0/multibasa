@@ -22,6 +22,22 @@
 			.replace(/'/g, '&#39;');
 	}
 
+	var ICONS = {
+		desktop: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>',
+		tablet: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="12" x2="12.01" y1="18" y2="18"/></svg>',
+		mobile: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2"/><line x1="12" x2="12.01" y1="18" y2="18"/></svg>',
+		reload: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>',
+		sparkles: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/><path d="M5 3v4"/><path d="M19 17v4"/></svg>',
+		inspect: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 3 7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/><path d="m13 13 6 6"/></svg>',
+		browse: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>',
+		search: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>',
+		check: '<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>',
+		clock: '<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+		exit: '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" x2="21" y1="14" y2="3"/></svg>',
+		auto: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>',
+		close: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>'
+	};
+
 	function apiFetch(path, opts) {
 		opts = opts || {};
 		var headers = { 'X-WP-Nonce': cfg.nonce || '' };
@@ -112,9 +128,19 @@
 
 	function extractDefaultDomBuckets(htmlStr) {
 		var buckets = {};
+		function isMeaningfulStr(str) {
+			var s = String(str || '').replace(/\s+/g, ' ').trim();
+			if (!s) return false;
+			try {
+				if (/[\p{L}\p{N}]/u.test(s)) return true;
+			} catch (_e) {
+				if (/[a-zA-Z0-9\u00C0-\u024F\u4e00-\u9fa5\u3040-\u309f\u30a0-\u30ff\uac00-\ud7af\u0600-\u06FF]/i.test(s)) return true;
+			}
+			return s.length >= 2 && !/^[\s.,:;!?@#$%^&*()_+=\-\/\\|<>~`'"•·–—[\]{}]+$/.test(s);
+		}
 		function pushBucket(region, attr, val) {
 			var s = String(val || '').replace(/\s+/g, ' ').trim();
-			if (s.length < 2 || /^[\d\s.,:;!?@#$%^&*()_+=\-\/\\|<>~`'"•·–—]+$/.test(s)) return;
+			if (!isMeaningfulStr(s)) return;
 			var key = region + '|' + attr;
 			if (!buckets[key]) buckets[key] = [];
 			buckets[key].push(s);
@@ -127,14 +153,13 @@
 				if (m && m.getAttribute('content')) pushBucket('meta', 'content', m.getAttribute('content'));
 			});
 			if (doc.body) {
-				var skipTags = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, CODE: 1, PRE: 1, SVG: 1, TEXTAREA: 1, IFRAME: 1, TEMPLATE: 1 };
+				var skipTags = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, CODE: 1, PRE: 1, SVG: 1, IFRAME: 1, TEMPLATE: 1 };
 				var walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT, {
 					acceptNode: function (node) {
 						var p = node.parentElement;
 						if (!p || skipTags[p.tagName]) return NodeFilter.FILTER_REJECT;
 						if (p.closest('#wpadminbar, .mlbs-switcher')) return NodeFilter.FILTER_REJECT;
-						var s = String(node.nodeValue || '').replace(/\s+/g, ' ').trim();
-						if (s.length < 2 || /^[\d\s.,:;!?@#$%^&*()_+=\-\/\\|<>~`'"•·–—]+$/.test(s)) return NodeFilter.FILTER_REJECT;
+						if (!isMeaningfulStr(node.nodeValue)) return NodeFilter.FILTER_REJECT;
 						return NodeFilter.FILTER_ACCEPT;
 					},
 				});
@@ -142,20 +167,26 @@
 				while ((tn = walker.nextNode())) {
 					pushBucket(detectRegionOnNode(tn.parentElement), 'text', tn.nodeValue);
 				}
-				doc.body.querySelectorAll('img, input, textarea, button, a[aria-label], a[title]').forEach(function (el) {
+				doc.body.querySelectorAll('img, input, textarea, button, select, option, [aria-label], [title]').forEach(function (el) {
 					if (el.closest('#wpadminbar, .mlbs-switcher')) return;
 					var tag = el.tagName.toLowerCase();
 					var reg = detectRegionOnNode(el);
 					if (tag === 'img') {
 						if (el.getAttribute('alt')) pushBucket('media', 'alt', el.getAttribute('alt'));
 						if (el.getAttribute('title')) pushBucket('media', 'title', el.getAttribute('title'));
+					} else if (tag === 'option') {
+						if (el.textContent) pushBucket('media', 'text', el.textContent);
 					} else if (tag === 'input' || tag === 'textarea') {
 						if (el.getAttribute('placeholder')) pushBucket('media', 'placeholder', el.getAttribute('placeholder'));
 						if (tag === 'input' && ['submit', 'button', 'reset'].indexOf((el.type || '').toLowerCase()) !== -1 && el.value) {
 							pushBucket(reg === 'header' || reg === 'footer' ? reg : 'media', 'value', el.value);
 						}
-					} else if (el.getAttribute('aria-label')) {
+					}
+					if (el.getAttribute('aria-label')) {
 						pushBucket(reg === 'header' || reg === 'footer' ? reg : 'media', 'aria-label', el.getAttribute('aria-label'));
+					}
+					if (tag !== 'img' && el.getAttribute('title')) {
+						pushBucket(reg === 'header' || reg === 'footer' ? reg : 'media', 'title', el.getAttribute('title'));
 					}
 				});
 			}
@@ -269,7 +300,7 @@
 			});
 		});
 
-		// 5. ALL Scanned Rendered DOM Elements — ALWAYS resolved back to true Default Language (`source_locale`)!
+		// 5. ALL Scanned Rendered DOM Elements: ALWAYS resolved back to true Default Language (`source_locale`)!
 		var visualMap = ctx.visual_map || {};
 		var reverseMap = ctx.reverse_map || {};
 		var gettextRev = (state.pageContext && state.pageContext.gettextReverse) || {};
@@ -571,11 +602,13 @@
 			'<section class="mlbs-le-stage">' +
 				'<div class="mlbs-le-stage-bar">' +
 					'<span id="mlbs-le-url-pill" class="mlbs-le-url-pill">' + esc(baseUrl) + '</span>' +
-					'<div style="display:flex;gap:5px;align-items:center;">' +
-						'<button type="button" class="mlbs-le-btn mlbs-le-btn-sm" data-vp="desktop">Desktop</button>' +
-						'<button type="button" class="mlbs-le-btn mlbs-le-btn-sm" data-vp="tablet">Tablet</button>' +
-						'<button type="button" class="mlbs-le-btn mlbs-le-btn-sm" data-vp="mobile">Mobile</button>' +
-						'<button type="button" class="mlbs-le-btn mlbs-le-btn-sm" id="mlbs-le-reload">' + esc(t('Muat Ulang', 'Reload')) + '</button>' +
+					'<div class="mlbs-le-stage-tools">' +
+						'<div class="mlbs-le-seg" style="display:inline-flex;width:auto;">' +
+							'<button type="button" class="mlbs-le-seg-btn is-active" data-vp="desktop">' + ICONS.desktop + '<span>Desktop</span></button>' +
+							'<button type="button" class="mlbs-le-seg-btn" data-vp="tablet">' + ICONS.tablet + '<span>Tablet</span></button>' +
+							'<button type="button" class="mlbs-le-seg-btn" data-vp="mobile">' + ICONS.mobile + '<span>Mobile</span></button>' +
+						'</div>' +
+						'<button type="button" class="mlbs-le-btn mlbs-le-btn-sm" id="mlbs-le-reload">' + ICONS.reload + '<span>' + esc(t('Muat ulang', 'Reload')) + '</span></button>' +
 					'</div>' +
 				'</div>' +
 				'<div id="mlbs-le-frame-wrap" class="mlbs-le-frame-wrap">' +
@@ -593,12 +626,10 @@
 					wrap.className = 'mlbs-le-frame-wrap' + (state.viewport === 'desktop' ? '' : ' is-constrained is-' + state.viewport);
 				}
 				root.querySelectorAll('[data-vp]').forEach(function (b) {
-					b.classList.toggle('mlbs-le-btn-primary', b.getAttribute('data-vp') === state.viewport);
+					b.classList.toggle('is-active', b.getAttribute('data-vp') === state.viewport);
 				});
 			});
 		});
-		var desktopBtn = root.querySelector('[data-vp="desktop"]');
-		if (desktopBtn) desktopBtn.classList.add('mlbs-le-btn-primary');
 
 		var reloadBtn = document.getElementById('mlbs-le-reload');
 		if (reloadBtn) {
@@ -640,22 +671,22 @@
 		if (state.autoOpen) {
 			autoHtml =
 				'<div class="mlbs-le-auto-box">' +
-					'<div class="mlbs-le-label"><span>' + esc(t('Pilihan Auto Translate Builder', 'Auto Translate Builder Options')) + '</span>' +
-						'<button type="button" class="mlbs-le-btn mlbs-le-btn-sm" data-act="toggle-auto">✕</button>' +
+					'<div class="mlbs-le-label"><span>' + esc(t('Pilihan auto translate builder', 'Auto translate builder options')) + '</span>' +
+						'<button type="button" class="mlbs-le-btn mlbs-le-btn-sm" data-act="toggle-auto" aria-label="' + esc(t('Tutup', 'Close')) + '">' + ICONS.close + '</button>' +
 					'</div>' +
 					'<div class="mlbs-le-seg">' +
 						'<button type="button" class="mlbs-le-seg-btn ' + (state.autoLangMode === 'current' ? 'is-active' : '') + '" data-act="auto-lang-current">' + esc(curMeta.native || state.editLocale) + '</button>' +
-						'<button type="button" class="mlbs-le-seg-btn ' + (state.autoLangMode === 'all' ? 'is-active' : '') + '" data-act="auto-lang-all">' + esc(t('Semua Bahasa (' + targets.length + ')', 'All Languages (' + targets.length + ')')) + '</button>' +
+						'<button type="button" class="mlbs-le-seg-btn ' + (state.autoLangMode === 'all' ? 'is-active' : '') + '" data-act="auto-lang-all">' + esc(t('Semua bahasa (' + targets.length + ')', 'All languages (' + targets.length + ')')) + '</button>' +
 					'</div>' +
-					'<label class="mlbs-le-check"><input type="checkbox" data-scope="content" ' + (state.autoScopes.content ? 'checked' : '') + ' /> <span>' + esc(t('Konten Utama, Elementor & Produk', 'Main Content, Elementor & Products')) + '</span></label>' +
-					'<label class="mlbs-le-check"><input type="checkbox" data-scope="seo" ' + (state.autoScopes.seo ? 'checked' : '') + ' /> <span>' + esc(t('Slug URL (UTF-8) & SEO Meta', 'URL Slug (UTF-8) & SEO Meta')) + '</span></label>' +
-					'<label class="mlbs-le-check"><input type="checkbox" data-scope="visual" ' + (state.autoScopes.visual ? 'checked' : '') + ' /> <span>' + esc(t('Header, Meta, Alt, Placeholder, Sidebar & Footer (' + state.domItems.length + ' teks per halaman)', 'Header, Meta, Alt, Placeholder, Sidebar & Footer (' + state.domItems.length + ' page strings)')) + '</span></label>' +
-					'<label class="mlbs-le-check"><input type="checkbox" data-scope="comments" ' + (state.autoScopes.comments ? 'checked' : '') + ' /> <span>' + esc(t('Komentar / Ulasan di halaman ini', 'Comments / Reviews on this page')) + '</span></label>' +
-					'<label class="mlbs-le-check"><input type="checkbox" data-scope="site" ' + (state.autoScopes.site ? 'checked' : '') + ' /> <span>' + esc(t('Identitas Situs (Judul & Slogan)', 'Site Identity (Title & Tagline)')) + '</span></label>' +
-					'<label class="mlbs-le-check"><input type="checkbox" data-scope="overwrite" ' + (state.autoScopes.overwrite ? 'checked' : '') + ' /> <span>' + esc(t('Timpa Edit Manual', 'Overwrite Manual Edits')) + '</span></label>' +
+					'<label class="mlbs-le-check"><input type="checkbox" data-scope="content" ' + (state.autoScopes.content ? 'checked' : '') + ' /> <span>' + esc(t('Konten utama, Elementor dan produk', 'Main content, Elementor and products')) + '</span></label>' +
+					'<label class="mlbs-le-check"><input type="checkbox" data-scope="seo" ' + (state.autoScopes.seo ? 'checked' : '') + ' /> <span>' + esc(t('Slug URL (UTF-8) dan SEO meta', 'URL slug (UTF-8) and SEO meta')) + '</span></label>' +
+					'<label class="mlbs-le-check"><input type="checkbox" data-scope="visual" ' + (state.autoScopes.visual ? 'checked' : '') + ' /> <span>' + esc(t('Header, meta, alt, placeholder, sidebar dan footer (' + state.domItems.length + ' teks per halaman)', 'Header, meta, alt, placeholder, sidebar and footer (' + state.domItems.length + ' page strings)')) + '</span></label>' +
+					'<label class="mlbs-le-check"><input type="checkbox" data-scope="comments" ' + (state.autoScopes.comments ? 'checked' : '') + ' /> <span>' + esc(t('Komentar dan ulasan di halaman ini', 'Comments and reviews on this page')) + '</span></label>' +
+					'<label class="mlbs-le-check"><input type="checkbox" data-scope="site" ' + (state.autoScopes.site ? 'checked' : '') + ' /> <span>' + esc(t('Identitas situs (judul dan slogan)', 'Site identity (title and tagline)')) + '</span></label>' +
+					'<label class="mlbs-le-check"><input type="checkbox" data-scope="overwrite" ' + (state.autoScopes.overwrite ? 'checked' : '') + ' /> <span>' + esc(t('Timpa edit manual', 'Overwrite manual edits')) + '</span></label>' +
 					(state.autoRunning
-						? '<div style="font-size:12px;font-weight:600;color:#0f766e;">' + esc(state.autoProgressText) + '</div><div class="mlbs-le-bar"><div class="mlbs-le-bar-fill" style="width:' + state.autoProgressPct + '%"></div></div>'
-						: '<button type="button" class="mlbs-le-btn mlbs-le-btn-primary" data-act="run-auto">' + esc(t('Mulai Auto Translate Halaman Ini', 'Start Auto Translate This Page')) + '</button>') +
+						? '<div style="font-size:12px;font-weight:500;color:var(--accent);">' + esc(state.autoProgressText) + '</div><div class="mlbs-le-bar"><div class="mlbs-le-bar-fill" style="width:' + state.autoProgressPct + '%"></div></div>'
+						: '<button type="button" class="mlbs-le-btn mlbs-le-btn-primary" data-act="run-auto">' + esc(t('Mulai auto translate halaman ini', 'Start auto translate this page')) + '</button>') +
 				'</div>';
 		}
 
@@ -664,14 +695,14 @@
 			if (!state.selected) {
 				bodyHtml =
 					'<div class="mlbs-le-card">' +
-						'<div class="mlbs-le-label"><span>' + esc(t('Klik Langsung Elemen di Halaman', 'Click Any Element on the Page')) + '</span><span class="mlbs-le-badge is-accent">' + items.length + ' item</span></div>' +
+						'<div class="mlbs-le-label"><span>' + esc(t('Klik elemen di pratinjau', 'Click any element in preview')) + '</span><span class="mlbs-le-badge is-accent">' + items.length + ' ' + esc(t('item', 'items')) + '</span></div>' +
 						'<p class="mlbs-le-help" style="margin:0;">' +
 							esc(t(
 								'Arahkan kursor dan klik teks atau gambar apa saja di pratinjau kanan (Header, Menu, Judul, Elementor, Produk, Gambar alt, Placeholder, atau Footer) untuk menerjemahkan manual atau dengan Auto AI. Semua edit teks visual otomatis dikunci khusus halaman ini.',
 								'Hover and click any text or image in the right preview (Header, Menu, Title, Elementor, Product, Image alt, Placeholder, or Footer) to translate manually or via Auto AI. Visual edits are scoped strictly to this page by default.'
 							)) +
 						'</p>' +
-						'<button type="button" class="mlbs-le-btn" data-act="go-list">' + esc(t('Lihat Semua Elemen Halaman (' + items.length + ')', 'Browse All Page Elements (' + items.length + ')')) + '</button>' +
+						'<button type="button" class="mlbs-le-btn" data-act="go-list">' + esc(t('Lihat semua elemen halaman (' + items.length + ')', 'Browse all page elements (' + items.length + ')')) + '</button>' +
 					'</div>';
 			} else {
 				var sel = state.selected;
@@ -679,17 +710,17 @@
 					'<div class="mlbs-le-card">' +
 						'<div class="mlbs-le-label">' +
 							'<span class="mlbs-le-badge is-accent">' + esc(sel.typeLabel) + '</span>' +
-							'<span class="mlbs-le-badge">' + esc(sel.kind === 'visual_string' ? t('Per Halaman', 'Per Page') : sel.kind) + '</span>' +
+							'<span class="mlbs-le-badge is-neutral">' + esc(sel.kind === 'visual_string' ? t('Khusus halaman ini', 'This page only') : sel.kind) + '</span>' +
 						'</div>' +
 						'<div>' +
-							'<div class="mlbs-le-label" style="margin-bottom:4px;"><span>' + esc(t('Teks Asli / Default (' + (defMeta.native || defLocale) + ')', 'Original / Default (' + (defMeta.native || defLocale) + ')')) + '</span></div>' +
-							'<div class="mlbs-le-srcbox">' + esc(sel.source || '—') + '</div>' +
+							'<div class="mlbs-le-label" style="margin-bottom:4px;"><span>' + esc(t('Teks asli atau default (' + (defMeta.native || defLocale) + ')', 'Original or default (' + (defMeta.native || defLocale) + ')')) + '</span></div>' +
+							'<div class="mlbs-le-srcbox">' + esc(sel.source || '-') + '</div>' +
 						'</div>' +
 						'<div>' +
 							'<div class="mlbs-le-label" style="margin-bottom:4px;">' +
 								'<span>' + esc(t('Terjemahan (' + (curMeta.native || state.editLocale) + ')', 'Translation (' + (curMeta.native || state.editLocale) + ')')) + '</span>' +
 								'<button type="button" class="mlbs-le-btn mlbs-le-btn-sm" data-act="ai-one" ' + (state.aiBusy ? 'disabled' : '') + '>' +
-									esc(state.aiBusy ? t('AI Memproses...', 'AI Translating...') : t('Auto AI', 'Auto AI')) +
+									ICONS.sparkles + '<span>' + esc(state.aiBusy ? t('Memproses...', 'Translating...') : t('Auto AI', 'Auto AI')) + '</span>' +
 								'</button>' +
 							'</div>' +
 							(sel.multiline
@@ -699,13 +730,13 @@
 						(sel.kind === 'visual_string'
 							? '<label class="mlbs-le-check">' +
 								'<input type="checkbox" data-act="toggle-global" ' + (state.draftGlobal ? 'checked' : '') + ' />' +
-								'<span>' + esc(t('Terapkan ke seluruh situs (Global) — biarkan kosong agar khusus halaman ini saja', 'Apply site-wide (Global) — leave unchecked to scope strictly to this page')) + '</span>' +
+								'<span>' + esc(t('Terapkan ke seluruh situs (global) - biarkan tidak dicentang agar khusus halaman ini saja', 'Apply site-wide (global) - leave unchecked to scope strictly to this page')) + '</span>' +
 							  '</label>'
 							: '') +
 						'<div style="display:flex;gap:8px;justify-content:flex-end;">' +
-							'<button type="button" class="mlbs-le-btn" data-act="clear-sel">' + esc(t('Tutup Item', 'Clear')) + '</button>' +
+							'<button type="button" class="mlbs-le-btn" data-act="clear-sel">' + esc(t('Tutup item', 'Clear')) + '</button>' +
 							'<button type="button" class="mlbs-le-btn mlbs-le-btn-primary" data-act="save-item" ' + (state.saving ? 'disabled' : '') + '>' +
-								esc(state.saving ? t('Menyimpan...', 'Saving...') : t('Simpan Manual (Ctrl+S)', 'Save Manual (Ctrl+S)')) +
+								esc(state.saving ? t('Menyimpan...', 'Saving...') : t('Simpan manual (Ctrl+S)', 'Save manual (Ctrl+S)')) +
 							'</button>' +
 						'</div>' +
 					'</div>';
@@ -713,15 +744,18 @@
 		} else {
 			var regions = [
 				{ id: 'all', label: t('Semua', 'All') },
-				{ id: 'meta', label: t('Meta & SEO', 'Meta & SEO') },
+				{ id: 'meta', label: t('Meta dan SEO', 'Meta and SEO') },
 				{ id: 'header', label: t('Header', 'Header') },
 				{ id: 'content', label: t('Konten', 'Content') },
-				{ id: 'media', label: t('Alt & Form', 'Alt & Forms') },
-				{ id: 'footer', label: t('Sidebar & Footer', 'Sidebar & Footer') },
+				{ id: 'media', label: t('Alt dan form', 'Alt and forms') },
+				{ id: 'footer', label: t('Sidebar dan footer', 'Sidebar and footer') },
 			];
 
 			bodyHtml =
-				'<input id="mlbs-le-search" type="search" class="mlbs-le-input" value="' + esc(state.search) + '" placeholder="' + esc(t('Cari teks di halaman ini...', 'Search text on this page...')) + '" />' +
+				'<div class="mlbs-le-search-wrap">' +
+					'<span class="mlbs-le-search-icon">' + ICONS.search + '</span>' +
+					'<input id="mlbs-le-search" type="search" class="mlbs-le-input mlbs-le-search-input" value="' + esc(state.search) + '" placeholder="' + esc(t('Cari teks di halaman ini...', 'Search text on this page...')) + '" />' +
+				'</div>' +
 				'<div class="mlbs-le-pills">' +
 					regions.map(function (rg) {
 						return '<button type="button" class="mlbs-le-pill ' + (state.filterRegion === rg.id ? 'is-active' : '') + '" data-region="' + rg.id + '">' + esc(rg.label) + '</button>';
@@ -737,7 +771,9 @@
 								'<button type="button" class="mlbs-le-item ' + (isSel ? 'is-selected' : '') + '" data-pick-uid="' + esc(it.uid) + '">' +
 									'<div class="mlbs-le-item-top">' +
 										'<span class="mlbs-le-item-type">' + esc(it.typeLabel) + '</span>' +
-										(it.translated ? '<span class="mlbs-le-badge is-ok">' + esc(t('Tersimpan', 'Saved')) + '</span>' : '<span class="mlbs-le-badge">' + esc(t('Belum', 'Pending')) + '</span>') +
+										(it.translated
+											? '<span class="mlbs-le-badge is-success">' + ICONS.check + '<span>' + esc(t('Tersimpan', 'Saved')) + '</span></span>'
+											: '<span class="mlbs-le-badge is-neutral">' + ICONS.clock + '<span>' + esc(t('Belum', 'Pending')) + '</span></span>') +
 									'</div>' +
 									'<div class="mlbs-le-item-text">' + esc(it.source) + '</div>' +
 									(it.translated ? '<div class="mlbs-le-item-tr">→ ' + esc(it.translated) + '</div>' : '') +
@@ -756,27 +792,27 @@
 						'<div class="mlbs-le-brand-sub" title="' + esc(state.pageContext.pageTitle || '') + '">' + esc(state.pageContext.pageTitle || state.pageContext.canonicalPath || '/') + '</div>' +
 					'</div>' +
 				'</div>' +
-				'<a id="mlbs-le-exit-link" class="mlbs-le-btn mlbs-le-btn-sm" href="' + esc(exitHref) + '">' + esc(t('Keluar', 'Exit')) + '</a>' +
+				'<a id="mlbs-le-exit-link" class="mlbs-le-btn mlbs-le-btn-sm" href="' + esc(exitHref) + '">' + ICONS.exit + '<span>' + esc(t('Keluar', 'Exit')) + '</span></a>' +
 			'</div>' +
 			'<div class="mlbs-le-controls">' +
 				'<div class="mlbs-le-row">' +
-					'<select id="mlbs-le-lang-sel" class="mlbs-le-select" aria-label="' + esc(t('Bahasa Target', 'Target Language')) + '">' +
+					'<select id="mlbs-le-lang-sel" class="mlbs-le-select" aria-label="' + esc(t('Bahasa target', 'Target language')) + '">' +
 						(targets.length === 0 ? '<option value="' + esc(state.editLocale) + '">' + esc(state.editLocale) + '</option>' : '') +
 						targets.map(function (loc) {
 							var m = (cfg.catalog && cfg.catalog[loc]) || { native: loc };
 							return '<option value="' + esc(loc) + '" ' + (loc === state.editLocale ? 'selected' : '') + '>' + esc((m.native || loc) + ' (' + loc + ')') + '</option>';
 						}).join('') +
 					'</select>' +
-					'<button type="button" class="mlbs-le-btn mlbs-le-btn-primary" data-act="toggle-auto">' + esc(t('Auto Translate', 'Auto Translate')) + '</button>' +
+					'<button type="button" class="mlbs-le-btn mlbs-le-btn-primary" data-act="toggle-auto">' + ICONS.auto + '<span>' + esc(t('Auto translate', 'Auto translate')) + '</span></button>' +
 				'</div>' +
 				'<div class="mlbs-le-seg">' +
-					'<button type="button" class="mlbs-le-seg-btn ' + (state.mode === 'inspect' ? 'is-active' : '') + '" data-act="mode-inspect">' + esc(t('Mode Edit Visual', 'Visual Edit Mode')) + '</button>' +
-					'<button type="button" class="mlbs-le-seg-btn ' + (state.mode === 'browse' ? 'is-active' : '') + '" data-act="mode-browse">' + esc(t('Mode Navigasi', 'Browse Mode')) + '</button>' +
+					'<button type="button" class="mlbs-le-seg-btn ' + (state.mode === 'inspect' ? 'is-active' : '') + '" data-act="mode-inspect">' + ICONS.inspect + '<span>' + esc(t('Mode edit visual', 'Visual edit mode')) + '</span></button>' +
+					'<button type="button" class="mlbs-le-seg-btn ' + (state.mode === 'browse' ? 'is-active' : '') + '" data-act="mode-browse">' + ICONS.browse + '<span>' + esc(t('Mode navigasi', 'Browse mode')) + '</span></button>' +
 				'</div>' +
 			'</div>' +
 			'<div class="mlbs-le-tabs">' +
-				'<button type="button" class="mlbs-le-tab ' + (state.tab === 'editor' ? 'is-active' : '') + '" data-act="tab-editor">' + esc(t('Edit Pilihan', 'Selected Item')) + '</button>' +
-				'<button type="button" class="mlbs-le-tab ' + (state.tab === 'list' ? 'is-active' : '') + '" data-act="tab-list">' + esc(t('Semua Elemen (' + items.length + ')', 'All Elements (' + items.length + ')')) + '</button>' +
+				'<button type="button" class="mlbs-le-tab ' + (state.tab === 'editor' ? 'is-active' : '') + '" data-act="tab-editor"><span>' + esc(t('Edit pilihan', 'Selected item')) + '</span></button>' +
+				'<button type="button" class="mlbs-le-tab ' + (state.tab === 'list' ? 'is-active' : '') + '" data-act="tab-list"><span>' + esc(t('Semua elemen (' + items.length + ')', 'All elements (' + items.length + ')')) + '</span></button>' +
 			'</div>' +
 			'<div class="mlbs-le-scroll">' +
 				(state.notice ? '<div class="mlbs-le-notice ' + (state.notice.type === 'err' ? 'is-err' : '') + '">' + esc(state.notice.text) + '</div>' : '') +
@@ -925,6 +961,12 @@
 			}
 			postToFrame({ type: 'mlbs:set-mode', mode: state.mode });
 			renderSidebar();
+		} else if (msg.type === 'mlbs:dynamic-item-added' && msg.item) {
+			var exists = state.domItems.some(function (it) { return it.id === msg.item.id; });
+			if (!exists) {
+				state.domItems.push(msg.item);
+				renderSidebar();
+			}
 		} else if (msg.type === 'mlbs:element-selected' && msg.item) {
 			var all = buildUnifiedItems();
 			var clicked = msg.item;

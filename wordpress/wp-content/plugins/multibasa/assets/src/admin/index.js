@@ -1,7 +1,8 @@
 import { createRoot } from '@wordpress/element';
 import apiFetch from '@wordpress/api-fetch';
-import App from './App';
+import './components/arc/foundation.css';
 import './styles/admin.css';
+import App from './App';
 
 const cfg = window.mlbsAdminConfig || {};
 

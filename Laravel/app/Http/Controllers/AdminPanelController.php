@@ -483,6 +483,14 @@ class AdminPanelController extends Controller
         return back()->with('status', 'Status kupon '.$coupon->code.' diperbarui.');
     }
 
+    public function deleteCoupon(Coupon $coupon): RedirectResponse
+    {
+        $code = $coupon->code;
+        $coupon->delete();
+
+        return back()->with('status', 'Kupon promo '.$code.' berhasil dihapus.');
+    }
+
     public function webhooks(): View
     {
         return view('admin.webhooks', [

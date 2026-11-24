@@ -1,6 +1,12 @@
-import { useState } from '@wordpress/element';
+import { useId, useState } from '@wordpress/element';
+import { ArrowRight, Check } from 'lucide-react';
 import { api } from '../api/client';
 import { pickText } from '../i18n/ui';
+import { Badge } from '../components/arc/badge/badge';
+import { Button } from '../components/arc/button/button';
+import SegmentedControl from '../components/arc/segmented-control/segmented-control';
+import { Switch } from '../components/arc/switch/switch';
+import ui from '../styles/ArcPage.module.css';
 
 export default function LanguagesTab({
 	settings,
@@ -14,6 +20,7 @@ export default function LanguagesTab({
 	onNavigate,
 	onNotify,
 }) {
+	const id = useId();
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
 	const limit = isProActive ? 0 : Math.max(1, Number(maxTargetLocales || 1));
 	const initialTargets = Array.isArray(settings.target_locales)
@@ -29,6 +36,12 @@ export default function LanguagesTab({
 		auto_translate_slugs: Boolean(settings.auto_translate_slugs),
 	});
 	const [saving, setSaving] = useState(false);
+	const [saved, setSaved] = useState(false);
+
+	const patchForm = (updater) => {
+		setSaved(false);
+		setForm(updater);
+	};
 
 	const toggleTarget = (locale) => {
 		if (locale === form.source_locale) return;
@@ -43,7 +56,7 @@ export default function LanguagesTab({
 			);
 			return;
 		}
-		setForm((prev) => ({
+		patchForm((prev) => ({
 			...prev,
 			target_locales: exists
 				? prev.target_locales.filter((l) => l !== locale)
@@ -56,159 +69,191 @@ export default function LanguagesTab({
 		api.saveSettings(form)
 			.then((res) => {
 				onUpdated(res.settings);
-				onNotify(t('Pengaturan bahasa & routing tersimpan.', 'Language & routing settings saved.'));
+				setSaved(true);
+				onNotify(t('Pengaturan bahasa dan routing tersimpan.', 'Language and routing settings saved.'));
 			})
 			.catch((e) => onNotify(e.message || t('Gagal menyimpan.', 'Failed to save.'), 'err'))
 			.finally(() => setSaving(false));
 	};
 
 	const entries = Object.entries(catalog || {});
+	const urlModeOptions = [
+		{ value: 'subdirectory', label: t('Subdirectory (/en/page/)', 'Subdirectory (/en/page/)') },
+		{ value: 'query', label: t('Query (?lang=en)', 'Query (?lang=en)') },
+	];
 
 	return (
-		<div className="mlbs-card">
-			<div className="mlbs-card-head">
-				<div>
-					<h2 className="mlbs-card-title">{t('Bahasa & Routing URL', 'Languages & URL Routing')}</h2>
-					<p className="mlbs-card-desc">
+		<div className={ui.page}>
+			<header className={ui.header}>
+				<div className={ui.headingGroup}>
+					<h2 className={ui.title}>{t('Bahasa dan routing URL', 'Languages and URL routing')}</h2>
+					<p className={ui.subtitle}>
 						{t(
-							'Pilih bahasa asal website, bahasa target, dan format URL yang ramah SEO & page cache.',
-							'Choose your site source language, target languages, and SEO & page-cache friendly URL structure.'
+							'Pilih bahasa asal website, bahasa target, dan format URL yang ramah SEO serta page cache.',
+							'Choose your site source language, target languages, and SEO and page-cache friendly URL structure.'
 						)}
 					</p>
 				</div>
-			</div>
-
-			<div className="mlbs-row">
-				<div>
-					<div className="mlbs-row-label">{t('Bahasa Utama (Asal)', 'Primary (Source) Language')}</div>
-					<div className="mlbs-row-help">{t('Bahasa default konten asli di WordPress Anda.', 'Default language of your original WordPress content.')}</div>
-				</div>
-				<select
-					className="mlbs-select"
-					value={form.source_locale}
-					onChange={(e) => {
-						const src = e.target.value;
-						setForm((prev) => ({
-							...prev,
-							source_locale: src,
-							target_locales: prev.target_locales.filter((l) => l !== src),
-						}));
-					}}
-				>
-					{entries.map(([loc, meta]) => (
-						<option key={loc} value={loc}>
-							{meta.native} ({loc})
-						</option>
-					))}
-				</select>
-			</div>
-
-			<div className="mlbs-row">
-				<div>
-					<div className="mlbs-row-label">{t('Bahasa Target Aktif', 'Active Target Languages')}</div>
-					<div className="mlbs-row-help">
-						{t('Terpilih:', 'Selected:')} <strong className="mlbs-num">{form.target_locales.length}</strong>
+				<div className={ui.headerActions}>
+					<Badge tone={limit === 0 ? 'info' : 'neutral'} size="md" dot>
 						{limit > 0
-							? t(` / ${limit} bahasa target (Mode Free: 1 default + 1 switch)`, ` / ${limit} target language (Free Edition: 1 default + 1 switch)`)
-							: t(' bahasa (Pro Unlimited)', ' languages (Pro Unlimited)')}
-						. {t('Bahasa Arab otomatis mengaktifkan mode RTL.', 'Arabic automatically enables RTL layout.')}
-						{limit > 0 && hasProModule && onNavigate && (
-							<span style={{ display: 'block', marginTop: '6px' }}>
-								<button
-									type="button"
-									className="mlbs-wiz-edit-link"
-									onClick={() => onNavigate('license')}
-								>
-									{t('Aktifkan Lisensi Pro untuk bahasa tanpa batas', 'Activate Pro License for unlimited languages')} &rarr;
-								</button>
+							? t(`${form.target_locales.length} / ${limit} bahasa (Free)`, `${form.target_locales.length} / ${limit} language (Free)`)
+							: t(`${form.target_locales.length} bahasa aktif (Pro)`, `${form.target_locales.length} active languages (Pro)`)}
+					</Badge>
+				</div>
+			</header>
+
+			<section className={ui.surfaceCard} aria-label={t('Konfigurasi bahasa', 'Language configuration')}>
+				<div className={ui.rowList}>
+					<div className={ui.settingRow}>
+						<div className={ui.settingCopy}>
+							<label htmlFor={`${id}-source`} className={ui.settingTitle}>
+								{t('Bahasa utama (asal)', 'Primary (source) language')}
+							</label>
+							<p className={ui.settingHint}>
+								{t('Bahasa default konten asli di WordPress Anda.', 'Default language of your original WordPress content.')}
+							</p>
+						</div>
+						<div className={ui.settingControl}>
+							<select
+								id={`${id}-source`}
+								className={ui.select}
+								value={form.source_locale}
+								onChange={(e) => {
+									const src = e.target.value;
+									patchForm((prev) => ({
+										...prev,
+										source_locale: src,
+										target_locales: prev.target_locales.filter((l) => l !== src),
+									}));
+								}}
+							>
+								{entries.map(([loc, meta]) => (
+									<option key={loc} value={loc}>
+										{meta.native} ({loc})
+									</option>
+								))}
+							</select>
+						</div>
+					</div>
+
+					<div className={ui.settingRow}>
+						<div className={ui.settingCopy}>
+							<span className={ui.settingTitle}>{t('Bahasa target aktif', 'Active target languages')}</span>
+							<p className={ui.settingHint}>
+								{limit > 0
+									? t(
+											`Terpilih ${form.target_locales.length} dari ${limit} bahasa target (Mode Free: 1 utama + 1 switch). Bahasa Arab otomatis mengaktifkan tata letak RTL.`,
+											`Selected ${form.target_locales.length} of ${limit} target language (Free Edition: 1 default + 1 switcher). Arabic enables RTL automatically.`
+										)
+									: t(
+											`Terpilih ${form.target_locales.length} bahasa target (Pro tanpa batas). Bahasa Arab otomatis mengaktifkan tata letak RTL.`,
+											`Selected ${form.target_locales.length} target languages (Pro unlimited). Arabic enables RTL automatically.`
+										)}
+							</p>
+							{limit > 0 && hasProModule && onNavigate && (
+								<div>
+									<Button variant="ghost" size="sm" onClick={() => onNavigate('license')}>
+										{t('Aktifkan Lisensi Pro', 'Activate Pro License')}
+										<ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
+									</Button>
+								</div>
+							)}
+						</div>
+						<div className={ui.settingControl} style={{ width: '100%' }}>
+							<div className={ui.langGrid}>
+								{entries
+									.filter(([loc]) => loc !== form.source_locale)
+									.map(([loc, meta]) => {
+										const checked = form.target_locales.includes(loc);
+										const atLimit = !checked && limit > 0 && form.target_locales.length >= limit;
+										return (
+											<label
+												key={loc}
+												className={[
+													ui.langTile,
+													checked ? ui.langTileSelected : '',
+													atLimit ? ui.langTileDisabled : '',
+												]
+													.filter(Boolean)
+													.join(' ')}
+											>
+												<input
+													type="checkbox"
+													checked={checked}
+													onChange={() => toggleTarget(loc)}
+												/>
+												{flagsUrl && (
+													<img
+														className={ui.flag}
+														src={`${flagsUrl}${meta.flag}.svg`}
+														alt=""
+														aria-hidden="true"
+													/>
+												)}
+												<span className={ui.langTileCopy}>
+													<span className={ui.langTileName}>{meta.native}</span>
+													<span className={ui.langTileCode}>
+														/{meta.code}/{meta.dir === 'rtl' ? ' RTL' : ''}
+													</span>
+												</span>
+											</label>
+										);
+									})}
+							</div>
+						</div>
+					</div>
+
+					<div className={ui.settingRow}>
+						<div className={ui.settingCopy}>
+							<span className={ui.settingTitle}>{t('Mode URL multilingual', 'Multilingual URL mode')}</span>
+							<p className={ui.settingHint}>
+								{t(
+									'Subdirectory (/en/produk/) direkomendasikan untuk SEO dan kompatibel penuh dengan LiteSpeed serta WP Rocket.',
+									'Subdirectory (/en/product/) is recommended for SEO and fully compatible with LiteSpeed and WP Rocket.'
+								)}
+							</p>
+						</div>
+						<div className={ui.settingControl}>
+							<SegmentedControl
+								label={t('Mode URL multilingual', 'Multilingual URL mode')}
+								options={urlModeOptions}
+								value={form.url_mode}
+								onValueChange={(url_mode) => patchForm((prev) => ({ ...prev, url_mode }))}
+							/>
+						</div>
+					</div>
+
+					<div className={ui.settingRowCompact}>
+						<div className={ui.settingCopy}>
+							<span id={`${id}-slugs`} className={ui.settingTitle}>
+								{t('Terjemahan slug URL otomatis', 'Automatic URL slug translation')}
 							</span>
-						)}
+							<p id={`${id}-slugs-hint`} className={ui.settingHint}>
+								{t(
+									'Menerjemahkan slug artikel, halaman, dan produk ke format UTF-8 asli yang bersih (termasuk Arab, Korea, Jepang, Mandarin tanpa kode %d9%).',
+									'Translates post, page, and product URL slugs into clean native UTF-8 scripts (including Arabic, Korean, Japanese, and Chinese without percent-encoding).'
+								)}
+							</p>
+						</div>
+						<Switch
+							aria-labelledby={`${id}-slugs`}
+							aria-describedby={`${id}-slugs-hint`}
+							checked={form.auto_translate_slugs}
+							onCheckedChange={(checked) => patchForm((prev) => ({ ...prev, auto_translate_slugs: checked }))}
+						/>
 					</div>
 				</div>
-				<div className="mlbs-lang-grid">
-					{entries
-						.filter(([loc]) => loc !== form.source_locale)
-						.map(([loc, meta]) => {
-							const checked = form.target_locales.includes(loc);
-							const atLimit = !checked && limit > 0 && form.target_locales.length >= limit;
-							return (
-								<label
-									key={loc}
-									className={`mlbs-lang-item ${checked ? 'is-selected' : ''}`}
-									style={atLimit ? { opacity: 0.55 } : undefined}
-								>
-									<input type="checkbox" checked={checked} onChange={() => toggleTarget(loc)} />
-									<img className="mlbs-flag-sm" src={`${flagsUrl}${meta.flag}.svg`} alt="" aria-hidden="true" />
-									<span>
-										<strong>{meta.native}</strong>
-										<span style={{ display: 'block', fontSize: '11px', color: 'var(--ui-ink-muted)' }}>
-											/{meta.code}/ {meta.dir === 'rtl' ? '· RTL' : ''}
-										</span>
-									</span>
-								</label>
-							);
-						})}
-				</div>
-			</div>
 
-			<div className="mlbs-row">
-				<div>
-					<div className="mlbs-row-label">{t('Mode URL Multilingual', 'Multilingual URL Mode')}</div>
-					<div className="mlbs-row-help">
-						{t(
-							'Subdirectory (/en/produk/) disarankan untuk SEO dan kompatibel penuh dengan LiteSpeed & WP Rocket.',
-							'Subdirectory (/en/product/) is recommended for SEO and fully compatible with LiteSpeed & WP Rocket.'
-						)}
-					</div>
+				<div className={`${ui.surfaceFooter} ${ui.surfaceFooterEnd}`}>
+					<Button loading={saving} onClick={save}>
+						{saved && <Check size={15} strokeWidth={1.75} aria-hidden="true" />}
+						{saved
+							? t('Tersimpan', 'Saved')
+							: t('Simpan pengaturan bahasa', 'Save language settings')}
+					</Button>
 				</div>
-				<div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-					<label>
-						<input
-							type="radio"
-							name="url_mode"
-							checked={form.url_mode === 'subdirectory'}
-							onChange={() => setForm({ ...form, url_mode: 'subdirectory' })}
-						/>{' '}
-						Subdirectory <code className="mlbs-mono">/en/page/</code> ({t('Direkomendasikan', 'Recommended')})
-					</label>
-					<label>
-						<input
-							type="radio"
-							name="url_mode"
-							checked={form.url_mode === 'query'}
-							onChange={() => setForm({ ...form, url_mode: 'query' })}
-						/>{' '}
-						Query Parameter <code className="mlbs-mono">?lang=en</code>
-					</label>
-				</div>
-			</div>
-
-			<div className="mlbs-row">
-				<div>
-					<div className="mlbs-row-label">{t('Opsi SEO Slug', 'SEO Slug Translation')}</div>
-					<div className="mlbs-row-help">
-						{t(
-							'Otomatis menerjemahkan slug URL artikel, halaman & produk ke bahasa target dalam format UTF-8 asli yang bersih (termasuk Arab, Korea, Jepang, Mandarin — tanpa kode',
-							'Automatically translate post, page & product URL slugs into clean native UTF-8 scripts (including Arabic, Korean, Japanese, Chinese — without'
-						)}{' '}
-						<code className="mlbs-mono">%d9%...</code>).
-					</div>
-				</div>
-				<label>
-					<input
-						type="checkbox"
-						checked={form.auto_translate_slugs}
-						onChange={(e) => setForm({ ...form, auto_translate_slugs: e.target.checked })}
-					/>{' '}
-					{t('Aktifkan terjemahan URL slug', 'Enable automatic URL slug translation')}
-				</label>
-			</div>
-
-			<div className="mlbs-actions">
-				<button type="button" className="mlbs-btn mlbs-btn-primary" disabled={saving} onClick={save}>
-					{saving ? t('Menyimpan...', 'Saving...') : t('Simpan Pengaturan Bahasa', 'Save Language Settings')}
-				</button>
-			</div>
+			</section>
 		</div>
 	);
 }

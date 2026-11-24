@@ -10,6 +10,19 @@ use Illuminate\Support\Facades\Route;
 
 // Public Storefront & 1-Page Checkout
 Route::get('/', [StorefrontController::class, 'home'])->name('home');
+Route::get('/fitur', [StorefrontController::class, 'features'])->name('features');
+Route::get('/harga', [StorefrontController::class, 'pricing'])->name('pricing');
+Route::get('/tentang', [StorefrontController::class, 'about'])->name('about');
+Route::get('/panduan', [StorefrontController::class, 'docs'])->name('docs');
+Route::get('/kontak', [StorefrontController::class, 'contact'])->name('contact');
+
+// Canonical English URL aliases
+Route::redirect('/features', '/fitur');
+Route::redirect('/pricing', '/harga');
+Route::redirect('/about', '/tentang');
+Route::redirect('/docs', '/panduan');
+Route::redirect('/contact', '/kontak');
+
 Route::get('/download', [StorefrontController::class, 'downloadFree'])
     ->middleware('throttle:orders')
     ->name('download.free');
@@ -97,6 +110,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/coupons', [AdminPanelController::class, 'coupons'])->name('coupons');
     Route::post('/coupons', [AdminPanelController::class, 'storeCoupon'])->name('coupons.store');
     Route::post('/coupons/{coupon}/toggle', [AdminPanelController::class, 'toggleCoupon'])->name('coupons.toggle');
+    Route::delete('/coupons/{coupon}', [AdminPanelController::class, 'deleteCoupon'])->name('coupons.delete');
 
     Route::get('/webhooks', [AdminPanelController::class, 'webhooks'])->name('webhooks');
 });

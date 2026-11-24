@@ -1,4 +1,19 @@
+import { Pause, Play, Square, X } from 'lucide-react';
 import { pickText } from '../i18n/ui';
+import { Alert } from './arc/alert/alert';
+import { Badge } from './arc/badge/badge';
+import { Button } from './arc/button/button';
+import { Progress } from './arc/progress/progress';
+import ui from '../styles/ArcPage.module.css';
+
+function statusTone(status, failed) {
+	if (status === 'failed') return 'danger';
+	if (status === 'completed' && Number(failed || 0) > 0) return 'warning';
+	if (status === 'completed') return 'success';
+	if (status === 'paused') return 'warning';
+	if (status === 'cancelled') return 'neutral';
+	return 'info';
+}
 
 export default function ActiveProgressCard({
 	job = null,
@@ -21,79 +36,103 @@ export default function ActiveProgressCard({
 		if (!job) return null;
 		const total = Number(job.total_items || 0);
 		const processed = Number(job.processed_items || 0);
+		const failed = Number(job.failed_items || 0);
 		const pct = total > 0 ? Math.min(100, Math.round((processed / total) * 100)) : 0;
 		const isDone = ['completed', 'cancelled', 'failed'].includes(job.status);
 
+		const statusText =
+			waitSeconds > 0
+				? t(`Menunggu kuota (${waitSeconds} dtk)`, `Waiting quota (${waitSeconds}s)`)
+				: job.status === 'completed' && failed > 0
+					? t(`Parsial (${failed} gagal)`, `Partial (${failed} failed)`)
+					: job.status === 'completed'
+						? t('Selesai', 'Done')
+						: job.status === 'paused'
+							? t('Dijeda', 'Paused')
+							: job.status === 'failed'
+								? t('Gagal', 'Failed')
+								: job.status === 'cancelled'
+									? t('Dibatalkan', 'Cancelled')
+									: job.status === 'running'
+										? t('Berjalan', 'Running')
+										: t('Menunggu', 'Queued');
+
 		return (
-			<div className="mlbs-card">
-				<div className="mlbs-card-head">
-					<div>
-						<h2 className="mlbs-card-title">
-							{t('Antrean Aktif', 'Active Queue')} <span className="mlbs-mono">#{job.id}</span> ({job.target_locale})
-						</h2>
-						<p className="mlbs-card-desc mlbs-num">
-							{processed} / {total} {t('selesai', 'done')} ({pct}%)
-							{Number(job.failed_items || 0) > 0 ? ` · ${job.failed_items} ${t('gagal', 'failed')}` : ''} · Status:{' '}
-							<strong>
-								{waitSeconds > 0
-									? t(`menunggu kuota token (${waitSeconds} dtk)`, `waiting for token quota (${waitSeconds}s)`)
-									: job.status}
-							</strong>
+			<section className={ui.surfaceCard} aria-label={t('Progres antrean aktif', 'Active queue progress')}>
+				<div className={ui.surfaceHead}>
+					<div className={ui.surfaceTitleGroup}>
+						<h3 className={ui.surfaceTitle}>
+							{t('Antrean aktif', 'Active queue')}{' '}
+							<span className={ui.mono}>#{job.id}</span> ({job.target_locale})
+						</h3>
+						<p className={ui.surfaceMeta}>
+							{processed} / {total} {t('selesai', 'done')}
+							{failed > 0 ? `, ${failed} ${t('gagal', 'failed')}` : ''}
 							{remainingLocales > 0
-								? t(` · Sisa antrean: ${remainingLocales} bahasa`, ` · Remaining: ${remainingLocales} languages`)
+								? t(`, sisa ${remainingLocales} bahasa`, `, ${remainingLocales} languages remaining`)
 								: ''}
 						</p>
 					</div>
-					<div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+					<div className={ui.headerActions}>
+						<Badge tone={waitSeconds > 0 ? 'warning' : statusTone(job.status, failed)} size="sm" dot>
+							{statusText}
+						</Badge>
 						{waitSeconds > 0 && job.status === 'queued' && (
-							<button type="button" className="mlbs-btn mlbs-btn-sm mlbs-btn-primary" onClick={() => onControlJob('resume')}>
-								{t('Coba Sekarang', 'Retry Now')}
-							</button>
+							<Button size="sm" onClick={() => onControlJob('resume')}>
+								<Play size={14} strokeWidth={1.75} aria-hidden="true" />
+								{t('Coba sekarang', 'Retry now')}
+							</Button>
 						)}
 						{job.status === 'paused' ? (
-							<button type="button" className="mlbs-btn mlbs-btn-sm mlbs-btn-primary" onClick={() => onControlJob('resume')}>
+							<Button size="sm" onClick={() => onControlJob('resume')}>
+								<Play size={14} strokeWidth={1.75} aria-hidden="true" />
 								{t('Lanjutkan', 'Resume')}
-							</button>
+							</Button>
 						) : (
 							!isDone && (
-								<button type="button" className="mlbs-btn mlbs-btn-sm" onClick={() => onControlJob('pause')}>
+								<Button variant="secondary" size="sm" onClick={() => onControlJob('pause')}>
+									<Pause size={14} strokeWidth={1.75} aria-hidden="true" />
 									{t('Jeda', 'Pause')}
-								</button>
+								</Button>
 							)
 						)}
 						{!['completed', 'cancelled'].includes(job.status) && (
-							<button type="button" className="mlbs-btn mlbs-btn-sm mlbs-btn-danger" onClick={() => onControlJob('cancel')}>
+							<Button variant="danger" size="sm" onClick={() => onControlJob('cancel')}>
+								<Square size={14} strokeWidth={1.75} aria-hidden="true" />
 								{t('Batalkan', 'Cancel')}
-							</button>
+							</Button>
 						)}
 						{isDone && onDismissJob && (
-							<button type="button" className="mlbs-btn mlbs-btn-sm" onClick={onDismissJob}>
+							<Button variant="ghost" size="sm" onClick={onDismissJob}>
+								<X size={14} strokeWidth={1.75} aria-hidden="true" />
 								{t('Tutup', 'Dismiss')}
-							</button>
+							</Button>
 						)}
 					</div>
 				</div>
-				<div className="mlbs-progress">
-					<div className="mlbs-progress-fill" style={{ width: `${pct}%` }} />
+				<div className={ui.surfaceBody}>
+					<Progress value={pct} label={t('Progres antrean', 'Queue progress')} showValue />
+					{waitSeconds > 0 && (
+						<Alert
+							tone="warning"
+							title={t(
+								`Kuota token API tercapai, melanjutkan otomatis dalam ${waitSeconds} detik`,
+								`API token quota reached, resuming automatically in ${waitSeconds} seconds`
+							)}
+						>
+							{t(
+								'Antrean tetap berjalan otomatis di latar belakang walau tab ini ditutup.',
+								'The queue continues running in the background even if you close this tab.'
+							)}
+						</Alert>
+					)}
+					{job.last_error && waitSeconds === 0 && (
+						<Alert tone="danger" title={t('Pesan error terakhir', 'Last error')}>
+							{job.last_error}
+						</Alert>
+					)}
 				</div>
-				{waitSeconds > 0 && (
-					<p style={{ color: '#92400E', fontSize: '12px', margin: '8px 0 0', fontWeight: 500 }}>
-						{t(
-							'Kuota token API sementara tercapai — antrean akan otomatis melanjutkan dalam',
-							'API token quota temporarily reached — queue will auto-resume in'
-						)}{' '}
-						<span className="mlbs-mono">
-							{waitSeconds} {t('detik', 'seconds')}
-						</span>{' '}
-						{t('(tetap berjalan otomatis di latar belakang walau tab ditutup).', '(continues automatically in background even if you close this tab).')}
-					</p>
-				)}
-				{job.last_error && (
-					<p style={{ color: waitSeconds > 0 ? 'var(--ui-ink-muted)' : 'var(--ui-danger)', fontSize: '12px', margin: '6px 0 0' }}>
-						{job.last_error}
-					</p>
-				)}
-			</div>
+			</section>
 		);
 	};
 
@@ -101,43 +140,50 @@ export default function ActiveProgressCard({
 		if (!localProgress) return null;
 		const total = Number(localProgress.total || 0);
 		const processed = Number(localProgress.processed || 0);
+		const failed = Number(localProgress.failed || 0);
 		const pct = total > 0 ? Math.min(100, Math.round((processed / total) * 100)) : 0;
 		const isDone = ['completed', 'failed', 'cancelled'].includes(localProgress.status);
 
 		return (
-			<div className="mlbs-card">
-				<div className="mlbs-card-head">
-					<div>
-						<h2 className="mlbs-card-title">
-							{localProgress.title || t('Proses Terjemahan', 'Translation Progress')}{' '}
-							{localProgress.locale ? `(${localProgress.locale})` : ''}
-						</h2>
-						<p className="mlbs-card-desc mlbs-num">
-							{processed} / {total} {t('selesai', 'done')} ({pct}%)
-							{Number(localProgress.failed || 0) > 0 ? ` · ${localProgress.failed} ${t('gagal', 'failed')}` : ''} · Status:{' '}
-							<strong>{localProgress.status || 'running'}</strong>
+			<section className={ui.surfaceCard} aria-label={t('Progres terjemahan', 'Translation progress')}>
+				<div className={ui.surfaceHead}>
+					<div className={ui.surfaceTitleGroup}>
+						<h3 className={ui.surfaceTitle}>
+							{localProgress.title || t('Proses terjemahan', 'Translation progress')}
+							{localProgress.locale ? ` (${localProgress.locale})` : ''}
+						</h3>
+						<p className={ui.surfaceMeta}>
+							{processed} / {total} {t('selesai', 'done')}
+							{failed > 0 ? `, ${failed} ${t('gagal', 'failed')}` : ''}
 						</p>
 					</div>
-					<div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+					<div className={ui.headerActions}>
+						<Badge tone={statusTone(localProgress.status, failed)} size="sm" dot>
+							{localProgress.status || 'running'}
+						</Badge>
 						{!isDone && localProgress.cancellable && onCancelLocal && (
-							<button type="button" className="mlbs-btn mlbs-btn-sm mlbs-btn-danger" onClick={onCancelLocal}>
+							<Button variant="danger" size="sm" onClick={onCancelLocal}>
+								<Square size={14} strokeWidth={1.75} aria-hidden="true" />
 								{t('Hentikan', 'Stop')}
-							</button>
+							</Button>
 						)}
 						{isDone && onDismissLocal && (
-							<button type="button" className="mlbs-btn mlbs-btn-sm" onClick={onDismissLocal}>
+							<Button variant="ghost" size="sm" onClick={onDismissLocal}>
+								<X size={14} strokeWidth={1.75} aria-hidden="true" />
 								{t('Tutup', 'Dismiss')}
-							</button>
+							</Button>
 						)}
 					</div>
 				</div>
-				<div className="mlbs-progress">
-					<div className="mlbs-progress-fill" style={{ width: `${pct}%` }} />
+				<div className={ui.surfaceBody}>
+					<Progress value={pct} label={t('Progres batch', 'Batch progress')} showValue />
+					{localProgress.lastError && (
+						<Alert tone="danger" title={t('Pesan error', 'Error message')}>
+							{localProgress.lastError}
+						</Alert>
+					)}
 				</div>
-				{localProgress.lastError && (
-					<p style={{ color: 'var(--ui-danger)', fontSize: '12px', margin: '6px 0 0' }}>{localProgress.lastError}</p>
-				)}
-			</div>
+			</section>
 		);
 	};
 

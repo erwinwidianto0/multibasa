@@ -276,6 +276,10 @@ final class LiveEditor {
 		$preview_url    = add_query_arg( 'mlbs_live_preview', '1', $preview_base );
 		$ctx            = $this->build_current_page_context( $post_id );
 		$ver            = defined( 'MLBS_VERSION' ) ? MLBS_VERSION : '1.0.0';
+		$admin_css_path = MLBS_DIR . 'assets/build/admin/index.css';
+		$admin_css_url  = file_exists( $admin_css_path )
+			? ( defined( 'MLBS_URL' ) ? MLBS_URL : '' ) . 'assets/build/admin/index.css?ver=' . rawurlencode( $ver )
+			: '';
 		$css_url        = ( defined( 'MLBS_URL' ) ? MLBS_URL : '' ) . 'assets/live-editor/live-editor.css?ver=' . rawurlencode( $ver );
 		$js_url         = ( defined( 'MLBS_URL' ) ? MLBS_URL : '' ) . 'assets/live-editor/live-editor.js?ver=' . rawurlencode( $ver );
 		$logo_url       = ( defined( 'MLBS_URL' ) ? MLBS_URL : '' ) . 'assets/images/logo.svg';
@@ -307,7 +311,10 @@ final class LiveEditor {
 	<meta charset="UTF-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 	<meta name="robots" content="noindex, nofollow" />
-	<title><?php echo esc_html( 'MultiBasa Live Translator — ' . (string) $ctx['pageTitle'] ); ?></title>
+	<title><?php echo esc_html( 'MultiBasa Live Translator: ' . (string) $ctx['pageTitle'] ); ?></title>
+<?php if ( '' !== $admin_css_url ) : ?>
+	<link rel="stylesheet" href="<?php echo esc_url( $admin_css_url ); ?>" />
+<?php endif; ?>
 	<link rel="stylesheet" href="<?php echo esc_url( $css_url ); ?>" />
 </head>
 <body class="mlbs-le-body">

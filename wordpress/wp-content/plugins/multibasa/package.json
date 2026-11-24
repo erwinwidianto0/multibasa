@@ -12,5 +12,10 @@
   },
   "devDependencies": {
     "@wordpress/scripts": "^30.0.0"
+  },
+  "dependencies": {
+    "@radix-ui/react-switch": "^1.4.1",
+    "lucide-react": "^1.77.0",
+    "motion": "^14.14.0"
   }
 }

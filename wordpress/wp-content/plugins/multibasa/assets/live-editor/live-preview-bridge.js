@@ -13,7 +13,6 @@
 		CODE: 1,
 		PRE: 1,
 		SVG: 1,
-		TEXTAREA: 1,
 		IFRAME: 1,
 		TEMPLATE: 1,
 	};
@@ -62,10 +61,13 @@
 
 	function isMeaningfulText(str) {
 		var s = String(str || '').replace(/\s+/g, ' ').trim();
-		if (s.length < 2) return false;
-		// Skip pure numbers, currency punctuation, or symbol-only strings
-		if (/^[\d\s.,:;!?@#$%^&*()_+=\-\/\\|<>~`'"•·–—]+$/.test(s)) return false;
-		return true;
+		if (!s) return false;
+		try {
+			if (/[\p{L}\p{N}]/u.test(s)) return true;
+		} catch (_e) {
+			if (/[a-zA-Z0-9\u00C0-\u024F\u4e00-\u9fa5\u3040-\u309f\u30a0-\u30ff\uac00-\ud7af\u0600-\u06FF]/i.test(s)) return true;
+		}
+		return s.length >= 2 && !/^[\s.,:;!?@#$%^&*()_+=\-\/\\|<>~`'"•·–—[\]{}]+$/.test(s);
 	}
 
 	function detectRegion(el) {
@@ -150,13 +152,12 @@
 			return;
 		}
 
-		// 2. Scan ALL visible text nodes across <header>, <nav>, <main>, <aside>, <footer>
+		// 2. Scan ALL text nodes across <header>, <nav>, <main>, <aside>, <footer>, drawers, modals, accordions
 		var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
 			acceptNode: function (node) {
 				var p = node.parentElement;
 				if (!p || isInsideIgnored(p)) return NodeFilter.FILTER_REJECT;
 				if (!isMeaningfulText(node.nodeValue)) return NodeFilter.FILTER_REJECT;
-				if (!isElementVisible(p)) return NodeFilter.FILTER_REJECT;
 				return NodeFilter.FILTER_ACCEPT;
 			},
 		});
@@ -178,9 +179,9 @@
 			});
 		}
 
-		// 3. Scan ALL images (alt/title), form placeholders, submit/button values, and aria-labels
-		document.body.querySelectorAll('img, input, textarea, button, a[aria-label], a[title]').forEach(function (el) {
-			if (isInsideIgnored(el) || !isElementVisible(el)) return;
+		// 3. Scan ALL images (alt/title), form placeholders, buttons/inputs, select options, and aria-labels/titles
+		document.body.querySelectorAll('img, input, textarea, button, select, option, [aria-label], [title]').forEach(function (el) {
+			if (isInsideIgnored(el)) return;
 			var tag = el.tagName.toLowerCase();
 			var reg = detectRegion(el);
 
@@ -205,6 +206,22 @@
 						attr: 'title',
 						source: titleVal,
 						current: titleVal,
+						el: el,
+						textNode: null,
+					});
+				}
+				return;
+			}
+
+			if (tag === 'option') {
+				var optText = (el.textContent || '').trim();
+				if (isMeaningfulText(optText)) {
+					addItem({
+						region: 'media',
+						typeLabel: 'Dropdown · option',
+						attr: 'text',
+						source: optText,
+						current: optText,
 						el: el,
 						textNode: null,
 					});
@@ -239,7 +256,6 @@
 						});
 					}
 				}
-				return;
 			}
 
 			var aria = (el.getAttribute('aria-label') || '').trim();
@@ -253,6 +269,21 @@
 					el: el,
 					textNode: null,
 				});
+			}
+
+			if (tag !== 'img') {
+				var titleAttr = (el.getAttribute('title') || '').trim();
+				if (isMeaningfulText(titleAttr) && (el.textContent || '').trim() !== titleAttr) {
+					addItem({
+						region: reg === 'header' || reg === 'footer' ? reg : 'media',
+						typeLabel: 'Elemen · title',
+						attr: 'title',
+						source: titleAttr,
+						current: titleAttr,
+						el: el,
+						textNode: null,
+					});
+				}
 			}
 		});
 
@@ -282,34 +313,183 @@
 		);
 	}
 
-	function findItemForTarget(target) {
+	function findDirectTextNode(el) {
+		if (!el) return null;
+		for (var i = 0; i < el.childNodes.length; i++) {
+			var n = el.childNodes[i];
+			if (n.nodeType === 3 && isMeaningfulText(n.nodeValue)) {
+				return n;
+			}
+		}
+		return null;
+	}
+
+	function registerDynamicItem(target) {
 		if (!target || target.nodeType !== 1 || isInsideIgnored(target)) return null;
 
-		// 1. Direct match on element (image, input, link, heading, etc.)
+		// 1. Check attributes
+		var attrs = [
+			{ name: 'placeholder', label: 'Form · placeholder' },
+			{ name: 'alt', label: 'Gambar · alt' },
+			{ name: 'title', label: 'Elemen · title' },
+			{ name: 'aria-label', label: 'Aksesibilitas · aria-label' }
+		];
+		for (var a = 0; a < attrs.length; a++) {
+			var val = (target.getAttribute(attrs[a].name) || '').trim();
+			if (isMeaningfulText(val)) {
+				var attrReg = detectRegion(target);
+				var attrEntry = {
+					region: attrReg === 'header' || attrReg === 'footer' ? attrReg : 'media',
+					typeLabel: attrs[a].label,
+					attr: attrs[a].name,
+					source: val,
+					current: val,
+					el: target,
+					textNode: null
+				};
+				addItem(attrEntry);
+				window.parent.postMessage({
+					type: 'mlbs:dynamic-item-added',
+					item: {
+						id: attrEntry.id,
+						region: attrEntry.region,
+						typeLabel: attrEntry.typeLabel,
+						attr: attrEntry.attr,
+						source: attrEntry.source,
+						current: attrEntry.current
+					}
+				}, ORIGIN);
+				return attrEntry;
+			}
+		}
+
+		// 2. Check inner text
+		var rawText = (target.textContent || '').replace(/\s+/g, ' ').trim();
+		if (!isMeaningfulText(rawText)) return null;
+
+		var bestEl = target;
+		var allChildren = target.querySelectorAll('*');
+		for (var c = allChildren.length - 1; c >= 0; c--) {
+			var ch = allChildren[c];
+			if (!isInsideIgnored(ch) && isMeaningfulText(ch.textContent) && ch.textContent.trim().length <= rawText.length) {
+				bestEl = ch;
+				break;
+			}
+		}
+
+		var cleanText = (bestEl.textContent || '').replace(/\s+/g, ' ').trim();
+		if (!isMeaningfulText(cleanText)) {
+			cleanText = rawText;
+			bestEl = target;
+		}
+
+		var reg = detectRegion(bestEl);
+		var tagName = bestEl.tagName.toLowerCase();
+		var textNode = findDirectTextNode(bestEl);
+
+		var dynEntry = {
+			region: reg,
+			typeLabel: regionLabel(reg) + ' · <' + tagName + '>',
+			attr: 'text',
+			source: cleanText,
+			current: cleanText,
+			el: bestEl,
+			textNode: textNode
+		};
+		addItem(dynEntry);
+
+		window.parent.postMessage({
+			type: 'mlbs:dynamic-item-added',
+			item: {
+				id: dynEntry.id,
+				region: dynEntry.region,
+				typeLabel: dynEntry.typeLabel,
+				attr: dynEntry.attr,
+				source: dynEntry.source,
+				current: dynEntry.current
+			}
+		}, ORIGIN);
+
+		return dynEntry;
+	}
+
+	function findItemForTarget(target, e) {
+		if (!target || target.nodeType !== 1 || isInsideIgnored(target)) return null;
+
+		// 1. Exact textNode under pointer
+		if (e && typeof e.clientX === 'number') {
+			var ptNode = null;
+			if (document.caretRangeFromPoint) {
+				var rng = document.caretRangeFromPoint(e.clientX, e.clientY);
+				if (rng && rng.startContainer && rng.startContainer.nodeType === 3) {
+					ptNode = rng.startContainer;
+				}
+			} else if (document.caretPositionFromPoint) {
+				var cPos = document.caretPositionFromPoint(e.clientX, e.clientY);
+				if (cPos && cPos.offsetNode && cPos.offsetNode.nodeType === 3) {
+					ptNode = cPos.offsetNode;
+				}
+			}
+			if (ptNode) {
+				for (var m = 0; m < scannedItems.length; m++) {
+					if (scannedItems[m].textNode === ptNode) {
+						return scannedItems[m];
+					}
+				}
+			}
+		}
+
+		// 2. Direct match on scanned element
 		for (var i = 0; i < scannedItems.length; i++) {
 			if (scannedItems[i].el === target) {
 				return scannedItems[i];
 			}
 		}
 
-		// 2. Walk up ancestors (up to 4 levels) for nested spans/strongs
+		// 3. Match candidate descendants if target is a container/card
+		var candidateChildren = [];
+		for (var k = 0; k < scannedItems.length; k++) {
+			if (scannedItems[k].el && target.contains(scannedItems[k].el) && scannedItems[k].el !== target) {
+				candidateChildren.push(scannedItems[k]);
+			}
+		}
+		if (candidateChildren.length > 0) {
+			if (e && typeof e.clientX === 'number') {
+				var bestChild = null;
+				var bestDist = Infinity;
+				for (var bc = 0; bc < candidateChildren.length; bc++) {
+					var r = candidateChildren[bc].el.getBoundingClientRect();
+					if (r.width === 0 && r.height === 0) continue;
+					var cx = r.left + r.width / 2;
+					var cy = r.top + r.height / 2;
+					var dist = Math.hypot(cx - e.clientX, cy - e.clientY);
+					if (dist < bestDist) {
+						bestDist = dist;
+						bestChild = candidateChildren[bc];
+					}
+				}
+				if (bestChild) return bestChild;
+			}
+			return candidateChildren[0];
+		}
+
+		// 4. Walk up ancestors (up to 8 levels or document.body)
 		var cur = target.parentElement;
 		var depth = 0;
-		while (cur && depth < 4 && !isInsideIgnored(cur)) {
+		while (cur && depth < 8 && !isInsideIgnored(cur) && cur !== document.body) {
 			for (var j = 0; j < scannedItems.length; j++) {
 				if (scannedItems[j].el === cur) {
 					return scannedItems[j];
 				}
 			}
 			cur = cur.parentElement;
-			depth += 1;
+			depth++;
 		}
 
-		// 3. Check first scanned child inside a button/link wrapper
-		for (var k = 0; k < scannedItems.length; k++) {
-			if (scannedItems[k].el && target.contains(scannedItems[k].el)) {
-				return scannedItems[k];
-			}
+		// 5. On-the-fly Dynamic Registration fallback: NEVER let an element be unselectable!
+		var dyn = registerDynamicItem(target);
+		if (dyn) {
+			return dyn;
 		}
 
 		return null;
@@ -347,7 +527,7 @@
 				hoverBox.style.display = 'none';
 				return;
 			}
-			var hit = findItemForTarget(e.target);
+			var hit = findItemForTarget(e.target, e);
 			if (!hit || !hit.el) {
 				hoverEl = null;
 				hoverBox.style.display = 'none';
@@ -374,7 +554,7 @@
 				return;
 			}
 
-			var hit = findItemForTarget(e.target);
+			var hit = findItemForTarget(e.target, e);
 			if (!hit) return;
 
 			e.preventDefault();
@@ -477,5 +657,40 @@
 		window.addEventListener('load', function () {
 			window.setTimeout(scanDocument, 160);
 		});
+	}
+
+	// Auto-rescan when DOM changes dynamically (modals, accordions, tabs, AJAX content)
+	var rescanDebounce = null;
+	function scheduleRescan() {
+		if (rescanDebounce) clearTimeout(rescanDebounce);
+		rescanDebounce = window.setTimeout(function () {
+			scanDocument();
+		}, 300);
+	}
+
+	if (window.MutationObserver && document.body) {
+		var observer = new MutationObserver(function (mutations) {
+			var shouldRescan = false;
+			for (var i = 0; i < mutations.length; i++) {
+				var m = mutations[i];
+				if (m.type === 'childList' && (m.addedNodes.length > 0 || m.removedNodes.length > 0)) {
+					var isOverlay = false;
+					for (var a = 0; a < m.addedNodes.length; a++) {
+						if (m.addedNodes[a] === hoverBox || m.addedNodes[a] === selectedBox) {
+							isOverlay = true;
+							break;
+						}
+					}
+					if (!isOverlay) {
+						shouldRescan = true;
+						break;
+					}
+				}
+			}
+			if (shouldRescan) {
+				scheduleRescan();
+			}
+		});
+		observer.observe(document.body, { childList: true, subtree: true });
 	}
 })();

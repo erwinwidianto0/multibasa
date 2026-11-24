@@ -1,7 +1,20 @@
 import { useEffect, useRef, useState } from '@wordpress/element';
+import {
+	BookOpen,
+	Compass,
+	Globe,
+	KeyRound,
+	Languages,
+	Layers,
+	LayoutGrid,
+	ShieldCheck,
+	SlidersHorizontal,
+} from 'lucide-react';
 import { api } from './api/client';
 import { NAV_LABELS, pickText, resolveAdminLang, syncWpSubmenuLabels } from './i18n/ui';
 import ActiveProgressCard from './components/ActiveProgressCard';
+import { Badge } from './components/arc/badge/badge';
+import { Skeleton } from './components/arc/skeleton/skeleton';
 import { runFullSiteTranslation } from './utils/fullSiteTranslator';
 import DashboardTab from './tabs/DashboardTab';
 import SetupWizard from './tabs/SetupWizard';
@@ -12,86 +25,21 @@ import GettextTab from './tabs/GettextTab';
 import GlossaryTab from './tabs/GlossaryTab';
 import SwitcherTab from './tabs/SwitcherTab';
 
-function NavIcon({ name }) {
-	const common = {
-		className: 'mlbs-nav-icon',
-		viewBox: '0 0 24 24',
-		fill: 'none',
-		stroke: 'currentColor',
-		strokeWidth: '1.6',
-		strokeLinecap: 'round',
-		strokeLinejoin: 'round',
-		'aria-hidden': 'true',
-	};
+const NAV_ICONS = {
+	dashboard: LayoutGrid,
+	wizard: Compass,
+	languages: Globe,
+	providers: KeyRound,
+	bulk: Layers,
+	gettext: Languages,
+	glossary: BookOpen,
+	switcher: SlidersHorizontal,
+	license: ShieldCheck,
+};
 
-	switch (name) {
-		case 'dashboard':
-			return (
-				<svg {...common}>
-					<rect x="3" y="3" width="7" height="7" rx="1.5" />
-					<rect x="14" y="3" width="7" height="7" rx="1.5" />
-					<rect x="3" y="14" width="7" height="7" rx="1.5" />
-					<rect x="14" y="14" width="7" height="7" rx="1.5" />
-				</svg>
-			);
-		case 'wizard':
-			return (
-				<svg {...common}>
-					<circle cx="6" cy="6" r="2.2" />
-					<circle cx="6" cy="18" r="2.2" />
-					<circle cx="18" cy="12" r="2.2" />
-					<path d="M8.2 6.8 15.8 11.2M8.2 17.2l7.6-4.4" />
-				</svg>
-			);
-		case 'languages':
-			return (
-				<svg {...common}>
-					<circle cx="12" cy="12" r="9" />
-					<path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 0 0 18M12 3a14 14 0 0 1 0 18" />
-				</svg>
-			);
-		case 'providers':
-			return (
-				<svg {...common}>
-					<path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.78 7.78 5.5 5.5 0 0 1 7.78-7.78zM15.5 7.5l3 3L22 7l-3-3m-3.5 3.5L19 4" />
-				</svg>
-			);
-		case 'bulk':
-			return (
-				<svg {...common}>
-					<path d="M4 6h16M4 12h16M4 18h10" />
-					<path d="m17 16 2 2 4-4" />
-				</svg>
-			);
-		case 'gettext':
-			return (
-				<svg {...common}>
-					<path d="M5 8l6 6M4 14l6-6 2-3M2 5h12M7 2h1" />
-					<path d="m22 22-5-10-5 10M14 18h6" />
-				</svg>
-			);
-		case 'glossary':
-			return (
-				<svg {...common}>
-					<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-					<path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-				</svg>
-			);
-		case 'switcher':
-			return (
-				<svg {...common}>
-					<circle cx="12" cy="12" r="3" />
-					<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 .99-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51.99H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-				</svg>
-			);
-		default:
-			return (
-				<svg {...common}>
-					<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-					<path d="m9 12 2 2 4-4" />
-				</svg>
-			);
-	}
+function NavIcon({ name }) {
+	const Icon = NAV_ICONS[name] || ShieldCheck;
+	return <Icon size={16} strokeWidth={1.75} className="mlbs-nav-icon" aria-hidden="true" />;
 }
 
 const DEFAULT_TAB_SLUGS = {
@@ -388,8 +336,7 @@ export default function App({ config }) {
 		.split(/\s+/)
 		.map((w) => w[0] || '')
 		.join('')
-		.slice(0, 2)
-		.toUpperCase();
+		.slice(0, 2);
 
 	useEffect(() => {
 		syncWpSubmenuLabels(uiLang, tabSlugs);
@@ -412,7 +359,7 @@ export default function App({ config }) {
 			<header className="mlbs-topbar">
 				<div className="mlbs-brand">
 					{!config.isWhiteLabel && config.logoUrl ? (
-						<img src={config.logoUrl} alt={brandName} className="mlbs-brand-logo" width="38" height="38" />
+						<img src={config.logoUrl} alt={brandName} className="mlbs-brand-logo" width="36" height="36" />
 					) : (
 						<span className="mlbs-brand-mark" aria-hidden="true">
 							{monogram || 'MB'}
@@ -421,28 +368,28 @@ export default function App({ config }) {
 					<div>
 						<h1>{brandName}</h1>
 						<div className="mlbs-brand-sub">
-							{t('Terjemahan AI WordPress BYOK · Tanpa Biaya Per Kata', 'BYOK WordPress AI Translation · Zero Per-Word Fees')}
+							{t('Terjemahan AI WordPress BYOK, tanpa biaya per kata', 'BYOK WordPress AI translation, zero per-word fees')}
 						</div>
 					</div>
 				</div>
-				<div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+				<div className="mlbs-topbar-tools">
 					{tab !== 'wizard' && (
 						<a
 							href={getTabUrl('wizard')}
-							className="mlbs-btn mlbs-btn-sm"
-							style={{ textDecoration: 'none' }}
+							className="mlbs-topbar-link"
 							onClick={(e) => {
 								if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
 								e.preventDefault();
 								navigateTab('wizard');
 							}}
 						>
+							<Compass size={15} strokeWidth={1.75} aria-hidden="true" />
 							{navLabels.wizard}
 						</a>
 					)}
-					<span className={`mlbs-edition-pill ${isProActive ? 'is-pro' : ''}`}>
-						{isProActive ? 'Pro Edition' : 'Free Edition'} · v{config.version || '1.0.0'}
-					</span>
+					<Badge tone={isProActive ? 'info' : 'neutral'} size="md" dot pill>
+						{isProActive ? 'Pro Edition' : 'Free Edition'} v{config.version || '1.0.0'}
+					</Badge>
 				</div>
 			</header>
 
@@ -461,7 +408,7 @@ export default function App({ config }) {
 					/>
 					{!settings ? (
 						<div className="mlbs-card">
-							<p className="mlbs-card-desc">Menyiapkan panduan konfigurasi {brandName}...</p>
+							<Skeleton lines={4} label={t(`Menyiapkan panduan ${brandName}`, `Preparing ${brandName} setup wizard`)} />
 						</div>
 					) : (
 						<SetupWizard
@@ -520,9 +467,10 @@ export default function App({ config }) {
 						/>
 						{!settings ? (
 							<div className="mlbs-card">
-								<p className="mlbs-card-desc">
-									{t(`Menyiapkan ruang kerja ${brandName}...`, `Preparing ${brandName} workspace...`)}
-								</p>
+								<Skeleton
+									lines={4}
+									label={t(`Menyiapkan ruang kerja ${brandName}`, `Preparing ${brandName} workspace`)}
+								/>
 							</div>
 						) : (
 							<>

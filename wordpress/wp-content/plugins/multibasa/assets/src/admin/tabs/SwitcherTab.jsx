@@ -1,9 +1,17 @@
-import { useState } from '@wordpress/element';
+import { useId, useState } from '@wordpress/element';
+import { Check, Download, Trash2, Upload } from 'lucide-react';
 import { api } from '../api/client';
 import { pickText } from '../i18n/ui';
 import SwitcherPreview from '../components/SwitcherPreview';
+import { Button } from '../components/arc/button/button';
+import { ConfirmMorph } from '../components/arc/confirm-morph/confirm-morph';
+import SegmentedControl from '../components/arc/segmented-control/segmented-control';
+import { Switch } from '../components/arc/switch/switch';
+import { Textarea } from '../components/arc/textarea/textarea';
+import ui from '../styles/ArcPage.module.css';
 
 export default function SwitcherTab({ settings, catalog, flagsUrl, uiLang = 'id', wpAdminLocale = 'en_US', onUpdated, onNotify }) {
+	const id = useId();
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
 	const [form, setForm] = useState({
 		admin_language: settings.admin_language || 'auto',
@@ -20,12 +28,16 @@ export default function SwitcherTab({ settings, catalog, flagsUrl, uiLang = 'id'
 		delete_data_on_uninstall: Boolean(settings.delete_data_on_uninstall),
 	});
 	const [saving, setSaving] = useState(false);
+	const [saved, setSaved] = useState(false);
 
-	// Cache purge & JSON export/import state
 	const [includeManual, setIncludeManual] = useState(false);
-	const [purging, setPurging] = useState(false);
 	const [importJson, setImportJson] = useState('');
 	const [importing, setImporting] = useState(false);
+
+	const patchForm = (patch) => {
+		setSaved(false);
+		setForm((prev) => ({ ...prev, ...patch }));
+	};
 
 	const previewLocales = Array.from(new Set([settings.source_locale || 'id_ID', ...(settings.target_locales || ['en_US'])]));
 	const wpLocaleIsId = String(wpAdminLocale || '').toLowerCase().startsWith('id') || String(wpAdminLocale || '').toLowerCase().startsWith('ms');
@@ -36,7 +48,8 @@ export default function SwitcherTab({ settings, catalog, flagsUrl, uiLang = 'id'
 		api.saveSettings(form)
 			.then((res) => {
 				onUpdated(res.settings);
-				onNotify(t('Pengaturan switcher & sistem tersimpan.', 'Switcher & system settings saved.'));
+				setSaved(true);
+				onNotify(t('Pengaturan switcher dan sistem tersimpan.', 'Switcher and system settings saved.'));
 			})
 			.catch((e) => onNotify(e.message || t('Gagal menyimpan pengaturan.', 'Failed to save settings.'), 'err'))
 			.finally(() => setSaving(false));
@@ -73,289 +86,351 @@ export default function SwitcherTab({ settings, catalog, flagsUrl, uiLang = 'id'
 		}
 	};
 
-	const runPurgeCache = () => {
-		setPurging(true);
-		api.purgeCache(includeManual)
-			.then((res) => {
-				onNotify(
-					t(
-						`Cache terjemahan dibersihkan (${res.deleted || 0} entri dihapus).`,
-						`Translation cache cleared (${res.deleted || 0} entries deleted).`
-					)
-				);
-			})
-			.catch((e) => onNotify(e.message || t('Gagal membersihkan cache.', 'Failed to clear cache.'), 'err'))
-			.finally(() => setPurging(false));
-	};
+	const runPurgeCache = () =>
+		api.purgeCache(includeManual).then((res) => {
+			onNotify(
+				t(
+					`Cache terjemahan dibersihkan (${res.deleted || 0} entri dihapus).`,
+					`Translation cache cleared (${res.deleted || 0} entries deleted).`
+				)
+			);
+		});
+
+	const styleOptions = [
+		{ value: 'dropdown', label: t('Dropdown pill', 'Dropdown pill') },
+		{ value: 'inline', label: t('Inline horizontal', 'Inline horizontal') },
+		{ value: 'flags', label: t('Bendera saja', 'Flags only') },
+	];
+
+	const floatingPosOptions = [
+		{ value: 'bottom-end', label: t('Pojok kanan bawah', 'Bottom end') },
+		{ value: 'bottom-start', label: t('Pojok kiri bawah', 'Bottom start') },
+	];
+
+	const integrationRows = [
+		{
+			key: 'enable_woocommerce',
+			title: t('WooCommerce (HPOS)', 'WooCommerce (HPOS)'),
+			hint: t('Produk, variasi, atribut, keranjang, dan endpoint akun.', 'Products, variations, attributes, cart, and account endpoints.'),
+		},
+		{
+			key: 'enable_elementor',
+			title: t('Elementor v3 dan v4 Atomic', 'Elementor v3 and v4 Atomic'),
+			hint: t('Overlay non-destruktif menjaga tata letak dan style 100% utuh.', 'Non-destructive text overlay keeps layout and styles 100% intact.'),
+		},
+		{
+			key: 'enable_seo',
+			title: t('SEO metadata dan sitemap', 'SEO metadata and sitemaps'),
+			hint: t('Yoast, Rank Math, AIOSEO, tag hreflang, dan XML sitemap per bahasa.', 'Yoast, Rank Math, AIOSEO, hreflang tags, and per-language XML sitemaps.'),
+		},
+		{
+			key: 'enable_gettext',
+			title: t('Override sistem, tema, dan plugin', 'Core, theme, and plugin overrides'),
+			hint: t('Kompilasi berkas .mo dan .l10n.php untuk WordPress 6.5+.', 'Compiles .mo and .l10n.php files for WordPress 6.5+.'),
+		},
+	];
 
 	return (
-		<>
-			<div className="mlbs-card">
-				<div className="mlbs-card-head">
-					<div>
-						<h2 className="mlbs-card-title">{t('Pengaturan Language Switcher & Sistem', 'Language Switcher & System Settings')}</h2>
-						<p className="mlbs-card-desc">
-							{t('Ringan (< 5 KB vanilla JS/CSS tanpa jQuery) dengan bendera SVG lokal. Juga tersedia lewat shortcode', 'Lightweight (< 5 KB vanilla JS/CSS, zero jQuery) with local SVG flags. Also available via shortcode')}{' '}
-							<code className="mlbs-mono">[mlbs_switcher]</code>.
-						</p>
-					</div>
+		<div className={ui.page}>
+			<header className={ui.header}>
+				<div className={ui.headingGroup}>
+					<h2 className={ui.title}>{t('Switcher dan sistem', 'Switcher and system')}</h2>
+					<p className={ui.subtitle}>
+						{t('Ringan (< 5 KB vanilla JS/CSS tanpa jQuery) dengan bendera SVG lokal. Shortcode:', 'Lightweight (< 5 KB vanilla JS/CSS, zero jQuery) with local SVG flags. Shortcode:')}{' '}
+						<code className={ui.codeChip}>[mlbs_switcher]</code>
+					</p>
+				</div>
+			</header>
+
+			<section className={ui.surfaceCard} aria-label={t('Pratinjau dan tampilan switcher', 'Switcher preview and display')}>
+				<div className={ui.surfaceBody}>
+					<SwitcherPreview
+						locales={previewLocales}
+						catalog={catalog}
+						flagsUrl={flagsUrl}
+						style={form.switcher_style}
+						showFlags={form.switcher_show_flags}
+						showNative={form.switcher_show_native}
+						floating={form.switcher_floating}
+						floatingPos={form.switcher_floating_pos}
+						uiLang={uiLang}
+					/>
 				</div>
 
-				{/* Exact 1:1 Live Frontend Switcher Preview */}
-				<SwitcherPreview
-					locales={previewLocales}
-					catalog={catalog}
-					flagsUrl={flagsUrl}
-					style={form.switcher_style}
-					showFlags={form.switcher_show_flags}
-					showNative={form.switcher_show_native}
-					floating={form.switcher_floating}
-					floatingPos={form.switcher_floating_pos}
-					uiLang={uiLang}
-				/>
-
-				<div className="mlbs-row">
-					<div>
-						<div className="mlbs-row-label">{t('Bahasa Plugin', 'Plugin Language')}</div>
-						<div className="mlbs-row-help">
-							{t(
-								'Atur bahasa antarmuka dashboard dan menu admin MultiBasa. Default mengikuti bahasa WordPress Anda saat ini:',
-								'Choose the MultiBasa admin dashboard and menu language. Defaults to your WordPress site/profile language:'
-							)}{' '}
-							<code className="mlbs-mono">{detectedWpLabel}</code>
+				<div className={ui.rowList}>
+					<div className={ui.settingRow}>
+						<div className={ui.settingCopy}>
+							<label htmlFor={`${id}-admin-lang`} className={ui.settingTitle}>
+								{t('Bahasa antarmuka plugin', 'Plugin interface language')}
+							</label>
+							<p className={ui.settingHint}>
+								{t('Default mengikuti bahasa WordPress Anda:', 'Defaults to your WordPress language:')}{' '}
+								<code className={ui.codeChip}>{detectedWpLabel}</code>
+							</p>
 						</div>
-					</div>
-					<select
-						className="mlbs-select"
-						value={form.admin_language}
-						onChange={(e) => setForm({ ...form, admin_language: e.target.value })}
-					>
-						<option value="auto">
-							{t(`Ikuti Bahasa WordPress (${wpAdminLocale}) — Default`, `Follow WordPress Language (${wpAdminLocale}) — Default`)}
-						</option>
-						<option value="id_ID">Bahasa Indonesia (id_ID)</option>
-						<option value="en_US">English (en_US)</option>
-					</select>
-				</div>
-
-				<div className="mlbs-row">
-					<div>
-						<div className="mlbs-row-label">{t('Gaya Tampilan Default', 'Default Switcher Style')}</div>
-						<div className="mlbs-row-help">{t('Diterapkan pada shortcode dan widget pemilih bahasa.', 'Applied to language switcher shortcodes and widgets.')}</div>
-					</div>
-					<select
-						className="mlbs-select"
-						value={form.switcher_style}
-						onChange={(e) => setForm({ ...form, switcher_style: e.target.value })}
-					>
-						<option value="dropdown">{t('Dropdown Pill (Ringkas)', 'Dropdown Pill (Compact)')}</option>
-						<option value="inline">{t('Inline Horizontal', 'Inline Horizontal')}</option>
-						<option value="flags">{t('Ikon Bendera Saja', 'Flags Only')}</option>
-					</select>
-				</div>
-
-				<div className="mlbs-row">
-					<div>
-						<div className="mlbs-row-label">{t('Elemen Label', 'Label Elements')}</div>
-						<div className="mlbs-row-help">{t('Atur bendera SVG lokal dan nama bahasa dinamis.', 'Configure local SVG flags and dynamic language names.')}</div>
-					</div>
-					<div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-						<label>
-							<input
-								type="checkbox"
-								checked={form.switcher_show_flags}
-								onChange={(e) => setForm({ ...form, switcher_show_flags: e.target.checked })}
-							/>{' '}
-							{t('Tampilkan bendera SVG lokal (tanpa CDN eksternal)', 'Show local SVG flags (zero external CDN)')}
-						</label>
-						<label>
-							<input
-								type="checkbox"
-								checked={form.switcher_show_native}
-								onChange={(e) => setForm({ ...form, switcher_show_native: e.target.checked })}
-							/>{' '}
-							{t('Tampilkan nama bahasa dinamis (menyesuaikan bahasa aktif)', 'Show dynamic language names (adapts to active language)')}
-						</label>
-					</div>
-				</div>
-
-				<div className="mlbs-row">
-					<div>
-						<div className="mlbs-row-label">{t('Tombol Mengambang (Floating Pill)', 'Floating Switcher Pill')}</div>
-						<div className="mlbs-row-help">{t('Tampilkan pemilih bahasa otomatis di pojok layar tanpa ubah tema.', 'Show an automatic corner switcher without editing your theme.')}</div>
-					</div>
-					<div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-						<label>
-							<input
-								type="checkbox"
-								checked={form.switcher_floating}
-								onChange={(e) => setForm({ ...form, switcher_floating: e.target.checked })}
-							/>{' '}
-							{t('Aktifkan Floating Switcher di seluruh halaman depan', 'Enable Floating Switcher across frontend pages')}
-						</label>
-						{form.switcher_floating && (
+						<div className={ui.settingControl}>
 							<select
-								className="mlbs-select"
-								style={{ maxWidth: '240px' }}
-								value={form.switcher_floating_pos}
-								onChange={(e) => setForm({ ...form, switcher_floating_pos: e.target.value })}
+								id={`${id}-admin-lang`}
+								className={ui.select}
+								value={form.admin_language}
+								onChange={(e) => patchForm({ admin_language: e.target.value })}
 							>
-								<option value="bottom-end">{t('Pojok Kanan Bawah (RTL-aware)', 'Bottom End (RTL-aware)')}</option>
-								<option value="bottom-start">{t('Pojok Kiri Bawah (RTL-aware)', 'Bottom Start (RTL-aware)')}</option>
+								<option value="auto">
+									{t(`Ikuti bahasa WordPress (${wpAdminLocale})`, `Follow WordPress language (${wpAdminLocale})`)}
+								</option>
+								<option value="id_ID">Bahasa Indonesia (id_ID)</option>
+								<option value="en_US">English (en_US)</option>
 							</select>
-						)}
-					</div>
-				</div>
-
-				<div className="mlbs-row">
-					<div>
-						<div className="mlbs-row-label">{t('Saran Bahasa Browser (Ramah SEO)', 'Browser Language Banner (SEO-Safe)')}</div>
-						<div className="mlbs-row-help">
-							{t(
-								'Tampilkan bar saran ringan bila bahasa browser pengunjung cocok dengan bahasa target (tanpa redirect paksa sehingga aman bagi Googlebot). Juga tersedia di menu klasik lewat',
-								'Display a non-intrusive suggestion bar when visitor browser language matches a target language (no forced redirects, Googlebot-safe). Also available in classic menus via'
-							)}{' '}
-							<code className="mlbs-mono">Appearance &rarr; Menus</code>.
 						</div>
 					</div>
-					<label>
-						<input
-							type="checkbox"
+
+					<div className={ui.settingRow}>
+						<div className={ui.settingCopy}>
+							<span className={ui.settingTitle}>{t('Gaya tampilan default', 'Default switcher style')}</span>
+							<p className={ui.settingHint}>
+								{t('Diterapkan pada shortcode, blok Gutenberg, dan widget pemilih bahasa.', 'Applied to language switcher shortcodes, Gutenberg blocks, and widgets.')}
+							</p>
+						</div>
+						<div className={ui.settingControl}>
+							<SegmentedControl
+								label={t('Pilih gaya switcher', 'Select switcher style')}
+								options={styleOptions}
+								value={form.switcher_style}
+								onValueChange={(switcher_style) => patchForm({ switcher_style })}
+							/>
+						</div>
+					</div>
+
+					<div className={ui.settingRowCompact}>
+						<div className={ui.settingCopy}>
+							<span id={`${id}-flags`} className={ui.settingTitle}>
+								{t('Tampilkan bendera SVG lokal', 'Show local SVG flags')}
+							</span>
+							<p id={`${id}-flags-hint`} className={ui.settingHint}>
+								{t('Dimuat langsung dari server Anda tanpa CDN eksternal.', 'Served locally from your site with zero external CDN requests.')}
+							</p>
+						</div>
+						<Switch
+							aria-labelledby={`${id}-flags`}
+							aria-describedby={`${id}-flags-hint`}
+							checked={form.switcher_show_flags}
+							onCheckedChange={(switcher_show_flags) => patchForm({ switcher_show_flags })}
+						/>
+					</div>
+
+					<div className={ui.settingRowCompact}>
+						<div className={ui.settingCopy}>
+							<span id={`${id}-native`} className={ui.settingTitle}>
+								{t('Tampilkan nama bahasa dinamis', 'Show dynamic language names')}
+							</span>
+							<p id={`${id}-native-hint`} className={ui.settingHint}>
+								{t('Menyesuaikan label bahasa dengan bahasa yang sedang aktif.', 'Adapts language labels to the active page language.')}
+							</p>
+						</div>
+						<Switch
+							aria-labelledby={`${id}-native`}
+							aria-describedby={`${id}-native-hint`}
+							checked={form.switcher_show_native}
+							onCheckedChange={(switcher_show_native) => patchForm({ switcher_show_native })}
+						/>
+					</div>
+
+					<div className={ui.settingRowCompact}>
+						<div className={ui.settingCopy}>
+							<span id={`${id}-floating`} className={ui.settingTitle}>
+								{t('Tombol mengambang (floating pill)', 'Floating switcher pill')}
+							</span>
+							<p id={`${id}-floating-hint`} className={ui.settingHint}>
+								{t('Tampilkan pemilih bahasa otomatis di pojok layar tanpa mengubah tema.', 'Show an automatic corner switcher without editing your theme.')}
+							</p>
+						</div>
+						<Switch
+							aria-labelledby={`${id}-floating`}
+							aria-describedby={`${id}-floating-hint`}
+							checked={form.switcher_floating}
+							onCheckedChange={(switcher_floating) => patchForm({ switcher_floating })}
+						/>
+					</div>
+
+					{form.switcher_floating && (
+						<div className={ui.settingRow}>
+							<div className={ui.settingCopy}>
+								<span className={ui.settingTitle}>{t('Posisi tombol mengambang', 'Floating pill position')}</span>
+								<p className={ui.settingHint}>
+									{t('Menyesuaikan arah baca RTL secara otomatis.', 'Automatically adapts to RTL reading direction.')}
+								</p>
+							</div>
+							<div className={ui.settingControl}>
+								<SegmentedControl
+									label={t('Posisi tombol mengambang', 'Floating position')}
+									options={floatingPosOptions}
+									value={form.switcher_floating_pos}
+									onValueChange={(switcher_floating_pos) => patchForm({ switcher_floating_pos })}
+								/>
+							</div>
+						</div>
+					)}
+
+					<div className={ui.settingRowCompact}>
+						<div className={ui.settingCopy}>
+							<span id={`${id}-banner`} className={ui.settingTitle}>
+								{t('Saran bahasa browser (ramah SEO)', 'Browser language suggestion (SEO-safe)')}
+							</span>
+							<p id={`${id}-banner-hint`} className={ui.settingHint}>
+								{t(
+									'Menampilkan bar saran ringan tanpa redirect paksa sehingga aman bagi Googlebot.',
+									'Displays a non-intrusive suggestion bar with no forced redirects, Googlebot-safe.'
+								)}
+							</p>
+						</div>
+						<Switch
+							aria-labelledby={`${id}-banner`}
+							aria-describedby={`${id}-banner-hint`}
 							checked={form.auto_detect_banner}
-							onChange={(e) => setForm({ ...form, auto_detect_banner: e.target.checked })}
-						/>{' '}
-						{t('Aktifkan saran bahasa browser non-intrusif', 'Enable non-intrusive browser language suggestion')}
-					</label>
-				</div>
-
-				<div className="mlbs-row">
-					<div>
-						<div className="mlbs-row-label">{t('Integrasi Modul', 'Module Integrations')}</div>
-						<div className="mlbs-row-help">{t('Aktifkan integrasi otomatis untuk ekosistem WordPress Anda.', 'Enable automatic integrations for your WordPress ecosystem.')}</div>
-					</div>
-					<div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
-						<label>
-							<input
-								type="checkbox"
-								checked={form.enable_woocommerce}
-								onChange={(e) => setForm({ ...form, enable_woocommerce: e.target.checked })}
-							/>{' '}
-							{t('WooCommerce (Produk, variasi & atribut — kompatibel HPOS)', 'WooCommerce (Products, variations & attributes — HPOS compatible)')}
-						</label>
-						<label>
-							<input
-								type="checkbox"
-								checked={form.enable_elementor}
-								onChange={(e) => setForm({ ...form, enable_elementor: e.target.checked })}
-							/>{' '}
-							{t('Elementor v3 & v4 Atomic (Non-destruktif, style 100% utuh)', 'Elementor v3 & v4 Atomic (Non-destructive, 100% intact styles)')}
-						</label>
-						<label>
-							<input
-								type="checkbox"
-								checked={form.enable_seo}
-								onChange={(e) => setForm({ ...form, enable_seo: e.target.checked })}
-							/>{' '}
-							{t('SEO Metadata (Yoast, RankMath, AIOSEO, hreflang & XML Sitemap)', 'SEO Metadata (Yoast, RankMath, AIOSEO, hreflang & XML Sitemaps)')}
-						</label>
-						<label>
-							<input
-								type="checkbox"
-								checked={form.enable_gettext}
-								onChange={(e) => setForm({ ...form, enable_gettext: e.target.checked })}
-							/>{' '}
-							{t('Override Sistem, Tema & Plugin (.mo + WP 6.5+ .l10n.php)', 'Core, Theme & Plugin Overrides (.mo + WP 6.5+ .l10n.php)')}
-						</label>
+							onCheckedChange={(auto_detect_banner) => patchForm({ auto_detect_banner })}
+						/>
 					</div>
 				</div>
+			</section>
 
-				<div className="mlbs-row">
-					<div>
-						<div className="mlbs-row-label">{t('Pembersihan Saat Uninstall', 'Uninstall Cleanup')}</div>
-						<div className="mlbs-row-help">{t('Secara default data terjemahan tetap aman jika plugin dihapus sementara.', 'By default, translation data stays safe if you temporarily remove the plugin.')}</div>
-					</div>
-					<label>
-						<input
-							type="checkbox"
-							checked={form.delete_data_on_uninstall}
-							onChange={(e) => setForm({ ...form, delete_data_on_uninstall: e.target.checked })}
-						/>{' '}
-						{t('Hapus permanen seluruh tabel database & pengaturan saat plugin di-uninstall', 'Permanently delete all database tables & settings on uninstall')}
-					</label>
-				</div>
-
-				<div className="mlbs-actions">
-					<button type="button" className="mlbs-btn mlbs-btn-primary" disabled={saving} onClick={save}>
-						{saving
-							? t('Menyimpan...', 'Saving...')
-							: t('Simpan Pengaturan Switcher & Sistem', 'Save Switcher & System Settings')}
-					</button>
-				</div>
-			</div>
-
-			<div className="mlbs-card">
-				<div className="mlbs-card-head">
-					<div>
-						<h2 className="mlbs-card-title">{t('Pemeliharaan Cache & Cadangan Pengaturan', 'Cache Maintenance & Settings Backup')}</h2>
-						<p className="mlbs-card-desc">
-							{t('Ekspor/impor konfigurasi JSON lintas situs (API key tidak ikut diekspor demi keamanan).', 'Export/import JSON settings across sites (API keys are never exported for security).')}
+			<section className={ui.surfaceCard} aria-labelledby={`${id}-integrations`}>
+				<div className={ui.surfaceHead}>
+					<div className={ui.surfaceTitleGroup}>
+						<h3 id={`${id}-integrations`} className={ui.surfaceTitle}>
+							{t('Integrasi modul dan uninstall', 'Module integrations and uninstall')}
+						</h3>
+						<p className={ui.surfaceMeta}>
+							{t('Aktifkan integrasi otomatis untuk ekosistem WordPress Anda', 'Enable automatic integrations for your WordPress stack')}
 						</p>
 					</div>
 				</div>
-
-				<div className="mlbs-row">
-					<div>
-						<div className="mlbs-row-label">{t('Bersihkan Cache Terjemahan', 'Clear Translation Cache')}</div>
-						<div className="mlbs-row-help">{t('Menghapus hasil terjemahan AI tersimpan agar dapat diterjemahkan ulang dari awal.', 'Deletes stored AI translations so content can be freshly re-translated.')}</div>
-					</div>
-					<div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-						<label>
-							<input
-								type="checkbox"
-								checked={includeManual}
-								onChange={(e) => setIncludeManual(e.target.checked)}
-							/>{' '}
-							{t('Ikut hapus entri yang sudah diedit manual (tidak disarankan)', 'Also delete manually edited entries (not recommended)')}
-						</label>
-						<div>
-							<button type="button" className="mlbs-btn mlbs-btn-danger" disabled={purging} onClick={runPurgeCache}>
-								{purging ? t('Membersihkan...', 'Clearing...') : t('Bersihkan Cache Terjemahan', 'Clear Translation Cache')}
-							</button>
+				<div className={ui.rowList}>
+					{integrationRows.map((item) => (
+						<div key={item.key} className={ui.settingRowCompact}>
+							<div className={ui.settingCopy}>
+								<span id={`${id}-${item.key}`} className={ui.settingTitle}>
+									{item.title}
+								</span>
+								<p id={`${id}-${item.key}-hint`} className={ui.settingHint}>
+									{item.hint}
+								</p>
+							</div>
+							<Switch
+								aria-labelledby={`${id}-${item.key}`}
+								aria-describedby={`${id}-${item.key}-hint`}
+								checked={form[item.key]}
+								onCheckedChange={(val) => patchForm({ [item.key]: val })}
+							/>
 						</div>
+					))}
+
+					<div className={ui.settingRowCompact}>
+						<div className={ui.settingCopy}>
+							<span id={`${id}-uninstall`} className={ui.settingTitle}>
+								{t('Hapus data saat uninstall', 'Delete data on uninstall')}
+							</span>
+							<p id={`${id}-uninstall-hint`} className={ui.settingHint}>
+								{t(
+									'Hapus permanen seluruh tabel database dan pengaturan saat plugin dihapus.',
+									'Permanently delete all database tables and settings when uninstalling the plugin.'
+								)}
+							</p>
+						</div>
+						<Switch
+							aria-labelledby={`${id}-uninstall`}
+							aria-describedby={`${id}-uninstall-hint`}
+							checked={form.delete_data_on_uninstall}
+							onCheckedChange={(delete_data_on_uninstall) => patchForm({ delete_data_on_uninstall })}
+						/>
 					</div>
 				</div>
+				<div className={`${ui.surfaceFooter} ${ui.surfaceFooterEnd}`}>
+					<Button loading={saving} onClick={save}>
+						{saved && <Check size={15} strokeWidth={1.75} aria-hidden="true" />}
+						{saved
+							? t('Tersimpan', 'Saved')
+							: t('Simpan pengaturan switcher dan sistem', 'Save switcher and system settings')}
+					</Button>
+				</div>
+			</section>
 
-				<div className="mlbs-row">
-					<div>
-						<div className="mlbs-row-label">{t('Ekspor & Impor JSON', 'JSON Export & Import')}</div>
-						<div className="mlbs-row-help">{t('Gandakan konfigurasi bahasa dan tampilan ke situs WordPress lain.', 'Clone language and switcher settings to another WordPress site.')}</div>
+			<section className={ui.surfaceCard} aria-labelledby={`${id}-maintenance`}>
+				<div className={ui.surfaceHead}>
+					<div className={ui.surfaceTitleGroup}>
+						<h3 id={`${id}-maintenance`} className={ui.surfaceTitle}>
+							{t('Pemeliharaan cache dan cadangan', 'Cache maintenance and backup')}
+						</h3>
+						<p className={ui.surfaceMeta}>
+							{t('API key tidak pernah disertakan dalam berkas ekspor JSON', 'API keys are never included in exported JSON files')}
+						</p>
 					</div>
-					<div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-						<div>
-							<button type="button" className="mlbs-btn" onClick={exportSettingsJson}>
-								{t('Unduh Pengaturan (.json)', 'Download Settings (.json)')}
-							</button>
+				</div>
+				<div className={ui.rowList}>
+					<div className={ui.settingRow}>
+						<div className={ui.settingCopy}>
+							<span className={ui.settingTitle}>{t('Bersihkan cache terjemahan', 'Clear translation cache')}</span>
+							<p className={ui.settingHint}>
+								{t('Menghapus hasil terjemahan AI tersimpan agar dapat diterjemahkan ulang dari awal.', 'Deletes stored AI translations so content can be freshly re-translated.')}
+							</p>
 						</div>
-						<textarea
-							className="mlbs-textarea mlbs-mono"
-							rows={3}
-							placeholder={t('Tempel JSON pengaturan di sini untuk mengimpor...', 'Paste settings JSON here to import...')}
-							value={importJson}
-							onChange={(e) => setImportJson(e.target.value)}
-						/>
-						<div>
-							<button
-								type="button"
-								className="mlbs-btn mlbs-btn-sm"
-								disabled={importing || !importJson.trim()}
+						<div className={ui.settingControl}>
+							<Switch
+								label={t('Ikut hapus entri edit manual (tidak disarankan)', 'Also delete manual edits (not recommended)')}
+								checked={includeManual}
+								onCheckedChange={setIncludeManual}
+							/>
+							<ConfirmMorph
+								label={t('Bersihkan cache terjemahan', 'Clear translation cache')}
+								icon={<Trash2 size={15} strokeWidth={1.75} aria-hidden="true" />}
+								prompt={
+									includeManual
+										? t('Hapus semua cache termasuk edit manual?', 'Clear all cache including manual edits?')
+										: t('Hapus seluruh cache terjemahan AI?', 'Clear all AI translation cache?')
+								}
+								confirmLabel={t('Bersihkan', 'Clear')}
+								cancelLabel={t('Batal', 'Cancel')}
+								pendingLabel={t('Membersihkan', 'Clearing')}
+								doneLabel={t('Dibersihkan', 'Cleared')}
+								onConfirm={runPurgeCache}
+							/>
+						</div>
+					</div>
+
+					<div className={ui.settingRow}>
+						<div className={ui.settingCopy}>
+							<span className={ui.settingTitle}>{t('Ekspor dan impor JSON', 'JSON export and import')}</span>
+							<p className={ui.settingHint}>
+								{t('Gandakan konfigurasi bahasa dan tampilan ke situs WordPress lain.', 'Clone language and switcher settings to another WordPress site.')}
+							</p>
+						</div>
+						<div className={ui.settingControl} style={{ width: '100%' }}>
+							<Button variant="secondary" size="sm" onClick={exportSettingsJson}>
+								<Download size={14} strokeWidth={1.75} aria-hidden="true" />
+								{t('Unduh pengaturan (.json)', 'Download settings (.json)')}
+							</Button>
+							<div className={ui.fieldFull}>
+								<Textarea
+									label={t('Impor JSON pengaturan', 'Import settings JSON')}
+									rows={3}
+									placeholder={t('Tempel JSON pengaturan di sini...', 'Paste settings JSON here...')}
+									value={importJson}
+									onChange={(e) => setImportJson(e.target.value)}
+								/>
+							</div>
+							<Button
+								variant="secondary"
+								size="sm"
+								loading={importing}
+								disabled={!importJson.trim()}
 								onClick={runImportSettings}
 							>
-								{importing ? t('Mengimpor...', 'Importing...') : t('Terapkan JSON Pengaturan', 'Apply Settings JSON')}
-							</button>
+								<Upload size={14} strokeWidth={1.75} aria-hidden="true" />
+								{t('Terapkan JSON pengaturan', 'Apply settings JSON')}
+							</Button>
 						</div>
 					</div>
 				</div>
-			</div>
-		</>
+			</section>
+		</div>
 	);
 }

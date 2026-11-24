@@ -116,8 +116,8 @@ export function SlugsPanel({ targetLocale, catalog, uiLang = 'id', onLocalProgre
 					<h2 className="mlbs-card-title">{t(`Manajer Slug URL (${targetLocale})`, `URL Slug Manager (${targetLocale})`)}</h2>
 					<p className="mlbs-card-desc">
 						{t(
-							'Edit atau terjemahkan slug permalink secara langsung dalam format UTF-8 asli yang bersih (termasuk Arab, Korea, Jepang, Mandarin — tanpa kode %d9%...).',
-							'Edit or AI-translate URL slugs directly in clean native UTF-8 script (including Arabic, Korean, Japanese, Chinese — zero %d9% encoding).'
+							'Edit atau terjemahkan slug permalink secara langsung dalam format UTF-8 asli yang bersih (termasuk Arab, Korea, Jepang, Mandarin tanpa kode %d9%...).',
+							'Edit or AI-translate URL slugs directly in clean native UTF-8 script (including Arabic, Korean, Japanese, Chinese with zero %d9% encoding).'
 						)}
 					</p>
 				</div>

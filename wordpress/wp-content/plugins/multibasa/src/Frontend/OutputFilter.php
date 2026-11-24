@@ -759,7 +759,7 @@ final class OutputFilter {
 	 * @return string Transformed HTML.
 	 */
 	public static function apply_visual_strings_to_html( string $html, array $map ): string {
-		if ( '' === trim( $html ) || empty( $map ) || ! class_exists( '\DOMDocument' ) ) {
+		if ( '' === trim( $html ) || empty( $map ) ) {
 			return $html;
 		}
 
@@ -772,8 +772,8 @@ final class OutputFilter {
 			if ( '' === $src_t || '' === trim( $tr_s ) || $src_t === trim( $tr_s ) ) {
 				continue;
 			}
-			$exact_map[ $src_t ] = $tr_s;
-			$norm_key            = preg_replace( '/\s+/u', ' ', $src_t ) ?? $src_t;
+			$exact_map[ $src_t ]   = $tr_s;
+			$norm_key              = preg_replace( '/\s+/u', ' ', $src_t ) ?? $src_t;
 			$norm_map[ $norm_key ] = $tr_s;
 		}
 		if ( empty( $exact_map ) ) {
@@ -792,121 +792,113 @@ final class OutputFilter {
 			return $norm_map[ $norm ] ?? null;
 		};
 
-		// Preserve original DOCTYPE declaration if present.
-		$has_doctype = 1 === preg_match( '/^\s*<!DOCTYPE\b[^>]*>/i', $html );
+		// 1. Protect raw blocks (scripts, styles, SVGs, code, pre, textarea, noscript, template, wpadminbar, mlbs-switcher)
+		//    in ONE combined regex to completely eliminate token nesting or HTML structure corruption.
+		$tokens           = array();
+		$token_idx        = 0;
+		$combined_pattern = '/(<script\b[^>]*>[\s\S]*?<\/script>|<style\b[^>]*>[\s\S]*?<\/style>|<svg\b[^>]*>[\s\S]*?<\/svg>|<code\b[^>]*>[\s\S]*?<\/code>|<pre\b[^>]*>[\s\S]*?<\/pre>|<textarea\b[^>]*>[\s\S]*?<\/textarea>|<noscript\b[^>]*>[\s\S]*?<\/noscript>|<template\b[^>]*>[\s\S]*?<\/template>|<div\b[^>]*id=[\"\']wpadminbar[\"\'][^>]*>[\s\S]*?<\/div>|<(?:nav|div)\b[^>]*class=[\"\'][^\"\']*mlbs-switcher[^\"\']*[\"\'][^>]*>[\s\S]*?<\/(?:nav|div)>)/i';
 
-		// PHP 8.2–8.4+ safe UTF-8 HTML loading (NEVER use deprecated HTML-ENTITIES).
-		$encoded = mb_encode_numericentity( $html, array( 0x80, 0x10FFFF, 0, 0x1FFFFF ), 'UTF-8' );
-		$prev    = libxml_use_internal_errors( true );
-		$dom     = new \DOMDocument( '1.0', 'UTF-8' );
-		$flags   = LIBXML_HTML_NODEFDTD;
-		if ( ! $has_doctype ) {
-			$flags |= LIBXML_HTML_NOIMPLIED;
-		}
-		$loaded = @$dom->loadHTML( $encoded, $flags );
-		libxml_clear_errors();
-		libxml_use_internal_errors( $prev );
+		$html = preg_replace_callback(
+			$combined_pattern,
+			function ( array $m ) use ( &$tokens, &$token_idx ): string {
+				$placeholder           = '<!--__MLBS_PROT_' . ( $token_idx++ ) . '__-->';
+				$tokens[ $placeholder ] = $m[0];
+				return $placeholder;
+			},
+			$html
+		) ?? $html;
 
-		if ( ! $loaded ) {
-			return $html;
-		}
+		// 2. Translate `<head>` `<title>`.
+		$html = preg_replace_callback(
+			'/(<title\b[^>]*>)([\s\S]*?)(<\/title>)/i',
+			function ( array $m ) use ( $lookup ): string {
+				$hit = $lookup( (string) $m[2] );
+				return null !== $hit ? $m[1] . htmlspecialchars( $hit, ENT_NOQUOTES, 'UTF-8' ) . $m[3] : $m[0];
+			},
+			$html
+		) ?? $html;
 
-		$changed = false;
+		// 3. Translate SEO `<meta>` tags (description, og:title, og:description, twitter:title, twitter:description).
+		$meta_regex = '/<meta\s+[^>]*\b(?:name|property)=[\"\'](description|og:title|og:description|twitter:title|twitter:description)[\"\'][^>]*>/i';
+		$html       = preg_replace_callback(
+			$meta_regex,
+			function ( array $m ) use ( $lookup ): string {
+				$tag = $m[0];
+				return preg_replace_callback(
+					'/\bcontent=([\"\'])([\s\S]*?)\1/i',
+					function ( array $cm ) use ( $lookup ): string {
+						$hit = $lookup( html_entity_decode( $cm[2], ENT_QUOTES, 'UTF-8' ) );
+						return null !== $hit ? 'content=' . $cm[1] . htmlspecialchars( $hit, ENT_QUOTES, 'UTF-8' ) . $cm[1] : $cm[0];
+					},
+					$tag
+				) ?? $tag;
+			},
+			$html
+		) ?? $html;
 
-		// 1. Translate `<head>` `<title>` & `<meta>` description / OpenGraph / Twitter tags.
-		$titles = $dom->getElementsByTagName( 'title' );
-		foreach ( $titles as $title_el ) {
-			$hit = $lookup( (string) $title_el->textContent );
-			if ( null !== $hit ) {
-				$title_el->textContent = $hit;
-				$changed               = true;
-			}
-		}
+		// 4. Translate safe HTML attributes in tags (`alt`, `title`, `placeholder`, `aria-label`, submit/button `value`).
+		$html = preg_replace_callback(
+			'/<([a-zA-Z0-9\-]+)(\s+[^>]*)>/i',
+			function ( array $m ) use ( $lookup ): string {
+				$tag_name = strtolower( $m[1] );
+				$attrs    = $m[2];
 
-		$meta_targets = array( 'description', 'og:title', 'og:description', 'twitter:title', 'twitter:description' );
-		foreach ( $dom->getElementsByTagName( 'meta' ) as $meta_el ) {
-			$m_name = strtolower( trim( (string) $meta_el->getAttribute( 'name' ) ) );
-			$m_prop = strtolower( trim( (string) $meta_el->getAttribute( 'property' ) ) );
-			if ( ! in_array( $m_name, $meta_targets, true ) && ! in_array( $m_prop, $meta_targets, true ) ) {
-				continue;
-			}
-			$content = (string) $meta_el->getAttribute( 'content' );
-			$hit     = $lookup( $content );
-			if ( null !== $hit ) {
-				$meta_el->setAttribute( 'content', $hit );
-				$changed = true;
-			}
-		}
+				// Target attributes: alt, title, placeholder, aria-label
+				$attrs = preg_replace_callback(
+					'/\b(alt|title|placeholder|aria-label)=([\"\'])([\s\S]*?)\2/i',
+					function ( array $am ) use ( $lookup ): string {
+						$raw_val = html_entity_decode( $am[3], ENT_QUOTES, 'UTF-8' );
+						$hit     = $lookup( $raw_val );
+						return null !== $hit ? $am[1] . '=' . $am[2] . htmlspecialchars( $hit, ENT_QUOTES, 'UTF-8' ) . $am[2] : $am[0];
+					},
+					$attrs
+				) ?? $attrs;
 
-		// 2. Walk `<body>` (or document root for fragments) translating text nodes & safe attributes.
-		$skip_tags = array( 'script', 'style', 'code', 'pre', 'svg', 'textarea', 'noscript', 'iframe', 'template' );
-		$body_list = $dom->getElementsByTagName( 'body' );
-		$root      = $body_list->length > 0 ? $body_list->item( 0 ) : $dom->documentElement;
-
-		if ( $root instanceof \DOMNode ) {
-			$walk = static function ( \DOMNode $node ) use ( &$walk, $skip_tags, $lookup, &$changed ): void {
-				if ( $node instanceof \DOMElement ) {
-					$tag = strtolower( $node->tagName );
-					if ( in_array( $tag, $skip_tags, true ) ) {
-						return;
-					}
-					$id_attr = (string) $node->getAttribute( 'id' );
-					if ( 'wpadminbar' === $id_attr ) {
-						return;
-					}
-					$cls_attr = ' ' . (string) $node->getAttribute( 'class' ) . ' ';
-					if ( str_contains( $cls_attr, ' mlbs-switcher ' ) || str_contains( $cls_attr, ' mlbs-switcher-menu ' ) ) {
-						return;
-					}
-
-					// Translate safe HTML attributes (`alt`, `title`, `placeholder`, `aria-label`, submit/button `value`).
-					foreach ( array( 'alt', 'title', 'placeholder', 'aria-label' ) as $attr ) {
-						if ( $node->hasAttribute( $attr ) ) {
-							$hit = $lookup( (string) $node->getAttribute( $attr ) );
-							if ( null !== $hit ) {
-								$node->setAttribute( $attr, $hit );
-								$changed = true;
-							}
-						}
-					}
-					if ( 'input' === $tag && in_array( strtolower( (string) $node->getAttribute( 'type' ) ), array( 'submit', 'button', 'reset' ), true ) && $node->hasAttribute( 'value' ) ) {
-						$hit = $lookup( (string) $node->getAttribute( 'value' ) );
-						if ( null !== $hit ) {
-							$node->setAttribute( 'value', $hit );
-							$changed = true;
-						}
-					}
-				} elseif ( XML_TEXT_NODE === $node->nodeType ) {
-					$raw = (string) $node->nodeValue;
-					$hit = $lookup( $raw );
-					if ( null !== $hit ) {
-						$lead            = preg_match( '/^(\s*)/u', $raw, $lm ) ? $lm[1] : '';
-						$trail           = preg_match( '/(\s*)$/u', $raw, $tm ) ? $tm[1] : '';
-						$node->nodeValue = $lead . $hit . $trail;
-						$changed         = true;
-					}
-					return;
+				// For input submit/button/reset: translate value attribute
+				if ( 'input' === $tag_name && preg_match( '/\btype=[\"\'](submit|button|reset)[\"\']/i', $attrs ) ) {
+					$attrs = preg_replace_callback(
+						'/\bvalue=([\"\'])([\s\S]*?)\1/i',
+						function ( array $vm ) use ( $lookup ): string {
+							$raw_val = html_entity_decode( $vm[2], ENT_QUOTES, 'UTF-8' );
+							$hit     = $lookup( $raw_val );
+							return null !== $hit ? 'value=' . $vm[1] . htmlspecialchars( $hit, ENT_QUOTES, 'UTF-8' ) . $vm[1] : $vm[0];
+						},
+						$attrs
+					) ?? $attrs;
 				}
 
-				for ( $child = $node->firstChild; null !== $child; $child = $child->nextSibling ) {
-					$walk( $child );
+				return '<' . $m[1] . $attrs . '>';
+			},
+			$html
+		) ?? $html;
+
+		// 5. Translate text nodes between HTML tags.
+		$html = preg_replace_callback(
+			'/(>)([^<]+)(<)/u',
+			function ( array $m ) use ( $lookup ): string {
+				$raw = $m[2];
+				if ( '' === trim( $raw ) ) {
+					return $m[0];
 				}
-			};
+				$hit = $lookup( html_entity_decode( $raw, ENT_QUOTES, 'UTF-8' ) );
+				if ( null !== $hit ) {
+					preg_match( '/^(\s*)/u', $raw, $lm );
+					preg_match( '/(\s*)$/u', $raw, $tm );
+					$lead  = $lm[1] ?? '';
+					$trail = $tm[1] ?? '';
+					return $m[1] . $lead . htmlspecialchars( $hit, ENT_NOQUOTES, 'UTF-8' ) . $trail . $m[3];
+				}
+				return $m[0];
+			},
+			$html
+		) ?? $html;
 
-			$walk( $root );
+		// 6. Restore protected blocks cleanly without touching their content.
+		if ( ! empty( $tokens ) ) {
+			$html = strtr( $html, $tokens );
 		}
 
-		if ( ! $changed ) {
-			return $html;
-		}
-
-		$saved = $dom->saveHTML();
-		if ( ! is_string( $saved ) || '' === trim( $saved ) ) {
-			return $html;
-		}
-
-		// Decode numeric UTF-8 entities back cleanly only if DOMDocument produced HTML.
-		return html_entity_decode( $saved, ENT_NOQUOTES | ENT_HTML5, 'UTF-8' );
+		return $html;
 	}
 
 	/**

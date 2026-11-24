@@ -16,7 +16,7 @@ const PROVIDERS = [
 		id: 'gemini',
 		label: 'Google AI Studio (Gemini)',
 		tag: 'Direkomendasikan',
-		desc: 'Interactions API v1 — Gemini 4 Hydrogen/Argon/Neon/Carbon, 3.5 Flash-Lite, & Gemma 4.',
+		desc: 'Interactions API v1: Gemini 4 Hydrogen/Argon/Neon/Carbon, 3.5 Flash-Lite, dan Gemma 4.',
 	},
 	{
 		id: 'deepl',

@@ -1,6 +1,13 @@
 import { useEffect, useState } from '@wordpress/element';
+import { FileText, Globe, Square } from 'lucide-react';
 import { api } from '../api/client';
 import { pickText } from '../i18n/ui';
+import { Badge } from '../components/arc/badge/badge';
+import { Button } from '../components/arc/button/button';
+import { EmptyState } from '../components/arc/empty-state/empty-state';
+import SegmentedControl from '../components/arc/segmented-control/segmented-control';
+import { Skeleton } from '../components/arc/skeleton/skeleton';
+import ui from '../styles/ArcPage.module.css';
 import { MenusMediaPanel, SeoMetaPanel, SlugsPanel } from './BulkExtraTabs';
 
 export default function BulkTranslateTab({
@@ -164,6 +171,20 @@ export default function BulkTranslateTab({
 			return;
 		}
 		const jobType = currentJobType || (postType === 'product' ? 'woocommerce' : 'posts');
+		if (jobType === 'users') {
+			const selUsers = posts.filter((p) => selected.includes(p.id));
+			const withBio = selUsers.filter((p) => p.has_content !== false);
+			if (withBio.length === 0) {
+				onNotify(
+					t(
+						'User yang dipilih belum memiliki bio profil di WordPress. Isi biografi di menu Pengguna > Profil terlebih dahulu.',
+						'Selected users do not have a bio profile in WordPress yet. Add a biography in Users > Profile first.'
+					),
+					'err'
+				);
+				return;
+			}
+		}
 		api.startJob({ job_type: jobType, target_locale: targetLocale, ids: selected })
 			.then((res) => {
 				if (res.job) {
@@ -180,6 +201,20 @@ export default function BulkTranslateTab({
 			return;
 		}
 		const jobType = currentJobType || (postType === 'product' ? 'woocommerce' : 'posts');
+		if (jobType === 'users') {
+			const selUsers = posts.filter((p) => selected.includes(p.id));
+			const withBio = selUsers.filter((p) => p.has_content !== false);
+			if (withBio.length === 0) {
+				onNotify(
+					t(
+						'User yang dipilih belum memiliki bio profil di WordPress. Isi biografi di menu Pengguna > Profil terlebih dahulu.',
+						'Selected users do not have a bio profile in WordPress yet. Add a biography in Users > Profile first.'
+					),
+					'err'
+				);
+				return;
+			}
+		}
 		const [firstLocale, ...restLocales] = targets;
 		api.startJob({ job_type: jobType, target_locale: firstLocale, ids: selected })
 			.then((res) => {
@@ -303,60 +338,37 @@ export default function BulkTranslateTab({
 	};
 
 	return (
-		<>
-			<div className="mlbs-bulk-toolbar">
-				<div className="mlbs-subtabs" role="tablist" aria-label={t('Kategori Terjemahan', 'Translation Categories')}>
-					<button
-						type="button"
-						role="tab"
-						aria-selected={mode === 'posts'}
-						className={`mlbs-subtab ${mode === 'posts' ? 'is-active' : ''}`}
-						onClick={() => setMode('posts')}
-					>
-						{t('Konten & Produk', 'Content & Products')}
-					</button>
-					<button
-						type="button"
-						role="tab"
-						aria-selected={mode === 'slugs'}
-						className={`mlbs-subtab ${mode === 'slugs' ? 'is-active' : ''}`}
-						onClick={() => setMode('slugs')}
-					>
-						{t('Slug URL', 'URL Slugs')}
-					</button>
-					<button
-						type="button"
-						role="tab"
-						aria-selected={mode === 'seo'}
-						className={`mlbs-subtab ${mode === 'seo' ? 'is-active' : ''}`}
-						onClick={() => setMode('seo')}
-					>
-						{t('SEO & Meta', 'SEO & Meta')}
-					</button>
-					<button
-						type="button"
-						role="tab"
-						aria-selected={mode === 'menus_media'}
-						className={`mlbs-subtab ${mode === 'menus_media' ? 'is-active' : ''}`}
-						onClick={() => setMode('menus_media')}
-					>
-						{t('Menu & Media', 'Menus & Media')}
-					</button>
-					<button
-						type="button"
-						role="tab"
-						aria-selected={mode === 'taxonomies'}
-						className={`mlbs-subtab ${mode === 'taxonomies' ? 'is-active' : ''}`}
-						onClick={() => setMode('taxonomies')}
-					>
-						{t('Kategori & Situs', 'Terms & Site')}
-					</button>
+		<div className={ui.page}>
+			<header className={ui.header}>
+				<div className={ui.headingGroup}>
+					<h2 className={ui.title}>{t('Terjemahan massal', 'Bulk translate')}</h2>
+					<p className={ui.subtitle}>
+						{t(
+							'Kelola terjemahan konten, produk WooCommerce, slug URL UTF-8, metadata SEO, menu, media, dan kategori dalam satu ruang kerja.',
+							'Manage content, WooCommerce products, native UTF-8 URL slugs, SEO metadata, menus, media, and taxonomy translations in one workspace.'
+						)}
+					</p>
 				</div>
+			</header>
+
+			<div className="mlbs-bulk-toolbar">
+				<SegmentedControl
+					label={t('Pilih cakupan terjemahan', 'Select translation scope')}
+					options={[
+						{ value: 'posts', label: t('Konten dan produk', 'Content and products') },
+						{ value: 'slugs', label: t('Slug URL', 'URL slugs') },
+						{ value: 'seo', label: t('SEO dan meta', 'SEO and meta') },
+						{ value: 'menus_media', label: t('Menu dan media', 'Menus and media') },
+						{ value: 'taxonomies', label: t('Kategori dan situs', 'Terms and site') },
+					]}
+					value={mode}
+					onValueChange={setMode}
+				/>
 
 				<div className="mlbs-bulk-toolbar-right">
 					<select
 						className="mlbs-select mlbs-bulk-locale-select"
-						aria-label={t('Bahasa Target', 'Target Language')}
+						aria-label={t('Bahasa target', 'Target language')}
 						value={targetLocale}
 						onChange={(e) => setTargetLocale(e.target.value)}
 					>
@@ -369,26 +381,23 @@ export default function BulkTranslateTab({
 					</select>
 
 					{fullSiteRunning ? (
-						<button type="button" className="mlbs-btn mlbs-btn-danger mlbs-bulk-all-btn" onClick={onStopFullSiteAll}>
+						<Button variant="danger" size="sm" onClick={onStopFullSiteAll}>
+							<Square size={14} strokeWidth={1.75} aria-hidden="true" />
 							{t('Hentikan Auto ALL', 'Stop Auto ALL')}
-						</button>
+						</Button>
 					) : (
-						<button
-							type="button"
-							className="mlbs-btn mlbs-btn-primary mlbs-bulk-all-btn"
+						<Button
+							size="sm"
 							disabled={targets.length === 0}
 							title={t(
-								'Pilih cakupan yang ingin diterjemahkan otomatis (Konten & Produk, Slug URL, SEO & Meta, Menu & Media, Kategori & Situs).',
-								'Choose scopes to auto-translate (Content & Products, URL Slugs, SEO & Meta, Menus & Media, Terms & Site).'
+								'Pilih cakupan yang ingin diterjemahkan otomatis (Konten dan produk, Slug URL, SEO dan meta, Menu dan media, Kategori dan situs).',
+								'Choose scopes to auto-translate (Content and products, URL slugs, SEO and meta, Menus and media, Terms and site).'
 							)}
 							onClick={openAllModal}
 						>
-							<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-								<circle cx="12" cy="12" r="9" />
-								<path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 0 0 18M12 3a14 14 0 0 1 0 18" />
-							</svg>
-							<span>{t(`Auto Translate ALL (${targets.length})`, `Auto Translate ALL (${targets.length})`)}</span>
-						</button>
+							<Globe size={14} strokeWidth={1.75} aria-hidden="true" />
+							{t(`Terjemahkan semua (${targets.length})`, `Auto translate all (${targets.length})`)}
+						</Button>
 					)}
 				</div>
 			</div>
@@ -556,9 +565,20 @@ export default function BulkTranslateTab({
 					</div>
 
 					{loading ? (
-						<p className="mlbs-card-desc">{t('Memuat daftar konten...', 'Loading content list...')}</p>
+						<div style={{ padding: '12px 0' }}>
+							<Skeleton lines={5} label={t('Memuat daftar konten', 'Loading content list')} />
+						</div>
 					) : posts.length === 0 ? (
-						<p className="mlbs-card-desc">{t('Tidak ada konten yang cocok dengan filter saat ini.', 'No content matches the current filter.')}</p>
+						<div className={ui.emptyWrap}>
+							<EmptyState
+								icon={<FileText size={24} strokeWidth={1.75} />}
+								title={t('Tidak ada konten yang cocok', 'No matching content')}
+								description={t(
+									'Ubah filter tipe konten, status, atau kata kunci pencarian untuk melihat item lain.',
+									'Adjust the content type, status filter, or search query to see other items.'
+								)}
+							/>
+						</div>
 					) : (
 						<>
 							<div className="mlbs-table-wrap">
@@ -602,6 +622,16 @@ export default function BulkTranslateTab({
 														{p.subtitle && (
 															<div style={{ fontSize: '12px', color: 'var(--ui-ink-muted)', marginTop: '2px' }}>
 																{p.subtitle}
+																{p.item_kind === 'user' && !p.has_content && (
+																	<a
+																		href={window.mlbsAdminConfig?.profileUrl || 'profile.php'}
+																		target="_blank"
+																		rel="noopener noreferrer"
+																		style={{ marginLeft: '6px', color: 'var(--ui-accent)', textDecoration: 'underline' }}
+																	>
+																		{t('(Isi di Pengguna > Profil)', '(Set in Users > Profile)')}
+																	</a>
+																)}
 															</div>
 														)}
 														<div style={{ fontSize: '11.5px', color: 'var(--ui-ink-muted)' }} className="mlbs-num">
@@ -609,28 +639,32 @@ export default function BulkTranslateTab({
 														</div>
 													</td>
 													<td>
-														<span
-															className={`mlbs-badge ${
+														<Badge
+															tone={
 																st === 'translated' || st === 'manual'
-																	? 'is-ok'
+																	? 'success'
 																	: st === 'outdated'
-																		? 'is-warn'
-																		: ''
-															}`}
+																		? 'warning'
+																		: 'neutral'
+															}
+															size="sm"
+															dot
 														>
 															{st === 'manual'
-																? t('Edit Manual', 'Manual Edit')
+																? t('Edit manual', 'Manual edit')
 																: st === 'translated'
 																	? t('Tersimpan (AI)', 'Translated (AI)')
 																	: st === 'outdated'
-																		? t('Perlu Update', 'Needs Update')
-																		: t('Belum', 'Pending')}
-														</span>
+																		? t('Perlu update', 'Needs update')
+																		: st === 'empty'
+																			? t('Bio kosong', 'Empty bio')
+																			: t('Belum', 'Pending')}
+														</Badge>
 													</td>
 													<td>
-														<button type="button" className="mlbs-btn mlbs-btn-sm" onClick={() => openEditor(p)}>
-															{t('Edit Side-by-Side', 'Side-by-Side Edit')}
-														</button>
+														<Button variant="secondary" size="sm" onClick={() => openEditor(p)}>
+															{t('Edit berdampingan', 'Side-by-side edit')}
+														</Button>
 													</td>
 												</tr>
 											);
@@ -1141,6 +1175,25 @@ export default function BulkTranslateTab({
 							</button>
 						</div>
 						<div className="mlbs-modal-body">
+							{itemEditorData.item_kind === 'user' && (itemEditorData.fields || []).every((f) => !f.source) && (
+								<div
+									style={{
+										padding: '10px 14px',
+										marginBottom: '14px',
+										borderRadius: '6px',
+										backgroundColor: 'var(--ui-bg-subtle, #f8fafc)',
+										border: '1px solid var(--ui-border, #e2e8f0)',
+										fontSize: '12.5px',
+										color: 'var(--ui-ink, #0f172a)',
+										lineHeight: 1.5,
+									}}
+								>
+									{t(
+										'Catatan: Profil pengguna ini belum memiliki teks biografi di WordPress. Anda dapat mengisinya di menu Pengguna > Profil Anda, atau mengetik terjemahan langsung di bawah ini lalu klik Simpan Edit Manual.',
+										'Note: This user currently has no biography in WordPress. You can set it in Users > Profile, or enter a translation directly below and click Save Manual Edit.'
+									)}
+								</div>
+							)}
 							{(itemEditorData.fields || []).map((f, idx) => (
 								<div key={f.key}>
 									<div className="mlbs-row-label" style={{ marginBottom: '6px' }}>
@@ -1195,6 +1248,6 @@ export default function BulkTranslateTab({
 					</div>
 				</div>
 			)}
-		</>
+		</div>
 	);
 }

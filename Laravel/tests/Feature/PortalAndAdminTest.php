@@ -167,4 +167,80 @@ class PortalAndAdminTest extends TestCase
         $this->assertSame('6.5', $rel2->requires_wp);
         $this->assertSame('8.1', $rel2->requires_php);
     }
+
+    public function test_admin_can_manage_and_delete_coupons(): void
+    {
+        $admin = User::query()->where('is_admin', true)->firstOrFail();
+
+        // 1. Admin views coupons page successfully without route error
+        $this->actingAs($admin)
+            ->get(route('admin.coupons'))
+            ->assertOk()
+            ->assertSee('Daftar kupon promo aktif');
+
+        // 2. Admin creates a coupon
+        $this->actingAs($admin)
+            ->post(route('admin.coupons.store'), [
+                'code' => 'DISC50',
+                'discount_type' => 'percent',
+                'discount_value' => 50,
+                'max_uses' => 10,
+            ])
+            ->assertRedirect();
+
+        $coupon = \App\Models\Coupon::query()->where('code', 'DISC50')->firstOrFail();
+
+        // 3. Admin toggles coupon
+        $this->actingAs($admin)
+            ->post(route('admin.coupons.toggle', ['coupon' => $coupon->id]))
+            ->assertRedirect();
+        $this->assertFalse((bool) $coupon->fresh()->is_active);
+
+        // 4. Admin deletes coupon
+        $this->actingAs($admin)
+            ->delete(route('admin.coupons.delete', ['coupon' => $coupon->id]))
+            ->assertRedirect();
+        $this->assertNull(\App\Models\Coupon::query()->where('code', 'DISC50')->first());
+    }
+
+    public function test_all_admin_views_render_with_status_200(): void
+    {
+        $admin = User::query()->where('is_admin', true)->firstOrFail();
+
+        $routes = [
+            'admin.index',
+            'admin.orders',
+            'admin.licenses',
+            'admin.bank-accounts',
+            'admin.releases',
+            'admin.coupons',
+            'admin.webhooks',
+        ];
+
+        foreach ($routes as $route) {
+            $this->actingAs($admin)
+                ->get(route($route))
+                ->assertOk();
+        }
+    }
+
+    public function test_customer_portal_uses_studio_layout_and_kpi_bento_cards(): void
+    {
+        $owner = User::factory()->create();
+
+        $response = $this->actingAs($owner)->get(route('dashboard'));
+
+        $response->assertOk()
+            ->assertSee('MultiBasa Portal')
+            ->assertSee('Customer portal')
+            ->assertSee('Ringkasan akun')
+            ->assertSee('Lisensi pro saya')
+            ->assertSee('Domain terhubung')
+            ->assertSee('Riwayat order dan invoice')
+            ->assertSee('Keamanan akun')
+            ->assertSee('Lisensi pro aktif')
+            ->assertSee('Domain terhubung')
+            ->assertSee('Transaksi selesai')
+            ->assertSee('Beli lisensi baru');
+    }
 }

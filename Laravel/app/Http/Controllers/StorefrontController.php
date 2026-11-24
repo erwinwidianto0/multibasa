@@ -47,6 +47,45 @@ class StorefrontController extends Controller
         ]);
     }
 
+    public function features(): View
+    {
+        return view('storefront.features');
+    }
+
+    public function pricing(): View
+    {
+        $this->releaseSync->syncFromMonorepoDist();
+
+        $plans = Plan::query()
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->get();
+
+        $latestRelease = PluginRelease::latestPublished(
+            (string) config('services.multibasa.plugin_slug', 'multibasa-pro')
+        );
+
+        return view('storefront.pricing', [
+            'plans' => $plans,
+            'latestRelease' => $latestRelease,
+        ]);
+    }
+
+    public function about(): View
+    {
+        return view('storefront.about');
+    }
+
+    public function docs(): View
+    {
+        return view('storefront.docs');
+    }
+
+    public function contact(): View
+    {
+        return view('storefront.contact');
+    }
+
     /**
      * Public 1-click download of the all-in-one MultiBasa plugin .zip.
      * Runs strictly in Free Edition (max 1 target language, no White-Label) until a verified Pro License Key is activated.

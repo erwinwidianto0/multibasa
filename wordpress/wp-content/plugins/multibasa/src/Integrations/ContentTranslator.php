@@ -425,7 +425,10 @@ final class ContentTranslator {
 			$rows = $this->translations->get_for_object( 'user', (int) $user->ID, $l );
 			$row  = $rows['description'] ?? null;
 			if ( ! is_array( $row ) ) {
-				$out[ $l ] = array( 'status' => 'untranslated', 'is_manual' => false );
+				$out[ $l ] = array(
+					'status'    => '' === $bio ? 'empty' : 'untranslated',
+					'is_manual' => false,
+				);
 				continue;
 			}
 			$is_manual = 1 === (int) ( $row['is_manual'] ?? 0 );

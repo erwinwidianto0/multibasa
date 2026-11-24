@@ -1309,19 +1309,27 @@ final class RestController {
 						continue;
 					}
 					$locales_map = $this->plugin->content()->get_user_status_map( $u );
-					if ( 'all' !== $trans_status && '' !== $filter_loc && ( $locales_map[ $filter_loc ]['status'] ?? 'untranslated' ) !== $trans_status ) {
-						continue;
+					if ( 'all' !== $trans_status && '' !== $filter_loc ) {
+						$cur_st = $locales_map[ $filter_loc ]['status'] ?? 'untranslated';
+						if ( 'untranslated' === $trans_status ) {
+							if ( ! in_array( $cur_st, array( 'untranslated', 'empty' ), true ) ) {
+								continue;
+							}
+						} elseif ( $cur_st !== $trans_status ) {
+							continue;
+						}
 					}
 					$bio     = trim( (string) get_user_meta( (int) $u->ID, 'description', true ) );
 					$roles   = is_array( $u->roles ) ? implode( ', ', $u->roles ) : 'user';
 					$items[] = array(
-						'id'        => (int) $u->ID,
-						'title'     => (string) $u->display_name . ' (' . (string) $u->user_login . ')',
-						'subtitle'  => '' !== $bio ? wp_trim_words( wp_strip_all_tags( $bio ), 14 ) : 'Belum ada bio profil',
-						'type'      => 'user',
-						'status'    => $roles,
-						'item_kind' => 'user',
-						'locales'   => $locales_map,
+						'id'          => (int) $u->ID,
+						'title'       => (string) $u->display_name . ' (' . (string) $u->user_login . ')',
+						'subtitle'    => '' !== $bio ? wp_trim_words( wp_strip_all_tags( $bio ), 14 ) : 'Belum ada bio profil',
+						'type'        => 'user',
+						'status'      => $roles,
+						'item_kind'   => 'user',
+						'locales'     => $locales_map,
+						'has_content' => '' !== $bio,
 					);
 				}
 			}

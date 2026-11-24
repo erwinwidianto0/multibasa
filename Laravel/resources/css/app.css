@@ -5,32 +5,145 @@
 @source '../**/*.blade.php';
 @source '../**/*.js';
 
+/* ==========================================================================
+   Arc UI Design System Foundation (uiarc.dev)
+   Disciplined, calm, neutral surfaces with considered contrast and typography.
+   ========================================================================== */
+
 :root {
-    --ui-canvas: #f8fafc;
-    --ui-surface: #ffffff;
-    --ui-subtle: #f1f5f9;
-    --ui-border: #e2e8f0;
-    --ui-border-strong: #cbd5e1;
-    --ui-ink: #0f172a;
-    --ui-ink-sec: #475569;
-    --ui-ink-muted: #64748b;
-    --ui-accent: #0f766e;
-    --ui-accent-hover: #115e59;
-    --ui-accent-soft: #f0fdfa;
-    --ui-accent-border: #99f6e4;
-    --ui-success: #15803d;
-    --ui-success-bg: #f0fdf4;
-    --ui-warning: #b45309;
-    --ui-warning-bg: #fffbeb;
-    --ui-danger: #b91c1c;
-    --ui-danger-bg: #fef2f2;
+    color-scheme: light;
+
+    /* Arc OKLCH Neutral Scale */
+    --neutral-0: oklch(100% 0 0);
+    --neutral-1: oklch(98.8% 0 0);
+    --neutral-2: oklch(97.5% 0 0);
+    --neutral-3: oklch(95.5% 0 0);
+    --neutral-4: oklch(91.5% 0 0);
+    --neutral-5: oklch(84% 0 0);
+    --neutral-6: oklch(72% 0 0);
+    --neutral-7: oklch(59% 0 0);
+    --neutral-8: oklch(46% 0 0);
+    --neutral-9: oklch(34% 0 0);
+    --neutral-10: oklch(23% 0 0);
+    --neutral-11: oklch(15% 0 0);
+
+    /* Arc Semantic Surfaces & Typography */
+    --background: var(--neutral-1);
+    --surface: var(--neutral-0);
+    --surface-raised: var(--neutral-0);
+    --surface-muted: var(--neutral-2);
+    --foreground: var(--neutral-11);
+    --text-secondary: var(--neutral-8);
+    --text-muted: var(--neutral-7);
+
+    /* Arc Borders */
+    --border: oklch(93.5% 0 0);
+    --border-subtle: oklch(96.5% 0 0);
+    --border-strong: oklch(84% 0 0);
+
+    /* Arc Tone Accent (Deep Teal: oklch(50% .095 182) ~ #0f766e) */
+    --tone-teal: oklch(50% .095 182);
+    --accent: var(--tone-teal);
+    --accent-strong: oklch(42% .095 182);
+    --accent-subtle: color-mix(in oklab, var(--accent) 8%, transparent);
+    --accent-border: color-mix(in oklab, var(--accent) 26%, transparent);
+    --accent-foreground: var(--neutral-0);
+
+    /* Arc Status Roles */
+    --tone-green: oklch(50% .12 162);
+    --tone-amber: oklch(55% .12 68);
+    --tone-rose: oklch(53% .18 10);
+    --tone-sky: oklch(51% .11 240);
+
+    --success: var(--tone-green);
+    --warning: var(--tone-amber);
+    --danger: var(--tone-rose);
+    --info: var(--tone-sky);
+
+    /* Arc Shadows */
+    --shadow-resting: 0 1px 2px oklch(0% 0 0 / .035);
+    --shadow-raised: 0 4px 14px oklch(0% 0 0 / .045), 0 1px 2px oklch(0% 0 0 / .03);
+    --shadow-floating: 0 16px 36px oklch(0% 0 0 / .07), 0 2px 6px oklch(0% 0 0 / .03);
+
+    /* Arc Radii */
+    --radius-control: 12px;
+    --radius-panel: 16px;
+    --radius-surface: 20px;
+    --radius-pill: 9999px;
+
+    /* Arc Motion & Animation Tokens (from uiarc.dev motion.md) */
+    --ease-enter: cubic-bezier(.16, 1, .3, 1);
+    --ease-standard: cubic-bezier(.22, 1, .36, 1);
+    --ease-exit: cubic-bezier(.7, 0, .84, 0);
+    --ease-in-out: cubic-bezier(.65, 0, .35, 1);
+    /* Critically damped spring: fast start, smooth settle, never overshoots (no jitter) */
+    --ease-spring: linear(0, 0.0213, 0.0739, 0.1443, 0.2235, 0.305, 0.3849, 0.4606, 0.5305, 0.594, 0.6508, 0.7011, 0.7452, 0.7836, 0.8168, 0.8454, 0.8699, 0.8907, 0.9084, 0.9234, 0.9361, 0.9467, 0.9557, 0.9632, 0.9694, 0.9747, 0.979, 0.9826, 0.9857, 0.9882, 0.9902, 0.992, 0.9934, 0.9946, 0.9955, 0.9963, 1);
+    --duration-instant: 100ms;
+    --duration-fast: 150ms;
+    --duration-standard: 200ms;
+    --duration-considered: 360ms;
+    --duration-spring: 440ms;
+
+    /* Arc foundation scale (from uiarc foundation.css) */
+    --space-1: .25rem;
+    --space-2: .5rem;
+    --space-3: .75rem;
+    --space-4: 1rem;
+    --space-5: 1.125rem;
+    --space-6: 1.25rem;
+    --space-8: 1.5rem;
+    --space-10: 2rem;
+    --space-12: 2.5rem;
+    --space-16: 3rem;
+    --space-20: 3.5rem;
+    --space-24: 4rem;
+    --control-height-sm: 2rem;
+    --control-height-md: 2.5rem;
+    --control-height-lg: 2.75rem;
+    --text-xs: .75rem;
+    --text-sm: .8125rem;
+    --text-base: .9375rem;
+    --text-lg: 1.0625rem;
+    --text-xl: 1.25rem;
+    --text-2xl: 1.375rem;
+    --text-3xl: 1.75rem;
+    --tracking-display: -.03em;
+    --tracking-body: -.01em;
+    --leading-display: 1.1;
+    --leading-body: 1.4;
+
+    /* Backwards Compatible Aliases for Existing Templates */
+    --ui-canvas: var(--background);
+    --ui-surface: var(--surface);
+    --ui-subtle: var(--surface-muted);
+    --ui-border: var(--border);
+    --ui-border-strong: var(--border-strong);
+    --ui-ink: var(--foreground);
+    --ui-ink-sec: var(--text-secondary);
+    --ui-ink-muted: var(--text-muted);
+    --ui-accent: var(--accent);
+    --ui-accent-hover: var(--accent-strong);
+    --ui-accent-soft: var(--accent-subtle);
+    --ui-accent-border: var(--accent-border);
+    --ui-success: var(--success);
+    --ui-warning: var(--warning);
+    --ui-danger: var(--danger);
 }
 
 body {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif;
-    background-color: var(--ui-canvas);
-    color: var(--ui-ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    background-color: var(--background);
+    color: var(--foreground);
+    letter-spacing: -0.011em;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+/* Arc Typography Constraints: Regular 400 & Medium 500 only */
+h1, h2, h3, h4, h5, h6 {
+    letter-spacing: -0.022em;
+    color: var(--foreground);
+    font-weight: 500;
 }
 
 .tabular-nums {
@@ -39,122 +152,2077 @@ body {
 
 .font-mono-clean {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.9em;
 }
 
+/* ==========================================================================
+   Arc Component Primitives
+   ========================================================================== */
+
+/* Cards & Surfaces */
+.arc-card,
 .ui-card {
-    background: var(--ui-surface);
-    border: 1px solid var(--ui-border);
-    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    box-shadow: var(--shadow-resting);
+    transition: transform var(--duration-spring) var(--ease-spring),
+                box-shadow var(--duration-spring) var(--ease-spring),
+                border-color var(--duration-fast) var(--ease-standard);
 }
 
+.arc-card:hover,
+.ui-card:hover {
+    border-color: var(--border-strong);
+}
+
+/* Buttons */
+.arc-btn-primary,
 .ui-btn-primary {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    background: var(--ui-accent);
+    background: var(--accent);
     color: #ffffff;
-    border: 1px solid var(--ui-accent);
-    border-radius: 8px;
-    font-weight: 600;
-    font-size: 14px;
-    padding: 10px 18px;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-control);
+    font-weight: 500;
+    font-size: 13.5px;
+    line-height: 1.4;
+    padding: 8px 16px;
     cursor: pointer;
-    transition: background-color 140ms ease, border-color 140ms ease;
+    transition: background-color var(--duration-fast) var(--ease-standard),
+                border-color var(--duration-fast) var(--ease-standard),
+                transform var(--duration-spring) var(--ease-spring),
+                box-shadow var(--duration-fast) var(--ease-standard);
     text-decoration: none;
+    letter-spacing: -0.01em;
 }
 
+.arc-btn-primary:hover,
 .ui-btn-primary:hover {
-    background: var(--ui-accent-hover);
-    border-color: var(--ui-accent-hover);
+    background: var(--accent-strong);
+    border-color: var(--accent-strong);
 }
 
+.arc-btn-primary:active,
+.ui-btn-primary:active {
+    transform: scale(0.97);
+}
+
+.arc-btn-primary:focus-visible,
+.ui-btn-primary:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+}
+
+.arc-btn-secondary,
 .ui-btn-secondary {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    background: var(--ui-surface);
-    color: var(--ui-ink);
-    border: 1px solid var(--ui-border-strong);
-    border-radius: 8px;
-    font-weight: 600;
-    font-size: 14px;
-    padding: 10px 18px;
+    background: var(--surface);
+    color: var(--foreground);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    font-weight: 500;
+    font-size: 13.5px;
+    line-height: 1.4;
+    padding: 8px 16px;
     cursor: pointer;
-    transition: background-color 140ms ease, border-color 140ms ease;
+    transition: background-color var(--duration-fast) var(--ease-standard),
+                border-color var(--duration-fast) var(--ease-standard),
+                color var(--duration-fast) var(--ease-standard),
+                transform var(--duration-spring) var(--ease-spring),
+                box-shadow var(--duration-fast) var(--ease-standard);
     text-decoration: none;
+    letter-spacing: -0.01em;
 }
 
+.arc-btn-secondary:hover,
 .ui-btn-secondary:hover {
-    background: var(--ui-canvas);
-    border-color: var(--ui-ink-muted);
+    background: var(--surface-muted);
+    border-color: var(--border-strong);
 }
 
+.arc-btn-secondary:active,
+.ui-btn-secondary:active {
+    transform: scale(0.97);
+}
+
+.arc-btn-secondary:focus-visible,
+.ui-btn-secondary:focus-visible {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent-subtle);
+}
+
+.arc-btn-danger,
 .ui-btn-danger {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
-    background: var(--ui-danger-bg);
-    color: var(--ui-danger);
-    border: 1px solid #fecaca;
-    border-radius: 8px;
-    font-weight: 600;
+    background: #fff1f2;
+    color: #be123c;
+    border: 1px solid #fecdd3;
+    border-radius: var(--radius-control);
+    font-weight: 500;
     font-size: 13px;
-    padding: 7px 13px;
+    line-height: 1.4;
+    padding: 7px 14px;
     cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-standard),
+                border-color var(--duration-fast) var(--ease-standard),
+                transform var(--duration-spring) var(--ease-spring);
     text-decoration: none;
 }
 
+.arc-btn-danger:hover,
+.ui-btn-danger:hover {
+    background: #ffe4e6;
+    border-color: #fda4af;
+}
+
+.arc-btn-danger:active,
+.ui-btn-danger:active {
+    transform: scale(0.97);
+}
+
+.arc-btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: transparent;
+    color: var(--text-secondary);
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
+    font-weight: 500;
+    font-size: 13px;
+    line-height: 1.4;
+    padding: 6px 12px;
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-standard),
+                color var(--duration-fast) var(--ease-standard),
+                transform var(--duration-spring) var(--ease-spring);
+    text-decoration: none;
+}
+
+.arc-btn-ghost:hover {
+    background: var(--surface-muted);
+    color: var(--foreground);
+}
+
+.arc-btn-ghost:active {
+    transform: scale(0.97);
+}
+
+/* Inputs */
+.arc-input,
 .ui-input {
     width: 100%;
-    padding: 9px 12px;
-    border: 1px solid var(--ui-border-strong);
-    border-radius: 8px;
-    font-size: 14px;
-    color: var(--ui-ink);
-    background: var(--ui-surface);
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--foreground);
+    background: var(--surface);
+    transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
+.arc-input:focus,
 .ui-input:focus {
     outline: none;
-    border-color: var(--ui-accent);
-    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
 }
 
+/* Badges */
+.arc-badge,
 .ui-badge {
     display: inline-flex;
     align-items: center;
-    padding: 2px 9px;
-    border-radius: 999px;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: var(--radius-pill);
     font-size: 12px;
-    font-weight: 600;
-    border: 1px solid var(--ui-border);
-    background: var(--ui-subtle);
-    color: var(--ui-ink-sec);
+    font-weight: 500;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+    border: 1px solid var(--border);
+    background: var(--surface-muted);
+    color: var(--text-secondary);
 }
 
+.arc-badge-ok,
 .ui-badge-ok {
-    background: var(--ui-success-bg);
+    background: #f0fdf4;
     border-color: #bbf7d0;
-    color: var(--ui-success);
+    color: #15803d;
 }
 
+.arc-badge-warn,
 .ui-badge-warn {
-    background: var(--ui-warning-bg);
+    background: #fffbeb;
     border-color: #fde68a;
-    color: var(--ui-warning);
+    color: #b45309;
 }
 
+.arc-badge-err,
 .ui-badge-err {
-    background: var(--ui-danger-bg);
-    border-color: #fecaca;
-    color: var(--ui-danger);
+    background: #fff1f2;
+    border-color: #fecdd3;
+    color: #be123c;
 }
 
+.arc-badge-accent,
 .ui-badge-accent {
-    background: var(--ui-accent-soft);
-    border-color: var(--ui-accent-border);
-    color: var(--ui-accent);
+    background: var(--accent-subtle);
+    border-color: var(--accent-border);
+    color: var(--accent);
 }
+
+/* Arc Segmented Control */
+.arc-segmented-control {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px;
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    gap: 2px;
+}
+
+.arc-segmented-control-item {
+    padding: 5px 12px;
+    font-size: 12.5px;
+    font-weight: 500;
+    border-radius: 7px;
+    color: var(--text-secondary);
+    transition: background-color 140ms ease, color 140ms ease;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.arc-segmented-control-item.active,
+.arc-segmented-control-item[aria-selected="true"] {
+    background: var(--surface);
+    color: var(--foreground);
+    box-shadow: 0 1px 2px oklch(0% 0 0 / .04);
+}
+
+.arc-segmented-control-item:hover:not(.active) {
+    color: var(--foreground);
+}
+
+/* Arc Table */
+.arc-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 13.5px;
+    text-align: left;
+}
+
+.arc-table th {
+    padding: 10px 14px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    background: var(--surface-muted);
+    border-bottom: 1px solid var(--border);
+    letter-spacing: -0.01em;
+}
+
+.arc-table td {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border-subtle);
+    color: var(--foreground);
+    vertical-align: middle;
+    transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.arc-table tr:last-child td {
+    border-bottom: none;
+}
+
+.arc-table tbody tr {
+    transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.arc-table tbody tr:hover td {
+    background: var(--surface-muted);
+}
+
+/* ==========================================================================
+   Architectural & Minimalist Enhancements (Linear / Raycast / Arc Studio)
+   ========================================================================== */
+
+/* Calm Seamless Canvas Ambiance (Matches Hero Surface 1:1, Zero Grid Clutter) */
+.arc-grid-canvas {
+    background-color: var(--background);
+    background-image: radial-gradient(ellipse 75% 40% at 50% -8%, rgba(15, 118, 110, 0.045), transparent 70%);
+    background-repeat: no-repeat;
+}
+
+/* Bento Grid Cards */
+.arc-bento-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-surface);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 1px 2px rgba(0, 0, 0, 0.03);
+    transition: border-color 160ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1), transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.arc-bento-card:hover {
+    border-color: var(--border-strong);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.04), 0 2px 6px rgba(0, 0, 0, 0.02);
+}
+
+/* Studio Window Shell (macOS Style) */
+.arc-studio-window {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-surface);
+    box-shadow: 0 20px 48px -12px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(0, 0, 0, 0.04);
+    overflow: hidden;
+}
+
+/* Accordion Smooth Chevron Rotation */
+details.arc-accordion summary::-webkit-details-marker {
+    display: none;
+}
+
+details.arc-accordion summary {
+    list-style: none;
+    cursor: pointer;
+}
+
+details.arc-accordion[open] summary .arc-chevron {
+    transform: rotate(180deg);
+}
+
+.arc-chevron {
+    transition: transform 180ms ease;
+}
+
+/* Metallic Edge for Agency Lifetime Plan */
+.arc-card-premium {
+    background: var(--surface);
+    border: 1.5px solid var(--accent);
+    border-radius: var(--radius-panel);
+    box-shadow: 0 8px 24px -4px rgba(15, 118, 110, 0.12), 0 2px 6px rgba(0, 0, 0, 0.03);
+    position: relative;
+}
+
+/* ==========================================================================
+   Arc Site Header Specification (from @uiarc/site-header / uiarc.dev)
+   Sticky bar with dynamic solid state on scroll, centered capsule nav,
+   tactile action buttons, and mobile sheet scrim.
+   ========================================================================== */
+
+.arc-site-header {
+    position: relative;
+    z-index: 30;
+    container: site-header / inline-size;
+    border-bottom: 1px solid transparent;
+    background: rgba(255, 255, 255, 0.82);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: var(--foreground);
+    transition: background-color var(--duration-standard) var(--ease-standard),
+                border-color var(--duration-standard) var(--ease-standard),
+                box-shadow var(--duration-standard) var(--ease-standard);
+}
+
+.arc-site-header.sticky {
+    position: sticky;
+    top: 0;
+}
+
+.arc-site-header[data-scrolled="true"],
+.arc-site-header[data-scrolled] {
+    border-bottom-color: var(--border);
+    background: rgba(255, 255, 255, 0.98);
+    box-shadow: var(--shadow-resting);
+}
+
+.arc-site-header-inner {
+    position: relative;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 1.5rem;
+}
+
+.arc-site-header-bar {
+    display: flex;
+    height: 64px;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.arc-site-header[data-variant="centered"] .arc-site-header-bar {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+}
+
+.arc-site-header-brand-slot {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+
+.arc-site-header-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    border: 0;
+    border-radius: 12px;
+    padding: 0.5rem 0.5rem 0.5rem 0;
+    background: none;
+    color: var(--foreground);
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.arc-site-header-nav {
+    min-width: 0;
+    margin-left: 1rem;
+}
+
+.arc-site-header[data-variant="centered"] .arc-site-header-nav {
+    margin: 0;
+}
+
+.arc-site-header-nav-list {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.arc-site-header[data-variant="centered"] .arc-site-header-nav-list {
+    padding: 3px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    background: var(--surface-muted);
+}
+
+.arc-site-header-nav-item {
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    height: 36px;
+    align-items: center;
+    gap: 4px;
+    border: 0;
+    border-radius: 12px;
+    padding: 0 0.75rem;
+    background: none;
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: color var(--duration-fast) var(--ease-standard),
+                background-color var(--duration-fast) var(--ease-standard),
+                border-color var(--duration-fast) var(--ease-standard);
+}
+
+.arc-site-header[data-variant="centered"] .arc-site-header-nav-item {
+    height: 32px;
+    border-radius: var(--radius-pill);
+    padding: 0 14px;
+}
+
+.arc-site-header-nav-item:is([data-current="true"], [aria-current="page"]) {
+    color: var(--foreground);
+}
+
+.arc-site-header[data-variant="centered"] .arc-site-header-nav-item:is([data-current="true"], [aria-current="page"]) {
+    color: var(--foreground);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-resting);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .arc-site-header-nav-item:hover:not([data-current="true"]):not([aria-current="page"]) {
+        color: var(--foreground);
+        background: rgba(255, 255, 255, 0.5);
+    }
+}
+
+.arc-site-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
+}
+
+.arc-site-header[data-variant="centered"] .arc-site-header-actions {
+    justify-self: end;
+}
+
+.arc-site-header-action {
+    display: inline-flex;
+    height: 34px;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
+    padding: 0 13px;
+    font-size: 12.5px;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform var(--duration-fast) var(--ease-standard),
+                background-color var(--duration-fast) var(--ease-standard),
+                opacity var(--duration-fast) var(--ease-standard),
+                border-color var(--duration-fast) var(--ease-standard);
+}
+
+.arc-site-header-action:active {
+    transform: scale(0.97);
+}
+
+.arc-site-header-action.secondary {
+    background: var(--surface);
+    border-color: var(--border);
+    color: var(--foreground);
+}
+
+.arc-site-header-action.primary {
+    background: var(--foreground);
+    color: var(--background);
+    border-color: var(--foreground);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .arc-site-header-action.secondary:hover {
+        background: var(--surface-muted);
+        border-color: var(--border-strong);
+    }
+    .arc-site-header-action.primary:hover {
+        opacity: 0.92;
+    }
+}
+
+.arc-site-header-menu-button {
+    position: relative;
+    display: none;
+    width: 36px;
+    height: 36px;
+    place-items: center;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    color: var(--foreground);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color var(--duration-fast) var(--ease-standard),
+                border-color var(--duration-fast) var(--ease-standard);
+}
+
+.arc-site-header-menu-button:active {
+    background: var(--surface-muted);
+    transform: scale(0.97);
+}
+
+/* Mobile Sheet & Scrim */
+.arc-site-header-scrim {
+    position: fixed;
+    inset: 0;
+    top: 64px;
+    background: oklch(0% 0 0 / .16);
+    backdrop-filter: blur(2px);
+    z-index: 19;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--duration-standard) var(--ease-standard);
+}
+
+.arc-site-header-scrim[data-open="true"] {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.arc-site-header-sheet {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    overflow: hidden;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    z-index: 20;
+    transform: translateY(-8px);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform var(--duration-spring) var(--ease-spring),
+                opacity var(--duration-standard) var(--ease-standard);
+    box-shadow: var(--shadow-raised);
+}
+
+.arc-site-header-sheet[data-open="true"] {
+    transform: translateY(0);
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.arc-site-header-sheet-inner {
+    max-height: calc(100dvh - 65px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.75rem 1rem 1.25rem;
+}
+
+.arc-site-header-sheet .sheetItem {
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.arc-site-header-sheet .sheetRow {
+    display: flex;
+    width: 100%;
+    min-height: 48px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    border: 0;
+    padding: 0 0.5rem;
+    background: none;
+    color: var(--foreground);
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.arc-site-header-sheet .sheetDot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+}
+
+.arc-site-header-sheet .sheetActions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    margin-top: 1.25rem;
+}
+
+/* Container queries & responsive folding */
+@container site-header (max-width: 759px) {
+    .arc-site-header-inner {
+        padding: 0 1rem;
+    }
+    .arc-site-header-nav,
+    .arc-site-header-wide-only {
+        display: none !important;
+    }
+    .arc-site-header-menu-button {
+        display: grid;
+    }
+    .arc-site-header[data-variant="centered"] .arc-site-header-bar {
+        display: flex;
+        justify-content: space-between;
+    }
+}
+
+@container site-header (min-width: 760px) {
+    .arc-site-header-sheet,
+    .arc-site-header-scrim {
+        display: none !important;
+    }
+}
+
+/* Media query fallback for viewport without container query */
+@media (max-width: 759px) {
+    .arc-site-header-nav,
+    .arc-site-header-wide-only {
+        display: none;
+    }
+    .arc-site-header-menu-button {
+        display: grid;
+    }
+    .arc-site-header[data-variant="centered"] .arc-site-header-bar {
+        display: flex;
+        justify-content: space-between;
+    }
+}
+
+/* Legacy Alias */
+.arc-header-glass {
+    background: rgba(255, 255, 255, 0.86);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+
+/* ==========================================================================
+   Arc Hero Section Specification (from @uiarc/hero-section / uiarc.dev)
+   Drifting ambient mesh, staggered line reveal entrance animation,
+   and 3D perspective tilt stage with glow.
+   ========================================================================== */
+
+.arc-hero {
+    position: relative;
+    container: hero / inline-size;
+    overflow: clip;
+    background: var(--background);
+    color: var(--foreground);
+    padding-top: clamp(36px, 5vh, 60px);
+    padding-bottom: 2.5rem;
+}
+
+/* Ambient Drifting Mesh */
+.arc-hero-mesh {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 0;
+    --mesh-base: var(--background);
+    --mesh-1: #e0f2fe;
+    --mesh-2: #ccfbf1;
+    --mesh-3: #f0fdfa;
+    --mesh-4: #f1f5f9;
+    background-image:
+        radial-gradient(ellipse 70% 50% at 50% -10%, rgba(15, 118, 110, 0.12), transparent 70%),
+        radial-gradient(circle 420px at 15% 18%, rgba(204, 251, 241, 0.45), transparent 70%),
+        radial-gradient(circle 460px at 85% 12%, rgba(224, 242, 254, 0.45), transparent 70%),
+        radial-gradient(circle 520px at 50% 55%, rgba(240, 253, 250, 0.5), transparent 70%);
+    -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+}
+
+.arc-hero-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    transition: opacity var(--duration-considered) var(--ease-standard);
+}
+
+.arc-hero-mesh[data-painted="true"] .arc-hero-canvas {
+    opacity: 1;
+}
+
+/* Copy Container */
+.arc-hero-copy {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 1.15rem;
+    max-width: 980px;
+    margin: 0 auto;
+    padding-inline: 1.5rem;
+    text-align: center;
+}
+
+.arc-hero-announcement {
+    display: inline-flex;
+    max-width: 100%;
+    min-height: 32px;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    padding: 4px 14px;
+    background: var(--surface);
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 400;
+    white-space: nowrap;
+    text-decoration: none;
+    cursor: pointer;
+    box-shadow: var(--shadow-resting);
+    transition: color var(--duration-fast) var(--ease-standard),
+                border-color var(--duration-fast) var(--ease-standard),
+                box-shadow var(--duration-fast) var(--ease-standard);
+}
+
+@media (max-width: 639px) {
+    .arc-hero-announcement {
+        font-size: 12px;
+        padding: 4px 12px;
+        gap: 6px;
+        min-height: 30px;
+    }
+}
+
+.arc-hero-announcement:hover {
+    border-color: var(--border-strong);
+    color: var(--foreground);
+    box-shadow: var(--shadow-raised);
+}
+
+.arc-hero-arrow {
+    flex: none;
+    transition: transform var(--duration-fast) var(--ease-standard);
+}
+
+.arc-hero-announcement:hover .arc-hero-arrow {
+    transform: translateX(3px);
+}
+
+.arc-hero-title {
+    margin: 0;
+    width: 100%;
+    max-width: 880px;
+    font-size: clamp(1.75rem, 1.15rem + 2.2vw, 2.65rem);
+    font-weight: 500;
+    letter-spacing: -0.022em;
+    line-height: 1.22;
+    text-wrap: balance;
+    color: var(--foreground);
+}
+
+.arc-hero-description {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: clamp(0.95rem, 0.9rem + 0.2vw, 1.05rem);
+    line-height: 1.6;
+    text-wrap: pretty;
+    max-width: 640px;
+    font-weight: 400;
+}
+
+.arc-section-head {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-3);
+    text-align: center;
+    max-width: 760px;
+    margin-inline: auto;
+}
+
+.arc-section-title {
+    margin: 0;
+    font-size: clamp(1.5rem, 1.1rem + 1.5vw, 2.25rem);
+    font-weight: 500;
+    letter-spacing: -0.022em;
+    line-height: 1.22;
+    text-wrap: balance;
+    color: var(--foreground);
+}
+
+.arc-section-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--text-sm);
+    font-weight: 500;
+    color: var(--accent-strong);
+}
+
+.arc-section-link:hover svg {
+    transform: translateX(3px);
+}
+
+.arc-section-link svg {
+    transition: transform var(--duration-fast) var(--ease-standard);
+}
+
+.arc-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+}
+
+.arc-hero-action {
+    display: inline-flex;
+    height: 42px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
+    padding: 0 20px;
+    font-size: 13.5px;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform var(--duration-fast) var(--ease-standard),
+                background-color var(--duration-fast) var(--ease-standard),
+                opacity var(--duration-fast) var(--ease-standard),
+                border-color var(--duration-fast) var(--ease-standard);
+}
+
+.arc-hero-action:active {
+    transform: scale(0.97);
+}
+
+.arc-hero-action.primary {
+    background: var(--foreground);
+    color: var(--background);
+    border-color: var(--foreground);
+}
+
+.arc-hero-action.primary:hover {
+    opacity: 0.92;
+}
+
+.arc-hero-action.primary:hover .arc-hero-arrow {
+    transform: translateX(3px);
+}
+
+.arc-hero-action.secondary {
+    border-color: var(--border);
+    background: var(--surface);
+    color: var(--foreground);
+    box-shadow: var(--shadow-resting);
+}
+
+.arc-hero-action.secondary:hover {
+    background: var(--surface-muted);
+    border-color: var(--border-strong);
+}
+
+.arc-hero-action.secondary:hover .arc-hero-arrow {
+    transform: translateX(3px);
+}
+
+.arc-hero-meta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem 1.5rem;
+    margin-top: 0.75rem;
+    color: var(--text-muted);
+    font-size: 12.5px;
+    list-style: none;
+    padding: 0;
+}
+
+/* Staggered Entrance Reveal Animation */
+@keyframes arc-hero-rise {
+    from {
+        opacity: 0;
+        transform: translateY(16px);
+        filter: blur(4px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+        filter: blur(0px);
+    }
+}
+
+.arc-hero-rise {
+    animation: arc-hero-rise 0.64s cubic-bezier(.16, 1, .3, 1) both;
+}
+
+.arc-hero-delay-1 { animation-delay: 0.05s; }
+.arc-hero-delay-2 { animation-delay: 0.16s; }
+.arc-hero-delay-3 { animation-delay: 0.28s; }
+.arc-hero-delay-4 { animation-delay: 0.40s; }
+.arc-hero-delay-5 { animation-delay: 0.52s; }
+
+/* 3D Perspective Tilt Stage & Glow (HeroLumen Architecture) */
+.arc-hero-stage {
+    --halo: 80px;
+    position: relative;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 1280px;
+    margin: 2.5rem auto 0;
+    padding: 0 1.5rem;
+}
+
+.arc-hero-glow {
+    position: absolute;
+    z-index: 0;
+    top: -40px;
+    left: 8%;
+    right: 8%;
+    height: 280px;
+    background: radial-gradient(50% 50% at 50% 50%, color-mix(in oklab, var(--accent) 30%, #38bdf8 20%), transparent 72%);
+    filter: blur(52px);
+    pointer-events: none;
+    opacity: 0.75;
+    animation: arc-halo-breathe 7s ease-in-out infinite;
+}
+
+@keyframes arc-halo-breathe {
+    0%, 100% {
+        opacity: 0.65;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.95;
+        transform: scale(1.06);
+    }
+}
+
+.arc-hero-perspective {
+    display: flex;
+    justify-content: center;
+    perspective: 2200px;
+    perspective-origin: 50% 0%;
+    position: relative;
+    z-index: 1;
+}
+
+.arc-hero-tilt {
+    position: relative;
+    width: 100%;
+    transform-origin: 50% 0%;
+    will-change: transform;
+    animation: arc-hero-tilt-in 1.4s cubic-bezier(.16, 1, .3, 1) 0.36s both;
+    transition: transform 300ms cubic-bezier(.16, 1, .3, 1);
+}
+
+@keyframes arc-hero-tilt-in {
+    from {
+        opacity: 0;
+        transform: translateY(48px) rotateX(15deg) scale(0.95);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) rotateX(0deg) scale(1);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .arc-hero-rise,
+    .arc-hero-tilt {
+        animation: none !important;
+        transform: none !important;
+        filter: none !important;
+        opacity: 1 !important;
+    }
+}
+
+/* ==========================================================================
+   Arc Logo Marquee Specification (from @uiarc/logo-marquee / uiarc.dev)
+   A quiet, continuously moving row of authentic brand marks with pause control.
+   ========================================================================== */
+
+.arc-logo-marquee-card {
+    container: logos / inline-size;
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--foreground);
+    box-shadow: none;
+}
+
+.arc-marquee-intro {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.75fr);
+    align-items: end;
+    gap: 36px;
+    padding: 0 0 24px;
+}
+
+.arc-marquee-intro h2 {
+    max-width: 560px;
+    margin: 0;
+    font-size: 1.45rem;
+    font-weight: 500;
+    line-height: 1.25;
+    text-wrap: balance;
+    letter-spacing: -0.02em;
+    color: var(--foreground);
+}
+
+.arc-marquee-intro p {
+    max-width: 42ch;
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 13.5px;
+    line-height: 1.55;
+    text-wrap: pretty;
+}
+
+.arc-marquee {
+    position: relative;
+    overflow: hidden;
+    border-top: 1px solid var(--border-subtle);
+    border-bottom: 1px solid var(--border-subtle);
+    padding-block: 26px;
+    mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
+}
+
+.arc-marquee-track {
+    display: flex;
+    flex-wrap: nowrap;
+    width: max-content;
+    animation: arc-marquee-travel 28s linear infinite;
+    -webkit-animation: arc-marquee-travel 28s linear infinite;
+    will-change: transform;
+}
+
+.arc-marquee-track.paused {
+    animation-play-state: paused !important;
+    -webkit-animation-play-state: paused !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .arc-marquee-track:hover {
+        animation-play-state: paused;
+        -webkit-animation-play-state: paused;
+    }
+}
+
+.arc-marquee-brand-list {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 52px;
+    margin: 0;
+    padding: 0 52px 0 0;
+    list-style: none;
+}
+
+.arc-marquee-brand {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 12px;
+    color: var(--foreground);
+    white-space: nowrap;
+    text-decoration: none;
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
+}
+
+.arc-marquee-brand:hover {
+    transform: translateY(-2px) scale(1.04);
+    opacity: 1;
+}
+
+.arc-marquee-mark {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    flex: none;
+}
+
+.arc-marquee-mark img,
+.arc-marquee-mark svg {
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+}
+
+.arc-marquee-name {
+    font-size: 14.5px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    color: var(--foreground);
+}
+
+.arc-marquee-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 16px;
+    padding: 12px 0 0;
+}
+
+@keyframes arc-marquee-travel {
+    0% {
+        transform: translate3d(0, 0, 0);
+    }
+    100% {
+        transform: translate3d(-50%, 0, 0);
+    }
+}
+
+@-webkit-keyframes arc-marquee-travel {
+    0% {
+        -webkit-transform: translate3d(0, 0, 0);
+        transform: translate3d(0, 0, 0);
+    }
+    100% {
+        -webkit-transform: translate3d(-50%, 0, 0);
+        transform: translate3d(-50%, 0, 0);
+    }
+}
+
+@container logos (max-width: 720px) {
+    .arc-marquee-intro {
+        grid-template-columns: 1fr;
+        gap: 12px;
+        padding: 0 0 20px;
+    }
+    .arc-marquee-intro h2 { font-size: 1.25rem; }
+    .arc-marquee-intro p { font-size: 13px; }
+    .arc-marquee { padding-block: 20px; }
+    .arc-marquee-brand-list { gap: 36px; padding-right: 36px; }
+    .arc-marquee-name { font-size: 13.5px; }
+    .arc-marquee-mark,
+    .arc-marquee-mark img,
+    .arc-marquee-mark svg { width: 20px; height: 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .arc-marquee-track {
+        animation: none;
+        will-change: auto;
+        width: auto;
+        justify-content: center;
+    }
+    .arc-marquee-brand-list {
+        flex-wrap: wrap;
+        justify-content: center;
+        row-gap: 20px;
+        padding: 0 24px;
+    }
+    .arc-marquee-brand-list[aria-hidden="true"] {
+        display: none;
+    }
+    .arc-marquee-footer {
+        display: none;
+    }
+}
+
+/* ==========================================================================
+   Arc Motion Keyframes & Overlay Animations (from uiarc.dev motion.md)
+   ========================================================================== */
+
+/* Arc Modal / Dialog Spring Animations */
+@keyframes arc-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes arc-scale-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.arc-dialog-backdrop {
+    animation: arc-fade-in var(--duration-fast) var(--ease-standard) forwards;
+}
+
+.arc-dialog-panel {
+    animation: arc-scale-in var(--duration-spring) var(--ease-spring) forwards;
+}
+
+/* Arc Status Beacon Pulse */
+@keyframes arc-pulse-subtle {
+    0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.5;
+        transform: scale(1.18);
+    }
+}
+
+.arc-pulse {
+    animation: arc-pulse-subtle 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* Arc Smooth Accordion */
+details.arc-accordion .arc-chevron {
+    transition: transform var(--duration-fast) var(--ease-standard);
+}
+
+/* Studio Demo Swap Animation */
+.arc-demo-swap {
+    animation: arc-demo-fade 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes arc-demo-fade {
+    0% {
+        opacity: 0.35;
+        transform: translateY(4px);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* WP Queue Progress Bar Animation */
+@keyframes arc-progress-stripes {
+    0% {
+        background-position: 0 0;
+    }
+    100% {
+        background-position: 40px 0;
+    }
+}
+
+.arc-queue-progress {
+    background-image: linear-gradient(
+        45deg,
+        rgba(255, 255, 255, 0.18) 25%,
+        transparent 25%,
+        transparent 50%,
+        rgba(255, 255, 255, 0.18) 50%,
+        rgba(255, 255, 255, 0.18) 75%,
+        transparent 75%,
+        transparent
+    );
+    background-size: 20px 20px;
+    animation: arc-progress-stripes 1.2s linear infinite;
+}
+
+/* ==========================================================================
+   Arc Resizable Panels, Rich Text Editor & Card Specification (uiarc.dev)
+   Calm, light, editorial surfaces with spring motion & hairline borders.
+   ========================================================================== */
+
+/* Resizable Panels Container (@uiarc/resizable-panels) */
+.arc-resizable-group {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    min-height: 310px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    overflow: hidden;
+    background: var(--surface);
+    position: relative;
+}
+
+.arc-resizable-group[data-resizing="true"] {
+    cursor: col-resize;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.arc-resizable-group[data-resizing="true"] * {
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.arc-resizable-panel {
+    display: flex;
+    flex-direction: column;
+    min-width: 220px;
+    overflow: hidden;
+    position: relative;
+}
+
+.arc-resizable-handle {
+    position: relative;
+    z-index: 10;
+    flex: 0 0 1px;
+    background: var(--border);
+    cursor: col-resize;
+    touch-action: none;
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.arc-resizable-handle::before {
+    position: absolute;
+    inset: 0 -7px;
+    content: "";
+    z-index: 1;
+}
+
+.arc-resizable-grip {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 4px;
+    height: 34px;
+    border-radius: var(--radius-pill);
+    background: var(--border-strong);
+    opacity: 0.7;
+    pointer-events: none;
+    transform: translate(-50%, -50%) scaleY(0.75);
+    transition: opacity var(--duration-fast) var(--ease-standard),
+                background-color var(--duration-fast) var(--ease-standard),
+                transform var(--duration-spring) var(--ease-spring);
+}
+
+.arc-resizable-handle:hover,
+.arc-resizable-handle:focus-visible,
+.arc-resizable-group[data-resizing="true"] .arc-resizable-handle {
+    background: var(--accent);
+}
+
+.arc-resizable-handle:hover .arc-resizable-grip,
+.arc-resizable-handle:focus-visible .arc-resizable-grip,
+.arc-resizable-group[data-resizing="true"] .arc-resizable-handle .arc-resizable-grip {
+    background: var(--accent);
+    opacity: 1;
+    transform: translate(-50%, -50%) scaleY(1);
+}
+
+@media (max-width: 767px) {
+    .arc-resizable-group {
+        flex-direction: column;
+    }
+    .arc-resizable-panel {
+        flex: 1 1 auto !important;
+        min-width: 0;
+    }
+    .arc-resizable-handle {
+        display: none;
+    }
+}
+
+/* Rich Text Editor Surface & Floating Toolbar (@uiarc/rich-text-editor) */
+.arc-rte-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 14px;
+    background: var(--surface-muted);
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.arc-rte-floating-bar {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    box-shadow: var(--shadow-resting);
+}
+
+.arc-rte-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    color: var(--text-secondary);
+    font-size: 11px;
+    font-weight: 500;
+    transition: background-color var(--duration-fast) var(--ease-standard),
+                color var(--duration-fast) var(--ease-standard),
+                transform var(--duration-instant) var(--ease-standard);
+    cursor: pointer;
+    border: 0;
+    background: transparent;
+}
+
+.arc-rte-btn:hover {
+    background: var(--surface-muted);
+    color: var(--foreground);
+}
+
+.arc-rte-btn:active {
+    transform: scale(0.95);
+}
+
+.arc-rte-btn[aria-pressed="true"],
+.arc-rte-btn.active {
+    background: var(--accent-subtle);
+    color: var(--accent-strong);
+}
+
+/* Calm Deep-Teal AST Token Chip */
+.arc-token-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: var(--accent-subtle);
+    border: 1px solid var(--accent-border);
+    color: var(--accent-strong);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    transition: background-color var(--duration-fast) var(--ease-standard),
+                border-color var(--duration-fast) var(--ease-standard),
+                transform var(--duration-spring) var(--ease-spring);
+}
+
+.arc-token-chip:hover {
+    background: color-mix(in oklab, var(--accent) 14%, transparent);
+    transform: translateY(-1px);
+}
+
+/* Arc Card Specification (@uiarc/card) */
+.arc-pillar-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    isolation: isolate;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+    color: var(--foreground);
+    box-shadow: var(--shadow-resting);
+    transition: transform var(--duration-spring) var(--ease-spring),
+                border-color var(--duration-fast) var(--ease-standard),
+                box-shadow var(--duration-standard) var(--ease-standard);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .arc-pillar-card:hover {
+        transform: translateY(-2px);
+        border-color: var(--border-strong);
+        box-shadow: var(--shadow-raised);
+    }
+    .arc-pillar-card:hover .arc-card-media-inner {
+        transform: scale(1.015);
+    }
+}
+
+.arc-card-media {
+    position: relative;
+    overflow: hidden;
+    background: var(--background);
+    border-bottom: 1px solid var(--border-subtle);
+    padding: 18px 20px;
+}
+
+.arc-card-media-inner {
+    transition: transform var(--duration-spring) var(--ease-spring);
+}
+
+/* Official @uiarc/carousel (uiarc.dev/r/carousel.json). Root is the size container. */
+.arc-carousel {
+    --carousel-gap: var(--space-4);
+    --carousel-slide: min(80cqw, 440px);
+    --carousel-start: 1;
+    display: grid;
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    gap: var(--space-4);
+    container-type: inline-size;
+}
+
+.arc-carousel-viewport {
+    position: relative;
+    min-width: 0;
+    overflow-x: clip;
+    overflow-y: visible;
+    padding-block: var(--space-2) var(--space-4);
+    cursor: grab;
+    touch-action: pan-y;
+    -webkit-tap-highlight-color: transparent;
+    outline: none;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
+    mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
+}
+
+.arc-carousel-viewport[data-dragging] {
+    cursor: grabbing;
+}
+
+.arc-carousel-viewport:focus-visible .arc-carousel-slide[data-active="true"] .arc-ui-card {
+    outline: 2px solid var(--accent-border);
+    outline-offset: 3px;
+}
+
+.arc-carousel-track {
+    display: flex;
+    gap: var(--carousel-gap);
+    padding-inline: calc((100cqw - var(--carousel-slide)) / 2);
+    user-select: none;
+    -webkit-user-select: none;
+    will-change: transform;
+}
+
+.arc-carousel-track:not([data-measured]) {
+    translate: calc(var(--carousel-start) * -1 * (var(--carousel-slide) + var(--carousel-gap))) 0;
+}
+
+.arc-carousel-slide {
+    flex: 0 0 var(--carousel-slide);
+    min-width: 0;
+    transform-origin: 50% 50%;
+    will-change: transform, opacity;
+}
+
+.arc-carousel-slide img {
+    -webkit-user-drag: none;
+    pointer-events: none;
+}
+
+.arc-carousel-controls {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: var(--space-2);
+    padding-inline: calc((100cqw - var(--carousel-slide)) / 2);
+}
+
+.arc-carousel-tabs {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+}
+
+.arc-carousel-tab {
+    display: grid;
+    height: var(--control-height-sm);
+    flex: none;
+    place-items: center;
+    border: 0;
+    border-radius: var(--radius-pill);
+    padding: 0 5px;
+    background: transparent;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.arc-carousel-tab:focus-visible {
+    outline: 2px solid var(--accent-border);
+    outline-offset: -4px;
+}
+
+.arc-carousel-dot {
+    position: relative;
+    display: block;
+    width: 6px;
+    height: 6px;
+    overflow: hidden;
+    border-radius: var(--radius-pill);
+    background: var(--border-strong);
+    transition: width var(--duration-considered) var(--ease-spring), background-color var(--duration-fast) var(--ease-standard);
+}
+
+.arc-carousel-tab[aria-selected="true"] .arc-carousel-dot {
+    width: 22px;
+    background: var(--foreground);
+}
+
+.arc-carousel-dot-drain {
+    position: absolute;
+    inset: 0;
+    background: var(--border-strong);
+    transform: scaleX(0);
+    transform-origin: 100% 50%;
+}
+
+.arc-carousel[data-running] .arc-carousel-tab[aria-selected="true"] .arc-carousel-dot-drain {
+    animation: arc-carousel-drain var(--carousel-interval, 6000ms) linear forwards;
+}
+
+@keyframes arc-carousel-drain {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .arc-carousel-tab:hover .arc-carousel-dot {
+        background: var(--text-muted);
+    }
+    .arc-carousel-tab[aria-selected="true"]:hover .arc-carousel-dot {
+        background: var(--foreground);
+    }
+}
+
+.arc-carousel-arrows {
+    display: flex;
+    flex: none;
+    gap: var(--space-2);
+    margin-left: auto;
+}
+
+.arc-carousel-control {
+    display: grid;
+    width: var(--control-height-sm);
+    height: var(--control-height-sm);
+    flex: none;
+    place-items: center;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    padding: 0;
+    background: var(--surface);
+    color: var(--foreground);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color var(--duration-fast) var(--ease-standard), opacity var(--duration-fast) var(--ease-standard), transform var(--duration-spring) var(--ease-spring);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .arc-carousel-control:hover:not([aria-disabled="true"]) {
+        background: var(--surface-muted);
+    }
+}
+
+.arc-carousel-control:active:not([aria-disabled="true"]) {
+    transform: scale(.97);
+    transition: transform var(--duration-instant) var(--ease-standard);
+}
+
+.arc-carousel-control[aria-disabled="true"] {
+    color: var(--text-muted);
+    cursor: default;
+    opacity: .5;
+}
+
+.arc-carousel-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+@container (max-width: 340px) {
+    .arc-carousel-controls {
+        gap: var(--space-1);
+        padding-inline: max(0px, calc((100cqw - var(--carousel-slide)) / 2 - var(--space-2)));
+    }
+    .arc-carousel-tab {
+        padding: 0 4px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .arc-carousel-dot,
+    .arc-carousel-control {
+        transition: none;
+    }
+    .arc-carousel-dot-drain {
+        animation: none !important;
+    }
+}
+
+/* Official @uiarc/card (uiarc.dev/r/card.json) */
+.arc-ui-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-width: 0;
+    overflow: hidden;
+    isolation: isolate;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+    color: var(--foreground);
+    transition: transform var(--duration-spring) var(--ease-spring), border-color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-standard) var(--ease-standard);
+}
+
+.arc-ui-card:has(.arc-ui-card-trigger:focus-visible) {
+    border-color: var(--border-strong);
+    outline: 2px solid var(--accent-border);
+    outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .arc-carousel-slide[data-active="true"] .arc-ui-card:hover,
+    .arc-ui-card:not(.arc-carousel-slide .arc-ui-card):hover {
+        transform: translateY(-2px);
+        border-color: var(--border-strong);
+        box-shadow: var(--shadow-raised);
+    }
+    .arc-ui-card:hover .arc-ui-card-zoom {
+        transform: scale(1.04);
+        transition: transform 720ms var(--ease-standard);
+    }
+}
+
+.arc-ui-card-media {
+    position: relative;
+    overflow: hidden;
+    background: var(--surface-muted);
+    border-bottom: 1px solid var(--border);
+}
+
+.arc-ui-card-zoom {
+    display: grid;
+    min-height: 112px;
+    place-items: center;
+    transform: scale(1);
+    transition: transform var(--duration-considered) var(--ease-standard);
+}
+
+.arc-ui-card-zoom img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    height: auto;
+    object-fit: cover;
+    object-position: top left;
+}
+
+.arc-ui-card-content {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    padding: var(--space-5);
+}
+
+.arc-ui-card-title {
+    width: fit-content;
+    max-width: 100%;
+    margin: 0;
+    font-size: var(--text-lg);
+    font-weight: 500;
+    letter-spacing: var(--tracking-body);
+    line-height: 1.3;
+    text-wrap: balance;
+}
+
+.arc-ui-card-trigger {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: inherit;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.arc-ui-card-trigger::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+
+.arc-ui-card-trigger:focus-visible {
+    outline: none;
+}
+
+.arc-ui-card-desc {
+    max-width: 34ch;
+    margin: var(--space-2) 0 0;
+    color: var(--text-secondary);
+    font-size: var(--text-sm);
+    line-height: var(--leading-body);
+    text-wrap: pretty;
+}
+
+.arc-ui-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-top: auto;
+    padding-top: var(--space-5);
+}
+
+.arc-ui-card-byline {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.arc-ui-card-avatar {
+    display: grid;
+    flex: none;
+    width: 2rem;
+    height: 2rem;
+    place-items: center;
+    overflow: hidden;
+    border-radius: var(--radius-pill);
+    background: var(--surface-muted);
+    color: var(--foreground);
+}
+
+.arc-ui-card-byline-text {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    font-size: var(--text-xs);
+    line-height: var(--leading-body);
+}
+
+.arc-ui-card-meta {
+    overflow: hidden;
+    color: var(--foreground);
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.arc-ui-card-status {
+    overflow: hidden;
+    color: var(--text-muted);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
+}
+
+.arc-ui-card-action {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex: none;
+    gap: var(--space-3);
+}
+
+/* @uiarc/card Quick Look Modal Dialog */
+.arc-ui-card-modal[hidden] {
+    display: none;
+}
+
+.arc-ui-card-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: oklch(10% 0 0 / 0.46);
+    -webkit-backdrop-filter: blur(7px);
+    backdrop-filter: blur(7px);
+    animation: arc-fade-in 200ms var(--ease-enter) forwards;
+}
+
+.arc-ui-card-panel {
+    position: fixed;
+    inset: 0;
+    z-index: 61;
+    width: min(calc(100vw - var(--space-8)), 42rem);
+    height: fit-content;
+    max-height: calc(100dvh - var(--space-8));
+    margin: auto;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-surface);
+    background: var(--surface-raised);
+    color: var(--foreground);
+    box-shadow: var(--shadow-floating);
+    animation: arc-scale-in var(--duration-spring) var(--ease-spring) forwards;
+}
+
+.arc-ui-card-panel:focus {
+    outline: none;
+}
+
+.arc-ui-card-panel-media {
+    position: relative;
+    background: var(--surface-muted);
+    border-bottom: 1px solid var(--border);
+}
+
+.arc-ui-card-panel-media img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 52dvh;
+    object-fit: contain;
+}
+
+.arc-ui-card-close {
+    position: absolute;
+    top: var(--space-4);
+    right: var(--space-4);
+    z-index: 2;
+    display: grid;
+    width: 2rem;
+    height: 2rem;
+    place-items: center;
+    padding: 0;
+    border: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+    border-radius: var(--radius-pill);
+    background: color-mix(in oklab, var(--surface-raised) 74%, transparent);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    color: var(--foreground);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.arc-ui-card-close:hover {
+    background: var(--surface-raised);
+}
+
+.arc-ui-card-close:active {
+    transform: scale(0.94);
+}
+
+.arc-ui-card-panel-body {
+    padding: var(--space-6);
+}
+
+.arc-ui-card-details {
+    margin-top: var(--space-6);
+    padding-top: var(--space-5);
+    border-top: 1px solid var(--border);
+    color: var(--text-secondary);
+    font-size: var(--text-sm);
+    line-height: var(--leading-body);
+}
+
+/* ==========================================================================
+   Arc Global Scroll-Triggered Staggered Reveal (Matches Hero Entrance)
+   Applies the signature hero rise + subtle blur reveal to all page sections
+   and cards as they enter the viewport, then hands transform back to hover.
+   ========================================================================== */
+
+.arc-reveal {
+    opacity: 0;
+    transform: translateY(18px);
+    filter: blur(4px);
+}
+
+.arc-reveal.is-visible {
+    animation: arc-hero-rise 0.68s var(--ease-enter) var(--arc-reveal-delay, 0ms) both;
+}
+
+.arc-reveal-stage {
+    opacity: 0;
+    transform: translateY(28px) scale(0.98);
+    filter: blur(4px);
+}
+
+.arc-reveal-stage.is-visible {
+    animation: arc-stage-rise 0.82s var(--ease-enter) var(--arc-reveal-delay, 0ms) both;
+}
+
+@keyframes arc-stage-rise {
+    from {
+        opacity: 0;
+        transform: translateY(28px) scale(0.98);
+        filter: blur(4px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        filter: blur(0px);
+    }
+}
+
+.arc-reveal.arc-revealed,
+.arc-reveal-stage.arc-revealed {
+    opacity: 1;
+    transform: none;
+    filter: none;
+    animation: none;
+}
+

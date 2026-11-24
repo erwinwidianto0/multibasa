@@ -5,28 +5,34 @@
 }
 
 .mlbs-admin {
-	--ui-canvas: #f8fafc;
-	--ui-surface: #ffffff;
-	--ui-subtle: #f1f5f9;
-	--ui-border: #e2e8f0;
-	--ui-border-strong: #cbd5e1;
-	--ui-ink: #0f172a;
-	--ui-ink-sec: #475569;
-	--ui-ink-muted: #64748b;
-	--ui-accent: #0f766e;
-	--ui-accent-hover: #115e59;
-	--ui-accent-soft: #f0fdfa;
-	--ui-accent-border: #99f6e4;
-	--ui-success: #15803d;
-	--ui-success-bg: #f0fdf4;
-	--ui-warning: #b45309;
-	--ui-warning-bg: #fffbeb;
-	--ui-danger: #b91c1c;
-	--ui-danger-bg: #fef2f2;
+	--accent: var(--tone-teal);
+	--accent-strong: color-mix(in oklab, var(--tone-teal) 82%, var(--foreground));
+	--accent-subtle: color-mix(in oklab, var(--tone-teal) 11%, transparent);
+	--accent-foreground: var(--background);
+
+	--ui-canvas: var(--surface-muted);
+	--ui-surface: var(--surface);
+	--ui-subtle: var(--surface-muted);
+	--ui-border: var(--border);
+	--ui-border-strong: var(--border-strong);
+	--ui-ink: var(--foreground);
+	--ui-ink-sec: var(--text-secondary);
+	--ui-ink-muted: var(--text-muted);
+	--ui-accent: var(--accent);
+	--ui-accent-hover: var(--accent-strong);
+	--ui-accent-soft: var(--accent-subtle);
+	--ui-accent-border: color-mix(in oklab, var(--accent) 26%, var(--border));
+	--ui-success: var(--success);
+	--ui-success-bg: color-mix(in oklab, var(--success) 10%, var(--surface));
+	--ui-warning: var(--warning);
+	--ui-warning-bg: color-mix(in oklab, var(--warning) 10%, var(--surface));
+	--ui-danger: var(--danger);
+	--ui-danger-bg: color-mix(in oklab, var(--danger) 10%, var(--surface));
 	--ui-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
-	color: var(--ui-ink);
+	font-family: var(--font-body);
+	color: var(--foreground);
+	letter-spacing: var(--tracking-body);
 	width: 100%;
 	max-width: none;
 	margin: 8px 0 36px;
@@ -36,28 +42,200 @@
 	box-sizing: border-box;
 }
 
+/* Neutralize WordPress Admin common.css a:focus (0,1,1) box-shadow & color overrides inside MultiBasa */
+.mlbs-admin a:focus {
+	box-shadow: none;
+	outline: none;
+}
+
+/* Neutralize WordPress Admin forms.css specificity overrides on ALL Arc UI & MultiBasa form controls */
+.mlbs-admin input[type="search"]:not(.mlbs-input),
+.mlbs-admin input[type="search"]:not(.mlbs-input):hover,
+.mlbs-admin input[type="search"]:not(.mlbs-input):focus {
+	border: 0 !important;
+	border-radius: 0 !important;
+	background: transparent !important;
+	box-shadow: none !important;
+	outline: none !important;
+	min-height: 0 !important;
+	height: auto !important;
+	padding: 0 !important;
+	margin: 0 !important;
+	color: var(--foreground) !important;
+}
+
+.mlbs-admin input[type="text"],
+.mlbs-admin input[type="password"],
+.mlbs-admin input[type="url"],
+.mlbs-admin input[type="email"],
+.mlbs-admin input[type="number"],
+.mlbs-admin input[type="search"].mlbs-input,
+.mlbs-admin textarea,
+.wp-core-ui .mlbs-admin select,
+.mlbs-admin select {
+	border: 1px solid var(--border-strong);
+	border-radius: var(--radius-control);
+	background-color: var(--surface);
+	color: var(--foreground);
+	font-family: var(--font-body);
+	font-size: var(--text-field);
+	font-weight: 400;
+	line-height: var(--leading-body);
+	box-shadow: none;
+	transition: border-color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard);
+}
+
+.mlbs-admin input[type="text"],
+.mlbs-admin input[type="password"],
+.mlbs-admin input[type="url"],
+.mlbs-admin input[type="email"],
+.mlbs-admin input[type="number"],
+.mlbs-admin input[type="search"].mlbs-input {
+	min-height: var(--control-height-sm);
+	padding: 0 var(--space-3);
+}
+
+.mlbs-admin input[type="text"]:not(.mlbs-input),
+.mlbs-admin input[type="password"]:not(.mlbs-input),
+.mlbs-admin input[type="url"]:not(.mlbs-input),
+.mlbs-admin input[type="email"]:not(.mlbs-input) {
+	min-height: var(--control-height-md);
+}
+
+.wp-core-ui .mlbs-admin select,
+.mlbs-admin select {
+	appearance: none;
+	-webkit-appearance: none;
+	height: auto;
+	padding: 0 var(--space-8) 0 var(--space-3);
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23666666' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+	background-repeat: no-repeat;
+	background-position: right 10px center;
+	background-size: 16px 16px;
+	cursor: pointer;
+}
+
+.wp-core-ui .mlbs-admin select.mlbs-select,
+.mlbs-admin select.mlbs-select {
+	min-height: var(--control-height-sm);
+	max-width: none;
+	font-size: var(--text-sm);
+}
+
+.mlbs-admin textarea {
+	padding: var(--space-3);
+}
+
+.mlbs-admin input[type="text"]:hover:not(:disabled),
+.mlbs-admin input[type="password"]:hover:not(:disabled),
+.mlbs-admin input[type="url"]:hover:not(:disabled),
+.mlbs-admin input[type="email"]:hover:not(:disabled),
+.mlbs-admin input[type="number"]:hover:not(:disabled),
+.mlbs-admin input[type="search"].mlbs-input:hover:not(:disabled),
+.mlbs-admin textarea:hover:not(:disabled),
+.wp-core-ui .mlbs-admin select:hover:not(:disabled),
+.mlbs-admin select:hover:not(:disabled) {
+	border-color: var(--foreground);
+}
+
+.mlbs-admin input[type="text"]:focus,
+.mlbs-admin input[type="password"]:focus,
+.mlbs-admin input[type="url"]:focus,
+.mlbs-admin input[type="email"]:focus,
+.mlbs-admin input[type="number"]:focus,
+.mlbs-admin input[type="search"].mlbs-input:focus,
+.mlbs-admin textarea:focus,
+.wp-core-ui .mlbs-admin select:focus,
+.mlbs-admin select:focus {
+	border-color: var(--foreground);
+	box-shadow: none;
+	outline: none;
+}
+
+.mlbs-admin input[type="checkbox"],
+.mlbs-admin input[type="radio"] {
+	border: 1px solid var(--border-strong);
+	box-shadow: none;
+	accent-color: var(--control-on);
+}
+
+.mlbs-admin input[type="checkbox"] {
+	border-radius: 5px;
+}
+
+.mlbs-admin input[type="checkbox"]:focus,
+.mlbs-admin input[type="radio"]:focus {
+	border-color: var(--foreground);
+	box-shadow: none;
+}
+
+.mlbs-admin strong {
+	font-weight: 500;
+}
+
+.mlbs-admin .mlbs-table tbody tr:hover td {
+	background: color-mix(in oklab, var(--foreground) 3%, var(--surface));
+}
+
 .mlbs-topbar {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 16px;
-	background: var(--ui-surface);
-	border: 1px solid var(--ui-border);
-	border-radius: 12px;
-	padding: 16px 20px;
-	margin-bottom: 18px;
+	gap: var(--space-4);
+	flex-wrap: wrap;
+	background: var(--surface);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-surface);
+	box-shadow: var(--shadow-resting);
+	padding: var(--space-4) var(--space-6);
+	margin-bottom: var(--space-6);
+}
+
+.mlbs-topbar-tools {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	flex-wrap: wrap;
+}
+
+.mlbs-admin a.mlbs-topbar-link,
+.mlbs-topbar-link {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2);
+	min-height: var(--control-height-sm);
+	padding-inline: var(--space-3);
+	border: 1px solid var(--border);
+	border-radius: calc(var(--radius-control) - 2px);
+	background: var(--surface);
+	color: var(--foreground);
+	font-size: var(--text-sm);
+	font-weight: 500;
+	text-decoration: none;
+	transition: background-color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard);
+}
+
+.mlbs-admin a.mlbs-topbar-link:hover,
+.mlbs-admin a.mlbs-topbar-link:focus,
+.mlbs-topbar-link:hover,
+.mlbs-topbar-link:focus {
+	border-radius: calc(var(--radius-control) - 2px);
+	background: var(--surface-muted);
+	color: var(--foreground);
+	box-shadow: var(--shadow-resting);
+	text-decoration: none;
 }
 
 .mlbs-brand {
 	display: flex;
 	align-items: center;
-	gap: 12px;
+	gap: var(--space-3);
 }
 
 .mlbs-brand-logo {
-	width: 38px;
-	height: 38px;
-	border-radius: 9px;
+	width: 36px;
+	height: 36px;
+	border-radius: 10px;
 	display: block;
 	flex-shrink: 0;
 }
@@ -65,111 +243,99 @@
 .mlbs-brand-mark {
 	width: 36px;
 	height: 36px;
-	border-radius: 8px;
-	background: var(--ui-accent);
-	color: #ffffff;
+	border-radius: 10px;
+	background: var(--foreground);
+	color: var(--background);
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	font-weight: 700;
-	font-size: 15px;
+	font-weight: 500;
+	font-size: var(--text-sm);
 	letter-spacing: -0.02em;
 }
 
 .mlbs-brand h1 {
 	margin: 0;
 	padding: 0;
-	font-size: 18px;
-	font-weight: 700;
-	letter-spacing: -0.02em;
-	color: var(--ui-ink);
+	font-family: var(--font-display);
+	font-size: var(--text-xl);
+	font-weight: 500;
+	letter-spacing: var(--tracking-display);
+	color: var(--foreground);
 	line-height: 1.2;
 }
 
 .mlbs-brand-sub {
-	font-size: 12.5px;
-	color: var(--ui-ink-sec);
+	font-size: var(--text-xs);
+	font-weight: 400;
+	color: var(--text-secondary);
 	margin-top: 2px;
-}
-
-.mlbs-edition-pill {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	font-size: 11.5px;
-	font-weight: 600;
-	padding: 4px 10px;
-	border-radius: 999px;
-	background: var(--ui-subtle);
-	border: 1px solid var(--ui-border);
-	color: var(--ui-ink-sec);
-	font-variant-numeric: tabular-nums;
-}
-
-.mlbs-edition-pill.is-pro {
-	background: var(--ui-accent-soft);
-	border-color: var(--ui-accent-border);
-	color: var(--ui-accent);
 }
 
 .mlbs-layout {
 	display: grid;
-	grid-template-columns: 224px minmax(0, 1fr);
-	gap: 18px;
+	grid-template-columns: 232px minmax(0, 1fr);
+	gap: var(--space-6);
 	align-items: start;
 }
 
 .mlbs-nav {
-	background: var(--ui-surface);
-	border: 1px solid var(--ui-border);
-	border-radius: 12px;
-	padding: 8px;
+	background: var(--surface);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-surface);
+	box-shadow: var(--shadow-resting);
+	padding: var(--space-2);
 	display: flex;
 	flex-direction: column;
-	gap: 3px;
+	gap: 2px;
 	position: sticky;
 	top: 46px;
 }
 
+.mlbs-admin .mlbs-nav a.mlbs-nav-btn,
 .mlbs-nav-btn {
 	appearance: none;
 	border: 1px solid transparent;
 	background: transparent;
-	color: var(--ui-ink-sec);
-	font-size: 13.5px;
+	color: var(--text-secondary);
+	font-size: var(--text-sm);
 	font-weight: 500;
-	padding: 9px 12px;
-	border-radius: 8px;
+	min-height: 38px;
+	padding: 0 var(--space-3);
+	border-radius: calc(var(--radius-surface) - 8px);
 	text-align: left;
 	text-decoration: none;
 	cursor: pointer;
 	display: flex;
 	align-items: center;
-	gap: 10px;
-	transition: background-color 120ms ease, color 120ms ease;
+	gap: var(--space-3);
+	transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
 }
 
+.mlbs-admin .mlbs-nav a.mlbs-nav-btn:hover,
+.mlbs-admin .mlbs-nav a.mlbs-nav-btn:focus,
 .mlbs-nav-btn:hover,
 .mlbs-nav-btn:focus {
-	background: var(--ui-canvas);
-	color: var(--ui-ink);
+	border-radius: calc(var(--radius-surface) - 8px);
+	background: var(--surface-muted);
+	color: var(--foreground);
 	text-decoration: none;
 	box-shadow: none;
 }
 
-.mlbs-nav-btn:focus-visible {
-	outline: 2px solid var(--ui-accent);
-	outline-offset: 1px;
-}
-
+.mlbs-admin .mlbs-nav a.mlbs-nav-btn.is-active,
+.mlbs-admin .mlbs-nav a.mlbs-nav-btn.is-active:hover,
+.mlbs-admin .mlbs-nav a.mlbs-nav-btn.is-active:focus,
 .mlbs-nav-btn.is-active,
 .mlbs-nav-btn.is-active:hover,
 .mlbs-nav-btn.is-active:focus {
-	background: var(--ui-accent-soft);
-	border-color: var(--ui-accent-border);
-	color: var(--ui-accent);
-	font-weight: 600;
+	border-radius: calc(var(--radius-surface) - 8px);
+	background: var(--accent-subtle);
+	border-color: transparent;
+	color: var(--accent-strong);
+	font-weight: 500;
 	text-decoration: none;
+	box-shadow: none;
 }
 
 .mlbs-nav-icon {
@@ -181,74 +347,36 @@
 .mlbs-main {
 	display: flex;
 	flex-direction: column;
-	gap: 16px;
+	gap: var(--space-6);
 	min-width: 0;
 }
 
 .mlbs-card {
-	background: var(--ui-surface);
-	border: 1px solid var(--ui-border);
-	border-radius: 12px;
-	padding: 20px 22px;
+	background: var(--surface);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-surface);
+	box-shadow: var(--shadow-resting);
+	padding: var(--space-6);
 }
 
-/* Bulk Translate Unified Craftsman Toolbar */
+/* Bulk Translate Unified Arc Toolbar */
 .mlbs-bulk-toolbar {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	flex-wrap: wrap;
-	gap: 10px 14px;
-	background: var(--ui-surface);
-	border: 1px solid var(--ui-border);
-	border-radius: 12px;
-	padding: 10px 14px;
-}
-
-.mlbs-subtabs {
-	display: inline-flex;
-	align-items: center;
-	flex-wrap: wrap;
-	gap: 3px;
-	padding: 3px;
-	border-radius: 9px;
-	background: var(--ui-canvas);
-	border: 1px solid var(--ui-border);
-}
-
-.mlbs-subtab {
-	appearance: none;
-	border: 1px solid transparent;
-	background: transparent;
-	color: var(--ui-ink-sec);
-	font-family: inherit;
-	font-size: 12.5px;
-	font-weight: 500;
-	height: 30px;
-	padding: 0 11px;
-	border-radius: 7px;
-	cursor: pointer;
-	white-space: nowrap;
-	transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
-}
-
-.mlbs-subtab:hover {
-	color: var(--ui-ink);
-	background: rgba(15, 23, 42, 0.04);
-}
-
-.mlbs-subtab.is-active {
-	background: var(--ui-surface);
-	color: var(--ui-accent);
-	border-color: var(--ui-border);
-	font-weight: 600;
-	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+	gap: var(--space-3);
+	background: var(--surface);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-surface);
+	box-shadow: var(--shadow-resting);
+	padding: var(--space-3) var(--space-4);
 }
 
 .mlbs-bulk-toolbar-right {
 	display: inline-flex;
 	align-items: center;
-	gap: 8px;
+	gap: var(--space-2);
 	flex-shrink: 0;
 }
 
@@ -256,21 +384,11 @@
 	width: auto !important;
 	min-width: 170px;
 	max-width: 210px;
-	height: 36px !important;
-	min-height: 36px !important;
-	padding: 0 28px 0 10px !important;
-	font-size: 12.5px !important;
-	line-height: 34px !important;
-}
-
-.mlbs-bulk-all-btn {
-	height: 36px;
-	padding: 0 13px;
-	font-size: 12.5px;
-	white-space: nowrap;
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
+	height: var(--control-height-sm) !important;
+	min-height: var(--control-height-sm) !important;
+	padding: 0 28px 0 12px !important;
+	font-size: var(--text-sm) !important;
+	line-height: 1.4 !important;
 }
 
 .mlbs-card-head {
@@ -278,24 +396,26 @@
 	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
-	gap: 12px;
-	margin-bottom: 16px;
-	padding-bottom: 12px;
-	border-bottom: 1px solid var(--ui-border);
+	gap: var(--space-3);
+	margin-bottom: var(--space-4);
+	padding-bottom: var(--space-4);
+	border-bottom: 1px solid var(--border-subtle);
 }
 
 .mlbs-card-title {
 	margin: 0;
-	font-size: 15.5px;
-	font-weight: 650;
-	letter-spacing: -0.015em;
-	color: var(--ui-ink);
+	font-family: var(--font-body);
+	font-size: var(--text-base);
+	font-weight: 500;
+	letter-spacing: var(--tracking-body);
+	color: var(--foreground);
 }
 
 .mlbs-card-desc {
-	margin: 3px 0 0;
-	font-size: 13px;
-	color: var(--ui-ink-sec);
+	margin: var(--space-1) 0 0;
+	font-size: var(--text-sm);
+	font-weight: 400;
+	color: var(--text-secondary);
 }
 
 .mlbs-kpi-grid {
@@ -332,415 +452,6 @@
 	color: var(--ui-ink-sec);
 }
 
-/* Overview / Ringkasan — Editorial Flat Ledger (Zero Nested-Card Bloat) */
-.mlbs-ov {
-	display: flex;
-	flex-direction: column;
-	gap: 18px;
-}
-
-.mlbs-ov-header {
-	display: flex;
-	align-items: flex-end;
-	justify-content: space-between;
-	gap: 16px;
-	flex-wrap: wrap;
-	padding: 2px 2px 4px;
-}
-
-.mlbs-ov-title {
-	margin: 0;
-	font-size: 20px;
-	font-weight: 650;
-	letter-spacing: -0.025em;
-	color: var(--ui-ink);
-	line-height: 1.25;
-}
-
-.mlbs-ov-sub {
-	margin: 3px 0 0;
-	font-size: 13px;
-	color: var(--ui-ink-muted);
-}
-
-.mlbs-ov-actions {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	flex-wrap: wrap;
-}
-
-/* Single-Surface Divided Metric Strip */
-.mlbs-metric-strip {
-	display: grid;
-	grid-template-columns: repeat(4, minmax(0, 1fr));
-	background: var(--ui-surface);
-	border: 1px solid var(--ui-border);
-	border-radius: 10px;
-	overflow: hidden;
-}
-
-.mlbs-metric-cell {
-	display: flex;
-	flex-direction: column;
-	gap: 4px;
-	padding: 16px 18px;
-	border-right: 1px solid var(--ui-border);
-}
-
-.mlbs-metric-cell:last-child {
-	border-right: none;
-}
-
-.mlbs-metric-label {
-	font-size: 12px;
-	font-weight: 500;
-	color: var(--ui-ink-muted);
-}
-
-.mlbs-metric-val {
-	font-size: 23px;
-	font-weight: 650;
-	letter-spacing: -0.025em;
-	color: var(--ui-ink);
-	line-height: 1.2;
-}
-
-.mlbs-metric-note {
-	font-size: 12px;
-	color: var(--ui-ink-sec);
-}
-
-.mlbs-text-warn {
-	color: #b45309;
-	font-weight: 600;
-}
-
-/* Asymmetric 2-Column Editorial Split */
-.mlbs-ov-split {
-	display: grid;
-	grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr);
-	gap: 18px;
-	align-items: start;
-}
-
-.mlbs-panel {
-	background: var(--ui-surface);
-	border: 1px solid var(--ui-border);
-	border-radius: 10px;
-	overflow: hidden;
-}
-
-.mlbs-panel-head {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 12px;
-	padding: 12px 16px;
-	border-bottom: 1px solid var(--ui-border);
-}
-
-.mlbs-panel-head h3 {
-	margin: 0;
-	font-size: 13.5px;
-	font-weight: 650;
-	color: var(--ui-ink);
-	letter-spacing: -0.01em;
-}
-
-.mlbs-panel-empty {
-	padding: 20px 16px;
-	font-size: 13px;
-	color: var(--ui-ink-muted);
-}
-
-.mlbs-table-flush {
-	border: none;
-	border-radius: 0;
-}
-
-.mlbs-table-clean th {
-	background: var(--ui-canvas);
-	font-size: 11.5px;
-	font-weight: 600;
-	color: var(--ui-ink-muted);
-	text-transform: none;
-	letter-spacing: 0;
-	padding: 9px 14px;
-}
-
-.mlbs-table-clean td {
-	padding: 10px 14px;
-	font-size: 13px;
-	vertical-align: middle;
-}
-
-.mlbs-lang-cell {
-	display: flex;
-	align-items: center;
-	gap: 9px;
-}
-
-.mlbs-lang-cell-name {
-	font-weight: 600;
-	color: var(--ui-ink);
-	line-height: 1.25;
-}
-
-.mlbs-lang-cell-sub {
-	font-size: 11.5px;
-	color: var(--ui-ink-muted);
-}
-
-.mlbs-cov-line {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	margin-bottom: 2px;
-}
-
-.mlbs-cov-track {
-	flex: 1;
-	height: 5px;
-	border-radius: 999px;
-	background: var(--ui-subtle);
-	overflow: hidden;
-}
-
-.mlbs-cov-fill {
-	height: 100%;
-	background: var(--ui-accent);
-	border-radius: 999px;
-}
-
-.mlbs-cov-pct-sm {
-	font-size: 12px;
-	font-weight: 600;
-	color: var(--ui-ink);
-	min-width: 34px;
-	text-align: right;
-}
-
-/* Key-Value System Status Ledger */
-.mlbs-kv-list {
-	margin: 0;
-	padding: 0;
-}
-
-.mlbs-kv-row {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 12px;
-	padding: 11px 16px;
-	border-bottom: 1px solid var(--ui-border);
-	font-size: 12.5px;
-}
-
-.mlbs-kv-row:last-child {
-	border-bottom: none;
-}
-
-.mlbs-kv-row dt {
-	display: inline-flex;
-	align-items: center;
-	gap: 8px;
-	color: var(--ui-ink-sec);
-	font-weight: 500;
-	margin: 0;
-	white-space: nowrap;
-}
-
-.mlbs-kv-row dd {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	margin: 0;
-	text-align: right;
-	min-width: 0;
-}
-
-.mlbs-kv-val {
-	color: var(--ui-ink);
-	font-weight: 500;
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	flex-wrap: wrap;
-	justify-content: flex-end;
-}
-
-.mlbs-kv-sub {
-	font-size: 11.5px;
-	color: var(--ui-ink-muted);
-	font-weight: 400;
-}
-
-/* Subtle Status Dots & Inline Text Links */
-.mlbs-dot {
-	width: 7px;
-	height: 7px;
-	border-radius: 999px;
-	background: #94a3b8;
-	display: inline-block;
-	flex-shrink: 0;
-}
-
-.mlbs-dot.is-ok,
-.mlbs-status-inline.is-ok .mlbs-dot {
-	background: #16a34a;
-}
-
-.mlbs-dot.is-warn,
-.mlbs-status-inline.is-warn .mlbs-dot {
-	background: #d97706;
-}
-
-.mlbs-dot.is-err,
-.mlbs-status-inline.is-err .mlbs-dot {
-	background: #dc2626;
-}
-
-.mlbs-status-inline {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	font-size: 12.5px;
-	font-weight: 500;
-	color: var(--ui-ink-sec);
-	white-space: nowrap;
-}
-
-.mlbs-status-inline.is-ok {
-	color: #166534;
-}
-
-.mlbs-status-inline.is-warn {
-	color: #92400e;
-}
-
-.mlbs-status-inline.is-err {
-	color: #b91c1c;
-}
-
-.mlbs-link-inline {
-	appearance: none;
-	background: none;
-	border: none;
-	padding: 0;
-	font: inherit;
-	font-size: 12.5px;
-	font-weight: 500;
-	color: var(--ui-ink-sec);
-	text-decoration: none;
-	cursor: pointer;
-}
-
-.mlbs-link-inline:hover:not(:disabled) {
-	color: var(--ui-ink);
-	text-decoration: underline;
-}
-
-.mlbs-link-inline.is-accent {
-	color: var(--ui-accent);
-	font-weight: 600;
-}
-
-.mlbs-link-inline.is-err {
-	color: #b91c1c;
-	font-weight: 600;
-}
-
-.mlbs-link-inline:disabled {
-	opacity: 0.5;
-	cursor: not-allowed;
-}
-
-/* Inline Tabs inside Unified Activity Panel */
-.mlbs-inline-tabs {
-	display: inline-flex;
-	align-items: center;
-	gap: 16px;
-}
-
-.mlbs-inline-tab {
-	appearance: none;
-	background: none;
-	border: none;
-	padding: 4px 0;
-	font-size: 13px;
-	font-weight: 600;
-	color: var(--ui-ink-muted);
-	cursor: pointer;
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	position: relative;
-}
-
-.mlbs-inline-tab.is-active {
-	color: var(--ui-ink);
-}
-
-.mlbs-inline-tab.is-active::after {
-	content: '';
-	position: absolute;
-	left: 0;
-	right: 0;
-	bottom: -13px;
-	height: 2px;
-	background: var(--ui-accent);
-}
-
-.mlbs-inline-count {
-	font-size: 11px;
-	font-weight: 600;
-	color: var(--ui-ink-muted);
-	background: var(--ui-subtle);
-	padding: 1px 6px;
-	border-radius: 999px;
-}
-
-.mlbs-inline-count.is-err {
-	background: var(--ui-danger-bg);
-	color: var(--ui-danger);
-}
-
-.mlbs-job-err-line {
-	margin-top: 2px;
-	font-size: 11.5px;
-	color: var(--ui-danger);
-	max-width: 340px;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.mlbs-log-msg {
-	max-width: 280px;
-	font-size: 12px;
-	color: var(--ui-ink-sec);
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-@media (max-width: 1080px) {
-	.mlbs-ov-split {
-		grid-template-columns: 1fr;
-	}
-	.mlbs-metric-strip {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-	}
-	.mlbs-metric-cell:nth-child(2) {
-		border-right: none;
-	}
-	.mlbs-metric-cell:nth-child(1),
-	.mlbs-metric-cell:nth-child(2) {
-		border-bottom: 1px solid var(--ui-border);
-	}
-}
-
 /* 2-Column Craftsman Settings Row */
 .mlbs-row {
 	display: grid;
@@ -769,154 +480,173 @@
 	line-height: 1.45;
 }
 
-/* Form Controls */
+/* Form Controls (Arc UI tokenized for BulkTranslateTab, BulkExtraTabs & SetupWizard) */
 .mlbs-input,
 .mlbs-select,
 .mlbs-textarea {
 	width: 100%;
 	max-width: 480px;
-	padding: 8px 11px;
-	border: 1px solid var(--ui-border-strong);
-	border-radius: 7px;
-	font-size: 13.5px;
-	color: var(--ui-ink);
-	background: var(--ui-surface);
+	padding: 8px 12px;
+	border: 1px solid var(--border-strong);
+	border-radius: var(--radius-control);
+	font-family: var(--font-body);
+	font-size: var(--text-field);
+	font-weight: 400;
+	color: var(--foreground);
+	background: var(--surface);
+	transition: border-color var(--duration-fast) var(--ease-standard);
 }
 
 .mlbs-input:focus,
 .mlbs-select:focus,
 .mlbs-textarea:focus {
-	border-color: var(--ui-accent);
-	box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
+	border-color: var(--foreground);
+	box-shadow: none;
 	outline: none;
 }
 
 .mlbs-mono {
 	font-family: var(--ui-mono);
-	font-size: 12.5px;
+	font-size: var(--text-xs);
 }
 
 .mlbs-num {
 	font-variant-numeric: tabular-nums;
 }
 
-/* Buttons: 1 disciplined primary accent + clean secondary outlines */
+/* Buttons aligned to Arc UI primary ink + calm secondary */
+.mlbs-admin a.mlbs-btn,
+.mlbs-admin a.mlbs-btn:focus,
 .mlbs-btn {
 	appearance: none;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	gap: 7px;
-	padding: 8px 14px;
-	border-radius: 7px;
-	font-size: 13px;
-	font-weight: 600;
+	gap: var(--space-2);
+	min-height: var(--control-height-sm);
+	padding: 0 var(--space-4);
+	border-radius: var(--radius-control);
+	font-family: var(--font-body);
+	font-size: var(--text-sm);
+	font-weight: 500;
 	cursor: pointer;
-	border: 1px solid var(--ui-border-strong);
-	background: var(--ui-surface);
-	color: var(--ui-ink);
-	transition: background-color 120ms ease, border-color 120ms ease;
+	border: 1px solid var(--border);
+	background: var(--surface);
+	color: var(--foreground);
+	box-shadow: none;
+	text-decoration: none;
+	transition: background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard), opacity var(--duration-fast) var(--ease-standard);
 }
 
 .mlbs-btn:hover:not(:disabled) {
-	background: var(--ui-canvas);
-	border-color: var(--ui-ink-muted);
+	background: var(--surface-muted);
+	border-color: var(--border-strong);
 }
 
 .mlbs-btn:disabled {
-	opacity: 0.55;
+	opacity: 0.52;
 	cursor: not-allowed;
 }
 
 .mlbs-btn-primary {
-	background: var(--ui-accent);
-	border-color: var(--ui-accent);
-	color: #ffffff;
+	background: var(--foreground);
+	border-color: var(--foreground);
+	color: var(--background);
 }
 
 .mlbs-btn-primary:hover:not(:disabled) {
-	background: var(--ui-accent-hover);
-	border-color: var(--ui-accent-hover);
-	color: #ffffff;
+	background: var(--foreground);
+	border-color: var(--foreground);
+	color: var(--background);
+	opacity: 0.9;
 }
 
 .mlbs-btn-danger {
-	color: var(--ui-danger);
-	border-color: #fecaca;
-	background: var(--ui-danger-bg);
+	color: var(--danger);
+	border-color: var(--border);
+	background: var(--surface);
 }
 
+.mlbs-btn-danger:hover:not(:disabled) {
+	border-color: var(--danger);
+	background: var(--surface-muted);
+}
+
+.mlbs-admin a.mlbs-btn.mlbs-btn-sm,
+.mlbs-admin a.mlbs-btn.mlbs-btn-sm:focus,
 .mlbs-btn-sm {
-	padding: 5px 10px;
-	font-size: 12px;
+	min-height: var(--control-height-sm);
+	padding: 0 var(--space-3);
+	border-radius: calc(var(--radius-control) - 2px);
+	font-size: var(--text-sm);
 }
 
 .mlbs-actions {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 8px;
-	margin-top: 16px;
+	gap: var(--space-2);
+	margin-top: var(--space-4);
 }
 
-/* Badges & Tables */
+/* Badges & Tables (Arc UI hairline & sentence case) */
 .mlbs-badge {
 	display: inline-flex;
 	align-items: center;
-	padding: 2px 8px;
-	border-radius: 999px;
-	font-size: 11.5px;
-	font-weight: 600;
-	border: 1px solid var(--ui-border);
-	background: var(--ui-subtle);
-	color: var(--ui-ink-sec);
+	min-height: 22px;
+	padding: 0 9px;
+	border-radius: 6px;
+	font-size: var(--text-xs);
+	font-weight: 500;
+	border: 1px solid transparent;
+	background: var(--surface-muted);
+	color: var(--text-secondary);
 }
 
 .mlbs-badge.is-ok {
-	background: var(--ui-success-bg);
-	border-color: #bbf7d0;
-	color: var(--ui-success);
+	background: color-mix(in oklab, var(--success) 10%, var(--surface));
+	color: color-mix(in oklab, var(--success) 84%, var(--foreground));
 }
 
 .mlbs-badge.is-warn {
-	background: var(--ui-warning-bg);
-	border-color: #fde68a;
-	color: var(--ui-warning);
+	background: color-mix(in oklab, var(--warning) 10%, var(--surface));
+	color: color-mix(in oklab, var(--warning) 84%, var(--foreground));
 }
 
 .mlbs-badge.is-err {
-	background: var(--ui-danger-bg);
-	border-color: #fecaca;
-	color: var(--ui-danger);
+	background: color-mix(in oklab, var(--danger) 10%, var(--surface));
+	color: color-mix(in oklab, var(--danger) 84%, var(--foreground));
 }
 
 .mlbs-table-wrap {
 	overflow-x: auto;
-	border: 1px solid var(--ui-border);
-	border-radius: 8px;
+	overscroll-behavior-x: contain;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-control);
 }
 
 .mlbs-table {
 	width: 100%;
-	border-collapse: collapse;
-	font-size: 13px;
+	border-collapse: separate;
+	border-spacing: 0;
+	font-size: var(--text-sm);
 }
 
 .mlbs-table th {
 	text-align: left;
-	font-size: 11.5px;
-	font-weight: 600;
-	text-transform: uppercase;
-	letter-spacing: 0.03em;
-	color: var(--ui-ink-muted);
-	background: var(--ui-canvas);
-	padding: 10px 12px;
-	border-bottom: 1px solid var(--ui-border);
+	font-size: var(--text-xs);
+	font-weight: 500;
+	text-transform: none;
+	letter-spacing: var(--tracking-body);
+	color: var(--text-muted);
+	background: var(--surface-muted);
+	padding: 11px 14px;
+	border-bottom: 1px solid var(--border);
 }
 
 .mlbs-table td {
-	padding: 10px 12px;
-	border-bottom: 1px solid var(--ui-border);
+	padding: 12px 14px;
+	border-bottom: 1px solid var(--border-subtle);
 	vertical-align: middle;
 }
 
@@ -1000,11 +730,11 @@
 	transition: width 220ms ease;
 }
 
-/* Side-by-Side Editor Modal */
+/* Side-by-Side Editor Modal (Arc floating layer) */
 .mlbs-modal-backdrop {
 	position: fixed;
 	inset: 0;
-	background: rgba(15, 23, 42, 0.45);
+	background: oklch(0% 0 0 / .36);
 	z-index: 100000;
 	display: flex;
 	align-items: center;
@@ -1013,9 +743,10 @@
 }
 
 .mlbs-modal {
-	background: var(--ui-surface);
-	border: 1px solid var(--ui-border);
-	border-radius: 12px;
+	background: var(--surface);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-surface);
+	box-shadow: var(--shadow-floating);
 	width: 100%;
 	max-width: 920px;
 	max-height: 88vh;
@@ -1152,42 +883,43 @@
 	word-break: break-word;
 }
 
-/* Toast Notification */
+/* Toast Notification (Arc floating surface) */
 .mlbs-toast {
 	position: fixed;
 	bottom: 24px;
 	right: 24px;
 	z-index: 100001;
-	background: var(--ui-ink);
-	color: #ffffff;
-	padding: 10px 16px;
-	border-radius: 8px;
-	font-size: 13px;
+	background: var(--foreground);
+	color: var(--background);
+	padding: 11px 18px;
+	border-radius: var(--radius-control);
+	font-size: var(--text-sm);
 	font-weight: 500;
-	box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
+	box-shadow: var(--shadow-floating);
 }
 
 .mlbs-toast.is-err {
-	background: var(--ui-danger);
+	background: var(--danger);
+	color: var(--background);
 }
 
 /* ==========================================================================
-   5-Step Setup Wizard — Editorial Craftsman Architecture (Anti-AI-Slop)
+   5-Step Setup Wizard — Arc UI Editorial Shell
    ========================================================================== */
 .mlbs-wiz-shell {
 	display: grid;
 	grid-template-columns: 280px minmax(0, 1fr);
-	background: var(--ui-surface);
-	border: 1px solid var(--ui-border);
-	border-radius: 14px;
+	background: var(--surface);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-surface);
 	overflow: hidden;
-	box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+	box-shadow: var(--shadow-resting);
 	min-height: 620px;
 }
 
 .mlbs-wiz-rail {
-	background: var(--ui-canvas);
-	border-right: 1px solid var(--ui-border);
+	background: var(--surface-muted);
+	border-right: 1px solid var(--border);
 	padding: 26px 20px 20px;
 	display: flex;
 	flex-direction: column;
@@ -1196,19 +928,19 @@
 }
 
 .mlbs-wiz-eyebrow {
-	font-size: 11px;
-	font-weight: 700;
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
-	color: var(--ui-accent);
-	margin-bottom: 6px;
+	font-size: var(--text-xs);
+	font-weight: 500;
+	letter-spacing: var(--tracking-body);
+	color: var(--text-muted);
+	margin-bottom: 4px;
 }
 
 .mlbs-wiz-rail-title {
-	font-size: 16px;
-	font-weight: 700;
-	letter-spacing: -0.02em;
-	color: var(--ui-ink);
+	font-family: var(--font-display);
+	font-size: var(--text-lg);
+	font-weight: 500;
+	letter-spacing: var(--tracking-display);
+	color: var(--foreground);
 	margin-bottom: 14px;
 }
 
@@ -1354,18 +1086,19 @@
 
 .mlbs-wiz-heading {
 	margin: 0;
-	font-size: 22px;
-	font-weight: 700;
-	letter-spacing: -0.025em;
-	color: var(--ui-ink);
-	line-height: 1.25;
+	font-family: var(--font-display);
+	font-size: var(--text-2xl);
+	font-weight: 500;
+	letter-spacing: var(--tracking-display);
+	color: var(--foreground);
+	line-height: var(--leading-display);
 }
 
 .mlbs-wiz-sub {
 	margin: 6px 0 0;
-	font-size: 13.5px;
-	color: var(--ui-ink-sec);
-	line-height: 1.55;
+	font-size: var(--text-sm);
+	color: var(--text-secondary);
+	line-height: var(--leading-body);
 	max-width: 64ch;
 }
 
@@ -1379,25 +1112,25 @@
 .mlbs-wiz-plan-card {
 	appearance: none;
 	text-align: left;
-	background: var(--ui-surface);
-	border: 1.5px solid var(--ui-border);
-	border-radius: 12px;
+	background: var(--surface);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-panel);
 	padding: 20px 22px;
 	cursor: pointer;
 	display: flex;
 	flex-direction: column;
 	gap: 12px;
-	transition: border-color 140ms ease, background-color 140ms ease;
+	transition: border-color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard);
 }
 
 .mlbs-wiz-plan-card:hover {
-	border-color: var(--ui-border-strong);
-	background: var(--ui-canvas);
+	border-color: var(--border-strong);
+	background: var(--surface-muted);
 }
 
 .mlbs-wiz-plan-card.is-selected {
-	border-color: var(--ui-accent);
-	background: var(--ui-accent-soft);
+	border-color: var(--accent);
+	background: var(--accent-subtle);
 }
 
 .mlbs-wiz-plan-top {
@@ -1408,19 +1141,19 @@
 }
 
 .mlbs-wiz-plan-name {
-	font-size: 15.5px;
-	font-weight: 700;
-	letter-spacing: -0.015em;
-	color: var(--ui-ink);
+	font-size: var(--text-base);
+	font-weight: 500;
+	letter-spacing: var(--tracking-body);
+	color: var(--foreground);
 	display: flex;
 	align-items: center;
 	flex-wrap: wrap;
 }
 
 .mlbs-wiz-plan-price {
-	font-size: 13px;
-	font-weight: 600;
-	color: var(--ui-accent);
+	font-size: var(--text-sm);
+	font-weight: 500;
+	color: var(--accent-strong);
 	margin-top: 3px;
 }
 
@@ -1706,11 +1439,11 @@
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	font-size: 11.5px;
-	font-weight: 600;
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
-	color: var(--ui-ink-muted);
+	font-size: var(--text-xs);
+	font-weight: 500;
+	text-transform: none;
+	letter-spacing: var(--tracking-body);
+	color: var(--text-muted);
 	margin-bottom: 4px;
 }
 

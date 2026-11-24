@@ -215,6 +215,9 @@ final class AdminMenu {
 			$pro_deps       = is_array( $pro_asset['dependencies'] ?? null ) ? $pro_asset['dependencies'] : array();
 			$pro_ver        = (string) ( $pro_asset['version'] ?? MLBS_VERSION );
 
+			if ( file_exists( MLBS_DIR . 'assets/build/pro/index.css' ) ) {
+				wp_enqueue_style( 'mlbs-pro-admin', MLBS_URL . 'assets/build/pro/index.css', array( 'mlbs-admin-spa' ), $pro_ver );
+			}
 			wp_enqueue_script( 'mlbs-pro-admin', MLBS_URL . 'assets/build/pro/index.js', $pro_deps, $pro_ver, true );
 			$deps[] = 'mlbs-pro-admin';
 		}
@@ -236,6 +239,7 @@ final class AdminMenu {
 					'logoUrl'          => esc_url_raw( MLBS_URL . 'assets/images/logo.svg' ),
 					'isWhiteLabel'     => 'MultiBasa' !== $brand_label,
 					'adminBaseUrl'     => esc_url_raw( admin_url( 'admin.php' ) ),
+					'profileUrl'        => esc_url_raw( admin_url( 'profile.php' ) ),
 					'initialTab'       => $initial_tab,
 					'tabSlugs'         => $tab_slugs,
 					'siteLocale'       => (string) get_locale(),

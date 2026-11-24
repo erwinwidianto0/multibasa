@@ -79,6 +79,8 @@ class ReleaseSyncService
             }
             try {
                 $disk->put($targetRelPath, $stream);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning("ReleaseSyncService: unable to write {$targetRelPath}: ".$e->getMessage());
             } finally {
                 fclose($stream);
             }
