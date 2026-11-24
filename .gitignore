@@ -32,7 +32,6 @@ wordpress/wp-content/plugins/multibasa/node_modules/
 
 # Build & Release Artifacts
 dist/*.zip
-Laravel/public/build/
 Laravel/public/hot
 
 # Laravel Runtime & Private Storage
