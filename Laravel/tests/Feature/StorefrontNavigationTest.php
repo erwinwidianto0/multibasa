@@ -98,4 +98,35 @@ class StorefrontNavigationTest extends TestCase
         // In features route, features nav link has text-teal-800 font-medium
         $this->assertStringContainsString('Fitur</a>', $response->getContent());
     }
+
+    public function test_download_free_redirects_when_no_release_exists(): void
+    {
+        $response = $this->get(route('download.free'));
+        $response->assertRedirect(route('home'));
+        $response->assertSessionHasErrors('download');
+    }
+
+    public function test_download_free_serves_zip_when_release_is_present(): void
+    {
+        $fakeZipContent = 'PKtestzipcontent';
+        \Illuminate\Support\Facades\Storage::disk('releases')->put('multibasa-pro-1.0.0.zip', $fakeZipContent);
+
+        \App\Models\PluginRelease::query()->create([
+            'plugin_slug' => 'multibasa-pro',
+            'version' => '1.0.0',
+            'zip_path' => 'multibasa-pro-1.0.0.zip',
+            'sha256' => hash('sha256', $fakeZipContent),
+            'requires_wp' => '6.4',
+            'tested_up_to' => '6.8',
+            'requires_php' => '8.0',
+            'changelog_html' => '<p>Release</p>',
+            'is_published' => true,
+            'published_at' => now(),
+        ]);
+
+        $response = $this->get(route('download.free'));
+        $response->assertOk();
+        $this->assertEquals('application/zip', $response->headers->get('content-type'));
+        $this->assertStringContainsString('multibasa-1.0.0.zip', (string) $response->headers->get('content-disposition'));
+    }
 }

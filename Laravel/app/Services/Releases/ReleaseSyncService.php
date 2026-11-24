@@ -21,10 +21,23 @@ class ReleaseSyncService
             return null;
         }
 
-        $distDir = dirname(base_path()).DIRECTORY_SEPARATOR.'dist';
-        $manifestPath = $distDir.DIRECTORY_SEPARATOR.'release-manifest.json';
+        $candidates = [
+            base_path('dist'),
+            dirname(base_path()).DIRECTORY_SEPARATOR.'dist',
+        ];
 
-        if (! is_file($manifestPath) || ! is_readable($manifestPath)) {
+        $distDir = null;
+        $manifestPath = null;
+        foreach ($candidates as $candidate) {
+            $testManifest = $candidate.DIRECTORY_SEPARATOR.'release-manifest.json';
+            if (is_file($testManifest) && is_readable($testManifest)) {
+                $distDir = $candidate;
+                $manifestPath = $testManifest;
+                break;
+            }
+        }
+
+        if ($distDir === null || $manifestPath === null) {
             return null;
         }
 

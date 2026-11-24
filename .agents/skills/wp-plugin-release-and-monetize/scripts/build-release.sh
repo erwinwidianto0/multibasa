@@ -170,10 +170,13 @@ PY
       }' > "${OUT_DIR%/}/release-manifest.json"
     echo "MANIFEST: ${OUT_DIR%/}/release-manifest.json"
 
-    # Auto-sync freshly built Pro .zip into sibling Laravel private releases storage & DB if present in monorepo.
+    # Auto-sync freshly built Pro .zip into sibling Laravel dist & private releases storage & DB if present in monorepo.
     local laravel_dir
     laravel_dir="$(dirname "$OUT_DIR")/Laravel"
     if [ -f "${laravel_dir}/artisan" ]; then
+      mkdir -p "${laravel_dir}/dist"
+      cp -f "$zip_path" "${laravel_dir}/dist/${zip_name}"
+      [ -f "${OUT_DIR%/}/release-manifest.json" ] && cp -f "${OUT_DIR%/}/release-manifest.json" "${laravel_dir}/dist/release-manifest.json"
       mkdir -p "${laravel_dir}/storage/app/private/releases"
       cp -f "$zip_path" "${laravel_dir}/storage/app/private/releases/${zip_name}"
       local php_bin="/Applications/XAMPP/xamppfiles/bin/php"
