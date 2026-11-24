@@ -59,9 +59,11 @@ class StorefrontNavigationTest extends TestCase
         // 4. About Page
         $this->get(route('about'))
             ->assertOk()
-            ->assertSee('Mengapa kami membangun MultiBasa')
-            ->assertSee('Kedaulatan data mutlak (Data sovereignty)')
-            ->assertSee('Akses AI grosir langsung (Wholesale AI)');
+            ->assertSee('Tentang MultiBasa dan independensi website WordPress')
+            ->assertSee('Perbandingan pendekatan arsitektur')
+            ->assertSee('Lini masa pengembangan sistem')
+            ->assertDontSee('Tim di balik MultiBasa')
+            ->assertSee('Siap membangun website multibahasa yang mandiri?');
 
         // 5. Docs Page
         $this->get(route('docs'))

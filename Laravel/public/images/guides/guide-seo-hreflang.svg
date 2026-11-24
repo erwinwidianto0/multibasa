@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+  <defs>
+    <linearGradient id="bg3" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC" />
+      <stop offset="100%" stop-color="#F1F5F9" />
+    </linearGradient>
+    <filter id="shadow3" x="-5%" y="-5%" width="110%" height="115%" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="8" stdDeviation="16" flood-color="#0F172A" flood-opacity="0.06" />
+    </filter>
+  </defs>
+
+  <rect width="800" height="500" fill="url(#bg3)" />
+  <circle cx="400" cy="250" r="190" fill="#CCFBF1" opacity="0.35" filter="blur(50px)" />
+
+  <g transform="translate(60, 45)" filter="url(#shadow3)">
+    <rect width="680" height="410" rx="20" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2" />
+
+    <!-- Browser URL Bar -->
+    <g transform="translate(40, 30)">
+      <rect width="600" height="42" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1" />
+      <circle cx="24" cy="21" r="5" fill="#10B981" />
+      <text x="40" y="26" font-family="monospace" font-size="12" font-weight="500" fill="#0F172A">https://toko.id/<tspan fill="#0F766E" font-weight="700">ja/ハロー-ワールド</tspan></text>
+      
+      <rect x="470" y="8" width="118" height="26" rx="6" fill="#CCFBF1" />
+      <text x="529" y="25" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="600" fill="#0F766E" text-anchor="middle">Clean UTF-8 Slug</text>
+    </g>
+
+    <!-- World Nodes -->
+    <g transform="translate(40, 100)">
+      <!-- Left: Language Clusters -->
+      <g transform="translate(0, 0)">
+        <!-- ID (Default) -->
+        <g transform="translate(30, 20)">
+          <rect width="140" height="70" rx="12" fill="#F8FAFC" stroke="#0F766E" stroke-width="1.5" />
+          <text x="20" y="32" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="700" fill="#0F172A">Bahasa Indonesia</text>
+          <text x="20" y="52" font-family="monospace" font-size="11" fill="#64748B">hreflang="id" (x-default)</text>
+        </g>
+
+        <!-- EN -->
+        <g transform="translate(30, 120)">
+          <rect width="140" height="70" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2" />
+          <text x="20" y="32" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="700" fill="#0F172A">English</text>
+          <text x="20" y="52" font-family="monospace" font-size="11" fill="#64748B">hreflang="en"</text>
+        </g>
+
+        <!-- JA -->
+        <g transform="translate(200, 20)">
+          <rect width="140" height="70" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2" />
+          <text x="20" y="32" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="700" fill="#0F172A">Japanese</text>
+          <text x="20" y="52" font-family="monospace" font-size="11" fill="#64748B">hreflang="ja"</text>
+        </g>
+
+        <!-- AR (RTL) -->
+        <g transform="translate(200, 120)">
+          <rect width="140" height="70" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2" />
+          <text x="20" y="32" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="700" fill="#0F172A">Arabic (RTL)</text>
+          <text x="20" y="52" font-family="monospace" font-size="11" fill="#64748B">hreflang="ar"</text>
+        </g>
+
+        <!-- Dynamic Connectors -->
+        <path d="M 170 55 C 185 55, 185 55, 200 55" stroke="#0F766E" stroke-width="2" stroke-dasharray="3,3" />
+        <path d="M 100 90 C 100 105, 100 105, 100 120" stroke="#0F766E" stroke-width="2" stroke-dasharray="3,3" />
+        <path d="M 170 155 C 185 155, 185 155, 200 155" stroke="#0F766E" stroke-width="2" stroke-dasharray="3,3" />
+        <path d="M 270 90 C 270 105, 270 105, 270 120" stroke="#0F766E" stroke-width="2" stroke-dasharray="3,3" />
+      </g>
+
+      <!-- Right: Technical SEO Compliance Card -->
+      <g transform="translate(370, 15)">
+        <rect width="230" height="235" rx="14" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2" />
+        
+        <text x="20" y="32" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="600" fill="#0F172A">Kepatuhan Google Search</text>
+
+        <!-- Feature List -->
+        <g transform="translate(20, 52)">
+          <circle cx="6" cy="8" r="5" fill="#10B981" />
+          <text x="20" y="12" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#334155">Bidirectional hreflang tag</text>
+
+          <circle cx="6" cy="38" r="5" fill="#10B981" />
+          <text x="20" y="42" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#334155">Self-referencing Canonical</text>
+
+          <circle cx="6" cy="68" r="5" fill="#10B981" />
+          <text x="20" y="72" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#334155">Core XML Sitemaps per bahasa</text>
+
+          <circle cx="6" cy="98" r="5" fill="#10B981" />
+          <text x="20" y="102" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#334155">Yoast, Rank Math &amp; AIOSEO</text>
+
+          <circle cx="6" cy="128" r="5" fill="#10B981" />
+          <text x="20" y="132" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#334155">Zero Redirect Loop Guaranteed</text>
+        </g>
+
+        <!-- Bottom Tag -->
+        <g transform="translate(20, 195)">
+          <rect width="190" height="24" rx="6" fill="#F1F5F9" />
+          <text x="95" y="16" font-family="monospace" font-size="10" fill="#475569" text-anchor="middle">wp-sitemap-multibasa.xml</text>
+        </g>
+      </g>
+    </g>
+
+    <!-- Bottom Reassurance -->
+    <text x="340" y="380" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" fill="#64748B" text-anchor="middle">Sesuai 100% dengan Google Search Central Internationalization Guidelines</text>
+  </g>
+</svg>

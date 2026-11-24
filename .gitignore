@@ -50,3 +50,4 @@ Laravel/bootstrap/cache/*.php
 *.log
 .phpunit.result.cache
 coverage/
+scratch/

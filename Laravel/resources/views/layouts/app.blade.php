@@ -28,9 +28,9 @@
                 <nav class="arc-site-header-nav" aria-label="Navigasi utama">
                     <ul class="arc-site-header-nav-list">
                         <li><a href="{{ route('home') }}" class="arc-site-header-nav-item" {!! request()->routeIs('home') ? 'data-current="true" aria-current="page"' : '' !!}>Beranda</a></li>
+                        <li><a href="{{ route('about') }}" class="arc-site-header-nav-item" {!! request()->routeIs('about') ? 'data-current="true" aria-current="page"' : '' !!}>Tentang</a></li>
                         <li><a href="{{ route('features') }}" class="arc-site-header-nav-item" {!! request()->routeIs('features') ? 'data-current="true" aria-current="page"' : '' !!}>Fitur</a></li>
                         <li><a href="{{ route('pricing') }}" class="arc-site-header-nav-item" {!! request()->routeIs('pricing') ? 'data-current="true" aria-current="page"' : '' !!}>Harga</a></li>
-                        <li><a href="{{ route('about') }}" class="arc-site-header-nav-item" {!! request()->routeIs('about') ? 'data-current="true" aria-current="page"' : '' !!}>Tentang</a></li>
                         <li><a href="{{ route('docs') }}" class="arc-site-header-nav-item" {!! request()->routeIs('docs') ? 'data-current="true" aria-current="page"' : '' !!}>Panduan</a></li>
                         <li><a href="{{ route('contact') }}" class="arc-site-header-nav-item" {!! request()->routeIs('contact') ? 'data-current="true" aria-current="page"' : '' !!}>Kontak</a></li>
                     </ul>
@@ -73,9 +73,9 @@
             <div class="arc-site-header-sheet-inner">
                 <ul class="sheetList space-y-1">
                     <li class="sheetItem"><a href="{{ route('home') }}" class="sheetRow {{ request()->routeIs('home') ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>Beranda</span>@if(request()->routeIs('home'))<span class="sheetDot"></span>@endif</a></li>
+                    <li class="sheetItem"><a href="{{ route('about') }}" class="sheetRow {{ request()->routeIs('about') ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>Tentang</span>@if(request()->routeIs('about'))<span class="sheetDot"></span>@endif</a></li>
                     <li class="sheetItem"><a href="{{ route('features') }}" class="sheetRow {{ request()->routeIs('features') ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>Fitur</span>@if(request()->routeIs('features'))<span class="sheetDot"></span>@endif</a></li>
                     <li class="sheetItem"><a href="{{ route('pricing') }}" class="sheetRow {{ request()->routeIs('pricing') ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>Harga</span>@if(request()->routeIs('pricing'))<span class="sheetDot"></span>@endif</a></li>
-                    <li class="sheetItem"><a href="{{ route('about') }}" class="sheetRow {{ request()->routeIs('about') ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>Tentang</span>@if(request()->routeIs('about'))<span class="sheetDot"></span>@endif</a></li>
                     <li class="sheetItem"><a href="{{ route('docs') }}" class="sheetRow {{ request()->routeIs('docs') ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>Panduan</span>@if(request()->routeIs('docs'))<span class="sheetDot"></span>@endif</a></li>
                     <li class="sheetItem"><a href="{{ route('contact') }}" class="sheetRow {{ request()->routeIs('contact') ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>Kontak</span>@if(request()->routeIs('contact'))<span class="sheetDot"></span>@endif</a></li>
                 </ul>
@@ -122,64 +122,111 @@
         @yield('content')
     </main>
 
-    {{-- Structured 4-Column Engineering Footer (uiarc site-footer columns) --}}
-    <footer class="bg-white border-t border-[var(--border)] mt-auto">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-14">
-            <div class="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-12">
-                <div class="md:col-span-5 space-y-3.5">
-                    <div class="flex items-center gap-2.5">
-                        <img src="{{ asset('images/multibasa-logo.svg') }}" alt="MultiBasa" class="w-7 h-7 rounded-lg shrink-0" width="28" height="28">
-                        <span class="font-medium text-[15px] text-slate-900 tracking-tight">MultiBasa</span>
+    {{-- Arc UI Site Footer (@uiarc/site-footer) --}}
+    <footer class="arc-footer mt-auto" data-variant="columns" aria-label="Site Footer">
+        <div class="arc-footer-inner">
+            <div class="arc-footer-top">
+                {{-- Intro & Newsletter --}}
+                <div class="arc-footer-intro">
+                    <div class="arc-footer-brand-row">
+                        <img src="{{ asset('images/multibasa-logo.svg') }}" alt="MultiBasa" class="arc-footer-brand-mark" width="26" height="26">
+                        <a href="{{ route('home') }}" class="arc-footer-brand">MultiBasa</a>
                     </div>
-                    <p class="text-xs text-slate-600 leading-relaxed font-normal max-w-sm">
-                        Plugin terjemahan AI mandiri untuk WordPress dan WooCommerce. Menggunakan sistem BYOK (Bring Your Own Key) tanpa markup biaya per kata, 100% tersimpan aman di database lokal Anda.
+                    <p class="arc-footer-tagline">
+                        Plugin terjemahan AI mandiri untuk WordPress dan WooCommerce. Bebas sewa bulanan, 100% tersimpan aman di database server Anda.
                     </p>
-                    <div class="pt-2 text-xs text-slate-500 font-normal">
-                        Semua sistem operasional dan rilis stabil aktif
+
+                    {{-- In-Place Newsletter Signup (@uiarc/site-footer) --}}
+                    <form class="arc-footer-newsletter" id="footerNewsletterForm" novalidate aria-labelledby="footer-newsletter-title">
+                        <h2 id="footer-newsletter-title" class="arc-footer-newsletter-title">
+                            Dapatkan catatan rilis versi baru
+                        </h2>
+                        <div class="arc-footer-newsletter-row">
+                            <label for="footer-email-input" class="sr-only">Alamat email</label>
+                            <input
+                                id="footer-email-input"
+                                class="arc-footer-newsletter-input"
+                                type="email"
+                                inputmode="email"
+                                autocomplete="email"
+                                placeholder="emailanda@domain.com"
+                                aria-describedby="footer-newsletter-msg"
+                            >
+                            <button type="submit" class="arc-footer-newsletter-btn">
+                                <span>Berlangganan</span>
+                            </button>
+                        </div>
+                        <div class="arc-footer-message-slot" id="footer-newsletter-msg" aria-live="polite">
+                            <p class="arc-footer-message">
+                                Satu email saat rilis versi baru. Berhenti berlangganan kapan saja.
+                            </p>
+                        </div>
+                    </form>
+                </div>
+
+                {{-- 3-Column Navigation --}}
+                <nav class="arc-footer-columns" aria-label="Navigasi Footer">
+                    <div class="arc-footer-column">
+                        <h2>Produk &amp; Lisensi</h2>
+                        <ul>
+                            <li><a href="{{ route('home') }}" class="arc-footer-link">Beranda</a></li>
+                            <li><a href="{{ route('features') }}" class="arc-footer-link">Fitur teknis</a></li>
+                            <li><a href="{{ route('pricing') }}" class="arc-footer-link">Paket lisensi</a></li>
+                            <li><a href="{{ route('download.free') }}" class="arc-footer-link">Download gratis (.zip)</a></li>
+                            <li><a href="{{ route('pricing') }}#agency" class="arc-footer-link">Agency Lifetime</a></li>
+                        </ul>
                     </div>
-                </div>
 
-                <div class="md:col-span-2 space-y-3">
-                    <div class="text-xs font-medium text-slate-900 tracking-tight">Navigasi</div>
-                    <ul class="space-y-2 text-xs text-slate-600 font-normal">
-                        <li><a href="{{ route('home') }}" class="hover:text-slate-900 transition-colors">Beranda</a></li>
-                        <li><a href="{{ route('features') }}" class="hover:text-slate-900 transition-colors">Fitur teknis</a></li>
-                        <li><a href="{{ route('pricing') }}" class="hover:text-slate-900 transition-colors">Paket harga</a></li>
-                        <li><a href="{{ route('about') }}" class="hover:text-slate-900 transition-colors">Tentang kami</a></li>
-                        <li><a href="{{ route('docs') }}" class="hover:text-slate-900 transition-colors">Panduan cepat</a></li>
-                        <li><a href="{{ route('contact') }}" class="hover:text-slate-900 transition-colors">Kontak dukungan</a></li>
-                    </ul>
-                </div>
+                    <div class="arc-footer-column">
+                        <h2>Dokumentasi</h2>
+                        <ul>
+                            <li><a href="{{ route('docs') }}" class="arc-footer-link">Panduan cepat</a></li>
+                            <li><a href="{{ route('docs') }}#byok" class="arc-footer-link">Konfigurasi BYOK</a></li>
+                            <li><a href="{{ route('docs') }}#seo" class="arc-footer-link">Standar SEO &amp; RTL</a></li>
+                            <li><a href="{{ route('docs') }}#gettext" class="arc-footer-link">Kompilasi PO/MO/L10n</a></li>
+                            <li><a href="{{ route('about') }}" class="arc-footer-link">Tentang kami</a></li>
+                        </ul>
+                    </div>
 
-                <div class="md:col-span-3 space-y-3">
-                    <div class="text-xs font-medium text-slate-900 tracking-tight">Teknologi dan standar</div>
-                    <ul class="space-y-2 text-xs text-slate-600 font-normal">
-                        <li><span class="text-slate-600">Elementor v3 dan v4 atomic</span></li>
-                        <li><span class="text-slate-600">WooCommerce HPOS ready</span></li>
-                        <li><span class="text-slate-600">International SEO BCP 47</span></li>
-                        <li><span class="text-slate-600">Kompilasi ganda PO/MO/L10n</span></li>
-                        <li><span class="text-slate-600">Enkripsi AES-256-GCM BYOK</span></li>
-                    </ul>
-                </div>
-
-                <div class="md:col-span-2 space-y-3">
-                    <div class="text-xs font-medium text-slate-900 tracking-tight">Akun dan bantuan</div>
-                    <ul class="space-y-2 text-xs text-slate-600 font-normal">
-                        <li><a href="{{ route('login') }}" class="hover:text-slate-900 transition-colors">Masuk portal</a></li>
-                        <li><a href="{{ route('download.free') }}" class="hover:text-slate-900 transition-colors">Download gratis (.zip)</a></li>
-                        <li><a href="{{ route('pricing') }}" class="hover:text-slate-900 transition-colors">Agency Lifetime</a></li>
-                        <li><a href="{{ route('docs') }}#server" class="hover:text-slate-900 transition-colors">Konfigurasi server</a></li>
-                        <li><a href="{{ route('contact') }}" class="hover:text-slate-900 transition-colors">Bantuan teknis</a></li>
-                    </ul>
-                </div>
+                    <div class="arc-footer-column">
+                        <h2>Komunitas &amp; Akun</h2>
+                        <ul>
+                            <li><a href="{{ route('login') }}" class="arc-footer-link">Masuk portal</a></li>
+                            <li>
+                                <a href="https://wa.me/6281234567890" target="_blank" rel="noopener noreferrer" class="arc-footer-link">
+                                    <span>WhatsApp Support</span>
+                                    <svg class="arc-footer-external" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="https://wordpress.org/plugins/" target="_blank" rel="noopener noreferrer" class="arc-footer-link">
+                                    <span>Forum WordPress.org</span>
+                                    <svg class="arc-footer-external" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="https://github.com/" target="_blank" rel="noopener noreferrer" class="arc-footer-link">
+                                    <span>GitHub Repository</span>
+                                    <svg class="arc-footer-external" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
+                                </a>
+                            </li>
+                            <li><a href="{{ route('contact') }}" class="arc-footer-link">Kontak teknis</a></li>
+                        </ul>
+                    </div>
+                </nav>
             </div>
 
-            <div class="border-t border-slate-200/80 mt-12 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 font-normal">
-                <div>&copy; {{ date('Y') }} MultiBasa. Hak cipta dilindungi undang-undang.</div>
-                <div class="flex items-center gap-4">
-                    <span>WordPress 6.4–6.8+</span>
-                    <span>PHP 8.0–8.4+</span>
-                    <span>Tanpa biaya per kata</span>
+            {{-- Bottom Legal Row --}}
+            <div class="arc-footer-bottom">
+                <div class="arc-footer-bottom-start">
+                    <span class="arc-footer-copyright">
+                        &copy; {{ date('Y') }} MultiBasa. Hak cipta dilindungi undang-undang.
+                    </span>
+                    <ul class="arc-footer-inline" aria-label="Legal">
+                        <li><a href="{{ route('docs') }}#security" class="arc-footer-link">Privasi &amp; Keamanan</a></li>
+                        <li><a href="{{ route('pricing') }}" class="arc-footer-link">Ketentuan Lisensi</a></li>
+                        <li><a href="{{ route('about') }}" class="arc-footer-link">Kepatuhan WP.org</a></li>
+                    </ul>
                 </div>
             </div>
         </div>

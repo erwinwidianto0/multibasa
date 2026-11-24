@@ -316,18 +316,19 @@ function initArcScrollReveal() {
         candidates.add(el);
     });
 
-    // 2. Auto-discover sections, headers, marquee, and cards across all pages (skipping hero)
+    // 2. Auto-discover sections, headers, marquee, and cards across all pages (skipping hero & scroll-pinned tour)
     main.querySelectorAll('section').forEach((section) => {
-        if (section.classList.contains('arc-hero') || section.closest('.arc-hero')) return;
+        if (section.classList.contains('arc-hero') || section.closest('.arc-hero') || section.id === 'kapabilitas') return;
 
         // Reveal section headings / intro blocks (leaf header blocks only, never outer wrappers)
         section.querySelectorAll(':scope > div > div:first-child, :scope > div:first-child').forEach((header) => {
             if (
                 header.querySelector('h1, h2') &&
+                !header.classList.contains('arc-tour') &&
                 !header.classList.contains('arc-logo-marquee-card') &&
                 !header.classList.contains('arc-card') &&
                 !header.classList.contains('arc-pillar-card') &&
-                !header.querySelector('.grid, .arc-card, .arc-pillar-card, .arc-logo-marquee-card, .arc-card-premium')
+                !header.querySelector('.grid, .arc-card, .arc-pillar-card, .arc-logo-marquee-card, .arc-card-premium, .arc-tour-stage')
             ) {
                 header.classList.add('arc-reveal');
                 header.style.setProperty('--arc-reveal-delay', '0ms');
@@ -350,8 +351,10 @@ function initArcScrollReveal() {
             );
             children.forEach((child, idx) => {
                 if (child.closest('.arc-resizable-group') || child.closest('.arc-studio-window')) return;
-                child.classList.add('arc-reveal');
-                child.style.setProperty('--arc-reveal-delay', `${Math.min(idx, 5) * 90}ms`);
+                if (!child.classList.contains('arc-reveal') && !child.classList.contains('arc-reveal-stage')) {
+                    child.classList.add('arc-reveal');
+                    child.style.setProperty('--arc-reveal-delay', `${Math.min(idx, 5) * 90}ms`);
+                }
                 candidates.add(child);
             });
         });
@@ -390,9 +393,15 @@ function initArcScrollReveal() {
             },
             { once: true }
         );
+        setTimeout(() => {
+            if (!el.classList.contains('arc-revealed')) {
+                el.classList.remove('is-visible');
+                el.classList.add('arc-revealed');
+            }
+        }, 1100);
     };
 
-    if (!('IntersectionObserver' in window)) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
         targets.forEach((el) => el.classList.add('arc-revealed'));
         return;
     }
@@ -422,403 +431,234 @@ function initArcScrollReveal() {
     });
 }
 
-function initArcCarousel() {
-    const root = document.querySelector('[data-arc-carousel]');
+function initArcProductTour() {
+    const track = document.querySelector('[data-tour-track]');
+    const sticky = document.querySelector('[data-tour-sticky]');
+    const root = document.querySelector('[data-arc-tour]');
     if (!root) return;
 
-    const viewport = root.querySelector('[data-carousel-viewport]');
-    const track = root.querySelector('[data-carousel-track]');
-    const slides = Array.from(root.querySelectorAll('.arc-carousel-slide'));
-    const tabs = Array.from(root.querySelectorAll('[data-carousel-tab]'));
-    const prevBtn = root.querySelector('[data-carousel-prev]');
-    const nextBtn = root.querySelector('[data-carousel-next]');
-    const playBtn = root.querySelector('[data-carousel-play]');
-    const pauseIcon = playBtn ? playBtn.querySelector('.arc-icon-pause') : null;
-    const playIcon = playBtn ? playBtn.querySelector('.arc-icon-play') : null;
-    const liveEl = root.querySelector('[data-carousel-live]');
+    const list = root.querySelector('.arc-tour-list');
+    const tabs = Array.from(root.querySelectorAll('[data-tour-tab]'));
+    const scenes = Array.from(root.querySelectorAll('[data-tour-scene]'));
+    const crumbDisplay = root.querySelector('[data-tour-crumb-display]');
+    const metaDisplay = root.querySelector('[data-tour-meta-display]');
+    const statusDisplay = root.querySelector('[data-tour-status-display]');
+    const stepDisplay = root.querySelector('[data-tour-step-display]');
+    const quickLookBtn = root.querySelector('[data-quicklook-open]');
+    const liveEl = root.querySelector('[data-tour-live]');
 
-    if (!viewport || !track || slides.length === 0) return;
+    if (tabs.length === 0 || scenes.length === 0) return;
 
-    const count = slides.length;
-    const last = count - 1;
-    const interval = Number(root.dataset.interval || 0);
-    const SLOP = 6;
-    const FLICK = 360;
-    const SCALE = 0.9;
-    const DIM = 0.5;
-    const OMEGA = 13;
+    const count = tabs.length;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const clamp = (val, min, max) => Math.max(min, Math.min(max, val));
+    const pad2 = (n) => String(n).padStart(2, '0');
 
-    let index = clamp(Number(root.dataset.start || 0), 0, last);
-    let targetIndex = index;
-    let step = 0;
-    let width = 0;
-    let x = 0;
-    let v = 0;
-    let rafId = 0;
-    let playing = interval > 0 && !reduced;
-    let hovered = false;
-    let focusWithin = false;
-    let dragging = false;
-    let inView = true;
-    let rotateTimer = 0;
-    let drag = null;
-    let wheel = { active: false, raw: 0, timer: 0 };
-    let swallowNextClick = false;
+    let index = -1;
+    let rafScroll = 0;
 
-    window.__arcCarouselDragging = false;
+    const isScrollPinned = () =>
+        !reduced && Boolean(track && sticky) && window.matchMedia('(min-width: 1024px) and (min-height: 700px)').matches;
 
-    if (!interval || reduced) {
-        if (playBtn) playBtn.classList.add('hidden');
-    }
-
-    const rubber = (overshoot, dim) => (overshoot * dim * 0.55) / (dim + 0.55 * overshoot);
-
-    const bounds = () => ({ min: -last * step, max: 0 });
-
-    const band = (raw) => {
-        const { min, max } = bounds();
-        const size = width || 1;
-        return raw > max ? max + rubber(raw - max, size) : raw < min ? min - rubber(min - raw, size) : raw;
-    };
-
-    const render = () => {
-        track.style.transform = `translate3d(${x}px, 0, 0)`;
-        const progress = step ? -x / step : index;
-        slides.forEach((slide, i) => {
-            const d = Math.min(1, Math.abs(i - progress));
-            slide.style.transform = `scale(${1 - (1 - SCALE) * d})`;
-            slide.style.opacity = String(1 - (1 - DIM) * d);
-        });
-    };
-
-    const stopGlide = () => {
-        if (rafId) {
-            cancelAnimationFrame(rafId);
-            rafId = 0;
-        }
-    };
-
-    const glide = (toIndex, velocity = 0) => {
-        stopGlide();
-        if (!step) return;
-        const targetX = -toIndex * step;
-        if (reduced) {
-            x = targetX;
-            v = 0;
-            render();
-            return;
-        }
-        v = velocity;
-        let lastTime = performance.now();
-        const tick = (now) => {
-            const dt = Math.min(0.032, Math.max(0.001, (now - lastTime) / 1000));
-            lastTime = now;
-            const a = -OMEGA * OMEGA * (x - targetX) - 2 * OMEGA * v;
-            v += a * dt;
-            x += v * dt;
-            if (Math.abs(x - targetX) < 0.3 && Math.abs(v) < 5) {
-                x = targetX;
-                v = 0;
-                rafId = 0;
-                render();
-                return;
-            }
-            render();
-            rafId = requestAnimationFrame(tick);
-        };
-        rafId = requestAnimationFrame(tick);
-    };
-
-    const isRunning = () =>
-        interval > 0 && count > 1 && !reduced && playing && !hovered && !focusWithin && !dragging && inView && !document.hidden;
-
-    const clearRotateTimer = () => {
-        if (rotateTimer) {
-            clearTimeout(rotateTimer);
-            rotateTimer = 0;
-        }
-    };
-
-    const syncAutoplay = (restartDrain = false) => {
-        clearRotateTimer();
-        const running = isRunning();
-        if (running) {
-            if (restartDrain) {
-                delete root.dataset.running;
-                void root.offsetWidth;
-            }
-            root.dataset.running = '';
-            rotateTimer = setTimeout(() => {
-                select((index + 1) % count, { announce: false });
-            }, interval);
-        } else {
-            delete root.dataset.running;
-        }
-    };
-
-    const updateDomState = (toIndex, announce) => {
-        slides.forEach((slide, i) => {
-            const active = i === toIndex;
-            slide.dataset.active = active ? 'true' : 'false';
-            if (active) {
-                slide.removeAttribute('inert');
-            } else {
-                slide.setAttribute('inert', '');
+    const syncQuickLookAttributes = (activeTab) => {
+        if (!quickLookBtn || !activeTab) return;
+        ['data-ql-img', 'data-ql-title', 'data-ql-desc', 'data-ql-meta', 'data-ql-status', 'data-ql-points'].forEach((attr) => {
+            const val = activeTab.getAttribute(attr);
+            if (val !== null) {
+                quickLookBtn.setAttribute(attr, val);
             }
         });
+    };
+
+    const select = (toIndex, { announce = false, focusTab = false, force = false } = {}) => {
+        const next = clamp(toIndex, 0, count - 1);
+        if (!force && next === index) return;
+
+        index = next;
+        const activeTab = tabs[next];
 
         tabs.forEach((tab, i) => {
-            const active = i === toIndex;
+            const active = i === next;
+            tab.dataset.active = active ? 'true' : 'false';
             tab.setAttribute('aria-selected', active ? 'true' : 'false');
             tab.setAttribute('tabindex', active ? '0' : '-1');
+            const detail = tab.querySelector('.arc-tour-detail');
+            if (detail) detail.setAttribute('aria-hidden', active ? 'false' : 'true');
         });
 
-        if (prevBtn) {
-            prevBtn.setAttribute('aria-disabled', toIndex === 0 ? 'true' : 'false');
-        }
-        if (nextBtn) {
-            nextBtn.setAttribute('aria-disabled', toIndex === last ? 'true' : 'false');
-        }
-        if (announce && liveEl) {
-            liveEl.textContent = `${toIndex + 1} dari ${count}`;
-        }
-    };
+        scenes.forEach((scene, i) => {
+            const active = i === next;
+            scene.dataset.active = active ? 'true' : 'false';
+            scene.setAttribute('aria-hidden', active ? 'false' : 'true');
+        });
 
-    const select = (to, { velocity = 0, announce = true } = {}) => {
-        const next = clamp(to, 0, last);
-        targetIndex = next;
-        index = next;
-        glide(next, velocity);
-        updateDomState(next, announce);
-        syncAutoplay(true);
-    };
-
-    const measure = () => {
-        const first = slides[0];
-        const second = slides[1];
-        if (!first) return;
-        const center = (node) => {
-            const r = node.getBoundingClientRect();
-            return r.left + r.width / 2;
-        };
-        const nextStep = second ? center(second) - center(first) : first.offsetWidth;
-        const changed = nextStep !== step;
-        step = nextStep;
-        width = viewport.clientWidth;
-        track.dataset.measured = '';
-        if (changed && !drag) {
-            stopGlide();
-            x = -targetIndex * step;
-            v = 0;
-            render();
-        }
-    };
-
-    const velocityOf = (samples, now) => {
-        const cutoff = now - 100;
-        const recent = samples.filter(([t]) => t >= cutoff);
-        if (recent.length < 2) return 0;
-        const [firstTime, firstX] = recent[0];
-        const [lastTime, lastX] = recent[recent.length - 1];
-        return lastTime > firstTime ? (lastX - firstX) / ((lastTime - firstTime) / 1000) : 0;
-    };
-
-    viewport.addEventListener('pointerdown', (e) => {
-        if (e.button !== 0) return;
-        stopGlide();
-        const now = performance.now();
-        drag = {
-            id: e.pointerId,
-            startX: e.clientX,
-            startPos: x,
-            moved: false,
-            samples: [[now, x]],
-        };
-    });
-
-    viewport.addEventListener('pointermove', (e) => {
-        if (!drag || e.pointerId !== drag.id) return;
-        const dx = e.clientX - drag.startX;
-        if (!drag.moved) {
-            if (Math.abs(dx) <= SLOP) return;
-            drag.moved = true;
-            dragging = true;
-            viewport.dataset.dragging = '';
-            viewport.setPointerCapture(e.pointerId);
-            window.__arcCarouselDragging = true;
-            swallowNextClick = true;
-            syncAutoplay(false);
-        }
-        x = band(drag.startPos + dx);
-        const now = performance.now();
-        drag.samples.push([now, x]);
-        if (drag.samples.length > 12) drag.samples.shift();
-        render();
-    });
-
-    const finishDrag = (e) => {
-        if (!drag || e.pointerId !== drag.id) return;
-        const wasMoved = drag.moved;
-        const samples = drag.samples;
-        drag = null;
-
-        if (!wasMoved) return;
-
-        dragging = false;
-        delete viewport.dataset.dragging;
-        if (viewport.hasPointerCapture(e.pointerId)) {
-            viewport.releasePointerCapture(e.pointerId);
-        }
-
-        const vel = velocityOf(samples, performance.now());
-        const projected = step ? x + (vel / 1000) * 0.995 / (1 - 0.995) : x;
-        let next = step ? Math.round(-projected / step) : index;
-        if (Math.abs(vel) > FLICK && next === index) {
-            next = index + (vel < 0 ? 1 : -1);
-        }
-        next = clamp(next, clamp(index - 1, 0, last), clamp(index + 1, 0, last));
-        select(next, { velocity: vel });
-
-        setTimeout(() => {
-            window.__arcCarouselDragging = false;
-            swallowNextClick = false;
-        }, 50);
-    };
-
-    viewport.addEventListener('pointerup', finishDrag);
-    viewport.addEventListener('pointercancel', finishDrag);
-
-    viewport.addEventListener(
-        'click',
-        (e) => {
-            if (swallowNextClick) {
-                e.preventDefault();
-                e.stopPropagation();
+        if (activeTab) {
+            if (crumbDisplay) {
+                crumbDisplay.textContent = activeTab.getAttribute('data-tour-crumb') || '';
             }
-        },
-        true
-    );
-
-    viewport.addEventListener(
-        'wheel',
-        (e) => {
-            if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
-            e.preventDefault();
-            if (wheel.active) return;
-            wheel.raw += e.deltaX;
-            if (Math.abs(wheel.raw) > 40) {
-                const dir = wheel.raw > 0 ? 1 : -1;
-                wheel.raw = 0;
-                wheel.active = true;
-                select(index + dir);
-                clearTimeout(wheel.timer);
-                wheel.timer = setTimeout(() => {
-                    wheel.active = false;
-                    wheel.raw = 0;
-                }, 400);
+            if (metaDisplay) {
+                metaDisplay.textContent = activeTab.getAttribute('data-ql-meta') || '';
             }
-        },
-        { passive: false }
-    );
-
-    viewport.addEventListener('keydown', (e) => {
-        if (e.key === 'ArrowLeft') {
-            e.preventDefault();
-            select(index - 1);
-        } else if (e.key === 'ArrowRight') {
-            e.preventDefault();
-            select(index + 1);
-        } else if (e.key === 'Home') {
-            e.preventDefault();
-            select(0);
-        } else if (e.key === 'End') {
-            e.preventDefault();
-            select(last);
+            if (statusDisplay) {
+                statusDisplay.textContent = activeTab.getAttribute('data-ql-status') || '';
+            }
+            if (stepDisplay) {
+                stepDisplay.textContent = `${pad2(next + 1)} / ${pad2(count)}`;
+            }
+            syncQuickLookAttributes(activeTab);
+            if (focusTab && typeof activeTab.focus === 'function') {
+                activeTab.focus({ preventScroll: true });
+            }
         }
-    });
 
-    if (prevBtn) {
-        prevBtn.addEventListener('click', () => {
-            if (prevBtn.getAttribute('aria-disabled') === 'true') return;
-            select(index - 1);
-        });
-    }
+        if (announce && liveEl && activeTab) {
+            const title = activeTab.getAttribute('data-ql-title') || '';
+            liveEl.textContent = `${next + 1} dari ${count}: ${title}`;
+        }
+    };
 
-    if (nextBtn) {
-        nextBtn.addEventListener('click', () => {
-            if (nextBtn.getAttribute('aria-disabled') === 'true') return;
-            select(index + 1);
-        });
-    }
+    const syncFromScroll = () => {
+        if (!isScrollPinned()) {
+            root.style.setProperty('--tour-progress', '1');
+            return;
+        }
+        const rect = track.getBoundingClientRect();
+        const stickyTop = 76;
+        const travel = Math.max(1, track.offsetHeight - sticky.offsetHeight);
+        const scrolled = clamp(stickyTop - rect.top, 0, travel);
+        const overall = scrolled / travel;
+        const scaled = overall * count;
+        const nextIndex = Math.min(count - 1, Math.floor(scaled));
+        const stepProgress = clamp(scaled - nextIndex, 0.08, 1);
+
+        select(nextIndex, { announce: false });
+        root.style.setProperty('--tour-progress', stepProgress.toFixed(3));
+    };
+
+    const scrollToStep = (targetIndex) => {
+        if (!isScrollPinned()) return;
+        const rect = track.getBoundingClientRect();
+        const stickyTop = 76;
+        const travel = Math.max(1, track.offsetHeight - sticky.offsetHeight);
+        const targetProgress = (clamp(targetIndex, 0, count - 1) + 0.12) / count;
+        const targetY = window.scrollY + rect.top - stickyTop + targetProgress * travel;
+        window.scrollTo({ top: Math.max(0, targetY), behavior: reduced ? 'auto' : 'smooth' });
+    };
 
     tabs.forEach((tab, i) => {
-        tab.addEventListener('click', () => select(i));
+        tab.addEventListener('click', () => {
+            select(i, { announce: true, force: true });
+            scrollToStep(i);
+        });
     });
 
-    if (playBtn) {
-        playBtn.addEventListener('click', () => {
-            playing = !playing;
-            if (playing) {
-                if (pauseIcon) pauseIcon.classList.remove('hidden');
-                if (playIcon) playIcon.classList.add('hidden');
-                playBtn.setAttribute('aria-label', 'Jeda rotasi otomatis');
-            } else {
-                if (pauseIcon) pauseIcon.classList.add('hidden');
-                if (playIcon) playIcon.classList.remove('hidden');
-                playBtn.setAttribute('aria-label', 'Putar rotasi otomatis');
+    if (list) {
+        list.addEventListener('keydown', (e) => {
+            let next = null;
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                next = (index + 1) % count;
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                next = (index - 1 + count) % count;
+            } else if (e.key === 'Home') {
+                e.preventDefault();
+                next = 0;
+            } else if (e.key === 'End') {
+                e.preventDefault();
+                next = count - 1;
             }
-            syncAutoplay(true);
+            if (next !== null) {
+                select(next, { announce: true, focusTab: true, force: true });
+                scrollToStep(next);
+            }
         });
     }
 
-    root.addEventListener('mouseenter', () => {
-        hovered = true;
-        syncAutoplay(false);
-    });
-    root.addEventListener('mouseleave', () => {
-        hovered = false;
-        syncAutoplay(true);
-    });
-    root.addEventListener('focusin', () => {
-        focusWithin = true;
-        syncAutoplay(false);
-    });
-    root.addEventListener('focusout', (e) => {
-        if (!root.contains(e.relatedTarget)) {
-            focusWithin = false;
-            syncAutoplay(true);
-        }
+    const requestSync = () => {
+        if (rafScroll) return;
+        rafScroll = requestAnimationFrame(() => {
+            rafScroll = 0;
+            syncFromScroll();
+        });
+    };
+
+    window.addEventListener('scroll', requestSync, { passive: true });
+    window.addEventListener('resize', requestSync, { passive: true });
+
+    // Scene 01 micro-interaction: Desktop / Tablet / Mobile preview width
+    const liveCanvas = root.querySelector('[data-illus-live-canvas]');
+    const viewportBtns = Array.from(root.querySelectorAll('[data-illus-viewport]'));
+    viewportBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const vp = btn.getAttribute('data-illus-viewport') || 'desktop';
+            if (liveCanvas) liveCanvas.setAttribute('data-viewport', vp);
+            viewportBtns.forEach((b) => {
+                const active = b === btn;
+                b.classList.toggle('active', active);
+                b.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+        });
     });
 
-    document.addEventListener('visibilitychange', () => {
-        syncAutoplay(!document.hidden);
-    });
-
-    if ('IntersectionObserver' in window) {
-        const io = new IntersectionObserver(
-            (entries) => {
-                inView = entries[0]?.isIntersecting ?? true;
-                syncAutoplay(inView);
-            },
-            { threshold: 0.2 }
-        );
-        io.observe(root);
+    // Scene 02 micro-interaction: Manual lock toggle
+    const lockBtn = root.querySelector('[data-illus-lock-btn]');
+    const lockLabel = root.querySelector('[data-illus-lock-label]');
+    if (lockBtn) {
+        lockBtn.addEventListener('click', () => {
+            const isLocked = lockBtn.getAttribute('aria-pressed') === 'true';
+            const nextLocked = !isLocked;
+            lockBtn.setAttribute('aria-pressed', nextLocked ? 'true' : 'false');
+            if (lockLabel) {
+                lockLabel.textContent = nextLocked ? 'Revisi manual terkunci' : 'Terbuka untuk AI';
+            }
+        });
     }
 
-    if ('ResizeObserver' in window) {
-        const ro = new ResizeObserver(() => measure());
-        ro.observe(viewport);
-    } else {
-        window.addEventListener('resize', measure);
-    }
+    // Scene 05 micro-interaction: Interactive BYOK Provider & Brand Voice switcher
+    const providerBtns = Array.from(root.querySelectorAll('[data-illus-provider]'));
+    const modelDisplay = root.querySelector('[data-illus-model-display]');
+    providerBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            providerBtns.forEach((b) => {
+                const active = b === btn;
+                b.classList.toggle('is-selected', active);
+                b.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+            if (modelDisplay) {
+                modelDisplay.textContent = btn.getAttribute('data-illus-model') || '';
+            }
+        });
+    });
 
-    measure();
-    updateDomState(index, false);
-    x = -index * step;
-    render();
-    syncAutoplay(true);
+    const voiceBtns = Array.from(root.querySelectorAll('[data-illus-voice]'));
+    voiceBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            voiceBtns.forEach((b) => {
+                const active = b === btn;
+                b.classList.toggle('is-selected', active);
+                b.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+        });
+    });
+
+    // Scene 06 micro-interaction: Light / Dark Switcher Theme Preview
+    const switcherBox = root.querySelector('[data-illus-switcher-box]');
+    const themeBtns = Array.from(root.querySelectorAll('[data-illus-theme]'));
+    themeBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const theme = btn.getAttribute('data-illus-theme') || 'light';
+            if (switcherBox) switcherBox.setAttribute('data-theme', theme);
+            themeBtns.forEach((b) => {
+                const active = b === btn;
+                b.classList.toggle('active', active);
+                b.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+        });
+    });
+
+    select(0, { announce: false, force: true });
+    syncFromScroll();
 }
 
 function initArcQuickLookCards() {
@@ -884,12 +724,14 @@ function initArcQuickLookCards() {
     document.querySelectorAll('[data-arc-quicklook-card]').forEach((card) => {
         const trigger = card.querySelector('.arc-ui-card-trigger, .arc-card-trigger');
         if (!trigger) return;
-        trigger.addEventListener('click', (e) => {
-            if (window.__arcCarouselDragging) {
-                e.preventDefault();
-                return;
-            }
+        trigger.addEventListener('click', () => {
             openModal(card, trigger);
+        });
+    });
+
+    document.querySelectorAll('[data-quicklook-open]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            openModal(btn, btn);
         });
     });
 
@@ -900,13 +742,790 @@ function initArcQuickLookCards() {
     });
 }
 
+function initArcPlanComparison() {
+    const cards = document.querySelectorAll('.arc-plan-table-card');
+    if (!cards.length) return;
+
+    cards.forEach((card) => {
+        const container = card.closest('section') || card.parentElement;
+        const diffToggle = container.querySelector('#planDiffToggle') || card.querySelector('#planDiffToggle');
+        const table = card.querySelector('.arc-plan-table');
+        const rows = card.querySelectorAll('.arc-plan-row');
+        const picker = card.querySelector('.arc-plan-picker');
+        const pickButtons = card.querySelectorAll('.arc-plan-pick');
+        const livePolite = container.querySelector('#planDiffLive') || card.querySelector('#planDiffLive');
+
+        // Differences Only Filter
+        if (diffToggle) {
+            diffToggle.addEventListener('change', () => {
+                const onlyDiff = diffToggle.checked;
+                rows.forEach((row) => {
+                    const differs = row.getAttribute('data-differs') === 'true';
+                    if (onlyDiff && !differs) {
+                        row.setAttribute('data-diff-hidden', 'true');
+                    } else {
+                        row.removeAttribute('data-diff-hidden');
+                    }
+                });
+
+                // Also hide empty section titles when all rows in section are hidden
+                card.querySelectorAll('.arc-plan-section-group').forEach((sec) => {
+                    const secRows = sec.querySelectorAll('.arc-plan-row');
+                    const secTitle = sec.querySelector('.arc-plan-section-row');
+                    let hasVisible = false;
+                    secRows.forEach((r) => {
+                        if (r.getAttribute('data-diff-hidden') !== 'true') hasVisible = true;
+                    });
+                    if (secTitle) {
+                        secTitle.style.display = hasVisible ? '' : 'none';
+                    }
+                });
+
+                if (livePolite) {
+                    livePolite.textContent = onlyDiff
+                        ? 'Menampilkan hanya fitur dengan perbedaan antar paket'
+                        : 'Menampilkan seluruh fitur paket lisensi';
+                }
+            });
+        }
+
+        // Narrow & Compare-With Logic (Responsive Stacking for Mobile)
+        const initialBtn = card.querySelector('.arc-plan-pick[aria-pressed="true"]');
+        let currentCompare = initialBtn ? (initialBtn.getAttribute('data-compare') || 'free') : 'free';
+
+        function updateColumnVisibility(isNarrow) {
+            if (!table) return;
+            table.setAttribute('data-narrow', isNarrow ? 'true' : 'false');
+            if (picker) picker.style.display = isNarrow ? 'flex' : 'none';
+
+            // Target all cells with data-col
+            const allCells = card.querySelectorAll('[data-col]');
+            allCells.forEach((cell) => {
+                const col = cell.getAttribute('data-col');
+                if (!isNarrow) {
+                    cell.style.display = '';
+                } else {
+                    if (col === 'agency') {
+                        cell.style.display = '';
+                    } else if (col === currentCompare) {
+                        cell.style.display = '';
+                    } else {
+                        cell.style.display = 'none';
+                    }
+                }
+            });
+        }
+
+        // Picker buttons
+        pickButtons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const target = btn.getAttribute('data-compare');
+                if (!target || target === currentCompare) return;
+                currentCompare = target;
+                pickButtons.forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+                updateColumnVisibility(true);
+            });
+        });
+
+        const checkWidth = () => {
+            const isNarrow = card.offsetWidth < 680;
+            updateColumnVisibility(isNarrow);
+        };
+
+        if (window.ResizeObserver) {
+            const ro = new ResizeObserver(checkWidth);
+            ro.observe(card);
+        } else {
+            window.addEventListener('resize', checkWidth);
+            checkWidth();
+        }
+    });
+}
+
+/**
+ * Arc UI Call to Action Section (@uiarc/cta-section)
+ * Supports centered closing layout, split layout with self-completing setup card,
+ * and optional segmented control preview switcher.
+ */
+function initArcCtaSection() {
+    const ctaRoots = document.querySelectorAll('.arc-cta');
+    if (!ctaRoots.length) return;
+
+    ctaRoots.forEach((root) => {
+        // 1. Setup Card Animation in Split variant
+        const setupCard = root.querySelector('.arc-cta-setup');
+        if (setupCard) {
+            let triggered = false;
+            const steps = setupCard.querySelectorAll('.arc-cta-step');
+            const progress = setupCard.querySelector('.arc-cta-progress > span');
+            const statusSpans = setupCard.querySelectorAll('.arc-cta-setup-status > span');
+            const totalSteps = steps.length || 3;
+
+            const runSetupAnimation = () => {
+                if (triggered) return;
+                triggered = true;
+
+                const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                if (reducedMotion) {
+                    steps.forEach((s) => s.setAttribute('data-done', ''));
+                    if (progress) progress.style.transform = 'scaleX(1)';
+                    setupCard.setAttribute('data-done', '');
+                    statusSpans.forEach((sp, idx) => {
+                        if (idx === statusSpans.length - 1) sp.setAttribute('data-shown', '');
+                        else sp.removeAttribute('data-shown');
+                    });
+                    return;
+                }
+
+                // Initial state
+                if (progress) progress.style.transform = 'scaleX(0)';
+                if (steps[0]) steps[0].setAttribute('data-active', '');
+                if (statusSpans[0]) statusSpans[0].setAttribute('data-shown', '');
+
+                steps.forEach((stepEl, idx) => {
+                    const delay = 520 + idx * 620;
+                    setTimeout(() => {
+                        if (idx > 0 && steps[idx - 1]) {
+                            steps[idx - 1].removeAttribute('data-active');
+                            steps[idx - 1].setAttribute('data-done', '');
+                        }
+                        stepEl.setAttribute('data-active', '');
+                        if (progress) {
+                            progress.style.transform = `scaleX(${(idx + 1) / totalSteps})`;
+                        }
+
+                        if (idx === totalSteps - 1) {
+                            setTimeout(() => {
+                                stepEl.removeAttribute('data-active');
+                                stepEl.setAttribute('data-done', '');
+                                setupCard.setAttribute('data-done', '');
+                                if (statusSpans.length >= 2) {
+                                    statusSpans[0].removeAttribute('data-shown');
+                                    statusSpans[1].setAttribute('data-shown', '');
+                                }
+                            }, 500);
+                        }
+                    }, delay);
+                });
+            };
+
+            setupCard.addEventListener('arc-trigger-setup', () => {
+                triggered = false;
+                runSetupAnimation();
+            });
+
+            if ('IntersectionObserver' in window) {
+                const observer = new IntersectionObserver((entries) => {
+                    entries.forEach((entry) => {
+                        if (entry.isIntersecting) {
+                            runSetupAnimation();
+                            observer.unobserve(entry.target);
+                        }
+                    });
+                }, { threshold: 0.35 });
+                observer.observe(setupCard);
+            } else {
+                runSetupAnimation();
+            }
+        }
+
+        // 2. Segmented Control Switcher (Centered vs Split)
+        const switcher = root.querySelector('.arc-cta-switcher');
+        if (switcher) {
+            const buttons = switcher.querySelectorAll('[data-cta-variant]');
+            const panels = root.querySelectorAll('.arc-cta-panel');
+
+            buttons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const targetVariant = btn.getAttribute('data-cta-variant');
+                    if (!targetVariant) return;
+
+                    buttons.forEach((b) => {
+                        const active = b === btn;
+                        b.setAttribute('aria-pressed', active ? 'true' : 'false');
+                        b.classList.toggle('active', active);
+                    });
+
+                    panels.forEach((p) => {
+                        const isMatch = p.getAttribute('data-panel') === targetVariant;
+                        p.setAttribute('data-hidden', isMatch ? 'false' : 'true');
+                        if (isMatch) {
+                            p.style.opacity = '0';
+                            p.style.transform = 'translateY(8px)';
+                            requestAnimationFrame(() => {
+                                p.style.transition = 'opacity 300ms ease, transform 300ms cubic-bezier(.16, 1, .3, 1)';
+                                p.style.opacity = '1';
+                                p.style.transform = 'none';
+                            });
+
+                            const cardInPanel = p.querySelector('.arc-cta-setup');
+                            if (cardInPanel) {
+                                cardInPanel.dispatchEvent(new CustomEvent('arc-trigger-setup'));
+                            }
+                        }
+                    });
+                });
+            });
+        }
+
+        // 3. Dismissible Banner
+        const dismissBtn = root.querySelector('.arc-cta-dismiss');
+        if (dismissBtn) {
+            dismissBtn.addEventListener('click', () => {
+                const bannerWrap = root.querySelector('.arc-cta-banner-wrap');
+                if (bannerWrap) {
+                    bannerWrap.style.transition = 'opacity 180ms ease, height 360ms cubic-bezier(.16, 1, .3, 1)';
+                    bannerWrap.style.opacity = '0';
+                    bannerWrap.style.height = `${bannerWrap.offsetHeight}px`;
+                    requestAnimationFrame(() => {
+                        bannerWrap.style.height = '0px';
+                    });
+                }
+            });
+        }
+    });
+}
+
+/**
+ * Arc UI Site Footer Specification (@uiarc/site-footer)
+ * In-place newsletter validation, morphing button, and status indicator.
+ */
+function initArcSiteFooter() {
+    const footers = document.querySelectorAll('.arc-footer');
+    if (!footers.length) return;
+
+    const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+    footers.forEach((footer) => {
+        const form = footer.querySelector('.arc-footer-newsletter');
+        if (!form) return;
+
+        const row = form.querySelector('.arc-footer-newsletter-row');
+        const input = form.querySelector('.arc-footer-newsletter-input');
+        const btn = form.querySelector('.arc-footer-newsletter-btn');
+        const msg = form.querySelector('.arc-footer-message');
+
+        if (!input || !btn || !msg) return;
+
+        let state = 'idle';
+
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (state !== 'idle') return;
+
+            const val = input.value.trim();
+            if (!val) {
+                row.setAttribute('data-invalid', 'true');
+                msg.setAttribute('data-tone', 'error');
+                msg.textContent = 'Masukkan alamat email Anda';
+                input.focus();
+                return;
+            }
+
+            if (!EMAIL_REGEX.test(val)) {
+                row.setAttribute('data-invalid', 'true');
+                msg.setAttribute('data-tone', 'error');
+                msg.textContent = 'Format email belum sesuai (contoh: nama@domain.com)';
+                input.focus();
+                return;
+            }
+
+            row.removeAttribute('data-invalid');
+            state = 'loading';
+            btn.setAttribute('aria-disabled', 'true');
+            btn.innerHTML = `
+                <svg class="animate-spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle><path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"></path></svg>
+                <span>Memproses...</span>
+            `;
+
+            setTimeout(() => {
+                state = 'done';
+                row.setAttribute('data-done', 'true');
+                input.setAttribute('readonly', 'true');
+                btn.innerHTML = `
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                    <span>Terdaftar</span>
+                `;
+                btn.style.background = 'var(--success)';
+                msg.setAttribute('data-tone', 'success');
+                msg.textContent = `Terima kasih! Catatan rilis MultiBasa akan dikirimkan ke ${val}.`;
+            }, 800);
+        });
+
+        input.addEventListener('input', () => {
+            if (row.hasAttribute('data-invalid')) {
+                row.removeAttribute('data-invalid');
+                msg.removeAttribute('data-tone');
+                msg.textContent = 'Satu email saat rilis versi baru. Berhenti berlangganan kapan saja.';
+            }
+        });
+    });
+}
+
+// Arc UI Blog Grid Specification (@uiarc/blog-grid)
+// Editorial journal index with category filter, pagination, and in-place reader
+function initArcBlogGrid() {
+    const root = document.querySelector('.arc-blog-root');
+    if (!root) return;
+
+    const dataEl = document.getElementById('arcBlogPostsData');
+    if (!dataEl) return;
+
+    let posts = [];
+    try {
+        posts = JSON.parse(dataEl.textContent);
+    } catch (e) {
+        console.error('Failed to parse blog posts data', e);
+        return;
+    }
+
+    const indexEl = root.querySelector('.arc-blog-index');
+    const readerEl = root.querySelector('.arc-blog-reader');
+    const backBtn = root.querySelector('.arc-blog-back');
+    const gridContainer = root.querySelector('.arc-blog-grid');
+    const featuredContainer = root.querySelector('.arc-blog-featured-slot');
+    const emptyEl = root.querySelector('.arc-blog-empty');
+    const paginationEl = root.querySelector('.arc-blog-pagination');
+    const pageNumbersEl = root.querySelector('.arc-blog-page-numbers');
+    const prevBtn = root.querySelector('.arc-blog-page-step[data-step="prev"]');
+    const nextBtn = root.querySelector('.arc-blog-page-step[data-step="next"]');
+    const filterButtons = root.querySelectorAll('.arc-blog-filter');
+
+    // Reader elements
+    const readerCategory = readerEl.querySelector('.arc-blog-meta-category');
+    const readerDate = readerEl.querySelector('.arc-blog-meta-date');
+    const readerTitle = readerEl.querySelector('.arc-blog-reader-title');
+    const readerAvatar = readerEl.querySelector('.arc-blog-avatar');
+    const readerAuthor = readerEl.querySelector('.arc-blog-author-name');
+    const readerReadTime = readerEl.querySelector('.arc-blog-read-time');
+    const readerImg = readerEl.querySelector('.arc-blog-image');
+    const readerLead = readerEl.querySelector('.arc-blog-lead');
+    const readerBody = readerEl.querySelector('.arc-blog-reader-content');
+
+    let currentCategory = 'Semua';
+    let currentPage = 1;
+    const pageSize = 6;
+    let lastOpenedPostId = null;
+
+    function renderCardHtml(post, isFeatured = false) {
+        return `
+            <a class="${isFeatured ? 'arc-blog-featured' : 'arc-blog-card'}" href="#${post.id}" data-post-id="${post.id}">
+                <div class="arc-blog-image-frame">
+                    <img class="arc-blog-image" src="${post.image.src}" alt="${post.image.alt}" loading="${isFeatured ? 'eager' : 'lazy'}">
+                </div>
+                <div class="arc-blog-card-body">
+                    <div class="arc-blog-meta">
+                        <span class="arc-blog-meta-category">${post.category}</span>
+                        <span aria-hidden="true">·</span>
+                        <time datetime="${post.date}">${post.formattedDate}</time>
+                    </div>
+                    <h3 class="${isFeatured ? 'arc-blog-featured-title' : 'arc-blog-card-title'}">${post.title}</h3>
+                    <p class="arc-blog-excerpt">${post.excerpt}</p>
+                    <div class="arc-blog-byline">
+                        <img class="arc-blog-avatar" src="${post.author.avatar}" alt="" width="26" height="26" loading="lazy">
+                        <span class="arc-blog-author-name">${post.author.name}</span>
+                        <span class="arc-blog-read-time">${post.readTime} min baca</span>
+                    </div>
+                </div>
+            </a>
+        `;
+    }
+
+    function updateView() {
+        const sorted = [...posts].sort((a, b) => b.date.localeCompare(a.date));
+        const filtered = currentCategory === 'Semua' 
+            ? sorted 
+            : sorted.filter(p => p.category.toLowerCase() === currentCategory.toLowerCase());
+
+        const featured = filtered.find(p => p.featured) || (filtered.length > 1 ? filtered[0] : null);
+        const rest = featured ? filtered.filter(p => p.id !== featured.id) : filtered;
+
+        const totalPages = Math.max(1, Math.ceil(rest.length / pageSize));
+        if (currentPage > totalPages) currentPage = totalPages;
+
+        // Render Featured Slot (only on page 1)
+        if (currentPage === 1 && featured) {
+            featuredContainer.innerHTML = renderCardHtml(featured, true);
+            featuredContainer.style.display = 'block';
+        } else {
+            featuredContainer.innerHTML = '';
+            featuredContainer.style.display = 'none';
+        }
+
+        // Render Grid
+        const startIndex = (currentPage - 1) * pageSize;
+        const pagePosts = rest.slice(startIndex, startIndex + pageSize);
+
+        if (pagePosts.length > 0) {
+            gridContainer.innerHTML = pagePosts.map(p => renderCardHtml(p, false)).join('');
+            gridContainer.style.display = 'grid';
+            emptyEl.style.display = 'none';
+        } else if (!featured) {
+            gridContainer.innerHTML = '';
+            gridContainer.style.display = 'none';
+            emptyEl.style.display = 'block';
+            emptyEl.textContent = `Belum ada panduan dalam kategori ${currentCategory}.`;
+        } else {
+            gridContainer.innerHTML = '';
+            gridContainer.style.display = 'none';
+            emptyEl.style.display = 'none';
+        }
+
+        // Render Pagination
+        if (totalPages > 1) {
+            paginationEl.style.display = 'flex';
+            prevBtn.disabled = currentPage === 1;
+            nextBtn.disabled = currentPage === totalPages;
+
+            let numbersHtml = '';
+            for (let i = 1; i <= totalPages; i++) {
+                numbersHtml += `
+                    <button type="button" class="arc-blog-page-number" ${i === currentPage ? 'aria-current="page"' : ''} data-page="${i}">
+                        ${i}
+                    </button>
+                `;
+            }
+            pageNumbersEl.innerHTML = numbersHtml;
+
+            pageNumbersEl.querySelectorAll('.arc-blog-page-number').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const pg = parseInt(btn.dataset.page, 10);
+                    if (pg !== currentPage) {
+                        currentPage = pg;
+                        updateView();
+                        root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
+                });
+            });
+        } else {
+            paginationEl.style.display = 'none';
+        }
+
+        // Re-attach card click listeners
+        root.querySelectorAll('[data-post-id]').forEach(card => {
+            card.addEventListener('click', (e) => {
+                e.preventDefault();
+                const postId = card.getAttribute('data-post-id');
+                openReader(postId);
+            });
+        });
+    }
+
+    function openReader(postId) {
+        const post = posts.find(p => p.id === postId);
+        if (!post) return;
+
+        lastOpenedPostId = postId;
+        readerCategory.textContent = post.category;
+        readerDate.textContent = post.formattedDate;
+        readerDate.setAttribute('datetime', post.date);
+        readerTitle.textContent = post.title;
+        readerAvatar.src = post.author.avatar;
+        readerAuthor.textContent = `${post.author.name} · ${post.author.role}`;
+        readerReadTime.textContent = `${post.readTime} min baca`;
+        readerImg.src = post.image.src;
+        readerImg.alt = post.image.alt;
+        readerLead.textContent = post.excerpt;
+        readerBody.innerHTML = post.contentHtml;
+
+        indexEl.style.display = 'none';
+        readerEl.style.display = 'grid';
+
+        if (window.location.hash !== `#${postId}`) {
+            history.pushState(null, '', `#${postId}`);
+        }
+
+        backBtn.focus();
+        root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function closeReader() {
+        readerEl.style.display = 'none';
+        indexEl.style.display = 'grid';
+
+        if (window.location.hash) {
+            history.pushState(null, '', window.location.pathname + window.location.search);
+        }
+
+        if (lastOpenedPostId) {
+            const card = root.querySelector(`[data-post-id="${lastOpenedPostId}"]`);
+            if (card) {
+                card.focus({ preventScroll: true });
+                card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        }
+    }
+
+    // Filter Buttons click
+    filterButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+            filterButtons.forEach(b => {
+                b.setAttribute('aria-pressed', 'false');
+            });
+            btn.setAttribute('aria-pressed', 'true');
+            currentCategory = btn.getAttribute('data-category');
+            currentPage = 1;
+            updateView();
+        });
+    });
+
+    // Pagination Steps
+    if (prevBtn) {
+        prevBtn.addEventListener('click', () => {
+            if (currentPage > 1) {
+                currentPage--;
+                updateView();
+                root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        });
+    }
+    if (nextBtn) {
+        nextBtn.addEventListener('click', () => {
+            currentPage++;
+            updateView();
+            root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+    }
+
+    // Back Button in Reader
+    if (backBtn) {
+        backBtn.addEventListener('click', closeReader);
+    }
+
+    // Handle initial hash routing & popstate
+    function checkHashRoute() {
+        const hash = window.location.hash.replace(/^#/, '');
+        if (hash) {
+            const match = posts.find(p => p.id === hash);
+            if (match) {
+                openReader(match.id);
+                return;
+            }
+        }
+        if (readerEl.style.display === 'grid') {
+            closeReader();
+        }
+    }
+
+    updateView();
+    checkHashRoute();
+    window.addEventListener('hashchange', checkHashRoute);
+}
+
+/**
+ * Arc UI FAQ Section Block (@uiarc/faq-section)
+ * Supports accordion, columns topic rail, and live search with text highlighting
+ */
+function initArcFaqSection() {
+    const faqRoots = document.querySelectorAll('[data-arc-faq]');
+    if (!faqRoots.length) return;
+
+    faqRoots.forEach((root) => {
+        const list = root.querySelector('.arc-faq-list');
+        if (!list) return;
+
+        const items = Array.from(root.querySelectorAll('.arc-faq-item'));
+        const searchInput = root.querySelector('.arc-faq-search-input');
+        const countEl = root.querySelector('.arc-faq-result-count');
+        const emptyEl = root.querySelector('.arc-faq-empty');
+        const clearBtn = root.querySelector('.arc-faq-clear');
+        const categoryBtns = Array.from(root.querySelectorAll('.arc-faq-category'));
+        const switcherBtns = Array.from(root.querySelectorAll('[data-faq-variant]'));
+
+        const itemData = items.map((el) => {
+            const trigger = el.querySelector('.arc-faq-trigger');
+            const qSpan = el.querySelector('.arc-faq-question');
+            const aP = el.querySelector('.arc-faq-answer');
+            const panel = el.querySelector('.arc-faq-panel');
+            const category = el.getAttribute('data-category') || 'Umum';
+            return {
+                el,
+                trigger,
+                qSpan,
+                aP,
+                panel,
+                category,
+                rawQ: qSpan ? qSpan.textContent.trim() : '',
+                rawA: aP ? aP.textContent.trim() : '',
+            };
+        });
+
+        function toggleItem(itemObj, forceState) {
+            const isCurrentlyOpen = itemObj.el.hasAttribute('data-open');
+            const shouldOpen = forceState !== undefined ? forceState : !isCurrentlyOpen;
+
+            if (shouldOpen && !root.hasAttribute('data-multiple')) {
+                itemData.forEach((other) => {
+                    if (other !== itemObj && other.el.hasAttribute('data-open')) {
+                        other.el.removeAttribute('data-open');
+                        if (other.trigger) other.trigger.setAttribute('aria-expanded', 'false');
+                        const h = other.el.querySelector('.arc-faq-hint');
+                        if (h && searchInput && searchInput.value.trim()) h.style.display = 'block';
+                    }
+                });
+            }
+
+            if (shouldOpen) {
+                itemObj.el.setAttribute('data-open', '');
+                if (itemObj.trigger) itemObj.trigger.setAttribute('aria-expanded', 'true');
+                const h = itemObj.el.querySelector('.arc-faq-hint');
+                if (h) h.style.display = 'none';
+            } else {
+                itemObj.el.removeAttribute('data-open');
+                if (itemObj.trigger) itemObj.trigger.setAttribute('aria-expanded', 'false');
+                const h = itemObj.el.querySelector('.arc-faq-hint');
+                if (h && searchInput && searchInput.value.trim()) h.style.display = 'block';
+            }
+        }
+
+        itemData.forEach((obj) => {
+            if (obj.trigger) {
+                obj.trigger.addEventListener('click', () => {
+                    toggleItem(obj);
+                });
+            }
+        });
+
+        list.addEventListener('keydown', (e) => {
+            if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+            const visibleTriggers = itemData
+                .filter(obj => obj.el.style.display !== 'none' && obj.trigger)
+                .map(obj => obj.trigger);
+            const index = visibleTriggers.indexOf(document.activeElement);
+            if (index < 0) return;
+            e.preventDefault();
+            let nextIndex = 0;
+            if (e.key === 'Home') nextIndex = 0;
+            else if (e.key === 'End') nextIndex = visibleTriggers.length - 1;
+            else if (e.key === 'ArrowDown') nextIndex = (index + 1) % visibleTriggers.length;
+            else if (e.key === 'ArrowUp') nextIndex = (index - 1 + visibleTriggers.length) % visibleTriggers.length;
+            visibleTriggers[nextIndex].focus();
+        });
+
+        function normalize(str) {
+            return (str || '')
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '');
+        }
+
+        function highlightMatch(rawText, query) {
+            if (!query.trim()) return rawText;
+            const needle = query.trim();
+            const regex = new RegExp(`(${needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+            return rawText.replace(regex, '<mark class="arc-faq-mark">$1</mark>');
+        }
+
+        function applyFilter() {
+            const query = searchInput ? searchInput.value.trim() : '';
+            const normalizedQ = normalize(query);
+            const activeCategoryBtn = categoryBtns.find(b => b.getAttribute('aria-pressed') === 'true');
+            const activeCategory = activeCategoryBtn ? activeCategoryBtn.getAttribute('data-cat') : null;
+
+            let matchCount = 0;
+
+            itemData.forEach((obj) => {
+                const matchesCategory = !activeCategory || activeCategory === 'all' || obj.category === activeCategory;
+                const matchesQuery = !normalizedQ ||
+                    normalize(obj.rawQ).includes(normalizedQ) ||
+                    normalize(obj.rawA).includes(normalizedQ);
+
+                const isVisible = matchesCategory && matchesQuery;
+                obj.el.style.display = isVisible ? '' : 'none';
+
+                if (isVisible) {
+                    matchCount++;
+                    if (obj.qSpan) {
+                        obj.qSpan.innerHTML = highlightMatch(obj.rawQ, query);
+                    }
+                    if (obj.aP) {
+                        obj.aP.innerHTML = highlightMatch(obj.rawA, query);
+                    }
+
+                    let hintEl = obj.el.querySelector('.arc-faq-hint');
+                    if (normalizedQ && !normalize(obj.rawQ).includes(normalizedQ) && normalize(obj.rawA).includes(normalizedQ)) {
+                        if (!hintEl) {
+                            hintEl = document.createElement('p');
+                            hintEl.className = 'arc-faq-hint';
+                            obj.trigger.insertAdjacentElement('afterend', hintEl);
+                        }
+                        const pos = normalize(obj.rawA).indexOf(normalizedQ);
+                        const start = Math.max(0, obj.rawA.lastIndexOf(' ', Math.max(0, pos - 36)) + 1);
+                        const end = Math.min(obj.rawA.length, pos + query.length + 60);
+                        const snippetText = (start > 0 ? '…' : '') + obj.rawA.slice(start, end).trim() + (end < obj.rawA.length ? '…' : '');
+                        hintEl.innerHTML = highlightMatch(snippetText, query);
+                        hintEl.style.display = obj.el.hasAttribute('data-open') ? 'none' : 'block';
+                    } else if (hintEl) {
+                        hintEl.style.display = 'none';
+                    }
+                }
+            });
+
+            if (countEl) {
+                if (normalizedQ) {
+                    countEl.textContent = matchCount === 1 ? '1 jawaban ditemukan' : `${matchCount} jawaban ditemukan`;
+                } else {
+                    countEl.textContent = `${itemData.length} pertanyaan`;
+                }
+            }
+
+            if (emptyEl) {
+                emptyEl.style.display = matchCount === 0 ? 'grid' : 'none';
+                const emptyText = emptyEl.querySelector('p');
+                if (emptyText && normalizedQ) {
+                    emptyText.textContent = `Tidak ada jawaban yang memuat "${query}".`;
+                }
+            }
+        }
+
+        if (searchInput) {
+            searchInput.addEventListener('input', applyFilter);
+        }
+
+        if (clearBtn) {
+            clearBtn.addEventListener('click', () => {
+                if (searchInput) {
+                    searchInput.value = '';
+                    searchInput.focus();
+                }
+                applyFilter();
+            });
+        }
+
+        categoryBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                categoryBtns.forEach(b => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+                applyFilter();
+            });
+        });
+
+        switcherBtns.forEach((sBtn) => {
+            sBtn.addEventListener('click', () => {
+                const targetVariant = sBtn.getAttribute('data-faq-variant');
+                if (!targetVariant) return;
+                switcherBtns.forEach(b => {
+                    const active = b === sBtn;
+                    b.classList.toggle('active', active);
+                    b.setAttribute('aria-pressed', active ? 'true' : 'false');
+                });
+                root.setAttribute('data-variant', targetVariant);
+            });
+        });
+    });
+}
+
 function initAllArcFeatures() {
     initArcSiteHeader();
     initArcHeroMesh();
     initArcLogoMarquee();
     initArcResizablePanels();
-    initArcCarousel();
+    initArcProductTour();
     initArcQuickLookCards();
+    initArcPlanComparison();
+    initArcCtaSection();
+    initArcSiteFooter();
+    initArcBlogGrid();
+    initArcFaqSection();
     initArcScrollReveal();
 }
 

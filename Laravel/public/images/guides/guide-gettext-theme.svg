@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+  <defs>
+    <linearGradient id="bg6" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC" />
+      <stop offset="100%" stop-color="#F1F5F9" />
+    </linearGradient>
+    <filter id="shadow6" x="-5%" y="-5%" width="110%" height="115%" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="8" stdDeviation="16" flood-color="#0F172A" flood-opacity="0.06" />
+    </filter>
+  </defs>
+
+  <rect width="800" height="500" fill="url(#bg6)" />
+  <circle cx="200" cy="150" r="160" fill="#FEF3C7" opacity="0.4" filter="blur(40px)" />
+  <circle cx="600" cy="350" r="180" fill="#CCFBF1" opacity="0.4" filter="blur(40px)" />
+
+  <g transform="translate(60, 45)" filter="url(#shadow6)">
+    <rect width="680" height="410" rx="20" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2" />
+
+    <!-- Top Badge -->
+    <g transform="translate(40, 32)">
+      <rect width="210" height="28" rx="8" fill="#FEF3C7" stroke="#FDE68A" stroke-width="1" />
+      <text x="105" y="19" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="700" fill="#B45309" text-anchor="middle">WordPress 6.5+ Performant L10n</text>
+
+      <text x="600" y="19" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" fill="#64748B" text-anchor="end">Kompilasi PO / MO / L10n.php Instan</text>
+    </g>
+
+    <!-- Diagram -->
+    <g transform="translate(40, 85)">
+      <!-- Stage 1: Source Discovery -->
+      <g transform="translate(0, 0)">
+        <rect width="180" height="260" rx="14" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2" />
+        <text x="20" y="30" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="600" fill="#0F172A">1. Deteksi String</text>
+        <text x="20" y="48" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" fill="#64748B">Tanpa binary gettext</text>
+
+        <g transform="translate(18, 70)">
+          <rect width="144" height="42" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1" />
+          <text x="10" y="24" font-family="monospace" font-size="10" fill="#334155">Tema Aktif (.pot)</text>
+        </g>
+        <g transform="translate(18, 122)">
+          <rect width="144" height="42" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1" />
+          <text x="10" y="24" font-family="monospace" font-size="10" fill="#334155">Plugin Eksternal</text>
+        </g>
+        <g transform="translate(18, 174)">
+          <rect width="144" height="42" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1" />
+          <text x="10" y="24" font-family="monospace" font-size="10" fill="#334155">WordPress Core</text>
+        </g>
+      </g>
+
+      <!-- Arrow -->
+      <g transform="translate(195, 120)">
+        <line x1="0" y1="15" x2="20" y2="15" stroke="#0F766E" stroke-width="2" />
+        <polygon points="20,11 26,15 20,19" fill="#0F766E" />
+      </g>
+
+      <!-- Stage 2: AI Batch Translate -->
+      <g transform="translate(235, 0)">
+        <rect width="180" height="260" rx="14" fill="#F8FAFC" stroke="#0F766E" stroke-width="1.5" />
+        <text x="20" y="30" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="600" fill="#0F766E">2. Terjemah AI</text>
+        <text x="20" y="48" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" fill="#64748B">Kompilasi Glosarium</text>
+
+        <g transform="translate(18, 80)">
+          <rect width="144" height="90" rx="8" fill="#0F766E" />
+          <circle cx="72" cy="38" r="18" fill="#14B8A6" />
+          <path d="M 64 38 L 70 44 L 80 32" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+          <text x="72" y="74" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="600" fill="#FFFFFF" text-anchor="middle">Batch AI Translating</text>
+        </g>
+
+        <text x="90" y="200" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" fill="#475569" text-anchor="middle">Token Shielding Aktif</text>
+      </g>
+
+      <!-- Arrow -->
+      <g transform="translate(430, 120)">
+        <line x1="0" y1="15" x2="20" y2="15" stroke="#0F766E" stroke-width="2" />
+        <polygon points="20,11 26,15 20,19" fill="#0F766E" />
+      </g>
+
+      <!-- Stage 3: Compiled Output -->
+      <g transform="translate(470, 0)">
+        <rect width="130" height="260" rx="14" fill="#FFFFFF" stroke="#10B981" stroke-width="1.5" />
+        <text x="14" y="30" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="600" fill="#0F172A">3. Output</text>
+        <text x="14" y="48" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" fill="#64748B">WP 6.5+ Fast</text>
+
+        <g transform="translate(12, 70)">
+          <rect width="106" height="38" rx="6" fill="#F0FDF4" stroke="#86EFAC" stroke-width="1" />
+          <text x="53" y="24" font-family="monospace" font-size="11" font-weight="700" fill="#15803D" text-anchor="middle">.l10n.php</text>
+        </g>
+
+        <g transform="translate(12, 120)">
+          <rect width="106" height="38" rx="6" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1" />
+          <text x="53" y="24" font-family="monospace" font-size="11" font-weight="700" fill="#334155" text-anchor="middle">.mo (Binary)</text>
+        </g>
+
+        <g transform="translate(12, 170)">
+          <rect width="106" height="38" rx="6" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1" />
+          <text x="53" y="24" font-family="monospace" font-size="11" font-weight="700" fill="#334155" text-anchor="middle">.po (Catalog)</text>
+        </g>
+
+        <text x="65" y="235" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="9" fill="#15803D" font-weight="600" text-anchor="middle">&lt; 0.2ms Load Time</text>
+      </g>
+    </g>
+  </g>
+</svg>

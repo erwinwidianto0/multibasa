@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+  <defs>
+    <linearGradient id="bg4" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC" />
+      <stop offset="100%" stop-color="#F1F5F9" />
+    </linearGradient>
+    <filter id="shadow4" x="-5%" y="-5%" width="110%" height="115%" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="8" stdDeviation="16" flood-color="#0F172A" flood-opacity="0.06" />
+    </filter>
+  </defs>
+
+  <rect width="800" height="500" fill="url(#bg4)" />
+  <circle cx="650" cy="150" r="170" fill="#EDE9FE" opacity="0.45" filter="blur(40px)" />
+  <circle cx="150" cy="350" r="160" fill="#CCFBF1" opacity="0.45" filter="blur(40px)" />
+
+  <g transform="translate(60, 45)" filter="url(#shadow4)">
+    <rect width="680" height="410" rx="20" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2" />
+
+    <!-- Header bar -->
+    <g transform="translate(40, 32)">
+      <rect width="180" height="28" rx="8" fill="#F3E8FF" stroke="#D8B4FE" stroke-width="1" />
+      <text x="90" y="19" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="700" fill="#7E22CE" text-anchor="middle">WooCommerce HPOS Ready</text>
+
+      <text x="600" y="19" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" fill="#64748B" text-anchor="end">High-Performance Order Storage (HPOS)</text>
+    </g>
+
+    <!-- Content Grid -->
+    <g transform="translate(40, 80)">
+      <!-- Left: Product Card in 2 Languages -->
+      <g transform="translate(0, 0)">
+        <rect width="285" height="275" rx="14" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2" />
+
+        <!-- Mock Product Image -->
+        <rect x="20" y="20" width="245" height="110" rx="10" fill="#E2E8F0" />
+        <circle cx="142" cy="75" r="28" fill="#CBD5E1" />
+        <path d="M 130 85 L 142 65 L 154 85 Z" fill="#94A3B8" />
+
+        <!-- Product Titles in ID & EN -->
+        <g transform="translate(20, 145)">
+          <rect width="32" height="18" rx="4" fill="#0F766E" />
+          <text x="16" y="13" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" font-weight="700" fill="#FFFFFF" text-anchor="middle">ID</text>
+          <text x="42" y="14" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" font-weight="600" fill="#0F172A">Kemeja Linen Organik Premium</text>
+        </g>
+
+        <g transform="translate(20, 175)">
+          <rect width="32" height="18" rx="4" fill="#64748B" />
+          <text x="16" y="13" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" font-weight="700" fill="#FFFFFF" text-anchor="middle">EN</text>
+          <text x="42" y="14" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" font-weight="500" fill="#475569">Premium Organic Linen Shirt</text>
+        </g>
+
+        <!-- Price & Cart -->
+        <g transform="translate(20, 215)">
+          <text x="0" y="24" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16" font-weight="700" fill="#0F766E">Rp 450.000</text>
+          <rect x="155" y="6" width="90" height="30" rx="6" fill="#0F766E" />
+          <text x="200" y="25" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="600" fill="#FFFFFF" text-anchor="middle">+ Keranjang</text>
+        </g>
+      </g>
+
+      <!-- Right: Technical Architecture Box -->
+      <g transform="translate(310, 0)">
+        <rect width="290" height="275" rx="14" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.5" />
+        
+        <text x="24" y="32" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A">Routing Bebas Error 404</text>
+        <text x="24" y="52" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#64748B">Pemetaan endpoint WooCommerce teruji</text>
+
+        <!-- Endpoint List -->
+        <g transform="translate(24, 75)">
+          <rect width="242" height="32" rx="6" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1" />
+          <text x="12" y="20" font-family="monospace" font-size="11" fill="#0F766E">/en/shop/ (Katalog Produk)</text>
+          <circle cx="225" cy="16" r="4" fill="#10B981" />
+        </g>
+
+        <g transform="translate(24, 115)">
+          <rect width="242" height="32" rx="6" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1" />
+          <text x="12" y="20" font-family="monospace" font-size="11" fill="#0F766E">/en/checkout/order-received/</text>
+          <circle cx="225" cy="16" r="4" fill="#10B981" />
+        </g>
+
+        <g transform="translate(24, 155)">
+          <rect width="242" height="32" rx="6" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1" />
+          <text x="12" y="20" font-family="monospace" font-size="11" fill="#0F766E">/en/my-account/orders/</text>
+          <circle cx="225" cy="16" r="4" fill="#10B981" />
+        </g>
+
+        <!-- Database Badge -->
+        <g transform="translate(24, 205)">
+          <rect width="242" height="44" rx="8" fill="#F0FDF4" stroke="#86EFAC" stroke-width="1" />
+          <text x="12" y="20" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="600" fill="#166534">Tabel Pesanan Terpisah HPOS</text>
+          <text x="12" y="34" font-family="monospace" font-size="10" fill="#15803D">custom_order_tables kompatibel</text>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -21,7 +21,61 @@
 
 {{-- Plan Cards Grid --}}
 <section class="max-w-7xl mx-auto px-4 sm:px-6 py-16">
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8 items-stretch">
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
+        {{-- Card 0: Free Edition --}}
+        <div class="arc-card p-6 sm:p-7 flex flex-col justify-between">
+            <div>
+                <div class="flex items-center justify-between gap-2">
+                    <h2 class="text-lg font-medium text-slate-900">Free Edition</h2>
+                    <span class="arc-badge arc-badge-neutral">Gratis</span>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-600 mt-1.5 font-normal">Coba fitur atau website bilingual 1 bahasa target.</p>
+
+                <div class="mt-5 pb-5 border-b border-slate-200/80">
+                    <div class="text-3xl sm:text-4xl font-medium tracking-tight text-slate-900 tabular-nums">
+                        Rp 0
+                    </div>
+                    <div class="text-xs text-slate-500 mt-1.5 font-normal">
+                        gratis selamanya · Tanpa kartu kredit
+                    </div>
+                </div>
+
+                <ul class="mt-5 space-y-2.5 text-xs sm:text-sm text-slate-700 font-normal">
+                    <li class="flex items-center gap-2">
+                        <span class="text-teal-700">&#10003;</span>
+                        <span>Maksimal 1 bahasa target aktif</span>
+                    </li>
+                    <li class="flex items-center gap-2">
+                        <span class="text-teal-700">&#10003;</span>
+                        <span>Integrasi WooCommerce HPOS &amp; Elementor</span>
+                    </li>
+                    <li class="flex items-center gap-2">
+                        <span class="text-teal-700">&#10003;</span>
+                        <span>SEO Yoast / RankMath &amp; slug URL UTF-8</span>
+                    </li>
+                    <li class="flex items-center gap-2">
+                        <span class="text-teal-700">&#10003;</span>
+                        <span>Editor string Gettext tema &amp; plugin</span>
+                    </li>
+                    <li class="flex items-center gap-2">
+                        <span class="text-teal-700">&#10003;</span>
+                        <span>BYOK AI (Google Gemini gratis / DeepL / OpenAI)</span>
+                    </li>
+                    <li class="flex items-center gap-2 text-slate-400">
+                        <span>&minus;</span>
+                        <span>Pembaruan manual via unduh .zip</span>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="mt-8 pt-2">
+                <a href="{{ route('download.free') }}"
+                   class="arc-btn-secondary w-full !text-xs sm:!text-sm text-center">
+                    Download gratis (.zip)
+                </a>
+            </div>
+        </div>
+
         @foreach($plans as $plan)
             <div class="{{ $plan->isLifetime() ? 'arc-card-premium' : 'arc-card' }} p-6 sm:p-7 flex flex-col justify-between">
                 <div>
@@ -84,7 +138,7 @@
 
                 <div class="mt-8 pt-2">
                     <a href="{{ route('checkout.show', ['plan' => $plan->slug]) }}"
-                       class="{{ $plan->is_featured || $plan->isLifetime() ? 'arc-btn-primary' : 'arc-btn-secondary' }} w-full !text-xs sm:!text-sm">
+                       class="{{ $plan->is_featured || $plan->isLifetime() ? 'arc-btn-primary' : 'arc-btn-secondary' }} w-full !text-xs sm:!text-sm text-center">
                         Pilih paket {{ $plan->name }}
                     </a>
                 </div>
@@ -146,69 +200,747 @@
     </div>
 </section>
 
-{{-- Comparison: Free vs Pro Table --}}
-<section class="max-w-7xl mx-auto px-4 sm:px-6 pb-16">
-    <div class="arc-card p-6 sm:p-8 bg-white border-slate-200/90 shadow-2xs space-y-6">
+{{-- Comparison: Full Arc UI Plan Comparison Table (@uiarc/comparison-table) --}}
+<section class="max-w-7xl mx-auto px-4 sm:px-6 pb-20" id="komparasi-lengkap">
+    <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
         <div class="max-w-2xl">
-            <h2 class="text-xl sm:text-2xl font-medium tracking-tight text-slate-900">Perbandingan jujur: MultiBasa Free vs Pro</h2>
-            <p class="text-xs sm:text-sm text-slate-600 mt-1 font-normal">
-                Cukup pasang 1 berkas plugin. Berjalan langsung sebagai Free Edition (seluruh modul aktif, maksimal 1 bahasa target), dan langsung terbuka tanpa batas begitu License Key diaktifkan.
+            <h2 class="text-2xl sm:text-3xl font-medium tracking-tight text-slate-900">
+                Perbandingan jujur: MultiBasa Free vs Pro
+            </h2>
+            <p class="text-sm text-slate-600 mt-2 font-normal leading-relaxed">
+                Matriks komparasi seluruh 19+ kapabilitas secara mendalam: Personal, Business, dan Agency Lifetime. Seluruh modul penerjemahan aktif 100% di semua paket.
             </p>
         </div>
 
-        <div class="overflow-x-auto">
-            <table class="arc-table">
-                <thead>
-                    <tr>
-                        <th>Fitur dan kapabilitas</th>
-                        <th>MultiBasa Free Edition</th>
-                        <th class="text-teal-900">MultiBasa Pro Edition</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td class="font-medium text-slate-900">Jumlah bahasa target</td>
-                        <td>Maksimal 1 bahasa target (Default + 1 switcher)</td>
-                        <td class="font-medium text-teal-900">Tanpa batas (Unlimited bahasa)</td>
-                    </tr>
-                    <tr>
-                        <td class="font-medium text-slate-900">Post, Page, CPT, antrean AI dan wizard setup</td>
-                        <td>Ya (Aktif penuh)</td>
-                        <td class="font-medium text-teal-900">Ya (Aktif penuh)</td>
-                    </tr>
-                    <tr>
-                        <td class="font-medium text-slate-900">WooCommerce produk, variasi atribut dan HPOS</td>
-                        <td>Ya (Aktif penuh)</td>
-                        <td class="font-medium text-teal-900">Ya (Aktif penuh)</td>
-                    </tr>
-                    <tr>
-                        <td class="font-medium text-slate-900">Elementor v3 dan v4 atomic (style 100% utuh)</td>
-                        <td>Ya (Aktif penuh)</td>
-                        <td class="font-medium text-teal-900">Ya (Aktif penuh)</td>
-                    </tr>
-                    <tr>
-                        <td class="font-medium text-slate-900">SEO Yoast, RankMath, slug UTF-8 dan XML sitemap</td>
-                        <td>Ya (Aktif penuh)</td>
-                        <td class="font-medium text-teal-900">Ya (Aktif penuh)</td>
-                    </tr>
-                    <tr>
-                        <td class="font-medium text-slate-900">Editor string tema dan plugin (.po/.mo/.l10n.php)</td>
-                        <td>Ya (Aktif penuh)</td>
-                        <td class="font-medium text-teal-900">Ya (Aktif penuh)</td>
-                    </tr>
-                    <tr>
-                        <td class="font-medium text-slate-900">Pembaruan otomatis 1-klik di WP Admin</td>
-                        <td class="text-slate-500">Manual via upload .zip</td>
-                        <td class="font-medium text-teal-900">Ya (Pembaruan 1-klik otomatis)</td>
-                    </tr>
-                    <tr>
-                        <td class="font-medium text-slate-900">Agency White-Label (ganti merek di situs klien)</td>
-                        <td class="text-slate-500">Tidak tersedia</td>
-                        <td class="font-medium text-teal-900">Tersedia pada paket Agency Lifetime</td>
-                    </tr>
-                </tbody>
-            </table>
+        {{-- Differences-Only Switch Control --}}
+        <div class="flex items-center gap-4">
+            <label class="arc-plan-toggle" title="Hanya tampilkan fitur yang berbeda antar paket">
+                <span>Hanya perbedaan</span>
+                <input type="checkbox" role="switch" id="planDiffToggle" aria-label="Tampilkan hanya fitur yang berbeda antar paket" />
+                <span class="arc-plan-switch" aria-hidden="true">
+                    <span class="arc-plan-thumb"></span>
+                </span>
+            </label>
         </div>
+    </div>
+
+    {{-- Comparison Table Card (@uiarc/comparison-table) --}}
+    <div class="arc-plan-table-card">
+        {{-- Mobile Competitor Picker (Narrow Screen View) --}}
+        <div class="arc-plan-picker md:hidden" role="group" aria-label="Bandingkan dengan">
+            <span class="text-xs text-slate-500 font-mono-clean py-1 mr-1">Bandingkan dengan:</span>
+            <button type="button" class="arc-plan-pick" data-compare="free" aria-pressed="true">
+                <span>Free</span>
+            </button>
+            <button type="button" class="arc-plan-pick" data-compare="personal" aria-pressed="false">
+                <span>Personal</span>
+            </button>
+            <button type="button" class="arc-plan-pick" data-compare="business" aria-pressed="false">
+                <span>Business</span>
+            </button>
+        </div>
+
+        <div class="arc-plan-table-scroller">
+            <div class="arc-plan-table" role="table" aria-label="Tabel komparasi lengkap seluruh fitur paket lisensi MultiBasa">
+                {{-- Sticky Header Row: Plan Summary Cards as Column Headers --}}
+                <div class="arc-plan-head" role="rowgroup">
+                    <div class="arc-plan-head-row" role="row">
+                        <div class="arc-plan-head-feature" role="columnheader">
+                            <span class="text-xs font-mono-clean text-slate-400 uppercase tracking-wider">Fitur & Kapabilitas</span>
+                        </div>
+
+                        {{-- Column 0: Free --}}
+                        <div class="arc-plan-head-cell" role="columnheader" data-col="free">
+                            <div>
+                                <div class="flex items-center justify-between gap-2">
+                                    <h3 class="text-lg font-medium text-slate-900">Free</h3>
+                                    <span class="arc-badge arc-badge-neutral">Gratis</span>
+                                </div>
+                                <p class="text-xs text-slate-500 mt-1 font-normal">Coba fitur atau website bilingual 1 bahasa target.</p>
+                                <div class="mt-4">
+                                    <div class="text-2xl sm:text-3xl font-medium tracking-tight text-slate-900 tabular-nums">Rp 0</div>
+                                    <div class="text-xs text-slate-500 mt-1 font-normal">gratis selamanya · Tanpa kartu kredit</div>
+                                </div>
+                            </div>
+                            <div class="mt-5">
+                                <a href="{{ route('download.free') }}" class="arc-btn-secondary !text-xs w-full text-center">
+                                    Download Gratis
+                                </a>
+                            </div>
+                        </div>
+
+                        {{-- Column 1: Personal --}}
+                        <div class="arc-plan-head-cell" role="columnheader" data-col="personal">
+                            <div>
+                                <h3 class="text-lg font-medium text-slate-900">Personal</h3>
+                                <p class="text-xs text-slate-500 mt-1 font-normal">1 situs portofolio atau blog bisnis.</p>
+                                <div class="mt-4">
+                                    <div class="text-2xl sm:text-3xl font-medium tracking-tight text-slate-900 tabular-nums">Rp 199.000</div>
+                                    <div class="text-xs text-slate-500 mt-1 font-normal">per tahun · 1 domain aktif</div>
+                                </div>
+                            </div>
+                            <div class="mt-5">
+                                <a href="{{ route('checkout.show', ['plan' => 'personal']) }}" class="arc-btn-secondary !text-xs w-full text-center">
+                                    Pilih Personal
+                                </a>
+                            </div>
+                        </div>
+
+                        {{-- Column 2: Business --}}
+                        <div class="arc-plan-head-cell" role="columnheader" data-col="business">
+                            <div>
+                                <div class="flex items-center justify-between gap-2">
+                                    <h3 class="text-lg font-medium text-slate-900">Business</h3>
+                                    <span class="arc-badge arc-badge-accent">Paling populer</span>
+                                </div>
+                                <p class="text-xs text-slate-500 mt-1 font-normal">Toko WooCommerce & jaringan usaha.</p>
+                                <div class="mt-4">
+                                    <div class="text-2xl sm:text-3xl font-medium tracking-tight text-slate-900 tabular-nums">Rp 499.000</div>
+                                    <div class="text-xs text-slate-500 mt-1 font-normal">per tahun · 5 domain aktif</div>
+                                </div>
+                            </div>
+                            <div class="mt-5">
+                                <a href="{{ route('checkout.show', ['plan' => 'business']) }}" class="arc-btn-primary !text-xs w-full text-center">
+                                    Pilih Business
+                                </a>
+                            </div>
+                        </div>
+
+                        {{-- Column 3: Agency (Highlighted with [data-own]) --}}
+                        <div class="arc-plan-head-cell" role="columnheader" data-col="agency" data-own="true">
+                            <div>
+                                <div class="flex flex-wrap items-center justify-between gap-1.5">
+                                    <h3 class="text-lg font-medium text-teal-950">Agency</h3>
+                                    <span class="arc-badge arc-badge-ok !text-[10px] !px-1.5 !py-0.5 whitespace-nowrap">Unlimited · Lifetime</span>
+                                </div>
+                                <p class="text-xs text-teal-800/80 mt-1 font-normal">Agensi, developer & multi-klien.</p>
+                                <div class="mt-4">
+                                    <div class="text-2xl sm:text-3xl font-medium tracking-tight text-teal-950 tabular-nums">Rp 999.000</div>
+                                    <div class="text-xs text-teal-700 mt-1 font-normal">sekali bayar · Domain tanpa batas</div>
+                                </div>
+                            </div>
+                            <div class="mt-5">
+                                <a href="{{ route('checkout.show', ['plan' => 'agency']) }}" class="arc-btn-primary !text-xs w-full text-center !bg-teal-700 hover:!bg-teal-800">
+                                    Pilih Agency
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Body Row Groups: 4 Organized Sections --}}
+                <div role="rowgroup">
+                    {{-- SECTION 1: Kapasitas & Lisensi --}}
+                    <div class="arc-plan-section-group">
+                        <div class="arc-plan-section-row" role="row">
+                            <div class="arc-plan-section-title" role="rowheader">Kapasitas & Lisensi</div>
+                            <div class="arc-plan-section-band" data-col="free"></div>
+                            <div class="arc-plan-section-band" data-col="personal"></div>
+                            <div class="arc-plan-section-band" data-col="business"></div>
+                            <div class="arc-plan-section-band" data-col="agency" data-own="true"></div>
+                        </div>
+
+                        {{-- Row 1: Kuota Domain --}}
+                        <div class="arc-plan-row" role="row" data-differs="true">
+                            <div class="arc-plan-feature" role="rowheader">
+                                <span>Domain WordPress aktif</span>
+                                <span class="arc-plan-hint">Situs terhubung bersamaan (termasuk localhost & staging)</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="free">
+                                <span class="arc-plan-val-text">1 domain</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="personal">
+                                <span class="arc-plan-val-text">1 domain</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="business">
+                                <span class="arc-plan-val-text">5 domain</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
+                                <span class="arc-plan-val-text text-teal-800 font-medium">Tanpa batas (Unlimited)</span>
+                            </div>
+                        </div>
+
+                        {{-- Row 2: Siklus Tagihan --}}
+                        <div class="arc-plan-row" role="row" data-differs="true">
+                            <div class="arc-plan-feature" role="rowheader">
+                                <span>Masa aktif lisensi</span>
+                                <span class="arc-plan-hint">Siklus durasi lisensi plugin</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="free">
+                                <span class="arc-plan-val-text">Selamanya</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="personal">
+                                <span class="arc-plan-val-text">1 tahun (Tahunan)</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="business">
+                                <span class="arc-plan-val-text">1 tahun (Tahunan)</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
+                                <span class="arc-plan-val-text text-teal-800 font-medium">Seumur hidup (Lifetime)</span>
+                            </div>
+                        </div>
+
+                        {{-- Row 3: Biaya Perpanjangan --}}
+                        <div class="arc-plan-row" role="row" data-differs="true">
+                            <div class="arc-plan-feature" role="rowheader">
+                                <span>Biaya perpanjangan tahun berikutnya</span>
+                                <span class="arc-plan-hint">Dibutuhkan untuk pembaruan & rilis fitur baru</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="free">
+                                <span class="arc-plan-val-text">Rp 0 (Gratis)</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="personal">
+                                <span class="arc-plan-val-text">Rp 199.000 / thn</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="business">
+                                <span class="arc-plan-val-text">Rp 499.000 / thn</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
+                                <span class="arc-plan-val-text text-teal-800 font-medium">Rp 0 (Sekali bayar)</span>
+                            </div>
+                        </div>
+
+                        {{-- Row 4: Status Terjemahan Jika Lisensi Habis --}}
+                        <div class="arc-plan-row" role="row" data-differs="false">
+                            <div class="arc-plan-feature" role="rowheader">
+                                <span>Kelangsungan terjemahan jika lisensi habis</span>
+                                <span class="arc-plan-hint">Hasil terjemahan tetap normal di website Anda</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="free">
+                                <span class="arc-plan-val-text">Aktif selamanya</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="personal">
+                                <span class="arc-plan-val-text">Aktif selamanya</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="business">
+                                <span class="arc-plan-val-text">Aktif selamanya</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
+                                <span class="arc-plan-val-text text-teal-800 font-medium">Aktif selamanya</span>
+                            </div>
+                        </div>
+
+                        {{-- Row 5: Pindah Lisensi Antar-Domain --}}
+                        <div class="arc-plan-row" role="row" data-differs="false">
+                            <div class="arc-plan-feature" role="rowheader">
+                                <span>Pemindahan lisensi antar-domain mandiri</span>
+                                <span class="arc-plan-hint">Lepas domain lama dan pasang domain baru via Portal</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="free">
+                                <span class="arc-plan-val-text text-xs text-slate-500 font-normal">Manual (Bebas)</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="personal">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="business">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- SECTION 2: Fitur Penerjemahan & WordPress --}}
+                    <div class="arc-plan-section-group">
+                        <div class="arc-plan-section-row" role="row">
+                            <div class="arc-plan-section-title" role="rowheader">Fitur Penerjemahan & WordPress</div>
+                            <div class="arc-plan-section-band" data-col="free"></div>
+                            <div class="arc-plan-section-band" data-col="personal"></div>
+                            <div class="arc-plan-section-band" data-col="business"></div>
+                            <div class="arc-plan-section-band" data-col="agency" data-own="true"></div>
+                        </div>
+
+                        {{-- Row 6: Bahasa Target --}}
+                        <div class="arc-plan-row" role="row" data-differs="true">
+                            <div class="arc-plan-feature" role="rowheader">
+                                <span>Jumlah bahasa target aktif</span>
+                                <span class="arc-plan-hint">Termasuk skrip RTL Arab, Korea, Jepang & aksara dunia</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="free">
+                                <span class="arc-plan-val-text font-medium text-slate-700">1 bahasa target</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="personal">
+                                <span class="arc-plan-val-text">Tanpa batas</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="business">
+                                <span class="arc-plan-val-text">Tanpa batas</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
+                                <span class="arc-plan-val-text text-teal-800 font-medium">Tanpa batas</span>
+                            </div>
+                        </div>
+
+                        {{-- Row 7: Post, Page, CPT & Slug URL --}}
+                        <div class="arc-plan-row" role="row" data-differs="false">
+                            <div class="arc-plan-feature" role="rowheader">
+                                <span>Post, Page, CPT & Slug URL UTF-8</span>
+                                <span class="arc-plan-hint">URL lokal bersih tanpa double-encoding atau loop redirect</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="free">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="personal">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="business">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                        </div>
+
+                        {{-- Row 8: WooCommerce HPOS --}}
+                        <div class="arc-plan-row" role="row" data-differs="false">
+                            <div class="arc-plan-feature" role="rowheader">
+                                <span>WooCommerce HPOS & Produk Variasi</span>
+                                <span class="arc-plan-hint">Katalog toko, variasi produk, keranjang belanja & checkout</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="free">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="personal">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="business">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                        </div>
+
+                        {{-- Row 9: Elementor v3 & v4 --}}
+                        <div class="arc-plan-row" role="row" data-differs="false">
+                            <div class="arc-plan-feature" role="rowheader">
+                                <span>Elementor v3 & v4 Atomic (Style Utuh)</span>
+                                <span class="arc-plan-hint">Penerjemahan teks berbasis leaf tanpa merusak CSS/layout</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="free">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="personal">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="business">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                        </div>
+
+                        {{-- Row 10: SEO Multibahasa --}}
+                        <div class="arc-plan-row" role="row" data-differs="false">
+                            <div class="arc-plan-feature" role="rowheader">
+                                <span>SEO Yoast, RankMath, Hreflang & Sitemap XML</span>
+                                <span class="arc-plan-hint">Standar Google Search Central internasional otomatis</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="free">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="personal">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="business">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                        </div>
+
+                        {{-- Row 11: Editor Gettext --}}
+                        <div class="arc-plan-row" role="row" data-differs="false">
+                            <div class="arc-plan-feature" role="rowheader">
+                                <span>Editor Gettext Tema & Plugin (.po/.mo/.l10n.php)</span>
+                                <span class="arc-plan-hint">Kompilasi Gettext murni native PHP di server Anda</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="free">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="personal">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="business">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- SECTION 3: Penyedia AI (BYOK) & Kedaulatan Data --}}
+                    <div class="arc-plan-section-group">
+                        <div class="arc-plan-section-row" role="row">
+                            <div class="arc-plan-section-title" role="rowheader">Penyedia AI (BYOK) & Kedaulatan Data</div>
+                            <div class="arc-plan-section-band" data-col="free"></div>
+                            <div class="arc-plan-section-band" data-col="personal"></div>
+                            <div class="arc-plan-section-band" data-col="business"></div>
+                            <div class="arc-plan-section-band" data-col="agency" data-own="true"></div>
+                        </div>
+
+                        {{-- Row 12: Dukungan AI --}}
+                        <div class="arc-plan-row" role="row" data-differs="false">
+                            <div class="arc-plan-feature" role="rowheader">
+                                <span>Pilihan AI (Gemini, DeepL, OpenAI, Groq)</span>
+                                <span class="arc-plan-hint">Koneksi API langsung dengan API Key Anda sendiri</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="free">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="personal">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="business">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                        </div>
+
+                        {{-- Row 13: LibreTranslate Self-Hosted --}}
+                        <div class="arc-plan-row" role="row" data-differs="false">
+                            <div class="arc-plan-feature" role="rowheader">
+                                <span>AI Mandiri (LibreTranslate Self-Hosted)</span>
+                                <span class="arc-plan-hint">Pilihan 100% offline di server sendiri tanpa biaya pihak ketiga</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="free">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="personal">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="business">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                        </div>
+
+                        {{-- Row 14: Brand Voice & Glosarium --}}
+                        <div class="arc-plan-row" role="row" data-differs="false">
+                            <div class="arc-plan-feature" role="rowheader">
+                                <span>Kustomisasi Brand Voice & Glosarium Merek</span>
+                                <span class="arc-plan-hint">Konsistensi istilah teknis dan panduan nada merek bisnis</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="free">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="personal">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="business">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                        </div>
+
+                        {{-- Row 15: Kedaulatan Data Lokal --}}
+                        <div class="arc-plan-row" role="row" data-differs="false">
+                            <div class="arc-plan-feature" role="rowheader">
+                                <span>100% Terjemahan di Database MySQL Lokal</span>
+                                <span class="arc-plan-hint">Bebas dari risiko data disandera di server cloud pihak ketiga</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="free">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="personal">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="business">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- SECTION 4: Fitur Agensi & Dukungan Teknis --}}
+                    <div class="arc-plan-section-group">
+                        <div class="arc-plan-section-row" role="row">
+                            <div class="arc-plan-section-title" role="rowheader">Fitur Khusus Agensi & Dukungan</div>
+                            <div class="arc-plan-section-band" data-col="free"></div>
+                            <div class="arc-plan-section-band" data-col="personal"></div>
+                            <div class="arc-plan-section-band" data-col="business"></div>
+                            <div class="arc-plan-section-band" data-col="agency" data-own="true"></div>
+                        </div>
+
+                        {{-- Row 16: Agency White-Label --}}
+                        <div class="arc-plan-row" role="row" data-differs="true">
+                            <div class="arc-plan-feature" role="rowheader">
+                                <span>Agency White-Label (Ganti Merek Plugin)</span>
+                                <span class="arc-plan-hint">Ganti nama, deskripsi & menu plugin di website klien</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="free">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-cross" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12" /></svg>
+                                    <span class="sr-only">Tidak termasuk</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="personal">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-cross" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12" /></svg>
+                                    <span class="sr-only">Tidak termasuk</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="business">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-cross" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12" /></svg>
+                                    <span class="sr-only">Tidak termasuk</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
+                                <span class="arc-plan-val-text text-teal-800 font-medium">✓ Aktif penuh</span>
+                            </div>
+                        </div>
+
+                        {{-- Row 17: Kustomisasi Logo & Author --}}
+                        <div class="arc-plan-row" role="row" data-differs="true">
+                            <div class="arc-plan-feature" role="rowheader">
+                                <span>Kustomisasi logo & author agensi di WP Admin</span>
+                                <span class="arc-plan-hint">Tampilkan identitas agensi Anda di dashboard WordPress klien</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="free">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-cross" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12" /></svg>
+                                    <span class="sr-only">Tidak termasuk</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="personal">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-cross" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12" /></svg>
+                                    <span class="sr-only">Tidak termasuk</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="business">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-cross" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12" /></svg>
+                                    <span class="sr-only">Tidak termasuk</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
+                                <span class="arc-plan-val-text text-teal-800 font-medium">✓ Aktif penuh</span>
+                            </div>
+                        </div>
+
+                        {{-- Row 18: Auto Update 1-Klik --}}
+                        <div class="arc-plan-row" role="row" data-differs="true">
+                            <div class="arc-plan-feature" role="rowheader">
+                                <span>Pembaruan otomatis 1-klik di WP Admin</span>
+                                <span class="arc-plan-hint">Terhubung langsung ke server rilis resmi MultiBasa</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="free">
+                                <span class="arc-plan-val-text text-xs text-slate-400 font-normal">Manual (.zip)</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="personal">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="business">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">Tercakup</span>
+                                </span>
+                            </div>
+                        </div>
+
+                        {{-- Row 19: Prioritas Bantuan --}}
+                        <div class="arc-plan-row" role="row" data-differs="true">
+                            <div class="arc-plan-feature" role="rowheader">
+                                <span>Prioritas bantuan & saluran konsultasi</span>
+                                <span class="arc-plan-hint">Dukungan teknis via WhatsApp & portal pelanggan resmi</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="free">
+                                <span class="arc-plan-val-text text-xs text-slate-500 font-normal">Komunitas WP.org</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="personal">
+                                <span class="arc-plan-val-text">Standar</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="business">
+                                <span class="arc-plan-val-text font-medium text-slate-800">Prioritas Cepat</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
+                                <span class="arc-plan-val-text font-medium text-teal-800">Prioritas VIP Agensi</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Table Foot Row: Legend & Repeat CTAs --}}
+                <div role="rowgroup">
+                    <div class="arc-plan-foot-row" role="row">
+                        <div class="arc-plan-legend" role="cell">
+                            <span>
+                                <svg class="arc-plan-check" style="width: 16px; height: 16px;" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                Tercakup
+                            </span>
+                            <span>
+                                <svg class="arc-plan-cross" style="width: 14px; height: 14px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12" /></svg>
+                                Tidak termasuk
+                            </span>
+                        </div>
+
+                        <div class="arc-plan-foot-cell" role="cell" data-col="free">
+                            <a href="{{ route('download.free') }}" class="arc-btn-secondary !text-xs w-full text-center">
+                                Download Gratis
+                            </a>
+                        </div>
+
+                        <div class="arc-plan-foot-cell" role="cell" data-col="personal">
+                            <a href="{{ route('checkout.show', ['plan' => 'personal']) }}" class="arc-btn-secondary !text-xs w-full text-center">
+                                Pilih Personal
+                            </a>
+                        </div>
+
+                        <div class="arc-plan-foot-cell" role="cell" data-col="business">
+                            <a href="{{ route('checkout.show', ['plan' => 'business']) }}" class="arc-btn-primary !text-xs w-full text-center">
+                                Pilih Business
+                            </a>
+                        </div>
+
+                        <div class="arc-plan-foot-cell" role="cell" data-col="agency" data-own="true">
+                            <a href="{{ route('checkout.show', ['plan' => 'agency']) }}" class="arc-btn-primary !text-xs w-full text-center !bg-teal-700 hover:!bg-teal-800">
+                                Pilih Agency
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <p id="planDiffLive" class="sr-only" aria-live="polite">Menampilkan seluruh fitur paket lisensi</p>
     </div>
 </section>
 
@@ -231,61 +963,165 @@
     </div>
 </section>
 
-{{-- Smooth Collapsible FAQ Accordion --}}
-<section class="max-w-4xl mx-auto px-4 sm:px-6 pb-20">
-    <div class="space-y-2 mb-8 text-center sm:text-left">
-        <h2 class="text-2xl font-medium tracking-tight text-slate-900">Pertanyaan umum seputar lisensi</h2>
-        <p class="text-xs sm:text-sm text-slate-600 font-normal">Jawaban ringkas atas pertanyaan yang paling sering diajukan.</p>
-    </div>
+{{-- Arc UI FAQ Section (@uiarc/faq-section) --}}
+<section class="arc-faq py-16 lg:py-20 border-t border-[var(--border)]" data-arc-faq data-variant="search" aria-labelledby="faq-title">
+    <div class="arc-faq-stack">
+        <div class="arc-faq-intro">
+            <h2 id="faq-title" class="arc-faq-title">Pertanyaan umum seputar lisensi</h2>
+            <p class="arc-faq-description">Jawaban ringkas atas pertanyaan yang paling sering diajukan mengenai lisensi, sistem BYOK, dan kepemilikan data.</p>
+        </div>
 
-    <div class="space-y-3">
-        <details class="arc-card p-5 arc-accordion group">
-            <summary class="flex items-center justify-between gap-3 text-sm font-medium text-slate-900 select-none">
-                <span>Apakah ada biaya bulanan berdasarkan jumlah kata?</span>
-                <svg class="w-4 h-4 text-slate-400 arc-chevron shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+        {{-- Live Instant Search Field --}}
+        <div class="arc-faq-search-row">
+            <div class="arc-faq-search-box">
+                <svg class="arc-faq-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                 </svg>
-            </summary>
-            <p class="text-xs sm:text-sm text-slate-600 font-normal leading-relaxed pt-3 border-t border-slate-100 mt-3">
-                Tidak ada. MultiBasa menggunakan sistem BYOK (Bring Your Own Key). Anda dapat memanfaatkan kuota gratis dari Google AI Studio atau DeepL Free langsung menggunakan akun Anda sendiri tanpa markup harga dari kami.
-            </p>
-        </details>
+                <input
+                    type="search"
+                    class="arc-faq-search-input"
+                    placeholder="Cari pertanyaan seputar biaya, kuota domain, atau WooCommerce..."
+                    aria-label="Cari pertanyaan"
+                >
+            </div>
+            <p class="arc-faq-result-count" aria-live="polite">6 pertanyaan</p>
+        </div>
 
-        <details class="arc-card p-5 arc-accordion group">
-            <summary class="flex items-center justify-between gap-3 text-sm font-medium text-slate-900 select-none">
-                <span>Bagaimana perhitungan kuota domain aktif bekerja?</span>
-                <svg class="w-4 h-4 text-slate-400 arc-chevron shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-                </svg>
-            </summary>
-            <p class="text-xs sm:text-sm text-slate-600 font-normal leading-relaxed pt-3 border-t border-slate-100 mt-3">
-                Setiap situs tempat plugin diaktifkan (termasuk localhost, staging, atau domain produksi) dihitung sebagai 1 slot domain aktif. Anda dapat mencabut (revoke) domain lama kapan saja dalam 1 klik melalui WP Admin atau Customer Portal untuk memindahkannya ke situs baru.
-            </p>
-        </details>
+        {{-- FAQ Items List --}}
+        <ul class="arc-faq-list" role="list">
+            <li class="arc-faq-item" data-open data-category="Lisensi">
+                <h3 class="arc-faq-heading">
+                    <button type="button" class="arc-faq-trigger" aria-expanded="true">
+                        <span class="arc-faq-question">Apakah ada biaya bulanan berdasarkan jumlah kata?</span>
+                        <svg class="arc-faq-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="12" y1="5" x2="12" y2="19"></line>
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                        </svg>
+                    </button>
+                </h3>
+                <div class="arc-faq-panel">
+                    <div class="arc-faq-panel-inner">
+                        <p class="arc-faq-answer">
+                            Sama sekali tidak ada. MultiBasa menggunakan model Bring Your Own Key (BYOK) murni. Anda dapat memanfaatkan kuota gratis dari Google AI Studio atau DeepL Free langsung menggunakan akun API key Anda sendiri tanpa markup harga sepeserpun dari kami.
+                        </p>
+                    </div>
+                </div>
+            </li>
 
-        <details class="arc-card p-5 arc-accordion group">
-            <summary class="flex items-center justify-between gap-3 text-sm font-medium text-slate-900 select-none">
-                <span>Apa keuntungan utama dari paket Agency Lifetime?</span>
-                <svg class="w-4 h-4 text-slate-400 arc-chevron shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-                </svg>
-            </summary>
-            <p class="text-xs sm:text-sm text-slate-600 font-normal leading-relaxed pt-3 border-t border-slate-100 mt-3">
-                Paket Agency bersifat Unlimited domain (dapat diaktifkan di berapa pun jumlah situs klien Anda) dan berlaku seumur hidup (Lifetime) dengan sekali bayar. Anda tidak perlu membayar biaya tahunan lagi dan mendapatkan fitur Agency White-Label untuk mengganti nama merek plugin di dashboard klien Anda.
-            </p>
-        </details>
+            <li class="arc-faq-item" data-category="Lisensi">
+                <h3 class="arc-faq-heading">
+                    <button type="button" class="arc-faq-trigger" aria-expanded="false">
+                        <span class="arc-faq-question">Bagaimana perhitungan kuota domain aktif bekerja?</span>
+                        <svg class="arc-faq-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="12" y1="5" x2="12" y2="19"></line>
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                        </svg>
+                    </button>
+                </h3>
+                <div class="arc-faq-panel">
+                    <div class="arc-faq-panel-inner">
+                        <p class="arc-faq-answer">
+                            Setiap situs tempat plugin diaktifkan (termasuk localhost, staging, atau domain produksi) dihitung sebagai 1 slot domain aktif. Anda dapat mencabut (revoke) domain lama kapan saja dalam 1 klik melalui WP Admin atau Customer Portal untuk memindahkannya ke situs baru tanpa biaya tambahan.
+                        </p>
+                    </div>
+                </div>
+            </li>
 
-        <details class="arc-card p-5 arc-accordion group">
-            <summary class="flex items-center justify-between gap-3 text-sm font-medium text-slate-900 select-none">
-                <span>Apa yang terjadi pada terjemahan jika lisensi tahunan saya habis?</span>
-                <svg class="w-4 h-4 text-slate-400 arc-chevron shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-                </svg>
-            </summary>
-            <p class="text-xs sm:text-sm text-slate-600 font-normal leading-relaxed pt-3 border-t border-slate-100 mt-3">
-                Seluruh hasil terjemahan yang telah tersimpan di database MySQL website Anda tetap berfungsi normal 100% di halaman depan tanpa batasan waktu. Perpanjangan lisensi hanya diperlukan jika Anda ingin terus menerima pembaruan plugin dan dukungan teknis.
-            </p>
-        </details>
+            <li class="arc-faq-item" data-category="Lisensi">
+                <h3 class="arc-faq-heading">
+                    <button type="button" class="arc-faq-trigger" aria-expanded="false">
+                        <span class="arc-faq-question">Apa keuntungan utama dari paket Agency Lifetime?</span>
+                        <svg class="arc-faq-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="12" y1="5" x2="12" y2="19"></line>
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                        </svg>
+                    </button>
+                </h3>
+                <div class="arc-faq-panel">
+                    <div class="arc-faq-panel-inner">
+                        <p class="arc-faq-answer">
+                            Paket Agency bersifat Unlimited domain (dapat diaktifkan di berapa pun jumlah situs klien Anda) dan berlaku seumur hidup (Lifetime) dengan sekali bayar tanpa perpanjangan tahunan. Anda juga mendapatkan modul Agency White-Label untuk mengganti nama plugin dan author di dashboard klien.
+                        </p>
+                    </div>
+                </div>
+            </li>
+
+            <li class="arc-faq-item" data-category="Lisensi">
+                <h3 class="arc-faq-heading">
+                    <button type="button" class="arc-faq-trigger" aria-expanded="false">
+                        <span class="arc-faq-question">Apa yang terjadi pada terjemahan jika lisensi tahunan saya habis?</span>
+                        <svg class="arc-faq-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="12" y1="5" x2="12" y2="19"></line>
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                        </svg>
+                    </button>
+                </h3>
+                <div class="arc-faq-panel">
+                    <div class="arc-faq-panel-inner">
+                        <p class="arc-faq-answer">
+                            Seluruh hasil terjemahan yang telah tersimpan di database MySQL hosting Anda tetap berfungsi 100% normal tanpa batas waktu. Lisensi hanya dibutuhkan jika Anda ingin terus menerima pembaruan versi baru, fitur tambahan, dan dukungan prioritas.
+                        </p>
+                    </div>
+                </div>
+            </li>
+
+            <li class="arc-faq-item" data-category="Teknis">
+                <h3 class="arc-faq-heading">
+                    <button type="button" class="arc-faq-trigger" aria-expanded="false">
+                        <span class="arc-faq-question">Apakah MultiBasa kompatibel dengan WooCommerce HPOS dan Elementor v4?</span>
+                        <svg class="arc-faq-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="12" y1="5" x2="12" y2="19"></line>
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                        </svg>
+                    </button>
+                </h3>
+                <div class="arc-faq-panel">
+                    <div class="arc-faq-panel-inner">
+                        <p class="arc-faq-answer">
+                            Kompatibel penuh. MultiBasa dirancang secara eksplisit mendukung High-Performance Order Storage (HPOS) WooCommerce dan arsitektur Atomic props Elementor v4 tanpa mengubah tata letak layout atau merusak cache CSS builder.
+                        </p>
+                    </div>
+                </div>
+            </li>
+
+            <li class="arc-faq-item" data-category="Umum">
+                <h3 class="arc-faq-heading">
+                    <button type="button" class="arc-faq-trigger" aria-expanded="false">
+                        <span class="arc-faq-question">Bisakah saya mencoba MultiBasa secara gratis sebelum membeli?</span>
+                        <svg class="arc-faq-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="12" y1="5" x2="12" y2="19"></line>
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                        </svg>
+                    </button>
+                </h3>
+                <div class="arc-faq-panel">
+                    <div class="arc-faq-panel-inner">
+                        <p class="arc-faq-answer">
+                            Tentu bisa. Anda dapat mengunduh Edisi Gratis (Free Edition) dalam format 1 berkas .zip langsung dari website ini tanpa kartu kredit. Edisi gratis mendukung 1 bahasa target dengan seluruh modul terjemahan (Post, Page, WooCommerce, Elementor, dan SEO) aktif 100%.
+                        </p>
+                    </div>
+                </div>
+            </li>
+        </ul>
+
+        {{-- Empty Search Results State --}}
+        <div class="arc-faq-empty" style="display: none;">
+            <p>Tidak ada jawaban yang cocok dengan kata kunci pencarian Anda.</p>
+            <button type="button" class="arc-faq-clear">Bersihkan pencarian</button>
+        </div>
+
+        {{-- Contact Reassurance Card (@uiarc/faq-section) --}}
+        <a href="{{ route('contact') }}" class="arc-faq-contact">
+            <span class="arc-faq-contact-text">
+                <span>Masih memiliki pertanyaan?</span>
+                <span>Tim teknis kami siap membantu Anda via WhatsApp dan tiket bantuan.</span>
+            </span>
+            <svg class="arc-faq-contact-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+        </a>
     </div>
 </section>
 

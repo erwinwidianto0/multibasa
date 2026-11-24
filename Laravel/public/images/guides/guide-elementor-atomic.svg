@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+  <defs>
+    <linearGradient id="bg5" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC" />
+      <stop offset="100%" stop-color="#F1F5F9" />
+    </linearGradient>
+    <filter id="shadow5" x="-5%" y="-5%" width="110%" height="115%" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="8" stdDeviation="16" flood-color="#0F172A" flood-opacity="0.06" />
+    </filter>
+  </defs>
+
+  <rect width="800" height="500" fill="url(#bg5)" />
+  <circle cx="200" cy="200" r="160" fill="#FCE7F3" opacity="0.4" filter="blur(40px)" />
+  <circle cx="600" cy="300" r="160" fill="#CCFBF1" opacity="0.4" filter="blur(40px)" />
+
+  <g transform="translate(60, 45)" filter="url(#shadow5)">
+    <rect width="680" height="410" rx="20" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2" />
+
+    <!-- Top Badge -->
+    <g transform="translate(40, 32)">
+      <rect width="210" height="28" rx="8" fill="#FDF2F8" stroke="#FBCFE8" stroke-width="1" />
+      <text x="105" y="19" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="700" fill="#9D174D" text-anchor="middle">Elementor v3 &amp; v4 Atomic Shield</text>
+
+      <text x="600" y="19" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" fill="#64748B" text-anchor="end">Zero Layout Breakage Architecture</text>
+    </g>
+
+    <!-- Architecture Visual -->
+    <g transform="translate(40, 85)">
+      <!-- Left: Full Elementor Container Layout (Untouched) -->
+      <g transform="translate(0, 0)">
+        <rect width="280" height="270" rx="14" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2" />
+        
+        <text x="20" y="30" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="600" fill="#0F172A">Layout Asli (Tetap 100% Utuh)</text>
+        <text x="20" y="48" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#64748B">CSS, Flexbox, &amp; Animasi tidak diubah</text>
+
+        <!-- Wireframe Box -->
+        <g transform="translate(20, 65)">
+          <rect width="240" height="80" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1" stroke-dasharray="2,2" />
+          <rect x="12" y="12" width="70" height="56" rx="6" fill="#F1F5F9" />
+          <rect x="94" y="18" width="130" height="12" rx="3" fill="#E2E8F0" />
+          <rect x="94" y="38" width="90" height="8" rx="3" fill="#E2E8F0" />
+          <rect x="94" y="52" width="110" height="8" rx="3" fill="#E2E8F0" />
+        </g>
+
+        <!-- Badge -->
+        <g transform="translate(20, 160)">
+          <rect width="240" height="85" rx="8" fill="#F0FDF4" stroke="#86EFAC" stroke-width="1" />
+          <path d="M 16 28 L 22 34 L 32 20" fill="none" stroke="#16A34A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <text x="42" y="27" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" font-weight="600" fill="#166534">Tanpa Modifikasi JSON</text>
+          <text x="42" y="45" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#15803D">MultiBasa tidak menggandakan meta</text>
+          <text x="42" y="60" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#15803D">_elementor_data, mencegah file cache rusak</text>
+        </g>
+      </g>
+
+      <!-- Center Arrow Bridge -->
+      <g transform="translate(295, 120)">
+        <line x1="0" y1="20" x2="25" y2="20" stroke="#0F766E" stroke-width="2" />
+        <polygon points="25,16 33,20 25,24" fill="#0F766E" />
+      </g>
+
+      <!-- Right: String Map Leaf Overlay -->
+      <g transform="translate(340, 0)">
+        <rect width="260" height="270" rx="14" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.5" />
+        
+        <text x="20" y="30" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="600" fill="#0F172A">Strings Map Overlay</text>
+        <text x="20" y="48" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#64748B">Hanya daun teks yang diganti saat render</text>
+
+        <!-- String Map Code Simulation -->
+        <g transform="translate(20, 68)">
+          <rect width="220" height="175" rx="8" fill="#0F172A" />
+          <text x="14" y="26" font-family="monospace" font-size="10" fill="#94A3B8">// Leaf string replacement</text>
+          <text x="14" y="46" font-family="monospace" font-size="10" fill="#38BDF8">elements.0.title</text>
+          <text x="14" y="64" font-family="monospace" font-size="10" fill="#34D399"> &rarr; "Next-Gen AI Solution"</text>
+          <text x="14" y="90" font-family="monospace" font-size="10" fill="#38BDF8">elements.1.button.text</text>
+          <text x="14" y="108" font-family="monospace" font-size="10" fill="#34D399"> &rarr; "Get Started Now"</text>
+          <text x="14" y="134" font-family="monospace" font-size="10" fill="#FBBF24">// Styles: 100% Preserved</text>
+          <text x="14" y="152" font-family="monospace" font-size="10" fill="#94A3B8">padding, margin, flex: OK</text>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

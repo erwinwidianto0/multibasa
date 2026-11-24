@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC" />
+      <stop offset="100%" stop-color="#F1F5F9" />
+    </linearGradient>
+    <linearGradient id="tealGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F766E" />
+      <stop offset="100%" stop-color="#0D9488" />
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#E2E8F0" stroke-width="0.8" opacity="0.6" />
+    </pattern>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="115%" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="8" stdDeviation="16" flood-color="#0F172A" flood-opacity="0.06" />
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="800" height="500" fill="url(#bg)" />
+  <rect width="800" height="500" fill="url(#grid)" />
+  <circle cx="700" cy="100" r="180" fill="#CCFBF1" opacity="0.4" filter="blur(40px)" />
+  <circle cx="100" cy="400" r="140" fill="#E2E8F0" opacity="0.5" filter="blur(30px)" />
+
+  <!-- Studio Window -->
+  <g transform="translate(60, 45)" filter="url(#shadow)">
+    <!-- Window Frame -->
+    <rect width="680" height="410" rx="18" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2" />
+
+    <!-- Window Title Bar -->
+    <path d="M 0 18 Q 0 0 18 0 L 662 0 Q 680 0 680 18 L 680 44 L 0 44 Z" fill="#F8FAFC" />
+    <line x1="0" y1="44" x2="680" y2="44" stroke="#E2E8F0" stroke-width="1" />
+    
+    <!-- Dots -->
+    <circle cx="24" cy="22" r="5" fill="#EF4444" opacity="0.8" />
+    <circle cx="40" cy="22" r="5" fill="#F59E0B" opacity="0.8" />
+    <circle cx="56" cy="22" r="5" fill="#10B981" opacity="0.8" />
+    
+    <!-- Title -->
+    <text x="340" y="27" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" font-weight="500" fill="#64748B" text-anchor="middle">MultiBasa Onboarding &amp; Setup Wizard</text>
+    
+    <!-- Stepper Header -->
+    <g transform="translate(40, 65)">
+      <rect width="600" height="48" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1" />
+      
+      <!-- Step 1 Done -->
+      <circle cx="36" cy="24" r="12" fill="#0F766E" />
+      <path d="M 31 24 L 34 27 L 41 20" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      <text x="56" y="28" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" font-weight="600" fill="#0F172A">Instalasi</text>
+      
+      <line x1="120" y1="24" x2="150" y2="24" stroke="#0F766E" stroke-width="2" />
+      
+      <!-- Step 2 Done -->
+      <circle cx="170" cy="24" r="12" fill="#0F766E" />
+      <path d="M 165 24 L 168 27 L 175 20" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      <text x="190" y="28" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" font-weight="600" fill="#0F172A">Bahasa</text>
+      
+      <line x1="250" y1="24" x2="280" y2="24" stroke="#0F766E" stroke-width="2" />
+      
+      <!-- Step 3 Active -->
+      <circle cx="300" cy="24" r="12" fill="#0F766E" />
+      <path d="M 295 24 L 298 27 L 305 20" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      <text x="320" y="28" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" font-weight="600" fill="#0F172A">AI Connect</text>
+      
+      <line x1="400" y1="24" x2="430" y2="24" stroke="#0F766E" stroke-width="2" />
+      
+      <!-- Step 4 Done -->
+      <circle cx="450" cy="24" r="12" fill="#0F766E" />
+      <path d="M 445 24 L 448 27 L 455 20" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      <text x="470" y="28" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" font-weight="600" fill="#0F172A">Switcher</text>
+      
+      <line x1="535" y1="24" x2="555" y2="24" stroke="#0F766E" stroke-width="2" />
+      
+      <!-- Step 5 Finish -->
+      <circle cx="575" cy="24" r="12" fill="#10B981" />
+      <path d="M 570 24 L 573 27 L 580 20" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    </g>
+
+    <!-- Main Content Area -->
+    <g transform="translate(40, 135)">
+      <!-- Left Card: Inventory Ready -->
+      <rect width="280" height="240" rx="14" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1" />
+      <text x="24" y="36" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A">Inventaris Konten Siap</text>
+      <text x="24" y="56" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#64748B">Terdeteksi otomatis dari database</text>
+
+      <!-- Checklist Rows -->
+      <g transform="translate(24, 76)">
+        <circle cx="8" cy="8" r="7" fill="#CCFBF1" stroke="#0F766E" stroke-width="1.5" />
+        <path d="M 5 8 L 7 10 L 11 6" fill="none" stroke="#0F766E" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+        <text x="24" y="12" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" fill="#334155">12 Halaman &amp; Post CPT</text>
+      </g>
+
+      <g transform="translate(24, 110)">
+        <circle cx="8" cy="8" r="7" fill="#CCFBF1" stroke="#0F766E" stroke-width="1.5" />
+        <path d="M 5 8 L 7 10 L 11 6" fill="none" stroke="#0F766E" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+        <text x="24" y="12" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" fill="#334155">48 Produk WooCommerce HPOS</text>
+      </g>
+
+      <g transform="translate(24, 144)">
+        <circle cx="8" cy="8" r="7" fill="#CCFBF1" stroke="#0F766E" stroke-width="1.5" />
+        <path d="M 5 8 L 7 10 L 11 6" fill="none" stroke="#0F766E" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+        <text x="24" y="12" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" fill="#334155">140 String Tema &amp; Plugin PO/MO</text>
+      </g>
+
+      <g transform="translate(24, 178)">
+        <circle cx="8" cy="8" r="7" fill="#CCFBF1" stroke="#0F766E" stroke-width="1.5" />
+        <path d="M 5 8 L 7 10 L 11 6" fill="none" stroke="#0F766E" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+        <text x="24" y="12" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" fill="#334155">Paket Bahasa WordPress Core</text>
+      </g>
+
+      <!-- Right Card: 1-Click Launch -->
+      <g transform="translate(305, 0)">
+        <rect width="295" height="240" rx="14" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.5" />
+        <rect x="0" y="0" width="295" height="4" rx="2" fill="url(#tealGrad)" />
+
+        <g transform="translate(30, 30)">
+          <!-- Celebration Badge -->
+          <rect width="130" height="24" rx="12" fill="#F0FDF4" stroke="#86EFAC" stroke-width="1" />
+          <text x="65" y="16" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="600" fill="#15803D" text-anchor="middle">Siap Diluncurkan</text>
+
+          <text x="0" y="58" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="18" font-weight="700" fill="#0F172A">Setup Selesai dalam 3 Menit</text>
+          <text x="0" y="80" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" fill="#64748B">Bahasa target aktif: English, Japanese, Arabic</text>
+
+          <!-- Launch Button -->
+          <g transform="translate(0, 110)">
+            <rect width="235" height="46" rx="10" fill="url(#tealGrad)" />
+            <text x="110" y="28" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="600" fill="#FFFFFF" text-anchor="middle">Mulai Terjemahkan Situs</text>
+            <path d="M 195 24 L 202 24 M 199 20 L 203 24 L 199 28" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </g>
+
+          <text x="117" y="180" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#94A3B8" text-anchor="middle">Proses berjalan aman di background server</text>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>
