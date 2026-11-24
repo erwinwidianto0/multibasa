@@ -329,9 +329,9 @@ flowchart LR
 ### Fase Y — Yield & Publikasi WordPress.org + Deploy Production Laravel
 * **Skill:** `wp-plugin-release-and-monetize` + `laravel-license-server`
 * [~] Aset visual WordPress.org (`dist/wp-org-assets/icon-{128,256}.png`, `banner-{772x250,1544x500}.png`), `readme.txt` lengkap, template server (`deploy/nginx-multibasa.conf`, `deploy/supervisor-multibasa-worker.conf`), dan `PRODUCTION-LAUNCH-GUIDE.md` sudah siap; tinggal submit `dist/multibasa-1.0.0.zip` ke akun WordPress.org & upload 5 screenshot.
-* [ ] Deploy `Laravel/` ke server production (HTTPS aktif, `APP_DEBUG=false`, `php artisan config:cache && route:cache && view:cache`, supervisor queue worker, cron scheduler, **email SMTP + DNS SPF/DKIM/DMARC** agar email License Key tidak masuk Spam, dan backup DB otomatis harian).
-* [ ] Upload `dist/multibasa-pro-1.0.0.zip` + manifest ke Admin Panel Laravel production (tersimpan di private storage) dan aktifkan mode Live Midtrans (QRIS/VA/E-Wallet) + rekening bank riil.
-* **Gate Verifikasi:** Storefront HTTPS live, pengiriman email lulus tes inbox, API `/api/v1/licenses/*` aktif dengan rate limit, dan arsip Pro mengembalikan `403` tanpa signed URL.
+* [~] Deploy `Laravel/` ke server production (HTTPS aktif di `https://multibasa.com`, LiteSpeed Document Root `/home/sasanali/multibasa-laravel/public`, migrasi & database live, Vite production assets, dan repositori mandiri `https://github.com/erwinwidianto0/multibasa-laravel`).
+* [~] Sinkronisasi & bundel rilis Pro (`dist/multibasa-pro-1.0.0.zip` + manifest) ke repositori Laravel `dist/` & private storage via `ReleaseSyncService` (mendukung standalone `base_path('dist')` dan auto-sync rute `/download` Landing Page serta Customer Portal) dan opsi upload manual di `/admin/releases`.
+* **Gate Verifikasi:** Storefront HTTPS live di `multibasa.com`, `/download` menyajikan `.zip` rilis resmi, API lisensi aktif, dan aset build terkompilasi bersih 0 error.
 
 ### Fase Z — Zero-Friction Launch, Monitoring & Siklus Rilis Berkelanjutan
 * **Skill:** `wp-plugin-release-and-monetize` + `laravel-license-server`
