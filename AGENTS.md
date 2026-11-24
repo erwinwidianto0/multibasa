@@ -12,12 +12,19 @@ These rules are **always active** for every conversation in this workspace, rega
 2. **Dilarang Klaim Selesai Tanpa Bukti Kode Nyata (Zero Hallucination):** Jangan pernah mencentang `[x]` di roadmap atau mengklaim fitur sudah ada jika baru ada di setting/komentar tanpa UI, route, controller, dan test nyata. Fitur yang baru sebagian atau belum dibangun **WAJIB** ditulis jujur sebagai `[ ]` di `.agents/ROADMAP-A-TO-Z.md` dan disinkronkan ke `roadmap.html`.
 3. **Verifikasi Integrasi Lintas Aplikasi End-to-End (WordPress ↔ Laravel):** Setiap fitur/perbaikan yang menyentuh koneksi antara `wordpress/wp-content/plugins/multibasa/` dan `Laravel/` **WAJIB** diverifikasi sampai lapisan UI di **ketiga titik** (WP Admin SPA — yang melakukan validasi live saat tab `Lisensi & Pro` dibuka, Laravel Customer Portal `/dashboard`, DAN Laravel Admin Panel `/admin/*`), termasuk memastikan counter kuota aktivasi (`activations_used / max_activations`) dan copywriting Storefront konsisten 1:1 di seluruh layar.
 4. **Verifikasi Aset, Keamanan & Runtime Nyata:** Pastikan tidak ada berkas dev/skeleton tertinggal (`Laravel/public/hot`, `welcome.blade.php` CDN font), seluruh aset build (`npm run build` di WP & Vite di Laravel + dual `.zip` di `dist/` bila mengubah plugin) terkompilasi bersih (`HTTP 200`), dan jalankan ulang seluruh audit & test suite sebelum melapor selesai.
+5. **Disiplin Git Dual-Repository (WordPress Monorepo vs Laravel Standalone):**
+   - **WordPress Plugin & Monorepo Root:** Seluruh perubahan WordPress plugin (`wordpress/wp-content/plugins/multibasa/`), `.agents/`, `roadmap.html`, `dist/`, dan file monorepo di-commit dan di-push ke remote `origin`: **`https://github.com/erwinwidianto0/multibasa`** (`git push origin main`).
+   - **Laravel License Server & Storefront:** Setiap perubahan pada direktori `Laravel/` (controller, views, routes, migrations, `Laravel/dist/`, build asset Vite, config, dll) **WAJIB** di-push ke repositori standalone Laravel remote `laravel-deploy`: **`https://github.com/erwinwidianto0/multibasa-laravel`** menggunakan perintah subtree push:
+     ```bash
+     git subtree push --prefix=Laravel laravel-deploy main
+     ```
+     Hal ini memastikan instalasi production cPanel (`/home/sasanali/multibasa-laravel`) yang di-clone dari repo standalone tersebut dapat langsung menerima pembaruan secara utuh via `git pull origin main`.
 
 ---
 
-## 1. Monorepo Architecture & Directory Scopes
+## 1. Monorepo Architecture, Directory Scopes & Git Remotes
 
-This workspace houses **two distinct PHP applications** sharing one strict API contract:
+This workspace houses **two distinct PHP applications** sharing one strict API contract and two separate GitHub destination repositories:
 
 ```text
 /Applications/XAMPP/xamppfiles/htdocs/ide/
@@ -26,6 +33,10 @@ This workspace houses **two distinct PHP applications** sharing one strict API c
 ├── dist/                                # Built Free .zip, Pro .zip & release-manifest.json
 └── roadmap.html                         # Live auto-synced A–Z progress tracker (http://localhost/ide/roadmap.html)
 ```
+
+### Git Remotes Contract
+- **Monorepo / WordPress:** `origin` -> `https://github.com/erwinwidianto0/multibasa.git` (Push: `git push origin main`)
+- **Laravel Standalone:** `laravel-deploy` -> `https://github.com/erwinwidianto0/multibasa-laravel.git` (Push: `git subtree push --prefix=Laravel laravel-deploy main`)
 
 > **CRITICAL SCOPE SEPARATION:**
 > * Apply **Section 3 (WordPress Rules)** strictly to our custom plugin files under `wordpress/wp-content/plugins/<slug>/` (never modify WordPress core files in `wp-admin/` or `wp-includes/`).
