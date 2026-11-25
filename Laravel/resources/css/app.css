@@ -131,6 +131,339 @@
     --ui-danger: var(--danger);
 }
 
+:root[data-theme="dark"],
+html.dark {
+    color-scheme: dark;
+
+    /* Arc OKLCH Dark Neutral Scale */
+    --neutral-0: oklch(16% 0 0);
+    --neutral-1: oklch(18.5% 0 0);
+    --neutral-2: oklch(21% 0 0);
+    --neutral-3: oklch(23.5% 0 0);
+    --neutral-4: oklch(27% 0 0);
+    --neutral-5: oklch(34% 0 0);
+    --neutral-6: oklch(46% 0 0);
+    --neutral-7: oklch(62% 0 0);
+    --neutral-8: oklch(76% 0 0);
+    --neutral-9: oklch(86% 0 0);
+    --neutral-10: oklch(93% 0 0);
+    --neutral-11: oklch(98% 0 0);
+
+    /* Arc Dark Semantic Surfaces & Typography */
+    --background: oklch(18% 0.006 240);
+    --surface: oklch(21.5% 0.006 240);
+    --surface-raised: oklch(24.5% 0.007 240);
+    --surface-muted: oklch(26.5% 0.007 240);
+    --foreground: oklch(96% 0 0);
+    --text-secondary: oklch(78% 0 0);
+    --text-muted: oklch(64% 0 0);
+
+    /* Arc Dark Borders */
+    --border: oklch(28.5% 0.006 240);
+    --border-subtle: oklch(24% 0.006 240);
+    --border-strong: oklch(40% 0.006 240);
+
+    /* Arc Dark Teal Accent */
+    --tone-teal: oklch(78% .12 182);
+    --accent: var(--tone-teal);
+    --accent-strong: oklch(86% .13 182);
+    --accent-subtle: color-mix(in oklab, var(--accent) 14%, transparent);
+    --accent-border: color-mix(in oklab, var(--accent) 30%, transparent);
+    --accent-foreground: oklch(18% 0.02 182);
+
+    /* Arc Dark Status Roles */
+    --tone-green: oklch(78% .14 162);
+    --tone-amber: oklch(82% .13 78);
+    --tone-rose: oklch(74% .16 10);
+    --tone-sky: oklch(78% .11 236);
+
+    --success: var(--tone-green);
+    --warning: var(--tone-amber);
+    --danger: var(--tone-rose);
+    --info: var(--tone-sky);
+
+    /* Arc Dark Shadows */
+    --shadow-resting: 0 1px 2px oklch(0% 0 0 / .35);
+    --shadow-raised: 0 4px 14px oklch(0% 0 0 / .45), 0 1px 2px oklch(0% 0 0 / .3);
+    --shadow-floating: 0 16px 40px oklch(0% 0 0 / .6), 0 2px 6px oklch(0% 0 0 / .35);
+
+    /* Backwards Compatible Aliases */
+    --ui-canvas: var(--background);
+    --ui-surface: var(--surface);
+    --ui-subtle: var(--surface-muted);
+    --ui-border: var(--border);
+    --ui-border-strong: var(--border-strong);
+    --ui-ink: var(--foreground);
+    --ui-ink-sec: var(--text-secondary);
+    --ui-ink-muted: var(--text-muted);
+    --ui-accent: var(--accent);
+    --ui-accent-hover: var(--accent-strong);
+    --ui-accent-soft: var(--accent-subtle);
+    --ui-accent-border: var(--accent-border);
+    --ui-success: var(--success);
+    --ui-warning: var(--warning);
+    --ui-danger: var(--danger);
+}
+
+/* Arc Dark Theme Overrides for Components and Surfaces */
+:root[data-theme="dark"],
+html.dark {
+    background-color: var(--background);
+    color: var(--foreground);
+}
+
+:root[data-theme="dark"] body,
+html.dark body {
+    background-color: var(--background);
+    color: var(--foreground) !important;
+}
+
+:root[data-theme="dark"] .arc-grid-canvas,
+html.dark .arc-grid-canvas {
+    background-color: var(--background);
+    background-image: radial-gradient(ellipse 75% 40% at 50% -8%, rgba(20, 184, 166, 0.08), transparent 70%);
+}
+
+/* Dark Mode Navigation & Headers */
+:root[data-theme="dark"] .arc-site-header,
+html.dark .arc-site-header {
+    background: rgba(24, 24, 27, 0.85);
+    border-bottom-color: var(--border-subtle);
+    color: var(--foreground);
+}
+
+:root[data-theme="dark"] .arc-site-header[data-scrolled="true"],
+:root[data-theme="dark"] .arc-site-header[data-scrolled],
+html.dark .arc-site-header[data-scrolled="true"],
+html.dark .arc-site-header[data-scrolled] {
+    background: rgba(24, 24, 27, 0.98);
+    border-bottom-color: var(--border);
+}
+
+:root[data-theme="dark"] .arc-site-header-nav,
+html.dark .arc-site-header-nav {
+    background: var(--surface);
+    border-color: var(--border);
+}
+
+:root[data-theme="dark"] .arc-site-header-nav-item,
+html.dark .arc-site-header-nav-item {
+    color: var(--text-secondary);
+}
+
+:root[data-theme="dark"] .arc-site-header-nav-item:hover,
+html.dark .arc-site-header-nav-item:hover {
+    color: var(--foreground);
+}
+
+:root[data-theme="dark"] .arc-site-header-nav-item[data-current="true"],
+html.dark .arc-site-header-nav-item[data-current="true"] {
+    background: var(--surface-raised);
+    color: var(--foreground);
+    box-shadow: var(--shadow-resting);
+}
+
+:root[data-theme="dark"] .arc-site-header-action.secondary,
+html.dark .arc-site-header-action.secondary {
+    background: var(--surface);
+    color: var(--foreground);
+    border-color: var(--border);
+}
+
+:root[data-theme="dark"] .arc-site-header-action.secondary:hover,
+html.dark .arc-site-header-action.secondary:hover {
+    background: var(--surface-muted);
+    border-color: var(--border-strong);
+}
+
+:root[data-theme="dark"] .arc-site-header-sheet,
+html.dark .arc-site-header-sheet {
+    background: var(--surface);
+    border-color: var(--border);
+}
+
+/* Dark Mode Footer */
+:root[data-theme="dark"] .arc-footer,
+html.dark .arc-footer {
+    background: var(--surface);
+    border-color: var(--border);
+}
+
+:root[data-theme="dark"] .arc-footer-link,
+html.dark .arc-footer-link {
+    color: var(--text-secondary);
+}
+
+:root[data-theme="dark"] .arc-footer-link:hover,
+html.dark .arc-footer-link:hover {
+    color: var(--foreground);
+}
+
+/* Dark Mode Bento & Cards */
+:root[data-theme="dark"] .arc-bento-card,
+:root[data-theme="dark"] .arc-card,
+:root[data-theme="dark"] .ui-card,
+html.dark .arc-bento-card,
+html.dark .arc-card,
+html.dark .ui-card {
+    background: var(--surface);
+    border-color: var(--border);
+    color: var(--foreground);
+}
+
+:root[data-theme="dark"] .arc-bento-card:hover,
+:root[data-theme="dark"] .arc-card:hover,
+:root[data-theme="dark"] .ui-card:hover,
+html.dark .arc-bento-card:hover,
+html.dark .arc-card:hover,
+html.dark .ui-card:hover {
+    border-color: var(--border-strong);
+}
+
+/* Dark Mode Tables */
+:root[data-theme="dark"] .arc-table,
+html.dark .arc-table {
+    background: var(--surface);
+    border-color: var(--border);
+}
+
+:root[data-theme="dark"] .arc-table th,
+html.dark .arc-table th {
+    background: var(--surface-muted);
+    color: var(--text-secondary);
+    border-color: var(--border);
+}
+
+:root[data-theme="dark"] .arc-table td,
+html.dark .arc-table td {
+    border-color: var(--border);
+    color: var(--foreground);
+}
+
+:root[data-theme="dark"] .arc-table tbody tr:hover td,
+html.dark .arc-table tbody tr:hover td {
+    background: color-mix(in oklab, var(--foreground) 4%, var(--surface));
+}
+
+/* Dark Mode Inputs */
+:root[data-theme="dark"] .arc-input,
+:root[data-theme="dark"] input[type="text"],
+:root[data-theme="dark"] input[type="email"],
+:root[data-theme="dark"] input[type="password"],
+:root[data-theme="dark"] input[type="number"],
+:root[data-theme="dark"] select,
+:root[data-theme="dark"] textarea,
+html.dark .arc-input,
+html.dark input[type="text"],
+html.dark input[type="email"],
+html.dark input[type="password"],
+html.dark input[type="number"],
+html.dark select,
+html.dark textarea {
+    background-color: var(--surface);
+    color: var(--foreground);
+    border-color: var(--border-strong);
+}
+
+:root[data-theme="dark"] .arc-input:focus,
+html.dark .arc-input:focus {
+    border-color: var(--accent);
+}
+
+/* Tailwind Utilities Dark Overrides */
+html.dark .bg-white {
+    background-color: var(--surface) !important;
+}
+
+html.dark .bg-slate-50 {
+    background-color: var(--surface) !important;
+}
+
+html.dark .bg-slate-100 {
+    background-color: var(--surface-muted) !important;
+}
+
+html.dark .bg-slate-200 {
+    background-color: var(--surface-muted) !important;
+}
+
+html.dark .text-slate-900,
+html.dark .text-slate-800 {
+    color: var(--foreground) !important;
+}
+
+html.dark .text-slate-700,
+html.dark .text-slate-600 {
+    color: var(--text-secondary) !important;
+}
+
+html.dark .text-slate-500,
+html.dark .text-slate-400 {
+    color: var(--text-muted) !important;
+}
+
+html.dark .border-slate-200,
+html.dark .border-slate-100,
+html.dark .border-slate-300,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-200\/90 {
+    border-color: var(--border) !important;
+}
+
+html.dark .divide-slate-100,
+html.dark .divide-slate-200 {
+    border-color: var(--border) !important;
+}
+
+/* Arc Theme Toggle Button */
+.arc-theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    color: var(--text-secondary);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-standard),
+                color var(--duration-fast) var(--ease-standard),
+                border-color var(--duration-fast) var(--ease-standard),
+                transform var(--duration-spring) var(--ease-spring);
+}
+
+.arc-theme-toggle:hover {
+    background: var(--surface-muted);
+    color: var(--foreground);
+    border-color: var(--border-strong);
+}
+
+.arc-theme-toggle:active {
+    transform: scale(0.95);
+}
+
+:root[data-theme="dark"] .arc-theme-icon-moon,
+html.dark .arc-theme-icon-moon {
+    display: none !important;
+}
+
+:root[data-theme="dark"] .arc-theme-icon-sun,
+html.dark .arc-theme-icon-sun {
+    display: block !important;
+}
+
+:root:not([data-theme="dark"]) .arc-theme-icon-sun,
+html:not(.dark) .arc-theme-icon-sun {
+    display: none !important;
+}
+
+:root:not([data-theme="dark"]) .arc-theme-icon-moon,
+html:not(.dark) .arc-theme-icon-moon {
+    display: block !important;
+}
+
 body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
     background-color: var(--background);

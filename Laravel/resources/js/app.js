@@ -1514,7 +1514,46 @@ function initArcFaqSection() {
     });
 }
 
+function initArcThemeToggle() {
+    function applyTheme(theme) {
+        const isDark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        if (isDark) {
+            document.documentElement.setAttribute('data-theme', 'dark');
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.setAttribute('data-theme', 'light');
+            document.documentElement.classList.remove('dark');
+        }
+        localStorage.setItem('theme', theme);
+        window.dispatchEvent(new CustomEvent('arc-theme-changed', { detail: { theme, isDark } }));
+    }
+
+    document.querySelectorAll('.arc-theme-toggle').forEach(btn => {
+        if (btn.dataset.initialized === '1') return;
+        btn.dataset.initialized = '1';
+
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            const currentTheme = document.documentElement.getAttribute('data-theme') || (document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+            const nextTheme = currentTheme === 'dark' ? 'light' : 'dark';
+            applyTheme(nextTheme);
+        });
+    });
+
+    try {
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+            const stored = localStorage.getItem('theme');
+            if (!stored || stored === 'system') {
+                applyTheme('system');
+            }
+        });
+    } catch (err) {
+        // matchMedia fallback
+    }
+}
+
 function initAllArcFeatures() {
+    initArcThemeToggle();
     initArcSiteHeader();
     initArcHeroMesh();
     initArcLogoMarquee();

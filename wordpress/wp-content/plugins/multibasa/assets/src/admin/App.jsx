@@ -7,8 +7,10 @@ import {
 	Languages,
 	Layers,
 	LayoutGrid,
+	Moon,
 	ShieldCheck,
 	SlidersHorizontal,
+	Sun,
 } from 'lucide-react';
 import { api } from './api/client';
 import { NAV_LABELS, pickText, resolveAdminLang, syncWpSubmenuLabels } from './i18n/ui';
@@ -113,6 +115,24 @@ export default function App({ config }) {
 	const multiQueueRef = useRef({ locales: [], jobType: 'posts', ids: [] });
 	const pollRef = useRef(null);
 	const countdownRef = useRef(null);
+
+	const [theme, setTheme] = useState(() => {
+		try {
+			const saved = localStorage.getItem('mlbs_admin_theme');
+			if (saved === 'dark' || saved === 'light') return saved;
+			return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+		} catch (e) {
+			return 'light';
+		}
+	});
+
+	const toggleTheme = () => {
+		const next = theme === 'dark' ? 'light' : 'dark';
+		setTheme(next);
+		try {
+			localStorage.setItem('mlbs_admin_theme', next);
+		} catch (e) {}
+	};
 
 	const getTabUrl = (tabId) => {
 		const slug = tabSlugs[tabId] || 'multibasa';
@@ -355,7 +375,7 @@ export default function App({ config }) {
 	];
 
 	return (
-		<div className="mlbs-admin">
+		<div className="mlbs-admin" data-theme={theme}>
 			<header className="mlbs-topbar">
 				<div className="mlbs-brand">
 					{!config.isWhiteLabel && config.logoUrl ? (
@@ -373,6 +393,26 @@ export default function App({ config }) {
 					</div>
 				</div>
 				<div className="mlbs-topbar-tools">
+					<button
+						type="button"
+						className="mlbs-topbar-link mlbs-theme-toggle"
+						onClick={toggleTheme}
+						title={theme === 'dark' ? t('Ganti ke mode terang', 'Switch to light mode') : t('Ganti ke mode gelap', 'Switch to dark mode')}
+						aria-label={theme === 'dark' ? 'Ganti ke mode terang' : 'Ganti ke mode gelap'}
+					>
+						{theme === 'dark' ? (
+							<>
+								<Sun size={15} strokeWidth={1.75} aria-hidden="true" />
+								<span>{t('Terang', 'Light')}</span>
+							</>
+						) : (
+							<>
+								<Moon size={15} strokeWidth={1.75} aria-hidden="true" />
+								<span>{t('Gelap', 'Dark')}</span>
+							</>
+						)}
+					</button>
+
 					{tab !== 'wizard' && (
 						<a
 							href={getTabUrl('wizard')}
