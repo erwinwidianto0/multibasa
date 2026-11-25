@@ -28,6 +28,28 @@
 
         <form method="POST" action="{{ route('login.submit') }}" class="space-y-4">
             @csrf
+
+            @if(session('status'))
+                <div class="p-3.5 rounded-xl bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 text-xs text-teal-800 dark:text-teal-200 flex items-start gap-2.5">
+                    <svg class="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span class="leading-relaxed">{{ session('status') }}</span>
+                </div>
+            @endif
+
+            @if($errors->any())
+                <div class="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-xs text-rose-800 dark:text-rose-200 flex items-start gap-2.5">
+                    <svg class="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                    <div class="space-y-1">
+                        @foreach($errors->all() as $error)
+                            <div class="leading-relaxed">{{ $error }}</div>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
             <div>
                 <label class="block text-xs font-medium text-slate-700 mb-1" for="email">Alamat email</label>
                 <input id="email" name="email" type="email" value="{{ old('email') }}" required autofocus placeholder="nama@domain.com" class="arc-input !rounded-[14px]">

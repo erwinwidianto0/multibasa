@@ -67,6 +67,8 @@ Route::middleware('auth')->prefix('dashboard')->group(function (): void {
     Route::get('/domains', [CustomerPortalController::class, 'domains'])->name('portal.domains');
     Route::get('/orders', [CustomerPortalController::class, 'orders'])->name('portal.orders');
     Route::get('/security', [CustomerPortalController::class, 'security'])->name('portal.security');
+    Route::get('/profile', [CustomerPortalController::class, 'security'])->name('portal.profile');
+    Route::post('/profile', [CustomerPortalController::class, 'updateProfile'])->name('portal.profile.update');
 
     Route::post('/password', [CustomerPortalController::class, 'updatePassword'])
         ->middleware('throttle:login')
@@ -121,4 +123,11 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
 
     Route::get('/seo', [AdminPanelController::class, 'seoSettings'])->name('seo');
     Route::post('/seo', [AdminPanelController::class, 'updateSeoSettings'])->name('seo.update');
+
+    Route::get('/users', [AdminPanelController::class, 'users'])->name('users');
+    Route::get('/users/create', [AdminPanelController::class, 'createUser'])->name('users.create');
+    Route::post('/users', [AdminPanelController::class, 'storeUser'])->name('users.store');
+    Route::get('/users/{user}/edit', [AdminPanelController::class, 'editUser'])->name('users.edit');
+    Route::post('/users/{user}', [AdminPanelController::class, 'updateUser'])->name('users.update');
+    Route::delete('/users/{user}', [AdminPanelController::class, 'deleteUser'])->name('users.delete');
 });

@@ -173,6 +173,25 @@ class CustomerPortalController extends Controller
         ]);
     }
 
+    public function updateProfile(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        abort_if($user === null, 403);
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email,' . $user->id],
+            'whatsapp' => ['nullable', 'string', 'max:32'],
+        ]);
+
+        $user->name = trim((string) $data['name']);
+        $user->email = strtolower(trim((string) $data['email']));
+        $user->whatsapp = !empty($data['whatsapp']) ? trim((string) $data['whatsapp']) : null;
+        $user->save();
+
+        return back()->with('status', 'Profil akun Anda berhasil diperbarui.');
+    }
+
     public function updatePassword(Request $request): RedirectResponse
     {
         $user = $request->user();

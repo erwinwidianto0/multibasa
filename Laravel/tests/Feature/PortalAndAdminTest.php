@@ -237,7 +237,7 @@ class PortalAndAdminTest extends TestCase
             ->assertSee('Lisensi pro saya')
             ->assertSee('Domain terhubung')
             ->assertSee('Riwayat order dan invoice')
-            ->assertSee('Keamanan akun')
+            ->assertSee('Profil & Keamanan')
             ->assertSee('Lisensi pro aktif')
             ->assertSee('Domain terhubung')
             ->assertSee('Transaksi selesai')

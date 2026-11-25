@@ -26,7 +26,7 @@ class AppServiceProvider extends ServiceProvider
         }
 
         // Auto-heal stale route cache in production if new critical routes are missing
-        if ($this->app->routesAreCached() && (!\Illuminate\Support\Facades\Route::has('admin.seo') || !\Illuminate\Support\Facades\Route::has('portal.licenses'))) {
+        if ($this->app->routesAreCached() && (!\Illuminate\Support\Facades\Route::has('admin.seo') || !\Illuminate\Support\Facades\Route::has('admin.users') || !\Illuminate\Support\Facades\Route::has('portal.profile'))) {
             try {
                 \Illuminate\Support\Facades\Artisan::call('route:clear');
             } catch (\Throwable) {

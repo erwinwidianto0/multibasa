@@ -21,29 +21,55 @@
         </div>
     </div>
 
-    {{-- Profile Details Bento Card --}}
+    {{-- Profile Details & Editor Bento Card --}}
     <div class="border border-slate-200/90 dark:border-slate-800/80 rounded-[20px] bg-white dark:bg-[#121620] p-6 sm:p-7 space-y-5 shadow-2xs">
         <div class="border-b border-slate-100 dark:border-slate-800 pb-4">
-            <h2 class="text-base font-medium text-slate-900 dark:text-white">Informasi Profil Pelanggan</h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400 font-normal">Identitas akun yang terasosiasi dengan lisensi dan faktur Anda.</p>
+            <h2 class="text-base font-medium text-slate-900 dark:text-white">Editor Profil Pelanggan</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 font-normal">Perbarui data identitas Anda yang terasosiasi dengan lisensi dan faktur resmi.</p>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 text-xs">
-            <div class="space-y-1">
-                <div class="text-slate-500 dark:text-slate-400 font-normal">Nama Lengkap</div>
-                <div class="text-sm font-medium text-slate-900 dark:text-white">{{ $user->name }}</div>
+        <form method="POST" action="{{ route('portal.profile.update') }}" class="space-y-5 max-w-xl">
+            @csrf
+
+            <div class="space-y-1.5">
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300" for="profile_name">
+                    Nama Lengkap <span class="text-red-500">*</span>
+                </label>
+                <input id="profile_name" name="name" type="text" value="{{ old('name', $user->name) }}" required
+                       class="arc-input !rounded-xl"
+                       placeholder="Nama lengkap Anda">
             </div>
 
-            <div class="space-y-1">
-                <div class="text-slate-500 dark:text-slate-400 font-normal">Alamat Email Terdaftar</div>
-                <div class="text-sm font-mono-clean font-medium text-slate-900 dark:text-white">{{ $user->email }}</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="space-y-1.5">
+                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300" for="profile_email">
+                        Alamat Email <span class="text-red-500">*</span>
+                    </label>
+                    <input id="profile_email" name="email" type="email" value="{{ old('email', $user->email) }}" required
+                           class="arc-input !rounded-xl font-mono-clean"
+                           placeholder="email@perusahaan.com">
+                </div>
+
+                <div class="space-y-1.5">
+                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300" for="profile_whatsapp">
+                        Nomor WhatsApp
+                    </label>
+                    <input id="profile_whatsapp" name="whatsapp" type="text" value="{{ old('whatsapp', $user->whatsapp) }}"
+                           class="arc-input !rounded-xl font-mono-clean"
+                           placeholder="08123456789">
+                </div>
             </div>
 
-            <div class="space-y-1">
-                <div class="text-slate-500 dark:text-slate-400 font-normal">Tanggal Pendaftaran</div>
-                <div class="text-sm tabular-nums font-normal text-slate-900 dark:text-white">{{ $user->created_at->format('d M Y H:i') }}</div>
+            <div class="text-[11px] text-slate-400 dark:text-slate-500 font-normal">
+                Akun terdaftar sejak: <span class="tabular-nums text-slate-700 dark:text-slate-300">{{ $user->created_at->format('d M Y') }}</span>
             </div>
-        </div>
+
+            <div class="pt-1">
+                <button type="submit" class="arc-btn-primary !py-2.5 !px-5 !text-xs !rounded-xl">
+                    Perbarui Profil Akun
+                </button>
+            </div>
+        </form>
     </div>
 
     {{-- Change Password Form Card --}}

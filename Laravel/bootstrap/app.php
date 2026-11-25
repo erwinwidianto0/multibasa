@@ -23,13 +23,23 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->render(function (\Illuminate\Session\TokenMismatchException $e, Request $request) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'CSRF token mismatch or session expired.'], 419);
+            }
+
+            return redirect()->route('login')
+                ->withInput($request->except('password', 'password_confirmation', '_token'))
+                ->with('status', 'Sesi login Anda telah diperbarui karena lama tidak aktif. Silakan masukkan kembali kata sandi Anda.');
+        });
+
         $exceptions->render(function (HttpException $e, Request $request) {
             if ($e->getStatusCode() === 419) {
                 if ($request->expectsJson()) {
                     return response()->json(['message' => 'CSRF token mismatch or session expired.'], 419);
                 }
 
-                return redirect()->back()
+                return redirect()->route('login')
                     ->withInput($request->except('password', 'password_confirmation', '_token'))
                     ->with('status', 'Sesi login Anda telah diperbarui karena lama tidak aktif. Silakan masukkan kembali kata sandi Anda.');
             }

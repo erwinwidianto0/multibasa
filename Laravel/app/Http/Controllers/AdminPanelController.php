@@ -542,4 +542,140 @@ class AdminPanelController extends Controller
 
         return redirect()->route('admin.seo')->with('status', 'Konfigurasi SEO dan skrip web berhasil disimpan.');
     }
+
+    public function users(Request $request): View
+    {
+        $search = trim((string) $request->input('search', ''));
+        $role = trim((string) $request->input('role', ''));
+
+        $query = User::query()
+            ->withCount(['licenses', 'orders'])
+            ->latest();
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search): void {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('whatsapp', 'like', "%{$search}%");
+            });
+        }
+
+        if ($role === 'admin') {
+            $query->where('is_admin', true);
+        } elseif ($role === 'customer') {
+            $query->where('is_admin', false);
+        }
+
+        $users = $query->paginate(15)->withQueryString();
+
+        $stats = [
+            'total_users' => User::count(),
+            'admin_users' => User::where('is_admin', true)->count(),
+            'licensed_users' => User::has('licenses')->count(),
+            'new_this_month' => User::where('created_at', '>=', now()->startOfMonth())->count(),
+        ];
+
+        return view('admin.users.index', [
+            'users' => $users,
+            'stats' => $stats,
+            'search' => $search,
+            'role' => $role,
+        ]);
+    }
+
+    public function createUser(): View
+    {
+        return view('admin.users.create');
+    }
+
+    public function storeUser(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'whatsapp' => ['nullable', 'string', 'max:32'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'is_admin' => ['nullable', 'boolean'],
+        ]);
+
+        $user = User::query()->create([
+            'name' => trim((string) $data['name']),
+            'email' => strtolower(trim((string) $data['email'])),
+            'whatsapp' => !empty($data['whatsapp']) ? trim((string) $data['whatsapp']) : null,
+            'password' => Hash::make((string) $data['password']),
+        ]);
+
+        if ($request->boolean('is_admin', false)) {
+            $user->is_admin = true;
+            $user->save();
+        }
+
+        return redirect()->route('admin.users')->with('status', 'Pengguna ' . $user->name . ' berhasil ditambahkan.');
+    }
+
+    public function editUser(User $user): View
+    {
+        $user->load(['licenses.plan', 'orders.plan']);
+
+        return view('admin.users.edit', [
+            'user' => $user,
+        ]);
+    }
+
+    public function updateUser(Request $request, User $user): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email,' . $user->id],
+            'whatsapp' => ['nullable', 'string', 'max:32'],
+            'password' => ['nullable', 'string', 'min:8', 'confirmed'],
+            'is_admin' => ['nullable', 'boolean'],
+        ]);
+
+        $user->name = trim((string) $data['name']);
+        $user->email = strtolower(trim((string) $data['email']));
+        $user->whatsapp = !empty($data['whatsapp']) ? trim((string) $data['whatsapp']) : null;
+
+        if (!empty($data['password'])) {
+            $user->password = Hash::make((string) $data['password']);
+        }
+
+        // Anti-Self-Demotion: Admin cannot revoke their own admin rights
+        if ($user->id === auth()->id()) {
+            $user->is_admin = true;
+        } else {
+            $user->is_admin = $request->boolean('is_admin', false);
+        }
+
+        $user->save();
+
+        return redirect()->route('admin.users.edit', $user)->with('status', 'Data pengguna ' . $user->name . ' berhasil diperbarui.');
+    }
+
+    public function deleteUser(Request $request, User $user): RedirectResponse
+    {
+        // Anti-Self-Deletion: Admin cannot delete their own account
+        if ($user->id === auth()->id()) {
+            return back()->withErrors(['user' => 'Anda tidak dapat menghapus akun admin yang sedang Anda gunakan saat ini.']);
+        }
+
+        // Safeguard: Check if user has active licenses
+        $activeLicensesCount = $user->licenses()
+            ->where('status', License::STATUS_ACTIVE)
+            ->where(function ($q): void {
+                $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
+            })
+            ->count();
+
+        if ($activeLicensesCount > 0) {
+            return back()->withErrors([
+                'user' => 'Pengguna ' . $user->name . ' tidak dapat dihapus karena masih memiliki ' . $activeLicensesCount . ' lisensi aktif. Nonaktifkan atau cabut lisensi terlebih dahulu.'
+            ]);
+        }
+
+        $userName = $user->name;
+        $user->delete();
+
+        return redirect()->route('admin.users')->with('status', 'Pengguna ' . $userName . ' berhasil dihapus.');
+    }
 }
