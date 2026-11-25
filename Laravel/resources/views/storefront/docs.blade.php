@@ -100,7 +100,7 @@
 </section>
 
 {{-- Technical Specifications & Server Configuration Section --}}
-<section id="server" class="border-t border-slate-200/80 bg-white/50 py-16">
+<section id="server" class="border-t border-slate-200/80 bg-white/50 dark:bg-transparent dark:border-slate-800/80 py-16">
     <div class="max-w-7xl mx-auto px-4 sm:px-6">
         <div class="max-w-2xl mb-8">
             <span class="arc-badge arc-badge-neutral inline-block w-fit mb-2">Infrastruktur &amp; Hosting</span>

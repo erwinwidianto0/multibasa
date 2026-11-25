@@ -279,15 +279,17 @@ html.dark .arc-site-header-nav-item[data-current="true"] {
 
 :root[data-theme="dark"] .arc-site-header-action.secondary,
 html.dark .arc-site-header-action.secondary {
-    background: var(--surface);
-    color: var(--foreground);
-    border-color: var(--border);
+    background-color: oklch(27.5% 0.008 240) !important;
+    border: 1px solid oklch(38% 0.008 240) !important;
+    color: #f8fafc !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35) !important;
 }
 
 :root[data-theme="dark"] .arc-site-header-action.secondary:hover,
 html.dark .arc-site-header-action.secondary:hover {
-    background: var(--surface-muted);
-    border-color: var(--border-strong);
+    background-color: oklch(32.5% 0.01 240) !important;
+    border-color: var(--accent) !important;
+    color: #ffffff !important;
 }
 
 :root[data-theme="dark"] .arc-site-header-sheet,
@@ -869,6 +871,85 @@ html.dark .arc-cta-link[data-variant="primary"]:hover,
     background: var(--accent-strong) !important;
     border-color: var(--accent-strong) !important;
     color: var(--accent-foreground) !important;
+}
+
+/* Secondary Buttons in Dark Mode: Distinct elevated surface with crisp border for clear visibility on both canvas and card */
+html.dark .arc-btn-secondary,
+html.dark .ui-btn-secondary,
+html.dark .arc-cta-link[data-variant="secondary"],
+html.dark a.arc-btn-secondary,
+html.dark button.arc-btn-secondary,
+:root[data-theme="dark"] .arc-btn-secondary,
+:root[data-theme="dark"] .ui-btn-secondary,
+:root[data-theme="dark"] .arc-cta-link[data-variant="secondary"],
+:root[data-theme="dark"] a.arc-btn-secondary,
+:root[data-theme="dark"] button.arc-btn-secondary {
+    background-color: oklch(27.5% 0.008 240) !important;
+    border: 1px solid oklch(38% 0.008 240) !important;
+    color: #f8fafc !important;
+    font-weight: 500 !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+}
+
+html.dark .arc-btn-secondary:hover,
+html.dark .ui-btn-secondary:hover,
+html.dark .arc-cta-link[data-variant="secondary"]:hover,
+html.dark a.arc-btn-secondary:hover,
+html.dark button.arc-btn-secondary:hover,
+:root[data-theme="dark"] .arc-btn-secondary:hover,
+:root[data-theme="dark"] .ui-btn-secondary:hover,
+:root[data-theme="dark"] .arc-cta-link[data-variant="secondary"]:hover,
+:root[data-theme="dark"] a.arc-btn-secondary:hover,
+:root[data-theme="dark"] button.arc-btn-secondary:hover {
+    background-color: oklch(32.5% 0.01 240) !important;
+    border-color: var(--accent) !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--accent) !important;
+}
+
+/* Danger Buttons in Dark Mode */
+html.dark .arc-btn-danger,
+html.dark .ui-btn-danger,
+:root[data-theme="dark"] .arc-btn-danger,
+:root[data-theme="dark"] .ui-btn-danger {
+    background-color: color-mix(in oklab, var(--danger) 18%, var(--surface)) !important;
+    border: 1px solid color-mix(in oklab, var(--danger) 45%, transparent) !important;
+    color: var(--tone-rose) !important;
+    font-weight: 500 !important;
+}
+
+html.dark .arc-btn-danger:hover,
+html.dark .ui-btn-danger:hover,
+:root[data-theme="dark"] .arc-btn-danger:hover,
+:root[data-theme="dark"] .ui-btn-danger:hover {
+    background-color: color-mix(in oklab, var(--danger) 30%, var(--surface)) !important;
+    border-color: var(--danger) !important;
+    color: #ffffff !important;
+}
+
+/* Ghost Buttons in Dark Mode */
+html.dark .arc-btn-ghost,
+html.dark .ui-btn-ghost,
+:root[data-theme="dark"] .arc-btn-ghost,
+:root[data-theme="dark"] .ui-btn-ghost {
+    color: var(--foreground) !important;
+    background: transparent !important;
+}
+
+html.dark .arc-btn-ghost:hover,
+html.dark .ui-btn-ghost:hover,
+:root[data-theme="dark"] .arc-btn-ghost:hover,
+:root[data-theme="dark"] .ui-btn-ghost:hover {
+    background: var(--surface-muted) !important;
+    color: var(--foreground) !important;
+}
+
+/* Editorial Page Headers on /tentang, /fitur, /harga, /kontak, /panduan */
+html.dark section[class*="bg-white/"],
+:root[data-theme="dark"] section[class*="bg-white/"] {
+    background-color: transparent !important;
+    background-image: none !important;
+    border-bottom-color: var(--border-subtle) !important;
 }
 
 /* Savings Simulator & Status Cards */
