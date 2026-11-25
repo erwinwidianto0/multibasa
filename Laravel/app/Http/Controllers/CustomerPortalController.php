@@ -53,6 +53,14 @@ class CustomerPortalController extends Controller
             ->latest()
             ->get();
 
+        $userLicenseIds = $licenses->pluck('id');
+        $activations = LicenseActivation::query()
+            ->whereIn('license_id', $userLicenseIds)
+            ->whereNull('deactivated_at')
+            ->with(['license.plan'])
+            ->latest('activated_at')
+            ->get();
+
         $latestRelease = PluginRelease::latestPublished(
             (string) config('services.multibasa.plugin_slug', 'multibasa-pro')
         );
@@ -64,8 +72,103 @@ class CustomerPortalController extends Controller
             'user' => $user,
             'licenses' => $licenses,
             'orders' => $orders,
+            'activations' => $activations,
             'latestRelease' => $latestRelease,
             'plans' => $plans,
+            'whatsappSupport' => $waSupport,
+        ]);
+    }
+
+    public function licenses(Request $request): View
+    {
+        $user = $request->user();
+        abort_if($user === null, 403);
+
+        $this->releaseSync->syncFromMonorepoDist();
+
+        $licenses = License::query()
+            ->with(['plan', 'activeActivations'])
+            ->where('user_id', $user->id)
+            ->latest()
+            ->get();
+
+        $latestRelease = PluginRelease::latestPublished(
+            (string) config('services.multibasa.plugin_slug', 'multibasa-pro')
+        );
+
+        $plans = Plan::query()->where('is_active', true)->orderBy('sort_order')->get();
+        $waSupport = preg_replace('/\D+/', '', (string) config('services.multibasa.whatsapp_support', '')) ?? '';
+
+        return view('portal.licenses', [
+            'user' => $user,
+            'licenses' => $licenses,
+            'latestRelease' => $latestRelease,
+            'plans' => $plans,
+            'whatsappSupport' => $waSupport,
+        ]);
+    }
+
+    public function domains(Request $request): View
+    {
+        $user = $request->user();
+        abort_if($user === null, 403);
+
+        $licenses = License::query()
+            ->with(['plan', 'activeActivations'])
+            ->where('user_id', $user->id)
+            ->latest()
+            ->get();
+
+        $userLicenseIds = $licenses->pluck('id');
+        $activations = LicenseActivation::query()
+            ->whereIn('license_id', $userLicenseIds)
+            ->whereNull('deactivated_at')
+            ->with(['license.plan'])
+            ->latest('activated_at')
+            ->get();
+
+        $waSupport = preg_replace('/\D+/', '', (string) config('services.multibasa.whatsapp_support', '')) ?? '';
+
+        return view('portal.domains', [
+            'user' => $user,
+            'licenses' => $licenses,
+            'activations' => $activations,
+            'whatsappSupport' => $waSupport,
+        ]);
+    }
+
+    public function orders(Request $request): View
+    {
+        $user = $request->user();
+        abort_if($user === null, 403);
+
+        $orders = Order::query()
+            ->with(['plan', 'bankAccount', 'license', 'targetLicense'])
+            ->where(function ($q) use ($user): void {
+                $q->where('user_id', $user->id)
+                    ->orWhere('customer_email', strtolower($user->email));
+            })
+            ->latest()
+            ->paginate(15);
+
+        $waSupport = preg_replace('/\D+/', '', (string) config('services.multibasa.whatsapp_support', '')) ?? '';
+
+        return view('portal.orders', [
+            'user' => $user,
+            'orders' => $orders,
+            'whatsappSupport' => $waSupport,
+        ]);
+    }
+
+    public function security(Request $request): View
+    {
+        $user = $request->user();
+        abort_if($user === null, 403);
+
+        $waSupport = preg_replace('/\D+/', '', (string) config('services.multibasa.whatsapp_support', '')) ?? '';
+
+        return view('portal.security', [
+            'user' => $user,
             'whatsappSupport' => $waSupport,
         ]);
     }

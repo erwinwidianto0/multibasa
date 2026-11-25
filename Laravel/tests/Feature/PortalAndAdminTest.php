@@ -243,4 +243,40 @@ class PortalAndAdminTest extends TestCase
             ->assertSee('Transaksi selesai')
             ->assertSee('Beli lisensi baru');
     }
+
+    public function test_customer_portal_multi_page_routes_render_with_status_200(): void
+    {
+        $owner = User::factory()->create();
+
+        $portalRoutes = [
+            'dashboard' => 'Ringkasan Akun',
+            'portal.licenses' => 'Lisensi Pro Saya',
+            'portal.domains' => 'Domain Terhubung',
+            'portal.orders' => 'Riwayat Order &amp; Invoice',
+            'portal.security' => 'Keamanan &amp; Profil Akun',
+        ];
+
+        foreach ($portalRoutes as $routeName => $expectedHeading) {
+            $response = $this->actingAs($owner)->get(route($routeName));
+            $response->assertOk()
+                ->assertSee('MultiBasa Portal')
+                ->assertSee($expectedHeading, false);
+        }
+    }
+
+    public function test_guest_is_redirected_to_login_on_all_portal_routes(): void
+    {
+        $portalRoutes = [
+            'dashboard',
+            'portal.licenses',
+            'portal.domains',
+            'portal.orders',
+            'portal.security',
+        ];
+
+        foreach ($portalRoutes as $routeName) {
+            $this->get(route($routeName))
+                ->assertRedirect(route('login'));
+        }
+    }
 }

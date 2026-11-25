@@ -56,79 +56,80 @@
 
         {{-- Scrollable Categorized Navigation --}}
         <nav class="flex-1 overflow-y-auto px-3.5 py-4 space-y-6" aria-label="Menu Portal">
-            {{-- Group 1: Ikhtisar --}}
-            <div class="space-y-1">
-                <div class="px-3 text-[10px] font-mono tracking-wider uppercase text-slate-400 dark:text-slate-400 font-semibold mb-1.5">
-                    Ikhtisar
-                </div>
-                <a href="#summary"
-                   class="portal-nav-link flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium transition-all duration-150 bg-teal-50/90 dark:bg-teal-950/40 text-teal-900 dark:text-teal-200 border border-teal-200/80 dark:border-teal-800/60 shadow-2xs">
-                    <span class="text-teal-700 dark:text-teal-300">
-                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
-                        </svg>
-                    </span>
-                    <span class="truncate">Ringkasan akun</span>
-                    <span class="ml-auto w-1.5 h-1.5 rounded-full bg-teal-600 dark:bg-teal-400"></span>
-                </a>
-            </div>
+            @php
+                $navGroups = [
+                    [
+                        'label' => 'Ikhtisar',
+                        'items' => [
+                            [
+                                'route' => 'dashboard',
+                                'label' => 'Ringkasan akun',
+                                'active' => request()->routeIs('dashboard'),
+                                'icon' => '<svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>'
+                            ]
+                        ]
+                    ],
+                    [
+                        'label' => 'Produk & Lisensi',
+                        'items' => [
+                            [
+                                'route' => 'portal.licenses',
+                                'label' => 'Lisensi pro saya',
+                                'active' => request()->routeIs('portal.licenses*'),
+                                'icon' => '<svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" /></svg>'
+                            ],
+                            [
+                                'route' => 'portal.domains',
+                                'label' => 'Domain terhubung',
+                                'active' => request()->routeIs('portal.domains*'),
+                                'icon' => '<svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" /></svg>'
+                            ]
+                        ]
+                    ],
+                    [
+                        'label' => 'Transaksi',
+                        'items' => [
+                            [
+                                'route' => 'portal.orders',
+                                'label' => 'Riwayat order dan invoice',
+                                'active' => request()->routeIs('portal.orders*'),
+                                'icon' => '<svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>'
+                            ]
+                        ]
+                    ],
+                    [
+                        'label' => 'Pengaturan',
+                        'items' => [
+                            [
+                                'route' => 'portal.security',
+                                'label' => 'Keamanan akun',
+                                'active' => request()->routeIs('portal.security*'),
+                                'icon' => '<svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>'
+                            ]
+                        ]
+                    ]
+                ];
+            @endphp
 
-            {{-- Group 2: Produk & Lisensi --}}
-            <div class="space-y-1">
-                <div class="px-3 text-[10px] font-mono tracking-wider uppercase text-slate-400 dark:text-slate-400 font-semibold mb-1.5">
-                    Produk & Lisensi
+            @foreach($navGroups as $group)
+                <div class="space-y-1">
+                    <div class="px-3 text-[10px] font-mono tracking-wider uppercase text-slate-400 dark:text-slate-400 font-semibold mb-1.5">
+                        {{ $group['label'] }}
+                    </div>
+                    @foreach($group['items'] as $item)
+                        <a href="{{ route($item['route']) }}"
+                           class="flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium transition-all duration-150 {{ $item['active'] ? 'bg-teal-50/90 dark:bg-teal-950/40 text-teal-900 dark:text-teal-200 border border-teal-200/80 dark:border-teal-800/60 shadow-2xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100/70 dark:hover:bg-slate-800/50' }}">
+                            <span class="{{ $item['active'] ? 'text-teal-700 dark:text-teal-300' : 'text-slate-400 dark:text-slate-500' }}">
+                                {!! $item['icon'] !!}
+                            </span>
+                            <span class="truncate">{{ $item['label'] }}</span>
+                            @if($item['active'])
+                                <span class="ml-auto w-1.5 h-1.5 rounded-full bg-teal-600 dark:bg-teal-400"></span>
+                            @endif
+                        </a>
+                    @endforeach
                 </div>
-                <a href="#licenses"
-                   class="portal-nav-link flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-normal text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100/70 dark:hover:bg-slate-800/50 transition-all duration-150">
-                    <span class="text-slate-400 dark:text-slate-500">
-                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
-                        </svg>
-                    </span>
-                    <span class="truncate">Lisensi pro saya</span>
-                </a>
-                <a href="#domains"
-                   class="portal-nav-link flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-normal text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100/70 dark:hover:bg-slate-800/50 transition-all duration-150">
-                    <span class="text-slate-400 dark:text-slate-500">
-                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
-                        </svg>
-                    </span>
-                    <span class="truncate">Domain terhubung</span>
-                </a>
-            </div>
-
-            {{-- Group 3: Riwayat Transaksi --}}
-            <div class="space-y-1">
-                <div class="px-3 text-[10px] font-mono tracking-wider uppercase text-slate-400 dark:text-slate-400 font-semibold mb-1.5">
-                    Transaksi
-                </div>
-                <a href="#orders"
-                   class="portal-nav-link flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-normal text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100/70 dark:hover:bg-slate-800/50 transition-all duration-150">
-                    <span class="text-slate-400 dark:text-slate-500">
-                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                        </svg>
-                    </span>
-                    <span class="truncate">Riwayat order dan invoice</span>
-                </a>
-            </div>
-
-            {{-- Group 4: Pengaturan Akun --}}
-            <div class="space-y-1">
-                <div class="px-3 text-[10px] font-mono tracking-wider uppercase text-slate-400 dark:text-slate-400 font-semibold mb-1.5">
-                    Pengaturan
-                </div>
-                <a href="#security"
-                   class="portal-nav-link flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-normal text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100/70 dark:hover:bg-slate-800/50 transition-all duration-150">
-                    <span class="text-slate-400 dark:text-slate-500">
-                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                        </svg>
-                    </span>
-                    <span class="truncate">Keamanan akun</span>
-                </a>
-            </div>
+            @endforeach
 
             {{-- Quick Action Card --}}
             <div class="p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#151924] space-y-2 text-xs">
@@ -297,30 +298,6 @@
             if (openBtn) openBtn.addEventListener('click', openSidebar);
             if (closeBtn) closeBtn.addEventListener('click', closeSidebar);
             if (scrim) scrim.addEventListener('click', closeSidebar);
-
-            // Active anchor link highlighting for portal navigation
-            const links = document.querySelectorAll('.portal-nav-link');
-            links.forEach(link => {
-                link.addEventListener('click', function(e) {
-                    const href = this.getAttribute('href');
-                    if (href && href.startsWith('#')) {
-                        links.forEach(l => {
-                            l.className = 'portal-nav-link flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-normal text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100/70 dark:hover:bg-slate-800/50 transition-all duration-150';
-                            const dot = l.querySelector('.bg-teal-600, .bg-teal-400');
-                            if (dot) dot.remove();
-                            const iconWrap = l.querySelector('span');
-                            if (iconWrap) iconWrap.className = 'text-slate-400 dark:text-slate-500';
-                        });
-                        this.className = 'portal-nav-link flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium transition-all duration-150 bg-teal-50/90 dark:bg-teal-950/40 text-teal-900 dark:text-teal-200 border border-teal-200/80 dark:border-teal-800/60 shadow-2xs';
-                        const iconWrap = this.querySelector('span');
-                        if (iconWrap) iconWrap.className = 'text-teal-700 dark:text-teal-300';
-                        const dot = document.createElement('span');
-                        dot.className = 'ml-auto w-1.5 h-1.5 rounded-full bg-teal-600 dark:bg-teal-400';
-                        this.appendChild(dot);
-                        if (window.innerWidth < 1024) closeSidebar();
-                    }
-                });
-            });
         })();
     </script>
 </body>

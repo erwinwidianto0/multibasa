@@ -63,6 +63,11 @@ Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->n
 // Customer Portal (/dashboard)
 Route::middleware('auth')->prefix('dashboard')->group(function (): void {
     Route::get('/', [CustomerPortalController::class, 'dashboard'])->name('dashboard');
+    Route::get('/licenses', [CustomerPortalController::class, 'licenses'])->name('portal.licenses');
+    Route::get('/domains', [CustomerPortalController::class, 'domains'])->name('portal.domains');
+    Route::get('/orders', [CustomerPortalController::class, 'orders'])->name('portal.orders');
+    Route::get('/security', [CustomerPortalController::class, 'security'])->name('portal.security');
+
     Route::post('/password', [CustomerPortalController::class, 'updatePassword'])
         ->middleware('throttle:login')
         ->name('portal.password.update');
