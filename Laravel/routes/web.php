@@ -113,4 +113,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::delete('/coupons/{coupon}', [AdminPanelController::class, 'deleteCoupon'])->name('coupons.delete');
 
     Route::get('/webhooks', [AdminPanelController::class, 'webhooks'])->name('webhooks');
+
+    Route::get('/seo', [AdminPanelController::class, 'seoSettings'])->name('seo');
+    Route::post('/seo', [AdminPanelController::class, 'updateSeoSettings'])->name('seo.update');
 });

@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Models\SiteSetting;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -18,6 +20,10 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        View::composer('layouts.app', function ($view): void {
+            $view->with('siteSettings', SiteSetting::allCached());
+        });
+
         // Prevent brute-force guessing against license & release endpoints (30 req/min per IP + key prefix).
         RateLimiter::for('license-api', function (Request $request): Limit {
             $keyPrefix = substr(strtoupper(trim((string) $request->input('license_key', ''))), 0, 10);

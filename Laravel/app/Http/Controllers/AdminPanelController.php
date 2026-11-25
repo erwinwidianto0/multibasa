@@ -12,6 +12,7 @@ use App\Models\LicenseActivation;
 use App\Models\Order;
 use App\Models\Plan;
 use App\Models\PluginRelease;
+use App\Models\SiteSetting;
 use App\Models\User;
 use App\Models\WebhookLog;
 use App\Services\Licensing\LicenseKeyGenerator;
@@ -496,5 +497,48 @@ class AdminPanelController extends Controller
         return view('admin.webhooks', [
             'logs' => WebhookLog::query()->latest()->paginate(25),
         ]);
+    }
+
+    public function seoSettings(): View
+    {
+        $settings = SiteSetting::allCached();
+
+        return view('admin.seo', [
+            'settings' => $settings,
+        ]);
+    }
+
+    public function updateSeoSettings(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'meta_title' => ['nullable', 'string', 'max:255'],
+            'meta_description' => ['nullable', 'string', 'max:500'],
+            'meta_keywords' => ['nullable', 'string', 'max:500'],
+            'robots_indexing' => ['nullable', 'string', 'max:50'],
+            'canonical_base_url' => ['nullable', 'string', 'max:255'],
+            'og_image_url' => ['nullable', 'string', 'max:500'],
+            'custom_head_code' => ['nullable', 'string'],
+            'custom_body_open_code' => ['nullable', 'string'],
+            'custom_footer_code' => ['nullable', 'string'],
+        ]);
+
+        $keys = [
+            'meta_title',
+            'meta_description',
+            'meta_keywords',
+            'robots_indexing',
+            'canonical_base_url',
+            'og_image_url',
+            'custom_head_code',
+            'custom_body_open_code',
+            'custom_footer_code',
+        ];
+
+        foreach ($keys as $key) {
+            $val = isset($data[$key]) ? trim((string) $data[$key]) : null;
+            SiteSetting::set($key, $val !== '' ? $val : null);
+        }
+
+        return redirect()->route('admin.seo')->with('status', 'Konfigurasi SEO dan skrip web berhasil disimpan.');
     }
 }

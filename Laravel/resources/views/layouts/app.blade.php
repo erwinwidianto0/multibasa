@@ -3,9 +3,44 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>@yield('title', 'MultiBasa: Plugin Terjemahan AI WordPress BYOK')</title>
+    <title>@yield('title', $siteSettings['meta_title'] ?? 'MultiBasa: Plugin Terjemahan AI WordPress BYOK')</title>
+    @php
+        $siteTitle = $siteSettings['meta_title'] ?? 'MultiBasa: Plugin Terjemahan AI WordPress BYOK';
+        $siteDesc = $siteSettings['meta_description'] ?? 'MultiBasa adalah plugin WordPress revolusioner untuk menerjemahkan konten, WooCommerce HPOS, Elementor, dan Gettext menggunakan model AI mandiri (BYOK) tanpa biaya sewa per kata.';
+        $siteKeywords = $siteSettings['meta_keywords'] ?? 'wordpress plugin, translate wordpress, ai translation, byok, woocommerce multilingual, elementor translator, gettext ai';
+        $siteRobots = $siteSettings['robots_indexing'] ?? 'index, follow';
+        $canonicalBase = rtrim((string) ($siteSettings['canonical_base_url'] ?? config('app.url')), '/');
+        $currentPath = ltrim(request()->getPathInfo(), '/');
+        $canonicalUrl = $currentPath !== '' ? $canonicalBase . '/' . $currentPath : $canonicalBase;
+        $ogImage = !empty($siteSettings['og_image_url']) ? $siteSettings['og_image_url'] : asset('images/multibasa-logo.png');
+    @endphp
+    <meta name="description" content="{{ $siteDesc }}">
+    <meta name="keywords" content="{{ $siteKeywords }}">
+    <meta name="robots" content="{{ $siteRobots }}">
+    <link rel="canonical" href="{{ $canonicalUrl }}">
+
+    {{-- Open Graph / Facebook --}}
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="{{ $canonicalUrl }}">
+    <meta property="og:title" content="@yield('title', $siteTitle)">
+    <meta property="og:description" content="{{ $siteDesc }}">
+    <meta property="og:image" content="{{ $ogImage }}">
+    <meta property="og:site_name" content="MultiBasa">
+
+    {{-- Twitter --}}
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:url" content="{{ $canonicalUrl }}">
+    <meta name="twitter:title" content="@yield('title', $siteTitle)">
+    <meta name="twitter:description" content="{{ $siteDesc }}">
+    <meta name="twitter:image" content="{{ $ogImage }}">
+
     <link rel="icon" type="image/svg+xml" href="{{ asset('images/multibasa-logo.svg') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/multibasa-logo.png') }}">
+
+    {{-- Custom Head Code Injection (Google Analytics, GTM, Meta Verification, Custom CSS) --}}
+    @if(!empty($siteSettings['custom_head_code']))
+        {!! $siteSettings['custom_head_code'] !!}
+    @endif
     <script>
         (function() {
             try {
@@ -29,6 +64,11 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen flex flex-col arc-grid-canvas text-slate-900">
+    {{-- Custom Body Open Code Injection (e.g. GTM noscript iframe) --}}
+    @if(!empty($siteSettings['custom_body_open_code']))
+        {!! $siteSettings['custom_body_open_code'] !!}
+    @endif
+
     {{-- Arc Site Header (@uiarc/site-header centered capsule) --}}
     <header class="arc-site-header sticky" data-variant="centered" id="siteHeader">
         <div class="arc-site-header-inner">
@@ -272,5 +312,10 @@
             </div>
         </div>
     </footer>
+
+    {{-- Custom Footer Code Injection (e.g. Live Chat widget, Tracking Pixels, Custom JS) --}}
+    @if(!empty($siteSettings['custom_footer_code']))
+        {!! $siteSettings['custom_footer_code'] !!}
+    @endif
 </body>
 </html>

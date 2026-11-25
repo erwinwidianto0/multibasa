@@ -106,6 +106,11 @@
                             'label' => 'Log Webhook',
                             'icon' => '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>'
                         ],
+                        [
+                            'route' => 'admin.seo',
+                            'label' => 'SEO & Skrip Web',
+                            'icon' => '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" /></svg>'
+                        ],
                     ];
                 @endphp
                 @foreach($nav as $item)
