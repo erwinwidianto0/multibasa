@@ -131,4 +131,14 @@ class AdminSeoSettingsTest extends TestCase
         $homeResponse->assertOk();
         $homeResponse->assertSee('MultiBasa', false);
     }
+
+    public function test_admin_index_and_navigation_render_with_status_200(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        $response = $this->actingAs($admin)->get(route('admin.index'));
+        $response->assertOk();
+        $response->assertSee('Ringkasan Admin', false);
+        $response->assertSee('SEO &amp; Skrip Web', false);
+    }
 }

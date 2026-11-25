@@ -25,6 +25,15 @@ class AppServiceProvider extends ServiceProvider
             URL::forceScheme('https');
         }
 
+        // Auto-heal stale route cache in production if new critical routes are missing
+        if ($this->app->routesAreCached() && (!\Illuminate\Support\Facades\Route::has('admin.seo') || !\Illuminate\Support\Facades\Route::has('portal.licenses'))) {
+            try {
+                \Illuminate\Support\Facades\Artisan::call('route:clear');
+            } catch (\Throwable) {
+                // Silently ignore if permissions do not allow deleting cache
+            }
+        }
+
         View::composer('layouts.app', function ($view): void {
             try {
                 $view->with('siteSettings', SiteSetting::allCached());
