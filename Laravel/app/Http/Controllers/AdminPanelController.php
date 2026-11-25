@@ -21,6 +21,7 @@ use App\Services\MailConfigService;
 use App\Services\Payments\ManualBankTransferService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
@@ -610,6 +611,64 @@ class AdminPanelController extends Controller
             return redirect()->route('admin.smtp')->withErrors([
                 'test_email' => 'Gagal mengirim email uji coba: ' . $e->getMessage()
             ])->withInput();
+        }
+    }
+
+    public function cacheSettings(): View
+    {
+        $status = [
+            'config_cached' => app()->configurationIsCached(),
+            'routes_cached' => app()->routesAreCached(),
+            'events_cached' => app()->eventsAreCached(),
+            'site_settings_count' => count(SiteSetting::allCached()),
+            'php_version' => PHP_VERSION,
+            'laravel_version' => app()->version(),
+        ];
+
+        return view('admin.settings.cache', [
+            'status' => $status,
+        ]);
+    }
+
+    public function clearCache(Request $request): RedirectResponse
+    {
+        $type = (string) $request->input('type', 'all');
+
+        try {
+            $messages = [];
+
+            if ($type === 'all' || $type === 'optimize') {
+                Artisan::call('optimize:clear');
+                SiteSetting::flushCache();
+                MailConfigService::apply();
+                $messages[] = 'Seluruh cache sistem (konfigurasi, rute, template view, compiled classes, dan pengaturan database) berhasil dibersihkan via optimize:clear.';
+            } elseif ($type === 'app') {
+                Artisan::call('cache:clear');
+                SiteSetting::flushCache();
+                $messages[] = 'Cache aplikasi dan pengaturan database berhasil dibersihkan.';
+            } elseif ($type === 'views') {
+                Artisan::call('view:clear');
+                $messages[] = 'Kompilasi template Blade berhasil dibersihkan.';
+            } elseif ($type === 'routes') {
+                Artisan::call('route:clear');
+                $messages[] = 'Cache daftar rute berhasil dibersihkan.';
+            } elseif ($type === 'config') {
+                Artisan::call('config:clear');
+                MailConfigService::apply();
+                $messages[] = 'Cache konfigurasi environment berhasil dibersihkan.';
+            }
+
+            // Remove hot file if leftover in development
+            $hotFile = public_path('hot');
+            if (file_exists($hotFile)) {
+                @unlink($hotFile);
+            }
+
+            return redirect()->route('admin.cache')->with('status', implode(' ', $messages));
+        } catch (\Throwable $e) {
+            return redirect()->route('admin.cache')->withErrors([
+                'cache' => 'Gagal membersihkan cache: ' . $e->getMessage(),
+            ]);
         }
     }
 

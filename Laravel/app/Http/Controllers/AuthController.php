@@ -128,7 +128,7 @@ class AuthController extends Controller
             $resetUrl = route('password.reset', ['token' => $plainToken, 'email' => $email]);
             try {
                 MailConfigService::apply();
-                Mail::to($email)->queue(new PasswordResetLinkMail($user->name, $resetUrl));
+                Mail::to($email)->send(new PasswordResetLinkMail($user->name, $resetUrl));
             } catch (\Throwable $e) {
                 Log::error('Gagal mengirim email reset password: ' . $e->getMessage(), [
                     'email' => $email,

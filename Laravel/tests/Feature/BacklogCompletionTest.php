@@ -73,13 +73,13 @@ class BacklogCompletionTest extends TestCase
             'password' => Hash::make('TempPass123!'),
         ]);
 
-        // 1. Request password reset link -> queues PasswordResetLinkMail
+        // 1. Request password reset link -> sends PasswordResetLinkMail synchronously
         $this->post(route('password.email'), ['email' => 'pembeli@tokotest.id'])
             ->assertRedirect()
             ->assertSessionHas('status');
 
         $resetUrl = '';
-        Mail::assertQueued(PasswordResetLinkMail::class, function (PasswordResetLinkMail $mail) use (&$resetUrl): bool {
+        Mail::assertSent(PasswordResetLinkMail::class, function (PasswordResetLinkMail $mail) use (&$resetUrl): bool {
             $resetUrl = $mail->resetUrl;
 
             return true;

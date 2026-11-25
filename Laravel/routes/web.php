@@ -134,6 +134,10 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/settings/smtp/test', [AdminPanelController::class, 'testSmtpSettings'])->name('smtp.test');
     Route::get('/smtp', fn() => redirect()->route('admin.smtp'));
 
+    Route::get('/settings/cache', [AdminPanelController::class, 'cacheSettings'])->name('cache');
+    Route::post('/settings/cache/clear', [AdminPanelController::class, 'clearCache'])->name('cache.clear');
+    Route::get('/cache', fn() => redirect()->route('admin.cache'));
+
     Route::get('/seo', [AdminPanelController::class, 'seoSettings'])->name('seo');
     Route::post('/seo', [AdminPanelController::class, 'updateSeoSettings'])->name('seo.update');
 
