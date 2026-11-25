@@ -42,9 +42,22 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div class="space-y-1.5">
-                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300" for="profile_email">
-                        Alamat Email <span class="text-red-500">*</span>
-                    </label>
+                    <div class="flex items-center justify-between">
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300" for="profile_email">
+                            Alamat Email <span class="text-red-500">*</span>
+                        </label>
+                        @if($user->hasVerifiedEmail())
+                            <span class="inline-flex items-center gap-1 text-[10px] font-mono-clean font-medium text-emerald-600 dark:text-emerald-400">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                Terverifikasi
+                            </span>
+                        @else
+                            <span class="inline-flex items-center gap-1 text-[10px] font-mono-clean font-medium text-amber-600 dark:text-amber-400">
+                                <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                                Belum Verifikasi
+                            </span>
+                        @endif
+                    </div>
                     <input id="profile_email" name="email" type="email" value="{{ old('email', $user->email) }}" required
                            class="arc-input !rounded-xl font-mono-clean"
                            placeholder="email@perusahaan.com">

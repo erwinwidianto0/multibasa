@@ -129,12 +129,22 @@ class UserEmailVerificationTest extends TestCase
 
         $response = $this->actingAs($user)->get(route('dashboard'));
         $response->assertOk();
-        $response->assertSee('Alamat email Anda (' . $user->email . ') belum diverifikasi.', false);
-        $response->assertSee('Kirim Ulang Email Verifikasi', false);
+        $response->assertSee('Email belum diverifikasi (' . $user->email . ').', false);
+        $response->assertSee('Belum Verifikasi', false);
+        $response->assertSee('Kirim Ulang Email', false);
 
-        // When verified, banner should disappear
+        $securityResponse = $this->actingAs($user)->get(route('portal.security'));
+        $securityResponse->assertOk();
+        $securityResponse->assertSee('Belum Verifikasi', false);
+
+        // When verified, status pill switches to Terverifikasi and banner disappears
         $user->markEmailAsVerified();
         $verifiedResponse = $this->actingAs($user)->get(route('dashboard'));
-        $verifiedResponse->assertDontSee('Alamat email Anda (' . $user->email . ') belum diverifikasi.', false);
+        $verifiedResponse->assertSee('Terverifikasi', false);
+        $verifiedResponse->assertDontSee('Belum Verifikasi', false);
+        $verifiedResponse->assertDontSee('Email belum diverifikasi', false);
+
+        $verifiedSecurityResponse = $this->actingAs($user)->get(route('portal.security'));
+        $verifiedSecurityResponse->assertSee('Terverifikasi', false);
     }
 }
