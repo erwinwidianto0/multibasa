@@ -6,6 +6,7 @@ namespace App\Mail;
 
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
@@ -21,7 +22,11 @@ final class VerifyEmailAddressMail extends Mailable
 
     public function envelope(): Envelope
     {
+        $fromAddress = config('mail.from.address');
+        $fromName = config('mail.from.name');
+
         return new Envelope(
+            from: !empty($fromAddress) ? new Address((string) $fromAddress, (string) ($fromName ?? config('app.name', 'MultiBasa'))) : null,
             subject: 'Verifikasi Alamat Email Anda: MultiBasa',
         );
     }

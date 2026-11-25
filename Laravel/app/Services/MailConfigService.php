@@ -21,24 +21,26 @@ class MailConfigService
             return;
         }
 
-        $mailer = !empty($settings['mail_mailer']) ? (string) $settings['mail_mailer'] : null;
+        $mailer = !empty($settings['mail_mailer']) ? (string) $settings['mail_mailer'] : 'smtp';
         $host = !empty($settings['mail_host']) ? (string) $settings['mail_host'] : null;
 
-        if ($mailer !== null) {
-            Config::set('mail.default', $mailer);
-        }
+        Config::set('mail.default', $mailer);
 
         if ($host !== null) {
+            $port = (int) ($settings['mail_port'] ?? 587);
+            $encryption = !empty($settings['mail_encryption']) ? strtolower((string) $settings['mail_encryption']) : 'tls';
+
+            Config::set('mail.mailers.smtp.transport', 'smtp');
             Config::set('mail.mailers.smtp.host', $host);
-            Config::set('mail.mailers.smtp.port', (int) ($settings['mail_port'] ?? 587));
+            Config::set('mail.mailers.smtp.port', $port);
             Config::set('mail.mailers.smtp.username', !empty($settings['mail_username']) ? (string) $settings['mail_username'] : null);
 
             if (!empty($settings['mail_password'])) {
                 Config::set('mail.mailers.smtp.password', (string) $settings['mail_password']);
             }
 
-            $encryption = !empty($settings['mail_encryption']) ? strtolower((string) $settings['mail_encryption']) : 'tls';
             Config::set('mail.mailers.smtp.encryption', $encryption === 'none' ? null : $encryption);
+            Config::set('mail.mailers.smtp.scheme', $encryption === 'ssl' || $port === 465 ? 'smtps' : null);
         }
 
         if (!empty($settings['mail_from_address'])) {
@@ -50,7 +52,10 @@ class MailConfigService
         }
 
         try {
+            Mail::purge();
             Mail::purge('smtp');
+            Mail::purge('sendmail');
+            Mail::purge('log');
         } catch (\Throwable) {
             // Silently ignore if mail driver is not initialized yet
         }

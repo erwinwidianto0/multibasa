@@ -7,12 +7,14 @@ namespace App\Http\Controllers;
 use App\Mail\PasswordResetLinkMail;
 use App\Mail\VerifyEmailAddressMail;
 use App\Models\User;
+use App\Services\MailConfigService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
@@ -72,8 +74,10 @@ class AuthController extends Controller
             'password' => Hash::make((string) $data['password']),
         ]);
 
-        // Send email verification notification
+        // Apply dynamic SMTP configuration & send email verification notification
         try {
+            MailConfigService::apply();
+
             $verificationUrl = URL::temporarySignedRoute(
                 'verification.verify',
                 now()->addMinutes(60),
@@ -83,8 +87,12 @@ class AuthController extends Controller
                 ]
             );
             Mail::to($user->email)->send(new VerifyEmailAddressMail($user->name, $verificationUrl));
-        } catch (\Throwable) {
-            // Silently continue if mail transport is not configured yet
+        } catch (\Throwable $e) {
+            Log::error('Gagal mengirim email verifikasi saat registrasi: ' . $e->getMessage(), [
+                'user_id' => $user->id,
+                'email' => $user->email,
+                'exception' => $e,
+            ]);
         }
 
         Auth::login($user);
@@ -118,7 +126,15 @@ class AuthController extends Controller
             );
 
             $resetUrl = route('password.reset', ['token' => $plainToken, 'email' => $email]);
-            Mail::to($email)->queue(new PasswordResetLinkMail($user->name, $resetUrl));
+            try {
+                MailConfigService::apply();
+                Mail::to($email)->queue(new PasswordResetLinkMail($user->name, $resetUrl));
+            } catch (\Throwable $e) {
+                Log::error('Gagal mengirim email reset password: ' . $e->getMessage(), [
+                    'email' => $email,
+                    'exception' => $e,
+                ]);
+            }
         }
 
         return back()->with('status', 'Jika alamat email tersebut terdaftar, tautan pengaturan ulang kata sandi telah dikirim.');
@@ -215,6 +231,8 @@ class AuthController extends Controller
         }
 
         try {
+            MailConfigService::apply();
+
             $verificationUrl = URL::temporarySignedRoute(
                 'verification.verify',
                 now()->addMinutes(60),
@@ -227,6 +245,12 @@ class AuthController extends Controller
 
             return back()->with('status', 'Tautan verifikasi baru telah dikirim ke ' . $user->email . '. Silakan periksa kotak masuk atau spam.');
         } catch (\Throwable $e) {
+            Log::error('Gagal mengirim ulang email verifikasi: ' . $e->getMessage(), [
+                'user_id' => $user->id,
+                'email' => $user->email,
+                'exception' => $e,
+            ]);
+
             return back()->withErrors(['verification' => 'Gagal mengirim email verifikasi: ' . $e->getMessage()]);
         }
     }
