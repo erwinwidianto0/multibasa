@@ -370,49 +370,327 @@ html.dark .arc-input:focus {
     border-color: var(--accent);
 }
 
-/* Tailwind Utilities Dark Overrides */
-html.dark .bg-white {
+/* Tailwind Utilities & Component Dark Overrides */
+html.dark [class*="bg-white"],
+:root[data-theme="dark"] [class*="bg-white"] {
     background-color: var(--surface) !important;
 }
 
-html.dark .bg-slate-50 {
+html.dark [class*="bg-slate-50"],
+:root[data-theme="dark"] [class*="bg-slate-50"] {
     background-color: var(--surface) !important;
 }
 
-html.dark .bg-slate-100 {
+html.dark [class*="bg-slate-100"],
+:root[data-theme="dark"] [class*="bg-slate-100"] {
     background-color: var(--surface-muted) !important;
 }
 
-html.dark .bg-slate-200 {
+html.dark [class*="bg-slate-200"],
+:root[data-theme="dark"] [class*="bg-slate-200"] {
     background-color: var(--surface-muted) !important;
 }
 
-html.dark .text-slate-900,
-html.dark .text-slate-800 {
+html.dark [class*="bg-teal-50"],
+:root[data-theme="dark"] [class*="bg-teal-50"] {
+    background-color: color-mix(in oklab, var(--accent) 10%, var(--surface)) !important;
+}
+
+html.dark [class*="bg-teal-100"],
+:root[data-theme="dark"] [class*="bg-teal-100"] {
+    background-color: color-mix(in oklab, var(--accent) 18%, var(--surface)) !important;
+}
+
+html.dark [class*="bg-emerald-50"],
+:root[data-theme="dark"] [class*="bg-emerald-50"] {
+    background-color: color-mix(in oklab, var(--tone-green) 12%, var(--surface)) !important;
+}
+
+html.dark [class*="bg-emerald-100"],
+:root[data-theme="dark"] [class*="bg-emerald-100"] {
+    background-color: color-mix(in oklab, var(--tone-green) 20%, var(--surface)) !important;
+}
+
+html.dark [class*="bg-amber-50"],
+:root[data-theme="dark"] [class*="bg-amber-50"] {
+    background-color: color-mix(in oklab, var(--tone-amber) 12%, var(--surface)) !important;
+}
+
+html.dark [class*="bg-red-50"],
+html.dark [class*="bg-rose-50"],
+:root[data-theme="dark"] [class*="bg-red-50"],
+:root[data-theme="dark"] [class*="bg-rose-50"] {
+    background-color: color-mix(in oklab, var(--tone-rose) 12%, var(--surface)) !important;
+}
+
+/* Dark Mode Typography */
+html.dark [class*="text-slate-950"],
+html.dark [class*="text-slate-900"],
+html.dark [class*="text-slate-800"],
+:root[data-theme="dark"] [class*="text-slate-950"],
+:root[data-theme="dark"] [class*="text-slate-900"],
+:root[data-theme="dark"] [class*="text-slate-800"] {
     color: var(--foreground) !important;
 }
 
-html.dark .text-slate-700,
-html.dark .text-slate-600 {
+html.dark [class*="text-slate-700"],
+html.dark [class*="text-slate-600"],
+:root[data-theme="dark"] [class*="text-slate-700"],
+:root[data-theme="dark"] [class*="text-slate-600"] {
     color: var(--text-secondary) !important;
 }
 
-html.dark .text-slate-500,
-html.dark .text-slate-400 {
+html.dark [class*="text-slate-500"],
+html.dark [class*="text-slate-400"],
+:root[data-theme="dark"] [class*="text-slate-500"],
+:root[data-theme="dark"] [class*="text-slate-400"] {
     color: var(--text-muted) !important;
 }
 
-html.dark .border-slate-200,
-html.dark .border-slate-100,
-html.dark .border-slate-300,
-html.dark .border-slate-200\/80,
-html.dark .border-slate-200\/90 {
+html.dark [class*="text-teal-950"],
+html.dark [class*="text-teal-900"],
+:root[data-theme="dark"] [class*="text-teal-950"],
+:root[data-theme="dark"] [class*="text-teal-900"] {
+    color: var(--foreground) !important;
+}
+
+html.dark [class*="text-teal-800"],
+html.dark [class*="text-teal-700"],
+:root[data-theme="dark"] [class*="text-teal-800"],
+:root[data-theme="dark"] [class*="text-teal-700"] {
+    color: var(--accent) !important;
+}
+
+html.dark [class*="text-emerald-800"],
+html.dark [class*="text-emerald-900"],
+:root[data-theme="dark"] [class*="text-emerald-800"],
+:root[data-theme="dark"] [class*="text-emerald-900"] {
+    color: var(--tone-green) !important;
+}
+
+html.dark [class*="text-amber-900"],
+:root[data-theme="dark"] [class*="text-amber-900"] {
+    color: var(--tone-amber) !important;
+}
+
+html.dark [class*="text-rose-950"],
+html.dark [class*="text-rose-900"],
+html.dark [class*="text-rose-800"],
+html.dark [class*="text-red-900"],
+html.dark [class*="text-red-800"],
+:root[data-theme="dark"] [class*="text-rose-950"],
+:root[data-theme="dark"] [class*="text-rose-900"],
+:root[data-theme="dark"] [class*="text-rose-800"],
+:root[data-theme="dark"] [class*="text-red-900"],
+:root[data-theme="dark"] [class*="text-red-800"] {
+    color: var(--tone-rose) !important;
+}
+
+/* Dark Mode Borders & Dividers */
+html.dark [class*="border-slate-"],
+:root[data-theme="dark"] [class*="border-slate-"] {
     border-color: var(--border) !important;
 }
 
-html.dark .divide-slate-100,
-html.dark .divide-slate-200 {
+html.dark [class*="divide-slate-"],
+:root[data-theme="dark"] [class*="divide-slate-"] {
     border-color: var(--border) !important;
+}
+
+html.dark [class*="border-teal-200"],
+:root[data-theme="dark"] [class*="border-teal-200"] {
+    border-color: var(--accent-border) !important;
+}
+
+html.dark [class*="border-emerald-200"],
+:root[data-theme="dark"] [class*="border-emerald-200"] {
+    border-color: color-mix(in oklab, var(--tone-green) 30%, transparent) !important;
+}
+
+html.dark [class*="border-amber-200"],
+:root[data-theme="dark"] [class*="border-amber-200"] {
+    border-color: color-mix(in oklab, var(--tone-amber) 30%, transparent) !important;
+}
+
+html.dark [class*="border-red-200"],
+html.dark [class*="border-rose-200"],
+:root[data-theme="dark"] [class*="border-red-200"],
+:root[data-theme="dark"] [class*="border-rose-200"] {
+    border-color: color-mix(in oklab, var(--tone-rose) 30%, transparent) !important;
+}
+
+/* Dark Mode Code & Inline Snippets */
+html.dark code:not([class*="text-slate-200"]):not([class*="text-teal"]):not([class*="text-emerald"]),
+:root[data-theme="dark"] code:not([class*="text-slate-200"]):not([class*="text-teal"]):not([class*="text-emerald"]) {
+    color: var(--foreground) !important;
+    background-color: var(--surface-muted) !important;
+    border-color: var(--border) !important;
+}
+
+/* Dark Mode Accordion / Details */
+html.dark details.arc-accordion,
+:root[data-theme="dark"] details.arc-accordion {
+    background: var(--surface);
+    border-color: var(--border);
+    color: var(--foreground);
+}
+
+html.dark details.arc-accordion summary,
+:root[data-theme="dark"] details.arc-accordion summary {
+    color: var(--foreground) !important;
+}
+
+html.dark details.arc-accordion[open],
+:root[data-theme="dark"] details.arc-accordion[open] {
+    border-color: var(--border-strong);
+}
+
+/* Dark Mode Comparison Table on /tentang */
+html.dark .arc-compare-table thead th,
+:root[data-theme="dark"] .arc-compare-table thead th {
+    background: var(--surface);
+    color: var(--foreground);
+    border-color: var(--border);
+}
+
+html.dark .arc-compare-table thead th.col-multibasa,
+html.dark .arc-compare-table td.col-multibasa,
+html.dark .arc-compare-table tfoot td.col-multibasa,
+:root[data-theme="dark"] .arc-compare-table thead th.col-multibasa,
+:root[data-theme="dark"] .arc-compare-table td.col-multibasa,
+:root[data-theme="dark"] .arc-compare-table tfoot td.col-multibasa {
+    background: color-mix(in oklab, var(--accent) 9%, var(--surface)) !important;
+    border-left-color: var(--border) !important;
+}
+
+html.dark .arc-compare-table tbody tr:hover td.col-multibasa,
+:root[data-theme="dark"] .arc-compare-table tbody tr:hover td.col-multibasa {
+    background: color-mix(in oklab, var(--accent) 13%, var(--surface)) !important;
+}
+
+html.dark .arc-compare-table tbody tr:hover td:not(.col-multibasa),
+:root[data-theme="dark"] .arc-compare-table tbody tr:hover td:not(.col-multibasa) {
+    background: color-mix(in oklab, var(--foreground) 3%, var(--surface)) !important;
+}
+
+html.dark .arc-compare-table td,
+html.dark .arc-compare-table th,
+:root[data-theme="dark"] .arc-compare-table td,
+:root[data-theme="dark"] .arc-compare-table th {
+    border-color: var(--border) !important;
+}
+
+/* Dark Mode Plan Table on /harga */
+html.dark .arc-plan-table-card,
+:root[data-theme="dark"] .arc-plan-table-card {
+    background: var(--surface);
+    border-color: var(--border);
+}
+
+html.dark .arc-plan-picker,
+:root[data-theme="dark"] .arc-plan-picker {
+    background: var(--surface-muted);
+    border-color: var(--border);
+}
+
+html.dark .arc-plan-pick,
+:root[data-theme="dark"] .arc-plan-pick {
+    color: var(--text-secondary);
+}
+
+html.dark .arc-plan-pick[aria-pressed="true"],
+:root[data-theme="dark"] .arc-plan-pick[aria-pressed="true"] {
+    background: var(--surface);
+    color: var(--foreground);
+    border-color: var(--border-strong);
+}
+
+html.dark .arc-plan-head-cell,
+html.dark .arc-plan-head-feature,
+:root[data-theme="dark"] .arc-plan-head-cell,
+:root[data-theme="dark"] .arc-plan-head-feature {
+    background: var(--surface);
+    border-color: var(--border);
+    color: var(--foreground);
+}
+
+html.dark .arc-plan-head-cell[data-own="true"],
+html.dark .arc-plan-section-band[data-own="true"],
+html.dark .arc-plan-cell[data-own="true"],
+html.dark .arc-plan-foot-cell[data-own="true"],
+:root[data-theme="dark"] .arc-plan-head-cell[data-own="true"],
+:root[data-theme="dark"] .arc-plan-section-band[data-own="true"],
+:root[data-theme="dark"] .arc-plan-cell[data-own="true"],
+:root[data-theme="dark"] .arc-plan-foot-cell[data-own="true"] {
+    background: color-mix(in oklab, var(--accent) 7%, var(--surface)) !important;
+    border-left-color: var(--border) !important;
+}
+
+html.dark .arc-plan-row:hover > .arc-plan-cell[data-own="true"],
+:root[data-theme="dark"] .arc-plan-row:hover > .arc-plan-cell[data-own="true"] {
+    background: color-mix(in oklab, var(--accent) 12%, var(--surface)) !important;
+}
+
+html.dark .arc-plan-row:hover > .arc-plan-cell:not([data-own="true"]),
+html.dark .arc-plan-row:hover > .arc-plan-feature,
+:root[data-theme="dark"] .arc-plan-row:hover > .arc-plan-cell:not([data-own="true"]),
+:root[data-theme="dark"] .arc-plan-row:hover > .arc-plan-feature {
+    background: color-mix(in oklab, var(--foreground) 3%, var(--surface)) !important;
+}
+
+html.dark .arc-plan-cell,
+html.dark .arc-plan-feature,
+html.dark .arc-plan-foot-cell,
+html.dark .arc-plan-foot-row,
+html.dark .arc-plan-head-row,
+html.dark .arc-plan-row,
+:root[data-theme="dark"] .arc-plan-cell,
+:root[data-theme="dark"] .arc-plan-feature,
+:root[data-theme="dark"] .arc-plan-foot-cell,
+:root[data-theme="dark"] .arc-plan-foot-row,
+:root[data-theme="dark"] .arc-plan-head-row,
+:root[data-theme="dark"] .arc-plan-row {
+    border-color: var(--border) !important;
+}
+
+html.dark .arc-plan-section-title,
+html.dark .arc-plan-section-band,
+:root[data-theme="dark"] .arc-plan-section-title,
+:root[data-theme="dark"] .arc-plan-section-band {
+    background: var(--surface-muted) !important;
+    border-color: var(--border) !important;
+    color: var(--text-muted) !important;
+}
+
+html.dark .arc-plan-switch,
+:root[data-theme="dark"] .arc-plan-switch {
+    background: var(--surface-muted);
+    border-color: var(--border);
+}
+
+html.dark .arc-plan-switch.active,
+:root[data-theme="dark"] .arc-plan-switch.active {
+    background: var(--accent);
+    border-color: var(--accent);
+}
+
+/* Dark Mode Stepper on /tentang */
+html.dark .arc-stepper-connector,
+:root[data-theme="dark"] .arc-stepper-connector {
+    background: var(--border);
+}
+
+html.dark .arc-stepper-disc,
+:root[data-theme="dark"] .arc-stepper-disc {
+    background: var(--surface);
+    border-color: var(--border);
+}
+
+html.dark .arc-stepper-item[data-status="upcoming"] .arc-stepper-disc,
+:root[data-theme="dark"] .arc-stepper-item[data-status="upcoming"] .arc-stepper-disc {
+    background: var(--surface-muted);
+    border-color: var(--border);
+    color: var(--text-muted);
 }
 
 /* Arc Theme Toggle Button */
