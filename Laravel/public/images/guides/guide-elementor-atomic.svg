@@ -70,9 +70,9 @@
           <rect width="220" height="175" rx="8" fill="#0F172A" />
           <text x="14" y="26" font-family="monospace" font-size="10" fill="#94A3B8">// Leaf string replacement</text>
           <text x="14" y="46" font-family="monospace" font-size="10" fill="#38BDF8">elements.0.title</text>
-          <text x="14" y="64" font-family="monospace" font-size="10" fill="#34D399"> &rarr; "Next-Gen AI Solution"</text>
+          <text x="14" y="64" font-family="monospace" font-size="10" fill="#34D399"> &#8594; "Next-Gen AI Solution"</text>
           <text x="14" y="90" font-family="monospace" font-size="10" fill="#38BDF8">elements.1.button.text</text>
-          <text x="14" y="108" font-family="monospace" font-size="10" fill="#34D399"> &rarr; "Get Started Now"</text>
+          <text x="14" y="108" font-family="monospace" font-size="10" fill="#34D399"> &#8594; "Get Started Now"</text>
           <text x="14" y="134" font-family="monospace" font-size="10" fill="#FBBF24">// Styles: 100% Preserved</text>
           <text x="14" y="152" font-family="monospace" font-size="10" fill="#94A3B8">padding, margin, flex: OK</text>
         </g>

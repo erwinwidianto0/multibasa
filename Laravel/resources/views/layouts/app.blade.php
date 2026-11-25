@@ -9,6 +9,11 @@
     <script>
         (function() {
             try {
+                const urlParams = new URLSearchParams(window.location.search);
+                const qTheme = urlParams.get('theme');
+                if (qTheme === 'dark' || qTheme === 'light') {
+                    localStorage.setItem('theme', qTheme);
+                }
                 const theme = localStorage.getItem('theme');
                 const isDark = theme === 'dark' || (!theme && window.matchMedia('(prefers-color-scheme: dark)').matches);
                 if (isDark) {
