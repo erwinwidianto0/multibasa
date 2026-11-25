@@ -279,4 +279,25 @@ class PortalAndAdminTest extends TestCase
                 ->assertRedirect(route('login'));
         }
     }
+
+    public function test_csrf_token_mismatch_redirects_back_with_friendly_session_expired_message(): void
+    {
+        $request = \Illuminate\Http\Request::create('/login', 'POST', [
+            'email' => 'test@multibasa.id',
+            'password' => 'secret123',
+        ]);
+        $request->headers->set('referer', 'http://localhost/login');
+        $session = app('session')->driver('array');
+        $request->setLaravelSession($session);
+
+        $handler = app(\Illuminate\Contracts\Debug\ExceptionHandler::class);
+        $response = $handler->render($request, new \Illuminate\Session\TokenMismatchException());
+
+        $this->assertEquals(302, $response->getStatusCode());
+        $this->assertTrue($response->isRedirect());
+        $this->assertEquals(
+            'Sesi login Anda telah diperbarui karena lama tidak aktif. Silakan masukkan kembali kata sandi Anda.',
+            $session->get('status')
+        );
+    }
 }

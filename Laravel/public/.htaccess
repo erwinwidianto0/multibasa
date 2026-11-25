@@ -5,6 +5,12 @@
 
     RewriteEngine On
 
+    # Force HTTPS on Production Domain multibasa.com
+    RewriteCond %{HTTPS} off
+    RewriteCond %{HTTP:X-Forwarded-Proto} !https
+    RewriteCond %{HTTP_HOST} ^(www\.)?multibasa\.com$ [NC]
+    RewriteRule ^(.*)$ https://multibasa.com/$1 [L,R=301]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
