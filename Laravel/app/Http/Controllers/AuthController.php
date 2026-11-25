@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Mail\PasswordResetLinkMail;
+use App\Mail\VerifyEmailAddressMail;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -70,10 +72,25 @@ class AuthController extends Controller
             'password' => Hash::make((string) $data['password']),
         ]);
 
+        // Send email verification notification
+        try {
+            $verificationUrl = URL::temporarySignedRoute(
+                'verification.verify',
+                now()->addMinutes(60),
+                [
+                    'id' => $user->getKey(),
+                    'hash' => sha1($user->getEmailForVerification()),
+                ]
+            );
+            Mail::to($user->email)->send(new VerifyEmailAddressMail($user->name, $verificationUrl));
+        } catch (\Throwable) {
+            // Silently continue if mail transport is not configured yet
+        }
+
         Auth::login($user);
         $request->session()->regenerate();
 
-        return redirect()->route('dashboard')->with('status', 'Akun MultiBasa berhasil dibuat.');
+        return redirect()->route('dashboard')->with('status', 'Akun MultiBasa berhasil dibuat. Tautan verifikasi telah dikirim ke email Anda.');
     }
 
     public function showForgotPassword(): View
@@ -159,5 +176,58 @@ class AuthController extends Controller
         $request->session()->regenerateToken();
 
         return redirect()->route('home');
+    }
+
+    public function verifyEmail(Request $request, int $id, string $hash): RedirectResponse
+    {
+        if (! $request->hasValidSignature()) {
+            abort(403, 'Tautan verifikasi telah kedaluwarsa atau tidak valid.');
+        }
+
+        $user = User::query()->findOrFail($id);
+
+        if (! hash_equals(sha1($user->getEmailForVerification()), (string) $hash)) {
+            abort(403, 'Hash verifikasi email tidak valid.');
+        }
+
+        if (! $user->hasVerifiedEmail()) {
+            $user->markEmailAsVerified();
+            event(new \Illuminate\Auth\Events\Verified($user));
+        }
+
+        if (Auth::check()) {
+            return redirect()->route('dashboard')->with('status', 'Alamat email Anda berhasil diverifikasi. Terima kasih!');
+        }
+
+        return redirect()->route('login')->with('status', 'Alamat email Anda berhasil diverifikasi. Silakan masuk ke akun Anda.');
+    }
+
+    public function resendVerificationNotification(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+
+        if ($user === null) {
+            return redirect()->route('login');
+        }
+
+        if ($user->hasVerifiedEmail()) {
+            return redirect()->route('dashboard')->with('status', 'Alamat email Anda sudah terverifikasi.');
+        }
+
+        try {
+            $verificationUrl = URL::temporarySignedRoute(
+                'verification.verify',
+                now()->addMinutes(60),
+                [
+                    'id' => $user->getKey(),
+                    'hash' => sha1($user->getEmailForVerification()),
+                ]
+            );
+            Mail::to($user->email)->send(new VerifyEmailAddressMail($user->name, $verificationUrl));
+
+            return back()->with('status', 'Tautan verifikasi baru telah dikirim ke ' . $user->email . '. Silakan periksa kotak masuk atau spam.');
+        } catch (\Throwable $e) {
+            return back()->withErrors(['verification' => 'Gagal mengirim email verifikasi: ' . $e->getMessage()]);
+        }
     }
 }

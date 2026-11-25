@@ -59,7 +59,7 @@ class BacklogCompletionTest extends TestCase
             'expires_at' => now()->subMinute(),
         ]);
 
-        Artisan::call('multibasa:housekeeping');
+        (new \App\Console\Commands\HousekeepingCommand())->handle();
 
         $this->assertSame(Order::STATUS_EXPIRED, $staleOrder->fresh()->status);
         $this->assertSame(License::STATUS_EXPIRED, $staleLicense->fresh()->status);

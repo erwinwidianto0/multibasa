@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Console\Commands\HousekeepingCommand;
 use App\Models\SiteSetting;
+use App\Services\MailConfigService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -26,13 +28,20 @@ class AppServiceProvider extends ServiceProvider
         }
 
         // Auto-heal stale route cache in production if new critical routes are missing
-        if ($this->app->routesAreCached() && (!\Illuminate\Support\Facades\Route::has('admin.seo') || !\Illuminate\Support\Facades\Route::has('admin.users') || !\Illuminate\Support\Facades\Route::has('portal.profile'))) {
+        if ($this->app->routesAreCached() && (!\Illuminate\Support\Facades\Route::has('admin.seo') || !\Illuminate\Support\Facades\Route::has('admin.users') || !\Illuminate\Support\Facades\Route::has('admin.smtp') || !\Illuminate\Support\Facades\Route::has('portal.profile'))) {
             try {
                 \Illuminate\Support\Facades\Artisan::call('route:clear');
             } catch (\Throwable) {
                 // Silently ignore if permissions do not allow deleting cache
             }
         }
+
+        // Apply dynamic SMTP mail configuration from database settings
+        MailConfigService::apply();
+
+        $this->commands([
+            HousekeepingCommand::class,
+        ]);
 
         View::composer('layouts.app', function ($view): void {
             try {

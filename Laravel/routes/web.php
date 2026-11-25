@@ -60,6 +60,14 @@ Route::middleware('guest')->group(function (): void {
 
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
+// Email Verification
+Route::get('/email/verify/{id}/{hash}', [AuthController::class, 'verifyEmail'])
+    ->middleware(['signed', 'throttle:6,1'])
+    ->name('verification.verify');
+Route::post('/email/verification-notification', [AuthController::class, 'resendVerificationNotification'])
+    ->middleware(['auth', 'throttle:6,1'])
+    ->name('verification.send');
+
 // Customer Portal (/dashboard)
 Route::middleware('auth')->prefix('dashboard')->group(function (): void {
     Route::get('/', [CustomerPortalController::class, 'dashboard'])->name('dashboard');
@@ -120,6 +128,11 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::delete('/coupons/{coupon}', [AdminPanelController::class, 'deleteCoupon'])->name('coupons.delete');
 
     Route::get('/webhooks', [AdminPanelController::class, 'webhooks'])->name('webhooks');
+
+    Route::get('/settings/smtp', [AdminPanelController::class, 'smtpSettings'])->name('smtp');
+    Route::post('/settings/smtp', [AdminPanelController::class, 'updateSmtpSettings'])->name('smtp.update');
+    Route::post('/settings/smtp/test', [AdminPanelController::class, 'testSmtpSettings'])->name('smtp.test');
+    Route::get('/smtp', fn() => redirect()->route('admin.smtp'));
 
     Route::get('/seo', [AdminPanelController::class, 'seoSettings'])->name('seo');
     Route::post('/seo', [AdminPanelController::class, 'updateSeoSettings'])->name('seo.update');

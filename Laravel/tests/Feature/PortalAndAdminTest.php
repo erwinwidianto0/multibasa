@@ -215,6 +215,9 @@ class PortalAndAdminTest extends TestCase
             'admin.releases',
             'admin.coupons',
             'admin.webhooks',
+            'admin.seo',
+            'admin.smtp',
+            'admin.users',
         ];
 
         foreach ($routes as $route) {

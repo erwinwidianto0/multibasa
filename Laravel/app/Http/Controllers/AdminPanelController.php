@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Mail\LicenseIssuedMail;
+use App\Mail\TestSmtpMail;
 use App\Models\BankAccount;
 use App\Models\Coupon;
 use App\Models\License;
@@ -16,6 +17,7 @@ use App\Models\SiteSetting;
 use App\Models\User;
 use App\Models\WebhookLog;
 use App\Services\Licensing\LicenseKeyGenerator;
+use App\Services\MailConfigService;
 use App\Services\Payments\ManualBankTransferService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -541,6 +543,74 @@ class AdminPanelController extends Controller
         }
 
         return redirect()->route('admin.seo')->with('status', 'Konfigurasi SEO dan skrip web berhasil disimpan.');
+    }
+
+    public function smtpSettings(): View
+    {
+        SiteSetting::autoMigrateIfMissing();
+        $settings = SiteSetting::allCached();
+
+        return view('admin.settings.smtp', [
+            'settings' => $settings,
+        ]);
+    }
+
+    public function updateSmtpSettings(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'mail_mailer' => ['required', 'string', 'in:smtp,sendmail,log'],
+            'mail_host' => ['nullable', 'string', 'max:255'],
+            'mail_port' => ['nullable', 'integer', 'min:1', 'max:65535'],
+            'mail_username' => ['nullable', 'string', 'max:255'],
+            'mail_password' => ['nullable', 'string', 'max:255'],
+            'mail_encryption' => ['nullable', 'string', 'in:tls,ssl,none'],
+            'mail_from_address' => ['nullable', 'string', 'email', 'max:255'],
+            'mail_from_name' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $keys = [
+            'mail_mailer',
+            'mail_host',
+            'mail_port',
+            'mail_username',
+            'mail_encryption',
+            'mail_from_address',
+            'mail_from_name',
+        ];
+
+        foreach ($keys as $key) {
+            $val = isset($data[$key]) ? trim((string) $data[$key]) : null;
+            SiteSetting::set($key, $val !== '' ? $val : null);
+        }
+
+        // Only update password if a new value was entered (prevent wiping existing password)
+        if (!empty($data['mail_password'])) {
+            SiteSetting::set('mail_password', (string) $data['mail_password']);
+        }
+
+        MailConfigService::apply();
+
+        return redirect()->route('admin.smtp')->with('status', 'Konfigurasi SMTP berhasil disimpan.');
+    }
+
+    public function testSmtpSettings(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'test_email' => ['required', 'email', 'max:255'],
+        ]);
+
+        $testEmail = strtolower(trim((string) $data['test_email']));
+
+        try {
+            MailConfigService::apply();
+            Mail::to($testEmail)->send(new TestSmtpMail($testEmail, now()->format('d M Y H:i:s T')));
+
+            return redirect()->route('admin.smtp')->with('status', 'Email uji coba berhasil dikirim ke ' . $testEmail . '. Server mail Anda bekerja dengan normal!');
+        } catch (\Throwable $e) {
+            return redirect()->route('admin.smtp')->withErrors([
+                'test_email' => 'Gagal mengirim email uji coba: ' . $e->getMessage()
+            ])->withInput();
+        }
     }
 
     public function users(Request $request): View

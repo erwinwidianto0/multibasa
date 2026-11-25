@@ -139,6 +139,8 @@ class AdminSeoSettingsTest extends TestCase
         $response = $this->actingAs($admin)->get(route('admin.index'));
         $response->assertOk();
         $response->assertSee('Ringkasan Admin', false);
-        $response->assertSee('SEO &amp; Skrip Web', false);
+        $response->assertSee('Pengaturan', false);
+        $response->assertSee('SMTP', false);
+        $response->assertSee('SEO', false);
     }
 }

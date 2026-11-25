@@ -114,11 +114,16 @@
                         ]
                     ],
                     [
-                        'label' => 'Sistem & Web',
+                        'label' => 'Pengaturan',
                         'items' => [
                             [
+                                'route' => 'admin.smtp',
+                                'label' => 'SMTP',
+                                'icon' => '<svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0017.25 4.5h-10.5A2.25 2.25 0 004.5 6.75m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75" /></svg>'
+                            ],
+                            [
                                 'route' => 'admin.seo',
-                                'label' => 'SEO & Skrip Web',
+                                'label' => 'SEO',
                                 'icon' => '<svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" /></svg>'
                             ],
                             [

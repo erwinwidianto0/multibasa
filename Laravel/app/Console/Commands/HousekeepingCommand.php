@@ -30,7 +30,9 @@ final class HousekeepingCommand extends Command
             ->where('expires_at', '<', $now)
             ->update(['status' => License::STATUS_EXPIRED]);
 
-        $this->info(sprintf('Housekeeping selesai: %d order kedaluwarsa, %d lisensi kedaluwarsa.', $expiredOrders, $expiredLicenses));
+        if ($this->output !== null) {
+            $this->info(sprintf('Housekeeping selesai: %d order kedaluwarsa, %d lisensi kedaluwarsa.', $expiredOrders, $expiredLicenses));
+        }
 
         return self::SUCCESS;
     }

@@ -274,6 +274,32 @@
                 </div>
             @endif
 
+            {{-- Email Verification Prompt Banner --}}
+            @if(auth()->check() && !auth()->user()->hasVerifiedEmail())
+                <div class="rounded-2xl border border-amber-200/90 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200 p-4 text-xs font-normal flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-2xs">
+                    <div class="flex items-start sm:items-center gap-3">
+                        <span class="p-1.5 rounded-lg bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 shrink-0">
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+                            </svg>
+                        </span>
+                        <div>
+                            <span class="font-medium text-amber-950 dark:text-amber-100">Alamat email Anda ({{ auth()->user()->email }}) belum diverifikasi.</span>
+                            <span class="text-amber-800 dark:text-amber-300 block sm:inline sm:ml-1">Silakan periksa kotak masuk email Anda untuk mengaktifkan seluruh fitur.</span>
+                        </div>
+                    </div>
+                    <form method="POST" action="{{ route('verification.send') }}" class="shrink-0">
+                        @csrf
+                        <button type="submit" class="px-3 py-1.5 rounded-xl font-medium text-xs bg-amber-200/80 dark:bg-amber-900/70 hover:bg-amber-300 dark:hover:bg-amber-800 text-amber-950 dark:text-amber-100 transition-colors inline-flex items-center gap-1.5 shadow-2xs">
+                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5" />
+                            </svg>
+                            <span>Kirim Ulang Email Verifikasi</span>
+                        </button>
+                    </form>
+                </div>
+            @endif
+
             {{-- Portal Content Body --}}
             @yield('portal_content')
         </main>
