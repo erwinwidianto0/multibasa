@@ -23,7 +23,7 @@
     </script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="min-h-screen flex flex-col arc-grid-canvas text-slate-900 selection:bg-teal-100 selection:text-teal-900">
+<body class="min-h-screen flex flex-col arc-grid-canvas text-slate-900">
     {{-- Arc Site Header (@uiarc/site-header centered capsule) --}}
     <header class="arc-site-header sticky" data-variant="centered" id="siteHeader">
         <div class="arc-site-header-inner">

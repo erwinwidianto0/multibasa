@@ -214,14 +214,28 @@ html.dark {
 
 :root[data-theme="dark"] body,
 html.dark body {
-    background-color: var(--background);
+    background-color: var(--background) !important;
     color: var(--foreground) !important;
 }
 
 :root[data-theme="dark"] .arc-grid-canvas,
 html.dark .arc-grid-canvas {
-    background-color: var(--background);
+    background-color: var(--background) !important;
     background-image: radial-gradient(ellipse 75% 40% at 50% -8%, rgba(20, 184, 166, 0.08), transparent 70%);
+    background-size: 100% 900px;
+    background-repeat: no-repeat !important;
+}
+
+/* Global Selection Styling */
+::selection {
+    background-color: #ccfbf1;
+    color: #0f766e;
+}
+
+:root[data-theme="dark"] ::selection,
+html.dark ::selection {
+    background-color: var(--accent);
+    color: var(--accent-foreground);
 }
 
 /* Dark Mode Navigation & Headers */
@@ -370,56 +384,78 @@ html.dark .arc-input:focus {
     border-color: var(--accent);
 }
 
-/* Tailwind Utilities & Component Dark Overrides */
-html.dark [class*="bg-white"],
-:root[data-theme="dark"] [class*="bg-white"] {
+/* Tailwind Utilities & Component Dark Overrides (Strict word match on :not(body) to prevent prefix false-positives) */
+html.dark :not(body)[class~="bg-white"],
+html.dark :not(body)[class*="bg-white/"],
+:root[data-theme="dark"] :not(body)[class~="bg-white"],
+:root[data-theme="dark"] :not(body)[class*="bg-white/"] {
     background-color: var(--surface) !important;
 }
 
-html.dark [class*="bg-slate-50"],
-:root[data-theme="dark"] [class*="bg-slate-50"] {
+html.dark :not(body)[class~="bg-slate-50"],
+html.dark :not(body)[class*="bg-slate-50/"],
+:root[data-theme="dark"] :not(body)[class~="bg-slate-50"],
+:root[data-theme="dark"] :not(body)[class*="bg-slate-50/"] {
     background-color: var(--surface) !important;
 }
 
-html.dark [class*="bg-slate-100"],
-:root[data-theme="dark"] [class*="bg-slate-100"] {
+html.dark :not(body)[class~="bg-slate-100"],
+html.dark :not(body)[class*="bg-slate-100/"],
+:root[data-theme="dark"] :not(body)[class~="bg-slate-100"],
+:root[data-theme="dark"] :not(body)[class*="bg-slate-100/"] {
     background-color: var(--surface-muted) !important;
 }
 
-html.dark [class*="bg-slate-200"],
-:root[data-theme="dark"] [class*="bg-slate-200"] {
+html.dark :not(body)[class~="bg-slate-200"],
+html.dark :not(body)[class*="bg-slate-200/"],
+:root[data-theme="dark"] :not(body)[class~="bg-slate-200"],
+:root[data-theme="dark"] :not(body)[class*="bg-slate-200/"] {
     background-color: var(--surface-muted) !important;
 }
 
-html.dark [class*="bg-teal-50"],
-:root[data-theme="dark"] [class*="bg-teal-50"] {
+html.dark :not(body)[class~="bg-teal-50"],
+html.dark :not(body)[class*="bg-teal-50/"],
+:root[data-theme="dark"] :not(body)[class~="bg-teal-50"],
+:root[data-theme="dark"] :not(body)[class*="bg-teal-50/"] {
     background-color: color-mix(in oklab, var(--accent) 10%, var(--surface)) !important;
 }
 
-html.dark [class*="bg-teal-100"],
-:root[data-theme="dark"] [class*="bg-teal-100"] {
+html.dark :not(body)[class~="bg-teal-100"],
+html.dark :not(body)[class*="bg-teal-100/"],
+:root[data-theme="dark"] :not(body)[class~="bg-teal-100"],
+:root[data-theme="dark"] :not(body)[class*="bg-teal-100/"] {
     background-color: color-mix(in oklab, var(--accent) 18%, var(--surface)) !important;
 }
 
-html.dark [class*="bg-emerald-50"],
-:root[data-theme="dark"] [class*="bg-emerald-50"] {
+html.dark :not(body)[class~="bg-emerald-50"],
+html.dark :not(body)[class*="bg-emerald-50/"],
+:root[data-theme="dark"] :not(body)[class~="bg-emerald-50"],
+:root[data-theme="dark"] :not(body)[class*="bg-emerald-50/"] {
     background-color: color-mix(in oklab, var(--tone-green) 12%, var(--surface)) !important;
 }
 
-html.dark [class*="bg-emerald-100"],
-:root[data-theme="dark"] [class*="bg-emerald-100"] {
+html.dark :not(body)[class~="bg-emerald-100"],
+html.dark :not(body)[class*="bg-emerald-100/"],
+:root[data-theme="dark"] :not(body)[class~="bg-emerald-100"],
+:root[data-theme="dark"] :not(body)[class*="bg-emerald-100/"] {
     background-color: color-mix(in oklab, var(--tone-green) 20%, var(--surface)) !important;
 }
 
-html.dark [class*="bg-amber-50"],
-:root[data-theme="dark"] [class*="bg-amber-50"] {
+html.dark :not(body)[class~="bg-amber-50"],
+html.dark :not(body)[class*="bg-amber-50/"],
+:root[data-theme="dark"] :not(body)[class~="bg-amber-50"],
+:root[data-theme="dark"] :not(body)[class*="bg-amber-50/"] {
     background-color: color-mix(in oklab, var(--tone-amber) 12%, var(--surface)) !important;
 }
 
-html.dark [class*="bg-red-50"],
-html.dark [class*="bg-rose-50"],
-:root[data-theme="dark"] [class*="bg-red-50"],
-:root[data-theme="dark"] [class*="bg-rose-50"] {
+html.dark :not(body)[class~="bg-red-50"],
+html.dark :not(body)[class*="bg-red-50/"],
+html.dark :not(body)[class~="bg-rose-50"],
+html.dark :not(body)[class*="bg-rose-50/"],
+:root[data-theme="dark"] :not(body)[class~="bg-red-50"],
+:root[data-theme="dark"] :not(body)[class*="bg-red-50/"],
+:root[data-theme="dark"] :not(body)[class~="bg-rose-50"],
+:root[data-theme="dark"] :not(body)[class*="bg-rose-50/"] {
     background-color: color-mix(in oklab, var(--tone-rose) 12%, var(--surface)) !important;
 }
 
@@ -1246,6 +1282,7 @@ h1, h2, h3, h4, h5, h6 {
 .arc-grid-canvas {
     background-color: var(--background);
     background-image: radial-gradient(ellipse 75% 40% at 50% -8%, rgba(15, 118, 110, 0.045), transparent 70%);
+    background-size: 100% 900px;
     background-repeat: no-repeat;
 }
 
