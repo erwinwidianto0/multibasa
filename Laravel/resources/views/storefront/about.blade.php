@@ -123,10 +123,10 @@
                                 </span>
                                 <div class="arc-compare-item-body">
                                     <div class="flex flex-wrap items-center gap-2 mb-1">
-                                        <div class="arc-compare-item-title !text-teal-950 !mb-0">Bayar Sekali, Gunakan Selamanya</div>
+                                        <div class="arc-compare-item-title !mb-0">Bayar Sekali, Gunakan Selamanya</div>
                                         <span class="arc-compare-chip">Hemat hingga 98%</span>
                                     </div>
-                                    <div class="arc-compare-item-desc !text-slate-700">Tidak ada biaya berlangganan per bulan atau biaya per kata dari MultiBasa. Anda hanya membayar penggunaan token AI langsung ke penyedia seperti Google atau OpenAI sesuai pemakaian.</div>
+                                    <div class="arc-compare-item-desc">Tidak ada biaya berlangganan per bulan atau biaya per kata dari MultiBasa. Anda hanya membayar penggunaan token AI langsung ke penyedia seperti Google atau OpenAI sesuai pemakaian.</div>
                                 </div>
                             </div>
                         </td>
@@ -161,10 +161,10 @@
                                 </span>
                                 <div class="arc-compare-item-body">
                                     <div class="flex flex-wrap items-center gap-2 mb-1">
-                                        <div class="arc-compare-item-title !text-teal-950 !mb-0">100% Data Milik Anda</div>
+                                        <div class="arc-compare-item-title !mb-0">100% Data Milik Anda</div>
                                         <span class="arc-compare-chip">Kedaulatan Database</span>
                                     </div>
-                                    <div class="arc-compare-item-desc !text-slate-700">Seluruh hasil terjemahan tersimpan langsung di database website sendiri. Anda memiliki kendali penuh atas data tanpa bergantung pada server pihak ketiga.</div>
+                                    <div class="arc-compare-item-desc">Seluruh hasil terjemahan tersimpan langsung di database website sendiri. Anda memiliki kendali penuh atas data tanpa bergantung pada server pihak ketiga.</div>
                                 </div>
                             </div>
                         </td>
@@ -199,10 +199,10 @@
                                 </span>
                                 <div class="arc-compare-item-body">
                                     <div class="flex flex-wrap items-center gap-2 mb-1">
-                                        <div class="arc-compare-item-title !text-teal-950 !mb-0">Performa Cepat dan SEO-Friendly</div>
+                                        <div class="arc-compare-item-title !mb-0">Performa Cepat dan SEO-Friendly</div>
                                         <span class="arc-compare-chip">0ms Script Browser</span>
                                     </div>
-                                    <div class="arc-compare-item-desc !text-slate-700">Proses penerjemahan dilakukan di sisi server menggunakan PHP native. Tanpa script JavaScript eksternal yang harus dimuat oleh browser pengunjung.</div>
+                                    <div class="arc-compare-item-desc">Proses penerjemahan dilakukan di sisi server menggunakan PHP native. Tanpa script JavaScript eksternal yang harus dimuat oleh browser pengunjung.</div>
                                 </div>
                             </div>
                         </td>
@@ -237,10 +237,10 @@
                                 </span>
                                 <div class="arc-compare-item-body">
                                     <div class="flex flex-wrap items-center gap-2 mb-1">
-                                        <div class="arc-compare-item-title !text-teal-950 !mb-0">Terjemahan Tetap Menjadi Milik Anda</div>
+                                        <div class="arc-compare-item-title !mb-0">Terjemahan Tetap Menjadi Milik Anda</div>
                                         <span class="arc-compare-chip">Aktif Seumur Hidup</span>
                                     </div>
-                                    <div class="arc-compare-item-desc !text-slate-700">Hasil terjemahan yang sudah tersimpan tetap tersedia meskipun lisensi plugin tidak diperpanjang. Konten multibahasa Anda tidak bergantung pada status langganan.</div>
+                                    <div class="arc-compare-item-desc">Hasil terjemahan yang sudah tersimpan tetap tersedia meskipun lisensi plugin tidak diperpanjang. Konten multibahasa Anda tidak bergantung pada status langganan.</div>
                                 </div>
                             </div>
                         </td>
@@ -403,7 +403,7 @@
                                 <span class="arc-stepper-badge !bg-teal-600 !text-white !border-teal-700">Tahap 4 &middot; Aktif</span>
                                 <span class="arc-stepper-sublabel">Release v1.0.0</span>
                             </div>
-                            <span class="arc-stepper-label !font-medium !text-slate-950">Peluncuran edisi Free &amp; edisi Pro agensi</span>
+                            <span class="arc-stepper-label">Peluncuran edisi Free &amp; edisi Pro agensi</span>
                             <span class="arc-stepper-description">
                                 Merilis edisi Free dengan fitur lengkap penerjemahan konten, taksonomi, dan gettext Core, serta menyediakan edisi Pro bagi pengembang yang membutuhkan multi-bahasa tanpa batas dan pembaruan otomatis.
                             </span>

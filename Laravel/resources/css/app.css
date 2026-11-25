@@ -693,6 +693,174 @@ html.dark .arc-stepper-item[data-status="upcoming"] .arc-stepper-disc,
     color: var(--text-muted);
 }
 
+html.dark .arc-stepper-label,
+html.dark .arc-stepper-label[class*="text-slate-"],
+:root[data-theme="dark"] .arc-stepper-label,
+:root[data-theme="dark"] .arc-stepper-label[class*="text-slate-"] {
+    color: var(--foreground) !important;
+}
+
+html.dark .arc-stepper-badge,
+:root[data-theme="dark"] .arc-stepper-badge {
+    background: var(--surface-muted) !important;
+    border-color: var(--border) !important;
+    color: var(--text-secondary) !important;
+}
+
+html.dark .arc-stepper-item[data-status="current"] .arc-stepper-badge,
+:root[data-theme="dark"] .arc-stepper-item[data-status="current"] .arc-stepper-badge {
+    background: color-mix(in oklab, var(--accent) 18%, var(--surface)) !important;
+    border-color: color-mix(in oklab, var(--accent) 40%, transparent) !important;
+    color: var(--accent) !important;
+}
+
+/* MultiBasa Comparison Column & Card Typography */
+.col-multibasa .arc-compare-item-title,
+.arc-compare-card.multibasa .arc-compare-item-title {
+    color: #042f2e;
+}
+.col-multibasa .arc-compare-item-desc,
+.arc-compare-card.multibasa .arc-compare-item-desc {
+    color: #334155;
+}
+
+html.dark .col-multibasa .arc-compare-item-title,
+html.dark .col-multibasa [class*="text-teal-950"],
+html.dark .col-multibasa [class*="text-teal-900"],
+html.dark .col-multibasa [class*="text-slate-950"],
+html.dark .col-multibasa [class*="text-slate-900"],
+html.dark .arc-compare-card.multibasa .arc-compare-item-title,
+html.dark .arc-compare-card.multibasa [class*="text-teal-950"],
+:root[data-theme="dark"] .col-multibasa .arc-compare-item-title,
+:root[data-theme="dark"] .col-multibasa [class*="text-teal-950"],
+:root[data-theme="dark"] .col-multibasa [class*="text-teal-900"],
+:root[data-theme="dark"] .col-multibasa [class*="text-slate-950"],
+:root[data-theme="dark"] .col-multibasa [class*="text-slate-900"],
+:root[data-theme="dark"] .arc-compare-card.multibasa .arc-compare-item-title,
+:root[data-theme="dark"] .arc-compare-card.multibasa [class*="text-teal-950"] {
+    color: var(--foreground) !important;
+}
+
+html.dark .col-multibasa .arc-compare-item-desc,
+html.dark .col-multibasa [class*="text-slate-700"],
+html.dark .col-multibasa [class*="text-slate-600"],
+html.dark .arc-compare-card.multibasa .arc-compare-item-desc,
+html.dark .arc-compare-card.multibasa [class*="text-slate-700"],
+:root[data-theme="dark"] .col-multibasa .arc-compare-item-desc,
+:root[data-theme="dark"] .col-multibasa [class*="text-slate-700"],
+:root[data-theme="dark"] .col-multibasa [class*="text-slate-600"],
+:root[data-theme="dark"] .arc-compare-card.multibasa .arc-compare-item-desc,
+:root[data-theme="dark"] .arc-compare-card.multibasa [class*="text-slate-700"] {
+    color: var(--text-secondary) !important;
+}
+
+html.dark .col-multibasa [class*="text-teal-800"],
+html.dark .arc-compare-card.multibasa [class*="text-teal-800"],
+:root[data-theme="dark"] .col-multibasa [class*="text-teal-800"],
+:root[data-theme="dark"] .arc-compare-card.multibasa [class*="text-teal-800"] {
+    color: var(--accent) !important;
+}
+
+/* Badges in Dark Mode */
+html.dark .arc-badge-ok,
+html.dark .ui-badge-ok,
+:root[data-theme="dark"] .arc-badge-ok,
+:root[data-theme="dark"] .ui-badge-ok {
+    background: color-mix(in oklab, var(--tone-green) 16%, var(--surface)) !important;
+    border-color: color-mix(in oklab, var(--tone-green) 35%, transparent) !important;
+    color: var(--tone-green) !important;
+}
+
+html.dark .arc-badge-accent,
+html.dark .ui-badge-accent,
+:root[data-theme="dark"] .arc-badge-accent,
+:root[data-theme="dark"] .ui-badge-accent {
+    background: color-mix(in oklab, var(--accent) 16%, var(--surface)) !important;
+    border-color: color-mix(in oklab, var(--accent) 35%, transparent) !important;
+    color: var(--accent) !important;
+}
+
+html.dark .arc-badge-warn,
+html.dark .ui-badge-warn,
+:root[data-theme="dark"] .arc-badge-warn,
+:root[data-theme="dark"] .ui-badge-warn {
+    background: color-mix(in oklab, var(--tone-amber) 16%, var(--surface)) !important;
+    border-color: color-mix(in oklab, var(--tone-amber) 35%, transparent) !important;
+    color: var(--tone-amber) !important;
+}
+
+html.dark .arc-badge-err,
+html.dark .ui-badge-err,
+:root[data-theme="dark"] .arc-badge-err,
+:root[data-theme="dark"] .ui-badge-err {
+    background: color-mix(in oklab, var(--tone-rose) 16%, var(--surface)) !important;
+    border-color: color-mix(in oklab, var(--tone-rose) 35%, transparent) !important;
+    color: var(--tone-rose) !important;
+}
+
+html.dark .arc-badge,
+html.dark .ui-badge,
+:root[data-theme="dark"] .arc-badge,
+:root[data-theme="dark"] .ui-badge {
+    background: var(--surface-muted);
+    border-color: var(--border);
+    color: var(--text-secondary);
+}
+
+/* Primary Buttons in Dark Mode: Luminous mint accent background with deep ink text for WCAG AAA contrast */
+html.dark .arc-btn-primary,
+html.dark .ui-btn-primary,
+html.dark .arc-site-header-action.primary,
+html.dark .arc-cta-link[data-variant="primary"],
+:root[data-theme="dark"] .arc-btn-primary,
+:root[data-theme="dark"] .ui-btn-primary,
+:root[data-theme="dark"] .arc-site-header-action.primary,
+:root[data-theme="dark"] .arc-cta-link[data-variant="primary"] {
+    background: var(--accent) !important;
+    border-color: var(--accent) !important;
+    color: var(--accent-foreground) !important;
+    font-weight: 600 !important;
+}
+
+html.dark .arc-btn-primary:hover,
+html.dark .ui-btn-primary:hover,
+html.dark .arc-site-header-action.primary:hover,
+html.dark .arc-cta-link[data-variant="primary"]:hover,
+:root[data-theme="dark"] .arc-btn-primary:hover,
+:root[data-theme="dark"] .ui-btn-primary:hover,
+:root[data-theme="dark"] .arc-site-header-action.primary:hover,
+:root[data-theme="dark"] .arc-cta-link[data-variant="primary"]:hover {
+    background: var(--accent-strong) !important;
+    border-color: var(--accent-strong) !important;
+    color: var(--accent-foreground) !important;
+}
+
+/* Savings Simulator & Status Cards */
+html.dark [class*="text-rose-700"],
+html.dark [class*="text-rose-800"],
+:root[data-theme="dark"] [class*="text-rose-700"],
+:root[data-theme="dark"] [class*="text-rose-800"] {
+    color: var(--tone-rose) !important;
+}
+
+html.dark [class*="text-rose-950"],
+:root[data-theme="dark"] [class*="text-rose-950"] {
+    color: var(--foreground) !important;
+}
+
+html.dark button[data-calc-words].bg-teal-800,
+:root[data-theme="dark"] button[data-calc-words].bg-teal-800 {
+    background-color: var(--accent) !important;
+    color: var(--accent-foreground) !important;
+    font-weight: 600 !important;
+}
+
+html.dark button[data-calc-words]:not(.bg-teal-800),
+:root[data-theme="dark"] button[data-calc-words]:not(.bg-teal-800) {
+    background-color: var(--surface-muted) !important;
+    color: var(--text-secondary) !important;
+}
+
 /* Arc Theme Toggle Button */
 .arc-theme-toggle {
     display: inline-flex;
