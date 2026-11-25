@@ -22,6 +22,8 @@ class PluginRelease extends Model
         'changelog_html',
         'is_published',
         'published_at',
+        'notified_at',
+        'notified_count',
     ];
 
     /**
@@ -32,6 +34,8 @@ class PluginRelease extends Model
         return [
             'is_published' => 'boolean',
             'published_at' => 'datetime',
+            'notified_at' => 'datetime',
+            'notified_count' => 'integer',
         ];
     }
 

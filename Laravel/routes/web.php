@@ -120,6 +120,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/releases', [AdminPanelController::class, 'releases'])->name('releases');
     Route::post('/releases', [AdminPanelController::class, 'uploadRelease'])->name('releases.store');
     Route::post('/releases/{release}/toggle', [AdminPanelController::class, 'toggleRelease'])->name('releases.toggle');
+    Route::post('/releases/{release}/notify', [AdminPanelController::class, 'notifyRelease'])->name('releases.notify');
     Route::delete('/releases/{release}', [AdminPanelController::class, 'deleteRelease'])->name('releases.delete');
 
     Route::get('/coupons', [AdminPanelController::class, 'coupons'])->name('coupons');

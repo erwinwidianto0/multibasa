@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Mail\LicenseIssuedMail;
+use App\Mail\PluginUpdateNotificationMail;
 use App\Mail\TestSmtpMail;
 use App\Models\BankAccount;
 use App\Models\Coupon;
@@ -23,6 +24,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -406,7 +408,7 @@ class AdminPanelController extends Controller
 
         $publish = $request->boolean('is_published', true);
 
-        PluginRelease::query()->updateOrCreate(
+        $releaseModel = PluginRelease::query()->updateOrCreate(
             ['plugin_slug' => $safeSlug, 'version' => $safeVer],
             [
                 'zip_path' => $storedPath,
@@ -420,7 +422,83 @@ class AdminPanelController extends Controller
             ]
         );
 
-        return back()->with('status', 'Rilis '.$safeSlug.' v'.$safeVer.' disimpan di penyimpanan privat (SHA-256: '.substr($sha256, 0, 12).'...).');
+        $notifiedMsg = '';
+        if ($request->boolean('notify_users') && $publish) {
+            MailConfigService::apply();
+            $portalUrl = route('portal.licenses');
+            $sent = 0;
+            $users = User::query()->whereNotNull('email')->get();
+            @set_time_limit(0);
+            foreach ($users as $u) {
+                try {
+                    Mail::to($u->email)->send(new PluginUpdateNotificationMail($u->name, $releaseModel, $portalUrl));
+                    $sent++;
+                } catch (\Throwable $e) {
+                    Log::error('Gagal broadcast notifikasi rilis: ' . $e->getMessage(), ['user' => $u->email]);
+                }
+            }
+            $releaseModel->update([
+                'notified_at' => now(),
+                'notified_count' => $sent,
+            ]);
+            $notifiedMsg = ' Notifikasi email pembaruan berhasil dikirim ke ' . $sent . ' pengguna.';
+        }
+
+        return back()->with('status', 'Rilis '.$safeSlug.' v'.$safeVer.' disimpan di penyimpanan privat (SHA-256: '.substr($sha256, 0, 12).'...).' . $notifiedMsg);
+    }
+
+    public function notifyRelease(Request $request, PluginRelease $release): RedirectResponse
+    {
+        if (! $release->is_published) {
+            return back()->withErrors(['notify' => 'Hanya rilis yang berstatus Published yang dapat disiarkan ke klien.']);
+        }
+
+        $target = (string) $request->input('target', 'all');
+        $query = User::query()->whereNotNull('email');
+        if ($target === 'licensed') {
+            $query->whereHas('licenses', fn($q) => $q->whereIn('status', [License::STATUS_ACTIVE, License::STATUS_EXPIRED]));
+        }
+        $users = $query->get();
+
+        if ($users->isEmpty()) {
+            return back()->withErrors(['notify' => 'Tidak ditemukan pengguna pada target penerima yang dipilih.']);
+        }
+
+        MailConfigService::apply();
+        $portalUrl = route('portal.licenses');
+        $sentCount = 0;
+        $failedCount = 0;
+
+        @set_time_limit(0);
+
+        foreach ($users as $user) {
+            try {
+                Mail::to($user->email)->send(
+                    new PluginUpdateNotificationMail($user->name, $release, $portalUrl)
+                );
+                $sentCount++;
+            } catch (\Throwable $e) {
+                $failedCount++;
+                Log::error('Gagal mengirim notifikasi rilis v' . $release->version . ' ke ' . $user->email . ': ' . $e->getMessage(), [
+                    'user_id' => $user->id,
+                    'email' => $user->email,
+                    'release_id' => $release->id,
+                    'exception' => $e,
+                ]);
+            }
+        }
+
+        $release->update([
+            'notified_at' => now(),
+            'notified_count' => (int) $release->notified_count + $sentCount,
+        ]);
+
+        $msg = "Email notifikasi pembaruan MultiBasa Pro v{$release->version} berhasil disiarkan ke {$sentCount} pengguna/klien.";
+        if ($failedCount > 0) {
+            $msg .= " ({$failedCount} email gagal terkirim, periksa log).";
+        }
+
+        return back()->with('status', $msg);
     }
 
     public function toggleRelease(PluginRelease $release): RedirectResponse

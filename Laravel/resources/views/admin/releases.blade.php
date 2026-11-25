@@ -50,11 +50,17 @@
             <textarea name="changelog_html" rows="3" required class="arc-input font-mono-clean">{{ old('changelog_html', '<h4>1.0.0</h4><ul><li>Rilis perdana MultiBasa Pro.</li></ul>') }}</textarea>
         </div>
         <div class="sm:col-span-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
-            <label class="flex items-center gap-2 text-xs text-slate-700 font-normal cursor-pointer">
-                <input type="checkbox" name="is_published" value="1" checked class="text-teal-600 focus:ring-teal-500 rounded">
-                <span>Langsung publikasikan untuk auto-updater WordPress</span>
-            </label>
-            <button type="submit" class="arc-btn-primary !py-2 !px-4 !text-xs shadow-xs">Simpan dan publikasikan rilis</button>
+            <div class="space-y-1.5">
+                <label class="flex items-center gap-2 text-xs text-slate-700 font-normal cursor-pointer">
+                    <input type="checkbox" name="is_published" value="1" checked class="text-teal-600 focus:ring-teal-500 rounded">
+                    <span>Langsung publikasikan untuk auto-updater WordPress</span>
+                </label>
+                <label class="flex items-center gap-2 text-xs text-slate-700 font-normal cursor-pointer">
+                    <input type="checkbox" name="notify_users" value="1" class="text-teal-600 focus:ring-teal-500 rounded">
+                    <span>Kirim email notifikasi update ke seluruh list user/klien terdaftar</span>
+                </label>
+            </div>
+            <button type="submit" class="arc-btn-primary !py-2 !px-4 !text-xs shadow-xs shrink-0">Simpan dan publikasikan rilis</button>
         </div>
     </form>
 </div>
@@ -75,6 +81,7 @@
                     <th>SHA-256</th>
                     <th>Syarat lingkungan</th>
                     <th>Status</th>
+                    <th>Notifikasi</th>
                     <th class="text-right">Aksi</th>
                 </tr>
             </thead>
@@ -98,7 +105,26 @@
                                 {{ $rel->is_published ? 'Published' : 'Draft' }}
                             </span>
                         </td>
+                        <td>
+                            @if($rel->notified_at)
+                                <span class="arc-badge arc-badge-ok font-mono-clean text-[11px]" title="Terakhir dikirim: {{ $rel->notified_at->format('d M Y H:i') }}">
+                                    Tersiar ({{ $rel->notified_count }})
+                                </span>
+                            @else
+                                <span class="arc-badge font-mono-clean text-[11px] text-slate-400">
+                                    Belum
+                                </span>
+                            @endif
+                        </td>
                         <td class="text-right space-x-1.5 whitespace-nowrap">
+                            @if($rel->is_published)
+                                <form method="POST" action="{{ route('admin.releases.notify', ['release' => $rel->id]) }}" class="inline" onsubmit="return confirm('Kirimkan email notifikasi pembaruan rilis v{{ $rel->version }} ke seluruh user/klien terdaftar?');">
+                                    @csrf
+                                    <button type="submit" class="arc-btn-secondary !py-1 !px-2.5 !text-xs text-teal-700 hover:text-teal-800 border-teal-200 bg-teal-50/50 hover:bg-teal-100/50 cursor-pointer" title="Kirim email pemberitahuan update ke list klien">
+                                        Kirim Notifikasi Update
+                                    </button>
+                                </form>
+                            @endif
                             <form method="POST" action="{{ route('admin.releases.toggle', ['release' => $rel->id]) }}" class="inline">
                                 @csrf
                                 <button type="submit" class="arc-btn-secondary !py-1 !px-2.5 !text-xs">
@@ -114,7 +140,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="py-8 px-4 text-center text-slate-500 font-normal text-xs">
+                        <td colspan="7" class="py-8 px-4 text-center text-slate-500 font-normal text-xs">
                             Belum ada arsip rilis Pro diunggah.
                         </td>
                     </tr>
