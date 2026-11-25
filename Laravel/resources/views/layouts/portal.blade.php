@@ -200,19 +200,6 @@
                     <span class="text-slate-300 dark:text-slate-400 hidden sm:inline">/</span>
                     <span class="font-medium text-slate-900 dark:text-slate-100 truncate">@yield('page_title', 'Ringkasan Akun')</span>
                 </div>
-
-                {{-- Status Pill (Synchronized with email verification status) --}}
-                @if(auth()->check() && auth()->user()->hasVerifiedEmail())
-                    <span class="hidden md:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono-clean font-medium text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/60 ml-1.5" title="Alamat email Anda telah diverifikasi">
-                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                        <span>Terverifikasi</span>
-                    </span>
-                @else
-                    <span class="hidden md:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono-clean font-medium text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border border-amber-200/80 dark:border-amber-800/60 ml-1.5" title="Alamat email Anda belum diverifikasi">
-                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-                        <span>Belum Verifikasi</span>
-                    </span>
-                @endif
             </div>
 
             {{-- Right: Actions, WhatsApp Support & Theme Switcher --}}

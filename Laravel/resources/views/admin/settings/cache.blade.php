@@ -15,12 +15,6 @@
                 Bersihkan cache aplikasi, kompilasi template view Blade, cache rute, dan konfigurasi runtime untuk memuat pembaruan secara instan.
             </p>
         </div>
-        <div class="flex items-center gap-2">
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-medium {{ ($status['config_cached'] || $status['routes_cached']) ? 'bg-teal-50 text-teal-800 border border-teal-200/80' : 'bg-slate-50 text-slate-700 border border-slate-200' }}">
-                <span class="w-1.5 h-1.5 rounded-full {{ ($status['config_cached'] || $status['routes_cached']) ? 'bg-teal-600' : 'bg-slate-400' }}"></span>
-                {{ ($status['config_cached'] || $status['routes_cached']) ? 'Optimized Production' : 'Development / Realtime' }}
-            </span>
-        </div>
     </div>
 
     {{-- Status Alert --}}

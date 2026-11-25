@@ -15,12 +15,6 @@
                 Konfigurasi server email keluar untuk pengiriman verifikasi akun, License Key, instruksi transfer, dan tautan reset kata sandi.
             </p>
         </div>
-        <div class="flex items-center gap-2">
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-medium {{ !empty($settings['mail_host']) ? 'bg-teal-50 text-teal-800 border border-teal-200/80' : 'bg-amber-50 text-amber-800 border border-amber-200/80' }}">
-                <span class="w-1.5 h-1.5 rounded-full {{ !empty($settings['mail_host']) ? 'bg-teal-600' : 'bg-amber-500' }}"></span>
-                {{ !empty($settings['mail_host']) ? 'SMTP Terkonfigurasi' : 'Belum Dikonfigurasi' }}
-            </span>
-        </div>
     </div>
 
     {{-- Status Alert --}}

@@ -79,9 +79,6 @@
                         <img src="{{ asset('images/multibasa-logo.svg') }}" alt="MultiBasa" class="w-7 h-7 rounded-lg shrink-0 transition-transform group-hover:scale-105" width="28" height="28">
                         <span class="tracking-tight text-slate-900 font-medium">MultiBasa</span>
                     </a>
-                    <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono-clean text-slate-600 bg-slate-100 border border-slate-200/80 ml-2">
-                        BYOK AI
-                    </span>
                 </div>
 
                 {{-- Centered Capsule Nav (Arc Segmented Control) --}}

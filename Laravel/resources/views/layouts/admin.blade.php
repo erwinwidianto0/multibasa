@@ -213,12 +213,6 @@
                     <span class="text-slate-300 dark:text-slate-400 hidden sm:inline">/</span>
                     <span class="font-medium text-slate-900 dark:text-slate-100 truncate">@yield('page_title', 'Ringkasan')</span>
                 </div>
-
-                {{-- Status Pill --}}
-                <span class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono-clean text-teal-800 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/60 border border-teal-200/80 dark:border-teal-800/60 ml-2">
-                    <span class="w-1.5 h-1.5 rounded-full bg-teal-500"></span>
-                    <span>Server Online</span>
-                </span>
             </div>
 
             {{-- Right: Actions & Theme Switcher --}}
