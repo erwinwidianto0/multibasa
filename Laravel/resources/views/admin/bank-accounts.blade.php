@@ -1,6 +1,7 @@
 @extends('layouts.admin')
 
 @section('title', 'Rekening Bank Manual: MultiBasa Admin')
+@section('page_title', 'Rekening Bank')
 
 @section('admin_content')
 {{-- Add Bank Account Form Bento Card --}}

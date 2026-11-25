@@ -4,7 +4,7 @@
 
 @section('content')
 {{-- Hero Header --}}
-<section class="relative pt-12 pb-14 lg:pt-16 lg:pb-16 border-b border-slate-200/80 bg-white/60 dark:bg-transparent dark:border-slate-800/80">
+<section class="relative pt-12 pb-14 lg:pt-16 lg:pb-16 border-b border-slate-200/80 dark:border-slate-800/80">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 text-center space-y-4">
         <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-normal bg-white border border-slate-200/80 shadow-2xs">
             <span class="w-1.5 h-1.5 rounded-full bg-teal-600"></span>
@@ -320,7 +320,7 @@
                                 </div>
                             </div>
                             <div class="mt-5">
-                                <a href="{{ route('checkout.show', ['plan' => 'agency']) }}" class="arc-btn-primary !text-xs w-full text-center !bg-teal-700 hover:!bg-teal-800">
+                                <a href="{{ route('checkout.show', ['plan' => 'agency']) }}" class="arc-btn-primary !text-xs w-full text-center">
                                     Pilih Agency
                                 </a>
                             </div>
@@ -932,7 +932,7 @@
                         </div>
 
                         <div class="arc-plan-foot-cell" role="cell" data-col="agency" data-own="true">
-                            <a href="{{ route('checkout.show', ['plan' => 'agency']) }}" class="arc-btn-primary !text-xs w-full text-center !bg-teal-700 hover:!bg-teal-800">
+                            <a href="{{ route('checkout.show', ['plan' => 'agency']) }}" class="arc-btn-primary !text-xs w-full text-center">
                                 Pilih Agency
                             </a>
                         </div>

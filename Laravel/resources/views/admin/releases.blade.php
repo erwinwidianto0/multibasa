@@ -1,6 +1,7 @@
 @extends('layouts.admin')
 
 @section('title', 'Rilis MultiBasa Pro (.zip): MultiBasa Admin')
+@section('page_title', 'Rilis Pro (.zip)')
 
 @section('admin_content')
 {{-- Upload New Pro Release Bento Card --}}

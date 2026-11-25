@@ -4,7 +4,7 @@
 
 @section('content')
 {{-- Editorial Hero Section (@uiarc/hero-simple) --}}
-<section class="relative pt-12 pb-14 lg:pt-16 lg:pb-16 border-b border-slate-200/80 bg-white/60 dark:bg-transparent dark:border-slate-800/80">
+<section class="relative pt-12 pb-14 lg:pt-16 lg:pb-16 border-b border-slate-200/80 dark:border-slate-800/80">
     <div class="max-w-7xl mx-auto px-4 sm:px-6">
         <div class="max-w-3xl space-y-4">
             <h1 class="text-3xl sm:text-4xl lg:text-[44px] font-medium tracking-tight text-slate-900 leading-[1.15]">

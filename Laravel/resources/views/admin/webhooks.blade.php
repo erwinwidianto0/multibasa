@@ -1,6 +1,7 @@
 @extends('layouts.admin')
 
 @section('title', 'Log Webhook Pembayaran: MultiBasa Admin')
+@section('page_title', 'Log Webhook')
 
 @section('admin_content')
 <div class="arc-bento-card p-6 bg-white space-y-4">

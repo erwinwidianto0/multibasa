@@ -1,6 +1,7 @@
 @extends('layouts.admin')
 
 @section('title', 'Order & Verifikasi Transfer: MultiBasa Admin')
+@section('page_title', 'Order & Verifikasi')
 
 @section('admin_content')
 <div class="arc-bento-card p-6 bg-white space-y-5">

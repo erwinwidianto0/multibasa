@@ -1,8 +1,27 @@
 @extends('layouts.admin')
 
 @section('title', 'Ringkasan Admin: MultiBasa')
+@section('page_title', 'Dashboard Overview')
 
 @section('admin_content')
+{{-- Page Header Banner --}}
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80 dark:border-slate-800/80">
+    <div class="space-y-1">
+        <h1 class="text-xl sm:text-2xl font-medium tracking-tight text-slate-900 dark:text-white">Dashboard Overview</h1>
+        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-normal">
+            Metrik performa lisensi, verifikasi order transfer manual, dan status server terkini.
+        </p>
+    </div>
+    <div class="flex items-center gap-2.5 shrink-0">
+        <a href="{{ route('admin.orders') }}" class="arc-btn-secondary !text-xs !py-2 !px-3.5">
+            Daftar Order
+        </a>
+        <a href="{{ route('admin.releases') }}" class="arc-btn-primary !text-xs !py-2 !px-4">
+            + Upload Rilis Baru
+        </a>
+    </div>
+</div>
+
 {{-- 4 KPI Bento Cards --}}
 <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
     <div class="arc-bento-card p-5 bg-white space-y-2">

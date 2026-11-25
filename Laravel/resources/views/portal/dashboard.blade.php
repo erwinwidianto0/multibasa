@@ -1,14 +1,15 @@
 @extends('layouts.portal')
 
 @section('title', 'Customer Portal: MultiBasa')
+@section('page_title', 'Ringkasan Akun')
 
 @section('portal_content')
 <div class="space-y-8" id="summary">
     {{-- Header Profile & Actions --}}
-    <div class="border border-slate-200/90 rounded-[24px] bg-white p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div class="border border-slate-200/90 dark:border-slate-800/80 rounded-2xl bg-white dark:bg-[#121620] p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
         <div class="space-y-1">
-            <h1 class="text-xl sm:text-2xl font-medium tracking-tight text-slate-900">Selamat datang, {{ $user->name }}</h1>
-            <p class="text-xs sm:text-sm text-slate-500 font-normal leading-relaxed">
+            <h1 class="text-xl sm:text-2xl font-medium tracking-tight text-slate-900 dark:text-white">Selamat datang, {{ $user->name }}</h1>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-normal leading-relaxed">
                 Kelola lisensi WordPress Pro, aktivasi domain, unduhan rilis, serta riwayat transaksi Anda.
             </p>
         </div>

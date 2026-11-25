@@ -1,6 +1,7 @@
 @extends('layouts.admin')
 
 @section('title', 'Manajemen Lisensi: MultiBasa Admin')
+@section('page_title', 'Lisensi & Aktivasi')
 
 @section('admin_content')
 {{-- Issue License Form Bento Card --}}

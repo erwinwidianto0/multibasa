@@ -1,6 +1,7 @@
 @extends('layouts.admin')
 
 @section('title', 'Pengaturan SEO & Skrip Web: MultiBasa Admin')
+@section('page_title', 'SEO & Skrip Web')
 
 @section('admin_content')
 <div class="space-y-6">

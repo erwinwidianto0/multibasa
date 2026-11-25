@@ -1,6 +1,7 @@
 @extends('layouts.admin')
 
 @section('title', 'Kupon Promo: MultiBasa Admin')
+@section('page_title', 'Kupon Promo')
 
 @section('admin_content')
 {{-- Create Promo Coupon Form Bento Card --}}
