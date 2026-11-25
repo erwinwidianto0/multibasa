@@ -26,7 +26,11 @@ class AppServiceProvider extends ServiceProvider
         }
 
         View::composer('layouts.app', function ($view): void {
-            $view->with('siteSettings', SiteSetting::allCached());
+            try {
+                $view->with('siteSettings', SiteSetting::allCached());
+            } catch (\Throwable) {
+                $view->with('siteSettings', []);
+            }
         });
 
         // Prevent brute-force guessing against license & release endpoints (30 req/min per IP + key prefix).

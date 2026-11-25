@@ -501,6 +501,7 @@ class AdminPanelController extends Controller
 
     public function seoSettings(): View
     {
+        SiteSetting::autoMigrateIfMissing();
         $settings = SiteSetting::allCached();
 
         return view('admin.seo', [

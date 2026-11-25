@@ -115,4 +115,20 @@ class AdminSeoSettingsTest extends TestCase
         $response->assertSee('<div id="gtm-body-wrapper">GTM</div>', false);
         $response->assertSee('<div id="custom-footer-chat">CHAT</div>', false);
     }
+
+    public function test_login_and_storefront_render_gracefully_when_site_settings_table_is_missing(): void
+    {
+        SiteSetting::flushCache();
+        \Illuminate\Support\Facades\Schema::dropIfExists('site_settings');
+
+        // Visiting /login should never throw a 500 QueryException even if site_settings table is missing
+        $loginResponse = $this->get(route('login'));
+        $loginResponse->assertOk();
+        $loginResponse->assertSee('Masuk ke portal', false);
+
+        // Visiting home should also render with standard fallback SEO values
+        $homeResponse = $this->get(route('home'));
+        $homeResponse->assertOk();
+        $homeResponse->assertSee('MultiBasa', false);
+    }
 }

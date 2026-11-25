@@ -34,11 +34,30 @@ class SiteSetting extends Model
      */
     public static function allCached(): array
     {
-        return Cache::rememberForever(self::CACHE_KEY, function (): array {
-            return static::query()
-                ->pluck('value', 'key')
-                ->all();
-        });
+        try {
+            return Cache::rememberForever(self::CACHE_KEY, function (): array {
+                try {
+                    return static::query()
+                        ->pluck('value', 'key')
+                        ->all();
+                } catch (\Throwable) {
+                    // Try auto-running migration if the table is missing
+                    if (static::autoMigrateIfMissing()) {
+                        try {
+                            return static::query()
+                                ->pluck('value', 'key')
+                                ->all();
+                        } catch (\Throwable) {
+                            return [];
+                        }
+                    }
+
+                    return [];
+                }
+            });
+        } catch (\Throwable) {
+            return [];
+        }
     }
 
     /**
@@ -56,12 +75,45 @@ class SiteSetting extends Model
      */
     public static function set(string $key, ?string $value): void
     {
-        static::query()->updateOrCreate(
-            ['key' => $key],
-            ['value' => $value]
-        );
+        try {
+            static::query()->updateOrCreate(
+                ['key' => $key],
+                ['value' => $value]
+            );
 
-        static::flushCache();
+            static::flushCache();
+        } catch (\Throwable) {
+            if (static::autoMigrateIfMissing()) {
+                try {
+                    static::query()->updateOrCreate(
+                        ['key' => $key],
+                        ['value' => $value]
+                    );
+
+                    static::flushCache();
+                } catch (\Throwable) {
+                    // Fail-safe: silently continue if database is read-only
+                }
+            }
+        }
+    }
+
+    /**
+     * Check if site_settings table exists, attempt automatic migration if missing.
+     */
+    public static function autoMigrateIfMissing(): bool
+    {
+        try {
+            if (!\Illuminate\Support\Facades\Schema::hasTable('site_settings')) {
+                \Illuminate\Support\Facades\Artisan::call('migrate', ['--force' => true]);
+
+                return \Illuminate\Support\Facades\Schema::hasTable('site_settings');
+            }
+
+            return true;
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     /**
