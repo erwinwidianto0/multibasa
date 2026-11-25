@@ -74,6 +74,8 @@ class AuthController extends Controller
             'password' => Hash::make((string) $data['password']),
         ]);
 
+        $mailError = null;
+
         // Apply dynamic SMTP configuration & send email verification notification
         try {
             MailConfigService::apply();
@@ -88,6 +90,7 @@ class AuthController extends Controller
             );
             Mail::to($user->email)->send(new VerifyEmailAddressMail($user->name, $verificationUrl));
         } catch (\Throwable $e) {
+            $mailError = $e->getMessage();
             Log::error('Gagal mengirim email verifikasi saat registrasi: ' . $e->getMessage(), [
                 'user_id' => $user->id,
                 'email' => $user->email,
@@ -98,7 +101,13 @@ class AuthController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
-        return redirect()->route('dashboard')->with('status', 'Akun MultiBasa berhasil dibuat. Tautan verifikasi telah dikirim ke email Anda.');
+        if ($mailError !== null) {
+            return redirect()->route('dashboard')->withErrors([
+                'verification' => 'Akun berhasil dibuat, namun email verifikasi gagal terkirim (' . $mailError . '). Silakan hubungi admin atau klik tombol Kirim Ulang Email.',
+            ]);
+        }
+
+        return redirect()->route('dashboard')->with('status', 'Akun MultiBasa berhasil dibuat. Tautan verifikasi telah dikirim ke email Anda. Silakan periksa kotak masuk atau folder spam.');
     }
 
     public function showForgotPassword(): View

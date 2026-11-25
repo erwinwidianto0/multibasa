@@ -143,7 +143,22 @@
                             </td>
 
                             <td class="text-xs font-normal">
-                                <div class="font-mono-clean text-slate-700 dark:text-slate-300">{{ $user->email }}</div>
+                                <div class="flex items-center gap-1.5 font-mono-clean text-slate-700 dark:text-slate-300">
+                                    <span>{{ $user->email }}</span>
+                                    @if($user->hasVerifiedEmail())
+                                        <span class="text-emerald-600 dark:text-emerald-400" title="Email terverifikasi">
+                                            <svg class="w-3.5 h-3.5 inline" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                            </svg>
+                                        </span>
+                                    @else
+                                        <span class="text-amber-500" title="Email belum diverifikasi">
+                                            <svg class="w-3.5 h-3.5 inline" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+                                            </svg>
+                                        </span>
+                                    @endif
+                                </div>
                                 @if(!empty($user->whatsapp))
                                     <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1">
                                         <span>WA:</span>

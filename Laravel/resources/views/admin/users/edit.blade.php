@@ -160,6 +160,54 @@
 
         {{-- Right Column: User Related Data & Danger Zone (1 Col) --}}
         <div class="space-y-6">
+            {{-- Email Verification Card --}}
+            <div class="arc-bento-card p-5 bg-white dark:bg-[#121620] space-y-3">
+                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <h3 class="text-xs font-medium text-slate-900 dark:text-white uppercase tracking-wider font-mono">Status Verifikasi Email</h3>
+                    @if($user->hasVerifiedEmail())
+                        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono-clean font-medium text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/60">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                            Terverifikasi
+                        </span>
+                    @else
+                        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono-clean font-medium text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border border-amber-200/80 dark:border-amber-800/60">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                            Belum Verifikasi
+                        </span>
+                    @endif
+                </div>
+
+                @if($user->hasVerifiedEmail())
+                    <p class="text-xs text-slate-500 dark:text-slate-400 font-normal">
+                        Email diverifikasi pada <strong class="text-slate-700 dark:text-slate-200">{{ $user->email_verified_at->format('d M Y H:i') }}</strong>.
+                    </p>
+                @else
+                    <p class="text-xs text-slate-500 dark:text-slate-400 font-normal">
+                        Pengguna belum memverifikasi alamat emailnya (<span class="font-mono-clean text-slate-700 dark:text-slate-300">{{ $user->email }}</span>). Anda dapat memverifikasi akun ini secara manual atau mengirim ulang tautan verifikasi.
+                    </p>
+                    <div class="flex flex-col gap-2 pt-2">
+                        <form method="POST" action="{{ route('admin.users.verify', $user) }}">
+                            @csrf
+                            <button type="submit" class="w-full arc-btn-primary !py-2 !text-xs inline-flex items-center justify-center gap-2">
+                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                <span>Tandai Terverifikasi (Manual)</span>
+                            </button>
+                        </form>
+                        <form method="POST" action="{{ route('admin.users.send-verification', $user) }}">
+                            @csrf
+                            <button type="submit" class="w-full arc-btn-secondary !py-2 !text-xs inline-flex items-center justify-center gap-2">
+                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5" />
+                                </svg>
+                                <span>Kirim Ulang Email Verifikasi</span>
+                            </button>
+                        </form>
+                    </div>
+                @endif
+            </div>
+
             {{-- User Licenses Card --}}
             <div class="arc-bento-card p-5 bg-white dark:bg-[#121620] space-y-3">
                 <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">

@@ -43,8 +43,14 @@ class MailConfigService
             Config::set('mail.mailers.smtp.scheme', $encryption === 'ssl' || $port === 465 ? 'smtps' : null);
         }
 
-        if (!empty($settings['mail_from_address'])) {
-            Config::set('mail.from.address', (string) $settings['mail_from_address']);
+        $fromAddress = !empty($settings['mail_from_address'])
+            ? (string) $settings['mail_from_address']
+            : (!empty($settings['mail_username']) && filter_var((string) $settings['mail_username'], FILTER_VALIDATE_EMAIL)
+                ? (string) $settings['mail_username']
+                : (string) config('mail.from.address'));
+
+        if (!empty($fromAddress)) {
+            Config::set('mail.from.address', $fromAddress);
         }
 
         if (!empty($settings['mail_from_name'])) {

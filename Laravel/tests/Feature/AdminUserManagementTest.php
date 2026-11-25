@@ -11,6 +11,7 @@ use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class AdminUserManagementTest extends TestCase
@@ -235,5 +236,41 @@ class AdminUserManagementTest extends TestCase
         $response->assertSessionHasErrors(['email']);
         $user2->refresh();
         $this->assertSame('user2@store.com', $user2->email);
+    }
+
+    public function test_admin_can_manually_verify_user_email(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $unverifiedUser = User::factory()->create(['email_verified_at' => null]);
+
+        $this->assertFalse($unverifiedUser->hasVerifiedEmail());
+
+        $response = $this->actingAs($admin)->post(route('admin.users.verify', $unverifiedUser));
+        $response->assertRedirect();
+        $response->assertSessionHas('status');
+
+        $unverifiedUser->refresh();
+        $this->assertTrue($unverifiedUser->hasVerifiedEmail());
+    }
+
+    public function test_admin_can_trigger_resend_user_verification_email(): void
+    {
+        Mail::fake();
+
+        $admin = User::factory()->create(['is_admin' => true]);
+        $unverifiedUser = User::factory()->create([
+            'name' => 'Budi Santoso',
+            'email' => 'budi.santoso@gmail.com',
+            'email_verified_at' => null,
+        ]);
+
+        $response = $this->actingAs($admin)->post(route('admin.users.send-verification', $unverifiedUser));
+        $response->assertRedirect();
+        $response->assertSessionHas('status');
+
+        Mail::assertSent(\App\Mail\VerifyEmailAddressMail::class, function ($mail) use ($unverifiedUser): bool {
+            return $mail->hasTo($unverifiedUser->email)
+                && $mail->recipientName === 'Budi Santoso';
+        });
     }
 }

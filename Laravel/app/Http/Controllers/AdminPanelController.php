@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Mail\LicenseIssuedMail;
 use App\Mail\PluginUpdateNotificationMail;
 use App\Mail\TestSmtpMail;
+use App\Mail\VerifyEmailAddressMail;
 use App\Models\BankAccount;
 use App\Models\Coupon;
 use App\Models\License;
@@ -27,6 +28,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -884,5 +886,48 @@ class AdminPanelController extends Controller
         $user->delete();
 
         return redirect()->route('admin.users')->with('status', 'Pengguna ' . $userName . ' berhasil dihapus.');
+    }
+
+    public function verifyUserEmail(Request $request, User $user): RedirectResponse
+    {
+        if ($user->hasVerifiedEmail()) {
+            return back()->with('status', 'Alamat email ' . $user->email . ' sudah terverifikasi sebelumnya.');
+        }
+
+        $user->markEmailAsVerified();
+
+        return back()->with('status', 'Alamat email ' . $user->email . ' berhasil ditandai sebagai terverifikasi secara manual.');
+    }
+
+    public function sendUserVerification(Request $request, User $user): RedirectResponse
+    {
+        if ($user->hasVerifiedEmail()) {
+            return back()->with('status', 'Alamat email ' . $user->email . ' sudah terverifikasi.');
+        }
+
+        try {
+            MailConfigService::apply();
+
+            $verificationUrl = URL::temporarySignedRoute(
+                'verification.verify',
+                now()->addMinutes(60),
+                [
+                    'id' => $user->getKey(),
+                    'hash' => sha1($user->getEmailForVerification()),
+                ]
+            );
+            Mail::to($user->email)->send(new VerifyEmailAddressMail($user->name, $verificationUrl));
+
+            return back()->with('status', 'Tautan verifikasi email berhasil dikirim ke ' . $user->email . '.');
+        } catch (\Throwable $e) {
+            Log::error('Admin gagal mengirim email verifikasi ke ' . $user->email . ': ' . $e->getMessage(), [
+                'user_id' => $user->id,
+                'exception' => $e,
+            ]);
+
+            return back()->withErrors([
+                'user' => 'Gagal mengirim email verifikasi ke ' . $user->email . ': ' . $e->getMessage(),
+            ]);
+        }
     }
 }

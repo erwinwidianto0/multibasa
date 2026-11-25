@@ -147,5 +147,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/users', [AdminPanelController::class, 'storeUser'])->name('users.store');
     Route::get('/users/{user}/edit', [AdminPanelController::class, 'editUser'])->name('users.edit');
     Route::post('/users/{user}', [AdminPanelController::class, 'updateUser'])->name('users.update');
+    Route::post('/users/{user}/verify', [AdminPanelController::class, 'verifyUserEmail'])->name('users.verify');
+    Route::post('/users/{user}/send-verification', [AdminPanelController::class, 'sendUserVerification'])->name('users.send-verification');
     Route::delete('/users/{user}', [AdminPanelController::class, 'deleteUser'])->name('users.delete');
 });
