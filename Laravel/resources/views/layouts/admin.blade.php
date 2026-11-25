@@ -129,7 +129,8 @@
                     @foreach($group['items'] as $item)
                         @php $active = request()->routeIs($item['route']); @endphp
                         <a href="{{ route($item['route']) }}"
-                           class="flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-normal transition-all duration-150 {{ $active ? 'bg-teal-50/90 dark:bg-teal-950/40 text-teal-900 dark:text-teal-200 font-medium border border-teal-200/80 dark:border-teal-800/60 shadow-2xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100/70 dark:hover:bg-slate-800/50' }}">
+                           data-active="{{ $active ? 'true' : 'false' }}"
+                           class="flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-normal transition-all duration-150 {{ $active ? 'bg-teal-50/90 dark:bg-teal-950/40 text-teal-900 dark:text-teal-200 font-medium border border-teal-200/80 dark:border-teal-800/60 shadow-2xs' : 'bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100/70 dark:hover:bg-slate-800/40' }}">
                             <span class="{{ $active ? 'text-teal-700 dark:text-teal-300' : 'text-slate-400 dark:text-slate-500' }}">
                                 {!! $item['icon'] !!}
                             </span>

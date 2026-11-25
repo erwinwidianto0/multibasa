@@ -1151,6 +1151,89 @@ html.dark header.border-b {
     border-color: rgba(30, 41, 59, 0.8) !important;
 }
 
+/* Sidebar Nav Links (Admin & Portal) - High Contrast Active vs Inactive */
+#adminSidebar nav a[data-active="false"],
+#portalSidebar nav a[data-active="false"] {
+    background-color: transparent !important;
+    background-image: none !important;
+    border: 1px solid transparent !important;
+    box-shadow: none !important;
+}
+
+:root[data-theme="dark"] #adminSidebar nav a[data-active="false"],
+:root[data-theme="dark"] #portalSidebar nav a[data-active="false"],
+html.dark #adminSidebar nav a[data-active="false"],
+html.dark #portalSidebar nav a[data-active="false"] {
+    background-color: transparent !important;
+    background-image: none !important;
+    border: 1px solid transparent !important;
+    box-shadow: none !important;
+    color: #94a3b8 !important;
+}
+
+:root[data-theme="dark"] #adminSidebar nav a[data-active="false"] span,
+:root[data-theme="dark"] #portalSidebar nav a[data-active="false"] span,
+html.dark #adminSidebar nav a[data-active="false"] span,
+html.dark #portalSidebar nav a[data-active="false"] span {
+    color: #94a3b8 !important;
+}
+
+:root[data-theme="dark"] #adminSidebar nav a[data-active="false"] svg,
+:root[data-theme="dark"] #portalSidebar nav a[data-active="false"] svg,
+html.dark #adminSidebar nav a[data-active="false"] svg,
+html.dark #portalSidebar nav a[data-active="false"] svg {
+    color: #64748b !important;
+}
+
+:root[data-theme="dark"] #adminSidebar nav a[data-active="false"]:hover,
+:root[data-theme="dark"] #portalSidebar nav a[data-active="false"]:hover,
+html.dark #adminSidebar nav a[data-active="false"]:hover,
+html.dark #portalSidebar nav a[data-active="false"]:hover {
+    background-color: rgba(255, 255, 255, 0.05) !important;
+    border-color: rgba(255, 255, 255, 0.06) !important;
+    color: #f1f5f9 !important;
+}
+
+:root[data-theme="dark"] #adminSidebar nav a[data-active="false"]:hover span,
+:root[data-theme="dark"] #portalSidebar nav a[data-active="false"]:hover span,
+html.dark #adminSidebar nav a[data-active="false"]:hover span,
+html.dark #portalSidebar nav a[data-active="false"]:hover span {
+    color: #f1f5f9 !important;
+}
+
+:root[data-theme="dark"] #adminSidebar nav a[data-active="false"]:hover svg,
+:root[data-theme="dark"] #portalSidebar nav a[data-active="false"]:hover svg,
+html.dark #adminSidebar nav a[data-active="false"]:hover svg,
+html.dark #portalSidebar nav a[data-active="false"]:hover svg {
+    color: #cbd5e1 !important;
+}
+
+/* Active Nav Link Styling - High Contrast Teal */
+:root[data-theme="dark"] #adminSidebar nav a[data-active="true"],
+:root[data-theme="dark"] #portalSidebar nav a[data-active="true"],
+html.dark #adminSidebar nav a[data-active="true"],
+html.dark #portalSidebar nav a[data-active="true"] {
+    background-color: rgba(15, 118, 110, 0.22) !important;
+    border: 1px solid rgba(20, 184, 166, 0.45) !important;
+    color: #5eead4 !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3) !important;
+}
+
+:root[data-theme="dark"] #adminSidebar nav a[data-active="true"] span,
+:root[data-theme="dark"] #portalSidebar nav a[data-active="true"] span,
+html.dark #adminSidebar nav a[data-active="true"] span,
+html.dark #portalSidebar nav a[data-active="true"] span {
+    color: #5eead4 !important;
+    font-weight: 500 !important;
+}
+
+:root[data-theme="dark"] #adminSidebar nav a[data-active="true"] svg,
+:root[data-theme="dark"] #portalSidebar nav a[data-active="true"] svg,
+html.dark #adminSidebar nav a[data-active="true"] svg,
+html.dark #portalSidebar nav a[data-active="true"] svg {
+    color: #2dd4bf !important;
+}
+
 /* ==========================================================================
    Arc Component Primitives
    ========================================================================== */
