@@ -225,12 +225,12 @@
     </div>
 
     {{-- Mobile Swipe Hint Banner --}}
-    <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 font-mono-clean px-4 py-2.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/50 mb-3 md:hidden">
-        <div class="flex items-center gap-1.5">
-            <svg class="w-4 h-4 text-teal-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 15L12 18.75 15.75 15m-7.5-6L12 5.25 15.75 9"/></svg>
+    <div class="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 font-mono-clean px-4 py-2.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/50 mb-3 md:hidden">
+        <div class="flex items-center gap-1.5 min-w-0">
+            <svg class="w-4 h-4 text-teal-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 15L12 18.75 15.75 15m-7.5-6L12 5.25 15.75 9"/></svg>
             <span>Matriks 19 Fitur Lengkap</span>
         </div>
-        <span class="text-teal-700 dark:text-teal-400 font-medium">Geser horizontal &rarr;</span>
+        <span class="text-teal-700 dark:text-teal-400 font-medium whitespace-nowrap shrink-0">Geser horizontal &rarr;</span>
     </div>
 
     {{-- Comparison Table Card (@uiarc/comparison-table) --}}
@@ -247,9 +247,9 @@
                         {{-- Column 0: Free --}}
                         <div class="arc-plan-head-cell" role="columnheader" data-col="free">
                             <div>
-                                <div class="flex items-center justify-between gap-2">
+                                <div class="flex flex-wrap items-center justify-between gap-1.5">
                                     <h3 class="text-lg font-medium text-slate-900">Free</h3>
-                                    <span class="arc-badge arc-badge-neutral">Gratis</span>
+                                    <span class="arc-badge arc-badge-neutral whitespace-nowrap">Gratis</span>
                                 </div>
                                 <p class="text-xs text-slate-500 mt-1 font-normal">Coba fitur atau website bilingual 1 bahasa target.</p>
                                 <div class="mt-4">
@@ -258,7 +258,7 @@
                                 </div>
                             </div>
                             <div class="mt-5">
-                                <a href="{{ route('download.free') }}" class="arc-btn-secondary !text-xs w-full text-center">
+                                <a href="{{ route('download.free') }}" class="arc-btn-secondary !text-xs w-full text-center whitespace-nowrap">
                                     Download Gratis
                                 </a>
                             </div>
@@ -275,7 +275,7 @@
                                 </div>
                             </div>
                             <div class="mt-5">
-                                <a href="{{ route('checkout.show', ['plan' => 'personal']) }}" class="arc-btn-secondary !text-xs w-full text-center">
+                                <a href="{{ route('checkout.show', ['plan' => 'personal']) }}" class="arc-btn-secondary !text-xs w-full text-center whitespace-nowrap">
                                     Pilih Personal
                                 </a>
                             </div>
@@ -284,9 +284,9 @@
                         {{-- Column 2: Business --}}
                         <div class="arc-plan-head-cell" role="columnheader" data-col="business">
                             <div>
-                                <div class="flex items-center justify-between gap-2">
+                                <div class="flex flex-wrap items-center justify-between gap-1.5">
                                     <h3 class="text-lg font-medium text-slate-900">Business</h3>
-                                    <span class="arc-badge arc-badge-accent">Paling populer</span>
+                                    <span class="arc-badge arc-badge-accent whitespace-nowrap">Paling populer</span>
                                 </div>
                                 <p class="text-xs text-slate-500 mt-1 font-normal">Toko WooCommerce & jaringan usaha.</p>
                                 <div class="mt-4">
@@ -295,7 +295,7 @@
                                 </div>
                             </div>
                             <div class="mt-5">
-                                <a href="{{ route('checkout.show', ['plan' => 'business']) }}" class="arc-btn-primary !text-xs w-full text-center">
+                                <a href="{{ route('checkout.show', ['plan' => 'business']) }}" class="arc-btn-primary !text-xs w-full text-center whitespace-nowrap">
                                     Pilih Business
                                 </a>
                             </div>
@@ -315,7 +315,7 @@
                                 </div>
                             </div>
                             <div class="mt-5">
-                                <a href="{{ route('checkout.show', ['plan' => 'agency']) }}" class="arc-btn-primary !text-xs w-full text-center">
+                                <a href="{{ route('checkout.show', ['plan' => 'agency']) }}" class="arc-btn-primary !text-xs w-full text-center whitespace-nowrap">
                                     Pilih Agency
                                 </a>
                             </div>
@@ -909,25 +909,25 @@
                         </div>
 
                         <div class="arc-plan-foot-cell" role="cell" data-col="free">
-                            <a href="{{ route('download.free') }}" class="arc-btn-secondary !text-xs w-full text-center">
+                            <a href="{{ route('download.free') }}" class="arc-btn-secondary !text-xs w-full text-center whitespace-nowrap">
                                 Download Gratis
                             </a>
                         </div>
 
                         <div class="arc-plan-foot-cell" role="cell" data-col="personal">
-                            <a href="{{ route('checkout.show', ['plan' => 'personal']) }}" class="arc-btn-secondary !text-xs w-full text-center">
+                            <a href="{{ route('checkout.show', ['plan' => 'personal']) }}" class="arc-btn-secondary !text-xs w-full text-center whitespace-nowrap">
                                 Pilih Personal
                             </a>
                         </div>
 
                         <div class="arc-plan-foot-cell" role="cell" data-col="business">
-                            <a href="{{ route('checkout.show', ['plan' => 'business']) }}" class="arc-btn-primary !text-xs w-full text-center">
+                            <a href="{{ route('checkout.show', ['plan' => 'business']) }}" class="arc-btn-primary !text-xs w-full text-center whitespace-nowrap">
                                 Pilih Business
                             </a>
                         </div>
 
                         <div class="arc-plan-foot-cell" role="cell" data-col="agency" data-own="true">
-                            <a href="{{ route('checkout.show', ['plan' => 'agency']) }}" class="arc-btn-primary !text-xs w-full text-center">
+                            <a href="{{ route('checkout.show', ['plan' => 'agency']) }}" class="arc-btn-primary !text-xs w-full text-center whitespace-nowrap">
                                 Pilih Agency
                             </a>
                         </div>
