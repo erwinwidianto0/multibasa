@@ -70,25 +70,25 @@
                         <th class="col-feature" scope="col">
                             <div class="space-y-1">
                                 <span class="text-[11px] font-mono-clean text-slate-400 uppercase tracking-wider block">Parameter</span>
-                                <span class="text-sm font-medium text-slate-900 block">Aspek Evaluasi</span>
+                                <span class="text-sm font-medium text-slate-900 dark:text-white block">Aspek Evaluasi</span>
                             </div>
                         </th>
                         <th class="col-saas" scope="col">
                             <div class="space-y-1.5">
                                 <div class="flex items-center justify-between gap-2">
-                                    <span class="arc-compare-model-pill saas font-mono-clean">SISTEM SEWA SAAS</span>
-                                    <span class="text-xs text-slate-400 font-mono-clean">Biaya Berulang</span>
+                                    <span class="arc-compare-model-pill saas font-mono-clean shrink-0 whitespace-nowrap">SISTEM SEWA SAAS</span>
+                                    <span class="text-xs text-slate-500 dark:text-slate-400 font-mono-clean shrink-0 whitespace-nowrap">Biaya Berulang</span>
                                 </div>
-                                <span class="text-sm sm:text-base font-medium text-slate-900 block">Plugin Terjemahan SaaS Konvensional</span>
+                                <span class="text-sm sm:text-base font-medium text-slate-900 dark:text-white block">Plugin Terjemahan SaaS Konvensional</span>
                             </div>
                         </th>
                         <th class="col-multibasa" scope="col">
                             <div class="space-y-1.5">
                                 <div class="flex items-center justify-between gap-2">
-                                    <span class="arc-compare-pill-hero font-mono-clean">HAK MILIK PENUH (BYOK)</span>
-                                    <span class="text-xs text-teal-800 font-mono-clean font-medium">Aset Mandiri</span>
+                                    <span class="arc-compare-pill-hero font-mono-clean shrink-0 whitespace-nowrap">HAK MILIK PENUH (BYOK)</span>
+                                    <span class="text-xs text-teal-800 dark:text-teal-300 font-mono-clean font-medium shrink-0 whitespace-nowrap">Aset Mandiri</span>
                                 </div>
-                                <span class="text-sm sm:text-base font-medium text-teal-950 block">MultiBasa: Kepemilikan Penuh</span>
+                                <span class="text-sm sm:text-base font-medium text-teal-950 dark:text-teal-100 block">MultiBasa: Kepemilikan Penuh</span>
                             </div>
                         </th>
                     </tr>

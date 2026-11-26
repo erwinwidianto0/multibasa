@@ -4109,7 +4109,7 @@ details.arc-accordion .arc-chevron {
 
 .arc-compare-table {
     width: 100%;
-    min-width: 760px;
+    min-width: 860px;
     border-collapse: separate;
     border-spacing: 0;
     text-align: left;
@@ -4132,17 +4132,17 @@ details.arc-accordion .arc-chevron {
 }
 
 .arc-compare-table thead th.col-feature {
-    width: 24%;
+    width: 22%;
     padding-left: 2rem;
 }
 
 .arc-compare-table thead th.col-saas {
-    width: 38%;
+    width: 39%;
     border-left: 1px solid var(--border-subtle);
 }
 
 .arc-compare-table thead th.col-multibasa {
-    width: 38%;
+    width: 39%;
     border-left: 1px solid var(--border-subtle);
     background: color-mix(in oklab, var(--accent) 8.5%, var(--surface));
 }
@@ -4216,6 +4216,8 @@ details.arc-accordion .arc-chevron {
     background: var(--accent);
     color: #ffffff;
     box-shadow: 0 1px 2px rgba(15, 118, 110, 0.2);
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .arc-compare-chip {
@@ -4336,6 +4338,8 @@ details.arc-accordion .arc-chevron {
     font-size: 11px;
     font-weight: 500;
     letter-spacing: 0.03em;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .arc-compare-model-pill.saas {
