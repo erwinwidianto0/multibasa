@@ -744,6 +744,41 @@ function initArcQuickLookCards() {
 }
 
 function initArcPlanComparison() {
+    const scrollCompareTriggers = document.querySelectorAll('[data-scroll-compare]');
+    if (scrollCompareTriggers.length) {
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        scrollCompareTriggers.forEach((trigger) => {
+            if (trigger.dataset.scrollCompareBound === 'true') return;
+            trigger.dataset.scrollCompareBound = 'true';
+            trigger.addEventListener('click', (event) => {
+                const target = document.getElementById('komparasi-lengkap');
+                if (!target) return;
+                event.preventDefault();
+                target.scrollIntoView({
+                    behavior: reducedMotion ? 'auto' : 'smooth',
+                    block: 'start',
+                });
+                if (window.history && window.history.replaceState) {
+                    window.history.replaceState(null, '', '#komparasi-lengkap');
+                }
+
+                // On mobile horizontal scroller, smoothly frame the clicked plan column beside the sticky feature column
+                const planCol = trigger.getAttribute('data-plan-col');
+                const scroller = target.querySelector('.arc-plan-table-scroller');
+                const colCell = planCol ? target.querySelector(`.arc-plan-head-cell[data-col="${planCol}"]`) : null;
+                const stickyFeature = target.querySelector('.arc-plan-head-feature');
+                if (scroller && colCell && scroller.scrollWidth > scroller.clientWidth) {
+                    const stickyWidth = stickyFeature ? stickyFeature.getBoundingClientRect().width : 0;
+                    const targetLeft = Math.max(0, colCell.offsetLeft - stickyWidth);
+                    scroller.scrollTo({
+                        left: targetLeft,
+                        behavior: reducedMotion ? 'auto' : 'smooth',
+                    });
+                }
+            });
+        });
+    }
+
     const cards = document.querySelectorAll('.arc-plan-table-card');
     if (!cards.length) return;
 

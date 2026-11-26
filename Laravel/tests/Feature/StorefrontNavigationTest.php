@@ -53,6 +53,8 @@ class StorefrontNavigationTest extends TestCase
             ->assertOk()
             ->assertSee('Harga transparan untuk lisensi tahunan dan Lifetime')
             ->assertSee('Personal')
+            ->assertSee('Selengkapnya')
+            ->assertSee('#komparasi-lengkap')
             ->assertSee('Perbandingan jujur: MultiBasa Free vs Pro')
             ->assertSee('Simulasi penghematan riil vs layanan SaaS terjemahan');
 

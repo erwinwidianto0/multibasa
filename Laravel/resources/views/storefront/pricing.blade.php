@@ -21,64 +21,71 @@
 
 {{-- Plan Cards Grid --}}
 <section class="max-w-7xl mx-auto px-4 sm:px-6 py-16">
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
+    <div class="arc-pricing-cards-grid">
         {{-- Card 0: Free Edition --}}
-        <div class="arc-card p-6 sm:p-7 flex flex-col justify-between">
-            <div>
+        <div class="arc-card arc-pricing-card p-6 sm:p-7">
+            <div class="arc-pricing-card-head">
                 <div class="flex items-center justify-between gap-2">
                     <h2 class="text-lg font-medium text-slate-900">Free Edition</h2>
                     <span class="arc-badge arc-badge-neutral">Gratis</span>
                 </div>
                 <p class="text-xs sm:text-sm text-slate-600 mt-1.5 font-normal">Coba fitur atau website bilingual 1 bahasa target.</p>
-
-                <div class="mt-5 pb-5 border-b border-slate-200/80">
-                    <div class="text-3xl sm:text-4xl font-medium tracking-tight text-slate-900 tabular-nums">
-                        Rp 0
-                    </div>
-                    <div class="text-xs text-slate-500 mt-1.5 font-normal">
-                        gratis selamanya · Tanpa kartu kredit
-                    </div>
-                </div>
-
-                <ul class="mt-5 space-y-2.5 text-xs sm:text-sm text-slate-700 font-normal">
-                    <li class="flex items-center gap-2">
-                        <span class="text-teal-700">&#10003;</span>
-                        <span>Maksimal 1 bahasa target aktif</span>
-                    </li>
-                    <li class="flex items-center gap-2">
-                        <span class="text-teal-700">&#10003;</span>
-                        <span>Integrasi WooCommerce HPOS &amp; Elementor</span>
-                    </li>
-                    <li class="flex items-center gap-2">
-                        <span class="text-teal-700">&#10003;</span>
-                        <span>SEO Yoast / RankMath &amp; slug URL UTF-8</span>
-                    </li>
-                    <li class="flex items-center gap-2">
-                        <span class="text-teal-700">&#10003;</span>
-                        <span>Editor string Gettext tema &amp; plugin</span>
-                    </li>
-                    <li class="flex items-center gap-2">
-                        <span class="text-teal-700">&#10003;</span>
-                        <span>BYOK AI (Google Gemini gratis / DeepL / OpenAI)</span>
-                    </li>
-                    <li class="flex items-center gap-2 text-slate-400">
-                        <span>&minus;</span>
-                        <span>Pembaruan manual via unduh .zip</span>
-                    </li>
-                </ul>
             </div>
 
-            <div class="mt-8 pt-2">
-                <a href="{{ route('download.free') }}"
-                   class="arc-btn-secondary w-full !text-xs sm:!text-sm text-center">
-                    Download gratis (.zip)
+            <div class="arc-pricing-card-price mt-5 pb-5 border-b border-slate-200/80 dark:border-slate-800">
+                <div class="text-3xl sm:text-4xl font-medium tracking-tight text-slate-900 tabular-nums">
+                    Rp 0
+                </div>
+                <div class="text-xs text-slate-500 mt-1.5 font-normal">
+                    gratis selamanya · Tanpa kartu kredit
+                </div>
+            </div>
+
+            <ul class="arc-pricing-card-features mt-5 space-y-2.5 text-xs sm:text-sm text-slate-700 font-normal">
+                <li class="flex items-start gap-2">
+                    <span class="text-teal-700 dark:text-teal-400 shrink-0">&#10003;</span>
+                    <span>Maksimal 1 bahasa target aktif</span>
+                </li>
+                <li class="flex items-start gap-2">
+                    <span class="text-teal-700 dark:text-teal-400 shrink-0">&#10003;</span>
+                    <span>1 domain aktif (gratis selamanya)</span>
+                </li>
+                <li class="flex items-start gap-2">
+                    <span class="text-teal-700 dark:text-teal-400 shrink-0">&#10003;</span>
+                    <span>Integrasi WooCommerce HPOS &amp; Elementor</span>
+                </li>
+                <li class="flex items-start gap-2">
+                    <span class="text-teal-700 dark:text-teal-400 shrink-0">&#10003;</span>
+                    <span>SEO Yoast / RankMath &amp; slug URL UTF-8</span>
+                </li>
+                <li class="flex items-start gap-2">
+                    <span class="text-teal-700 dark:text-teal-400 shrink-0">&#10003;</span>
+                    <span>Editor string tema &amp; plugin (.po/.mo/.l10n.php)</span>
+                </li>
+                <li class="flex items-start gap-2 text-slate-400 dark:text-slate-500">
+                    <span class="shrink-0">&minus;</span>
+                    <span>Pembaruan manual via unduh .zip</span>
+                </li>
+                <li class="flex items-start gap-2 text-slate-400 dark:text-slate-500">
+                    <span class="shrink-0">&minus;</span>
+                    <span>Agency White-Label (khusus paket Agency)</span>
+                </li>
+            </ul>
+
+            <div class="arc-pricing-card-cta mt-6 pt-2">
+                <a href="#komparasi-lengkap"
+                   data-scroll-compare
+                   data-plan-col="free"
+                   class="arc-btn-secondary w-full !text-xs sm:!text-sm text-center inline-flex items-center justify-center gap-1.5">
+                    <span>Selengkapnya</span>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
                 </a>
             </div>
         </div>
 
         @foreach($plans as $plan)
-            <div class="{{ $plan->isLifetime() ? 'arc-card-premium' : 'arc-card' }} p-6 sm:p-7 flex flex-col justify-between">
-                <div>
+            <div class="{{ $plan->isLifetime() ? 'arc-card-premium' : 'arc-card' }} arc-pricing-card p-6 sm:p-7">
+                <div class="arc-pricing-card-head">
                     <div class="flex items-center justify-between gap-2">
                         <h2 class="text-lg font-medium text-slate-900">{{ $plan->name }}</h2>
                         @if($plan->is_featured)
@@ -88,58 +95,73 @@
                         @endif
                     </div>
                     <p class="text-xs sm:text-sm text-slate-600 mt-1.5 font-normal">{{ $plan->tagline }}</p>
-
-                    <div class="mt-5 pb-5 border-b border-slate-200/80">
-                        <div class="text-3xl sm:text-4xl font-medium tracking-tight text-slate-900 tabular-nums">
-                            {{ $plan->formattedPriceIdr() }}
-                        </div>
-                        <div class="text-xs text-slate-500 mt-1.5 font-normal">
-                            @if($plan->isLifetime())
-                                sekali bayar (Lifetime) · Domain tanpa batas (tanpa perpanjangan)
-                            @else
-                                per tahun · {{ $plan->isUnlimited() ? 'Domain tanpa batas' : $plan->max_activations.' domain aktif' }} (bebas pindah domain)
-                            @endif
-                        </div>
-                    </div>
-
-                    <ul class="mt-5 space-y-2.5 text-xs sm:text-sm text-slate-700 font-normal">
-                        <li class="flex items-center gap-2">
-                            <span class="text-teal-700">&#10003;</span>
-                            <span>Bahasa target tanpa batas (termasuk RTL Arab)</span>
-                        </li>
-                        <li class="flex items-center gap-2">
-                            <span class="text-teal-700">&#10003;</span>
-                            <span>Integrasi WooCommerce HPOS dan Elementor</span>
-                        </li>
-                        <li class="flex items-center gap-2">
-                            <span class="text-teal-700">&#10003;</span>
-                            <span>SEO Yoast / RankMath dan slug URL UTF-8</span>
-                        </li>
-                        <li class="flex items-center gap-2">
-                            <span class="text-teal-700">&#10003;</span>
-                            <span>Pembaruan otomatis 1-klik di WP Admin</span>
-                        </li>
-                        <li class="flex items-center gap-2">
-                            <span class="text-teal-700">&#10003;</span>
-                            <span>Editor string tema dan plugin (.po/.mo/.l10n.php)</span>
-                        </li>
-                        @if($plan->isLifetime())
-                            <li class="flex items-center gap-2 font-medium text-teal-800">
-                                <span>&#10003;</span>
-                                <span>Domain tanpa batas dan lisensi seumur hidup</span>
-                            </li>
-                            <li class="flex items-center gap-2 font-medium text-teal-800">
-                                <span>&#10003;</span>
-                                <span>Agency White-Label (ganti merek di situs klien)</span>
-                            </li>
-                        @endif
-                    </ul>
                 </div>
 
-                <div class="mt-8 pt-2">
-                    <a href="{{ route('checkout.show', ['plan' => $plan->slug]) }}"
-                       class="{{ $plan->is_featured || $plan->isLifetime() ? 'arc-btn-primary' : 'arc-btn-secondary' }} w-full !text-xs sm:!text-sm text-center">
-                        Pilih paket {{ $plan->name }}
+                <div class="arc-pricing-card-price mt-5 pb-5 border-b border-slate-200/80 dark:border-slate-800">
+                    <div class="text-3xl sm:text-4xl font-medium tracking-tight text-slate-900 tabular-nums">
+                        {{ $plan->formattedPriceIdr() }}
+                    </div>
+                    <div class="text-xs text-slate-500 mt-1.5 font-normal">
+                        @if($plan->isLifetime())
+                            sekali bayar (Lifetime) · Domain tanpa batas (tanpa perpanjangan)
+                        @else
+                            per tahun · {{ $plan->isUnlimited() ? 'Domain tanpa batas' : $plan->max_activations.' domain aktif' }} (bebas pindah domain)
+                        @endif
+                    </div>
+                </div>
+
+                <ul class="arc-pricing-card-features mt-5 space-y-2.5 text-xs sm:text-sm text-slate-700 font-normal">
+                    <li class="flex items-start gap-2">
+                        <span class="text-teal-700 dark:text-teal-400 shrink-0">&#10003;</span>
+                        <span>Bahasa target tanpa batas (termasuk RTL Arab)</span>
+                    </li>
+                    @if($plan->isLifetime())
+                        <li class="flex items-start gap-2 font-medium text-teal-800 dark:text-teal-300">
+                            <span class="shrink-0">&#10003;</span>
+                            <span>Domain tanpa batas &amp; lisensi seumur hidup</span>
+                        </li>
+                    @else
+                        <li class="flex items-start gap-2">
+                            <span class="text-teal-700 dark:text-teal-400 shrink-0">&#10003;</span>
+                            <span>{{ $plan->max_activations }} domain aktif per tahun (bebas pindah domain)</span>
+                        </li>
+                    @endif
+                    <li class="flex items-start gap-2">
+                        <span class="text-teal-700 dark:text-teal-400 shrink-0">&#10003;</span>
+                        <span>Integrasi WooCommerce HPOS &amp; Elementor</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                        <span class="text-teal-700 dark:text-teal-400 shrink-0">&#10003;</span>
+                        <span>SEO Yoast / RankMath &amp; slug URL UTF-8</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                        <span class="text-teal-700 dark:text-teal-400 shrink-0">&#10003;</span>
+                        <span>Editor string tema &amp; plugin (.po/.mo/.l10n.php)</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                        <span class="text-teal-700 dark:text-teal-400 shrink-0">&#10003;</span>
+                        <span>Pembaruan otomatis 1-klik di WP Admin</span>
+                    </li>
+                    @if($plan->isLifetime())
+                        <li class="flex items-start gap-2 font-medium text-teal-800 dark:text-teal-300">
+                            <span class="shrink-0">&#10003;</span>
+                            <span>Agency White-Label (ganti merek di situs klien)</span>
+                        </li>
+                    @else
+                        <li class="flex items-start gap-2 text-slate-400 dark:text-slate-500">
+                            <span class="shrink-0">&minus;</span>
+                            <span>Agency White-Label (khusus paket Agency)</span>
+                        </li>
+                    @endif
+                </ul>
+
+                <div class="arc-pricing-card-cta mt-6 pt-2">
+                    <a href="#komparasi-lengkap"
+                       data-scroll-compare
+                       data-plan-col="{{ $plan->slug }}"
+                       class="{{ $plan->is_featured || $plan->isLifetime() ? 'arc-btn-primary' : 'arc-btn-secondary' }} w-full !text-xs sm:!text-sm text-center inline-flex items-center justify-center gap-1.5">
+                        <span>Selengkapnya</span>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
                     </a>
                 </div>
             </div>

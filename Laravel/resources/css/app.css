@@ -4536,6 +4536,56 @@ details.arc-accordion .arc-chevron {
    narrow-screen competitor picker, grouped feature sections, and elevated Agency column.
    ========================================================================== */
 
+/* Top 4 Plan Cards Grid (Subgrid row alignment on tablet/desktop) */
+.arc-pricing-cards-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    align-items: stretch;
+}
+
+.arc-pricing-card {
+    display: flex;
+    flex-direction: column;
+}
+
+.arc-pricing-card-cta {
+    margin-top: auto;
+}
+
+@media (min-width: 768px) {
+    .arc-pricing-cards-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .arc-pricing-card {
+        display: grid;
+        grid-template-rows: subgrid;
+        grid-row: span 4;
+        row-gap: 0;
+    }
+
+    .arc-pricing-card-price {
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+    }
+
+    .arc-pricing-card-cta {
+        align-self: end;
+    }
+}
+
+@media (min-width: 1024px) {
+    .arc-pricing-cards-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+#komparasi-lengkap {
+    scroll-margin-top: calc(var(--header-height, 60px) + 24px);
+}
+
 .arc-plan-table-card {
     position: relative;
     border-radius: var(--radius-panel);
