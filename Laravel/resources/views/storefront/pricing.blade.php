@@ -72,7 +72,7 @@
                 </li>
             </ul>
 
-            <div class="arc-pricing-card-cta mt-6 pt-2">
+            <div class="arc-pricing-card-cta">
                 <a href="#komparasi-lengkap"
                    data-scroll-compare
                    data-plan-col="free"
@@ -160,7 +160,7 @@
                     @endif
                 </ul>
 
-                <div class="arc-pricing-card-cta mt-6 pt-2">
+                <div class="arc-pricing-card-cta">
                     <a href="#komparasi-lengkap"
                        data-scroll-compare
                        data-plan-col="{{ $plan->slug }}"

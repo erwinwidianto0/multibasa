@@ -4550,7 +4550,7 @@ details.arc-accordion .arc-chevron {
 }
 
 .arc-pricing-card-cta {
-    margin-top: auto;
+    padding-top: 24px;
 }
 
 @media (min-width: 768px) {
