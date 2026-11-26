@@ -228,12 +228,12 @@
                 </div>
             </header>
 
-            <div class="arc-blog-reader-image" style="{{ $activeGuide && $activeGuide->resolveImageUrl() ? '' : 'display: none;' }}">
-                <img class="arc-blog-image" src="{{ $activeGuide ? $activeGuide->resolveImageUrl() : '' }}" alt="{{ $activeGuide ? ($activeGuide->image_alt ?: $activeGuide->title) : '' }}" fetchpriority="high">
-            </div>
-
             <div class="arc-blog-reader-layout">
                 <div class="arc-blog-reader-main">
+                    <div class="arc-blog-reader-image" style="{{ $activeGuide && $activeGuide->resolveImageUrl() ? '' : 'display: none;' }}">
+                        <img class="arc-blog-image" src="{{ $activeGuide ? $activeGuide->resolveImageUrl() : '' }}" alt="{{ $activeGuide ? ($activeGuide->image_alt ?: $activeGuide->title) : '' }}" fetchpriority="high">
+                    </div>
+
                     <div class="arc-blog-reader-body">
                         <p class="arc-blog-lead">{{ $activeGuide?->excerpt }}</p>
                         <div class="arc-blog-reader-content space-y-4">
