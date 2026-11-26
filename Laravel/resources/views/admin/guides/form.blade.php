@@ -149,7 +149,7 @@
                     <div>
                         <h2 class="text-base font-medium text-slate-900 dark:text-white">Konten panduan</h2>
                         <p class="text-xs text-slate-500 dark:text-slate-400 font-normal">
-                            Ketik <code class="font-mono-clean bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded">/</code> di awal baris untuk menyisipkan blok, atau sorot teks untuk toolbar format.
+                            Ketik <code class="font-mono-clean bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded">/</code> di awal baris untuk menyisipkan blok, tombol toolbar tetap terlihat saat menggulir.
                         </p>
                     </div>
 
@@ -163,7 +163,8 @@
 
                 {{-- Visual Editor Panel --}}
                 <div class="arc-rte-shell" data-rte-panel="visual">
-                    {{-- Compact Top Formatting Toolbar --}}
+                    {{-- Sticky head: formatting toolbar + inline link bar (never overlaps the text) --}}
+                    <div class="arc-rte-head">
                     <div class="arc-rte-toolbar" role="toolbar" aria-label="Alat format teks">
                         <div class="arc-rte-toolbar-group">
                             <button type="button" class="arc-rte-btn" data-rte-cmd="undo" title="Urungkan (Ctrl+Z)" aria-label="Urungkan">
@@ -218,32 +219,27 @@
                         </div>
                     </div>
 
-                    {{-- ContentEditable Canvas + Floating Selection Toolbar + Slash Block Menu --}}
+                    {{-- Inline link bar: opens under the toolbar (Ctrl/Cmd+K) instead of floating over the text --}}
+                    <div class="arc-rte-linkbar hidden" role="group" aria-label="Sunting tautan" data-rte-float>
+                        <div class="flex items-center gap-2 w-full" data-rte-float-link>
+                            <svg class="w-4 h-4 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" /></svg>
+                            <input type="text" inputmode="url" placeholder="Tempel atau ketik URL, misalnya multibasa.com/harga" class="arc-rte-link-input" data-rte-link-input aria-label="Alamat URL tautan">
+                            <button type="button" class="arc-rte-float-btn active" data-rte-link-apply>Simpan</button>
+                            <button type="button" class="arc-rte-float-btn arc-rte-float-btn-danger hidden" data-rte-link-unlink>Hapus tautan</button>
+                            <button type="button" class="arc-rte-float-btn" data-rte-link-cancel>Batal</button>
+                        </div>
+                    </div>
+                    </div>
+
+                    {{-- ContentEditable Canvas + Slash Block Menu --}}
                     <div class="relative">
-                        <div class="arc-rte-surface arc-blog-reader-body"
+                        <div class="arc-rte-surface"
                              contenteditable="true"
                              role="textbox"
                              aria-multiline="true"
                              aria-label="Isi panduan"
                              data-placeholder="Mulai menulis panduan Anda di sini, atau ketik / untuk menyisipkan blok..."
                              data-rte-surface></div>
-
-                        {{-- Floating Selection Toolbar (Morphs into inline Link URL input) --}}
-                        <div class="arc-rte-float hidden" role="toolbar" aria-label="Format teks terpilih" data-rte-float>
-                            <div class="flex items-center gap-0.5" data-rte-float-actions>
-                                <button type="button" class="arc-rte-float-btn" data-rte-cmd="bold" aria-label="Tebal">B</button>
-                                <button type="button" class="arc-rte-float-btn" data-rte-cmd="italic" aria-label="Miring"><em>I</em></button>
-                                <button type="button" class="arc-rte-float-btn font-mono-clean" data-rte-inline="code" aria-label="Kode">&lt;/&gt;</button>
-                                <button type="button" class="arc-rte-float-btn" data-rte-block="h3" aria-label="Subjudul H3">H3</button>
-                                <button type="button" class="arc-rte-float-btn" data-rte-open-link aria-label="Tambahkan tautan">Tautan</button>
-                            </div>
-                            <div class="hidden items-center gap-1.5 px-1" data-rte-float-link>
-                                <input type="text" inputmode="url" placeholder="https://multibasa.com/..." class="arc-rte-link-input" data-rte-link-input aria-label="Alamat URL tautan">
-                                <button type="button" class="arc-rte-float-btn active" data-rte-link-apply>Simpan</button>
-                                <button type="button" class="arc-rte-float-btn text-rose-500 hover:text-rose-600 hidden" data-rte-link-unlink title="Hapus tautan">Hapus</button>
-                                <button type="button" class="arc-rte-float-btn" data-rte-link-cancel aria-label="Batal">×</button>
-                            </div>
-                        </div>
 
                         {{-- Slash Command Menu (WordPress Gutenberg / Arc Rich Text Editor) --}}
                         <div class="arc-rte-slash hidden" role="listbox" aria-label="Sisipkan blok konten" data-rte-slash>

@@ -6460,6 +6460,70 @@ html.dark .arc-mobile-plan-tab[aria-selected="true"],
     line-height: 1.5;
 }
 
+/* Elements produced by the admin guide editor that the public reader must style too */
+.arc-blog-reader-body h2 {
+    margin: var(--space-8) 0 var(--space-2);
+    font-family: var(--font-display);
+    font-size: var(--text-2xl);
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    color: var(--foreground);
+}
+.arc-blog-reader-body h4 {
+    margin: var(--space-5) 0 var(--space-1);
+    font-size: var(--text-lg);
+    font-weight: 500;
+    color: var(--foreground);
+}
+.arc-blog-reader-body blockquote {
+    margin: 0;
+    padding: var(--space-3) var(--space-5);
+    border-left: 3px solid var(--accent);
+    border-radius: 0 var(--radius-surface) var(--radius-surface) 0;
+    background: var(--surface-muted);
+    color: var(--foreground);
+    font-size: var(--text-base);
+    line-height: 1.7;
+}
+.arc-blog-reader-body blockquote p {
+    color: inherit;
+}
+.arc-blog-reader-body hr {
+    border: 0;
+    border-top: 1px solid var(--border);
+    margin: var(--space-4) 0;
+}
+.arc-blog-reader-body a {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.arc-blog-reader-body s,
+.arc-blog-reader-body del {
+    color: var(--text-muted);
+}
+.arc-blog-reader-body pre code {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: inherit;
+}
+.arc-blog-reader-body li > ul,
+.arc-blog-reader-body li > ol {
+    margin-top: var(--space-2);
+}
+/* Tailwind preflight removes list markers; restore them for article content */
+.arc-blog-reader-body ul {
+    list-style: disc;
+}
+.arc-blog-reader-body ol {
+    list-style: decimal;
+}
+.arc-blog-reader-body li::marker {
+    color: var(--text-muted);
+}
+
 @container blog (max-width: 960px) {
     .arc-blog-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -7461,6 +7525,7 @@ html.dark .arc-switch[aria-checked="true"] .arc-switch-thumb {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: flex-start;
     gap: 4px;
     padding: 8px 10px;
     border-bottom: 1px solid var(--border);
@@ -7472,17 +7537,20 @@ html.dark .arc-switch[aria-checked="true"] .arc-switch-thumb {
     display: inline-flex;
     align-items: center;
     gap: 2px;
+    flex-shrink: 0;
 }
 .arc-rte-divider {
     width: 1px;
     height: 18px;
     background: var(--border);
     margin: 0 4px;
+    flex-shrink: 0;
 }
 .arc-rte-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
     min-width: 30px;
     height: 30px;
     padding: 0 7px;
@@ -7492,6 +7560,8 @@ html.dark .arc-switch[aria-checked="true"] .arc-switch-thumb {
     color: var(--text-secondary);
     font-size: 12px;
     font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
     cursor: pointer;
     transition: background-color var(--duration-fast) var(--ease-standard),
                 color var(--duration-fast) var(--ease-standard),
@@ -7509,12 +7579,37 @@ html.dark .arc-switch[aria-checked="true"] .arc-switch-thumb {
     color: var(--accent);
 }
 .arc-rte-surface {
+    position: relative;
     min-height: 380px;
     padding: 20px 22px;
     color: var(--foreground);
     font-size: 14.5px;
     line-height: 1.7;
     outline: none;
+}
+.arc-rte-surface[data-empty="true"]::before {
+    content: attr(data-placeholder);
+    position: absolute;
+    top: 20px;
+    left: 22px;
+    right: 22px;
+    color: var(--text-muted);
+    pointer-events: none;
+}
+.arc-rte-surface > :first-child {
+    margin-top: 0;
+}
+.arc-rte-surface h4 {
+    font-size: 1rem;
+    font-weight: 500;
+    margin: 1.1em 0 0.4em;
+}
+.arc-rte-surface .arc-blog-reader-callout {
+    margin: 1em 0;
+}
+.arc-rte-surface s,
+.arc-rte-surface del {
+    color: var(--text-secondary);
 }
 .arc-rte-surface:empty::before {
     content: attr(data-placeholder);
@@ -7607,6 +7702,53 @@ html.dark .arc-switch[aria-checked="true"] .arc-switch-thumb {
 }
 
 /* Floating Selection Toolbar */
+.arc-rte-head {
+    position: sticky;
+    /* Cancel the admin <main> vertical padding (py-6 / sm:py-8) so nothing scrolls above the stuck toolbar */
+    top: -1.5rem;
+    z-index: 20;
+    border-top-left-radius: 13px;
+    border-top-right-radius: 13px;
+    background: var(--surface-muted);
+    transition: box-shadow var(--duration-fast) var(--ease-standard);
+}
+@media (min-width: 640px) {
+    .arc-rte-head {
+        top: -2rem;
+    }
+}
+.arc-rte-head[data-stuck="true"] {
+    border-radius: 0;
+    box-shadow: 0 8px 16px -10px rgba(0, 0, 0, 0.22);
+}
+.arc-rte-head[data-stuck="true"] .arc-rte-toolbar {
+    border-radius: 0;
+}
+.arc-rte-linkbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+}
+.arc-rte-linkbar.hidden {
+    display: none;
+}
+.arc-rte-linkbar .arc-rte-link-input {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+    padding: 6px 10px;
+    font-size: 13px;
+}
+.arc-rte-float-btn-danger {
+    color: var(--danger, oklch(55% 0.2 25));
+}
+.arc-rte-float-btn-danger:hover {
+    background: color-mix(in oklab, var(--danger, oklch(55% 0.2 25)) 12%, transparent);
+    color: var(--danger, oklch(55% 0.2 25));
+}
 .arc-rte-float {
     position: absolute;
     z-index: 35;
