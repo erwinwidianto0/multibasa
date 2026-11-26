@@ -10,52 +10,55 @@
         (function() {
             try {
                 const theme = localStorage.getItem('theme');
-                const isDark = theme === 'dark' || (!theme && window.matchMedia('(prefers-color-scheme: dark)').matches);
-                if (isDark) {
-                    document.documentElement.setAttribute('data-theme', 'dark');
-                    document.documentElement.classList.add('dark');
-                } else {
-                    document.documentElement.setAttribute('data-theme', 'light');
-                    document.documentElement.classList.remove('dark');
+                const isDark = theme === 'dark' || ((!theme || theme === 'system') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+                document.documentElement.classList.toggle('dark', isDark);
+                document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+                if (localStorage.getItem('arc_sidebar_collapsed') === '1') {
+                    document.documentElement.setAttribute('data-sidebar-collapsed', 'true');
                 }
+                document.documentElement.setAttribute('data-sidebar-boot', 'true');
             } catch(e) {}
         })();
     </script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="h-full overflow-clip flex bg-slate-50 dark:bg-[#0c1017] text-slate-900 dark:text-slate-100 antialiased font-sans">
+<body class="arc-shell-body h-full overflow-clip flex antialiased font-sans">
 
     {{-- Mobile Sidebar Backdrop / Scrim --}}
     <div id="portalSidebarScrim"
-         class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 lg:hidden hidden transition-opacity duration-200"
+         class="arc-shell-scrim"
+         data-arc-sidebar-scrim
          aria-hidden="true"></div>
 
-    {{-- Full-Height Fixed Left Sidebar --}}
+    {{-- Full-Height Fixed Left Sidebar (Arc App Rail) --}}
     <aside id="portalSidebar"
-           class="w-64 lg:w-72 bg-white dark:bg-[#121620] border-r border-slate-200/90 dark:border-slate-800/80 flex flex-col z-50 fixed lg:static inset-y-0 left-0 -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out shrink-0 h-full select-none"
+           class="arc-shell-sidebar"
+           data-arc-sidebar
            aria-label="Sidebar Navigasi Portal">
 
         {{-- Sidebar Brand Header --}}
-        <div class="h-16 px-5 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between shrink-0">
-            <a href="{{ route('dashboard') }}" class="flex items-center gap-3 group min-w-0">
-                <img src="{{ asset('images/multibasa-logo.svg') }}" alt="MultiBasa" class="w-8 h-8 rounded-lg shrink-0 transition-transform group-hover:scale-105" width="32" height="32">
-                <div class="min-w-0 flex flex-col">
-                    <span class="font-medium text-sm tracking-tight text-slate-900 dark:text-white truncate">MultiBasa Portal</span>
-                    <span class="text-[10px] font-mono-clean text-teal-800 dark:text-teal-400 font-medium">Customer portal</span>
+        <div class="arc-shell-brand-bar">
+            <a href="{{ route('dashboard') }}" class="flex items-center gap-2.5 group min-w-0">
+                <img src="{{ asset('images/multibasa-logo.svg') }}" alt="MultiBasa" class="w-7 h-7 rounded-lg shrink-0 transition-transform group-hover:scale-105" width="28" height="28">
+                <div class="arc-shell-brand-text min-w-0 flex flex-col">
+                    <span class="font-medium text-[13px] leading-tight tracking-tight truncate" style="color: var(--foreground)">MultiBasa Portal</span>
+                    <span class="text-[11px] leading-tight font-mono-clean truncate" style="color: var(--accent)">Customer portal</span>
                 </div>
             </a>
             {{-- Mobile Close Button --}}
             <button type="button" id="portalSidebarCloseBtn"
-                    class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                    class="arc-shell-icon-btn lg:hidden"
+                    data-arc-sidebar-close
                     aria-label="Tutup menu sidebar">
-                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                 </svg>
             </button>
         </div>
 
         {{-- Scrollable Categorized Navigation --}}
-        <nav class="arc-sidebar-nav relative flex-1 overflow-y-auto px-3.5 py-4 space-y-6" data-arc-sidebar-nav aria-label="Menu Portal">
+        <nav class="arc-sidebar-nav" data-arc-sidebar-nav aria-label="Menu Portal">
             <span class="arc-sidebar-highlight" aria-hidden="true"></span>
             @php
                 $navGroups = [
@@ -113,8 +116,8 @@
             @endphp
 
             @foreach($navGroups as $group)
-                <div class="relative z-[1] space-y-0.5">
-                    <div class="px-3 text-[10px] font-mono tracking-wider uppercase text-slate-400 dark:text-slate-400 font-semibold mb-1.5">
+                <div class="arc-sidebar-group relative z-[1]">
+                    <div class="arc-sidebar-group-label">
                         {{ $group['label'] }}
                     </div>
                     @foreach($group['items'] as $item)
@@ -126,6 +129,7 @@
                         <a href="{{ $href }}"
                            data-active="{{ $item['active'] ? 'true' : 'false' }}"
                            data-arc-sidebar-item
+                           data-arc-tooltip="{{ $item['label'] }}"
                            @if($item['active']) aria-current="page" @endif
                            class="arc-sidebar-item">
                             <span class="arc-sidebar-icon" aria-hidden="true">
@@ -138,9 +142,9 @@
             @endforeach
 
             {{-- Quick Action Card --}}
-            <div data-arc-sidebar-nonnav class="relative z-[1] p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#151924] space-y-2 text-xs">
-                <div class="font-medium text-slate-900 dark:text-white">Ekstensi & Lisensi</div>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-normal">
+            <div data-arc-sidebar-nonnav class="arc-shell-quick-card relative z-[1]">
+                <div class="font-medium text-xs" style="color: var(--foreground)">Ekstensi & Lisensi</div>
+                <p class="text-[11px] leading-relaxed font-normal" style="color: var(--text-muted)">
                     Tambah domain atau buka kuota multi-bahasa tanpa batas.
                 </p>
                 <div class="pt-1 space-y-1.5">
@@ -157,20 +161,32 @@
         </nav>
 
         {{-- Sidebar Footer: Customer Profile & Logout --}}
-        <div class="p-3.5 border-t border-slate-100 dark:border-slate-800/80 shrink-0 bg-slate-50/50 dark:bg-[#10131c]">
-            <div class="flex items-center gap-3 p-2 rounded-xl">
-                <div class="w-8 h-8 rounded-full bg-teal-100 dark:bg-teal-950 text-teal-900 dark:text-teal-200 border border-teal-200/80 dark:border-teal-800 flex items-center justify-center font-medium text-xs shrink-0">
-                    {{ strtoupper(substr(auth()->user()->name ?? 'U', 0, 1)) }}
+        @php
+            $sidebarUser = auth()->user();
+            $sidebarName = (string) ($sidebarUser->name ?? 'User');
+            $sidebarEmail = (string) ($sidebarUser->email ?? '');
+            $sidebarParts = preg_split('/\s+/', trim($sidebarName));
+            $sidebarInitials = strtoupper(
+                mb_substr((string) ($sidebarParts[0] ?? 'U'), 0, 1)
+                . (count($sidebarParts) > 1 ? mb_substr((string) end($sidebarParts), 0, 1) : '')
+            ) ?: 'U';
+        @endphp
+        <div class="arc-shell-footer">
+            <div class="arc-shell-footer-row">
+                <span class="arc-um-face shrink-0" data-size="sm" data-arc-tooltip="{{ $sidebarName }} · {{ $sidebarEmail }}" tabindex="0">
+                    <span class="arc-um-portrait arc-um-initials">{{ $sidebarInitials }}</span>
+                    <span class="arc-um-dot" data-status="available" aria-hidden="true"></span>
+                </span>
+                <div class="arc-shell-footer-meta min-w-0 flex-1">
+                    <div class="font-medium text-xs truncate" style="color: var(--foreground)">{{ $sidebarName }}</div>
+                    <div class="text-[11px] font-mono-clean truncate" style="color: var(--text-muted)">{{ $sidebarEmail }}</div>
                 </div>
-                <div class="min-w-0 flex-1">
-                    <div class="font-medium text-xs text-slate-900 dark:text-white truncate">{{ auth()->user()->name }}</div>
-                    <div class="text-[11px] text-slate-500 dark:text-slate-400 font-mono-clean truncate">{{ auth()->user()->email }}</div>
-                </div>
-                <form method="POST" action="{{ route('logout') }}" class="inline shrink-0">
+                <form method="POST" action="{{ route('logout') }}" class="arc-shell-footer-logout inline shrink-0">
                     @csrf
                     <button type="submit"
                             title="Keluar dari portal pelanggan"
-                            class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors">
+                            aria-label="Keluar dari portal pelanggan"
+                            class="arc-shell-icon-btn arc-shell-logout-btn">
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75" />
                         </svg>
@@ -184,31 +200,49 @@
     <div class="flex-1 flex flex-col min-w-0 h-full overflow-clip">
 
         {{-- Top App Bar --}}
-        <header class="h-16 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/85 dark:bg-[#121620]/85 backdrop-blur-md px-4 sm:px-6 lg:px-8 flex items-center justify-between shrink-0 z-30">
-            {{-- Left: Mobile Toggle & Breadcrumbs --}}
-            <div class="flex items-center gap-3.5 min-w-0">
+        <header class="arc-shell-topbar">
+            {{-- Left: Mobile Toggle, Desktop Rail Toggle & Breadcrumbs --}}
+            <div class="flex items-center gap-2.5 min-w-0">
                 <button type="button" id="portalSidebarOpenBtn"
-                        class="lg:hidden p-2 rounded-xl text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                        class="arc-shell-icon-btn lg:hidden"
+                        data-arc-sidebar-open
+                        aria-expanded="false"
+                        aria-controls="portalSidebar"
                         aria-label="Buka menu navigasi">
-                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
                     </svg>
                 </button>
 
-                <div class="flex items-center gap-2 text-xs font-normal text-slate-500 dark:text-slate-400 truncate">
-                    <span class="text-slate-400 dark:text-slate-400 hidden sm:inline">Portal Pelanggan</span>
-                    <span class="text-slate-300 dark:text-slate-400 hidden sm:inline">/</span>
-                    <span class="font-medium text-slate-900 dark:text-slate-100 truncate">@yield('page_title', 'Ringkasan Akun')</span>
-                </div>
+                <button type="button" id="portalRailToggle"
+                        class="arc-shell-icon-btn hidden lg:inline-flex"
+                        data-arc-rail-toggle
+                        aria-expanded="true"
+                        aria-controls="portalSidebar"
+                        aria-label="Ciutkan atau bentangkan sidebar"
+                        data-arc-tooltip-always="Ciutkan sidebar [">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                        <rect x="3" y="3" width="18" height="18" rx="2" />
+                        <line x1="9" y1="3" x2="9" y2="21" />
+                    </svg>
+                </button>
+
+                <span class="arc-shell-topbar-sep hidden lg:inline-block" aria-hidden="true"></span>
+
+                <nav aria-label="Breadcrumb" class="arc-shell-breadcrumb truncate">
+                    <span class="hidden sm:inline">Portal Pelanggan</span>
+                    <span class="hidden sm:inline opacity-45">/</span>
+                    <span class="arc-shell-breadcrumb-current truncate">@yield('page_title', 'Ringkasan Akun')</span>
+                </nav>
             </div>
 
-            {{-- Right: Actions, WhatsApp Support & Theme Switcher --}}
-            <div class="flex items-center gap-2.5 shrink-0">
+            {{-- Right: Support, Storefront & Arc User Menu --}}
+            <div class="flex items-center gap-2 shrink-0">
                 @if(!empty($whatsappSupport))
                     <a href="https://wa.me/{{ $whatsappSupport }}?text={{ urlencode('Halo Support MultiBasa, saya butuh bantuan akun ' . (auth()->user()?->email ?? '')) }}"
                        target="_blank" rel="noopener noreferrer"
-                       class="px-3 py-1.5 rounded-xl text-xs font-normal text-emerald-800 dark:text-emerald-300 bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-colors hidden sm:inline-flex items-center gap-1.5">
-                        <svg class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" fill="currentColor" viewBox="0 0 24 24">
+                       class="arc-shell-wa-btn hidden sm:inline-flex">
+                        <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.312.045-.697.073-2.146-.525-1.745-.722-2.882-2.484-2.969-2.599-.087-.116-.708-.94-0.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.007c.106.005.249-.04.39.299.144.347.491 1.2.534 1.287.043.087.072.188.014.303-.058.116-.087.188-.173.289l-.26.303c-.087.087-.179.182-.077.357.101.174.453.747.971 1.209.668.594 1.232.781 1.406.868.174.087.275.072.376-.044.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.203c.043.072.043.419-.101.824z"/>
                         </svg>
                         <span>WhatsApp Support</span>
@@ -217,9 +251,9 @@
 
                 {{-- Link to Storefront --}}
                 <a href="{{ route('home') }}"
-                   class="px-3 py-1.5 rounded-xl text-xs font-normal text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#121620] hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-all hidden sm:inline-flex items-center gap-1.5 shadow-2xs">
+                   class="arc-shell-pill-btn hidden sm:inline-flex">
                     <span>Storefront</span>
-                    <svg class="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                    <svg class="w-3.5 h-3.5 opacity-60" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
                     </svg>
                 </a>
@@ -282,31 +316,5 @@
             @yield('portal_content')
         </main>
     </div>
-
-    {{-- Lightweight Portal Sidebar Drawer & Nav Smooth Scroll --}}
-    <script>
-        (function() {
-            const sidebar = document.getElementById('portalSidebar');
-            const scrim = document.getElementById('portalSidebarScrim');
-            const openBtn = document.getElementById('portalSidebarOpenBtn');
-            const closeBtn = document.getElementById('portalSidebarCloseBtn');
-
-            function openSidebar() {
-                if (!sidebar || !scrim) return;
-                sidebar.classList.remove('-translate-x-full');
-                scrim.classList.remove('hidden');
-            }
-
-            function closeSidebar() {
-                if (!sidebar || !scrim) return;
-                sidebar.classList.add('-translate-x-full');
-                scrim.classList.add('hidden');
-            }
-
-            if (openBtn) openBtn.addEventListener('click', openSidebar);
-            if (closeBtn) closeBtn.addEventListener('click', closeSidebar);
-            if (scrim) scrim.addEventListener('click', closeSidebar);
-        })();
-    </script>
 </body>
 </html>

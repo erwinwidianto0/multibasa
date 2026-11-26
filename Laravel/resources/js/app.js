@@ -2603,20 +2603,18 @@ function initArcFaqSection() {
     });
 }
 
-function applyArcTheme(theme) {
+function applyArcTheme(theme, persist = true) {
     const valid = theme === 'light' || theme === 'dark' || theme === 'system' ? theme : 'system';
     const isDark = valid === 'dark' || (valid === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-    if (isDark) {
-        document.documentElement.setAttribute('data-theme', 'dark');
-        document.documentElement.classList.add('dark');
-    } else {
-        document.documentElement.setAttribute('data-theme', 'light');
-        document.documentElement.classList.remove('dark');
-    }
-    try {
-        localStorage.setItem('theme', valid);
-    } catch (e) {
-        // storage disabled fallback
+    document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+    document.documentElement.classList.toggle('dark', isDark);
+    document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+    if (persist) {
+        try {
+            localStorage.setItem('theme', valid);
+        } catch (e) {
+            // storage disabled fallback
+        }
     }
     window.dispatchEvent(new CustomEvent('arc-theme-changed', { detail: { theme: valid, isDark } }));
 }
@@ -2634,16 +2632,25 @@ function initArcThemeToggle() {
         });
     });
 
+    if (window.__arcThemeWatcherBound) return;
+    window.__arcThemeWatcherBound = true;
+
     try {
         window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
             const stored = localStorage.getItem('theme');
             if (!stored || stored === 'system') {
-                applyArcTheme('system');
+                applyArcTheme('system', false);
             }
         });
     } catch (err) {
         // matchMedia fallback
     }
+
+    window.addEventListener('storage', (e) => {
+        if (e.key === 'theme') {
+            applyArcTheme(e.newValue || 'system', false);
+        }
+    });
 }
 
 // Official Arc UI User Menu (@uiarc/user-menu)
@@ -2967,6 +2974,9 @@ function initArcSidebarNav() {
             }
         });
 
+        nav.addEventListener('scroll', hideHighlight, { passive: true });
+        window.addEventListener('arc-sidebar-toggled', hideHighlight);
+
         window.addEventListener('resize', () => {
             if (currentItem) {
                 placeHighlight(currentItem, {
@@ -2978,11 +2988,180 @@ function initArcSidebarNav() {
     });
 }
 
+// Arc UI App Rail Shell (@uiarc/sidebar-rail)
+function initArcSidebarShell() {
+    requestAnimationFrame(() => {
+        document.documentElement.removeAttribute('data-sidebar-boot');
+    });
+
+    const sidebar = document.querySelector('[data-arc-sidebar]');
+    if (!sidebar || sidebar.dataset.arcShellBound === '1') return;
+    sidebar.dataset.arcShellBound = '1';
+
+    const scrim = document.querySelector('[data-arc-sidebar-scrim]');
+    const openBtn = document.querySelector('[data-arc-sidebar-open]');
+    const closeBtn = document.querySelector('[data-arc-sidebar-close]');
+    const railToggle = document.querySelector('[data-arc-rail-toggle]');
+    const desktopMedia = window.matchMedia('(min-width: 1024px)');
+
+    // Singleton body-portaled tooltip for collapsed rail & toggle control
+    let tooltipEl = document.querySelector('.arc-rail-tooltip');
+    if (!tooltipEl) {
+        tooltipEl = document.createElement('div');
+        tooltipEl.className = 'arc-rail-tooltip';
+        tooltipEl.setAttribute('role', 'tooltip');
+        tooltipEl.hidden = true;
+        document.body.appendChild(tooltipEl);
+    }
+
+    const isCollapsed = () => document.documentElement.getAttribute('data-sidebar-collapsed') === 'true';
+
+    const hideTooltip = () => {
+        if (!tooltipEl) return;
+        delete tooltipEl.dataset.visible;
+        delete tooltipEl.dataset.placement;
+        tooltipEl.hidden = true;
+    };
+
+    const showTooltipFor = (target) => {
+        if (!tooltipEl || !desktopMedia.matches) return;
+        const isAlways = target.hasAttribute('data-arc-tooltip-always');
+        const label = isAlways
+            ? target.getAttribute('data-arc-tooltip-always')
+            : (isCollapsed() ? target.getAttribute('data-arc-tooltip') : '');
+        if (!label) return;
+
+        tooltipEl.textContent = label;
+        tooltipEl.hidden = false;
+        const rect = target.getBoundingClientRect();
+
+        if (isAlways) {
+            tooltipEl.dataset.placement = 'bottom';
+            const left = Math.max(8, Math.min(window.innerWidth - 180, Math.round(rect.left)));
+            const top = Math.round(rect.bottom + 8);
+            tooltipEl.style.left = `${left}px`;
+            tooltipEl.style.top = `${top}px`;
+        } else {
+            delete tooltipEl.dataset.placement;
+            const anchorRect = sidebar.getBoundingClientRect();
+            const left = Math.round(anchorRect.right + 8);
+            const rawTop = Math.round(rect.top + rect.height / 2);
+            const top = Math.max(18, Math.min(window.innerHeight - 18, rawTop));
+            tooltipEl.style.left = `${left}px`;
+            tooltipEl.style.top = `${top}px`;
+        }
+
+        requestAnimationFrame(() => {
+            if (!tooltipEl.hidden) {
+                tooltipEl.dataset.visible = 'true';
+            }
+        });
+    };
+
+    const syncRailToggleA11y = (collapsed) => {
+        if (!railToggle) return;
+        railToggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        railToggle.setAttribute('data-arc-tooltip-always', collapsed ? 'Bentangkan sidebar [' : 'Ciutkan sidebar [');
+    };
+
+    const setCollapsed = (collapsed) => {
+        if (collapsed) {
+            document.documentElement.setAttribute('data-sidebar-collapsed', 'true');
+        } else {
+            document.documentElement.removeAttribute('data-sidebar-collapsed');
+        }
+        try {
+            localStorage.setItem('arc_sidebar_collapsed', collapsed ? '1' : '0');
+        } catch (e) {}
+        syncRailToggleA11y(collapsed);
+        hideTooltip();
+        window.dispatchEvent(new CustomEvent('arc-sidebar-toggled', { detail: { collapsed } }));
+    };
+
+    syncRailToggleA11y(isCollapsed());
+
+    if (railToggle) {
+        railToggle.addEventListener('click', () => {
+            setCollapsed(!isCollapsed());
+        });
+    }
+
+    const openMobileSheet = () => {
+        sidebar.dataset.mobileOpen = 'true';
+        if (scrim) scrim.dataset.open = 'true';
+        if (openBtn) openBtn.setAttribute('aria-expanded', 'true');
+        hideTooltip();
+        const focusTarget = sidebar.querySelector('[data-arc-sidebar-item][data-active="true"]')
+            || sidebar.querySelector('[data-arc-sidebar-item]')
+            || closeBtn;
+        if (focusTarget) focusTarget.focus();
+    };
+
+    const closeMobileSheet = (restoreFocus = false) => {
+        if (sidebar.dataset.mobileOpen !== 'true') return;
+        delete sidebar.dataset.mobileOpen;
+        if (scrim) delete scrim.dataset.open;
+        if (openBtn) {
+            openBtn.setAttribute('aria-expanded', 'false');
+            if (restoreFocus) openBtn.focus();
+        }
+    };
+
+    if (openBtn) openBtn.addEventListener('click', openMobileSheet);
+    if (closeBtn) closeBtn.addEventListener('click', () => closeMobileSheet(true));
+    if (scrim) scrim.addEventListener('click', () => closeMobileSheet(true));
+
+    desktopMedia.addEventListener('change', (e) => {
+        hideTooltip();
+        if (e.matches) closeMobileSheet(false);
+    });
+
+    // Attach tooltip handlers cleanly to rail items & toggle control
+    document.querySelectorAll('[data-arc-tooltip], [data-arc-tooltip-always]').forEach((el) => {
+        el.addEventListener('pointerenter', (e) => {
+            if (e.pointerType === 'touch') return;
+            showTooltipFor(el);
+        });
+        el.addEventListener('focus', () => showTooltipFor(el));
+        el.addEventListener('pointerleave', hideTooltip);
+        el.addEventListener('blur', hideTooltip);
+    });
+
+    const navEl = sidebar.querySelector('[data-arc-sidebar-nav]');
+    if (navEl) {
+        navEl.addEventListener('scroll', hideTooltip, { passive: true });
+    }
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && sidebar.dataset.mobileOpen === 'true') {
+            closeMobileSheet(true);
+            return;
+        }
+        if (e.key === '[' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+            const target = e.target;
+            if (target instanceof HTMLElement) {
+                const tag = target.tagName;
+                if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) {
+                    return;
+                }
+            }
+            if (document.querySelector('[role="menu"]:not([hidden]), [role="dialog"]:not([hidden])')) {
+                return;
+            }
+            if (desktopMedia.matches) {
+                e.preventDefault();
+                setCollapsed(!isCollapsed());
+            }
+        }
+    });
+}
+
 function initAllArcFeatures() {
     initArcThemeToggle();
     initArcSiteHeader();
     initArcUserMenus();
     initArcSidebarNav();
+    initArcSidebarShell();
     initArcHeroMesh();
     initArcLogoMarquee();
     initArcResizablePanels();

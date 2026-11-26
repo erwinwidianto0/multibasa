@@ -67,18 +67,14 @@
             try {
                 const urlParams = new URLSearchParams(window.location.search);
                 const qTheme = urlParams.get('theme');
-                if (qTheme === 'dark' || qTheme === 'light') {
+                if (qTheme === 'dark' || qTheme === 'light' || qTheme === 'system') {
                     localStorage.setItem('theme', qTheme);
                 }
                 const theme = localStorage.getItem('theme');
-                const isDark = theme === 'dark' || (!theme && window.matchMedia('(prefers-color-scheme: dark)').matches);
-                if (isDark) {
-                    document.documentElement.setAttribute('data-theme', 'dark');
-                    document.documentElement.classList.add('dark');
-                } else {
-                    document.documentElement.setAttribute('data-theme', 'light');
-                    document.documentElement.classList.remove('dark');
-                }
+                const isDark = theme === 'dark' || ((!theme || theme === 'system') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+                document.documentElement.classList.toggle('dark', isDark);
+                document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
             } catch(e) {}
         })();
     </script>
