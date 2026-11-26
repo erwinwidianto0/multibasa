@@ -221,9 +221,15 @@ class PortalAndAdminTest extends TestCase
         ];
 
         foreach ($routes as $route) {
-            $this->actingAs($admin)
+            $res = $this->actingAs($admin)
                 ->get(route($route))
                 ->assertOk();
+            if ($route === 'admin.index') {
+                $res->assertSee('id="adminUserMenuBtn"', false)
+                    ->assertSee('id="adminUserMenu"', false)
+                    ->assertSee('arc-um-panel', false)
+                    ->assertSee('arc-um-segments', false);
+            }
         }
     }
 
@@ -236,6 +242,10 @@ class PortalAndAdminTest extends TestCase
         $response->assertOk()
             ->assertSee('MultiBasa Portal')
             ->assertSee('Customer portal')
+            ->assertSee('id="portalUserMenuBtn"', false)
+            ->assertSee('id="portalUserMenu"', false)
+            ->assertSee('arc-um-panel', false)
+            ->assertSee('arc-um-segments', false)
             ->assertSee('Ringkasan akun')
             ->assertSee('Lisensi pro saya')
             ->assertSee('Domain terhubung')

@@ -274,9 +274,12 @@ class StorefrontNavigationTest extends TestCase
         $customerResponse->assertOk()
             ->assertSee('id="siteHeaderUserBtn"', false)
             ->assertSee('id="siteHeaderUserMenu"', false)
+            ->assertSee('arc-um-panel', false)
+            ->assertSee('arc-um-segments', false)
             ->assertSee('Budi Santoso')
             ->assertSee('budi@example.test')
             ->assertSee('BS')
+            ->assertSee('<span class="arc-um-plan">Pelanggan</span>', false)
             ->assertSee('Portal')
             ->assertSee('Lisensi Saya')
             ->assertSee('Keluar')
@@ -296,6 +299,6 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee('Portal Pelanggan')
             ->assertSee('Lisensi Saya')
             ->assertSee('Keluar')
-            ->assertSee('<span class="arc-user-menu-badge">Admin</span>', false);
+            ->assertSee('<span class="arc-um-plan">Admin</span>', false);
     }
 }

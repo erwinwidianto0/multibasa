@@ -64,66 +64,6 @@ function initArcSiteHeader() {
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
 
-    // Account Avatar Dropdown Menu (@auth)
-    const userBtn = document.getElementById('siteHeaderUserBtn');
-    const userMenu = document.getElementById('siteHeaderUserMenu');
-
-    const setUserMenuOpen = (open) => {
-        if (!userBtn || !userMenu) return;
-        if (open) {
-            userMenu.hidden = false;
-            requestAnimationFrame(() => {
-                userMenu.dataset.open = 'true';
-            });
-            userBtn.setAttribute('aria-expanded', 'true');
-        } else {
-            delete userMenu.dataset.open;
-            userMenu.hidden = true;
-            userBtn.setAttribute('aria-expanded', 'false');
-        }
-    };
-
-    if (userBtn && userMenu) {
-        userBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            setUserMenuOpen(userMenu.hidden);
-        });
-
-        document.addEventListener('click', (e) => {
-            if (!userMenu.hidden && !userMenu.contains(e.target) && !userBtn.contains(e.target)) {
-                setUserMenuOpen(false);
-            }
-        });
-
-        document.addEventListener('keydown', (e) => {
-            if (userMenu.hidden) return;
-            const items = Array.from(userMenu.querySelectorAll('[role="menuitem"]'));
-            if (e.key === 'Escape') {
-                e.preventDefault();
-                setUserMenuOpen(false);
-                userBtn.focus();
-                return;
-            }
-            if (!items.length) return;
-            const currentIndex = items.indexOf(document.activeElement);
-            if (e.key === 'ArrowDown') {
-                e.preventDefault();
-                const next = currentIndex < 0 ? 0 : (currentIndex + 1) % items.length;
-                items[next].focus();
-            } else if (e.key === 'ArrowUp') {
-                e.preventDefault();
-                const prev = currentIndex <= 0 ? items.length - 1 : currentIndex - 1;
-                items[prev].focus();
-            } else if (e.key === 'Home') {
-                e.preventDefault();
-                items[0].focus();
-            } else if (e.key === 'End') {
-                e.preventDefault();
-                items[items.length - 1].focus();
-            }
-        });
-    }
-
     // Mobile Sheet Toggle
     const menuBtn = document.getElementById('siteHeaderMenuBtn');
     const sheet = document.getElementById('siteHeaderSheet');
@@ -136,7 +76,7 @@ function initArcSiteHeader() {
         const toggleSheet = (open) => {
             const isOpen = open !== undefined ? open : sheet.dataset.open !== 'true';
             if (isOpen) {
-                setUserMenuOpen(false);
+                window.dispatchEvent(new CustomEvent('arc-close-user-menus'));
                 sheet.dataset.open = 'true';
                 if (scrim) scrim.dataset.open = 'true';
                 menuBtn.setAttribute('aria-expanded', 'true');
@@ -2663,20 +2603,25 @@ function initArcFaqSection() {
     });
 }
 
-function initArcThemeToggle() {
-    function applyTheme(theme) {
-        const isDark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-        if (isDark) {
-            document.documentElement.setAttribute('data-theme', 'dark');
-            document.documentElement.classList.add('dark');
-        } else {
-            document.documentElement.setAttribute('data-theme', 'light');
-            document.documentElement.classList.remove('dark');
-        }
-        localStorage.setItem('theme', theme);
-        window.dispatchEvent(new CustomEvent('arc-theme-changed', { detail: { theme, isDark } }));
+function applyArcTheme(theme) {
+    const valid = theme === 'light' || theme === 'dark' || theme === 'system' ? theme : 'system';
+    const isDark = valid === 'dark' || (valid === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    if (isDark) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+        document.documentElement.classList.add('dark');
+    } else {
+        document.documentElement.setAttribute('data-theme', 'light');
+        document.documentElement.classList.remove('dark');
     }
+    try {
+        localStorage.setItem('theme', valid);
+    } catch (e) {
+        // storage disabled fallback
+    }
+    window.dispatchEvent(new CustomEvent('arc-theme-changed', { detail: { theme: valid, isDark } }));
+}
 
+function initArcThemeToggle() {
     document.querySelectorAll('.arc-theme-toggle').forEach(btn => {
         if (btn.dataset.initialized === '1') return;
         btn.dataset.initialized = '1';
@@ -2685,15 +2630,15 @@ function initArcThemeToggle() {
             e.preventDefault();
             const currentTheme = document.documentElement.getAttribute('data-theme') || (document.documentElement.classList.contains('dark') ? 'dark' : 'light');
             const nextTheme = currentTheme === 'dark' ? 'light' : 'dark';
-            applyTheme(nextTheme);
+            applyArcTheme(nextTheme);
         });
     });
 
     try {
-        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
             const stored = localStorage.getItem('theme');
             if (!stored || stored === 'system') {
-                applyTheme('system');
+                applyArcTheme('system');
             }
         });
     } catch (err) {
@@ -2701,9 +2646,262 @@ function initArcThemeToggle() {
     }
 }
 
+// Official Arc UI User Menu (@uiarc/user-menu)
+function initArcUserMenus() {
+    const roots = document.querySelectorAll('[data-arc-user-menu]');
+    if (!roots.length) return;
+
+    const themeOrder = ['light', 'dark', 'system'];
+    const compactMedia = window.matchMedia('(max-width: 639px)');
+    let closeCurrentMenu = null;
+
+    const getStoredTheme = () => {
+        try {
+            const stored = localStorage.getItem('theme');
+            if (stored === 'light' || stored === 'dark' || stored === 'system') {
+                return stored;
+            }
+        } catch (e) {}
+        return 'system';
+    };
+
+    const syncAllThemeSegments = () => {
+        const current = getStoredTheme();
+        const idx = Math.max(0, themeOrder.indexOf(current));
+        document.querySelectorAll('.arc-um-segments').forEach((segGroup) => {
+            const thumb = segGroup.querySelector('.arc-um-thumb');
+            if (thumb) {
+                thumb.style.setProperty('--index', String(idx));
+            }
+            segGroup.querySelectorAll('.arc-um-segment').forEach((btn) => {
+                btn.setAttribute('aria-checked', btn.dataset.themeValue === current ? 'true' : 'false');
+            });
+        });
+    };
+
+    syncAllThemeSegments();
+    window.addEventListener('arc-theme-changed', syncAllThemeSegments);
+    window.addEventListener('arc-close-user-menus', () => {
+        if (closeCurrentMenu) closeCurrentMenu(false);
+    });
+
+    roots.forEach((root) => {
+        if (root.dataset.umInitialized === '1') return;
+        root.dataset.umInitialized = '1';
+
+        const trigger = root.querySelector('.arc-um-trigger');
+        const panel = root.querySelector('.arc-um-panel');
+        const scrim = root.querySelector('.arc-um-scrim');
+        if (!trigger || !panel) return;
+
+        // Portal scrim and panel to body to escape header backdrop-filter containing block
+        if (scrim && scrim.parentElement !== document.body) {
+            document.body.appendChild(scrim);
+        }
+        if (panel.parentElement !== document.body) {
+            document.body.appendChild(panel);
+        }
+
+        const listEl = panel.querySelector('.arc-um-list');
+        const highlight = panel.querySelector('.arc-um-highlight');
+        const stopItems = Array.from(panel.querySelectorAll('[data-stop="item"]'));
+        const segmentButtons = Array.from(panel.querySelectorAll('.arc-um-segment'));
+        let isOpen = false;
+
+        const hideHighlight = () => {
+            if (!highlight) return;
+            highlight.style.opacity = '0';
+        };
+
+        const moveHighlight = (el) => {
+            if (!highlight || !listEl || !el) return;
+            const listRect = listEl.getBoundingClientRect();
+            const itemRect = el.getBoundingClientRect();
+            highlight.style.transform = `translateY(${Math.round(itemRect.top - listRect.top)}px)`;
+            highlight.style.height = `${Math.round(itemRect.height)}px`;
+            highlight.style.opacity = '1';
+        };
+
+        const positionDesktopPanel = () => {
+            panel.classList.remove('is-sheet');
+            panel.style.left = '0px';
+            panel.style.top = '0px';
+            panel.hidden = false;
+            const panelRect = panel.getBoundingClientRect();
+            const trRect = trigger.getBoundingClientRect();
+            const margin = 12;
+            const left = Math.max(margin, Math.min(window.innerWidth - panelRect.width - margin, trRect.right - panelRect.width));
+            const below = trRect.bottom + 8;
+            const above = trRect.top - panelRect.height - 8;
+            const top = below + panelRect.height <= window.innerHeight - margin
+                ? below
+                : (above >= margin ? above : Math.max(margin, window.innerHeight - panelRect.height - margin));
+
+            panel.style.left = `${Math.round(left)}px`;
+            panel.style.top = `${Math.round(top)}px`;
+            panel.style.setProperty('--origin-x', `${Math.round(trRect.left + trRect.width / 2 - left)}px`);
+            panel.style.setProperty('--origin-y', trRect.bottom < top ? '0px' : `${Math.round(panelRect.height)}px`);
+        };
+
+        const close = (restoreFocus = false) => {
+            if (!isOpen) return;
+            isOpen = false;
+            delete panel.dataset.open;
+            if (scrim) {
+                delete scrim.dataset.open;
+                scrim.hidden = true;
+            }
+            panel.hidden = true;
+            trigger.setAttribute('data-state', 'closed');
+            trigger.setAttribute('aria-expanded', 'false');
+            hideHighlight();
+            if (closeCurrentMenu === close) closeCurrentMenu = null;
+            if (restoreFocus) trigger.focus();
+        };
+
+        const open = (focusTarget = 'none') => {
+            if (closeCurrentMenu && closeCurrentMenu !== close) {
+                closeCurrentMenu(false);
+            }
+            closeCurrentMenu = close;
+            isOpen = true;
+            const isSheet = compactMedia.matches;
+
+            if (isSheet) {
+                panel.classList.add('is-sheet');
+                panel.style.removeProperty('left');
+                panel.style.removeProperty('top');
+                if (scrim) scrim.hidden = false;
+                panel.hidden = false;
+                requestAnimationFrame(() => {
+                    if (scrim) scrim.dataset.open = 'true';
+                    panel.dataset.open = 'true';
+                });
+            } else {
+                positionDesktopPanel();
+                requestAnimationFrame(() => {
+                    panel.dataset.open = 'true';
+                });
+            }
+
+            trigger.setAttribute('data-state', 'open');
+            trigger.setAttribute('aria-expanded', 'true');
+            syncAllThemeSegments();
+
+            if (focusTarget === 'first' && stopItems.length) {
+                requestAnimationFrame(() => {
+                    stopItems[0].focus();
+                    moveHighlight(stopItems[0]);
+                });
+            } else if (focusTarget === 'last' && stopItems.length) {
+                requestAnimationFrame(() => {
+                    const last = stopItems[stopItems.length - 1];
+                    last.focus();
+                    moveHighlight(last);
+                });
+            } else {
+                requestAnimationFrame(() => panel.focus({ preventScroll: true }));
+            }
+        };
+
+        trigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (isOpen) close(false);
+            else open('none');
+        });
+
+        trigger.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                open('first');
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                open('last');
+            }
+        });
+
+        stopItems.forEach((item) => {
+            item.addEventListener('pointermove', () => moveHighlight(item));
+            item.addEventListener('focus', () => moveHighlight(item));
+        });
+
+        if (listEl) {
+            listEl.addEventListener('pointerleave', () => {
+                if (!stopItems.includes(document.activeElement)) {
+                    hideHighlight();
+                }
+            });
+        }
+
+        segmentButtons.forEach((btn) => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                applyArcTheme(btn.dataset.themeValue || 'system');
+            });
+            btn.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const curIdx = segmentButtons.indexOf(btn);
+                    const delta = e.key === 'ArrowRight' ? 1 : -1;
+                    const nextIdx = (curIdx + delta + segmentButtons.length) % segmentButtons.length;
+                    const nextBtn = segmentButtons[nextIdx];
+                    nextBtn.focus();
+                    applyArcTheme(nextBtn.dataset.themeValue || 'system');
+                }
+            });
+        });
+
+        panel.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' || e.key === 'Tab') {
+                e.preventDefault();
+                close(true);
+                return;
+            }
+            if (!stopItems.length) return;
+            const currentIdx = stopItems.indexOf(document.activeElement);
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                const next = currentIdx < 0 ? 0 : (currentIdx + 1) % stopItems.length;
+                stopItems[next].focus();
+                moveHighlight(stopItems[next]);
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                const prev = currentIdx <= 0 ? stopItems.length - 1 : currentIdx - 1;
+                stopItems[prev].focus();
+                moveHighlight(stopItems[prev]);
+            } else if (e.key === 'Home') {
+                e.preventDefault();
+                stopItems[0].focus();
+                moveHighlight(stopItems[0]);
+            } else if (e.key === 'End') {
+                e.preventDefault();
+                const last = stopItems[stopItems.length - 1];
+                last.focus();
+                moveHighlight(last);
+            }
+        });
+
+        if (scrim) {
+            scrim.addEventListener('click', () => close(true));
+        }
+
+        document.addEventListener('click', (e) => {
+            if (isOpen && !panel.contains(e.target) && !trigger.contains(e.target)) {
+                close(false);
+            }
+        });
+
+        window.addEventListener('resize', () => {
+            if (isOpen && !compactMedia.matches) positionDesktopPanel();
+        }, { passive: true });
+    });
+}
+
 function initAllArcFeatures() {
     initArcThemeToggle();
     initArcSiteHeader();
+    initArcUserMenus();
     initArcHeroMesh();
     initArcLogoMarquee();
     initArcResizablePanels();
