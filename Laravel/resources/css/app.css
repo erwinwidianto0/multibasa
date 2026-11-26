@@ -972,8 +972,19 @@ html.dark .arc-cta,
 
 html.dark .arc-cta-centered,
 :root[data-theme="dark"] .arc-cta-centered {
-    background-color: var(--surface) !important;
-    border-color: var(--border) !important;
+    background: linear-gradient(
+        180deg,
+        color-mix(in oklab, var(--accent) 13%, var(--surface)) 0%,
+        color-mix(in oklab, var(--accent) 7%, var(--surface)) 100%
+    ) !important;
+    border-color: color-mix(in oklab, var(--accent) 34%, var(--border)) !important;
+    box-shadow: 0 16px 36px -14px rgba(0, 0, 0, 0.55),
+                inset 0 1px 0 color-mix(in oklab, var(--accent) 20%, transparent) !important;
+}
+
+html.dark .arc-cta-centered .arc-cta-faces img,
+:root[data-theme="dark"] .arc-cta-centered .arc-cta-faces img {
+    border-color: color-mix(in oklab, var(--accent) 10%, var(--surface));
 }
 
 /* Blog Filter Buttons in Dark Mode (@uiarc/blog-grid) */
@@ -5232,12 +5243,17 @@ html.dark .arc-mobile-plan-tab[aria-selected="true"],
     display: grid;
     justify-items: center;
     gap: var(--space-4);
-    border: 1px solid var(--border);
+    border: 1px solid color-mix(in oklab, var(--accent) 24%, var(--border));
     border-radius: var(--radius-surface);
     padding: var(--space-20) var(--space-8);
-    background: color-mix(in oklab, var(--surface-muted) 45%, var(--surface));
+    background: linear-gradient(
+        180deg,
+        color-mix(in oklab, var(--accent) 7.5%, var(--surface)) 0%,
+        color-mix(in oklab, var(--accent) 4%, var(--surface-muted)) 100%
+    );
     text-align: center;
-    box-shadow: var(--shadow-resting);
+    box-shadow: 0 12px 32px -14px color-mix(in oklab, var(--accent) 16%, transparent),
+                0 1px 2px oklch(0% 0 0 / 0.04);
     position: relative;
     overflow: hidden;
 }
@@ -5276,7 +5292,7 @@ html.dark .arc-mobile-plan-tab[aria-selected="true"],
     width: 26px;
     height: 26px;
     margin-left: -6px;
-    border: 2px solid var(--surface);
+    border: 2px solid color-mix(in oklab, var(--accent) 5%, var(--surface));
     border-radius: 50%;
     object-fit: cover;
 }
