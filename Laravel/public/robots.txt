@@ -1,2 +1,4 @@
 User-agent: *
 Disallow:
+
+Sitemap: https://multibasa.com/sitemap.xml

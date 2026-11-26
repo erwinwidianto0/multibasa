@@ -16,7 +16,7 @@
     @endphp
     <meta name="description" content="@yield('meta_description', $siteDesc)">
     <meta name="keywords" content="{{ $siteKeywords }}">
-    <meta name="robots" content="{{ $siteRobots }}">
+    <meta name="robots" content="@yield('robots', $siteRobots)">
     <link rel="canonical" href="@yield('canonical_url', $canonicalUrl)">
 
     {{-- Open Graph / Facebook --}}
@@ -25,7 +25,23 @@
     <meta property="og:title" content="@yield('title', $siteTitle)">
     <meta property="og:description" content="@yield('meta_description', $siteDesc)">
     <meta property="og:image" content="@yield('og_image', $ogImage)">
+    @hasSection('og_image_alt')
+        <meta property="og:image:alt" content="@yield('og_image_alt')">
+    @endif
     <meta property="og:site_name" content="MultiBasa">
+    <meta property="og:locale" content="id_ID">
+    @hasSection('article_published_time')
+        <meta property="article:published_time" content="@yield('article_published_time')">
+    @endif
+    @hasSection('article_modified_time')
+        <meta property="article:modified_time" content="@yield('article_modified_time')">
+    @endif
+    @hasSection('article_author')
+        <meta property="article:author" content="@yield('article_author')">
+    @endif
+    @hasSection('article_section')
+        <meta property="article:section" content="@yield('article_section')">
+    @endif
 
     {{-- Twitter --}}
     <meta name="twitter:card" content="summary_large_image">
@@ -33,6 +49,9 @@
     <meta name="twitter:title" content="@yield('title', $siteTitle)">
     <meta name="twitter:description" content="@yield('meta_description', $siteDesc)">
     <meta name="twitter:image" content="@yield('og_image', $ogImage)">
+    @hasSection('og_image_alt')
+        <meta name="twitter:image:alt" content="@yield('og_image_alt')">
+    @endif
 
     @stack('head')
 

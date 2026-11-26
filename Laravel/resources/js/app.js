@@ -1197,9 +1197,12 @@ function initArcBlogGrid() {
     const readerAvatar = readerEl.querySelector('.arc-blog-avatar');
     const readerAuthor = readerEl.querySelector('.arc-blog-author-name');
     const readerReadTime = readerEl.querySelector('.arc-blog-read-time');
+    const readerImgWrap = readerEl.querySelector('.arc-blog-reader-image');
     const readerImg = readerEl.querySelector('.arc-blog-image');
     const readerLead = readerEl.querySelector('.arc-blog-lead');
     const readerBody = readerEl.querySelector('.arc-blog-reader-content');
+    const readerBreadcrumbCat = readerEl.querySelector('.arc-breadcrumb-category');
+    const defaultDocsTitle = 'Panduan Instalasi dan Dokumentasi Teknis: MultiBasa';
 
     // Share & Adjacent Navigation elements
     const shareBtns = readerEl.querySelectorAll('.arc-share-btn');
@@ -1349,14 +1352,31 @@ function initArcBlogGrid() {
 
         lastOpenedPostId = postId;
         readerCategory.textContent = post.category;
+        readerCategory.className = `arc-blog-meta-category arc-category-${post.categoryColor || 'teal'}`;
+        if (readerBreadcrumbCat) {
+            readerBreadcrumbCat.textContent = post.category || 'Umum';
+        }
         readerDate.textContent = post.formattedDate;
         readerDate.setAttribute('datetime', post.date);
         readerTitle.textContent = post.title;
         readerAvatar.src = post.author.avatar;
+        readerAvatar.alt = (post.author && post.author.name) ? post.author.name : 'Tim MultiBasa';
         readerAuthor.textContent = post.author.role ? `${post.author.name} · ${post.author.role}` : post.author.name;
         readerReadTime.textContent = `${post.readTime} min baca`;
-        readerImg.src = post.image.src;
-        readerImg.alt = post.image.alt;
+
+        if (readerImgWrap) {
+            if (post.image && post.image.src) {
+                readerImg.src = post.image.src;
+                readerImg.alt = post.image.alt || post.title;
+                readerImgWrap.style.display = '';
+            } else {
+                readerImgWrap.style.display = 'none';
+            }
+        } else {
+            readerImg.src = post.image.src;
+            readerImg.alt = post.image.alt;
+        }
+
         readerLead.textContent = post.excerpt;
         readerBody.innerHTML = post.contentHtml;
 
@@ -1386,6 +1406,12 @@ function initArcBlogGrid() {
             troubleshootingSection.style.display = 'none';
         }
 
+        document.title = `${post.title}: MultiBasa`;
+        const canonicalEl = document.querySelector('link[rel="canonical"]');
+        if (canonicalEl) {
+            canonicalEl.setAttribute('href', resolvePostUrl(post));
+        }
+
         if (pushUrl) {
             const targetUrl = post.url || `${docsBaseUrl}/${encodeURIComponent(postId)}`;
             if (window.location.href !== targetUrl) {
@@ -1413,6 +1439,15 @@ function initArcBlogGrid() {
         }
         if (troubleshootingSection) {
             troubleshootingSection.style.display = 'block';
+        }
+
+        document.title = defaultDocsTitle;
+        const canonicalEl = document.querySelector('link[rel="canonical"]');
+        if (canonicalEl) {
+            const absDocs = /^https?:\/\//i.test(docsBaseUrl)
+                ? docsBaseUrl
+                : window.location.origin + (docsBaseUrl.startsWith('/') ? docsBaseUrl : '/' + docsBaseUrl);
+            canonicalEl.setAttribute('href', absDocs);
         }
 
         updateRelatedPosts(null);

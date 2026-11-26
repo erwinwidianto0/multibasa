@@ -22,6 +22,7 @@ Route::get('/media/guides/{filename}', [StorefrontController::class, 'guideMedia
     ->where('filename', '[a-zA-Z0-9._-]+')
     ->name('media.guides');
 Route::get('/kontak', [StorefrontController::class, 'contact'])->name('contact');
+Route::get('/sitemap.xml', [StorefrontController::class, 'sitemap'])->name('sitemap');
 
 // Canonical English URL aliases
 Route::redirect('/features', '/fitur');

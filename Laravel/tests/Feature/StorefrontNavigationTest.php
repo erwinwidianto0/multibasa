@@ -173,5 +173,48 @@ class StorefrontNavigationTest extends TestCase
         $resLast->assertSee('Tidak ada panduan berikutnya');
         $secondToLast = $guides->get($guides->count() - 2);
         $resLast->assertSee($secondToLast->title);
+
+        // 4. Single post SEO audit: strictly 1 H1 (article title), SSR reader visible, Open Graph article tags, TechArticle + BreadcrumbList
+        $html = $resFirst->getContent();
+        $this->assertSame(1, preg_match_all('/<h1\b/i', $html), 'Single post must have strictly one <h1> tag');
+        $resFirst->assertSee('<h1 class="arc-blog-reader-title">' . e($firstGuide->title) . '</h1>', false);
+        $resFirst->assertSee('<article class="arc-blog-reader" style="display: grid;"', false);
+        $resFirst->assertSee('property="og:type" content="article"', false);
+        $resFirst->assertSee('property="og:locale" content="id_ID"', false);
+        $resFirst->assertSee('property="article:published_time"', false);
+        $resFirst->assertSee('property="article:modified_time"', false);
+        $resFirst->assertSee('property="article:author"', false);
+        $resFirst->assertSee('property="article:section"', false);
+        $resFirst->assertSee('"@type":"TechArticle"', false);
+        $resFirst->assertSee('"@type":"ImageObject"', false);
+        $resFirst->assertSee('"@type":"BreadcrumbList"', false);
+        $resFirst->assertSee('class="arc-blog-breadcrumb"', false);
+        $resFirst->assertSee('fetchpriority="high"', false);
+    }
+
+    public function test_sitemap_xml_returns_valid_xml_with_published_guides_and_excludes_drafts(): void
+    {
+        \App\Models\Guide::ensureBootstrapped();
+
+        $draft = \App\Models\Guide::query()->create([
+            'title' => 'Panduan Draf Rahasia Sitemap',
+            'slug' => 'panduan-draf-rahasia-sitemap',
+            'excerpt' => 'Tidak boleh muncul di sitemap.',
+            'content_html' => '<p>Konten draf.</p>',
+            'status' => \App\Models\Guide::STATUS_DRAFT,
+            'read_time' => 1,
+        ]);
+
+        $response = $this->get(route('sitemap'));
+        $response->assertOk();
+        $this->assertStringContainsString('application/xml', (string) $response->headers->get('content-type'));
+
+        $xmlString = $response->getContent();
+        $xml = @simplexml_load_string($xmlString);
+        $this->assertNotFalse($xml, 'Sitemap output must be valid XML');
+
+        $this->assertStringContainsString('/fitur', $xmlString);
+        $this->assertStringContainsString('/panduan/quickstart-instalasi', $xmlString);
+        $this->assertStringNotContainsString($draft->slug, $xmlString);
     }
 }

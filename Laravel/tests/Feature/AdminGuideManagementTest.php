@@ -500,6 +500,7 @@ class AdminGuideManagementTest extends TestCase
             ->get(route('docs.show', ['slug' => $draft->slug, 'preview' => 1]))
             ->assertOk()
             ->assertSee('Pratinjau draf')
-            ->assertSee('Rahasia Draf Belum Terbit');
+            ->assertSee('Rahasia Draf Belum Terbit')
+            ->assertSee('<meta name="robots" content="noindex, nofollow">', false);
     }
 }

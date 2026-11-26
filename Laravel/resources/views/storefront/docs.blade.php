@@ -1,11 +1,40 @@
 @extends('layouts.app')
 
+@php
+    try {
+        $docSiteSettings = \App\Models\SiteSetting::allCached();
+    } catch (\Throwable) {
+        $docSiteSettings = [];
+    }
+    $docCanonicalBase = rtrim((string) ($docSiteSettings['canonical_base_url'] ?? config('app.url')), '/');
+@endphp
+
 @if(!empty($activeGuide))
-    @section('title', ($activeGuide->meta_title ?: $activeGuide->title) . ': MultiBasa')
-    @section('meta_description', $activeGuide->meta_description ?: $activeGuide->excerpt)
+    @php
+        $guideCanonicalUrl = $docCanonicalBase . '/panduan/' . $activeGuide->slug;
+        $docsCanonicalUrl = $docCanonicalBase . '/panduan';
+        $guideSeoTitle = ($activeGuide->meta_title ?: $activeGuide->title) . ': MultiBasa';
+        $guideSeoDesc = $activeGuide->meta_description ?: $activeGuide->excerpt;
+        $guideAuthorName = $activeGuide->author_name ?: 'Tim MultiBasa';
+        $guideCategoryName = $activeGuide->category?->name ?? 'Dokumentasi';
+        $guideImageUrl = $activeGuide->resolveImageUrl();
+        $guideImageAlt = $activeGuide->image_alt ?: $activeGuide->title;
+        $guidePublishedIso = ($activeGuide->published_at ?? $activeGuide->created_at)?->toIso8601String();
+        $guideModifiedIso = ($activeGuide->updated_at ?? $activeGuide->published_at ?? $activeGuide->created_at)?->toIso8601String();
+    @endphp
+    @section('title', $guideSeoTitle)
+    @section('meta_description', $guideSeoDesc)
     @section('og_type', 'article')
-    @section('og_image', $activeGuide->resolveImageUrl())
-    @section('canonical_url', route('docs.show', ['slug' => $activeGuide->slug]))
+    @section('og_image', $guideImageUrl)
+    @section('og_image_alt', $guideImageAlt)
+    @section('canonical_url', $guideCanonicalUrl)
+    @section('article_published_time', $guidePublishedIso)
+    @section('article_modified_time', $guideModifiedIso)
+    @section('article_author', $guideAuthorName)
+    @section('article_section', $guideCategoryName)
+    @if(!empty($isPreview))
+        @section('robots', 'noindex, nofollow')
+    @endif
 
     @push('head')
         @php
@@ -13,22 +42,58 @@
                 '@context' => 'https://schema.org',
                 '@type' => 'TechArticle',
                 'headline' => $activeGuide->meta_title ?: $activeGuide->title,
-                'description' => $activeGuide->meta_description ?: $activeGuide->excerpt,
-                'image' => $activeGuide->resolveImageUrl(),
-                'datePublished' => ($activeGuide->published_at ?? $activeGuide->created_at)?->toIso8601String(),
-                'dateModified' => $activeGuide->updated_at?->toIso8601String(),
+                'description' => $guideSeoDesc,
+                'image' => $guideImageUrl,
+                'datePublished' => $guidePublishedIso,
+                'dateModified' => $guideModifiedIso,
+                'inLanguage' => 'id-ID',
+                'articleSection' => $guideCategoryName,
                 'author' => [
                     '@type' => 'Person',
-                    'name' => $activeGuide->author_name ?: 'Tim MultiBasa',
+                    'name' => $guideAuthorName,
                 ],
                 'publisher' => [
                     '@type' => 'Organization',
                     'name' => 'MultiBasa',
+                    'url' => $docCanonicalBase,
+                    'logo' => [
+                        '@type' => 'ImageObject',
+                        'url' => asset('images/multibasa-logo.png'),
+                    ],
                 ],
-                'mainEntityOfPage' => route('docs.show', ['slug' => $activeGuide->slug]),
+                'mainEntityOfPage' => [
+                    '@type' => 'WebPage',
+                    '@id' => $guideCanonicalUrl,
+                ],
+            ];
+
+            $breadcrumbSchema = [
+                '@context' => 'https://schema.org',
+                '@type' => 'BreadcrumbList',
+                'itemListElement' => [
+                    [
+                        '@type' => 'ListItem',
+                        'position' => 1,
+                        'name' => 'Beranda',
+                        'item' => $docCanonicalBase,
+                    ],
+                    [
+                        '@type' => 'ListItem',
+                        'position' => 2,
+                        'name' => 'Panduan',
+                        'item' => $docsCanonicalUrl,
+                    ],
+                    [
+                        '@type' => 'ListItem',
+                        'position' => 3,
+                        'name' => $activeGuide->title,
+                        'item' => $guideCanonicalUrl,
+                    ],
+                ],
             ];
         @endphp
         <script type="application/ld+json">{!! json_encode($articleSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
+        <script type="application/ld+json">{!! json_encode($breadcrumbSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
     @endpush
 @else
     @section('title', 'Panduan Instalasi dan Dokumentasi Teknis: MultiBasa')
@@ -56,10 +121,14 @@
          data-docs-base-url="{{ route('docs') }}">
     <div class="arc-blog-inner">
         {{-- Index View: Header, Category Filters, Featured Post, Card Grid, & Pagination --}}
-        <div class="arc-blog-index">
+        <div class="arc-blog-index" style="{{ !empty($activeGuide) ? 'display: none;' : '' }}">
             <header class="arc-blog-header">
                 <span class="arc-badge arc-badge-accent inline-block w-fit">Pusat Pengetahuan &amp; Onboarding</span>
-                <h1 class="arc-blog-title">Panduan instalasi dan dokumentasi teknis</h1>
+                @if(empty($activeGuide))
+                    <h1 class="arc-blog-title">Panduan instalasi dan dokumentasi teknis</h1>
+                @else
+                    <p class="arc-blog-title" aria-hidden="true">Panduan instalasi dan dokumentasi teknis</p>
+                @endif
                 <p class="arc-blog-description">
                     Pelajari langkah instalasi, konfigurasi AI tanpa perantara (BYOK), integrasi WooCommerce HPOS, Elementor v3/v4, serta arsitektur SEO internasional Google.
                 </p>
@@ -106,11 +175,23 @@
         </div>
 
         {{-- In-Place Article Reader (@uiarc/blog-grid) --}}
-        <article class="arc-blog-reader" style="display: none;" aria-label="Pembaca Panduan">
-            <button type="button" class="arc-blog-back">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
-                <span>Semua panduan</span>
-            </button>
+        <article class="arc-blog-reader" style="{{ !empty($activeGuide) ? 'display: grid;' : 'display: none;' }}" aria-label="Pembaca Panduan">
+            <div class="arc-blog-reader-topbar">
+                <button type="button" class="arc-blog-back">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                    <span>Semua panduan</span>
+                </button>
+
+                <nav class="arc-blog-breadcrumb" aria-label="Breadcrumb">
+                    <ol class="arc-blog-breadcrumb-list">
+                        <li><a href="{{ route('home') }}">Beranda</a></li>
+                        <li aria-hidden="true" class="arc-blog-breadcrumb-sep">/</li>
+                        <li><a href="{{ route('docs') }}">Panduan</a></li>
+                        <li aria-hidden="true" class="arc-blog-breadcrumb-sep">/</li>
+                        <li class="arc-breadcrumb-category" aria-current="page">{{ $activeGuide?->category?->name ?? 'Umum' }}</li>
+                    </ol>
+                </nav>
+            </div>
 
             <header class="arc-blog-reader-head">
                 <div class="arc-blog-meta">
@@ -118,16 +199,20 @@
                     <span aria-hidden="true">·</span>
                     <time class="arc-blog-meta-date" datetime="{{ $activeGuide ? ($activeGuide->published_at?->format('Y-m-d') ?? now()->format('Y-m-d')) : '' }}">{{ $activeGuide ? $activeGuide->formattedDate() : '' }}</time>
                 </div>
-                <h2 class="arc-blog-reader-title">{{ $activeGuide?->title }}</h2>
+                @if(!empty($activeGuide))
+                    <h1 class="arc-blog-reader-title">{{ $activeGuide->title }}</h1>
+                @else
+                    <h2 class="arc-blog-reader-title"></h2>
+                @endif
                 <div class="arc-blog-byline">
-                    <img class="arc-blog-avatar" src="{{ $activeGuide ? $activeGuide->resolveAvatarUrl() : '' }}" alt="{{ $activeGuide ? ($activeGuide->author_name ?: 'Tim MultiBasa') : '' }}" width="26" height="26">
-                    <span class="arc-blog-author-name">{{ $activeGuide ? ($activeGuide->author_name ?: 'Tim MultiBasa') : '' }}</span>
+                    <img class="arc-blog-avatar" src="{{ $activeGuide ? $activeGuide->resolveAvatarUrl() : '' }}" alt="{{ $activeGuide ? ($activeGuide->author_name ?: 'Tim MultiBasa') : '' }}" width="26" height="26" loading="lazy">
+                    <span class="arc-blog-author-name">{{ $activeGuide ? trim(($activeGuide->author_name ?: 'Tim MultiBasa') . ($activeGuide->author_role ? ' · ' . $activeGuide->author_role : '')) : '' }}</span>
                     <span class="arc-blog-read-time">{{ $activeGuide ? ($activeGuide->read_time . ' min baca') : '' }}</span>
                 </div>
             </header>
 
             <div class="arc-blog-reader-image" style="{{ $activeGuide && $activeGuide->resolveImageUrl() ? '' : 'display: none;' }}">
-                <img class="arc-blog-image" src="{{ $activeGuide ? $activeGuide->resolveImageUrl() : '' }}" alt="{{ $activeGuide ? ($activeGuide->image_alt ?: $activeGuide->title) : '' }}">
+                <img class="arc-blog-image" src="{{ $activeGuide ? $activeGuide->resolveImageUrl() : '' }}" alt="{{ $activeGuide ? ($activeGuide->image_alt ?: $activeGuide->title) : '' }}" fetchpriority="high">
             </div>
 
             <div class="arc-blog-reader-body">
