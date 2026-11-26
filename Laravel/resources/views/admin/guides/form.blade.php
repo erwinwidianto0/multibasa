@@ -167,7 +167,7 @@
                 </div>
 
                 {{-- Visual Editor Panel --}}
-                <div class="arc-rte-shell"
+                <div class="arc-rte-shell relative"
                      data-rte-panel="visual"
                      data-upload-url="{{ route('admin.guides.upload-image') }}"
                      data-csrf="{{ csrf_token() }}">
@@ -644,7 +644,7 @@
                 <input type="hidden" name="image_path" value="{{ $currentImagePath }}" data-cover-path-input>
 
                 {{-- Arc File Dropzone --}}
-                <div class="arc-dropzone" data-arc-dropzone tabindex="0" role="button" aria-label="Unggah gambar sampul JPG, PNG, atau WebP maksimal 2 MB">
+                <div class="arc-dropzone relative" data-arc-dropzone tabindex="0" role="button" aria-label="Unggah gambar sampul JPG, PNG, atau WebP maksimal 2 MB">
                     <input type="file" name="image_file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="sr-only" tabindex="-1" data-dropzone-input>
                     <svg class="w-5 h-5 text-slate-400 mx-auto mb-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
@@ -687,7 +687,7 @@
                         <span class="block text-xs font-medium text-slate-700 dark:text-slate-300">Avatar penulis</span>
                         <div class="flex items-center gap-2">
                             @foreach($presetAvatars as $avatarPath => $avatarLabel)
-                                <label class="cursor-pointer">
+                                <label class="relative inline-block cursor-pointer">
                                     <input type="radio" name="author_avatar" value="{{ $avatarPath }}" {{ $currentAvatar === $avatarPath ? 'checked' : '' }} class="sr-only peer">
                                     <img src="{{ asset($avatarPath) }}"
                                          alt="{{ $avatarLabel }}"

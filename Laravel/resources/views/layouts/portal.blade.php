@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" class="h-full overflow-clip">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -23,7 +23,7 @@
     </script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="h-screen overflow-hidden flex bg-slate-50 dark:bg-[#0c1017] text-slate-900 dark:text-slate-100 antialiased font-sans">
+<body class="h-full overflow-clip flex bg-slate-50 dark:bg-[#0c1017] text-slate-900 dark:text-slate-100 antialiased font-sans">
 
     {{-- Mobile Sidebar Backdrop / Scrim --}}
     <div id="portalSidebarScrim"
@@ -181,7 +181,7 @@
     </aside>
 
     {{-- Main Content Shell (Header + Scrollable Viewport) --}}
-    <div class="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
+    <div class="flex-1 flex flex-col min-w-0 h-full overflow-clip">
 
         {{-- Top App Bar --}}
         <header class="h-16 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/85 dark:bg-[#121620]/85 backdrop-blur-md px-4 sm:px-6 lg:px-8 flex items-center justify-between shrink-0 z-30">
@@ -246,7 +246,7 @@
         </header>
 
         {{-- Main Scrollable Viewport --}}
-        <main class="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+        <main class="flex-1 overflow-y-auto overflow-x-hidden px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
             {{-- Flash Status Alerts --}}
             @if(session('status'))
                 <div class="rounded-xl border border-teal-200 dark:border-teal-800/80 bg-teal-50/90 dark:bg-teal-950/40 text-teal-950 dark:text-teal-200 px-4 py-3 text-sm font-normal flex items-start gap-3 shadow-2xs">
@@ -311,14 +311,12 @@
                 if (!sidebar || !scrim) return;
                 sidebar.classList.remove('-translate-x-full');
                 scrim.classList.remove('hidden');
-                document.body.classList.add('overflow-hidden');
             }
 
             function closeSidebar() {
                 if (!sidebar || !scrim) return;
                 sidebar.classList.add('-translate-x-full');
                 scrim.classList.add('hidden');
-                document.body.classList.remove('overflow-hidden');
             }
 
             if (openBtn) openBtn.addEventListener('click', openSidebar);
