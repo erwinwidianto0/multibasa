@@ -807,7 +807,7 @@
     <div class="arc-ui-card-overlay" data-quicklook-overlay></div>
     <div class="arc-ui-card-panel" role="dialog" aria-modal="true" aria-labelledby="arcQuickLookTitle" aria-describedby="arcQuickLookDesc" tabindex="-1" data-quicklook-panel>
         <div class="arc-ui-card-panel-media">
-            <img id="arcQuickLookImg" src="" alt="">
+            <img id="arcQuickLookImg" alt="">
             <button type="button" class="arc-ui-card-close" data-quicklook-close aria-label="Tutup pratinjau">
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />

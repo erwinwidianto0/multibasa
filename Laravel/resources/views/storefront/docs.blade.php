@@ -225,7 +225,7 @@
                     <h2 class="arc-blog-reader-title"></h2>
                 @endif
                 <div class="arc-blog-byline">
-                    <img class="arc-blog-avatar" src="{{ $activeGuide ? $activeGuide->resolveAvatarUrl() : '' }}" alt="{{ $activeGuide ? ($activeGuide->author_name ?: 'Tim MultiBasa') : '' }}" width="26" height="26" loading="lazy">
+                    <img class="arc-blog-avatar" @if($activeGuide && $activeGuide->resolveAvatarUrl()) src="{{ $activeGuide->resolveAvatarUrl() }}" @endif alt="{{ $activeGuide ? ($activeGuide->author_name ?: 'Tim MultiBasa') : '' }}" width="26" height="26" loading="lazy">
                     <span class="arc-blog-author-name">{{ $activeGuide ? trim(($activeGuide->author_name ?: 'Tim MultiBasa') . ($activeGuide->author_role ? ' · ' . $activeGuide->author_role : '')) : '' }}</span>
                     <span class="arc-blog-read-time">{{ $activeGuide ? ($activeGuide->read_time . ' min baca') : '' }}</span>
                 </div>
@@ -234,7 +234,7 @@
             <div class="arc-blog-reader-layout">
                 <div class="arc-blog-reader-main">
                     <div class="arc-blog-reader-image" style="{{ $activeGuide && $activeGuide->resolveImageUrl() ? '' : 'display: none;' }}">
-                        <img class="arc-blog-image" src="{{ $activeGuide ? $activeGuide->resolveImageUrl() : '' }}" alt="{{ $activeGuide ? ($activeGuide->image_alt ?: $activeGuide->title) : '' }}" fetchpriority="high">
+                        <img class="arc-blog-image" @if($activeGuide && $activeGuide->resolveImageUrl()) src="{{ $activeGuide->resolveImageUrl() }}" @endif alt="{{ $activeGuide ? ($activeGuide->image_alt ?: $activeGuide->title) : '' }}" fetchpriority="high">
                     </div>
 
                     <div class="arc-blog-reader-body">
@@ -502,7 +502,7 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
     </button>
     <figure class="arc-lightbox-figure">
-        <img class="arc-lightbox-img" src="" alt="">
+        <img class="arc-lightbox-img" alt="">
         <figcaption class="arc-lightbox-caption" hidden></figcaption>
     </figure>
 </div>

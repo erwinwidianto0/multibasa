@@ -2079,6 +2079,10 @@ html.dark .arc-sidebar-item[data-active="true"] {
     white-space: nowrap;
 }
 
+.arc-nc-item.is-expanded .arc-nc-preview {
+    display: none;
+}
+
 .arc-nc-time {
     flex-shrink: 0;
     padding-top: 2px;

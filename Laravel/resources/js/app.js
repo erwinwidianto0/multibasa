@@ -2731,6 +2731,10 @@ function initArcUserMenus() {
 
         const positionDesktopPanel = () => {
             panel.classList.remove('is-sheet');
+            if (scrim) {
+                delete scrim.dataset.open;
+                scrim.hidden = true;
+            }
             panel.style.left = '0px';
             panel.style.top = '0px';
             panel.hidden = false;
@@ -3499,6 +3503,10 @@ function initArcNotificationCenters() {
 
         const positionDesktopPanel = () => {
             panel.classList.remove('is-sheet');
+            if (scrim) {
+                delete scrim.dataset.open;
+                scrim.hidden = true;
+            }
             panel.style.left = '0px';
             panel.style.top = '0px';
             panel.hidden = false;
