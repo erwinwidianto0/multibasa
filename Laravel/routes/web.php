@@ -26,20 +26,31 @@ Route::get('/media/guides/{filename}', [StorefrontController::class, 'guideMedia
     ->name('media.guides');
 Route::get('/kontak', [StorefrontController::class, 'contact'])->name('contact');
 
-// Dynamic Rank Math-parity Public SEO Endpoints
-Route::get('/sitemap.xml', [SeoPublicController::class, 'sitemap'])->name('sitemap');
-Route::get('/sitemap_index.xml', [SeoPublicController::class, 'sitemapIndex'])->name('seo.sitemap-index');
-Route::get('/sitemap.xsl', [SeoPublicController::class, 'sitemapXsl'])->name('seo.sitemap-xsl');
-Route::get('/page-sitemap.xml', [SeoPublicController::class, 'pageSitemap'])->name('seo.page-sitemap');
-Route::get('/guide-sitemap.xml', [SeoPublicController::class, 'guideSitemap'])->name('seo.guide-sitemap');
-Route::get('/category-sitemap.xml', [SeoPublicController::class, 'categorySitemap'])->name('seo.category-sitemap');
-Route::get('/video-sitemap.xml', [SeoPublicController::class, 'videoSitemap'])->name('seo.video-sitemap');
-Route::get('/news-sitemap.xml', [SeoPublicController::class, 'newsSitemap'])->name('seo.news-sitemap');
-Route::get('/feed.xml', [SeoPublicController::class, 'rssFeed'])->name('seo.feed');
-Route::get('/robots.txt', [SeoPublicController::class, 'robotsTxt'])->name('seo.robots-txt');
-Route::get('/llms.txt', [SeoPublicController::class, 'llmsTxt'])->name('seo.llms-txt');
-Route::get('/llms-full.txt', [SeoPublicController::class, 'llmsFullTxt'])->name('seo.llms-full-txt');
-Route::get('/locations.kml', [SeoPublicController::class, 'locationsKml'])->name('seo.locations-kml');
+// Dynamic Rank Math-parity Public SEO Endpoints (stateless: zero Set-Cookie overhead for crawlers/CDNs)
+Route::withoutMiddleware([
+    \Illuminate\Cookie\Middleware\EncryptCookies::class,
+    \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
+    \Illuminate\Session\Middleware\StartSession::class,
+    \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+    \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+])->group(function (): void {
+    Route::get('/sitemap.xml', [SeoPublicController::class, 'sitemap'])->name('sitemap');
+    Route::get('/sitemap_index.xml', [SeoPublicController::class, 'sitemapIndex'])->name('seo.sitemap-index');
+    Route::get('/sitemap.xsl', [SeoPublicController::class, 'sitemapXsl'])->name('seo.sitemap-xsl');
+    Route::get('/page-sitemap.xml', [SeoPublicController::class, 'pageSitemap'])->name('seo.page-sitemap');
+    Route::get('/guide-sitemap.xml', [SeoPublicController::class, 'guideSitemap'])->name('seo.guide-sitemap');
+    Route::get('/category-sitemap.xml', [SeoPublicController::class, 'categorySitemap'])->name('seo.category-sitemap');
+    Route::get('/video-sitemap.xml', [SeoPublicController::class, 'videoSitemap'])->name('seo.video-sitemap');
+    Route::get('/news-sitemap.xml', [SeoPublicController::class, 'newsSitemap'])->name('seo.news-sitemap');
+    Route::get('/feed.xml', [SeoPublicController::class, 'rssFeed'])->name('seo.feed');
+    Route::get('/robots.txt', [SeoPublicController::class, 'robotsTxt'])->name('seo.robots-txt');
+    Route::get('/llms.txt', [SeoPublicController::class, 'llmsTxt'])->name('seo.llms-txt');
+    Route::get('/llms-full.txt', [SeoPublicController::class, 'llmsFullTxt'])->name('seo.llms-full-txt');
+    Route::get('/locations.kml', [SeoPublicController::class, 'locationsKml'])->name('seo.locations-kml');
+    Route::get('/og-image/{slug}.png', [SeoPublicController::class, 'ogImage'])
+        ->where('slug', '[a-z0-9-]+')
+        ->name('seo.og-image');
+});
 
 // Canonical English URL aliases
 Route::redirect('/features', '/fitur');
@@ -178,6 +189,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::get('/', [AdminSeoController::class, 'dashboard'])->name('seo');
         Route::post('/', [AdminSeoController::class, 'updateLegacy'])->name('seo.update');
         Route::post('/modules', [AdminSeoController::class, 'toggleModules'])->name('seo.modules');
+        Route::post('/apply-recommended', [AdminSeoController::class, 'applyRecommended'])->name('seo.apply-recommended');
         Route::get('/export', [AdminSeoController::class, 'exportSettings'])->name('seo.export');
         Route::post('/import', [AdminSeoController::class, 'importSettings'])->name('seo.import');
 
@@ -198,6 +210,9 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::get('/schema', [AdminSeoController::class, 'schema'])->name('seo.schema');
         Route::post('/schema', [AdminSeoController::class, 'updateSchema'])->name('seo.schema.update');
         Route::post('/schema/import-url', [AdminSeoController::class, 'importSchemaUrl'])->name('seo.schema.import');
+        Route::post('/schema/templates', [AdminSeoController::class, 'storeSchemaTemplate'])->name('seo.schema.template.store');
+        Route::post('/schema/templates/{index}/toggle', [AdminSeoController::class, 'toggleSchemaTemplate'])->whereNumber('index')->name('seo.schema.template.toggle');
+        Route::delete('/schema/templates/{index}', [AdminSeoController::class, 'deleteSchemaTemplate'])->whereNumber('index')->name('seo.schema.template.delete');
 
         Route::get('/sitemap', [AdminSeoController::class, 'sitemap'])->name('seo.sitemap');
         Route::post('/sitemap', [AdminSeoController::class, 'updateSitemap'])->name('seo.sitemap.update');
@@ -219,6 +234,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::post('/redirects/import', [AdminSeoController::class, 'importRedirects'])->name('seo.redirects.import');
         Route::post('/redirects/settings', [AdminSeoController::class, 'updateRedirectSettings'])->name('seo.redirects.settings');
         Route::post('/redirects/404/{seo404Log}/convert', [AdminSeoController::class, 'convert404ToRedirect'])->name('seo.redirects.404.convert');
+        Route::delete('/redirects/404/{seo404Log}', [AdminSeoController::class, 'delete404Log'])->name('seo.redirects.404.delete');
         Route::post('/redirects/404/clear', [AdminSeoController::class, 'clear404Logs'])->name('seo.redirects.404.clear');
 
         Route::get('/bulk-editor', [AdminSeoController::class, 'bulkEditor'])->name('seo.bulk-editor');

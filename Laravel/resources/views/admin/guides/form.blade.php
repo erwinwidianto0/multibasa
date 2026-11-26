@@ -576,49 +576,60 @@
                         </div>
                     </div>
 
-                    {{-- Per-Guide Social OG Overrides & On-Page Checklist --}}
+                    {{-- Per-Guide Social OG Overrides & Live On-Page Checklist --}}
                     <details class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/30 p-3.5">
                         <summary class="cursor-pointer text-xs font-medium text-slate-900 dark:text-white">
-                            Social Media (Open Graph Khusus Artikel) &amp; Checklist Skor ({{ count(array_filter($seoChecks, fn ($c) => $c['passed'])) }}/{{ count($seoChecks) }})
+                            Social Media (Open Graph Khusus Artikel) — Opsional
                         </summary>
-                        <div class="mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-800 space-y-4">
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <div>
-                                    <label for="ogTitleInput" class="block text-[11px] font-medium text-slate-700 dark:text-slate-300 mb-1">OG Title Kustom</label>
-                                    <input type="text" id="ogTitleInput" name="og_title" value="{{ old('og_title', $guide->og_title) }}" class="arc-input !text-xs" placeholder="Opsional">
-                                </div>
-                                <div>
-                                    <label for="ogImageInput" class="block text-[11px] font-medium text-slate-700 dark:text-slate-300 mb-1">OG Image URL Kustom</label>
-                                    <input type="text" id="ogImageInput" name="og_image" value="{{ old('og_image', $guide->og_image) }}" class="arc-input !text-xs font-mono-clean" placeholder="Opsional">
-                                </div>
-                                <div class="sm:col-span-2">
-                                    <label for="ogDescInput" class="block text-[11px] font-medium text-slate-700 dark:text-slate-300 mb-1">OG Description Kustom</label>
-                                    <textarea id="ogDescInput" name="og_description" rows="2" class="arc-input !text-xs" placeholder="Opsional">{{ old('og_description', $guide->og_description) }}</textarea>
-                                </div>
+                        <div class="mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="ogTitleInput" class="block text-[11px] font-medium text-slate-700 dark:text-slate-300 mb-1">OG Title Kustom</label>
+                                <input type="text" id="ogTitleInput" name="og_title" value="{{ old('og_title', $guide->og_title) }}" class="arc-input !text-xs" placeholder="Opsional (default: Meta Title)">
                             </div>
-
-                            @if(!empty($seoChecks))
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                    @foreach($seoChecks as $chk)
-                                        <div class="flex items-start gap-2 text-[11px] p-2 rounded-lg border border-slate-200/70 dark:border-slate-800 bg-white/80 dark:bg-[#121620]">
-                                            <span class="mt-0.5 font-bold {{ $chk['passed'] ? 'text-teal-700 dark:text-teal-400' : 'text-rose-600 dark:text-rose-400' }}">
-                                                {{ $chk['passed'] ? '✓' : '✕' }}
-                                            </span>
-                                            <span class="text-slate-700 dark:text-slate-300">{{ $chk['label'] }}</span>
-                                        </div>
-                                    @endforeach
-                                </div>
-                            @endif
+                            <div>
+                                <label for="ogImageInput" class="block text-[11px] font-medium text-slate-700 dark:text-slate-300 mb-1">OG Image URL Kustom</label>
+                                <input type="text" id="ogImageInput" name="og_image" value="{{ old('og_image', $guide->og_image) }}" class="arc-input !text-xs font-mono-clean" placeholder="Opsional (default: gambar sampul / watermark)">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label for="ogDescInput" class="block text-[11px] font-medium text-slate-700 dark:text-slate-300 mb-1">OG Description Kustom</label>
+                                <textarea id="ogDescInput" name="og_description" rows="2" class="arc-input !text-xs" placeholder="Opsional (default: Meta Description)">{{ old('og_description', $guide->og_description) }}</textarea>
+                            </div>
                         </div>
                     </details>
 
+                    @if(!empty($seoChecks))
+                        <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/30 p-3.5 space-y-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-medium text-slate-900 dark:text-white">Analisis On-Page SEO Real-Time (Rank Math Checklist)</span>
+                                <span class="text-[11px] font-mono-clean text-slate-500 dark:text-slate-400 tabular-nums" data-seo-checks-ratio>
+                                    {{ count(array_filter($seoChecks, fn ($c) => $c['passed'])) }}/{{ count($seoChecks) }} Lolos
+                                </span>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2" data-seo-checks-grid>
+                                @foreach($seoChecks as $chk)
+                                    <div class="flex items-start gap-2 text-[11px] p-2 rounded-lg border border-slate-200/70 dark:border-slate-800 bg-white/80 dark:bg-[#121620]" data-seo-check="{{ $chk['key'] }}">
+                                        <span class="mt-0.5 font-bold {{ $chk['passed'] ? 'text-teal-700 dark:text-teal-400' : 'text-rose-600 dark:text-rose-400' }}" data-check-icon>
+                                            {{ $chk['passed'] ? '✓' : '✕' }}
+                                        </span>
+                                        <span class="text-slate-700 dark:text-slate-300" data-check-label>{{ $chk['label'] }}</span>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+
                     @if(!empty($linkSuggestions))
                         <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/30 p-3.5 space-y-2">
-                            <div class="text-xs font-medium text-slate-900 dark:text-white">Saran Internal Link (Link Genius PRO)</div>
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="text-xs font-medium text-slate-900 dark:text-white">Saran Internal Link (Link Genius PRO)</div>
+                                <span class="text-[10px] text-slate-400">Klik untuk menyalin URL ke clipboard</span>
+                            </div>
                             <div class="flex flex-wrap gap-2">
                                 @foreach($linkSuggestions as $sug)
                                     <button type="button"
-                                            onclick="if(navigator.clipboard){navigator.clipboard.writeText('{{ $sug['url'] }}');this.textContent='✓ Tersalin: {{ $sug['url'] }}';}"
+                                            data-copy-url="{{ $sug['url'] }}"
+                                            data-orig-label="+ {{ \Illuminate\Support\Str::limit($sug['title'], 36) }}"
+                                            onclick="(function(b){var u=b.getAttribute('data-copy-url');if(navigator.clipboard){navigator.clipboard.writeText(u);}b.textContent='✓ Tersalin: '+u;setTimeout(function(){b.textContent=b.getAttribute('data-orig-label');},1800);})(this);"
                                             class="arc-btn-secondary !py-1 !px-2.5 !text-[11px]"
                                             title="{{ $sug['reason'] }}">
                                         + {{ \Illuminate\Support\Str::limit($sug['title'], 36) }}
@@ -856,4 +867,106 @@
         <form id="deleteGuideForm" method="POST" action="{{ route('admin.guides.destroy', $guide) }}" class="hidden">@csrf @method('DELETE')</form>
     @endif
 </div>
+
+<script>
+(function() {
+    var seoBox = document.querySelector('[data-seo-box]');
+    if (!seoBox) return;
+
+    var form = seoBox.closest('form');
+    if (!form) return;
+
+    var scoreBadge = seoBox.querySelector('[data-seo-live-score]');
+    var ratioEl = seoBox.querySelector('[data-seo-checks-ratio]');
+    var titleEl = form.querySelector('[name="title"]');
+    var slugEl = form.querySelector('[name="slug"]');
+    var excerptEl = form.querySelector('[name="excerpt"]');
+    var contentEl = form.querySelector('[name="content_html"]');
+    var kwEl = form.querySelector('[name="focus_keywords"]');
+    var metaTitleEl = form.querySelector('[name="meta_title"]');
+    var metaDescEl = form.querySelector('[name="meta_description"]');
+    var imgAltEl = form.querySelector('[name="image_alt"]');
+    var rteSurface = form.querySelector('.arc-rte-surface');
+
+    function stripTags(html) {
+        var d = document.createElement('div');
+        d.innerHTML = html || '';
+        return (d.textContent || d.innerText || '').replace(/\s+/g, ' ').trim();
+    }
+
+    function evaluate() {
+        var title = ((metaTitleEl && metaTitleEl.value.trim()) || (titleEl && titleEl.value.trim()) || '');
+        var desc = ((metaDescEl && metaDescEl.value.trim()) || (excerptEl && excerptEl.value.trim()) || '');
+        var slug = ((slugEl && slugEl.value.trim()) || '').toLowerCase();
+        var html = (rteSurface && rteSurface.innerHTML.trim()) ? rteSurface.innerHTML : ((contentEl && contentEl.value) || '');
+        var plain = stripTags(html);
+        var words = plain ? plain.split(/\s+/).filter(Boolean) : [];
+        var intro = plain.slice(0, 320).toLowerCase();
+
+        var kwRaw = ((kwEl && kwEl.value) || '').split(',').map(function(s){ return s.trim(); }).filter(Boolean);
+        var primary = kwRaw[0] || '';
+        var kwLower = primary.toLowerCase();
+        var kwSlug = kwLower.replace(/[^a-z0-9\s-]/g, '').replace(/\s+/g, '-');
+        var hasKw = kwLower.length > 0;
+
+        var tmp = document.createElement('div');
+        tmp.innerHTML = html;
+        var headings = Array.from(tmp.querySelectorAll('h2, h3, h4'));
+        var headingsText = headings.map(function(h){ return (h.textContent || '').toLowerCase(); }).join(' ');
+        var imgAlts = Array.from(tmp.querySelectorAll('img[alt]')).map(function(i){ return (i.getAttribute('alt') || '').toLowerCase(); }).join(' ');
+        var coverAlt = ((imgAltEl && imgAltEl.value) || '').toLowerCase();
+        var hasInternal = /href=["'][^"']*\/(?:panduan|fitur|harga|tentang|kontak)/i.test(html);
+        var hasExternal = /href=["']https?:\/\/(?!(?:www\.)?multibasa\.com)/i.test(html);
+
+        var results = {
+            has_focus_keyword: { pass: hasKw, label: 'Focus Keyword diisi' },
+            kw_in_title: { pass: hasKw && title.toLowerCase().indexOf(kwLower) !== -1, label: 'Focus Keyword di Meta Title / Judul' },
+            kw_in_desc: { pass: hasKw && desc.toLowerCase().indexOf(kwLower) !== -1, label: 'Focus Keyword di Meta Description' },
+            kw_in_slug: { pass: kwSlug.length > 0 && slug.indexOf(kwSlug) !== -1, label: 'Focus Keyword di URL Permalink' },
+            kw_in_intro: { pass: hasKw && intro.indexOf(kwLower) !== -1, label: 'Focus Keyword di paragraf pembuka' },
+            kw_in_headings: { pass: hasKw && headingsText.indexOf(kwLower) !== -1, label: 'Focus Keyword di subheading H2/H3' },
+            kw_in_img_alt: { pass: hasKw && (imgAlts.indexOf(kwLower) !== -1 || coverAlt.indexOf(kwLower) !== -1), label: 'Focus Keyword di teks Alt gambar' },
+            title_length: { pass: title.length >= 25 && title.length <= 65, label: 'Panjang judul ideal (' + title.length + '/65 karakter)' },
+            desc_length: { pass: desc.length >= 90 && desc.length <= 165, label: 'Panjang meta deskripsi (' + desc.length + '/165 karakter)' },
+            content_depth: { pass: words.length >= 180, label: 'Kedalaman konten (' + words.length + ' kata)' },
+            has_headings: { pass: headings.length >= 2, label: 'Struktur subheading (' + headings.length + ' H2/H3)' },
+            has_internal_link: { pass: hasInternal, label: 'Memiliki tautan internal' },
+            has_external_link: { pass: hasExternal, label: 'Memiliki referensi eksternal' }
+        };
+
+        var keys = Object.keys(results);
+        var passed = 0;
+        keys.forEach(function(k) {
+            var r = results[k];
+            if (r.pass) passed++;
+            var row = seoBox.querySelector('[data-seo-check="' + k + '"]');
+            if (!row) return;
+            var icon = row.querySelector('[data-check-icon]');
+            var lbl = row.querySelector('[data-check-label]');
+            if (icon) {
+                icon.textContent = r.pass ? '✓' : '✕';
+                icon.className = 'mt-0.5 font-bold ' + (r.pass ? 'text-teal-700 dark:text-teal-400' : 'text-rose-600 dark:text-rose-400');
+            }
+            if (lbl) lbl.textContent = r.label;
+        });
+
+        var score = Math.round((passed / keys.length) * 100);
+        if (scoreBadge) {
+            scoreBadge.textContent = 'Skor SEO: ' + score + ' / 100';
+            scoreBadge.className = 'arc-badge tabular-nums ' + (score >= 80 ? 'arc-badge-ok' : (score >= 50 ? 'arc-badge-accent' : 'arc-badge-err'));
+        }
+        if (ratioEl) {
+            ratioEl.textContent = passed + '/' + keys.length + ' Lolos';
+        }
+    }
+
+    [titleEl, slugEl, excerptEl, contentEl, kwEl, metaTitleEl, metaDescEl, imgAltEl, rteSurface].forEach(function(el) {
+        if (el) {
+            el.addEventListener('input', evaluate);
+            el.addEventListener('change', evaluate);
+        }
+    });
+    evaluate();
+})();
+</script>
 @endsection

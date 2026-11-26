@@ -35,7 +35,7 @@ class GuideSeoScorer
         $kwLower = mb_strtolower($primary);
         $kwSlug = str_replace(' ', '-', preg_replace('/[^a-z0-9\s-]/', '', strtolower($primary)) ?? '');
 
-        preg_match_all('/<h[23][^>]*>(.*?)<\/h[23]>/is', $html, $headingMatches);
+        preg_match_all('/<h[2-4][^>]*>(.*?)<\/h[2-4]>/is', $html, $headingMatches);
         $headingsText = mb_strtolower(strip_tags(implode(' ', $headingMatches[1] ?? [])));
         $headingCount = count($headingMatches[0] ?? []);
 

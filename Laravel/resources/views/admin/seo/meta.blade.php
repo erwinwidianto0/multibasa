@@ -4,7 +4,7 @@
 ])
 
 @section('seo_heading', 'Meta Tag & Judul (Titles & Meta)')
-@section('seo_subheading', 'Atur judul fallback, deskripsi, pemisah judul, direktif robot lanjutan, override tiap halaman Storefront, Breadcrumbs, dan X-Robots-Tag.')
+@section('seo_subheading', 'Atur judul default, deskripsi pencarian Google, pola judul Panduan, Breadcrumbs, proteksi X-Robots-Tag, dan override khusus per halaman Storefront.')
 
 @section('seo_content')
 <form method="POST" action="{{ route('admin.seo.meta.update') }}" class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
@@ -12,80 +12,97 @@
 
     <div class="lg:col-span-2 space-y-6">
         {{-- Global Titles & Meta --}}
-        <div class="arc-bento-card p-6 bg-white dark:bg-[#121620] space-y-4">
+        <div class="arc-bento-card p-6 bg-white dark:bg-[#121620] space-y-5">
             <div class="border-b border-slate-100 dark:border-slate-800 pb-3">
                 <h2 class="text-sm font-medium text-slate-900 dark:text-white">Pengaturan Meta Global &amp; Robots</h2>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400 font-normal">Berlaku otomatis untuk seluruh halaman Storefront yang tidak memiliki override khusus.</p>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 font-normal">Dipakai otomatis sebagai standar seluruh halaman Storefront yang tidak memiliki override khusus.</p>
             </div>
 
             <div class="space-y-1.5">
                 <div class="flex items-center justify-between">
-                    <label for="meta_title" class="text-xs font-medium text-slate-700 dark:text-slate-300">Judul Meta Default</label>
-                    <span class="text-[11px] text-slate-400 font-mono-clean" id="titleCount">0 / 60</span>
+                    <label for="meta_title" class="text-xs font-medium text-slate-700 dark:text-slate-300">Judul Meta Default (disarankan 35–60 karakter)</label>
+                    <span class="text-[11px] font-mono-clean tabular-nums" id="titleCount">0 / 60</span>
                 </div>
                 <input type="text" id="meta_title" name="meta_title"
-                       value="{{ old('meta_title', $settings['meta_title'] ?? 'MultiBasa: Plugin Terjemahan AI WordPress BYOK') }}"
+                       value="{{ old('meta_title', $settings['meta_title'] ?? \App\Services\Seo\SeoSettingsService::DEFAULT_SITE_TITLE) }}"
                        class="arc-input" maxlength="255">
+                <div class="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div id="titleBar" class="h-full bg-teal-600 transition-all duration-150" style="width: 0%;"></div>
+                </div>
             </div>
 
             <div class="space-y-1.5">
                 <div class="flex items-center justify-between">
-                    <label for="meta_description" class="text-xs font-medium text-slate-700 dark:text-slate-300">Deskripsi Meta Default</label>
-                    <span class="text-[11px] text-slate-400 font-mono-clean" id="descCount">0 / 160</span>
+                    <label for="meta_description" class="text-xs font-medium text-slate-700 dark:text-slate-300">Deskripsi Meta Default (disarankan 115–158 karakter)</label>
+                    <span class="text-[11px] font-mono-clean tabular-nums" id="descCount">0 / 160</span>
                 </div>
-                <textarea id="meta_description" name="meta_description" rows="3" class="arc-input">{{ old('meta_description', $settings['meta_description'] ?? 'MultiBasa adalah plugin WordPress Bring-Your-Own-Key (BYOK) untuk menerjemahkan konten, WooCommerce HPOS, Elementor, dan Gettext tanpa biaya sewa per kata.') }}</textarea>
+                <textarea id="meta_description" name="meta_description" rows="3" class="arc-input">{{ old('meta_description', $settings['meta_description'] ?? \App\Services\Seo\SeoSettingsService::DEFAULT_SITE_DESCRIPTION) }}</textarea>
+                <div class="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div id="descBar" class="h-full bg-teal-600 transition-all duration-150" style="width: 0%;"></div>
+                </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div class="space-y-1.5">
-                    <label for="meta_keywords" class="text-xs font-medium text-slate-700 dark:text-slate-300">Meta Keywords</label>
+                    <label for="canonical_base_url" class="text-xs font-medium text-slate-700 dark:text-slate-300">Canonical Base URL (Domain Utama)</label>
+                    <input type="url" id="canonical_base_url" name="canonical_base_url"
+                           value="{{ old('canonical_base_url', $settings['canonical_base_url'] ?? config('app.url')) }}"
+                           placeholder="https://multibasa.com"
+                           class="arc-input font-mono-clean">
+                    <p class="text-[11px] text-slate-400">Di produksi gunakan domain HTTPS resmi (mis. <code class="font-mono-clean">https://multibasa.com</code>) tanpa garis miring akhir.</p>
+                </div>
+                <div class="space-y-1.5">
+                    <label for="meta_keywords" class="text-xs font-medium text-slate-700 dark:text-slate-300">Meta Keywords (Opsional)</label>
                     <input type="text" id="meta_keywords" name="meta_keywords"
                            value="{{ old('meta_keywords', $settings['meta_keywords'] ?? 'wordpress plugin, translate wordpress, ai translation, byok, woocommerce multilingual') }}"
                            class="arc-input">
-                </div>
-                <div class="space-y-1.5">
-                    <label for="canonical_base_url" class="text-xs font-medium text-slate-700 dark:text-slate-300">Canonical Base URL</label>
-                    <input type="url" id="canonical_base_url" name="canonical_base_url"
-                           value="{{ old('canonical_base_url', $settings['canonical_base_url'] ?? config('app.url')) }}"
-                           class="arc-input font-mono-clean">
+                    <p class="text-[11px] text-slate-400">Google tidak lagi memakai meta keywords; gunakan Focus Keyword di Editor Panduan untuk optimasi utama.</p>
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <div class="space-y-1.5">
-                    <label for="seo_title_separator" class="text-xs font-medium text-slate-700 dark:text-slate-300">Pemisah Judul</label>
-                    @php $sep = old('seo_title_separator', $settings['seo_title_separator'] ?? ':'); @endphp
+                    <label for="seo_title_separator" class="text-xs font-medium text-slate-700 dark:text-slate-300">Pemisah Judul (%sep%)</label>
+                    @php $sep = old('seo_title_separator', $settings['seo_title_separator'] ?? '—'); @endphp
                     <select id="seo_title_separator" name="seo_title_separator" class="arc-input">
-                        @foreach([':', '|', '—', '-', '·'] as $optSep)
-                            <option value="{{ $optSep }}" {{ $sep === $optSep ? 'selected' : '' }}>{{ $optSep }}</option>
+                        @foreach(['—' => '— (Em Dash · Direkomendasikan)', '|' => '| (Pipe)', '-' => '- (Hyphen)', ':' => ': (Colon)', '·' => '· (Middle Dot)'] as $optVal => $optLabel)
+                            <option value="{{ $optVal }}" {{ $sep === $optVal ? 'selected' : '' }}>{{ $optLabel }}</option>
                         @endforeach
                     </select>
                 </div>
                 <div class="space-y-1.5 sm:col-span-2">
-                    <label for="seo_guide_title_template" class="text-xs font-medium text-slate-700 dark:text-slate-300">Format Judul Panduan</label>
+                    <label for="seo_guide_title_template" class="text-xs font-medium text-slate-700 dark:text-slate-300">Pola Judul Artikel Panduan</label>
                     <input type="text" id="seo_guide_title_template" name="seo_guide_title_template"
                            value="{{ old('seo_guide_title_template', $settings['seo_guide_title_template'] ?? '%title% %sep% Panduan MultiBasa') }}"
                            class="arc-input font-mono-clean">
+                    <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        <span class="text-[11px] text-slate-400">Klik sisipkan:</span>
+                        @foreach(['%title%', '%sep%', '%sitename%', '%category%'] as $tok)
+                            <button type="button" data-insert-token="{{ $tok }}" class="px-1.5 py-0.5 rounded-md text-[10px] font-mono-clean bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-teal-50 dark:hover:bg-teal-950/50 hover:text-teal-700">{{ $tok }}</button>
+                        @endforeach
+                    </div>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">Contoh hasil: <strong id="guideTitlePreview" class="font-medium text-slate-800 dark:text-slate-200">—</strong></p>
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <div class="space-y-1.5">
-                    <label for="robots_indexing" class="text-xs font-medium text-slate-700 dark:text-slate-300">Robots Meta Dasar</label>
+                    <label for="robots_indexing" class="text-xs font-medium text-slate-700 dark:text-slate-300">Robots Meta Global</label>
                     @php $currRobots = old('robots_indexing', $settings['robots_indexing'] ?? 'index, follow'); @endphp
                     <select id="robots_indexing" name="robots_indexing" class="arc-input">
-                        <option value="index, follow" {{ $currRobots === 'index, follow' ? 'selected' : '' }}>index, follow (Publik)</option>
+                        <option value="index, follow" {{ $currRobots === 'index, follow' ? 'selected' : '' }}>index, follow (Direkomendasikan · Publik)</option>
                         <option value="noindex, follow" {{ $currRobots === 'noindex, follow' ? 'selected' : '' }}>noindex, follow</option>
-                        <option value="noindex, nofollow" {{ $currRobots === 'noindex, nofollow' ? 'selected' : '' }}>noindex, nofollow (Staging)</option>
+                        <option value="noindex, nofollow" {{ $currRobots === 'noindex, nofollow' ? 'selected' : '' }}>noindex, nofollow (Mode Staging)</option>
                         <option value="index, nofollow" {{ $currRobots === 'index, nofollow' ? 'selected' : '' }}>index, nofollow</option>
                     </select>
                 </div>
                 <div class="space-y-1.5">
-                    <label for="seo_robots_advanced" class="text-xs font-medium text-slate-700 dark:text-slate-300">Direktif Lanjutan Google</label>
+                    <label for="seo_robots_advanced" class="text-xs font-medium text-slate-700 dark:text-slate-300">Direktif Cuplikan Google (Rich Preview)</label>
                     <input type="text" id="seo_robots_advanced" name="seo_robots_advanced"
-                           value="{{ old('seo_robots_advanced', $settings['seo_robots_advanced'] ?? 'max-snippet:-1, max-image-preview:large, max-video-preview:-1') }}"
-                           placeholder="max-snippet:-1, max-image-preview:large"
+                           value="{{ old('seo_robots_advanced', $settings['seo_robots_advanced'] ?? \App\Services\Seo\SeoSettingsService::DEFAULT_ROBOTS_ADVANCED) }}"
+                           placeholder="max-snippet:-1, max-image-preview:large, max-video-preview:-1"
                            class="arc-input font-mono-clean">
+                    <p class="text-[11px] text-slate-400">Mengizinkan Google Discover &amp; hasil pencarian menampilkan thumbnail gambar besar secara penuh.</p>
                 </div>
             </div>
         </div>
@@ -93,24 +110,24 @@
         {{-- Breadcrumbs & Private Route X-Robots-Tag --}}
         <div class="arc-bento-card p-6 bg-white dark:bg-[#121620] space-y-4">
             <div class="border-b border-slate-100 dark:border-slate-800 pb-3">
-                <h2 class="text-sm font-medium text-slate-900 dark:text-white">Breadcrumbs &amp; Proteksi Indeks Privat</h2>
+                <h2 class="text-sm font-medium text-slate-900 dark:text-white">Breadcrumbs Navigasi &amp; Proteksi Rute Privat</h2>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <label class="flex items-start gap-2.5 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 cursor-pointer">
-                    <input type="checkbox" name="seo_mod_breadcrumbs" value="1" {{ $breadcrumbsEnabled ? 'checked' : '' }} class="mt-0.5 rounded text-teal-700">
+                <label class="flex items-start justify-between gap-3 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 cursor-pointer">
                     <span class="text-xs">
-                        <span class="font-medium text-slate-900 dark:text-white block">Aktifkan Konfigurasi Breadcrumbs</span>
-                        <span class="text-[11px] text-slate-500 dark:text-slate-400">Standarkan pemisah dan label beranda breadcrumb halaman Panduan.</span>
+                        <span class="font-medium text-slate-900 dark:text-white block">Aktifkan Breadcrumbs Panduan</span>
+                        <span class="text-[11px] text-slate-500 dark:text-slate-400">Tampilkan navigasi jalur + Schema BreadcrumbList pada halaman artikel Panduan.</span>
                     </span>
+                    <input type="checkbox" name="seo_mod_breadcrumbs" value="1" {{ $breadcrumbsEnabled ? 'checked' : '' }} class="arc-seo-toggle mt-0.5">
                 </label>
 
-                <label class="flex items-start gap-2.5 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 cursor-pointer">
-                    <input type="checkbox" name="seo_mod_x_robots_private" value="1" {{ $xRobotsPrivateEnabled ? 'checked' : '' }} class="mt-0.5 rounded text-teal-700">
+                <label class="flex items-start justify-between gap-3 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 cursor-pointer">
                     <span class="text-xs">
-                        <span class="font-medium text-slate-900 dark:text-white block">Proteksi X-Robots-Tag: noindex, nofollow</span>
-                        <span class="text-[11px] text-slate-500 dark:text-slate-400">Kirim HTTP header noindex otomatis pada /login, /checkout, /dashboard, /admin, &amp; pratinjau draf.</span>
+                        <span class="font-medium text-slate-900 dark:text-white block">Proteksi X-Robots-Tag Privat</span>
+                        <span class="text-[11px] text-slate-500 dark:text-slate-400">Kirim header HTTP <code class="font-mono-clean">noindex, nofollow</code> di /login, /checkout, /dashboard, /admin, &amp; preview draf.</span>
                     </span>
+                    <input type="checkbox" name="seo_mod_x_robots_private" value="1" {{ $xRobotsPrivateEnabled ? 'checked' : '' }} class="arc-seo-toggle mt-0.5">
                 </label>
             </div>
 
@@ -128,13 +145,16 @@
                            class="arc-input font-mono-clean">
                 </div>
             </div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">
+                Pratinjau Breadcrumb: <span id="bcPreview" class="font-medium text-slate-800 dark:text-slate-200">Beranda › Panduan › Memulai</span>
+            </div>
         </div>
 
         {{-- Per-Page Storefront Overrides --}}
         <div class="arc-bento-card p-6 bg-white dark:bg-[#121620] space-y-4">
             <div class="border-b border-slate-100 dark:border-slate-800 pb-3">
                 <h2 class="text-sm font-medium text-slate-900 dark:text-white">Override Meta per Halaman Storefront</h2>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400 font-normal">Kosongkan kolom tertentu untuk menggunakan bawaan halaman tersebut.</p>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 font-normal">Atur judul atau deskripsi unik untuk halaman tertentu. Biarkan kosong untuk memakai bawaan halaman tersebut.</p>
             </div>
 
             <div class="space-y-3">
@@ -145,6 +165,8 @@
                             <span>{{ $pageInfo['label'] }} <code class="ml-1 text-[11px] font-mono-clean text-slate-500 dark:text-slate-400">{{ $pageInfo['path'] }}</code></span>
                             @if(!empty($ov['title']) || !empty($ov['description']) || !empty($ov['robots']))
                                 <span class="arc-badge arc-badge-ok !text-[10px]">Override Aktif</span>
+                            @else
+                                <span class="text-[10px] text-slate-400">Default</span>
                             @endif
                         </summary>
                         <div class="mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-800 grid grid-cols-1 gap-3">
@@ -180,22 +202,34 @@
         </div>
     </div>
 
-    {{-- Live SERP Preview --}}
-    <div class="space-y-6">
+    {{-- Live Desktop / Mobile SERP Preview --}}
+    <div class="space-y-6 lg:sticky lg:top-20">
         <div class="arc-bento-card p-5 bg-white dark:bg-[#121620] space-y-4">
             <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
                 <h3 class="text-xs font-medium text-slate-900 dark:text-white">Pratinjau Google SERP</h3>
-                <span class="arc-badge !text-[10px]">Live</span>
-            </div>
-            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 space-y-1.5">
-                <div class="text-[11px] text-slate-500 dark:text-slate-400 font-mono-clean truncate" id="previewUrl">{{ $canonicalBase }}</div>
-                <div class="text-sm font-medium text-teal-800 dark:text-teal-400 leading-snug line-clamp-1" id="previewTitle">
-                    {{ $settings['meta_title'] ?? 'MultiBasa: Plugin Terjemahan AI WordPress BYOK' }}
-                </div>
-                <div class="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed line-clamp-2" id="previewDesc">
-                    {{ $settings['meta_description'] ?? 'MultiBasa adalah plugin WordPress BYOK...' }}
+                <div class="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 p-0.5 text-[10px]">
+                    <button type="button" data-serp-mode="desktop" class="px-2 py-0.5 rounded-md bg-teal-700 text-white font-medium">Desktop</button>
+                    <button type="button" data-serp-mode="mobile" class="px-2 py-0.5 rounded-md text-slate-500 dark:text-slate-400">Mobile</button>
                 </div>
             </div>
+            <div id="serpCard" class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 space-y-1.5 transition-all">
+                <div class="flex items-center gap-2">
+                    <img src="{{ asset('images/multibasa-logo.svg') }}" alt="" class="w-4 h-4 rounded-sm">
+                    <div class="min-w-0">
+                        <div class="text-[11px] font-medium text-slate-700 dark:text-slate-300 leading-tight">MultiBasa</div>
+                        <div class="text-[10px] text-slate-500 dark:text-slate-400 font-mono-clean truncate" id="previewUrl">{{ $canonicalBase }}</div>
+                    </div>
+                </div>
+                <div class="text-sm font-medium text-teal-800 dark:text-teal-400 leading-snug line-clamp-2 pt-0.5" id="previewTitle">
+                    {{ $settings['meta_title'] ?? \App\Services\Seo\SeoSettingsService::DEFAULT_SITE_TITLE }}
+                </div>
+                <div class="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed line-clamp-3" id="previewDesc">
+                    {{ $settings['meta_description'] ?? \App\Services\Seo\SeoSettingsService::DEFAULT_SITE_DESCRIPTION }}
+                </div>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-relaxed">
+                Google memotong judul sekitar ~60 karakter (~580px) dan deskripsi sekitar ~158 karakter. Hijau berarti panjang ideal.
+            </p>
         </div>
     </div>
 </form>
@@ -205,26 +239,81 @@
     var titleInput = document.getElementById('meta_title');
     var descInput = document.getElementById('meta_description');
     var canonicalInput = document.getElementById('canonical_base_url');
+    var sepSelect = document.getElementById('seo_title_separator');
+    var tplInput = document.getElementById('seo_guide_title_template');
+    var bcHome = document.getElementById('seo_breadcrumb_home_label');
+    var bcSep = document.getElementById('seo_breadcrumb_separator');
     var titleCount = document.getElementById('titleCount');
     var descCount = document.getElementById('descCount');
+    var titleBar = document.getElementById('titleBar');
+    var descBar = document.getElementById('descBar');
     var previewTitle = document.getElementById('previewTitle');
     var previewDesc = document.getElementById('previewDesc');
     var previewUrl = document.getElementById('previewUrl');
+    var guideTitlePreview = document.getElementById('guideTitlePreview');
+    var bcPreview = document.getElementById('bcPreview');
+    var serpCard = document.getElementById('serpCard');
+
+    function setBar(bar, countEl, len, minOk, maxOk) {
+        if (!bar || !countEl) return;
+        countEl.textContent = len + ' / ' + maxOk;
+        var pct = Math.min(100, Math.round((len / maxOk) * 100));
+        bar.style.width = pct + '%';
+        bar.className = 'h-full transition-all duration-150 ' + (len > maxOk ? 'bg-rose-500' : (len >= minOk ? 'bg-teal-600' : 'bg-amber-500'));
+        countEl.className = 'text-[11px] font-mono-clean tabular-nums ' + (len > maxOk ? 'text-rose-600 dark:text-rose-400 font-medium' : (len >= minOk ? 'text-teal-700 dark:text-teal-400' : 'text-amber-600 dark:text-amber-400'));
+    }
 
     function sync() {
-        if (titleInput && titleCount) {
-            titleCount.textContent = titleInput.value.length + ' / 60';
+        if (titleInput) {
+            setBar(titleBar, titleCount, titleInput.value.length, 25, 60);
             if (previewTitle) previewTitle.textContent = titleInput.value.trim() || 'MultiBasa';
         }
-        if (descInput && descCount) {
-            descCount.textContent = descInput.value.length + ' / 160';
+        if (descInput) {
+            setBar(descBar, descCount, descInput.value.length, 110, 160);
             if (previewDesc) previewDesc.textContent = descInput.value.trim() || 'MultiBasa Storefront';
         }
         if (canonicalInput && previewUrl) {
             previewUrl.textContent = canonicalInput.value.trim() || 'https://multibasa.com';
         }
+        if (tplInput && sepSelect && guideTitlePreview) {
+            var tpl = tplInput.value.trim() || '%title% %sep% Panduan MultiBasa';
+            guideTitlePreview.textContent = tpl
+                .replace(/%title%/g, 'Panduan Instalasi MultiBasa')
+                .replace(/%sep%/g, sepSelect.value || '—')
+                .replace(/%sitename%/g, 'MultiBasa')
+                .replace(/%category%/g, 'Memulai');
+        }
+        if (bcHome && bcSep && bcPreview) {
+            var s = bcSep.value.trim() || '›';
+            bcPreview.textContent = (bcHome.value.trim() || 'Beranda') + ' ' + s + ' Panduan ' + s + ' Memulai';
+        }
     }
-    [titleInput, descInput, canonicalInput].forEach(function(el) { if (el) el.addEventListener('input', sync); });
+
+    document.querySelectorAll('[data-insert-token]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            if (!tplInput) return;
+            var tok = btn.getAttribute('data-insert-token');
+            tplInput.value = (tplInput.value.trim() ? tplInput.value.trim() + ' ' : '') + tok;
+            sync();
+        });
+    });
+
+    document.querySelectorAll('[data-serp-mode]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            var mode = btn.getAttribute('data-serp-mode');
+            document.querySelectorAll('[data-serp-mode]').forEach(function(b) {
+                var active = b.getAttribute('data-serp-mode') === mode;
+                b.className = active ? 'px-2 py-0.5 rounded-md bg-teal-700 text-white font-medium' : 'px-2 py-0.5 rounded-md text-slate-500 dark:text-slate-400';
+            });
+            if (serpCard) {
+                serpCard.style.maxWidth = mode === 'mobile' ? '330px' : '100%';
+            }
+        });
+    });
+
+    [titleInput, descInput, canonicalInput, sepSelect, tplInput, bcHome, bcSep].forEach(function(el) {
+        if (el) { el.addEventListener('input', sync); el.addEventListener('change', sync); }
+    });
     sync();
 })();
 </script>

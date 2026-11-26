@@ -4,120 +4,233 @@
 ])
 
 @section('seo_heading', 'Sitemap XML, Video/News Sitemap (PRO) & RSS Feed')
-@section('seo_subheading', 'Kelola Sitemap Index, stylesheet XSL, sub-sitemap halaman/panduan/kategori, Image/Video/News Sitemap, pengecualian slug, dan RSS Feed.')
+@section('seo_subheading', 'Berstandar Rank Math: Sitemap Index ber-stylesheet XSL rapi, otomatis mengecualikan artikel noindex & draf, serta bebas duplikat.')
 
 @section('seo_content')
+@php
+    $incPages = !array_key_exists('seo_sitemap_include_pages', $settings) || $settings['seo_sitemap_include_pages'] === '1';
+    $incGuides = !array_key_exists('seo_sitemap_include_guides', $settings) || $settings['seo_sitemap_include_guides'] === '1';
+    $incCats = !empty($settings['seo_sitemap_include_categories']) && $settings['seo_sitemap_include_categories'] === '1';
+    $incImgs = !array_key_exists('seo_sitemap_include_images', $settings) || $settings['seo_sitemap_include_images'] === '1';
+    $indexUrl = rtrim($canonicalBase, '/') . '/sitemap_index.xml';
+@endphp
+
 <div class="space-y-6">
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <a href="{{ route('seo.sitemap-index') }}" target="_blank" rel="noopener" class="arc-bento-card p-4 bg-white dark:bg-[#121620] space-y-1">
-            <div class="text-xs font-medium text-slate-900 dark:text-white">Sitemap Index</div>
-            <code class="text-[11px] font-mono-clean text-teal-700 dark:text-teal-400">/sitemap_index.xml</code>
-        </a>
-        <a href="{{ route('sitemap') }}" target="_blank" rel="noopener" class="arc-bento-card p-4 bg-white dark:bg-[#121620] space-y-1">
-            <div class="text-xs font-medium text-slate-900 dark:text-white">Unified Sitemap ({{ $counts['pages'] + $counts['guides'] }} URL)</div>
-            <code class="text-[11px] font-mono-clean text-teal-700 dark:text-teal-400">/sitemap.xml</code>
-        </a>
-        <a href="{{ route('seo.video-sitemap') }}" target="_blank" rel="noopener" class="arc-bento-card p-4 bg-white dark:bg-[#121620] space-y-1">
-            <div class="text-xs font-medium text-slate-900 dark:text-white">Video Sitemap (PRO)</div>
-            <code class="text-[11px] font-mono-clean text-teal-700 dark:text-teal-400">/video-sitemap.xml</code>
-        </a>
-        <a href="{{ route('seo.feed') }}" target="_blank" rel="noopener" class="arc-bento-card p-4 bg-white dark:bg-[#121620] space-y-1">
-            <div class="text-xs font-medium text-slate-900 dark:text-white">RSS 2.0 Feed ({{ $counts['guides'] }} Panduan)</div>
-            <code class="text-[11px] font-mono-clean text-teal-700 dark:text-teal-400">/feed.xml</code>
-        </a>
+    {{-- Primary Rank Math-Style Sitemap Index Banner --}}
+    <div class="arc-bento-card p-5 bg-white dark:bg-[#121620] border-teal-200/80 dark:border-teal-900/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-1 min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-medium text-slate-900 dark:text-white">URL Sitemap Index Utama (Daftarkan ini ke Google Search Console)</span>
+                <span class="arc-badge {{ $sitemapEnabled ? 'arc-badge-ok' : 'arc-badge-err' }} !text-[10px]">
+                    {{ $sitemapEnabled ? 'Aktif · XSL Siap' : 'Nonaktif' }}
+                </span>
+            </div>
+            <div class="text-xs font-mono-clean text-teal-700 dark:text-teal-400 truncate">{{ $indexUrl }}</div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                Header <code class="font-mono-clean">X-Robots-Tag: noindex, follow</code> dan XSL root-relative (<code class="font-mono-clean">/sitemap.xsl</code>) aktif otomatis seperti Rank Math.
+            </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button type="button"
+                    onclick="if(navigator.clipboard){navigator.clipboard.writeText('{{ $indexUrl }}');this.textContent='✓ Tersalin';setTimeout(()=>this.textContent='Salin URL',1800);}"
+                    class="arc-btn-secondary !py-2 !px-3.5 !text-xs">
+                Salin URL
+            </button>
+            @if($sitemapEnabled)
+                <a href="{{ route('seo.sitemap-index') }}" target="_blank" rel="noopener" class="arc-btn-primary !py-2 !px-4 !text-xs">
+                    Buka Sitemap Index &rarr;
+                </a>
+            @endif
+        </div>
     </div>
 
-    <form method="POST" action="{{ route('admin.seo.sitemap.update') }}" class="arc-bento-card p-6 bg-white dark:bg-[#121620] space-y-5">
-        @csrf
+    {{-- Live Sub-Sitemap Cards with Real Counts & Active/Inactive Status --}}
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         @php
-            $incPages = !array_key_exists('seo_sitemap_include_pages', $settings) || $settings['seo_sitemap_include_pages'] === '1';
-            $incGuides = !array_key_exists('seo_sitemap_include_guides', $settings) || $settings['seo_sitemap_include_guides'] === '1';
-            $incCats = !array_key_exists('seo_sitemap_include_categories', $settings) || $settings['seo_sitemap_include_categories'] === '1';
-            $incImgs = !array_key_exists('seo_sitemap_include_images', $settings) || $settings['seo_sitemap_include_images'] === '1';
+            $subCards = [
+                [
+                    'title' => 'Page Sitemap',
+                    'path' => '/page-sitemap.xml',
+                    'route' => 'seo.page-sitemap',
+                    'active' => $sitemapEnabled && $incPages,
+                    'meta' => ($counts['pages'] ?? 0) . ' halaman publik',
+                ],
+                [
+                    'title' => 'Guide Sitemap (+ Images)',
+                    'path' => '/guide-sitemap.xml',
+                    'route' => 'seo.guide-sitemap',
+                    'active' => $sitemapEnabled && $incGuides,
+                    'meta' => ($counts['guides'] ?? 0) . ' panduan terindeks',
+                ],
+                [
+                    'title' => 'RSS 2.0 Feed',
+                    'path' => '/feed.xml',
+                    'route' => 'seo.feed',
+                    'active' => $rssEnabled,
+                    'meta' => ($counts['guides'] ?? 0) . ' artikel terbaru',
+                ],
+                [
+                    'title' => 'Video Sitemap (PRO)',
+                    'path' => '/video-sitemap.xml',
+                    'route' => 'seo.video-sitemap',
+                    'active' => $sitemapEnabled && $videoEnabled,
+                    'meta' => ($counts['videos'] ?? 0) . ' embed video terdeteksi',
+                ],
+                [
+                    'title' => 'Google News Sitemap (PRO)',
+                    'path' => '/news-sitemap.xml',
+                    'route' => 'seo.news-sitemap',
+                    'active' => $sitemapEnabled && $newsEnabled,
+                    'meta' => ($counts['news'] ?? 0) . ' terbit 48 jam terakhir',
+                ],
+                [
+                    'title' => 'Category Sitemap (Opsional)',
+                    'path' => '/category-sitemap.xml',
+                    'route' => 'seo.category-sitemap',
+                    'active' => $sitemapEnabled && $incCats,
+                    'meta' => ($counts['categories'] ?? 0) . ' kategori filter',
+                ],
+            ];
         @endphp
+        @foreach($subCards as $sc)
+            <div class="arc-bento-card p-4 bg-white dark:bg-[#121620] flex flex-col justify-between gap-2 {{ $sc['active'] ? '' : 'opacity-70' }}">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-medium text-slate-900 dark:text-white">{{ $sc['title'] }}</span>
+                    <span class="arc-badge {{ $sc['active'] ? 'arc-badge-ok' : '' }} !text-[10px]">
+                        {{ $sc['active'] ? 'Aktif' : 'Nonaktif' }}
+                    </span>
+                </div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">{{ $sc['meta'] }}</div>
+                <div class="flex items-center justify-between pt-1.5 border-t border-slate-100 dark:border-slate-800">
+                    <code class="text-[11px] font-mono-clean text-slate-500 dark:text-slate-400">{{ $sc['path'] }}</code>
+                    @if($sc['active'])
+                        <a href="{{ route($sc['route']) }}" target="_blank" rel="noopener" class="text-[11px] font-medium text-teal-700 dark:text-teal-400 hover:underline">Lihat &rarr;</a>
+                    @else
+                        <span class="text-[10px] text-slate-400">Tidak ditayangkan</span>
+                    @endif
+                </div>
+            </div>
+        @endforeach
+    </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <label class="flex items-center gap-2 p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 text-xs cursor-pointer">
-                <input type="checkbox" name="seo_mod_sitemap" value="1" {{ $sitemapEnabled ? 'checked' : '' }} class="rounded text-teal-700">
-                <span class="font-medium text-slate-900 dark:text-white">Aktifkan Sitemap XML</span>
-            </label>
-            <label class="flex items-center gap-2 p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 text-xs cursor-pointer">
-                <input type="checkbox" name="seo_mod_video_sitemap" value="1" {{ $videoEnabled ? 'checked' : '' }} class="rounded text-teal-700">
-                <span class="font-medium text-slate-900 dark:text-white">Video Sitemap (PRO)</span>
-            </label>
-            <label class="flex items-center gap-2 p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 text-xs cursor-pointer">
-                <input type="checkbox" name="seo_mod_news_sitemap" value="1" {{ $newsEnabled ? 'checked' : '' }} class="rounded text-teal-700">
-                <span class="font-medium text-slate-900 dark:text-white">News Sitemap 48h (PRO)</span>
-            </label>
-            <label class="flex items-center gap-2 p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 text-xs cursor-pointer">
-                <input type="checkbox" name="seo_mod_rss" value="1" {{ $rssEnabled ? 'checked' : '' }} class="rounded text-teal-700">
-                <span class="font-medium text-slate-900 dark:text-white">Aktifkan RSS /feed.xml</span>
-            </label>
+    <form method="POST" action="{{ route('admin.seo.sitemap.update') }}" class="arc-bento-card p-6 bg-white dark:bg-[#121620] space-y-6">
+        @csrf
+
+        <div class="space-y-3">
+            <h2 class="text-sm font-medium text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-2">Modul Sitemap &amp; RSS</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label class="flex items-start justify-between gap-3 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 cursor-pointer">
+                    <span class="text-xs">
+                        <span class="font-medium text-slate-900 dark:text-white block">Aktifkan Sitemap XML &amp; Index</span>
+                        <span class="text-[11px] text-slate-500 dark:text-slate-400">Menyajikan /sitemap_index.xml, /sitemap.xml, dan sub-sitemap.</span>
+                    </span>
+                    <input type="checkbox" name="seo_mod_sitemap" value="1" {{ $sitemapEnabled ? 'checked' : '' }} class="arc-seo-toggle mt-0.5">
+                </label>
+                <label class="flex items-start justify-between gap-3 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 cursor-pointer">
+                    <span class="text-xs">
+                        <span class="font-medium text-slate-900 dark:text-white block">Aktifkan RSS Feed (/feed.xml)</span>
+                        <span class="text-[11px] text-slate-500 dark:text-slate-400">Menyediakan feed RSS 2.0 untuk pembaca &amp; agregator.</span>
+                    </span>
+                    <input type="checkbox" name="seo_mod_rss" value="1" {{ $rssEnabled ? 'checked' : '' }} class="arc-seo-toggle mt-0.5">
+                </label>
+                <label class="flex items-start justify-between gap-3 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 cursor-pointer">
+                    <span class="text-xs">
+                        <span class="font-medium text-slate-900 dark:text-white block">Video Sitemap (PRO)</span>
+                        <span class="text-[11px] text-slate-500 dark:text-slate-400">Hanya perlu aktif bila artikel Panduan memuat embed YouTube/Vimeo (saat ini: {{ $counts['videos'] ?? 0 }}).</span>
+                    </span>
+                    <input type="checkbox" name="seo_mod_video_sitemap" value="1" {{ $videoEnabled ? 'checked' : '' }} class="arc-seo-toggle mt-0.5">
+                </label>
+                <label class="flex items-start justify-between gap-3 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 cursor-pointer">
+                    <span class="text-xs">
+                        <span class="font-medium text-slate-900 dark:text-white block">Google News Sitemap 48 Jam (PRO)</span>
+                        <span class="text-[11px] text-slate-500 dark:text-slate-400">Khusus situs berita yang terdaftar di Google Publisher Center.</span>
+                    </span>
+                    <input type="checkbox" name="seo_mod_news_sitemap" value="1" {{ $newsEnabled ? 'checked' : '' }} class="arc-seo-toggle mt-0.5">
+                </label>
+            </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <label class="flex items-center gap-2 p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 text-xs cursor-pointer">
-                <input type="checkbox" name="seo_sitemap_include_pages" value="1" {{ $incPages ? 'checked' : '' }} class="rounded text-teal-700">
-                <span class="text-slate-700 dark:text-slate-300">Sertakan Halaman Storefront</span>
-            </label>
-            <label class="flex items-center gap-2 p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 text-xs cursor-pointer">
-                <input type="checkbox" name="seo_sitemap_include_guides" value="1" {{ $incGuides ? 'checked' : '' }} class="rounded text-teal-700">
-                <span class="text-slate-700 dark:text-slate-300">Sertakan Artikel Panduan</span>
-            </label>
-            <label class="flex items-center gap-2 p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 text-xs cursor-pointer">
-                <input type="checkbox" name="seo_sitemap_include_categories" value="1" {{ $incCats ? 'checked' : '' }} class="rounded text-teal-700">
-                <span class="text-slate-700 dark:text-slate-300">Sertakan Kategori Panduan</span>
-            </label>
-            <label class="flex items-center gap-2 p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 text-xs cursor-pointer">
-                <input type="checkbox" name="seo_sitemap_include_images" value="1" {{ $incImgs ? 'checked' : '' }} class="rounded text-teal-700">
-                <span class="text-slate-700 dark:text-slate-300">Tag Gambar (&lt;image:image&gt;)</span>
-            </label>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="space-y-1.5">
-                <label class="text-xs font-medium text-slate-700 dark:text-slate-300">Changefreq Halaman</label>
-                @php $pf = old('seo_sitemap_page_freq', $settings['seo_sitemap_page_freq'] ?? 'weekly'); @endphp
-                <select name="seo_sitemap_page_freq" class="arc-input">
-                    @foreach(['daily', 'weekly', 'monthly', 'yearly'] as $f)
-                        <option value="{{ $f }}" {{ $pf === $f ? 'selected' : '' }}>{{ $f }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="space-y-1.5">
-                <label class="text-xs font-medium text-slate-700 dark:text-slate-300">Changefreq Panduan</label>
-                @php $gf = old('seo_sitemap_guide_freq', $settings['seo_sitemap_guide_freq'] ?? 'monthly'); @endphp
-                <select name="seo_sitemap_guide_freq" class="arc-input">
-                    @foreach(['daily', 'weekly', 'monthly', 'yearly'] as $f)
-                        <option value="{{ $f }}" {{ $gf === $f ? 'selected' : '' }}>{{ $f }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="space-y-1.5">
-                <label class="text-xs font-medium text-slate-700 dark:text-slate-300">Nama Publikasi News (PRO)</label>
-                <input type="text" name="seo_news_publication_name" value="{{ old('seo_news_publication_name', $settings['seo_news_publication_name'] ?? 'MultiBasa') }}" class="arc-input">
-            </div>
-            <div class="space-y-1.5">
-                <label class="text-xs font-medium text-slate-700 dark:text-slate-300">Kode Bahasa News</label>
-                <input type="text" name="seo_news_language" value="{{ old('seo_news_language', $settings['seo_news_language'] ?? 'id') }}" class="arc-input font-mono-clean">
+        <div class="space-y-3">
+            <h2 class="text-sm font-medium text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-2">Konten yang Disertakan ke Sitemap</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label class="flex items-start justify-between gap-3 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 cursor-pointer">
+                    <span class="text-xs">
+                        <span class="font-medium text-slate-900 dark:text-white block">Halaman Utama Storefront</span>
+                        <span class="text-[11px] text-slate-500 dark:text-slate-400">Beranda, Fitur, Harga, Tentang, Panduan, Kontak (halaman noindex dikecualikan otomatis).</span>
+                    </span>
+                    <input type="checkbox" name="seo_sitemap_include_pages" value="1" {{ $incPages ? 'checked' : '' }} class="arc-seo-toggle mt-0.5">
+                </label>
+                <label class="flex items-start justify-between gap-3 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 cursor-pointer">
+                    <span class="text-xs">
+                        <span class="font-medium text-slate-900 dark:text-white block">Artikel Panduan Terbit</span>
+                        <span class="text-[11px] text-slate-500 dark:text-slate-400">Draf, artikel <code class="font-mono-clean">noindex</code>, dan canonical eksternal otomatis dikecualikan.</span>
+                    </span>
+                    <input type="checkbox" name="seo_sitemap_include_guides" value="1" {{ $incGuides ? 'checked' : '' }} class="arc-seo-toggle mt-0.5">
+                </label>
+                <label class="flex items-start justify-between gap-3 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 cursor-pointer">
+                    <span class="text-xs">
+                        <span class="font-medium text-slate-900 dark:text-white block">Tag Gambar (&lt;image:image&gt;)</span>
+                        <span class="text-[11px] text-slate-500 dark:text-slate-400">Direkomendasikan aktif agar gambar sampul Panduan tampil di Google Images.</span>
+                    </span>
+                    <input type="checkbox" name="seo_sitemap_include_images" value="1" {{ $incImgs ? 'checked' : '' }} class="arc-seo-toggle mt-0.5">
+                </label>
+                <label class="flex items-start justify-between gap-3 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 cursor-pointer">
+                    <span class="text-xs">
+                        <span class="font-medium text-slate-900 dark:text-white block">Kategori Filter (?category=...)</span>
+                        <span class="text-[11px] text-slate-500 dark:text-slate-400">Disarankan <strong>Nonaktif</strong> agar Google tidak melaporkan duplikat canonical dengan /panduan.</span>
+                    </span>
+                    <input type="checkbox" name="seo_sitemap_include_categories" value="1" {{ $incCats ? 'checked' : '' }} class="arc-seo-toggle mt-0.5">
+                </label>
             </div>
         </div>
 
         <div class="space-y-1.5">
-            <label for="seo_sitemap_exclude_slugs" class="text-xs font-medium text-slate-700 dark:text-slate-300">Kecualikan Slug Panduan dari Sitemap (1 slug per baris)</label>
+            <label for="seo_sitemap_exclude_slugs" class="text-xs font-medium text-slate-700 dark:text-slate-300">Kecualikan Slug Panduan Tertentu (1 slug per baris)</label>
             <textarea id="seo_sitemap_exclude_slugs" name="seo_sitemap_exclude_slugs" rows="2" placeholder="slug-internal-tidak-diindeks" class="arc-input font-mono-clean !text-xs">{{ old('seo_sitemap_exclude_slugs', $settings['seo_sitemap_exclude_slugs'] ?? '') }}</textarea>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100 dark:border-slate-800">
             <div class="space-y-1.5">
                 <label class="text-xs font-medium text-slate-700 dark:text-slate-300">Teks Sebelum Konten RSS</label>
-                <input type="text" name="seo_rss_before" value="{{ old('seo_rss_before', $settings['seo_rss_before'] ?? '') }}" placeholder="Opsional" class="arc-input">
+                <input type="text" name="seo_rss_before" value="{{ old('seo_rss_before', $settings['seo_rss_before'] ?? '') }}" placeholder="Opsional" class="arc-input !text-xs">
             </div>
             <div class="space-y-1.5">
-                <label class="text-xs font-medium text-slate-700 dark:text-slate-300">Teks Sesudah Konten RSS (mendukung %postlink%)</label>
-                <input type="text" name="seo_rss_after" value="{{ old('seo_rss_after', $settings['seo_rss_after'] ?? 'Baca selengkapnya di: %postlink%') }}" class="arc-input">
+                <label class="text-xs font-medium text-slate-700 dark:text-slate-300">Teks Sesudah Konten RSS (mendukung <code class="font-mono-clean">%postlink%</code>)</label>
+                <input type="text" name="seo_rss_after" value="{{ old('seo_rss_after', $settings['seo_rss_after'] ?? 'Baca artikel lengkap dan dokumentasi resmi di: %postlink%') }}" class="arc-input !text-xs">
             </div>
         </div>
+
+        <details class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/30 p-3.5">
+            <summary class="cursor-pointer text-xs font-medium text-slate-700 dark:text-slate-300">Pengaturan Lanjutan (Changefreq &amp; Publikasi Google News)</summary>
+            <div class="mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div class="space-y-1">
+                    <label class="text-[11px] font-medium text-slate-600 dark:text-slate-300">Changefreq Halaman</label>
+                    @php $pf = old('seo_sitemap_page_freq', $settings['seo_sitemap_page_freq'] ?? 'weekly'); @endphp
+                    <select name="seo_sitemap_page_freq" class="arc-input !text-xs">
+                        @foreach(['daily', 'weekly', 'monthly', 'yearly'] as $f)
+                            <option value="{{ $f }}" {{ $pf === $f ? 'selected' : '' }}>{{ $f }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[11px] font-medium text-slate-600 dark:text-slate-300">Changefreq Panduan</label>
+                    @php $gf = old('seo_sitemap_guide_freq', $settings['seo_sitemap_guide_freq'] ?? 'monthly'); @endphp
+                    <select name="seo_sitemap_guide_freq" class="arc-input !text-xs">
+                        @foreach(['daily', 'weekly', 'monthly', 'yearly'] as $f)
+                            <option value="{{ $f }}" {{ $gf === $f ? 'selected' : '' }}>{{ $f }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[11px] font-medium text-slate-600 dark:text-slate-300">Nama Publikasi News</label>
+                    <input type="text" name="seo_news_publication_name" value="{{ old('seo_news_publication_name', $settings['seo_news_publication_name'] ?? 'MultiBasa') }}" class="arc-input !text-xs">
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[11px] font-medium text-slate-600 dark:text-slate-300">Kode Bahasa News</label>
+                    <input type="text" name="seo_news_language" value="{{ old('seo_news_language', $settings['seo_news_language'] ?? 'id') }}" class="arc-input !text-xs font-mono-clean">
+                </div>
+            </div>
+        </details>
 
         <div class="flex justify-end">
             <button type="submit" class="arc-btn-primary !py-2.5 !px-5 !text-xs">Simpan Konfigurasi Sitemap &amp; RSS</button>

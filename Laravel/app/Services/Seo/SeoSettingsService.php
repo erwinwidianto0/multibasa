@@ -7,15 +7,23 @@ namespace App\Services\Seo;
 use App\Models\Guide;
 use App\Models\GuideCategory;
 use App\Models\Plan;
+use App\Models\PluginRelease;
 use App\Models\SiteSetting;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 
 class SeoSettingsService
 {
+    public const DEFAULT_SITE_TITLE = 'MultiBasa — Plugin AI WordPress Translator (BYOK)';
+
+    public const DEFAULT_SITE_DESCRIPTION = 'Terjemahkan WordPress, WooCommerce HPOS, Elementor & .po/.mo memakai API AI sendiri (BYOK) tanpa langganan bulanan. 100% lokal & ramah SEO.';
+
+    public const DEFAULT_ROBOTS_ADVANCED = 'max-snippet:-1, max-image-preview:large, max-video-preview:-1';
+
     /**
-     * AllRank Math-parity modular SEO switches (Wave 1 active + Wave 2 ready flags).
+     * All Rank Math-parity modular SEO switches grouped by category.
      *
-     * @return array<string, array{key: string, default: bool, label: string, description: string, badge: string, route?: string}>
+     * @return array<string, array{key: string, default: bool, group: string, label: string, description: string, badge: string, route?: string}>
      */
     public function moduleDefinitions(): array
     {
@@ -23,150 +31,169 @@ class SeoSettingsService
             'seo_mod_meta' => [
                 'key' => 'seo_mod_meta',
                 'default' => true,
+                'group' => 'foundation',
                 'label' => 'Meta Tag & Judul',
-                'description' => 'Judul meta, deskripsi, canonical base, pemisah judul, & override per halaman Storefront.',
+                'description' => 'Judul meta, deskripsi, canonical base, pemisah judul, templat judul Panduan, & override per halaman Storefront.',
                 'badge' => 'Inti',
                 'route' => 'admin.seo.meta',
             ],
             'seo_mod_social' => [
                 'key' => 'seo_mod_social',
                 'default' => true,
+                'group' => 'foundation',
                 'label' => 'Social & Open Graph',
-                'description' => 'Tag Open Graph (WhatsApp/FB), Twitter/X Card, @username, & opsi Watermark OG PRO.',
+                'description' => 'Kartu berbagi WhatsApp/FB/LinkedIn (1200×630), Twitter/X Card, & generator Watermark OG PNG otomatis.',
                 'badge' => 'Inti',
                 'route' => 'admin.seo.social',
             ],
             'seo_mod_scripts' => [
                 'key' => 'seo_mod_scripts',
                 'default' => true,
+                'group' => 'foundation',
                 'label' => 'Header & Footer',
-                'description' => 'Injeksi aman skrip analitik, GTM, atau live chat khusus halaman Storefront publik.',
+                'description' => 'Injeksi aman skrip GTM, pixel analitik, atau live chat khusus halaman Storefront publik.',
                 'badge' => 'Inti',
                 'route' => 'admin.seo.scripts',
             ],
             'seo_mod_webmaster' => [
                 'key' => 'seo_mod_webmaster',
                 'default' => true,
+                'group' => 'foundation',
                 'label' => 'Webmaster Tools',
-                'description' => 'Meta verifikasi Google Search Console, Bing, Yandex, Pinterest, & GA4 Measurement ID.',
+                'description' => 'Meta verifikasi Google Search Console, Bing, Yandex, Pinterest (auto-ekstrak tag), & GA4 Measurement ID.',
                 'badge' => 'Inti',
                 'route' => 'admin.seo.webmaster',
             ],
             'seo_mod_indexnow' => [
                 'key' => 'seo_mod_indexnow',
                 'default' => false,
+                'group' => 'foundation',
                 'label' => 'Instant Indexing (IndexNow)',
-                'description' => 'Auto-serve file kunci /{key}.txt dan kirim ping instan ke Bing/Yandex saat Panduan terbit.',
+                'description' => 'Auto-serve file kunci /{key}.txt dan kirim ping instan ke Bing/Yandex setiap kali Panduan terbit.',
                 'badge' => 'PRO',
                 'route' => 'admin.seo.webmaster',
-            ],
-            'seo_mod_schema' => [
-                'key' => 'seo_mod_schema',
-                'default' => true,
-                'label' => 'Schema JSON-LD',
-                'description' => 'Knowledge Graph, Sitelinks SearchBox, SoftwareApplication, Multiple Schemas & Import URL.',
-                'badge' => 'PRO',
-                'route' => 'admin.seo.schema',
-            ],
-            'seo_mod_local_kml' => [
-                'key' => 'seo_mod_local_kml',
-                'default' => false,
-                'label' => 'Local SEO & KML',
-                'description' => 'Tambahan skema LocalBusiness beserta peta lokasi otomatis /locations.kml.',
-                'badge' => 'PRO',
-                'route' => 'admin.seo.schema',
-            ],
-            'seo_mod_sitemap' => [
-                'key' => 'seo_mod_sitemap',
-                'default' => true,
-                'label' => 'Sitemap XML & XSL',
-                'description' => 'Sitemap Index (/sitemap_index.xml), /sitemap.xml, sub-sitemap, Image Sitemap, & /sitemap.xsl.',
-                'badge' => 'Inti',
-                'route' => 'admin.seo.sitemap',
-            ],
-            'seo_mod_video_sitemap' => [
-                'key' => 'seo_mod_video_sitemap',
-                'default' => true,
-                'label' => 'Video Sitemap XML',
-                'description' => 'Memindai embed YouTube/Vimeo pada artikel Panduan ke /video-sitemap.xml.',
-                'badge' => 'PRO',
-                'route' => 'admin.seo.sitemap',
-            ],
-            'seo_mod_news_sitemap' => [
-                'key' => 'seo_mod_news_sitemap',
-                'default' => false,
-                'label' => 'Google News Sitemap',
-                'description' => 'Sitemap berita /news-sitemap.xml untuk artikel Panduan terbit dalam 48 jam terakhir.',
-                'badge' => 'PRO',
-                'route' => 'admin.seo.sitemap',
-            ],
-            'seo_mod_rss' => [
-                'key' => 'seo_mod_rss',
-                'default' => true,
-                'label' => 'RSS Feed (/feed.xml)',
-                'description' => 'Feed RSS 2.0 untuk artikel Panduan beserta teks header/footer anti-scraper kustom.',
-                'badge' => 'Inti',
-                'route' => 'admin.seo.sitemap',
-            ],
-            'seo_mod_robots' => [
-                'key' => 'seo_mod_robots',
-                'default' => true,
-                'label' => 'Robots.txt Dinamis',
-                'description' => 'Kelola /robots.txt dinamis dengan preset SEO/AI Blocker & tautan Sitemap otomatis.',
-                'badge' => 'Inti',
-                'route' => 'admin.seo.robots',
-            ],
-            'seo_mod_llms' => [
-                'key' => 'seo_mod_llms',
-                'default' => true,
-                'label' => 'llms.txt & llms-full.txt',
-                'description' => 'Indeks & korpus Markdown standar llmstxt.org agar ChatGPT/Claude/Gemini akurat membaca produk.',
-                'badge' => 'AI SEO',
-                'route' => 'admin.seo.llms',
             ],
             'seo_mod_breadcrumbs' => [
                 'key' => 'seo_mod_breadcrumbs',
                 'default' => true,
+                'group' => 'foundation',
                 'label' => 'Breadcrumbs Navigasi',
-                'description' => 'Konfigurasi pemisah & label Breadcrumb Storefront beserta Schema BreadcrumbList.',
+                'description' => 'Menampilkan navigasi breadcrumb visual & Schema BreadcrumbList konsisten pada artikel Panduan.',
                 'badge' => 'Inti',
                 'route' => 'admin.seo.meta',
             ],
             'seo_mod_x_robots_private' => [
                 'key' => 'seo_mod_x_robots_private',
                 'default' => true,
+                'group' => 'foundation',
                 'label' => 'Proteksi X-Robots-Tag',
-                'description' => 'Kirim header X-Robots-Tag: noindex, nofollow pada /login, /checkout, /dashboard, /admin, & preview.',
+                'description' => 'Kirim HTTP header X-Robots-Tag: noindex, nofollow pada /login, /checkout, /dashboard, /admin, & preview.',
                 'badge' => 'Keamanan',
                 'route' => 'admin.seo.meta',
+            ],
+            'seo_mod_schema' => [
+                'key' => 'seo_mod_schema',
+                'default' => true,
+                'group' => 'schema_sitemap',
+                'label' => 'Schema JSON-LD',
+                'description' => 'Knowledge Graph, WebSite SearchBox, SoftwareApplication AggregateOffer, HowTo/FAQPage & Impor URL.',
+                'badge' => 'PRO',
+                'route' => 'admin.seo.schema',
+            ],
+            'seo_mod_local_kml' => [
+                'key' => 'seo_mod_local_kml',
+                'default' => false,
+                'group' => 'schema_sitemap',
+                'label' => 'Local SEO & KML',
+                'description' => 'Tambahan skema LocalBusiness beserta peta lokasi otomatis /locations.kml (untuk bisnis fisik).',
+                'badge' => 'PRO',
+                'route' => 'admin.seo.schema',
+            ],
+            'seo_mod_sitemap' => [
+                'key' => 'seo_mod_sitemap',
+                'default' => true,
+                'group' => 'schema_sitemap',
+                'label' => 'Sitemap XML & XSL',
+                'description' => 'Sitemap Index (/sitemap_index.xml), sub-sitemap halaman & panduan, Image Sitemap, & XSL berstandar Rank Math.',
+                'badge' => 'Inti',
+                'route' => 'admin.seo.sitemap',
+            ],
+            'seo_mod_video_sitemap' => [
+                'key' => 'seo_mod_video_sitemap',
+                'default' => false,
+                'group' => 'schema_sitemap',
+                'label' => 'Video Sitemap XML',
+                'description' => 'Memindai embed YouTube/Vimeo pada artikel Panduan ke /video-sitemap.xml (aktifkan bila artikel berisi video).',
+                'badge' => 'PRO',
+                'route' => 'admin.seo.sitemap',
+            ],
+            'seo_mod_news_sitemap' => [
+                'key' => 'seo_mod_news_sitemap',
+                'default' => false,
+                'group' => 'schema_sitemap',
+                'label' => 'Google News Sitemap',
+                'description' => 'Sitemap berita /news-sitemap.xml khusus portal berita (artikel terbit 48 jam terakhir).',
+                'badge' => 'PRO',
+                'route' => 'admin.seo.sitemap',
+            ],
+            'seo_mod_rss' => [
+                'key' => 'seo_mod_rss',
+                'default' => true,
+                'group' => 'schema_sitemap',
+                'label' => 'RSS Feed (/feed.xml)',
+                'description' => 'Feed RSS 2.0 untuk artikel Panduan beserta tautan balik sumber resmi anti-scraper.',
+                'badge' => 'Inti',
+                'route' => 'admin.seo.sitemap',
+            ],
+            'seo_mod_robots' => [
+                'key' => 'seo_mod_robots',
+                'default' => true,
+                'group' => 'schema_sitemap',
+                'label' => 'Robots.txt Dinamis',
+                'description' => 'Kelola /robots.txt dinamis dengan preset SEO/AI Blocker & tautan Sitemap Index otomatis.',
+                'badge' => 'Inti',
+                'route' => 'admin.seo.robots',
+            ],
+            'seo_mod_llms' => [
+                'key' => 'seo_mod_llms',
+                'default' => true,
+                'group' => 'schema_sitemap',
+                'label' => 'llms.txt & llms-full.txt',
+                'description' => 'Indeks & korpus Markdown standar llmstxt.org agar ChatGPT/Claude/Gemini akurat membaca produk & harga.',
+                'badge' => 'AI SEO',
+                'route' => 'admin.seo.llms',
             ],
             'seo_mod_image_seo' => [
                 'key' => 'seo_mod_image_seo',
                 'default' => true,
+                'group' => 'operations',
                 'label' => 'Image SEO Otomatis',
-                'description' => 'Isi otomatis atribut alt/title gambar kosong & loading lazy pada konten artikel Panduan.',
+                'description' => 'Isi otomatis atribut alt/title gambar kosong & loading="lazy" saat artikel Panduan dirender.',
                 'badge' => 'PRO',
                 'route' => 'admin.seo.links-images',
             ],
             'seo_mod_links' => [
                 'key' => 'seo_mod_links',
                 'default' => true,
+                'group' => 'operations',
                 'label' => 'Link Manager & Counter',
-                'description' => 'Otomatis nofollow/target _blank tautan eksternal, hitung link internal, & deteksi Orphan/Broken link.',
+                'description' => 'Otomatis rel="nofollow" & target="_blank" tautan eksternal, hitung link internal, & deteksi Orphan/Broken link.',
                 'badge' => 'PRO',
                 'route' => 'admin.seo.links-images',
             ],
             'seo_mod_redirects' => [
                 'key' => 'seo_mod_redirects',
                 'default' => true,
+                'group' => 'operations',
                 'label' => 'Redirect Manager PRO',
-                'description' => 'Aturan redirect 301/302/307/410/451 (Exact, Starts With, Regex PRO) beserta impor/ekspor CSV.',
+                'description' => 'Aturan redirect 301/302/307/410/451 (Exact, Prefix, Regex PRO $1) beserta impor/ekspor CSV & anti-loop.',
                 'badge' => 'PRO',
                 'route' => 'admin.seo.redirects',
             ],
             'seo_mod_auto_redirect_slug' => [
                 'key' => 'seo_mod_auto_redirect_slug',
                 'default' => true,
+                'group' => 'operations',
                 'label' => 'Auto-Redirect Ubah Slug',
                 'description' => 'Buat redirect 301 otomatis setiap kali slug artikel Panduan terbit diubah di Editor.',
                 'badge' => 'Inti',
@@ -175,6 +202,7 @@ class SeoSettingsService
             'seo_mod_404_monitor' => [
                 'key' => 'seo_mod_404_monitor',
                 'default' => true,
+                'group' => 'operations',
                 'label' => '404 Monitor Real-Time',
                 'description' => 'Catat URL rusak publik yang memicu 404 beserta referer & konversi 1-klik ke Redirect 301.',
                 'badge' => 'Inti',
@@ -398,6 +426,192 @@ class SeoSettingsService
     }
 
     /**
+     * Format single-guide <title> using configured Rank Math-style template & separator.
+     *
+     * @param  array<string, string|null>|null  $settings
+     */
+    public function formatGuideTitle(Guide $guide, ?array $settings = null): string
+    {
+        $all = $settings ?? $this->allSettings();
+        $rawTitle = trim((string) ($guide->meta_title ?: $guide->title));
+        $sep = trim((string) ($all['seo_title_separator'] ?? ':')) ?: ':';
+        $siteName = trim((string) ($all['seo_og_site_name'] ?? 'MultiBasa')) ?: 'MultiBasa';
+        $category = trim((string) ($guide->category?->name ?? 'Panduan')) ?: 'Panduan';
+        $template = trim((string) ($all['seo_guide_title_template'] ?? ($sep === ':' ? '%title%: %sitename%' : '%title% %sep% %sitename%')));
+
+        if ($template === '') {
+            $template = $sep === ':' ? '%title%: %sitename%' : '%title% %sep% %sitename%';
+        }
+
+        // If custom meta_title already explicitly includes the brand name, return verbatim to avoid duplication.
+        if (trim((string) ($guide->meta_title ?? '')) !== '' && str_contains(mb_strtolower($rawTitle), mb_strtolower($siteName))) {
+            return $rawTitle;
+        }
+
+        $formatted = str_replace(
+            ['%title%', '%sep%', '%sitename%', '%category%'],
+            [$rawTitle, $sep, $siteName, $category],
+            $template
+        );
+
+        return trim(preg_replace('/\s+:/', ':', preg_replace('/\s{2,}/', ' ', $formatted) ?? $formatted) ?? $formatted);
+    }
+
+    /**
+     * Breadcrumb configuration from Meta Tag & Judul settings.
+     *
+     * @param  array<string, string|null>|null  $settings
+     * @return array{enabled: bool, home_label: string, separator: string}
+     */
+    public function breadcrumbConfig(?array $settings = null): array
+    {
+        $all = $settings ?? $this->allSettings();
+
+        return [
+            'enabled' => $this->isModuleEnabled('seo_mod_breadcrumbs', $all),
+            'home_label' => trim((string) ($all['seo_breadcrumb_home_label'] ?? 'Beranda')) ?: 'Beranda',
+            'separator' => trim((string) ($all['seo_breadcrumb_separator'] ?? '›')) ?: '›',
+        ];
+    }
+
+    /**
+     * Build Google Rich Results-valid JSON-LD for a published Guide according to its chosen schema_type.
+     *
+     * @param  array<int, array{id: string, text: string, level: int}>  $toc
+     * @param  array<string, string|null>  $settings
+     * @return array<string, mixed>
+     */
+    public function buildGuideSchema(
+        Guide $guide,
+        string $canonicalUrl,
+        string $imageUrl,
+        string $seoDesc,
+        array $toc,
+        array $settings
+    ): array {
+        $base = $this->canonicalBase($settings);
+        $siteName = trim((string) ($settings['seo_schema_name'] ?? 'MultiBasa')) ?: 'MultiBasa';
+        $logoUrl = trim((string) ($settings['seo_schema_logo'] ?? '')) ?: asset('images/multibasa-logo.png');
+        $authorName = trim((string) ($guide->author_name ?? '')) ?: 'Tim '.$siteName;
+        $categoryName = $guide->category?->name ?? 'Dokumentasi';
+        $publishedIso = ($guide->published_at ?? $guide->created_at ?? now())->toIso8601String();
+        $modifiedIso = ($guide->updated_at ?? $guide->published_at ?? $guide->created_at ?? now())->toIso8601String();
+        $headline = trim((string) ($guide->meta_title ?: $guide->title));
+        $schemaType = in_array((string) ($guide->schema_type ?? ''), ['TechArticle', 'Article', 'HowTo', 'FAQPage', 'VideoObject'], true)
+            ? (string) $guide->schema_type
+            : 'TechArticle';
+
+        if ($schemaType === 'HowTo') {
+            $steps = $this->extractHowToSteps((string) ($guide->content_html ?? ''), $canonicalUrl);
+            if ($steps === []) {
+                $steps[] = [
+                    '@type' => 'HowToStep',
+                    'position' => 1,
+                    'name' => $headline,
+                    'text' => $seoDesc,
+                    'url' => $canonicalUrl,
+                ];
+            }
+
+            return [
+                '@context' => 'https://schema.org',
+                '@type' => 'HowTo',
+                'name' => $headline,
+                'description' => $seoDesc,
+                'image' => $imageUrl,
+                'totalTime' => 'PT'.max(1, (int) ($guide->read_time ?? 4)).'M',
+                'step' => $steps,
+            ];
+        }
+
+        if ($schemaType === 'FAQPage') {
+            $questions = $this->extractFaqQuestions((string) ($guide->content_html ?? ''));
+            if ($questions === []) {
+                $questions[] = [
+                    '@type' => 'Question',
+                    'name' => $headline,
+                    'acceptedAnswer' => [
+                        '@type' => 'Answer',
+                        'text' => $seoDesc,
+                    ],
+                ];
+            }
+
+            return [
+                '@context' => 'https://schema.org',
+                '@type' => 'FAQPage',
+                'name' => $headline,
+                'mainEntity' => $questions,
+            ];
+        }
+
+        if ($schemaType === 'VideoObject') {
+            $embedUrl = $this->extractFirstVideoEmbed((string) ($guide->content_html ?? ''));
+
+            return array_filter([
+                '@context' => 'https://schema.org',
+                '@type' => 'VideoObject',
+                'name' => $headline,
+                'description' => $seoDesc,
+                'thumbnailUrl' => [$imageUrl],
+                'uploadDate' => $publishedIso,
+                'embedUrl' => $embedUrl,
+                'contentUrl' => $embedUrl ?: $canonicalUrl,
+                'publisher' => [
+                    '@type' => 'Organization',
+                    'name' => $siteName,
+                    'logo' => [
+                        '@type' => 'ImageObject',
+                        'url' => $logoUrl,
+                    ],
+                ],
+            ], static fn ($v): bool => $v !== null && $v !== '');
+        }
+
+        $articleSchema = [
+            '@context' => 'https://schema.org',
+            '@type' => $schemaType,
+            'headline' => $headline,
+            'description' => $seoDesc,
+            'image' => $imageUrl,
+            'datePublished' => $publishedIso,
+            'dateModified' => $modifiedIso,
+            'inLanguage' => 'id-ID',
+            'articleSection' => $categoryName,
+            'author' => [
+                '@type' => 'Person',
+                'name' => $authorName,
+            ],
+            'publisher' => [
+                '@type' => 'Organization',
+                'name' => $siteName,
+                'url' => $base,
+                'logo' => [
+                    '@type' => 'ImageObject',
+                    'url' => $logoUrl,
+                ],
+            ],
+            'mainEntityOfPage' => [
+                '@type' => 'WebPage',
+                '@id' => $canonicalUrl,
+            ],
+        ];
+
+        if ($toc !== []) {
+            $articleSchema['hasPart'] = array_map(
+                static fn (array $tocItem): array => [
+                    '@type' => 'WebPageElement',
+                    'name' => $tocItem['text'],
+                    'url' => $canonicalUrl.'#'.$tocItem['id'],
+                ],
+                $toc
+            );
+        }
+
+        return $articleSchema;
+    }
+
+    /**
      * Preset contents for robots.txt.
      *
      * @return array<string, array{label: string, content: string}>
@@ -407,11 +621,11 @@ class SeoSettingsService
         return [
             'default' => [
                 'label' => 'Standar SEO (Direkomendasikan)',
-                'content' => "User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /dashboard/\nDisallow: /checkout/\nDisallow: /orders/",
+                'content' => "User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /dashboard/\nDisallow: /checkout/\nDisallow: /orders/\nDisallow: /login\nDisallow: /register\nDisallow: /password/",
             ],
             'block_ai' => [
                 'label' => 'Blokir Crawler AI Pelatihan',
-                'content' => "User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /dashboard/\nDisallow: /checkout/\nDisallow: /orders/\n\nUser-agent: GPTBot\nDisallow: /\n\nUser-agent: CCBot\nDisallow: /\n\nUser-agent: Google-Extended\nDisallow: /",
+                'content' => "User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /dashboard/\nDisallow: /checkout/\nDisallow: /orders/\nDisallow: /login\nDisallow: /register\nDisallow: /password/\n\nUser-agent: GPTBot\nDisallow: /\n\nUser-agent: CCBot\nDisallow: /\n\nUser-agent: Google-Extended\nDisallow: /",
             ],
             'staging' => [
                 'label' => 'Staging (Blokir Semua Bot)',
@@ -438,8 +652,8 @@ class SeoSettingsService
             $base = $this->canonicalBase($all);
             $lines = [];
             if (! str_contains(strtolower($content), 'sitemap:')) {
+                // Single canonical Sitemap Index declaration per Rank Math / Google best practice.
                 $lines[] = 'Sitemap: '.$base.'/sitemap_index.xml';
-                $lines[] = 'Sitemap: '.$base.'/sitemap.xml';
             }
             if ($this->isModuleEnabled('seo_mod_llms', $all) && ! str_contains(strtolower($content), 'llms.txt')) {
                 $lines[] = '# AI Discovery: '.$base.'/llms.txt';
@@ -475,7 +689,8 @@ class SeoSettingsService
 
         $md = "# {$brand}\n\n";
         $md .= "> {$summary}\n\n";
-        $md .= "Dokumentasi lengkap format panjang tersedia di: {$base}/llms-full.txt\n\n";
+        $md .= '- Sitemap Index: '.$base."/sitemap_index.xml\n";
+        $md .= '- Dokumentasi Lengkap (Corpus): '.$base."/llms-full.txt\n\n";
 
         $md .= "## Halaman Utama\n\n";
         foreach ($this->storefrontPages() as $key => $page) {
@@ -483,11 +698,27 @@ class SeoSettingsService
             $md .= "- [{$page['label']}]({$url}): {$page['default_desc']}\n";
         }
 
-        $guides = Guide::published()
+        try {
+            $plans = Plan::query()->where('is_active', true)->orderBy('price_idr')->get(['name', 'slug', 'price_idr', 'max_activations', 'billing_cycle']);
+            if ($plans->isNotEmpty()) {
+                $md .= "\n## Paket & Lisensi\n\n";
+                $md .= "- **Free Edition (Rp 0 / Gratis Selamanya):** 100% fitur aktif (Posts, WooCommerce HPOS, Elementor v3/v4, SEO hreflang, Gettext .po/.mo/.l10n.php), maks 1 bahasa target.\n";
+                foreach ($plans as $plan) {
+                    $price = 'Rp '.number_format((int) $plan->price_idr, 0, ',', '.');
+                    $cycle = $plan->billing_cycle === 'lifetime' ? 'Sekali bayar (Lifetime)' : 'Per tahun';
+                    $sites = (int) $plan->max_activations === 0 ? 'Unlimited domain' : ((int) $plan->max_activations.' domain');
+                    $md .= "- **{$plan->name} ({$price}, {$cycle}):** {$sites}, bahasa target tanpa batas, auto-update 1-klik.\n";
+                }
+            }
+        } catch (\Throwable) {
+            // Skip plan block when plans table unavailable.
+        }
+
+        $guides = $this->indexablePublishedGuides()
             ->with('category')
             ->orderByDesc('is_featured')
             ->orderByDesc('published_at')
-            ->get(['title', 'slug', 'excerpt', 'guide_category_id']);
+            ->get(['title', 'slug', 'excerpt', 'guide_category_id', 'seo_robots', 'canonical_url']);
 
         if ($guides->isNotEmpty()) {
             $md .= "\n## Panduan & Dokumentasi\n\n";
@@ -521,10 +752,10 @@ class SeoSettingsService
         $md .= "Source Index: {$base}/llms.txt\n";
         $md .= "Canonical Base: {$base}\n\n";
 
-        $guides = Guide::published()
+        $guides = $this->indexablePublishedGuides()
             ->with('category')
             ->orderBy('id')
-            ->get(['title', 'slug', 'excerpt', 'content_html', 'updated_at', 'published_at', 'guide_category_id']);
+            ->get(['title', 'slug', 'excerpt', 'content_html', 'updated_at', 'published_at', 'guide_category_id', 'seo_robots', 'canonical_url']);
 
         foreach ($guides as $guide) {
             $md .= "---\n\n";
@@ -588,6 +819,10 @@ class SeoSettingsService
 
         $sameAsRaw = (string) ($settings['seo_schema_same_as'] ?? '');
         $sameAs = array_values(array_filter(array_map('trim', preg_split('/[\r\n,]+/', $sameAsRaw) ?: []), static fn (string $u): bool => filter_var($u, FILTER_VALIDATE_URL) !== false));
+        $fbPage = trim((string) ($settings['seo_fb_page_url'] ?? ''));
+        if ($fbPage !== '' && filter_var($fbPage, FILTER_VALIDATE_URL) !== false && ! in_array($fbPage, $sameAs, true)) {
+            $sameAs[] = $fbPage;
+        }
         if ($sameAs !== []) {
             $orgNode['sameAs'] = $sameAs;
         }
@@ -651,9 +886,20 @@ class SeoSettingsService
 
         if ($includeSoftware && in_array($routeName, ['home', 'pricing', 'features'], true)) {
             $minPrice = 0;
+            $maxPrice = 0;
+            $offerCount = 1;
+            $pluginVersion = '1.0.0';
             try {
-                $paidMin = Plan::query()->where('is_active', true)->where('price_idr', '>', 0)->min('price_idr');
-                $minPrice = $paidMin !== null ? (int) $paidMin : 0;
+                $activePlans = Plan::query()->where('is_active', true)->where('price_idr', '>', 0)->get(['price_idr']);
+                if ($activePlans->isNotEmpty()) {
+                    $minPrice = (int) $activePlans->min('price_idr');
+                    $maxPrice = (int) $activePlans->max('price_idr');
+                    $offerCount = $activePlans->count() + 1;
+                }
+                $latestVer = PluginRelease::query()->where('is_published', true)->orderByDesc('published_at')->value('version');
+                if (is_string($latestVer) && trim($latestVer) !== '') {
+                    $pluginVersion = trim($latestVer);
+                }
             } catch (\Throwable) {
                 $minPrice = 0;
             }
@@ -664,11 +910,13 @@ class SeoSettingsService
                 'name' => $name.' WordPress Plugin',
                 'applicationCategory' => 'DeveloperApplication',
                 'operatingSystem' => 'WordPress 6.4+, PHP 8.0+',
-                'softwareVersion' => '1.0.0',
+                'softwareVersion' => $pluginVersion,
                 'url' => $base,
                 'offers' => [
-                    '@type' => 'Offer',
-                    'price' => '0',
+                    '@type' => 'AggregateOffer',
+                    'lowPrice' => '0',
+                    'highPrice' => (string) max(0, $maxPrice),
+                    'offerCount' => $offerCount,
                     'priceCurrency' => 'IDR',
                     'description' => $minPrice > 0
                         ? 'Tersedia Free Edition (Rp 0) dan paket Pro mulai Rp '.number_format($minPrice, 0, ',', '.')
@@ -714,6 +962,7 @@ class SeoSettingsService
         $esc = static fn (string $v): string => htmlspecialchars($v, ENT_XML1 | ENT_COMPAT, 'UTF-8');
 
         return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+            ."<?xml-stylesheet type=\"text/xsl\" href=\"/sitemap.xsl\"?>\n"
             ."<kml xmlns=\"http://www.opengis.net/kml/2.2\">\n"
             ."  <Document>\n"
             ."    <name>{$esc($name)}</name>\n"
@@ -793,72 +1042,208 @@ class SeoSettingsService
     {
         return <<<'XSL'
 <?xml version="1.0" encoding="UTF-8"?>
-<xsl:stylesheet version="2.0"
+<xsl:stylesheet version="1.0"
     xmlns:html="http://www.w3.org/TR/REC-html40"
     xmlns:sitemap="http://www.sitemaps.org/schemas/sitemap/0.9"
     xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
     xmlns:video="http://www.google.com/schemas/sitemap-video/1.1"
     xmlns:news="http://www.google.com/schemas/sitemap-news/0.9"
+    xmlns:kml="http://www.opengis.net/kml/2.2"
     xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
 <xsl:output method="html" version="1.0" encoding="UTF-8" indent="yes"/>
 <xsl:template match="/">
-<html lang="id">
+<html lang="id" xmlns="http://www.w3.org/1999/xhtml">
 <head>
-    <meta charset="UTF-8"/>
-    <title>XML Sitemap — MultiBasa SEO Suite</title>
-    <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; background: #f8fafc; margin: 0; padding: 32px 20px; }
-        .wrap { max-width: 960px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden; box-shadow: 0 1px 3px rgba(15,23,42,.04); }
-        .head { padding: 22px 26px; border-bottom: 1px solid #e2e8f0; background: #ffffff; }
-        .head h1 { margin: 0; font-size: 18px; font-weight: 600; color: #0f172a; }
-        .head p { margin: 6px 0 0; font-size: 13px; color: #475569; }
-        table { width: 100%; border-collapse: collapse; font-size: 13px; }
-        th { text-align: left; padding: 11px 20px; background: #f1f5f9; color: #475569; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; border-bottom: 1px solid #e2e8f0; }
-        td { padding: 11px 20px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
-        tr:hover td { background: #f8fafc; }
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <xsl:choose>
+        <xsl:when test="kml:kml">
+            <title>Locations KML — MultiBasa SEO Suite</title>
+        </xsl:when>
+        <xsl:when test="sitemap:sitemapindex">
+            <title>XML Sitemap Index — MultiBasa SEO Suite</title>
+        </xsl:when>
+        <xsl:otherwise>
+            <title>XML Sitemap — MultiBasa SEO Suite</title>
+        </xsl:otherwise>
+    </xsl:choose>
+    <style type="text/css">
+        * { box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif; font-size: 14px; color: #334155; background: #f8fafc; margin: 0; line-height: 1.55; }
         a { color: #0f766e; text-decoration: none; font-weight: 500; word-break: break-all; }
         a:hover { text-decoration: underline; }
-        .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #64748b; }
+        #description { background: #0f766e; color: #ffffff; padding: 32px 24px 28px; }
+        #description .inner { max-width: 1020px; margin: 0 auto; }
+        #description h1 { margin: 0 0 8px; font-size: 24px; font-weight: 600; letter-spacing: -0.01em; color: #ffffff; }
+        #description p { margin: 4px 0 0; font-size: 14px; color: #ccfbf1; max-width: 780px; }
+        #description a { color: #ffffff; border-bottom: 1px dotted rgba(255,255,255,0.65); }
+        #description a:hover { border-bottom-style: solid; text-decoration: none; }
+        #content { max-width: 1020px; margin: 24px auto 48px; padding: 0 24px; }
+        .meta-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; font-size: 13px; color: #475569; }
+        .meta-bar strong { color: #0f172a; }
+        .back-link { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12px; color: #0f766e; }
+        .back-link:hover { background: #f0fdfa; border-color: #99f6e4; text-decoration: none; }
+        .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow-x: auto; box-shadow: 0 1px 2px rgba(15,23,42,0.04); }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th { background: #0f766e; color: #ffffff; text-align: left; padding: 13px 16px; font-size: 12px; font-weight: 600; letter-spacing: 0.02em; white-space: nowrap; }
+        td { padding: 11px 16px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+        tbody tr:nth-child(even) { background: #f8fafc; }
+        tbody tr:hover { background: #f0fdfa; }
+        tbody tr:last-child td { border-bottom: none; }
+        .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: #64748b; white-space: nowrap; }
+        .num { text-align: center; font-variant-numeric: tabular-nums; }
+        .empty { padding: 28px 16px; text-align: center; color: #64748b; }
     </style>
 </head>
 <body>
-    <div class="wrap">
-        <div class="head">
-            <h1>XML Sitemap — MultiBasa SEO Suite</h1>
-            <p>Sitemap terstruktur otomatis untuk mesin pencari (Google, Bing, Yandex) yang dihasilkan oleh Laravel.</p>
-        </div>
-        <xsl:choose>
-            <xsl:when test="sitemap:sitemapindex">
-                <table>
-                    <thead><tr><th>Sub-Sitemap</th><th>Terakhir Diperbarui</th></tr></thead>
-                    <tbody>
-                        <xsl:for-each select="sitemap:sitemapindex/sitemap:sitemap">
+    <xsl:choose>
+        <xsl:when test="kml:kml">
+            <div id="description">
+                <div class="inner">
+                    <h1>Locations KML Sitemap</h1>
+                    <p>Berkas KML lokasi bisnis ini dihasilkan otomatis oleh <strong>MultiBasa SEO Suite</strong> untuk membantu Google Maps dan mesin pencari mengenali alamat fisik bisnis Anda.</p>
+                </div>
+            </div>
+            <div id="content">
+                <div class="meta-bar">
+                    <span>Berkas KML ini berisi <strong><xsl:value-of select="count(kml:kml/kml:Document/kml:Placemark)"/></strong> lokasi.</span>
+                    <a class="back-link" href="/sitemap_index.xml">&#8592; Kembali ke Sitemap Index</a>
+                </div>
+                <div class="card">
+                    <table>
+                        <thead>
                             <tr>
-                                <td><a href="{sitemap:loc}"><xsl:value-of select="sitemap:loc"/></a></td>
-                                <td class="mono"><xsl:value-of select="sitemap:lastmod"/></td>
+                                <th width="25%">Nama</th>
+                                <th width="45%">Alamat</th>
+                                <th width="30%">Koordinat (Lng, Lat)</th>
                             </tr>
-                        </xsl:for-each>
-                    </tbody>
-                </table>
-            </xsl:when>
-            <xsl:otherwise>
-                <table>
-                    <thead><tr><th>URL Halaman</th><th>Gambar</th><th>Video</th><th>Frekuensi / Prioritas</th><th>Diperbarui</th></tr></thead>
-                    <tbody>
-                        <xsl:for-each select="sitemap:urlset/sitemap:url">
+                        </thead>
+                        <tbody>
+                            <xsl:for-each select="kml:kml/kml:Document/kml:Placemark">
+                                <tr>
+                                    <td><strong><xsl:value-of select="kml:name"/></strong></td>
+                                    <td><xsl:value-of select="kml:address"/></td>
+                                    <td class="mono"><xsl:value-of select="kml:Point/kml:coordinates"/></td>
+                                </tr>
+                            </xsl:for-each>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </xsl:when>
+
+        <xsl:when test="sitemap:sitemapindex">
+            <div id="description">
+                <div class="inner">
+                    <h1>XML Sitemap Index</h1>
+                    <p>Sitemap Index ini dihasilkan otomatis oleh <strong>MultiBasa SEO Suite</strong> dan digunakan mesin pencari seperti Google, Bing, dan Yandex untuk mengindeks halaman serta dokumentasi website Anda. Pelajari lebih lanjut di <a href="https://www.sitemaps.org" target="_blank" rel="noopener">sitemaps.org</a>.</p>
+                </div>
+            </div>
+            <div id="content">
+                <div class="meta-bar">
+                    <span>XML Sitemap Index ini berisi <strong><xsl:value-of select="count(sitemap:sitemapindex/sitemap:sitemap)"/></strong> sub-sitemap aktif.</span>
+                </div>
+                <div class="card">
+                    <table>
+                        <thead>
                             <tr>
-                                <td><a href="{sitemap:loc}"><xsl:value-of select="sitemap:loc"/></a></td>
-                                <td class="mono"><xsl:value-of select="count(image:image)"/></td>
-                                <td class="mono"><xsl:value-of select="count(video:video)"/></td>
-                                <td class="mono"><xsl:value-of select="sitemap:changefreq"/> / <xsl:value-of select="sitemap:priority"/></td>
-                                <td class="mono"><xsl:value-of select="sitemap:lastmod"/></td>
+                                <th width="72%">Sub-Sitemap</th>
+                                <th width="28%">Terakhir Diperbarui</th>
                             </tr>
-                        </xsl:for-each>
-                    </tbody>
-                </table>
-            </xsl:otherwise>
-        </xsl:choose>
-    </div>
+                        </thead>
+                        <tbody>
+                            <xsl:for-each select="sitemap:sitemapindex/sitemap:sitemap">
+                                <xsl:variable name="sitemapURL"><xsl:value-of select="sitemap:loc"/></xsl:variable>
+                                <tr>
+                                    <td><a href="{$sitemapURL}"><xsl:value-of select="sitemap:loc"/></a></td>
+                                    <td class="mono">
+                                        <xsl:value-of select="concat(substring(sitemap:lastmod,1,10), ' ', substring(sitemap:lastmod,12,5), ' ', substring(sitemap:lastmod,20,6))"/>
+                                    </td>
+                                </tr>
+                            </xsl:for-each>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </xsl:when>
+
+        <xsl:otherwise>
+            <xsl:variable name="hasImages" select="count(sitemap:urlset/sitemap:url/image:image) &gt; 0"/>
+            <xsl:variable name="hasVideos" select="count(sitemap:urlset/sitemap:url/video:video) &gt; 0"/>
+            <xsl:variable name="hasNews" select="count(sitemap:urlset/sitemap:url/news:news) &gt; 0"/>
+            <div id="description">
+                <div class="inner">
+                    <h1>XML Sitemap</h1>
+                    <p>Sitemap XML ini dihasilkan otomatis oleh <strong>MultiBasa SEO Suite</strong> untuk membantu mesin pencari menemukan dan merayapi seluruh URL publik website Anda secara terstruktur. Pelajari standar resmi di <a href="https://www.sitemaps.org" target="_blank" rel="noopener">sitemaps.org</a>.</p>
+                </div>
+            </div>
+            <div id="content">
+                <div class="meta-bar">
+                    <span>XML Sitemap ini berisi <strong><xsl:value-of select="count(sitemap:urlset/sitemap:url)"/></strong> URL terindeks.</span>
+                    <a class="back-link" href="/sitemap_index.xml">&#8592; Kembali ke Sitemap Index</a>
+                </div>
+                <div class="card">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>URL Halaman</th>
+                                <xsl:if test="$hasImages">
+                                    <th class="num" width="90">Gambar</th>
+                                </xsl:if>
+                                <xsl:if test="$hasVideos">
+                                    <th class="num" width="90">Video</th>
+                                </xsl:if>
+                                <xsl:if test="$hasNews">
+                                    <th width="260">Judul Berita</th>
+                                </xsl:if>
+                                <th width="210">Terakhir Diperbarui</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <xsl:choose>
+                                <xsl:when test="count(sitemap:urlset/sitemap:url) = 0">
+                                    <tr>
+                                        <td class="empty" colspan="5">Belum ada URL yang memenuhi syarat untuk sub-sitemap ini.</td>
+                                    </tr>
+                                </xsl:when>
+                                <xsl:otherwise>
+                                    <xsl:for-each select="sitemap:urlset/sitemap:url">
+                                        <xsl:variable name="itemURL"><xsl:value-of select="sitemap:loc"/></xsl:variable>
+                                        <tr>
+                                            <td><a href="{$itemURL}"><xsl:value-of select="sitemap:loc"/></a></td>
+                                            <xsl:if test="$hasImages">
+                                                <td class="mono num"><xsl:value-of select="count(image:image)"/></td>
+                                            </xsl:if>
+                                            <xsl:if test="$hasVideos">
+                                                <td class="mono num"><xsl:value-of select="count(video:video)"/></td>
+                                            </xsl:if>
+                                            <xsl:if test="$hasNews">
+                                                <td><xsl:value-of select="news:news/news:title"/></td>
+                                            </xsl:if>
+                                            <td class="mono">
+                                                <xsl:choose>
+                                                    <xsl:when test="sitemap:lastmod">
+                                                        <xsl:value-of select="concat(substring(sitemap:lastmod,1,10), ' ', substring(sitemap:lastmod,12,5), ' ', substring(sitemap:lastmod,20,6))"/>
+                                                    </xsl:when>
+                                                    <xsl:when test="news:news/news:publication_date">
+                                                        <xsl:value-of select="concat(substring(news:news/news:publication_date,1,10), ' ', substring(news:news/news:publication_date,12,5))"/>
+                                                    </xsl:when>
+                                                    <xsl:when test="video:video/video:publication_date">
+                                                        <xsl:value-of select="concat(substring(video:video/video:publication_date,1,10), ' ', substring(video:video/video:publication_date,12,5))"/>
+                                                    </xsl:when>
+                                                    <xsl:otherwise>—</xsl:otherwise>
+                                                </xsl:choose>
+                                            </td>
+                                        </tr>
+                                    </xsl:for-each>
+                                </xsl:otherwise>
+                            </xsl:choose>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </xsl:otherwise>
+    </xsl:choose>
 </body>
 </html>
 </xsl:template>
@@ -875,7 +1260,6 @@ XSL;
         Guide::ensureBootstrapped();
 
         $base = $this->canonicalBase($all);
-        $xslUrl = htmlspecialchars($base.'/sitemap.xsl', ENT_XML1 | ENT_COMPAT, 'UTF-8');
         $latestGuideDate = (Guide::published()->max('updated_at') ?? now());
         $lastmod = \Illuminate\Support\Carbon::parse((string) $latestGuideDate)->toAtomString();
 
@@ -886,10 +1270,10 @@ XSL;
         if ($this->settingBool('seo_sitemap_include_guides', true, $all)) {
             $entries[] = ['loc' => $base.'/guide-sitemap.xml', 'lastmod' => $lastmod];
         }
-        if ($this->settingBool('seo_sitemap_include_categories', true, $all)) {
+        if ($this->settingBool('seo_sitemap_include_categories', false, $all)) {
             $entries[] = ['loc' => $base.'/category-sitemap.xml', 'lastmod' => $lastmod];
         }
-        if ($this->isModuleEnabled('seo_mod_video_sitemap', $all)) {
+        if ($this->isModuleEnabled('seo_mod_video_sitemap', $all) && $this->countVideoGuides($all) > 0) {
             $entries[] = ['loc' => $base.'/video-sitemap.xml', 'lastmod' => $lastmod];
         }
         if ($this->isModuleEnabled('seo_mod_news_sitemap', $all)) {
@@ -900,7 +1284,7 @@ XSL;
         }
 
         $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-        $xml .= "<?xml-stylesheet type=\"text/xsl\" href=\"{$xslUrl}\"?>\n";
+        $xml .= "<?xml-stylesheet type=\"text/xsl\" href=\"/sitemap.xsl\"?>\n";
         $xml .= "<sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
         foreach ($entries as $entry) {
             $loc = htmlspecialchars($entry['loc'], ENT_XML1 | ENT_COMPAT, 'UTF-8');
@@ -922,11 +1306,10 @@ XSL;
         Guide::ensureBootstrapped();
 
         $base = $this->canonicalBase($all);
-        $xslUrl = htmlspecialchars($base.'/sitemap.xsl', ENT_XML1 | ENT_COMPAT, 'UTF-8');
         $includeImages = $this->settingBool('seo_sitemap_include_images', true, $all);
 
         $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-        $xml .= "<?xml-stylesheet type=\"text/xsl\" href=\"{$xslUrl}\"?>\n";
+        $xml .= "<?xml-stylesheet type=\"text/xsl\" href=\"/sitemap.xsl\"?>\n";
         $xml .= "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:image=\"http://www.google.com/schemas/sitemap-image/1.1\">\n";
 
         if ($this->settingBool('seo_sitemap_include_pages', true, $all)) {
@@ -937,7 +1320,7 @@ XSL;
             $xml .= $this->renderGuideUrlNodes($base, $all, $includeImages);
         }
 
-        if ($this->settingBool('seo_sitemap_include_categories', true, $all)) {
+        if ($this->settingBool('seo_sitemap_include_categories', false, $all)) {
             $xml .= $this->renderCategoryUrlNodes($base, $all);
         }
 
@@ -950,10 +1333,9 @@ XSL;
     {
         $all = $settings ?? $this->allSettings();
         $base = $this->canonicalBase($all);
-        $xslUrl = htmlspecialchars($base.'/sitemap.xsl', ENT_XML1 | ENT_COMPAT, 'UTF-8');
 
         $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-        $xml .= "<?xml-stylesheet type=\"text/xsl\" href=\"{$xslUrl}\"?>\n";
+        $xml .= "<?xml-stylesheet type=\"text/xsl\" href=\"/sitemap.xsl\"?>\n";
         $xml .= "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
         $xml .= $this->renderPageUrlNodes($base, $all);
         $xml .= "</urlset>\n";
@@ -966,11 +1348,10 @@ XSL;
         $all = $settings ?? $this->allSettings();
         Guide::ensureBootstrapped();
         $base = $this->canonicalBase($all);
-        $xslUrl = htmlspecialchars($base.'/sitemap.xsl', ENT_XML1 | ENT_COMPAT, 'UTF-8');
         $includeImages = $this->settingBool('seo_sitemap_include_images', true, $all);
 
         $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-        $xml .= "<?xml-stylesheet type=\"text/xsl\" href=\"{$xslUrl}\"?>\n";
+        $xml .= "<?xml-stylesheet type=\"text/xsl\" href=\"/sitemap.xsl\"?>\n";
         $xml .= "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:image=\"http://www.google.com/schemas/sitemap-image/1.1\">\n";
         $xml .= $this->renderGuideUrlNodes($base, $all, $includeImages);
         $xml .= "</urlset>\n";
@@ -983,10 +1364,9 @@ XSL;
         $all = $settings ?? $this->allSettings();
         Guide::ensureBootstrapped();
         $base = $this->canonicalBase($all);
-        $xslUrl = htmlspecialchars($base.'/sitemap.xsl', ENT_XML1 | ENT_COMPAT, 'UTF-8');
 
         $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-        $xml .= "<?xml-stylesheet type=\"text/xsl\" href=\"{$xslUrl}\"?>\n";
+        $xml .= "<?xml-stylesheet type=\"text/xsl\" href=\"/sitemap.xsl\"?>\n";
         $xml .= "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
         $xml .= $this->renderCategoryUrlNodes($base, $all);
         $xml .= "</urlset>\n";
@@ -999,16 +1379,14 @@ XSL;
         $all = $settings ?? $this->allSettings();
         Guide::ensureBootstrapped();
         $base = $this->canonicalBase($all);
-        $xslUrl = htmlspecialchars($base.'/sitemap.xsl', ENT_XML1 | ENT_COMPAT, 'UTF-8');
         $excluded = $this->excludedSlugs($all);
 
-        $guides = Guide::published()
-            ->whereNotIn('slug', $excluded)
+        $guides = $this->indexablePublishedGuides($excluded)
             ->orderByDesc('updated_at')
-            ->get(['title', 'slug', 'excerpt', 'content_html', 'image_path', 'published_at', 'updated_at']);
+            ->get(['title', 'slug', 'excerpt', 'content_html', 'image_path', 'published_at', 'updated_at', 'seo_robots', 'canonical_url']);
 
         $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-        $xml .= "<?xml-stylesheet type=\"text/xsl\" href=\"{$xslUrl}\"?>\n";
+        $xml .= "<?xml-stylesheet type=\"text/xsl\" href=\"/sitemap.xsl\"?>\n";
         $xml .= "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:video=\"http://www.google.com/schemas/sitemap-video/1.1\">\n";
 
         foreach ($guides as $guide) {
@@ -1030,8 +1408,9 @@ XSL;
             $desc = htmlspecialchars(substr(trim(strip_tags((string) ($guide->excerpt ?: $guide->title))), 0, 2048), ENT_XML1 | ENT_COMPAT, 'UTF-8');
             $thumb = htmlspecialchars($this->resolveGuideImageUrl($guide, $base), ENT_XML1 | ENT_COMPAT, 'UTF-8');
             $pubDate = ($guide->published_at ?? $guide->updated_at ?? now())->toAtomString();
+            $lastmod = ($guide->updated_at ?? $guide->published_at ?? now())->toAtomString();
 
-            $xml .= "  <url>\n    <loc>{$loc}</loc>\n";
+            $xml .= "  <url>\n    <loc>{$loc}</loc>\n    <lastmod>{$lastmod}</lastmod>\n";
             foreach (array_unique($videoUrls) as $playerLoc) {
                 $playerEsc = htmlspecialchars($playerLoc, ENT_XML1 | ENT_COMPAT, 'UTF-8');
                 $xml .= "    <video:video>\n";
@@ -1055,19 +1434,17 @@ XSL;
         $all = $settings ?? $this->allSettings();
         Guide::ensureBootstrapped();
         $base = $this->canonicalBase($all);
-        $xslUrl = htmlspecialchars($base.'/sitemap.xsl', ENT_XML1 | ENT_COMPAT, 'UTF-8');
         $pubName = htmlspecialchars(trim((string) ($all['seo_news_publication_name'] ?? 'MultiBasa')) ?: 'MultiBasa', ENT_XML1 | ENT_COMPAT, 'UTF-8');
         $pubLang = htmlspecialchars(trim((string) ($all['seo_news_language'] ?? 'id')) ?: 'id', ENT_XML1 | ENT_COMPAT, 'UTF-8');
         $excluded = $this->excludedSlugs($all);
 
-        $guides = Guide::published()
-            ->whereNotIn('slug', $excluded)
+        $guides = $this->indexablePublishedGuides($excluded)
             ->where('published_at', '>=', now()->subHours(48))
             ->orderByDesc('published_at')
-            ->get(['title', 'slug', 'published_at', 'created_at']);
+            ->get(['title', 'slug', 'published_at', 'created_at', 'updated_at', 'seo_robots', 'canonical_url']);
 
         $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-        $xml .= "<?xml-stylesheet type=\"text/xsl\" href=\"{$xslUrl}\"?>\n";
+        $xml .= "<?xml-stylesheet type=\"text/xsl\" href=\"/sitemap.xsl\"?>\n";
         $xml .= "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:news=\"http://www.google.com/schemas/sitemap-news/0.9\">\n";
 
         foreach ($guides as $guide) {
@@ -1077,6 +1454,7 @@ XSL;
 
             $xml .= "  <url>\n";
             $xml .= "    <loc>{$loc}</loc>\n";
+            $xml .= "    <lastmod>{$pubDate}</lastmod>\n";
             $xml .= "    <news:news>\n";
             $xml .= "      <news:publication>\n";
             $xml .= "        <news:name>{$pubName}</news:name>\n";
@@ -1252,25 +1630,229 @@ XSL;
     }
 
     /**
+     * Apply Rank Math-aligned best-practice SEO configuration and seed Guide SEO metadata where blank.
+     *
+     * @return array{settings_updated: int, guides_optimized: int}
+     */
+    public function applyRecommendedDefaults(?string $canonicalOverride = null): array
+    {
+        SiteSetting::autoMigrateIfMissing();
+        Guide::ensureBootstrapped();
+
+        $current = $this->allSettings();
+        $base = rtrim((string) ($canonicalOverride ?: ($current['canonical_base_url'] ?? config('app.url'))), '/');
+        if ($base === '') {
+            $base = 'https://multibasa.com';
+        }
+
+        $recommended = [
+            'seo_mod_meta' => '1',
+            'seo_mod_social' => '1',
+            'seo_mod_scripts' => '1',
+            'seo_mod_webmaster' => '1',
+            'seo_mod_breadcrumbs' => '1',
+            'seo_mod_x_robots_private' => '1',
+            'seo_mod_schema' => '1',
+            'seo_mod_local_kml' => '0',
+            'seo_mod_sitemap' => '1',
+            'seo_mod_video_sitemap' => $this->countVideoGuides($current) > 0 ? '1' : '0',
+            'seo_mod_news_sitemap' => '0',
+            'seo_mod_rss' => '1',
+            'seo_mod_robots' => '1',
+            'seo_mod_llms' => '1',
+            'seo_mod_image_seo' => '1',
+            'seo_mod_links' => '1',
+            'seo_mod_redirects' => '1',
+            'seo_mod_auto_redirect_slug' => '1',
+            'seo_mod_404_monitor' => '1',
+            'meta_title' => self::DEFAULT_SITE_TITLE,
+            'meta_description' => self::DEFAULT_SITE_DESCRIPTION,
+            'robots_indexing' => 'index, follow',
+            'seo_robots_advanced' => self::DEFAULT_ROBOTS_ADVANCED,
+            'canonical_base_url' => $base,
+            'seo_title_separator' => '—',
+            'seo_guide_title_template' => '%title% %sep% Panduan MultiBasa',
+            'seo_breadcrumb_home_label' => 'Beranda',
+            'seo_breadcrumb_separator' => '›',
+            'og_image_url' => $base.'/images/og-multibasa.png',
+            'seo_og_site_name' => 'MultiBasa',
+            'seo_og_locale' => 'id_ID',
+            'seo_twitter_card' => 'summary_large_image',
+            'seo_schema_type' => 'Organization',
+            'seo_schema_name' => 'MultiBasa',
+            'seo_schema_logo' => $base.'/images/multibasa-logo.png',
+            'seo_schema_email' => trim((string) ($current['seo_schema_email'] ?? '')) ?: 'info@multibasa.com',
+            'seo_schema_description' => self::DEFAULT_SITE_DESCRIPTION,
+            'seo_schema_same_as' => trim((string) ($current['seo_schema_same_as'] ?? '')) ?: 'https://github.com/erwinwidianto0/multibasa',
+            'seo_schema_searchbox' => '1',
+            'seo_schema_software_app' => '1',
+            'seo_sitemap_include_pages' => '1',
+            'seo_sitemap_include_guides' => '1',
+            'seo_sitemap_include_categories' => '0',
+            'seo_sitemap_include_images' => '1',
+            'seo_sitemap_page_freq' => 'weekly',
+            'seo_sitemap_guide_freq' => 'monthly',
+            'seo_rss_after' => 'Baca artikel lengkap dan dokumentasi resmi di: %postlink%',
+            'seo_robots_txt' => $this->robotsPresets()['default']['content'],
+            'seo_robots_auto_sitemap' => '1',
+            'seo_llms_mode' => 'auto',
+            'seo_img_auto_alt' => '1',
+            'seo_img_alt_template' => '%title% — %filename%',
+            'seo_img_auto_title' => '0',
+            'seo_img_lazy' => '1',
+            'seo_links_nofollow_external' => '1',
+            'seo_links_open_new_tab' => '1',
+            'seo_links_nofollow_whitelist' => "wordpress.org\ngithub.com\nmultibasa.com\ndevelopers.google.com",
+            'seo_404_exclude_paths' => "/wp-login.php\n/xmlrpc.php\n/favicon.ico\n/.env",
+        ];
+
+        foreach ($recommended as $k => $v) {
+            SiteSetting::set($k, $v);
+        }
+
+        // Seed curated Focus Keywords & SEO metadata on seeded/blank guides and recalculate scores.
+        $curatedPresets = [
+            'quickstart-instalasi' => [
+                'focus_keywords' => 'instalasi, multibasa wordpress, setup wizard',
+                'meta_title' => 'Panduan Cepat 3 Langkah Instalasi MultiBasa WordPress',
+                'meta_description' => 'Pelajari 3 langkah instalasi MultiBasa di WordPress, jalankan Setup Wizard 5 menit, dan terjemahkan website multibahasa tanpa merusak layout.',
+                'schema_type' => 'HowTo',
+            ],
+            'byok-konfigurasi-ai' => [
+                'focus_keywords' => 'byok, api key gemini gratis, google ai studio',
+                'meta_title' => 'Konfigurasi BYOK AI & Cara Dapat API Key Gemini Gratis',
+                'meta_description' => 'Panduan konfigurasi BYOK AI di MultiBasa: cara mendapatkan API key gratis Google AI Studio dengan enkripsi AES-256-GCM dan hemat 99%.',
+                'schema_type' => 'HowTo',
+            ],
+            'seo-hreflang-sitemaps' => [
+                'focus_keywords' => 'hreflang, sitemap multibahasa, slug utf-8 wordpress',
+                'meta_title' => 'Panduan Standar SEO: Hreflang, XML Sitemaps & Slug UTF-8',
+                'meta_description' => 'Standar Google Search Central untuk implementasi tag hreflang dua arah, XML sitemap multibahasa, dan slug URL UTF-8 tanpa redirect loop.',
+                'schema_type' => 'TechArticle',
+            ],
+            'woocommerce-hpos' => [
+                'focus_keywords' => 'woocommerce hpos, translate woocommerce, produk multibahasa',
+                'meta_title' => 'Integrasi WooCommerce HPOS: Translate Produk & Checkout',
+                'meta_description' => 'Cara menerjemahkan produk, variasi, keranjang, dan endpoint checkout WooCommerce HPOS tanpa error 404 menggunakan MultiBasa WordPress.',
+                'schema_type' => 'TechArticle',
+            ],
+            'elementor-zero-breakage' => [
+                'focus_keywords' => 'elementor, elementor v4 atomic, translate elementor',
+                'meta_title' => 'Translate Elementor v3 & v4 Atomic Tanpa Merusak Layout',
+                'meta_description' => 'Arsitektur leaf-string map MultiBasa menerjemahkan widget Elementor v3 dan v4 Atomic secara aman tanpa memecahkan CSS kustom atau desain.',
+                'schema_type' => 'TechArticle',
+            ],
+            'gettext-theme-plugin' => [
+                'focus_keywords' => 'gettext, kompilasi po mo l10n, translate tema wordpress',
+                'meta_title' => 'Kompilasi Gettext PO/MO/L10n: Translate Tema & Plugin',
+                'meta_description' => 'Ekstrak string Gettext langsung dari PHP tema dan plugin WordPress lalu kompilasi otomatis ke format cepat .l10n.php bawaan WordPress 6.5+.',
+                'schema_type' => 'TechArticle',
+            ],
+            'performance-token-shielding' => [
+                'focus_keywords' => 'token shielding, performa translate wordpress, hemat kuota ai',
+                'meta_title' => 'Optimalisasi Performa & Token Shielding HTML MultiBasa',
+                'meta_description' => 'Cara kerja token shielding MultiBasa melindungi tag HTML dan shortcode agar hemat kuota API AI dengan 0ms JS overhead di frontend WordPress.',
+                'schema_type' => 'TechArticle',
+            ],
+        ];
+
+        $scorer = app(GuideSeoScorer::class);
+        $guidesOptimized = 0;
+        foreach (Guide::query()->get() as $guide) {
+            $preset = $curatedPresets[$guide->slug] ?? null;
+            if ($preset !== null) {
+                $guide->focus_keywords = $preset['focus_keywords'];
+                $guide->meta_title = $preset['meta_title'];
+                $guide->meta_description = $preset['meta_description'];
+                $guide->schema_type = $preset['schema_type'];
+            }
+            $scoreRes = $scorer->score($guide);
+            $guide->seo_score = $scoreRes['score'];
+            $guide->save();
+            $guidesOptimized++;
+        }
+
+        return [
+            'settings_updated' => count($recommended),
+            'guides_optimized' => $guidesOptimized,
+        ];
+    }
+
+    /**
+     * Count published indexable guides containing YouTube/Vimeo video iframes.
+     *
+     * @param  array<string, string|null>|null  $settings
+     */
+    public function countVideoGuides(?array $settings = null): int
+    {
+        $all = $settings ?? $this->allSettings();
+        $excluded = $this->excludedSlugs($all);
+        $count = 0;
+
+        foreach ($this->indexablePublishedGuides($excluded)->get(['content_html']) as $guide) {
+            if (preg_match('/<iframe[^>]+src=["\'][^"\']*(youtube\.com|youtu\.be|youtube-nocookie\.com|vimeo\.com)/i', (string) ($guide->content_html ?? '')) === 1) {
+                $count++;
+            }
+        }
+
+        return $count;
+    }
+
+    /**
+     * Query published guides eligible for search engine & LLM indexing (excludes noindex and custom external canonicals).
+     *
+     * @param  list<string>  $excludedSlugs
+     * @return \Illuminate\Database\Eloquent\Builder<Guide>
+     */
+    private function indexablePublishedGuides(array $excludedSlugs = []): \Illuminate\Database\Eloquent\Builder
+    {
+        return Guide::published()
+            ->when($excludedSlugs !== [], fn ($q) => $q->whereNotIn('slug', $excludedSlugs))
+            ->where(function ($q): void {
+                $q->whereNull('seo_robots')
+                    ->orWhere('seo_robots', '')
+                    ->orWhereRaw('LOWER(seo_robots) NOT LIKE ?', ['%noindex%']);
+            });
+    }
+
+    /**
      * @param  array<string, string|null>  $all
      */
     private function renderPageUrlNodes(string $base, array $all): string
     {
         $freq = (string) ($all['seo_sitemap_page_freq'] ?? 'weekly');
+        $latestMod = now();
+        try {
+            $maxGuide = Guide::published()->max('updated_at');
+            if ($maxGuide) {
+                $latestMod = \Illuminate\Support\Carbon::parse((string) $maxGuide);
+            }
+        } catch (\Throwable) {
+            // Keep current timestamp fallback.
+        }
+        $lastmodIso = $latestMod->toAtomString();
+
+        $overrides = $this->decodeJsonArray((string) ($all['seo_page_overrides_json'] ?? ''));
+
         $staticRoutes = [
-            ['loc' => $base, 'changefreq' => $freq, 'priority' => '1.0'],
-            ['loc' => $base.'/fitur', 'changefreq' => 'monthly', 'priority' => '0.9'],
-            ['loc' => $base.'/harga', 'changefreq' => 'monthly', 'priority' => '0.9'],
-            ['loc' => $base.'/tentang', 'changefreq' => 'monthly', 'priority' => '0.7'],
-            ['loc' => $base.'/panduan', 'changefreq' => $freq, 'priority' => '0.9'],
-            ['loc' => $base.'/kontak', 'changefreq' => 'yearly', 'priority' => '0.6'],
+            ['key' => 'home', 'loc' => $base, 'changefreq' => $freq, 'priority' => '1.0'],
+            ['key' => 'features', 'loc' => $base.'/fitur', 'changefreq' => 'monthly', 'priority' => '0.9'],
+            ['key' => 'pricing', 'loc' => $base.'/harga', 'changefreq' => 'monthly', 'priority' => '0.9'],
+            ['key' => 'about', 'loc' => $base.'/tentang', 'changefreq' => 'monthly', 'priority' => '0.7'],
+            ['key' => 'docs', 'loc' => $base.'/panduan', 'changefreq' => $freq, 'priority' => '0.9'],
+            ['key' => 'contact', 'loc' => $base.'/kontak', 'changefreq' => 'yearly', 'priority' => '0.6'],
         ];
 
         $xml = '';
         foreach ($staticRoutes as $item) {
+            $pageRobots = strtolower((string) ($overrides[$item['key']]['robots'] ?? ''));
+            if (str_contains($pageRobots, 'noindex')) {
+                continue;
+            }
             $loc = htmlspecialchars($item['loc'], ENT_XML1 | ENT_COMPAT, 'UTF-8');
             $xml .= "  <url>\n";
             $xml .= "    <loc>{$loc}</loc>\n";
+            $xml .= "    <lastmod>{$lastmodIso}</lastmod>\n";
             $xml .= "    <changefreq>{$item['changefreq']}</changefreq>\n";
             $xml .= "    <priority>{$item['priority']}</priority>\n";
             $xml .= "  </url>\n";
@@ -1287,14 +1869,19 @@ XSL;
         $freq = (string) ($all['seo_sitemap_guide_freq'] ?? 'monthly');
         $excluded = $this->excludedSlugs($all);
 
-        $guides = Guide::published()
-            ->whereNotIn('slug', $excluded)
+        $guides = $this->indexablePublishedGuides($excluded)
             ->orderByDesc('updated_at')
-            ->get(['title', 'slug', 'image_path', 'updated_at', 'published_at', 'created_at']);
+            ->get(['title', 'slug', 'image_path', 'updated_at', 'published_at', 'created_at', 'seo_robots', 'canonical_url']);
 
         $xml = '';
         foreach ($guides as $guide) {
-            $loc = htmlspecialchars($base.'/panduan/'.$guide->slug, ENT_XML1 | ENT_COMPAT, 'UTF-8');
+            $selfUrl = $base.'/panduan/'.$guide->slug;
+            $customCanon = rtrim(trim((string) ($guide->canonical_url ?? '')), '/');
+            if ($customCanon !== '' && $customCanon !== rtrim($selfUrl, '/')) {
+                continue;
+            }
+
+            $loc = htmlspecialchars($selfUrl, ENT_XML1 | ENT_COMPAT, 'UTF-8');
             $lastmod = ($guide->updated_at ?? $guide->published_at ?? $guide->created_at ?? now())->toAtomString();
 
             $xml .= "  <url>\n";
@@ -1314,6 +1901,74 @@ XSL;
         }
 
         return $xml;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function extractHowToSteps(string $html, string $canonicalUrl): array
+    {
+        preg_match_all('/<h[2-4][^>]*>(.*?)<\/h[2-4]>(.*?)(?=<h[2-4]\b|$)/is', $html, $matches, PREG_SET_ORDER);
+        $steps = [];
+        $pos = 1;
+        foreach ($matches as $m) {
+            $name = trim(html_entity_decode(strip_tags((string) ($m[1] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            $text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) ($m[2] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8')) ?? '');
+            if ($name === '') {
+                continue;
+            }
+            $steps[] = [
+                '@type' => 'HowToStep',
+                'position' => $pos,
+                'name' => $name,
+                'text' => Str::limit($text !== '' ? $text : $name, 300),
+                'url' => $canonicalUrl.'#step-'.$pos,
+            ];
+            $pos++;
+            if ($pos > 12) {
+                break;
+            }
+        }
+
+        return $steps;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function extractFaqQuestions(string $html): array
+    {
+        preg_match_all('/<h[2-4][^>]*>(.*?)<\/h[2-4]>(.*?)(?=<h[2-4]\b|$)/is', $html, $matches, PREG_SET_ORDER);
+        $items = [];
+        foreach ($matches as $m) {
+            $q = trim(html_entity_decode(strip_tags((string) ($m[1] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            $a = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) ($m[2] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8')) ?? '');
+            if ($q === '' || $a === '') {
+                continue;
+            }
+            $items[] = [
+                '@type' => 'Question',
+                'name' => $q,
+                'acceptedAnswer' => [
+                    '@type' => 'Answer',
+                    'text' => Str::limit($a, 500),
+                ],
+            ];
+            if (count($items) >= 10) {
+                break;
+            }
+        }
+
+        return $items;
+    }
+
+    private function extractFirstVideoEmbed(string $html): ?string
+    {
+        if (preg_match('/<iframe[^>]+src=["\']([^"\']*(?:youtube\.com|youtu\.be|youtube-nocookie\.com|vimeo\.com)[^"\']*)["\']/i', $html, $m) === 1) {
+            return trim((string) $m[1]);
+        }
+
+        return null;
     }
 
     /**

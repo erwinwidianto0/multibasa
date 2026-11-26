@@ -148,6 +148,7 @@ class ContentSeoTransformer
 
         $publishedSlugs = $guides->pluck('slug')->flip()->all();
         $baseHost = strtolower(ltrim((string) parse_url($this->seo->canonicalBase(), PHP_URL_HOST), 'www.'));
+        $internalHosts = array_values(array_unique(array_filter([$baseHost, 'multibasa.com', strtolower(ltrim((string) request()->getHost(), 'www.'))])));
 
         $incoming = [];
         foreach ($guides as $g) {
@@ -175,7 +176,8 @@ class ContentSeoTransformer
                 $host = $isRelative ? $baseHost : strtolower(ltrim((string) parse_url($href, PHP_URL_HOST), 'www.'));
                 $path = (string) ($isRelative ? (parse_url($href, PHP_URL_PATH) ?: '') : (parse_url($href, PHP_URL_PATH) ?: ''));
 
-                if ($host === '' || $host === $baseHost) {
+                $isInternalHost = $host === '' || in_array($host, $internalHosts, true);
+                if ($isInternalHost) {
                     $internalOut++;
                     if (preg_match('#^/panduan/([a-z0-9-]+)$#i', rtrim($path, '/'), $slugM)) {
                         $targetSlug = $slugM[1];

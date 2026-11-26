@@ -9,13 +9,14 @@
         $currentRouteName = (string) (\Illuminate\Support\Facades\Route::currentRouteName() ?? '');
         $pageMeta = $seoSvc->resolvePageMeta($currentRouteName, $seoSettings);
 
-        $siteTitle = $seoSettings['meta_title'] ?? 'MultiBasa: Plugin Terjemahan AI WordPress BYOK';
-        $siteDesc = $seoSettings['meta_description'] ?? 'MultiBasa adalah plugin WordPress revolusioner untuk menerjemahkan konten, WooCommerce HPOS, Elementor, dan Gettext menggunakan model AI mandiri (BYOK) tanpa biaya sewa per kata.';
+        $siteTitle = $seoSettings['meta_title'] ?? \App\Services\Seo\SeoSettingsService::DEFAULT_SITE_TITLE;
+        $siteDesc = $seoSettings['meta_description'] ?? \App\Services\Seo\SeoSettingsService::DEFAULT_SITE_DESCRIPTION;
         $siteKeywords = $seoSettings['meta_keywords'] ?? 'wordpress plugin, translate wordpress, ai translation, byok, woocommerce multilingual, elementor translator, gettext ai';
         $canonicalBase = $seoSvc->canonicalBase($seoSettings);
         $currentPath = ltrim(request()->getPathInfo(), '/');
         $canonicalUrl = $currentPath !== '' ? $canonicalBase . '/' . $currentPath : $canonicalBase;
-        $ogImage = !empty($seoSettings['og_image_url']) ? $seoSettings['og_image_url'] : asset('images/multibasa-logo.png');
+        $defaultOgPath = is_file(public_path('images/og-multibasa.png')) ? asset('images/og-multibasa.png') : asset('images/multibasa-logo.png');
+        $ogImage = !empty($seoSettings['og_image_url']) ? $seoSettings['og_image_url'] : $defaultOgPath;
 
         $yieldedTitle = trim((string) \Illuminate\Support\Facades\View::yieldContent('title'));
         $effectiveTitle = $pageMeta['title'] ?: ($yieldedTitle !== '' ? $yieldedTitle : $siteTitle);
@@ -40,6 +41,7 @@
         $twitterSite = trim((string) ($seoSettings['seo_twitter_site'] ?? ''));
         $twitterCreator = trim((string) ($seoSettings['seo_twitter_creator'] ?? ''));
         $fbAppId = trim((string) ($seoSettings['seo_fb_app_id'] ?? ''));
+        $fbPageUrl = trim((string) ($seoSettings['seo_fb_page_url'] ?? ''));
 
         $socialEnabled = $seoSvc->isModuleEnabled('seo_mod_social', $seoSettings);
         $webmasterEnabled = $seoSvc->isModuleEnabled('seo_mod_webmaster', $seoSettings);
@@ -87,6 +89,9 @@
         <meta property="og:locale" content="{{ $ogLocale }}">
         @if($fbAppId !== '')
             <meta property="fb:app_id" content="{{ $fbAppId }}">
+        @endif
+        @if($fbPageUrl !== '' && trim((string) \Illuminate\Support\Facades\View::yieldContent('og_type')) === 'article')
+            <meta property="article:publisher" content="{{ $fbPageUrl }}">
         @endif
         @hasSection('article_published_time')
             <meta property="article:published_time" content="@yield('article_published_time')">

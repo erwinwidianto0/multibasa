@@ -11,24 +11,25 @@
 
 @if(!empty($activeGuide))
     @php
+        $docSeoSvc = app(\App\Services\Seo\SeoSettingsService::class);
+        $breadcrumbCfg = $docSeoSvc->breadcrumbConfig($docSiteSettings);
         $renderedActive = $activeGuide->renderWithToc();
         $activeToc = count($renderedActive['items']) >= 2 ? $renderedActive['items'] : [];
         $transformedActiveHtml = app(\App\Services\Seo\ContentSeoTransformer::class)->transformHtml($renderedActive['html'], (string) $activeGuide->title);
         $guideCanonicalUrl = trim((string) ($activeGuide->canonical_url ?? '')) ?: ($docCanonicalBase . '/panduan/' . $activeGuide->slug);
         $docsCanonicalUrl = $docCanonicalBase . '/panduan';
-        $guideSeoTitle = ($activeGuide->meta_title ?: $activeGuide->title) . ': MultiBasa';
+        $guideSeoTitle = $docSeoSvc->formatGuideTitle($activeGuide, $docSiteSettings);
         $guideSeoDesc = $activeGuide->meta_description ?: $activeGuide->excerpt;
         $guideOgTitle = trim((string) ($activeGuide->og_title ?? '')) ?: $guideSeoTitle;
         $guideOgDesc = trim((string) ($activeGuide->og_description ?? '')) ?: $guideSeoDesc;
         $guideAuthorName = $activeGuide->author_name ?: 'Tim MultiBasa';
         $guideCategoryName = $activeGuide->category?->name ?? 'Dokumentasi';
-        $guideImageUrl = trim((string) ($activeGuide->og_image ?? '')) ?: $activeGuide->resolveImageUrl();
+        $ogWatermarkOn = !empty($docSiteSettings['seo_og_watermark_enabled']) && $docSiteSettings['seo_og_watermark_enabled'] === '1';
+        $guideImageUrl = trim((string) ($activeGuide->og_image ?? ''))
+            ?: ($ogWatermarkOn ? ($docCanonicalBase . '/og-image/' . $activeGuide->slug . '.png') : $activeGuide->resolveImageUrl());
         $guideImageAlt = $activeGuide->image_alt ?: $activeGuide->title;
         $guidePublishedIso = ($activeGuide->published_at ?? $activeGuide->created_at)?->toIso8601String();
         $guideModifiedIso = ($activeGuide->updated_at ?? $activeGuide->published_at ?? $activeGuide->created_at)?->toIso8601String();
-        $guideSchemaType = in_array((string) ($activeGuide->schema_type ?? ''), ['TechArticle', 'Article', 'HowTo', 'FAQPage', 'VideoObject'], true)
-            ? (string) $activeGuide->schema_type
-            : 'TechArticle';
     @endphp
     @section('title', $guideSeoTitle)
     @section('meta_description', $guideSeoDesc)
@@ -50,54 +51,23 @@
 
     @push('head')
         @php
-            $articleSchema = [
-                '@context' => 'https://schema.org',
-                '@type' => $guideSchemaType,
-                'headline' => $activeGuide->meta_title ?: $activeGuide->title,
-                'description' => $guideSeoDesc,
-                'image' => $guideImageUrl,
-                'datePublished' => $guidePublishedIso,
-                'dateModified' => $guideModifiedIso,
-                'inLanguage' => 'id-ID',
-                'articleSection' => $guideCategoryName,
-                'author' => [
-                    '@type' => 'Person',
-                    'name' => $guideAuthorName,
-                ],
-                'publisher' => [
-                    '@type' => 'Organization',
-                    'name' => 'MultiBasa',
-                    'url' => $docCanonicalBase,
-                    'logo' => [
-                        '@type' => 'ImageObject',
-                        'url' => asset('images/multibasa-logo.png'),
-                    ],
-                ],
-                'mainEntityOfPage' => [
-                    '@type' => 'WebPage',
-                    '@id' => $guideCanonicalUrl,
-                ],
-            ];
+            $articleSchema = $docSeoSvc->buildGuideSchema(
+                $activeGuide,
+                $guideCanonicalUrl,
+                $guideImageUrl,
+                (string) $guideSeoDesc,
+                $activeToc,
+                $docSiteSettings
+            );
 
-            if (!empty($activeToc)) {
-                $articleSchema['hasPart'] = array_map(
-                    static fn (array $tocItem): array => [
-                        '@type' => 'WebPageElement',
-                        'name' => $tocItem['text'],
-                        'url' => $guideCanonicalUrl . '#' . $tocItem['id'],
-                    ],
-                    $activeToc
-                );
-            }
-
-            $breadcrumbSchema = [
+            $breadcrumbSchema = $breadcrumbCfg['enabled'] ? [
                 '@context' => 'https://schema.org',
                 '@type' => 'BreadcrumbList',
                 'itemListElement' => [
                     [
                         '@type' => 'ListItem',
                         'position' => 1,
-                        'name' => 'Beranda',
+                        'name' => $breadcrumbCfg['home_label'],
                         'item' => $docCanonicalBase,
                     ],
                     [
@@ -113,13 +83,17 @@
                         'item' => $guideCanonicalUrl,
                     ],
                 ],
-            ];
+            ] : null;
         @endphp
         <script type="application/ld+json">{!! json_encode($articleSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
-        <script type="application/ld+json">{!! json_encode($breadcrumbSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
+        @if($breadcrumbSchema !== null)
+            <script type="application/ld+json">{!! json_encode($breadcrumbSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
+        @endif
     @endpush
 @else
     @php
+        $docSeoSvc = app(\App\Services\Seo\SeoSettingsService::class);
+        $breadcrumbCfg = $docSeoSvc->breadcrumbConfig($docSiteSettings);
         $renderedActive = ['html' => '', 'items' => []];
         $activeToc = [];
     @endphp
@@ -209,15 +183,17 @@
                     <span>Semua panduan</span>
                 </button>
 
+                @if($breadcrumbCfg['enabled'] ?? true)
                 <nav class="arc-blog-breadcrumb" aria-label="Breadcrumb">
                     <ol class="arc-blog-breadcrumb-list">
-                        <li><a href="{{ route('home') }}">Beranda</a></li>
-                        <li aria-hidden="true" class="arc-blog-breadcrumb-sep">/</li>
+                        <li><a href="{{ route('home') }}">{{ $breadcrumbCfg['home_label'] ?? 'Beranda' }}</a></li>
+                        <li aria-hidden="true" class="arc-blog-breadcrumb-sep">{{ $breadcrumbCfg['separator'] ?? '›' }}</li>
                         <li><a href="{{ route('docs') }}">Panduan</a></li>
-                        <li aria-hidden="true" class="arc-blog-breadcrumb-sep">/</li>
+                        <li aria-hidden="true" class="arc-blog-breadcrumb-sep">{{ $breadcrumbCfg['separator'] ?? '›' }}</li>
                         <li class="arc-breadcrumb-category" aria-current="page">{{ $activeGuide?->category?->name ?? 'Umum' }}</li>
                     </ol>
                 </nav>
+                @endif
             </div>
 
             <header class="arc-blog-reader-head">

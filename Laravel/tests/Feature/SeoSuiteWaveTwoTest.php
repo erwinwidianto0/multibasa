@@ -268,4 +268,101 @@ class SeoSuiteWaveTwoTest extends TestCase
             return $mail->hasTo('seo-admin@example.com');
         });
     }
+
+    public function test_rank_math_parity_sitemap_xsl_noindex_exclusion_templates_breadcrumbs_og_png_and_recommended_preset(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        // 1. Apply 1-click recommended defaults
+        $this->actingAs($admin)->post(route('admin.seo.apply-recommended'))
+            ->assertRedirect(route('admin.seo'))
+            ->assertSessionHas('status');
+
+        // 2. Sitemap Index & Page Sitemap: root-relative XSL, X-Robots-Tag: noindex, follow, <lastmod> present, zero Set-Cookie
+        $indexResp = $this->get(route('seo.sitemap-index'));
+        $indexResp->assertOk()
+            ->assertHeader('X-Robots-Tag', 'noindex, follow')
+            ->assertSee('href="/sitemap.xsl"', false)
+            ->assertSee('/page-sitemap.xml', false)
+            ->assertSee('/guide-sitemap.xml', false);
+        $this->assertEmpty($indexResp->headers->getCookies());
+
+        $xslResp = $this->get(route('seo.sitemap-xsl'));
+        $xslResp->assertOk()
+            ->assertHeader('X-Robots-Tag', 'noindex, follow')
+            ->assertSee('version="1.0"', false)
+            ->assertSee('Kembali ke Sitemap Index', false);
+
+        $pageResp = $this->get(route('seo.page-sitemap'));
+        $pageResp->assertOk()
+            ->assertSee('<lastmod>', false);
+
+        // 3. Noindex guide excluded from sitemap & llms.txt; HowTo guide renders HowToStep JSON-LD + custom title template & breadcrumbs
+        $hiddenGuide = Guide::query()->create([
+            'title' => 'Panduan Rahasia Noindex',
+            'slug' => 'panduan-rahasia-noindex',
+            'excerpt' => 'Tidak boleh masuk sitemap atau llms.txt.',
+            'content_html' => '<p>Konten noindex.</p>',
+            'status' => Guide::STATUS_PUBLISHED,
+            'published_at' => now(),
+            'seo_robots' => 'noindex, follow',
+        ]);
+
+        $guideXml = $this->get(route('seo.guide-sitemap'))->assertOk()->getContent();
+        $this->assertStringNotContainsString($hiddenGuide->slug, $guideXml);
+
+        $llmsTxt = $this->get(route('seo.llms-txt'))->assertOk()->getContent();
+        $this->assertStringNotContainsString($hiddenGuide->slug, $llmsTxt);
+        $this->assertStringContainsString('## Paket & Lisensi', $llmsTxt);
+
+        // 4. Custom Guide Title Template + Breadcrumb customization + HowTo JSON-LD + Real GD OG PNG
+        SiteSetting::set('seo_title_separator', '|');
+        SiteSetting::set('seo_guide_title_template', '%title% %sep% Docs %sitename%');
+        SiteSetting::set('seo_breadcrumb_home_label', 'Utama');
+        SiteSetting::set('seo_breadcrumb_separator', '»');
+        SiteSetting::set('seo_og_watermark_enabled', '1');
+        SiteSetting::set('seo_og_watermark_text', 'MULTIBASA.COM');
+
+        $howToGuide = Guide::query()->create([
+            'title' => 'Tutorial Pasang MultiBasa',
+            'slug' => 'tutorial-pasang-multibasa',
+            'excerpt' => 'Langkah memasang plugin MultiBasa pada WordPress.',
+            'content_html' => '<h2>Langkah 1 Unduh Plugin</h2><p>Unduh zip dari portal pelanggan.</p><h2>Langkah 2 Aktifkan</h2><p>Unggah dan klik Activate di WP Admin.</p>',
+            'status' => Guide::STATUS_PUBLISHED,
+            'published_at' => now(),
+            'schema_type' => 'HowTo',
+        ]);
+
+        $docResp = $this->get('/panduan/tutorial-pasang-multibasa')->assertOk();
+        $docResp->assertSee('<title>Tutorial Pasang MultiBasa | Docs MultiBasa</title>', false);
+        $docResp->assertSee('>Utama</a>', false);
+        $docResp->assertSee('»', false);
+        $docResp->assertSee('"@type":"HowToStep"', false);
+        $docResp->assertSee('/og-image/tutorial-pasang-multibasa.png', false);
+
+        $pngResp = $this->get(route('seo.og-image', ['slug' => 'tutorial-pasang-multibasa']));
+        $pngResp->assertOk()
+            ->assertHeader('Content-Type', 'image/png');
+        $this->assertStringStartsWith("\x89PNG", $pngResp->getContent());
+
+        // 5. Webmaster verification auto-extracts content="..." from pasted <meta> HTML tag
+        $this->actingAs($admin)->post(route('admin.seo.webmaster.update'), [
+            'seo_verify_google' => '<meta name="google-site-verification" content="AUTO_EXTRACTED_TOKEN_99" />',
+        ])->assertRedirect(route('admin.seo.webmaster'));
+        $this->assertSame('AUTO_EXTRACTED_TOKEN_99', SiteSetting::get('seo_verify_google'));
+
+        // 6. Human-friendly Schema Template CRUD
+        $this->actingAs($admin)->post(route('admin.seo.schema.template.store'), [
+            'template_name' => 'FAQ Harga',
+            'template_target' => 'pricing',
+            'template_json_ld' => '{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[]}',
+        ])->assertRedirect(route('admin.seo.schema'))
+            ->assertSessionHas('status');
+
+        $this->actingAs($admin)->post(route('admin.seo.schema.template.toggle', 0))
+            ->assertRedirect(route('admin.seo.schema'));
+
+        $this->actingAs($admin)->delete(route('admin.seo.schema.template.delete', 0))
+            ->assertRedirect(route('admin.seo.schema'));
+    }
 }

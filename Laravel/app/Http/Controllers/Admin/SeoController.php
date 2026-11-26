@@ -62,6 +62,20 @@ class SeoController extends Controller
             ->with('status', 'Status seluruh modul SEO berhasil diperbarui.');
     }
 
+    public function applyRecommended(Request $request): RedirectResponse
+    {
+        $canonical = trim((string) $request->input('canonical_base_url', ''));
+        $result = $this->seo->applyRecommendedDefaults($canonical !== '' ? $canonical : null);
+
+        return redirect()
+            ->route('admin.seo')
+            ->with('status', sprintf(
+                'Pengaturan SEO terbaik berstandar Rank Math diterapkan (%d parameter dikonfigurasi & %d panduan dioptimalkan skornya).',
+                $result['settings_updated'],
+                $result['guides_optimized']
+            ));
+    }
+
     public function exportSettings(): StreamedResponse
     {
         $payload = json_encode($this->seo->exportAll(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '{}';
@@ -272,6 +286,17 @@ class SeoController extends Controller
 
     public function updateWebmaster(Request $request): RedirectResponse
     {
+        // Auto-extract content="..." token if admin pastes full HTML <meta> tag (exact Rank Math UX).
+        $normalized = [];
+        foreach (['seo_verify_google', 'seo_verify_bing', 'seo_verify_yandex', 'seo_verify_pinterest'] as $vKey) {
+            $raw = trim((string) $request->input($vKey, ''));
+            if ($raw !== '' && str_contains($raw, '<meta') && preg_match('/\bcontent=["\']([^"\']+)["\']/i', $raw, $m) === 1) {
+                $raw = trim((string) $m[1]);
+            }
+            $normalized[$vKey] = $raw;
+        }
+        $request->merge($normalized);
+
         $data = $request->validate([
             'seo_verify_google' => ['nullable', 'string', 'max:180'],
             'seo_verify_bing' => ['nullable', 'string', 'max:180'],
@@ -312,15 +337,21 @@ class SeoController extends Controller
 
         if ($request->input('mode') === 'all_published') {
             $base = $this->seo->canonicalBase();
-            $urls = [$base, $base.'/fitur', $base.'/harga', $base.'/panduan'];
-            foreach (Guide::published()->get(['slug']) as $g) {
+            $urls = [];
+            foreach ($this->seo->storefrontPages() as $pageKey => $page) {
+                $urls[] = $pageKey === 'home' ? $base : $base.$page['path'];
+            }
+            foreach (Guide::published()->get(['slug', 'seo_robots']) as $g) {
+                if (str_contains(strtolower((string) ($g->seo_robots ?? '')), 'noindex')) {
+                    continue;
+                }
                 $urls[] = $base.'/panduan/'.$g->slug;
             }
         }
 
         $res = $this->seo->submitIndexNow($urls);
         if (! $res['ok']) {
-            return redirect()->route('admin.seo.webmaster')->withErrors(['indexnow' => $res['message']]);
+            return redirect()->route('admin.seo.webmaster')->with('error', $res['message']);
         }
 
         return redirect()->route('admin.seo.webmaster')->with('status', $res['message']);
@@ -434,16 +465,86 @@ class SeoController extends Controller
         return redirect()->route('admin.seo.schema')->with('status', $res['message']);
     }
 
+    public function storeSchemaTemplate(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'template_name' => ['required', 'string', 'max:120'],
+            'template_target' => ['required', 'in:all,home,features,pricing,docs,contact,about'],
+            'template_json_ld' => ['required', 'string', 'max:50000'],
+        ]);
+
+        $decoded = json_decode(trim((string) $data['template_json_ld']), true);
+        if (! is_array($decoded) || empty($decoded['@type'])) {
+            return redirect()->route('admin.seo.schema')->with('error', 'JSON-LD tidak valid atau belum memiliki properti "@type".');
+        }
+
+        $settings = $this->seo->allSettings();
+        $existing = json_decode((string) ($settings['seo_schema_custom_templates_json'] ?? ''), true);
+        if (! is_array($existing)) {
+            $existing = [];
+        }
+
+        $pretty = json_encode($decoded, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: trim((string) $data['template_json_ld']);
+        $existing[] = [
+            'name' => trim((string) $data['template_name']),
+            'target' => (string) $data['template_target'],
+            'enabled' => true,
+            'json_ld' => $pretty,
+        ];
+
+        SiteSetting::set('seo_schema_custom_templates_json', json_encode(array_values($existing), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '[]');
+
+        return redirect()->route('admin.seo.schema')->with('status', 'Schema kustom "'.trim((string) $data['template_name']).'" berhasil ditambahkan.');
+    }
+
+    public function toggleSchemaTemplate(int $index): RedirectResponse
+    {
+        $settings = $this->seo->allSettings();
+        $existing = json_decode((string) ($settings['seo_schema_custom_templates_json'] ?? ''), true);
+        if (! is_array($existing) || ! isset($existing[$index]) || ! is_array($existing[$index])) {
+            return redirect()->route('admin.seo.schema')->with('error', 'Template schema tidak ditemukan.');
+        }
+
+        $existing[$index]['enabled'] = empty($existing[$index]['enabled']);
+        SiteSetting::set('seo_schema_custom_templates_json', json_encode(array_values($existing), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '[]');
+
+        return redirect()->route('admin.seo.schema')->with('status', 'Status template schema diperbarui.');
+    }
+
+    public function deleteSchemaTemplate(int $index): RedirectResponse
+    {
+        $settings = $this->seo->allSettings();
+        $existing = json_decode((string) ($settings['seo_schema_custom_templates_json'] ?? ''), true);
+        if (! is_array($existing) || ! isset($existing[$index])) {
+            return redirect()->route('admin.seo.schema')->with('error', 'Template schema tidak ditemukan.');
+        }
+
+        unset($existing[$index]);
+        SiteSetting::set('seo_schema_custom_templates_json', json_encode(array_values($existing), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '[]');
+
+        return redirect()->route('admin.seo.schema')->with('status', 'Template schema berhasil dihapus.');
+    }
+
     public function sitemap(): View
     {
         SiteSetting::autoMigrateIfMissing();
         Guide::ensureBootstrapped();
         $settings = $this->seo->allSettings();
 
+        $indexableGuidesCount = Guide::published()
+            ->where(function ($q): void {
+                $q->whereNull('seo_robots')
+                    ->orWhere('seo_robots', '')
+                    ->orWhereRaw('LOWER(seo_robots) NOT LIKE ?', ['%noindex%']);
+            })
+            ->count();
+
         $counts = [
             'pages' => count($this->seo->storefrontPages()),
-            'guides' => Guide::published()->count(),
+            'guides' => $indexableGuidesCount,
             'categories' => GuideCategory::query()->count(),
+            'videos' => $this->seo->countVideoGuides($settings),
+            'news' => Guide::published()->where('published_at', '>=', now()->subHours(48))->count(),
         ];
 
         return view('admin.seo.sitemap', [
@@ -826,28 +927,47 @@ class SeoController extends Controller
         SeoRedirect::ensureTableExists();
 
         $data = $request->validate([
-            'destination_url' => ['required', 'string', 'max:500'],
-            'status_code' => ['required', 'integer', 'in:301,302,307'],
+            'destination_url' => ['nullable', 'string', 'max:500'],
+            'status_code' => ['required', 'integer', 'in:301,302,307,410'],
         ]);
 
         $source = SeoRedirect::normalizePath($seo404Log->path);
-        $dest = trim((string) $data['destination_url']);
-        if (SeoRedirect::isProtectedPath($source) || SeoRedirect::normalizePath($dest) === $source) {
-            return redirect()->route('admin.seo.redirects')->with('error', 'Path tidak valid atau memicu redirect loop.');
+        $code = (int) $data['status_code'];
+        $dest = trim((string) ($data['destination_url'] ?? ''));
+
+        if ($code === 410) {
+            $dest = '';
+        } elseif ($dest === '' || SeoRedirect::isProtectedPath($source) || SeoRedirect::normalizePath($dest) === $source) {
+            return redirect()->route('admin.seo.redirects')->with('error', 'URL tujuan tidak valid atau memicu redirect loop.');
+        }
+
+        if (SeoRedirect::isProtectedPath($source)) {
+            return redirect()->route('admin.seo.redirects')->with('error', 'Path sistem terlindungi tidak dapat dialihkan.');
         }
 
         SeoRedirect::query()->updateOrCreate(
             ['source_path' => $source, 'match_type' => SeoRedirect::MATCH_EXACT],
             [
-                'destination_url' => $dest,
-                'status_code' => (int) $data['status_code'],
+                'destination_url' => $dest !== '' ? $dest : null,
+                'status_code' => $code,
                 'is_active' => true,
                 'notes' => 'Dikonversi dari 404 Monitor',
             ]
         );
         $seo404Log->delete();
 
-        return redirect()->route('admin.seo.redirects')->with('status', "URL 404 {$source} berhasil diarahkan ke {$dest}.");
+        $msg = $code === 410
+            ? "URL 404 {$source} ditandai sebagai 410 Gone."
+            : "URL 404 {$source} berhasil diarahkan ({$code}) ke {$dest}.";
+
+        return redirect()->route('admin.seo.redirects')->with('status', $msg);
+    }
+
+    public function delete404Log(Seo404Log $seo404Log): RedirectResponse
+    {
+        $seo404Log->delete();
+
+        return redirect()->route('admin.seo.redirects')->with('status', 'Baris log 404 dihapus.');
     }
 
     public function clear404Logs(): RedirectResponse
@@ -906,7 +1026,7 @@ class SeoController extends Controller
             'guides.*.meta_title' => ['nullable', 'string', 'max:255'],
             'guides.*.meta_description' => ['nullable', 'string', 'max:500'],
             'guides.*.focus_keywords' => ['nullable', 'string', 'max:255'],
-            'guides.*.seo_robots' => ['nullable', Rule::in(['index, follow', 'noindex, follow', 'noindex, nofollow', 'index, nofollow'])],
+            'guides.*.seo_robots' => ['nullable', Rule::in(['index, follow', 'noindex, follow', 'noindex, nofollow', 'index, nofollow', 'index, follow, noarchive'])],
             'guides.*.schema_type' => ['nullable', 'in:TechArticle,Article,HowTo,FAQPage,VideoObject'],
         ]);
 
@@ -1002,7 +1122,7 @@ class SeoController extends Controller
                     'meta_title' => Str::limit(trim((string) ($row[3] ?? '')), 255, '') ?: null,
                     'meta_description' => Str::limit(trim((string) ($row[4] ?? '')), 500, '') ?: null,
                     'focus_keywords' => Str::limit(trim((string) ($row[5] ?? '')), 255, '') ?: null,
-                    'seo_robots' => in_array($robots, ['index, follow', 'noindex, follow', 'noindex, nofollow', 'index, nofollow'], true) ? $robots : null,
+                    'seo_robots' => in_array($robots, ['index, follow', 'noindex, follow', 'noindex, nofollow', 'index, nofollow', 'index, follow, noarchive'], true) ? $robots : null,
                     'schema_type' => in_array($schema, ['TechArticle', 'Article', 'HowTo', 'FAQPage', 'VideoObject'], true) ? $schema : 'TechArticle',
                 ]);
                 $score = $scorer->score($guide);
