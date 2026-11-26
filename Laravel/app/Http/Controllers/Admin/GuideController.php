@@ -180,6 +180,14 @@ class GuideController extends Controller
 
         SiteSetting::set(Guide::SEED_FLAG_KEY, '1');
 
+        if ($status === Guide::STATUS_PUBLISHED) {
+            try {
+                app(\App\Services\Seo\SeoSettingsService::class)->autoPingGuideIfEnabled($guide);
+            } catch (\Throwable) {
+                // Non-blocking IndexNow notification failure must never abort Guide save.
+            }
+        }
+
         $message = $status === Guide::STATUS_PUBLISHED
             ? 'Panduan "' . $guide->title . '" berhasil diterbitkan dan tampil di halaman /panduan.'
             : 'Draf panduan "' . $guide->title . '" berhasil disimpan.';
@@ -246,6 +254,14 @@ class GuideController extends Controller
 
         if ($oldImagePath !== null && $oldImagePath !== $imagePath) {
             $this->deleteUnusedGuideMedia($oldImagePath);
+        }
+
+        if ($status === Guide::STATUS_PUBLISHED) {
+            try {
+                app(\App\Services\Seo\SeoSettingsService::class)->autoPingGuideIfEnabled($guide);
+            } catch (\Throwable) {
+                // Non-blocking IndexNow notification failure must never abort Guide save.
+            }
         }
 
         $message = $status === Guide::STATUS_PUBLISHED

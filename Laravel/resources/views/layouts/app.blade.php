@@ -3,54 +3,127 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>@yield('title', $siteSettings['meta_title'] ?? 'MultiBasa: Plugin Terjemahan AI WordPress BYOK')</title>
     @php
-        $siteTitle = $siteSettings['meta_title'] ?? 'MultiBasa: Plugin Terjemahan AI WordPress BYOK';
-        $siteDesc = $siteSettings['meta_description'] ?? 'MultiBasa adalah plugin WordPress revolusioner untuk menerjemahkan konten, WooCommerce HPOS, Elementor, dan Gettext menggunakan model AI mandiri (BYOK) tanpa biaya sewa per kata.';
-        $siteKeywords = $siteSettings['meta_keywords'] ?? 'wordpress plugin, translate wordpress, ai translation, byok, woocommerce multilingual, elementor translator, gettext ai';
-        $siteRobots = $siteSettings['robots_indexing'] ?? 'index, follow';
-        $canonicalBase = rtrim((string) ($siteSettings['canonical_base_url'] ?? config('app.url')), '/');
+        $seoSvc = app(\App\Services\Seo\SeoSettingsService::class);
+        $seoSettings = $siteSettings ?? [];
+        $currentRouteName = (string) (\Illuminate\Support\Facades\Route::currentRouteName() ?? '');
+        $pageMeta = $seoSvc->resolvePageMeta($currentRouteName, $seoSettings);
+
+        $siteTitle = $seoSettings['meta_title'] ?? 'MultiBasa: Plugin Terjemahan AI WordPress BYOK';
+        $siteDesc = $seoSettings['meta_description'] ?? 'MultiBasa adalah plugin WordPress revolusioner untuk menerjemahkan konten, WooCommerce HPOS, Elementor, dan Gettext menggunakan model AI mandiri (BYOK) tanpa biaya sewa per kata.';
+        $siteKeywords = $seoSettings['meta_keywords'] ?? 'wordpress plugin, translate wordpress, ai translation, byok, woocommerce multilingual, elementor translator, gettext ai';
+        $canonicalBase = $seoSvc->canonicalBase($seoSettings);
         $currentPath = ltrim(request()->getPathInfo(), '/');
         $canonicalUrl = $currentPath !== '' ? $canonicalBase . '/' . $currentPath : $canonicalBase;
-        $ogImage = !empty($siteSettings['og_image_url']) ? $siteSettings['og_image_url'] : asset('images/multibasa-logo.png');
+        $ogImage = !empty($seoSettings['og_image_url']) ? $seoSettings['og_image_url'] : asset('images/multibasa-logo.png');
+
+        $yieldedTitle = trim((string) \Illuminate\Support\Facades\View::yieldContent('title'));
+        $effectiveTitle = $pageMeta['title'] ?: ($yieldedTitle !== '' ? $yieldedTitle : $siteTitle);
+
+        $yieldedDesc = trim((string) \Illuminate\Support\Facades\View::yieldContent('meta_description'));
+        $effectiveDesc = $pageMeta['description'] ?: ($yieldedDesc !== '' ? $yieldedDesc : $siteDesc);
+
+        $yieldedRobots = trim((string) \Illuminate\Support\Facades\View::yieldContent('robots'));
+        $effectiveRobots = $yieldedRobots !== '' ? $yieldedRobots : $pageMeta['robots'];
+
+        $ogSiteName = trim((string) ($seoSettings['seo_og_site_name'] ?? 'MultiBasa')) ?: 'MultiBasa';
+        $ogLocale = trim((string) ($seoSettings['seo_og_locale'] ?? 'id_ID')) ?: 'id_ID';
+        $twitterCard = in_array((string) ($seoSettings['seo_twitter_card'] ?? ''), ['summary_large_image', 'summary'], true)
+            ? (string) $seoSettings['seo_twitter_card']
+            : 'summary_large_image';
+        $twitterSite = trim((string) ($seoSettings['seo_twitter_site'] ?? ''));
+        $twitterCreator = trim((string) ($seoSettings['seo_twitter_creator'] ?? ''));
+        $fbAppId = trim((string) ($seoSettings['seo_fb_app_id'] ?? ''));
+
+        $socialEnabled = $seoSvc->isModuleEnabled('seo_mod_social', $seoSettings);
+        $webmasterEnabled = $seoSvc->isModuleEnabled('seo_mod_webmaster', $seoSettings);
+        $scriptsEnabled = $seoSvc->isModuleEnabled('seo_mod_scripts', $seoSettings);
+        $rssEnabled = $seoSvc->isModuleEnabled('seo_mod_rss', $seoSettings);
+        $globalSchemas = $seoSvc->buildGlobalSchemas($currentRouteName, $seoSettings);
+        $ga4Id = $webmasterEnabled ? trim((string) ($seoSettings['seo_ga4_measurement_id'] ?? '')) : '';
     @endphp
-    <meta name="description" content="@yield('meta_description', $siteDesc)">
+    <title>{{ $effectiveTitle }}</title>
+    <meta name="description" content="{{ $effectiveDesc }}">
     <meta name="keywords" content="{{ $siteKeywords }}">
-    <meta name="robots" content="@yield('robots', $siteRobots)">
+    <meta name="robots" content="{{ $effectiveRobots }}">
     <link rel="canonical" href="@yield('canonical_url', $canonicalUrl)">
+    @if($rssEnabled)
+        <link rel="alternate" type="application/rss+xml" title="{{ $ogSiteName }} Feed" href="{{ route('seo.feed') }}">
+    @endif
+
+    {{-- Webmaster Verification Tags --}}
+    @if($webmasterEnabled)
+        @if(!empty($seoSettings['seo_verify_google']))
+            <meta name="google-site-verification" content="{{ $seoSettings['seo_verify_google'] }}">
+        @endif
+        @if(!empty($seoSettings['seo_verify_bing']))
+            <meta name="msvalidate.01" content="{{ $seoSettings['seo_verify_bing'] }}">
+        @endif
+        @if(!empty($seoSettings['seo_verify_yandex']))
+            <meta name="yandex-verification" content="{{ $seoSettings['seo_verify_yandex'] }}">
+        @endif
+        @if(!empty($seoSettings['seo_verify_pinterest']))
+            <meta name="p:domain_verify" content="{{ $seoSettings['seo_verify_pinterest'] }}">
+        @endif
+    @endif
 
     {{-- Open Graph / Facebook --}}
-    <meta property="og:type" content="@yield('og_type', 'website')">
-    <meta property="og:url" content="@yield('canonical_url', $canonicalUrl)">
-    <meta property="og:title" content="@yield('title', $siteTitle)">
-    <meta property="og:description" content="@yield('meta_description', $siteDesc)">
-    <meta property="og:image" content="@yield('og_image', $ogImage)">
-    @hasSection('og_image_alt')
-        <meta property="og:image:alt" content="@yield('og_image_alt')">
-    @endif
-    <meta property="og:site_name" content="MultiBasa">
-    <meta property="og:locale" content="id_ID">
-    @hasSection('article_published_time')
-        <meta property="article:published_time" content="@yield('article_published_time')">
-    @endif
-    @hasSection('article_modified_time')
-        <meta property="article:modified_time" content="@yield('article_modified_time')">
-    @endif
-    @hasSection('article_author')
-        <meta property="article:author" content="@yield('article_author')">
-    @endif
-    @hasSection('article_section')
-        <meta property="article:section" content="@yield('article_section')">
+    @if($socialEnabled)
+        <meta property="og:type" content="@yield('og_type', 'website')">
+        <meta property="og:url" content="@yield('canonical_url', $canonicalUrl)">
+        <meta property="og:title" content="{{ $effectiveTitle }}">
+        <meta property="og:description" content="{{ $effectiveDesc }}">
+        <meta property="og:image" content="@yield('og_image', $ogImage)">
+        @hasSection('og_image_alt')
+            <meta property="og:image:alt" content="@yield('og_image_alt')">
+        @endif
+        <meta property="og:site_name" content="{{ $ogSiteName }}">
+        <meta property="og:locale" content="{{ $ogLocale }}">
+        @if($fbAppId !== '')
+            <meta property="fb:app_id" content="{{ $fbAppId }}">
+        @endif
+        @hasSection('article_published_time')
+            <meta property="article:published_time" content="@yield('article_published_time')">
+        @endif
+        @hasSection('article_modified_time')
+            <meta property="article:modified_time" content="@yield('article_modified_time')">
+        @endif
+        @hasSection('article_author')
+            <meta property="article:author" content="@yield('article_author')">
+        @endif
+        @hasSection('article_section')
+            <meta property="article:section" content="@yield('article_section')">
+        @endif
+
+        {{-- Twitter --}}
+        <meta name="twitter:card" content="{{ $twitterCard }}">
+        <meta name="twitter:url" content="@yield('canonical_url', $canonicalUrl)">
+        <meta name="twitter:title" content="{{ $effectiveTitle }}">
+        <meta name="twitter:description" content="{{ $effectiveDesc }}">
+        <meta name="twitter:image" content="@yield('og_image', $ogImage)">
+        @if($twitterSite !== '')
+            <meta name="twitter:site" content="{{ $twitterSite }}">
+        @endif
+        @if($twitterCreator !== '')
+            <meta name="twitter:creator" content="{{ $twitterCreator }}">
+        @endif
+        @hasSection('og_image_alt')
+            <meta name="twitter:image:alt" content="@yield('og_image_alt')">
+        @endif
     @endif
 
-    {{-- Twitter --}}
-    <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:url" content="@yield('canonical_url', $canonicalUrl)">
-    <meta name="twitter:title" content="@yield('title', $siteTitle)">
-    <meta name="twitter:description" content="@yield('meta_description', $siteDesc)">
-    <meta name="twitter:image" content="@yield('og_image', $ogImage)">
-    @hasSection('og_image_alt')
-        <meta name="twitter:image:alt" content="@yield('og_image_alt')">
+    @foreach($globalSchemas as $schemaNode)
+        <script type="application/ld+json">{!! json_encode($schemaNode, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}</script>
+    @endforeach
+
+    @if($ga4Id !== '' && preg_match('/^G-[A-Z0-9]+$/i', $ga4Id) === 1)
+        <script async src="https://www.googletagmanager.com/gtag/js?id={{ $ga4Id }}"></script>
+        <script>
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+            gtag('config', @json($ga4Id));
+        </script>
     @endif
 
     @stack('head')
@@ -59,8 +132,8 @@
     <link rel="apple-touch-icon" href="{{ asset('images/multibasa-logo.png') }}">
 
     {{-- Custom Head Code Injection (Google Analytics, GTM, Meta Verification, Custom CSS) --}}
-    @if(!empty($siteSettings['custom_head_code']))
-        {!! $siteSettings['custom_head_code'] !!}
+    @if($scriptsEnabled && !empty($seoSettings['custom_head_code']))
+        {!! $seoSettings['custom_head_code'] !!}
     @endif
     <script>
         (function() {
@@ -82,8 +155,8 @@
 </head>
 <body class="min-h-screen flex flex-col arc-grid-canvas text-slate-900">
     {{-- Custom Body Open Code Injection (e.g. GTM noscript iframe) --}}
-    @if(!empty($siteSettings['custom_body_open_code']))
-        {!! $siteSettings['custom_body_open_code'] !!}
+    @if(($scriptsEnabled ?? true) && !empty($seoSettings['custom_body_open_code'] ?? $siteSettings['custom_body_open_code'] ?? ''))
+        {!! $seoSettings['custom_body_open_code'] ?? $siteSettings['custom_body_open_code'] !!}
     @endif
 
     {{-- Arc Site Header (@uiarc/site-header centered capsule) --}}
@@ -327,8 +400,8 @@
     </footer>
 
     {{-- Custom Footer Code Injection (e.g. Live Chat widget, Tracking Pixels, Custom JS) --}}
-    @if(!empty($siteSettings['custom_footer_code']))
-        {!! $siteSettings['custom_footer_code'] !!}
+    @if(($scriptsEnabled ?? true) && !empty($seoSettings['custom_footer_code'] ?? $siteSettings['custom_footer_code'] ?? ''))
+        {!! $seoSettings['custom_footer_code'] ?? $siteSettings['custom_footer_code'] !!}
     @endif
 </body>
 </html>

@@ -3,10 +3,12 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Admin\GuideController;
+use App\Http\Controllers\Admin\SeoController as AdminSeoController;
 use App\Http\Controllers\AdminPanelController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CustomerPortalController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\SeoPublicController;
 use App\Http\Controllers\StorefrontController;
 use Illuminate\Support\Facades\Route;
 
@@ -23,7 +25,21 @@ Route::get('/media/guides/{filename}', [StorefrontController::class, 'guideMedia
     ->where('filename', '[a-zA-Z0-9._-]+')
     ->name('media.guides');
 Route::get('/kontak', [StorefrontController::class, 'contact'])->name('contact');
-Route::get('/sitemap.xml', [StorefrontController::class, 'sitemap'])->name('sitemap');
+
+// Dynamic Rank Math-parity Public SEO Endpoints
+Route::get('/sitemap.xml', [SeoPublicController::class, 'sitemap'])->name('sitemap');
+Route::get('/sitemap_index.xml', [SeoPublicController::class, 'sitemapIndex'])->name('seo.sitemap-index');
+Route::get('/sitemap.xsl', [SeoPublicController::class, 'sitemapXsl'])->name('seo.sitemap-xsl');
+Route::get('/page-sitemap.xml', [SeoPublicController::class, 'pageSitemap'])->name('seo.page-sitemap');
+Route::get('/guide-sitemap.xml', [SeoPublicController::class, 'guideSitemap'])->name('seo.guide-sitemap');
+Route::get('/category-sitemap.xml', [SeoPublicController::class, 'categorySitemap'])->name('seo.category-sitemap');
+Route::get('/video-sitemap.xml', [SeoPublicController::class, 'videoSitemap'])->name('seo.video-sitemap');
+Route::get('/news-sitemap.xml', [SeoPublicController::class, 'newsSitemap'])->name('seo.news-sitemap');
+Route::get('/feed.xml', [SeoPublicController::class, 'rssFeed'])->name('seo.feed');
+Route::get('/robots.txt', [SeoPublicController::class, 'robotsTxt'])->name('seo.robots-txt');
+Route::get('/llms.txt', [SeoPublicController::class, 'llmsTxt'])->name('seo.llms-txt');
+Route::get('/llms-full.txt', [SeoPublicController::class, 'llmsFullTxt'])->name('seo.llms-full-txt');
+Route::get('/locations.kml', [SeoPublicController::class, 'locationsKml'])->name('seo.locations-kml');
 
 // Canonical English URL aliases
 Route::redirect('/features', '/fitur');
@@ -158,8 +174,40 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/settings/cache/clear', [AdminPanelController::class, 'clearCache'])->name('cache.clear');
     Route::get('/cache', fn() => redirect()->route('admin.cache'));
 
-    Route::get('/seo', [AdminPanelController::class, 'seoSettings'])->name('seo');
-    Route::post('/seo', [AdminPanelController::class, 'updateSeoSettings'])->name('seo.update');
+    Route::prefix('seo')->group(function (): void {
+        Route::get('/', [AdminSeoController::class, 'dashboard'])->name('seo');
+        Route::post('/', [AdminSeoController::class, 'updateLegacy'])->name('seo.update');
+        Route::post('/modules', [AdminSeoController::class, 'toggleModules'])->name('seo.modules');
+        Route::get('/export', [AdminSeoController::class, 'exportSettings'])->name('seo.export');
+        Route::post('/import', [AdminSeoController::class, 'importSettings'])->name('seo.import');
+
+        Route::get('/meta', [AdminSeoController::class, 'meta'])->name('seo.meta');
+        Route::post('/meta', [AdminSeoController::class, 'updateMeta'])->name('seo.meta.update');
+
+        Route::get('/social', [AdminSeoController::class, 'social'])->name('seo.social');
+        Route::post('/social', [AdminSeoController::class, 'updateSocial'])->name('seo.social.update');
+
+        Route::get('/scripts', [AdminSeoController::class, 'scripts'])->name('seo.scripts');
+        Route::post('/scripts', [AdminSeoController::class, 'updateScripts'])->name('seo.scripts.update');
+
+        Route::get('/webmaster', [AdminSeoController::class, 'webmaster'])->name('seo.webmaster');
+        Route::post('/webmaster', [AdminSeoController::class, 'updateWebmaster'])->name('seo.webmaster.update');
+        Route::post('/webmaster/indexnow-key', [AdminSeoController::class, 'generateIndexNowKey'])->name('seo.webmaster.key');
+        Route::post('/webmaster/indexnow-ping', [AdminSeoController::class, 'pingIndexNow'])->name('seo.webmaster.ping');
+
+        Route::get('/schema', [AdminSeoController::class, 'schema'])->name('seo.schema');
+        Route::post('/schema', [AdminSeoController::class, 'updateSchema'])->name('seo.schema.update');
+        Route::post('/schema/import-url', [AdminSeoController::class, 'importSchemaUrl'])->name('seo.schema.import');
+
+        Route::get('/sitemap', [AdminSeoController::class, 'sitemap'])->name('seo.sitemap');
+        Route::post('/sitemap', [AdminSeoController::class, 'updateSitemap'])->name('seo.sitemap.update');
+
+        Route::get('/robots', [AdminSeoController::class, 'robots'])->name('seo.robots');
+        Route::post('/robots', [AdminSeoController::class, 'updateRobots'])->name('seo.robots.update');
+
+        Route::get('/llms', [AdminSeoController::class, 'llms'])->name('seo.llms');
+        Route::post('/llms', [AdminSeoController::class, 'updateLlms'])->name('seo.llms.update');
+    });
 
     Route::get('/users', [AdminPanelController::class, 'users'])->name('users');
     Route::get('/users/create', [AdminPanelController::class, 'createUser'])->name('users.create');
@@ -195,3 +243,8 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::delete('/{id}/force', [GuideController::class, 'forceDelete'])->whereNumber('id')->name('force-delete');
     });
 });
+
+// IndexNow Ownership Verification File (constrained strictly to 16-128 char alphanumeric key after explicit routes)
+Route::get('/{key}.txt', [SeoPublicController::class, 'indexNowKeyFile'])
+    ->where('key', '[a-zA-Z0-9-]{16,128}')
+    ->name('seo.indexnow-key');

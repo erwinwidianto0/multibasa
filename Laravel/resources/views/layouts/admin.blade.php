@@ -150,8 +150,20 @@
                             ],
                             [
                                 'route' => 'admin.seo',
+                                'match' => ['admin.seo', 'admin.seo.*'],
                                 'label' => 'SEO',
-                                'icon' => '<svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" /></svg>'
+                                'icon' => '<svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" /></svg>',
+                                'children' => [
+                                    ['route' => 'admin.seo', 'label' => 'Dashboard Modul'],
+                                    ['route' => 'admin.seo.meta', 'label' => 'Meta Tag & Judul'],
+                                    ['route' => 'admin.seo.social', 'label' => 'Social & Open Graph'],
+                                    ['route' => 'admin.seo.scripts', 'label' => 'Header & Footer'],
+                                    ['route' => 'admin.seo.webmaster', 'label' => 'Webmaster & IndexNow'],
+                                    ['route' => 'admin.seo.schema', 'label' => 'Schema JSON-LD'],
+                                    ['route' => 'admin.seo.sitemap', 'label' => 'Sitemap XML & RSS'],
+                                    ['route' => 'admin.seo.robots', 'label' => 'Robots.txt'],
+                                    ['route' => 'admin.seo.llms', 'label' => 'llms.txt (AI SEO)'],
+                                ],
                             ],
                             [
                                 'route' => 'admin.cache',
@@ -184,23 +196,62 @@
                             $badgeCount = (int) ($badgeInfo['count'] ?? 0);
                             $badgeTone = (string) ($badgeInfo['tone'] ?? 'neutral');
                             $badgeText = $badgeCount > 99 ? '99+' : (string) $badgeCount;
+                            $hasChildren = !empty($item['children']) && is_array($item['children']);
                         @endphp
-                        <a href="{{ $href }}"
-                           data-active="{{ $active ? 'true' : 'false' }}"
-                           data-arc-sidebar-item
-                           data-arc-tooltip-base="{{ $item['label'] }}"
-                           data-arc-tooltip="{{ $item['label'] }}{{ $badgeCount > 0 ? ' (' . $badgeText . ')' : '' }}"
-                           @if($active) aria-current="page" @endif
-                           class="arc-sidebar-item">
-                            <span class="arc-sidebar-icon" aria-hidden="true">
-                                {!! $item['icon'] !!}
-                            </span>
-                            <span class="arc-sidebar-label truncate">{{ $item['label'] }}</span>
-                            <span class="arc-sidebar-badge"
-                                  data-sidebar-badge="{{ $item['route'] }}"
-                                  data-tone="{{ $badgeTone }}"
-                                  @if($badgeCount <= 0) hidden @endif>{{ $badgeText }}</span>
-                        </a>
+                        @if($hasChildren)
+                            <div class="arc-sidebar-accordion" data-arc-submenu>
+                                <button type="button"
+                                        data-active="{{ $active ? 'true' : 'false' }}"
+                                        data-arc-sidebar-item
+                                        data-arc-submenu-toggle
+                                        data-submenu-home="{{ $href }}"
+                                        data-arc-tooltip-base="{{ $item['label'] }}"
+                                        data-arc-tooltip="{{ $item['label'] }}"
+                                        aria-expanded="{{ $active ? 'true' : 'false' }}"
+                                        class="arc-sidebar-item arc-sidebar-accordion-trigger w-full text-left">
+                                    <span class="arc-sidebar-icon" aria-hidden="true">
+                                        {!! $item['icon'] !!}
+                                    </span>
+                                    <span class="arc-sidebar-label truncate">{{ $item['label'] }}</span>
+                                    <svg class="arc-sidebar-chevron w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                </button>
+                                <div class="arc-sidebar-submenu" data-arc-submenu-panel @if(!$active) hidden @endif>
+                                    @foreach($item['children'] as $child)
+                                        @php
+                                            $childActive = request()->routeIs($child['route']);
+                                            $childHref = \Illuminate\Support\Facades\Route::has($child['route'])
+                                                ? route($child['route'])
+                                                : url('/admin/seo');
+                                        @endphp
+                                        <a href="{{ $childHref }}"
+                                           data-active="{{ $childActive ? 'true' : 'false' }}"
+                                           @if($childActive) aria-current="page" @endif
+                                           class="arc-sidebar-subitem">
+                                            <span class="truncate">{{ $child['label'] }}</span>
+                                        </a>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @else
+                            <a href="{{ $href }}"
+                               data-active="{{ $active ? 'true' : 'false' }}"
+                               data-arc-sidebar-item
+                               data-arc-tooltip-base="{{ $item['label'] }}"
+                               data-arc-tooltip="{{ $item['label'] }}{{ $badgeCount > 0 ? ' (' . $badgeText . ')' : '' }}"
+                               @if($active) aria-current="page" @endif
+                               class="arc-sidebar-item">
+                                <span class="arc-sidebar-icon" aria-hidden="true">
+                                    {!! $item['icon'] !!}
+                                </span>
+                                <span class="arc-sidebar-label truncate">{{ $item['label'] }}</span>
+                                <span class="arc-sidebar-badge"
+                                      data-sidebar-badge="{{ $item['route'] }}"
+                                      data-tone="{{ $badgeTone }}"
+                                      @if($badgeCount <= 0) hidden @endif>{{ $badgeText }}</span>
+                            </a>
+                        @endif
                     @endforeach
                 </div>
             @endforeach

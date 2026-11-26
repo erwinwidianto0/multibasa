@@ -49,9 +49,16 @@ class AdminSeoSettingsTest extends TestCase
 
         $response = $this->actingAs($admin)->get(route('admin.seo'));
         $response->assertOk();
-        $response->assertSee('Pengaturan SEO &amp; Skrip Web', false);
-        $response->assertSee('Meta Tag &amp; Mesin Pencari', false);
-        $response->assertSee('Injeksi Skrip &amp; Kode Kustom', false);
+        $response->assertSee('Dashboard Modul SEO', false);
+        $response->assertSee('Modul SEO Rank Math-Style', false);
+
+        $this->actingAs($admin)->get(route('admin.seo.meta'))
+            ->assertOk()
+            ->assertSee('Meta Tag &amp; Judul', false);
+
+        $this->actingAs($admin)->get(route('admin.seo.scripts'))
+            ->assertOk()
+            ->assertSee('Injeksi Kode Header &amp; Footer', false);
     }
 
     public function test_admin_can_update_seo_settings_and_flush_cache(): void

@@ -3126,6 +3126,29 @@ function initArcSidebarShell() {
         if (e.matches) closeMobileSheet(false);
     });
 
+    // Submenu accordion toggles (auto-navigates to submenu home when desktop rail is collapsed)
+    document.querySelectorAll('[data-arc-submenu]').forEach((wrap) => {
+        const trigger = wrap.querySelector('[data-arc-submenu-toggle]');
+        const panel = wrap.querySelector('[data-arc-submenu-panel]');
+        if (!trigger || !panel || trigger.dataset.arcSubmenuBound === '1') return;
+        trigger.dataset.arcSubmenuBound = '1';
+
+        trigger.addEventListener('click', () => {
+            if (isCollapsed() && desktopMedia.matches) {
+                const homeUrl = trigger.getAttribute('data-submenu-home');
+                if (homeUrl) {
+                    window.location.href = homeUrl;
+                    return;
+                }
+            }
+
+            const expanded = trigger.getAttribute('aria-expanded') === 'true';
+            trigger.setAttribute('aria-expanded', expanded ? 'false' : 'true');
+            panel.hidden = expanded;
+            window.dispatchEvent(new CustomEvent('arc-sidebar-toggled', { detail: { collapsed: isCollapsed() } }));
+        });
+    });
+
     // Attach tooltip handlers cleanly to rail items & toggle control
     document.querySelectorAll('[data-arc-tooltip], [data-arc-tooltip-always]').forEach((el) => {
         el.addEventListener('pointerenter', (e) => {
