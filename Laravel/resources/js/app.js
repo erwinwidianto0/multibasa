@@ -789,7 +789,16 @@ function initArcPlanComparison() {
             });
         }
 
-        // Narrow & Compare-With Logic (Responsive Stacking for Mobile)
+        // Narrow & Compare-With Logic (Only active when competitor picker element exists)
+        if (!picker) {
+            // Full scrollable mode (all columns preserved for smooth swipe): ensure all cells remain visible
+            if (table) table.removeAttribute('data-narrow');
+            card.querySelectorAll('[data-col]').forEach((cell) => {
+                cell.style.display = '';
+            });
+            return;
+        }
+
         const initialBtn = card.querySelector('.arc-plan-pick[aria-pressed="true"]');
         let currentCompare = initialBtn ? (initialBtn.getAttribute('data-compare') || 'free') : 'free';
 

@@ -158,6 +158,11 @@ Applies to **both** our WordPress plugin (`wordpress/wp-content/plugins/<slug>/`
     - Touch-first horizontal swipeable snap track (`.arc-mobile-plan-track` with `scroll-snap-type: x mandatory` and `scrollbar-width: none`) containing 4 standalone plan cards (`.arc-mobile-plan-card`) displaying plan name, badge, price, clear CTA button, and 9 key feature specification rows with zero text-wrapping or badge truncation.
     - Dynamic indicator dots (`.arc-mobile-dot`) with active pill morphing (`w-6 bg-teal-600`).
     - Bi-directional sync in vanilla JS (`initMobilePricingShowcase`): tapping a segmented tab or dot smoothly scrolls the track horizontally (`track.scrollTo({ left: targetLeft, behavior: 'smooth' })` with zero vertical jumping), while manual swiping activates the corresponding tab and dot via `IntersectionObserver`.
+21. **Arc UI Mobile Full Comparison Scroller Architecture (`@uiarc/comparison-table` on `/harga`):** On mobile viewports (`< md` / `< 768px`), the 19-row technical comparison matrix at `/harga#komparasi-lengkap` implements the Arc UI Mobile Sticky Scroller pattern:
+    - The parameter/feature column (`.arc-plan-head-feature`, `.arc-plan-feature`, `.arc-plan-section-title`, `.arc-plan-foot-cell:first-child`) is pinned (*sticky*) on the left (`position: sticky; left: 0; z-index: 2; z-index: 5 for header`) with a solid theme-matched background (`var(--surface)` / `#ffffff` in light mode, `#121620` in dark mode) and subtle separator drop-shadow (`box-shadow: 2px 0 8px -2px rgba(0, 0, 0, 0.08)`).
+    - Plan data columns (`.arc-plan-head-cell`, `.arc-plan-cell`) have a guaranteed minimum width of 160px (`min-width: 820px !important; --grid: 180px repeat(4, minmax(160px, 1fr)) !important;`), allowing all 4 plans (Free, Personal, Business, Agency) to be inspected via smooth horizontal touch swiping without column squashing or truncated badges.
+    - Includes a mobile indicator banner above the table: `Matriks 19 Fitur Lengkap · Geser horizontal →`.
+    - Assets on `/panduan` (`docs.blade.php`) wrap all illustration and avatar URLs with `{{ asset('...') }}` to guarantee clean rendering in both localhost subfolder installations and production canonical domains.
 
 ---
 

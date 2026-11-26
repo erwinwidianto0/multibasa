@@ -220,10 +220,10 @@
         "author": {
             "name": "Rizky Ramadhan",
             "role": "Lead Core Engineer",
-            "avatar": "/images/avatars/avatar-1.svg"
+            "avatar": "{{ asset('images/avatars/avatar-1.svg') }}"
         },
         "image": {
-            "src": "/images/guides/guide-quickstart.svg",
+            "src": "{{ asset('images/guides/guide-quickstart.svg') }}",
             "alt": "MultiBasa Setup Wizard & Quickstart"
         },
         "featured": true,
@@ -240,10 +240,10 @@
         "author": {
             "name": "Dewi Lestari",
             "role": "AI & Platform Architect",
-            "avatar": "/images/avatars/avatar-2.svg"
+            "avatar": "{{ asset('images/avatars/avatar-2.svg') }}"
         },
         "image": {
-            "src": "/images/guides/guide-byok-ai.svg",
+            "src": "{{ asset('images/guides/guide-byok-ai.svg') }}",
             "alt": "Konfigurasi BYOK AI Google Gemini & OpenAI"
         },
         "featured": false,
@@ -260,10 +260,10 @@
         "author": {
             "name": "Budi Santoso",
             "role": "Technical SEO Specialist",
-            "avatar": "/images/avatars/avatar-3.svg"
+            "avatar": "{{ asset('images/avatars/avatar-3.svg') }}"
         },
         "image": {
-            "src": "/images/guides/guide-seo-hreflang.svg",
+            "src": "{{ asset('images/guides/guide-seo-hreflang.svg') }}",
             "alt": "International SEO hreflang XML Sitemaps"
         },
         "featured": false,
@@ -280,10 +280,10 @@
         "author": {
             "name": "Rizky Ramadhan",
             "role": "Lead Core Engineer",
-            "avatar": "/images/avatars/avatar-1.svg"
+            "avatar": "{{ asset('images/avatars/avatar-1.svg') }}"
         },
         "image": {
-            "src": "/images/guides/guide-woocommerce-hpos.svg",
+            "src": "{{ asset('images/guides/guide-woocommerce-hpos.svg') }}",
             "alt": "WooCommerce HPOS Translation Architecture"
         },
         "featured": false,
@@ -300,10 +300,10 @@
         "author": {
             "name": "Siti Rahma",
             "role": "Frontend & Design Engineer",
-            "avatar": "/images/avatars/avatar-4.svg"
+            "avatar": "{{ asset('images/avatars/avatar-4.svg') }}"
         },
         "image": {
-            "src": "/images/guides/guide-elementor-atomic.svg",
+            "src": "{{ asset('images/guides/guide-elementor-atomic.svg') }}",
             "alt": "Elementor v3 & v4 Atomic Zero Breakage"
         },
         "featured": false,
@@ -320,10 +320,10 @@
         "author": {
             "name": "Budi Santoso",
             "role": "Technical SEO Specialist",
-            "avatar": "/images/avatars/avatar-3.svg"
+            "avatar": "{{ asset('images/avatars/avatar-3.svg') }}"
         },
         "image": {
-            "src": "/images/guides/guide-gettext-theme.svg",
+            "src": "{{ asset('images/guides/guide-gettext-theme.svg') }}",
             "alt": "Gettext PO MO L10n Theme Translations"
         },
         "featured": false,
@@ -340,10 +340,10 @@
         "author": {
             "name": "Dewi Lestari",
             "role": "AI & Platform Architect",
-            "avatar": "/images/avatars/avatar-2.svg"
+            "avatar": "{{ asset('images/avatars/avatar-2.svg') }}"
         },
         "image": {
-            "src": "/images/guides/guide-performance-cache.svg",
+            "src": "{{ asset('images/guides/guide-performance-cache.svg') }}",
             "alt": "0ms JS Overhead & Token Shielding"
         },
         "featured": false,

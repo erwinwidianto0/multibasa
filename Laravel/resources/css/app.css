@@ -4851,6 +4851,46 @@ details.arc-accordion .arc-chevron {
 }
 
 /* --------------------------------------------------------------------------
+   Mobile Sticky Feature Column for Plan Comparison Matrix
+   Keeps the parameter column pinned on the left while data columns scroll smoothly
+   -------------------------------------------------------------------------- */
+@media (max-width: 767px) {
+    .arc-plan-table-scroller {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-x: contain;
+    }
+    .arc-plan-table {
+        min-width: 820px !important;
+        --grid: 180px repeat(4, minmax(160px, 1fr)) !important;
+    }
+    .arc-plan-head-feature,
+    .arc-plan-feature,
+    .arc-plan-section-title,
+    .arc-plan-foot-cell:first-child {
+        position: sticky;
+        left: 0;
+        z-index: 2;
+        background: var(--surface);
+        box-shadow: 2px 0 8px -2px rgba(0, 0, 0, 0.08);
+    }
+    html.dark .arc-plan-head-feature,
+    html.dark .arc-plan-feature,
+    html.dark .arc-plan-section-title,
+    html.dark .arc-plan-foot-cell:first-child {
+        background: #121620;
+        box-shadow: 2px 0 10px -2px rgba(0, 0, 0, 0.45);
+    }
+    .arc-plan-head-feature {
+        z-index: 5; /* Higher than sticky top header */
+    }
+    .arc-plan-head-cell,
+    .arc-plan-cell {
+        min-width: 160px;
+    }
+}
+
+/* --------------------------------------------------------------------------
    Dedicated Arc Mobile Plan Showcase
    Segmented tabs, touch swipeable snap carousel, and active indicator dots
    -------------------------------------------------------------------------- */
