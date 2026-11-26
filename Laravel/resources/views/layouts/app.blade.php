@@ -77,7 +77,7 @@
                 <div class="arc-site-header-brand-slot">
                     <a href="{{ route('home') }}" class="arc-site-header-brand group">
                         <img src="{{ asset('images/multibasa-logo.svg') }}" alt="MultiBasa" class="w-7 h-7 rounded-lg shrink-0 transition-transform group-hover:scale-105" width="28" height="28">
-                        <span class="tracking-tight text-slate-900 font-medium">MultiBasa</span>
+                        <span class="tracking-tight text-slate-900 dark:text-white font-medium">MultiBasa</span>
                     </a>
                 </div>
 
