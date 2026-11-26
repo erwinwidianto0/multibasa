@@ -1338,6 +1338,15 @@ function initArcBlogGrid() {
         readerLead.textContent = post.excerpt;
         readerBody.innerHTML = post.contentHtml;
 
+        // Interactive checklist clicking on public reader
+        readerBody.querySelectorAll('.arc-checklist-item').forEach((item) => {
+            item.style.cursor = 'pointer';
+            item.addEventListener('click', () => {
+                const isChecked = item.getAttribute('data-checked') === 'true';
+                item.setAttribute('data-checked', isChecked ? 'false' : 'true');
+            });
+        });
+
         indexEl.style.display = 'none';
         readerEl.style.display = 'grid';
 

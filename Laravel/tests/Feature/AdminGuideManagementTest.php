@@ -203,8 +203,8 @@ class AdminGuideManagementTest extends TestCase
                 <cite>— Founder Sasana Digital</cite>
             </blockquote>
             <ul class="arc-checklist-block">
-                <li class="arc-checklist-item" data-checked="true">Instal plugin</li>
-                <li class="arc-checklist-item" data-checked="false">Aktivasi lisensi</li>
+                <li class="arc-checklist-item" data-checked="true"><span class="arc-checklist-mark"></span><span class="arc-checklist-text">Instal plugin</span></li>
+                <li class="arc-checklist-item" data-checked="false"><span class="arc-checklist-mark"></span><span class="arc-checklist-text">Aktivasi lisensi</span></li>
             </ul>
             <div class="arc-spacer-block" data-height="32"></div>
         ';
@@ -228,6 +228,8 @@ class AdminGuideManagementTest extends TestCase
         $this->assertStringContainsString('class="arc-quote-block"', $clean);
         $this->assertStringContainsString('<cite>', $clean);
         $this->assertStringContainsString('data-checked="true"', $clean);
+        $this->assertStringContainsString('class="arc-checklist-mark"', $clean);
+        $this->assertStringContainsString('class="arc-checklist-text"', $clean);
         $this->assertStringContainsString('data-height="32"', $clean);
 
         // Verify malicious iframe is stripped

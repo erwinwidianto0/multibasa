@@ -878,7 +878,7 @@ export function initArcRichTextEditor() {
 
     const parseVideoEmbed = (rawUrl) => {
         const val = (rawUrl || '').trim();
-        const ytMatch = val.match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/i);
+        const ytMatch = val.match(/(?:youtube\.com\/(?:watch\?.*v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/i);
         if (ytMatch) {
             return { type: 'youtube', embedUrl: `https://www.youtube.com/embed/${ytMatch[1]}` };
         }
@@ -950,7 +950,7 @@ export function initArcRichTextEditor() {
 
             const summary = document.createElement('summary');
             summary.className = 'arc-accordion-summary';
-            summary.innerHTML = `<span>${title}</span><svg class="arc-accordion-chevron" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" /></svg>`;
+            summary.innerHTML = `<span class="arc-accordion-title">${title}</span><svg class="arc-accordion-chevron" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" /></svg>`;
 
             const content = document.createElement('div');
             content.className = 'arc-accordion-content';
@@ -1204,8 +1204,7 @@ export function initArcRichTextEditor() {
         else if (cmd === 'video') showSubbar('video');
         else if (cmd === 'accordion') insertAccordionBlock();
         else if (cmd === 'button') showSubbar('button');
-        else if (cmd === 'alert-warning') insertAlertBlock('warning');
-        else if (cmd === 'alert-danger') insertAlertBlock('danger');
+        else if (cmd === 'alert' || cmd.startsWith('alert-')) insertAlertBlock(cmd.replace('alert-', '') || 'info');
         else if (cmd === 'columns-2') insertColumnsBlock(2);
         else if (cmd === 'checklist') insertChecklistBlock();
         else if (cmd === 'quote') insertQuoteBlock();
@@ -1532,6 +1531,36 @@ export function initArcRichTextEditor() {
             return true;
         }
 
+        const checkItem = closestInSurface(range.startContainer, '.arc-checklist-item');
+        if (checkItem) {
+            e.preventDefault();
+            const textEl = checkItem.querySelector('.arc-checklist-text') || checkItem;
+            const text = cleanText(textEl.textContent).trim();
+            if (!text) {
+                const ul = checkItem.closest('ul');
+                checkItem.remove();
+                if (ul && !ul.querySelector('li')) {
+                    const p = document.createElement('p');
+                    p.appendChild(document.createElement('br'));
+                    ul.replaceWith(p);
+                    placeCaretAtStart(p);
+                } else if (ul) {
+                    exitBlockTo(ul);
+                }
+            } else {
+                recordHistory();
+                const newLi = document.createElement('li');
+                newLi.className = 'arc-checklist-item';
+                newLi.setAttribute('data-checked', 'false');
+                newLi.innerHTML = '<span class="arc-checklist-mark"></span><span class="arc-checklist-text"><br></span>';
+                checkItem.after(newLi);
+                placeCaretAtStart(newLi.querySelector('.arc-checklist-text'));
+            }
+            normalizeStructure();
+            syncFromSurface();
+            return true;
+        }
+
         const li = closestInSurface(range.startContainer, 'li');
         if (li && !hasVisibleContent(li)) {
             // Enter on an empty list item leaves the list
@@ -1576,7 +1605,7 @@ export function initArcRichTextEditor() {
         const block = lineBlockOf(range.startContainer);
         if (!block || block.nodeName !== 'P') return false;
         const { before } = textAround(block, range);
-        const shortcuts = { '#': 'h2', '##': 'h2', '###': 'h3', '-': 'ul', '*': 'ul', '1.': 'ol', '>': 'blockquote', '---': 'hr', '```': 'pre' };
+        const shortcuts = { '#': 'h2', '##': 'h2', '###': 'h3', '-': 'ul', '*': 'ul', '1.': 'ol', '>': 'blockquote', '---': 'hr', '```': 'pre', '[]': 'checklist', '[ ]': 'checklist' };
         const cmd = shortcuts[before];
         if (!cmd) return false;
         e.preventDefault();
@@ -1617,6 +1646,57 @@ export function initArcRichTextEditor() {
 
         const range = currentRange();
         if (!range) return;
+
+        if (e.key === 'Tab' && !slashOpen) {
+            const cell = closestInSurface(range.startContainer, 'th, td');
+            if (cell) {
+                e.preventDefault();
+                if (e.shiftKey) {
+                    const prevCell = cell.previousElementSibling || cell.closest('tr')?.previousElementSibling?.lastElementChild;
+                    if (prevCell) placeCaretAtStart(prevCell);
+                } else {
+                    const tr = cell.closest('tr');
+                    const nextCell = cell.nextElementSibling || tr?.nextElementSibling?.querySelector('th, td');
+                    if (nextCell) {
+                        placeCaretAtStart(nextCell);
+                    } else {
+                        const tbody = cell.closest('table')?.querySelector('tbody');
+                        if (tbody) {
+                            recordHistory();
+                            const cols = cell.closest('table').querySelector('tr').children.length;
+                            const newTr = document.createElement('tr');
+                            for (let c = 0; c < cols; c++) {
+                                const td = document.createElement('td');
+                                td.appendChild(document.createElement('br'));
+                                newTr.appendChild(td);
+                            }
+                            tbody.appendChild(newTr);
+                            placeCaretAtStart(newTr.firstElementChild);
+                            syncFromSurface();
+                            markDirty();
+                        } else {
+                            const wrapper = cell.closest('.arc-table-wrapper') || cell.closest('table');
+                            exitBlockTo(wrapper);
+                        }
+                    }
+                }
+                return;
+            }
+        }
+
+        if ((e.key === 'Backspace' || e.key === 'Delete') && !closestInSurface(range.startContainer, 'figcaption')) {
+            const activeFigure = surface.querySelector('.arc-image-block.is-active');
+            if (activeFigure) {
+                e.preventDefault();
+                recordHistory();
+                activeFigure.remove();
+                normalizeStructure();
+                syncFromSurface();
+                markDirty();
+                announce('Blok gambar dihapus');
+                return;
+            }
+        }
 
         if (e.key === 'Enter' && handleEnter(e, range)) return;
         if (e.key === 'ArrowRight' && !e.shiftKey && escapeInlineCode(e, range)) return;
@@ -1867,6 +1947,94 @@ export function initArcRichTextEditor() {
                 f.querySelector('.arc-rte-image-bar')?.remove();
             });
         }
+
+        // Table block interaction in editor
+        const cell = e.target.closest('th, td');
+        const tableWrapper = cell ? cell.closest('.arc-table-wrapper') : null;
+        if (tableWrapper) {
+            surface.querySelectorAll('.arc-table-wrapper.is-active').forEach((w) => {
+                if (w !== tableWrapper) {
+                    w.classList.remove('is-active');
+                    w.querySelector('.arc-rte-table-bar')?.remove();
+                }
+            });
+            tableWrapper.classList.add('is-active');
+            let tblBar = tableWrapper.querySelector('.arc-rte-table-bar');
+            if (!tblBar) {
+                tblBar = document.createElement('div');
+                tblBar.className = 'arc-rte-table-bar';
+                tblBar.contentEditable = 'false';
+                tblBar.innerHTML = `
+                    <button type="button" class="arc-rte-table-btn" data-tbl-action="add-row" title="Tambah baris baru">+ Baris</button>
+                    <button type="button" class="arc-rte-table-btn" data-tbl-action="del-row" title="Hapus baris aktif">- Baris</button>
+                    <button type="button" class="arc-rte-table-btn" data-tbl-action="add-col" title="Tambah kolom baru">+ Kolom</button>
+                    <button type="button" class="arc-rte-table-btn" data-tbl-action="del-col" title="Hapus kolom aktif">- Kolom</button>
+                    <button type="button" class="arc-rte-table-btn arc-rte-table-btn-danger" data-tbl-action="del-table" title="Hapus seluruh tabel">✕ Hapus Tabel</button>
+                `;
+                tableWrapper.insertBefore(tblBar, tableWrapper.firstChild);
+
+                tblBar.addEventListener('click', (ev) => {
+                    const btn = ev.target.closest('[data-tbl-action]');
+                    if (!btn) return;
+                    ev.stopPropagation();
+                    const action = btn.dataset.tblAction;
+                    const table = tableWrapper.querySelector('table');
+                    if (!table) return;
+
+                    recordHistory();
+                    if (action === 'add-row') {
+                        const tbody = table.querySelector('tbody') || table;
+                        const cols = table.querySelector('tr')?.children.length || 3;
+                        const tr = document.createElement('tr');
+                        for (let c = 0; c < cols; c++) {
+                            const td = document.createElement('td');
+                            td.appendChild(document.createElement('br'));
+                            tr.appendChild(td);
+                        }
+                        tbody.appendChild(tr);
+                        placeCaretAtStart(tr.firstElementChild);
+                    } else if (action === 'del-row') {
+                        const trs = table.querySelectorAll('tbody tr');
+                        if (trs.length > 1) {
+                            trs[trs.length - 1].remove();
+                        } else {
+                            announce('Minimal tersisa 1 baris.');
+                        }
+                    } else if (action === 'add-col') {
+                        const rows = table.querySelectorAll('tr');
+                        rows.forEach((r) => {
+                            const isHeader = r.parentElement?.tagName === 'THEAD';
+                            const newCell = document.createElement(isHeader ? 'th' : 'td');
+                            if (isHeader) {
+                                newCell.scope = 'col';
+                                newCell.textContent = `Kolom ${r.children.length + 1}`;
+                            } else {
+                                newCell.appendChild(document.createElement('br'));
+                            }
+                            r.appendChild(newCell);
+                        });
+                    } else if (action === 'del-col') {
+                        const rows = table.querySelectorAll('tr');
+                        if (rows[0] && rows[0].children.length > 1) {
+                            rows.forEach((r) => r.lastElementChild?.remove());
+                        } else {
+                            announce('Minimal tersisa 1 kolom.');
+                        }
+                    } else if (action === 'del-table') {
+                        tableWrapper.remove();
+                        announce('Tabel dihapus');
+                    }
+                    normalizeStructure();
+                    syncFromSurface();
+                    markDirty();
+                });
+            }
+        } else if (!e.target.closest('.arc-rte-table-bar')) {
+            surface.querySelectorAll('.arc-table-wrapper.is-active').forEach((w) => {
+                w.classList.remove('is-active');
+                w.querySelector('.arc-rte-table-bar')?.remove();
+            });
+        }
     });
 
     /* ------------------------------------------------------------------ */
@@ -2023,7 +2191,13 @@ export function initArcRichTextEditor() {
         if (mode === 'preview' && preview) {
             const tpl = document.createElement('template');
             tpl.innerHTML = source.value;
-            tpl.content.querySelectorAll('script, iframe, object, embed, style').forEach((el) => el.remove());
+            tpl.content.querySelectorAll('script, object, embed, style').forEach((el) => el.remove());
+            tpl.content.querySelectorAll('iframe').forEach((el) => {
+                const src = el.getAttribute('src') || '';
+                if (!/^(https:\/\/www\.youtube\.com\/embed\/|https:\/\/player\.vimeo\.com\/video\/)/i.test(src)) {
+                    el.remove();
+                }
+            });
             tpl.content.querySelectorAll('*').forEach((el) => {
                 Array.from(el.attributes).forEach((attr) => {
                     if (/^on/i.test(attr.name) || /^\s*javascript:/i.test(attr.value)) el.removeAttribute(attr.name);
