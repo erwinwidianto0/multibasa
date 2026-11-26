@@ -1365,7 +1365,7 @@ function initArcBlogGrid() {
             backBtn.focus({ preventScroll: !scroll });
         }
         if (scroll) {
-            root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            readerEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
     }
 
@@ -1423,10 +1423,10 @@ function initArcBlogGrid() {
         });
     }
 
-    // Back Button in Reader
-    if (backBtn) {
-        backBtn.addEventListener('click', closeReader);
-    }
+    // Back Buttons in Reader (Top and Bottom)
+    root.querySelectorAll('.arc-blog-back').forEach((btn) => {
+        btn.addEventListener('click', closeReader);
+    });
 
     // Handle initial path/hash routing & popstate
     function resolveCurrentSlugFromUrl() {
