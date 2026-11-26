@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Models\SiteSetting;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
 
 class MailConfigService
 {
@@ -16,6 +17,10 @@ class MailConfigService
     public static function apply(): void
     {
         try {
+            if (! Schema::hasTable('site_settings')) {
+                return;
+            }
+
             $settings = SiteSetting::allCached();
         } catch (\Throwable) {
             return;

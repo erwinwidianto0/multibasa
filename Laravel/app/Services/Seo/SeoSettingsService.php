@@ -140,6 +140,46 @@ class SeoSettingsService
                 'badge' => 'Keamanan',
                 'route' => 'admin.seo.meta',
             ],
+            'seo_mod_image_seo' => [
+                'key' => 'seo_mod_image_seo',
+                'default' => true,
+                'label' => 'Image SEO Otomatis',
+                'description' => 'Isi otomatis atribut alt/title gambar kosong & loading lazy pada konten artikel Panduan.',
+                'badge' => 'PRO',
+                'route' => 'admin.seo.links-images',
+            ],
+            'seo_mod_links' => [
+                'key' => 'seo_mod_links',
+                'default' => true,
+                'label' => 'Link Manager & Counter',
+                'description' => 'Otomatis nofollow/target _blank tautan eksternal, hitung link internal, & deteksi Orphan/Broken link.',
+                'badge' => 'PRO',
+                'route' => 'admin.seo.links-images',
+            ],
+            'seo_mod_redirects' => [
+                'key' => 'seo_mod_redirects',
+                'default' => true,
+                'label' => 'Redirect Manager PRO',
+                'description' => 'Aturan redirect 301/302/307/410/451 (Exact, Starts With, Regex PRO) beserta impor/ekspor CSV.',
+                'badge' => 'PRO',
+                'route' => 'admin.seo.redirects',
+            ],
+            'seo_mod_auto_redirect_slug' => [
+                'key' => 'seo_mod_auto_redirect_slug',
+                'default' => true,
+                'label' => 'Auto-Redirect Ubah Slug',
+                'description' => 'Buat redirect 301 otomatis setiap kali slug artikel Panduan terbit diubah di Editor.',
+                'badge' => 'Inti',
+                'route' => 'admin.seo.redirects',
+            ],
+            'seo_mod_404_monitor' => [
+                'key' => 'seo_mod_404_monitor',
+                'default' => true,
+                'label' => '404 Monitor Real-Time',
+                'description' => 'Catat URL rusak publik yang memicu 404 beserta referer & konversi 1-klik ke Redirect 301.',
+                'badge' => 'Inti',
+                'route' => 'admin.seo.redirects',
+            ],
         ];
     }
 
@@ -216,6 +256,17 @@ class SeoSettingsService
                 'seo_llms_mode',
                 'seo_llms_custom_notes',
                 'seo_llms_manual_content',
+                'seo_img_auto_alt',
+                'seo_img_alt_template',
+                'seo_img_auto_title',
+                'seo_img_lazy',
+                'seo_links_nofollow_external',
+                'seo_links_nofollow_whitelist',
+                'seo_links_open_new_tab',
+                'seo_404_exclude_paths',
+                'seo_report_enabled',
+                'seo_report_frequency',
+                'seo_report_email',
             ]
         ));
     }

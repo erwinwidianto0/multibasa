@@ -16,6 +16,10 @@
         ['key' => 'sitemap', 'route' => 'admin.seo.sitemap', 'label' => 'Sitemap & RSS'],
         ['key' => 'robots', 'route' => 'admin.seo.robots', 'label' => 'Robots.txt'],
         ['key' => 'llms', 'route' => 'admin.seo.llms', 'label' => 'llms.txt'],
+        ['key' => 'links-images', 'route' => 'admin.seo.links-images', 'label' => 'Image SEO & Links'],
+        ['key' => 'redirects', 'route' => 'admin.seo.redirects', 'label' => 'Redirects & 404'],
+        ['key' => 'bulk-editor', 'route' => 'admin.seo.bulk-editor', 'label' => 'Bulk SEO Editor'],
+        ['key' => 'analyzer', 'route' => 'admin.seo.analyzer', 'label' => 'Analyzer & Tools'],
     ];
 @endphp
 

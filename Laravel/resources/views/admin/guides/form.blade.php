@@ -467,13 +467,26 @@
                 </div>
             </div>
 
-            {{-- SEO & Google SERP Snippet Preview Card --}}
-            <div class="arc-bento-card p-5 sm:p-6 bg-white dark:bg-[#121620] space-y-4" data-seo-box>
-                <div>
-                    <h2 class="text-base font-medium text-slate-900 dark:text-white">Pengaturan SEO dan pratinjau pencarian</h2>
-                    <p class="text-xs text-slate-500 dark:text-slate-400 font-normal mt-0.5">
-                        Kosongkan jika ingin otomatis mengikuti judul dan ringkasan panduan di atas.
-                    </p>
+            {{-- SEO & Google SERP Snippet Preview Card (Rank Math On-Page Suite) --}}
+            @php
+                $seoScore = (int) ($seoAnalysis['score'] ?? $guide->seo_score ?? 0);
+                $seoGradeClass = $seoScore >= 80 ? 'arc-badge-ok' : ($seoScore >= 50 ? 'arc-badge-accent' : 'arc-badge-err');
+                $seoChecks = $seoAnalysis['checks'] ?? [];
+                $linkSuggestions = $internalLinkSuggestions ?? [];
+            @endphp
+            <div class="arc-bento-card p-5 sm:p-6 bg-white dark:bg-[#121620] space-y-5" data-seo-box>
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <h2 class="text-base font-medium text-slate-900 dark:text-white">Pengaturan SEO, Focus Keywords &amp; Skor On-Page</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 font-normal mt-0.5">
+                            Masukkan Focus Keyword (maksimal 5 dipisahkan koma), Robots, Canonical, Social OG, serta Schema per panduan.
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <span class="arc-badge {{ $seoGradeClass }} tabular-nums" data-seo-live-score>
+                            Skor SEO: {{ $seoScore }} / 100
+                        </span>
+                    </div>
                 </div>
 
                 {{-- Google SERP Snippet Preview --}}
@@ -490,6 +503,17 @@
                 </div>
 
                 <div class="grid grid-cols-1 gap-4">
+                    <div class="space-y-1.5">
+                        <label for="focusKeywordsInput" class="block text-xs font-medium text-slate-700 dark:text-slate-300">Focus Keywords (maks 5 kata kunci PRO, pisahkan koma)</label>
+                        <input type="text"
+                               id="focusKeywordsInput"
+                               name="focus_keywords"
+                               value="{{ old('focus_keywords', $guide->focus_keywords) }}"
+                               maxlength="255"
+                               placeholder="contoh: translate wordpress, multibasa byok, gemini api"
+                               class="arc-input !text-xs">
+                    </div>
+
                     <div class="space-y-1.5">
                         <div class="flex items-center justify-between">
                             <label for="metaTitleInput" class="block text-xs font-medium text-slate-700 dark:text-slate-300">Meta title kustom</label>
@@ -518,6 +542,91 @@
                                   placeholder="Opsional, disarankan 120 hingga 160 karakter"
                                   class="arc-input !text-xs">{{ old('meta_description', $guide->meta_description) }}</textarea>
                     </div>
+
+                    {{-- Advanced Robots, Canonical & Per-Guide Schema Type --}}
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="space-y-1.5">
+                            <label for="seoRobotsSelect" class="block text-xs font-medium text-slate-700 dark:text-slate-300">Robots Meta</label>
+                            @php $currGuideRobots = old('seo_robots', $guide->seo_robots ?? ''); @endphp
+                            <select id="seoRobotsSelect" name="seo_robots" class="arc-input !text-xs">
+                                <option value="">Ikuti Pengaturan Global</option>
+                                <option value="index, follow" {{ $currGuideRobots === 'index, follow' ? 'selected' : '' }}>index, follow</option>
+                                <option value="noindex, follow" {{ $currGuideRobots === 'noindex, follow' ? 'selected' : '' }}>noindex, follow</option>
+                                <option value="noindex, nofollow" {{ $currGuideRobots === 'noindex, nofollow' ? 'selected' : '' }}>noindex, nofollow</option>
+                                <option value="index, follow, noarchive" {{ $currGuideRobots === 'index, follow, noarchive' ? 'selected' : '' }}>index, follow, noarchive</option>
+                            </select>
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <label for="schemaTypeSelect" class="block text-xs font-medium text-slate-700 dark:text-slate-300">Tipe Schema JSON-LD</label>
+                            @php $currSchema = old('schema_type', $guide->schema_type ?: 'TechArticle'); @endphp
+                            <select id="schemaTypeSelect" name="schema_type" class="arc-input !text-xs">
+                                @foreach(['TechArticle', 'Article', 'HowTo', 'FAQPage', 'VideoObject'] as $stype)
+                                    <option value="{{ $stype }}" {{ $currSchema === $stype ? 'selected' : '' }}>{{ $stype }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <label for="canonicalUrlInput" class="block text-xs font-medium text-slate-700 dark:text-slate-300">Canonical URL Kustom</label>
+                            <input type="url" id="canonicalUrlInput" name="canonical_url"
+                                   value="{{ old('canonical_url', $guide->canonical_url) }}"
+                                   placeholder="Opsional (URL absolut)"
+                                   class="arc-input !text-xs font-mono-clean">
+                        </div>
+                    </div>
+
+                    {{-- Per-Guide Social OG Overrides & On-Page Checklist --}}
+                    <details class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/30 p-3.5">
+                        <summary class="cursor-pointer text-xs font-medium text-slate-900 dark:text-white">
+                            Social Media (Open Graph Khusus Artikel) &amp; Checklist Skor ({{ count(array_filter($seoChecks, fn ($c) => $c['passed'])) }}/{{ count($seoChecks) }})
+                        </summary>
+                        <div class="mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-800 space-y-4">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label for="ogTitleInput" class="block text-[11px] font-medium text-slate-700 dark:text-slate-300 mb-1">OG Title Kustom</label>
+                                    <input type="text" id="ogTitleInput" name="og_title" value="{{ old('og_title', $guide->og_title) }}" class="arc-input !text-xs" placeholder="Opsional">
+                                </div>
+                                <div>
+                                    <label for="ogImageInput" class="block text-[11px] font-medium text-slate-700 dark:text-slate-300 mb-1">OG Image URL Kustom</label>
+                                    <input type="text" id="ogImageInput" name="og_image" value="{{ old('og_image', $guide->og_image) }}" class="arc-input !text-xs font-mono-clean" placeholder="Opsional">
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label for="ogDescInput" class="block text-[11px] font-medium text-slate-700 dark:text-slate-300 mb-1">OG Description Kustom</label>
+                                    <textarea id="ogDescInput" name="og_description" rows="2" class="arc-input !text-xs" placeholder="Opsional">{{ old('og_description', $guide->og_description) }}</textarea>
+                                </div>
+                            </div>
+
+                            @if(!empty($seoChecks))
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    @foreach($seoChecks as $chk)
+                                        <div class="flex items-start gap-2 text-[11px] p-2 rounded-lg border border-slate-200/70 dark:border-slate-800 bg-white/80 dark:bg-[#121620]">
+                                            <span class="mt-0.5 font-bold {{ $chk['passed'] ? 'text-teal-700 dark:text-teal-400' : 'text-rose-600 dark:text-rose-400' }}">
+                                                {{ $chk['passed'] ? '✓' : '✕' }}
+                                            </span>
+                                            <span class="text-slate-700 dark:text-slate-300">{{ $chk['label'] }}</span>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @endif
+                        </div>
+                    </details>
+
+                    @if(!empty($linkSuggestions))
+                        <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/30 p-3.5 space-y-2">
+                            <div class="text-xs font-medium text-slate-900 dark:text-white">Saran Internal Link (Link Genius PRO)</div>
+                            <div class="flex flex-wrap gap-2">
+                                @foreach($linkSuggestions as $sug)
+                                    <button type="button"
+                                            onclick="if(navigator.clipboard){navigator.clipboard.writeText('{{ $sug['url'] }}');this.textContent='✓ Tersalin: {{ $sug['url'] }}';}"
+                                            class="arc-btn-secondary !py-1 !px-2.5 !text-[11px]"
+                                            title="{{ $sug['reason'] }}">
+                                        + {{ \Illuminate\Support\Str::limit($sug['title'], 36) }}
+                                    </button>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
                 </div>
             </div>
         </div>

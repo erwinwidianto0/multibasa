@@ -73,6 +73,14 @@ class Guide extends Model
         'is_featured',
         'meta_title',
         'meta_description',
+        'focus_keywords',
+        'seo_robots',
+        'canonical_url',
+        'og_title',
+        'og_description',
+        'og_image',
+        'schema_type',
+        'seo_score',
         'published_at',
     ];
 
@@ -81,8 +89,36 @@ class Guide extends Model
         return [
             'is_featured' => 'boolean',
             'read_time' => 'integer',
+            'seo_score' => 'integer',
             'published_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Up to 5 comma-separated focus keywords (Rank Math PRO style).
+     *
+     * @return list<string>
+     */
+    public function focusKeywordsList(): array
+    {
+        $raw = (string) ($this->focus_keywords ?? '');
+        if (trim($raw) === '') {
+            return [];
+        }
+
+        $items = array_values(array_unique(array_filter(
+            array_map('trim', explode(',', $raw)),
+            static fn (string $k): bool => $k !== ''
+        )));
+
+        return array_slice($items, 0, 5);
+    }
+
+    public function primaryFocusKeyword(): string
+    {
+        $list = $this->focusKeywordsList();
+
+        return $list[0] ?? '';
     }
 
     public function category(): BelongsTo
@@ -239,6 +275,12 @@ class Guide extends Model
         $date = $this->published_at ?? $this->created_at ?? now();
         $rendered = $this->renderWithToc();
         $tocItems = count($rendered['items']) >= 2 ? $rendered['items'] : [];
+        $contentHtml = $rendered['html'];
+        try {
+            $contentHtml = app(\App\Services\Seo\ContentSeoTransformer::class)->transformHtml($contentHtml, (string) $this->title);
+        } catch (\Throwable) {
+            // Fall back safely if site_settings is unavailable.
+        }
 
         return [
             'id' => $this->slug,
@@ -263,7 +305,7 @@ class Guide extends Model
                 'alt' => $this->image_alt !== null && $this->image_alt !== '' ? $this->image_alt : $this->title,
             ],
             'featured' => (bool) $this->is_featured,
-            'contentHtml' => $rendered['html'],
+            'contentHtml' => $contentHtml,
             'toc' => $tocItems,
         ];
     }

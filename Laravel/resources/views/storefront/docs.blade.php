@@ -13,20 +13,28 @@
     @php
         $renderedActive = $activeGuide->renderWithToc();
         $activeToc = count($renderedActive['items']) >= 2 ? $renderedActive['items'] : [];
-        $guideCanonicalUrl = $docCanonicalBase . '/panduan/' . $activeGuide->slug;
+        $transformedActiveHtml = app(\App\Services\Seo\ContentSeoTransformer::class)->transformHtml($renderedActive['html'], (string) $activeGuide->title);
+        $guideCanonicalUrl = trim((string) ($activeGuide->canonical_url ?? '')) ?: ($docCanonicalBase . '/panduan/' . $activeGuide->slug);
         $docsCanonicalUrl = $docCanonicalBase . '/panduan';
         $guideSeoTitle = ($activeGuide->meta_title ?: $activeGuide->title) . ': MultiBasa';
         $guideSeoDesc = $activeGuide->meta_description ?: $activeGuide->excerpt;
+        $guideOgTitle = trim((string) ($activeGuide->og_title ?? '')) ?: $guideSeoTitle;
+        $guideOgDesc = trim((string) ($activeGuide->og_description ?? '')) ?: $guideSeoDesc;
         $guideAuthorName = $activeGuide->author_name ?: 'Tim MultiBasa';
         $guideCategoryName = $activeGuide->category?->name ?? 'Dokumentasi';
-        $guideImageUrl = $activeGuide->resolveImageUrl();
+        $guideImageUrl = trim((string) ($activeGuide->og_image ?? '')) ?: $activeGuide->resolveImageUrl();
         $guideImageAlt = $activeGuide->image_alt ?: $activeGuide->title;
         $guidePublishedIso = ($activeGuide->published_at ?? $activeGuide->created_at)?->toIso8601String();
         $guideModifiedIso = ($activeGuide->updated_at ?? $activeGuide->published_at ?? $activeGuide->created_at)?->toIso8601String();
+        $guideSchemaType = in_array((string) ($activeGuide->schema_type ?? ''), ['TechArticle', 'Article', 'HowTo', 'FAQPage', 'VideoObject'], true)
+            ? (string) $activeGuide->schema_type
+            : 'TechArticle';
     @endphp
     @section('title', $guideSeoTitle)
     @section('meta_description', $guideSeoDesc)
     @section('og_type', 'article')
+    @section('og_title', $guideOgTitle)
+    @section('og_description', $guideOgDesc)
     @section('og_image', $guideImageUrl)
     @section('og_image_alt', $guideImageAlt)
     @section('canonical_url', $guideCanonicalUrl)
@@ -36,13 +44,15 @@
     @section('article_section', $guideCategoryName)
     @if(!empty($isPreview))
         @section('robots', 'noindex, nofollow')
+    @elseif(!empty($activeGuide->seo_robots))
+        @section('robots', $activeGuide->seo_robots)
     @endif
 
     @push('head')
         @php
             $articleSchema = [
                 '@context' => 'https://schema.org',
-                '@type' => 'TechArticle',
+                '@type' => $guideSchemaType,
                 'headline' => $activeGuide->meta_title ?: $activeGuide->title,
                 'description' => $guideSeoDesc,
                 'image' => $guideImageUrl,
@@ -241,7 +251,7 @@
                         <p class="arc-blog-lead">{{ $activeGuide?->excerpt }}</p>
                         <div class="arc-blog-reader-content">
                             @if($activeGuide)
-                                {!! $renderedActive['html'] !!}
+                                {!! $transformedActiveHtml ?? $renderedActive['html'] !!}
                             @endif
                         </div>
                     </div>

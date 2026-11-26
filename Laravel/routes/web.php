@@ -207,6 +207,31 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
 
         Route::get('/llms', [AdminSeoController::class, 'llms'])->name('seo.llms');
         Route::post('/llms', [AdminSeoController::class, 'updateLlms'])->name('seo.llms.update');
+
+        Route::get('/links-images', [AdminSeoController::class, 'linksImages'])->name('seo.links-images');
+        Route::post('/links-images', [AdminSeoController::class, 'updateLinksImages'])->name('seo.links-images.update');
+
+        Route::get('/redirects', [AdminSeoController::class, 'redirects'])->name('seo.redirects');
+        Route::post('/redirects', [AdminSeoController::class, 'storeRedirect'])->name('seo.redirects.store');
+        Route::post('/redirects/{seoRedirect}/toggle', [AdminSeoController::class, 'toggleRedirect'])->name('seo.redirects.toggle');
+        Route::delete('/redirects/{seoRedirect}', [AdminSeoController::class, 'deleteRedirect'])->name('seo.redirects.delete');
+        Route::get('/redirects/export', [AdminSeoController::class, 'exportRedirects'])->name('seo.redirects.export');
+        Route::post('/redirects/import', [AdminSeoController::class, 'importRedirects'])->name('seo.redirects.import');
+        Route::post('/redirects/settings', [AdminSeoController::class, 'updateRedirectSettings'])->name('seo.redirects.settings');
+        Route::post('/redirects/404/{seo404Log}/convert', [AdminSeoController::class, 'convert404ToRedirect'])->name('seo.redirects.404.convert');
+        Route::post('/redirects/404/clear', [AdminSeoController::class, 'clear404Logs'])->name('seo.redirects.404.clear');
+
+        Route::get('/bulk-editor', [AdminSeoController::class, 'bulkEditor'])->name('seo.bulk-editor');
+        Route::post('/bulk-editor', [AdminSeoController::class, 'updateBulkEditor'])->name('seo.bulk-editor.update');
+        Route::get('/bulk-editor/export', [AdminSeoController::class, 'exportBulkCsv'])->name('seo.bulk-editor.export');
+        Route::post('/bulk-editor/import', [AdminSeoController::class, 'importBulkCsv'])->name('seo.bulk-editor.import');
+
+        Route::get('/analyzer', [AdminSeoController::class, 'analyzer'])->name('seo.analyzer');
+        Route::post('/analyzer/competitor', [AdminSeoController::class, 'analyzeCompetitor'])->name('seo.analyzer.competitor');
+        Route::post('/analyzer/rebuild', [AdminSeoController::class, 'rebuildGuideScores'])->name('seo.analyzer.rebuild');
+        Route::post('/analyzer/prune-404', [AdminSeoController::class, 'pruneOld404Logs'])->name('seo.analyzer.prune404');
+        Route::post('/analyzer/report', [AdminSeoController::class, 'updateSeoReportSettings'])->name('seo.analyzer.report.update');
+        Route::post('/analyzer/report/send', [AdminSeoController::class, 'sendSeoReportNow'])->name('seo.analyzer.report.send');
     });
 
     Route::get('/users', [AdminPanelController::class, 'users'])->name('users');

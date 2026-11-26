@@ -7,9 +7,12 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Guide;
 use App\Models\GuideCategory;
+use App\Models\SeoRedirect;
 use App\Models\SiteSetting;
 use App\Models\User;
 use App\Services\GuideHtmlSanitizer;
+use App\Services\Seo\GuideSeoScorer;
+use App\Services\Seo\SeoSettingsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -127,6 +130,8 @@ class GuideController extends Controller
             'user_id' => $user?->id,
         ]);
 
+        $scorer = app(GuideSeoScorer::class);
+
         return view('admin.guides.form', [
             'guide' => $guide,
             'isEdit' => false,
@@ -135,6 +140,8 @@ class GuideController extends Controller
             'presetImages' => Guide::PRESET_IMAGES,
             'presetAvatars' => Guide::PRESET_AVATARS,
             'categoryColors' => GuideCategory::COLORS,
+            'seoAnalysis' => $scorer->score($guide),
+            'internalLinkSuggestions' => $scorer->suggestInternalLinks($guide),
         ]);
     }
 
@@ -175,8 +182,18 @@ class GuideController extends Controller
             'is_featured' => $request->boolean('is_featured'),
             'meta_title' => trim((string) ($data['meta_title'] ?? '')) !== '' ? trim((string) $data['meta_title']) : null,
             'meta_description' => trim((string) ($data['meta_description'] ?? '')) !== '' ? trim((string) $data['meta_description']) : null,
+            'focus_keywords' => trim((string) ($data['focus_keywords'] ?? '')) !== '' ? trim((string) $data['focus_keywords']) : null,
+            'seo_robots' => trim((string) ($data['seo_robots'] ?? '')) !== '' ? trim((string) $data['seo_robots']) : null,
+            'canonical_url' => trim((string) ($data['canonical_url'] ?? '')) !== '' ? trim((string) $data['canonical_url']) : null,
+            'og_title' => trim((string) ($data['og_title'] ?? '')) !== '' ? trim((string) $data['og_title']) : null,
+            'og_description' => trim((string) ($data['og_description'] ?? '')) !== '' ? trim((string) $data['og_description']) : null,
+            'og_image' => trim((string) ($data['og_image'] ?? '')) !== '' ? trim((string) $data['og_image']) : null,
+            'schema_type' => trim((string) ($data['schema_type'] ?? '')) !== '' ? trim((string) $data['schema_type']) : 'TechArticle',
             'published_at' => $publishedAt,
         ]);
+
+        $scoreResult = app(GuideSeoScorer::class)->score($guide);
+        $guide->update(['seo_score' => $scoreResult['score']]);
 
         SiteSetting::set(Guide::SEED_FLAG_KEY, '1');
 
@@ -201,6 +218,8 @@ class GuideController extends Controller
     {
         Guide::ensureBootstrapped();
 
+        $scorer = app(GuideSeoScorer::class);
+
         return view('admin.guides.form', [
             'guide' => $guide,
             'isEdit' => true,
@@ -209,6 +228,8 @@ class GuideController extends Controller
             'presetImages' => Guide::PRESET_IMAGES,
             'presetAvatars' => Guide::PRESET_AVATARS,
             'categoryColors' => GuideCategory::COLORS,
+            'seoAnalysis' => $scorer->score($guide),
+            'internalLinkSuggestions' => $scorer->suggestInternalLinks($guide),
         ]);
     }
 
@@ -216,6 +237,9 @@ class GuideController extends Controller
     {
         $data = $this->validateGuide($request, $guide->id);
         $sanitizedHtml = $this->sanitizer->sanitize($data['content_html']);
+
+        $oldSlug = (string) $guide->slug;
+        $wasPublished = $guide->status === Guide::STATUS_PUBLISHED;
 
         $slugSource = trim((string) ($data['slug'] ?? '')) !== ''
             ? (string) $data['slug']
@@ -249,8 +273,41 @@ class GuideController extends Controller
             'is_featured' => $request->boolean('is_featured'),
             'meta_title' => trim((string) ($data['meta_title'] ?? '')) !== '' ? trim((string) $data['meta_title']) : null,
             'meta_description' => trim((string) ($data['meta_description'] ?? '')) !== '' ? trim((string) $data['meta_description']) : null,
+            'focus_keywords' => trim((string) ($data['focus_keywords'] ?? '')) !== '' ? trim((string) $data['focus_keywords']) : null,
+            'seo_robots' => trim((string) ($data['seo_robots'] ?? '')) !== '' ? trim((string) $data['seo_robots']) : null,
+            'canonical_url' => trim((string) ($data['canonical_url'] ?? '')) !== '' ? trim((string) $data['canonical_url']) : null,
+            'og_title' => trim((string) ($data['og_title'] ?? '')) !== '' ? trim((string) $data['og_title']) : null,
+            'og_description' => trim((string) ($data['og_description'] ?? '')) !== '' ? trim((string) $data['og_description']) : null,
+            'og_image' => trim((string) ($data['og_image'] ?? '')) !== '' ? trim((string) $data['og_image']) : null,
+            'schema_type' => trim((string) ($data['schema_type'] ?? '')) !== '' ? trim((string) $data['schema_type']) : 'TechArticle',
             'published_at' => $publishedAt,
         ]);
+
+        $scoreResult = app(GuideSeoScorer::class)->score($guide);
+        $guide->update(['seo_score' => $scoreResult['score']]);
+
+        if (
+            $wasPublished
+            && $status === Guide::STATUS_PUBLISHED
+            && $oldSlug !== ''
+            && $oldSlug !== $slug
+            && app(SeoSettingsService::class)->isModuleEnabled('seo_mod_auto_redirect_slug')
+            && SeoRedirect::ensureTableExists()
+        ) {
+            $oldPath = '/panduan/' . ltrim($oldSlug, '/');
+            $newPath = '/panduan/' . ltrim($slug, '/');
+            if (! SeoRedirect::isProtectedPath($oldPath)) {
+                SeoRedirect::query()->updateOrCreate(
+                    ['source_path' => $oldPath, 'match_type' => SeoRedirect::MATCH_EXACT],
+                    [
+                        'destination_url' => $newPath,
+                        'status_code' => 301,
+                        'is_active' => true,
+                        'notes' => 'Auto-Redirect saat slug Panduan #' . $guide->id . ' berubah',
+                    ]
+                );
+            }
+        }
 
         if ($oldImagePath !== null && $oldImagePath !== $imagePath) {
             $this->deleteUnusedGuideMedia($oldImagePath);
@@ -588,6 +645,13 @@ class GuideController extends Controller
             'published_at' => ['nullable', 'date'],
             'meta_title' => ['nullable', 'string', 'max:255'],
             'meta_description' => ['nullable', 'string', 'max:500'],
+            'focus_keywords' => ['nullable', 'string', 'max:255'],
+            'seo_robots' => ['nullable', 'string', 'max:80'],
+            'canonical_url' => ['nullable', 'url', 'max:500'],
+            'og_title' => ['nullable', 'string', 'max:255'],
+            'og_description' => ['nullable', 'string', 'max:500'],
+            'og_image' => ['nullable', 'string', 'max:500'],
+            'schema_type' => ['nullable', Rule::in(['TechArticle', 'Article', 'HowTo', 'FAQPage', 'VideoObject'])],
         ], [
             'title.required' => 'Judul panduan wajib diisi.',
             'excerpt.required' => 'Ringkasan singkat panduan wajib diisi.',

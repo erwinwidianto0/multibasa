@@ -1,0 +1,271 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Mail\SeoPerformanceReportMail;
+use App\Models\Guide;
+use App\Models\Seo404Log;
+use App\Models\SeoRedirect;
+use App\Models\SiteSetting;
+use App\Models\User;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
+use Tests\TestCase;
+
+class SeoSuiteWaveTwoTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(DatabaseSeeder::class);
+    }
+
+    public function test_wave_two_seo_submenus_enforce_auth_and_render_for_admin(): void
+    {
+        $routes = [
+            'admin.seo.links-images',
+            'admin.seo.redirects',
+            'admin.seo.bulk-editor',
+            'admin.seo.analyzer',
+        ];
+
+        $user = User::factory()->create(['is_admin' => false]);
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        foreach ($routes as $name) {
+            $this->get(route($name))->assertRedirect(route('login'));
+        }
+        foreach ($routes as $name) {
+            $this->actingAs($user)->get(route($name))->assertForbidden();
+        }
+        foreach ($routes as $name) {
+            $this->actingAs($admin)->get(route($name))->assertOk();
+        }
+    }
+
+    public function test_guide_on_page_seo_scoring_og_overrides_schema_and_content_transformer(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        $this->actingAs($admin)->post(route('admin.seo.links-images.update'), [
+            'seo_mod_image_seo' => '1',
+            'seo_img_auto_alt' => '1',
+            'seo_img_auto_title' => '1',
+            'seo_img_lazy' => '1',
+            'seo_img_alt_template' => '%title% - %filename%',
+            'seo_mod_links' => '1',
+            'seo_links_nofollow_external' => '1',
+            'seo_links_open_new_tab' => '1',
+            'seo_links_nofollow_whitelist' => "multibasa.com\nwordpress.org",
+        ])->assertRedirect(route('admin.seo.links-images'));
+
+        $longBody = '<h2>Cara Setup Translate WordPress MultiBasa</h2>'
+            .'<p>Panduan lengkap translate wordpress dengan MultiBasa BYOK dan API Gemini secara hemat biaya. '
+            .str_repeat('Terjemahkan artikel, WooCommerce, dan Elementor secara otomatis dengan kualitas tinggi. ', 20)
+            .'<img src="/images/guides/sample-shot.png">'
+            .'<a href="https://external-example.net/promo">Link Luar</a> '
+            .'<a href="https://wordpress.org/plugins/">WordPress Org</a> '
+            .'<a href="/panduan">Panduan Internal</a></p>';
+
+        $this->actingAs($admin)->post(route('admin.guides.store'), [
+            'title' => 'Cara Translate WordPress Cepat',
+            'slug' => 'cara-translate-wordpress-cepat',
+            'excerpt' => 'Pelajari cara translate wordpress secara otomatis tanpa biaya bulanan memakai plugin MultiBasa.',
+            'content_html' => $longBody,
+            'status' => Guide::STATUS_PUBLISHED,
+            'focus_keywords' => 'translate wordpress, multibasa byok',
+            'meta_title' => 'Cara Translate WordPress Hemat Biaya | MultiBasa',
+            'meta_description' => 'Tutorial lengkap translate wordpress memakai MultiBasa BYOK untuk halaman, produk WooCommerce, dan Elementor dalam hitungan menit.',
+            'seo_robots' => 'noindex, follow',
+            'canonical_url' => 'https://multibasa.com/panduan/cara-translate-wordpress-cepat',
+            'og_title' => 'Judul OG Khusus Translate WordPress',
+            'og_description' => 'Deskripsi OG Khusus Sosial Media MultiBasa.',
+            'schema_type' => 'HowTo',
+        ])->assertRedirect();
+
+        $guide = Guide::query()->where('slug', 'cara-translate-wordpress-cepat')->firstOrFail();
+        $this->assertGreaterThan(60, (int) $guide->seo_score);
+        $this->assertSame('HowTo', $guide->schema_type);
+
+        $response = $this->get('/panduan/cara-translate-wordpress-cepat');
+        $response->assertOk();
+        $response->assertSee('content="noindex, follow"', false);
+        $response->assertSee('property="og:title" content="Judul OG Khusus Translate WordPress"', false);
+        $response->assertSee('property="og:description" content="Deskripsi OG Khusus Sosial Media MultiBasa."', false);
+        $response->assertSee('"@type":"HowTo"', false);
+        $response->assertSee('alt="Cara Translate WordPress Cepat - sample shot"', false);
+        $response->assertSee('loading="lazy"', false);
+        $response->assertSee('href="https://external-example.net/promo"', false);
+        $response->assertSee('nofollow', false);
+    }
+
+    public function test_auto_redirect_on_published_slug_change_and_redirect_types_and_404_monitor(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        $guide = Guide::query()->create([
+            'title' => 'Panduan Slug Lama',
+            'slug' => 'panduan-slug-lama',
+            'excerpt' => 'Ringkasan panduan slug lama yang diterbitkan.',
+            'content_html' => '<p>Isi panduan awal yang cukup informatif untuk pengujian auto redirect.</p>',
+            'status' => Guide::STATUS_PUBLISHED,
+            'published_at' => now(),
+        ]);
+
+        // Editing slug of published guide must create 301 redirect automatically
+        $this->actingAs($admin)->put(route('admin.guides.update', $guide), [
+            'title' => 'Panduan Slug Baru',
+            'slug' => 'panduan-slug-baru',
+            'excerpt' => 'Ringkasan panduan slug baru setelah diubah.',
+            'content_html' => '<p>Isi panduan setelah slug diubah di editor admin.</p>',
+            'status' => Guide::STATUS_PUBLISHED,
+        ])->assertRedirect();
+
+        $this->get('/panduan/panduan-slug-lama')
+            ->assertStatus(301)
+            ->assertRedirect('/panduan/panduan-slug-baru');
+
+        // Anti-loop & protected path guard
+        $this->actingAs($admin)->post(route('admin.seo.redirects.store'), [
+            'source_path' => '/admin/users',
+            'match_type' => SeoRedirect::MATCH_EXACT,
+            'destination_url' => '/',
+            'status_code' => 301,
+        ])->assertSessionHas('error');
+
+        $this->actingAs($admin)->post(route('admin.seo.redirects.store'), [
+            'source_path' => '/promo-loop',
+            'match_type' => SeoRedirect::MATCH_EXACT,
+            'destination_url' => '/promo-loop',
+            'status_code' => 301,
+        ])->assertSessionHas('error');
+
+        // Regex PRO redirect + 410 Gone
+        $this->actingAs($admin)->post(route('admin.seo.redirects.store'), [
+            'source_path' => '^/legacy-docs/(.*)$',
+            'match_type' => SeoRedirect::MATCH_REGEX,
+            'destination_url' => '/panduan/$1',
+            'status_code' => 302,
+        ])->assertRedirect(route('admin.seo.redirects'));
+
+        $this->actingAs($admin)->post(route('admin.seo.redirects.store'), [
+            'source_path' => '/halaman-dihapus',
+            'match_type' => SeoRedirect::MATCH_EXACT,
+            'status_code' => 410,
+        ])->assertRedirect(route('admin.seo.redirects'));
+
+        $this->get('/legacy-docs/panduan-slug-baru')
+            ->assertStatus(302)
+            ->assertRedirect('/panduan/panduan-slug-baru');
+
+        $this->get('/halaman-dihapus')->assertStatus(410);
+
+        // 404 Monitor captures missing public path and converts in 1 click
+        $this->get('/url-tidak-ditemukan-unik')->assertNotFound();
+        $log = Seo404Log::query()->where('path', '/url-tidak-ditemukan-unik')->first();
+        $this->assertNotNull($log);
+
+        $this->actingAs($admin)->post(route('admin.seo.redirects.404.convert', $log), [
+            'destination_url' => '/panduan',
+            'status_code' => 301,
+        ])->assertRedirect(route('admin.seo.redirects'));
+
+        $this->assertDatabaseMissing('seo_404_logs', ['id' => $log->id]);
+        $this->get('/url-tidak-ditemukan-unik')->assertStatus(301)->assertRedirect('/panduan');
+    }
+
+    public function test_bulk_seo_editor_and_csv_import_export(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        Guide::ensureBootstrapped();
+        $guide = Guide::query()->firstOrFail();
+
+        $this->actingAs($admin)->post(route('admin.seo.bulk-editor.update'), [
+            'guides' => [
+                [
+                    'id' => $guide->id,
+                    'focus_keywords' => 'bulk keyword seo, wordpress ai',
+                    'meta_title' => 'Judul Bulk SEO Terbaru',
+                    'meta_description' => 'Deskripsi meta hasil Bulk SEO Editor PRO dengan panjang ideal di atas 90 karakter untuk pengujian.',
+                    'seo_robots' => 'index, follow',
+                    'schema_type' => 'FAQPage',
+                ],
+            ],
+        ])->assertRedirect();
+
+        $guide->refresh();
+        $this->assertSame('Judul Bulk SEO Terbaru', $guide->meta_title);
+        $this->assertSame('FAQPage', $guide->schema_type);
+
+        $exportResponse = $this->actingAs($admin)->get(route('admin.seo.bulk-editor.export'));
+        $exportResponse->assertOk();
+        $this->assertStringContainsString('Judul Bulk SEO Terbaru', $exportResponse->streamedContent());
+
+        $csvBody = "id,slug,title,meta_title,meta_description,focus_keywords,seo_robots,schema_type,seo_score\n"
+            ."{$guide->id},{$guide->slug},\"{$guide->title}\",\"Meta Dari CSV\",,\"csv keyword\",,Article,50\n";
+        $csvFile = UploadedFile::fake()->createWithContent('bulk.csv', $csvBody);
+
+        $this->actingAs($admin)->post(route('admin.seo.bulk-editor.import'), [
+            'bulk_csv' => $csvFile,
+        ])->assertRedirect(route('admin.seo.bulk-editor'));
+
+        $this->assertSame('Meta Dari CSV', $guide->fresh()->meta_title);
+        $this->assertSame('Article', $guide->fresh()->schema_type);
+    }
+
+    public function test_seo_analyzer_competitor_anti_ssrf_and_email_report_command(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true, 'email' => 'seo-admin@example.com']);
+
+        // SSRF check must reject localhost/private targets
+        $this->actingAs($admin)->post(route('admin.seo.analyzer.competitor'), [
+            'competitor_url' => 'http://127.0.0.1/admin',
+        ])->assertRedirect(route('admin.seo.analyzer'))
+            ->assertSessionHas('error');
+
+        Http::fake([
+            'https://kompetitor-publik.example/*' => Http::response(
+                '<html><head><title>Kompetitor Plugin AI</title><meta name="description" content="Plugin terjemahan kompetitor dengan deskripsi meta cukup panjang untuk memenuhi standar SEO.">'
+                .'<link rel="canonical" href="https://kompetitor-publik.example/">'
+                .'<script type="application/ld+json">{"@type":"SoftwareApplication"}</script></head>'
+                .'<body><h1>Plugin Kompetitor</h1><h2>Fitur Utama</h2><h2>Harga</h2></body></html>',
+                200
+            ),
+        ]);
+
+        // Use public non-reserved IP bypass? Note: analyzer checks gethostbynamel; if DNS fails in offline CI it still proceeds when gethostbynamel returns []
+        $this->actingAs($admin)->post(route('admin.seo.analyzer.competitor'), [
+            'competitor_url' => 'https://kompetitor-publik.example/fitur',
+        ])->assertRedirect(route('admin.seo.analyzer'))
+            ->assertSessionHas('competitor_result');
+
+        $this->actingAs($admin)->post(route('admin.seo.analyzer.rebuild'))
+            ->assertRedirect(route('admin.seo.analyzer'));
+
+        Seo404Log::query()->create([
+            'path' => '/very-old-404',
+            'hits' => 2,
+            'last_hit_at' => now()->subDays(45),
+        ]);
+
+        $this->actingAs($admin)->post(route('admin.seo.analyzer.prune404'))
+            ->assertRedirect(route('admin.seo.analyzer'));
+        $this->assertDatabaseMissing('seo_404_logs', ['path' => '/very-old-404']);
+
+        Mail::fake();
+        SiteSetting::set('seo_report_enabled', '1');
+        SiteSetting::set('seo_report_email', 'seo-admin@example.com');
+
+        $this->artisan('multibasa:seo-report')->assertSuccessful();
+        Mail::assertSent(SeoPerformanceReportMail::class, static function (SeoPerformanceReportMail $mail): bool {
+            return $mail->hasTo('seo-admin@example.com');
+        });
+    }
+}

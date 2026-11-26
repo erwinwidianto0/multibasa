@@ -7,11 +7,19 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Guide;
 use App\Models\GuideCategory;
+use App\Models\Seo404Log;
+use App\Models\SeoRedirect;
 use App\Models\SiteSetting;
+use App\Services\Seo\ContentSeoTransformer;
+use App\Services\Seo\GuideSeoScorer;
+use App\Services\Seo\SeoAnalyzerService;
 use App\Services\Seo\SeoSettingsService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -544,5 +552,547 @@ class SeoController extends Controller
         SiteSetting::set('seo_llms_manual_content', trim((string) ($data['seo_llms_manual_content'] ?? '')) ?: null);
 
         return redirect()->route('admin.seo.llms')->with('status', 'Konfigurasi llms.txt & llms-full.txt (AI SEO) berhasil disimpan.');
+    }
+
+    public function linksImages(ContentSeoTransformer $transformer): View
+    {
+        SiteSetting::autoMigrateIfMissing();
+        $settings = $this->seo->allSettings();
+
+        return view('admin.seo.links-images', [
+            'activeSubmenu' => 'links-images',
+            'settings' => $settings,
+            'analysis' => $transformer->analyzeSiteLinks(),
+            'imageSeoEnabled' => $this->seo->isModuleEnabled('seo_mod_image_seo', $settings),
+            'linksEnabled' => $this->seo->isModuleEnabled('seo_mod_links', $settings),
+        ]);
+    }
+
+    public function updateLinksImages(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'seo_img_alt_template' => ['nullable', 'string', 'max:120'],
+            'seo_links_nofollow_whitelist' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        SiteSetting::set('seo_mod_image_seo', $request->boolean('seo_mod_image_seo') ? '1' : '0');
+        SiteSetting::set('seo_img_auto_alt', $request->boolean('seo_img_auto_alt') ? '1' : '0');
+        SiteSetting::set('seo_img_auto_title', $request->boolean('seo_img_auto_title') ? '1' : '0');
+        SiteSetting::set('seo_img_lazy', $request->boolean('seo_img_lazy') ? '1' : '0');
+        SiteSetting::set('seo_img_alt_template', trim((string) ($data['seo_img_alt_template'] ?? '')) ?: '%title% — %filename%');
+
+        SiteSetting::set('seo_mod_links', $request->boolean('seo_mod_links') ? '1' : '0');
+        SiteSetting::set('seo_links_nofollow_external', $request->boolean('seo_links_nofollow_external') ? '1' : '0');
+        SiteSetting::set('seo_links_open_new_tab', $request->boolean('seo_links_open_new_tab') ? '1' : '0');
+        SiteSetting::set('seo_links_nofollow_whitelist', trim((string) ($data['seo_links_nofollow_whitelist'] ?? '')) ?: null);
+
+        return redirect()->route('admin.seo.links-images')->with('status', 'Pengaturan Image SEO PRO & Link Manager berhasil diperbarui.');
+    }
+
+    public function redirects(Request $request): View
+    {
+        SiteSetting::autoMigrateIfMissing();
+        SeoRedirect::ensureTableExists();
+        Seo404Log::ensureTableExists();
+
+        $settings = $this->seo->allSettings();
+        $search = trim((string) $request->query('q', ''));
+        $matchFilter = trim((string) $request->query('match', ''));
+
+        $redirectQuery = SeoRedirect::query()->orderByDesc('id');
+        if ($search !== '') {
+            $redirectQuery->where(function ($q) use ($search): void {
+                $q->where('source_path', 'like', '%'.$search.'%')
+                    ->orWhere('destination_url', 'like', '%'.$search.'%')
+                    ->orWhere('notes', 'like', '%'.$search.'%');
+            });
+        }
+        if (in_array($matchFilter, [SeoRedirect::MATCH_EXACT, SeoRedirect::MATCH_PREFIX, SeoRedirect::MATCH_REGEX], true)) {
+            $redirectQuery->where('match_type', $matchFilter);
+        }
+
+        $redirects = $redirectQuery->paginate(15)->withQueryString();
+        $logs404 = Seo404Log::query()
+            ->orderByDesc('hits')
+            ->orderByDesc('last_hit_at')
+            ->limit(25)
+            ->get();
+
+        return view('admin.seo.redirects', [
+            'activeSubmenu' => 'redirects',
+            'settings' => $settings,
+            'redirects' => $redirects,
+            'logs404' => $logs404,
+            'search' => $search,
+            'matchFilter' => $matchFilter,
+            'stats' => [
+                'total_redirects' => SeoRedirect::query()->count(),
+                'active_redirects' => SeoRedirect::query()->where('is_active', true)->count(),
+                'total_hits' => (int) SeoRedirect::query()->sum('hits'),
+                'open_404' => Seo404Log::query()->count(),
+            ],
+            'redirectsEnabled' => $this->seo->isModuleEnabled('seo_mod_redirects', $settings),
+            'autoRedirectSlug' => $this->seo->isModuleEnabled('seo_mod_auto_redirect_slug', $settings),
+            'monitor404Enabled' => $this->seo->isModuleEnabled('seo_mod_404_monitor', $settings),
+        ]);
+    }
+
+    public function storeRedirect(Request $request): RedirectResponse
+    {
+        SeoRedirect::ensureTableExists();
+
+        $data = $request->validate([
+            'source_path' => ['required', 'string', 'max:500'],
+            'match_type' => ['required', 'in:exact,prefix,regex'],
+            'destination_url' => ['nullable', 'string', 'max:500'],
+            'status_code' => ['required', 'integer', 'in:301,302,307,410,451'],
+            'notes' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $matchType = (string) $data['match_type'];
+        $statusCode = (int) $data['status_code'];
+        $rawSource = trim((string) $data['source_path']);
+        $sourcePath = $matchType === SeoRedirect::MATCH_REGEX
+            ? $rawSource
+            : SeoRedirect::normalizePath($rawSource);
+
+        if ($matchType !== SeoRedirect::MATCH_REGEX && SeoRedirect::isProtectedPath($sourcePath)) {
+            return back()->withInput()->with('error', 'Path sistem terlindungi (/admin, /api, /dashboard, /login) tidak diizinkan menjadi sumber redirect.');
+        }
+
+        if ($matchType === SeoRedirect::MATCH_REGEX) {
+            $pattern = '#'.str_replace('#', '\#', $sourcePath).'#u';
+            if (@preg_match($pattern, '/test') === false) {
+                return back()->withInput()->with('error', 'Pola Regex tidak valid. Periksa sintaks ekspresi reguler Anda.');
+            }
+        }
+
+        $dest = trim((string) ($data['destination_url'] ?? ''));
+        if (in_array($statusCode, [301, 302, 307], true)) {
+            if ($dest === '' || (! str_starts_with($dest, '/') && ! str_starts_with($dest, 'http://') && ! str_starts_with($dest, 'https://'))) {
+                return back()->withInput()->with('error', 'URL tujuan wajib diawali "/" atau "https://" untuk kode 301/302/307.');
+            }
+            if ($matchType !== SeoRedirect::MATCH_REGEX && SeoRedirect::normalizePath($dest) === $sourcePath) {
+                return back()->withInput()->with('error', 'Anti-Loop: URL tujuan tidak boleh sama dengan URL sumber.');
+            }
+        } else {
+            $dest = '';
+        }
+
+        SeoRedirect::query()->create([
+            'source_path' => $sourcePath,
+            'match_type' => $matchType,
+            'destination_url' => $dest !== '' ? $dest : null,
+            'status_code' => $statusCode,
+            'is_active' => true,
+            'notes' => trim((string) ($data['notes'] ?? '')) ?: null,
+        ]);
+
+        return redirect()->route('admin.seo.redirects')->with('status', 'Aturan redirect berhasil ditambahkan.');
+    }
+
+    public function toggleRedirect(SeoRedirect $seoRedirect): RedirectResponse
+    {
+        $seoRedirect->update(['is_active' => ! $seoRedirect->is_active]);
+
+        return redirect()->route('admin.seo.redirects')->with('status', 'Status redirect diperbarui.');
+    }
+
+    public function deleteRedirect(SeoRedirect $seoRedirect): RedirectResponse
+    {
+        $seoRedirect->delete();
+
+        return redirect()->route('admin.seo.redirects')->with('status', 'Aturan redirect dihapus.');
+    }
+
+    public function exportRedirects(): StreamedResponse
+    {
+        SeoRedirect::ensureTableExists();
+        $rows = SeoRedirect::query()->orderBy('id')->get();
+
+        return response()->streamDownload(function () use ($rows): void {
+            $handle = fopen('php://output', 'w');
+            if ($handle === false) {
+                return;
+            }
+            fputcsv($handle, ['source_path', 'match_type', 'destination_url', 'status_code', 'is_active', 'hits', 'notes']);
+            foreach ($rows as $row) {
+                fputcsv($handle, [
+                    $row->source_path,
+                    $row->match_type,
+                    (string) ($row->destination_url ?? ''),
+                    $row->status_code,
+                    $row->is_active ? '1' : '0',
+                    $row->hits,
+                    (string) ($row->notes ?? ''),
+                ]);
+            }
+            fclose($handle);
+        }, 'multibasa-seo-redirects.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function importRedirects(Request $request): RedirectResponse
+    {
+        SeoRedirect::ensureTableExists();
+
+        $request->validate([
+            'redirects_csv' => ['required', 'file', 'mimes:csv,txt', 'max:1024'],
+        ]);
+
+        $file = $request->file('redirects_csv');
+        $path = $file?->getRealPath();
+        if (! is_string($path) || ! is_file($path)) {
+            return redirect()->route('admin.seo.redirects')->with('error', 'Berkas CSV tidak dapat dibaca.');
+        }
+
+        $handle = fopen($path, 'r');
+        if ($handle === false) {
+            return redirect()->route('admin.seo.redirects')->with('error', 'Gagal membuka berkas CSV.');
+        }
+
+        $imported = 0;
+        $skipped = 0;
+        $header = fgetcsv($handle);
+        while (($row = fgetcsv($handle)) !== false) {
+            if (count($row) < 3) {
+                $skipped++;
+                continue;
+            }
+            $sourceRaw = trim((string) ($row[0] ?? ''));
+            $matchType = in_array(trim((string) ($row[1] ?? '')), [SeoRedirect::MATCH_EXACT, SeoRedirect::MATCH_PREFIX, SeoRedirect::MATCH_REGEX], true)
+                ? trim((string) $row[1])
+                : SeoRedirect::MATCH_EXACT;
+            $dest = trim((string) ($row[2] ?? ''));
+            $code = in_array((int) ($row[3] ?? 301), [301, 302, 307, 410, 451], true) ? (int) $row[3] : 301;
+            $active = ! isset($row[4]) || in_array(trim((string) $row[4]), ['1', 'true', 'yes'], true);
+            $notes = trim((string) ($row[6] ?? ($row[5] ?? '')));
+
+            if ($sourceRaw === '') {
+                $skipped++;
+                continue;
+            }
+
+            $source = $matchType === SeoRedirect::MATCH_REGEX ? $sourceRaw : SeoRedirect::normalizePath($sourceRaw);
+            if ($matchType !== SeoRedirect::MATCH_REGEX && SeoRedirect::isProtectedPath($source)) {
+                $skipped++;
+                continue;
+            }
+            if ($matchType === SeoRedirect::MATCH_REGEX && @preg_match('#'.str_replace('#', '\#', $source).'#u', '/test') === false) {
+                $skipped++;
+                continue;
+            }
+
+            if (in_array($code, [301, 302, 307], true)) {
+                if ($dest === '' || ($matchType !== SeoRedirect::MATCH_REGEX && SeoRedirect::normalizePath($dest) === $source)) {
+                    $skipped++;
+                    continue;
+                }
+            } else {
+                $dest = '';
+            }
+
+            SeoRedirect::query()->updateOrCreate(
+                ['source_path' => $source, 'match_type' => $matchType],
+                [
+                    'destination_url' => $dest !== '' ? $dest : null,
+                    'status_code' => $code,
+                    'is_active' => $active,
+                    'notes' => $notes !== '' ? Str::limit($notes, 250, '') : null,
+                ]
+            );
+            $imported++;
+        }
+        fclose($handle);
+
+        return redirect()->route('admin.seo.redirects')->with('status', "Impor CSV selesai: {$imported} aturan disimpan, {$skipped} baris dilewati.");
+    }
+
+    public function updateRedirectSettings(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'seo_404_exclude_paths' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        SiteSetting::set('seo_mod_redirects', $request->boolean('seo_mod_redirects') ? '1' : '0');
+        SiteSetting::set('seo_mod_auto_redirect_slug', $request->boolean('seo_mod_auto_redirect_slug') ? '1' : '0');
+        SiteSetting::set('seo_mod_404_monitor', $request->boolean('seo_mod_404_monitor') ? '1' : '0');
+        SiteSetting::set('seo_404_exclude_paths', trim((string) ($data['seo_404_exclude_paths'] ?? '')) ?: null);
+
+        return redirect()->route('admin.seo.redirects')->with('status', 'Pengaturan Redirect & 404 Monitor diperbarui.');
+    }
+
+    public function convert404ToRedirect(Request $request, Seo404Log $seo404Log): RedirectResponse
+    {
+        SeoRedirect::ensureTableExists();
+
+        $data = $request->validate([
+            'destination_url' => ['required', 'string', 'max:500'],
+            'status_code' => ['required', 'integer', 'in:301,302,307'],
+        ]);
+
+        $source = SeoRedirect::normalizePath($seo404Log->path);
+        $dest = trim((string) $data['destination_url']);
+        if (SeoRedirect::isProtectedPath($source) || SeoRedirect::normalizePath($dest) === $source) {
+            return redirect()->route('admin.seo.redirects')->with('error', 'Path tidak valid atau memicu redirect loop.');
+        }
+
+        SeoRedirect::query()->updateOrCreate(
+            ['source_path' => $source, 'match_type' => SeoRedirect::MATCH_EXACT],
+            [
+                'destination_url' => $dest,
+                'status_code' => (int) $data['status_code'],
+                'is_active' => true,
+                'notes' => 'Dikonversi dari 404 Monitor',
+            ]
+        );
+        $seo404Log->delete();
+
+        return redirect()->route('admin.seo.redirects')->with('status', "URL 404 {$source} berhasil diarahkan ke {$dest}.");
+    }
+
+    public function clear404Logs(): RedirectResponse
+    {
+        Seo404Log::ensureTableExists();
+        Seo404Log::query()->delete();
+
+        return redirect()->route('admin.seo.redirects')->with('status', 'Seluruh log 404 dibersihkan.');
+    }
+
+    public function bulkEditor(Request $request): View
+    {
+        Guide::ensureBootstrapped();
+
+        $search = trim((string) $request->query('q', ''));
+        $filter = trim((string) $request->query('filter', ''));
+
+        $query = Guide::query()->orderByDesc('updated_at');
+        if ($search !== '') {
+            $query->where(function ($q) use ($search): void {
+                $q->where('title', 'like', '%'.$search.'%')
+                    ->orWhere('slug', 'like', '%'.$search.'%')
+                    ->orWhere('focus_keywords', 'like', '%'.$search.'%');
+            });
+        }
+        if ($filter === 'low_score') {
+            $query->where('seo_score', '<', 70);
+        } elseif ($filter === 'missing_meta') {
+            $query->where(function ($q): void {
+                $q->whereNull('meta_title')->orWhere('meta_title', '')
+                    ->orWhereNull('meta_description')->orWhere('meta_description', '');
+            });
+        } elseif ($filter === 'missing_kw') {
+            $query->where(function ($q): void {
+                $q->whereNull('focus_keywords')->orWhere('focus_keywords', '');
+            });
+        }
+
+        $guides = $query->paginate(12)->withQueryString();
+
+        return view('admin.seo.bulk-editor', [
+            'activeSubmenu' => 'bulk-editor',
+            'guides' => $guides,
+            'search' => $search,
+            'filter' => $filter,
+            'avgScore' => (int) round((float) Guide::query()->avg('seo_score')),
+            'totalGuides' => Guide::query()->count(),
+        ]);
+    }
+
+    public function updateBulkEditor(Request $request, GuideSeoScorer $scorer): RedirectResponse
+    {
+        $data = $request->validate([
+            'guides' => ['required', 'array', 'min:1'],
+            'guides.*.id' => ['required', 'integer', 'exists:guides,id'],
+            'guides.*.meta_title' => ['nullable', 'string', 'max:255'],
+            'guides.*.meta_description' => ['nullable', 'string', 'max:500'],
+            'guides.*.focus_keywords' => ['nullable', 'string', 'max:255'],
+            'guides.*.seo_robots' => ['nullable', Rule::in(['index, follow', 'noindex, follow', 'noindex, nofollow', 'index, nofollow'])],
+            'guides.*.schema_type' => ['nullable', 'in:TechArticle,Article,HowTo,FAQPage,VideoObject'],
+        ]);
+
+        $updated = 0;
+        DB::transaction(function () use ($data, $scorer, &$updated): void {
+            foreach ($data['guides'] as $item) {
+                $guide = Guide::query()->find((int) $item['id']);
+                if ($guide === null) {
+                    continue;
+                }
+
+                $guide->fill([
+                    'meta_title' => trim((string) ($item['meta_title'] ?? '')) ?: null,
+                    'meta_description' => trim((string) ($item['meta_description'] ?? '')) ?: null,
+                    'focus_keywords' => trim((string) ($item['focus_keywords'] ?? '')) ?: null,
+                    'seo_robots' => trim((string) ($item['seo_robots'] ?? '')) ?: null,
+                    'schema_type' => trim((string) ($item['schema_type'] ?? '')) ?: 'TechArticle',
+                ]);
+                $score = $scorer->score($guide);
+                $guide->seo_score = $score['score'];
+                $guide->save();
+                $updated++;
+            }
+        });
+
+        return back()->with('status', "{$updated} panduan diperbarui sekaligus & skor SEO dihitung ulang.");
+    }
+
+    public function exportBulkCsv(): StreamedResponse
+    {
+        Guide::ensureBootstrapped();
+        $guides = Guide::query()->orderBy('id')->get();
+
+        return response()->streamDownload(function () use ($guides): void {
+            $handle = fopen('php://output', 'w');
+            if ($handle === false) {
+                return;
+            }
+            fputcsv($handle, ['id', 'slug', 'title', 'meta_title', 'meta_description', 'focus_keywords', 'seo_robots', 'schema_type', 'seo_score']);
+            foreach ($guides as $g) {
+                fputcsv($handle, [
+                    $g->id,
+                    $g->slug,
+                    $g->title,
+                    (string) ($g->meta_title ?? ''),
+                    (string) ($g->meta_description ?? ''),
+                    (string) ($g->focus_keywords ?? ''),
+                    (string) ($g->seo_robots ?? ''),
+                    (string) ($g->schema_type ?? 'TechArticle'),
+                    (int) $g->seo_score,
+                ]);
+            }
+            fclose($handle);
+        }, 'multibasa-bulk-seo-guides.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function importBulkCsv(Request $request, GuideSeoScorer $scorer): RedirectResponse
+    {
+        Guide::ensureBootstrapped();
+
+        $request->validate([
+            'bulk_csv' => ['required', 'file', 'mimes:csv,txt', 'max:2048'],
+        ]);
+
+        $path = $request->file('bulk_csv')?->getRealPath();
+        if (! is_string($path) || ! is_file($path)) {
+            return redirect()->route('admin.seo.bulk-editor')->with('error', 'Berkas CSV tidak dapat dibaca.');
+        }
+
+        $handle = fopen($path, 'r');
+        if ($handle === false) {
+            return redirect()->route('admin.seo.bulk-editor')->with('error', 'Gagal membuka berkas CSV.');
+        }
+
+        $updated = 0;
+        fgetcsv($handle);
+        DB::transaction(function () use ($handle, $scorer, &$updated): void {
+            while (($row = fgetcsv($handle)) !== false) {
+                $id = (int) ($row[0] ?? 0);
+                $slug = trim((string) ($row[1] ?? ''));
+                $guide = $id > 0
+                    ? Guide::query()->find($id)
+                    : ($slug !== '' ? Guide::query()->where('slug', $slug)->first() : null);
+
+                if ($guide === null) {
+                    continue;
+                }
+
+                $robots = trim((string) ($row[6] ?? ''));
+                $schema = trim((string) ($row[7] ?? 'TechArticle'));
+
+                $guide->fill([
+                    'meta_title' => Str::limit(trim((string) ($row[3] ?? '')), 255, '') ?: null,
+                    'meta_description' => Str::limit(trim((string) ($row[4] ?? '')), 500, '') ?: null,
+                    'focus_keywords' => Str::limit(trim((string) ($row[5] ?? '')), 255, '') ?: null,
+                    'seo_robots' => in_array($robots, ['index, follow', 'noindex, follow', 'noindex, nofollow', 'index, nofollow'], true) ? $robots : null,
+                    'schema_type' => in_array($schema, ['TechArticle', 'Article', 'HowTo', 'FAQPage', 'VideoObject'], true) ? $schema : 'TechArticle',
+                ]);
+                $score = $scorer->score($guide);
+                $guide->seo_score = $score['score'];
+                $guide->save();
+                $updated++;
+            }
+        });
+        fclose($handle);
+
+        return redirect()->route('admin.seo.bulk-editor')->with('status', "Impor Bulk SEO CSV selesai: {$updated} panduan diperbarui.");
+    }
+
+    public function analyzer(Request $request, SeoAnalyzerService $analyzer): View
+    {
+        SiteSetting::autoMigrateIfMissing();
+        $settings = $this->seo->allSettings();
+
+        return view('admin.seo.analyzer', [
+            'activeSubmenu' => 'analyzer',
+            'settings' => $settings,
+            'audit' => $analyzer->auditSite(),
+            'competitorResult' => $request->session()->get('competitor_result'),
+        ]);
+    }
+
+    public function analyzeCompetitor(Request $request, SeoAnalyzerService $analyzer): RedirectResponse
+    {
+        $data = $request->validate([
+            'competitor_url' => ['required', 'url', 'max:500'],
+        ]);
+
+        $result = $analyzer->analyzeCompetitorUrl((string) $data['competitor_url']);
+        if (! $result['ok']) {
+            return redirect()->route('admin.seo.analyzer')->with('error', $result['message']);
+        }
+
+        return redirect()
+            ->route('admin.seo.analyzer')
+            ->with('status', $result['message'])
+            ->with('competitor_result', $result['data']);
+    }
+
+    public function rebuildGuideScores(GuideSeoScorer $scorer): RedirectResponse
+    {
+        Guide::ensureBootstrapped();
+        $count = 0;
+        Guide::query()->chunkById(50, function ($guides) use ($scorer, &$count): void {
+            foreach ($guides as $guide) {
+                $res = $scorer->score($guide);
+                $guide->update(['seo_score' => $res['score']]);
+                $count++;
+            }
+        });
+
+        return redirect()->route('admin.seo.analyzer')->with('status', "Skor SEO On-Page untuk {$count} panduan berhasil dihitung ulang.");
+    }
+
+    public function pruneOld404Logs(): RedirectResponse
+    {
+        Seo404Log::ensureTableExists();
+        $deleted = Seo404Log::query()
+            ->where('last_hit_at', '<', now()->subDays(30))
+            ->delete();
+
+        return redirect()->route('admin.seo.analyzer')->with('status', "{$deleted} catatan 404 yang lebih lama dari 30 hari dibersihkan.");
+    }
+
+    public function updateSeoReportSettings(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'seo_report_frequency' => ['required', 'in:weekly,monthly'],
+            'seo_report_email' => ['nullable', 'email', 'max:255'],
+        ]);
+
+        SiteSetting::set('seo_report_enabled', $request->boolean('seo_report_enabled') ? '1' : '0');
+        SiteSetting::set('seo_report_frequency', (string) $data['seo_report_frequency']);
+        SiteSetting::set('seo_report_email', trim((string) ($data['seo_report_email'] ?? '')) ?: null);
+
+        return redirect()->route('admin.seo.analyzer')->with('status', 'Jadwal SEO Email Performance Report disimpan.');
+    }
+
+    public function sendSeoReportNow(): RedirectResponse
+    {
+        try {
+            Artisan::call('multibasa:seo-report', ['--force' => true]);
+
+            return redirect()->route('admin.seo.analyzer')->with('status', 'Laporan performa SEO berhasil dikirim via SMTP.');
+        } catch (\Throwable $e) {
+            return redirect()->route('admin.seo.analyzer')->with('error', 'Gagal mengirim email laporan SEO: '.$e->getMessage());
+        }
     }
 }

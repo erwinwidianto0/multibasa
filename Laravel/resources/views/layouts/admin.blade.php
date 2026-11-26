@@ -163,6 +163,10 @@
                                     ['route' => 'admin.seo.sitemap', 'label' => 'Sitemap XML & RSS'],
                                     ['route' => 'admin.seo.robots', 'label' => 'Robots.txt'],
                                     ['route' => 'admin.seo.llms', 'label' => 'llms.txt (AI SEO)'],
+                                    ['route' => 'admin.seo.links-images', 'label' => 'Image SEO & Links'],
+                                    ['route' => 'admin.seo.redirects', 'label' => 'Redirects & 404'],
+                                    ['route' => 'admin.seo.bulk-editor', 'label' => 'Bulk SEO Editor'],
+                                    ['route' => 'admin.seo.analyzer', 'label' => 'Analyzer & Tools'],
                                 ],
                             ],
                             [

@@ -29,6 +29,23 @@ Artisan::command('multibasa:housekeeping', function (): int {
     return $cmd->handle();
 })->purpose('Expire stale pending orders (>24h) and sync expired license statuses');
 
+Artisan::command('multibasa:seo-report {--force : Send regardless of schedule flag}', function (
+    \App\Services\Seo\SeoSettingsService $seo,
+    \App\Services\Seo\SeoAnalyzerService $analyzer,
+    \App\Services\Seo\ContentSeoTransformer $transformer
+): int {
+    $cmd = new \App\Console\Commands\SendSeoReportCommand();
+    $cmd->setLaravel($this->getLaravel());
+    $cmd->setInput($this->input);
+    $cmd->setOutput($this->output);
+
+    return $cmd->handle($seo, $analyzer, $transformer);
+})->purpose('Send scheduled Rank Math-style SEO Performance Email Report via configured SMTP.');
+
 Schedule::command('multibasa:housekeeping')
     ->everyFifteenMinutes()
+    ->withoutOverlapping();
+
+Schedule::command('multibasa:seo-report')
+    ->weeklyOn(1, '08:00')
     ->withoutOverlapping();

@@ -26,6 +26,12 @@
         $yieldedRobots = trim((string) \Illuminate\Support\Facades\View::yieldContent('robots'));
         $effectiveRobots = $yieldedRobots !== '' ? $yieldedRobots : $pageMeta['robots'];
 
+        $yieldedOgTitle = trim((string) \Illuminate\Support\Facades\View::yieldContent('og_title'));
+        $effectiveOgTitle = $yieldedOgTitle !== '' ? $yieldedOgTitle : $effectiveTitle;
+
+        $yieldedOgDesc = trim((string) \Illuminate\Support\Facades\View::yieldContent('og_description'));
+        $effectiveOgDesc = $yieldedOgDesc !== '' ? $yieldedOgDesc : $effectiveDesc;
+
         $ogSiteName = trim((string) ($seoSettings['seo_og_site_name'] ?? 'MultiBasa')) ?: 'MultiBasa';
         $ogLocale = trim((string) ($seoSettings['seo_og_locale'] ?? 'id_ID')) ?: 'id_ID';
         $twitterCard = in_array((string) ($seoSettings['seo_twitter_card'] ?? ''), ['summary_large_image', 'summary'], true)
@@ -71,8 +77,8 @@
     @if($socialEnabled)
         <meta property="og:type" content="@yield('og_type', 'website')">
         <meta property="og:url" content="@yield('canonical_url', $canonicalUrl)">
-        <meta property="og:title" content="{{ $effectiveTitle }}">
-        <meta property="og:description" content="{{ $effectiveDesc }}">
+        <meta property="og:title" content="{{ $effectiveOgTitle }}">
+        <meta property="og:description" content="{{ $effectiveOgDesc }}">
         <meta property="og:image" content="@yield('og_image', $ogImage)">
         @hasSection('og_image_alt')
             <meta property="og:image:alt" content="@yield('og_image_alt')">
@@ -98,8 +104,8 @@
         {{-- Twitter --}}
         <meta name="twitter:card" content="{{ $twitterCard }}">
         <meta name="twitter:url" content="@yield('canonical_url', $canonicalUrl)">
-        <meta name="twitter:title" content="{{ $effectiveTitle }}">
-        <meta name="twitter:description" content="{{ $effectiveDesc }}">
+        <meta name="twitter:title" content="{{ $effectiveOgTitle }}">
+        <meta name="twitter:description" content="{{ $effectiveOgDesc }}">
         <meta name="twitter:image" content="@yield('og_image', $ogImage)">
         @if($twitterSite !== '')
             <meta name="twitter:site" content="{{ $twitterSite }}">
