@@ -356,9 +356,10 @@ function initArcDropzone() {
     const fileInput = picker.querySelector('[data-dropzone-input]');
     const labelEl = picker.querySelector('[data-dropzone-label]');
     const errorEl = picker.querySelector('[data-dropzone-error]');
+    const previewWrap = picker.querySelector('[data-cover-preview-wrap]');
     const previewImg = picker.querySelector('[data-cover-preview]');
+    const removeBtn = picker.querySelector('[data-cover-remove-btn]');
     const pathInput = picker.querySelector('[data-cover-path-input]');
-    const presetBtns = Array.from(picker.querySelectorAll('[data-cover-preset]'));
 
     const allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
     const maxBytes = 2 * 1024 * 1024;
@@ -374,8 +375,21 @@ function initArcDropzone() {
         }
     };
 
-    const clearPresetHighlight = () => {
-        presetBtns.forEach((b) => b.setAttribute('data-selected', 'false'));
+    const setPreviewState = (src) => {
+        const hasImg = Boolean(src && src.trim() !== '');
+        if (previewWrap) {
+            previewWrap.classList.toggle('hidden', !hasImg);
+        }
+        if (removeBtn) {
+            removeBtn.classList.toggle('hidden', !hasImg);
+        }
+        if (previewImg) {
+            if (hasImg) {
+                previewImg.src = src;
+            } else {
+                previewImg.removeAttribute('src');
+            }
+        }
     };
 
     const handleFile = async (file) => {
@@ -391,10 +405,9 @@ function initArcDropzone() {
             return;
         }
 
-        const prevSrc = previewImg ? previewImg.src : '';
+        const prevSrc = previewImg ? (previewImg.getAttribute('src') || '') : '';
         const localUrl = URL.createObjectURL(file);
-        if (previewImg) previewImg.src = localUrl;
-        clearPresetHighlight();
+        setPreviewState(localUrl);
 
         if (!uploadUrl) return;
 
@@ -422,18 +435,31 @@ function initArcDropzone() {
             }
 
             if (pathInput) pathInput.value = data.path;
-            if (previewImg) previewImg.src = data.url;
+            setPreviewState(data.url);
             if (fileInput) fileInput.value = '';
-            if (labelEl) labelEl.textContent = 'Gambar sampul terunggah';
+            if (labelEl) labelEl.textContent = 'Ganti gambar sampul';
         } catch (err) {
-            if (previewImg && prevSrc) previewImg.src = prevSrc;
+            setPreviewState(prevSrc);
             showError(err.message || 'Gagal mengunggah gambar. Silakan coba lagi.');
-            if (labelEl) labelEl.textContent = 'Unggah gambar sampul';
+            if (labelEl) labelEl.textContent = prevSrc ? 'Ganti gambar sampul' : 'Unggah gambar sampul';
         } finally {
             dropzone.removeAttribute('data-uploading');
             URL.revokeObjectURL(localUrl);
         }
     };
+
+    if (removeBtn) {
+        removeBtn.addEventListener('click', () => {
+            if (pathInput) {
+                pathInput.value = '';
+                pathInput.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            if (fileInput) fileInput.value = '';
+            setPreviewState('');
+            showError('');
+            if (labelEl) labelEl.textContent = 'Unggah gambar sampul';
+        });
+    }
 
     if (dropzone && fileInput) {
         dropzone.addEventListener('click', () => fileInput.click());
@@ -486,19 +512,6 @@ function initArcDropzone() {
             }
         });
     }
-
-    presetBtns.forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const presetPath = btn.dataset.coverPreset || '';
-            const presetUrl = btn.dataset.coverPresetUrl || '';
-            if (pathInput) pathInput.value = presetPath;
-            if (previewImg && presetUrl) previewImg.src = presetUrl;
-            if (fileInput) fileInput.value = '';
-            showError('');
-            if (labelEl) labelEl.textContent = 'Unggah gambar sampul';
-            presetBtns.forEach((b) => b.setAttribute('data-selected', b === btn ? 'true' : 'false'));
-        });
-    });
 }
 
 function initQuickCategoryForm() {

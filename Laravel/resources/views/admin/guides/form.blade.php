@@ -7,14 +7,19 @@
 @php
     $formAction = $isEdit ? route('admin.guides.update', $guide) : route('admin.guides.store');
     $currentStatus = old('status', $guide->status ?? \App\Models\Guide::STATUS_DRAFT);
-    $currentImagePath = old('image_path', $guide->image_path ?? 'images/guides/guide-quickstart.svg');
-    $currentImageUrl = $guide->resolveImageUrl();
-    if (array_key_exists($currentImagePath, $presetImages)) {
-        $currentImageUrl = asset($currentImagePath);
-    } elseif (str_starts_with($currentImagePath, 'guide_media:')) {
-        $fn = substr($currentImagePath, strlen('guide_media:'));
-        if ($fn !== '') {
-            $currentImageUrl = route('media.guides', ['filename' => $fn]);
+    $currentImagePath = trim((string) old('image_path', $guide->image_path ?? ''));
+    $hasCoverImage = $currentImagePath !== '';
+    $currentImageUrl = '';
+    if ($hasCoverImage) {
+        if (array_key_exists($currentImagePath, $presetImages)) {
+            $currentImageUrl = asset($currentImagePath);
+        } elseif (str_starts_with($currentImagePath, 'guide_media:')) {
+            $fn = substr($currentImagePath, strlen('guide_media:'));
+            if ($fn !== '') {
+                $currentImageUrl = route('media.guides', ['filename' => $fn]);
+            }
+        } else {
+            $currentImageUrl = $guide->resolveImageUrl();
         }
     }
     $currentAvatar = old('author_avatar', $guide->author_avatar ?? 'images/avatars/avatar-1.svg');
@@ -614,17 +619,23 @@
                 </div>
             </div>
 
-            {{-- 3. Cover Image Box (Arc File Dropzone + 7 Official SVG Presets) --}}
+            {{-- 3. Cover Thumbnail Box (Arc File Dropzone) --}}
             <div class="arc-bento-card p-5 bg-white dark:bg-[#121620] space-y-3.5"
                  data-arc-cover-picker
                  data-upload-url="{{ route('admin.guides.upload-image') }}">
-                <div class="pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
                     <h2 class="text-sm font-medium text-slate-900 dark:text-white">Gambar sampul</h2>
+                    <button type="button"
+                            class="{{ $hasCoverImage ? '' : 'hidden' }} text-xs text-rose-600 dark:text-rose-400 hover:underline"
+                            data-cover-remove-btn>
+                        Hapus
+                    </button>
                 </div>
 
-                {{-- Live Preview --}}
-                <div class="overflow-hidden rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-[#0f131c] aspect-[16/9] flex items-center justify-center">
-                    <img src="{{ $currentImageUrl }}"
+                {{-- Live Preview (hidden when empty) --}}
+                <div class="{{ $hasCoverImage ? '' : 'hidden' }} overflow-hidden rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-[#0f131c] aspect-[16/9] flex items-center justify-center"
+                     data-cover-preview-wrap>
+                    <img @if($hasCoverImage) src="{{ $currentImageUrl }}" @endif
                          alt="{{ old('image_alt', $guide->image_alt ?: 'Pratinjau gambar sampul') }}"
                          data-cover-preview
                          class="w-full h-full object-cover">
@@ -638,28 +649,10 @@
                     <svg class="w-5 h-5 text-slate-400 mx-auto mb-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
                     </svg>
-                    <div class="text-xs font-medium text-slate-800 dark:text-slate-200" data-dropzone-label>Unggah gambar sampul</div>
+                    <div class="text-xs font-medium text-slate-800 dark:text-slate-200" data-dropzone-label>{{ $hasCoverImage ? 'Ganti gambar sampul' : 'Unggah gambar sampul' }}</div>
                     <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Tarik berkas, klik pilih, atau Ctrl+V · JPG, PNG, WebP (maks 2 MB)</div>
                 </div>
                 <p class="hidden text-[11px] text-rose-600 dark:text-rose-400" role="alert" data-dropzone-error></p>
-
-                {{-- Official Preset Gallery --}}
-                <div class="space-y-2 pt-1">
-                    <div class="text-xs font-medium text-slate-600 dark:text-slate-400">Atau pilih ilustrasi bawaan</div>
-                    <div class="grid grid-cols-4 gap-2">
-                        @foreach($presetImages as $presetPath => $presetLabel)
-                            <button type="button"
-                                    title="{{ $presetLabel }}"
-                                    aria-label="Pilih ilustrasi {{ $presetLabel }}"
-                                    data-cover-preset="{{ $presetPath }}"
-                                    data-cover-preset-url="{{ asset($presetPath) }}"
-                                    data-selected="{{ $currentImagePath === $presetPath ? 'true' : 'false' }}"
-                                    class="arc-preset-thumb">
-                                <img src="{{ asset($presetPath) }}" alt="" class="w-full h-10 object-cover rounded-md">
-                            </button>
-                        @endforeach
-                    </div>
-                </div>
 
                 <div class="space-y-1.5 pt-1">
                     <label for="guideImageAlt" class="block text-xs font-medium text-slate-700 dark:text-slate-300">Teks alternatif gambar (alt)</label>

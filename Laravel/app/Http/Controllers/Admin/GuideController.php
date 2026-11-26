@@ -121,7 +121,7 @@ class GuideController extends Controller
             'author_name' => $user?->name ?? 'Tim MultiBasa',
             'author_role' => 'Tim Teknis MultiBasa',
             'author_avatar' => 'images/avatars/avatar-1.svg',
-            'image_path' => 'images/guides/guide-quickstart.svg',
+            'image_path' => null,
             'read_time' => 4,
             'is_featured' => false,
             'user_id' => $user?->id,
@@ -611,7 +611,7 @@ class GuideController extends Controller
     /**
      * @param array<string, mixed> $data
      */
-    private function resolveImagePath(Request $request, array $data, ?string $currentPath): string
+    private function resolveImagePath(Request $request, array $data, ?string $currentPath): ?string
     {
         if ($request->hasFile('image_file')) {
             $file = $request->file('image_file');
@@ -625,8 +625,11 @@ class GuideController extends Controller
             return 'guide_media:' . $filename;
         }
 
-        $submitted = trim((string) ($data['image_path'] ?? ''));
-        if ($submitted !== '') {
+        if ($request->exists('image_path')) {
+            $submitted = trim((string) ($data['image_path'] ?? ''));
+            if ($submitted === '') {
+                return null;
+            }
             if (array_key_exists($submitted, Guide::PRESET_IMAGES)) {
                 return $submitted;
             }
@@ -638,9 +641,7 @@ class GuideController extends Controller
             }
         }
 
-        return $currentPath !== null && $currentPath !== ''
-            ? $currentPath
-            : 'images/guides/guide-quickstart.svg';
+        return $currentPath !== null && $currentPath !== '' ? $currentPath : null;
     }
 
     private function resolveAvatar(?string $avatar): string
