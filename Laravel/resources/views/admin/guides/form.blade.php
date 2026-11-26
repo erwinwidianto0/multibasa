@@ -49,7 +49,7 @@
         @if($isEdit)
             <div class="flex flex-wrap items-center gap-2 shrink-0">
                 @if($guide->status === \App\Models\Guide::STATUS_PUBLISHED)
-                    <a href="{{ route('docs.show', ['slug' => $guide->slug]) }}" target="_blank" rel="noopener" class="arc-btn-secondary !py-1.5 !px-3.5 !text-xs inline-flex items-center gap-1.5">
+                    <a href="{{ route('docs.show', ['slug' => $guide->slug]) }}" data-permalink-link target="_blank" rel="noopener" class="arc-btn-secondary !py-1.5 !px-3.5 !text-xs inline-flex items-center gap-1.5">
                         <span>Lihat di web</span>
                         <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
@@ -162,8 +162,18 @@
                 </div>
 
                 {{-- Visual Editor Panel --}}
-                <div class="arc-rte-shell" data-rte-panel="visual">
-                    {{-- Sticky head: formatting toolbar + inline link bar (never overlaps the text) --}}
+                <div class="arc-rte-shell"
+                     data-rte-panel="visual"
+                     data-upload-url="{{ route('admin.guides.upload-image') }}"
+                     data-csrf="{{ csrf_token() }}">
+                    <input type="file"
+                           accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                           class="sr-only"
+                           tabindex="-1"
+                           data-rte-file-input
+                           aria-hidden="true">
+
+                    {{-- Sticky head: formatting toolbar + inline contextual subbars --}}
                     <div class="arc-rte-head">
                     <div class="arc-rte-toolbar" role="toolbar" aria-label="Alat format teks">
                         <div class="arc-rte-toolbar-group">
@@ -210,23 +220,127 @@
                             <button type="button" class="arc-rte-btn" data-rte-insert="pre" title="Blok kode" aria-label="Blok kode">
                                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75L22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3l-4.5 16.5" /></svg>
                             </button>
-                            <button type="button" class="arc-rte-btn" data-rte-insert="callout" title="Kotak kiat penting" aria-label="Kotak kiat penting">
-                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" /></svg>
-                            </button>
                             <button type="button" class="arc-rte-btn" data-rte-insert="hr" title="Garis pemisah" aria-label="Garis pemisah">
                                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14" /></svg>
                             </button>
                         </div>
+
+                        <span class="arc-rte-divider" aria-hidden="true"></span>
+
+                        {{-- WordPress Core Blocks Group --}}
+                        <div class="arc-rte-toolbar-group">
+                            <button type="button" class="arc-rte-btn" data-rte-open-subbar="image" title="Gambar (Unggah / URL)" aria-label="Sisipkan gambar">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" /></svg>
+                            </button>
+                            <button type="button" class="arc-rte-btn" data-rte-open-subbar="table" title="Tabel data" aria-label="Sisipkan tabel">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3.375 19.5h17.25m-17.25 0a1.125 1.125 0 01-1.125-1.125M3.375 19.5h7.5c.621 0 1.125-.504 1.125-1.125m-8.625 0V5.625m0 12.75v-1.5c0-.621.504-1.125 1.125-1.125m17.25 2.625a1.125 1.125 0 001.125-1.125M20.625 19.5h-7.5c-.621 0-1.125-.504-1.125-1.125m8.625 0V5.625m0 12.75v-1.5c0-.621-.504-1.125-1.125-1.125m-17.25 0h7.5m-7.5 0V5.625m17.25 8.25h-7.5m7.5 0V5.625m-17.25 0a1.125 1.125 0 011.125-1.125h15a1.125 1.125 0 011.125 1.125M3.375 5.625h7.5m8.625 0h-7.5m0 0v12.75" /></svg>
+                            </button>
+                            <button type="button" class="arc-rte-btn" data-rte-open-subbar="video" title="Sematan video (YouTube / Vimeo)" aria-label="Sematkan video">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15.91 11.672a.375.375 0 010 .656l-5.603 3.113a.375.375 0 01-.557-.328V8.887c0-.286.307-.466.557-.327l5.603 3.112z" /></svg>
+                            </button>
+                            <button type="button" class="arc-rte-btn" data-rte-insert="accordion" title="Akordeon buka-tutup (FAQ)" aria-label="Akordeon buka-tutup">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5m15 6l-7.5 7.5-7.5-7.5" /></svg>
+                            </button>
+                            <button type="button" class="arc-rte-btn" data-rte-open-subbar="button" title="Tombol aksi (CTA)" aria-label="Tombol aksi CTA">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.042 21.672L13.684 16.6m0 0l-2.51 2.225.569-9.47 8.613 4.07-3.69 1.408M13.684 16.6l3.987-1.42M3 13.5a9 9 0 1118 0 9 9 0 01-18 0z" /></svg>
+                            </button>
+                            <button type="button" class="arc-rte-btn" data-rte-open-subbar="alert" title="Kotak notifikasi (Alert Info / Peringatan / Sukses / Bahaya)" aria-label="Kotak notifikasi">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" /></svg>
+                            </button>
+                            <button type="button" class="arc-rte-btn" data-rte-insert="columns-2" title="Tata letak 2 kolom" aria-label="Tata letak 2 kolom">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 4.5v15m6-15v15m-10.875 0h15.75c.621 0 1.125-.504 1.125-1.125V5.625c0-.621-.504-1.125-1.125-1.125H4.125C3.504 4.5 3 5.004 3 5.625v12.75c0 .621.504 1.125 1.125 1.125z" /></svg>
+                            </button>
+                            <button type="button" class="arc-rte-btn" data-rte-insert="checklist" title="Daftar centang (Checklist)" aria-label="Daftar centang">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                            </button>
+                        </div>
                     </div>
 
-                    {{-- Inline link bar: opens under the toolbar (Ctrl/Cmd+K) instead of floating over the text --}}
-                    <div class="arc-rte-linkbar hidden" role="group" aria-label="Sunting tautan" data-rte-float>
+                    {{-- 1. Inline Link Subbar (Ctrl/Cmd+K) --}}
+                    <div class="arc-rte-linkbar hidden" role="group" aria-label="Sunting tautan" data-rte-subbar="link" data-rte-float>
                         <div class="flex items-center gap-2 w-full" data-rte-float-link>
                             <svg class="w-4 h-4 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" /></svg>
-                            <input type="text" inputmode="url" placeholder="Tempel atau ketik URL, misalnya multibasa.com/harga" class="arc-rte-link-input" data-rte-link-input aria-label="Alamat URL tautan">
+                            <input type="text" inputmode="url" placeholder="Tempel atau ketik URL tautan..." class="arc-rte-link-input" data-rte-link-input aria-label="Alamat URL tautan">
                             <button type="button" class="arc-rte-float-btn active" data-rte-link-apply>Simpan</button>
                             <button type="button" class="arc-rte-float-btn arc-rte-float-btn-danger hidden" data-rte-link-unlink>Hapus tautan</button>
-                            <button type="button" class="arc-rte-float-btn" data-rte-link-cancel>Batal</button>
+                            <button type="button" class="arc-rte-float-btn" data-rte-subbar-cancel>Batal</button>
+                        </div>
+                    </div>
+
+                    {{-- 2. Inline Image Subbar (Upload / URL) --}}
+                    <div class="arc-rte-linkbar hidden" role="group" aria-label="Sisipkan gambar" data-rte-subbar="image">
+                        <div class="flex flex-wrap items-center gap-2 w-full">
+                            <button type="button" class="arc-rte-float-btn active shrink-0 flex items-center gap-1.5" data-rte-image-pick>
+                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" /></svg>
+                                <span>Unggah berkas</span>
+                            </button>
+                            <span class="text-xs text-slate-400">atau</span>
+                            <input type="text" inputmode="url" placeholder="Tempel URL gambar (https://...)" class="arc-rte-link-input flex-1 min-w-[200px]" data-rte-image-url aria-label="URL gambar">
+                            <input type="text" placeholder="Keterangan (opsional)" class="arc-rte-link-input w-44 hidden sm:block" data-rte-image-caption aria-label="Keterangan gambar">
+                            <button type="button" class="arc-rte-float-btn active" data-rte-image-apply>Sisipkan</button>
+                            <button type="button" class="arc-rte-float-btn" data-rte-subbar-cancel>Batal</button>
+                        </div>
+                    </div>
+
+                    {{-- 3. Inline Table Subbar --}}
+                    <div class="arc-rte-linkbar hidden" role="group" aria-label="Buat tabel" data-rte-subbar="table">
+                        <div class="flex flex-wrap items-center gap-2.5 w-full text-xs">
+                            <div class="flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
+                                <span>Baris:</span>
+                                <input type="number" min="1" max="25" value="3" class="arc-input !w-16 !py-1 !px-2 !text-xs font-mono-clean" data-rte-table-rows aria-label="Jumlah baris">
+                            </div>
+                            <div class="flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
+                                <span>Kolom:</span>
+                                <input type="number" min="1" max="10" value="3" class="arc-input !w-16 !py-1 !px-2 !text-xs font-mono-clean" data-rte-table-cols aria-label="Jumlah kolom">
+                            </div>
+                            <label class="flex items-center gap-1.5 cursor-pointer text-slate-700 dark:text-slate-300 select-none">
+                                <input type="checkbox" checked class="arc-checkbox" data-rte-table-header>
+                                <span>Baris judul</span>
+                            </label>
+                            <button type="button" class="arc-rte-float-btn active" data-rte-table-apply>Buat tabel</button>
+                            <button type="button" class="arc-rte-float-btn" data-rte-subbar-cancel>Batal</button>
+                        </div>
+                    </div>
+
+                    {{-- 4. Inline Video Embed Subbar --}}
+                    <div class="arc-rte-linkbar hidden" role="group" aria-label="Sematkan video" data-rte-subbar="video">
+                        <div class="flex items-center gap-2 w-full">
+                            <svg class="w-4 h-4 shrink-0 text-red-500" fill="currentColor" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+                            <input type="text" inputmode="url" placeholder="Tempel URL YouTube (https://youtube.com/watch?v=...) atau Vimeo..." class="arc-rte-link-input" data-rte-video-url aria-label="URL video YouTube atau Vimeo">
+                            <button type="button" class="arc-rte-float-btn active" data-rte-video-apply>Sematkan</button>
+                            <button type="button" class="arc-rte-float-btn" data-rte-subbar-cancel>Batal</button>
+                        </div>
+                    </div>
+
+                    {{-- 5. Inline CTA Button Subbar --}}
+                    <div class="arc-rte-linkbar hidden" role="group" aria-label="Sisipkan tombol CTA" data-rte-subbar="button">
+                        <div class="flex flex-wrap items-center gap-2 w-full text-xs">
+                            <input type="text" placeholder="Teks tombol (mis. Beli Lisensi)" value="Pelajari Selengkapnya" class="arc-rte-link-input !w-44" data-rte-btn-text aria-label="Teks tombol">
+                            <input type="text" inputmode="url" placeholder="URL target (https://...)" class="arc-rte-link-input flex-1 min-w-[180px]" data-rte-btn-url aria-label="URL target tombol">
+                            <select class="arc-input !py-1 !px-2 !text-xs !w-28" data-rte-btn-style aria-label="Gaya tombol">
+                                <option value="arc-btn-primary">Utama (Teal)</option>
+                                <option value="arc-btn-secondary">Garis (Outline)</option>
+                                <option value="arc-btn-dark">Gelap (Dark)</option>
+                            </select>
+                            <select class="arc-input !py-1 !px-2 !text-xs !w-28" data-rte-btn-align aria-label="Perataan tombol">
+                                <option value="center">Rata Tengah</option>
+                                <option value="left">Rata Kiri</option>
+                                <option value="right">Rata Kanan</option>
+                            </select>
+                            <button type="button" class="arc-rte-float-btn active" data-rte-btn-apply>Sisipkan tombol</button>
+                            <button type="button" class="arc-rte-float-btn" data-rte-subbar-cancel>Batal</button>
+                        </div>
+                    </div>
+
+                    {{-- 6. Inline Alert Tone Subbar --}}
+                    <div class="arc-rte-linkbar hidden" role="group" aria-label="Pilih varian alert" data-rte-subbar="alert">
+                        <div class="flex items-center gap-2 w-full text-xs">
+                            <span class="text-slate-500 dark:text-slate-400">Pilih nada:</span>
+                            <button type="button" class="arc-rte-float-btn text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/40" data-rte-alert-tone="info">Info (Teal)</button>
+                            <button type="button" class="arc-rte-float-btn text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40" data-rte-alert-tone="warning">Peringatan (Amber)</button>
+                            <button type="button" class="arc-rte-float-btn text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40" data-rte-alert-tone="success">Sukses (Emerald)</button>
+                            <button type="button" class="arc-rte-float-btn text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40" data-rte-alert-tone="danger">Bahaya (Rose)</button>
+                            <button type="button" class="arc-rte-float-btn" data-rte-subbar-cancel>Batal</button>
                         </div>
                     </div>
                     </div>
@@ -251,6 +365,46 @@
                                 <span class="arc-rte-slash-mark">H3</span>
                                 <span><span class="block font-medium text-xs">Subjudul langkah</span><span class="block text-[11px] text-slate-500">Langkah bernomor atau subtopik</span></span>
                             </button>
+                            <button type="button" role="option" class="arc-rte-slash-item" data-slash-cmd="image" data-slash-keywords="gambar image foto ilustrasi upload berkas">
+                                <span class="arc-rte-slash-mark">IMG</span>
+                                <span><span class="block font-medium text-xs">Gambar</span><span class="block text-[11px] text-slate-500">Unggah berkas atau tempel URL</span></span>
+                            </button>
+                            <button type="button" role="option" class="arc-rte-slash-item" data-slash-cmd="table" data-slash-keywords="tabel table data kolom baris grid">
+                                <span class="arc-rte-slash-mark font-mono-clean">TBL</span>
+                                <span><span class="block font-medium text-xs">Tabel data</span><span class="block text-[11px] text-slate-500">Tabel baris dan kolom terstruktur</span></span>
+                            </button>
+                            <button type="button" role="option" class="arc-rte-slash-item" data-slash-cmd="video" data-slash-keywords="video youtube vimeo embed sematan">
+                                <span class="arc-rte-slash-mark font-mono-clean">▶</span>
+                                <span><span class="block font-medium text-xs">Sematan video</span><span class="block text-[11px] text-slate-500">Video YouTube atau Vimeo responsif</span></span>
+                            </button>
+                            <button type="button" role="option" class="arc-rte-slash-item" data-slash-cmd="accordion" data-slash-keywords="akordeon accordion faq detail buka tutup collapsible">
+                                <span class="arc-rte-slash-mark font-mono-clean">FAQ</span>
+                                <span><span class="block font-medium text-xs">Akordeon buka-tutup</span><span class="block text-[11px] text-slate-500">Daftar FAQ atau catatan terlipat</span></span>
+                            </button>
+                            <button type="button" role="option" class="arc-rte-slash-item" data-slash-cmd="button" data-slash-keywords="tombol button cta link aksi tautan">
+                                <span class="arc-rte-slash-mark font-mono-clean">[CTA]</span>
+                                <span><span class="block font-medium text-xs">Tombol aksi (CTA)</span><span class="block text-[11px] text-slate-500">Tombol ajakan bertindak menonjol</span></span>
+                            </button>
+                            <button type="button" role="option" class="arc-rte-slash-item" data-slash-cmd="callout" data-slash-keywords="kiat penting callout tips info catatan">
+                                <span class="arc-rte-slash-mark">i</span>
+                                <span><span class="block font-medium text-xs">Kotak kiat (Info)</span><span class="block text-[11px] text-slate-500">Info penekanan hijau lembut khas MultiBasa</span></span>
+                            </button>
+                            <button type="button" role="option" class="arc-rte-slash-item" data-slash-cmd="alert-warning" data-slash-keywords="peringatan warning catatan penting perhatian">
+                                <span class="arc-rte-slash-mark text-amber-600">!</span>
+                                <span><span class="block font-medium text-xs">Kotak peringatan</span><span class="block text-[11px] text-slate-500">Sorotan perhatian warna amber</span></span>
+                            </button>
+                            <button type="button" role="option" class="arc-rte-slash-item" data-slash-cmd="alert-danger" data-slash-keywords="bahaya danger larangan peringatan keras stop">
+                                <span class="arc-rte-slash-mark text-rose-600">⚠</span>
+                                <span><span class="block font-medium text-xs">Kotak bahaya</span><span class="block text-[11px] text-slate-500">Peringatan keras atau larangan teknis</span></span>
+                            </button>
+                            <button type="button" role="option" class="arc-rte-slash-item" data-slash-cmd="columns-2" data-slash-keywords="kolom columns grid dua perbandingan layout">
+                                <span class="arc-rte-slash-mark font-mono-clean">||</span>
+                                <span><span class="block font-medium text-xs">2 Kolom berdampingan</span><span class="block text-[11px] text-slate-500">Tata letak perbandingan responsif</span></span>
+                            </button>
+                            <button type="button" role="option" class="arc-rte-slash-item" data-slash-cmd="checklist" data-slash-keywords="checklist todo tugas periksa daftar centang">
+                                <span class="arc-rte-slash-mark font-mono-clean">☑</span>
+                                <span><span class="block font-medium text-xs">Daftar periksa (Checklist)</span><span class="block text-[11px] text-slate-500">Langkah tugas dengan kotak centang</span></span>
+                            </button>
                             <button type="button" role="option" class="arc-rte-slash-item" data-slash-cmd="ul" data-slash-keywords="daftar poin bullet list">
                                 <span class="arc-rte-slash-mark">•</span>
                                 <span><span class="block font-medium text-xs">Daftar poin</span><span class="block text-[11px] text-slate-500">Butir daftar tak berurutan</span></span>
@@ -263,17 +417,17 @@
                                 <span class="arc-rte-slash-mark font-mono-clean">&lt;/&gt;</span>
                                 <span><span class="block font-medium text-xs">Blok kode</span><span class="block text-[11px] text-slate-500">Potongan PHP, Nginx, JSON, atau CLI</span></span>
                             </button>
-                            <button type="button" role="option" class="arc-rte-slash-item" data-slash-cmd="blockquote" data-slash-keywords="kutipan quote catatan">
+                            <button type="button" role="option" class="arc-rte-slash-item" data-slash-cmd="blockquote" data-slash-keywords="kutipan quote catatan cite">
                                 <span class="arc-rte-slash-mark">“</span>
                                 <span><span class="block font-medium text-xs">Kutipan</span><span class="block text-[11px] text-slate-500">Sorotan kutipan atau prinsip teknis</span></span>
                             </button>
-                            <button type="button" role="option" class="arc-rte-slash-item" data-slash-cmd="callout" data-slash-keywords="kiat penting callout tips info">
-                                <span class="arc-rte-slash-mark">i</span>
-                                <span><span class="block font-medium text-xs">Kotak kiat penting</span><span class="block text-[11px] text-slate-500">Info penekanan hijau lembut khas MultiBasa</span></span>
-                            </button>
-                            <button type="button" role="option" class="arc-rte-slash-item" data-slash-cmd="hr" data-slash-keywords="garis pemisah divider hr">
+                            <button type="button" role="option" class="arc-rte-slash-item" data-slash-cmd="hr" data-slash-keywords="garis pemisah divider hr batas">
                                 <span class="arc-rte-slash-mark font-mono-clean">---</span>
                                 <span><span class="block font-medium text-xs">Garis pemisah</span><span class="block text-[11px] text-slate-500">Jeda visual antar bagian panduan</span></span>
+                            </button>
+                            <button type="button" role="option" class="arc-rte-slash-item" data-slash-cmd="spacer" data-slash-keywords="jarak spacer jeda spasi kosong">
+                                <span class="arc-rte-slash-mark font-mono-clean">↕</span>
+                                <span><span class="block font-medium text-xs">Jarak vertikal (Spacer)</span><span class="block text-[11px] text-slate-500">Pemberi ruang jeda vertikal 32px</span></span>
                             </button>
                         </div>
                     </div>

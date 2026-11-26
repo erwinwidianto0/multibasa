@@ -19,10 +19,11 @@ class GuideHtmlSanitizer
         'p', 'h2', 'h3', 'h4',
         'strong', 'b', 'em', 'i', 's', 'del', 'u',
         'a', 'ul', 'ol', 'li',
-        'blockquote', 'pre', 'code', 'hr', 'br',
+        'blockquote', 'cite', 'pre', 'code', 'hr', 'br',
         'img', 'figure', 'figcaption',
         'table', 'thead', 'tbody', 'tr', 'th', 'td',
-        'div', 'span',
+        'details', 'summary', 'video',
+        'div', 'span', 'iframe',
     ];
 
     /**
@@ -31,7 +32,7 @@ class GuideHtmlSanitizer
      * @var array<int, string>
      */
     private const DROP_WITH_CONTENT = [
-        'script', 'style', 'iframe', 'object', 'embed',
+        'script', 'style', 'object', 'embed',
         'form', 'input', 'textarea', 'select', 'button',
         'svg', 'math', 'template', 'noscript', 'link', 'meta', 'base',
     ];
@@ -44,6 +45,20 @@ class GuideHtmlSanitizer
     private const ALLOWED_CLASS_PATTERNS = [
         '/^arc-blog-reader-callout$/',
         '/^language-[a-z0-9-]+$/',
+        '/^arc-image-block$/',
+        '/^arc-image-caption$/',
+        '/^arc-gallery-(block|grid|item|cols-[234])$/',
+        '/^arc-table(-wrapper)?$/',
+        '/^arc-embed-(block|responsive)$/',
+        '/^arc-accordion-(block|summary|content|chevron)$/',
+        '/^arc-btn-(group|primary|secondary|dark)$/',
+        '/^arc-alert(-[a-z0-9-]+)?$/',
+        '/^arc-columns-(block|[23])$/',
+        '/^arc-column$/',
+        '/^arc-quote-block$/',
+        '/^arc-checklist-(block|item)$/',
+        '/^arc-spacer-block$/',
+        '/^arc-divider$/',
     ];
 
     public function sanitize(?string $html): string
@@ -129,6 +144,15 @@ class GuideHtmlSanitizer
 
     private function sanitizeAttributes(DOMElement $element, string $tag): void
     {
+        // Strictly guard iframes: must have a verified video provider source.
+        if ($tag === 'iframe') {
+            $src = trim($element->getAttribute('src'));
+            if (!$this->isSafeEmbedSrc($src)) {
+                $element->parentNode?->removeChild($element);
+                return;
+            }
+        }
+
         $attrNames = [];
         foreach ($element->attributes as $attr) {
             $attrNames[] = $attr->name;
@@ -141,6 +165,16 @@ class GuideHtmlSanitizer
             // Always remove event handlers or inline styles.
             if (str_starts_with($lower, 'on') || $lower === 'style') {
                 $element->removeAttribute($attrName);
+                continue;
+            }
+
+            if ($lower === 'class') {
+                $filtered = $this->filterClasses($value);
+                if ($filtered !== '') {
+                    $element->setAttribute('class', $filtered);
+                } else {
+                    $element->removeAttribute($attrName);
+                }
                 continue;
             }
 
@@ -176,18 +210,72 @@ class GuideHtmlSanitizer
                 }
             }
 
-            if ($lower === 'class' && in_array($tag, ['div', 'span', 'pre', 'code'], true)) {
-                $filtered = $this->filterClasses($value);
-                if ($filtered !== '') {
-                    $element->setAttribute('class', $filtered);
-                } else {
+            if ($tag === 'iframe') {
+                if ($lower === 'src') {
+                    continue;
+                }
+                if (in_array($lower, ['title', 'width', 'height', 'allowfullscreen', 'loading'], true)) {
+                    continue;
+                }
+            }
+
+            if ($tag === 'figure' || $tag === 'div') {
+                if (in_array($lower, ['data-align', 'data-height', 'data-embed-type', 'data-url'], true)) {
+                    $cleaned = preg_replace('/[^a-zA-Z0-9_\-.:\/?&=#]/', '', $value) ?? '';
+                    $element->setAttribute($attrName, $cleaned);
+                    continue;
+                }
+            }
+
+            if ($tag === 'details') {
+                if ($lower === 'open') {
+                    continue;
+                }
+            }
+
+            if (in_array($tag, ['table', 'thead', 'tbody', 'tr', 'th', 'td'], true)) {
+                if (in_array($lower, ['colspan', 'rowspan', 'scope'], true)) {
+                    $cleaned = preg_replace('/[^a-zA-Z0-9_-]/', '', $value) ?? '';
+                    $element->setAttribute($attrName, $cleaned);
+                    continue;
+                }
+            }
+
+            if ($tag === 'li' && $lower === 'data-checked') {
+                $element->setAttribute('data-checked', $value === 'true' ? 'true' : 'false');
+                continue;
+            }
+
+            if ($tag === 'video' && in_array($lower, ['src', 'controls', 'poster', 'preload'], true)) {
+                if ($lower === 'src' && !$this->isSafeImageSrc($value)) {
                     $element->removeAttribute($attrName);
+                    continue;
                 }
                 continue;
             }
 
             $element->removeAttribute($attrName);
         }
+
+        if ($tag === 'iframe') {
+            $element->setAttribute('loading', 'lazy');
+            $element->setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
+        }
+    }
+
+    private function isSafeEmbedSrc(string $url): bool
+    {
+        if ($url === '') {
+            return false;
+        }
+
+        $decoded = html_entity_decode($url, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $normalized = trim((string) (preg_replace('/[\x00-\x20]+/', '', $decoded) ?? ''));
+
+        return (bool) preg_match(
+            '#^https://(?:www\.)?(?:youtube\.com/embed/|youtube-nocookie\.com/embed/|player\.vimeo\.com/video/)[a-zA-Z0-9_\-\?&=.]+$#i',
+            $normalized
+        );
     }
 
     private function isSafeHref(string $url): bool

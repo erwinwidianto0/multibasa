@@ -161,6 +161,79 @@ class AdminGuideManagementTest extends TestCase
         $this->assertStringContainsString('alt="ok"', $clean);
     }
 
+    public function test_html_sanitizer_preserves_wordpress_blocks_and_guards_iframes(): void
+    {
+        $sanitizer = new GuideHtmlSanitizer();
+
+        $input = '
+            <figure class="arc-image-block" data-align="center">
+                <img src="https://multibasa.com/media/guides/sample.webp" alt="Foto Contoh" width="800" height="450" loading="lazy">
+                <figcaption class="arc-image-caption">Keterangan gambar contoh</figcaption>
+            </figure>
+            <details class="arc-accordion-block" open>
+                <summary class="arc-accordion-summary">Bagaimana cara kerja lisensi?</summary>
+                <div class="arc-accordion-content"><p>Lisensi aktif selamanya untuk paket Agency.</p></div>
+            </details>
+            <div class="arc-table-wrapper">
+                <table class="arc-table">
+                    <thead><tr><th scope="col">Fitur</th><th scope="col">Free</th><th scope="col">Pro</th></tr></thead>
+                    <tbody><tr><td>Target Bahasa</td><td>1 Bahasa</td><td>Tak Terbatas</td></tr></tbody>
+                </table>
+            </div>
+            <figure class="arc-embed-block" data-embed-type="youtube">
+                <div class="arc-embed-responsive">
+                    <iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ" title="Demo Video" allowfullscreen></iframe>
+                </div>
+            </figure>
+            <figure class="arc-embed-block">
+                <iframe src="https://malicious-phishing.com/embed" title="Evil"></iframe>
+            </figure>
+            <div class="arc-btn-group" data-align="center">
+                <a href="https://multibasa.com/checkout" class="arc-btn-primary" target="_blank">Beli Lisensi Sekarang</a>
+            </div>
+            <div class="arc-alert arc-alert-warning">
+                <p>Catatan penting: simpan kunci lisensi Anda dengan aman.</p>
+            </div>
+            <div class="arc-columns-block arc-columns-2">
+                <div class="arc-column"><p>Kolom Kiri</p></div>
+                <div class="arc-column"><p>Kolom Kanan</p></div>
+            </div>
+            <blockquote class="arc-quote-block">
+                <p>MultiBasa menghemat 95% biaya penerjemahan web.</p>
+                <cite>— Founder Sasana Digital</cite>
+            </blockquote>
+            <ul class="arc-checklist-block">
+                <li class="arc-checklist-item" data-checked="true">Instal plugin</li>
+                <li class="arc-checklist-item" data-checked="false">Aktivasi lisensi</li>
+            </ul>
+            <div class="arc-spacer-block" data-height="32"></div>
+        ';
+
+        $clean = $sanitizer->sanitize($input);
+
+        // Verify valid blocks are preserved
+        $this->assertStringContainsString('class="arc-image-block"', $clean);
+        $this->assertStringContainsString('data-align="center"', $clean);
+        $this->assertStringContainsString('src="https://multibasa.com/media/guides/sample.webp"', $clean);
+        $this->assertStringContainsString('<details class="arc-accordion-block" open>', $clean);
+        $this->assertStringContainsString('<summary class="arc-accordion-summary">', $clean);
+        $this->assertStringContainsString('class="arc-table-wrapper"', $clean);
+        $this->assertStringContainsString('<th scope="col">Fitur</th>', $clean);
+        $this->assertStringContainsString('https://www.youtube.com/embed/dQw4w9WgXcQ', $clean);
+        $this->assertStringContainsString('sandbox="allow-scripts allow-same-origin allow-presentation"', $clean);
+        $this->assertStringContainsString('class="arc-btn-primary"', $clean);
+        $this->assertStringContainsString('rel="noopener noreferrer"', $clean);
+        $this->assertStringContainsString('class="arc-alert arc-alert-warning"', $clean);
+        $this->assertStringContainsString('class="arc-columns-block arc-columns-2"', $clean);
+        $this->assertStringContainsString('class="arc-quote-block"', $clean);
+        $this->assertStringContainsString('<cite>', $clean);
+        $this->assertStringContainsString('data-checked="true"', $clean);
+        $this->assertStringContainsString('data-height="32"', $clean);
+
+        // Verify malicious iframe is stripped
+        $this->assertStringNotContainsString('malicious-phishing.com', $clean);
+    }
+
     public function test_admin_can_update_duplicate_toggle_and_trash_restore_force_delete_guide(): void
     {
         SiteSetting::set(Guide::SEED_FLAG_KEY, '1');

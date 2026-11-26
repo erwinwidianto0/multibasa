@@ -15,7 +15,7 @@
 
 const ZWSP = '\u200B';
 const TEXT_BLOCKS = ['P', 'H2', 'H3', 'H4', 'BLOCKQUOTE'];
-const BLOCK_RE = /^(P|H[1-6]|LI|UL|OL|PRE|BLOCKQUOTE|DIV|HR|TABLE|THEAD|TBODY|TR|TD|TH|FIGURE|FIGCAPTION)$/;
+const BLOCK_RE = /^(P|H[1-6]|LI|UL|OL|PRE|BLOCKQUOTE|DIV|HR|TABLE|THEAD|TBODY|TR|TD|TH|FIGURE|FIGCAPTION|DETAILS|SUMMARY)$/;
 const MARKER_ATTR = 'data-rte-marker';
 
 function normalizeUrl(input) {
@@ -28,8 +28,22 @@ function normalizeUrl(input) {
 
 const isBlockEl = (n) => !!n && n.nodeType === Node.ELEMENT_NODE && BLOCK_RE.test(n.nodeName);
 const isCallout = (n) => !!n && n.nodeType === Node.ELEMENT_NODE && n.classList.contains('arc-blog-reader-callout');
+const isSpecialBlock = (n) => !!n && n.nodeType === Node.ELEMENT_NODE && (
+    isCallout(n) ||
+    n.classList.contains('arc-alert') ||
+    n.classList.contains('arc-table-wrapper') ||
+    n.classList.contains('arc-image-block') ||
+    n.classList.contains('arc-gallery-block') ||
+    n.classList.contains('arc-embed-block') ||
+    n.classList.contains('arc-accordion-block') ||
+    n.classList.contains('arc-btn-group') ||
+    n.classList.contains('arc-columns-block') ||
+    n.classList.contains('arc-quote-block') ||
+    n.classList.contains('arc-checklist-block') ||
+    n.classList.contains('arc-spacer-block')
+);
 const cleanText = (s) => (s || '').replace(/\u200B/g, '');
-const hasVisibleContent = (el) => cleanText(el.textContent).trim() !== '' || !!el.querySelector('img, hr');
+const hasVisibleContent = (el) => cleanText(el.textContent).trim() !== '' || !!el.querySelector('img, hr, iframe, video, table');
 
 function ensureCaretPlaceholder(el) {
     if (!hasVisibleContent(el) && !el.querySelector('br')) {
@@ -354,7 +368,7 @@ export function initArcRichTextEditor() {
                 if (child.nodeType === Node.COMMENT_NODE) { child.remove(); changed = true; return; }
                 if (!isBlockEl(child)) { run.push(child); return; }
                 flush(child);
-                if (child.nodeName === 'DIV' && !isCallout(child)) {
+                if (child.nodeName === 'DIV' && !isCallout(child) && !isSpecialBlock(child)) {
                     if (Array.from(child.childNodes).some(isBlockEl)) {
                         unwrapElement(child);
                         dirty = true;
@@ -386,9 +400,9 @@ export function initArcRichTextEditor() {
             if (!el.childNodes.length) { el.appendChild(document.createElement('br')); changed = true; }
         });
 
-        // 4) Always keep a writable paragraph after a trailing pre/hr/callout/table and never be empty
+        // 4) Always keep a writable paragraph after a trailing pre/hr/callout/table/figure/details/special and never be empty
         const last = surface.lastElementChild;
-        if (!last || ['PRE', 'HR', 'TABLE', 'FIGURE'].includes(last.nodeName) || isCallout(last)) {
+        if (!last || ['PRE', 'HR', 'TABLE', 'FIGURE', 'DETAILS'].includes(last.nodeName) || isCallout(last) || isSpecialBlock(last)) {
             const p = document.createElement('p');
             p.appendChild(document.createElement('br'));
             surface.appendChild(p);
@@ -405,7 +419,8 @@ export function initArcRichTextEditor() {
 
     const serialize = () => {
         const clone = surface.cloneNode(true);
-        clone.querySelectorAll(`[${MARKER_ATTR}]`).forEach((m) => m.remove());
+        clone.querySelectorAll(`[${MARKER_ATTR}], .arc-rte-image-bar, .arc-rte-table-bar`).forEach((m) => m.remove());
+        clone.querySelectorAll('.arc-image-block.is-active').forEach((f) => f.classList.remove('is-active'));
         let html = clone.innerHTML.replace(/\u200B/g, '').trim();
         // Drop trailing caret placeholders and an empty final paragraph
         html = html.replace(/(<p><br><\/p>)+$/i, '').trim();
@@ -532,7 +547,7 @@ export function initArcRichTextEditor() {
     const convertBlock = (block, tag) => {
         const TAG = tag.toUpperCase();
         if (block.nodeName === 'LI') return liftListItem(block, tag);
-        if (block.nodeName === 'HR' || block.nodeName === 'TABLE' || block.nodeName === 'FIGURE') return null;
+        if (block.nodeName === 'HR' || block.nodeName === 'TABLE' || block.nodeName === 'FIGURE' || block.nodeName === 'DETAILS' || isSpecialBlock(block)) return null;
         if (block.nodeName === 'PRE') {
             const el = document.createElement(tag);
             const text = cleanText(block.textContent).replace(/\n+$/, '');
@@ -698,6 +713,12 @@ export function initArcRichTextEditor() {
     };
 
     const insertSpecialBlock = (type) => {
+        if (type === 'accordion') { insertAccordionBlock(); return; }
+        if (type === 'columns-2') { insertColumnsBlock(2); return; }
+        if (type === 'checklist') { insertChecklistBlock(); return; }
+        if (type === 'quote') { insertQuoteBlock(); return; }
+        if (type === 'spacer') { insertSpacerBlock(32); return; }
+
         mutate((range) => {
             let top = topBlockOf(range.startContainer === surface ? surface.childNodes[range.startOffset] || surface.lastChild : range.startContainer);
             let el;
@@ -751,10 +772,444 @@ export function initArcRichTextEditor() {
         });
     };
 
+    const insertImageBlock = (url, caption = '', align = 'center') => {
+        if (!url) return;
+        mutate((range) => {
+            let top = topBlockOf(range.startContainer === surface ? surface.childNodes[range.startOffset] || surface.lastChild : range.startContainer);
+            const figure = document.createElement('figure');
+            figure.className = 'arc-image-block';
+            figure.setAttribute('data-align', align);
+
+            const img = document.createElement('img');
+            img.src = url;
+            img.alt = caption || 'Gambar panduan';
+            img.loading = 'lazy';
+            img.contentEditable = 'false';
+
+            const figcaption = document.createElement('figcaption');
+            figcaption.className = 'arc-image-caption';
+            figcaption.contentEditable = 'true';
+            if (caption) {
+                figcaption.textContent = caption;
+            } else {
+                figcaption.appendChild(document.createElement('br'));
+            }
+
+            figure.appendChild(img);
+            figure.appendChild(figcaption);
+
+            const replaceable = top && TEXT_BLOCKS.includes(top.nodeName) && top.nodeName !== 'BLOCKQUOTE' && !hasVisibleContent(top);
+            if (replaceable) {
+                top.replaceWith(figure);
+            } else if (top) {
+                top.after(figure);
+            } else {
+                surface.appendChild(figure);
+            }
+
+            let next = figure.nextElementSibling;
+            if (!next || !(next.nodeName === 'P' && !hasVisibleContent(next))) {
+                const p = document.createElement('p');
+                p.appendChild(document.createElement('br'));
+                figure.after(p);
+            }
+
+            placeCaretAtStart(figcaption);
+            announce('Blok gambar disisipkan');
+        });
+    };
+
+    const insertTableBlock = (rows = 3, cols = 3, hasHeader = true) => {
+        mutate((range) => {
+            let top = topBlockOf(range.startContainer === surface ? surface.childNodes[range.startOffset] || surface.lastChild : range.startContainer);
+            const wrapper = document.createElement('div');
+            wrapper.className = 'arc-table-wrapper';
+
+            const table = document.createElement('table');
+            table.className = 'arc-table';
+
+            if (hasHeader) {
+                const thead = document.createElement('thead');
+                const htr = document.createElement('tr');
+                for (let c = 0; c < cols; c++) {
+                    const th = document.createElement('th');
+                    th.scope = 'col';
+                    th.textContent = `Kolom ${c + 1}`;
+                    htr.appendChild(th);
+                }
+                thead.appendChild(htr);
+                table.appendChild(thead);
+            }
+
+            const tbody = document.createElement('tbody');
+            for (let r = 0; r < rows; r++) {
+                const tr = document.createElement('tr');
+                for (let c = 0; c < cols; c++) {
+                    const td = document.createElement('td');
+                    td.textContent = `Data ${r + 1}-${c + 1}`;
+                    tr.appendChild(td);
+                }
+                tbody.appendChild(tr);
+            }
+            table.appendChild(tbody);
+            wrapper.appendChild(table);
+
+            const replaceable = top && TEXT_BLOCKS.includes(top.nodeName) && top.nodeName !== 'BLOCKQUOTE' && !hasVisibleContent(top);
+            if (replaceable) {
+                top.replaceWith(wrapper);
+            } else if (top) {
+                top.after(wrapper);
+            } else {
+                surface.appendChild(wrapper);
+            }
+
+            let next = wrapper.nextElementSibling;
+            if (!next || !(next.nodeName === 'P' && !hasVisibleContent(next))) {
+                const p = document.createElement('p');
+                p.appendChild(document.createElement('br'));
+                wrapper.after(p);
+            }
+
+            const firstCell = table.querySelector('th, td');
+            if (firstCell) placeCaretAtStart(firstCell);
+            announce('Tabel disisipkan');
+        });
+    };
+
+    const parseVideoEmbed = (rawUrl) => {
+        const val = (rawUrl || '').trim();
+        const ytMatch = val.match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/i);
+        if (ytMatch) {
+            return { type: 'youtube', embedUrl: `https://www.youtube.com/embed/${ytMatch[1]}` };
+        }
+        const vmMatch = val.match(/(?:vimeo\.com\/|player\.vimeo\.com\/video\/)([0-9]+)/i);
+        if (vmMatch) {
+            return { type: 'vimeo', embedUrl: `https://player.vimeo.com/video/${vmMatch[1]}` };
+        }
+        return null;
+    };
+
+    const insertVideoBlock = (rawUrl, caption = '') => {
+        const parsed = parseVideoEmbed(rawUrl);
+        if (!parsed) {
+            alert('Masukkan URL YouTube atau Vimeo yang valid (contoh: https://www.youtube.com/watch?v=dQw4w9WgXcQ)');
+            return;
+        }
+        mutate((range) => {
+            let top = topBlockOf(range.startContainer === surface ? surface.childNodes[range.startOffset] || surface.lastChild : range.startContainer);
+            const figure = document.createElement('figure');
+            figure.className = 'arc-embed-block';
+            figure.setAttribute('data-embed-type', parsed.type);
+
+            const responsive = document.createElement('div');
+            responsive.className = 'arc-embed-responsive';
+
+            const iframe = document.createElement('iframe');
+            iframe.src = parsed.embedUrl;
+            iframe.title = caption || 'Sematan Video';
+            iframe.setAttribute('allowfullscreen', 'allowfullscreen');
+            iframe.setAttribute('loading', 'lazy');
+            iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
+
+            responsive.appendChild(iframe);
+            figure.appendChild(responsive);
+
+            if (caption) {
+                const figcaption = document.createElement('figcaption');
+                figcaption.textContent = caption;
+                figure.appendChild(figcaption);
+            }
+
+            const replaceable = top && TEXT_BLOCKS.includes(top.nodeName) && top.nodeName !== 'BLOCKQUOTE' && !hasVisibleContent(top);
+            if (replaceable) {
+                top.replaceWith(figure);
+            } else if (top) {
+                top.after(figure);
+            } else {
+                surface.appendChild(figure);
+            }
+
+            let next = figure.nextElementSibling;
+            if (!next || !(next.nodeName === 'P' && !hasVisibleContent(next))) {
+                const p = document.createElement('p');
+                p.appendChild(document.createElement('br'));
+                figure.after(p);
+            }
+
+            placeCaretAtStart(figure.nextElementSibling);
+            announce('Video disematkan');
+        });
+    };
+
+    const insertAccordionBlock = (title = 'Pertanyaan umum / Rincian teknis', body = 'Tulis penjelasan rinci di sini...') => {
+        mutate((range) => {
+            let top = topBlockOf(range.startContainer === surface ? surface.childNodes[range.startOffset] || surface.lastChild : range.startContainer);
+            const details = document.createElement('details');
+            details.className = 'arc-accordion-block';
+            details.open = true;
+
+            const summary = document.createElement('summary');
+            summary.className = 'arc-accordion-summary';
+            summary.innerHTML = `<span>${title}</span><svg class="arc-accordion-chevron" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" /></svg>`;
+
+            const content = document.createElement('div');
+            content.className = 'arc-accordion-content';
+            const p = document.createElement('p');
+            p.textContent = body;
+            content.appendChild(p);
+
+            details.appendChild(summary);
+            details.appendChild(content);
+
+            const replaceable = top && TEXT_BLOCKS.includes(top.nodeName) && top.nodeName !== 'BLOCKQUOTE' && !hasVisibleContent(top);
+            if (replaceable) {
+                top.replaceWith(details);
+            } else if (top) {
+                top.after(details);
+            } else {
+                surface.appendChild(details);
+            }
+
+            let next = details.nextElementSibling;
+            if (!next || !(next.nodeName === 'P' && !hasVisibleContent(next))) {
+                const np = document.createElement('p');
+                np.appendChild(document.createElement('br'));
+                details.after(np);
+            }
+
+            placeCaretAtStart(content.querySelector('p'));
+            announce('Akordeon buka-tutup disisipkan');
+        });
+    };
+
+    const insertButtonBlock = (text = 'Pelajari Selengkapnya', url = '#', style = 'arc-btn-primary', align = 'center') => {
+        mutate((range) => {
+            let top = topBlockOf(range.startContainer === surface ? surface.childNodes[range.startOffset] || surface.lastChild : range.startContainer);
+            const group = document.createElement('div');
+            group.className = 'arc-btn-group';
+            group.setAttribute('data-align', align);
+
+            const a = document.createElement('a');
+            a.href = normalizeUrl(url) || '#';
+            a.className = style;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.textContent = text || 'Tombol Aksi';
+
+            group.appendChild(a);
+
+            const replaceable = top && TEXT_BLOCKS.includes(top.nodeName) && top.nodeName !== 'BLOCKQUOTE' && !hasVisibleContent(top);
+            if (replaceable) {
+                top.replaceWith(group);
+            } else if (top) {
+                top.after(group);
+            } else {
+                surface.appendChild(group);
+            }
+
+            let next = group.nextElementSibling;
+            if (!next || !(next.nodeName === 'P' && !hasVisibleContent(next))) {
+                const p = document.createElement('p');
+                p.appendChild(document.createElement('br'));
+                group.after(p);
+            }
+
+            placeCaretAtStart(group.nextElementSibling);
+            announce('Tombol CTA disisipkan');
+        });
+    };
+
+    const insertAlertBlock = (tone = 'info', text = '') => {
+        mutate((range) => {
+            let top = topBlockOf(range.startContainer === surface ? surface.childNodes[range.startOffset] || surface.lastChild : range.startContainer);
+            const alert = document.createElement('div');
+            alert.className = `arc-alert arc-alert-${tone}`;
+
+            let label = 'Catatan:';
+            if (tone === 'warning') label = 'Peringatan:';
+            else if (tone === 'danger') label = 'Perhatian penting:';
+            else if (tone === 'success') label = 'Berhasil:';
+
+            alert.innerHTML = `<div class="arc-alert-body"><strong>${label}</strong> ${text || 'Tulis informasi penekanan di sini.'}</div>`;
+
+            const replaceable = top && TEXT_BLOCKS.includes(top.nodeName) && top.nodeName !== 'BLOCKQUOTE' && !hasVisibleContent(top);
+            if (replaceable) {
+                top.replaceWith(alert);
+            } else if (top) {
+                top.after(alert);
+            } else {
+                surface.appendChild(alert);
+            }
+
+            let next = alert.nextElementSibling;
+            if (!next || !(next.nodeName === 'P' && !hasVisibleContent(next))) {
+                const p = document.createElement('p');
+                p.appendChild(document.createElement('br'));
+                alert.after(p);
+            }
+
+            placeCaretAtEnd(alert.querySelector('.arc-alert-body'));
+            announce(`Kotak notifikasi (${tone}) disisipkan`);
+        });
+    };
+
+    const insertColumnsBlock = (cols = 2) => {
+        mutate((range) => {
+            let top = topBlockOf(range.startContainer === surface ? surface.childNodes[range.startOffset] || surface.lastChild : range.startContainer);
+            const grid = document.createElement('div');
+            grid.className = `arc-columns-block arc-columns-${cols}`;
+
+            for (let i = 0; i < cols; i++) {
+                const col = document.createElement('div');
+                col.className = 'arc-column';
+                const p = document.createElement('p');
+                p.textContent = `Kolom ${i + 1}: tulis teks di sini...`;
+                col.appendChild(p);
+                grid.appendChild(col);
+            }
+
+            const replaceable = top && TEXT_BLOCKS.includes(top.nodeName) && top.nodeName !== 'BLOCKQUOTE' && !hasVisibleContent(top);
+            if (replaceable) {
+                top.replaceWith(grid);
+            } else if (top) {
+                top.after(grid);
+            } else {
+                surface.appendChild(grid);
+            }
+
+            let next = grid.nextElementSibling;
+            if (!next || !(next.nodeName === 'P' && !hasVisibleContent(next))) {
+                const p = document.createElement('p');
+                p.appendChild(document.createElement('br'));
+                grid.after(p);
+            }
+
+            const firstColP = grid.querySelector('.arc-column p');
+            if (firstColP) placeCaretAtStart(firstColP);
+            announce(`Tata letak ${cols} kolom disisipkan`);
+        });
+    };
+
+    const insertChecklistBlock = () => {
+        mutate((range) => {
+            let top = topBlockOf(range.startContainer === surface ? surface.childNodes[range.startOffset] || surface.lastChild : range.startContainer);
+            const ul = document.createElement('ul');
+            ul.className = 'arc-checklist-block';
+
+            const li1 = document.createElement('li');
+            li1.className = 'arc-checklist-item';
+            li1.setAttribute('data-checked', 'false');
+            li1.innerHTML = '<span class="arc-checklist-mark"></span><span class="arc-checklist-text">Langkah verifikasi pertama...</span>';
+
+            const li2 = document.createElement('li');
+            li2.className = 'arc-checklist-item';
+            li2.setAttribute('data-checked', 'false');
+            li2.innerHTML = '<span class="arc-checklist-mark"></span><span class="arc-checklist-text">Langkah verifikasi kedua...</span>';
+
+            ul.appendChild(li1);
+            ul.appendChild(li2);
+
+            const replaceable = top && TEXT_BLOCKS.includes(top.nodeName) && top.nodeName !== 'BLOCKQUOTE' && !hasVisibleContent(top);
+            if (replaceable) {
+                top.replaceWith(ul);
+            } else if (top) {
+                top.after(ul);
+            } else {
+                surface.appendChild(ul);
+            }
+
+            let next = ul.nextElementSibling;
+            if (!next || !(next.nodeName === 'P' && !hasVisibleContent(next))) {
+                const p = document.createElement('p');
+                p.appendChild(document.createElement('br'));
+                ul.after(p);
+            }
+
+            placeCaretAtStart(li1.querySelector('.arc-checklist-text'));
+            announce('Daftar periksa (Checklist) disisipkan');
+        });
+    };
+
+    const insertSpacerBlock = (height = 32) => {
+        mutate((range) => {
+            let top = topBlockOf(range.startContainer === surface ? surface.childNodes[range.startOffset] || surface.lastChild : range.startContainer);
+            const spacer = document.createElement('div');
+            spacer.className = 'arc-spacer-block';
+            spacer.setAttribute('data-height', String(height));
+            spacer.contentEditable = 'false';
+
+            const replaceable = top && TEXT_BLOCKS.includes(top.nodeName) && top.nodeName !== 'BLOCKQUOTE' && !hasVisibleContent(top);
+            if (replaceable) {
+                top.replaceWith(spacer);
+            } else if (top) {
+                top.after(spacer);
+            } else {
+                surface.appendChild(spacer);
+            }
+
+            let next = spacer.nextElementSibling;
+            if (!next || !(next.nodeName === 'P' && !hasVisibleContent(next))) {
+                const p = document.createElement('p');
+                p.appendChild(document.createElement('br'));
+                spacer.after(p);
+            }
+
+            placeCaretAtStart(spacer.nextElementSibling);
+            announce('Jarak vertikal (Spacer) disisipkan');
+        });
+    };
+
+    const insertQuoteBlock = (quote = 'Kutipan inspiratif atau prinsip teknis...', cite = '— Penulis atau Sumber') => {
+        mutate((range) => {
+            let top = topBlockOf(range.startContainer === surface ? surface.childNodes[range.startOffset] || surface.lastChild : range.startContainer);
+            const blockquote = document.createElement('blockquote');
+            blockquote.className = 'arc-quote-block';
+
+            const p = document.createElement('p');
+            p.textContent = quote;
+
+            const citeEl = document.createElement('cite');
+            citeEl.textContent = cite;
+
+            blockquote.appendChild(p);
+            blockquote.appendChild(citeEl);
+
+            const replaceable = top && TEXT_BLOCKS.includes(top.nodeName) && top.nodeName !== 'BLOCKQUOTE' && !hasVisibleContent(top);
+            if (replaceable) {
+                top.replaceWith(blockquote);
+            } else if (top) {
+                top.after(blockquote);
+            } else {
+                surface.appendChild(blockquote);
+            }
+
+            let next = blockquote.nextElementSibling;
+            if (!next || !(next.nodeName === 'P' && !hasVisibleContent(next))) {
+                const np = document.createElement('p');
+                np.appendChild(document.createElement('br'));
+                blockquote.after(np);
+            }
+
+            placeCaretAtStart(p);
+            announce('Kutipan disisipkan');
+        });
+    };
+
     const runBlockCommand = (cmd) => {
         if (cmd === 'h2' || cmd === 'h3' || cmd === 'p' || cmd === 'blockquote') setBlockType(cmd);
         else if (cmd === 'ul' || cmd === 'ol') toggleList(cmd);
         else if (cmd === 'pre' || cmd === 'callout' || cmd === 'hr') insertSpecialBlock(cmd);
+        else if (cmd === 'image') showSubbar('image');
+        else if (cmd === 'table') showSubbar('table');
+        else if (cmd === 'video') showSubbar('video');
+        else if (cmd === 'accordion') insertAccordionBlock();
+        else if (cmd === 'button') showSubbar('button');
+        else if (cmd === 'alert-warning') insertAlertBlock('warning');
+        else if (cmd === 'alert-danger') insertAlertBlock('danger');
+        else if (cmd === 'columns-2') insertColumnsBlock(2);
+        else if (cmd === 'checklist') insertChecklistBlock();
+        else if (cmd === 'quote') insertQuoteBlock();
+        else if (cmd === 'spacer') insertSpacerBlock(32);
     };
 
     /* ------------------------------------------------------------------ */
@@ -968,6 +1423,54 @@ export function initArcRichTextEditor() {
     };
 
     const handleEnter = (e, range) => {
+        const figcaption = closestInSurface(range.startContainer, 'figcaption');
+        if (figcaption) {
+            e.preventDefault();
+            const figure = figcaption.closest('figure');
+            exitBlockTo(figure || figcaption);
+            syncFromSurface();
+            return true;
+        }
+
+        const summary = closestInSurface(range.startContainer, 'summary');
+        if (summary) {
+            e.preventDefault();
+            const details = summary.closest('details');
+            const content = details?.querySelector('.arc-accordion-content');
+            if (content) {
+                let firstP = content.querySelector('p');
+                if (!firstP) {
+                    firstP = document.createElement('p');
+                    firstP.appendChild(document.createElement('br'));
+                    content.appendChild(firstP);
+                }
+                placeCaretAtStart(firstP);
+            }
+            return true;
+        }
+
+        const alertBox = closestInSurface(range.startContainer, '.arc-alert');
+        if (alertBox) {
+            e.preventDefault();
+            exitBlockTo(alertBox);
+            syncFromSurface();
+            return true;
+        }
+
+        const cell = closestInSurface(range.startContainer, 'th, td');
+        if (cell) {
+            e.preventDefault();
+            const tr = cell.closest('tr');
+            const nextCell = cell.nextElementSibling || tr?.nextElementSibling?.querySelector('td');
+            if (nextCell) {
+                placeCaretAtStart(nextCell);
+            } else {
+                const wrapper = cell.closest('.arc-table-wrapper') || cell.closest('table');
+                exitBlockTo(wrapper);
+            }
+            return true;
+        }
+
         const pre = closestInSurface(range.startContainer, 'pre');
         if (pre) {
             e.preventDefault();
@@ -1127,6 +1630,16 @@ export function initArcRichTextEditor() {
                     const p = convertBlock(pre, 'p');
                     if (p) placeCaretAtStart(p);
                 });
+                return;
+            }
+
+            const alertBox = closestInSurface(range.startContainer, '.arc-alert');
+            if (alertBox && !cleanText(alertBox.textContent).trim()) {
+                e.preventDefault();
+                mutate(() => {
+                    alertBox.remove();
+                });
+                return;
             }
         }
     });
@@ -1166,8 +1679,86 @@ export function initArcRichTextEditor() {
         if (slashOpen) closeSlash();
     });
 
-    // Paste as clean text paragraphs (Word/Docs/web pastes carry junk styles)
+    // File & Subbars
+    const fileInput = root.querySelector('[data-rte-file-input]');
+    const subbars = Array.from(root.querySelectorAll('[data-rte-subbar]'));
+
+    const hideAllSubbars = () => {
+        subbars.forEach((bar) => bar.classList.add('hidden'));
+        hideFloat();
+    };
+
+    const showSubbar = (name) => {
+        hideAllSubbars();
+        savedRange = ensureRange()?.cloneRange() || null;
+        const target = root.querySelector(`[data-rte-subbar="${name}"]`);
+        if (target) {
+            target.classList.remove('hidden');
+            const first = target.querySelector('input:not([type="hidden"]), select, button');
+            first?.focus();
+            if (first && first.select) first.select();
+        }
+    };
+
+    const uploadImageFile = (file, onSuccess) => {
+        if (!file) return;
+        if (file.size > 2048 * 1024) {
+            alert('Ukuran gambar maksimal 2 MB.');
+            announce('Ukuran berkas melebihi batas 2 MB');
+            return;
+        }
+        const shell = root.querySelector('.arc-rte-shell');
+        const uploadUrl = shell?.dataset.uploadUrl;
+        const csrfToken = shell?.dataset.csrf || document.querySelector('meta[name="csrf-token"]')?.content;
+        if (!uploadUrl) return;
+
+        announce('Mengunggah gambar...');
+        const formData = new FormData();
+        formData.append('image', file);
+
+        fetch(uploadUrl, {
+            method: 'POST',
+            headers: {
+                'X-CSRF-TOKEN': csrfToken,
+                'Accept': 'application/json',
+            },
+            body: formData,
+        })
+        .then((r) => r.json())
+        .then((data) => {
+            if (data.ok && data.url) {
+                announce('Gambar berhasil diunggah');
+                onSuccess(data);
+            } else {
+                alert('Gagal mengunggah: ' + (data.message || 'Format harus JPG, PNG, atau WebP'));
+                announce('Gagal mengunggah berkas');
+            }
+        })
+        .catch((err) => {
+            console.error('Upload error:', err);
+            alert('Kesalahan jaringan saat mengunggah berkas.');
+            announce('Kesalahan koneksi');
+        });
+    };
+
+    // Paste handler: handles pasted screenshot images AND clean text paragraphs
     surface.addEventListener('paste', (e) => {
+        const items = (e.clipboardData || window.clipboardData)?.items;
+        if (items) {
+            for (let i = 0; i < items.length; i++) {
+                if (items[i].type && items[i].type.startsWith('image/')) {
+                    const file = items[i].getAsFile();
+                    if (file) {
+                        e.preventDefault();
+                        uploadImageFile(file, (data) => {
+                            insertImageBlock(data.url, '', 'center');
+                        });
+                        return;
+                    }
+                }
+            }
+        }
+
         const text = e.clipboardData?.getData('text/plain');
         if (text === undefined || text === null) return;
         e.preventDefault();
@@ -1183,6 +1774,99 @@ export function initArcRichTextEditor() {
                 .map((para) => `<p>${esc(para).replace(/\n/g, '<br>')}</p>`).join('');
             document.execCommand('insertHTML', false, html);
         });
+    });
+
+    // Drag-and-drop image file directly into editor
+    surface.addEventListener('dragover', (e) => {
+        e.preventDefault();
+    });
+    surface.addEventListener('drop', (e) => {
+        const files = e.dataTransfer?.files;
+        if (files && files.length > 0 && files[0].type.startsWith('image/')) {
+            e.preventDefault();
+            uploadImageFile(files[0], (data) => {
+                insertImageBlock(data.url, '', 'center');
+            });
+        }
+    });
+
+    // Checklist click interaction
+    surface.addEventListener('click', (e) => {
+        const checkItem = e.target.closest('.arc-checklist-item');
+        if (checkItem && (e.target.classList.contains('arc-checklist-mark') || e.target === checkItem)) {
+            const current = checkItem.getAttribute('data-checked') === 'true';
+            recordHistory();
+            checkItem.setAttribute('data-checked', current ? 'false' : 'true');
+            syncFromSurface();
+            markDirty();
+            return;
+        }
+
+        // Image block interaction in editor
+        const img = e.target.closest('img');
+        const figure = img ? img.closest('.arc-image-block') : null;
+        if (figure) {
+            surface.querySelectorAll('.arc-image-block.is-active').forEach((f) => f.classList.remove('is-active'));
+            figure.classList.add('is-active');
+            let imgBar = figure.querySelector('.arc-rte-image-bar');
+            if (!imgBar) {
+                imgBar = document.createElement('div');
+                imgBar.className = 'arc-rte-image-bar';
+                imgBar.contentEditable = 'false';
+                const curAlign = figure.getAttribute('data-align') || 'center';
+                imgBar.innerHTML = `
+                    <button type="button" class="arc-rte-image-btn ${curAlign === 'left' ? 'active' : ''}" data-img-align="left" title="Rata Kiri">⫷ Kiri</button>
+                    <button type="button" class="arc-rte-image-btn ${curAlign === 'center' ? 'active' : ''}" data-img-align="center" title="Rata Tengah">≡ Tengah</button>
+                    <button type="button" class="arc-rte-image-btn ${curAlign === 'right' ? 'active' : ''}" data-img-align="right" title="Rata Kanan">⫸ Kanan</button>
+                    <button type="button" class="arc-rte-image-btn ${curAlign === 'wide' ? 'active' : ''}" data-img-align="wide" title="Lebar Penuh">⬌ Lebar</button>
+                    <button type="button" class="arc-rte-image-btn" data-img-replace title="Ganti berkas">Ganti</button>
+                    <button type="button" class="arc-rte-image-btn arc-rte-image-btn-danger" data-img-remove title="Hapus gambar">✕</button>
+                `;
+                figure.appendChild(imgBar);
+
+                imgBar.querySelectorAll('[data-img-align]').forEach((btn) => {
+                    btn.addEventListener('click', (ev) => {
+                        ev.stopPropagation();
+                        recordHistory();
+                        figure.setAttribute('data-align', btn.dataset.imgAlign);
+                        imgBar.querySelectorAll('[data-img-align]').forEach((b) => b.classList.toggle('active', b === btn));
+                        syncFromSurface();
+                        markDirty();
+                    });
+                });
+                imgBar.querySelector('[data-img-replace]')?.addEventListener('click', (ev) => {
+                    ev.stopPropagation();
+                    fileInput?.click();
+                    const once = () => {
+                        const file = fileInput.files?.[0];
+                        if (file) {
+                            uploadImageFile(file, (data) => {
+                                recordHistory();
+                                const imgTag = figure.querySelector('img');
+                                if (imgTag) imgTag.src = data.url;
+                                syncFromSurface();
+                                markDirty();
+                            });
+                        }
+                        fileInput.removeEventListener('change', once);
+                    };
+                    fileInput?.addEventListener('change', once);
+                });
+                imgBar.querySelector('[data-img-remove]')?.addEventListener('click', (ev) => {
+                    ev.stopPropagation();
+                    recordHistory();
+                    figure.remove();
+                    syncFromSurface();
+                    markDirty();
+                    announce('Blok gambar dihapus');
+                });
+            }
+        } else if (!e.target.closest('.arc-rte-image-bar')) {
+            surface.querySelectorAll('.arc-image-block.is-active').forEach((f) => {
+                f.classList.remove('is-active');
+                f.querySelector('.arc-rte-image-bar')?.remove();
+            });
+        }
     });
 
     /* ------------------------------------------------------------------ */
@@ -1215,6 +1899,91 @@ export function initArcRichTextEditor() {
     });
     root.querySelectorAll('[data-rte-link], [data-rte-open-link]').forEach((btn) => {
         btn.addEventListener('click', (e) => { e.preventDefault(); showLinkFace(); });
+    });
+
+    // Subbar triggers
+    root.querySelectorAll('[data-rte-open-subbar]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            showSubbar(btn.dataset.rteOpenSubbar);
+        });
+    });
+    root.querySelectorAll('[data-rte-subbar-cancel]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            restoreSavedRange();
+            savedRange = null;
+            hideAllSubbars();
+        });
+    });
+
+    // 1. Image subbar actions
+    root.querySelector('[data-rte-image-pick]')?.addEventListener('click', () => {
+        fileInput?.click();
+    });
+    fileInput?.addEventListener('change', () => {
+        const file = fileInput.files?.[0];
+        if (file) {
+            uploadImageFile(file, (data) => {
+                insertImageBlock(data.url, '', 'center');
+                fileInput.value = '';
+                hideAllSubbars();
+            });
+        }
+    });
+    root.querySelector('[data-rte-image-apply]')?.addEventListener('click', () => {
+        const urlInput = root.querySelector('[data-rte-image-url]');
+        const capInput = root.querySelector('[data-rte-image-caption]');
+        const url = urlInput?.value.trim();
+        const caption = capInput?.value.trim() || '';
+        if (url) {
+            insertImageBlock(url, caption, 'center');
+            if (urlInput) urlInput.value = '';
+            if (capInput) capInput.value = '';
+            hideAllSubbars();
+        } else {
+            alert('Masukkan URL gambar atau gunakan tombol Unggah berkas.');
+        }
+    });
+
+    // 2. Table subbar actions
+    root.querySelector('[data-rte-table-apply]')?.addEventListener('click', () => {
+        const rows = parseInt(root.querySelector('[data-rte-table-rows]')?.value || '3', 10);
+        const cols = parseInt(root.querySelector('[data-rte-table-cols]')?.value || '3', 10);
+        const hasHeader = root.querySelector('[data-rte-table-header]')?.checked ?? true;
+        insertTableBlock(Math.min(Math.max(rows, 1), 25), Math.min(Math.max(cols, 1), 10), hasHeader);
+        hideAllSubbars();
+    });
+
+    // 3. Video embed subbar actions
+    root.querySelector('[data-rte-video-apply]')?.addEventListener('click', () => {
+        const videoInput = root.querySelector('[data-rte-video-url]');
+        const url = videoInput?.value.trim();
+        if (url) {
+            insertVideoBlock(url);
+            if (videoInput) videoInput.value = '';
+            hideAllSubbars();
+        } else {
+            alert('Tempel URL YouTube atau Vimeo terlebih dahulu.');
+        }
+    });
+
+    // 4. CTA Button subbar actions
+    root.querySelector('[data-rte-btn-apply]')?.addEventListener('click', () => {
+        const text = root.querySelector('[data-rte-btn-text]')?.value.trim() || 'Pelajari Selengkapnya';
+        const url = root.querySelector('[data-rte-btn-url]')?.value.trim() || '#';
+        const style = root.querySelector('[data-rte-btn-style]')?.value || 'arc-btn-primary';
+        const align = root.querySelector('[data-rte-btn-align]')?.value || 'center';
+        insertButtonBlock(text, url, style, align);
+        hideAllSubbars();
+    });
+
+    // 5. Alert tone selection actions
+    root.querySelectorAll('[data-rte-alert-tone]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            insertAlertBlock(btn.dataset.rteAlertTone);
+            hideAllSubbars();
+        });
     });
 
     root.querySelector('[data-rte-link-apply]')?.addEventListener('click', applyLink);
