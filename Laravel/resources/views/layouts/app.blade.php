@@ -14,7 +14,7 @@
         $siteKeywords = $seoSettings['meta_keywords'] ?? 'wordpress plugin, translate wordpress, ai translation, byok, woocommerce multilingual, elementor translator, gettext ai';
         $canonicalBase = $seoSvc->canonicalBase($seoSettings);
         $currentPath = ltrim(request()->getPathInfo(), '/');
-        $canonicalUrl = $currentPath !== '' ? $canonicalBase . '/' . $currentPath : $canonicalBase;
+        $canonicalUrl = $currentPath !== '' ? $canonicalBase . '/' . $currentPath : $canonicalBase . '/';
         $defaultOgPath = is_file(public_path('images/og-multibasa.png')) ? asset('images/og-multibasa.png') : asset('images/multibasa-logo.png');
         $ogImage = !empty($seoSettings['og_image_url']) ? $seoSettings['og_image_url'] : $defaultOgPath;
 

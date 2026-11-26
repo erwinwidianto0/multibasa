@@ -114,7 +114,7 @@ class AdminSeoSettingsTest extends TestCase
         // Verify Meta Tags & Open Graph
         $response->assertSee('<meta name="description" content="Deskripsi unik untuk pengujian SEO storefront.">', false);
         $response->assertSee('<meta name="robots" content="noindex, follow">', false);
-        $response->assertSee('<link rel="canonical" href="https://multibasa.com">', false);
+        $response->assertSee('<link rel="canonical" href="https://multibasa.com/">', false);
         $response->assertSee('<meta property="og:image" content="https://multibasa.com/images/custom-og.png">', false);
 
         // Verify Injected Custom Codes

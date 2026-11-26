@@ -358,6 +358,22 @@ final class TranslationRepo {
 				return true;
 			}
 
+			// If source_hash changed on an existing object row, remove any colliding row with the target hash first.
+			if ( (string) $existing['source_hash'] !== $source_hash ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$wpdb->query(
+					$wpdb->prepare(
+						"DELETE FROM {$table} WHERE source_hash = %s AND target_locale = %s AND object_type = %s AND object_id = %d AND field_key = %s AND id != %d",
+						$source_hash,
+						$target_locale,
+						$object_type,
+						$object_id,
+						$field_key,
+						(int) $existing['id']
+					)
+				);
+			}
+
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			$updated = $wpdb->update(
 				$table,
@@ -381,23 +397,45 @@ final class TranslationRepo {
 			return false !== $updated;
 		}
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		$inserted = $wpdb->insert(
-			$table,
-			array(
-				'object_type'     => $object_type,
-				'object_id'       => $object_id,
-				'field_key'       => $field_key,
-				'source_locale'   => $source_locale,
-				'target_locale'   => $target_locale,
-				'source_hash'     => $source_hash,
-				'source_text'     => $source_text,
-				'translated_text' => $translated_text,
-				'status'          => $status,
-				'is_manual'       => $is_manual,
-				'provider'        => $provider,
-			),
-			array( '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s' )
+		// Atomic INSERT ... ON DUPLICATE KEY UPDATE prevents uniq_hash_locale_ctx race collisions
+		// during concurrent queue ticks while preserving existing is_manual = 1 locks.
+		$force_int = $force_overwrite_manual ? 1 : 0;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$inserted = $wpdb->query(
+			$wpdb->prepare(
+				"INSERT INTO {$table} (object_type, object_id, field_key, source_locale, target_locale, source_hash, source_text, translated_text, status, is_manual, provider)
+				VALUES (%s, %d, %s, %s, %s, %s, %s, %s, %s, %d, %s)
+				ON DUPLICATE KEY UPDATE
+					source_locale = IF(is_manual = 1 AND %d = 0 AND %d = 0, source_locale, VALUES(source_locale)),
+					source_text = IF(is_manual = 1 AND %d = 0 AND %d = 0, source_text, VALUES(source_text)),
+					translated_text = IF(is_manual = 1 AND %d = 0 AND %d = 0, translated_text, VALUES(translated_text)),
+					status = IF(is_manual = 1 AND %d = 0 AND %d = 0, status, VALUES(status)),
+					is_manual = IF(is_manual = 1 AND %d = 0 AND %d = 0, is_manual, VALUES(is_manual)),
+					provider = IF(is_manual = 1 AND %d = 0 AND %d = 0, provider, VALUES(provider))",
+				$object_type,
+				$object_id,
+				$field_key,
+				$source_locale,
+				$target_locale,
+				$source_hash,
+				$source_text,
+				$translated_text,
+				$status,
+				$is_manual,
+				$provider,
+				$is_manual,
+				$force_int,
+				$is_manual,
+				$force_int,
+				$is_manual,
+				$force_int,
+				$is_manual,
+				$force_int,
+				$is_manual,
+				$force_int,
+				$is_manual,
+				$force_int
+			)
 		);
 
 		$this->invalidate_cache_entry( $source_hash, $target_locale, $object_type, $object_id, $field_key );

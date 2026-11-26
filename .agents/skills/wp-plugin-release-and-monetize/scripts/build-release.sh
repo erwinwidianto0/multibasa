@@ -147,6 +147,17 @@ PY
   sha256="$(shasum -a 256 "$zip_path" | awk '{print $1}')"
   echo "SUCCESS [${ed}]: ${zip_path} ($(du -h "$zip_path" | awk '{print $1}')) sha256=${sha256}"
 
+  if [ "$ed" = "free" ]; then
+    # Auto-sync freshly built Free .zip into sibling Laravel dist/ so standalone deploys stay 1:1.
+    local free_laravel_dir
+    free_laravel_dir="$(dirname "$OUT_DIR")/Laravel"
+    if [ -f "${free_laravel_dir}/artisan" ]; then
+      mkdir -p "${free_laravel_dir}/dist"
+      cp -f "$zip_path" "${free_laravel_dir}/dist/${zip_name}"
+      echo "SYNCED [free]: ${free_laravel_dir}/dist/${zip_name}"
+    fi
+  fi
+
   if [ "$ed" = "pro" ]; then
     jq -n \
       --arg slug "$dist_slug" \

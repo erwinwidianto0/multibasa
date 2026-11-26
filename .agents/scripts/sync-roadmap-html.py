@@ -118,7 +118,20 @@ def parse_roadmap(md_text: str) -> dict:
             current_phase["tasks"].append({
                 "state": state,
                 "text": m_task.group(2).strip(),
+                "subitems": [],
             })
+            continue
+
+        # Indented sub-item line under the previous task (e.g. "  1. ..." or "  * ...")
+        if current_phase["tasks"]:
+            m_sub = re.match(r"^\s{2,}(?:\d+\.|\*|-)\s+(?:\[([ xX~])\]\s+)?(.+)$", line)
+            if m_sub:
+                sub_mark = (m_sub.group(1) or "").lower()
+                sub_state = "done" if sub_mark == "x" else ("active" if sub_mark == "~" else ("todo" if sub_mark == " " else current_phase["tasks"][-1]["state"]))
+                current_phase["tasks"][-1]["subitems"].append({
+                    "state": sub_state,
+                    "text": m_sub.group(2).strip(),
+                })
 
     # Compute phase & overall stats
     total_tasks = 0
@@ -249,16 +262,33 @@ def render_html(data: dict) -> str:
                 else:
                     icon = '<svg class="chk-icon is-todo" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.25" y="1.25" width="13.5" height="13.5" rx="3.75" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/></svg>'
 
+                sub_html = ""
+                if t.get("subitems"):
+                    sub_lis = "".join(
+                        f'<li class="task-subitem is-{s["state"]}">{inline_md(s["text"])}</li>'
+                        for s in t["subitems"]
+                    )
+                    sub_count = len(t["subitems"])
+                    sub_html = (
+                        f'<details class="task-subdetails">'
+                        f'<summary>Lihat {sub_count} rincian</summary>'
+                        f'<ul class="task-sublist">{sub_lis}</ul>'
+                        f'</details>'
+                    )
+
                 tasks_li.append(
                     f'<li class="task-row is-{ts}">'
                     f"{icon}"
-                    f'<span class="task-text">{inline_md(t["text"])}</span>'
+                    f'<div class="task-body"><span class="task-text">{inline_md(t["text"])}</span>{sub_html}</div>'
                     f"</li>"
                 )
 
             search_blob = html.escape(
                 f'fase {p["letter"]} {p["title"]} {p["skill"]} {p["gate"]} '
-                + " ".join(t["text"] for t in p["tasks"]),
+                + " ".join(
+                    t["text"] + " " + " ".join(s["text"] for s in t.get("subitems", []))
+                    for t in p["tasks"]
+                ),
                 quote=True,
             ).lower()
 
@@ -889,6 +919,46 @@ def render_html(data: dict) -> str:
     .task-row.is-active .task-text {{
       color: var(--ink-primary);
       font-weight: 500;
+    }}
+    .task-body {{
+      flex: 1;
+      min-width: 0;
+    }}
+    .task-subdetails {{
+      margin-top: 5px;
+    }}
+    .task-subdetails summary {{
+      cursor: pointer;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--accent);
+      user-select: none;
+      list-style: none;
+    }}
+    .task-subdetails summary::-webkit-details-marker {{
+      display: none;
+    }}
+    .task-subdetails summary::before {{
+      content: "▸ ";
+    }}
+    .task-subdetails[open] summary::before {{
+      content: "▾ ";
+    }}
+    .task-sublist {{
+      margin: 6px 0 2px;
+      padding-left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+      color: var(--ink-secondary);
+      border-left: 2px solid var(--border);
+    }}
+    .task-subitem {{
+      line-height: 1.45;
+    }}
+    .task-subitem.is-done {{
+      color: var(--ink-muted);
     }}
     .chk-icon {{
       width: 16px;

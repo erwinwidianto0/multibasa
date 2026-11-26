@@ -25,7 +25,7 @@ class SeoPublicController extends Controller
         return response($this->seo->unifiedSitemapXml($settings), 200, [
             'Content-Type' => 'application/xml; charset=UTF-8',
             'X-Robots-Tag' => 'noindex, follow',
-            'Cache-Control' => 'public, max-age=3600',
+            'Cache-Control' => 'public, max-age=300, must-revalidate',
         ]);
     }
 
@@ -39,7 +39,7 @@ class SeoPublicController extends Controller
         return response($this->seo->sitemapIndexXml($settings), 200, [
             'Content-Type' => 'application/xml; charset=UTF-8',
             'X-Robots-Tag' => 'noindex, follow',
-            'Cache-Control' => 'public, max-age=3600',
+            'Cache-Control' => 'public, max-age=300, must-revalidate',
         ]);
     }
 
@@ -67,7 +67,7 @@ class SeoPublicController extends Controller
         return response($this->seo->pageSitemapXml($settings), 200, [
             'Content-Type' => 'application/xml; charset=UTF-8',
             'X-Robots-Tag' => 'noindex, follow',
-            'Cache-Control' => 'public, max-age=3600',
+            'Cache-Control' => 'public, max-age=300, must-revalidate',
         ]);
     }
 
@@ -81,7 +81,7 @@ class SeoPublicController extends Controller
         return response($this->seo->guideSitemapXml($settings), 200, [
             'Content-Type' => 'application/xml; charset=UTF-8',
             'X-Robots-Tag' => 'noindex, follow',
-            'Cache-Control' => 'public, max-age=3600',
+            'Cache-Control' => 'public, max-age=300, must-revalidate',
         ]);
     }
 
@@ -95,7 +95,7 @@ class SeoPublicController extends Controller
         return response($this->seo->categorySitemapXml($settings), 200, [
             'Content-Type' => 'application/xml; charset=UTF-8',
             'X-Robots-Tag' => 'noindex, follow',
-            'Cache-Control' => 'public, max-age=3600',
+            'Cache-Control' => 'public, max-age=300, must-revalidate',
         ]);
     }
 
@@ -109,7 +109,7 @@ class SeoPublicController extends Controller
         return response($this->seo->videoSitemapXml($settings), 200, [
             'Content-Type' => 'application/xml; charset=UTF-8',
             'X-Robots-Tag' => 'noindex, follow',
-            'Cache-Control' => 'public, max-age=3600',
+            'Cache-Control' => 'public, max-age=300, must-revalidate',
         ]);
     }
 
@@ -149,7 +149,7 @@ class SeoPublicController extends Controller
 
         return response($this->seo->generateRobotsTxt($settings), 200, [
             'Content-Type' => 'text/plain; charset=UTF-8',
-            'Cache-Control' => 'public, max-age=3600',
+            'Cache-Control' => 'public, max-age=300, must-revalidate',
         ]);
     }
 
@@ -162,7 +162,7 @@ class SeoPublicController extends Controller
 
         return response($this->seo->generateLlmsTxt($settings), 200, [
             'Content-Type' => 'text/markdown; charset=UTF-8',
-            'Cache-Control' => 'public, max-age=3600',
+            'Cache-Control' => 'public, max-age=300, must-revalidate',
         ]);
     }
 
@@ -175,7 +175,7 @@ class SeoPublicController extends Controller
 
         return response($this->seo->generateLlmsFullTxt($settings), 200, [
             'Content-Type' => 'text/markdown; charset=UTF-8',
-            'Cache-Control' => 'public, max-age=3600',
+            'Cache-Control' => 'public, max-age=300, must-revalidate',
         ]);
     }
 
@@ -189,7 +189,7 @@ class SeoPublicController extends Controller
         return response($this->seo->generateLocationsKml($settings), 200, [
             'Content-Type' => 'application/xml; charset=UTF-8',
             'X-Robots-Tag' => 'noindex, follow',
-            'Cache-Control' => 'public, max-age=3600',
+            'Cache-Control' => 'public, max-age=300, must-revalidate',
         ]);
     }
 

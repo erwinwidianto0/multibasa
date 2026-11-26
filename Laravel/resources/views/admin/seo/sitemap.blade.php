@@ -201,33 +201,20 @@
         </div>
 
         <details class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/30 p-3.5">
-            <summary class="cursor-pointer text-xs font-medium text-slate-700 dark:text-slate-300">Pengaturan Lanjutan (Changefreq &amp; Publikasi Google News)</summary>
-            <div class="mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <div class="space-y-1">
-                    <label class="text-[11px] font-medium text-slate-600 dark:text-slate-300">Changefreq Halaman</label>
-                    @php $pf = old('seo_sitemap_page_freq', $settings['seo_sitemap_page_freq'] ?? 'weekly'); @endphp
-                    <select name="seo_sitemap_page_freq" class="arc-input !text-xs">
-                        @foreach(['daily', 'weekly', 'monthly', 'yearly'] as $f)
-                            <option value="{{ $f }}" {{ $pf === $f ? 'selected' : '' }}>{{ $f }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="space-y-1">
-                    <label class="text-[11px] font-medium text-slate-600 dark:text-slate-300">Changefreq Panduan</label>
-                    @php $gf = old('seo_sitemap_guide_freq', $settings['seo_sitemap_guide_freq'] ?? 'monthly'); @endphp
-                    <select name="seo_sitemap_guide_freq" class="arc-input !text-xs">
-                        @foreach(['daily', 'weekly', 'monthly', 'yearly'] as $f)
-                            <option value="{{ $f }}" {{ $gf === $f ? 'selected' : '' }}>{{ $f }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="space-y-1">
-                    <label class="text-[11px] font-medium text-slate-600 dark:text-slate-300">Nama Publikasi News</label>
-                    <input type="text" name="seo_news_publication_name" value="{{ old('seo_news_publication_name', $settings['seo_news_publication_name'] ?? 'MultiBasa') }}" class="arc-input !text-xs">
-                </div>
-                <div class="space-y-1">
-                    <label class="text-[11px] font-medium text-slate-600 dark:text-slate-300">Kode Bahasa News</label>
-                    <input type="text" name="seo_news_language" value="{{ old('seo_news_language', $settings['seo_news_language'] ?? 'id') }}" class="arc-input !text-xs font-mono-clean">
+            <summary class="cursor-pointer text-xs font-medium text-slate-700 dark:text-slate-300">Pengaturan Publikasi Google News (PRO)</summary>
+            <div class="mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-800 space-y-3">
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                    XML Sitemap MultiBasa mengikuti standar modern Google Search Central &amp; Rank Math (<code class="font-mono-clean">&lt;loc&gt;</code>, <code class="font-mono-clean">&lt;lastmod&gt;</code> akurat per halaman, dan <code class="font-mono-clean">&lt;image:loc&gt;</code>; tag usang <code class="font-mono-clean">&lt;changefreq&gt;</code>/<code class="font-mono-clean">&lt;priority&gt;</code>/<code class="font-mono-clean">&lt;image:title&gt;</code> tidak disertakan).
+                </p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="space-y-1">
+                        <label class="text-[11px] font-medium text-slate-600 dark:text-slate-300">Nama Publikasi News</label>
+                        <input type="text" name="seo_news_publication_name" value="{{ old('seo_news_publication_name', $settings['seo_news_publication_name'] ?? 'MultiBasa') }}" class="arc-input !text-xs">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[11px] font-medium text-slate-600 dark:text-slate-300">Kode Bahasa News</label>
+                        <input type="text" name="seo_news_language" value="{{ old('seo_news_language', $settings['seo_news_language'] ?? 'id') }}" class="arc-input !text-xs font-mono-clean">
+                    </div>
                 </div>
             </div>
         </details>

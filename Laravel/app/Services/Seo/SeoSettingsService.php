@@ -694,7 +694,7 @@ class SeoSettingsService
 
         $md .= "## Halaman Utama\n\n";
         foreach ($this->storefrontPages() as $key => $page) {
-            $url = $key === 'home' ? $base : $base.$page['path'];
+            $url = $key === 'home' ? $base.'/' : $base.$page['path'];
             $md .= "- [{$page['label']}]({$url}): {$page['default_desc']}\n";
         }
 
@@ -1820,27 +1820,51 @@ XSL;
      */
     private function renderPageUrlNodes(string $base, array $all): string
     {
-        $freq = (string) ($all['seo_sitemap_page_freq'] ?? 'weekly');
-        $latestMod = now();
+        $maxGuideAt = null;
+        $maxPlanAt = null;
         try {
             $maxGuide = Guide::published()->max('updated_at');
             if ($maxGuide) {
-                $latestMod = \Illuminate\Support\Carbon::parse((string) $maxGuide);
+                $maxGuideAt = \Illuminate\Support\Carbon::parse((string) $maxGuide);
+            }
+            $maxPlan = Plan::query()->where('is_active', true)->max('updated_at');
+            if ($maxPlan) {
+                $maxPlanAt = \Illuminate\Support\Carbon::parse((string) $maxPlan);
             }
         } catch (\Throwable) {
-            // Keep current timestamp fallback.
+            // Keep filemtime / current timestamp fallback.
         }
-        $lastmodIso = $latestMod->toAtomString();
+
+        $appTz = (string) config('app.timezone', 'Asia/Jakarta');
+        $viewLastMod = static function (string $viewFile, ?\Carbon\CarbonInterface ...$dbDates) use ($appTz): string {
+            $ts = null;
+            $path = resource_path('views/'.$viewFile);
+            if (is_file($path)) {
+                $mtime = @filemtime($path);
+                if (is_int($mtime) && $mtime > 0) {
+                    $ts = \Illuminate\Support\Carbon::createFromTimestamp($mtime, $appTz);
+                }
+            }
+            foreach ($dbDates as $d) {
+                if ($d !== null && ($ts === null || $d->greaterThan($ts))) {
+                    $ts = $d;
+                }
+            }
+
+            return ($ts ?? now())->copy()->setTimezone($appTz)->toAtomString();
+        };
 
         $overrides = $this->decodeJsonArray((string) ($all['seo_page_overrides_json'] ?? ''));
 
+        // Follow Google Search Central & modern Rank Math: trailing slash on root domain,
+        // accurate per-page <lastmod>, omit Google-ignored <changefreq> and <priority>.
         $staticRoutes = [
-            ['key' => 'home', 'loc' => $base, 'changefreq' => $freq, 'priority' => '1.0'],
-            ['key' => 'features', 'loc' => $base.'/fitur', 'changefreq' => 'monthly', 'priority' => '0.9'],
-            ['key' => 'pricing', 'loc' => $base.'/harga', 'changefreq' => 'monthly', 'priority' => '0.9'],
-            ['key' => 'about', 'loc' => $base.'/tentang', 'changefreq' => 'monthly', 'priority' => '0.7'],
-            ['key' => 'docs', 'loc' => $base.'/panduan', 'changefreq' => $freq, 'priority' => '0.9'],
-            ['key' => 'contact', 'loc' => $base.'/kontak', 'changefreq' => 'yearly', 'priority' => '0.6'],
+            ['key' => 'home', 'loc' => $base.'/', 'lastmod' => $viewLastMod('storefront/home.blade.php', $maxPlanAt, $maxGuideAt)],
+            ['key' => 'features', 'loc' => $base.'/fitur', 'lastmod' => $viewLastMod('storefront/features.blade.php')],
+            ['key' => 'pricing', 'loc' => $base.'/harga', 'lastmod' => $viewLastMod('storefront/pricing.blade.php', $maxPlanAt)],
+            ['key' => 'about', 'loc' => $base.'/tentang', 'lastmod' => $viewLastMod('storefront/about.blade.php')],
+            ['key' => 'docs', 'loc' => $base.'/panduan', 'lastmod' => $viewLastMod('storefront/docs.blade.php', $maxGuideAt)],
+            ['key' => 'contact', 'loc' => $base.'/kontak', 'lastmod' => $viewLastMod('storefront/contact.blade.php')],
         ];
 
         $xml = '';
@@ -1852,9 +1876,7 @@ XSL;
             $loc = htmlspecialchars($item['loc'], ENT_XML1 | ENT_COMPAT, 'UTF-8');
             $xml .= "  <url>\n";
             $xml .= "    <loc>{$loc}</loc>\n";
-            $xml .= "    <lastmod>{$lastmodIso}</lastmod>\n";
-            $xml .= "    <changefreq>{$item['changefreq']}</changefreq>\n";
-            $xml .= "    <priority>{$item['priority']}</priority>\n";
+            $xml .= "    <lastmod>{$item['lastmod']}</lastmod>\n";
             $xml .= "  </url>\n";
         }
 
@@ -1866,7 +1888,6 @@ XSL;
      */
     private function renderGuideUrlNodes(string $base, array $all, bool $includeImages): string
     {
-        $freq = (string) ($all['seo_sitemap_guide_freq'] ?? 'monthly');
         $excluded = $this->excludedSlugs($all);
 
         $guides = $this->indexablePublishedGuides($excluded)
@@ -1887,14 +1908,11 @@ XSL;
             $xml .= "  <url>\n";
             $xml .= "    <loc>{$loc}</loc>\n";
             $xml .= "    <lastmod>{$lastmod}</lastmod>\n";
-            $xml .= "    <changefreq>{$freq}</changefreq>\n";
-            $xml .= "    <priority>0.8</priority>\n";
             if ($includeImages) {
+                // Google Image Sitemap Extension (deprecated <image:title>/<image:caption> omitted since May 2022).
                 $img = htmlspecialchars($this->resolveGuideImageUrl($guide, $base), ENT_XML1 | ENT_COMPAT, 'UTF-8');
-                $imgTitle = htmlspecialchars((string) $guide->title, ENT_XML1 | ENT_COMPAT, 'UTF-8');
                 $xml .= "    <image:image>\n";
                 $xml .= "      <image:loc>{$img}</image:loc>\n";
-                $xml .= "      <image:title>{$imgTitle}</image:title>\n";
                 $xml .= "    </image:image>\n";
             }
             $xml .= "  </url>\n";
@@ -1984,8 +2002,6 @@ XSL;
             $xml .= "  <url>\n";
             $xml .= "    <loc>{$loc}</loc>\n";
             $xml .= "    <lastmod>{$lastmod}</lastmod>\n";
-            $xml .= "    <changefreq>weekly</changefreq>\n";
-            $xml .= "    <priority>0.6</priority>\n";
             $xml .= "  </url>\n";
         }
 

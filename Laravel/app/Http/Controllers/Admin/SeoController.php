@@ -562,8 +562,8 @@ class SeoController extends Controller
     public function updateSitemap(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'seo_sitemap_page_freq' => ['required', 'in:daily,weekly,monthly,yearly'],
-            'seo_sitemap_guide_freq' => ['required', 'in:daily,weekly,monthly,yearly'],
+            'seo_sitemap_page_freq' => ['nullable', 'in:daily,weekly,monthly,yearly'],
+            'seo_sitemap_guide_freq' => ['nullable', 'in:daily,weekly,monthly,yearly'],
             'seo_sitemap_exclude_slugs' => ['nullable', 'string', 'max:2000'],
             'seo_news_publication_name' => ['nullable', 'string', 'max:120'],
             'seo_news_language' => ['nullable', 'string', 'max:10'],

@@ -295,7 +295,10 @@ class SeoSuiteWaveTwoTest extends TestCase
 
         $pageResp = $this->get(route('seo.page-sitemap'));
         $pageResp->assertOk()
-            ->assertSee('<lastmod>', false);
+            ->assertSee('<lastmod>', false)
+            ->assertSee('/</loc>', false)
+            ->assertDontSee('<changefreq>', false)
+            ->assertDontSee('<priority>', false);
 
         // 3. Noindex guide excluded from sitemap & llms.txt; HowTo guide renders HowToStep JSON-LD + custom title template & breadcrumbs
         $hiddenGuide = Guide::query()->create([
@@ -310,6 +313,10 @@ class SeoSuiteWaveTwoTest extends TestCase
 
         $guideXml = $this->get(route('seo.guide-sitemap'))->assertOk()->getContent();
         $this->assertStringNotContainsString($hiddenGuide->slug, $guideXml);
+        $this->assertStringNotContainsString('<changefreq>', $guideXml);
+        $this->assertStringNotContainsString('<priority>', $guideXml);
+        $this->assertStringNotContainsString('<image:title>', $guideXml);
+        $this->assertStringContainsString('<image:loc>', $guideXml);
 
         $llmsTxt = $this->get(route('seo.llms-txt'))->assertOk()->getContent();
         $this->assertStringNotContainsString($hiddenGuide->slug, $llmsTxt);
