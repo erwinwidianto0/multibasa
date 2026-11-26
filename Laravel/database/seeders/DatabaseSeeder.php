@@ -14,6 +14,7 @@ class DatabaseSeeder extends Seeder
             PlanSeeder::class,
             BankAccountSeeder::class,
             AdminUserSeeder::class,
+            GuideSeeder::class,
         ]);
     }
 }

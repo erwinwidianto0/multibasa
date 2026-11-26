@@ -1,4 +1,5 @@
 import './bootstrap';
+import { initArcGuideCms } from './guide-cms';
 
 // Global Arc UI Interactive Helpers (uiarc.dev)
 window.mlbsCopyText = function (btn, text) {
@@ -1205,24 +1206,35 @@ function initArcBlogGrid() {
     const pageSize = 6;
     let lastOpenedPostId = null;
 
+    const initialActiveSlug = (root.getAttribute('data-active-slug') || '').trim();
+    const docsBaseUrl = (root.getAttribute('data-docs-base-url') || window.location.pathname).replace(/\/+$/, '');
+
+    const escapeHtml = (val) => String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
     function renderCardHtml(post, isFeatured = false) {
+        const href = post.url || `${docsBaseUrl}/${encodeURIComponent(post.id)}`;
         return `
-            <a class="${isFeatured ? 'arc-blog-featured' : 'arc-blog-card'}" href="#${post.id}" data-post-id="${post.id}">
+            <a class="${isFeatured ? 'arc-blog-featured' : 'arc-blog-card'}" href="${escapeHtml(href)}" data-post-id="${escapeHtml(post.id)}">
                 <div class="arc-blog-image-frame">
-                    <img class="arc-blog-image" src="${post.image.src}" alt="${post.image.alt}" loading="${isFeatured ? 'eager' : 'lazy'}">
+                    <img class="arc-blog-image" src="${escapeHtml(post.image.src)}" alt="${escapeHtml(post.image.alt)}" loading="${isFeatured ? 'eager' : 'lazy'}">
                 </div>
                 <div class="arc-blog-card-body">
                     <div class="arc-blog-meta">
-                        <span class="arc-blog-meta-category">${post.category}</span>
+                        <span class="arc-blog-meta-category">${escapeHtml(post.category)}</span>
                         <span aria-hidden="true">·</span>
-                        <time datetime="${post.date}">${post.formattedDate}</time>
+                        <time datetime="${escapeHtml(post.date)}">${escapeHtml(post.formattedDate)}</time>
                     </div>
-                    <h3 class="${isFeatured ? 'arc-blog-featured-title' : 'arc-blog-card-title'}">${post.title}</h3>
-                    <p class="arc-blog-excerpt">${post.excerpt}</p>
+                    <h3 class="${isFeatured ? 'arc-blog-featured-title' : 'arc-blog-card-title'}">${escapeHtml(post.title)}</h3>
+                    <p class="arc-blog-excerpt">${escapeHtml(post.excerpt)}</p>
                     <div class="arc-blog-byline">
-                        <img class="arc-blog-avatar" src="${post.author.avatar}" alt="" width="26" height="26" loading="lazy">
-                        <span class="arc-blog-author-name">${post.author.name}</span>
-                        <span class="arc-blog-read-time">${post.readTime} min baca</span>
+                        <img class="arc-blog-avatar" src="${escapeHtml(post.author.avatar)}" alt="" width="26" height="26" loading="lazy">
+                        <span class="arc-blog-author-name">${escapeHtml(post.author.name)}</span>
+                        <span class="arc-blog-read-time">${escapeHtml(post.readTime)} min baca</span>
                     </div>
                 </div>
             </a>
@@ -1309,7 +1321,7 @@ function initArcBlogGrid() {
         });
     }
 
-    function openReader(postId) {
+    function openReader(postId, { pushUrl = true, scroll = true, focusBack = true } = {}) {
         const post = posts.find(p => p.id === postId);
         if (!post) return;
 
@@ -1319,7 +1331,7 @@ function initArcBlogGrid() {
         readerDate.setAttribute('datetime', post.date);
         readerTitle.textContent = post.title;
         readerAvatar.src = post.author.avatar;
-        readerAuthor.textContent = `${post.author.name} · ${post.author.role}`;
+        readerAuthor.textContent = post.author.role ? `${post.author.name} · ${post.author.role}` : post.author.name;
         readerReadTime.textContent = `${post.readTime} min baca`;
         readerImg.src = post.image.src;
         readerImg.alt = post.image.alt;
@@ -1329,24 +1341,41 @@ function initArcBlogGrid() {
         indexEl.style.display = 'none';
         readerEl.style.display = 'grid';
 
-        if (window.location.hash !== `#${postId}`) {
-            history.pushState(null, '', `#${postId}`);
+        if (pushUrl) {
+            const targetUrl = post.url || `${docsBaseUrl}/${encodeURIComponent(postId)}`;
+            if (window.location.href !== targetUrl) {
+                try {
+                    history.pushState({ guideSlug: postId }, '', targetUrl);
+                } catch {
+                    window.location.hash = `#${postId}`;
+                }
+            }
         }
 
-        backBtn.focus();
-        root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (focusBack) {
+            backBtn.focus({ preventScroll: !scroll });
+        }
+        if (scroll) {
+            root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
     }
 
-    function closeReader() {
+    function closeReader({ pushUrl = true } = {}) {
         readerEl.style.display = 'none';
         indexEl.style.display = 'grid';
 
-        if (window.location.hash) {
-            history.pushState(null, '', window.location.pathname + window.location.search);
+        if (pushUrl) {
+            try {
+                history.pushState({ guideSlug: null }, '', docsBaseUrl);
+            } catch {
+                if (window.location.hash) {
+                    history.pushState(null, '', window.location.pathname + window.location.search);
+                }
+            }
         }
 
         if (lastOpenedPostId) {
-            const card = root.querySelector(`[data-post-id="${lastOpenedPostId}"]`);
+            const card = root.querySelector(`[data-post-id="${CSS.escape(lastOpenedPostId)}"]`);
             if (card) {
                 card.focus({ preventScroll: true });
                 card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -1390,24 +1419,35 @@ function initArcBlogGrid() {
         backBtn.addEventListener('click', closeReader);
     }
 
-    // Handle initial hash routing & popstate
-    function checkHashRoute() {
-        const hash = window.location.hash.replace(/^#/, '');
-        if (hash) {
-            const match = posts.find(p => p.id === hash);
+    // Handle initial path/hash routing & popstate
+    function resolveCurrentSlugFromUrl() {
+        const hash = window.location.hash.replace(/^#/, '').trim();
+        if (hash) return hash;
+
+        const match = window.location.pathname.match(/\/panduan\/([a-z0-9-]+)\/?$/i);
+        if (match && match[1]) return match[1];
+
+        return '';
+    }
+
+    function checkRoute({ initial = false } = {}) {
+        const slug = (initial && initialActiveSlug) ? initialActiveSlug : resolveCurrentSlugFromUrl();
+        if (slug) {
+            const match = posts.find(p => p.id === slug);
             if (match) {
-                openReader(match.id);
+                openReader(match.id, { pushUrl: false, scroll: !initial, focusBack: !initial });
                 return;
             }
         }
         if (readerEl.style.display === 'grid') {
-            closeReader();
+            closeReader({ pushUrl: false });
         }
     }
 
     updateView();
-    checkHashRoute();
-    window.addEventListener('hashchange', checkHashRoute);
+    checkRoute({ initial: true });
+    window.addEventListener('hashchange', () => checkRoute({ initial: false }));
+    window.addEventListener('popstate', () => checkRoute({ initial: false }));
 }
 
 /**
@@ -1664,6 +1704,7 @@ function initAllArcFeatures() {
     initArcSiteFooter();
     initArcBlogGrid();
     initArcFaqSection();
+    initArcGuideCms();
     initArcScrollReveal();
 }
 

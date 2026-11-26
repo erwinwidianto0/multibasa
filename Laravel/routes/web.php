@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Admin\GuideController;
 use App\Http\Controllers\AdminPanelController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CustomerPortalController;
@@ -14,6 +15,12 @@ Route::get('/fitur', [StorefrontController::class, 'features'])->name('features'
 Route::get('/harga', [StorefrontController::class, 'pricing'])->name('pricing');
 Route::get('/tentang', [StorefrontController::class, 'about'])->name('about');
 Route::get('/panduan', [StorefrontController::class, 'docs'])->name('docs');
+Route::get('/panduan/{slug}', [StorefrontController::class, 'showDoc'])
+    ->where('slug', '[a-z0-9-]+')
+    ->name('docs.show');
+Route::get('/media/guides/{filename}', [StorefrontController::class, 'guideMedia'])
+    ->where('filename', '[a-zA-Z0-9._-]+')
+    ->name('media.guides');
 Route::get('/kontak', [StorefrontController::class, 'contact'])->name('contact');
 
 // Canonical English URL aliases
@@ -150,4 +157,29 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/users/{user}/verify', [AdminPanelController::class, 'verifyUserEmail'])->name('users.verify');
     Route::post('/users/{user}/send-verification', [AdminPanelController::class, 'sendUserVerification'])->name('users.send-verification');
     Route::delete('/users/{user}', [AdminPanelController::class, 'deleteUser'])->name('users.delete');
+
+    // Panduan & Dokumentasi CMS (/admin/guides)
+    Route::prefix('guides')->name('guides.')->group(function (): void {
+        Route::get('/', [GuideController::class, 'index'])->name('index');
+        Route::get('/create', [GuideController::class, 'create'])->name('create');
+        Route::post('/', [GuideController::class, 'store'])->name('store');
+        Route::post('/bulk', [GuideController::class, 'bulkAction'])->name('bulk');
+        Route::post('/upload-image', [GuideController::class, 'uploadImage'])->name('upload-image');
+
+        // Category management (static routes registered before wildcard /{guide})
+        Route::get('/categories', [GuideController::class, 'categories'])->name('categories');
+        Route::post('/categories', [GuideController::class, 'storeCategory'])->name('categories.store');
+        Route::put('/categories/{category}', [GuideController::class, 'updateCategory'])->name('categories.update');
+        Route::delete('/categories/{category}', [GuideController::class, 'destroyCategory'])->name('categories.destroy');
+
+        // Individual guide actions
+        Route::get('/{guide}/edit', [GuideController::class, 'edit'])->name('edit');
+        Route::put('/{guide}', [GuideController::class, 'update'])->name('update');
+        Route::post('/{guide}/duplicate', [GuideController::class, 'duplicate'])->name('duplicate');
+        Route::post('/{guide}/toggle-status', [GuideController::class, 'toggleStatus'])->name('toggle-status');
+        Route::post('/{guide}/toggle-featured', [GuideController::class, 'toggleFeatured'])->name('toggle-featured');
+        Route::delete('/{guide}', [GuideController::class, 'destroy'])->name('destroy');
+        Route::post('/{id}/restore', [GuideController::class, 'restore'])->whereNumber('id')->name('restore');
+        Route::delete('/{id}/force', [GuideController::class, 'forceDelete'])->whereNumber('id')->name('force-delete');
+    });
 });

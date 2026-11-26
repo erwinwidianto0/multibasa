@@ -1,0 +1,601 @@
+@extends('layouts.admin')
+
+@section('title', ($isEdit ? 'Edit Panduan: ' . $guide->title : 'Buat Panduan Baru') . ' - MultiBasa Admin')
+@section('page_title', $isEdit ? 'Edit Panduan' : 'Buat Panduan Baru')
+
+@section('admin_content')
+@php
+    $formAction = $isEdit ? route('admin.guides.update', $guide) : route('admin.guides.store');
+    $currentStatus = old('status', $guide->status ?? \App\Models\Guide::STATUS_DRAFT);
+    $currentImagePath = old('image_path', $guide->image_path ?? 'images/guides/guide-quickstart.svg');
+    $currentImageUrl = $guide->resolveImageUrl();
+    if (array_key_exists($currentImagePath, $presetImages)) {
+        $currentImageUrl = asset($currentImagePath);
+    } elseif (str_starts_with($currentImagePath, 'guide_media:')) {
+        $fn = substr($currentImagePath, strlen('guide_media:'));
+        if ($fn !== '') {
+            $currentImageUrl = route('media.guides', ['filename' => $fn]);
+        }
+    }
+    $currentAvatar = old('author_avatar', $guide->author_avatar ?? 'images/avatars/avatar-1.svg');
+    $publishedValue = old('published_at', $guide->published_at ? $guide->published_at->format('Y-m-d\TH:i') : '');
+    $docsBase = rtrim(route('docs'), '/');
+@endphp
+
+<div class="space-y-6" data-arc-guide-editor data-is-edit="{{ $isEdit ? 'true' : 'false' }}">
+    {{-- Top Editor Bar --}}
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80 dark:border-slate-800">
+        <div class="min-w-0">
+            <a href="{{ route('admin.guides.index') }}" class="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white mb-1.5 transition-colors">
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+                </svg>
+                <span>Kembali ke semua panduan</span>
+            </a>
+            <div class="flex flex-wrap items-center gap-2.5">
+                <h1 class="text-xl sm:text-2xl font-medium tracking-tight text-slate-900 dark:text-white">
+                    {{ $isEdit ? 'Edit panduan' : 'Buat panduan baru' }}
+                </h1>
+                @if($isEdit)
+                    @if($guide->status === \App\Models\Guide::STATUS_PUBLISHED)
+                        <span class="arc-badge arc-badge-ok">Diterbitkan</span>
+                    @else
+                        <span class="arc-badge">Draf</span>
+                    @endif
+                @endif
+            </div>
+        </div>
+
+        @if($isEdit)
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                @if($guide->status === \App\Models\Guide::STATUS_PUBLISHED)
+                    <a href="{{ route('docs.show', ['slug' => $guide->slug]) }}" target="_blank" rel="noopener" class="arc-btn-secondary !py-1.5 !px-3.5 !text-xs inline-flex items-center gap-1.5">
+                        <span>Lihat di web</span>
+                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
+                        </svg>
+                    </a>
+                @else
+                    <a href="{{ route('docs.show', ['slug' => $guide->slug, 'preview' => 1]) }}" target="_blank" rel="noopener" class="arc-btn-secondary !py-1.5 !px-3.5 !text-xs inline-flex items-center gap-1.5">
+                        <span>Pratinjau draf</span>
+                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                    </a>
+                @endif
+            </div>
+        @endif
+    </div>
+
+    <form method="POST"
+          action="{{ $formAction }}"
+          enctype="multipart/form-data"
+          id="guideEditorForm"
+          class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        @csrf
+        @if($isEdit)
+            @method('PUT')
+        @endif
+
+        {{-- LEFT COLUMN: WordPress-Style Main Writing Canvas (8 Cols) --}}
+        <div class="xl:col-span-8 space-y-6 min-w-0">
+            {{-- Title & Inline Permalink Card --}}
+            <div class="arc-bento-card p-5 sm:p-6 bg-white dark:bg-[#121620] space-y-4">
+                <div class="space-y-1.5">
+                    <label for="guideTitleInput" class="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                        Judul panduan
+                    </label>
+                    <input type="text"
+                           id="guideTitleInput"
+                           name="title"
+                           value="{{ old('title', $guide->title) }}"
+                           required
+                           maxlength="255"
+                           placeholder="Tulis judul panduan yang jelas dan spesifik"
+                           data-guide-title
+                           class="arc-input !text-base sm:!text-lg !py-2.5 font-medium">
+                </div>
+
+                {{-- Arc Inline Edit Permalink Slug --}}
+                <div class="arc-inline-edit" data-inline-slug data-base-url="{{ $docsBase }}">
+                    <span class="text-xs text-slate-500 dark:text-slate-400 shrink-0">Permalink:</span>
+                    <span class="text-xs font-mono-clean text-slate-500 dark:text-slate-400 truncate">{{ $docsBase }}/</span>
+                    <button type="button"
+                            class="arc-inline-edit-trigger font-mono-clean text-xs text-teal-700 dark:text-teal-400"
+                            data-slug-display-btn
+                            aria-label="Ubah slug URL panduan">
+                        <span data-slug-display>{{ old('slug', $guide->slug ?: 'slug-otomatis-dari-judul') }}</span>
+                        <svg class="w-3 h-3 opacity-60 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487z" />
+                        </svg>
+                    </button>
+
+                    <div class="hidden items-center gap-1.5 flex-1 min-w-[180px]" data-slug-editor-wrap>
+                        <input type="text"
+                               id="guideSlugInput"
+                               name="slug"
+                               value="{{ old('slug', $guide->slug) }}"
+                               placeholder="panduan-instalasi"
+                               aria-label="Slug URL panduan"
+                               data-slug-input
+                               class="arc-input !py-1 !px-2 !text-xs font-mono-clean flex-1">
+                        <button type="button" class="arc-btn-secondary !py-1 !px-2.5 !text-xs" data-slug-done>Selesai</button>
+                    </div>
+                </div>
+
+                {{-- Excerpt --}}
+                <div class="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <div class="flex items-center justify-between gap-2">
+                        <label for="guideExcerptInput" class="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                            Ringkasan panduan (excerpt)
+                        </label>
+                        <span class="text-[11px] text-slate-400 dark:text-slate-500 tabular-nums" data-excerpt-counter>0 karakter</span>
+                    </div>
+                    <textarea id="guideExcerptInput"
+                              name="excerpt"
+                              rows="2"
+                              required
+                              maxlength="600"
+                              data-guide-excerpt
+                              placeholder="Ringkasan dua kalimat yang muncul pada kartu panduan dan paragraf pembuka pembaca."
+                              class="arc-input !text-sm leading-relaxed">{{ old('excerpt', $guide->excerpt) }}</textarea>
+                </div>
+            </div>
+
+            {{-- Arc UI Rich Text Editor + Tabs (Editor visual / Kode HTML / Pratinjau) --}}
+            <div class="arc-bento-card p-5 sm:p-6 bg-white dark:bg-[#121620] space-y-4" data-arc-rte>
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-base font-medium text-slate-900 dark:text-white">Konten panduan</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 font-normal">
+                            Ketik <code class="font-mono-clean bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded">/</code> di awal baris untuk menyisipkan blok, atau sorot teks untuk toolbar format.
+                        </p>
+                    </div>
+
+                    {{-- Arc Tabs for Editor View Modes --}}
+                    <div class="arc-tabs" role="tablist" aria-label="Mode editor konten">
+                        <button type="button" role="tab" aria-selected="true" class="arc-tab-trigger active" data-rte-tab="visual">Editor visual</button>
+                        <button type="button" role="tab" aria-selected="false" class="arc-tab-trigger" data-rte-tab="html">Kode HTML</button>
+                        <button type="button" role="tab" aria-selected="false" class="arc-tab-trigger" data-rte-tab="preview">Pratinjau</button>
+                    </div>
+                </div>
+
+                {{-- Visual Editor Panel --}}
+                <div class="arc-rte-shell" data-rte-panel="visual">
+                    {{-- Compact Top Formatting Toolbar --}}
+                    <div class="arc-rte-toolbar" role="toolbar" aria-label="Alat format teks">
+                        <div class="arc-rte-toolbar-group">
+                            <button type="button" class="arc-rte-btn" data-rte-cmd="undo" title="Urungkan (Ctrl+Z)" aria-label="Urungkan">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" /></svg>
+                            </button>
+                            <button type="button" class="arc-rte-btn" data-rte-cmd="redo" title="Ulangi (Ctrl+Shift+Z)" aria-label="Ulangi">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 15l6-6m0 0l-6-6m6 6H9a6 6 0 000 12h3" /></svg>
+                            </button>
+                        </div>
+
+                        <span class="arc-rte-divider" aria-hidden="true"></span>
+
+                        <div class="arc-rte-toolbar-group">
+                            <button type="button" class="arc-rte-btn" data-rte-block="h2" title="Judul bagian (H2)" aria-label="Judul bagian H2">H2</button>
+                            <button type="button" class="arc-rte-btn" data-rte-block="h3" title="Subjudul (H3)" aria-label="Subjudul H3">H3</button>
+                            <button type="button" class="arc-rte-btn" data-rte-block="p" title="Paragraf normal" aria-label="Paragraf">P</button>
+                        </div>
+
+                        <span class="arc-rte-divider" aria-hidden="true"></span>
+
+                        <div class="arc-rte-toolbar-group">
+                            <button type="button" class="arc-rte-btn" data-rte-cmd="bold" title="Tebal (Ctrl+B)" aria-label="Tebal"><strong class="font-medium">B</strong></button>
+                            <button type="button" class="arc-rte-btn" data-rte-cmd="italic" title="Miring (Ctrl+I)" aria-label="Miring"><em>I</em></button>
+                            <button type="button" class="arc-rte-btn" data-rte-cmd="strikeThrough" title="Coret (Ctrl+Shift+X)" aria-label="Coret"><s>S</s></button>
+                            <button type="button" class="arc-rte-btn font-mono-clean" data-rte-inline="code" title="Kode sebaris (Ctrl+E)" aria-label="Kode sebaris">&lt;/&gt;</button>
+                            <button type="button" class="arc-rte-btn" data-rte-link title="Sisipkan tautan (Ctrl+K)" aria-label="Sisipkan tautan">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" /></svg>
+                            </button>
+                        </div>
+
+                        <span class="arc-rte-divider" aria-hidden="true"></span>
+
+                        <div class="arc-rte-toolbar-group">
+                            <button type="button" class="arc-rte-btn" data-rte-cmd="insertUnorderedList" title="Daftar poin" aria-label="Daftar poin">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zM3.75 12h.007v.008H3.75V12zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm-.375 5.25h.007v.008H3.75v-.008zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" /></svg>
+                            </button>
+                            <button type="button" class="arc-rte-btn" data-rte-cmd="insertOrderedList" title="Daftar bernomor" aria-label="Daftar bernomor">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8.242 5.992h12m-12 6.003H20.24m-12 5.999h12M4.117 7.495v-3.75H2.99m1.125 3.75H2.99m1.125 0H5.24m-1.92 2.577a1.125 1.125 0 111.591 1.59l-1.83 1.83h2.16M2.99 15.745h1.125a1.125 1.125 0 010 2.25H3.74m0-.002h.375a1.125 1.125 0 010 2.25H2.99" /></svg>
+                            </button>
+                            <button type="button" class="arc-rte-btn" data-rte-block="blockquote" title="Kutipan" aria-label="Kutipan">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 01.865-.501 48.172 48.172 0 003.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z" /></svg>
+                            </button>
+                            <button type="button" class="arc-rte-btn" data-rte-insert="pre" title="Blok kode" aria-label="Blok kode">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75L22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3l-4.5 16.5" /></svg>
+                            </button>
+                            <button type="button" class="arc-rte-btn" data-rte-insert="callout" title="Kotak kiat penting" aria-label="Kotak kiat penting">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" /></svg>
+                            </button>
+                            <button type="button" class="arc-rte-btn" data-rte-insert="hr" title="Garis pemisah" aria-label="Garis pemisah">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14" /></svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    {{-- ContentEditable Canvas + Floating Selection Toolbar + Slash Block Menu --}}
+                    <div class="relative">
+                        <div class="arc-rte-surface arc-blog-reader-body"
+                             contenteditable="true"
+                             role="textbox"
+                             aria-multiline="true"
+                             aria-label="Isi panduan"
+                             data-placeholder="Mulai menulis panduan Anda di sini, atau ketik / untuk menyisipkan blok..."
+                             data-rte-surface></div>
+
+                        {{-- Floating Selection Toolbar (Morphs into inline Link URL input) --}}
+                        <div class="arc-rte-float hidden" role="toolbar" aria-label="Format teks terpilih" data-rte-float>
+                            <div class="flex items-center gap-0.5" data-rte-float-actions>
+                                <button type="button" class="arc-rte-float-btn" data-rte-cmd="bold" aria-label="Tebal">B</button>
+                                <button type="button" class="arc-rte-float-btn" data-rte-cmd="italic" aria-label="Miring"><em>I</em></button>
+                                <button type="button" class="arc-rte-float-btn font-mono-clean" data-rte-inline="code" aria-label="Kode">&lt;/&gt;</button>
+                                <button type="button" class="arc-rte-float-btn" data-rte-block="h3" aria-label="Subjudul H3">H3</button>
+                                <button type="button" class="arc-rte-float-btn" data-rte-open-link aria-label="Tambahkan tautan">Tautan</button>
+                            </div>
+                            <div class="hidden items-center gap-1.5 px-1" data-rte-float-link>
+                                <input type="url" placeholder="https://multibasa.com/..." class="arc-rte-link-input" data-rte-link-input aria-label="Alamat URL tautan">
+                                <button type="button" class="arc-rte-float-btn active" data-rte-link-apply>Simpan</button>
+                                <button type="button" class="arc-rte-float-btn" data-rte-link-cancel aria-label="Batal">×</button>
+                            </div>
+                        </div>
+
+                        {{-- Slash Command Menu (WordPress Gutenberg / Arc Rich Text Editor) --}}
+                        <div class="arc-rte-slash hidden" role="listbox" aria-label="Sisipkan blok konten" data-rte-slash>
+                            <button type="button" role="option" class="arc-rte-slash-item" data-slash-cmd="h2" data-slash-keywords="judul heading h2 bagian">
+                                <span class="arc-rte-slash-mark">H2</span>
+                                <span><span class="block font-medium text-xs">Judul bagian</span><span class="block text-[11px] text-slate-500">Pemisah topik utama artikel</span></span>
+                            </button>
+                            <button type="button" role="option" class="arc-rte-slash-item" data-slash-cmd="h3" data-slash-keywords="subjudul heading h3 langkah">
+                                <span class="arc-rte-slash-mark">H3</span>
+                                <span><span class="block font-medium text-xs">Subjudul langkah</span><span class="block text-[11px] text-slate-500">Langkah bernomor atau subtopik</span></span>
+                            </button>
+                            <button type="button" role="option" class="arc-rte-slash-item" data-slash-cmd="ul" data-slash-keywords="daftar poin bullet list">
+                                <span class="arc-rte-slash-mark">•</span>
+                                <span><span class="block font-medium text-xs">Daftar poin</span><span class="block text-[11px] text-slate-500">Butir daftar tak berurutan</span></span>
+                            </button>
+                            <button type="button" role="option" class="arc-rte-slash-item" data-slash-cmd="ol" data-slash-keywords="daftar nomor angka ordered list">
+                                <span class="arc-rte-slash-mark">1.</span>
+                                <span><span class="block font-medium text-xs">Daftar bernomor</span><span class="block text-[11px] text-slate-500">Urutan instruksi langkah demi langkah</span></span>
+                            </button>
+                            <button type="button" role="option" class="arc-rte-slash-item" data-slash-cmd="pre" data-slash-keywords="kode code snippet nginx php">
+                                <span class="arc-rte-slash-mark font-mono-clean">&lt;/&gt;</span>
+                                <span><span class="block font-medium text-xs">Blok kode</span><span class="block text-[11px] text-slate-500">Potongan PHP, Nginx, JSON, atau CLI</span></span>
+                            </button>
+                            <button type="button" role="option" class="arc-rte-slash-item" data-slash-cmd="blockquote" data-slash-keywords="kutipan quote catatan">
+                                <span class="arc-rte-slash-mark">“</span>
+                                <span><span class="block font-medium text-xs">Kutipan</span><span class="block text-[11px] text-slate-500">Sorotan kutipan atau prinsip teknis</span></span>
+                            </button>
+                            <button type="button" role="option" class="arc-rte-slash-item" data-slash-cmd="callout" data-slash-keywords="kiat penting callout tips info">
+                                <span class="arc-rte-slash-mark">i</span>
+                                <span><span class="block font-medium text-xs">Kotak kiat penting</span><span class="block text-[11px] text-slate-500">Info penekanan hijau lembut khas MultiBasa</span></span>
+                            </button>
+                            <button type="button" role="option" class="arc-rte-slash-item" data-slash-cmd="hr" data-slash-keywords="garis pemisah divider hr">
+                                <span class="arc-rte-slash-mark font-mono-clean">---</span>
+                                <span><span class="block font-medium text-xs">Garis pemisah</span><span class="block text-[11px] text-slate-500">Jeda visual antar bagian panduan</span></span>
+                            </button>
+                        </div>
+                    </div>
+
+                    {{-- Status Bar --}}
+                    <div class="arc-rte-status">
+                        <span class="tabular-nums" data-rte-stats>0 kata · Estimasi baca 1 menit</span>
+                        <span class="sr-only" role="status" aria-live="polite" data-rte-live></span>
+                        <span class="hidden sm:inline text-slate-400">Pintasan: Ctrl+B, Ctrl+I, Ctrl+E, Ctrl+K, /</span>
+                    </div>
+                </div>
+
+                {{-- Raw HTML Source Panel (Synced 2-way and submitted as content_html) --}}
+                <div class="hidden space-y-2" data-rte-panel="html">
+                    <textarea id="guideContentHtmlInput"
+                              name="content_html"
+                              rows="16"
+                              required
+                              data-rte-source
+                              class="arc-input font-mono-clean !text-xs leading-relaxed">{{ old('content_html', $guide->content_html ?: '<p></p>') }}</textarea>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                        HTML akan disanitasi otomatis di server menggunakan allowlist aman (tag skrip dan iframe tidak diizinkan).
+                    </p>
+                </div>
+
+                {{-- Live Reader Preview Panel --}}
+                <div class="hidden rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-[#0e121a] p-6 sm:p-8 space-y-5" data-rte-panel="preview">
+                    <div class="space-y-2 border-b border-slate-200/70 dark:border-slate-800 pb-4">
+                        <h3 class="text-2xl font-medium tracking-tight text-slate-900 dark:text-white" data-preview-title>{{ $guide->title ?: 'Pratinjau judul panduan' }}</h3>
+                        <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed" data-preview-excerpt>{{ $guide->excerpt }}</p>
+                    </div>
+                    <div class="arc-blog-reader-body space-y-4" data-rte-preview></div>
+                </div>
+            </div>
+
+            {{-- SEO & Google SERP Snippet Preview Card --}}
+            <div class="arc-bento-card p-5 sm:p-6 bg-white dark:bg-[#121620] space-y-4" data-seo-box>
+                <div>
+                    <h2 class="text-base font-medium text-slate-900 dark:text-white">Pengaturan SEO dan pratinjau pencarian</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 font-normal mt-0.5">
+                        Kosongkan jika ingin otomatis mengikuti judul dan ringkasan panduan di atas.
+                    </p>
+                </div>
+
+                {{-- Google SERP Snippet Preview --}}
+                <div class="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0f131c] space-y-1">
+                    <div class="text-xs text-slate-500 dark:text-slate-400 font-mono-clean truncate" data-seo-preview-url>
+                        {{ $docsBase }}/{{ old('slug', $guide->slug ?: 'slug-panduan') }}
+                    </div>
+                    <div class="text-base font-medium text-teal-800 dark:text-teal-400 leading-snug line-clamp-1" data-seo-preview-title>
+                        {{ old('meta_title', $guide->meta_title ?: ($guide->title ?: 'Judul panduan di hasil pencarian Google')) }}
+                    </div>
+                    <div class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed line-clamp-2" data-seo-preview-desc>
+                        {{ old('meta_description', $guide->meta_description ?: ($guide->excerpt ?: 'Deskripsi meta singkat yang membantu pengunjung memahami isi panduan Anda.')) }}
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 gap-4">
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between">
+                            <label for="metaTitleInput" class="block text-xs font-medium text-slate-700 dark:text-slate-300">Meta title kustom</label>
+                            <span class="text-[11px] text-slate-400 tabular-nums" data-seo-title-count>0 / 60</span>
+                        </div>
+                        <input type="text"
+                               id="metaTitleInput"
+                               name="meta_title"
+                               value="{{ old('meta_title', $guide->meta_title) }}"
+                               maxlength="255"
+                               data-seo-title
+                               placeholder="Opsional, disarankan maksimal 60 karakter"
+                               class="arc-input !text-xs">
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between">
+                            <label for="metaDescInput" class="block text-xs font-medium text-slate-700 dark:text-slate-300">Meta description kustom</label>
+                            <span class="text-[11px] text-slate-400 tabular-nums" data-seo-desc-count>0 / 160</span>
+                        </div>
+                        <textarea id="metaDescInput"
+                                  name="meta_description"
+                                  rows="2"
+                                  maxlength="500"
+                                  data-seo-desc
+                                  placeholder="Opsional, disarankan 120 hingga 160 karakter"
+                                  class="arc-input !text-xs">{{ old('meta_description', $guide->meta_description) }}</textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- RIGHT COLUMN: WordPress-Style Sidebar Meta Boxes (4 Cols) --}}
+        <div class="xl:col-span-4 space-y-5 min-w-0">
+            {{-- 1. Publish Box --}}
+            <div class="arc-bento-card p-5 bg-white dark:bg-[#121620] space-y-4">
+                <div class="pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <h2 class="text-sm font-medium text-slate-900 dark:text-white">Publikasi</h2>
+                </div>
+
+                <div class="space-y-3.5">
+                    <div class="space-y-1.5">
+                        <label for="guideStatusSelect" class="block text-xs font-medium text-slate-700 dark:text-slate-300">Status publikasi</label>
+                        <select id="guideStatusSelect" name="status" class="arc-input !text-xs">
+                            <option value="draft" {{ $currentStatus === 'draft' ? 'selected' : '' }}>Draf (belum tampil publik)</option>
+                            <option value="published" {{ $currentStatus === 'published' ? 'selected' : '' }}>Diterbitkan (tayang di /panduan)</option>
+                        </select>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label for="guidePublishedAt" class="block text-xs font-medium text-slate-700 dark:text-slate-300">Tanggal terbit</label>
+                        <input type="datetime-local"
+                               id="guidePublishedAt"
+                               name="published_at"
+                               value="{{ $publishedValue }}"
+                               class="arc-input !text-xs font-mono-clean">
+                        <p class="text-[11px] text-slate-400">Kosongkan untuk memakai waktu saat ini ketika diterbitkan.</p>
+                    </div>
+
+                    {{-- Checkbox (Arc rule: checkbox for choices submitted with the form) --}}
+                    <label class="flex items-start gap-2.5 pt-1 cursor-pointer select-none">
+                        <input type="checkbox"
+                               name="is_featured"
+                               value="1"
+                               {{ old('is_featured', $guide->is_featured) ? 'checked' : '' }}
+                               class="arc-checkbox mt-0.5">
+                        <span class="text-xs leading-snug">
+                            <span class="block font-medium text-slate-800 dark:text-slate-200">Jadikan panduan unggulan</span>
+                            <span class="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Tampil besar di posisi paling atas halaman /panduan.</span>
+                        </span>
+                    </label>
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col gap-2">
+                    <button type="submit" name="submit_action" value="publish" class="arc-btn-primary w-full !py-2.5 !text-xs justify-center">
+                        {{ $isEdit && $guide->status === \App\Models\Guide::STATUS_PUBLISHED ? 'Perbarui panduan' : 'Terbitkan panduan' }}
+                    </button>
+                    <button type="submit" name="submit_action" value="save_draft" class="arc-btn-secondary w-full !py-2 !text-xs justify-center">
+                        Simpan sebagai draf
+                    </button>
+                </div>
+            </div>
+
+            {{-- 2. Category Box with Inline Quick-Add --}}
+            <div class="arc-bento-card p-5 bg-white dark:bg-[#121620] space-y-3.5" data-quick-category-box>
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <h2 class="text-sm font-medium text-slate-900 dark:text-white">Kategori</h2>
+                    <a href="{{ route('admin.guides.categories') }}" class="text-xs text-teal-700 dark:text-teal-400 hover:underline">Kelola</a>
+                </div>
+
+                <div class="space-y-1.5">
+                    <label for="guideCategorySelect" class="sr-only">Pilih kategori panduan</label>
+                    <select id="guideCategorySelect" name="guide_category_id" class="arc-input !text-xs" data-category-select>
+                        <option value="">Tanpa kategori</option>
+                        @foreach($categories as $cat)
+                            <option value="{{ $cat->id }}" {{ (string) old('guide_category_id', $guide->guide_category_id) === (string) $cat->id ? 'selected' : '' }}>
+                                {{ $cat->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div>
+                    <button type="button" class="text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline" data-quick-cat-toggle>
+                        + Tambah kategori baru
+                    </button>
+                    <div class="hidden mt-3 p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0f131c] space-y-2.5"
+                         data-quick-cat-panel
+                         data-quick-cat-url="{{ route('admin.guides.categories.store') }}">
+                        <input type="text" placeholder="Nama kategori baru" class="arc-input !py-1.5 !text-xs" data-quick-cat-name aria-label="Nama kategori baru">
+                        <div class="flex items-center gap-2">
+                            <select class="arc-input !py-1.5 !text-xs flex-1" data-quick-cat-color aria-label="Warna kategori baru">
+                                @foreach($categoryColors as $ckey => $clabel)
+                                    <option value="{{ $ckey }}">{{ $clabel }}</option>
+                                @endforeach
+                            </select>
+                            <button type="button" class="arc-btn-secondary !py-1.5 !px-3 !text-xs shrink-0" data-quick-cat-submit>Tambah</button>
+                        </div>
+                        <p class="hidden text-[11px] text-rose-600 dark:text-rose-400" data-quick-cat-error></p>
+                    </div>
+                </div>
+            </div>
+
+            {{-- 3. Cover Image Box (Arc File Dropzone + 7 Official SVG Presets) --}}
+            <div class="arc-bento-card p-5 bg-white dark:bg-[#121620] space-y-3.5"
+                 data-arc-cover-picker
+                 data-upload-url="{{ route('admin.guides.upload-image') }}">
+                <div class="pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <h2 class="text-sm font-medium text-slate-900 dark:text-white">Gambar sampul</h2>
+                </div>
+
+                {{-- Live Preview --}}
+                <div class="overflow-hidden rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-[#0f131c] aspect-[16/9] flex items-center justify-center">
+                    <img src="{{ $currentImageUrl }}"
+                         alt="{{ old('image_alt', $guide->image_alt ?: 'Pratinjau gambar sampul') }}"
+                         data-cover-preview
+                         class="w-full h-full object-cover">
+                </div>
+
+                <input type="hidden" name="image_path" value="{{ $currentImagePath }}" data-cover-path-input>
+
+                {{-- Arc File Dropzone --}}
+                <div class="arc-dropzone" data-arc-dropzone tabindex="0" role="button" aria-label="Unggah gambar sampul JPG, PNG, atau WebP maksimal 2 MB">
+                    <input type="file" name="image_file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="sr-only" tabindex="-1" data-dropzone-input>
+                    <svg class="w-5 h-5 text-slate-400 mx-auto mb-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+                    </svg>
+                    <div class="text-xs font-medium text-slate-800 dark:text-slate-200" data-dropzone-label>Unggah gambar sampul</div>
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Tarik berkas, klik pilih, atau Ctrl+V · JPG, PNG, WebP (maks 2 MB)</div>
+                </div>
+                <p class="hidden text-[11px] text-rose-600 dark:text-rose-400" role="alert" data-dropzone-error></p>
+
+                {{-- Official Preset Gallery --}}
+                <div class="space-y-2 pt-1">
+                    <div class="text-xs font-medium text-slate-600 dark:text-slate-400">Atau pilih ilustrasi bawaan</div>
+                    <div class="grid grid-cols-4 gap-2">
+                        @foreach($presetImages as $presetPath => $presetLabel)
+                            <button type="button"
+                                    title="{{ $presetLabel }}"
+                                    aria-label="Pilih ilustrasi {{ $presetLabel }}"
+                                    data-cover-preset="{{ $presetPath }}"
+                                    data-cover-preset-url="{{ asset($presetPath) }}"
+                                    data-selected="{{ $currentImagePath === $presetPath ? 'true' : 'false' }}"
+                                    class="arc-preset-thumb">
+                                <img src="{{ asset($presetPath) }}" alt="" class="w-full h-10 object-cover rounded-md">
+                            </button>
+                        @endforeach
+                    </div>
+                </div>
+
+                <div class="space-y-1.5 pt-1">
+                    <label for="guideImageAlt" class="block text-xs font-medium text-slate-700 dark:text-slate-300">Teks alternatif gambar (alt)</label>
+                    <input type="text"
+                           id="guideImageAlt"
+                           name="image_alt"
+                           value="{{ old('image_alt', $guide->image_alt) }}"
+                           maxlength="255"
+                           placeholder="Deskripsi singkat gambar untuk SEO dan aksesibilitas"
+                           class="arc-input !text-xs">
+                </div>
+            </div>
+
+            {{-- 4. Author & Read Time Box --}}
+            <div class="arc-bento-card p-5 bg-white dark:bg-[#121620] space-y-3.5">
+                <div class="pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <h2 class="text-sm font-medium text-slate-900 dark:text-white">Penulis dan waktu baca</h2>
+                </div>
+
+                <div class="space-y-3">
+                    <div class="space-y-1.5">
+                        <label for="guideAuthorName" class="block text-xs font-medium text-slate-700 dark:text-slate-300">Nama penulis</label>
+                        <input type="text" id="guideAuthorName" name="author_name" value="{{ old('author_name', $guide->author_name) }}" maxlength="150" class="arc-input !text-xs">
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label for="guideAuthorRole" class="block text-xs font-medium text-slate-700 dark:text-slate-300">Peran atau jabatan</label>
+                        <input type="text" id="guideAuthorRole" name="author_role" value="{{ old('author_role', $guide->author_role) }}" maxlength="150" placeholder="Misal: Lead Core Engineer" class="arc-input !text-xs">
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <span class="block text-xs font-medium text-slate-700 dark:text-slate-300">Avatar penulis</span>
+                        <div class="flex items-center gap-2">
+                            @foreach($presetAvatars as $avatarPath => $avatarLabel)
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="author_avatar" value="{{ $avatarPath }}" {{ $currentAvatar === $avatarPath ? 'checked' : '' }} class="sr-only peer">
+                                    <img src="{{ asset($avatarPath) }}"
+                                         alt="{{ $avatarLabel }}"
+                                         width="34"
+                                         height="34"
+                                         class="w-9 h-9 rounded-full border-2 border-transparent peer-checked:border-teal-600 dark:peer-checked:border-teal-400 p-0.5 transition-all">
+                                </label>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between">
+                            <label for="guideReadTime" class="block text-xs font-medium text-slate-700 dark:text-slate-300">Estimasi waktu baca (menit)</label>
+                            <button type="button" class="text-[11px] text-teal-700 dark:text-teal-400 hover:underline" data-readtime-auto>Hitung otomatis</button>
+                        </div>
+                        <input type="number"
+                               id="guideReadTime"
+                               name="read_time"
+                               min="1"
+                               max="120"
+                               value="{{ old('read_time', $guide->read_time ?: 4) }}"
+                               data-readtime-input
+                               class="arc-input !text-xs tabular-nums">
+                    </div>
+                </div>
+            </div>
+
+            {{-- 5. Trash Action Card (Only on Edit) --}}
+            @if($isEdit)
+                <div class="arc-bento-card p-5 bg-white dark:bg-[#121620] space-y-3">
+                    <h2 class="text-sm font-medium text-slate-900 dark:text-white">Pengelolaan arsip</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 font-normal leading-relaxed">
+                        Membuang panduan ke sampah akan menyembunyikannya dari halaman /panduan. Anda masih dapat memulihkannya dari tab Sampah.
+                    </p>
+                    <div class="pt-1 flex items-center gap-2">
+                        <button type="submit" form="duplicateGuideForm" class="arc-btn-secondary !py-1.5 !px-3 !text-xs">
+                            Duplikat panduan
+                        </button>
+                        <div data-confirm-morph
+                             data-confirm-form="deleteGuideForm"
+                             data-confirm-prompt="Buang panduan ini?"
+                             data-confirm-yes="Buang"
+                             data-confirm-cancel="Batal">
+                            <button type="button" class="arc-btn-danger !py-1.5 !px-3 !text-xs" data-confirm-trigger>
+                                Buang ke sampah
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            @endif
+        </div>
+    </form>
+
+    @if($isEdit)
+        <form id="duplicateGuideForm" method="POST" action="{{ route('admin.guides.duplicate', $guide) }}" class="hidden">@csrf</form>
+        <form id="deleteGuideForm" method="POST" action="{{ route('admin.guides.destroy', $guide) }}" class="hidden">@csrf @method('DELETE')</form>
+    @endif
+</div>
+@endsection

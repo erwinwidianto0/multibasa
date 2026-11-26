@@ -1,10 +1,59 @@
 @extends('layouts.app')
 
-@section('title', 'Panduan Instalasi dan Dokumentasi Teknis: MultiBasa')
+@if(!empty($activeGuide))
+    @section('title', ($activeGuide->meta_title ?: $activeGuide->title) . ': MultiBasa')
+    @section('meta_description', $activeGuide->meta_description ?: $activeGuide->excerpt)
+    @section('og_type', 'article')
+    @section('og_image', $activeGuide->resolveImageUrl())
+    @section('canonical_url', route('docs.show', ['slug' => $activeGuide->slug]))
+
+    @push('head')
+        @php
+            $articleSchema = [
+                '@context' => 'https://schema.org',
+                '@type' => 'TechArticle',
+                'headline' => $activeGuide->meta_title ?: $activeGuide->title,
+                'description' => $activeGuide->meta_description ?: $activeGuide->excerpt,
+                'image' => $activeGuide->resolveImageUrl(),
+                'datePublished' => ($activeGuide->published_at ?? $activeGuide->created_at)?->toIso8601String(),
+                'dateModified' => $activeGuide->updated_at?->toIso8601String(),
+                'author' => [
+                    '@type' => 'Person',
+                    'name' => $activeGuide->author_name ?: 'Tim MultiBasa',
+                ],
+                'publisher' => [
+                    '@type' => 'Organization',
+                    'name' => 'MultiBasa',
+                ],
+                'mainEntityOfPage' => route('docs.show', ['slug' => $activeGuide->slug]),
+            ];
+        @endphp
+        <script type="application/ld+json">{!! json_encode($articleSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
+    @endpush
+@else
+    @section('title', 'Panduan Instalasi dan Dokumentasi Teknis: MultiBasa')
+@endif
 
 @section('content')
+@if(!empty($isPreview) && !empty($activeGuide))
+    <div class="border-b border-amber-200 dark:border-amber-800/70 bg-amber-50/90 dark:bg-amber-950/40 text-amber-950 dark:text-amber-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div class="flex items-center gap-2">
+                <span class="arc-badge arc-badge-warn">Pratinjau draf</span>
+                <span>Panduan ini masih berstatus draf dan hanya terlihat oleh Administrator.</span>
+            </div>
+            <a href="{{ route('admin.guides.edit', $activeGuide) }}" class="arc-btn-secondary !py-1 !px-3 !text-xs">
+                Kembali ke editor
+            </a>
+        </div>
+    </div>
+@endif
+
 {{-- Arc UI Blog Grid Specification (@uiarc/blog-grid) --}}
-<section class="arc-blog-root" aria-label="Panduan & Dokumentasi Teknis MultiBasa">
+<section class="arc-blog-root"
+         aria-label="Panduan dan Dokumentasi Teknis MultiBasa"
+         data-active-slug="{{ $activeGuide?->slug ?? '' }}"
+         data-docs-base-url="{{ route('docs') }}">
     <div class="arc-blog-inner">
         {{-- Index View: Header, Category Filters, Featured Post, Card Grid, & Pagination --}}
         <div class="arc-blog-index">
@@ -16,26 +65,16 @@
                 </p>
             </header>
 
-            {{-- Category Filter Pills (@uiarc/blog-grid) --}}
+            {{-- Category Filter Pills (@uiarc/blog-grid — Dynamic from Database) --}}
             <div class="arc-blog-filters" role="group" aria-label="Filter kategori panduan">
                 <button type="button" class="arc-blog-filter" data-category="Semua" aria-pressed="true">
                     Semua
                 </button>
-                <button type="button" class="arc-blog-filter" data-category="Memulai" aria-pressed="false">
-                    Memulai
-                </button>
-                <button type="button" class="arc-blog-filter" data-category="Konfigurasi AI" aria-pressed="false">
-                    Konfigurasi AI
-                </button>
-                <button type="button" class="arc-blog-filter" data-category="SEO &amp; URL" aria-pressed="false">
-                    SEO &amp; URL
-                </button>
-                <button type="button" class="arc-blog-filter" data-category="WooCommerce &amp; Elementor" aria-pressed="false">
-                    WooCommerce &amp; Elementor
-                </button>
-                <button type="button" class="arc-blog-filter" data-category="Gettext &amp; Tema" aria-pressed="false">
-                    Gettext &amp; Tema
-                </button>
+                @foreach(($categories ?? collect()) as $cat)
+                    <button type="button" class="arc-blog-filter" data-category="{{ $cat->name }}" aria-pressed="false">
+                        {{ $cat->name }}
+                    </button>
+                @endforeach
             </div>
 
             {{-- Post Stack: Featured + Grid + Pagination --}}
@@ -116,11 +155,11 @@
                 <ul class="space-y-2 text-xs sm:text-sm text-slate-700 font-normal">
                     <li class="flex items-center justify-between border-b border-slate-100 pb-1.5">
                         <span class="text-slate-600">PHP Version</span>
-                        <span class="font-mono-clean text-xs font-semibold text-slate-900">8.0, 8.1, 8.2, 8.3, 8.4+</span>
+                        <span class="font-mono-clean text-xs font-medium text-slate-900">8.0, 8.1, 8.2, 8.3, 8.4+</span>
                     </li>
                     <li class="flex items-center justify-between border-b border-slate-100 pb-1.5">
                         <span class="text-slate-600">WordPress Core</span>
-                        <span class="font-mono-clean text-xs font-semibold text-slate-900">6.4 hingga 6.8+</span>
+                        <span class="font-mono-clean text-xs font-medium text-slate-900">6.4 hingga 6.8+</span>
                     </li>
                     <li class="flex items-center justify-between border-b border-slate-100 pb-1.5">
                         <span class="text-slate-600">Database Engine</span>
@@ -206,149 +245,6 @@
     </div>
 </section>
 
-{{-- Blog Posts Data Payload for In-Place Reader & Filtering --}}
-<script type="application/json" id="arcBlogPostsData">
-[
-    {
-        "id": "quickstart-instalasi",
-        "title": "Panduan cepat 3 langkah memulai MultiBasa: Dari instalasi hingga website multibahasa siap rilis",
-        "excerpt": "Panduan cepat 3 langkah menginstal plugin MultiBasa di WordPress, menjalankan Setup Wizard 5 menit, dan menerjemahkan seluruh halaman website Anda tanpa risiko merusak styling atau struktur database.",
-        "category": "Memulai",
-        "date": "2026-11-20",
-        "formattedDate": "20 Nov 2026",
-        "readTime": 4,
-        "author": {
-            "name": "Rizky Ramadhan",
-            "role": "Lead Core Engineer",
-            "avatar": "{{ asset('images/avatars/avatar-1.svg') }}"
-        },
-        "image": {
-            "src": "{{ asset('images/guides/guide-quickstart.svg') }}",
-            "alt": "MultiBasa Setup Wizard & Quickstart"
-        },
-        "featured": true,
-        "contentHtml": "<p>MultiBasa dirancang dengan filosofi kepemilikan mandiri penuh (Bring Your Own Key / BYOK). Berbeda dengan plugin SaaS konvensional yang membebankan sewa bulanan dan menyimpan terjemahan di server pihak ketiga, MultiBasa berjalan 100% di server hosting Anda sendiri menggunakan PHP native dan database MySQL lokal.</p><h3>Langkah 1: Mengunggah Plugin ke WordPress</h3><p>Buka dashboard WordPress Anda, masuk ke menu <strong>Plugins &rarr; Add New Plugin &rarr; Upload Plugin</strong>. Pilih berkas <code>multibasa-*.zip</code> (Free Edition atau Pro Edition) yang telah diunduh, klik <strong>Install Now</strong> lalu <strong>Activate</strong>. MultiBasa secara otomatis memeriksa kompatibilitas database, membuat tabel translasi <code>wp_mlbs_translations</code>, dan mengamankan direktori bahasa di <code>wp-content/languages/multibasa/</code>.</p><h3>Langkah 2: Menjalankan 5-Step Setup Wizard</h3><p>Buka menu <code>MultiBasa &rarr; Setup Wizard</code> di bilah navigasi admin. Wizard berbasis split-rail editorial akan memandu Anda melalui 5 tahapan terstruktur:</p><ol><li><strong>Verifikasi Lisensi:</strong> Mengaktifkan edisi Free atau memvalidasi lisensi Pro Personal/Business/Agency.</li><li><strong>Pemilihan Bahasa:</strong> Menetapkan bahasa sumber situs (misal: Bahasa Indonesia) dan bahasa target (English, Japanese, Arabic, dsb).</li><li><strong>Penghubungan AI:</strong> Memilih penyedia AI (Google Gemini, DeepL, atau OpenAI) serta menguji konektivitas API secara langsung.</li><li><strong>Pratinjau Language Switcher:</strong> Menyesuaikan format tombol pengalih bahasa (Dropdown, Inline Flags, atau Floating Widget).</li><li><strong>Ringkasan Inventaris:</strong> Memindai seluruh Post, Page, Produk WooCommerce, Elementor widget, dan string tema yang siap diproses.</li></ol><h3>Langkah 3: Menjalankan Auto Translate ALL 1-Klik</h3><p>Pada tahap ringkasan, cukup klik tombol <strong>Mulai Terjemahkan Seluruh Situs</strong>. MultiBasa mengeksekusi penerjemahan secara bertahap di latar belakang (background queue worker). Anda dapat menutup halaman browser kapan saja karena proses penerjemahan ditangani sepenuhnya oleh server WordPress Anda.</p><div class=\"arc-blog-reader-callout\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"10\"></circle><line x1=\"12\" y1=\"8\" x2=\"12\" y2=\"12\"></line><line x1=\"12\" y1=\"16\" x2=\"12.01\" y2=\"16\"></line></svg><div><strong>Kiat Penting:</strong> Setelah proses selesai, kunjungi frontend situs Anda dan klik tombol switcher bahasa untuk melihat hasil terjemahan langsung dengan kecepatan render di bawah 5 milidetik!</div></div>"
-    },
-    {
-        "id": "byok-konfigurasi-ai",
-        "title": "Cara mendapatkan API key gratis dari Google AI Studio dan konfigurasi mandiri BYOK AI",
-        "excerpt": "Cara mendapatkan API key gratis dari Google AI Studio dan menghubungkannya dengan aman via enkripsi AES-256-GCM ke MultiBasa untuk penghematan biaya terjemahan hingga 99%.",
-        "category": "Konfigurasi AI",
-        "date": "2026-11-18",
-        "formattedDate": "18 Nov 2026",
-        "readTime": 5,
-        "author": {
-            "name": "Dewi Lestari",
-            "role": "AI & Platform Architect",
-            "avatar": "{{ asset('images/avatars/avatar-2.svg') }}"
-        },
-        "image": {
-            "src": "{{ asset('images/guides/guide-byok-ai.svg') }}",
-            "alt": "Konfigurasi BYOK AI Google Gemini & OpenAI"
-        },
-        "featured": false,
-        "contentHtml": "<p>Model bisnis MultiBasa dibangun di atas prinsip transparansi penuh: Anda membayar penggunaan token AI langsung ke penyedia resmi (Google AI Studio, DeepL, atau OpenAI) sesuai pemakaian nyata, tanpa biaya per kata atau markup 1 rupiah pun dari kami. Google AI Studio bahkan menyediakan kuota gratis yang sangat besar (15 Request Per Minute dan jutaan token per hari) untuk model mutakhir seperti <code>gemini-2.5-flash</code> dan <code>gemini-3-flash</code>.</p><h3>Cara Mendapatkan API Key Google AI Studio</h3><ol><li>Kunjungi portal resmi pengembang Google AI di <strong>aistudio.google.com</strong>.</li><li>Masuk menggunakan akun Google Anda dan klik tombol <strong>Get API key</strong> di sudut kiri atas.</li><li>Pilih <strong>Create API key in new project</strong>, lalu salin token yang muncul (berawalan <code>AIzaSy...</code>).</li></ol><h3>Penyimpanan Kredensial dengan Enkripsi AES-256-GCM</h3><p>Di dashboard WordPress Anda, buka menu <strong>MultiBasa &rarr; Pengaturan AI</strong>. Pilih provider <strong>Google Gemini</strong>, tempelkan API key yang telah disalin, lalu klik <strong>Tes Koneksi &amp; Simpan</strong>.</p><pre>// MultiBasa mengamankan API key di database dengan AES-256-GCM\n$encrypted = openssl_encrypt(\n    $plainApiKey,\n    'aes-256-gcm',\n    $encryptionKey,\n    OPENSSL_RAW_DATA,\n    $iv,\n    $authTag\n);</pre><p>MultiBasa mengenkripsi kunci menggunakan cipher AES-256-GCM dengan authentication tag sebelum disimpan ke tabel <code>wp_options</code>. Kunci tidak pernah diekspos dalam format plaintext di HTML, REST API publik, atau log server Anda.</p><h3>Exponential Backoff &amp; Rate Limit Protection</h3><p>Saat Anda menerjemahkan katalog toko besar berisi puluhan ribu kata, MultiBasa secara otomatis menerapkan exponential backoff cerdas jika menerima kode status HTTP 429 (Rate Limit). Antrean akan berhenti sejenak dan melanjutkan secara otomatis sesuai header <code>Retry-After</code> tanpa membuat proses gagal.</p>"
-    },
-    {
-        "id": "seo-hreflang-sitemaps",
-        "title": "Standar Internasional SEO: Panduan Implementasi hreflang, XML Sitemaps, dan Slug UTF-8",
-        "excerpt": "Kupas tuntas aturan Google Search Central: penerapan tag hreflang dua arah, pencegahan redirect loop pada bahasa sekunder, sitemap multibahasa terindeks cepat, dan slug URL beraksara non-Latin.",
-        "category": "SEO & URL",
-        "date": "2026-11-15",
-        "formattedDate": "15 Nov 2026",
-        "readTime": 6,
-        "author": {
-            "name": "Budi Santoso",
-            "role": "Technical SEO Specialist",
-            "avatar": "{{ asset('images/avatars/avatar-3.svg') }}"
-        },
-        "image": {
-            "src": "{{ asset('images/guides/guide-seo-hreflang.svg') }}",
-            "alt": "International SEO hreflang XML Sitemaps"
-        },
-        "featured": false,
-        "contentHtml": "<p>Membangun website multibahasa yang sukses memerlukan kepatuhan mutlak terhadap Google Search Central Internationalization Guidelines. Kesalahan konfigurasi umum seperti tag hreflang yang tidak saling mereferensikan (missing return tags) atau kanonisasi yang keliru dapat menyebabkan Google mendeteksi halaman Anda sebagai konten duplikat.</p><h3>Implementasi Tag hreflang Dua Arah</h3><p>MultiBasa secara otomatis menyuntikkan tag rel alternate di bagian <code>&lt;head&gt;</code> untuk setiap bahasa aktif:</p><pre>&lt;link rel=\"alternate\" hreflang=\"id\" href=\"https://domain.com/halaman/\" /&gt;\n&lt;link rel=\"alternate\" hreflang=\"en\" href=\"https://domain.com/en/page/\" /&gt;\n&lt;link rel=\"alternate\" hreflang=\"ja\" href=\"https://domain.com/ja/ハロー/\" /&gt;\n&lt;link rel=\"alternate\" hreflang=\"x-default\" href=\"https://domain.com/halaman/\" /&gt;</pre><p>Tag ini dinonaktifkan secara otomatis pada halaman 404, hasil pencarian, dan feed RSS untuk menjaga crawl budget Googlebot Anda tetap efisien.</p><h3>Dukungan Slug UTF-8 Bersih Tanpa Karakter Rusak</h3><p>Untuk bahasa beraksara non-Latin seperti Arab (العربية), Jepang (日本語), atau Korea (한국어), MultiBasa menyimpan slug dalam format UTF-8 Unicode bersih (misal: <code>/ja/ハロー-ワールド</code>) dan mengenkode tepat satu kali (<code>rawurlencode</code>) saat merender tautan RFC 3986, mencegah tampilan karakter persen acak (<code>%d9%85...</code>).</p><h3>XML Sitemap Provider Khusus WordPress Core</h3><p>MultiBasa mengintegrasikan penyedia sitemap bawaan Core (<code>MultilingualSitemapProvider</code>) di <code>/wp-sitemap.xml</code>. Setiap bahasa mendapatkan sitemap terdedikasi (misal: <code>/wp-sitemap-multibasa-en-1.xml</code>) yang mencantumkan seluruh URL terjemahan lengkap dengan tanggal pembaruan terakhir.</p>"
-    },
-    {
-        "id": "woocommerce-hpos",
-        "title": "Integrasi WooCommerce HPOS: Menerjemahkan Produk, Variasi, & Endpoint Checkout Tanpa Error",
-        "excerpt": "Arsitektur penerjemahan WooCommerce modern: kompatibel 100% dengan High-Performance Order Storage (HPOS), routing checkout tanpa error 404, dan terjemahan atribut variasi produk.",
-        "category": "WooCommerce & Elementor",
-        "date": "2026-11-12",
-        "formattedDate": "12 Nov 2026",
-        "readTime": 5,
-        "author": {
-            "name": "Rizky Ramadhan",
-            "role": "Lead Core Engineer",
-            "avatar": "{{ asset('images/avatars/avatar-1.svg') }}"
-        },
-        "image": {
-            "src": "{{ asset('images/guides/guide-woocommerce-hpos.svg') }}",
-            "alt": "WooCommerce HPOS Translation Architecture"
-        },
-        "featured": false,
-        "contentHtml": "<p>WooCommerce versi 8+ memperkenalkan High-Performance Order Storage (HPOS) yang memindahkan data pesanan dari tabel <code>wp_posts</code> ke tabel terdedikasi <code>wp_woocommerce_orders</code>. MultiBasa secara resmi mendeklarasikan kompatibilitas <code>custom_order_tables</code> pada event <code>before_woocommerce_init</code>, memastikan operasional toko online Anda tetap cepat dan stabil.</p><h3>Penerjemahan Katalog Produk &amp; Variasi</h3><p>MultiBasa menerjemahkan judul produk, deskripsi panjang, ringkasan pendek, dan label atribut variasi (seperti Warna, Ukuran, Bahan) tanpa membuat kloning baris produk baru di database. Pendekatan ini menjaga stok barang tetap tersinkronisasi 1:1 di semua bahasa.</p><h3>Resolusi Rute Toko &amp; Halaman Checkout Mulus</h3><p>Halaman Toko (<code>/shop</code>) dan endpoint dinamis akun pengguna (<code>/my-account/orders</code>, <code>/checkout/order-received</code>) sering kali memicu galat 404 pada plugin terjemahan biasa. MultiBasa menyematkan perute cerdas di <code>Router::resolve_translated_slug_query()</code> yang mempertahankan parameter halaman, filter produk, dan endpoint WooCommerce tanpa konflik.</p>"
-    },
-    {
-        "id": "elementor-zero-breakage",
-        "title": "Elementor v3 & v4 Atomic: Cara MultiBasa Menjaga Layout Tetap Utuh Tanpa Merusak Desain",
-        "excerpt": "Mengapa penerjemahan berbasis leaf-string map jauh lebih aman dibandingkan menduplikasi layout JSON Elementor yang rentan merusak CSS kustom, responsive padding, dan animasi widget.",
-        "category": "WooCommerce & Elementor",
-        "date": "2026-11-08",
-        "formattedDate": "8 Nov 2026",
-        "readTime": 5,
-        "author": {
-            "name": "Siti Rahma",
-            "role": "Frontend & Design Engineer",
-            "avatar": "{{ asset('images/avatars/avatar-4.svg') }}"
-        },
-        "image": {
-            "src": "{{ asset('images/guides/guide-elementor-atomic.svg') }}",
-            "alt": "Elementor v3 & v4 Atomic Zero Breakage"
-        },
-        "featured": false,
-        "contentHtml": "<p>Salah satu masalah paling ditakuti pengguna WordPress saat menggunakan plugin terjemahan adalah tampilan Elementor yang berantakan (broken layout) di bahasa sekunder: padding tombol hilang, font berubah default, atau efek motion blur tidak berfungsi. Hal ini terjadi karena plugin lain menggandakan seluruh dokumen JSON <code>_elementor_data</code>.</p><h3>Arsitektur Non-Destructive Strings Map</h3><p>MultiBasa memelopori pendekatan isolasi total. Dokumen tata letak JSON Elementor asli tidak pernah diubah atau digandakan. MultiBasa hanya memindai daun teks (leaf strings) dan menyimpannya dalam peta kunci titik sederhana:</p><pre>{\n  \"elements.0.settings.title\": \"Next-Gen AI Solution\",\n  \"elements.1.settings.button_text\": \"Dapatkan Akses Sekarang\"\n}</pre><h3>Overlay Dinamis Saat Render</h3><p>Pada saat pengunjung memuat halaman dalam bahasa target, MultiBasa mengaitkan hook <code>elementor/frontend/builder_content_data</code> dan menumpangkan teks terjemahan tepat di daun teks bersangkutan. Seluruh properti CSS, kelas Tailwind, padding responsif, dan efek interaktif Elementor tetap 100% utuh tanpa kompromi.</p>"
-    },
-    {
-        "id": "gettext-theme-plugin",
-        "title": "Kompilasi PO/MO/L10n: Menerjemahkan String Tema & Plugin Eksternal Secara Otomatis",
-        "excerpt": "Ekstraksi string Gettext langsung dari source code PHP, integrasi paket bahasa WordPress Core resmi, dan kompilasi instan ke format performant l10n.php modern bawaan WordPress 6.5+.",
-        "category": "Gettext & Tema",
-        "date": "2026-11-05",
-        "formattedDate": "5 Nov 2026",
-        "readTime": 4,
-        "author": {
-            "name": "Budi Santoso",
-            "role": "Technical SEO Specialist",
-            "avatar": "{{ asset('images/avatars/avatar-3.svg') }}"
-        },
-        "image": {
-            "src": "{{ asset('images/guides/guide-gettext-theme.svg') }}",
-            "alt": "Gettext PO MO L10n Theme Translations"
-        },
-        "featured": false,
-        "contentHtml": "<p>Banyak teks penting pada website berasal dari tema (misal: 'Read More', 'Search results for', 'Cart totals') atau plugin pihak ketiga yang tidak tersimpan di postingan biasa. Di WordPress, string ini dikelola melalui sistem i18n Gettext (<code>.po</code> dan <code>.mo</code>).</p><h3>Dukungan Format Modern .l10n.php WordPress 6.5+</h3><p>WordPress 6.5 memperkenalkan sistem translasi berkecepatan tinggi bernama Performant Translations yang menggantikan penguraian file <code>.mo</code> biner yang lambat dengan array PHP terkompilasi (<code>.l10n.php</code>). MultiBasa mengompilasi kedua format ini sekaligus saat Anda menyimpan terjemahan tema.</p><h3>Instalasi 1-Klik Paket Bahasa WordPress Core</h3><p>Anda tidak perlu menerjemahkan istilah bawaan WordPress (seperti nama bulan, tanggal, komentar, dan tombol standar). MultiBasa menyediakan tombol 1-klik untuk mengunduh paket bahasa resmi dari <code>translate.wordpress.org</code> langsung ke hosting Anda.</p>"
-    },
-    {
-        "id": "performance-token-shielding",
-        "title": "Optimalisasi Performa & Token Shielding: Menjaga Kecepatan Loading Situs Tetap 0ms JS Overhead",
-        "excerpt": "Teknik token-based regex shielding untuk melindungi tag HTML, shortcode, dan variabel dinamis agar tidak boros kuota AI, mencegah error sintaks, dan menjaga waktu muat halaman tetap cepat.",
-        "category": "Konfigurasi AI",
-        "date": "2026-11-01",
-        "formattedDate": "1 Nov 2026",
-        "readTime": 4,
-        "author": {
-            "name": "Dewi Lestari",
-            "role": "AI & Platform Architect",
-            "avatar": "{{ asset('images/avatars/avatar-2.svg') }}"
-        },
-        "image": {
-            "src": "{{ asset('images/guides/guide-performance-cache.svg') }}",
-            "alt": "0ms JS Overhead & Token Shielding"
-        },
-        "featured": false,
-        "contentHtml": "<p>Banyak layanan penerjemah website mengandalkan script JavaScript sisi klien yang mencegat DOM saat halaman dimuat. Pendekatan ini menyebabkan efek teks berkedip (content flash), memperlambat Largest Contentful Paint (LCP), dan sering kali gagal diindeks oleh mesin pencari yang mengevaluasi kecepatan render.</p><h3>Kecepatan 0ms Client-Side JavaScript</h3><p>Seluruh penerjemahan di MultiBasa dilakukan di sisi server (server-side rendering) menggunakan native PHP sebelum HTML dikirim ke browser pengunjung. Hasil terjemahan tersimpan di indeks database lokal MySQL, menghasilkan respons instan di bawah 5 milidetik tanpa beban script JavaScript eksternal.</p><h3>Token-Based Regex Shielding Anti-Rusak</h3><p>Saat mengirimkan teks ke model AI, MultiBasa mengisolasi seluruh tag HTML (<code>&lt;a href&gt;</code>, <code>&lt;svg&gt;</code>, <code>&lt;img&gt;</code>), shortcode WordPress (<code>[gallery]</code>, <code>[contact-form-7]</code>), dan placeholder dinamis (<code>%s</code>, <code>{name}</code>) ke dalam token pelindung aman (misal: <code>[%%MLBS_URL_0%%]</code>). Model AI hanya menerjemahkan teks manusia murni, menjaga struktur HTML tetap aman dan menghemat kuota token AI.</p>"
-    }
-]
-</script>
+{{-- Dynamic Blog Posts Data Payload from Database (Safely Hex-Encoded against </script> Breakout) --}}
+<script type="application/json" id="arcBlogPostsData">@json($guidesPayload ?? [], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE)</script>
 @endsection

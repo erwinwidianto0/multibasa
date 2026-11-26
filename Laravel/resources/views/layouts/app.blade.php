@@ -14,25 +14,27 @@
         $canonicalUrl = $currentPath !== '' ? $canonicalBase . '/' . $currentPath : $canonicalBase;
         $ogImage = !empty($siteSettings['og_image_url']) ? $siteSettings['og_image_url'] : asset('images/multibasa-logo.png');
     @endphp
-    <meta name="description" content="{{ $siteDesc }}">
+    <meta name="description" content="@yield('meta_description', $siteDesc)">
     <meta name="keywords" content="{{ $siteKeywords }}">
     <meta name="robots" content="{{ $siteRobots }}">
-    <link rel="canonical" href="{{ $canonicalUrl }}">
+    <link rel="canonical" href="@yield('canonical_url', $canonicalUrl)">
 
     {{-- Open Graph / Facebook --}}
-    <meta property="og:type" content="website">
-    <meta property="og:url" content="{{ $canonicalUrl }}">
+    <meta property="og:type" content="@yield('og_type', 'website')">
+    <meta property="og:url" content="@yield('canonical_url', $canonicalUrl)">
     <meta property="og:title" content="@yield('title', $siteTitle)">
-    <meta property="og:description" content="{{ $siteDesc }}">
-    <meta property="og:image" content="{{ $ogImage }}">
+    <meta property="og:description" content="@yield('meta_description', $siteDesc)">
+    <meta property="og:image" content="@yield('og_image', $ogImage)">
     <meta property="og:site_name" content="MultiBasa">
 
     {{-- Twitter --}}
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:url" content="{{ $canonicalUrl }}">
+    <meta name="twitter:url" content="@yield('canonical_url', $canonicalUrl)">
     <meta name="twitter:title" content="@yield('title', $siteTitle)">
-    <meta name="twitter:description" content="{{ $siteDesc }}">
-    <meta name="twitter:image" content="{{ $ogImage }}">
+    <meta name="twitter:description" content="@yield('meta_description', $siteDesc)">
+    <meta name="twitter:image" content="@yield('og_image', $ogImage)">
+
+    @stack('head')
 
     <link rel="icon" type="image/svg+xml" href="{{ asset('images/multibasa-logo.svg') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/multibasa-logo.png') }}">
@@ -88,7 +90,7 @@
                         <li><a href="{{ route('about') }}" class="arc-site-header-nav-item" {!! request()->routeIs('about') ? 'data-current="true" aria-current="page"' : '' !!}>Tentang</a></li>
                         <li><a href="{{ route('features') }}" class="arc-site-header-nav-item" {!! request()->routeIs('features') ? 'data-current="true" aria-current="page"' : '' !!}>Fitur</a></li>
                         <li><a href="{{ route('pricing') }}" class="arc-site-header-nav-item" {!! request()->routeIs('pricing') ? 'data-current="true" aria-current="page"' : '' !!}>Harga</a></li>
-                        <li><a href="{{ route('docs') }}" class="arc-site-header-nav-item" {!! request()->routeIs('docs') ? 'data-current="true" aria-current="page"' : '' !!}>Panduan</a></li>
+                        <li><a href="{{ route('docs') }}" class="arc-site-header-nav-item" {!! request()->routeIs('docs', 'docs.*') ? 'data-current="true" aria-current="page"' : '' !!}>Panduan</a></li>
                         <li><a href="{{ route('contact') }}" class="arc-site-header-nav-item" {!! request()->routeIs('contact') ? 'data-current="true" aria-current="page"' : '' !!}>Kontak</a></li>
                     </ul>
                 </nav>
@@ -143,7 +145,7 @@
                     <li class="sheetItem"><a href="{{ route('about') }}" class="sheetRow {{ request()->routeIs('about') ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>Tentang</span>@if(request()->routeIs('about'))<span class="sheetDot"></span>@endif</a></li>
                     <li class="sheetItem"><a href="{{ route('features') }}" class="sheetRow {{ request()->routeIs('features') ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>Fitur</span>@if(request()->routeIs('features'))<span class="sheetDot"></span>@endif</a></li>
                     <li class="sheetItem"><a href="{{ route('pricing') }}" class="sheetRow {{ request()->routeIs('pricing') ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>Harga</span>@if(request()->routeIs('pricing'))<span class="sheetDot"></span>@endif</a></li>
-                    <li class="sheetItem"><a href="{{ route('docs') }}" class="sheetRow {{ request()->routeIs('docs') ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>Panduan</span>@if(request()->routeIs('docs'))<span class="sheetDot"></span>@endif</a></li>
+                    <li class="sheetItem"><a href="{{ route('docs') }}" class="sheetRow {{ request()->routeIs('docs', 'docs.*') ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>Panduan</span>@if(request()->routeIs('docs', 'docs.*'))<span class="sheetDot"></span>@endif</a></li>
                     <li class="sheetItem"><a href="{{ route('contact') }}" class="sheetRow {{ request()->routeIs('contact') ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>Kontak</span>@if(request()->routeIs('contact'))<span class="sheetDot"></span>@endif</a></li>
                 </ul>
                 <div class="pt-3 pb-2 px-1 flex items-center justify-between border-t border-slate-200/80">

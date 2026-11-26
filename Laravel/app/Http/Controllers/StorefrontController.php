@@ -6,6 +6,8 @@ namespace App\Http\Controllers;
 
 use App\Models\BankAccount;
 use App\Models\Coupon;
+use App\Models\Guide;
+use App\Models\GuideCategory;
 use App\Models\Order;
 use App\Models\Plan;
 use App\Models\PluginRelease;
@@ -78,7 +80,92 @@ class StorefrontController extends Controller
 
     public function docs(): View
     {
-        return view('storefront.docs');
+        Guide::ensureBootstrapped();
+
+        $categories = GuideCategory::query()
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
+
+        $guides = Guide::published()
+            ->with('category')
+            ->orderByDesc('is_featured')
+            ->orderByRaw('COALESCE(published_at, created_at) DESC')
+            ->orderByDesc('id')
+            ->get();
+
+        return view('storefront.docs', [
+            'categories' => $categories,
+            'guidesPayload' => $guides->map(fn (Guide $g): array => $g->toBlogGridPayload())->values()->all(),
+            'activeGuide' => null,
+            'isPreview' => false,
+        ]);
+    }
+
+    public function showDoc(Request $request, string $slug): View
+    {
+        Guide::ensureBootstrapped();
+
+        $guide = Guide::query()
+            ->with('category')
+            ->where('slug', $slug)
+            ->firstOrFail();
+
+        $isPreview = false;
+        if ($guide->status !== Guide::STATUS_PUBLISHED) {
+            if (!$request->boolean('preview') || !((bool) $request->user()?->is_admin)) {
+                abort(404);
+            }
+            $isPreview = true;
+        }
+
+        $categories = GuideCategory::query()
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
+
+        $guides = Guide::published()
+            ->with('category')
+            ->orderByDesc('is_featured')
+            ->orderByRaw('COALESCE(published_at, created_at) DESC')
+            ->orderByDesc('id')
+            ->get();
+
+        if ($isPreview && !$guides->contains('id', $guide->id)) {
+            $guides->prepend($guide);
+        }
+
+        return view('storefront.docs', [
+            'categories' => $categories,
+            'guidesPayload' => $guides->map(fn (Guide $g): array => $g->toBlogGridPayload())->values()->all(),
+            'activeGuide' => $guide,
+            'isPreview' => $isPreview,
+        ]);
+    }
+
+    public function guideMedia(string $filename): StreamedResponse
+    {
+        if (preg_match('/^[a-zA-Z0-9._-]+$/', $filename) !== 1) {
+            abort(404);
+        }
+
+        $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+        $mimeMap = [
+            'jpg' => 'image/jpeg',
+            'jpeg' => 'image/jpeg',
+            'png' => 'image/png',
+            'webp' => 'image/webp',
+        ];
+
+        if (!array_key_exists($ext, $mimeMap) || !Storage::disk('guide_media')->exists($filename)) {
+            abort(404);
+        }
+
+        return Storage::disk('guide_media')->response($filename, null, [
+            'Content-Type' => $mimeMap[$ext],
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'public, max-age=31536000, immutable',
+        ]);
     }
 
     public function contact(): View

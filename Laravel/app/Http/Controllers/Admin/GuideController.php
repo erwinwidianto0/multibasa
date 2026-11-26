@@ -1,0 +1,671 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Guide;
+use App\Models\GuideCategory;
+use App\Models\SiteSetting;
+use App\Models\User;
+use App\Services\GuideHtmlSanitizer;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+class GuideController extends Controller
+{
+    public function __construct(
+        private readonly GuideHtmlSanitizer $sanitizer,
+    ) {}
+
+    public function index(Request $request): View
+    {
+        Guide::ensureBootstrapped();
+
+        $status = (string) $request->input('status', 'all');
+        if (!in_array($status, ['all', 'published', 'draft', 'trashed'], true)) {
+            $status = 'all';
+        }
+
+        $categoryId = trim((string) $request->input('category', ''));
+        $search = trim((string) $request->input('search', ''));
+        $sort = (string) $request->input('sort', 'published_at');
+        $dir = strtolower((string) $request->input('dir', 'desc')) === 'asc' ? 'asc' : 'desc';
+
+        $allowedSorts = ['title', 'status', 'read_time', 'published_at', 'updated_at'];
+        if (!in_array($sort, $allowedSorts, true)) {
+            $sort = 'published_at';
+        }
+
+        $query = $status === 'trashed'
+            ? Guide::onlyTrashed()->with('category')
+            : Guide::query()->with('category');
+
+        if ($status === 'published') {
+            $query->where('status', Guide::STATUS_PUBLISHED);
+        } elseif ($status === 'draft') {
+            $query->where('status', Guide::STATUS_DRAFT);
+        }
+
+        if ($categoryId !== '') {
+            if ($categoryId === 'uncategorized') {
+                $query->whereNull('guide_category_id');
+            } elseif (ctype_digit($categoryId)) {
+                $query->where('guide_category_id', (int) $categoryId);
+            }
+        }
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search): void {
+                $q->where('title', 'like', "%{$search}%")
+                    ->orWhere('slug', 'like', "%{$search}%")
+                    ->orWhere('excerpt', 'like', "%{$search}%")
+                    ->orWhere('author_name', 'like', "%{$search}%");
+            });
+        }
+
+        if ($sort === 'published_at') {
+            $query->orderByRaw('COALESCE(published_at, created_at) ' . ($dir === 'asc' ? 'ASC' : 'DESC'))
+                ->orderBy('id', 'desc');
+        } else {
+            $query->orderBy($sort, $dir)->orderBy('id', 'desc');
+        }
+
+        $guides = $query->paginate(15)->withQueryString();
+        $categories = GuideCategory::query()
+            ->withCount('guides')
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
+
+        $selectedCategory = ctype_digit($categoryId)
+            ? $categories->firstWhere('id', (int) $categoryId)
+            : null;
+
+        $stats = [
+            'total' => Guide::query()->count(),
+            'published' => Guide::published()->count(),
+            'draft' => Guide::draft()->count(),
+            'trashed' => Guide::onlyTrashed()->count(),
+            'categories' => $categories->count(),
+        ];
+
+        return view('admin.guides.index', [
+            'guides' => $guides,
+            'categories' => $categories,
+            'selectedCategory' => $selectedCategory,
+            'stats' => $stats,
+            'status' => $status,
+            'categoryId' => $categoryId,
+            'search' => $search,
+            'sort' => $sort,
+            'dir' => $dir,
+        ]);
+    }
+
+    public function create(Request $request): View
+    {
+        Guide::ensureBootstrapped();
+
+        $user = $request->user();
+        $guide = new Guide([
+            'status' => Guide::STATUS_DRAFT,
+            'author_name' => $user?->name ?? 'Tim MultiBasa',
+            'author_role' => 'Tim Teknis MultiBasa',
+            'author_avatar' => 'images/avatars/avatar-1.svg',
+            'image_path' => 'images/guides/guide-quickstart.svg',
+            'read_time' => 4,
+            'is_featured' => false,
+            'user_id' => $user?->id,
+        ]);
+
+        return view('admin.guides.form', [
+            'guide' => $guide,
+            'isEdit' => false,
+            'categories' => GuideCategory::query()->orderBy('sort_order')->orderBy('name')->get(),
+            'admins' => User::query()->where('is_admin', true)->orderBy('name')->get(),
+            'presetImages' => Guide::PRESET_IMAGES,
+            'presetAvatars' => Guide::PRESET_AVATARS,
+            'categoryColors' => GuideCategory::COLORS,
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        Guide::ensureBootstrapped();
+
+        $data = $this->validateGuide($request);
+        $sanitizedHtml = $this->sanitizer->sanitize($data['content_html']);
+
+        $slugSource = trim((string) ($data['slug'] ?? '')) !== ''
+            ? (string) $data['slug']
+            : (string) $data['title'];
+        $slug = Guide::generateUniqueSlug($slugSource);
+
+        $status = $this->resolveRequestedStatus($request, (string) $data['status']);
+        $publishedAt = $this->resolvePublishedAt($data['published_at'] ?? null, $status, null);
+
+        $imagePath = $this->resolveImagePath($request, $data, null);
+        $readTime = isset($data['read_time']) && (int) $data['read_time'] > 0
+            ? (int) $data['read_time']
+            : Guide::estimateReadTime($sanitizedHtml);
+
+        $guide = Guide::query()->create([
+            'guide_category_id' => !empty($data['guide_category_id']) ? (int) $data['guide_category_id'] : null,
+            'user_id' => !empty($data['user_id']) ? (int) $data['user_id'] : $request->user()?->id,
+            'title' => trim((string) $data['title']),
+            'slug' => $slug,
+            'excerpt' => trim((string) $data['excerpt']),
+            'content_html' => $sanitizedHtml,
+            'author_name' => trim((string) ($data['author_name'] ?? '')) !== '' ? trim((string) $data['author_name']) : ($request->user()?->name ?? 'Tim MultiBasa'),
+            'author_role' => trim((string) ($data['author_role'] ?? '')) !== '' ? trim((string) $data['author_role']) : null,
+            'author_avatar' => $this->resolveAvatar($data['author_avatar'] ?? null),
+            'image_path' => $imagePath,
+            'image_alt' => trim((string) ($data['image_alt'] ?? '')) !== '' ? trim((string) $data['image_alt']) : trim((string) $data['title']),
+            'read_time' => $readTime,
+            'status' => $status,
+            'is_featured' => $request->boolean('is_featured'),
+            'meta_title' => trim((string) ($data['meta_title'] ?? '')) !== '' ? trim((string) $data['meta_title']) : null,
+            'meta_description' => trim((string) ($data['meta_description'] ?? '')) !== '' ? trim((string) $data['meta_description']) : null,
+            'published_at' => $publishedAt,
+        ]);
+
+        SiteSetting::set(Guide::SEED_FLAG_KEY, '1');
+
+        $message = $status === Guide::STATUS_PUBLISHED
+            ? 'Panduan "' . $guide->title . '" berhasil diterbitkan dan tampil di halaman /panduan.'
+            : 'Draf panduan "' . $guide->title . '" berhasil disimpan.';
+
+        return redirect()
+            ->route('admin.guides.edit', $guide)
+            ->with('status', $message);
+    }
+
+    public function edit(Guide $guide): View
+    {
+        Guide::ensureBootstrapped();
+
+        return view('admin.guides.form', [
+            'guide' => $guide,
+            'isEdit' => true,
+            'categories' => GuideCategory::query()->orderBy('sort_order')->orderBy('name')->get(),
+            'admins' => User::query()->where('is_admin', true)->orderBy('name')->get(),
+            'presetImages' => Guide::PRESET_IMAGES,
+            'presetAvatars' => Guide::PRESET_AVATARS,
+            'categoryColors' => GuideCategory::COLORS,
+        ]);
+    }
+
+    public function update(Request $request, Guide $guide): RedirectResponse
+    {
+        $data = $this->validateGuide($request, $guide->id);
+        $sanitizedHtml = $this->sanitizer->sanitize($data['content_html']);
+
+        $slugSource = trim((string) ($data['slug'] ?? '')) !== ''
+            ? (string) $data['slug']
+            : (string) $data['title'];
+        $slug = Guide::generateUniqueSlug($slugSource, $guide->id);
+
+        $status = $this->resolveRequestedStatus($request, (string) $data['status']);
+        $publishedAt = $this->resolvePublishedAt($data['published_at'] ?? null, $status, $guide->published_at);
+
+        $oldImagePath = $guide->image_path;
+        $imagePath = $this->resolveImagePath($request, $data, $oldImagePath);
+
+        $readTime = isset($data['read_time']) && (int) $data['read_time'] > 0
+            ? (int) $data['read_time']
+            : Guide::estimateReadTime($sanitizedHtml);
+
+        $guide->update([
+            'guide_category_id' => !empty($data['guide_category_id']) ? (int) $data['guide_category_id'] : null,
+            'user_id' => !empty($data['user_id']) ? (int) $data['user_id'] : $guide->user_id,
+            'title' => trim((string) $data['title']),
+            'slug' => $slug,
+            'excerpt' => trim((string) $data['excerpt']),
+            'content_html' => $sanitizedHtml,
+            'author_name' => trim((string) ($data['author_name'] ?? '')) !== '' ? trim((string) $data['author_name']) : $guide->author_name,
+            'author_role' => trim((string) ($data['author_role'] ?? '')) !== '' ? trim((string) $data['author_role']) : null,
+            'author_avatar' => $this->resolveAvatar($data['author_avatar'] ?? $guide->author_avatar),
+            'image_path' => $imagePath,
+            'image_alt' => trim((string) ($data['image_alt'] ?? '')) !== '' ? trim((string) $data['image_alt']) : trim((string) $data['title']),
+            'read_time' => $readTime,
+            'status' => $status,
+            'is_featured' => $request->boolean('is_featured'),
+            'meta_title' => trim((string) ($data['meta_title'] ?? '')) !== '' ? trim((string) $data['meta_title']) : null,
+            'meta_description' => trim((string) ($data['meta_description'] ?? '')) !== '' ? trim((string) $data['meta_description']) : null,
+            'published_at' => $publishedAt,
+        ]);
+
+        if ($oldImagePath !== null && $oldImagePath !== $imagePath) {
+            $this->deleteUnusedGuideMedia($oldImagePath);
+        }
+
+        $message = $status === Guide::STATUS_PUBLISHED
+            ? 'Perubahan panduan "' . $guide->title . '" berhasil disimpan dan dipublikasikan.'
+            : 'Perubahan draf panduan "' . $guide->title . '" berhasil disimpan.';
+
+        return redirect()
+            ->route('admin.guides.edit', $guide)
+            ->with('status', $message);
+    }
+
+    public function uploadImage(Request $request): JsonResponse
+    {
+        $request->validate([
+            'image' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ], [
+            'image.mimes' => 'Format gambar harus JPG, PNG, atau WebP (unggah SVG tidak diizinkan demi keamanan).',
+            'image.max' => 'Ukuran gambar maksimal 2 MB.',
+        ]);
+
+        $file = $request->file('image');
+        $ext = strtolower((string) $file->getClientOriginalExtension());
+        if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+            $ext = 'png';
+        }
+
+        $filename = 'guide-' . strtolower((string) Str::ulid()) . '.' . $ext;
+        Storage::disk('guide_media')->putFileAs('', $file, $filename);
+
+        $storedPath = 'guide_media:' . $filename;
+
+        return response()->json([
+            'ok' => true,
+            'path' => $storedPath,
+            'url' => route('media.guides', ['filename' => $filename]),
+            'filename' => $filename,
+        ]);
+    }
+
+    public function duplicate(Guide $guide): RedirectResponse
+    {
+        $copyTitle = $guide->title . ' (Salinan)';
+        $clone = $guide->replicate(['slug', 'status', 'is_featured', 'published_at']);
+        $clone->title = $copyTitle;
+        $clone->slug = Guide::generateUniqueSlug($guide->slug . '-salinan');
+        $clone->status = Guide::STATUS_DRAFT;
+        $clone->is_featured = false;
+        $clone->published_at = null;
+        $clone->save();
+
+        return redirect()
+            ->route('admin.guides.edit', $clone)
+            ->with('status', 'Panduan berhasil diduplikasi sebagai draf baru.');
+    }
+
+    public function toggleStatus(Request $request, Guide $guide): RedirectResponse|JsonResponse
+    {
+        $nextStatus = $guide->status === Guide::STATUS_PUBLISHED
+            ? Guide::STATUS_DRAFT
+            : Guide::STATUS_PUBLISHED;
+
+        $guide->status = $nextStatus;
+        if ($nextStatus === Guide::STATUS_PUBLISHED && $guide->published_at === null) {
+            $guide->published_at = now();
+        }
+        $guide->save();
+
+        $label = $nextStatus === Guide::STATUS_PUBLISHED ? 'Diterbitkan' : 'Draf';
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'status' => $nextStatus,
+                'label' => $label,
+            ]);
+        }
+
+        return back()->with('status', 'Status panduan "' . $guide->title . '" diubah menjadi ' . $label . '.');
+    }
+
+    public function toggleFeatured(Request $request, Guide $guide): RedirectResponse|JsonResponse
+    {
+        $guide->is_featured = !$guide->is_featured;
+        $guide->save();
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'is_featured' => (bool) $guide->is_featured,
+                'label' => $guide->is_featured ? 'Unggulan' : 'Standar',
+            ]);
+        }
+
+        $msg = $guide->is_featured
+            ? 'Panduan "' . $guide->title . '" ditandai sebagai panduan unggulan.'
+            : 'Status unggulan pada panduan "' . $guide->title . '" dinonaktifkan.';
+
+        return back()->with('status', $msg);
+    }
+
+    public function destroy(Request $request, Guide $guide): RedirectResponse|JsonResponse
+    {
+        $title = $guide->title;
+        $guide->delete();
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'message' => 'Panduan dipindahkan ke sampah.',
+            ]);
+        }
+
+        return redirect()
+            ->route('admin.guides.index')
+            ->with('status', 'Panduan "' . $title . '" dipindahkan ke Sampah. Anda masih dapat memulihkannya kapan saja.');
+    }
+
+    public function restore(int $id): RedirectResponse
+    {
+        $guide = Guide::onlyTrashed()->findOrFail($id);
+        $guide->restore();
+
+        return redirect()
+            ->route('admin.guides.index', ['status' => 'trashed'])
+            ->with('status', 'Panduan "' . $guide->title . '" berhasil dipulihkan.');
+    }
+
+    public function forceDelete(int $id): RedirectResponse
+    {
+        $guide = Guide::onlyTrashed()->findOrFail($id);
+        $title = $guide->title;
+        $imagePath = $guide->image_path;
+
+        $guide->forceDelete();
+
+        if ($imagePath !== null) {
+            $this->deleteUnusedGuideMedia($imagePath);
+        }
+
+        return redirect()
+            ->route('admin.guides.index', ['status' => 'trashed'])
+            ->with('status', 'Panduan "' . $title . '" telah dihapus secara permanen.');
+    }
+
+    public function bulkAction(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'action' => ['required', 'string', 'in:publish,draft,trash,restore,force_delete'],
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer'],
+        ], [
+            'ids.required' => 'Pilih minimal satu panduan sebelum menjalankan aksi massal.',
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $data['ids'])));
+        $action = (string) $data['action'];
+        $affected = 0;
+
+        DB::transaction(function () use ($action, $ids, &$affected): void {
+            if ($action === 'publish') {
+                $guides = Guide::query()->whereIn('id', $ids)->get();
+                foreach ($guides as $guide) {
+                    $guide->status = Guide::STATUS_PUBLISHED;
+                    if ($guide->published_at === null) {
+                        $guide->published_at = now();
+                    }
+                    $guide->save();
+                    $affected++;
+                }
+            } elseif ($action === 'draft') {
+                $affected = Guide::query()
+                    ->whereIn('id', $ids)
+                    ->update(['status' => Guide::STATUS_DRAFT]);
+            } elseif ($action === 'trash') {
+                $affected = Guide::query()->whereIn('id', $ids)->delete();
+            } elseif ($action === 'restore') {
+                $affected = Guide::onlyTrashed()->whereIn('id', $ids)->restore();
+            } elseif ($action === 'force_delete') {
+                $trashed = Guide::onlyTrashed()->whereIn('id', $ids)->get();
+                foreach ($trashed as $guide) {
+                    $img = $guide->image_path;
+                    $guide->forceDelete();
+                    if ($img !== null) {
+                        $this->deleteUnusedGuideMedia($img);
+                    }
+                    $affected++;
+                }
+            }
+        });
+
+        $labels = [
+            'publish' => "{$affected} panduan berhasil diterbitkan.",
+            'draft' => "{$affected} panduan diubah ke draf.",
+            'trash' => "{$affected} panduan dipindahkan ke Sampah.",
+            'restore' => "{$affected} panduan berhasil dipulihkan dari Sampah.",
+            'force_delete' => "{$affected} panduan dihapus secara permanen.",
+        ];
+
+        return back()->with('status', $labels[$action] ?? 'Aksi massal selesai dijalankan.');
+    }
+
+    public function categories(): View
+    {
+        Guide::ensureBootstrapped();
+
+        $categories = GuideCategory::query()
+            ->withCount('guides')
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
+
+        return view('admin.guides.categories', [
+            'categories' => $categories,
+            'colors' => GuideCategory::COLORS,
+        ]);
+    }
+
+    public function storeCategory(Request $request): RedirectResponse|JsonResponse
+    {
+        Guide::ensureBootstrapped();
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100', 'unique:guide_categories,name'],
+            'slug' => ['nullable', 'string', 'max:120'],
+            'color' => ['nullable', 'string', Rule::in(array_keys(GuideCategory::COLORS))],
+            'description' => ['nullable', 'string', 'max:500'],
+            'sort_order' => ['nullable', 'integer', 'min:0', 'max:999'],
+        ], [
+            'name.required' => 'Nama kategori wajib diisi.',
+            'name.unique' => 'Nama kategori sudah terdaftar.',
+        ]);
+
+        $slugInput = trim((string) ($data['slug'] ?? ''));
+        $slug = GuideCategory::generateUniqueSlug($slugInput !== '' ? $slugInput : (string) $data['name']);
+        $nextOrder = isset($data['sort_order'])
+            ? (int) $data['sort_order']
+            : ((int) GuideCategory::query()->max('sort_order') + 1);
+
+        $category = GuideCategory::query()->create([
+            'name' => trim((string) $data['name']),
+            'slug' => $slug,
+            'color' => (string) ($data['color'] ?? 'teal'),
+            'description' => trim((string) ($data['description'] ?? '')) !== '' ? trim((string) $data['description']) : null,
+            'sort_order' => $nextOrder,
+        ]);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'category' => [
+                    'id' => $category->id,
+                    'name' => $category->name,
+                    'slug' => $category->slug,
+                    'color' => $category->color,
+                ],
+            ], 201);
+        }
+
+        return redirect()
+            ->route('admin.guides.categories')
+            ->with('status', 'Kategori "' . $category->name . '" berhasil ditambahkan.');
+    }
+
+    public function updateCategory(Request $request, GuideCategory $category): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100', Rule::unique('guide_categories', 'name')->ignore($category->id)],
+            'slug' => ['nullable', 'string', 'max:120'],
+            'color' => ['required', 'string', Rule::in(array_keys(GuideCategory::COLORS))],
+            'description' => ['nullable', 'string', 'max:500'],
+            'sort_order' => ['nullable', 'integer', 'min:0', 'max:999'],
+        ]);
+
+        $slugInput = trim((string) ($data['slug'] ?? ''));
+        $slug = GuideCategory::generateUniqueSlug(
+            $slugInput !== '' ? $slugInput : (string) $data['name'],
+            $category->id
+        );
+
+        $category->update([
+            'name' => trim((string) $data['name']),
+            'slug' => $slug,
+            'color' => (string) $data['color'],
+            'description' => trim((string) ($data['description'] ?? '')) !== '' ? trim((string) $data['description']) : null,
+            'sort_order' => isset($data['sort_order']) ? (int) $data['sort_order'] : $category->sort_order,
+        ]);
+
+        return redirect()
+            ->route('admin.guides.categories')
+            ->with('status', 'Kategori "' . $category->name . '" berhasil diperbarui.');
+    }
+
+    public function destroyCategory(GuideCategory $category): RedirectResponse
+    {
+        $name = $category->name;
+        $category->delete();
+
+        return redirect()
+            ->route('admin.guides.categories')
+            ->with('status', 'Kategori "' . $name . '" dihapus. Panduan yang sebelumnya menggunakan kategori ini tetap aman sebagai Tanpa kategori.');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validateGuide(Request $request, ?int $ignoreId = null): array
+    {
+        return $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'slug' => ['nullable', 'string', 'max:255'],
+            'guide_category_id' => ['nullable', 'integer', 'exists:guide_categories,id'],
+            'user_id' => ['nullable', 'integer', 'exists:users,id'],
+            'excerpt' => ['required', 'string', 'max:600'],
+            'content_html' => ['required', 'string'],
+            'author_name' => ['nullable', 'string', 'max:150'],
+            'author_role' => ['nullable', 'string', 'max:150'],
+            'author_avatar' => ['nullable', 'string', 'max:255'],
+            'image_path' => ['nullable', 'string', 'max:255'],
+            'image_file' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'image_alt' => ['nullable', 'string', 'max:255'],
+            'read_time' => ['nullable', 'integer', 'min:1', 'max:120'],
+            'status' => ['required', 'string', Rule::in([Guide::STATUS_DRAFT, Guide::STATUS_PUBLISHED])],
+            'is_featured' => ['nullable', 'boolean'],
+            'published_at' => ['nullable', 'date'],
+            'meta_title' => ['nullable', 'string', 'max:255'],
+            'meta_description' => ['nullable', 'string', 'max:500'],
+        ], [
+            'title.required' => 'Judul panduan wajib diisi.',
+            'excerpt.required' => 'Ringkasan singkat panduan wajib diisi.',
+            'content_html.required' => 'Isi konten panduan belum diisi.',
+            'image_file.mimes' => 'Format gambar sampul harus JPG, PNG, atau WebP (unggah SVG tidak diizinkan demi keamanan).',
+            'image_file.max' => 'Ukuran gambar sampul maksimal 2 MB.',
+        ]);
+    }
+
+    private function resolveRequestedStatus(Request $request, string $fallbackStatus): string
+    {
+        $intent = (string) $request->input('submit_action', '');
+        if ($intent === 'save_draft') {
+            return Guide::STATUS_DRAFT;
+        }
+        if ($intent === 'publish') {
+            return Guide::STATUS_PUBLISHED;
+        }
+
+        return $fallbackStatus;
+    }
+
+    private function resolvePublishedAt(mixed $input, string $status, ?Carbon $existing): ?Carbon
+    {
+        if (is_string($input) && trim($input) !== '') {
+            return Carbon::parse($input);
+        }
+
+        if ($status === Guide::STATUS_PUBLISHED) {
+            return $existing ?? now();
+        }
+
+        return $existing;
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    private function resolveImagePath(Request $request, array $data, ?string $currentPath): string
+    {
+        if ($request->hasFile('image_file')) {
+            $file = $request->file('image_file');
+            $ext = strtolower((string) $file->getClientOriginalExtension());
+            if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+                $ext = 'png';
+            }
+            $filename = 'guide-' . strtolower((string) Str::ulid()) . '.' . $ext;
+            Storage::disk('guide_media')->putFileAs('', $file, $filename);
+
+            return 'guide_media:' . $filename;
+        }
+
+        $submitted = trim((string) ($data['image_path'] ?? ''));
+        if ($submitted !== '') {
+            if (array_key_exists($submitted, Guide::PRESET_IMAGES)) {
+                return $submitted;
+            }
+            if (str_starts_with($submitted, 'guide_media:')) {
+                $filename = substr($submitted, strlen('guide_media:'));
+                if ($filename !== '' && preg_match('/^[a-zA-Z0-9._-]+$/', $filename) === 1 && Storage::disk('guide_media')->exists($filename)) {
+                    return $submitted;
+                }
+            }
+        }
+
+        return $currentPath !== null && $currentPath !== ''
+            ? $currentPath
+            : 'images/guides/guide-quickstart.svg';
+    }
+
+    private function resolveAvatar(?string $avatar): string
+    {
+        $trimmed = trim((string) ($avatar ?? ''));
+        if ($trimmed !== '' && array_key_exists($trimmed, Guide::PRESET_AVATARS)) {
+            return $trimmed;
+        }
+
+        return 'images/avatars/avatar-1.svg';
+    }
+
+    private function deleteUnusedGuideMedia(string $imagePath): void
+    {
+        if (!str_starts_with($imagePath, 'guide_media:')) {
+            return;
+        }
+
+        $filename = substr($imagePath, strlen('guide_media:'));
+        if ($filename === '' || preg_match('/^[a-zA-Z0-9._-]+$/', $filename) !== 1) {
+            return;
+        }
+
+        $stillReferenced = Guide::withTrashed()->where('image_path', $imagePath)->exists();
+        if (!$stillReferenced && Storage::disk('guide_media')->exists($filename)) {
+            Storage::disk('guide_media')->delete($filename);
+        }
+    }
+}

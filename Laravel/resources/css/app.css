@@ -1436,6 +1436,7 @@ html.dark #portalSidebar nav a[data-active="true"] svg {
     font-weight: 500;
     line-height: 1.35;
     letter-spacing: -0.01em;
+    white-space: nowrap;
     border: 1px solid var(--border);
     background: var(--surface-muted);
     color: var(--text-secondary);
@@ -7186,3 +7187,590 @@ html.dark .arc-mobile-plan-tab[aria-selected="true"],
 }
 
 
+
+/* ==========================================================================
+   Arc UI Guide CMS Components (from uiarc.dev MCP specs)
+   RichTextEditor, Switch, ConfirmMorph, FileDropzone, FilterToolbar, Tabs,
+   InlineEdit, EmptyState, Categorical Badges, and Reader Callout Dark Mode.
+   ========================================================================== */
+
+/* Categorical Badge Colors (strictly separated from status tones) */
+.arc-badge-cat-teal {
+    background: color-mix(in oklab, var(--accent) 12%, transparent);
+    border-color: color-mix(in oklab, var(--accent) 28%, transparent);
+    color: var(--accent-strong, var(--accent));
+}
+.arc-badge-cat-sky {
+    background: oklch(95% 0.035 235);
+    border-color: oklch(86% 0.06 235);
+    color: oklch(42% 0.12 235);
+}
+.arc-badge-cat-violet {
+    background: oklch(95% 0.035 290);
+    border-color: oklch(86% 0.06 290);
+    color: oklch(42% 0.12 290);
+}
+.arc-badge-cat-amber {
+    background: oklch(96% 0.04 82);
+    border-color: oklch(86% 0.08 82);
+    color: oklch(46% 0.11 72);
+}
+.arc-badge-cat-rose {
+    background: oklch(95% 0.035 12);
+    border-color: oklch(87% 0.06 12);
+    color: oklch(45% 0.13 12);
+}
+
+:root[data-theme="dark"] .arc-badge-cat-sky,
+html.dark .arc-badge-cat-sky {
+    background: oklch(26% 0.05 235);
+    border-color: oklch(36% 0.07 235);
+    color: oklch(80% 0.1 235);
+}
+:root[data-theme="dark"] .arc-badge-cat-violet,
+html.dark .arc-badge-cat-violet {
+    background: oklch(26% 0.05 290);
+    border-color: oklch(36% 0.07 290);
+    color: oklch(80% 0.1 290);
+}
+:root[data-theme="dark"] .arc-badge-cat-amber,
+html.dark .arc-badge-cat-amber {
+    background: oklch(27% 0.05 78);
+    border-color: oklch(37% 0.07 78);
+    color: oklch(82% 0.11 82);
+}
+:root[data-theme="dark"] .arc-badge-cat-rose,
+html.dark .arc-badge-cat-rose {
+    background: oklch(26% 0.05 12);
+    border-color: oklch(36% 0.07 12);
+    color: oklch(80% 0.11 12);
+}
+
+/* Arc Checkbox */
+.arc-checkbox {
+    width: 16px;
+    height: 16px;
+    border-radius: 5px;
+    border: 1px solid var(--border-strong);
+    accent-color: var(--accent);
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+/* Arc Switch (@uiarc/switch — instant toggle) */
+.arc-switch {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    width: 36px;
+    height: 20px;
+    padding: 2px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-pill);
+    background: var(--surface-muted);
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-standard),
+                border-color var(--duration-fast) var(--ease-standard);
+}
+.arc-switch[aria-checked="true"] {
+    background: var(--accent);
+    border-color: var(--accent);
+}
+.arc-switch-thumb {
+    width: 14px;
+    height: 14px;
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    box-shadow: 0 1px 2px oklch(0% 0 0 / 0.18);
+    transform: translateX(0);
+    transition: transform var(--duration-standard) var(--ease-spring),
+                width var(--duration-fast) var(--ease-standard);
+}
+.arc-switch[aria-checked="true"] .arc-switch-thumb {
+    transform: translateX(16px);
+}
+.arc-switch:active .arc-switch-thumb {
+    width: 17px;
+}
+.arc-switch[aria-checked="true"]:active .arc-switch-thumb {
+    transform: translateX(13px);
+}
+:root[data-theme="dark"] .arc-switch[aria-checked="true"] .arc-switch-thumb,
+html.dark .arc-switch[aria-checked="true"] .arc-switch-thumb {
+    background: var(--accent-foreground);
+}
+
+/* Arc Filter Toolbar & Removable Chips */
+.arc-filter-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+.arc-filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 8px 3px 10px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border);
+    background: var(--surface-muted);
+    color: var(--foreground);
+    font-size: 12px;
+    font-weight: 400;
+}
+.arc-filter-chip-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: var(--radius-pill);
+    color: var(--text-secondary);
+    transition: background-color var(--duration-fast) var(--ease-standard),
+                color var(--duration-fast) var(--ease-standard);
+}
+.arc-filter-chip-remove:hover {
+    background: var(--border);
+    color: var(--foreground);
+}
+
+/* WordPress Bulk Actions Bar */
+.arc-bulk-bar {
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: 1px solid color-mix(in oklab, var(--accent) 30%, var(--border));
+    background: color-mix(in oklab, var(--accent) 7%, var(--surface));
+}
+
+/* Arc ConfirmMorph (@uiarc/confirm-morph) */
+.arc-confirm-morph-face {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 4px 2px 8px;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    font-size: 11.5px;
+    animation: arc-confirm-in var(--duration-fast) var(--ease-standard);
+}
+.arc-confirm-morph-prompt {
+    color: var(--foreground);
+    font-weight: 500;
+}
+.arc-confirm-morph-cancel {
+    padding: 2px 7px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface-muted);
+    color: var(--text-secondary);
+    font-weight: 500;
+    cursor: pointer;
+}
+.arc-confirm-morph-cancel:hover {
+    color: var(--foreground);
+}
+.arc-confirm-morph-yes {
+    padding: 2px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--danger);
+    background: var(--danger);
+    color: oklch(99% 0 0);
+    font-weight: 500;
+    cursor: pointer;
+}
+.arc-confirm-morph-yes:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+@keyframes arc-confirm-in {
+    from { opacity: 0; transform: scale(0.97); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+/* Arc Inline Edit (Permalink) */
+.arc-inline-edit {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border-subtle);
+    background: var(--surface-muted);
+}
+.arc-inline-edit-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-standard),
+                border-color var(--duration-fast) var(--ease-standard);
+}
+.arc-inline-edit-trigger:hover {
+    background: var(--surface);
+    border-color: var(--border);
+}
+
+/* Arc Tabs (@uiarc/tabs) */
+.arc-tabs {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-muted);
+    gap: 2px;
+}
+.arc-tab-trigger {
+    padding: 5px 12px;
+    border-radius: 7px;
+    border: 0;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color var(--duration-fast) var(--ease-standard),
+                color var(--duration-fast) var(--ease-standard);
+}
+.arc-tab-trigger.active,
+.arc-tab-trigger[aria-selected="true"] {
+    background: var(--surface);
+    color: var(--foreground);
+    box-shadow: var(--shadow-resting);
+}
+.arc-tab-trigger:hover:not(.active) {
+    color: var(--foreground);
+}
+
+/* Arc Rich Text Editor (@uiarc/rich-text-editor) */
+.arc-rte-shell {
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+    overflow: visible;
+}
+.arc-rte-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-muted);
+    border-top-left-radius: 13px;
+    border-top-right-radius: 13px;
+}
+.arc-rte-toolbar-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+.arc-rte-divider {
+    width: 1px;
+    height: 18px;
+    background: var(--border);
+    margin: 0 4px;
+}
+.arc-rte-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 30px;
+    height: 30px;
+    padding: 0 7px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-standard),
+                color var(--duration-fast) var(--ease-standard),
+                border-color var(--duration-fast) var(--ease-standard);
+}
+.arc-rte-btn:hover {
+    background: var(--surface);
+    border-color: var(--border);
+    color: var(--foreground);
+}
+.arc-rte-surface {
+    min-height: 380px;
+    padding: 20px 22px;
+    color: var(--foreground);
+    font-size: 14.5px;
+    line-height: 1.7;
+    outline: none;
+}
+.arc-rte-surface:empty::before {
+    content: attr(data-placeholder);
+    color: var(--text-muted);
+    pointer-events: none;
+}
+.arc-rte-surface h2 {
+    font-size: 1.35rem;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    margin: 1.4em 0 0.5em;
+    color: var(--foreground);
+}
+.arc-rte-surface h3 {
+    font-size: 1.1rem;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    margin: 1.25em 0 0.45em;
+    color: var(--foreground);
+}
+.arc-rte-surface p {
+    margin: 0 0 0.85em;
+}
+.arc-rte-surface ul,
+.arc-rte-surface ol {
+    margin: 0 0 1em;
+    padding-left: 1.5rem;
+}
+.arc-rte-surface ul {
+    list-style: disc;
+}
+.arc-rte-surface ol {
+    list-style: decimal;
+}
+.arc-rte-surface li {
+    margin-bottom: 0.35em;
+}
+.arc-rte-surface blockquote {
+    border-left: 3px solid var(--accent);
+    padding: 0.4rem 1rem;
+    margin: 1em 0;
+    color: var(--text-secondary);
+    background: var(--surface-muted);
+    border-radius: 0 8px 8px 0;
+}
+.arc-rte-surface pre {
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+    font-family: var(--font-mono, monospace);
+    font-size: 12.5px;
+    overflow-x: auto;
+    margin: 1em 0;
+}
+.arc-rte-surface code {
+    font-family: var(--font-mono, monospace);
+    font-size: 0.88em;
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: var(--surface-muted);
+    border: 1px solid var(--border-subtle);
+}
+.arc-rte-surface pre code {
+    padding: 0;
+    border: none;
+    background: transparent;
+}
+.arc-rte-surface a {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+.arc-rte-surface hr {
+    border: 0;
+    border-top: 1px solid var(--border);
+    margin: 1.5em 0;
+}
+.arc-rte-status {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 14px;
+    border-top: 1px solid var(--border);
+    background: var(--surface-muted);
+    border-bottom-left-radius: 13px;
+    border-bottom-right-radius: 13px;
+    font-size: 11.5px;
+    color: var(--text-secondary);
+}
+
+/* Floating Selection Toolbar */
+.arc-rte-float {
+    position: absolute;
+    z-index: 30;
+    padding: 4px;
+    border-radius: 10px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-raised, var(--surface));
+    box-shadow: var(--shadow-floating);
+}
+.arc-rte-float-btn {
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 0;
+    background: transparent;
+    color: var(--foreground);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+}
+.arc-rte-float-btn:hover,
+.arc-rte-float-btn.active {
+    background: color-mix(in oklab, var(--accent) 14%, transparent);
+    color: var(--accent);
+}
+.arc-rte-link-input {
+    width: 190px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--foreground);
+    font-size: 12px;
+}
+
+/* Slash Command Menu */
+.arc-rte-slash {
+    position: absolute;
+    z-index: 35;
+    width: 260px;
+    max-height: 280px;
+    overflow-y: auto;
+    padding: 6px;
+    border-radius: 12px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-raised, var(--surface));
+    box-shadow: var(--shadow-floating);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.arc-rte-slash.hidden {
+    display: none;
+}
+.arc-rte-slash-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    text-align: left;
+    padding: 7px 8px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--foreground);
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-standard);
+}
+.arc-rte-slash-item:hover,
+.arc-rte-slash-item.active {
+    background: color-mix(in oklab, var(--accent) 11%, transparent);
+}
+.arc-rte-slash-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--surface-muted);
+    color: var(--text-secondary);
+    font-size: 11px;
+    font-weight: 500;
+    flex-shrink: 0;
+}
+
+/* Arc File Dropzone (@uiarc/file-dropzone) */
+.arc-dropzone {
+    padding: 16px 12px;
+    border-radius: 12px;
+    border: 1.5px dashed var(--border-strong);
+    background: var(--surface-muted);
+    text-align: center;
+    cursor: pointer;
+    transition: border-color var(--duration-fast) var(--ease-standard),
+                background-color var(--duration-fast) var(--ease-standard);
+}
+.arc-dropzone:hover,
+.arc-dropzone[data-dragover="true"] {
+    border-color: var(--accent);
+    background: color-mix(in oklab, var(--accent) 6%, var(--surface-muted));
+}
+.arc-dropzone[data-uploading="true"] {
+    opacity: 0.7;
+    pointer-events: none;
+}
+.arc-preset-thumb {
+    padding: 3px;
+    border-radius: 9px;
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    cursor: pointer;
+    transition: border-color var(--duration-fast) var(--ease-standard);
+}
+.arc-preset-thumb[data-selected="true"] {
+    border-color: var(--accent);
+    background: color-mix(in oklab, var(--accent) 10%, var(--surface));
+}
+
+/* Arc Empty State (@uiarc/empty-state) */
+.arc-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 40px 20px;
+    border: 1px dashed var(--border);
+    border-radius: 14px;
+    background: var(--surface-muted);
+}
+.arc-empty-state-icon {
+    color: var(--text-secondary);
+    margin-bottom: 10px;
+}
+.arc-empty-state-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--foreground);
+}
+.arc-empty-state-description {
+    margin: 6px 0 0;
+    max-width: 24rem;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.5;
+    color: var(--text-secondary);
+}
+
+/* Dark Mode Enhancement for Reader Callout */
+:root[data-theme="dark"] .arc-blog-reader-callout,
+html.dark .arc-blog-reader-callout {
+    background: color-mix(in oklab, var(--accent) 12%, var(--surface));
+    border-color: color-mix(in oklab, var(--accent) 32%, var(--border));
+    color: var(--foreground);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .arc-switch,
+    .arc-switch-thumb,
+    .arc-confirm-morph-face,
+    .arc-rte-slash-item {
+        transition: none !important;
+        animation: none !important;
+    }
+}
+
+@media (max-width: 480px) {
+    .arc-segmented-control-item {
+        padding: 5px 8px;
+        font-size: 11.5px;
+    }
+}

@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Admin Panel: MultiBasa')</title>
     <link rel="icon" type="image/svg+xml" href="{{ asset('images/multibasa-logo.svg') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/multibasa-logo.png') }}">
@@ -104,10 +105,32 @@
                         ]
                     ],
                     [
+                        'label' => 'Konten & Dokumentasi',
+                        'items' => [
+                            [
+                                'route' => 'admin.guides.index',
+                                'match' => ['admin.guides.index', 'admin.guides.edit'],
+                                'label' => 'Semua Panduan',
+                                'icon' => '<svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" /></svg>'
+                            ],
+                            [
+                                'route' => 'admin.guides.create',
+                                'label' => 'Tambah Panduan',
+                                'icon' => '<svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" /></svg>'
+                            ],
+                            [
+                                'route' => 'admin.guides.categories',
+                                'label' => 'Kategori Panduan',
+                                'icon' => '<svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" /><path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z" /></svg>'
+                            ],
+                        ]
+                    ],
+                    [
                         'label' => 'Pengguna & Akses',
                         'items' => [
                             [
                                 'route' => 'admin.users',
+                                'match' => ['admin.users', 'admin.users.*'],
                                 'label' => 'Manajemen User',
                                 'icon' => '<svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" /></svg>'
                             ],
@@ -148,7 +171,8 @@
                     </div>
                     @foreach($group['items'] as $item)
                         @php
-                            $active = request()->routeIs($item['route']);
+                            $patterns = $item['match'] ?? [$item['route']];
+                            $active = request()->routeIs(...$patterns);
                             $href = \Illuminate\Support\Facades\Route::has($item['route'])
                                 ? route($item['route'])
                                 : url('/admin/' . ltrim(str_replace('admin.', '', $item['route']), '/'));
