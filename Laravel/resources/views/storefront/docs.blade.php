@@ -239,7 +239,7 @@
 
                     <div class="arc-blog-reader-body">
                         <p class="arc-blog-lead">{{ $activeGuide?->excerpt }}</p>
-                        <div class="arc-blog-reader-content space-y-4">
+                        <div class="arc-blog-reader-content">
                             @if($activeGuide)
                                 {!! $renderedActive['html'] !!}
                             @endif
