@@ -559,9 +559,15 @@
                 </div>
 
                 <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col gap-2">
-                    <button type="submit" name="submit_action" value="publish" class="arc-btn-primary w-full !py-2.5 !text-xs justify-center">
-                        {{ $isEdit && $guide->status === \App\Models\Guide::STATUS_PUBLISHED ? 'Perbarui panduan' : 'Terbitkan panduan' }}
-                    </button>
+                    @if($isEdit && $guide->status === \App\Models\Guide::STATUS_PUBLISHED)
+                        <button type="submit" name="submit_action" value="update" data-publish-primary-btn class="arc-btn-primary w-full !py-2.5 !text-xs justify-center">
+                            Perbarui panduan
+                        </button>
+                    @else
+                        <button type="submit" name="submit_action" value="publish" data-publish-primary-btn class="arc-btn-primary w-full !py-2.5 !text-xs justify-center">
+                            Terbitkan panduan
+                        </button>
+                    @endif
                     <button type="submit" name="submit_action" value="save_draft" class="arc-btn-secondary w-full !py-2 !text-xs justify-center">
                         Simpan sebagai draf
                     </button>
@@ -724,8 +730,8 @@
                     <p class="text-xs text-slate-500 dark:text-slate-400 font-normal leading-relaxed">
                         Membuang panduan ke sampah akan menyembunyikannya dari halaman /panduan. Anda masih dapat memulihkannya dari tab Sampah.
                     </p>
-                    <div class="pt-1 flex items-center gap-2">
-                        <button type="submit" form="duplicateGuideForm" class="arc-btn-secondary !py-1.5 !px-3 !text-xs">
+                    <div class="pt-1 flex flex-wrap items-center gap-2">
+                        <button type="submit" form="duplicateGuideForm" class="arc-btn-secondary !py-1.5 !px-3 !text-xs whitespace-nowrap">
                             Duplikat panduan
                         </button>
                         <div data-confirm-morph
@@ -733,7 +739,7 @@
                              data-confirm-prompt="Buang panduan ini?"
                              data-confirm-yes="Buang"
                              data-confirm-cancel="Batal">
-                            <button type="button" class="arc-btn-danger !py-1.5 !px-3 !text-xs" data-confirm-trigger>
+                            <button type="button" class="arc-btn-danger !py-1.5 !px-3 !text-xs whitespace-nowrap" data-confirm-trigger>
                                 Buang ke sampah
                             </button>
                         </div>

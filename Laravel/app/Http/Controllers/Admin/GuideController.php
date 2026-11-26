@@ -591,6 +591,7 @@ class GuideController extends Controller
             return Guide::STATUS_PUBLISHED;
         }
 
+        // 'update' or omitted intent respects the Status Publikasi dropdown selection.
         return $fallbackStatus;
     }
 

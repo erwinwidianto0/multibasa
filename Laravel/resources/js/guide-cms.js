@@ -133,6 +133,7 @@ function initArcConfirmMorph() {
                     : (container.tagName === 'FORM' ? container : container.closest('form'));
 
                 if (form) {
+                    window.__arcGuideBypassUnload = true;
                     form.submit();
                 }
             });
@@ -390,6 +391,7 @@ function initArcDropzone() {
             return;
         }
 
+        const prevSrc = previewImg ? previewImg.src : '';
         const localUrl = URL.createObjectURL(file);
         if (previewImg) previewImg.src = localUrl;
         clearPresetHighlight();
@@ -424,6 +426,7 @@ function initArcDropzone() {
             if (fileInput) fileInput.value = '';
             if (labelEl) labelEl.textContent = 'Gambar sampul terunggah';
         } catch (err) {
+            if (previewImg && prevSrc) previewImg.src = prevSrc;
             showError(err.message || 'Gagal mengunggah gambar. Silakan coba lagi.');
             if (labelEl) labelEl.textContent = 'Unggah gambar sampul';
         } finally {
@@ -519,6 +522,18 @@ function initQuickCategoryForm() {
         }
     });
 
+    nameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            e.stopPropagation();
+            submitBtn.click();
+        } else if (e.key === 'Escape') {
+            e.preventDefault();
+            panel.classList.add('hidden');
+            toggleBtn.focus();
+        }
+    });
+
     submitBtn.addEventListener('click', async () => {
         const name = nameInput.value.trim();
         if (!name) {
@@ -608,17 +623,44 @@ function initSeoAndCounters() {
     });
     syncSeo();
 
-    // Unsaved changes guard
+    // Sync status dropdown with primary publish/update button label
+    const statusSelect = document.getElementById('guideStatusSelect');
+    const primaryPublishBtn = editorRoot.querySelector('[data-publish-primary-btn]');
+    if (statusSelect && primaryPublishBtn && primaryPublishBtn.value === 'update') {
+        const syncPublishLabel = () => {
+            primaryPublishBtn.textContent = statusSelect.value === 'draft'
+                ? 'Simpan perubahan (Draf)'
+                : 'Perbarui panduan';
+        };
+        statusSelect.addEventListener('change', syncPublishLabel);
+        syncPublishLabel();
+    }
+
+    // Unsaved changes guard (bypass on intentional submit, duplicate, or trash)
     if (form) {
         let dirty = false;
+        window.__arcGuideBypassUnload = false;
         form.addEventListener('input', () => {
+            dirty = true;
+        });
+        form.addEventListener('change', () => {
             dirty = true;
         });
         form.addEventListener('submit', () => {
             dirty = false;
+            window.__arcGuideBypassUnload = true;
+        });
+        ['duplicateGuideForm', 'deleteGuideForm'].forEach((id) => {
+            const auxForm = document.getElementById(id);
+            if (auxForm) {
+                auxForm.addEventListener('submit', () => {
+                    dirty = false;
+                    window.__arcGuideBypassUnload = true;
+                });
+            }
         });
         window.addEventListener('beforeunload', (e) => {
-            if (dirty) {
+            if (dirty && !window.__arcGuideBypassUnload) {
                 e.preventDefault();
                 e.returnValue = '';
             }

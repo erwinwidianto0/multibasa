@@ -265,6 +265,20 @@ class AdminGuideManagementTest extends TestCase
         $this->assertSame('artikel-uji-custom', $guide->slug);
         $this->assertSame(Guide::STATUS_PUBLISHED, $guide->status);
 
+        // Update with submit_action=update must respect Status dropdown (unpublish back to draft)
+        $this->actingAs($this->admin)
+            ->put(route('admin.guides.update', $guide), [
+                'title' => 'Artikel Uji Diperbarui',
+                'slug' => 'artikel-uji-custom',
+                'excerpt' => 'Ringkasan baru.',
+                'content_html' => '<p>Konten baru.</p>',
+                'status' => 'draft',
+                'submit_action' => 'update',
+            ])
+            ->assertRedirect(route('admin.guides.edit', $guide));
+
+        $this->assertSame(Guide::STATUS_DRAFT, $guide->fresh()->status);
+
         // Toggle featured via AJAX JSON (Arc Switch)
         $this->actingAs($this->admin)
             ->postJson(route('admin.guides.toggle-featured', $guide))

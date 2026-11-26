@@ -7408,15 +7408,19 @@ html.dark .arc-switch[aria-checked="true"] .arc-switch-thumb {
 }
 
 /* Arc ConfirmMorph (@uiarc/confirm-morph) */
+[data-confirm-morph][data-confirm-open="true"] [data-confirm-trigger] {
+    display: none !important;
+}
 .arc-confirm-morph-face {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 2px 4px 2px 8px;
+    padding: 4px 6px 4px 10px;
     border-radius: 8px;
     border: 1px solid var(--border-strong);
     background: var(--surface);
     font-size: 11.5px;
+    white-space: nowrap;
     animation: arc-confirm-in var(--duration-fast) var(--ease-standard);
 }
 .arc-confirm-morph-prompt {
