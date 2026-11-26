@@ -240,6 +240,7 @@
                             <div class="hidden items-center gap-1.5 px-1" data-rte-float-link>
                                 <input type="text" inputmode="url" placeholder="https://multibasa.com/..." class="arc-rte-link-input" data-rte-link-input aria-label="Alamat URL tautan">
                                 <button type="button" class="arc-rte-float-btn active" data-rte-link-apply>Simpan</button>
+                                <button type="button" class="arc-rte-float-btn text-rose-500 hover:text-rose-600 hidden" data-rte-link-unlink title="Hapus tautan">Hapus</button>
                                 <button type="button" class="arc-rte-float-btn" data-rte-link-cancel aria-label="Batal">×</button>
                             </div>
                         </div>

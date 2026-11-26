@@ -673,6 +673,7 @@ function initArcRichTextEditor() {
                 block.replaceWith(replacement);
                 setCaretInside(replacement);
                 syncFromSurface();
+                updateToolbarStates();
                 return;
             }
 
@@ -692,11 +693,13 @@ function initArcRichTextEditor() {
             }
             setCaretInside(newEl);
             syncFromSurface();
+            updateToolbarStates();
             return;
         }
 
         document.execCommand('formatBlock', false, `<${tag}>`);
         syncFromSurface();
+        updateToolbarStates();
     };
 
     // Block / Inline insertion helpers
@@ -726,17 +729,75 @@ function initArcRichTextEditor() {
             sel.collapseToEnd();
         }
         syncFromSurface();
+        updateToolbarStates();
     };
 
     const insertSpecialBlock = (type) => {
         surface.focus();
-        if (type === 'pre') {
-            document.execCommand('insertHTML', false, '<pre><code>// Tulis potongan kode di sini</code></pre><p><br></p>');
-        } else if (type === 'callout') {
-            document.execCommand('insertHTML', false, '<div class="arc-blog-reader-callout"><div><strong>Kiat penting:</strong> Tulis catatan penting untuk pembaca di sini.</div></div><p><br></p>');
-        } else if (type === 'hr') {
-            document.execCommand('insertHTML', false, '<hr><p><br></p>');
-        } else if (type === 'ul') {
+        if (type === 'pre' || type === 'callout' || type === 'hr') {
+            const sel = window.getSelection();
+            let insertedEl = null;
+
+            if (type === 'pre') {
+                const pre = document.createElement('pre');
+                const code = document.createElement('code');
+                code.textContent = '// Tulis potongan kode di sini';
+                pre.appendChild(code);
+                insertedEl = pre;
+            } else if (type === 'callout') {
+                const callout = document.createElement('div');
+                callout.className = 'arc-blog-reader-callout';
+                callout.innerHTML = '<div><strong>Kiat penting:</strong> Tulis catatan penting untuk pembaca di sini.</div>';
+                insertedEl = callout;
+            } else if (type === 'hr') {
+                insertedEl = document.createElement('hr');
+            }
+
+            if (sel && sel.rangeCount > 0) {
+                const range = sel.getRangeAt(0);
+                if (surface.contains(range.commonAncestorContainer)) {
+                    let block = range.commonAncestorContainer;
+                    if (block.nodeType === Node.TEXT_NODE) block = block.parentNode;
+                    while (block && block.parentNode !== surface && block !== surface) {
+                        block = block.parentNode;
+                    }
+
+                    // If currently on an empty paragraph, replace it directly
+                    if (block && block !== surface && block.parentNode === surface && (block.innerHTML.trim() === '' || block.innerHTML === '<br>')) {
+                        block.replaceWith(insertedEl);
+                        const nextP = document.createElement('p');
+                        nextP.innerHTML = '<br>';
+                        insertedEl.after(nextP);
+                        setCaretInside(nextP);
+                        syncFromSurface();
+                        updateToolbarStates();
+                        return;
+                    }
+
+                    range.collapse(false);
+                    range.insertNode(insertedEl);
+                    const nextP = document.createElement('p');
+                    nextP.innerHTML = '<br>';
+                    insertedEl.after(nextP);
+                    setCaretInside(nextP);
+                    syncFromSurface();
+                    updateToolbarStates();
+                    return;
+                }
+            }
+
+            // Fallback: append to surface
+            surface.appendChild(insertedEl);
+            const nextP = document.createElement('p');
+            nextP.innerHTML = '<br>';
+            surface.appendChild(nextP);
+            setCaretInside(nextP);
+            syncFromSurface();
+            updateToolbarStates();
+            return;
+        }
+
+        if (type === 'ul') {
             document.execCommand('insertUnorderedList', false);
         } else if (type === 'ol') {
             document.execCommand('insertOrderedList', false);
@@ -745,6 +806,63 @@ function initArcRichTextEditor() {
             return;
         }
         syncFromSurface();
+        updateToolbarStates();
+    };
+
+    // Update active highlight states on top toolbar buttons based on selection/caret
+    const updateToolbarStates = () => {
+        const sel = window.getSelection();
+        if (!sel || sel.rangeCount === 0) return;
+        const range = sel.getRangeAt(0);
+        if (!surface.contains(range.commonAncestorContainer)) return;
+
+        // Command states: bold, italic, strikeThrough, insertUnorderedList, insertOrderedList
+        root.querySelectorAll('[data-rte-cmd]').forEach((btn) => {
+            const cmd = btn.dataset.rteCmd;
+            if (['bold', 'italic', 'strikeThrough', 'insertUnorderedList', 'insertOrderedList'].includes(cmd)) {
+                try {
+                    const active = document.queryCommandState(cmd);
+                    btn.classList.toggle('active', active);
+                    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+                } catch {}
+            }
+        });
+
+        // Block states: h2, h3, p, blockquote
+        let curr = range.commonAncestorContainer;
+        if (curr.nodeType === Node.TEXT_NODE) curr = curr.parentNode;
+        let currentBlockTag = 'p';
+        while (curr && curr !== surface) {
+            const tag = curr.nodeName.toLowerCase();
+            if (['h2', 'h3', 'blockquote', 'p'].includes(tag)) {
+                currentBlockTag = tag;
+                break;
+            }
+            curr = curr.parentNode;
+        }
+
+        root.querySelectorAll('[data-rte-block]').forEach((btn) => {
+            const block = btn.dataset.rteBlock;
+            const active = block === currentBlockTag;
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+
+        // Inline code state
+        const isCode = !!range.commonAncestorContainer.parentElement?.closest('code') ||
+                       (range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE && !!range.commonAncestorContainer.closest('code'));
+        root.querySelectorAll('[data-rte-inline="code"]').forEach((btn) => {
+            btn.classList.toggle('active', isCode);
+            btn.setAttribute('aria-pressed', isCode ? 'true' : 'false');
+        });
+
+        // Link state
+        const isLink = !!range.commonAncestorContainer.parentElement?.closest('a') ||
+                       (range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE && !!range.commonAncestorContainer.closest('a'));
+        root.querySelectorAll('[data-rte-link]').forEach((btn) => {
+            btn.classList.toggle('active', isLink);
+            btn.setAttribute('aria-pressed', isLink ? 'true' : 'false');
+        });
     };
 
     // Floating Toolbar
@@ -766,14 +884,31 @@ function initArcRichTextEditor() {
         }
         if (!floatBar || !floatActions || !floatLink || !linkInput) return;
 
-        positionFloatAtSelection();
         floatBar.classList.remove('hidden');
         floatActions.classList.add('hidden');
         floatLink.classList.remove('hidden');
         floatLink.classList.add('flex');
+        positionFloatAtSelection();
 
-        const existingLink = savedRange?.commonAncestorContainer?.parentElement?.closest('a');
-        linkInput.value = existingLink ? existingLink.getAttribute('href') || '' : '';
+        const container = savedRange?.commonAncestorContainer;
+        let existingLink = null;
+        if (container) {
+            if (container.nodeType === Node.ELEMENT_NODE) {
+                existingLink = container.closest('a') || container.querySelector('a');
+            } else {
+                existingLink = container.parentElement?.closest('a') || container.parentElement?.querySelector('a');
+            }
+        }
+
+        const unlinkBtn = root.querySelector('[data-rte-link-unlink]');
+        if (existingLink) {
+            linkInput.value = existingLink.getAttribute('href') || '';
+            if (unlinkBtn) unlinkBtn.classList.remove('hidden');
+        } else {
+            linkInput.value = '';
+            if (unlinkBtn) unlinkBtn.classList.add('hidden');
+        }
+
         linkInput.focus();
         linkInput.select();
     };
@@ -782,14 +917,56 @@ function initArcRichTextEditor() {
         if (!floatBar) return;
         const sel = window.getSelection();
         if (!sel || sel.rangeCount === 0) return;
-        const rect = sel.getRangeAt(0).getBoundingClientRect();
-        const wrapRect = surface.parentElement.getBoundingClientRect();
-        if (!rect.width && !rect.height) return;
+        const range = sel.getRangeAt(0);
+        if (!surface.contains(range.commonAncestorContainer)) return;
 
-        const top = Math.max(8, rect.top - wrapRect.top - 46);
-        const left = Math.max(8, Math.min(wrapRect.width - 260, rect.left - wrapRect.left + rect.width / 2 - 110));
-        floatBar.style.top = `${top}px`;
-        floatBar.style.left = `${left}px`;
+        const rect = range.getBoundingClientRect();
+        const wrap = surface.parentElement;
+        const wrapRect = wrap.getBoundingClientRect();
+
+        let rTop = rect.top;
+        let rBottom = rect.bottom;
+        let rLeft = rect.left;
+        let rWidth = rect.width;
+
+        if (!rWidth && !rect.height) {
+            const clientRects = range.getClientRects();
+            if (clientRects.length > 0) {
+                rTop = clientRects[0].top;
+                rBottom = clientRects[0].bottom;
+                rLeft = clientRects[0].left;
+                rWidth = clientRects[0].width;
+            } else {
+                rTop = wrapRect.top + 20;
+                rBottom = wrapRect.top + 42;
+                rLeft = wrapRect.left + 22;
+                rWidth = 100;
+            }
+        }
+
+        const barHeight = floatBar.offsetHeight || 38;
+        const isLinkOpen = floatLink && !floatLink.classList.contains('hidden');
+        const barWidth = floatBar.offsetWidth || (isLinkOpen ? 290 : 230);
+
+        const relTop = rTop - wrapRect.top;
+        const relBottom = rBottom - wrapRect.top;
+
+        // If space above selection relative to wrapper is less than toolbar height + 12px,
+        // flip BELOW the selection so it NEVER covers the text!
+        let top;
+        if (relTop >= barHeight + 12) {
+            top = relTop - barHeight - 8;
+        } else {
+            top = relBottom + 8;
+        }
+
+        // Center horizontally on the selection, clamped within wrapper
+        const selCenter = (rLeft - wrapRect.left) + (rWidth / 2);
+        let left = selCenter - (barWidth / 2);
+        left = Math.max(8, Math.min(wrapRect.width - barWidth - 8, left));
+
+        floatBar.style.top = `${Math.round(top)}px`;
+        floatBar.style.left = `${Math.round(left)}px`;
     };
 
     const applyLink = () => {
@@ -802,21 +979,30 @@ function initArcRichTextEditor() {
             sel.addRange(savedRange);
         }
         if (url) {
-            document.execCommand('createLink', false, url);
+            if (savedRange && savedRange.collapsed) {
+                const text = url.replace(/^https?:\/\//i, '');
+                const a = document.createElement('a');
+                a.href = url;
+                a.textContent = text;
+                savedRange.insertNode(a);
+                savedRange.setStartAfter(a);
+                savedRange.collapse(true);
+            } else {
+                document.execCommand('createLink', false, url);
+            }
             announce('Tautan ditambahkan');
         } else {
             document.execCommand('unlink', false);
         }
         syncFromSurface();
         hideFloat();
+        updateToolbarStates();
     };
 
-    // Toolbar buttons (prevent mousedown so selection survives!)
+    // Toolbar buttons (prevent mousedown on all buttons so selection in contentEditable is never lost!)
     root.querySelectorAll('.arc-rte-btn, .arc-rte-float-btn').forEach((btn) => {
         btn.addEventListener('mousedown', (e) => {
-            if (!btn.hasAttribute('data-rte-open-link') && !btn.hasAttribute('data-rte-link')) {
-                e.preventDefault();
-            }
+            e.preventDefault();
         });
     });
 
@@ -825,6 +1011,7 @@ function initArcRichTextEditor() {
             surface.focus();
             document.execCommand(btn.dataset.rteCmd, false);
             syncFromSurface();
+            updateToolbarStates();
         });
     });
 
@@ -849,8 +1036,36 @@ function initArcRichTextEditor() {
 
     const linkApplyBtn = root.querySelector('[data-rte-link-apply]');
     const linkCancelBtn = root.querySelector('[data-rte-link-cancel]');
+    const unlinkBtn = root.querySelector('[data-rte-link-unlink]');
     if (linkApplyBtn) linkApplyBtn.addEventListener('click', applyLink);
     if (linkCancelBtn) linkCancelBtn.addEventListener('click', hideFloat);
+    if (unlinkBtn) {
+        unlinkBtn.addEventListener('click', () => {
+            surface.focus();
+            if (savedRange) {
+                const sel = window.getSelection();
+                sel.removeAllRanges();
+                sel.addRange(savedRange);
+            }
+            document.execCommand('unlink', false);
+            // Explicit unwrap fallback to ensure <a> is always cleanly removed
+            const container = savedRange?.commonAncestorContainer;
+            const a = container?.nodeType === Node.ELEMENT_NODE
+                ? (container.closest('a') || container.querySelector('a'))
+                : (container?.parentElement?.closest('a') || container?.parentElement?.querySelector('a'));
+            if (a) {
+                const parent = a.parentNode;
+                if (parent) {
+                    while (a.firstChild) parent.insertBefore(a.firstChild, a);
+                    a.remove();
+                }
+            }
+            announce('Tautan dihapus');
+            syncFromSurface();
+            hideFloat();
+            updateToolbarStates();
+        });
+    }
     if (linkInput) {
         linkInput.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') {
@@ -1031,11 +1246,13 @@ function initArcRichTextEditor() {
         if (slashOpen) closeSlash();
     });
 
-    // Show floating toolbar on non-empty text selection
+    // Show floating toolbar on non-empty text selection & sync toolbar button active states
     let selRaf = 0;
     document.addEventListener('selectionchange', () => {
         if (selRaf) cancelAnimationFrame(selRaf);
         selRaf = requestAnimationFrame(() => {
+            updateToolbarStates();
+
             const sel = window.getSelection();
             if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
                 if (floatLink && floatLink.classList.contains('hidden')) {
@@ -1045,10 +1262,24 @@ function initArcRichTextEditor() {
             }
             const range = sel.getRangeAt(0);
             if (!surface.contains(range.commonAncestorContainer) || !range.toString().trim()) {
+                if (floatLink && floatLink.classList.contains('hidden')) {
+                    hideFloat();
+                }
+                return;
+            }
+            // If the link face is open, don't revert to floatActions while typing link
+            if (floatLink && !floatLink.classList.contains('hidden')) {
                 return;
             }
             positionFloatAtSelection();
-            if (floatBar) floatBar.classList.remove('hidden');
+            if (floatBar) {
+                floatBar.classList.remove('hidden');
+                if (floatActions) floatActions.classList.remove('hidden');
+                if (floatLink) {
+                    floatLink.classList.add('hidden');
+                    floatLink.classList.remove('flex');
+                }
+            }
         });
     });
 
