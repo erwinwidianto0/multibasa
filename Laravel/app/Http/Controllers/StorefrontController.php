@@ -275,6 +275,14 @@ class StorefrontController extends Controller
                 ->withErrors(['download' => 'Berkas instalasi MultiBasa belum tersedia saat ini.']);
         }
 
+        try {
+            $downloadsTotal = (int) SiteSetting::get('free_downloads_total', '0');
+            SiteSetting::set('free_downloads_total', (string) ($downloadsTotal + 1));
+            SiteSetting::set('free_downloads_last_at', now()->toIso8601String());
+        } catch (\Throwable) {
+            // Anonymous download counter failure must never block downloads.
+        }
+
         $filename = 'multibasa-'.$release->version.'.zip';
 
         return Storage::disk('releases')->download($release->zip_path, $filename, [

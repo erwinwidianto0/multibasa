@@ -125,5 +125,9 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('proof-upload', function (Request $request): Limit {
             return Limit::perMinute(10)->by((string) $request->ip());
         });
+
+        RateLimiter::for('telemetry-api', function (Request $request): Limit {
+            return Limit::perMinute(20)->by((string) $request->ip());
+        });
     }
 }

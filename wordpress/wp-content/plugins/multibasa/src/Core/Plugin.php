@@ -63,6 +63,7 @@ final class Plugin {
 	private GettextAiBatch $gettext_ai;
 	private Switcher $switcher;
 	private LiveEditor $live_editor;
+	private TelemetryClient $telemetry;
 	private AdminMenu $admin_menu;
 	private MetaBox $metabox;
 	private RestController $rest;
@@ -96,6 +97,7 @@ final class Plugin {
 		$this->gettext_ai       = new GettextAiBatch( $this->gettext, $this->translator );
 		$this->switcher         = new Switcher( $this->settings, $this->router );
 		$this->live_editor      = new LiveEditor( $this );
+		$this->telemetry        = new TelemetryClient( $this->settings );
 		$this->admin_menu       = new AdminMenu( $this );
 		$this->metabox          = new MetaBox( $this );
 		$this->rest             = new RestController( $this );
@@ -143,6 +145,7 @@ final class Plugin {
 		// Boot frontend switcher (block, shortcode, floating pill) & Admin Bar Live Visual Translator.
 		$this->switcher->register_hooks();
 		$this->live_editor->register_hooks();
+		$this->telemetry->register_hooks();
 
 		// Boot WP Admin SPA menu, per-post MetaBox, and authenticated REST API.
 		$this->admin_menu->register_hooks();
@@ -270,6 +273,10 @@ final class Plugin {
 
 	public function switcher(): Switcher {
 		return $this->switcher;
+	}
+
+	public function telemetry(): TelemetryClient {
+		return $this->telemetry;
 	}
 
 	/**

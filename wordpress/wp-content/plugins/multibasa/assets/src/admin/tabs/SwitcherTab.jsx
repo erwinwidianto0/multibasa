@@ -25,6 +25,7 @@ export default function SwitcherTab({ settings, catalog, flagsUrl, uiLang = 'id'
 		enable_elementor: Boolean(settings.enable_elementor),
 		enable_seo: Boolean(settings.enable_seo),
 		enable_gettext: Boolean(settings.enable_gettext),
+		telemetry_opt_in: Boolean(settings.telemetry_opt_in),
 		delete_data_on_uninstall: Boolean(settings.delete_data_on_uninstall),
 	});
 	const [saving, setSaving] = useState(false);
@@ -323,6 +324,26 @@ export default function SwitcherTab({ settings, catalog, flagsUrl, uiLang = 'id'
 							/>
 						</div>
 					))}
+
+					<div className={ui.settingRowCompact}>
+						<div className={ui.settingCopy}>
+							<span id={`${id}-telemetry`} className={ui.settingTitle}>
+								{t('Bagikan data diagnostik anonim (Opt-In)', 'Share anonymous diagnostic data (Opt-In)')}
+							</span>
+							<p id={`${id}-telemetry-hint`} className={ui.settingHint}>
+								{t(
+									'Opsional (nonaktif default). Mengirim domain, versi plugin/WP/PHP, provider AI, dan jumlah bahasa ke multibasa.com. Tanpa API key, tanpa email, tanpa konten situs. Mematikan opsi ini menghapus permanen data di server.',
+									'Optional (off by default). Sends domain, plugin/WP/PHP version, AI provider, and language count to multibasa.com. Zero API keys, zero emails, zero site content. Turning this off permanently deletes the server record.'
+								)}
+							</p>
+						</div>
+						<Switch
+							aria-labelledby={`${id}-telemetry`}
+							aria-describedby={`${id}-telemetry-hint`}
+							checked={form.telemetry_opt_in}
+							onCheckedChange={(telemetry_opt_in) => patchForm({ telemetry_opt_in })}
+						/>
+					</div>
 
 					<div className={ui.settingRowCompact}>
 						<div className={ui.settingCopy}>

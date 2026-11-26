@@ -135,6 +135,7 @@ export default function SetupWizard({
 		switcher_floating: Boolean(settings.switcher_floating ?? true),
 		switcher_floating_pos: settings.switcher_floating_pos || 'bottom-end',
 		auto_detect_banner: Boolean(settings.auto_detect_banner),
+		telemetry_opt_in: Boolean(settings.telemetry_opt_in),
 	});
 
 	// Step 3 API key & live test state
@@ -1876,6 +1877,49 @@ export default function SetupWizard({
 									</div>
 
 									{renderSummaryLedger()}
+
+									<div
+										style={{
+											marginTop: '14px',
+											padding: '12px 14px',
+											borderRadius: '10px',
+											border: '1px solid rgba(15, 23, 42, 0.1)',
+											background: 'rgba(248, 250, 252, 0.85)',
+										}}
+									>
+										<label
+											style={{
+												display: 'flex',
+												alignItems: 'flex-start',
+												gap: '10px',
+												cursor: 'pointer',
+												fontSize: '13px',
+												lineHeight: 1.5,
+											}}
+										>
+											<input
+												type="checkbox"
+												checked={Boolean(form.telemetry_opt_in)}
+												onChange={(e) => setForm({ ...form, telemetry_opt_in: e.target.checked })}
+												style={{ marginTop: '3px' }}
+											/>
+											<span>
+												<strong>
+													{t(
+														'Bagikan data diagnostik anonim (Opsional / Opt-In)',
+														'Share anonymous diagnostic data (Optional / Opt-In)'
+													)}
+												</strong>
+												<br />
+												<span style={{ fontSize: '12px', color: '#475569' }}>
+													{t(
+														'Hanya mengirim domain, versi plugin/WP/PHP, provider AI, dan jumlah bahasa ke multibasa.com untuk membantu pengembangan. Tidak pernah mengirim API key, email, atau konten situs, dan dapat dimatikan kapan saja.',
+														'Only sends domain, plugin/WP/PHP version, AI provider, and language count to multibasa.com. Never sends API keys, emails, or site content, and can be disabled anytime.'
+													)}
+												</span>
+											</span>
+										</label>
+									</div>
 
 									{renderOneClickConsole()}
 								</>

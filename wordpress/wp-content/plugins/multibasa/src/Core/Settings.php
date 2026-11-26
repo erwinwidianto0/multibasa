@@ -64,6 +64,7 @@ final class Settings {
 			'enable_seo'               => true,
 			'enable_gettext'           => true,
 			'onboarding_dismissed'     => false,
+			'telemetry_opt_in'         => false,
 			'delete_data_on_uninstall' => false,
 			'white_label'              => array(
 				'enabled'     => false,
@@ -654,6 +655,7 @@ final class Settings {
 			'enable_seo'               => ! empty( $raw['enable_seo'] ),
 			'enable_gettext'           => ! empty( $raw['enable_gettext'] ),
 			'onboarding_dismissed'     => ! empty( $raw['onboarding_dismissed'] ),
+			'telemetry_opt_in'         => ! empty( $raw['telemetry_opt_in'] ),
 			'delete_data_on_uninstall' => ! empty( $raw['delete_data_on_uninstall'] ),
 			'white_label'              => $wl_out,
 		);

@@ -10,6 +10,7 @@ use App\Mail\TestSmtpMail;
 use App\Mail\VerifyEmailAddressMail;
 use App\Models\BankAccount;
 use App\Models\Coupon;
+use App\Models\FreeInstallation;
 use App\Models\License;
 use App\Models\LicenseActivation;
 use App\Models\Order;
@@ -201,6 +202,12 @@ class AdminPanelController extends Controller
 
     public function licenses(Request $request): View
     {
+        FreeInstallation::ensureTableExists();
+
+        $activeTab = $request->query('tab') === 'free' ? 'free' : 'pro';
+        $proTotalCount = License::query()->count();
+        $freeTotalCount = FreeInstallation::query()->count();
+
         $search = trim((string) $request->query('q', ''));
         $statusFilter = trim((string) $request->query('status', ''));
         $planFilter = (int) $request->query('plan_id', 0);
@@ -236,13 +243,86 @@ class AdminPanelController extends Controller
             $query->where('plan_id', $planFilter);
         }
 
+        // Free Installation Telemetry Filters & KPIs (Opt-In + Anonymous /download Counter)
+        $freeSearch = trim((string) $request->query('fq', ''));
+        $freeStatusFilter = trim((string) $request->query('fstatus', ''));
+        $freeEnvFilter = trim((string) $request->query('fenv', ''));
+        $freeVersionFilter = trim((string) $request->query('fversion', ''));
+
+        $freeQuery = FreeInstallation::query()->orderByDesc('last_seen_at')->orderByDesc('id');
+
+        if ($freeSearch !== '') {
+            $freeQuery->where(function ($q) use ($freeSearch): void {
+                $q->where('domain', 'like', '%'.$freeSearch.'%')
+                    ->orWhere('plugin_version', 'like', '%'.$freeSearch.'%')
+                    ->orWhere('ai_provider', 'like', '%'.$freeSearch.'%');
+            });
+        }
+
+        if (in_array($freeStatusFilter, [FreeInstallation::STATUS_ACTIVE, FreeInstallation::STATUS_INACTIVE, FreeInstallation::STATUS_UPGRADED], true)) {
+            $freeQuery->where('status', $freeStatusFilter);
+        }
+
+        if ($freeEnvFilter === 'production') {
+            $freeQuery->where('is_local', false);
+        } elseif ($freeEnvFilter === 'local') {
+            $freeQuery->where('is_local', true);
+        }
+
+        if ($freeVersionFilter !== '') {
+            $freeQuery->where('plugin_version', $freeVersionFilter);
+        }
+
+        $freeKpis = [
+            'active_count' => FreeInstallation::query()->where('status', FreeInstallation::STATUS_ACTIVE)->count(),
+            'production_count' => FreeInstallation::query()
+                ->where('is_local', false)
+                ->where('status', '!=', FreeInstallation::STATUS_UPGRADED)
+                ->count(),
+            'local_count' => FreeInstallation::query()
+                ->where('is_local', true)
+                ->where('status', '!=', FreeInstallation::STATUS_UPGRADED)
+                ->count(),
+            'upgraded_count' => FreeInstallation::query()->where('status', FreeInstallation::STATUS_UPGRADED)->count(),
+            'downloads_total' => (int) SiteSetting::get('free_downloads_total', '0'),
+            'downloads_last_at' => SiteSetting::get('free_downloads_last_at'),
+        ];
+
+        $freeVersions = FreeInstallation::query()
+            ->select('plugin_version')
+            ->distinct()
+            ->orderByDesc('plugin_version')
+            ->pluck('plugin_version')
+            ->filter(fn ($v): bool => is_string($v) && $v !== '')
+            ->values();
+
         return view('admin.licenses', [
+            'activeTab' => $activeTab,
+            'proTotalCount' => $proTotalCount,
+            'freeTotalCount' => $freeTotalCount,
             'licenses' => $query->paginate(20)->withQueryString(),
             'plans' => Plan::query()->orderBy('sort_order')->get(),
             'search' => $search,
             'statusFilter' => $statusFilter,
             'planFilter' => $planFilter,
+            'freeInstallations' => $freeQuery->paginate(20, ['*'], 'free_page')->withQueryString(),
+            'freeKpis' => $freeKpis,
+            'freeVersions' => $freeVersions,
+            'freeSearch' => $freeSearch,
+            'freeStatusFilter' => $freeStatusFilter,
+            'freeEnvFilter' => $freeEnvFilter,
+            'freeVersionFilter' => $freeVersionFilter,
         ]);
+    }
+
+    public function deleteFreeInstallation(FreeInstallation $freeInstallation): RedirectResponse
+    {
+        $domain = $freeInstallation->domain;
+        $freeInstallation->delete();
+
+        return redirect()
+            ->route('admin.licenses', ['tab' => 'free'])
+            ->with('status', 'Record instalasi gratis '.$domain.' dihapus permanen.');
     }
 
     public function issueLicense(Request $request): RedirectResponse

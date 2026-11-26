@@ -996,7 +996,11 @@ final class RestController {
 			$body['white_label']['enabled'] = false;
 		}
 
-		$saved = $this->plugin->settings()->update( $body, $max_targets );
+		$was_opted_in = ! empty( $this->plugin->settings()->get( 'telemetry_opt_in', false ) );
+		$saved        = $this->plugin->settings()->update( $body, $max_targets );
+		$is_opted_in  = ! empty( $saved['telemetry_opt_in'] );
+		$this->plugin->telemetry()->on_opt_in_changed( $was_opted_in, $is_opted_in );
+
 		return rest_ensure_response(
 			array(
 				'ok'                 => true,
@@ -1017,6 +1021,9 @@ final class RestController {
 		if ( isset( $import_data['white_label'] ) && is_array( $import_data['white_label'] ) && ! $this->plugin->is_pro_licensed( 'white_label' ) ) {
 			$import_data['white_label']['enabled'] = false;
 		}
+
+		// WordPress.org Guideline #7: never silently enable telemetry when importing settings from another site.
+		$import_data['telemetry_opt_in'] = ! empty( $this->plugin->settings()->get( 'telemetry_opt_in', false ) );
 
 		$saved = $this->plugin->settings()->update( $import_data, $this->plugin->max_target_locales() );
 		return rest_ensure_response(

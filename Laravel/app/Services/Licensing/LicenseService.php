@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Licensing;
 
+use App\Models\FreeInstallation;
 use App\Models\License;
 use App\Models\LicenseActivation;
 use Illuminate\Support\Facades\DB;
@@ -134,6 +135,12 @@ final class LicenseService
                     'activated_at' => $now,
                     'last_seen_at' => $now,
                 ]);
+            }
+
+            try {
+                FreeInstallation::markUpgradedByDomain($domain);
+            } catch (\Throwable) {
+                // Non-critical telemetry upgrade marker must never disrupt Pro activation.
             }
 
             return [

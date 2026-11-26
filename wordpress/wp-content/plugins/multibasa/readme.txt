@@ -33,6 +33,7 @@ This plugin connects to external AI translation APIs **only** when explicitly tr
 * **OpenAI API** — Used to translate selected text segments when OpenAI is chosen. Terms: https://openai.com/policies/terms-of-use | Privacy: https://openai.com/policies/privacy-policy
 * **OpenRouter / Groq (Optional OpenAI-Compatible Endpoints)** — Only contacted if the administrator explicitly enters an OpenRouter or Groq base URL and API key. OpenRouter Terms: https://openrouter.ai/terms & Privacy: https://openrouter.ai/privacy | Groq Terms: https://groq.com/terms-of-use/ & Privacy: https://groq.com/privacy-policy/
 * **LibreTranslate (Optional Self-Hosted)** — Connects strictly to the custom LibreTranslate URL entered by the site administrator; no default external server is contacted.
+* **Optional Diagnostic Telemetry (`multibasa.com`)** — Disabled by default (strictly opt-in via Setup Wizard or Switcher & System settings). Only when explicitly enabled by the site administrator does the plugin send non-sensitive technical metadata (`site_hash`, site domain, plugin edition/version, WordPress/PHP version, active default locale, target language count, and active AI provider name) to `https://multibasa.com/api/v1/telemetry/ping`. Zero API keys, emails, personal data, or website content are ever sent. Disabling opt-in stops all pings and permanently deletes the record via `/api/v1/telemetry/opt-out`.
 
 No website content is sent to MultiBasa servers. All translations are stored locally inside your WordPress database.
 

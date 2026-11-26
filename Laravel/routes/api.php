@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\Api\LicenseApiController;
 use App\Http\Controllers\Api\MidtransWebhookController;
 use App\Http\Controllers\Api\ReleaseApiController;
+use App\Http\Controllers\Api\TelemetryApiController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
@@ -17,6 +18,13 @@ Route::prefix('v1')->group(function (): void {
             ->name('api.licenses.validate');
         Route::post('/releases/check', [ReleaseApiController::class, 'check'])
             ->name('api.releases.check');
+    });
+
+    Route::middleware('throttle:telemetry-api')->group(function (): void {
+        Route::post('/telemetry/ping', [TelemetryApiController::class, 'ping'])
+            ->name('api.telemetry.ping');
+        Route::post('/telemetry/opt-out', [TelemetryApiController::class, 'optOut'])
+            ->name('api.telemetry.opt-out');
     });
 
     Route::get('/releases/download/{release}', [ReleaseApiController::class, 'download'])

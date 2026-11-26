@@ -133,6 +133,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/licenses/issue', [AdminPanelController::class, 'issueLicense'])->name('licenses.issue');
     Route::post('/licenses/{license}/status', [AdminPanelController::class, 'updateLicenseStatus'])->name('licenses.status');
     Route::post('/licenses/{license}/update', [AdminPanelController::class, 'updateLicense'])->name('licenses.update');
+    Route::delete('/licenses/free/{freeInstallation}', [AdminPanelController::class, 'deleteFreeInstallation'])->name('licenses.free.delete');
     Route::post('/activations/{activation}/revoke', [AdminPanelController::class, 'revokeActivation'])->name('activations.revoke');
 
     Route::get('/releases', [AdminPanelController::class, 'releases'])->name('releases');
