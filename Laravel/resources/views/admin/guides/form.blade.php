@@ -238,7 +238,7 @@
                                 <button type="button" class="arc-rte-float-btn" data-rte-open-link aria-label="Tambahkan tautan">Tautan</button>
                             </div>
                             <div class="hidden items-center gap-1.5 px-1" data-rte-float-link>
-                                <input type="url" placeholder="https://multibasa.com/..." class="arc-rte-link-input" data-rte-link-input aria-label="Alamat URL tautan">
+                                <input type="text" inputmode="url" placeholder="https://multibasa.com/..." class="arc-rte-link-input" data-rte-link-input aria-label="Alamat URL tautan">
                                 <button type="button" class="arc-rte-float-btn active" data-rte-link-apply>Simpan</button>
                                 <button type="button" class="arc-rte-float-btn" data-rte-link-cancel aria-label="Batal">×</button>
                             </div>
@@ -294,7 +294,6 @@
                     <textarea id="guideContentHtmlInput"
                               name="content_html"
                               rows="16"
-                              required
                               data-rte-source
                               class="arc-input font-mono-clean !text-xs leading-relaxed">{{ old('content_html', $guide->content_html ?: '<p></p>') }}</textarea>
                     <p class="text-[11px] text-slate-500 dark:text-slate-400">

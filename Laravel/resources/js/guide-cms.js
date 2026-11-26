@@ -524,6 +524,7 @@ function initArcRichTextEditor() {
     let savedRange = null;
     let slashOpen = false;
     let slashActiveIdx = 0;
+    let currentMode = 'visual';
 
     // Initialize visual surface from hidden HTML source
     surface.innerHTML = source.value.trim() || '<p><br></p>';
@@ -575,16 +576,23 @@ function initArcRichTextEditor() {
         });
     }
 
-    // Arc Tabs (Editor visual / Kode HTML / Pratinjau)
+    // Arc Tabs (Editor visual / Kode HTML / Pratinjau) — track currentMode so HTML edits are NEVER overwritten!
     const switchTab = (mode) => {
-        if (mode === 'html') {
+        if (mode === currentMode) return;
+
+        if (currentMode === 'visual') {
             syncFromSurface();
-        } else if (mode === 'visual') {
+        } else if (currentMode === 'html') {
             syncFromSource();
-        } else if (mode === 'preview') {
-            syncFromSurface();
+        }
+
+        if (mode === 'preview') {
             if (preview) {
-                preview.innerHTML = source.value;
+                // Strip any script tags in live client preview for safety
+                const tpl = document.createElement('template');
+                tpl.innerHTML = source.value;
+                tpl.content.querySelectorAll('script, iframe, object, embed').forEach((el) => el.remove());
+                preview.innerHTML = tpl.innerHTML;
             }
             const titleEl = document.querySelector('[data-guide-title]');
             const excerptEl = document.querySelector('[data-guide-excerpt]');
@@ -593,6 +601,8 @@ function initArcRichTextEditor() {
             if (prevTitle && titleEl) prevTitle.textContent = titleEl.value.trim() || 'Pratinjau judul panduan';
             if (prevExcerpt && excerptEl) prevExcerpt.textContent = excerptEl.value.trim();
         }
+
+        currentMode = mode;
 
         tabBtns.forEach((btn) => {
             const active = btn.dataset.rteTab === mode;
@@ -624,11 +634,74 @@ function initArcRichTextEditor() {
         });
     });
 
-    // Block / Inline insertion helpers
-    const execBlock = (tag) => {
+    const setCaretInside = (el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        range.collapse(false);
+        const sel = window.getSelection();
+        if (sel) {
+            sel.removeAllRanges();
+            sel.addRange(range);
+        }
+    };
+
+    const convertCurrentBlockTo = (tag) => {
         surface.focus();
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount > 0) {
+            let node = sel.anchorNode;
+            let block = null;
+
+            if (node && node !== surface) {
+                let curr = node.nodeType === Node.ELEMENT_NODE ? node : node.parentNode;
+                while (curr && curr !== surface) {
+                    if (['P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'BLOCKQUOTE'].includes(curr.nodeName)) {
+                        block = curr;
+                        break;
+                    }
+                    curr = curr.parentNode;
+                }
+            }
+
+            if (block && surface.contains(block) && !block.classList.contains('arc-blog-reader-callout')) {
+                const replacement = document.createElement(tag);
+                if (block.innerHTML.trim() === '' || block.innerHTML === '<br>') {
+                    replacement.innerHTML = '<br>';
+                } else {
+                    replacement.innerHTML = block.innerHTML;
+                }
+                block.replaceWith(replacement);
+                setCaretInside(replacement);
+                syncFromSurface();
+                return;
+            }
+
+            // Bare text node or empty surface: create the block directly and place caret inside
+            const newEl = document.createElement(tag);
+            if (node && node.nodeType === Node.TEXT_NODE && node.parentNode === surface) {
+                const txt = node.textContent || '';
+                if (txt.trim() !== '') {
+                    newEl.textContent = txt;
+                } else {
+                    newEl.innerHTML = '<br>';
+                }
+                node.replaceWith(newEl);
+            } else {
+                newEl.innerHTML = '<br>';
+                surface.appendChild(newEl);
+            }
+            setCaretInside(newEl);
+            syncFromSurface();
+            return;
+        }
+
         document.execCommand('formatBlock', false, `<${tag}>`);
         syncFromSurface();
+    };
+
+    // Block / Inline insertion helpers
+    const execBlock = (tag) => {
+        convertCurrentBlockTo(tag);
         announce(`Format blok diubah ke ${tag.toUpperCase()}`);
     };
 
@@ -668,7 +741,8 @@ function initArcRichTextEditor() {
         } else if (type === 'ol') {
             document.execCommand('insertOrderedList', false);
         } else if (type === 'h2' || type === 'h3' || type === 'blockquote') {
-            document.execCommand('formatBlock', false, `<${type}>`);
+            convertCurrentBlockTo(type);
+            return;
         }
         syncFromSurface();
     };
@@ -682,6 +756,7 @@ function initArcRichTextEditor() {
             floatLink.classList.add('hidden');
             floatLink.classList.remove('flex');
         }
+        if (linkInput) linkInput.value = '';
     };
 
     const showLinkFace = () => {
