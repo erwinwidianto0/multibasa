@@ -331,42 +331,42 @@
             </div>
                 </div>{{-- /.arc-blog-reader-main --}}
 
-                {{-- Auto Table of Contents (SSR SEO Jump-to + Desktop Sticky Sidebar + Mobile Collapsible) --}}
-                <aside class="arc-blog-toc" style="{{ !empty($activeToc) ? '' : 'display: none;' }}">
+                {{-- Auto Table of Contents Progress (Arc UI toc-progress style) --}}
+                <aside class="arc-blog-toc"
+                       data-read-time="{{ $activeGuide ? max(1, (int) $activeGuide->read_time) : 1 }}"
+                       style="{{ !empty($activeToc) ? '' : 'display: none;' }}">
                     <div class="arc-toc-box">
-                        <div class="arc-toc-progress" aria-hidden="true">
-                            <div class="arc-toc-progress-fill"></div>
-                        </div>
                         <button type="button" class="arc-toc-toggle" aria-expanded="false" aria-controls="arc-toc-panel">
                             <span class="arc-toc-title-group">
-                                <svg class="arc-toc-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <line x1="8" y1="6" x2="21" y2="6"></line>
-                                    <line x1="8" y1="12" x2="21" y2="12"></line>
-                                    <line x1="8" y1="18" x2="21" y2="18"></line>
-                                    <line x1="3" y1="6" x2="3.01" y2="6"></line>
-                                    <line x1="3" y1="12" x2="3.01" y2="12"></line>
-                                    <line x1="3" y1="18" x2="3.01" y2="18"></line>
-                                </svg>
                                 <span class="arc-toc-title-text">Daftar Isi</span>
                             </span>
                             <span class="arc-toc-meta-right">
-                                <span class="arc-toc-count">{{ count($activeToc) }} bagian</span>
+                                <span class="arc-toc-time-left" data-state="reading">
+                                    {{ $activeGuide ? max(1, (int) $activeGuide->read_time) : 1 }} mnt tersisa
+                                </span>
                                 <svg class="arc-toc-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <polyline points="6 9 12 15 18 9"></polyline>
                                 </svg>
                             </span>
                         </button>
                         <nav id="arc-toc-panel" class="arc-toc-nav" aria-label="Daftar Isi">
-                            <ol class="arc-toc-list">
-                                @foreach($activeToc as $tocItem)
-                                    <li class="arc-toc-item arc-toc-depth-{{ $tocItem['depth'] }}">
-                                        <a class="arc-toc-link {{ $loop->first ? 'is-active' : '' }}"
-                                           href="#{{ $tocItem['id'] }}"
-                                           data-toc-target="{{ $tocItem['id'] }}"
-                                           @if($loop->first) aria-current="location" @endif>{{ $tocItem['text'] }}</a>
-                                    </li>
-                                @endforeach
-                            </ol>
+                            <div class="arc-toc-body">
+                                <svg class="arc-toc-svg" width="38" height="0" viewBox="0 0 38 0" fill="none" aria-hidden="true">
+                                    <path class="arc-toc-track" d="" />
+                                    <path class="arc-toc-fill" d="" />
+                                    <circle class="arc-toc-marker" cx="6" cy="0" r="3.5" />
+                                </svg>
+                                <ol class="arc-toc-list">
+                                    @foreach($activeToc as $tocItem)
+                                        <li class="arc-toc-item arc-toc-depth-{{ $tocItem['depth'] }}" data-depth="{{ $tocItem['depth'] }}">
+                                            <a class="arc-toc-link {{ $loop->first ? 'is-active' : 'is-upcoming' }}"
+                                               href="#{{ $tocItem['id'] }}"
+                                               data-toc-target="{{ $tocItem['id'] }}"
+                                               @if($loop->first) aria-current="location" @endif>{{ $tocItem['text'] }}</a>
+                                        </li>
+                                    @endforeach
+                                </ol>
+                            </div>
                         </nav>
                     </div>
                 </aside>

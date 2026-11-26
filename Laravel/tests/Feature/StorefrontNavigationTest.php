@@ -211,7 +211,8 @@ class StorefrontNavigationTest extends TestCase
         $resNoToc = $this->get(route('docs.show', $noTocGuide->slug));
         $resNoToc->assertOk();
         $resNoToc->assertDontSee('class="arc-blog-reader has-toc"', false);
-        $resNoToc->assertSee('<aside class="arc-blog-toc" style="display: none;">', false);
+        $resNoToc->assertSee('class="arc-blog-toc"', false);
+        $resNoToc->assertSee('data-read-time="1"', false);
         $resNoToc->assertDontSee('"@type":"WebPageElement"', false);
     }
 

@@ -1204,14 +1204,36 @@ function initArcBlogGrid() {
     const readerBreadcrumbCat = readerEl.querySelector('.arc-breadcrumb-category');
     const defaultDocsTitle = 'Panduan Instalasi dan Dokumentasi Teknis: MultiBasa';
 
-    // Auto Table of Contents elements
+    // Auto Table of Contents Progress elements (@uiarc/toc-progress aesthetic)
     const tocAside = readerEl.querySelector('.arc-blog-toc');
     const tocToggle = tocAside ? tocAside.querySelector('.arc-toc-toggle') : null;
-    const tocCount = tocAside ? tocAside.querySelector('.arc-toc-count') : null;
+    const tocTimeLeft = tocAside ? tocAside.querySelector('.arc-toc-time-left') : null;
     const tocList = tocAside ? tocAside.querySelector('.arc-toc-list') : null;
-    const tocProgressFill = tocAside ? tocAside.querySelector('.arc-toc-progress-fill') : null;
-    let tocObserver = null;
+    const tocSvg = tocAside ? tocAside.querySelector('.arc-toc-svg') : null;
+    const tocTrack = tocAside ? tocAside.querySelector('.arc-toc-track') : null;
+    const tocFill = tocAside ? tocAside.querySelector('.arc-toc-fill') : null;
+    const tocMarker = tocAside ? tocAside.querySelector('.arc-toc-marker') : null;
+
+    let tocRafId = null;
     let tocScrollHandler = null;
+    let tocResizeHandler = null;
+    let tocResizeObserver = null;
+    let tocState = {
+        items: [],
+        headings: [],
+        headingTops: [],
+        articleBottomY: 0,
+        readMinutes: 1,
+        anchorLengths: [],
+        totalPathLen: 0,
+        targetLen: 0,
+        renderedLen: 0,
+        activeIndex: -1,
+        lastTimeText: '',
+        measureRail: () => {},
+        syncTarget: () => {},
+        snapToCurrent: () => {},
+    };
 
     // Share & Adjacent Navigation elements
     const shareBtns = readerEl.querySelectorAll('.arc-share-btn');
@@ -1442,22 +1464,35 @@ function initArcBlogGrid() {
     }
 
     function teardownTocObservers() {
-        if (tocObserver) {
-            tocObserver.disconnect();
-            tocObserver = null;
+        if (tocRafId !== null) {
+            cancelAnimationFrame(tocRafId);
+            tocRafId = null;
+        }
+        if (tocResizeObserver) {
+            tocResizeObserver.disconnect();
+            tocResizeObserver = null;
         }
         if (tocScrollHandler) {
             window.removeEventListener('scroll', tocScrollHandler);
             tocScrollHandler = null;
         }
+        if (tocResizeHandler) {
+            window.removeEventListener('resize', tocResizeHandler);
+            tocResizeHandler = null;
+        }
     }
 
-    function setActiveTocLink(targetId) {
+    function applyActiveTocState(activeIdx) {
         if (!tocList) return;
-        tocList.querySelectorAll('.arc-toc-link').forEach((link) => {
-            const active = link.getAttribute('data-toc-target') === targetId;
-            link.classList.toggle('is-active', active);
-            if (active) {
+        const links = Array.from(tocList.querySelectorAll('.arc-toc-link'));
+        links.forEach((link, idx) => {
+            const isActive = idx === activeIdx;
+            const isRead = idx < activeIdx;
+            const isUpcoming = idx > activeIdx;
+            link.classList.toggle('is-active', isActive);
+            link.classList.toggle('is-read', isRead);
+            link.classList.toggle('is-upcoming', isUpcoming);
+            if (isActive) {
                 link.setAttribute('aria-current', 'location');
             } else {
                 link.removeAttribute('aria-current');
@@ -1465,16 +1500,44 @@ function initArcBlogGrid() {
         });
     }
 
-    function updateReadingProgress() {
-        if (!tocProgressFill || !readerBody) return;
-        const rect = readerBody.getBoundingClientRect();
-        const totalScrollable = Math.max(1, readerBody.offsetHeight - window.innerHeight * 0.45);
-        const passed = Math.max(0, 120 - rect.top);
-        const pct = Math.max(0, Math.min(100, Math.round((passed / totalScrollable) * 100)));
-        tocProgressFill.style.width = `${pct}%`;
+    function setActiveTocLink(targetId) {
+        if (!tocList) return;
+        const idx = tocState.items.findIndex((item) => item.id === targetId);
+        if (idx !== -1) {
+            tocState.activeIndex = idx;
+            applyActiveTocState(idx);
+            if (tocState.anchorLengths[idx] !== undefined) {
+                tocState.targetLen = tocState.anchorLengths[idx];
+            }
+        }
     }
 
-    function initTocScrollSpy(items) {
+    function buildBentRailPath(rowSpecs) {
+        if (!rowSpecs.length) return '';
+        const first = rowSpecs[0];
+        const last = rowSpecs[rowSpecs.length - 1];
+        const yStart = first.top + 8;
+        const yEnd = Math.max(yStart + 12, last.bottom - 8);
+        let d = `M ${first.x} ${yStart.toFixed(1)}`;
+
+        for (let i = 0; i < rowSpecs.length - 1; i++) {
+            const cur = rowSpecs[i];
+            const nxt = rowSpecs[i + 1];
+            if (cur.x !== nxt.x) {
+                const seamY = (cur.bottom + nxt.top) * 0.5;
+                const halfSpan = Math.min(7, Math.max(4, (nxt.bottom - cur.top) * 0.16));
+                const bendStart = seamY - halfSpan;
+                const bendEnd = seamY + halfSpan;
+                d += ` L ${cur.x} ${bendStart.toFixed(1)}`;
+                d += ` C ${cur.x} ${seamY.toFixed(1)} ${nxt.x} ${seamY.toFixed(1)} ${nxt.x} ${bendEnd.toFixed(1)}`;
+            }
+        }
+
+        d += ` L ${last.x} ${yEnd.toFixed(1)}`;
+        return d;
+    }
+
+    function initTocScrollSpy(items, readMinutes) {
         teardownTocObservers();
         if (!items.length || !readerBody) return;
 
@@ -1484,32 +1547,206 @@ function initArcBlogGrid() {
 
         if (!headings.length) return;
 
-        setActiveTocLink(headings[0].id);
-        updateReadingProgress();
+        const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const tocOffset = 92;
 
-        if ('IntersectionObserver' in window) {
-            tocObserver = new IntersectionObserver(
-                (entries) => {
-                    const visible = entries
-                        .filter((entry) => entry.isIntersecting)
-                        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-                    if (visible.length > 0) {
-                        setActiveTocLink(visible[0].target.id);
-                    }
-                },
-                { rootMargin: '-88px 0px -65% 0px', threshold: 0 }
-            );
-            headings.forEach((h) => tocObserver.observe(h));
-        }
+        tocState.items = items;
+        tocState.headings = headings;
+        tocState.readMinutes = Math.max(1, Number(readMinutes) || 1);
+        tocState.activeIndex = -1;
+        tocState.lastTimeText = '';
 
-        tocScrollHandler = () => {
-            updateReadingProgress();
-            // Fallback for very bottom of article
-            if ((window.innerHeight + window.scrollY) >= document.documentElement.scrollHeight - 80) {
-                setActiveTocLink(headings[headings.length - 1].id);
+        const updateTimeLeftDisplay = (overallPct) => {
+            if (!tocTimeLeft) return;
+            const finished = overallPct >= 0.96;
+            const minsLeft = Math.max(1, Math.ceil(tocState.readMinutes * (1 - overallPct)));
+            const key = finished ? 'finished' : `${minsLeft} mnt tersisa`;
+            if (key === tocState.lastTimeText) return;
+            tocState.lastTimeText = key;
+
+            if (finished) {
+                tocTimeLeft.setAttribute('data-state', 'finished');
+                tocTimeLeft.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg><span>Selesai</span>`;
+            } else {
+                tocTimeLeft.setAttribute('data-state', 'reading');
+                tocTimeLeft.textContent = key;
             }
         };
+
+        const measureHeadingTops = () => {
+            tocState.headingTops = headings.map((el) => el.getBoundingClientRect().top + window.scrollY);
+            const bodyRect = readerBody.getBoundingClientRect();
+            tocState.articleBottomY = bodyRect.bottom + window.scrollY;
+        };
+
+        const measureRailGeometry = () => {
+            if (!tocList || !tocSvg || !tocTrack || !tocFill || !tocMarker) return;
+            if (tocList.offsetHeight === 0) return;
+
+            const listItems = Array.from(tocList.querySelectorAll('.arc-toc-item'));
+            if (!listItems.length) return;
+
+            const laneX = (depth) => 6 + Math.max(0, Math.min(2, depth)) * 12;
+            const rowSpecs = listItems.map((li) => {
+                const depth = parseInt(li.getAttribute('data-depth') || '0', 10);
+                return {
+                    top: li.offsetTop,
+                    bottom: li.offsetTop + li.offsetHeight,
+                    midY: li.offsetTop + li.offsetHeight * 0.5,
+                    x: laneX(depth),
+                };
+            });
+
+            const totalH = Math.ceil(tocList.offsetHeight);
+            const d = buildBentRailPath(rowSpecs);
+            if (!d) return;
+
+            tocSvg.setAttribute('height', String(totalH));
+            tocSvg.setAttribute('viewBox', `0 0 38 ${totalH}`);
+            tocTrack.setAttribute('d', d);
+            tocFill.setAttribute('d', d);
+
+            let totalLen = 0;
+            try {
+                totalLen = tocFill.getTotalLength();
+            } catch {
+                totalLen = 0;
+            }
+
+            if (totalLen <= 0) return;
+
+            tocState.totalPathLen = totalLen;
+            tocFill.style.strokeDasharray = `${totalLen} ${totalLen}`;
+
+            // Map each heading row's midY to exact path length via monotonic binary search
+            tocState.anchorLengths = rowSpecs.map((row) => {
+                let lo = 0;
+                let hi = totalLen;
+                for (let step = 0; step < 14; step++) {
+                    const mid = (lo + hi) * 0.5;
+                    const pt = tocFill.getPointAtLength(mid);
+                    if (pt.y < row.midY) {
+                        lo = mid;
+                    } else {
+                        hi = mid;
+                    }
+                }
+                return (lo + hi) * 0.5;
+            });
+        };
+
+        const renderSvgFrame = (len) => {
+            if (!tocFill || !tocMarker || tocState.totalPathLen <= 0) return;
+            const clamped = Math.max(0, Math.min(tocState.totalPathLen, len));
+            tocFill.style.strokeDashoffset = String(Math.max(0, tocState.totalPathLen - clamped));
+            try {
+                const pt = tocFill.getPointAtLength(clamped);
+                tocMarker.setAttribute('cx', pt.x.toFixed(1));
+                tocMarker.setAttribute('cy', pt.y.toFixed(1));
+                tocMarker.style.opacity = '1';
+            } catch {
+                // Ignore SVG point lookup issues in detached DOM states
+            }
+        };
+
+        const runDampedRaf = () => {
+            const diff = tocState.targetLen - tocState.renderedLen;
+            if (prefersReduced || Math.abs(diff) < 0.35) {
+                tocState.renderedLen = tocState.targetLen;
+                renderSvgFrame(tocState.renderedLen);
+                tocRafId = null;
+                return;
+            }
+            tocState.renderedLen += diff * 0.24;
+            renderSvgFrame(tocState.renderedLen);
+            tocRafId = requestAnimationFrame(runDampedRaf);
+        };
+
+        const computeScrollReadingState = () => {
+            const tops = tocState.headingTops;
+            if (!tops.length) return;
+
+            const scrollY = window.scrollY;
+            const firstTop = tops[0];
+            const articleEndY = Math.max(tops[tops.length - 1] + 120, tocState.articleBottomY);
+            const effectiveBottomReach = scrollY + window.innerHeight - 36;
+            const endBlend = Math.max(0, Math.min(1, (effectiveBottomReach - (articleEndY - 220)) / 220));
+            const readingY = (scrollY + tocOffset) * (1 - endBlend) + effectiveBottomReach * endBlend;
+
+            let secIdx = 0;
+            let secFrac = 0;
+
+            if (readingY <= firstTop) {
+                secIdx = 0;
+                secFrac = 0;
+            } else if (readingY >= articleEndY) {
+                secIdx = tops.length - 1;
+                secFrac = 1;
+            } else {
+                for (let i = 0; i < tops.length; i++) {
+                    const nextBoundary = (i < tops.length - 1) ? tops[i + 1] : articleEndY;
+                    if (readingY >= tops[i] && readingY < nextBoundary) {
+                        secIdx = i;
+                        secFrac = Math.max(0, Math.min(1, (readingY - tops[i]) / Math.max(1, nextBoundary - tops[i])));
+                        break;
+                    }
+                    secIdx = i;
+                    secFrac = 1;
+                }
+            }
+
+            if (secIdx !== tocState.activeIndex) {
+                tocState.activeIndex = secIdx;
+                applyActiveTocState(secIdx);
+            }
+
+            const overallPct = Math.max(0, Math.min(1, (secIdx + secFrac) / Math.max(1, tops.length)));
+            updateTimeLeftDisplay(overallPct);
+
+            if (tocState.totalPathLen > 0 && tocState.anchorLengths.length === tops.length) {
+                const startLen = tocState.anchorLengths[secIdx];
+                const endLen = (secIdx < tops.length - 1)
+                    ? tocState.anchorLengths[secIdx + 1]
+                    : tocState.totalPathLen;
+                tocState.targetLen = startLen + (endLen - startLen) * secFrac;
+                if (tocRafId === null) {
+                    tocRafId = requestAnimationFrame(runDampedRaf);
+                }
+            }
+        };
+
+        tocState.measureRail = measureRailGeometry;
+        tocState.syncTarget = computeScrollReadingState;
+        tocState.snapToCurrent = () => {
+            measureHeadingTops();
+            measureRailGeometry();
+            computeScrollReadingState();
+            tocState.renderedLen = tocState.targetLen;
+            renderSvgFrame(tocState.renderedLen);
+        };
+
+        tocState.snapToCurrent();
+        requestAnimationFrame(() => tocState.snapToCurrent());
+
+        tocScrollHandler = () => {
+            computeScrollReadingState();
+        };
         window.addEventListener('scroll', tocScrollHandler, { passive: true });
+
+        tocResizeHandler = () => {
+            tocState.snapToCurrent();
+        };
+        window.addEventListener('resize', tocResizeHandler, { passive: true });
+
+        if ('ResizeObserver' in window) {
+            tocResizeObserver = new ResizeObserver(() => {
+                measureHeadingTops();
+                measureRailGeometry();
+                computeScrollReadingState();
+            });
+            tocResizeObserver.observe(readerBody);
+            if (tocList) tocResizeObserver.observe(tocList);
+        }
     }
 
     function extractDomFallbackToc() {
@@ -1530,6 +1767,8 @@ function initArcBlogGrid() {
     function renderToc(post) {
         if (!tocAside || !tocList) return;
         const rawItems = Array.isArray(post.toc) && post.toc.length > 0 ? post.toc : extractDomFallbackToc();
+        const readMins = Math.max(1, Number(post.readTime) || 1);
+        tocAside.setAttribute('data-read-time', String(readMins));
 
         if (rawItems.length < 2) {
             teardownTocObservers();
@@ -1538,7 +1777,9 @@ function initArcBlogGrid() {
             tocAside.classList.remove('is-open');
             if (tocToggle) tocToggle.setAttribute('aria-expanded', 'false');
             tocList.innerHTML = '';
-            if (tocProgressFill) tocProgressFill.style.width = '0%';
+            if (tocMarker) tocMarker.style.opacity = '0';
+            if (tocTrack) tocTrack.setAttribute('d', '');
+            if (tocFill) tocFill.setAttribute('d', '');
             return;
         }
 
@@ -1546,17 +1787,24 @@ function initArcBlogGrid() {
         tocAside.style.display = '';
         tocAside.classList.remove('is-open');
         if (tocToggle) tocToggle.setAttribute('aria-expanded', 'false');
-        if (tocCount) tocCount.textContent = `${rawItems.length} bagian`;
 
-        tocList.innerHTML = rawItems.map((item, idx) => `
-            <li class="arc-toc-item arc-toc-depth-${Number(item.depth) || 0}">
-                <a class="arc-toc-link ${idx === 0 ? 'is-active' : ''}"
-                   href="#${escapeHtml(item.id)}"
-                   data-toc-target="${escapeHtml(item.id)}"${idx === 0 ? ' aria-current="location"' : ''}>${escapeHtml(item.text)}</a>
-            </li>
-        `).join('');
+        if (tocTimeLeft) {
+            tocTimeLeft.setAttribute('data-state', 'reading');
+            tocTimeLeft.textContent = `${readMins} mnt tersisa`;
+        }
 
-        initTocScrollSpy(rawItems);
+        tocList.innerHTML = rawItems.map((item, idx) => {
+            const depth = Math.max(0, Math.min(2, Number(item.depth) || 0));
+            return `
+                <li class="arc-toc-item arc-toc-depth-${depth}" data-depth="${depth}">
+                    <a class="arc-toc-link ${idx === 0 ? 'is-active' : 'is-upcoming'}"
+                       href="#${escapeHtml(item.id)}"
+                       data-toc-target="${escapeHtml(item.id)}"${idx === 0 ? ' aria-current="location"' : ''}>${escapeHtml(item.text)}</a>
+                </li>
+            `;
+        }).join('');
+
+        initTocScrollSpy(rawItems, readMins);
     }
 
     function closeReader({ pushUrl = true } = {}) {
@@ -1567,7 +1815,7 @@ function initArcBlogGrid() {
             tocAside.classList.remove('is-open');
             if (tocToggle) tocToggle.setAttribute('aria-expanded', 'false');
         }
-        if (tocProgressFill) tocProgressFill.style.width = '0%';
+        if (tocMarker) tocMarker.style.opacity = '0';
 
         readerEl.style.display = 'none';
         indexEl.style.display = 'grid';
@@ -1797,17 +2045,20 @@ function initArcBlogGrid() {
         });
     }
 
-    // Auto TOC mobile collapsible toggle
+    // Auto TOC mobile collapsible toggle (re-measures SVG bent rail when expanded)
     if (tocToggle && tocAside) {
         tocToggle.addEventListener('click', () => {
             if (window.innerWidth >= 1080) return;
             const willOpen = !tocAside.classList.contains('is-open');
             tocAside.classList.toggle('is-open', willOpen);
             tocToggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+            if (willOpen) {
+                requestAnimationFrame(() => tocState.snapToCurrent());
+            }
         });
     }
 
-    // Auto TOC smooth anchor scroll + history.replaceState + mobile auto-close
+    // Auto TOC smooth anchor scroll + history.replaceState + accessible focus + mobile auto-close
     if (tocList) {
         tocList.addEventListener('click', (e) => {
             const link = e.target.closest('.arc-toc-link');
@@ -1818,8 +2069,14 @@ function initArcBlogGrid() {
             if (!targetEl) return;
 
             e.preventDefault();
-            targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            targetEl.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth', block: 'start' });
             setActiveTocLink(targetId);
+
+            if (!targetEl.hasAttribute('tabindex')) {
+                targetEl.setAttribute('tabindex', '-1');
+            }
+            targetEl.focus({ preventScroll: true });
 
             try {
                 history.replaceState(history.state, '', `#${targetId}`);
@@ -1830,6 +2087,29 @@ function initArcBlogGrid() {
             if (window.innerWidth < 1080 && tocAside) {
                 tocAside.classList.remove('is-open');
                 if (tocToggle) tocToggle.setAttribute('aria-expanded', 'false');
+            }
+        });
+
+        tocList.addEventListener('keydown', (e) => {
+            const links = Array.from(tocList.querySelectorAll('.arc-toc-link'));
+            if (!links.length) return;
+            const idx = links.indexOf(document.activeElement);
+            if (idx === -1) return;
+
+            let nextIdx = -1;
+            if (e.key === 'ArrowDown') {
+                nextIdx = (idx + 1) % links.length;
+            } else if (e.key === 'ArrowUp') {
+                nextIdx = (idx - 1 + links.length) % links.length;
+            } else if (e.key === 'Home') {
+                nextIdx = 0;
+            } else if (e.key === 'End') {
+                nextIdx = links.length - 1;
+            }
+
+            if (nextIdx !== -1) {
+                e.preventDefault();
+                links[nextIdx].focus();
             }
         });
     }
