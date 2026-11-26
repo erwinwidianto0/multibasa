@@ -10,6 +10,7 @@ use App\Models\License;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\Licensing\LicenseKeyGenerator;
+use App\Services\NotificationService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
@@ -20,6 +21,7 @@ final class OrderFulfillmentService
 {
     public function __construct(
         private readonly LicenseKeyGenerator $keyGenerator,
+        private readonly NotificationService $notifications = new NotificationService,
     ) {}
 
     public function generateOrderNumber(): string
@@ -169,10 +171,34 @@ final class OrderFulfillmentService
         /** @var License $license */
         $license = $result['license'];
         if ($result['issued']) {
-            $order->refresh()->load('plan');
+            $order->refresh()->load(['plan', 'user']);
             Mail::to($order->customer_email)->queue(
                 new LicenseIssuedMail($order, $license, $result['temp_password'])
             );
+
+            $customer = $order->user ?? User::query()->find($license->user_id);
+            $this->notifications->notifyUser(
+                $customer,
+                'license',
+                'success',
+                'Lisensi Pro aktif ('.$order->order_number.')',
+                sprintf('Pembayaran paket %s terkonfirmasi. Kunci lisensi %s siap digunakan.', $order->plan?->name ?? 'MultiBasa Pro', $license->license_key),
+                route('portal.licenses'),
+                'Buka lisensi',
+                ['order_number' => $order->order_number, 'license_id' => $license->id]
+            );
+
+            if ($verifiedBy === null) {
+                $this->notifications->notifyAdmins(
+                    'order',
+                    'success',
+                    'Pembayaran Midtrans lunas',
+                    sprintf('%s · %s (%s) · Rp %s berhasil diterbitkan otomatis.', $order->customer_name, $order->order_number, $order->plan?->name ?? 'Pro', number_format((int) $order->payable_amount_idr, 0, ',', '.')),
+                    route('admin.orders'),
+                    'Lihat order',
+                    ['order_number' => $order->order_number]
+                );
+            }
 
             $waWebhook = trim((string) config('services.multibasa.whatsapp_webhook_url', ''));
             if ($waWebhook !== '' && $order->customer_whatsapp !== null && $order->customer_whatsapp !== '') {
@@ -210,5 +236,26 @@ final class OrderFulfillmentService
                     'notes' => 'Auto-revoked due to payment refund/chargeback.',
                 ]);
         });
+
+        $order->refresh()->load('user');
+        $this->notifications->notifyAdmins(
+            'order',
+            'warning',
+            'Refund / chargeback '.$order->order_number,
+            'Lisensi terkait telah dicabut secara otomatis.',
+            route('admin.orders'),
+            'Lihat order',
+            ['order_number' => $order->order_number]
+        );
+        $this->notifications->notifyUser(
+            $order->user,
+            'license',
+            'warning',
+            'Order '.$order->order_number.' direfund',
+            'Lisensi terkait telah dinonaktifkan karena pengembalian dana.',
+            route('portal.orders'),
+            'Lihat riwayat',
+            ['order_number' => $order->order_number]
+        );
     }
 }

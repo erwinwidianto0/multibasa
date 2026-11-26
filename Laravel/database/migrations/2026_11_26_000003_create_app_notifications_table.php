@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        if (Schema::hasTable('app_notifications')) {
+            return;
+        }
+
+        Schema::create('app_notifications', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->string('audience', 20)->default('admin');
+            $table->string('category', 32)->default('order');
+            $table->string('tone', 16)->default('info');
+            $table->string('title', 160);
+            $table->text('description')->nullable();
+            $table->string('action_url', 255)->nullable();
+            $table->string('action_label', 60)->nullable();
+            $table->json('meta')->nullable();
+            $table->timestamp('read_at')->nullable();
+            $table->timestamp('dismissed_at')->nullable();
+            $table->timestamps();
+
+            $table->index(['user_id', 'audience', 'dismissed_at', 'read_at', 'created_at'], 'idx_app_notif_feed');
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('app_notifications');
+    }
+};

@@ -2770,6 +2770,7 @@ function initArcUserMenus() {
             if (closeCurrentMenu && closeCurrentMenu !== close) {
                 closeCurrentMenu(false);
             }
+            window.dispatchEvent(new CustomEvent('arc-close-notification-centers'));
             closeCurrentMenu = close;
             isOpen = true;
             const isSheet = compactMedia.matches;
@@ -2893,8 +2894,13 @@ function initArcUserMenus() {
             scrim.addEventListener('click', () => close(true));
         }
 
+        panel.addEventListener('click', (e) => {
+            e.stopPropagation();
+        });
+
         document.addEventListener('click', (e) => {
-            if (isOpen && !panel.contains(e.target) && !trigger.contains(e.target)) {
+            const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
+            if (isOpen && !panel.contains(e.target) && !path.includes(panel) && !trigger.contains(e.target)) {
                 close(false);
             }
         });
@@ -3156,10 +3162,496 @@ function initArcSidebarShell() {
     });
 }
 
+// Arc UI Notification Center (@uiarc/notification-center)
+function initArcNotificationCenters() {
+    const roots = document.querySelectorAll('[data-arc-notification-center]');
+    if (!roots.length) return;
+
+    const compactMedia = window.matchMedia('(max-width: 639px)');
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    let closeCurrentCenter = null;
+
+    const createSvgIcon = (tone) => {
+        const ns = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('width', '16');
+        svg.setAttribute('height', '16');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '1.8');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('stroke-linejoin', 'round');
+        svg.setAttribute('aria-hidden', 'true');
+
+        if (tone === 'success') {
+            const c = document.createElementNS(ns, 'circle');
+            c.setAttribute('cx', '12');
+            c.setAttribute('cy', '12');
+            c.setAttribute('r', '9');
+            const p = document.createElementNS(ns, 'path');
+            p.setAttribute('d', 'm9 12 2 2 4-4');
+            svg.append(c, p);
+        } else if (tone === 'warning') {
+            const p1 = document.createElementNS(ns, 'path');
+            p1.setAttribute('d', 'M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z');
+            const p2 = document.createElementNS(ns, 'line');
+            p2.setAttribute('x1', '12');
+            p2.setAttribute('y1', '9');
+            p2.setAttribute('x2', '12');
+            p2.setAttribute('y2', '13');
+            const p3 = document.createElementNS(ns, 'line');
+            p3.setAttribute('x1', '12');
+            p3.setAttribute('y1', '17');
+            p3.setAttribute('x2', '12.01');
+            p3.setAttribute('y2', '17');
+            svg.append(p1, p2, p3);
+        } else {
+            const c = document.createElementNS(ns, 'circle');
+            c.setAttribute('cx', '12');
+            c.setAttribute('cy', '12');
+            c.setAttribute('r', '9');
+            const p1 = document.createElementNS(ns, 'line');
+            p1.setAttribute('x1', '12');
+            p1.setAttribute('y1', '16');
+            p1.setAttribute('x2', '12');
+            p1.setAttribute('y2', '12');
+            const p2 = document.createElementNS(ns, 'line');
+            p2.setAttribute('x1', '12');
+            p2.setAttribute('y1', '8');
+            p2.setAttribute('x2', '12.01');
+            p2.setAttribute('y2', '8');
+            svg.append(c, p1, p2);
+        }
+        return svg;
+    };
+
+    const syncSidebarBadges = (badges) => {
+        if (!badges || typeof badges !== 'object') return;
+        Object.entries(badges).forEach(([routeKey, info]) => {
+            const badgeEl = document.querySelector(`[data-sidebar-badge="${routeKey}"]`);
+            if (!badgeEl) return;
+            const count = Number(info?.count ?? 0);
+            const tone = String(info?.tone ?? 'neutral');
+            const label = count > 99 ? '99+' : String(count);
+            badgeEl.textContent = label;
+            badgeEl.setAttribute('data-tone', tone);
+            badgeEl.hidden = count <= 0;
+
+            const navItem = badgeEl.closest('[data-arc-sidebar-item]');
+            if (navItem) {
+                const base = navItem.getAttribute('data-arc-tooltip-base') || '';
+                if (base) {
+                    navItem.setAttribute('data-arc-tooltip', count > 0 ? `${base} (${label})` : base);
+                }
+            }
+        });
+    };
+
+    window.addEventListener('arc-close-notification-centers', () => {
+        if (closeCurrentCenter) closeCurrentCenter(false);
+    });
+
+    roots.forEach((root) => {
+        if (root.dataset.ncInitialized === '1') return;
+        root.dataset.ncInitialized = '1';
+
+        const trigger = root.querySelector('.arc-nc-trigger');
+        const scrim = root.querySelector('.arc-nc-scrim');
+        const panel = root.querySelector('.arc-nc-panel');
+        const initialScript = root.querySelector('[data-arc-nc-initial]');
+        if (!trigger || !panel) return;
+
+        if (scrim && scrim.parentElement !== document.body) {
+            document.body.appendChild(scrim);
+        }
+        if (panel.parentElement !== document.body) {
+            document.body.appendChild(panel);
+        }
+
+        const badgeEl = trigger.querySelector('[data-arc-nc-badge]');
+        const closeBtn = panel.querySelector('[data-arc-nc-close]');
+        const countEl = panel.querySelector('[data-arc-nc-count]');
+        const subtitleEl = panel.querySelector('[data-arc-nc-subtitle]');
+        const markAllBtn = panel.querySelector('[data-arc-nc-mark-all]');
+        const clearReadBtn = panel.querySelector('[data-arc-nc-clear-read]');
+        const footerSummaryEl = panel.querySelector('[data-arc-nc-footer-summary]');
+        const listEl = panel.querySelector('[data-arc-nc-list]');
+        const viewButtons = Array.from(panel.querySelectorAll('[data-arc-nc-view]'));
+
+        const audience = root.getAttribute('data-audience') || 'customer';
+        const feedUrl = root.getAttribute('data-feed-url') || '';
+        const readAllUrl = root.getAttribute('data-read-all-url') || '';
+        const clearReadUrl = root.getAttribute('data-clear-read-url') || '';
+        const baseUrl = root.getAttribute('data-base-url') || '/notifications';
+
+        let state = { audience, unread_count: 0, items: [], sidebar_badges: {} };
+        try {
+            if (initialScript?.textContent) {
+                state = JSON.parse(initialScript.textContent);
+            }
+        } catch (e) {}
+
+        let currentView = 'all';
+        let expandedId = null;
+        let isOpen = false;
+        let lastFetchedAt = Date.now();
+
+        const apiFetch = async (url, method = 'GET', body = null) => {
+            const headers = { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
+            if (csrfToken) headers['X-CSRF-TOKEN'] = csrfToken;
+            if (body !== null) headers['Content-Type'] = 'application/json';
+            const res = await fetch(url, {
+                method,
+                headers,
+                credentials: 'same-origin',
+                body: body !== null ? JSON.stringify(body) : undefined,
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.json();
+        };
+
+        const render = () => {
+            const items = Array.isArray(state.items) ? state.items : [];
+            const unreadCount = Number(state.unread_count ?? 0);
+            const unreadText = unreadCount > 99 ? '99+' : String(unreadCount);
+
+            if (badgeEl) {
+                badgeEl.textContent = unreadText;
+                badgeEl.hidden = unreadCount <= 0;
+            }
+            trigger.setAttribute('aria-label', unreadCount > 0 ? `Notifikasi, ${unreadCount} belum dibaca` : 'Notifikasi');
+            if (countEl) countEl.textContent = unreadText;
+            if (subtitleEl) {
+                subtitleEl.textContent = unreadCount > 0
+                    ? `${unreadCount} notifikasi belum dibaca`
+                    : 'Semua pembaruan sudah terbaca';
+            }
+            if (markAllBtn) markAllBtn.disabled = unreadCount <= 0;
+
+            const hasReadItems = items.some((it) => Boolean(it.read));
+            if (clearReadBtn) clearReadBtn.hidden = !hasReadItems;
+            if (footerSummaryEl) {
+                footerSummaryEl.textContent = items.length > 0
+                    ? `${items.length} aktivitas terkini`
+                    : 'Belum ada aktivitas';
+            }
+
+            if (state.sidebar_badges) {
+                syncSidebarBadges(state.sidebar_badges);
+            }
+
+            viewButtons.forEach((btn) => {
+                const active = btn.getAttribute('data-arc-nc-view') === currentView;
+                btn.classList.toggle('is-active', active);
+                btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+
+            if (!listEl) return;
+            listEl.replaceChildren();
+
+            const visibleItems = currentView === 'unread' ? items.filter((it) => !it.read) : items;
+            if (visibleItems.length === 0) {
+                const emptyWrap = document.createElement('div');
+                emptyWrap.className = 'arc-nc-empty';
+                const strong = document.createElement('strong');
+                strong.textContent = currentView === 'unread' ? 'Tidak ada notifikasi belum dibaca' : 'Belum ada notifikasi';
+                const desc = document.createElement('p');
+                desc.textContent = currentView === 'unread'
+                    ? 'Semua transaksi dan aktivitas telah Anda periksa.'
+                    : 'Transaksi baru, bukti transfer, dan pembaruan sistem akan tampil di sini.';
+                emptyWrap.append(strong, desc);
+                listEl.appendChild(emptyWrap);
+                return;
+            }
+
+            visibleItems.forEach((item) => {
+                const isExpanded = expandedId === item.id;
+                const row = document.createElement('div');
+                row.className = `arc-nc-item${item.read ? ' is-read' : ''}${isExpanded ? ' is-expanded' : ''}`;
+                row.setAttribute('data-nc-id', String(item.id));
+
+                const main = document.createElement('div');
+                main.className = 'arc-nc-item-main';
+
+                const iconWrap = document.createElement('span');
+                const tone = ['info', 'success', 'warning'].includes(item.tone) ? item.tone : 'info';
+                iconWrap.className = `arc-nc-icon tone-${tone}`;
+                iconWrap.appendChild(createSvgIcon(tone));
+
+                const toggleBtn = document.createElement('button');
+                toggleBtn.type = 'button';
+                toggleBtn.className = 'arc-nc-toggle';
+                toggleBtn.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
+
+                const titleRow = document.createElement('span');
+                titleRow.className = 'arc-nc-title-row';
+
+                const titleSpan = document.createElement('span');
+                titleSpan.className = 'arc-nc-title';
+                titleSpan.textContent = String(item.title || '');
+                titleRow.appendChild(titleSpan);
+
+                if (!item.read) {
+                    const dot = document.createElement('span');
+                    dot.className = 'arc-nc-unread-dot';
+                    dot.setAttribute('aria-hidden', 'true');
+                    titleRow.appendChild(dot);
+                }
+
+                toggleBtn.appendChild(titleRow);
+
+                if (item.description) {
+                    const previewSpan = document.createElement('span');
+                    previewSpan.className = 'arc-nc-preview';
+                    previewSpan.textContent = String(item.description);
+                    toggleBtn.appendChild(previewSpan);
+                }
+
+                toggleBtn.addEventListener('click', () => {
+                    expandedId = isExpanded ? null : item.id;
+                    render();
+                });
+
+                const timeEl = document.createElement('span');
+                timeEl.className = 'arc-nc-time';
+                timeEl.textContent = String(item.time || '');
+
+                main.append(iconWrap, toggleBtn, timeEl);
+                row.appendChild(main);
+
+                const details = document.createElement('div');
+                details.className = 'arc-nc-details';
+                details.hidden = !isExpanded;
+
+                if (item.description) {
+                    const fullDesc = document.createElement('p');
+                    fullDesc.className = 'arc-nc-desc';
+                    fullDesc.textContent = String(item.description);
+                    details.appendChild(fullDesc);
+                }
+
+                const actions = document.createElement('div');
+                actions.className = 'arc-nc-actions';
+
+                if (item.action_url) {
+                    const openLink = document.createElement('a');
+                    openLink.className = 'arc-nc-action-link';
+                    openLink.href = String(item.action_url);
+                    openLink.textContent = String(item.action_label || 'Buka');
+                    openLink.addEventListener('click', () => {
+                        if (!item.read) {
+                            fetch(`${baseUrl}/${item.id}/read`, {
+                                method: 'POST',
+                                headers: {
+                                    Accept: 'application/json',
+                                    'Content-Type': 'application/json',
+                                    ...(csrfToken ? { 'X-CSRF-TOKEN': csrfToken } : {}),
+                                },
+                                credentials: 'same-origin',
+                                keepalive: true,
+                                body: JSON.stringify({ read: true }),
+                            }).catch(() => {});
+                        }
+                    });
+                    actions.appendChild(openLink);
+                }
+
+                const readBtn = document.createElement('button');
+                readBtn.type = 'button';
+                readBtn.className = 'arc-nc-action-btn';
+                readBtn.setAttribute('data-arc-nc-toggle-read', String(item.id));
+                readBtn.textContent = item.read ? 'Tandai belum dibaca' : 'Tandai dibaca';
+                readBtn.addEventListener('click', async () => {
+                    const nextRead = !item.read;
+                    item.read = nextRead;
+                    state.unread_count = Math.max(0, Number(state.unread_count ?? 0) + (nextRead ? -1 : 1));
+                    render();
+                    try {
+                        state = await apiFetch(`${baseUrl}/${item.id}/read`, 'POST', { read: nextRead });
+                        render();
+                    } catch (e) {}
+                });
+                actions.appendChild(readBtn);
+
+                const dismissBtn = document.createElement('button');
+                dismissBtn.type = 'button';
+                dismissBtn.className = 'arc-nc-action-btn is-danger';
+                dismissBtn.setAttribute('data-arc-nc-dismiss', String(item.id));
+                dismissBtn.textContent = 'Hapus';
+                dismissBtn.addEventListener('click', async () => {
+                    state.items = items.filter((it) => it.id !== item.id);
+                    if (!item.read) state.unread_count = Math.max(0, Number(state.unread_count ?? 0) - 1);
+                    if (expandedId === item.id) expandedId = null;
+                    render();
+                    try {
+                        state = await apiFetch(`${baseUrl}/${item.id}`, 'DELETE');
+                        render();
+                    } catch (e) {}
+                });
+                actions.appendChild(dismissBtn);
+
+                details.appendChild(actions);
+                row.appendChild(details);
+                listEl.appendChild(row);
+            });
+        };
+
+        const positionDesktopPanel = () => {
+            panel.classList.remove('is-sheet');
+            panel.style.left = '0px';
+            panel.style.top = '0px';
+            panel.hidden = false;
+            const panelRect = panel.getBoundingClientRect();
+            const trRect = trigger.getBoundingClientRect();
+            const margin = 12;
+            const left = Math.max(margin, Math.min(window.innerWidth - panelRect.width - margin, trRect.right - panelRect.width));
+            const top = Math.min(window.innerHeight - panelRect.height - margin, trRect.bottom + 8);
+            panel.style.left = `${Math.round(left)}px`;
+            panel.style.top = `${Math.max(margin, Math.round(top))}px`;
+            panel.style.setProperty('--origin-x', `${Math.round(trRect.left + trRect.width / 2 - left)}px`);
+            panel.style.setProperty('--origin-y', '0px');
+        };
+
+        const close = (restoreFocus = false) => {
+            if (!isOpen) return;
+            isOpen = false;
+            delete panel.dataset.open;
+            if (scrim) {
+                delete scrim.dataset.open;
+                scrim.hidden = true;
+            }
+            panel.hidden = true;
+            trigger.setAttribute('data-state', 'closed');
+            trigger.setAttribute('aria-expanded', 'false');
+            if (closeCurrentCenter === close) closeCurrentCenter = null;
+            if (restoreFocus) trigger.focus();
+        };
+
+        const open = () => {
+            if (closeCurrentCenter && closeCurrentCenter !== close) {
+                closeCurrentCenter(false);
+            }
+            window.dispatchEvent(new CustomEvent('arc-close-user-menus'));
+            closeCurrentCenter = close;
+            isOpen = true;
+
+            if (compactMedia.matches) {
+                panel.classList.add('is-sheet');
+                panel.style.removeProperty('left');
+                panel.style.removeProperty('top');
+                if (scrim) scrim.hidden = false;
+                panel.hidden = false;
+                requestAnimationFrame(() => {
+                    if (scrim) scrim.dataset.open = 'true';
+                    panel.dataset.open = 'true';
+                });
+            } else {
+                positionDesktopPanel();
+                requestAnimationFrame(() => {
+                    panel.dataset.open = 'true';
+                });
+            }
+
+            trigger.setAttribute('data-state', 'open');
+            trigger.setAttribute('aria-expanded', 'true');
+            render();
+        };
+
+        render();
+
+        trigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (isOpen) close(true);
+            else open();
+        });
+
+        if (closeBtn) closeBtn.addEventListener('click', () => close(true));
+        if (scrim) scrim.addEventListener('click', () => close(true));
+
+        viewButtons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const nextView = btn.getAttribute('data-arc-nc-view');
+                if (nextView === 'all' || nextView === 'unread') {
+                    currentView = nextView;
+                    render();
+                }
+            });
+        });
+
+        if (markAllBtn && readAllUrl) {
+            markAllBtn.addEventListener('click', async () => {
+                state.items = (state.items || []).map((it) => ({ ...it, read: true }));
+                state.unread_count = 0;
+                render();
+                try {
+                    state = await apiFetch(readAllUrl, 'POST', { audience });
+                    render();
+                } catch (e) {}
+            });
+        }
+
+        if (clearReadBtn && clearReadUrl) {
+            clearReadBtn.addEventListener('click', async () => {
+                state.items = (state.items || []).filter((it) => !it.read);
+                render();
+                try {
+                    state = await apiFetch(`${clearReadUrl}?audience=${encodeURIComponent(audience)}`, 'DELETE');
+                    render();
+                } catch (e) {}
+            });
+        }
+
+        panel.addEventListener('click', (e) => {
+            e.stopPropagation();
+        });
+
+        document.addEventListener('click', (e) => {
+            const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
+            if (isOpen && !panel.contains(e.target) && !path.includes(panel) && !trigger.contains(e.target)) {
+                close(false);
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && isOpen) {
+                e.preventDefault();
+                close(true);
+            }
+        });
+
+        window.addEventListener('resize', () => {
+            if (isOpen && !compactMedia.matches) positionDesktopPanel();
+        }, { passive: true });
+
+        const refreshFeed = async () => {
+            if (!feedUrl) return;
+            try {
+                state = await apiFetch(feedUrl);
+                lastFetchedAt = Date.now();
+                render();
+            } catch (e) {}
+        };
+
+        if (feedUrl) {
+            setInterval(() => {
+                if (document.visibilityState === 'visible') refreshFeed();
+            }, 30000);
+
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible' && Date.now() - lastFetchedAt > 30000) {
+                    refreshFeed();
+                }
+            });
+        }
+    });
+}
+
 function initAllArcFeatures() {
     initArcThemeToggle();
     initArcSiteHeader();
     initArcUserMenus();
+    initArcNotificationCenters();
     initArcSidebarNav();
     initArcSidebarShell();
     initArcHeroMesh();

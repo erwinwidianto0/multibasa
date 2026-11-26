@@ -6,12 +6,14 @@ namespace App\Services\Payments;
 
 use App\Models\Order;
 use App\Models\WebhookLog;
+use App\Services\NotificationService;
 use Illuminate\Support\Facades\Http;
 
 final class MidtransService
 {
     public function __construct(
         private readonly OrderFulfillmentService $fulfillment,
+        private readonly NotificationService $notifications = new NotificationService,
     ) {}
 
     public function snapApiBaseUrl(): string
@@ -153,6 +155,14 @@ final class MidtransService
 
         if (! $sigValid) {
             $log->update(['error' => 'Invalid SHA-512 signature.']);
+            $this->notifications->notifyAdmins(
+                'webhook',
+                'warning',
+                'Webhook Midtrans gagal verifikasi',
+                sprintf('Signature SHA-512 tidak valid untuk order %s.', $orderId !== '' ? $orderId : 'tidak dikenal'),
+                route('admin.webhooks'),
+                'Periksa log webhook'
+            );
 
             return [
                 'http_status' => 403,
@@ -163,6 +173,14 @@ final class MidtransService
         $order = Order::query()->where('order_number', $orderId)->first();
         if ($order === null) {
             $log->update(['error' => 'Order not found: '.$orderId]);
+            $this->notifications->notifyAdmins(
+                'webhook',
+                'warning',
+                'Webhook Midtrans order tidak ditemukan',
+                sprintf('Order %s tidak tercatat di database.', $orderId !== '' ? $orderId : '-'),
+                route('admin.webhooks'),
+                'Periksa log webhook'
+            );
 
             return [
                 'http_status' => 404,
@@ -175,6 +193,14 @@ final class MidtransService
             $log->update([
                 'error' => sprintf('Amount mismatch: expected %d, got %d', $order->payable_amount_idr, $receivedAmountInt),
             ]);
+            $this->notifications->notifyAdmins(
+                'webhook',
+                'warning',
+                'Webhook Midtrans nominal tidak cocok',
+                sprintf('Order %s: diharapkan Rp %s, diterima Rp %s.', $orderId, number_format((int) $order->payable_amount_idr, 0, ',', '.'), number_format($receivedAmountInt, 0, ',', '.')),
+                route('admin.webhooks'),
+                'Periksa log webhook'
+            );
 
             return [
                 'http_status' => 422,

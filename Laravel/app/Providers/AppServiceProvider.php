@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Console\Commands\HousekeepingCommand;
+use App\Models\AppNotification;
 use App\Models\SiteSetting;
 use App\Services\MailConfigService;
+use App\Services\NotificationService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
@@ -28,7 +31,7 @@ class AppServiceProvider extends ServiceProvider
         }
 
         // Auto-heal stale route cache in production if new critical routes are missing
-        if ($this->app->routesAreCached() && (!\Illuminate\Support\Facades\Route::has('admin.seo') || !\Illuminate\Support\Facades\Route::has('admin.users') || !\Illuminate\Support\Facades\Route::has('admin.smtp') || !\Illuminate\Support\Facades\Route::has('admin.cache') || !\Illuminate\Support\Facades\Route::has('portal.profile'))) {
+        if ($this->app->routesAreCached() && (!\Illuminate\Support\Facades\Route::has('admin.seo') || !\Illuminate\Support\Facades\Route::has('admin.users') || !\Illuminate\Support\Facades\Route::has('admin.smtp') || !\Illuminate\Support\Facades\Route::has('admin.cache') || !\Illuminate\Support\Facades\Route::has('portal.profile') || !\Illuminate\Support\Facades\Route::has('notifications.feed'))) {
             try {
                 \Illuminate\Support\Facades\Artisan::call('route:clear');
             } catch (\Throwable) {
@@ -48,6 +51,44 @@ class AppServiceProvider extends ServiceProvider
                 $view->with('siteSettings', SiteSetting::allCached());
             } catch (\Throwable) {
                 $view->with('siteSettings', []);
+            }
+        });
+
+        View::composer('layouts.admin', function ($view): void {
+            $user = Auth::user();
+            if ($user === null || ! $user->is_admin) {
+                $view->with('notificationFeed', ['audience' => AppNotification::AUDIENCE_ADMIN, 'unread_count' => 0, 'items' => [], 'sidebar_badges' => []]);
+                $view->with('navBadges', []);
+
+                return;
+            }
+
+            try {
+                $feed = app(NotificationService::class)->getFeedFor($user, AppNotification::AUDIENCE_ADMIN);
+                $view->with('notificationFeed', $feed);
+                $view->with('navBadges', $feed['sidebar_badges'] ?? []);
+            } catch (\Throwable) {
+                $view->with('notificationFeed', ['audience' => AppNotification::AUDIENCE_ADMIN, 'unread_count' => 0, 'items' => [], 'sidebar_badges' => []]);
+                $view->with('navBadges', []);
+            }
+        });
+
+        View::composer('layouts.portal', function ($view): void {
+            $user = Auth::user();
+            if ($user === null) {
+                $view->with('notificationFeed', ['audience' => AppNotification::AUDIENCE_CUSTOMER, 'unread_count' => 0, 'items' => [], 'sidebar_badges' => []]);
+                $view->with('navBadges', []);
+
+                return;
+            }
+
+            try {
+                $feed = app(NotificationService::class)->getFeedFor($user, AppNotification::AUDIENCE_CUSTOMER);
+                $view->with('notificationFeed', $feed);
+                $view->with('navBadges', $feed['sidebar_badges'] ?? []);
+            } catch (\Throwable) {
+                $view->with('notificationFeed', ['audience' => AppNotification::AUDIENCE_CUSTOMER, 'unread_count' => 0, 'items' => [], 'sidebar_badges' => []]);
+                $view->with('navBadges', []);
             }
         });
 

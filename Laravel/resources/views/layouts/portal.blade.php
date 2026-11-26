@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Customer Portal: MultiBasa')</title>
     <link rel="icon" type="image/svg+xml" href="{{ asset('images/multibasa-logo.svg') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/multibasa-logo.png') }}">
@@ -125,17 +126,26 @@
                             $href = \Illuminate\Support\Facades\Route::has($item['route'])
                                 ? route($item['route'])
                                 : url('/' . ltrim(str_replace('portal.', 'dashboard/', $item['route']), '/'));
+                            $badgeInfo = $navBadges[$item['route']] ?? ['count' => 0, 'tone' => 'neutral'];
+                            $badgeCount = (int) ($badgeInfo['count'] ?? 0);
+                            $badgeTone = (string) ($badgeInfo['tone'] ?? 'neutral');
+                            $badgeText = $badgeCount > 99 ? '99+' : (string) $badgeCount;
                         @endphp
                         <a href="{{ $href }}"
                            data-active="{{ $item['active'] ? 'true' : 'false' }}"
                            data-arc-sidebar-item
-                           data-arc-tooltip="{{ $item['label'] }}"
+                           data-arc-tooltip-base="{{ $item['label'] }}"
+                           data-arc-tooltip="{{ $item['label'] }}{{ $badgeCount > 0 ? ' (' . $badgeText . ')' : '' }}"
                            @if($item['active']) aria-current="page" @endif
                            class="arc-sidebar-item">
                             <span class="arc-sidebar-icon" aria-hidden="true">
                                 {!! $item['icon'] !!}
                             </span>
                             <span class="arc-sidebar-label truncate">{{ $item['label'] }}</span>
+                            <span class="arc-sidebar-badge"
+                                  data-sidebar-badge="{{ $item['route'] }}"
+                                  data-tone="{{ $badgeTone }}"
+                                  @if($badgeCount <= 0) hidden @endif>{{ $badgeText }}</span>
                         </a>
                     @endforeach
                 </div>
@@ -236,7 +246,7 @@
                 </nav>
             </div>
 
-            {{-- Right: Support, Storefront & Arc User Menu --}}
+            {{-- Right: Support, Storefront, Notification Center & Arc User Menu --}}
             <div class="flex items-center gap-2 shrink-0">
                 @if(!empty($whatsappSupport))
                     <a href="https://wa.me/{{ $whatsappSupport }}?text={{ urlencode('Halo Support MultiBasa, saya butuh bantuan akun ' . (auth()->user()?->email ?? '')) }}"
@@ -257,6 +267,9 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
                     </svg>
                 </a>
+
+                {{-- Arc UI Notification Center (@uiarc/notification-center) --}}
+                <x-arc-notification-center audience="customer" trigger-id="portalNotificationBtn" panel-id="portalNotificationPanel" :feed="$notificationFeed ?? []" />
 
                 {{-- Arc UI User Menu (@uiarc/user-menu) --}}
                 <x-arc-user-menu context="portal" trigger-id="portalUserMenuBtn" menu-id="portalUserMenu" :show-name="true" />

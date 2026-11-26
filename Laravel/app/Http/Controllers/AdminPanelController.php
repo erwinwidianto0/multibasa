@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Models\WebhookLog;
 use App\Services\Licensing\LicenseKeyGenerator;
 use App\Services\MailConfigService;
+use App\Services\NotificationService;
 use App\Services\Payments\ManualBankTransferService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -38,6 +39,7 @@ class AdminPanelController extends Controller
     public function __construct(
         private readonly ManualBankTransferService $manualBank,
         private readonly LicenseKeyGenerator $keyGenerator,
+        private readonly NotificationService $notifications,
     ) {}
 
     public function index(): View
@@ -488,6 +490,17 @@ class AdminPanelController extends Controller
                     'exception' => $e,
                 ]);
             }
+
+            $this->notifications->notifyUser(
+                $user,
+                'release',
+                'info',
+                'Pembaruan MultiBasa Pro v'.$release->version,
+                'Rilis terbaru tersedia untuk diunduh atau diperbarui 1-klik dari WP Admin.',
+                $portalUrl,
+                'Unduh rilis',
+                ['release_id' => $release->id, 'version' => $release->version]
+            );
         }
 
         $release->update([

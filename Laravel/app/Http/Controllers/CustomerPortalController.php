@@ -11,6 +11,7 @@ use App\Models\LicenseActivation;
 use App\Models\Order;
 use App\Models\Plan;
 use App\Models\PluginRelease;
+use App\Services\NotificationService;
 use App\Services\Payments\ManualBankTransferService;
 use App\Services\Payments\MidtransService;
 use App\Services\Payments\OrderFulfillmentService;
@@ -29,6 +30,7 @@ class CustomerPortalController extends Controller
         private readonly MidtransService $midtrans,
         private readonly ManualBankTransferService $manualBank,
         private readonly ReleaseSyncService $releaseSync,
+        private readonly NotificationService $notifications,
     ) {}
 
     public function dashboard(Request $request): View
@@ -336,6 +338,17 @@ class CustomerPortalController extends Controller
         ]);
 
         $request->session()->push('checkout_order_numbers', $order->order_number);
+
+        $actionLabel = $actionType === Order::TYPE_UPGRADE ? 'upgrade' : 'perpanjangan';
+        $this->notifications->notifyAdmins(
+            'order',
+            'info',
+            'Order '.$actionLabel.' '.$order->order_number,
+            sprintf('%s · Paket %s · Rp %s', $user->name, $plan->name, number_format((int) $order->payable_amount_idr, 0, ',', '.')),
+            route('admin.orders'),
+            'Lihat order',
+            ['order_number' => $order->order_number, 'order_type' => $actionType]
+        );
 
         if ($gateway === Order::GATEWAY_MIDTRANS) {
             $this->midtrans->createSnapTransaction($order);

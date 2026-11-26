@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\GuideController;
 use App\Http\Controllers\AdminPanelController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CustomerPortalController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\StorefrontController;
 use Illuminate\Support\Facades\Route;
 
@@ -103,6 +104,15 @@ Route::middleware('auth')->prefix('dashboard')->group(function (): void {
         ->name('portal.licenses.checkout');
     Route::get('/orders/{order}/invoice', [CustomerPortalController::class, 'invoice'])
         ->name('portal.orders.invoice');
+});
+
+// Notification Center JSON API (Admin & Customer Portal)
+Route::middleware(['auth', 'throttle:60,1'])->prefix('notifications')->name('notifications.')->group(function (): void {
+    Route::get('/feed', [NotificationController::class, 'feed'])->name('feed');
+    Route::post('/read-all', [NotificationController::class, 'markAllRead'])->name('read-all');
+    Route::delete('/clear-read', [NotificationController::class, 'clearRead'])->name('clear-read');
+    Route::post('/{notification}/read', [NotificationController::class, 'markRead'])->name('read');
+    Route::delete('/{notification}', [NotificationController::class, 'dismiss'])->name('dismiss');
 });
 
 // Admin Panel (/admin) — Strictly protected by auth + admin middleware

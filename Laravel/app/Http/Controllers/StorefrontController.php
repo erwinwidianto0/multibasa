@@ -12,6 +12,7 @@ use App\Models\Order;
 use App\Models\Plan;
 use App\Models\PluginRelease;
 use App\Models\SiteSetting;
+use App\Services\NotificationService;
 use App\Services\Payments\ManualBankTransferService;
 use App\Services\Payments\MidtransService;
 use App\Services\Payments\OrderFulfillmentService;
@@ -30,6 +31,7 @@ class StorefrontController extends Controller
         private readonly MidtransService $midtrans,
         private readonly ManualBankTransferService $manualBank,
         private readonly ReleaseSyncService $releaseSync,
+        private readonly NotificationService $notifications,
     ) {}
 
     public function home(): View
@@ -378,6 +380,29 @@ class StorefrontController extends Controller
         ]);
 
         $request->session()->push('checkout_order_numbers', $order->order_number);
+
+        $gatewayLabel = $gateway === Order::GATEWAY_MIDTRANS ? 'Midtrans' : 'Transfer manual';
+        $this->notifications->notifyAdmins(
+            'order',
+            'info',
+            'Transaksi baru '.$order->order_number,
+            sprintf('%s · Paket %s · Rp %s (%s)', $order->customer_name, $plan->name, number_format($order->payable_amount_idr, 0, ',', '.'), $gatewayLabel),
+            route('admin.orders'),
+            'Lihat order',
+            ['order_number' => $order->order_number, 'gateway' => $gateway]
+        );
+        if ($request->user() !== null) {
+            $this->notifications->notifyUser(
+                $request->user(),
+                'order',
+                'info',
+                'Order '.$order->order_number.' dibuat',
+                sprintf('Selesaikan pembayaran sebesar Rp %s untuk mengaktifkan lisensi %s.', number_format($order->payable_amount_idr, 0, ',', '.'), $plan->name),
+                route('orders.show', ['orderNumber' => $order->order_number]),
+                'Lihat detail order',
+                ['order_number' => $order->order_number]
+            );
+        }
 
         if ($gateway === Order::GATEWAY_MIDTRANS) {
             $snap = $this->midtrans->createSnapTransaction($order);

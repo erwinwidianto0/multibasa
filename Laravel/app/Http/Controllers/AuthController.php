@@ -8,6 +8,7 @@ use App\Mail\PasswordResetLinkMail;
 use App\Mail\VerifyEmailAddressMail;
 use App\Models\User;
 use App\Services\MailConfigService;
+use App\Services\NotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -22,6 +23,10 @@ use Illuminate\View\View;
 
 class AuthController extends Controller
 {
+    public function __construct(
+        private readonly NotificationService $notifications,
+    ) {}
+
     public function showLogin(): View
     {
         return view('auth.login');
@@ -73,6 +78,16 @@ class AuthController extends Controller
             'whatsapp' => isset($data['whatsapp']) ? (string) $data['whatsapp'] : null,
             'password' => Hash::make((string) $data['password']),
         ]);
+
+        $this->notifications->notifyAdmins(
+            'user',
+            'info',
+            'Pengguna baru mendaftar',
+            sprintf('%s (%s) bergabung ke MultiBasa.', $user->name, $user->email),
+            route('admin.users'),
+            'Kelola user',
+            ['user_id' => $user->id]
+        );
 
         $mailError = null;
 

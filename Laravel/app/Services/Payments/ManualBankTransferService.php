@@ -9,6 +9,7 @@ use App\Mail\ManualTransferRejectedMail;
 use App\Models\License;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\NotificationService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
@@ -18,6 +19,7 @@ final class ManualBankTransferService
 {
     public function __construct(
         private readonly OrderFulfillmentService $fulfillment,
+        private readonly NotificationService $notifications = new NotificationService,
     ) {}
 
     /**
@@ -90,7 +92,19 @@ final class ManualBankTransferService
             'rejection_reason' => null,
         ]);
 
-        return $order->refresh();
+        $order = $order->refresh();
+
+        $this->notifications->notifyAdmins(
+            'order',
+            'warning',
+            'Bukti transfer perlu diverifikasi',
+            sprintf('%s mengunggah bukti pembayaran untuk %s (Rp %s).', $order->customer_name, $order->order_number, number_format((int) $order->payable_amount_idr, 0, ',', '.')),
+            route('admin.orders'),
+            'Verifikasi sekarang',
+            ['order_number' => $order->order_number]
+        );
+
+        return $order;
     }
 
     /**
@@ -126,8 +140,20 @@ final class ManualBankTransferService
             'rejection_reason' => $cleanReason,
         ]);
 
-        $order->refresh()->loadMissing(['plan', 'bankAccount']);
+        $order->refresh()->loadMissing(['plan', 'bankAccount', 'user']);
         Mail::to($order->customer_email)->queue(new ManualTransferRejectedMail($order));
+
+        $customer = $order->user ?? User::query()->where('email', strtolower($order->customer_email))->first();
+        $this->notifications->notifyUser(
+            $customer,
+            'order',
+            'warning',
+            'Bukti transfer ditolak ('.$order->order_number.')',
+            $cleanReason,
+            route('orders.show', ['orderNumber' => $order->order_number]),
+            'Unggah ulang bukti',
+            ['order_number' => $order->order_number]
+        );
 
         return $order;
     }

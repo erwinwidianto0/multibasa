@@ -299,6 +299,13 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee('Portal Pelanggan')
             ->assertSee('Lisensi Saya')
             ->assertSee('Keluar')
-            ->assertSee('<span class="arc-um-plan">Admin</span>', false);
+            ->assertSee('<span class="arc-um-plan">Admin</span>', false)
+            ->assertDontSee('arc-theme-toggle', false);
+
+        // Guest storefront header should also omit duplicate standalone theme toggle button
+        $this->post(route('logout'));
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertDontSee('arc-theme-toggle', false);
     }
 }
