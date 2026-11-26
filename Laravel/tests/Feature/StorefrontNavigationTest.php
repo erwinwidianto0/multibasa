@@ -71,7 +71,9 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee('Panduan instalasi dan dokumentasi teknis')
             ->assertSee('Panduan cepat 3 langkah')
             ->assertSee('Cara mendapatkan API key gratis')
-            ->assertSee('Panduan Terkait');
+            ->assertSee('Panduan Terkait')
+            ->assertSee('id="troubleshooting-section"', false)
+            ->assertSee('id="troubleshooting-section" class="max-w-4xl mx-auto px-4 sm:px-6 py-16" style=""', false);
 
         // 6. Contact Page
         $this->get(route('contact'))
@@ -146,12 +148,13 @@ class StorefrontNavigationTest extends TestCase
         $secondGuide = $guides->get(1);
         $lastGuide = $guides->last();
 
-        // 1. First guide: no previous guide, next is second guide
+        // 1. First guide: no previous guide, next is second guide, troubleshooting section hidden
         $resFirst = $this->get(route('docs.show', $firstGuide->slug));
         $resFirst->assertOk();
         $resFirst->assertSee($firstGuide->title);
         $resFirst->assertSee('Tidak ada panduan sebelumnya');
         $resFirst->assertSee($secondGuide->title);
+        $resFirst->assertSee('id="troubleshooting-section" class="max-w-4xl mx-auto px-4 sm:px-6 py-16" style="display: none;"', false);
 
         // 2. Second guide: previous is first guide, next is third guide
         $resSecond = $this->get(route('docs.show', $secondGuide->slug));

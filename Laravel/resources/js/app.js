@@ -319,7 +319,7 @@ function initArcScrollReveal() {
 
     // 2. Auto-discover sections, headers, marquee, and cards across all pages (skipping hero & scroll-pinned tour)
     main.querySelectorAll('section').forEach((section) => {
-        if (section.classList.contains('arc-hero') || section.closest('.arc-hero') || section.id === 'kapabilitas' || section.id === 'related-guides') return;
+        if (section.classList.contains('arc-hero') || section.closest('.arc-hero') || section.id === 'kapabilitas' || section.id === 'related-guides' || section.id === 'troubleshooting-section') return;
 
         // Reveal section headings / intro blocks (leaf header blocks only, never outer wrappers)
         section.querySelectorAll(':scope > div > div:first-child, :scope > div:first-child').forEach((header) => {
@@ -1212,6 +1212,7 @@ function initArcBlogGrid() {
     const relatedHeading = relatedSection ? relatedSection.querySelector('.arc-related-heading') : null;
     const relatedBadge = relatedSection ? relatedSection.querySelector('.arc-related-badge') : null;
     const relatedDesc = relatedSection ? relatedSection.querySelector('.arc-related-description') : null;
+    const troubleshootingSection = document.getElementById('troubleshooting-section');
 
     let currentCategory = 'Semua';
     let currentPage = 1;
@@ -1381,6 +1382,9 @@ function initArcBlogGrid() {
                 el.classList.remove('is-visible');
             });
         }
+        if (troubleshootingSection) {
+            troubleshootingSection.style.display = 'none';
+        }
 
         if (pushUrl) {
             const targetUrl = post.url || `${docsBaseUrl}/${encodeURIComponent(postId)}`;
@@ -1406,6 +1410,9 @@ function initArcBlogGrid() {
         indexEl.style.display = 'grid';
         if (relatedSection) {
             relatedSection.style.display = 'none';
+        }
+        if (troubleshootingSection) {
+            troubleshootingSection.style.display = 'block';
         }
 
         updateRelatedPosts(null);

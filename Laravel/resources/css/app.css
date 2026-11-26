@@ -6444,6 +6444,8 @@ html.dark .arc-mobile-plan-tab[aria-selected="true"],
 
 #related-guides .arc-reveal,
 #related-guides .arc-reveal-stage,
+#troubleshooting-section .arc-reveal,
+#troubleshooting-section .arc-reveal-stage,
 .arc-blog-reader .arc-reveal,
 .arc-blog-reader .arc-reveal-stage {
     opacity: 1 !important;

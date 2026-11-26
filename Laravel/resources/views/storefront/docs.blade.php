@@ -274,8 +274,8 @@
     </div>
 </section>
 
-{{-- Troubleshooting Accordion Section --}}
-<section class="max-w-4xl mx-auto px-4 sm:px-6 py-16">
+{{-- Troubleshooting Accordion Section (Visible on catalog index, hidden on single post reader) --}}
+<section id="troubleshooting-section" class="max-w-4xl mx-auto px-4 sm:px-6 py-16" style="{{ $activeGuide ? 'display: none;' : '' }}" aria-label="Pemecahan Kendala Umum">
     <div class="space-y-2 mb-8 text-center sm:text-left">
         <h2 class="text-2xl font-medium tracking-tight text-slate-900 dark:text-white">Pemecahan kendala umum (Troubleshooting)</h2>
         <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-normal">Solusi cepat untuk kendala konfigurasi yang sering ditemui.</p>
