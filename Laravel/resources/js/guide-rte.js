@@ -1870,8 +1870,13 @@ export function initArcRichTextEditor() {
         }
     });
 
-    // Checklist click interaction
+    // Checklist click interaction & link click guard
     surface.addEventListener('click', (e) => {
+        const link = e.target.closest('a');
+        if (link && !e.metaKey && !e.ctrlKey) {
+            e.preventDefault();
+        }
+
         const checkItem = e.target.closest('.arc-checklist-item');
         if (checkItem && (e.target.classList.contains('arc-checklist-mark') || e.target === checkItem)) {
             const current = checkItem.getAttribute('data-checked') === 'true';

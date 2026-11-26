@@ -6519,7 +6519,7 @@ html.dark .arc-mobile-plan-tab[aria-selected="true"],
     border-top: 1px solid var(--border);
     margin: var(--space-4) 0;
 }
-.arc-blog-reader-body a {
+.arc-blog-reader-body a:not([class*="arc-btn"]):not([class*="ui-btn"]) {
     color: var(--accent);
     text-decoration: underline;
     text-underline-offset: 3px;
@@ -7708,7 +7708,7 @@ html.dark .arc-switch[aria-checked="true"] .arc-switch-thumb {
     border: none;
     background: transparent;
 }
-.arc-rte-surface a {
+.arc-rte-surface a:not([class*="arc-btn"]):not([class*="ui-btn"]) {
     color: var(--accent);
     text-decoration: underline;
     text-underline-offset: 2px;
@@ -8244,7 +8244,7 @@ html.dark .arc-rte-table-btn-danger:hover {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
 }
 .arc-btn-group[data-align="center"] {
     justify-content: center;
@@ -8255,8 +8255,155 @@ html.dark .arc-rte-table-btn-danger:hover {
 .arc-btn-group[data-align="right"] {
     justify-content: flex-end;
 }
-.arc-btn-group a {
+.arc-btn-group a,
+.arc-btn-group a[class*="arc-btn"],
+.arc-blog-reader-body a[class*="arc-btn"],
+.arc-rte-surface a[class*="arc-btn"] {
     text-decoration: none !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-weight: 600;
+    font-size: 14px;
+    line-height: 1.4;
+    padding: 10px 22px;
+    border-radius: var(--radius-control);
+    cursor: pointer;
+    letter-spacing: -0.01em;
+    transition: background-color var(--duration-fast) var(--ease-standard),
+                border-color var(--duration-fast) var(--ease-standard),
+                transform var(--duration-spring) var(--ease-spring),
+                box-shadow var(--duration-fast) var(--ease-standard);
+}
+.arc-btn-group a:active,
+.arc-blog-reader-body a[class*="arc-btn"]:active,
+.arc-rte-surface a[class*="arc-btn"]:active {
+    transform: scale(0.97);
+}
+
+/* Primary Button in Article & Editor */
+.arc-btn-group a.arc-btn-primary,
+.arc-blog-reader-body a.arc-btn-primary,
+.arc-rte-surface a.arc-btn-primary,
+a.arc-btn-primary {
+    background: var(--accent) !important;
+    border: 1px solid var(--accent) !important;
+    color: #ffffff !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+.arc-btn-group a.arc-btn-primary:hover,
+.arc-blog-reader-body a.arc-btn-primary:hover,
+.arc-rte-surface a.arc-btn-primary:hover,
+a.arc-btn-primary:hover {
+    background: var(--accent-strong) !important;
+    border-color: var(--accent-strong) !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 12px -2px color-mix(in oklab, var(--accent) 35%, transparent) !important;
+}
+
+/* Secondary / Outline Button */
+.arc-btn-group a.arc-btn-secondary,
+.arc-blog-reader-body a.arc-btn-secondary,
+.arc-rte-surface a.arc-btn-secondary,
+a.arc-btn-secondary {
+    background: var(--surface) !important;
+    border: 1px solid var(--border-strong) !important;
+    color: var(--foreground) !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+.arc-btn-group a.arc-btn-secondary:hover,
+.arc-blog-reader-body a.arc-btn-secondary:hover,
+.arc-rte-surface a.arc-btn-secondary:hover,
+a.arc-btn-secondary:hover {
+    background: var(--surface-muted) !important;
+    border-color: var(--accent) !important;
+    color: var(--accent) !important;
+}
+
+/* Dark Button */
+.arc-btn-group a.arc-btn-dark,
+.arc-blog-reader-body a.arc-btn-dark,
+.arc-rte-surface a.arc-btn-dark,
+a.arc-btn-dark {
+    background: #0f172a !important;
+    border: 1px solid #0f172a !important;
+    color: #ffffff !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+.arc-btn-group a.arc-btn-dark:hover,
+.arc-blog-reader-body a.arc-btn-dark:hover,
+.arc-rte-surface a.arc-btn-dark:hover,
+a.arc-btn-dark:hover {
+    background: #1e293b !important;
+    border-color: #1e293b !important;
+    color: #ffffff !important;
+}
+
+/* Dark Mode Overrides for Buttons in Article & Editor */
+html.dark .arc-btn-group a.arc-btn-primary,
+html.dark .arc-blog-reader-body a.arc-btn-primary,
+html.dark .arc-rte-surface a.arc-btn-primary,
+:root[data-theme="dark"] .arc-btn-group a.arc-btn-primary,
+:root[data-theme="dark"] .arc-blog-reader-body a.arc-btn-primary,
+:root[data-theme="dark"] .arc-rte-surface a.arc-btn-primary {
+    background: var(--accent) !important;
+    border-color: var(--accent) !important;
+    color: var(--accent-foreground, oklch(18% 0.02 182)) !important;
+    font-weight: 600 !important;
+}
+html.dark .arc-btn-group a.arc-btn-primary:hover,
+html.dark .arc-blog-reader-body a.arc-btn-primary:hover,
+html.dark .arc-rte-surface a.arc-btn-primary:hover,
+:root[data-theme="dark"] .arc-btn-group a.arc-btn-primary:hover,
+:root[data-theme="dark"] .arc-blog-reader-body a.arc-btn-primary:hover,
+:root[data-theme="dark"] .arc-rte-surface a.arc-btn-primary:hover {
+    background: var(--accent-strong) !important;
+    border-color: var(--accent-strong) !important;
+    color: var(--accent-foreground, oklch(18% 0.02 182)) !important;
+    box-shadow: 0 2px 10px -2px rgba(45, 212, 191, 0.4) !important;
+}
+
+html.dark .arc-btn-group a.arc-btn-secondary,
+html.dark .arc-blog-reader-body a.arc-btn-secondary,
+html.dark .arc-rte-surface a.arc-btn-secondary,
+:root[data-theme="dark"] .arc-btn-group a.arc-btn-secondary,
+:root[data-theme="dark"] .arc-blog-reader-body a.arc-btn-secondary,
+:root[data-theme="dark"] .arc-rte-surface a.arc-btn-secondary {
+    background-color: oklch(27.5% 0.008 240) !important;
+    border: 1px solid oklch(42% 0.008 240) !important;
+    color: #f8fafc !important;
+}
+html.dark .arc-btn-group a.arc-btn-secondary:hover,
+html.dark .arc-blog-reader-body a.arc-btn-secondary:hover,
+html.dark .arc-rte-surface a.arc-btn-secondary:hover,
+:root[data-theme="dark"] .arc-btn-group a.arc-btn-secondary:hover,
+:root[data-theme="dark"] .arc-blog-reader-body a.arc-btn-secondary:hover,
+:root[data-theme="dark"] .arc-rte-surface a.arc-btn-secondary:hover {
+    background-color: oklch(32.5% 0.01 240) !important;
+    border-color: var(--accent) !important;
+    color: #ffffff !important;
+}
+
+html.dark .arc-btn-group a.arc-btn-dark,
+html.dark .arc-blog-reader-body a.arc-btn-dark,
+html.dark .arc-rte-surface a.arc-btn-dark,
+:root[data-theme="dark"] .arc-btn-group a.arc-btn-dark,
+:root[data-theme="dark"] .arc-blog-reader-body a.arc-btn-dark,
+:root[data-theme="dark"] .arc-rte-surface a.arc-btn-dark {
+    background: #020617 !important;
+    border: 1px solid #1e293b !important;
+    color: #f8fafc !important;
+}
+html.dark .arc-btn-group a.arc-btn-dark:hover,
+html.dark .arc-blog-reader-body a.arc-btn-dark:hover,
+html.dark .arc-rte-surface a.arc-btn-dark:hover,
+:root[data-theme="dark"] .arc-btn-group a.arc-btn-dark:hover,
+:root[data-theme="dark"] .arc-blog-reader-body a.arc-btn-dark:hover,
+:root[data-theme="dark"] .arc-rte-surface a.arc-btn-dark:hover {
+    background: #0f172a !important;
+    border-color: #334155 !important;
+    color: #ffffff !important;
 }
 
 /* 7. Alert Variants (Multi-Tone) */
