@@ -56,7 +56,7 @@ class PlanSeeder extends Seeder
             [
                 'slug' => 'agency',
                 'name' => 'Agency',
-                'tagline' => 'Domain tanpa batas (Unlimited), sekali bayar seumur hidup (Lifetime) + White-Label untuk agensi & developer.',
+                'tagline' => 'Untuk agensi, developer & pengelolaan multi-klien.',
                 'price_idr' => 999000,
                 'price_usd' => 9900,
                 'billing_cycle' => 'lifetime',

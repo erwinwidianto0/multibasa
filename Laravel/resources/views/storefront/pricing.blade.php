@@ -37,7 +37,7 @@
                     Rp 0
                 </div>
                 <div class="text-xs text-slate-500 mt-1.5 font-normal">
-                    gratis selamanya · Tanpa kartu kredit
+                    gratis selamanya · 1 domain aktif (tanpa kartu kredit)
                 </div>
             </div>
 
@@ -94,7 +94,12 @@
                             <span class="arc-badge arc-badge-ok">Unlimited · Lifetime</span>
                         @endif
                     </div>
-                    <p class="text-xs sm:text-sm text-slate-600 mt-1.5 font-normal">{{ $plan->tagline }}</p>
+                    @php
+                        $cardTagline = ($plan->slug === 'agency' && mb_strlen((string) $plan->tagline) > 65)
+                            ? 'Untuk agensi, developer & pengelolaan multi-klien.'
+                            : $plan->tagline;
+                    @endphp
+                    <p class="text-xs sm:text-sm text-slate-600 mt-1.5 font-normal">{{ $cardTagline }}</p>
                 </div>
 
                 <div class="arc-pricing-card-price mt-5 pb-5 border-b border-slate-200/80 dark:border-slate-800">

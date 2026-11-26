@@ -4568,7 +4568,7 @@ details.arc-accordion .arc-chevron {
     .arc-pricing-card-price {
         display: flex;
         flex-direction: column;
-        justify-content: flex-end;
+        justify-content: flex-start;
     }
 
     .arc-pricing-card-cta {
