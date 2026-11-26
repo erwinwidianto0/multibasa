@@ -127,14 +127,83 @@
                     </button>
 
                     @auth
-                        @if(auth()->user()->is_admin)
-                            <a href="{{ route('admin.index') }}" class="arc-site-header-action secondary arc-site-header-wide-only">Admin</a>
-                        @endif
+                        @php
+                            $authUser = auth()->user();
+                            $nameParts = preg_split('/\s+/', trim((string) ($authUser->name ?? '')));
+                            $userInitials = strtoupper(
+                                mb_substr((string) ($nameParts[0] ?? 'U'), 0, 1)
+                                . (count($nameParts) > 1 ? mb_substr((string) end($nameParts), 0, 1) : '')
+                            ) ?: 'U';
+                        @endphp
                         <a href="{{ route('dashboard') }}" class="arc-site-header-action primary">Portal</a>
-                        <form method="POST" action="{{ route('logout') }}" class="inline arc-site-header-wide-only">
-                            @csrf
-                            <button type="submit" class="arc-site-header-action secondary">Keluar</button>
-                        </form>
+                        <div class="arc-user-menu arc-site-header-wide-only">
+                            <button type="button"
+                                    class="arc-user-menu-trigger"
+                                    id="siteHeaderUserBtn"
+                                    aria-haspopup="menu"
+                                    aria-expanded="false"
+                                    aria-controls="siteHeaderUserMenu"
+                                    aria-label="Menu akun {{ $authUser->name }}">
+                                <span class="arc-user-avatar" aria-hidden="true">{{ $userInitials }}</span>
+                                <svg class="arc-user-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <polyline points="6 9 12 15 18 9"></polyline>
+                                </svg>
+                            </button>
+
+                            <div class="arc-user-menu-popover"
+                                 id="siteHeaderUserMenu"
+                                 role="menu"
+                                 aria-labelledby="siteHeaderUserBtn"
+                                 hidden>
+                                <div class="arc-user-menu-head">
+                                    <span class="arc-user-avatar is-lg" aria-hidden="true">{{ $userInitials }}</span>
+                                    <div class="arc-user-menu-info">
+                                        <div class="arc-user-menu-name-row">
+                                            <span class="arc-user-menu-name">{{ $authUser->name }}</span>
+                                            @if($authUser->is_admin)
+                                                <span class="arc-user-menu-badge">Admin</span>
+                                            @endif
+                                        </div>
+                                        <div class="arc-user-menu-email">{{ $authUser->email }}</div>
+                                    </div>
+                                </div>
+
+                                <div class="arc-user-menu-group">
+                                    @if($authUser->is_admin)
+                                        <a href="{{ route('admin.index') }}" class="arc-user-menu-item" role="menuitem">
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect></svg>
+                                            <span>Panel Admin</span>
+                                        </a>
+                                    @endif
+                                    <a href="{{ route('dashboard') }}" class="arc-user-menu-item" role="menuitem">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+                                        <span>Portal Pelanggan</span>
+                                    </a>
+                                    <a href="{{ route('portal.licenses') }}" class="arc-user-menu-item" role="menuitem">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path></svg>
+                                        <span>Lisensi Saya</span>
+                                    </a>
+                                    <a href="{{ route('portal.orders') }}" class="arc-user-menu-item" role="menuitem">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                                        <span>Riwayat Order</span>
+                                    </a>
+                                    <a href="{{ route('portal.security') }}" class="arc-user-menu-item" role="menuitem">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                                        <span>Keamanan Akun</span>
+                                    </a>
+                                </div>
+
+                                <div class="arc-user-menu-footer">
+                                    <form method="POST" action="{{ route('logout') }}">
+                                        @csrf
+                                        <button type="submit" class="arc-user-menu-item is-danger" role="menuitem">
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                                            <span>Keluar</span>
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
                     @else
                         <a href="{{ route('login') }}" class="arc-site-header-action secondary arc-site-header-wide-only">Masuk</a>
                         <a href="{{ route('pricing') }}" class="arc-site-header-action primary">Beli lisensi</a>
@@ -178,15 +247,31 @@
                         </svg>
                     </button>
                 </div>
+                @auth
+                    <div class="arc-sheet-user-card">
+                        <span class="arc-user-avatar is-lg" aria-hidden="true">{{ $userInitials }}</span>
+                        <div class="arc-user-menu-info">
+                            <div class="arc-user-menu-name-row">
+                                <span class="arc-user-menu-name">{{ $authUser->name }}</span>
+                                @if($authUser->is_admin)
+                                    <span class="arc-user-menu-badge">Admin</span>
+                                @endif
+                            </div>
+                            <div class="arc-user-menu-email">{{ $authUser->email }}</div>
+                        </div>
+                    </div>
+                @endauth
                 <div class="sheetActions">
                     @auth
-                        @if(auth()->user()->is_admin)
-                            <a href="{{ route('admin.index') }}" class="arc-site-header-action secondary w-full">Admin</a>
+                        @if($authUser->is_admin)
+                            <a href="{{ route('admin.index') }}" class="arc-site-header-action secondary w-full">Panel Admin</a>
+                            <a href="{{ route('dashboard') }}" class="arc-site-header-action primary w-full">Portal</a>
+                        @else
+                            <a href="{{ route('dashboard') }}" class="arc-site-header-action primary col-span-2 w-full">Portal Pelanggan</a>
                         @endif
-                        <a href="{{ route('dashboard') }}" class="arc-site-header-action primary w-full">Portal</a>
                         <form method="POST" action="{{ route('logout') }}" class="col-span-2">
                             @csrf
-                            <button type="submit" class="arc-site-header-action secondary w-full">Keluar</button>
+                            <button type="submit" class="arc-site-header-action danger w-full">Keluar</button>
                         </form>
                     @else
                         <a href="{{ route('login') }}" class="arc-site-header-action secondary w-full">Masuk</a>

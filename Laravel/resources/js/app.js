@@ -64,6 +64,66 @@ function initArcSiteHeader() {
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
 
+    // Account Avatar Dropdown Menu (@auth)
+    const userBtn = document.getElementById('siteHeaderUserBtn');
+    const userMenu = document.getElementById('siteHeaderUserMenu');
+
+    const setUserMenuOpen = (open) => {
+        if (!userBtn || !userMenu) return;
+        if (open) {
+            userMenu.hidden = false;
+            requestAnimationFrame(() => {
+                userMenu.dataset.open = 'true';
+            });
+            userBtn.setAttribute('aria-expanded', 'true');
+        } else {
+            delete userMenu.dataset.open;
+            userMenu.hidden = true;
+            userBtn.setAttribute('aria-expanded', 'false');
+        }
+    };
+
+    if (userBtn && userMenu) {
+        userBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            setUserMenuOpen(userMenu.hidden);
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!userMenu.hidden && !userMenu.contains(e.target) && !userBtn.contains(e.target)) {
+                setUserMenuOpen(false);
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (userMenu.hidden) return;
+            const items = Array.from(userMenu.querySelectorAll('[role="menuitem"]'));
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                setUserMenuOpen(false);
+                userBtn.focus();
+                return;
+            }
+            if (!items.length) return;
+            const currentIndex = items.indexOf(document.activeElement);
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                const next = currentIndex < 0 ? 0 : (currentIndex + 1) % items.length;
+                items[next].focus();
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                const prev = currentIndex <= 0 ? items.length - 1 : currentIndex - 1;
+                items[prev].focus();
+            } else if (e.key === 'Home') {
+                e.preventDefault();
+                items[0].focus();
+            } else if (e.key === 'End') {
+                e.preventDefault();
+                items[items.length - 1].focus();
+            }
+        });
+    }
+
     // Mobile Sheet Toggle
     const menuBtn = document.getElementById('siteHeaderMenuBtn');
     const sheet = document.getElementById('siteHeaderSheet');
@@ -76,6 +136,7 @@ function initArcSiteHeader() {
         const toggleSheet = (open) => {
             const isOpen = open !== undefined ? open : sheet.dataset.open !== 'true';
             if (isOpen) {
+                setUserMenuOpen(false);
                 sheet.dataset.open = 'true';
                 if (scrim) scrim.dataset.open = 'true';
                 menuBtn.setAttribute('aria-expanded', 'true');

@@ -261,4 +261,41 @@ class StorefrontNavigationTest extends TestCase
         $this->assertStringContainsString('/panduan/quickstart-instalasi', $xmlString);
         $this->assertStringNotContainsString($draft->slug, $xmlString);
     }
+
+    public function test_authenticated_header_renders_account_menu_for_customer_and_admin(): void
+    {
+        $customer = \App\Models\User::factory()->create([
+            'name' => 'Budi Santoso',
+            'email' => 'budi@example.test',
+            'is_admin' => false,
+        ]);
+
+        $customerResponse = $this->actingAs($customer)->get(route('home'));
+        $customerResponse->assertOk()
+            ->assertSee('id="siteHeaderUserBtn"', false)
+            ->assertSee('id="siteHeaderUserMenu"', false)
+            ->assertSee('Budi Santoso')
+            ->assertSee('budi@example.test')
+            ->assertSee('BS')
+            ->assertSee('Portal')
+            ->assertSee('Lisensi Saya')
+            ->assertSee('Keluar')
+            ->assertDontSee('Panel Admin');
+
+        $admin = \App\Models\User::factory()->create([
+            'name' => 'Erwin Widianto',
+            'email' => 'admin@example.test',
+            'is_admin' => true,
+        ]);
+
+        $adminResponse = $this->actingAs($admin)->get(route('home'));
+        $adminResponse->assertOk()
+            ->assertSee('id="siteHeaderUserBtn"', false)
+            ->assertSee('EW')
+            ->assertSee('Panel Admin')
+            ->assertSee('Portal Pelanggan')
+            ->assertSee('Lisensi Saya')
+            ->assertSee('Keluar')
+            ->assertSee('<span class="arc-user-menu-badge">Admin</span>', false);
+    }
 }

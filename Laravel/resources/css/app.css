@@ -304,6 +304,33 @@ html.dark .arc-site-header-sheet {
     border-color: var(--border);
 }
 
+:root[data-theme="dark"] .arc-user-menu-item.is-danger,
+html.dark .arc-user-menu-item.is-danger {
+    color: #fda4af;
+}
+
+:root[data-theme="dark"] .arc-user-menu-item.is-danger:hover,
+:root[data-theme="dark"] .arc-user-menu-item.is-danger:focus-visible,
+html.dark .arc-user-menu-item.is-danger:hover,
+html.dark .arc-user-menu-item.is-danger:focus-visible {
+    background: rgba(244, 63, 94, 0.14);
+    color: #fecdd3;
+}
+
+:root[data-theme="dark"] .arc-site-header-action.danger,
+html.dark .arc-site-header-action.danger {
+    background: rgba(244, 63, 94, 0.1);
+    border-color: rgba(244, 63, 94, 0.28);
+    color: #fda4af;
+}
+
+:root[data-theme="dark"] .arc-site-header-action.danger:hover,
+html.dark .arc-site-header-action.danger:hover {
+    background: rgba(244, 63, 94, 0.18);
+    border-color: rgba(244, 63, 94, 0.42);
+    color: #fecdd3;
+}
+
 /* Dark Mode Footer */
 :root[data-theme="dark"] .arc-footer,
 html.dark .arc-footer {
@@ -1852,6 +1879,228 @@ details.arc-accordion[open] summary .arc-chevron {
         opacity: 1;
         transform: translateY(-1px);
     }
+}
+
+/* Authenticated Account Avatar Dropdown (@uiarc/site-header option A) */
+.arc-user-menu {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+
+.arc-user-menu-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 9px 0 5px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-secondary);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: border-color var(--duration-fast) var(--ease-standard),
+                background-color var(--duration-fast) var(--ease-standard),
+                color var(--duration-fast) var(--ease-standard);
+}
+
+.arc-user-menu-trigger:hover,
+.arc-user-menu-trigger[aria-expanded="true"] {
+    border-color: var(--border-strong);
+    background: var(--surface-muted);
+    color: var(--foreground);
+}
+
+.arc-user-menu-trigger:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.arc-user-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: var(--radius-pill);
+    background: var(--accent-subtle);
+    color: var(--accent);
+    border: 1px solid var(--accent-border);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    flex-shrink: 0;
+}
+
+.arc-user-avatar.is-lg {
+    width: 34px;
+    height: 34px;
+    font-size: 12.5px;
+}
+
+.arc-user-chevron {
+    transition: transform var(--duration-fast) var(--ease-standard);
+}
+
+.arc-user-menu-trigger[aria-expanded="true"] .arc-user-chevron {
+    transform: rotate(180deg);
+}
+
+.arc-user-menu-popover {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    width: 252px;
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-floating);
+    z-index: 60;
+    overflow: hidden;
+    transform-origin: top right;
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+    transition: opacity var(--duration-fast) var(--ease-standard),
+                transform var(--duration-standard) var(--ease-enter);
+}
+
+.arc-user-menu-popover[hidden] {
+    display: none !important;
+}
+
+.arc-user-menu-popover[data-open="true"] {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .arc-user-menu-popover,
+    .arc-user-chevron {
+        transition: none;
+    }
+}
+
+.arc-user-menu-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border-subtle);
+    background: color-mix(in oklab, var(--surface-muted) 45%, var(--surface));
+}
+
+.arc-user-menu-info {
+    min-width: 0;
+    flex: 1;
+}
+
+.arc-user-menu-name-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.arc-user-menu-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--foreground);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.arc-user-menu-email {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 1px;
+}
+
+.arc-user-menu-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: var(--radius-pill);
+    font-size: 10px;
+    font-weight: 600;
+    background: var(--accent-subtle);
+    color: var(--accent);
+    border: 1px solid var(--accent-border);
+    flex-shrink: 0;
+}
+
+.arc-user-menu-group {
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.arc-user-menu-footer {
+    padding: 6px;
+    border-top: 1px solid var(--border-subtle);
+}
+
+.arc-user-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease;
+}
+
+.arc-user-menu-item:hover,
+.arc-user-menu-item:focus-visible {
+    background: var(--surface-muted);
+    color: var(--foreground);
+    outline: none;
+}
+
+.arc-user-menu-item.is-danger {
+    color: #be123c;
+}
+
+.arc-user-menu-item.is-danger:hover,
+.arc-user-menu-item.is-danger:focus-visible {
+    background: rgba(225, 29, 72, 0.08);
+    color: #9f1239;
+}
+
+.arc-sheet-user-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    margin-top: 10px;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--border);
+    background: var(--surface-muted);
+}
+
+.arc-site-header-action.danger {
+    background: rgba(225, 29, 72, 0.06);
+    border-color: rgba(225, 29, 72, 0.22);
+    color: #be123c;
+}
+
+.arc-site-header-action.danger:hover {
+    background: rgba(225, 29, 72, 0.12);
+    border-color: rgba(225, 29, 72, 0.34);
+    color: #9f1239;
 }
 
 .arc-site-header-menu-button {
