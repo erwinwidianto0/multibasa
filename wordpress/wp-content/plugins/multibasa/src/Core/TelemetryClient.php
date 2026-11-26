@@ -93,7 +93,7 @@ final class TelemetryClient {
 	 * Execute scheduled weekly heartbeat (strictly no-op if opted out).
 	 */
 	public function handle_weekly_cron(): void {
-		$this->send_ping( 'active', false );
+		$this->send_ping( 'active', true, 5 );
 	}
 
 	/**
@@ -104,7 +104,7 @@ final class TelemetryClient {
 			if ( function_exists( 'wp_next_scheduled' ) && ! wp_next_scheduled( self::CRON_HOOK ) && function_exists( 'wp_schedule_event' ) ) {
 				wp_schedule_event( time() + DAY_IN_SECONDS, 'weekly', self::CRON_HOOK );
 			}
-			$this->send_ping( 'active', false );
+			$this->send_ping( 'active', true, 4 );
 			return;
 		}
 
@@ -115,7 +115,7 @@ final class TelemetryClient {
 			if ( function_exists( 'delete_option' ) ) {
 				delete_option( self::STATE_OPTION );
 			}
-			$this->send_opt_out( false );
+			$this->send_opt_out( true, 4 );
 		}
 	}
 
@@ -128,7 +128,7 @@ final class TelemetryClient {
 		}
 
 		if ( $this->is_opted_in() ) {
-			$this->send_ping( 'inactive', false );
+			$this->send_ping( 'inactive', true, 2 );
 		}
 	}
 
@@ -199,32 +199,15 @@ final class TelemetryClient {
 	/**
 	 * Send telemetry heartbeat ONLY when telemetry_opt_in === true.
 	 */
-	public function send_ping( string $status = 'active', bool $blocking = false ): bool {
-		if ( ! $this->is_opted_in() || ! function_exists( 'wp_safe_remote_post' ) ) {
+	public function send_ping( string $status = 'active', bool $blocking = true, int $timeout = 4 ): bool {
+		if ( ! $this->is_opted_in() ) {
 			return false;
 		}
 
 		$payload = $this->build_payload( $status );
-		$json    = function_exists( 'wp_json_encode' ) ? wp_json_encode( $payload ) : json_encode( $payload );
-		if ( ! is_string( $json ) ) {
-			return false;
-		}
+		$ok      = $this->post_json( '/api/v1/telemetry/ping', $payload, $blocking, $timeout );
 
-		$response = wp_safe_remote_post(
-			$this->api_base_url . '/api/v1/telemetry/ping',
-			array(
-				'timeout'   => 5,
-				'blocking'  => $blocking,
-				'sslverify' => ! str_starts_with( $this->api_base_url, 'http://localhost' ) && ! str_starts_with( $this->api_base_url, 'http://127.0.0.1' ),
-				'headers'   => array(
-					'Content-Type' => 'application/json',
-					'Accept'       => 'application/json',
-				),
-				'body'      => $json,
-			)
-		);
-
-		if ( function_exists( 'update_option' ) ) {
+		if ( $ok && function_exists( 'update_option' ) ) {
 			update_option(
 				self::STATE_OPTION,
 				array(
@@ -235,38 +218,84 @@ final class TelemetryClient {
 			);
 		}
 
-		return ! ( function_exists( 'is_wp_error' ) && is_wp_error( $response ) );
+		return $ok;
 	}
 
 	/**
 	 * Request permanent deletion of this site's record when administrator opts out.
 	 */
-	public function send_opt_out( bool $blocking = false ): bool {
-		if ( ! function_exists( 'wp_safe_remote_post' ) ) {
+	public function send_opt_out( bool $blocking = true, int $timeout = 4 ): bool {
+		return $this->post_json(
+			'/api/v1/telemetry/opt-out',
+			array( 'site_hash' => $this->site_hash() ),
+			$blocking,
+			$timeout
+		);
+	}
+
+	/**
+	 * Send JSON POST request reliably across both production TLS hosts and local dev loopback hosts.
+	 *
+	 * @param string               $path     Relative API path.
+	 * @param array<string, mixed> $body     JSON payload array.
+	 * @param bool                 $blocking Whether to wait for server response (avoids 10ms premature drops).
+	 * @param int                  $timeout  Timeout in seconds.
+	 */
+	private function post_json( string $path, array $body, bool $blocking = true, int $timeout = 4 ): bool {
+		$url          = $this->api_base_url . $path;
+		$is_local_dev = str_starts_with( $url, 'http://localhost/' )
+			|| str_starts_with( $url, 'http://localhost:' )
+			|| str_starts_with( $url, 'http://127.0.0.1' );
+
+		$valid_url = $is_local_dev
+			? ( false !== filter_var( $url, FILTER_VALIDATE_URL ) )
+			: ( function_exists( 'wp_http_validate_url' ) ? (bool) wp_http_validate_url( $url ) : ( false !== filter_var( $url, FILTER_VALIDATE_URL ) ) );
+
+		if ( ! $valid_url ) {
 			return false;
 		}
 
-		$json = function_exists( 'wp_json_encode' )
-			? wp_json_encode( array( 'site_hash' => $this->site_hash() ) )
-			: json_encode( array( 'site_hash' => $this->site_hash() ) );
+		$json = function_exists( 'wp_json_encode' ) ? wp_json_encode( $body ) : json_encode( $body );
 		if ( ! is_string( $json ) ) {
 			return false;
 		}
 
-		$response = wp_safe_remote_post(
-			$this->api_base_url . '/api/v1/telemetry/opt-out',
-			array(
-				'timeout'   => 5,
-				'blocking'  => $blocking,
-				'sslverify' => ! str_starts_with( $this->api_base_url, 'http://localhost' ) && ! str_starts_with( $this->api_base_url, 'http://127.0.0.1' ),
-				'headers'   => array(
-					'Content-Type' => 'application/json',
-					'Accept'       => 'application/json',
-				),
-				'body'      => $json,
-			)
+		$args = array(
+			'timeout'   => max( 1, $timeout ),
+			'blocking'  => $blocking,
+			'sslverify' => ! $is_local_dev,
+			'headers'   => array(
+				'Accept'       => 'application/json',
+				'Content-Type' => 'application/json',
+			),
+			'body'      => $json,
 		);
 
-		return ! ( function_exists( 'is_wp_error' ) && is_wp_error( $response ) );
+		if ( $is_local_dev ) {
+			if ( ! function_exists( 'wp_remote_post' ) ) {
+				return false;
+			}
+			$response = wp_remote_post( $url, $args );
+		} else {
+			if ( ! function_exists( 'wp_safe_remote_post' ) ) {
+				return false;
+			}
+			$response = wp_safe_remote_post( $url, $args );
+		}
+
+		if ( function_exists( 'is_wp_error' ) && is_wp_error( $response ) ) {
+			return false;
+		}
+
+		if ( ! $blocking ) {
+			return true;
+		}
+
+		if ( function_exists( 'wp_remote_retrieve_response_code' ) ) {
+			$code = (int) wp_remote_retrieve_response_code( $response );
+			return $code >= 200 && $code < 300;
+		}
+
+		return is_array( $response );
 	}
 }

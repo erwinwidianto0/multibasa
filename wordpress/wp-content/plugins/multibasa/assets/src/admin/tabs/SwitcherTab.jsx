@@ -58,6 +58,7 @@ export default function SwitcherTab({ settings, catalog, flagsUrl, uiLang = 'id'
 
 	const exportSettingsJson = () => {
 		const safeExport = { ...settings, ...form };
+		delete safeExport.telemetry_opt_in;
 		const blob = new Blob([JSON.stringify(safeExport, null, 2)], { type: 'application/json' });
 		const url = URL.createObjectURL(blob);
 		const a = document.createElement('a');

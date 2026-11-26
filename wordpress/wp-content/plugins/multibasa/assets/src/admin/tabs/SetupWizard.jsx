@@ -1883,8 +1883,9 @@ export default function SetupWizard({
 											marginTop: '14px',
 											padding: '12px 14px',
 											borderRadius: '10px',
-											border: '1px solid rgba(15, 23, 42, 0.1)',
-											background: 'rgba(248, 250, 252, 0.85)',
+											border: '1px solid var(--ui-border)',
+											background: 'var(--ui-canvas)',
+											color: 'var(--ui-ink)',
 										}}
 									>
 										<label
@@ -1895,6 +1896,7 @@ export default function SetupWizard({
 												cursor: 'pointer',
 												fontSize: '13px',
 												lineHeight: 1.5,
+												color: 'var(--ui-ink)',
 											}}
 										>
 											<input
@@ -1911,7 +1913,7 @@ export default function SetupWizard({
 													)}
 												</strong>
 												<br />
-												<span style={{ fontSize: '12px', color: '#475569' }}>
+												<span style={{ fontSize: '12px', color: 'var(--ui-ink-sec)' }}>
 													{t(
 														'Hanya mengirim domain, versi plugin/WP/PHP, provider AI, dan jumlah bahasa ke multibasa.com untuk membantu pengembangan. Tidak pernah mengirim API key, email, atau konten situs, dan dapat dimatikan kapan saja.',
 														'Only sends domain, plugin/WP/PHP version, AI provider, and language count to multibasa.com. Never sends API keys, emails, or site content, and can be disabled anytime.'

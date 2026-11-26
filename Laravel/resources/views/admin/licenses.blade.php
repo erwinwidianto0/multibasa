@@ -6,9 +6,15 @@
 @section('admin_content')
 @php
     $tab = ($activeTab ?? 'pro') === 'free' ? 'free' : 'pro';
-    $downloadsLastAt = !empty($freeKpis['downloads_last_at'])
-        ? \Illuminate\Support\Carbon::parse((string) $freeKpis['downloads_last_at'])
-        : null;
+    $downloadsLastAt = null;
+    if (!empty($freeKpis['downloads_last_at'])) {
+        try {
+            $downloadsLastAt = \Illuminate\Support\Carbon::parse((string) $freeKpis['downloads_last_at']);
+        } catch (\Throwable) {
+            $downloadsLastAt = null;
+        }
+    }
+    $hasFreeFilters = ($freeSearch ?? '') !== '' || ($freeStatusFilter ?? '') !== '' || ($freeEnvFilter ?? '') !== '' || ($freeVersionFilter ?? '') !== '';
 @endphp
 
 <div class="space-y-6">
@@ -292,6 +298,9 @@
                         @endforeach
                     </select>
                     <button type="submit" class="arc-btn-secondary !py-1.5 !px-3.5 !text-xs">Filter</button>
+                    @if($hasFreeFilters)
+                        <a href="{{ route('admin.licenses', ['tab' => 'free']) }}" class="arc-btn-ghost !py-1.5 !px-2.5 !text-xs">Reset</a>
+                    @endif
                 </form>
             </div>
 
