@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Services\GuideTocBuilder;
 use Database\Seeders\GuideSeeder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -20,6 +21,13 @@ class Guide extends Model
     public const STATUS_DRAFT = 'draft';
     public const STATUS_PUBLISHED = 'published';
     public const SEED_FLAG_KEY = 'guides_seeded_v1';
+
+    /**
+     * Per-instance cache of processed TOC HTML & extracted headings.
+     *
+     * @var array{html: string, items: array<int, array{id: string, text: string, level: int, depth: int}>}|null
+     */
+    private ?array $renderedTocCache = null;
 
     /**
      * Trusted first-party SVG guide illustrations available in public/images/guides/.
@@ -189,6 +197,20 @@ class Guide extends Model
     }
 
     /**
+     * Extract TOC items and inject deterministic anchor IDs into content_html.
+     *
+     * @return array{html: string, items: array<int, array{id: string, text: string, level: int, depth: int}>}
+     */
+    public function renderWithToc(): array
+    {
+        if ($this->renderedTocCache === null) {
+            $this->renderedTocCache = GuideTocBuilder::process($this->content_html);
+        }
+
+        return $this->renderedTocCache;
+    }
+
+    /**
      * Format this guide into the exact payload consumed by @uiarc/blog-grid.
      *
      * @return array<string, mixed>
@@ -196,6 +218,8 @@ class Guide extends Model
     public function toBlogGridPayload(): array
     {
         $date = $this->published_at ?? $this->created_at ?? now();
+        $rendered = $this->renderWithToc();
+        $tocItems = count($rendered['items']) >= 2 ? $rendered['items'] : [];
 
         return [
             'id' => $this->slug,
@@ -218,7 +242,8 @@ class Guide extends Model
                 'alt' => $this->image_alt !== null && $this->image_alt !== '' ? $this->image_alt : $this->title,
             ],
             'featured' => (bool) $this->is_featured,
-            'contentHtml' => $this->content_html,
+            'contentHtml' => $rendered['html'],
+            'toc' => $tocItems,
         ];
     }
 

@@ -11,6 +11,8 @@
 
 @if(!empty($activeGuide))
     @php
+        $renderedActive = $activeGuide->renderWithToc();
+        $activeToc = count($renderedActive['items']) >= 2 ? $renderedActive['items'] : [];
         $guideCanonicalUrl = $docCanonicalBase . '/panduan/' . $activeGuide->slug;
         $docsCanonicalUrl = $docCanonicalBase . '/panduan';
         $guideSeoTitle = ($activeGuide->meta_title ?: $activeGuide->title) . ': MultiBasa';
@@ -67,6 +69,17 @@
                 ],
             ];
 
+            if (!empty($activeToc)) {
+                $articleSchema['hasPart'] = array_map(
+                    static fn (array $tocItem): array => [
+                        '@type' => 'WebPageElement',
+                        'name' => $tocItem['text'],
+                        'url' => $guideCanonicalUrl . '#' . $tocItem['id'],
+                    ],
+                    $activeToc
+                );
+            }
+
             $breadcrumbSchema = [
                 '@context' => 'https://schema.org',
                 '@type' => 'BreadcrumbList',
@@ -96,6 +109,10 @@
         <script type="application/ld+json">{!! json_encode($breadcrumbSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
     @endpush
 @else
+    @php
+        $renderedActive = ['html' => '', 'items' => []];
+        $activeToc = [];
+    @endphp
     @section('title', 'Panduan Instalasi dan Dokumentasi Teknis: MultiBasa')
 @endif
 
@@ -175,7 +192,7 @@
         </div>
 
         {{-- In-Place Article Reader (@uiarc/blog-grid) --}}
-        <article class="arc-blog-reader" style="{{ !empty($activeGuide) ? 'display: grid;' : 'display: none;' }}" aria-label="Pembaca Panduan">
+        <article class="arc-blog-reader {{ !empty($activeToc) ? 'has-toc' : '' }}" style="{{ !empty($activeGuide) ? 'display: grid;' : 'display: none;' }}" aria-label="Pembaca Panduan">
             <div class="arc-blog-reader-topbar">
                 <button type="button" class="arc-blog-back">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
@@ -215,14 +232,16 @@
                 <img class="arc-blog-image" src="{{ $activeGuide ? $activeGuide->resolveImageUrl() : '' }}" alt="{{ $activeGuide ? ($activeGuide->image_alt ?: $activeGuide->title) : '' }}" fetchpriority="high">
             </div>
 
-            <div class="arc-blog-reader-body">
-                <p class="arc-blog-lead">{{ $activeGuide?->excerpt }}</p>
-                <div class="arc-blog-reader-content space-y-4">
-                    @if($activeGuide)
-                        {!! $activeGuide->content_html !!}
-                    @endif
-                </div>
-            </div>
+            <div class="arc-blog-reader-layout">
+                <div class="arc-blog-reader-main">
+                    <div class="arc-blog-reader-body">
+                        <p class="arc-blog-lead">{{ $activeGuide?->excerpt }}</p>
+                        <div class="arc-blog-reader-content space-y-4">
+                            @if($activeGuide)
+                                {!! $renderedActive['html'] !!}
+                            @endif
+                        </div>
+                    </div>
 
             {{-- Social Media Share Bar --}}
             <div class="arc-blog-share-section" aria-label="Bagikan panduan ini">
@@ -310,6 +329,48 @@
                     <span>Kembali ke semua panduan</span>
                 </button>
             </div>
+                </div>{{-- /.arc-blog-reader-main --}}
+
+                {{-- Auto Table of Contents (SSR SEO Jump-to + Desktop Sticky Sidebar + Mobile Collapsible) --}}
+                <aside class="arc-blog-toc" style="{{ !empty($activeToc) ? '' : 'display: none;' }}">
+                    <div class="arc-toc-box">
+                        <div class="arc-toc-progress" aria-hidden="true">
+                            <div class="arc-toc-progress-fill"></div>
+                        </div>
+                        <button type="button" class="arc-toc-toggle" aria-expanded="false" aria-controls="arc-toc-panel">
+                            <span class="arc-toc-title-group">
+                                <svg class="arc-toc-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <line x1="8" y1="6" x2="21" y2="6"></line>
+                                    <line x1="8" y1="12" x2="21" y2="12"></line>
+                                    <line x1="8" y1="18" x2="21" y2="18"></line>
+                                    <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                                    <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                                    <line x1="3" y1="18" x2="3.01" y2="18"></line>
+                                </svg>
+                                <span class="arc-toc-title-text">Daftar Isi</span>
+                            </span>
+                            <span class="arc-toc-meta-right">
+                                <span class="arc-toc-count">{{ count($activeToc) }} bagian</span>
+                                <svg class="arc-toc-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <polyline points="6 9 12 15 18 9"></polyline>
+                                </svg>
+                            </span>
+                        </button>
+                        <nav id="arc-toc-panel" class="arc-toc-nav" aria-label="Daftar Isi">
+                            <ol class="arc-toc-list">
+                                @foreach($activeToc as $tocItem)
+                                    <li class="arc-toc-item arc-toc-depth-{{ $tocItem['depth'] }}">
+                                        <a class="arc-toc-link {{ $loop->first ? 'is-active' : '' }}"
+                                           href="#{{ $tocItem['id'] }}"
+                                           data-toc-target="{{ $tocItem['id'] }}"
+                                           @if($loop->first) aria-current="location" @endif>{{ $tocItem['text'] }}</a>
+                                    </li>
+                                @endforeach
+                            </ol>
+                        </nav>
+                    </div>
+                </aside>
+            </div>{{-- /.arc-blog-reader-layout --}}
         </article>
     </div>
 </section>

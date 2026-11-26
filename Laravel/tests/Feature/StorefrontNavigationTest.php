@@ -178,7 +178,7 @@ class StorefrontNavigationTest extends TestCase
         $html = $resFirst->getContent();
         $this->assertSame(1, preg_match_all('/<h1\b/i', $html), 'Single post must have strictly one <h1> tag');
         $resFirst->assertSee('<h1 class="arc-blog-reader-title">' . e($firstGuide->title) . '</h1>', false);
-        $resFirst->assertSee('<article class="arc-blog-reader" style="display: grid;"', false);
+        $resFirst->assertSee('<article class="arc-blog-reader has-toc" style="display: grid;"', false);
         $resFirst->assertSee('property="og:type" content="article"', false);
         $resFirst->assertSee('property="og:locale" content="id_ID"', false);
         $resFirst->assertSee('property="article:published_time"', false);
@@ -190,6 +190,29 @@ class StorefrontNavigationTest extends TestCase
         $resFirst->assertSee('"@type":"BreadcrumbList"', false);
         $resFirst->assertSee('class="arc-blog-breadcrumb"', false);
         $resFirst->assertSee('fetchpriority="high"', false);
+
+        // 5. Auto TOC SSR (Google Jump-to Sitelinks): quickstart-instalasi has 3 H3 headings normalized at depth 0
+        $resFirst->assertSee('class="arc-blog-reader has-toc"', false);
+        $resFirst->assertSee('id="arc-toc-panel"', false);
+        $resFirst->assertSee('aria-label="Daftar Isi"', false);
+        $resFirst->assertSee('"@type":"WebPageElement"', false);
+        $resFirst->assertSee('#langkah-1-mengunggah-plugin-ke-wordpress', false);
+        $resFirst->assertSee('id="langkah-1-mengunggah-plugin-ke-wordpress"', false);
+
+        // 6. Auto-Hide TOC when article has 0 headings
+        $noTocGuide = \App\Models\Guide::query()->create([
+            'title' => 'Panduan Ringkas Tanpa Heading',
+            'slug' => 'panduan-ringkas-tanpa-heading',
+            'excerpt' => 'Ringkasan singkat.',
+            'content_html' => '<p>Paragraf tunggal tanpa subjudul sama sekali.</p>',
+            'status' => \App\Models\Guide::STATUS_PUBLISHED,
+            'read_time' => 1,
+        ]);
+        $resNoToc = $this->get(route('docs.show', $noTocGuide->slug));
+        $resNoToc->assertOk();
+        $resNoToc->assertDontSee('class="arc-blog-reader has-toc"', false);
+        $resNoToc->assertSee('<aside class="arc-blog-toc" style="display: none;">', false);
+        $resNoToc->assertDontSee('"@type":"WebPageElement"', false);
     }
 
     public function test_sitemap_xml_returns_valid_xml_with_published_guides_and_excludes_drafts(): void

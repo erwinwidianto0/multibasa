@@ -1204,6 +1204,15 @@ function initArcBlogGrid() {
     const readerBreadcrumbCat = readerEl.querySelector('.arc-breadcrumb-category');
     const defaultDocsTitle = 'Panduan Instalasi dan Dokumentasi Teknis: MultiBasa';
 
+    // Auto Table of Contents elements
+    const tocAside = readerEl.querySelector('.arc-blog-toc');
+    const tocToggle = tocAside ? tocAside.querySelector('.arc-toc-toggle') : null;
+    const tocCount = tocAside ? tocAside.querySelector('.arc-toc-count') : null;
+    const tocList = tocAside ? tocAside.querySelector('.arc-toc-list') : null;
+    const tocProgressFill = tocAside ? tocAside.querySelector('.arc-toc-progress-fill') : null;
+    let tocObserver = null;
+    let tocScrollHandler = null;
+
     // Share & Adjacent Navigation elements
     const shareBtns = readerEl.querySelectorAll('.arc-share-btn');
     const adjacentPrev = readerEl.querySelector('.arc-adjacent-prev');
@@ -1395,6 +1404,7 @@ function initArcBlogGrid() {
 
         indexEl.style.display = 'none';
         readerEl.style.display = 'grid';
+        renderToc(post);
         if (relatedSection) {
             relatedSection.style.display = 'block';
             relatedSection.querySelectorAll('.arc-reveal, .arc-reveal-stage').forEach((el) => {
@@ -1431,7 +1441,134 @@ function initArcBlogGrid() {
         }
     }
 
+    function teardownTocObservers() {
+        if (tocObserver) {
+            tocObserver.disconnect();
+            tocObserver = null;
+        }
+        if (tocScrollHandler) {
+            window.removeEventListener('scroll', tocScrollHandler);
+            tocScrollHandler = null;
+        }
+    }
+
+    function setActiveTocLink(targetId) {
+        if (!tocList) return;
+        tocList.querySelectorAll('.arc-toc-link').forEach((link) => {
+            const active = link.getAttribute('data-toc-target') === targetId;
+            link.classList.toggle('is-active', active);
+            if (active) {
+                link.setAttribute('aria-current', 'location');
+            } else {
+                link.removeAttribute('aria-current');
+            }
+        });
+    }
+
+    function updateReadingProgress() {
+        if (!tocProgressFill || !readerBody) return;
+        const rect = readerBody.getBoundingClientRect();
+        const totalScrollable = Math.max(1, readerBody.offsetHeight - window.innerHeight * 0.45);
+        const passed = Math.max(0, 120 - rect.top);
+        const pct = Math.max(0, Math.min(100, Math.round((passed / totalScrollable) * 100)));
+        tocProgressFill.style.width = `${pct}%`;
+    }
+
+    function initTocScrollSpy(items) {
+        teardownTocObservers();
+        if (!items.length || !readerBody) return;
+
+        const headings = items
+            .map((item) => document.getElementById(item.id))
+            .filter((el) => el && readerBody.contains(el));
+
+        if (!headings.length) return;
+
+        setActiveTocLink(headings[0].id);
+        updateReadingProgress();
+
+        if ('IntersectionObserver' in window) {
+            tocObserver = new IntersectionObserver(
+                (entries) => {
+                    const visible = entries
+                        .filter((entry) => entry.isIntersecting)
+                        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+                    if (visible.length > 0) {
+                        setActiveTocLink(visible[0].target.id);
+                    }
+                },
+                { rootMargin: '-88px 0px -65% 0px', threshold: 0 }
+            );
+            headings.forEach((h) => tocObserver.observe(h));
+        }
+
+        tocScrollHandler = () => {
+            updateReadingProgress();
+            // Fallback for very bottom of article
+            if ((window.innerHeight + window.scrollY) >= document.documentElement.scrollHeight - 80) {
+                setActiveTocLink(headings[headings.length - 1].id);
+            }
+        };
+        window.addEventListener('scroll', tocScrollHandler, { passive: true });
+    }
+
+    function extractDomFallbackToc() {
+        if (!readerBody) return [];
+        const nodes = Array.from(readerBody.querySelectorAll('h2[id], h3[id], h4[id]'))
+            .filter((el) => el.textContent.trim() !== '');
+        if (nodes.length < 2) return [];
+        const levels = nodes.map((el) => parseInt(el.tagName.slice(1), 10));
+        const minLevel = Math.min(...levels);
+        return nodes.map((el, idx) => ({
+            id: el.id,
+            text: el.textContent.trim().replace(/\s+/g, ' '),
+            level: levels[idx],
+            depth: Math.max(0, Math.min(2, levels[idx] - minLevel)),
+        }));
+    }
+
+    function renderToc(post) {
+        if (!tocAside || !tocList) return;
+        const rawItems = Array.isArray(post.toc) && post.toc.length > 0 ? post.toc : extractDomFallbackToc();
+
+        if (rawItems.length < 2) {
+            teardownTocObservers();
+            readerEl.classList.remove('has-toc');
+            tocAside.style.display = 'none';
+            tocAside.classList.remove('is-open');
+            if (tocToggle) tocToggle.setAttribute('aria-expanded', 'false');
+            tocList.innerHTML = '';
+            if (tocProgressFill) tocProgressFill.style.width = '0%';
+            return;
+        }
+
+        readerEl.classList.add('has-toc');
+        tocAside.style.display = '';
+        tocAside.classList.remove('is-open');
+        if (tocToggle) tocToggle.setAttribute('aria-expanded', 'false');
+        if (tocCount) tocCount.textContent = `${rawItems.length} bagian`;
+
+        tocList.innerHTML = rawItems.map((item, idx) => `
+            <li class="arc-toc-item arc-toc-depth-${Number(item.depth) || 0}">
+                <a class="arc-toc-link ${idx === 0 ? 'is-active' : ''}"
+                   href="#${escapeHtml(item.id)}"
+                   data-toc-target="${escapeHtml(item.id)}"${idx === 0 ? ' aria-current="location"' : ''}>${escapeHtml(item.text)}</a>
+            </li>
+        `).join('');
+
+        initTocScrollSpy(rawItems);
+    }
+
     function closeReader({ pushUrl = true } = {}) {
+        teardownTocObservers();
+        readerEl.classList.remove('has-toc');
+        if (tocAside) {
+            tocAside.style.display = 'none';
+            tocAside.classList.remove('is-open');
+            if (tocToggle) tocToggle.setAttribute('aria-expanded', 'false');
+        }
+        if (tocProgressFill) tocProgressFill.style.width = '0%';
+
         readerEl.style.display = 'none';
         indexEl.style.display = 'grid';
         if (relatedSection) {
@@ -1660,13 +1797,50 @@ function initArcBlogGrid() {
         });
     }
 
-    // Handle initial path/hash routing & popstate
-    function resolveCurrentSlugFromUrl() {
-        const hash = window.location.hash.replace(/^#/, '').trim();
-        if (hash) return hash;
+    // Auto TOC mobile collapsible toggle
+    if (tocToggle && tocAside) {
+        tocToggle.addEventListener('click', () => {
+            if (window.innerWidth >= 1080) return;
+            const willOpen = !tocAside.classList.contains('is-open');
+            tocAside.classList.toggle('is-open', willOpen);
+            tocToggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        });
+    }
 
+    // Auto TOC smooth anchor scroll + history.replaceState + mobile auto-close
+    if (tocList) {
+        tocList.addEventListener('click', (e) => {
+            const link = e.target.closest('.arc-toc-link');
+            if (!link || !tocList.contains(link)) return;
+            const targetId = link.getAttribute('data-toc-target');
+            if (!targetId) return;
+            const targetEl = document.getElementById(targetId);
+            if (!targetEl) return;
+
+            e.preventDefault();
+            targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            setActiveTocLink(targetId);
+
+            try {
+                history.replaceState(history.state, '', `#${targetId}`);
+            } catch {
+                // Ignore replaceState failures in restricted contexts
+            }
+
+            if (window.innerWidth < 1080 && tocAside) {
+                tocAside.classList.remove('is-open');
+                if (tocToggle) tocToggle.setAttribute('aria-expanded', 'false');
+            }
+        });
+    }
+
+    // Handle initial path/hash routing & popstate (supporting #section-anchor deep links)
+    function resolveCurrentSlugFromUrl() {
         const match = window.location.pathname.match(/\/panduan\/([a-z0-9-]+)\/?$/i);
         if (match && match[1]) return match[1];
+
+        const hash = window.location.hash.replace(/^#/, '').trim();
+        if (hash && posts.some(p => p.id === hash)) return hash;
 
         return '';
     }
@@ -1676,7 +1850,20 @@ function initArcBlogGrid() {
         if (slug) {
             const match = posts.find(p => p.id === slug);
             if (match) {
-                openReader(match.id, { pushUrl: false, scroll: !initial, focusBack: !initial });
+                const alreadyOpen = readerEl.style.display === 'grid' && lastOpenedPostId === match.id;
+                if (!alreadyOpen) {
+                    openReader(match.id, { pushUrl: false, scroll: !initial, focusBack: !initial });
+                }
+                const hash = window.location.hash.replace(/^#/, '').trim();
+                if (hash && hash !== match.id) {
+                    const targetEl = document.getElementById(hash);
+                    if (targetEl) {
+                        requestAnimationFrame(() => {
+                            targetEl.scrollIntoView({ behavior: initial ? 'auto' : 'smooth', block: 'start' });
+                            setActiveTocLink(hash);
+                        });
+                    }
+                }
                 return;
             }
         }
