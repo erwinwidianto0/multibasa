@@ -71,7 +71,7 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee('Panduan instalasi dan dokumentasi teknis')
             ->assertSee('Panduan cepat 3 langkah')
             ->assertSee('Cara mendapatkan API key gratis')
-            ->assertSee('Aturan Nginx untuk subdirektori URL');
+            ->assertSee('Panduan Terkait');
 
         // 6. Contact Page
         $this->get(route('contact'))

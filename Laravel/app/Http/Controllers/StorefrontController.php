@@ -94,10 +94,15 @@ class StorefrontController extends Controller
             ->orderByDesc('id')
             ->get();
 
+        $relatedGuides = $guides->take(3);
+
         return view('storefront.docs', [
             'categories' => $categories,
             'guidesPayload' => $guides->map(fn (Guide $g): array => $g->toBlogGridPayload())->values()->all(),
             'activeGuide' => null,
+            'prevGuide' => null,
+            'nextGuide' => null,
+            'relatedGuides' => $relatedGuides,
             'isPreview' => false,
         ]);
     }
@@ -135,10 +140,26 @@ class StorefrontController extends Controller
             $guides->prepend($guide);
         }
 
+        $currentIndex = $guides->search(fn (Guide $g): bool => $g->id === $guide->id);
+        $prevGuide = ($currentIndex !== false && $currentIndex < $guides->count() - 1)
+            ? $guides->get($currentIndex + 1)
+            : null;
+        $nextGuide = ($currentIndex !== false && $currentIndex > 0)
+            ? $guides->get($currentIndex - 1)
+            : null;
+
+        $otherGuides = $guides->filter(fn (Guide $g): bool => $g->id !== $guide->id);
+        $sameCategoryGuides = $otherGuides->filter(fn (Guide $g): bool => $g->guide_category_id === $guide->guide_category_id);
+        $diffCategoryGuides = $otherGuides->reject(fn (Guide $g): bool => $g->guide_category_id === $guide->guide_category_id);
+        $relatedGuides = $sameCategoryGuides->concat($diffCategoryGuides)->take(3);
+
         return view('storefront.docs', [
             'categories' => $categories,
             'guidesPayload' => $guides->map(fn (Guide $g): array => $g->toBlogGridPayload())->values()->all(),
             'activeGuide' => $guide,
+            'prevGuide' => $prevGuide,
+            'nextGuide' => $nextGuide,
+            'relatedGuides' => $relatedGuides,
             'isPreview' => $isPreview,
         ]);
     }

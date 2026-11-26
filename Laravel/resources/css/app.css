@@ -6434,6 +6434,209 @@ html.dark .arc-mobile-plan-tab[aria-selected="true"],
     border-top: 1px solid var(--border-subtle);
 }
 
+/* ==========================================================================
+   Arc UI Blog Social Share & Adjacent Guide Navigation
+   ========================================================================== */
+
+.arc-blog-related-section {
+    scroll-margin-top: calc(var(--header-height, 60px) + 24px);
+}
+
+.arc-blog-share-section {
+    margin-top: var(--space-8);
+    padding-top: var(--space-6);
+    border-top: 1px solid var(--border-subtle);
+    min-width: 0;
+    width: 100%;
+}
+
+.arc-blog-share-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-5);
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-surface);
+}
+
+.arc-blog-share-label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+    color: var(--foreground);
+}
+
+.arc-blog-share-label svg {
+    color: var(--accent-primary, #0d9488);
+}
+
+.arc-blog-share-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.arc-share-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 12px;
+    font-size: var(--font-size-xs, 0.75rem);
+    font-weight: 500;
+    border-radius: var(--radius-pill, 9999px);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--foreground-muted);
+    cursor: pointer;
+    transition: all var(--duration-fast, 150ms) var(--ease-standard);
+    text-decoration: none;
+    user-select: none;
+    line-height: 1;
+}
+
+.arc-share-btn svg {
+    flex-shrink: 0;
+    transition: transform var(--duration-fast) var(--ease-standard);
+}
+
+.arc-share-btn:hover svg {
+    transform: scale(1.1);
+}
+
+.arc-share-whatsapp:hover {
+    background: #25D366 !important;
+    color: #ffffff !important;
+    border-color: #25D366 !important;
+}
+
+.arc-share-x:hover {
+    background: #0f1419 !important;
+    color: #ffffff !important;
+    border-color: #0f1419 !important;
+}
+
+html.dark .arc-share-x:hover,
+:root[data-theme="dark"] .arc-share-x:hover {
+    background: #ffffff !important;
+    color: #000000 !important;
+    border-color: #ffffff !important;
+}
+
+.arc-share-facebook:hover {
+    background: #1877F2 !important;
+    color: #ffffff !important;
+    border-color: #1877F2 !important;
+}
+
+.arc-share-linkedin:hover {
+    background: #0A66C2 !important;
+    color: #ffffff !important;
+    border-color: #0A66C2 !important;
+}
+
+.arc-share-telegram:hover {
+    background: #229ED9 !important;
+    color: #ffffff !important;
+    border-color: #229ED9 !important;
+}
+
+.arc-share-copy:hover {
+    background: var(--surface-subtle) !important;
+    color: var(--foreground) !important;
+    border-color: var(--border-hover) !important;
+}
+
+.arc-share-btn.arc-share-copied {
+    background: #059669 !important;
+    color: #ffffff !important;
+    border-color: #059669 !important;
+}
+
+/* Adjacent Navigation */
+.arc-blog-adjacent-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+    margin-top: var(--space-6);
+    min-width: 0;
+    width: 100%;
+}
+
+.arc-adjacent-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-4) var(--space-5);
+    border-radius: var(--radius-surface);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    text-decoration: none;
+    min-width: 0;
+    transition: all var(--duration-fast, 150ms) var(--ease-standard);
+}
+
+.arc-adjacent-card:hover:not(.arc-adjacent-disabled) {
+    border-color: var(--accent-primary, #0d9488);
+    background: var(--surface-subtle);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-sm);
+}
+
+.arc-adjacent-prev {
+    align-items: flex-start;
+    text-align: left;
+}
+
+.arc-adjacent-next {
+    align-items: flex-end;
+    text-align: right;
+}
+
+.arc-adjacent-direction {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--font-size-xs, 0.75rem);
+    font-weight: 500;
+    color: var(--foreground-muted);
+}
+
+.arc-adjacent-title {
+    font-size: var(--font-size-sm, 0.875rem);
+    font-weight: 500;
+    color: var(--foreground);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    line-height: 1.35;
+    transition: color var(--duration-fast) var(--ease-standard);
+}
+
+.arc-adjacent-card:hover:not(.arc-adjacent-disabled) .arc-adjacent-title {
+    color: var(--accent-primary, #0d9488);
+}
+
+.arc-adjacent-meta {
+    font-size: var(--font-size-2xs, 0.6875rem);
+    color: var(--foreground-subtle);
+    margin-top: 2px;
+}
+
+.arc-adjacent-disabled {
+    opacity: 0.45;
+    cursor: default;
+    pointer-events: none;
+    border-style: dashed;
+}
+
 .arc-blog-reader-image {
     overflow: hidden;
     aspect-ratio: 16 / 9;
@@ -6881,6 +7084,53 @@ html.dark .arc-mobile-plan-tab[aria-selected="true"],
     .arc-blog-reader-foot {
         padding-top: var(--space-6);
         margin-top: var(--space-4);
+    }
+
+    /* Share section and adjacent nav on mobile */
+    .arc-blog-share-card {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+        padding: 14px;
+    }
+
+    .arc-blog-share-label {
+        font-size: 0.8125rem;
+    }
+
+    .arc-blog-share-actions {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        width: 100%;
+    }
+
+    .arc-share-btn {
+        width: 100%;
+        padding: 8px 4px;
+        font-size: 0.7rem;
+        gap: 4px;
+        justify-content: center;
+    }
+
+    .arc-share-copy {
+        grid-column: span 3;
+    }
+
+    .arc-blog-adjacent-nav {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+        margin-top: var(--space-4);
+    }
+
+    .arc-adjacent-next {
+        align-items: flex-start;
+        text-align: left;
+    }
+
+    .arc-adjacent-next .arc-adjacent-direction {
+        flex-direction: row-reverse;
+        justify-content: flex-start;
     }
 }
 

@@ -1201,6 +1201,18 @@ function initArcBlogGrid() {
     const readerLead = readerEl.querySelector('.arc-blog-lead');
     const readerBody = readerEl.querySelector('.arc-blog-reader-content');
 
+    // Share & Adjacent Navigation elements
+    const shareBtns = readerEl.querySelectorAll('.arc-share-btn');
+    const adjacentPrev = readerEl.querySelector('.arc-adjacent-prev');
+    const adjacentNext = readerEl.querySelector('.arc-adjacent-next');
+
+    // Related Section elements
+    const relatedSection = document.getElementById('related-guides');
+    const relatedGrid = relatedSection ? relatedSection.querySelector('.arc-blog-related-grid') : null;
+    const relatedHeading = relatedSection ? relatedSection.querySelector('.arc-related-heading') : null;
+    const relatedBadge = relatedSection ? relatedSection.querySelector('.arc-related-badge') : null;
+    const relatedDesc = relatedSection ? relatedSection.querySelector('.arc-related-description') : null;
+
     let currentCategory = 'Semua';
     let currentPage = 1;
     const pageSize = 6;
@@ -1347,6 +1359,10 @@ function initArcBlogGrid() {
             });
         });
 
+        updateShareButtons(post);
+        updateAdjacentNav(post);
+        updateRelatedPosts(post);
+
         indexEl.style.display = 'none';
         readerEl.style.display = 'grid';
 
@@ -1373,6 +1389,8 @@ function initArcBlogGrid() {
         readerEl.style.display = 'none';
         indexEl.style.display = 'grid';
 
+        updateRelatedPosts(null);
+
         if (pushUrl) {
             try {
                 history.pushState({ guideSlug: null }, '', docsBaseUrl);
@@ -1389,6 +1407,94 @@ function initArcBlogGrid() {
                 card.focus({ preventScroll: true });
                 card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             }
+        }
+    }
+
+    function updateShareButtons(post) {
+        if (!shareBtns.length) return;
+        const postUrl = window.location.origin + (post.url || `${docsBaseUrl}/${encodeURIComponent(post.id)}`);
+        const postTitle = post.title;
+
+        shareBtns.forEach((btn) => {
+            btn.setAttribute('data-url', postUrl);
+            btn.setAttribute('data-title', postTitle);
+        });
+    }
+
+    function updateAdjacentNav(post) {
+        const sorted = [...posts].sort((a, b) => b.date.localeCompare(a.date));
+        const currentIndex = sorted.findIndex(p => p.id === post.id);
+        const prevPost = (currentIndex !== -1 && currentIndex < sorted.length - 1) ? sorted[currentIndex + 1] : null;
+        const nextPost = (currentIndex > 0) ? sorted[currentIndex - 1] : null;
+
+        if (adjacentPrev) {
+            const titleEl = adjacentPrev.querySelector('.arc-adjacent-title');
+            const metaEl = adjacentPrev.querySelector('.arc-adjacent-meta');
+            if (prevPost) {
+                adjacentPrev.classList.remove('arc-adjacent-disabled');
+                adjacentPrev.setAttribute('data-post-id', prevPost.id);
+                adjacentPrev.href = prevPost.url || `${docsBaseUrl}/${encodeURIComponent(prevPost.id)}`;
+                if (titleEl) titleEl.textContent = prevPost.title;
+                if (metaEl) metaEl.textContent = `${prevPost.category} · ${prevPost.readTime} min baca`;
+            } else {
+                adjacentPrev.classList.add('arc-adjacent-disabled');
+                adjacentPrev.removeAttribute('data-post-id');
+                adjacentPrev.href = '#';
+                if (titleEl) titleEl.textContent = 'Tidak ada panduan sebelumnya';
+                if (metaEl) metaEl.textContent = '';
+            }
+        }
+
+        if (adjacentNext) {
+            const titleEl = adjacentNext.querySelector('.arc-adjacent-title');
+            const metaEl = adjacentNext.querySelector('.arc-adjacent-meta');
+            if (nextPost) {
+                adjacentNext.classList.remove('arc-adjacent-disabled');
+                adjacentNext.setAttribute('data-post-id', nextPost.id);
+                adjacentNext.href = nextPost.url || `${docsBaseUrl}/${encodeURIComponent(nextPost.id)}`;
+                if (titleEl) titleEl.textContent = nextPost.title;
+                if (metaEl) metaEl.textContent = `${nextPost.category} · ${nextPost.readTime} min baca`;
+            } else {
+                adjacentNext.classList.add('arc-adjacent-disabled');
+                adjacentNext.removeAttribute('data-post-id');
+                adjacentNext.href = '#';
+                if (titleEl) titleEl.textContent = 'Tidak ada panduan berikutnya';
+                if (metaEl) metaEl.textContent = '';
+            }
+        }
+    }
+
+    function updateRelatedPosts(post) {
+        if (!relatedSection || !relatedGrid) return;
+
+        let related = [];
+        if (post) {
+            const otherPosts = posts.filter(p => p.id !== post.id);
+            const sameCat = otherPosts.filter(p => p.category.toLowerCase() === post.category.toLowerCase());
+            const otherCat = otherPosts.filter(p => p.category.toLowerCase() !== post.category.toLowerCase());
+            related = [...sameCat, ...otherCat].slice(0, 3);
+
+            if (relatedHeading) relatedHeading.textContent = 'Panduan Terkait';
+            if (relatedBadge) relatedBadge.textContent = 'Rekomendasi Terkait';
+            if (relatedDesc) relatedDesc.textContent = `Pelajari topik dan panduan lainnya seputar ${post.category} serta optimasi MultiBasa.`;
+        } else {
+            related = posts.slice(0, 3);
+            if (relatedHeading) relatedHeading.textContent = 'Panduan Pilihan & Rekomendasi';
+            if (relatedBadge) relatedBadge.textContent = 'Topik Pilihan';
+            if (relatedDesc) relatedDesc.textContent = 'Pelajari dokumentasi teknis pilihan dari tim pengembang MultiBasa.';
+        }
+
+        if (related.length > 0) {
+            relatedGrid.innerHTML = related.map(p => renderCardHtml(p, false)).join('');
+            relatedGrid.querySelectorAll('[data-post-id]').forEach((card) => {
+                card.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const id = card.getAttribute('data-post-id');
+                    openReader(id, { scroll: true, pushUrl: true });
+                });
+            });
+        } else {
+            relatedGrid.innerHTML = '<p class="text-sm text-slate-500 col-span-3">Belum ada panduan terkait lainnya.</p>';
         }
     }
 
@@ -1427,6 +1533,75 @@ function initArcBlogGrid() {
     root.querySelectorAll('.arc-blog-back').forEach((btn) => {
         btn.addEventListener('click', closeReader);
     });
+
+    // Social Share buttons
+    shareBtns.forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            const platform = btn.getAttribute('data-platform');
+            const url = btn.getAttribute('data-url') || window.location.href;
+            const title = btn.getAttribute('data-title') || document.title;
+
+            if (platform === 'whatsapp') {
+                window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(title + ' - ' + url)}`, '_blank', 'noopener,noreferrer');
+            } else if (platform === 'x') {
+                window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(title)}&url=${encodeURIComponent(url)}`, '_blank', 'noopener,noreferrer');
+            } else if (platform === 'facebook') {
+                window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`, '_blank', 'noopener,noreferrer');
+            } else if (platform === 'linkedin') {
+                window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`, '_blank', 'noopener,noreferrer');
+            } else if (platform === 'telegram') {
+                window.open(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(title)}`, '_blank', 'noopener,noreferrer');
+            } else if (platform === 'copy') {
+                const copyTextEl = btn.querySelector('.arc-share-copy-text');
+                const origText = copyTextEl ? copyTextEl.textContent : 'Salin Tautan';
+                const onCopied = () => {
+                    btn.classList.add('arc-share-copied');
+                    if (copyTextEl) copyTextEl.textContent = '✓ Tersalin!';
+                    setTimeout(() => {
+                        btn.classList.remove('arc-share-copied');
+                        if (copyTextEl) copyTextEl.textContent = origText;
+                    }, 2000);
+                };
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(url).then(onCopied).catch(onCopied);
+                } else {
+                    const temp = document.createElement('input');
+                    temp.value = url;
+                    document.body.appendChild(temp);
+                    temp.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(temp);
+                    onCopied();
+                }
+            }
+        });
+    });
+
+    // Adjacent Nav cards
+    [adjacentPrev, adjacentNext].forEach((card) => {
+        if (!card) return;
+        card.addEventListener('click', (e) => {
+            const targetId = card.getAttribute('data-post-id');
+            if (!targetId || card.classList.contains('arc-adjacent-disabled')) {
+                e.preventDefault();
+                return;
+            }
+            e.preventDefault();
+            openReader(targetId, { scroll: true, pushUrl: true });
+        });
+    });
+
+    // Initial SSR Related Posts cards
+    if (relatedGrid) {
+        relatedGrid.querySelectorAll('[data-post-id]').forEach((card) => {
+            card.addEventListener('click', (e) => {
+                e.preventDefault();
+                const id = card.getAttribute('data-post-id');
+                openReader(id, { scroll: true, pushUrl: true });
+            });
+        });
+    }
 
     // Handle initial path/hash routing & popstate
     function resolveCurrentSlugFromUrl() {
