@@ -1194,87 +1194,111 @@ html.dark header.border-b {
     border-color: rgba(30, 41, 59, 0.8) !important;
 }
 
-/* Sidebar Nav Links (Admin & Portal) - High Contrast Active vs Inactive */
-#adminSidebar nav a[data-active="false"],
-#portalSidebar nav a[data-active="false"] {
-    background-color: transparent !important;
-    background-image: none !important;
-    border: 1px solid transparent !important;
-    box-shadow: none !important;
+/* Sidebar Nav Links (Admin & Portal) - Consistent with Arc UI user-menu */
+.arc-sidebar-nav {
+    position: relative;
 }
 
-:root[data-theme="dark"] #adminSidebar nav a[data-active="false"],
-:root[data-theme="dark"] #portalSidebar nav a[data-active="false"],
-html.dark #adminSidebar nav a[data-active="false"],
-html.dark #portalSidebar nav a[data-active="false"] {
-    background-color: transparent !important;
-    background-image: none !important;
-    border: 1px solid transparent !important;
-    box-shadow: none !important;
-    color: #94a3b8 !important;
+.arc-sidebar-highlight {
+    position: absolute;
+    top: 0;
+    left: 14px;
+    right: 14px;
+    height: 34px;
+    border-radius: 7px;
+    background: color-mix(in oklab, var(--foreground) 6%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 0;
+    transition: transform var(--duration-spring) var(--ease-spring),
+                height var(--duration-fast) var(--ease-standard),
+                opacity var(--duration-instant) var(--ease-standard);
 }
 
-:root[data-theme="dark"] #adminSidebar nav a[data-active="false"] span,
-:root[data-theme="dark"] #portalSidebar nav a[data-active="false"] span,
-html.dark #adminSidebar nav a[data-active="false"] span,
-html.dark #portalSidebar nav a[data-active="false"] span {
-    color: #94a3b8 !important;
+.arc-sidebar-item {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 34px;
+    padding: 0 10px;
+    border: 0.5px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+    text-decoration: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: color var(--duration-fast) var(--ease-standard),
+                background-color var(--duration-fast) var(--ease-standard),
+                border-color var(--duration-fast) var(--ease-standard);
 }
 
-:root[data-theme="dark"] #adminSidebar nav a[data-active="false"] svg,
-:root[data-theme="dark"] #portalSidebar nav a[data-active="false"] svg,
-html.dark #adminSidebar nav a[data-active="false"] svg,
-html.dark #portalSidebar nav a[data-active="false"] svg {
-    color: #64748b !important;
+.arc-sidebar-icon {
+    display: inline-grid;
+    width: 16px;
+    height: 16px;
+    flex: none;
+    place-items: center;
+    color: var(--text-muted);
+    transition: color var(--duration-fast) var(--ease-standard);
 }
 
-:root[data-theme="dark"] #adminSidebar nav a[data-active="false"]:hover,
-:root[data-theme="dark"] #portalSidebar nav a[data-active="false"]:hover,
-html.dark #adminSidebar nav a[data-active="false"]:hover,
-html.dark #portalSidebar nav a[data-active="false"]:hover {
-    background-color: rgba(255, 255, 255, 0.05) !important;
-    border-color: rgba(255, 255, 255, 0.06) !important;
-    color: #f1f5f9 !important;
+.arc-sidebar-label {
+    min-width: 0;
+    flex: 1;
 }
 
-:root[data-theme="dark"] #adminSidebar nav a[data-active="false"]:hover span,
-:root[data-theme="dark"] #portalSidebar nav a[data-active="false"]:hover span,
-html.dark #adminSidebar nav a[data-active="false"]:hover span,
-html.dark #portalSidebar nav a[data-active="false"]:hover span {
-    color: #f1f5f9 !important;
+.arc-sidebar-item:hover,
+.arc-sidebar-item:focus-visible {
+    color: var(--foreground);
 }
 
-:root[data-theme="dark"] #adminSidebar nav a[data-active="false"]:hover svg,
-:root[data-theme="dark"] #portalSidebar nav a[data-active="false"]:hover svg,
-html.dark #adminSidebar nav a[data-active="false"]:hover svg,
-html.dark #portalSidebar nav a[data-active="false"]:hover svg {
-    color: #cbd5e1 !important;
+.arc-sidebar-item:hover .arc-sidebar-icon,
+.arc-sidebar-item:focus-visible .arc-sidebar-icon {
+    color: var(--foreground);
 }
 
-/* Active Nav Link Styling - High Contrast Teal */
-:root[data-theme="dark"] #adminSidebar nav a[data-active="true"],
-:root[data-theme="dark"] #portalSidebar nav a[data-active="true"],
-html.dark #adminSidebar nav a[data-active="true"],
-html.dark #portalSidebar nav a[data-active="true"] {
-    background-color: rgba(15, 118, 110, 0.22) !important;
-    border: 1px solid rgba(20, 184, 166, 0.45) !important;
-    color: #5eead4 !important;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3) !important;
+.arc-sidebar-item[data-active="true"] {
+    background: color-mix(in oklab, var(--foreground) 7.5%, transparent);
+    border-color: color-mix(in oklab, var(--foreground) 9%, transparent);
+    color: var(--foreground);
+    font-weight: 500;
 }
 
-:root[data-theme="dark"] #adminSidebar nav a[data-active="true"] span,
-:root[data-theme="dark"] #portalSidebar nav a[data-active="true"] span,
-html.dark #adminSidebar nav a[data-active="true"] span,
-html.dark #portalSidebar nav a[data-active="true"] span {
-    color: #5eead4 !important;
-    font-weight: 500 !important;
+.arc-sidebar-item[data-active="true"] .arc-sidebar-icon {
+    color: var(--foreground);
 }
 
-:root[data-theme="dark"] #adminSidebar nav a[data-active="true"] svg,
-:root[data-theme="dark"] #portalSidebar nav a[data-active="true"] svg,
-html.dark #adminSidebar nav a[data-active="true"] svg,
-html.dark #portalSidebar nav a[data-active="true"] svg {
-    color: #2dd4bf !important;
+:root[data-theme="dark"] .arc-sidebar-highlight,
+html.dark .arc-sidebar-highlight {
+    background: color-mix(in oklab, var(--foreground) 6.5%, transparent);
+}
+
+:root[data-theme="dark"] .arc-sidebar-item[data-active="true"],
+html.dark .arc-sidebar-item[data-active="true"] {
+    background: color-mix(in oklab, var(--foreground) 9.5%, transparent);
+    border-color: color-mix(in oklab, var(--foreground) 11%, transparent);
+    color: var(--foreground);
+}
+
+@media (hover: none) {
+    .arc-sidebar-item:active {
+        background: color-mix(in oklab, var(--foreground) 6%, transparent);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .arc-sidebar-highlight,
+    .arc-sidebar-item,
+    .arc-sidebar-icon {
+        transition: none !important;
+    }
 }
 
 /* ==========================================================================

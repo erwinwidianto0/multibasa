@@ -55,7 +55,8 @@
         </div>
 
         {{-- Scrollable Categorized Navigation --}}
-        <nav class="flex-1 overflow-y-auto px-3.5 py-4 space-y-6" aria-label="Menu Portal">
+        <nav class="arc-sidebar-nav relative flex-1 overflow-y-auto px-3.5 py-4 space-y-6" data-arc-sidebar-nav aria-label="Menu Portal">
+            <span class="arc-sidebar-highlight" aria-hidden="true"></span>
             @php
                 $navGroups = [
                     [
@@ -112,7 +113,7 @@
             @endphp
 
             @foreach($navGroups as $group)
-                <div class="space-y-1">
+                <div class="relative z-[1] space-y-0.5">
                     <div class="px-3 text-[10px] font-mono tracking-wider uppercase text-slate-400 dark:text-slate-400 font-semibold mb-1.5">
                         {{ $group['label'] }}
                     </div>
@@ -124,21 +125,20 @@
                         @endphp
                         <a href="{{ $href }}"
                            data-active="{{ $item['active'] ? 'true' : 'false' }}"
-                           class="flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium transition-all duration-150 {{ $item['active'] ? 'bg-teal-50/90 dark:bg-teal-950/40 text-teal-900 dark:text-teal-200 border border-teal-200/80 dark:border-teal-800/60 shadow-2xs' : 'bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100/70 dark:hover:bg-slate-800/40' }}">
-                            <span class="{{ $item['active'] ? 'text-teal-700 dark:text-teal-300' : 'text-slate-400 dark:text-slate-500' }}">
+                           data-arc-sidebar-item
+                           @if($item['active']) aria-current="page" @endif
+                           class="arc-sidebar-item">
+                            <span class="arc-sidebar-icon" aria-hidden="true">
                                 {!! $item['icon'] !!}
                             </span>
-                            <span class="truncate">{{ $item['label'] }}</span>
-                            @if($item['active'])
-                                <span class="ml-auto w-1.5 h-1.5 rounded-full bg-teal-600 dark:bg-teal-400"></span>
-                            @endif
+                            <span class="arc-sidebar-label truncate">{{ $item['label'] }}</span>
                         </a>
                     @endforeach
                 </div>
             @endforeach
 
             {{-- Quick Action Card --}}
-            <div class="p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#151924] space-y-2 text-xs">
+            <div data-arc-sidebar-nonnav class="relative z-[1] p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#151924] space-y-2 text-xs">
                 <div class="font-medium text-slate-900 dark:text-white">Ekstensi & Lisensi</div>
                 <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-normal">
                     Tambah domain atau buka kuota multi-bahasa tanpa batas.

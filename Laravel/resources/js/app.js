@@ -2898,10 +2898,91 @@ function initArcUserMenus() {
     });
 }
 
+function initArcSidebarNav() {
+    document.querySelectorAll('[data-arc-sidebar-nav]').forEach((nav) => {
+        if (nav.dataset.arcSidebarBound === '1') return;
+        nav.dataset.arcSidebarBound = '1';
+
+        const highlight = nav.querySelector('.arc-sidebar-highlight');
+        const items = Array.from(nav.querySelectorAll('[data-arc-sidebar-item]'));
+        if (!highlight || items.length === 0) return;
+
+        let positioned = false;
+        let currentItem = null;
+
+        const placeHighlight = (item, { instant = false, visible = true } = {}) => {
+            const navRect = nav.getBoundingClientRect();
+            const itemRect = item.getBoundingClientRect();
+            if (itemRect.height <= 0) return;
+
+            const y = Math.round(itemRect.top - navRect.top + nav.scrollTop);
+            const h = Math.round(itemRect.height);
+
+            if (instant) {
+                highlight.style.transition = 'none';
+                highlight.style.transform = `translateY(${y}px)`;
+                highlight.style.height = `${h}px`;
+                void highlight.offsetHeight;
+                highlight.style.transition = '';
+            } else {
+                highlight.style.transform = `translateY(${y}px)`;
+                highlight.style.height = `${h}px`;
+            }
+
+            const isActive = item.getAttribute('data-active') === 'true';
+            highlight.style.opacity = visible && !isActive ? '1' : '0';
+            positioned = true;
+        };
+
+        const hideHighlight = () => {
+            currentItem = null;
+            highlight.style.opacity = '0';
+        };
+
+        const activeItem = items.find((el) => el.getAttribute('data-active') === 'true');
+        if (activeItem) {
+            placeHighlight(activeItem, { instant: true, visible: false });
+        }
+
+        items.forEach((item) => {
+            item.addEventListener('pointerenter', (e) => {
+                if (e.pointerType === 'touch') return;
+                currentItem = item;
+                placeHighlight(item, { instant: !positioned, visible: true });
+            });
+
+            item.addEventListener('focus', () => {
+                currentItem = item;
+                placeHighlight(item, { instant: !positioned, visible: true });
+            });
+        });
+
+        nav.addEventListener('pointerleave', hideHighlight);
+        nav.addEventListener('focusout', (e) => {
+            if (!nav.contains(e.relatedTarget)) hideHighlight();
+        });
+        nav.addEventListener('pointerover', (e) => {
+            if (e.target instanceof Element && e.target.closest('[data-arc-sidebar-nonnav]')) {
+                hideHighlight();
+            }
+        });
+
+        window.addEventListener('resize', () => {
+            if (currentItem) {
+                placeHighlight(currentItem, {
+                    instant: true,
+                    visible: currentItem.getAttribute('data-active') !== 'true',
+                });
+            }
+        }, { passive: true });
+    });
+}
+
 function initAllArcFeatures() {
     initArcThemeToggle();
     initArcSiteHeader();
     initArcUserMenus();
+    initArcSidebarNav();
     initArcHeroMesh();
     initArcLogoMarquee();
     initArcResizablePanels();

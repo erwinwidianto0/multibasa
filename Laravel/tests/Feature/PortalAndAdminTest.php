@@ -228,7 +228,11 @@ class PortalAndAdminTest extends TestCase
                 $res->assertSee('id="adminUserMenuBtn"', false)
                     ->assertSee('id="adminUserMenu"', false)
                     ->assertSee('arc-um-panel', false)
-                    ->assertSee('arc-um-segments', false);
+                    ->assertSee('arc-um-segments', false)
+                    ->assertSee('data-arc-sidebar-nav', false)
+                    ->assertSee('arc-sidebar-highlight', false)
+                    ->assertSee('arc-sidebar-item', false)
+                    ->assertSee('aria-current="page"', false);
             }
         }
     }
@@ -246,6 +250,10 @@ class PortalAndAdminTest extends TestCase
             ->assertSee('id="portalUserMenu"', false)
             ->assertSee('arc-um-panel', false)
             ->assertSee('arc-um-segments', false)
+            ->assertSee('data-arc-sidebar-nav', false)
+            ->assertSee('arc-sidebar-highlight', false)
+            ->assertSee('arc-sidebar-item', false)
+            ->assertSee('aria-current="page"', false)
             ->assertSee('Ringkasan akun')
             ->assertSee('Lisensi pro saya')
             ->assertSee('Domain terhubung')
