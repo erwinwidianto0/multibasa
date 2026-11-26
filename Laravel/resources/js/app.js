@@ -1202,7 +1202,19 @@ function initArcBlogGrid() {
     const readerLead = readerEl.querySelector('.arc-blog-lead');
     const readerBody = readerEl.querySelector('.arc-blog-reader-content');
     const readerBreadcrumbCat = readerEl.querySelector('.arc-breadcrumb-category');
+    const readerUpdatedSep = readerEl.querySelector('.arc-blog-meta-updated-sep');
+    const readerUpdated = readerEl.querySelector('.arc-blog-meta-updated');
     const defaultDocsTitle = 'Panduan Instalasi dan Dokumentasi Teknis: MultiBasa';
+
+    // Reader UX Enhancements: Feedback Widget & Image Lightbox
+    const feedbackRoot = readerEl.querySelector('[data-feedback-root]');
+    const feedbackPrompt = feedbackRoot ? feedbackRoot.querySelector('[data-feedback-prompt]') : null;
+    const feedbackThanks = feedbackRoot ? feedbackRoot.querySelector('[data-feedback-thanks]') : null;
+    const lightboxEl = document.getElementById('arcImageLightbox');
+    const lightboxImg = lightboxEl ? lightboxEl.querySelector('.arc-lightbox-img') : null;
+    const lightboxCap = lightboxEl ? lightboxEl.querySelector('.arc-lightbox-caption') : null;
+    const lightboxClose = lightboxEl ? lightboxEl.querySelector('.arc-lightbox-close') : null;
+    let lightboxOpener = null;
 
     // Auto Table of Contents Progress elements (@uiarc/toc-progress aesthetic)
     const tocAside = readerEl.querySelector('.arc-blog-toc');
@@ -1389,6 +1401,17 @@ function initArcBlogGrid() {
         }
         readerDate.textContent = post.formattedDate;
         readerDate.setAttribute('datetime', post.date);
+        if (readerUpdatedSep && readerUpdated) {
+            if (post.formattedUpdatedDate) {
+                readerUpdated.textContent = `Diperbarui ${post.formattedUpdatedDate}`;
+                readerUpdatedSep.style.display = '';
+                readerUpdated.style.display = '';
+            } else {
+                readerUpdated.textContent = '';
+                readerUpdatedSep.style.display = 'none';
+                readerUpdated.style.display = 'none';
+            }
+        }
         readerTitle.textContent = post.title;
         readerAvatar.src = post.author.avatar;
         readerAvatar.alt = (post.author && post.author.name) ? post.author.name : 'Tim MultiBasa';
@@ -1411,14 +1434,8 @@ function initArcBlogGrid() {
         readerLead.textContent = post.excerpt;
         readerBody.innerHTML = post.contentHtml;
 
-        // Interactive checklist clicking on public reader
-        readerBody.querySelectorAll('.arc-checklist-item').forEach((item) => {
-            item.style.cursor = 'pointer';
-            item.addEventListener('click', () => {
-                const isChecked = item.getAttribute('data-checked') === 'true';
-                item.setAttribute('data-checked', isChecked ? 'false' : 'true');
-            });
-        });
+        enhanceReaderBlocks(post);
+        syncFeedbackWidget(post);
 
         updateShareButtons(post);
         updateAdjacentNav(post);
@@ -1461,6 +1478,207 @@ function initArcBlogGrid() {
         if (scroll) {
             readerEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
+    }
+
+    function copyTextToClipboard(text, onDone) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(() => onDone && onDone()).catch(() => fallbackCopy(text, onDone));
+            return;
+        }
+        fallbackCopy(text, onDone);
+    }
+
+    function fallbackCopy(text, onDone) {
+        const temp = document.createElement('textarea');
+        temp.value = text;
+        temp.setAttribute('readonly', '');
+        temp.style.position = 'fixed';
+        temp.style.opacity = '0';
+        document.body.appendChild(temp);
+        temp.select();
+        try {
+            document.execCommand('copy');
+        } catch {
+            // Ignore restricted clipboard failures
+        }
+        document.body.removeChild(temp);
+        if (onDone) onDone();
+    }
+
+    function openImageLightbox(imgEl) {
+        if (!lightboxEl || !lightboxImg || !imgEl || !imgEl.src) return;
+        lightboxOpener = imgEl;
+        lightboxImg.src = imgEl.src;
+        lightboxImg.alt = imgEl.alt || 'Pratinjau gambar panduan';
+        const figure = imgEl.closest('figure');
+        const capText = figure ? figure.querySelector('figcaption')?.textContent?.trim() : '';
+        if (lightboxCap) {
+            if (capText) {
+                lightboxCap.textContent = capText;
+                lightboxCap.hidden = false;
+            } else {
+                lightboxCap.textContent = '';
+                lightboxCap.hidden = true;
+            }
+        }
+        lightboxEl.hidden = false;
+        if (lightboxClose) lightboxClose.focus();
+    }
+
+    function closeImageLightbox() {
+        if (!lightboxEl || lightboxEl.hidden) return;
+        lightboxEl.hidden = true;
+        if (lightboxImg) lightboxImg.src = '';
+        if (lightboxOpener && typeof lightboxOpener.focus === 'function') {
+            lightboxOpener.focus({ preventScroll: true });
+        }
+        lightboxOpener = null;
+    }
+
+    if (lightboxEl && !lightboxEl.dataset.bound) {
+        lightboxEl.dataset.bound = '1';
+        lightboxClose?.addEventListener('click', closeImageLightbox);
+        lightboxEl.addEventListener('click', (e) => {
+            if (e.target === lightboxEl) closeImageLightbox();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !lightboxEl.hidden) {
+                closeImageLightbox();
+            }
+        });
+    }
+
+    function renderFeedbackResult(vote) {
+        if (!feedbackRoot || !feedbackPrompt || !feedbackThanks) return;
+        const contactUrl = feedbackRoot.getAttribute('data-contact-url') || '/kontak';
+        feedbackPrompt.hidden = true;
+        feedbackThanks.hidden = false;
+        if (vote === 'yes') {
+            feedbackThanks.textContent = 'Terima kasih atas masukan Anda! Senang panduan ini dapat membantu.';
+        } else {
+            feedbackThanks.innerHTML = `Terima kasih atas masukannya. Masih mengalami kendala? <a href="${escapeHtml(contactUrl)}">Hubungi tim teknis kami</a> untuk bantuan langsung.`;
+        }
+    }
+
+    function syncFeedbackWidget(post) {
+        if (!feedbackRoot || !feedbackPrompt || !feedbackThanks || !post) return;
+        let saved = null;
+        try {
+            saved = localStorage.getItem(`mlbs_guide_feedback_${post.id}`);
+        } catch {
+            saved = null;
+        }
+        if (saved === 'yes' || saved === 'no') {
+            renderFeedbackResult(saved);
+        } else {
+            feedbackPrompt.hidden = false;
+            feedbackThanks.hidden = true;
+            feedbackThanks.textContent = '';
+        }
+    }
+
+    if (feedbackRoot && !feedbackRoot.dataset.bound) {
+        feedbackRoot.dataset.bound = '1';
+        feedbackRoot.querySelectorAll('[data-feedback-vote]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const vote = btn.getAttribute('data-feedback-vote');
+                if (!vote) return;
+                const activeSlug = lastOpenedPostId || initialActiveSlug || '';
+                if (activeSlug) {
+                    try {
+                        localStorage.setItem(`mlbs_guide_feedback_${activeSlug}`, vote);
+                    } catch {
+                        // Ignore storage quota errors
+                    }
+                }
+                renderFeedbackResult(vote);
+            });
+        });
+    }
+
+    function enhanceReaderBlocks(post) {
+        if (!readerBody) return;
+
+        // 1. Interactive checklist clicking
+        readerBody.querySelectorAll('.arc-checklist-item').forEach((item) => {
+            item.style.cursor = 'pointer';
+            item.addEventListener('click', () => {
+                const isChecked = item.getAttribute('data-checked') === 'true';
+                item.setAttribute('data-checked', isChecked ? 'false' : 'true');
+            });
+        });
+
+        // 2. 1-Click Copy Button on <pre> code blocks
+        readerBody.querySelectorAll('pre').forEach((pre) => {
+            if (pre.parentElement && pre.parentElement.classList.contains('arc-code-block-wrap')) return;
+            const wrap = document.createElement('div');
+            wrap.className = 'arc-code-block-wrap';
+            pre.parentNode.insertBefore(wrap, pre);
+            wrap.appendChild(pre);
+
+            const copyBtn = document.createElement('button');
+            copyBtn.type = 'button';
+            copyBtn.className = 'arc-code-copy-btn';
+            copyBtn.setAttribute('aria-label', 'Salin kode');
+            copyBtn.textContent = 'Salin';
+            copyBtn.addEventListener('click', () => {
+                const codeText = pre.querySelector('code')?.textContent ?? pre.textContent ?? '';
+                copyTextToClipboard(codeText, () => {
+                    copyBtn.classList.add('is-copied');
+                    copyBtn.textContent = '✓ Tersalin';
+                    setTimeout(() => {
+                        copyBtn.classList.remove('is-copied');
+                        copyBtn.textContent = 'Salin';
+                    }, 2000);
+                });
+            });
+            wrap.appendChild(copyBtn);
+        });
+
+        // 3. Heading hover copy-link anchor (#)
+        readerBody.querySelectorAll('h2[id], h3[id], h4[id]').forEach((h) => {
+            if (h.querySelector('.arc-heading-anchor')) return;
+            const anchorBtn = document.createElement('button');
+            anchorBtn.type = 'button';
+            anchorBtn.className = 'arc-heading-anchor';
+            anchorBtn.setAttribute('aria-label', 'Salin tautan bagian ini');
+            anchorBtn.setAttribute('title', 'Salin tautan bagian ini');
+            anchorBtn.textContent = '#';
+            anchorBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const fullUrl = `${resolvePostUrl(post)}#${h.id}`;
+                try {
+                    history.replaceState(history.state, '', `#${h.id}`);
+                } catch {
+                    // Ignore replaceState restrictions
+                }
+                setActiveTocLink(h.id);
+                copyTextToClipboard(fullUrl, () => {
+                    anchorBtn.classList.add('is-copied');
+                    anchorBtn.textContent = '✓';
+                    setTimeout(() => {
+                        anchorBtn.classList.remove('is-copied');
+                        anchorBtn.textContent = '#';
+                    }, 1800);
+                });
+            });
+            h.appendChild(anchorBtn);
+        });
+
+        // 4. Inline Image Lightbox Zoom
+        readerBody.querySelectorAll('img').forEach((img) => {
+            if (img.dataset.lightboxBound) return;
+            img.dataset.lightboxBound = '1';
+            img.setAttribute('tabindex', '0');
+            img.addEventListener('click', () => openImageLightbox(img));
+            img.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    openImageLightbox(img);
+                }
+            });
+        });
     }
 
     function teardownTocObservers() {
@@ -1993,25 +2211,14 @@ function initArcBlogGrid() {
             } else if (platform === 'copy') {
                 const copyTextEl = btn.querySelector('.arc-share-copy-text');
                 const origText = copyTextEl ? copyTextEl.textContent : 'Salin Tautan';
-                const onCopied = () => {
+                copyTextToClipboard(url, () => {
                     btn.classList.add('arc-share-copied');
                     if (copyTextEl) copyTextEl.textContent = '✓ Tersalin!';
                     setTimeout(() => {
                         btn.classList.remove('arc-share-copied');
                         if (copyTextEl) copyTextEl.textContent = origText;
                     }, 2000);
-                };
-                if (navigator.clipboard && navigator.clipboard.writeText) {
-                    navigator.clipboard.writeText(url).then(onCopied).catch(onCopied);
-                } else {
-                    const temp = document.createElement('input');
-                    temp.value = url;
-                    document.body.appendChild(temp);
-                    temp.select();
-                    document.execCommand('copy');
-                    document.body.removeChild(temp);
-                    onCopied();
-                }
+                });
             }
         });
     });

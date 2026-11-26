@@ -185,6 +185,25 @@ class Guide extends Model
     {
         $date = $this->published_at ?? $this->created_at ?? now();
 
+        return self::formatIndonesianDate($date);
+    }
+
+    public function formattedUpdatedDate(): ?string
+    {
+        $published = $this->published_at ?? $this->created_at;
+        if ($this->updated_at === null || $published === null) {
+            return null;
+        }
+
+        if ($this->updated_at->lte($published->copy()->addDay())) {
+            return null;
+        }
+
+        return self::formatIndonesianDate($this->updated_at);
+    }
+
+    private static function formatIndonesianDate(\DateTimeInterface $date): string
+    {
         $months = [
             1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr',
             5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu',
@@ -231,6 +250,8 @@ class Guide extends Model
             'categoryColor' => $this->category?->color ?? 'teal',
             'date' => $date->format('Y-m-d'),
             'formattedDate' => $this->formattedDate(),
+            'updatedDate' => $this->updated_at?->format('Y-m-d'),
+            'formattedUpdatedDate' => $this->formattedUpdatedDate(),
             'readTime' => max(1, (int) $this->read_time),
             'author' => [
                 'name' => $this->author_name !== '' ? $this->author_name : 'Tim MultiBasa',

@@ -212,9 +212,12 @@
 
             <header class="arc-blog-reader-head">
                 <div class="arc-blog-meta">
+                    @php $updatedLabel = $activeGuide?->formattedUpdatedDate(); @endphp
                     <span class="arc-blog-meta-category {{ $activeGuide ? 'arc-category-' . ($activeGuide->category?->color ?? 'teal') : '' }}">{{ $activeGuide ? ($activeGuide->category?->name ?? 'Umum') : '' }}</span>
                     <span aria-hidden="true">·</span>
                     <time class="arc-blog-meta-date" datetime="{{ $activeGuide ? ($activeGuide->published_at?->format('Y-m-d') ?? now()->format('Y-m-d')) : '' }}">{{ $activeGuide ? $activeGuide->formattedDate() : '' }}</time>
+                    <span class="arc-blog-meta-updated-sep" aria-hidden="true" style="{{ $updatedLabel ? '' : 'display: none;' }}">·</span>
+                    <span class="arc-blog-meta-updated" style="{{ $updatedLabel ? '' : 'display: none;' }}">{{ $updatedLabel ? 'Diperbarui ' . $updatedLabel : '' }}</span>
                 </div>
                 @if(!empty($activeGuide))
                     <h1 class="arc-blog-reader-title">{{ $activeGuide->title }}</h1>
@@ -242,6 +245,24 @@
                             @endif
                         </div>
                     </div>
+
+            {{-- Article Helpful Feedback Widget --}}
+            <div class="arc-blog-feedback" data-feedback-root data-contact-url="{{ route('contact') }}" aria-label="Umpan balik panduan">
+                <div class="arc-feedback-prompt" data-feedback-prompt>
+                    <span class="arc-feedback-question">Apakah panduan ini membantu?</span>
+                    <div class="arc-feedback-actions">
+                        <button type="button" class="arc-feedback-btn" data-feedback-vote="yes">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>
+                            <span>Ya, membantu</span>
+                        </button>
+                        <button type="button" class="arc-feedback-btn" data-feedback-vote="no">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"/></svg>
+                            <span>Belum</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="arc-feedback-thanks" data-feedback-thanks hidden role="status" aria-live="polite"></div>
+            </div>
 
             {{-- Social Media Share Bar --}}
             <div class="arc-blog-share-section" aria-label="Bagikan panduan ini">
@@ -369,6 +390,15 @@
                             </div>
                         </nav>
                     </div>
+
+                    <div class="arc-toc-cta">
+                        <p class="arc-toc-cta-title">Coba MultiBasa di situs Anda</p>
+                        <p class="arc-toc-cta-desc">Terjemahkan WordPress, WooCommerce, dan Elementor memakai API AI sendiri tanpa biaya per kata.</p>
+                        <div class="arc-toc-cta-actions">
+                            <a href="{{ route('download.free') }}" class="arc-btn-primary arc-toc-cta-primary">Download gratis</a>
+                            <a href="{{ route('pricing') }}" class="arc-toc-cta-link">Lihat paket lisensi &rarr;</a>
+                        </div>
+                    </div>
                 </aside>
             </div>{{-- /.arc-blog-reader-layout --}}
         </article>
@@ -465,6 +495,17 @@
         </details>
     </div>
 </section>
+
+{{-- Accessible Image Lightbox Preview --}}
+<div id="arcImageLightbox" class="arc-lightbox" role="dialog" aria-modal="true" aria-label="Pratinjau gambar panduan" hidden>
+    <button type="button" class="arc-lightbox-close" aria-label="Tutup pratinjau gambar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+    </button>
+    <figure class="arc-lightbox-figure">
+        <img class="arc-lightbox-img" src="" alt="">
+        <figcaption class="arc-lightbox-caption" hidden></figcaption>
+    </figure>
+</div>
 
 {{-- Dynamic Blog Posts Data Payload from Database (Safely Hex-Encoded against </script> Breakout) --}}
 <script type="application/json" id="arcBlogPostsData">@json($guidesPayload ?? [], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE)</script>

@@ -198,6 +198,24 @@ class StorefrontNavigationTest extends TestCase
         $resFirst->assertSee('"@type":"WebPageElement"', false);
         $resFirst->assertSee('#langkah-1-mengunggah-plugin-ke-wordpress', false);
         $resFirst->assertSee('id="langkah-1-mengunggah-plugin-ke-wordpress"', false);
+        $resFirst->assertSee('class="arc-toc-cta"', false);
+        $resFirst->assertSee('data-feedback-root', false);
+        $resFirst->assertSee('id="arcImageLightbox"', false);
+
+        // 5b. Freshness date displays only when updated_at is strictly > 1 day newer than published_at
+        $freshGuide = \App\Models\Guide::query()->create([
+            'title' => 'Panduan Dengan Tanggal Pembaruan',
+            'slug' => 'panduan-tanggal-pembaruan',
+            'excerpt' => 'Ringkasan pembaruan.',
+            'content_html' => '<p>Konten diperbarui.</p>',
+            'status' => \App\Models\Guide::STATUS_PUBLISHED,
+            'read_time' => 2,
+            'published_at' => now()->subDays(10),
+        ]);
+        $freshGuide->forceFill(['updated_at' => now()->subDays(1)])->saveQuietly();
+        $this->get(route('docs.show', $freshGuide->slug))
+            ->assertOk()
+            ->assertSee('Diperbarui ' . $freshGuide->formattedUpdatedDate());
 
         // 6. Auto-Hide TOC when article has 0 headings
         $noTocGuide = \App\Models\Guide::query()->create([
