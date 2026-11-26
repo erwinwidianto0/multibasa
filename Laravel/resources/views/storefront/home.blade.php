@@ -1091,7 +1091,7 @@
             </div>
 
             {{-- Differences-Only Switch Control & Link to Full Table on /harga --}}
-            <div class="flex flex-wrap items-center gap-4 arc-reveal" style="--arc-reveal-delay: 120ms;">
+            <div class="hidden sm:flex flex-wrap items-center gap-4 arc-reveal" style="--arc-reveal-delay: 120ms;">
                 <label class="arc-plan-toggle" title="Hanya tampilkan fitur yang berbeda antar paket">
                     <span>Hanya perbedaan</span>
                     <input type="checkbox" role="switch" id="planDiffToggle" aria-label="Tampilkan hanya fitur yang berbeda antar paket" />
@@ -1106,22 +1106,326 @@
             </div>
         </div>
 
-        {{-- Comparison Table Card (@uiarc/comparison-table - General Compact Version for Home) --}}
-        <div class="arc-plan-table-card arc-reveal" style="--arc-reveal-delay: 100ms;">
-            {{-- Mobile Competitor Picker (Narrow Screen View) --}}
-            <div class="arc-plan-picker md:hidden" role="group" aria-label="Bandingkan dengan">
-                <span class="text-xs text-slate-500 font-mono-clean py-1 mr-1">Bandingkan dengan:</span>
-                <button type="button" class="arc-plan-pick" data-compare="free" aria-pressed="true">
+        {{-- Mobile Plan Showcase (Dedicated Swipeable Carousel + Segmented Switcher for Mobile Screens) --}}
+        <div class="block md:hidden arc-reveal space-y-5" id="mobilePricingShowcase" style="--arc-reveal-delay: 100ms;">
+            {{-- Segmented Plan Switcher --}}
+            <div class="bg-slate-100 dark:bg-[#151924] p-1 rounded-2xl flex items-center justify-between border border-slate-200/80 dark:border-slate-800 arc-mobile-plan-tabs" role="tablist" aria-label="Pilih Paket Lisensi">
+                <button type="button" class="arc-mobile-plan-tab flex-1 py-2 px-1 text-center rounded-xl text-xs font-medium transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white" data-plan="free" role="tab" aria-selected="true">
                     <span>Free</span>
                 </button>
-                <button type="button" class="arc-plan-pick" data-compare="personal" aria-pressed="false">
+                <button type="button" class="arc-mobile-plan-tab flex-1 py-2 px-1 text-center rounded-xl text-xs font-medium transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white" data-plan="personal" role="tab" aria-selected="false">
                     <span>Personal</span>
                 </button>
-                <button type="button" class="arc-plan-pick" data-compare="business" aria-pressed="false">
+                <button type="button" class="arc-mobile-plan-tab flex-1 py-2 px-1 text-center rounded-xl text-xs font-medium transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white relative" data-plan="business" role="tab" aria-selected="false">
                     <span>Business</span>
+                    <span class="w-1.5 h-1.5 rounded-full bg-teal-500 inline-block ml-0.5"></span>
+                </button>
+                <button type="button" class="arc-mobile-plan-tab flex-1 py-2 px-1 text-center rounded-xl text-xs font-medium transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white" data-plan="agency" role="tab" aria-selected="false">
+                    <span>Agency</span>
                 </button>
             </div>
 
+            {{-- Swipeable Snap Track --}}
+            <div class="arc-mobile-plan-track">
+                {{-- Card 0: Free --}}
+                <div class="arc-mobile-plan-card arc-card p-6 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#121620] space-y-5" data-plan="free">
+                    <div>
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 class="text-xl font-medium text-slate-900 dark:text-white">Free</h3>
+                            <span class="arc-badge arc-badge-neutral">Gratis</span>
+                        </div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 font-normal">Coba fitur atau website bilingual 1 bahasa target.</p>
+                        <div class="mt-4 pb-4 border-b border-slate-100 dark:border-slate-800">
+                            <div class="text-3xl font-medium tracking-tight text-slate-900 dark:text-white tabular-nums">Rp 0</div>
+                            <div class="text-xs text-slate-500 dark:text-slate-400 mt-1 font-normal">gratis selamanya · Tanpa kartu kredit</div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <a href="{{ route('download.free') }}" class="arc-btn-secondary !text-xs w-full text-center !py-2.5">
+                            Download Gratis (.zip)
+                        </a>
+                    </div>
+
+                    <div class="space-y-2 pt-1 text-xs">
+                        <div class="text-[11px] font-mono uppercase tracking-wider text-slate-400 dark:text-slate-500 font-medium pb-1">Spesifikasi Fitur Utama</div>
+                        <div class="py-2 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80">
+                            <span class="text-slate-600 dark:text-slate-400">Domain WordPress aktif</span>
+                            <span class="font-medium text-slate-900 dark:text-white font-mono-clean">1 domain</span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80">
+                            <span class="text-slate-600 dark:text-slate-400">Masa aktif lisensi</span>
+                            <span class="font-medium text-slate-900 dark:text-white">Selamanya</span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80">
+                            <span class="text-slate-600 dark:text-slate-400">Biaya perpanjangan tahunan</span>
+                            <span class="font-medium text-slate-900 dark:text-white font-mono-clean">Rp 0 (Gratis)</span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80">
+                            <span class="text-slate-600 dark:text-slate-400">Jumlah bahasa target</span>
+                            <span class="font-medium text-amber-700 dark:text-amber-400 font-mono-clean">1 bahasa target</span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80">
+                            <span class="text-slate-600 dark:text-slate-400">WooCommerce &amp; Elementor</span>
+                            <span class="text-teal-700 dark:text-teal-400 font-medium flex items-center gap-1">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+                                <span>Tercakup</span>
+                            </span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80">
+                            <span class="text-slate-600 dark:text-slate-400">SEO &amp; Slug URL UTF-8</span>
+                            <span class="text-teal-700 dark:text-teal-400 font-medium flex items-center gap-1">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+                                <span>Tercakup</span>
+                            </span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80">
+                            <span class="text-slate-600 dark:text-slate-400">Auto-Update 1-klik di WP</span>
+                            <span class="text-slate-500 font-normal">Manual (.zip)</span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80">
+                            <span class="text-slate-600 dark:text-slate-400">Agency White-Label</span>
+                            <span class="text-slate-400">&minus;</span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between">
+                            <span class="text-slate-600 dark:text-slate-400">Saluran bantuan</span>
+                            <span class="text-slate-600 dark:text-slate-300">Komunitas WP</span>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Card 1: Personal --}}
+                <div class="arc-mobile-plan-card arc-card p-6 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#121620] space-y-5" data-plan="personal">
+                    <div>
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 class="text-xl font-medium text-slate-900 dark:text-white">Personal</h3>
+                            <span class="arc-badge arc-badge-neutral">1 Domain</span>
+                        </div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 font-normal">1 situs portofolio atau blog bisnis.</p>
+                        <div class="mt-4 pb-4 border-b border-slate-100 dark:border-slate-800">
+                            <div class="text-3xl font-medium tracking-tight text-slate-900 dark:text-white tabular-nums">Rp 199.000</div>
+                            <div class="text-xs text-slate-500 dark:text-slate-400 mt-1 font-normal">per tahun · 1 domain aktif</div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <a href="{{ route('checkout.show', ['plan' => 'personal']) }}" class="arc-btn-secondary !text-xs w-full text-center !py-2.5">
+                            Pilih Personal
+                        </a>
+                    </div>
+
+                    <div class="space-y-2 pt-1 text-xs">
+                        <div class="text-[11px] font-mono uppercase tracking-wider text-slate-400 dark:text-slate-500 font-medium pb-1">Spesifikasi Fitur Utama</div>
+                        <div class="py-2 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80">
+                            <span class="text-slate-600 dark:text-slate-400">Domain WordPress aktif</span>
+                            <span class="font-medium text-slate-900 dark:text-white font-mono-clean">1 domain</span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80">
+                            <span class="text-slate-600 dark:text-slate-400">Masa aktif lisensi</span>
+                            <span class="font-medium text-slate-900 dark:text-white">1 tahun (Tahunan)</span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80">
+                            <span class="text-slate-600 dark:text-slate-400">Biaya perpanjangan tahunan</span>
+                            <span class="font-medium text-slate-900 dark:text-white font-mono-clean">Rp 199.000 / thn</span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80">
+                            <span class="text-slate-600 dark:text-slate-400">Jumlah bahasa target</span>
+                            <span class="font-medium text-teal-700 dark:text-teal-400">Tanpa batas</span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80">
+                            <span class="text-slate-600 dark:text-slate-400">WooCommerce &amp; Elementor</span>
+                            <span class="text-teal-700 dark:text-teal-400 font-medium flex items-center gap-1">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+                                <span>Tercakup</span>
+                            </span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80">
+                            <span class="text-slate-600 dark:text-slate-400">SEO &amp; Slug URL UTF-8</span>
+                            <span class="text-teal-700 dark:text-teal-400 font-medium flex items-center gap-1">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+                                <span>Tercakup</span>
+                            </span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80">
+                            <span class="text-slate-600 dark:text-slate-400">Auto-Update 1-klik di WP</span>
+                            <span class="text-teal-700 dark:text-teal-400 font-medium flex items-center gap-1">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+                                <span>Tercakup</span>
+                            </span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80">
+                            <span class="text-slate-600 dark:text-slate-400">Agency White-Label</span>
+                            <span class="text-slate-400">&minus;</span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between">
+                            <span class="text-slate-600 dark:text-slate-400">Saluran bantuan</span>
+                            <span class="text-slate-600 dark:text-slate-300">Komunitas WP</span>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Card 2: Business (Featured) --}}
+                <div class="arc-mobile-plan-card arc-card p-6 rounded-2xl border-2 border-slate-300 dark:border-slate-700 bg-white dark:bg-[#121620] space-y-5 shadow-xs" data-plan="business">
+                    <div>
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 class="text-xl font-medium text-slate-900 dark:text-white">Business</h3>
+                            <span class="arc-badge arc-badge-accent">Paling populer</span>
+                        </div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 font-normal">Toko WooCommerce &amp; jaringan usaha.</p>
+                        <div class="mt-4 pb-4 border-b border-slate-100 dark:border-slate-800">
+                            <div class="text-3xl font-medium tracking-tight text-slate-900 dark:text-white tabular-nums">Rp 499.000</div>
+                            <div class="text-xs text-slate-500 dark:text-slate-400 mt-1 font-normal">per tahun · 5 domain aktif</div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <a href="{{ route('checkout.show', ['plan' => 'business']) }}" class="arc-btn-primary !text-xs w-full text-center !py-2.5">
+                            Pilih Business
+                        </a>
+                    </div>
+
+                    <div class="space-y-2 pt-1 text-xs">
+                        <div class="text-[11px] font-mono uppercase tracking-wider text-slate-400 dark:text-slate-500 font-medium pb-1">Spesifikasi Fitur Utama</div>
+                        <div class="py-2 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80">
+                            <span class="text-slate-600 dark:text-slate-400">Domain WordPress aktif</span>
+                            <span class="font-medium text-teal-700 dark:text-teal-400 font-mono-clean">5 domain</span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80">
+                            <span class="text-slate-600 dark:text-slate-400">Masa aktif lisensi</span>
+                            <span class="font-medium text-slate-900 dark:text-white">1 tahun (Tahunan)</span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80">
+                            <span class="text-slate-600 dark:text-slate-400">Biaya perpanjangan tahunan</span>
+                            <span class="font-medium text-slate-900 dark:text-white font-mono-clean">Rp 499.000 / thn</span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80">
+                            <span class="text-slate-600 dark:text-slate-400">Jumlah bahasa target</span>
+                            <span class="font-medium text-teal-700 dark:text-teal-400">Tanpa batas</span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80">
+                            <span class="text-slate-600 dark:text-slate-400">WooCommerce &amp; Elementor</span>
+                            <span class="text-teal-700 dark:text-teal-400 font-medium flex items-center gap-1">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+                                <span>Tercakup</span>
+                            </span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80">
+                            <span class="text-slate-600 dark:text-slate-400">SEO &amp; Slug URL UTF-8</span>
+                            <span class="text-teal-700 dark:text-teal-400 font-medium flex items-center gap-1">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+                                <span>Tercakup</span>
+                            </span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80">
+                            <span class="text-slate-600 dark:text-slate-400">Auto-Update 1-klik di WP</span>
+                            <span class="text-teal-700 dark:text-teal-400 font-medium flex items-center gap-1">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+                                <span>Tercakup</span>
+                            </span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80">
+                            <span class="text-slate-600 dark:text-slate-400">Agency White-Label</span>
+                            <span class="text-slate-400">&minus;</span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between">
+                            <span class="text-slate-600 dark:text-slate-400">Saluran bantuan</span>
+                            <span class="text-slate-600 dark:text-slate-300">Komunitas WP</span>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Card 3: Agency (Lifetime) --}}
+                <div class="arc-mobile-plan-card p-6 rounded-2xl border-2 border-teal-500/80 dark:border-teal-500 bg-gradient-to-b from-teal-50/50 via-white to-white dark:from-teal-950/20 dark:via-[#121620] dark:to-[#121620] space-y-5 shadow-sm" data-plan="agency">
+                    <div>
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 class="text-xl font-medium text-teal-950 dark:text-teal-100">Agency</h3>
+                            <span class="arc-badge arc-badge-ok">Unlimited · Lifetime</span>
+                        </div>
+                        <p class="text-xs text-teal-800/80 dark:text-teal-300/80 mt-1 font-normal">Agensi, developer &amp; multi-klien.</p>
+                        <div class="mt-4 pb-4 border-b border-teal-200/60 dark:border-teal-900/60">
+                            <div class="text-3xl font-medium tracking-tight text-teal-950 dark:text-white tabular-nums">Rp 999.000</div>
+                            <div class="text-xs text-teal-700 dark:text-teal-400 mt-1 font-normal">sekali bayar · Domain tanpa batas</div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <a href="{{ route('checkout.show', ['plan' => 'agency']) }}" class="arc-btn-primary !text-xs w-full text-center !py-2.5 !bg-teal-700 hover:!bg-teal-800">
+                            Pilih Agency
+                        </a>
+                    </div>
+
+                    <div class="space-y-2 pt-1 text-xs">
+                        <div class="text-[11px] font-mono uppercase tracking-wider text-teal-700/80 dark:text-teal-400 font-medium pb-1">Spesifikasi Fitur Utama</div>
+                        <div class="py-2 flex items-center justify-between border-b border-teal-100 dark:border-teal-900/40">
+                            <span class="text-slate-700 dark:text-slate-300">Domain WordPress aktif</span>
+                            <span class="font-medium text-teal-800 dark:text-teal-300 font-mono-clean">Tanpa batas (Unlimited)</span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between border-b border-teal-100 dark:border-teal-900/40">
+                            <span class="text-slate-700 dark:text-slate-300">Masa aktif lisensi</span>
+                            <span class="font-medium text-teal-800 dark:text-teal-300">Seumur hidup (Lifetime)</span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between border-b border-teal-100 dark:border-teal-900/40">
+                            <span class="text-slate-700 dark:text-slate-300">Biaya perpanjangan tahunan</span>
+                            <span class="font-medium text-teal-800 dark:text-teal-300 font-mono-clean">Rp 0 (Sekali bayar)</span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between border-b border-teal-100 dark:border-teal-900/40">
+                            <span class="text-slate-700 dark:text-slate-300">Jumlah bahasa target</span>
+                            <span class="font-medium text-teal-800 dark:text-teal-300">Tanpa batas</span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between border-b border-teal-100 dark:border-teal-900/40">
+                            <span class="text-slate-700 dark:text-slate-300">WooCommerce &amp; Elementor</span>
+                            <span class="text-teal-800 dark:text-teal-300 font-medium flex items-center gap-1">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+                                <span>Tercakup</span>
+                            </span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between border-b border-teal-100 dark:border-teal-900/40">
+                            <span class="text-slate-700 dark:text-slate-300">SEO &amp; Slug URL UTF-8</span>
+                            <span class="text-teal-800 dark:text-teal-300 font-medium flex items-center gap-1">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+                                <span>Tercakup</span>
+                            </span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between border-b border-teal-100 dark:border-teal-900/40">
+                            <span class="text-slate-700 dark:text-slate-300">Auto-Update 1-klik di WP</span>
+                            <span class="text-teal-800 dark:text-teal-300 font-medium flex items-center gap-1">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+                                <span>Tercakup</span>
+                            </span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between border-b border-teal-100 dark:border-teal-900/40">
+                            <span class="text-slate-700 dark:text-slate-300">Agency White-Label</span>
+                            <span class="text-teal-800 dark:text-teal-300 font-medium flex items-center gap-1">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+                                <span>Aktif penuh</span>
+                            </span>
+                        </div>
+                        <div class="py-2 flex items-center justify-between">
+                            <span class="text-slate-700 dark:text-slate-300">Saluran bantuan</span>
+                            <span class="font-medium text-teal-800 dark:text-teal-300">Prioritas VIP Agensi</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Dots & Navigation Indicator --}}
+            <div class="flex items-center justify-center gap-1.5 pt-1">
+                <button type="button" class="arc-mobile-dot h-1.5 rounded-full transition-all bg-teal-600 w-6" data-plan="free" aria-label="Lihat paket Free" data-active="true"></button>
+                <button type="button" class="arc-mobile-dot h-1.5 rounded-full transition-all bg-slate-300 dark:bg-slate-700 w-1.5" data-plan="personal" aria-label="Lihat paket Personal" data-active="false"></button>
+                <button type="button" class="arc-mobile-dot h-1.5 rounded-full transition-all bg-slate-300 dark:bg-slate-700 w-1.5" data-plan="business" aria-label="Lihat paket Business" data-active="false"></button>
+                <button type="button" class="arc-mobile-dot h-1.5 rounded-full transition-all bg-slate-300 dark:bg-slate-700 w-1.5" data-plan="agency" aria-label="Lihat paket Agency" data-active="false"></button>
+            </div>
+
+            {{-- Link to Full Matrix on /harga --}}
+            <div class="text-center pt-2">
+                <a href="{{ route('pricing') }}#komparasi-lengkap" class="arc-btn-secondary !text-xs !py-2.5 w-full inline-flex items-center justify-center gap-1.5">
+                    <span>Bandingkan seluruh 19+ fitur di matriks lengkap &rarr;</span>
+                </a>
+            </div>
+        </div>
+
+        {{-- Comparison Table Card (@uiarc/comparison-table - General Compact Version for Desktop / Tablet) --}}
+        <div class="hidden md:block arc-plan-table-card arc-reveal" style="--arc-reveal-delay: 100ms;">
             <div class="arc-plan-table-scroller">
                 <div class="arc-plan-table" role="table" aria-label="Tabel perbandingan umum paket lisensi MultiBasa">
                     {{-- Sticky Header Row: Plan Summary Cards as Column Headers --}}

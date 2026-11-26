@@ -843,6 +843,95 @@ function initArcPlanComparison() {
 }
 
 /**
+ * Arc UI Mobile Plan Showcase
+ * Syncs segmented plan switcher tabs, swipeable snap carousel track, and indicator dots
+ */
+function initMobilePricingShowcase() {
+    const showcase = document.getElementById('mobilePricingShowcase');
+    if (!showcase) return;
+
+    const track = showcase.querySelector('.arc-mobile-plan-track');
+    const tabs = showcase.querySelectorAll('.arc-mobile-plan-tab');
+    const dots = showcase.querySelectorAll('.arc-mobile-dot');
+    const cards = showcase.querySelectorAll('.arc-mobile-plan-card');
+    if (!track || !cards.length) return;
+
+    let isProgrammaticScroll = false;
+    let scrollTimeout = null;
+
+    function setActivePlan(planName, scrollTrack = true) {
+        // Update segmented tabs
+        tabs.forEach((tab) => {
+            const matches = tab.getAttribute('data-plan') === planName;
+            tab.setAttribute('aria-selected', matches ? 'true' : 'false');
+        });
+
+        // Update indicator dots
+        dots.forEach((dot) => {
+            const matches = dot.getAttribute('data-plan') === planName;
+            dot.setAttribute('data-active', matches ? 'true' : 'false');
+            if (matches) {
+                dot.classList.remove('w-1.5', 'bg-slate-300', 'dark:bg-slate-700');
+                dot.classList.add('w-6', 'bg-teal-600');
+            } else {
+                dot.classList.remove('w-6', 'bg-teal-600');
+                dot.classList.add('w-1.5', 'bg-slate-300', 'dark:bg-slate-700');
+            }
+        });
+
+        // Scroll track to matching card (pure horizontal scroll, zero vertical jump)
+        if (scrollTrack) {
+            const targetCard = showcase.querySelector(`.arc-mobile-plan-card[data-plan="${planName}"]`);
+            if (targetCard) {
+                isProgrammaticScroll = true;
+                if (scrollTimeout) clearTimeout(scrollTimeout);
+                const targetLeft = targetCard.offsetLeft - track.offsetLeft;
+                track.scrollTo({ left: targetLeft, behavior: 'smooth' });
+                scrollTimeout = setTimeout(() => {
+                    isProgrammaticScroll = false;
+                }, 600);
+            }
+        }
+    }
+
+    // Segmented tab clicks
+    tabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+            const plan = tab.getAttribute('data-plan');
+            if (plan) setActivePlan(plan, true);
+        });
+    });
+
+    // Dot clicks
+    dots.forEach((dot) => {
+        dot.addEventListener('click', () => {
+            const plan = dot.getAttribute('data-plan');
+            if (plan) setActivePlan(plan, true);
+        });
+    });
+
+    // IntersectionObserver to sync active tab/dot during manual swipe
+    if ('IntersectionObserver' in window) {
+        const observer = new IntersectionObserver((entries) => {
+            if (isProgrammaticScroll) return;
+            entries.forEach((entry) => {
+                if (entry.isIntersecting && entry.intersectionRatio >= 0.5) {
+                    const plan = entry.target.getAttribute('data-plan');
+                    if (plan) {
+                        setActivePlan(plan, false);
+                    }
+                }
+            });
+        }, {
+            root: track,
+            threshold: 0.5
+        });
+
+        cards.forEach((card) => observer.observe(card));
+    }
+}
+
+/**
  * Arc UI Call to Action Section (@uiarc/cta-section)
  * Supports centered closing layout, split layout with self-completing setup card,
  * and optional segmented control preview switcher.
@@ -1561,6 +1650,7 @@ function initAllArcFeatures() {
     initArcProductTour();
     initArcQuickLookCards();
     initArcPlanComparison();
+    initMobilePricingShowcase();
     initArcCtaSection();
     initArcSiteFooter();
     initArcBlogGrid();
