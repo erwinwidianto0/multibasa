@@ -6442,6 +6442,16 @@ html.dark .arc-mobile-plan-tab[aria-selected="true"],
     scroll-margin-top: calc(var(--header-height, 60px) + 24px);
 }
 
+#related-guides .arc-reveal,
+#related-guides .arc-reveal-stage,
+.arc-blog-reader .arc-reveal,
+.arc-blog-reader .arc-reveal-stage {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+    animation: none !important;
+}
+
 .arc-blog-share-section {
     margin-top: var(--space-8);
     padding-top: var(--space-6);
@@ -7099,22 +7109,25 @@ html.dark .arc-share-x:hover,
     }
 
     .arc-blog-share-actions {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        display: flex;
+        flex-wrap: wrap;
         gap: 8px;
         width: 100%;
     }
 
     .arc-share-btn {
-        width: 100%;
-        padding: 8px 4px;
-        font-size: 0.7rem;
-        gap: 4px;
+        flex: 1 1 calc(33.333% - 8px);
+        min-width: 82px;
+        padding: 8px 6px;
+        font-size: 0.72rem;
+        gap: 5px;
         justify-content: center;
+        white-space: nowrap;
     }
 
     .arc-share-copy {
-        grid-column: span 3;
+        flex: 1 1 100%;
+        width: 100%;
     }
 
     .arc-blog-adjacent-nav {
@@ -7129,7 +7142,6 @@ html.dark .arc-share-x:hover,
     }
 
     .arc-adjacent-next .arc-adjacent-direction {
-        flex-direction: row-reverse;
         justify-content: flex-start;
     }
 }

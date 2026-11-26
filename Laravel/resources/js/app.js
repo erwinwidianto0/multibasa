@@ -319,7 +319,7 @@ function initArcScrollReveal() {
 
     // 2. Auto-discover sections, headers, marquee, and cards across all pages (skipping hero & scroll-pinned tour)
     main.querySelectorAll('section').forEach((section) => {
-        if (section.classList.contains('arc-hero') || section.closest('.arc-hero') || section.id === 'kapabilitas') return;
+        if (section.classList.contains('arc-hero') || section.closest('.arc-hero') || section.id === 'kapabilitas' || section.id === 'related-guides') return;
 
         // Reveal section headings / intro blocks (leaf header blocks only, never outer wrappers)
         section.querySelectorAll(':scope > div > div:first-child, :scope > div:first-child').forEach((header) => {
@@ -1323,14 +1323,23 @@ function initArcBlogGrid() {
             paginationEl.style.display = 'none';
         }
 
-        // Re-attach card click listeners
-        root.querySelectorAll('[data-post-id]').forEach(card => {
+        // Re-attach card click listeners in index view
+        indexEl.querySelectorAll('[data-post-id]').forEach(card => {
             card.addEventListener('click', (e) => {
                 e.preventDefault();
                 const postId = card.getAttribute('data-post-id');
                 openReader(postId);
             });
         });
+    }
+
+    function resolvePostUrl(post) {
+        if (!post) return window.location.href;
+        if (post.url && /^https?:\/\//i.test(post.url)) {
+            return post.url;
+        }
+        const rel = post.url || `${docsBaseUrl}/${encodeURIComponent(post.id)}`;
+        return window.location.origin + (rel.startsWith('/') ? rel : '/' + rel);
     }
 
     function openReader(postId, { pushUrl = true, scroll = true, focusBack = true } = {}) {
@@ -1365,6 +1374,13 @@ function initArcBlogGrid() {
 
         indexEl.style.display = 'none';
         readerEl.style.display = 'grid';
+        if (relatedSection) {
+            relatedSection.style.display = 'block';
+            relatedSection.querySelectorAll('.arc-reveal, .arc-reveal-stage').forEach((el) => {
+                el.classList.add('arc-revealed');
+                el.classList.remove('is-visible');
+            });
+        }
 
         if (pushUrl) {
             const targetUrl = post.url || `${docsBaseUrl}/${encodeURIComponent(postId)}`;
@@ -1388,6 +1404,9 @@ function initArcBlogGrid() {
     function closeReader({ pushUrl = true } = {}) {
         readerEl.style.display = 'none';
         indexEl.style.display = 'grid';
+        if (relatedSection) {
+            relatedSection.style.display = 'none';
+        }
 
         updateRelatedPosts(null);
 
@@ -1412,7 +1431,7 @@ function initArcBlogGrid() {
 
     function updateShareButtons(post) {
         if (!shareBtns.length) return;
-        const postUrl = window.location.origin + (post.url || `${docsBaseUrl}/${encodeURIComponent(post.id)}`);
+        const postUrl = resolvePostUrl(post);
         const postTitle = post.title;
 
         shareBtns.forEach((btn) => {
@@ -1422,10 +1441,9 @@ function initArcBlogGrid() {
     }
 
     function updateAdjacentNav(post) {
-        const sorted = [...posts].sort((a, b) => b.date.localeCompare(a.date));
-        const currentIndex = sorted.findIndex(p => p.id === post.id);
-        const prevPost = (currentIndex !== -1 && currentIndex < sorted.length - 1) ? sorted[currentIndex + 1] : null;
-        const nextPost = (currentIndex > 0) ? sorted[currentIndex - 1] : null;
+        const currentIndex = posts.findIndex(p => p.id === post.id);
+        const prevPost = (currentIndex > 0) ? posts[currentIndex - 1] : null;
+        const nextPost = (currentIndex !== -1 && currentIndex < posts.length - 1) ? posts[currentIndex + 1] : null;
 
         if (adjacentPrev) {
             const titleEl = adjacentPrev.querySelector('.arc-adjacent-title');
@@ -1486,13 +1504,6 @@ function initArcBlogGrid() {
 
         if (related.length > 0) {
             relatedGrid.innerHTML = related.map(p => renderCardHtml(p, false)).join('');
-            relatedGrid.querySelectorAll('[data-post-id]').forEach((card) => {
-                card.addEventListener('click', (e) => {
-                    e.preventDefault();
-                    const id = card.getAttribute('data-post-id');
-                    openReader(id, { scroll: true, pushUrl: true });
-                });
-            });
         } else {
             relatedGrid.innerHTML = '<p class="text-sm text-slate-500 col-span-3">Belum ada panduan terkait lainnya.</p>';
         }
@@ -1582,24 +1593,28 @@ function initArcBlogGrid() {
     [adjacentPrev, adjacentNext].forEach((card) => {
         if (!card) return;
         card.addEventListener('click', (e) => {
-            const targetId = card.getAttribute('data-post-id');
-            if (!targetId || card.classList.contains('arc-adjacent-disabled')) {
-                e.preventDefault();
+            e.preventDefault();
+            e.stopPropagation();
+            if (card.classList.contains('arc-adjacent-disabled')) {
                 return;
             }
-            e.preventDefault();
+            const targetId = card.getAttribute('data-post-id');
+            if (!targetId) return;
             openReader(targetId, { scroll: true, pushUrl: true });
         });
     });
 
-    // Initial SSR Related Posts cards
+    // Delegated click handler on Related Posts cards
     if (relatedGrid) {
-        relatedGrid.querySelectorAll('[data-post-id]').forEach((card) => {
-            card.addEventListener('click', (e) => {
-                e.preventDefault();
-                const id = card.getAttribute('data-post-id');
+        relatedGrid.addEventListener('click', (e) => {
+            const card = e.target.closest('[data-post-id]');
+            if (!card || !relatedGrid.contains(card)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const id = card.getAttribute('data-post-id');
+            if (id) {
                 openReader(id, { scroll: true, pushUrl: true });
-            });
+            }
         });
     }
 

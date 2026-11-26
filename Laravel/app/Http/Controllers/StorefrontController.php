@@ -141,11 +141,11 @@ class StorefrontController extends Controller
         }
 
         $currentIndex = $guides->search(fn (Guide $g): bool => $g->id === $guide->id);
-        $prevGuide = ($currentIndex !== false && $currentIndex < $guides->count() - 1)
-            ? $guides->get($currentIndex + 1)
-            : null;
-        $nextGuide = ($currentIndex !== false && $currentIndex > 0)
+        $prevGuide = ($currentIndex !== false && $currentIndex > 0)
             ? $guides->get($currentIndex - 1)
+            : null;
+        $nextGuide = ($currentIndex !== false && $currentIndex < $guides->count() - 1)
+            ? $guides->get($currentIndex + 1)
             : null;
 
         $otherGuides = $guides->filter(fn (Guide $g): bool => $g->id !== $guide->id);

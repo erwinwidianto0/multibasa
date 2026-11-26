@@ -114,25 +114,29 @@
 
             <header class="arc-blog-reader-head">
                 <div class="arc-blog-meta">
-                    <span class="arc-blog-meta-category"></span>
+                    <span class="arc-blog-meta-category {{ $activeGuide ? 'arc-category-' . ($activeGuide->category?->color ?? 'teal') : '' }}">{{ $activeGuide ? ($activeGuide->category?->name ?? 'Umum') : '' }}</span>
                     <span aria-hidden="true">·</span>
-                    <time class="arc-blog-meta-date"></time>
+                    <time class="arc-blog-meta-date" datetime="{{ $activeGuide ? ($activeGuide->published_at?->format('Y-m-d') ?? now()->format('Y-m-d')) : '' }}">{{ $activeGuide ? $activeGuide->formattedDate() : '' }}</time>
                 </div>
-                <h2 class="arc-blog-reader-title"></h2>
+                <h2 class="arc-blog-reader-title">{{ $activeGuide?->title }}</h2>
                 <div class="arc-blog-byline">
-                    <img class="arc-blog-avatar" src="" alt="" width="26" height="26">
-                    <span class="arc-blog-author-name"></span>
-                    <span class="arc-blog-read-time"></span>
+                    <img class="arc-blog-avatar" src="{{ $activeGuide ? $activeGuide->resolveAvatarUrl() : '' }}" alt="{{ $activeGuide ? ($activeGuide->author_name ?: 'Tim MultiBasa') : '' }}" width="26" height="26">
+                    <span class="arc-blog-author-name">{{ $activeGuide ? ($activeGuide->author_name ?: 'Tim MultiBasa') : '' }}</span>
+                    <span class="arc-blog-read-time">{{ $activeGuide ? ($activeGuide->read_time . ' min baca') : '' }}</span>
                 </div>
             </header>
 
-            <div class="arc-blog-reader-image">
-                <img class="arc-blog-image" src="" alt="">
+            <div class="arc-blog-reader-image" style="{{ $activeGuide && $activeGuide->resolveImageUrl() ? '' : 'display: none;' }}">
+                <img class="arc-blog-image" src="{{ $activeGuide ? $activeGuide->resolveImageUrl() : '' }}" alt="{{ $activeGuide ? ($activeGuide->image_alt ?: $activeGuide->title) : '' }}">
             </div>
 
             <div class="arc-blog-reader-body">
-                <p class="arc-blog-lead"></p>
-                <div class="arc-blog-reader-content space-y-4"></div>
+                <p class="arc-blog-lead">{{ $activeGuide?->excerpt }}</p>
+                <div class="arc-blog-reader-content space-y-4">
+                    @if($activeGuide)
+                        {!! $activeGuide->content_html !!}
+                    @endif
+                </div>
             </div>
 
             {{-- Social Media Share Bar --}}
@@ -149,37 +153,37 @@
                         <span>Bagikan panduan ini:</span>
                     </div>
                     <div class="arc-blog-share-actions">
-                        <button type="button" class="arc-share-btn arc-share-whatsapp" data-platform="whatsapp" title="Bagikan ke WhatsApp" aria-label="Bagikan ke WhatsApp">
+                        <button type="button" class="arc-share-btn arc-share-whatsapp" data-platform="whatsapp" data-url="{{ $activeGuide ? route('docs.show', $activeGuide->slug) : '' }}" data-title="{{ $activeGuide?->title ?? '' }}" title="Bagikan ke WhatsApp" aria-label="Bagikan ke WhatsApp">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                                 <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.03 14.69 2 12.04 2M12.05 3.67C14.25 3.67 16.31 4.53 17.87 6.09C19.42 7.65 20.28 9.72 20.28 11.92C20.28 16.46 16.58 20.15 12.04 20.15C10.56 20.15 9.11 19.76 7.85 19L7.55 18.83L4.43 19.65L5.26 16.61L5.06 16.29C4.24 15 3.8 13.47 3.8 11.91C3.81 7.37 7.5 3.67 12.05 3.67M9.53 7.03C9.36 7.03 9.09 7.1 8.87 7.33C8.65 7.57 8.02 8.16 8.02 9.36C8.02 10.56 8.9 11.72 9.02 11.89C9.15 12.06 10.73 14.5 13.15 15.54C15.16 16.41 15.57 16.24 16.02 16.2C16.46 16.15 17.44 15.61 17.65 15.03C17.85 14.45 17.85 13.95 17.79 13.85C17.73 13.75 17.57 13.69 17.32 13.56C17.07 13.43 15.86 12.84 15.63 12.76C15.41 12.67 15.24 12.63 15.08 12.88C14.91 13.13 14.44 13.69 14.29 13.85C14.15 14.02 14.01 14.04 13.76 13.92C13.51 13.79 12.72 13.53 11.77 12.69C11.04 12.04 10.54 11.23 10.4 10.99C10.25 10.74 10.38 10.6 10.51 10.48C10.62 10.37 10.76 10.19 10.88 10.05C11.01 9.91 11.05 9.8 11.13 9.64C11.21 9.47 11.17 9.33 11.11 9.21C11.05 9.08 10.56 7.89 10.35 7.39C10.16 6.9 9.96 6.97 9.8 6.96C9.66 6.96 9.5 6.96 9.34 6.96L9.53 7.03Z"/>
                             </svg>
                             <span>WhatsApp</span>
                         </button>
-                        <button type="button" class="arc-share-btn arc-share-x" data-platform="x" title="Bagikan ke X (Twitter)" aria-label="Bagikan ke X">
+                        <button type="button" class="arc-share-btn arc-share-x" data-platform="x" data-url="{{ $activeGuide ? route('docs.show', $activeGuide->slug) : '' }}" data-title="{{ $activeGuide?->title ?? '' }}" title="Bagikan ke X (Twitter)" aria-label="Bagikan ke X">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                                 <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
                             </svg>
                             <span>X</span>
                         </button>
-                        <button type="button" class="arc-share-btn arc-share-facebook" data-platform="facebook" title="Bagikan ke Facebook" aria-label="Bagikan ke Facebook">
+                        <button type="button" class="arc-share-btn arc-share-facebook" data-platform="facebook" data-url="{{ $activeGuide ? route('docs.show', $activeGuide->slug) : '' }}" data-title="{{ $activeGuide?->title ?? '' }}" title="Bagikan ke Facebook" aria-label="Bagikan ke Facebook">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                                 <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
                             </svg>
                             <span>Facebook</span>
                         </button>
-                        <button type="button" class="arc-share-btn arc-share-linkedin" data-platform="linkedin" title="Bagikan ke LinkedIn" aria-label="Bagikan ke LinkedIn">
+                        <button type="button" class="arc-share-btn arc-share-linkedin" data-platform="linkedin" data-url="{{ $activeGuide ? route('docs.show', $activeGuide->slug) : '' }}" data-title="{{ $activeGuide?->title ?? '' }}" title="Bagikan ke LinkedIn" aria-label="Bagikan ke LinkedIn">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                                 <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z"/>
                             </svg>
                             <span>LinkedIn</span>
                         </button>
-                        <button type="button" class="arc-share-btn arc-share-telegram" data-platform="telegram" title="Bagikan ke Telegram" aria-label="Bagikan ke Telegram">
+                        <button type="button" class="arc-share-btn arc-share-telegram" data-platform="telegram" data-url="{{ $activeGuide ? route('docs.show', $activeGuide->slug) : '' }}" data-title="{{ $activeGuide?->title ?? '' }}" title="Bagikan ke Telegram" aria-label="Bagikan ke Telegram">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                                 <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 0 0-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.74-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z"/>
                             </svg>
                             <span>Telegram</span>
                         </button>
-                        <button type="button" class="arc-share-btn arc-share-copy" data-platform="copy" title="Salin tautan ke clipboard" aria-label="Salin tautan">
+                        <button type="button" class="arc-share-btn arc-share-copy" data-platform="copy" data-url="{{ $activeGuide ? route('docs.show', $activeGuide->slug) : '' }}" data-title="{{ $activeGuide?->title ?? '' }}" title="Salin tautan ke clipboard" aria-label="Salin tautan">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
                                 <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
@@ -226,7 +230,7 @@
 </section>
 
 {{-- Related Guides Section (Replacing Server Specs) --}}
-<section id="related-guides" class="arc-blog-related-section border-t border-slate-200/80 dark:border-slate-800/80 py-16" aria-label="Panduan Terkait">
+<section id="related-guides" class="arc-blog-related-section border-t border-slate-200/80 dark:border-slate-800/80 py-16" style="{{ $activeGuide ? '' : 'display: none;' }}" aria-label="Panduan Terkait">
     <div class="max-w-7xl mx-auto px-4 sm:px-6">
         <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
             <div class="max-w-2xl">
@@ -273,43 +277,43 @@
 {{-- Troubleshooting Accordion Section --}}
 <section class="max-w-4xl mx-auto px-4 sm:px-6 py-16">
     <div class="space-y-2 mb-8 text-center sm:text-left">
-        <h2 class="text-2xl font-medium tracking-tight text-slate-900">Pemecahan kendala umum (Troubleshooting)</h2>
-        <p class="text-xs sm:text-sm text-slate-600 font-normal">Solusi cepat untuk kendala konfigurasi yang sering ditemui.</p>
+        <h2 class="text-2xl font-medium tracking-tight text-slate-900 dark:text-white">Pemecahan kendala umum (Troubleshooting)</h2>
+        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-normal">Solusi cepat untuk kendala konfigurasi yang sering ditemui.</p>
     </div>
 
     <div class="space-y-3">
         <details class="arc-card p-5 arc-accordion group">
-            <summary class="flex items-center justify-between gap-3 text-sm font-medium text-slate-900 select-none cursor-pointer">
+            <summary class="flex items-center justify-between gap-3 text-sm font-medium text-slate-900 dark:text-white select-none cursor-pointer">
                 <span>Halaman dalam bahasa sekunder menampilkan galat 404</span>
                 <svg class="w-4 h-4 text-slate-400 arc-chevron shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
                 </svg>
             </summary>
-            <p class="text-xs sm:text-sm text-slate-600 font-normal leading-relaxed pt-3 border-t border-slate-100 mt-3">
+            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-normal leading-relaxed pt-3 border-t border-slate-100 dark:border-slate-800 mt-3">
                 Aturan rewrite WordPress belum diperbarui setelah instalasi plugin. Buka menu <strong>Settings &rarr; Permalinks</strong> di dashboard WordPress, lalu klik tombol <strong>Save Changes</strong> tanpa mengubah apa pun untuk meregenerasi tabel rewrite.
             </p>
         </details>
 
         <details class="arc-card p-5 arc-accordion group">
-            <summary class="flex items-center justify-between gap-3 text-sm font-medium text-slate-900 select-none cursor-pointer">
+            <summary class="flex items-center justify-between gap-3 text-sm font-medium text-slate-900 dark:text-white select-none cursor-pointer">
                 <span>Proses terjemahan berhenti atau mengalami timeout pada shared hosting</span>
                 <svg class="w-4 h-4 text-slate-400 arc-chevron shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
                 </svg>
             </summary>
-            <p class="text-xs sm:text-sm text-slate-600 font-normal leading-relaxed pt-3 border-t border-slate-100 mt-3">
+            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-normal leading-relaxed pt-3 border-t border-slate-100 dark:border-slate-800 mt-3">
                 Gunakan fitur antrean latar belakang (Background Queue) pada tab Terjemah Massal. MultiBasa secara otomatis membagi dokumen menjadi potongan-potongan kecil (batch chunking) dan mengeksekusinya secara asinkron sehingga tidak terpengaruh batas max_execution_time PHP hosting.
             </p>
         </details>
 
         <details class="arc-card p-5 arc-accordion group">
-            <summary class="flex items-center justify-between gap-3 text-sm font-medium text-slate-900 select-none cursor-pointer">
+            <summary class="flex items-center justify-between gap-3 text-sm font-medium text-slate-900 dark:text-white select-none cursor-pointer">
                 <span>Bagaimana cara mengaktifkan lisensi Pro yang baru saya beli?</span>
                 <svg class="w-4 h-4 text-slate-400 arc-chevron shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
                 </svg>
             </summary>
-            <p class="text-xs sm:text-sm text-slate-600 font-normal leading-relaxed pt-3 border-t border-slate-100 mt-3">
+            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-normal leading-relaxed pt-3 border-t border-slate-100 dark:border-slate-800 mt-3">
                 Anda tidak perlu menginstal ulang plugin. Cukup masuk ke menu <strong>MultiBasa &rarr; Lisensi &amp; Pro</strong> di dashboard WordPress Anda, masukkan License Key yang ada di email konfirmasi atau Customer Portal, lalu klik <strong>Aktifkan Lisensi</strong>. Kuota bahasa tanpa batas dan pembaruan 1-klik langsung aktif seketika.
             </p>
         </details>

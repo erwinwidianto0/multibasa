@@ -129,4 +129,46 @@ class StorefrontNavigationTest extends TestCase
         $this->assertEquals('application/zip', $response->headers->get('content-type'));
         $this->assertStringContainsString('multibasa-1.0.0.zip', (string) $response->headers->get('content-disposition'));
     }
+
+    public function test_single_doc_renders_ssr_content_and_correct_adjacent_guide_navigation(): void
+    {
+        \App\Models\Guide::ensureBootstrapped();
+
+        $guides = \App\Models\Guide::published()
+            ->orderByDesc('is_featured')
+            ->orderByRaw('COALESCE(published_at, created_at) DESC')
+            ->orderByDesc('id')
+            ->get();
+
+        $this->assertGreaterThanOrEqual(3, $guides->count());
+
+        $firstGuide = $guides->first();
+        $secondGuide = $guides->get(1);
+        $lastGuide = $guides->last();
+
+        // 1. First guide: no previous guide, next is second guide
+        $resFirst = $this->get(route('docs.show', $firstGuide->slug));
+        $resFirst->assertOk();
+        $resFirst->assertSee($firstGuide->title);
+        $resFirst->assertSee('Tidak ada panduan sebelumnya');
+        $resFirst->assertSee($secondGuide->title);
+
+        // 2. Second guide: previous is first guide, next is third guide
+        $resSecond = $this->get(route('docs.show', $secondGuide->slug));
+        $resSecond->assertOk();
+        $resSecond->assertSee($secondGuide->title);
+        $resSecond->assertSee($firstGuide->title);
+        $thirdGuide = $guides->get(2);
+        if ($thirdGuide) {
+            $resSecond->assertSee($thirdGuide->title);
+        }
+
+        // 3. Last guide: previous is second-to-last, no next guide
+        $resLast = $this->get(route('docs.show', $lastGuide->slug));
+        $resLast->assertOk();
+        $resLast->assertSee($lastGuide->title);
+        $resLast->assertSee('Tidak ada panduan berikutnya');
+        $secondToLast = $guides->get($guides->count() - 2);
+        $resLast->assertSee($secondToLast->title);
+    }
 }
