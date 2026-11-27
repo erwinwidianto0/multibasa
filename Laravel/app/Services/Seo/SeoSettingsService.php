@@ -800,7 +800,8 @@ class SeoSettingsService
         }
 
         try {
-            $plans = Plan::query()->where('is_active', true)->with('translations')->orderBy('price_idr')->get(['id', 'name', 'slug', 'price_idr', 'price_usd', 'max_activations', 'billing_cycle']);
+            Plan::ensureTranslationsReady();
+            $plans = Plan::query()->where('is_active', true)->with(Plan::translationRelations())->orderBy('price_idr')->get(['id', 'name', 'slug', 'price_idr', 'price_usd', 'max_activations', 'billing_cycle']);
             if ($plans->isNotEmpty()) {
                 $md .= $isEn ? "\n## Plans & Licensing\n\n" : "\n## Paket & Lisensi\n\n";
                 if ($isEn) {
@@ -825,8 +826,9 @@ class SeoSettingsService
             // Skip plan block when plans table unavailable.
         }
 
+        Guide::ensureBootstrapped();
         $guides = $this->indexablePublishedGuides()
-            ->with(['category.translations', 'translations'])
+            ->with(Guide::translationRelations())
             ->orderByDesc('is_featured')
             ->orderByDesc('published_at')
             ->get(['id', 'title', 'slug', 'excerpt', 'guide_category_id', 'seo_robots', 'canonical_url']);
@@ -2017,12 +2019,13 @@ XSL;
             }
         }
 
+        Guide::ensureBootstrapped();
         $guidesByCategory = [];
         $guidesCount = 0;
         if ($this->settingBool('seo_sitemap_include_guides', true, $all)) {
             $excluded = $this->excludedSlugs($all);
             $guides = $this->indexablePublishedGuides($excluded)
-                ->with(['category.translations', 'translations'])
+                ->with(Guide::translationRelations())
                 ->orderByDesc('updated_at')
                 ->get(['id', 'title', 'slug', 'excerpt', 'guide_category_id', 'updated_at', 'published_at', 'created_at', 'seo_robots', 'canonical_url']);
 
@@ -2077,7 +2080,7 @@ XSL;
 
         $categories = [];
         if ($this->settingBool('seo_sitemap_include_categories', false, $all)) {
-            foreach (GuideCategory::query()->with('translations')->orderBy('sort_order')->get(['id', 'name', 'slug']) as $cat) {
+            foreach (GuideCategory::query()->with(GuideCategory::translationRelations())->orderBy('sort_order')->get(['id', 'name', 'slug']) as $cat) {
                 $cSlug = $cat->localizedSlug($targetLocale);
                 $cPath = $isEn ? '/en/docs?category='.$cSlug : '/panduan?category='.$cSlug;
                 $categories[] = [
@@ -2270,8 +2273,9 @@ XSL;
             ? 'Read the full guide at: %postlink%'
             : trim((string) ($all['seo_rss_after'] ?? 'Sumber resmi: '.$base));
 
+        Guide::ensureBootstrapped();
         $guides = Guide::published()
-            ->with('translations')
+            ->with(Guide::translationRelations(false))
             ->orderByDesc('published_at')
             ->limit(25)
             ->get(['id', 'title', 'slug', 'excerpt', 'published_at', 'updated_at', 'author_name']);
@@ -2710,10 +2714,11 @@ XSL;
      */
     private function renderGuideUrlNodes(string $base, array $all, bool $includeImages): string
     {
+        Guide::ensureBootstrapped();
         $excluded = $this->excludedSlugs($all);
 
         $guides = $this->indexablePublishedGuides($excluded)
-            ->with(['translations', 'category.translations'])
+            ->with(Guide::translationRelations())
             ->orderByDesc('updated_at')
             ->get(['id', 'title', 'slug', 'image_path', 'updated_at', 'published_at', 'created_at', 'seo_robots', 'canonical_url']);
 

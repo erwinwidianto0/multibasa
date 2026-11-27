@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\Schema;
 
 class Plan extends Model
 {
+    private static ?bool $hasTranslationsTableCache = null;
+
     /**
      * @var list<string>
      */
@@ -82,6 +84,50 @@ class Plan extends Model
         return $this->formattedPriceIdr();
     }
 
+    public static function resetSchemaCache(): void
+    {
+        self::$hasTranslationsTableCache = null;
+    }
+
+    public static function hasTranslationsTable(): bool
+    {
+        if (self::$hasTranslationsTableCache === null || app()->runningUnitTests()) {
+            try {
+                self::$hasTranslationsTableCache = Schema::hasTable('plan_translations');
+            } catch (\Throwable) {
+                self::$hasTranslationsTableCache = false;
+            }
+        }
+
+        return self::$hasTranslationsTableCache;
+    }
+
+    public static function ensureTranslationsReady(): bool
+    {
+        if (self::hasTranslationsTable()) {
+            return true;
+        }
+
+        Guide::ensureBootstrapped();
+        self::resetSchemaCache();
+
+        return self::hasTranslationsTable();
+    }
+
+    /**
+     * Eager-load plan translations only when plan_translations table exists.
+     *
+     * @return list<string>
+     */
+    public static function translationRelations(string $prefix = ''): array
+    {
+        if (! self::ensureTranslationsReady()) {
+            return [];
+        }
+
+        return [$prefix !== '' ? $prefix.'.translations' : 'translations'];
+    }
+
     public function translations(): HasMany
     {
         return $this->hasMany(PlanTranslation::class, 'plan_id');
@@ -90,7 +136,7 @@ class Plan extends Model
     public function translation(?string $locale = null): ?PlanTranslation
     {
         $target = $locale ?? current_locale();
-        if ($target === 'id' || ! Schema::hasTable('plan_translations')) {
+        if ($target === 'id' || ! self::hasTranslationsTable()) {
             return null;
         }
 

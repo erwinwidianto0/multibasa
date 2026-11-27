@@ -25,6 +25,10 @@ class Guide extends Model
     public const SEED_FLAG_KEY = 'guides_seeded_v1';
     public const SEED_EN_FLAG_KEY = 'multilingual_en_seeded_v1';
 
+    private static ?bool $hasTranslationsTableCache = null;
+
+    private static bool $migrateAttemptedInProcess = false;
+
     /**
      * Per-instance cache of processed TOC HTML & extracted headings keyed by locale.
      *
@@ -277,7 +281,7 @@ class Guide extends Model
         }
 
         $guide = static::published()
-            ->with(['category.translations', 'translations'])
+            ->with(self::translationRelations())
             ->where('slug', $clean)
             ->first();
 
@@ -292,7 +296,7 @@ class Guide extends Model
 
             if ($guideId) {
                 return static::published()
-                    ->with(['category.translations', 'translations'])
+                    ->with(self::translationRelations())
                     ->where('id', (int) $guideId)
                     ->first();
             }
@@ -327,14 +331,41 @@ class Guide extends Model
         return $slug;
     }
 
-    private static function hasTranslationsTable(): bool
+    public static function resetSchemaCache(): void
     {
-        static $cached = null;
-        if ($cached === null || app()->runningUnitTests()) {
-            $cached = Schema::hasTable('guide_translations');
+        self::$hasTranslationsTableCache = null;
+        self::$migrateAttemptedInProcess = false;
+    }
+
+    public static function hasTranslationsTable(): bool
+    {
+        if (self::$hasTranslationsTableCache === null || app()->runningUnitTests()) {
+            try {
+                self::$hasTranslationsTableCache = Schema::hasTable('guide_translations');
+            } catch (\Throwable) {
+                self::$hasTranslationsTableCache = false;
+            }
         }
 
-        return $cached;
+        return self::$hasTranslationsTableCache;
+    }
+
+    /**
+     * Safely eager-load guide (and optional category) translations only when tables exist.
+     *
+     * @return list<string>
+     */
+    public static function translationRelations(bool $withCategory = true): array
+    {
+        $relations = [];
+        if ($withCategory) {
+            $relations[] = GuideCategory::hasTranslationsTable() ? 'category.translations' : 'category';
+        }
+        if (self::hasTranslationsTable()) {
+            $relations[] = 'translations';
+        }
+
+        return $relations;
     }
 
     public function scopePublished(Builder $query): Builder
@@ -541,11 +572,25 @@ class Guide extends Model
     public static function ensureBootstrapped(): void
     {
         try {
-            if (!Schema::hasTable('guide_categories') || !Schema::hasTable('guides')) {
+            $missingSchema = ! Schema::hasTable('guide_categories')
+                || ! Schema::hasTable('guides')
+                || ! Schema::hasTable('guide_category_translations')
+                || ! Schema::hasTable('guide_translations')
+                || ! Schema::hasTable('plan_translations')
+                || ! Schema::hasTable('contact_messages')
+                || ! Schema::hasTable('seo_redirects')
+                || ! Schema::hasTable('free_installations')
+                || (Schema::hasTable('guides') && ! Schema::hasColumn('guides', 'seo_robots'));
+
+            if ($missingSchema && (! self::$migrateAttemptedInProcess || app()->runningUnitTests())) {
+                self::$migrateAttemptedInProcess = true;
                 Artisan::call('migrate', ['--force' => true]);
+                self::$hasTranslationsTableCache = null;
+                GuideCategory::resetSchemaCache();
+                Plan::resetSchemaCache();
             }
 
-            if (!Schema::hasTable('guides') || !Schema::hasTable('guide_categories')) {
+            if (! Schema::hasTable('guides') || ! Schema::hasTable('guide_categories')) {
                 return;
             }
 
@@ -561,7 +606,10 @@ class Guide extends Model
                 Schema::hasTable('guide_translations')
                 && Schema::hasTable('guide_category_translations')
                 && Schema::hasTable('plan_translations')
-                && SiteSetting::get(self::SEED_EN_FLAG_KEY) !== '1'
+                && (
+                    SiteSetting::get(self::SEED_EN_FLAG_KEY) !== '1'
+                    || (Plan::query()->exists() && ! PlanTranslation::query()->where('locale', 'en')->exists())
+                )
                 && static::query()->exists()
             ) {
                 (new MultilingualContentSeeder())->run();
@@ -570,7 +618,7 @@ class Guide extends Model
                 }
             }
         } catch (\Throwable) {
-            // Fail-safe: avoid crashing storefront if DB is unavailable.
+            // Fail-safe: avoid crashing storefront if DB is unavailable or lacks DDL privileges.
         }
     }
 }

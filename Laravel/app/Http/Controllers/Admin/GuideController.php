@@ -52,8 +52,8 @@ class GuideController extends Controller
         }
 
         $query = $status === 'trashed'
-            ? Guide::onlyTrashed()->with(['category', 'translations'])
-            : Guide::query()->with(['category', 'translations']);
+            ? Guide::onlyTrashed()->with(Guide::translationRelations())
+            : Guide::query()->with(Guide::translationRelations());
 
         if ($status === 'published') {
             $query->where('status', Guide::STATUS_PUBLISHED);
@@ -87,7 +87,7 @@ class GuideController extends Controller
 
         $guides = $query->paginate(15)->withQueryString();
         $categories = GuideCategory::query()
-            ->with('translations')
+            ->with(GuideCategory::translationRelations())
             ->withCount('guides')
             ->orderBy('sort_order')
             ->orderBy('name')
@@ -224,7 +224,9 @@ class GuideController extends Controller
     public function edit(Guide $guide): View
     {
         Guide::ensureBootstrapped();
-        $guide->load('translations');
+        if (Guide::hasTranslationsTable()) {
+            $guide->load('translations');
+        }
 
         $scorer = app(GuideSeoScorer::class);
 
@@ -536,7 +538,7 @@ class GuideController extends Controller
         Guide::ensureBootstrapped();
 
         $categories = GuideCategory::query()
-            ->with('translations')
+            ->with(GuideCategory::translationRelations())
             ->withCount('guides')
             ->orderBy('sort_order')
             ->orderBy('name')

@@ -39,15 +39,16 @@ class CustomerPortalController extends Controller
         abort_if($user === null, 403);
 
         $this->releaseSync->syncFromMonorepoDist();
+        Plan::ensureTranslationsReady();
 
         $licenses = License::query()
-            ->with(['plan.translations', 'activeActivations'])
+            ->with(array_merge(['activeActivations'], Plan::translationRelations('plan')))
             ->where('user_id', $user->id)
             ->latest()
             ->get();
 
         $orders = Order::query()
-            ->with(['plan.translations', 'bankAccount'])
+            ->with(array_merge(['bankAccount'], Plan::translationRelations('plan')))
             ->where(function ($q) use ($user): void {
                 $q->where('user_id', $user->id)
                     ->orWhere('customer_email', strtolower($user->email));
@@ -59,7 +60,7 @@ class CustomerPortalController extends Controller
         $activations = LicenseActivation::query()
             ->whereIn('license_id', $userLicenseIds)
             ->whereNull('deactivated_at')
-            ->with(['license.plan.translations'])
+            ->with(Plan::translationRelations('license.plan'))
             ->latest('activated_at')
             ->get();
 
@@ -67,7 +68,7 @@ class CustomerPortalController extends Controller
             (string) config('services.multibasa.plugin_slug', 'multibasa-pro')
         );
 
-        $plans = Plan::query()->where('is_active', true)->with('translations')->orderBy('sort_order')->get();
+        $plans = Plan::query()->where('is_active', true)->with(Plan::translationRelations())->orderBy('sort_order')->get();
         $waSupport = preg_replace('/\D+/', '', (string) config('services.multibasa.whatsapp_support', '')) ?? '';
 
         return view('portal.dashboard', [
@@ -87,9 +88,10 @@ class CustomerPortalController extends Controller
         abort_if($user === null, 403);
 
         $this->releaseSync->syncFromMonorepoDist();
+        Plan::ensureTranslationsReady();
 
         $licenses = License::query()
-            ->with(['plan.translations', 'activeActivations'])
+            ->with(array_merge(['activeActivations'], Plan::translationRelations('plan')))
             ->where('user_id', $user->id)
             ->latest()
             ->get();
@@ -98,7 +100,7 @@ class CustomerPortalController extends Controller
             (string) config('services.multibasa.plugin_slug', 'multibasa-pro')
         );
 
-        $plans = Plan::query()->where('is_active', true)->with('translations')->orderBy('sort_order')->get();
+        $plans = Plan::query()->where('is_active', true)->with(Plan::translationRelations())->orderBy('sort_order')->get();
         $waSupport = preg_replace('/\D+/', '', (string) config('services.multibasa.whatsapp_support', '')) ?? '';
 
         return view('portal.licenses', [
@@ -226,7 +228,9 @@ class CustomerPortalController extends Controller
         }
         abort_if($license->isRevoked(), 403, __('portal.revoked_cannot_renew'));
 
-        $license->loadMissing('plan.translations');
+        if (Plan::ensureTranslationsReady()) {
+            $license->loadMissing('plan.translations');
+        }
         $plan = $license->plan ?? Plan::query()->where('is_active', true)->orderBy('sort_order')->firstOrFail();
         abort_if($license->expires_at === null || $plan->isLifetime(), 422, __('portal.lifetime_no_renewal'));
 
@@ -241,7 +245,9 @@ class CustomerPortalController extends Controller
         }
         abort_if(! $plan->is_active || $license->isRevoked(), 403);
 
-        $license->loadMissing('plan.translations');
+        if (Plan::ensureTranslationsReady()) {
+            $license->loadMissing('plan.translations');
+        }
         $currentPlan = $license->plan;
         if ($currentPlan !== null && (int) $plan->price_idr <= (int) $currentPlan->price_idr) {
             abort(422, __('portal.upgrade_higher_plan'));

@@ -45,10 +45,11 @@ class StorefrontController extends Controller
     public function home(): View
     {
         $this->releaseSync->syncFromMonorepoDist();
+        Guide::ensureBootstrapped();
 
         $plans = Plan::query()
             ->where('is_active', true)
-            ->with('translations')
+            ->with(Plan::translationRelations())
             ->orderBy('sort_order')
             ->get();
 
@@ -70,10 +71,11 @@ class StorefrontController extends Controller
     public function pricing(): View
     {
         $this->releaseSync->syncFromMonorepoDist();
+        Guide::ensureBootstrapped();
 
         $plans = Plan::query()
             ->where('is_active', true)
-            ->with('translations')
+            ->with(Plan::translationRelations())
             ->orderBy('sort_order')
             ->get();
 
@@ -98,13 +100,13 @@ class StorefrontController extends Controller
         $locale = current_locale();
 
         $categories = GuideCategory::query()
-            ->with('translations')
+            ->with(GuideCategory::translationRelations())
             ->orderBy('sort_order')
             ->orderBy('name')
             ->get();
 
         $guides = Guide::published()
-            ->with(['category.translations', 'translations'])
+            ->with(Guide::translationRelations())
             ->orderByDesc('is_featured')
             ->orderByRaw('COALESCE(published_at, created_at) DESC')
             ->orderByDesc('id')
@@ -133,7 +135,7 @@ class StorefrontController extends Controller
         $locale = current_locale();
 
         $guide = Guide::query()
-            ->with(['category.translations', 'translations'])
+            ->with(Guide::translationRelations())
             ->where('slug', $slug)
             ->first();
 
@@ -141,7 +143,7 @@ class StorefrontController extends Controller
             $translatedId = GuideTranslation::query()->where('slug', $slug)->value('guide_id');
             if ($translatedId) {
                 $guide = Guide::query()
-                    ->with(['category.translations', 'translations'])
+                    ->with(Guide::translationRelations())
                     ->find((int) $translatedId);
             }
         }
@@ -177,13 +179,13 @@ class StorefrontController extends Controller
         $request->attributes->set('mlbs_current_guide', $guide);
 
         $categories = GuideCategory::query()
-            ->with('translations')
+            ->with(GuideCategory::translationRelations())
             ->orderBy('sort_order')
             ->orderBy('name')
             ->get();
 
         $guides = Guide::published()
-            ->with(['category.translations', 'translations'])
+            ->with(Guide::translationRelations())
             ->orderByDesc('is_featured')
             ->orderByRaw('COALESCE(published_at, created_at) DESC')
             ->orderByDesc('id')
@@ -554,8 +556,10 @@ class StorefrontController extends Controller
 
     public function showOrder(Request $request, string $orderNumber): View
     {
+        Plan::ensureTranslationsReady();
+
         $order = Order::query()
-            ->with(['plan.translations', 'bankAccount', 'license', 'targetLicense'])
+            ->with(array_merge(['bankAccount', 'license', 'targetLicense'], Plan::translationRelations('plan')))
             ->where('order_number', $orderNumber)
             ->firstOrFail();
 

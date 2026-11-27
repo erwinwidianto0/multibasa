@@ -12,6 +12,39 @@ use Illuminate\Support\Str;
 
 class GuideCategory extends Model
 {
+    private static ?bool $hasTranslationsTableCache = null;
+
+    public static function resetSchemaCache(): void
+    {
+        self::$hasTranslationsTableCache = null;
+    }
+
+    public static function hasTranslationsTable(): bool
+    {
+        if (self::$hasTranslationsTableCache === null || app()->runningUnitTests()) {
+            try {
+                self::$hasTranslationsTableCache = Schema::hasTable('guide_category_translations');
+            } catch (\Throwable) {
+                self::$hasTranslationsTableCache = false;
+            }
+        }
+
+        return self::$hasTranslationsTableCache;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function translationRelations(): array
+    {
+        if (! self::hasTranslationsTable()) {
+            Guide::ensureBootstrapped();
+            self::resetSchemaCache();
+        }
+
+        return self::hasTranslationsTable() ? ['translations'] : [];
+    }
+
     /**
      * Arc UI categorical badge colors (strictly separate from status tones).
      *
@@ -75,7 +108,7 @@ class GuideCategory extends Model
     public function translation(?string $locale = null): ?GuideCategoryTranslation
     {
         $target = $locale ?? current_locale();
-        if ($target === 'id' || ! Schema::hasTable('guide_category_translations')) {
+        if ($target === 'id' || ! self::hasTranslationsTable()) {
             return null;
         }
 
@@ -121,7 +154,7 @@ class GuideCategory extends Model
             $base = 'category';
         }
 
-        if (! Schema::hasTable('guide_category_translations')) {
+        if (! self::hasTranslationsTable()) {
             return $base;
         }
 
