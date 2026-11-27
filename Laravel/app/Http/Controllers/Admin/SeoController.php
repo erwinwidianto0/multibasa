@@ -59,8 +59,8 @@ class SeoController extends Controller
         }
 
         return redirect()
-            ->route('admin.seo')
-            ->with('status', 'Status seluruh modul SEO berhasil diperbarui.');
+            ->to(lroute('admin.seo'))
+            ->with('status', __('admin_flash.seo_modules_updated'));
     }
 
     public function applyRecommended(Request $request): RedirectResponse
@@ -69,12 +69,11 @@ class SeoController extends Controller
         $result = $this->seo->applyRecommendedDefaults($canonical !== '' ? $canonical : null);
 
         return redirect()
-            ->route('admin.seo')
-            ->with('status', sprintf(
-                'Pengaturan SEO terbaik berstandar Rank Math diterapkan (%d parameter dikonfigurasi & %d panduan dioptimalkan skornya).',
-                $result['settings_updated'],
-                $result['guides_optimized']
-            ));
+            ->to(lroute('admin.seo'))
+            ->with('status', __('admin_flash.seo_recommended_applied', [
+                'settings' => $result['settings_updated'],
+                'guides' => $result['guides_optimized'],
+            ]));
     }
 
     public function exportSettings(): StreamedResponse
@@ -98,15 +97,15 @@ class SeoController extends Controller
         $decoded = json_decode((string) $data['import_json'], true);
         if (! is_array($decoded)) {
             return redirect()
-                ->route('admin.seo')
-                ->withErrors(['import_json' => 'Format JSON tidak valid. Periksa sintaks JSON Anda.']);
+                ->to(lroute('admin.seo'))
+                ->withErrors(['import_json' => __('admin_flash.seo_invalid_json')]);
         }
 
         $imported = $this->seo->importAll($decoded);
 
         return redirect()
-            ->route('admin.seo')
-            ->with('status', sprintf('Berhasil mengimpor %d konfigurasi SEO dari JSON.', $imported));
+            ->to(lroute('admin.seo'))
+            ->with('status', __('admin_flash.seo_imported', ['count' => $imported]));
     }
 
     /**
@@ -134,7 +133,7 @@ class SeoController extends Controller
             SiteSetting::set($key, $val !== '' ? $val : null);
         }
 
-        return redirect()->route('admin.seo')->with('status', 'Konfigurasi SEO dan skrip web berhasil disimpan.');
+        return redirect()->to(lroute('admin.seo'))->with('status', __('admin_flash.seo_saved'));
     }
 
     public function meta(): View
@@ -225,7 +224,7 @@ class SeoController extends Controller
         }
         SiteSetting::set('seo_page_overrides_json', json_encode($cleanOverrides, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '{}');
 
-        return redirect()->route('admin.seo.meta')->with('status', 'Pengaturan Meta Tag, Per-Page Override, Breadcrumbs & X-Robots-Tag tersimpan.');
+        return redirect()->to(lroute('admin.seo.meta'))->with('status', __('admin_flash.seo_meta_saved'));
     }
 
     public function social(): View
@@ -260,7 +259,7 @@ class SeoController extends Controller
         }
         SiteSetting::set('seo_og_watermark_enabled', $request->boolean('seo_og_watermark_enabled') ? '1' : '0');
 
-        return redirect()->route('admin.seo.social')->with('status', 'Pengaturan Social Meta & Open Graph berhasil disimpan.');
+        return redirect()->to(lroute('admin.seo.social'))->with('status', __('admin_flash.seo_social_saved'));
     }
 
     public function scripts(): View
@@ -287,7 +286,7 @@ class SeoController extends Controller
             SiteSetting::set($key, $val !== '' ? $val : null);
         }
 
-        return redirect()->route('admin.seo.scripts')->with('status', 'Skrip Header, Awal Body & Footer berhasil diperbarui.');
+        return redirect()->to(lroute('admin.seo.scripts'))->with('status', __('admin_flash.seo_scripts_saved'));
     }
 
     public function webmaster(): View
@@ -340,7 +339,7 @@ class SeoController extends Controller
 
         SiteSetting::set('seo_mod_indexnow', $request->boolean('seo_mod_indexnow') ? '1' : '0');
 
-        return redirect()->route('admin.seo.webmaster')->with('status', 'Verifikasi Webmaster & konfigurasi IndexNow tersimpan.');
+        return redirect()->to(lroute('admin.seo.webmaster'))->with('status', __('admin_flash.seo_webmaster_saved'));
     }
 
     public function generateIndexNowKey(): RedirectResponse
@@ -348,7 +347,7 @@ class SeoController extends Controller
         SiteSetting::set('seo_indexnow_key', Str::random(32));
         SiteSetting::set('seo_mod_indexnow', '1');
 
-        return redirect()->route('admin.seo.webmaster')->with('status', 'Kunci API IndexNow baru berhasil dibuat & diaktifkan.');
+        return redirect()->to(lroute('admin.seo.webmaster'))->with('status', __('admin_flash.seo_indexnow_key_created'));
     }
 
     public function pingIndexNow(Request $request): RedirectResponse
@@ -372,10 +371,10 @@ class SeoController extends Controller
 
         $res = $this->seo->submitIndexNow($urls);
         if (! $res['ok']) {
-            return redirect()->route('admin.seo.webmaster')->with('error', $res['message']);
+            return redirect()->to(lroute('admin.seo.webmaster'))->with('error', $res['message']);
         }
 
-        return redirect()->route('admin.seo.webmaster')->with('status', $res['message']);
+        return redirect()->to(lroute('admin.seo.webmaster'))->with('status', $res['message']);
     }
 
     public function schema(): View
@@ -445,12 +444,12 @@ class SeoController extends Controller
         if (isset($data['custom_templates_json']) && trim((string) $data['custom_templates_json']) !== '') {
             $decoded = json_decode((string) $data['custom_templates_json'], true);
             if (! is_array($decoded)) {
-                return redirect()->route('admin.seo.schema')->withErrors(['custom_templates_json' => 'Format JSON Schema Templates tidak valid.']);
+                return redirect()->to(lroute('admin.seo.schema'))->withErrors(['custom_templates_json' => __('admin_flash.seo_schema_json_invalid')]);
             }
             SiteSetting::set('seo_schema_custom_templates_json', json_encode($decoded, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '[]');
         }
 
-        return redirect()->route('admin.seo.schema')->with('status', 'Knowledge Graph, Local SEO & Multiple Schema JSON-LD tersimpan.');
+        return redirect()->to(lroute('admin.seo.schema'))->with('status', __('admin_flash.seo_schema_saved'));
     }
 
     public function importSchemaUrl(Request $request): RedirectResponse
@@ -462,7 +461,7 @@ class SeoController extends Controller
 
         $res = $this->seo->importSchemaFromUrl((string) $data['import_url']);
         if (! $res['ok']) {
-            return redirect()->route('admin.seo.schema')->withErrors(['import_url' => $res['message']]);
+            return redirect()->to(lroute('admin.seo.schema'))->withErrors(['import_url' => $res['message']]);
         }
 
         $settings = $this->seo->allSettings();
@@ -474,7 +473,10 @@ class SeoController extends Controller
         $target = (string) ($data['import_target'] ?? 'all');
         foreach ($res['schemas'] as $idx => $jsonLd) {
             $existing[] = [
-                'name' => 'Impor URL #'.(count($existing) + 1).' ('.parse_url((string) $data['import_url'], PHP_URL_HOST).')',
+                'name' => __('admin_flash.seo_schema_import_label', [
+                    'num' => count($existing) + 1,
+                    'host' => (string) parse_url((string) $data['import_url'], PHP_URL_HOST),
+                ]),
                 'target' => $target,
                 'enabled' => true,
                 'json_ld' => $jsonLd,
@@ -486,7 +488,7 @@ class SeoController extends Controller
 
         SiteSetting::set('seo_schema_custom_templates_json', json_encode($existing, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '[]');
 
-        return redirect()->route('admin.seo.schema')->with('status', $res['message']);
+        return redirect()->to(lroute('admin.seo.schema'))->with('status', $res['message']);
     }
 
     public function storeSchemaTemplate(Request $request): RedirectResponse
@@ -499,7 +501,7 @@ class SeoController extends Controller
 
         $decoded = json_decode(trim((string) $data['template_json_ld']), true);
         if (! is_array($decoded) || empty($decoded['@type'])) {
-            return redirect()->route('admin.seo.schema')->with('error', 'JSON-LD tidak valid atau belum memiliki properti "@type".');
+            return redirect()->to(lroute('admin.seo.schema'))->with('error', __('admin_flash.seo_schema_type_invalid'));
         }
 
         $settings = $this->seo->allSettings();
@@ -518,7 +520,7 @@ class SeoController extends Controller
 
         SiteSetting::set('seo_schema_custom_templates_json', json_encode(array_values($existing), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '[]');
 
-        return redirect()->route('admin.seo.schema')->with('status', 'Schema kustom "'.trim((string) $data['template_name']).'" berhasil ditambahkan.');
+        return redirect()->to(lroute('admin.seo.schema'))->with('status', __('admin_flash.seo_schema_custom_added', ['name' => trim((string) $data['template_name'])]));
     }
 
     public function toggleSchemaTemplate(int $index): RedirectResponse
@@ -526,13 +528,13 @@ class SeoController extends Controller
         $settings = $this->seo->allSettings();
         $existing = json_decode((string) ($settings['seo_schema_custom_templates_json'] ?? ''), true);
         if (! is_array($existing) || ! isset($existing[$index]) || ! is_array($existing[$index])) {
-            return redirect()->route('admin.seo.schema')->with('error', 'Template schema tidak ditemukan.');
+            return redirect()->to(lroute('admin.seo.schema'))->with('error', __('admin_flash.seo_schema_not_found'));
         }
 
         $existing[$index]['enabled'] = empty($existing[$index]['enabled']);
         SiteSetting::set('seo_schema_custom_templates_json', json_encode(array_values($existing), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '[]');
 
-        return redirect()->route('admin.seo.schema')->with('status', 'Status template schema diperbarui.');
+        return redirect()->to(lroute('admin.seo.schema'))->with('status', __('admin_flash.seo_schema_toggled'));
     }
 
     public function deleteSchemaTemplate(int $index): RedirectResponse
@@ -540,13 +542,13 @@ class SeoController extends Controller
         $settings = $this->seo->allSettings();
         $existing = json_decode((string) ($settings['seo_schema_custom_templates_json'] ?? ''), true);
         if (! is_array($existing) || ! isset($existing[$index])) {
-            return redirect()->route('admin.seo.schema')->with('error', 'Template schema tidak ditemukan.');
+            return redirect()->to(lroute('admin.seo.schema'))->with('error', __('admin_flash.seo_schema_not_found'));
         }
 
         unset($existing[$index]);
         SiteSetting::set('seo_schema_custom_templates_json', json_encode(array_values($existing), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '[]');
 
-        return redirect()->route('admin.seo.schema')->with('status', 'Template schema berhasil dihapus.');
+        return redirect()->to(lroute('admin.seo.schema'))->with('status', __('admin_flash.seo_schema_deleted'));
     }
 
     public function sitemap(): View
@@ -615,7 +617,7 @@ class SeoController extends Controller
             SiteSetting::set($boolKey, $request->boolean($boolKey) ? '1' : '0');
         }
 
-        return redirect()->route('admin.seo.sitemap')->with('status', 'Konfigurasi Sitemap XML, HTML Sitemap (/sitemap), & RSS Feed disimpan.');
+        return redirect()->to(lroute('admin.seo.sitemap'))->with('status', __('admin_flash.seo_sitemap_saved'));
     }
 
     public function robots(): View
@@ -647,7 +649,7 @@ class SeoController extends Controller
         SiteSetting::set('seo_mod_robots', $request->boolean('seo_mod_robots') ? '1' : '0');
         SiteSetting::set('seo_robots_auto_sitemap', $request->boolean('seo_robots_auto_sitemap') ? '1' : '0');
 
-        return redirect()->route('admin.seo.robots')->with('status', 'Aturan Robots.txt dinamis berhasil disimpan.');
+        return redirect()->to(lroute('admin.seo.robots'))->with('status', __('admin_flash.seo_robots_saved'));
     }
 
     public function llms(): View
@@ -678,7 +680,7 @@ class SeoController extends Controller
         SiteSetting::set('seo_llms_custom_notes', trim((string) ($data['seo_llms_custom_notes'] ?? '')) ?: null);
         SiteSetting::set('seo_llms_manual_content', trim((string) ($data['seo_llms_manual_content'] ?? '')) ?: null);
 
-        return redirect()->route('admin.seo.llms')->with('status', 'Konfigurasi llms.txt & llms-full.txt (AI SEO) berhasil disimpan.');
+        return redirect()->to(lroute('admin.seo.llms'))->with('status', __('admin_flash.seo_llms_saved'));
     }
 
     public function linksImages(ContentSeoTransformer $transformer): View
@@ -713,7 +715,7 @@ class SeoController extends Controller
         SiteSetting::set('seo_links_open_new_tab', $request->boolean('seo_links_open_new_tab') ? '1' : '0');
         SiteSetting::set('seo_links_nofollow_whitelist', trim((string) ($data['seo_links_nofollow_whitelist'] ?? '')) ?: null);
 
-        return redirect()->route('admin.seo.links-images')->with('status', 'Pengaturan Image SEO PRO & Link Manager berhasil diperbarui.');
+        return redirect()->to(lroute('admin.seo.links-images'))->with('status', __('admin_flash.seo_links_images_saved'));
     }
 
     public function redirects(Request $request): View
@@ -784,23 +786,23 @@ class SeoController extends Controller
             : SeoRedirect::normalizePath($rawSource);
 
         if ($matchType !== SeoRedirect::MATCH_REGEX && SeoRedirect::isProtectedPath($sourcePath)) {
-            return back()->withInput()->with('error', 'Path sistem terlindungi (/admin, /api, /dashboard, /login) tidak diizinkan menjadi sumber redirect.');
+            return back()->withInput()->with('error', __('admin_flash.seo_redirect_protected_source'));
         }
 
         if ($matchType === SeoRedirect::MATCH_REGEX) {
             $pattern = '#'.str_replace('#', '\#', $sourcePath).'#u';
             if (@preg_match($pattern, '/test') === false) {
-                return back()->withInput()->with('error', 'Pola Regex tidak valid. Periksa sintaks ekspresi reguler Anda.');
+                return back()->withInput()->with('error', __('admin_flash.seo_redirect_invalid_regex'));
             }
         }
 
         $dest = trim((string) ($data['destination_url'] ?? ''));
         if (in_array($statusCode, [301, 302, 307], true)) {
             if ($dest === '' || (! str_starts_with($dest, '/') && ! str_starts_with($dest, 'http://') && ! str_starts_with($dest, 'https://'))) {
-                return back()->withInput()->with('error', 'URL tujuan wajib diawali "/" atau "https://" untuk kode 301/302/307.');
+                return back()->withInput()->with('error', __('admin_flash.seo_redirect_dest_required'));
             }
             if ($matchType !== SeoRedirect::MATCH_REGEX && SeoRedirect::normalizePath($dest) === $sourcePath) {
-                return back()->withInput()->with('error', 'Anti-Loop: URL tujuan tidak boleh sama dengan URL sumber.');
+                return back()->withInput()->with('error', __('admin_flash.seo_redirect_loop'));
             }
         } else {
             $dest = '';
@@ -815,21 +817,21 @@ class SeoController extends Controller
             'notes' => trim((string) ($data['notes'] ?? '')) ?: null,
         ]);
 
-        return redirect()->route('admin.seo.redirects')->with('status', 'Aturan redirect berhasil ditambahkan.');
+        return redirect()->to(lroute('admin.seo.redirects'))->with('status', __('admin_flash.seo_redirect_added'));
     }
 
     public function toggleRedirect(SeoRedirect $seoRedirect): RedirectResponse
     {
         $seoRedirect->update(['is_active' => ! $seoRedirect->is_active]);
 
-        return redirect()->route('admin.seo.redirects')->with('status', 'Status redirect diperbarui.');
+        return redirect()->to(lroute('admin.seo.redirects'))->with('status', __('admin_flash.seo_redirect_toggled'));
     }
 
     public function deleteRedirect(SeoRedirect $seoRedirect): RedirectResponse
     {
         $seoRedirect->delete();
 
-        return redirect()->route('admin.seo.redirects')->with('status', 'Aturan redirect dihapus.');
+        return redirect()->to(lroute('admin.seo.redirects'))->with('status', __('admin_flash.seo_redirect_deleted'));
     }
 
     public function exportRedirects(): StreamedResponse
@@ -869,12 +871,12 @@ class SeoController extends Controller
         $file = $request->file('redirects_csv');
         $path = $file?->getRealPath();
         if (! is_string($path) || ! is_file($path)) {
-            return redirect()->route('admin.seo.redirects')->with('error', 'Berkas CSV tidak dapat dibaca.');
+            return redirect()->to(lroute('admin.seo.redirects'))->with('error', __('admin_flash.csv_unreadable'));
         }
 
         $handle = fopen($path, 'r');
         if ($handle === false) {
-            return redirect()->route('admin.seo.redirects')->with('error', 'Gagal membuka berkas CSV.');
+            return redirect()->to(lroute('admin.seo.redirects'))->with('error', __('admin_flash.csv_open_failed'));
         }
 
         $imported = 0;
@@ -931,7 +933,7 @@ class SeoController extends Controller
         }
         fclose($handle);
 
-        return redirect()->route('admin.seo.redirects')->with('status', "Impor CSV selesai: {$imported} aturan disimpan, {$skipped} baris dilewati.");
+        return redirect()->to(lroute('admin.seo.redirects'))->with('status', __('admin_flash.seo_redirect_csv_imported', ['imported' => $imported, 'skipped' => $skipped]));
     }
 
     public function updateRedirectSettings(Request $request): RedirectResponse
@@ -945,7 +947,7 @@ class SeoController extends Controller
         SiteSetting::set('seo_mod_404_monitor', $request->boolean('seo_mod_404_monitor') ? '1' : '0');
         SiteSetting::set('seo_404_exclude_paths', trim((string) ($data['seo_404_exclude_paths'] ?? '')) ?: null);
 
-        return redirect()->route('admin.seo.redirects')->with('status', 'Pengaturan Redirect & 404 Monitor diperbarui.');
+        return redirect()->to(lroute('admin.seo.redirects'))->with('status', __('admin_flash.seo_redirect_settings_saved'));
     }
 
     public function convert404ToRedirect(Request $request, Seo404Log $seo404Log): RedirectResponse
@@ -964,11 +966,11 @@ class SeoController extends Controller
         if ($code === 410) {
             $dest = '';
         } elseif ($dest === '' || SeoRedirect::isProtectedPath($source) || SeoRedirect::normalizePath($dest) === $source) {
-            return redirect()->route('admin.seo.redirects')->with('error', 'URL tujuan tidak valid atau memicu redirect loop.');
+            return redirect()->to(lroute('admin.seo.redirects'))->with('error', __('admin_flash.seo_404_invalid_dest'));
         }
 
         if (SeoRedirect::isProtectedPath($source)) {
-            return redirect()->route('admin.seo.redirects')->with('error', 'Path sistem terlindungi tidak dapat dialihkan.');
+            return redirect()->to(lroute('admin.seo.redirects'))->with('error', __('admin_flash.seo_404_protected_path'));
         }
 
         SeoRedirect::query()->updateOrCreate(
@@ -977,23 +979,23 @@ class SeoController extends Controller
                 'destination_url' => $dest !== '' ? $dest : null,
                 'status_code' => $code,
                 'is_active' => true,
-                'notes' => 'Dikonversi dari 404 Monitor',
+                'notes' => __('admin_flash.seo_404_note'),
             ]
         );
         $seo404Log->delete();
 
         $msg = $code === 410
-            ? "URL 404 {$source} ditandai sebagai 410 Gone."
-            : "URL 404 {$source} berhasil diarahkan ({$code}) ke {$dest}.";
+            ? __('admin_flash.seo_404_gone', ['source' => $source])
+            : __('admin_flash.seo_404_redirected', ['source' => $source, 'code' => $code, 'dest' => $dest]);
 
-        return redirect()->route('admin.seo.redirects')->with('status', $msg);
+        return redirect()->to(lroute('admin.seo.redirects'))->with('status', $msg);
     }
 
     public function delete404Log(Seo404Log $seo404Log): RedirectResponse
     {
         $seo404Log->delete();
 
-        return redirect()->route('admin.seo.redirects')->with('status', 'Baris log 404 dihapus.');
+        return redirect()->to(lroute('admin.seo.redirects'))->with('status', __('admin_flash.seo_404_row_deleted'));
     }
 
     public function clear404Logs(): RedirectResponse
@@ -1001,7 +1003,7 @@ class SeoController extends Controller
         Seo404Log::ensureTableExists();
         Seo404Log::query()->delete();
 
-        return redirect()->route('admin.seo.redirects')->with('status', 'Seluruh log 404 dibersihkan.');
+        return redirect()->to(lroute('admin.seo.redirects'))->with('status', __('admin_flash.seo_404_cleared'));
     }
 
     public function bulkEditor(Request $request): View
@@ -1078,7 +1080,7 @@ class SeoController extends Controller
             }
         });
 
-        return back()->with('status', "{$updated} panduan diperbarui sekaligus & skor SEO dihitung ulang.");
+        return back()->with('status', __('admin_flash.seo_bulk_updated', ['count' => $updated]));
     }
 
     public function exportBulkCsv(): StreamedResponse
@@ -1119,12 +1121,12 @@ class SeoController extends Controller
 
         $path = $request->file('bulk_csv')?->getRealPath();
         if (! is_string($path) || ! is_file($path)) {
-            return redirect()->route('admin.seo.bulk-editor')->with('error', 'Berkas CSV tidak dapat dibaca.');
+            return redirect()->to(lroute('admin.seo.bulk-editor'))->with('error', __('admin_flash.csv_unreadable'));
         }
 
         $handle = fopen($path, 'r');
         if ($handle === false) {
-            return redirect()->route('admin.seo.bulk-editor')->with('error', 'Gagal membuka berkas CSV.');
+            return redirect()->to(lroute('admin.seo.bulk-editor'))->with('error', __('admin_flash.csv_open_failed'));
         }
 
         $updated = 0;
@@ -1159,7 +1161,7 @@ class SeoController extends Controller
         });
         fclose($handle);
 
-        return redirect()->route('admin.seo.bulk-editor')->with('status', "Impor Bulk SEO CSV selesai: {$updated} panduan diperbarui.");
+        return redirect()->to(lroute('admin.seo.bulk-editor'))->with('status', __('admin_flash.seo_bulk_csv_imported', ['count' => $updated]));
     }
 
     public function analyzer(Request $request, SeoAnalyzerService $analyzer): View
@@ -1183,11 +1185,11 @@ class SeoController extends Controller
 
         $result = $analyzer->analyzeCompetitorUrl((string) $data['competitor_url']);
         if (! $result['ok']) {
-            return redirect()->route('admin.seo.analyzer')->with('error', $result['message']);
+            return redirect()->to(lroute('admin.seo.analyzer'))->with('error', $result['message']);
         }
 
         return redirect()
-            ->route('admin.seo.analyzer')
+            ->to(lroute('admin.seo.analyzer'))
             ->with('status', $result['message'])
             ->with('competitor_result', $result['data']);
     }
@@ -1204,7 +1206,7 @@ class SeoController extends Controller
             }
         });
 
-        return redirect()->route('admin.seo.analyzer')->with('status', "Skor SEO On-Page untuk {$count} panduan berhasil dihitung ulang.");
+        return redirect()->to(lroute('admin.seo.analyzer'))->with('status', __('admin_flash.seo_scores_rebuilt', ['count' => $count]));
     }
 
     public function pruneOld404Logs(): RedirectResponse
@@ -1214,7 +1216,7 @@ class SeoController extends Controller
             ->where('last_hit_at', '<', now()->subDays(30))
             ->delete();
 
-        return redirect()->route('admin.seo.analyzer')->with('status', "{$deleted} catatan 404 yang lebih lama dari 30 hari dibersihkan.");
+        return redirect()->to(lroute('admin.seo.analyzer'))->with('status', __('admin_flash.seo_404_pruned', ['count' => $deleted]));
     }
 
     public function updateSeoReportSettings(Request $request): RedirectResponse
@@ -1228,7 +1230,7 @@ class SeoController extends Controller
         SiteSetting::set('seo_report_frequency', (string) $data['seo_report_frequency']);
         SiteSetting::set('seo_report_email', trim((string) ($data['seo_report_email'] ?? '')) ?: null);
 
-        return redirect()->route('admin.seo.analyzer')->with('status', 'Jadwal SEO Email Performance Report disimpan.');
+        return redirect()->to(lroute('admin.seo.analyzer'))->with('status', __('admin_flash.seo_report_saved'));
     }
 
     public function sendSeoReportNow(): RedirectResponse
@@ -1236,9 +1238,9 @@ class SeoController extends Controller
         try {
             Artisan::call('multibasa:seo-report', ['--force' => true]);
 
-            return redirect()->route('admin.seo.analyzer')->with('status', 'Laporan performa SEO berhasil dikirim via SMTP.');
+            return redirect()->to(lroute('admin.seo.analyzer'))->with('status', __('admin_flash.seo_report_sent'));
         } catch (\Throwable $e) {
-            return redirect()->route('admin.seo.analyzer')->with('error', 'Gagal mengirim email laporan SEO: '.$e->getMessage());
+            return redirect()->to(lroute('admin.seo.analyzer'))->with('error', __('admin_flash.seo_report_failed', ['error' => $e->getMessage()]));
         }
     }
 }

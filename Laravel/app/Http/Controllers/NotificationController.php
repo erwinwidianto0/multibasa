@@ -21,6 +21,7 @@ class NotificationController extends Controller
         $user = $request->user();
         abort_if($user === null, 401);
 
+        $this->applyRequestLocale($request);
         $audience = $this->resolveAudience($request, $user);
 
         return response()->json($this->notifications->getFeedFor($user, $audience));
@@ -31,6 +32,7 @@ class NotificationController extends Controller
         $user = $request->user();
         abort_if($user === null || (int) $notification->user_id !== (int) $user->id, 403);
 
+        $this->applyRequestLocale($request);
         $read = $request->has('read') ? $request->boolean('read') : true;
         $notification->update([
             'read_at' => $read ? ($notification->read_at ?? now()) : null,
@@ -46,6 +48,7 @@ class NotificationController extends Controller
         $user = $request->user();
         abort_if($user === null, 401);
 
+        $this->applyRequestLocale($request);
         $audience = $this->resolveAudience($request, $user);
 
         if (AppNotification::ensureTableExists()) {
@@ -63,6 +66,7 @@ class NotificationController extends Controller
         $user = $request->user();
         abort_if($user === null || (int) $notification->user_id !== (int) $user->id, 403);
 
+        $this->applyRequestLocale($request);
         $audience = (string) $notification->audience;
         $notification->update(['dismissed_at' => now()]);
 
@@ -74,6 +78,7 @@ class NotificationController extends Controller
         $user = $request->user();
         abort_if($user === null, 401);
 
+        $this->applyRequestLocale($request);
         $audience = $this->resolveAudience($request, $user);
 
         if (AppNotification::ensureTableExists()) {
@@ -84,6 +89,36 @@ class NotificationController extends Controller
         }
 
         return response()->json($this->notifications->getFeedFor($user, $audience));
+    }
+
+    private function applyRequestLocale(Request $request): void
+    {
+        $requested = strtolower(trim((string) ($request->input('locale') ?: $request->header('X-Locale', ''))));
+        if (in_array($requested, ['id', 'en'], true)) {
+            app()->setLocale($requested);
+
+            return;
+        }
+
+        $referer = (string) $request->headers->get('referer', '');
+        if ($referer !== '') {
+            $path = (string) parse_url($referer, PHP_URL_PATH);
+            if ($path === '/en' || str_starts_with($path, '/en/')) {
+                app()->setLocale('en');
+
+                return;
+            }
+            if ($path !== '') {
+                app()->setLocale('id');
+
+                return;
+            }
+        }
+
+        $cookieLocale = (string) $request->cookie((string) config('locales.cookie_name', 'mlbs_locale'), '');
+        if (in_array($cookieLocale, ['id', 'en'], true)) {
+            app()->setLocale($cookieLocale);
+        }
     }
 
     private function resolveAudience(Request $request, User $user): string

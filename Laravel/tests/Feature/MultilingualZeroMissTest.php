@@ -10,11 +10,13 @@ use App\Mail\ManualTransferRejectedMail;
 use App\Mail\PasswordResetLinkMail;
 use App\Mail\VerifyEmailAddressMail;
 use App\Models\BankAccount;
+use App\Models\Guide;
 use App\Models\License;
 use App\Models\Order;
 use App\Models\Plan;
 use App\Models\SiteSetting;
 use App\Models\User;
+use App\Services\NotificationService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -256,5 +258,182 @@ class MultilingualZeroMissTest extends TestCase
 
         app()->setLocale('id');
         $this->assertStringContainsString('Verifikasi Alamat Email Anda', (new VerifyEmailAddressMail('Alex Doe', 'https://multibasa.com/verify'))->render());
+    }
+
+    public function test_english_admin_panel_all_pages_render_without_key_or_indonesian_leaks(): void
+    {
+        $admin = User::factory()->create([
+            'name' => 'Admin Global',
+            'email' => 'admin-global@multibasa.test',
+            'is_admin' => true,
+        ]);
+        $customer = User::factory()->create([
+            'name' => 'Customer Target',
+            'email' => 'customer-target@multibasa.test',
+        ]);
+
+        Guide::ensureBootstrapped();
+        $guide = Guide::query()->firstOrFail();
+
+        // Seed an admin notification carrying structured i18n metadata
+        app(NotificationService::class)->notifyAdmins(
+            'user',
+            'info',
+            __('notifications.admin_new_user_title'),
+            __('notifications.admin_new_user_desc', ['name' => $customer->name, 'email' => $customer->email]),
+            lroute('admin.users'),
+            __('notifications.admin_new_user_action'),
+            [
+                'user_id' => $customer->id,
+                'i18n' => [
+                    'title_key' => 'notifications.admin_new_user_title',
+                    'desc_key' => 'notifications.admin_new_user_desc',
+                    'desc_params' => ['name' => $customer->name, 'email' => $customer->email],
+                    'action_key' => 'notifications.admin_new_user_action',
+                    'route_name' => 'admin.users',
+                ],
+            ]
+        );
+
+        $rawKeyRegex = '/\b(?:nav|home|features|pricing|about|docs|contact|footer|checkout|order|auth|components|faq|js|admin|admin_core|admin_users|admin_settings|admin_guides|admin_seo|admin_flash|seo_svc|seo_analyzer|notifications|payment_err)\.[a-z0-9_]+\b|\bmail\.(?!yourdomain\b)[a-z0-9_]+\b/';
+
+        $indonesianAdminLeaks = [
+            'Dasbor Admin',
+            'Ringkasan Sistem',
+            'Order & Verifikasi',
+            'Kelola Pengguna',
+            'Pengaturan SMTP',
+            'Manajemen Cache',
+            'Daftar Panduan',
+            'Kategori Panduan',
+            'Semua Modul SEO',
+            'Aturan Redirect',
+            'Simpan Pengaturan',
+            'Buat Kupon',
+            'Rekening Bank',
+            'Log Webhook',
+            'Unggah Rilis',
+        ];
+
+        $enAdminUrls = [
+            '/en/admin' => '/admin',
+            '/en/admin/orders' => '/admin/orders',
+            '/en/admin/bank-accounts' => '/admin/bank-accounts',
+            '/en/admin/licenses' => '/admin/licenses',
+            '/en/admin/licenses?tab=free' => '/admin/licenses?tab=free',
+            '/en/admin/releases' => '/admin/releases',
+            '/en/admin/coupons' => '/admin/coupons',
+            '/en/admin/webhooks' => '/admin/webhooks',
+            '/en/admin/settings/smtp' => '/admin/settings/smtp',
+            '/en/admin/settings/cache' => '/admin/settings/cache',
+            '/en/admin/users' => '/admin/users',
+            '/en/admin/users/create' => '/admin/users/create',
+            '/en/admin/users/'.$customer->id.'/edit' => '/admin/users/'.$customer->id.'/edit',
+            '/en/admin/guides' => '/admin/guides',
+            '/en/admin/guides/create' => '/admin/guides/create',
+            '/en/admin/guides/categories' => '/admin/guides/categories',
+            '/en/admin/guides/'.$guide->id.'/edit' => '/admin/guides/'.$guide->id.'/edit',
+            '/en/admin/seo' => '/admin/seo',
+            '/en/admin/seo/meta' => '/admin/seo/meta',
+            '/en/admin/seo/social' => '/admin/seo/social',
+            '/en/admin/seo/scripts' => '/admin/seo/scripts',
+            '/en/admin/seo/webmaster' => '/admin/seo/webmaster',
+            '/en/admin/seo/schema' => '/admin/seo/schema',
+            '/en/admin/seo/sitemap' => '/admin/seo/sitemap',
+            '/en/admin/seo/robots' => '/admin/seo/robots',
+            '/en/admin/seo/llms' => '/admin/seo/llms',
+            '/en/admin/seo/links-images' => '/admin/seo/links-images',
+            '/en/admin/seo/redirects' => '/admin/seo/redirects',
+            '/en/admin/seo/bulk-editor' => '/admin/seo/bulk-editor',
+            '/en/admin/seo/analyzer' => '/admin/seo/analyzer',
+        ];
+
+        foreach ($enAdminUrls as $enUrl => $idEquivalentPath) {
+            $html = $this->actingAs($admin)->get($enUrl)->assertOk()->getContent();
+            $this->assertStringContainsString('<html lang="en"', $html, "Expected lang=en on {$enUrl}");
+            $this->assertStringContainsString('id="adminLocaleMenuBtn"', $html, "Missing locale switcher on {$enUrl}");
+            $this->assertStringContainsString('id="adminNotificationBtn"', $html, "Missing notifications on {$enUrl}");
+            $this->assertStringContainsString('id="adminUserMenuBtn"', $html, "Missing user menu on {$enUrl}");
+            $this->assertStringNotContainsString('id="adminThemeToggleBtn"', $html, "Topbar must stay de-cluttered on {$enUrl}");
+            $expectedSwitchIdHref = '/lang/id?redirect='.rawurlencode($idEquivalentPath);
+            $this->assertStringContainsString($expectedSwitchIdHref, $html, "Locale switcher should link back to {$expectedSwitchIdHref} from {$enUrl}");
+            $cleanHtml = (string) preg_replace('/data-sidebar-badge="[^"]+"|"sidebar_badges":\{(?:[^{}]|\{[^}]*\})*\}/s', '', $html);
+            $this->assertDoesNotMatchRegularExpression($rawKeyRegex, $cleanHtml, "Raw translation key leaked on {$enUrl}");
+            $visibleHtml = (string) preg_replace('/<script\b[^>]*>.*?<\/script>|<textarea\b[^>]*>.*?<\/textarea>/is', '', $html);
+            $this->assertStringNotContainsString('&amp;amp;', $visibleHtml, "Double-escaped entity detected on {$enUrl}");
+            $this->assertDoesNotMatchRegularExpression('/(?<![a-z0-9_]):(?:version|domains|count|email|plan|order|code|domain|name|title|label|settings|guides)\b/', $visibleHtml, "Unreplaced placeholder detected on {$enUrl}");
+
+            foreach ($indonesianAdminLeaks as $leak) {
+                $this->assertStringNotContainsString($leak, $visibleHtml, "Indonesian leak '{$leak}' detected on {$enUrl}");
+            }
+        }
+
+        // Indonesian admin routes also never leak raw translation keys and switch cleanly to /en/admin/*
+        foreach (['/admin', '/admin/guides/'.$guide->id.'/edit', '/admin/seo/analyzer'] as $idAdminUrl) {
+            $idHtml = $this->actingAs($admin)->get($idAdminUrl)->assertOk()->getContent();
+            $this->assertStringContainsString('<html lang="id"', $idHtml);
+            $this->assertStringContainsString('/lang/en?redirect='.rawurlencode('/en'.$idAdminUrl), $idHtml);
+            $idCleanHtml = (string) preg_replace('/data-sidebar-badge="[^"]+"|"sidebar_badges":\{(?:[^{}]|\{[^}]*\})*\}/s', '', $idHtml);
+            $this->assertDoesNotMatchRegularExpression($rawKeyRegex, $idCleanHtml, "Raw translation key leaked on {$idAdminUrl}");
+        }
+
+        // Dynamic Admin notification feed honors English locale & lroute URLs
+        $notifJson = $this->actingAs($admin)
+            ->getJson('/notifications/feed?audience=admin&locale=en')
+            ->assertOk()
+            ->json();
+
+        $this->assertNotEmpty($notifJson['items']);
+        $this->assertSame('New user registered', $notifJson['items'][0]['title']);
+        $this->assertSame('Manage users', $notifJson['items'][0]['action_label']);
+        $this->assertStringContainsString('/en/admin/users', (string) $notifJson['items'][0]['action_url']);
+    }
+
+    public function test_admin_login_switcher_and_post_redirects_preserve_english_locale(): void
+    {
+        $admin = User::factory()->create([
+            'name' => 'English Admin',
+            'email' => 'english-admin@multibasa.test',
+            'password' => bcrypt('SecretPass123!'),
+            'is_admin' => true,
+        ]);
+
+        // Logging in via /en/login routes admin straight to /en/admin
+        $this->post('/en/login', [
+            'email' => $admin->email,
+            'password' => 'SecretPass123!',
+        ])->assertRedirect(route('en.admin.index'));
+
+        Guide::ensureBootstrapped();
+        $guide = Guide::query()->firstOrFail();
+
+        // Switching from parameterized /admin/guides/{id}/edit renders & follows exact switcher URL
+        $editPageHtml = $this->actingAs($admin)
+            ->get('/admin/guides/'.$guide->id.'/edit')
+            ->assertOk()
+            ->getContent();
+        $expectedSwitchUrl = '/lang/en?redirect='.rawurlencode('/en/admin/guides/'.$guide->id.'/edit');
+        $this->assertStringContainsString($expectedSwitchUrl, $editPageHtml);
+
+        $this->actingAs($admin)
+            ->get($expectedSwitchUrl)
+            ->assertRedirect('/en/admin/guides/'.$guide->id.'/edit');
+
+        // POST action inside /en/admin redirects back into /en/admin with English flash copy
+        $couponRes = $this->actingAs($admin)
+            ->post('/en/admin/coupons', [
+                'code' => 'GLOBAL50',
+                'discount_type' => 'percent',
+                'discount_value' => 50,
+            ]);
+        $couponRes->assertRedirect();
+        $couponRes->assertSessionHas('status', 'Promo coupon created successfully.');
+
+        $seoRes = $this->actingAs($admin)
+            ->post('/en/admin/seo/meta', [
+                'meta_title' => 'Global Test Title',
+            ]);
+        $seoRes->assertRedirect(route('en.admin.seo.meta'));
+        $seoRes->assertSessionHas('status', 'Meta Tags, Per-Page Overrides, Breadcrumbs & X-Robots-Tag settings saved.');
     }
 }

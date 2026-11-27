@@ -155,13 +155,23 @@ final class MidtransService
 
         if (! $sigValid) {
             $log->update(['error' => 'Invalid SHA-512 signature.']);
+            $sigOrder = $orderId !== '' ? $orderId : '-';
             $this->notifications->notifyAdmins(
                 'webhook',
                 'warning',
-                'Webhook Midtrans gagal verifikasi',
-                sprintf('Signature SHA-512 tidak valid untuk order %s.', $orderId !== '' ? $orderId : 'tidak dikenal'),
-                route('admin.webhooks'),
-                'Periksa log webhook'
+                __('notifications.admin_webhook_sig_title'),
+                __('notifications.admin_webhook_sig_desc', ['order' => $sigOrder]),
+                lroute('admin.webhooks'),
+                __('notifications.admin_webhook_action'),
+                [
+                    'i18n' => [
+                        'title_key' => 'notifications.admin_webhook_sig_title',
+                        'desc_key' => 'notifications.admin_webhook_sig_desc',
+                        'desc_params' => ['order' => $sigOrder],
+                        'action_key' => 'notifications.admin_webhook_action',
+                        'route_name' => 'admin.webhooks',
+                    ],
+                ]
             );
 
             return [
@@ -173,13 +183,23 @@ final class MidtransService
         $order = Order::query()->where('order_number', $orderId)->first();
         if ($order === null) {
             $log->update(['error' => 'Order not found: '.$orderId]);
+            $missOrder = $orderId !== '' ? $orderId : '-';
             $this->notifications->notifyAdmins(
                 'webhook',
                 'warning',
-                'Webhook Midtrans order tidak ditemukan',
-                sprintf('Order %s tidak tercatat di database.', $orderId !== '' ? $orderId : '-'),
-                route('admin.webhooks'),
-                'Periksa log webhook'
+                __('notifications.admin_webhook_missing_title'),
+                __('notifications.admin_webhook_missing_desc', ['order' => $missOrder]),
+                lroute('admin.webhooks'),
+                __('notifications.admin_webhook_action'),
+                [
+                    'i18n' => [
+                        'title_key' => 'notifications.admin_webhook_missing_title',
+                        'desc_key' => 'notifications.admin_webhook_missing_desc',
+                        'desc_params' => ['order' => $missOrder],
+                        'action_key' => 'notifications.admin_webhook_action',
+                        'route_name' => 'admin.webhooks',
+                    ],
+                ]
             );
 
             return [
@@ -193,13 +213,28 @@ final class MidtransService
             $log->update([
                 'error' => sprintf('Amount mismatch: expected %d, got %d', $order->payable_amount_idr, $receivedAmountInt),
             ]);
+            $expectedFmt = number_format((int) $order->payable_amount_idr, 0, ',', '.');
+            $receivedFmt = number_format($receivedAmountInt, 0, ',', '.');
             $this->notifications->notifyAdmins(
                 'webhook',
                 'warning',
-                'Webhook Midtrans nominal tidak cocok',
-                sprintf('Order %s: diharapkan Rp %s, diterima Rp %s.', $orderId, number_format((int) $order->payable_amount_idr, 0, ',', '.'), number_format($receivedAmountInt, 0, ',', '.')),
-                route('admin.webhooks'),
-                'Periksa log webhook'
+                __('notifications.admin_webhook_mismatch_title'),
+                __('notifications.admin_webhook_mismatch_desc', [
+                    'order' => $orderId,
+                    'expected' => $expectedFmt,
+                    'received' => $receivedFmt,
+                ]),
+                lroute('admin.webhooks'),
+                __('notifications.admin_webhook_action'),
+                [
+                    'i18n' => [
+                        'title_key' => 'notifications.admin_webhook_mismatch_title',
+                        'desc_key' => 'notifications.admin_webhook_mismatch_desc',
+                        'desc_params' => ['order' => $orderId, 'expected' => $expectedFmt, 'received' => $receivedFmt],
+                        'action_key' => 'notifications.admin_webhook_action',
+                        'route_name' => 'admin.webhooks',
+                    ],
+                ]
             );
 
             return [

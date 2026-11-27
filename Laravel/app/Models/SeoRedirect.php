@@ -94,7 +94,7 @@ class SeoRedirect extends Model
     public static function isProtectedPath(string $path): bool
     {
         $norm = self::normalizePath($path);
-        foreach (['/admin', '/api', '/dashboard', '/login', '/register', '/build', '/images', '/media', '/notifications', '/up'] as $prefix) {
+        foreach (['/admin', '/en/admin', '/api', '/dashboard', '/en/dashboard', '/login', '/en/login', '/register', '/en/register', '/build', '/images', '/media', '/notifications', '/up'] as $prefix) {
             if ($norm === $prefix || str_starts_with($norm, $prefix.'/')) {
                 return true;
             }

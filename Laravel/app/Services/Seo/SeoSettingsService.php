@@ -32,44 +32,44 @@ class SeoSettingsService
                 'key' => 'seo_mod_meta',
                 'default' => true,
                 'group' => 'foundation',
-                'label' => 'Meta Tag & Judul',
-                'description' => 'Judul meta, deskripsi, canonical base, pemisah judul, templat judul Panduan, & override per halaman Storefront.',
-                'badge' => 'Inti',
+                'label' => __('seo_svc.mod_meta_label'),
+                'description' => __('seo_svc.mod_meta_desc'),
+                'badge' => __('seo_svc.badge_core'),
                 'route' => 'admin.seo.meta',
             ],
             'seo_mod_social' => [
                 'key' => 'seo_mod_social',
                 'default' => true,
                 'group' => 'foundation',
-                'label' => 'Social & Open Graph',
-                'description' => 'Kartu berbagi WhatsApp/FB/LinkedIn (1200×630), Twitter/X Card, & generator Watermark OG PNG otomatis.',
-                'badge' => 'Inti',
+                'label' => __('seo_svc.mod_social_label'),
+                'description' => __('seo_svc.mod_social_desc'),
+                'badge' => __('seo_svc.badge_core'),
                 'route' => 'admin.seo.social',
             ],
             'seo_mod_scripts' => [
                 'key' => 'seo_mod_scripts',
                 'default' => true,
                 'group' => 'foundation',
-                'label' => 'Header & Footer',
-                'description' => 'Injeksi aman skrip GTM, pixel analitik, atau live chat khusus halaman Storefront publik.',
-                'badge' => 'Inti',
+                'label' => __('seo_svc.mod_scripts_label'),
+                'description' => __('seo_svc.mod_scripts_desc'),
+                'badge' => __('seo_svc.badge_core'),
                 'route' => 'admin.seo.scripts',
             ],
             'seo_mod_webmaster' => [
                 'key' => 'seo_mod_webmaster',
                 'default' => true,
                 'group' => 'foundation',
-                'label' => 'Webmaster Tools',
-                'description' => 'Meta verifikasi Google Search Console, Bing, Yandex, Pinterest (auto-ekstrak tag), & GA4 Measurement ID.',
-                'badge' => 'Inti',
+                'label' => __('seo_svc.mod_webmaster_label'),
+                'description' => __('seo_svc.mod_webmaster_desc'),
+                'badge' => __('seo_svc.badge_core'),
                 'route' => 'admin.seo.webmaster',
             ],
             'seo_mod_indexnow' => [
                 'key' => 'seo_mod_indexnow',
                 'default' => false,
                 'group' => 'foundation',
-                'label' => 'Instant Indexing (IndexNow)',
-                'description' => 'Auto-serve file kunci /{key}.txt dan kirim ping instan ke Bing/Yandex setiap kali Panduan terbit.',
+                'label' => __('seo_svc.mod_indexnow_label'),
+                'description' => __('seo_svc.mod_indexnow_desc'),
                 'badge' => 'PRO',
                 'route' => 'admin.seo.webmaster',
             ],
@@ -77,26 +77,26 @@ class SeoSettingsService
                 'key' => 'seo_mod_breadcrumbs',
                 'default' => true,
                 'group' => 'foundation',
-                'label' => 'Breadcrumbs Navigasi',
-                'description' => 'Menampilkan navigasi breadcrumb visual & Schema BreadcrumbList konsisten pada artikel Panduan.',
-                'badge' => 'Inti',
+                'label' => __('seo_svc.mod_breadcrumbs_label'),
+                'description' => __('seo_svc.mod_breadcrumbs_desc'),
+                'badge' => __('seo_svc.badge_core'),
                 'route' => 'admin.seo.meta',
             ],
             'seo_mod_x_robots_private' => [
                 'key' => 'seo_mod_x_robots_private',
                 'default' => true,
                 'group' => 'foundation',
-                'label' => 'Proteksi X-Robots-Tag',
-                'description' => 'Kirim HTTP header X-Robots-Tag: noindex, nofollow pada /login, /checkout, /dashboard, /admin, & preview.',
-                'badge' => 'Keamanan',
+                'label' => __('seo_svc.mod_x_robots_label'),
+                'description' => __('seo_svc.mod_x_robots_desc'),
+                'badge' => __('seo_svc.badge_security'),
                 'route' => 'admin.seo.meta',
             ],
             'seo_mod_schema' => [
                 'key' => 'seo_mod_schema',
                 'default' => true,
                 'group' => 'schema_sitemap',
-                'label' => 'Schema JSON-LD',
-                'description' => 'Knowledge Graph, WebSite SearchBox, SoftwareApplication AggregateOffer, HowTo/FAQPage & Impor URL.',
+                'label' => __('seo_svc.mod_schema_label'),
+                'description' => __('seo_svc.mod_schema_desc'),
                 'badge' => 'PRO',
                 'route' => 'admin.seo.schema',
             ],
@@ -104,8 +104,8 @@ class SeoSettingsService
                 'key' => 'seo_mod_local_kml',
                 'default' => false,
                 'group' => 'schema_sitemap',
-                'label' => 'Local SEO & KML',
-                'description' => 'Tambahan skema LocalBusiness beserta peta lokasi otomatis /locations.kml (untuk bisnis fisik).',
+                'label' => __('seo_svc.mod_local_kml_label'),
+                'description' => __('seo_svc.mod_local_kml_desc'),
                 'badge' => 'PRO',
                 'route' => 'admin.seo.schema',
             ],
@@ -113,17 +113,17 @@ class SeoSettingsService
                 'key' => 'seo_mod_sitemap',
                 'default' => true,
                 'group' => 'schema_sitemap',
-                'label' => 'Sitemap XML & HTML',
-                'description' => 'Sitemap Index (/sitemap_index.xml), 301 redirect /sitemap.xml, sub-sitemap halaman & panduan, Image Sitemap, & HTML Sitemap (/sitemap).',
-                'badge' => 'Inti',
+                'label' => __('seo_svc.mod_sitemap_label'),
+                'description' => __('seo_svc.mod_sitemap_desc'),
+                'badge' => __('seo_svc.badge_core'),
                 'route' => 'admin.seo.sitemap',
             ],
             'seo_mod_video_sitemap' => [
                 'key' => 'seo_mod_video_sitemap',
                 'default' => false,
                 'group' => 'schema_sitemap',
-                'label' => 'Video Sitemap XML',
-                'description' => 'Memindai embed YouTube/Vimeo pada artikel Panduan ke /video-sitemap.xml (aktifkan bila artikel berisi video).',
+                'label' => __('seo_svc.mod_video_sitemap_label'),
+                'description' => __('seo_svc.mod_video_sitemap_desc'),
                 'badge' => 'PRO',
                 'route' => 'admin.seo.sitemap',
             ],
@@ -131,8 +131,8 @@ class SeoSettingsService
                 'key' => 'seo_mod_news_sitemap',
                 'default' => false,
                 'group' => 'schema_sitemap',
-                'label' => 'Google News Sitemap',
-                'description' => 'Sitemap berita /news-sitemap.xml khusus portal berita (artikel terbit 48 jam terakhir).',
+                'label' => __('seo_svc.mod_news_sitemap_label'),
+                'description' => __('seo_svc.mod_news_sitemap_desc'),
                 'badge' => 'PRO',
                 'route' => 'admin.seo.sitemap',
             ],
@@ -140,26 +140,26 @@ class SeoSettingsService
                 'key' => 'seo_mod_rss',
                 'default' => true,
                 'group' => 'schema_sitemap',
-                'label' => 'RSS Feed (/feed.xml)',
-                'description' => 'Feed RSS 2.0 untuk artikel Panduan beserta tautan balik sumber resmi anti-scraper.',
-                'badge' => 'Inti',
+                'label' => __('seo_svc.mod_rss_label'),
+                'description' => __('seo_svc.mod_rss_desc'),
+                'badge' => __('seo_svc.badge_core'),
                 'route' => 'admin.seo.sitemap',
             ],
             'seo_mod_robots' => [
                 'key' => 'seo_mod_robots',
                 'default' => true,
                 'group' => 'schema_sitemap',
-                'label' => 'Robots.txt Dinamis',
-                'description' => 'Kelola /robots.txt dinamis dengan preset SEO/AI Blocker & tautan Sitemap Index otomatis.',
-                'badge' => 'Inti',
+                'label' => __('seo_svc.mod_robots_label'),
+                'description' => __('seo_svc.mod_robots_desc'),
+                'badge' => __('seo_svc.badge_core'),
                 'route' => 'admin.seo.robots',
             ],
             'seo_mod_llms' => [
                 'key' => 'seo_mod_llms',
                 'default' => true,
                 'group' => 'schema_sitemap',
-                'label' => 'llms.txt & llms-full.txt',
-                'description' => 'Indeks & korpus Markdown standar llmstxt.org agar ChatGPT/Claude/Gemini akurat membaca produk & harga.',
+                'label' => __('seo_svc.mod_llms_label'),
+                'description' => __('seo_svc.mod_llms_desc'),
                 'badge' => 'AI SEO',
                 'route' => 'admin.seo.llms',
             ],
@@ -167,8 +167,8 @@ class SeoSettingsService
                 'key' => 'seo_mod_image_seo',
                 'default' => true,
                 'group' => 'operations',
-                'label' => 'Image SEO Otomatis',
-                'description' => 'Isi otomatis atribut alt/title gambar kosong & loading="lazy" saat artikel Panduan dirender.',
+                'label' => __('seo_svc.mod_image_seo_label'),
+                'description' => __('seo_svc.mod_image_seo_desc'),
                 'badge' => 'PRO',
                 'route' => 'admin.seo.links-images',
             ],
@@ -176,8 +176,8 @@ class SeoSettingsService
                 'key' => 'seo_mod_links',
                 'default' => true,
                 'group' => 'operations',
-                'label' => 'Link Manager & Counter',
-                'description' => 'Otomatis rel="nofollow" & target="_blank" tautan eksternal, hitung link internal, & deteksi Orphan/Broken link.',
+                'label' => __('seo_svc.mod_links_label'),
+                'description' => __('seo_svc.mod_links_desc'),
                 'badge' => 'PRO',
                 'route' => 'admin.seo.links-images',
             ],
@@ -185,8 +185,8 @@ class SeoSettingsService
                 'key' => 'seo_mod_redirects',
                 'default' => true,
                 'group' => 'operations',
-                'label' => 'Redirect Manager PRO',
-                'description' => 'Aturan redirect 301/302/307/410/451 (Exact, Prefix, Regex PRO $1) beserta impor/ekspor CSV & anti-loop.',
+                'label' => __('seo_svc.mod_redirects_label'),
+                'description' => __('seo_svc.mod_redirects_desc'),
                 'badge' => 'PRO',
                 'route' => 'admin.seo.redirects',
             ],
@@ -194,18 +194,18 @@ class SeoSettingsService
                 'key' => 'seo_mod_auto_redirect_slug',
                 'default' => true,
                 'group' => 'operations',
-                'label' => 'Auto-Redirect Ubah Slug',
-                'description' => 'Buat redirect 301 otomatis setiap kali slug artikel Panduan terbit diubah di Editor.',
-                'badge' => 'Inti',
+                'label' => __('seo_svc.mod_auto_redirect_slug_label'),
+                'description' => __('seo_svc.mod_auto_redirect_slug_desc'),
+                'badge' => __('seo_svc.badge_core'),
                 'route' => 'admin.seo.redirects',
             ],
             'seo_mod_404_monitor' => [
                 'key' => 'seo_mod_404_monitor',
                 'default' => true,
                 'group' => 'operations',
-                'label' => '404 Monitor Real-Time',
-                'description' => 'Catat URL rusak publik yang memicu 404 beserta referer & konversi 1-klik ke Redirect 301.',
-                'badge' => 'Inti',
+                'label' => __('seo_svc.mod_404_label'),
+                'description' => __('seo_svc.mod_404_desc'),
+                'badge' => __('seo_svc.badge_core'),
                 'route' => 'admin.seo.redirects',
             ],
         ];
@@ -388,7 +388,7 @@ class SeoSettingsService
     {
         return [
             'home' => [
-                'label' => 'Beranda',
+                'label' => __('seo_svc.page_home'),
                 'en_label' => 'Home',
                 'path' => '/',
                 'en_path' => '/en',
@@ -398,7 +398,7 @@ class SeoSettingsService
                 'default_en_desc' => 'Translate WordPress posts, WooCommerce HPOS, Elementor v3/v4, SEO metadata, and .po/.mo/.l10n.php files using your own AI API key.',
             ],
             'about' => [
-                'label' => 'Tentang Kami',
+                'label' => __('seo_svc.page_about'),
                 'en_label' => 'About',
                 'path' => '/tentang',
                 'en_path' => '/en/about',
@@ -408,7 +408,7 @@ class SeoSettingsService
                 'default_en_desc' => 'Learn the engineering story and zero-lock-in BYOK philosophy behind MultiBasa WordPress AI Translator.',
             ],
             'features' => [
-                'label' => 'Fitur & Arsitektur',
+                'label' => __('seo_svc.page_features'),
                 'en_label' => 'Features',
                 'path' => '/fitur',
                 'en_path' => '/en/features',
@@ -418,7 +418,7 @@ class SeoSettingsService
                 'default_en_desc' => 'Explore full support for Gemini, DeepL, OpenAI, Gutenberg, Elementor v3/v4, WooCommerce HPOS, and WordPress Core .l10n.php compilation.',
             ],
             'pricing' => [
-                'label' => 'Harga & Lisensi',
+                'label' => __('seo_svc.page_pricing'),
                 'en_label' => 'Pricing',
                 'path' => '/harga',
                 'en_path' => '/en/pricing',
@@ -428,7 +428,7 @@ class SeoSettingsService
                 'default_en_desc' => 'Start with MultiBasa Free Edition or unlock unlimited languages and Agency White-Label Lifetime licenses.',
             ],
             'docs' => [
-                'label' => 'Panduan & Dokumentasi',
+                'label' => __('seo_svc.page_docs'),
                 'en_label' => 'Documentation',
                 'path' => '/panduan',
                 'en_path' => '/en/docs',
@@ -438,7 +438,7 @@ class SeoSettingsService
                 'default_en_desc' => 'Official MultiBasa documentation covering installation, Gemini/DeepL API keys, WooCommerce HPOS, Elementor, and international SEO.',
             ],
             'contact' => [
-                'label' => 'Kontak & Dukungan',
+                'label' => __('seo_svc.page_contact'),
                 'en_label' => 'Contact',
                 'path' => '/kontak',
                 'en_path' => '/en/contact',
@@ -714,15 +714,15 @@ class SeoSettingsService
     {
         return [
             'default' => [
-                'label' => 'Standar SEO (Direkomendasikan)',
+                'label' => __('seo_svc.robots_preset_default'),
                 'content' => "User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /dashboard/\nDisallow: /checkout/\nDisallow: /orders/\nDisallow: /login\nDisallow: /register\nDisallow: /password/",
             ],
             'block_ai' => [
-                'label' => 'Blokir Crawler AI Pelatihan',
+                'label' => __('seo_svc.robots_preset_block_ai'),
                 'content' => "User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /dashboard/\nDisallow: /checkout/\nDisallow: /orders/\nDisallow: /login\nDisallow: /register\nDisallow: /password/\n\nUser-agent: GPTBot\nDisallow: /\n\nUser-agent: CCBot\nDisallow: /\n\nUser-agent: Google-Extended\nDisallow: /",
             ],
             'staging' => [
-                'label' => 'Staging (Blokir Semua Bot)',
+                'label' => __('seo_svc.robots_preset_staging'),
                 'content' => "User-agent: *\nDisallow: /",
             ],
         ];
@@ -1124,17 +1124,17 @@ class SeoSettingsService
         $host = strtolower((string) ($parts['host'] ?? ''));
 
         if (! in_array($scheme, ['http', 'https'], true) || $host === '') {
-            return ['ok' => false, 'schemas' => [], 'message' => 'URL harus menggunakan skema http atau https yang valid.'];
+            return ['ok' => false, 'schemas' => [], 'message' => __('seo_svc.schema_import_invalid_scheme')];
         }
 
         if (in_array($host, ['localhost', '127.0.0.1', '::1'], true)) {
-            return ['ok' => false, 'schemas' => [], 'message' => 'Demi keamanan anti-SSRF, host lokal tidak diizinkan.'];
+            return ['ok' => false, 'schemas' => [], 'message' => __('seo_svc.schema_import_ssrf_local')];
         }
 
         $ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (@gethostbynamel($host) ?: []);
         foreach ($ips as $ip) {
             if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
-                return ['ok' => false, 'schemas' => [], 'message' => 'Host mengarah ke jaringan privat atau tercadang (diblokir).'];
+                return ['ok' => false, 'schemas' => [], 'message' => __('seo_svc.schema_import_ssrf_private')];
             }
         }
 
@@ -1144,7 +1144,7 @@ class SeoSettingsService
                 ->get($url);
 
             if (! $resp->successful()) {
-                return ['ok' => false, 'schemas' => [], 'message' => 'Gagal mengambil URL (HTTP '.$resp->status().').'];
+                return ['ok' => false, 'schemas' => [], 'message' => __('seo_svc.schema_import_http_err', ['status' => $resp->status()])];
             }
 
             $html = substr((string) $resp->body(), 0, 524288);
@@ -1162,12 +1162,12 @@ class SeoSettingsService
             }
 
             if ($schemas === []) {
-                return ['ok' => false, 'schemas' => [], 'message' => 'Tidak ditemukan blok <script type="application/ld+json"> yang valid pada URL tersebut.'];
+                return ['ok' => false, 'schemas' => [], 'message' => __('seo_svc.schema_import_empty')];
             }
 
-            return ['ok' => true, 'schemas' => $schemas, 'message' => sprintf('Berhasil mengimpor %d blok Schema JSON-LD.', count($schemas))];
+            return ['ok' => true, 'schemas' => $schemas, 'message' => __('seo_svc.schema_import_success', ['count' => count($schemas)])];
         } catch (\Throwable $e) {
-            return ['ok' => false, 'schemas' => [], 'message' => 'Gagal menghubungi URL target: '.$e->getMessage()];
+            return ['ok' => false, 'schemas' => [], 'message' => __('seo_svc.schema_import_failed', ['error' => $e->getMessage()])];
         }
     }
 
@@ -2321,12 +2321,12 @@ XSL;
         $all = $this->allSettings();
         $key = trim((string) ($all['seo_indexnow_key'] ?? ''));
         if ($key === '' || preg_match('/^[a-zA-Z0-9-]{16,128}$/', $key) !== 1) {
-            return ['ok' => false, 'http_status' => null, 'message' => 'Kunci IndexNow belum dikonfigurasi atau tidak valid.', 'submitted' => 0];
+            return ['ok' => false, 'http_status' => null, 'message' => __('seo_svc.indexnow_key_invalid'), 'submitted' => 0];
         }
 
         $cleanUrls = array_values(array_unique(array_filter(array_map('trim', $urls), static fn (string $u): bool => filter_var($u, FILTER_VALIDATE_URL) !== false)));
         if ($cleanUrls === []) {
-            return ['ok' => false, 'http_status' => null, 'message' => 'Tidak ada URL valid untuk dikirim ke IndexNow.', 'submitted' => 0];
+            return ['ok' => false, 'http_status' => null, 'message' => __('seo_svc.indexnow_no_urls'), 'submitted' => 0];
         }
 
         $base = $this->canonicalBase($all);
@@ -2347,10 +2347,10 @@ XSL;
             $status = $res->status();
             $ok = $status >= 200 && $status < 300;
             $message = $ok
-                ? sprintf('Berhasil mengirim %d URL ke IndexNow (HTTP %d).', count($cleanUrls), $status)
-                : sprintf('IndexNow merespons HTTP %d.', $status);
+                ? __('seo_svc.indexnow_sent', ['count' => count($cleanUrls), 'status' => $status])
+                : __('seo_svc.indexnow_http', ['status' => $status]);
         } catch (\Throwable $e) {
-            $message = 'Gagal terhubung ke IndexNow: '.$e->getMessage();
+            $message = __('seo_svc.indexnow_failed', ['error' => $e->getMessage()]);
         }
 
         $logs = $this->decodeJsonArray((string) ($all['seo_indexnow_logs_json'] ?? ''));

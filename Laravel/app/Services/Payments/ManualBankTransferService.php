@@ -67,7 +67,7 @@ final class ManualBankTransferService
     public function attachProof(Order $order, UploadedFile $file, bool $allowOverwriteAwaiting = false): Order
     {
         if (! $order->canUploadProof($allowOverwriteAwaiting)) {
-            throw new \RuntimeException('Order ini tidak lagi menerima upload bukti transfer.');
+            throw new \RuntimeException(__('payment_err.cannot_upload_proof'));
         }
 
         $ext = strtolower(($file->extension() ?: $file->getClientOriginalExtension()) ?: 'jpg');
@@ -77,7 +77,7 @@ final class ManualBankTransferService
 
         $storedPath = Storage::disk('payment_proofs')->putFileAs($relativeDir, $file, $filename);
         if (! is_string($storedPath) || $storedPath === '') {
-            throw new \RuntimeException('Gagal menyimpan berkas bukti transfer.');
+            throw new \RuntimeException(__('payment_err.save_proof_failed'));
         }
 
         // Remove previous proof if customer re-uploaded after rejection.
@@ -94,14 +94,32 @@ final class ManualBankTransferService
 
         $order = $order->refresh();
 
+        $amountFormatted = number_format((int) $order->payable_amount_idr, 0, ',', '.');
         $this->notifications->notifyAdmins(
             'order',
             'warning',
-            'Bukti transfer perlu diverifikasi',
-            sprintf('%s mengunggah bukti pembayaran untuk %s (Rp %s).', $order->customer_name, $order->order_number, number_format((int) $order->payable_amount_idr, 0, ',', '.')),
-            route('admin.orders'),
-            'Verifikasi sekarang',
-            ['order_number' => $order->order_number]
+            __('notifications.admin_proof_title'),
+            __('notifications.admin_proof_desc', [
+                'customer' => $order->customer_name,
+                'order' => $order->order_number,
+                'amount' => $amountFormatted,
+            ]),
+            lroute('admin.orders'),
+            __('notifications.admin_proof_action'),
+            [
+                'order_number' => $order->order_number,
+                'i18n' => [
+                    'title_key' => 'notifications.admin_proof_title',
+                    'desc_key' => 'notifications.admin_proof_desc',
+                    'desc_params' => [
+                        'customer' => $order->customer_name,
+                        'order' => $order->order_number,
+                        'amount' => $amountFormatted,
+                    ],
+                    'action_key' => 'notifications.admin_proof_action',
+                    'route_name' => 'admin.orders',
+                ],
+            ]
         );
 
         return $order;
@@ -113,7 +131,7 @@ final class ManualBankTransferService
     public function approve(Order $order, User $admin): License
     {
         if ($order->status === Order::STATUS_REFUNDED) {
-            throw new \RuntimeException('Order yang sudah di-refund tidak dapat disetujui kembali.');
+            throw new \RuntimeException(__('payment_err.cannot_approve_refunded'));
         }
 
         return $this->fulfillment->fulfill($order, 'MANUAL-'.$order->order_number, $admin);
@@ -125,12 +143,12 @@ final class ManualBankTransferService
     public function reject(Order $order, User $admin, string $reason): Order
     {
         if ($order->status === Order::STATUS_PAID) {
-            throw new \RuntimeException('Order yang sudah lunas tidak dapat ditolak.');
+            throw new \RuntimeException(__('payment_err.cannot_reject_paid'));
         }
 
         $cleanReason = trim($reason);
         if ($cleanReason === '') {
-            $cleanReason = 'Bukti transfer belum sesuai nominal atau belum terbaca jelas. Silakan unggah ulang.';
+            $cleanReason = __('payment_err.default_rejection_reason');
         }
 
         $order->update([
@@ -148,11 +166,20 @@ final class ManualBankTransferService
             $customer,
             'order',
             'warning',
-            'Bukti transfer ditolak ('.$order->order_number.')',
+            __('notifications.user_proof_rejected_title', ['order' => $order->order_number]),
             $cleanReason,
-            route('orders.show', ['orderNumber' => $order->order_number]),
-            'Unggah ulang bukti',
-            ['order_number' => $order->order_number]
+            lroute('orders.show', ['orderNumber' => $order->order_number]),
+            __('notifications.user_reupload_proof_action'),
+            [
+                'order_number' => $order->order_number,
+                'i18n' => [
+                    'title_key' => 'notifications.user_proof_rejected_title',
+                    'title_params' => ['order' => $order->order_number],
+                    'action_key' => 'notifications.user_reupload_proof_action',
+                    'route_name' => 'orders.show',
+                    'route_params' => ['orderNumber' => $order->order_number],
+                ],
+            ]
         );
 
         return $order;

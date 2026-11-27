@@ -13,6 +13,20 @@
  * Cmd/Ctrl+Shift+Z, Ctrl+Y) reverts every kind of change.
  */
 
+const t = (key, fallback, vars = null) => {
+    let text = (typeof window !== 'undefined' && window.__mlbsI18n && window.__mlbsI18n[key]) || fallback;
+    if (vars) {
+        Object.entries(vars).forEach(([k, v]) => {
+            text = text.replace(new RegExp(`:${k}`, 'g'), String(v));
+        });
+    }
+    return text;
+};
+const escAttr = (val) => String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 const ZWSP = '\u200B';
 const TEXT_BLOCKS = ['P', 'H2', 'H3', 'H4', 'BLOCKQUOTE'];
 const BLOCK_RE = /^(P|H[1-6]|LI|UL|OL|PRE|BLOCKQUOTE|DIV|HR|TABLE|THEAD|TBODY|TR|TD|TH|FIGURE|FIGCAPTION|DETAILS|SUMMARY)$/;
@@ -435,7 +449,7 @@ export function initArcRichTextEditor() {
 
     const updateStats = () => {
         const { words, mins } = computeReadStats();
-        if (statsEl) statsEl.textContent = `${words} kata · Estimasi baca ${mins} menit`;
+        if (statsEl) statsEl.textContent = t('rteStatsTpl', ':words kata · Estimasi baca :mins menit', { words, mins });
         if (readTimeInput && !readTimeManual) readTimeInput.value = String(mins);
         const empty = words === 0 && !surface.querySelector('img, hr, pre, li, blockquote, .arc-blog-reader-callout') && surface.children.length <= 1;
         surface.dataset.empty = empty ? 'true' : 'false';
@@ -485,18 +499,18 @@ export function initArcRichTextEditor() {
         const current = snapshot();
         while (history.undo.length && history.undo[history.undo.length - 1].html === current.html) history.undo.pop();
         const prev = history.undo.pop();
-        if (!prev) { announce('Tidak ada perubahan untuk diurungkan'); return; }
+        if (!prev) { announce(t('rteUndoEmpty', 'Tidak ada perubahan untuk diurungkan')); return; }
         history.redo.push(current);
         applySnapshot(prev);
-        announce('Perubahan diurungkan');
+        announce(t('rteUndoDone', 'Perubahan diurungkan'));
     };
 
     const redo = () => {
         const next = history.redo.pop();
-        if (!next) { announce('Tidak ada perubahan untuk diulangi'); return; }
+        if (!next) { announce(t('rteRedoEmpty', 'Tidak ada perubahan untuk diulangi')); return; }
         history.undo.push(snapshot());
         applySnapshot(next);
-        announce('Perubahan diulangi');
+        announce(t('rteRedoDone', 'Perubahan diulangi'));
     };
 
     // Run a structural change as one undoable step.
@@ -593,7 +607,7 @@ export function initArcRichTextEditor() {
             // Clicking H2/H3/Kutipan again on the same block toggles back to a paragraph
             const target = allSame && TAG !== 'P' ? 'p' : tag;
             blocks.forEach((b) => convertBlock(b, target));
-            announce(`Format blok diubah ke ${target.toUpperCase()}`);
+            announce(t('rteBlockChangedTpl', 'Format blok diubah ke :tag', { tag: target.toUpperCase() }));
         }, { useMarkers: true });
     };
 
@@ -622,12 +636,12 @@ export function initArcRichTextEditor() {
 
             if (items.length === blocks.length && items.every((li) => li.parentNode.nodeName === T)) {
                 blocks.forEach((li) => liftListItem(li, 'p'));
-                announce('Daftar dihapus');
+                announce(t('rteListRemoved', 'Daftar dihapus'));
                 return;
             }
             if (items.length === blocks.length) {
                 new Set(items.map((li) => li.parentNode)).forEach((l) => mergeAdjacentLists(renameElement(l, type)));
-                announce(T === 'UL' ? 'Diubah ke daftar poin' : 'Diubah ke daftar bernomor');
+                announce(T === 'UL' ? t('rteListToUl', 'Diubah ke daftar poin') : t('rteListToOl', 'Diubah ke daftar bernomor'));
                 return;
             }
 
@@ -650,7 +664,7 @@ export function initArcRichTextEditor() {
                 b.remove();
             });
             if (list) mergeAdjacentLists(list);
-            announce(T === 'UL' ? 'Daftar poin dibuat' : 'Daftar bernomor dibuat');
+            announce(T === 'UL' ? t('rteListUlCreated', 'Daftar poin dibuat') : t('rteListOlCreated', 'Daftar bernomor dibuat'));
         }, { useMarkers: true });
     };
 
@@ -673,7 +687,7 @@ export function initArcRichTextEditor() {
                     r.setEndAfter(last);
                     setRange(r);
                 }
-                announce('Kode sebaris dihapus');
+                announce(t('rteInlineCodeRemoved', 'Kode sebaris dihapus'));
                 return;
             }
             if (closestInSurface(range.startContainer, 'pre')) return;
@@ -683,7 +697,7 @@ export function initArcRichTextEditor() {
                 code.textContent = ZWSP;
                 range.insertNode(code);
                 placeCaret(code.firstChild, 1);
-                announce('Ketik kode sebaris, tekan panah kanan untuk keluar');
+                announce(t('rteInlineCodeHint', 'Ketik kode sebaris, tekan panah kanan untuk keluar'));
                 return;
             }
 
@@ -702,7 +716,7 @@ export function initArcRichTextEditor() {
             const r = document.createRange();
             r.selectNodeContents(code);
             setRange(r);
-            announce('Kode sebaris diterapkan');
+            announce(t('rteInlineCodeApplied', 'Kode sebaris diterapkan'));
         });
     };
 
@@ -730,7 +744,7 @@ export function initArcRichTextEditor() {
             } else if (type === 'callout') {
                 el = document.createElement('div');
                 el.className = 'arc-blog-reader-callout';
-                el.innerHTML = '<div><strong>Kiat penting:</strong> Tulis catatan penting untuk pembaca di sini.</div>';
+                el.innerHTML = t('rteCalloutHtml', '<div><strong>Kiat penting:</strong> Tulis catatan penting untuk pembaca di sini.</div>');
             } else {
                 el = document.createElement('hr');
             }
@@ -756,7 +770,7 @@ export function initArcRichTextEditor() {
 
             if (type === 'pre') {
                 placeCaret(el.querySelector('code').firstChild, 1);
-                announce('Blok kode disisipkan');
+                announce(t('rteCodeInserted', 'Blok kode disisipkan'));
             } else if (type === 'callout') {
                 const inner = el.querySelector('div');
                 const textNode = inner.lastChild;
@@ -764,10 +778,10 @@ export function initArcRichTextEditor() {
                 r.setStart(textNode, 1);
                 r.setEnd(textNode, textNode.textContent.length);
                 setRange(r);
-                announce('Kotak kiat penting disisipkan, ketik untuk mengganti teks contoh');
+                announce(t('rteCalloutInserted', 'Kotak kiat penting disisipkan, ketik untuk mengganti teks contoh'));
             } else {
                 placeCaretAtStart(next);
-                announce('Garis pemisah disisipkan');
+                announce(t('rteHrInserted', 'Garis pemisah disisipkan'));
             }
         });
     };
@@ -782,7 +796,7 @@ export function initArcRichTextEditor() {
 
             const img = document.createElement('img');
             img.src = url;
-            img.alt = caption || 'Gambar panduan';
+            img.alt = caption || t('rteImageAltDefault', 'Gambar panduan');
             img.loading = 'lazy';
             img.contentEditable = 'false';
 
@@ -815,7 +829,7 @@ export function initArcRichTextEditor() {
             }
 
             placeCaretAtStart(figcaption);
-            announce('Blok gambar disisipkan');
+            announce(t('rteImageInserted', 'Blok gambar disisipkan'));
         });
     };
 
@@ -834,7 +848,7 @@ export function initArcRichTextEditor() {
                 for (let c = 0; c < cols; c++) {
                     const th = document.createElement('th');
                     th.scope = 'col';
-                    th.textContent = `Kolom ${c + 1}`;
+                    th.textContent = t('rteColTpl', 'Kolom :num', { num: c + 1 });
                     htr.appendChild(th);
                 }
                 thead.appendChild(htr);
@@ -846,7 +860,7 @@ export function initArcRichTextEditor() {
                 const tr = document.createElement('tr');
                 for (let c = 0; c < cols; c++) {
                     const td = document.createElement('td');
-                    td.textContent = `Data ${r + 1}-${c + 1}`;
+                    td.textContent = t('rteCellTpl', 'Data :row-:col', { row: r + 1, col: c + 1 });
                     tr.appendChild(td);
                 }
                 tbody.appendChild(tr);
@@ -872,7 +886,7 @@ export function initArcRichTextEditor() {
 
             const firstCell = table.querySelector('th, td');
             if (firstCell) placeCaretAtStart(firstCell);
-            announce('Tabel disisipkan');
+            announce(t('rteTableInserted', 'Tabel disisipkan'));
         });
     };
 
@@ -892,7 +906,7 @@ export function initArcRichTextEditor() {
     const insertVideoBlock = (rawUrl, caption = '') => {
         const parsed = parseVideoEmbed(rawUrl);
         if (!parsed) {
-            alert('Masukkan URL YouTube atau Vimeo yang valid (contoh: https://www.youtube.com/watch?v=dQw4w9WgXcQ)');
+            alert(t('rteVideoInvalid', 'Masukkan URL YouTube atau Vimeo yang valid (contoh: https://www.youtube.com/watch?v=dQw4w9WgXcQ)'));
             return;
         }
         mutate((range) => {
@@ -906,7 +920,7 @@ export function initArcRichTextEditor() {
 
             const iframe = document.createElement('iframe');
             iframe.src = parsed.embedUrl;
-            iframe.title = caption || 'Sematan Video';
+            iframe.title = caption || t('rteVideoTitleDefault', 'Sematan Video');
             iframe.setAttribute('allowfullscreen', 'allowfullscreen');
             iframe.setAttribute('loading', 'lazy');
             iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
@@ -937,11 +951,14 @@ export function initArcRichTextEditor() {
             }
 
             placeCaretAtStart(figure.nextElementSibling);
-            announce('Video disematkan');
+            announce(t('rteVideoInserted', 'Video disematkan'));
         });
     };
 
-    const insertAccordionBlock = (title = 'Pertanyaan umum / Rincian teknis', body = 'Tulis penjelasan rinci di sini...') => {
+    const insertAccordionBlock = (
+        title = t('rteAccordionDefaultTitle', 'Pertanyaan umum / Rincian teknis'),
+        body = t('rteAccordionDefaultBody', 'Tulis penjelasan rinci di sini...')
+    ) => {
         mutate((range) => {
             let top = topBlockOf(range.startContainer === surface ? surface.childNodes[range.startOffset] || surface.lastChild : range.startContainer);
             const details = document.createElement('details');
@@ -978,11 +995,16 @@ export function initArcRichTextEditor() {
             }
 
             placeCaretAtStart(content.querySelector('p'));
-            announce('Akordeon buka-tutup disisipkan');
+            announce(t('rteAccordionInserted', 'Akordeon buka-tutup disisipkan'));
         });
     };
 
-    const insertButtonBlock = (text = 'Pelajari Selengkapnya', url = '#', style = 'arc-btn-primary', align = 'center') => {
+    const insertButtonBlock = (
+        text = t('rteBtnDefaultText', 'Pelajari Selengkapnya'),
+        url = '#',
+        style = 'arc-btn-primary',
+        align = 'center'
+    ) => {
         mutate((range) => {
             let top = topBlockOf(range.startContainer === surface ? surface.childNodes[range.startOffset] || surface.lastChild : range.startContainer);
             const group = document.createElement('div');
@@ -994,7 +1016,7 @@ export function initArcRichTextEditor() {
             a.className = style;
             a.target = '_blank';
             a.rel = 'noopener noreferrer';
-            a.textContent = text || 'Tombol Aksi';
+            a.textContent = text || t('rteBtnFallbackText', 'Tombol Aksi');
 
             group.appendChild(a);
 
@@ -1015,7 +1037,7 @@ export function initArcRichTextEditor() {
             }
 
             placeCaretAtStart(group.nextElementSibling);
-            announce('Tombol CTA disisipkan');
+            announce(t('rteBtnInserted', 'Tombol CTA disisipkan'));
         });
     };
 
@@ -1025,12 +1047,12 @@ export function initArcRichTextEditor() {
             const alert = document.createElement('div');
             alert.className = `arc-alert arc-alert-${tone}`;
 
-            let label = 'Catatan:';
-            if (tone === 'warning') label = 'Peringatan:';
-            else if (tone === 'danger') label = 'Perhatian penting:';
-            else if (tone === 'success') label = 'Berhasil:';
+            let label = t('rteAlertInfoLabel', 'Catatan:');
+            if (tone === 'warning') label = t('rteAlertWarningLabel', 'Peringatan:');
+            else if (tone === 'danger') label = t('rteAlertDangerLabel', 'Perhatian penting:');
+            else if (tone === 'success') label = t('rteAlertSuccessLabel', 'Berhasil:');
 
-            alert.innerHTML = `<div class="arc-alert-body"><strong>${label}</strong> ${text || 'Tulis informasi penekanan di sini.'}</div>`;
+            alert.innerHTML = `<div class="arc-alert-body"><strong>${escAttr(label)}</strong> ${escAttr(text || t('rteAlertDefaultBody', 'Tulis informasi penekanan di sini.'))}</div>`;
 
             const replaceable = top && TEXT_BLOCKS.includes(top.nodeName) && top.nodeName !== 'BLOCKQUOTE' && !hasVisibleContent(top);
             if (replaceable) {
@@ -1049,7 +1071,7 @@ export function initArcRichTextEditor() {
             }
 
             placeCaretAtEnd(alert.querySelector('.arc-alert-body'));
-            announce(`Kotak notifikasi (${tone}) disisipkan`);
+            announce(t('rteAlertInsertedTpl', 'Kotak notifikasi (:tone) disisipkan', { tone }));
         });
     };
 
@@ -1063,7 +1085,7 @@ export function initArcRichTextEditor() {
                 const col = document.createElement('div');
                 col.className = 'arc-column';
                 const p = document.createElement('p');
-                p.textContent = `Kolom ${i + 1}: tulis teks di sini...`;
+                p.textContent = t('rteColumnPlaceholderTpl', 'Kolom :num: tulis teks di sini...', { num: i + 1 });
                 col.appendChild(p);
                 grid.appendChild(col);
             }
@@ -1086,7 +1108,7 @@ export function initArcRichTextEditor() {
 
             const firstColP = grid.querySelector('.arc-column p');
             if (firstColP) placeCaretAtStart(firstColP);
-            announce(`Tata letak ${cols} kolom disisipkan`);
+            announce(t('rteColumnsInsertedTpl', 'Tata letak :cols kolom disisipkan', { cols }));
         });
     };
 
@@ -1099,12 +1121,12 @@ export function initArcRichTextEditor() {
             const li1 = document.createElement('li');
             li1.className = 'arc-checklist-item';
             li1.setAttribute('data-checked', 'false');
-            li1.innerHTML = '<span class="arc-checklist-mark"></span><span class="arc-checklist-text">Langkah verifikasi pertama...</span>';
+            li1.innerHTML = `<span class="arc-checklist-mark"></span><span class="arc-checklist-text">${escAttr(t('rteChecklistItem1', 'Langkah verifikasi pertama...'))}</span>`;
 
             const li2 = document.createElement('li');
             li2.className = 'arc-checklist-item';
             li2.setAttribute('data-checked', 'false');
-            li2.innerHTML = '<span class="arc-checklist-mark"></span><span class="arc-checklist-text">Langkah verifikasi kedua...</span>';
+            li2.innerHTML = `<span class="arc-checklist-mark"></span><span class="arc-checklist-text">${escAttr(t('rteChecklistItem2', 'Langkah verifikasi kedua...'))}</span>`;
 
             ul.appendChild(li1);
             ul.appendChild(li2);
@@ -1126,7 +1148,7 @@ export function initArcRichTextEditor() {
             }
 
             placeCaretAtStart(li1.querySelector('.arc-checklist-text'));
-            announce('Daftar periksa (Checklist) disisipkan');
+            announce(t('rteChecklistInserted', 'Daftar periksa (Checklist) disisipkan'));
         });
     };
 
@@ -1155,11 +1177,14 @@ export function initArcRichTextEditor() {
             }
 
             placeCaretAtStart(spacer.nextElementSibling);
-            announce('Jarak vertikal (Spacer) disisipkan');
+            announce(t('rteSpacerInserted', 'Jarak vertikal (Spacer) disisipkan'));
         });
     };
 
-    const insertQuoteBlock = (quote = 'Kutipan inspiratif atau prinsip teknis...', cite = '— Penulis atau Sumber') => {
+    const insertQuoteBlock = (
+        quote = t('rteQuoteDefaultText', 'Kutipan inspiratif atau prinsip teknis...'),
+        cite = t('rteQuoteDefaultCite', '— Penulis atau Sumber')
+    ) => {
         mutate((range) => {
             let top = topBlockOf(range.startContainer === surface ? surface.childNodes[range.startOffset] || surface.lastChild : range.startContainer);
             const blockquote = document.createElement('blockquote');
@@ -1191,7 +1216,7 @@ export function initArcRichTextEditor() {
             }
 
             placeCaretAtStart(p);
-            announce('Kutipan disisipkan');
+            announce(t('rteQuoteInserted', 'Kutipan disisipkan'));
         });
     };
 
@@ -1311,7 +1336,7 @@ export function initArcRichTextEditor() {
                 document.execCommand('createLink', false, url);
             }
         });
-        announce('Tautan disimpan');
+        announce(t('rteLinkSaved', 'Tautan disimpan'));
         savedRange = null;
         hideFloat();
     };
@@ -1328,7 +1353,7 @@ export function initArcRichTextEditor() {
             }
             anchors.forEach((el) => unwrapElement(el));
         });
-        announce('Tautan dihapus');
+        announce(t('rteLinkRemoved', 'Tautan dihapus'));
         savedRange = null;
         hideFloat();
     };
@@ -1693,7 +1718,7 @@ export function initArcRichTextEditor() {
                 normalizeStructure();
                 syncFromSurface();
                 markDirty();
-                announce('Blok gambar dihapus');
+                announce(t('rteImageRemoved', 'Blok gambar dihapus'));
                 return;
             }
         }
@@ -1783,8 +1808,8 @@ export function initArcRichTextEditor() {
     const uploadImageFile = (file, onSuccess) => {
         if (!file) return;
         if (file.size > 2048 * 1024) {
-            alert('Ukuran gambar maksimal 2 MB.');
-            announce('Ukuran berkas melebihi batas 2 MB');
+            alert(t('rteImageMax2mb', 'Ukuran gambar maksimal 2 MB.'));
+            announce(t('rteUploadTooLargeAnnounce', 'Ukuran berkas melebihi batas 2 MB'));
             return;
         }
         const shell = root.querySelector('.arc-rte-shell');
@@ -1792,7 +1817,7 @@ export function initArcRichTextEditor() {
         const csrfToken = shell?.dataset.csrf || document.querySelector('meta[name="csrf-token"]')?.content;
         if (!uploadUrl) return;
 
-        announce('Mengunggah gambar...');
+        announce(t('coverUploading', 'Mengunggah gambar...'));
         const formData = new FormData();
         formData.append('image', file);
 
@@ -1807,17 +1832,17 @@ export function initArcRichTextEditor() {
         .then((r) => r.json())
         .then((data) => {
             if (data.ok && data.url) {
-                announce('Gambar berhasil diunggah');
+                announce(t('rteUploadSuccess', 'Gambar berhasil diunggah'));
                 onSuccess(data);
             } else {
-                alert('Gagal mengunggah: ' + (data.message || 'Format harus JPG, PNG, atau WebP'));
-                announce('Gagal mengunggah berkas');
+                alert(t('rteUploadFailPrefix', 'Gagal mengunggah: ') + (data.message || t('rteUploadFormatFallback', 'Format harus JPG, PNG, atau WebP')));
+                announce(t('rteUploadFailAnnounce', 'Gagal mengunggah berkas'));
             }
         })
         .catch((err) => {
             console.error('Upload error:', err);
-            alert('Kesalahan jaringan saat mengunggah berkas.');
-            announce('Kesalahan koneksi');
+            alert(t('rteUploadNetErr', 'Kesalahan jaringan saat mengunggah berkas.'));
+            announce(t('rteUploadConnErr', 'Kesalahan koneksi'));
         });
     };
 
@@ -1900,12 +1925,12 @@ export function initArcRichTextEditor() {
                 imgBar.contentEditable = 'false';
                 const curAlign = figure.getAttribute('data-align') || 'center';
                 imgBar.innerHTML = `
-                    <button type="button" class="arc-rte-image-btn ${curAlign === 'left' ? 'active' : ''}" data-img-align="left" title="Rata Kiri">⫷ Kiri</button>
-                    <button type="button" class="arc-rte-image-btn ${curAlign === 'center' ? 'active' : ''}" data-img-align="center" title="Rata Tengah">≡ Tengah</button>
-                    <button type="button" class="arc-rte-image-btn ${curAlign === 'right' ? 'active' : ''}" data-img-align="right" title="Rata Kanan">⫸ Kanan</button>
-                    <button type="button" class="arc-rte-image-btn ${curAlign === 'wide' ? 'active' : ''}" data-img-align="wide" title="Lebar Penuh">⬌ Lebar</button>
-                    <button type="button" class="arc-rte-image-btn" data-img-replace title="Ganti berkas">Ganti</button>
-                    <button type="button" class="arc-rte-image-btn arc-rte-image-btn-danger" data-img-remove title="Hapus gambar">✕</button>
+                    <button type="button" class="arc-rte-image-btn ${curAlign === 'left' ? 'active' : ''}" data-img-align="left" title="${escAttr(t('rteImgAlignLeftTitle', 'Rata Kiri'))}">${escAttr(t('rteImgAlignLeft', '⫷ Kiri'))}</button>
+                    <button type="button" class="arc-rte-image-btn ${curAlign === 'center' ? 'active' : ''}" data-img-align="center" title="${escAttr(t('rteImgAlignCenterTitle', 'Rata Tengah'))}">${escAttr(t('rteImgAlignCenter', '≡ Tengah'))}</button>
+                    <button type="button" class="arc-rte-image-btn ${curAlign === 'right' ? 'active' : ''}" data-img-align="right" title="${escAttr(t('rteImgAlignRightTitle', 'Rata Kanan'))}">${escAttr(t('rteImgAlignRight', '⫸ Kanan'))}</button>
+                    <button type="button" class="arc-rte-image-btn ${curAlign === 'wide' ? 'active' : ''}" data-img-align="wide" title="${escAttr(t('rteImgAlignWideTitle', 'Lebar Penuh'))}">${escAttr(t('rteImgAlignWide', '⬌ Lebar'))}</button>
+                    <button type="button" class="arc-rte-image-btn" data-img-replace title="${escAttr(t('rteImgReplaceTitle', 'Ganti berkas'))}">${escAttr(t('rteImgReplace', 'Ganti'))}</button>
+                    <button type="button" class="arc-rte-image-btn arc-rte-image-btn-danger" data-img-remove title="${escAttr(t('rteImgRemoveTitle', 'Hapus gambar'))}">✕</button>
                 `;
                 figure.appendChild(imgBar);
 
@@ -1943,7 +1968,7 @@ export function initArcRichTextEditor() {
                     figure.remove();
                     syncFromSurface();
                     markDirty();
-                    announce('Blok gambar dihapus');
+                    announce(t('rteImageRemoved', 'Blok gambar dihapus'));
                 });
             }
         } else if (!e.target.closest('.arc-rte-image-bar')) {
@@ -1970,11 +1995,11 @@ export function initArcRichTextEditor() {
                 tblBar.className = 'arc-rte-table-bar';
                 tblBar.contentEditable = 'false';
                 tblBar.innerHTML = `
-                    <button type="button" class="arc-rte-table-btn" data-tbl-action="add-row" title="Tambah baris baru">+ Baris</button>
-                    <button type="button" class="arc-rte-table-btn" data-tbl-action="del-row" title="Hapus baris aktif">- Baris</button>
-                    <button type="button" class="arc-rte-table-btn" data-tbl-action="add-col" title="Tambah kolom baru">+ Kolom</button>
-                    <button type="button" class="arc-rte-table-btn" data-tbl-action="del-col" title="Hapus kolom aktif">- Kolom</button>
-                    <button type="button" class="arc-rte-table-btn arc-rte-table-btn-danger" data-tbl-action="del-table" title="Hapus seluruh tabel">✕ Hapus Tabel</button>
+                    <button type="button" class="arc-rte-table-btn" data-tbl-action="add-row" title="${escAttr(t('rteTblAddRowTitle', 'Tambah baris baru'))}">${escAttr(t('rteTblAddRow', '+ Baris'))}</button>
+                    <button type="button" class="arc-rte-table-btn" data-tbl-action="del-row" title="${escAttr(t('rteTblDelRowTitle', 'Hapus baris aktif'))}">${escAttr(t('rteTblDelRow', '- Baris'))}</button>
+                    <button type="button" class="arc-rte-table-btn" data-tbl-action="add-col" title="${escAttr(t('rteTblAddColTitle', 'Tambah kolom baru'))}">${escAttr(t('rteTblAddCol', '+ Kolom'))}</button>
+                    <button type="button" class="arc-rte-table-btn" data-tbl-action="del-col" title="${escAttr(t('rteTblDelColTitle', 'Hapus kolom aktif'))}">${escAttr(t('rteTblDelCol', '- Kolom'))}</button>
+                    <button type="button" class="arc-rte-table-btn arc-rte-table-btn-danger" data-tbl-action="del-table" title="${escAttr(t('rteTblDelTableTitle', 'Hapus seluruh tabel'))}">${escAttr(t('rteTblDelTable', '✕ Hapus Tabel'))}</button>
                 `;
                 tableWrapper.insertBefore(tblBar, tableWrapper.firstChild);
 
@@ -2003,7 +2028,7 @@ export function initArcRichTextEditor() {
                         if (trs.length > 1) {
                             trs[trs.length - 1].remove();
                         } else {
-                            announce('Minimal tersisa 1 baris.');
+                            announce(t('rteTblMinRow', 'Minimal tersisa 1 baris.'));
                         }
                     } else if (action === 'add-col') {
                         const rows = table.querySelectorAll('tr');
@@ -2012,7 +2037,7 @@ export function initArcRichTextEditor() {
                             const newCell = document.createElement(isHeader ? 'th' : 'td');
                             if (isHeader) {
                                 newCell.scope = 'col';
-                                newCell.textContent = `Kolom ${r.children.length + 1}`;
+                                newCell.textContent = t('rteColTpl', 'Kolom :num', { num: r.children.length + 1 });
                             } else {
                                 newCell.appendChild(document.createElement('br'));
                             }
@@ -2023,11 +2048,11 @@ export function initArcRichTextEditor() {
                         if (rows[0] && rows[0].children.length > 1) {
                             rows.forEach((r) => r.lastElementChild?.remove());
                         } else {
-                            announce('Minimal tersisa 1 kolom.');
+                            announce(t('rteTblMinCol', 'Minimal tersisa 1 kolom.'));
                         }
                     } else if (action === 'del-table') {
                         tableWrapper.remove();
-                        announce('Tabel dihapus');
+                        announce(t('rteTblRemoved', 'Tabel dihapus'));
                     }
                     normalizeStructure();
                     syncFromSurface();
@@ -2115,7 +2140,7 @@ export function initArcRichTextEditor() {
             if (capInput) capInput.value = '';
             hideAllSubbars();
         } else {
-            alert('Masukkan URL gambar atau gunakan tombol Unggah berkas.');
+            alert(t('rteImageUrlRequired', 'Masukkan URL gambar atau gunakan tombol Unggah berkas.'));
         }
     });
 
@@ -2137,13 +2162,13 @@ export function initArcRichTextEditor() {
             if (videoInput) videoInput.value = '';
             hideAllSubbars();
         } else {
-            alert('Tempel URL YouTube atau Vimeo terlebih dahulu.');
+            alert(t('rteVideoUrlRequired', 'Tempel URL YouTube atau Vimeo terlebih dahulu.'));
         }
     });
 
     // 4. CTA Button subbar actions
     root.querySelector('[data-rte-btn-apply]')?.addEventListener('click', () => {
-        const text = root.querySelector('[data-rte-btn-text]')?.value.trim() || 'Pelajari Selengkapnya';
+        const text = root.querySelector('[data-rte-btn-text]')?.value.trim() || t('rteBtnDefaultText', 'Pelajari Selengkapnya');
         const url = root.querySelector('[data-rte-btn-url]')?.value.trim() || '#';
         const style = root.querySelector('[data-rte-btn-style]')?.value || 'arc-btn-primary';
         const align = root.querySelector('[data-rte-btn-align]')?.value || 'center';
@@ -2213,7 +2238,7 @@ export function initArcRichTextEditor() {
             const excerptEl = document.querySelector('[data-guide-excerpt]');
             const prevTitle = root.querySelector('[data-preview-title]');
             const prevExcerpt = root.querySelector('[data-preview-excerpt]');
-            if (prevTitle && titleEl) prevTitle.textContent = titleEl.value.trim() || 'Pratinjau judul panduan';
+            if (prevTitle && titleEl) prevTitle.textContent = titleEl.value.trim() || t('rtePreviewTitleFallback', 'Pratinjau judul panduan');
             if (prevExcerpt && excerptEl) prevExcerpt.textContent = excerptEl.value.trim();
         }
 
@@ -2246,7 +2271,7 @@ export function initArcRichTextEditor() {
             readTimeManual = false;
             const { mins } = computeReadStats();
             readTimeInput.value = String(mins);
-            announce(`Estimasi waktu baca diperbarui menjadi ${mins} menit.`);
+            announce(t('rteReadtimeUpdatedTpl', 'Estimasi waktu baca diperbarui menjadi :mins menit.', { mins }));
         });
     }
     source.addEventListener('input', updateStats);

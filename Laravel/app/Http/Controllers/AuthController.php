@@ -52,7 +52,7 @@ class AuthController extends Controller
         $user = $request->user();
 
         if ($user !== null && $user->is_admin) {
-            return redirect()->intended(route('admin.index'));
+            return redirect()->intended(lroute('admin.index'));
         }
 
         return redirect()->intended(lroute('dashboard'));
@@ -82,11 +82,20 @@ class AuthController extends Controller
         $this->notifications->notifyAdmins(
             'user',
             'info',
-            'Pengguna baru mendaftar',
-            sprintf('%s (%s) bergabung ke MultiBasa.', $user->name, $user->email),
-            route('admin.users'),
-            'Kelola user',
-            ['user_id' => $user->id]
+            __('notifications.admin_new_user_title'),
+            __('notifications.admin_new_user_desc', ['name' => $user->name, 'email' => $user->email]),
+            lroute('admin.users'),
+            __('notifications.admin_new_user_action'),
+            [
+                'user_id' => $user->id,
+                'i18n' => [
+                    'title_key' => 'notifications.admin_new_user_title',
+                    'desc_key' => 'notifications.admin_new_user_desc',
+                    'desc_params' => ['name' => $user->name, 'email' => $user->email],
+                    'action_key' => 'notifications.admin_new_user_action',
+                    'route_name' => 'admin.users',
+                ],
+            ]
         );
 
         $mailError = null;
@@ -252,7 +261,7 @@ class AuthController extends Controller
         $user = $request->user();
 
         if ($user === null) {
-            return redirect()->route('login');
+            return redirect()->to(lroute('login'));
         }
 
         if ($user->hasVerifiedEmail()) {

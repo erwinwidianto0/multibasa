@@ -377,26 +377,62 @@ class StorefrontController extends Controller
 
         $request->session()->push('checkout_order_numbers', $order->order_number);
 
-        $gatewayLabel = $gateway === Order::GATEWAY_MIDTRANS ? 'Midtrans' : 'Transfer manual';
+        $gatewayKey = $gateway === Order::GATEWAY_MIDTRANS ? 'notifications.gateway_midtrans' : 'notifications.gateway_manual';
+        $amountFormatted = number_format($order->payable_amount_idr, 0, ',', '.');
         $this->notifications->notifyAdmins(
             'order',
             'info',
-            'Transaksi baru '.$order->order_number,
-            sprintf('%s · Paket %s · Rp %s (%s)', $order->customer_name, $plan->name, number_format($order->payable_amount_idr, 0, ',', '.'), $gatewayLabel),
-            route('admin.orders'),
-            'Lihat order',
-            ['order_number' => $order->order_number, 'gateway' => $gateway]
+            __('notifications.admin_new_order_title', ['order' => $order->order_number]),
+            __('notifications.admin_new_order_desc', [
+                'customer' => $order->customer_name,
+                'plan' => $plan->name,
+                'amount' => $amountFormatted,
+                'gateway' => __($gatewayKey),
+            ]),
+            lroute('admin.orders'),
+            __('notifications.admin_view_order'),
+            [
+                'order_number' => $order->order_number,
+                'gateway' => $gateway,
+                'i18n' => [
+                    'title_key' => 'notifications.admin_new_order_title',
+                    'title_params' => ['order' => $order->order_number],
+                    'desc_key' => 'notifications.admin_new_order_desc',
+                    'desc_params' => [
+                        'customer' => $order->customer_name,
+                        'plan' => $plan->name,
+                        'amount' => $amountFormatted,
+                        'gateway' => ['key' => $gatewayKey],
+                    ],
+                    'action_key' => 'notifications.admin_view_order',
+                    'route_name' => 'admin.orders',
+                ],
+            ]
         );
         if ($request->user() !== null) {
             $this->notifications->notifyUser(
                 $request->user(),
                 'order',
                 'info',
-                'Order '.$order->order_number.' dibuat',
-                sprintf('Selesaikan pembayaran sebesar Rp %s untuk mengaktifkan lisensi %s.', number_format($order->payable_amount_idr, 0, ',', '.'), $plan->name),
-                route('orders.show', ['orderNumber' => $order->order_number]),
-                'Lihat detail order',
-                ['order_number' => $order->order_number]
+                __('notifications.user_order_created_title', ['order' => $order->order_number]),
+                __('notifications.user_order_created_desc', [
+                    'amount' => $amountFormatted,
+                    'plan' => $plan->name,
+                ]),
+                lroute('orders.show', ['orderNumber' => $order->order_number]),
+                __('notifications.user_order_detail_action'),
+                [
+                    'order_number' => $order->order_number,
+                    'i18n' => [
+                        'title_key' => 'notifications.user_order_created_title',
+                        'title_params' => ['order' => $order->order_number],
+                        'desc_key' => 'notifications.user_order_created_desc',
+                        'desc_params' => ['amount' => $amountFormatted, 'plan' => $plan->name],
+                        'action_key' => 'notifications.user_order_detail_action',
+                        'route_name' => 'orders.show',
+                        'route_params' => ['orderNumber' => $order->order_number],
+                    ],
+                ]
             );
         }
 

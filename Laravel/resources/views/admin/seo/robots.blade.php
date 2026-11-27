@@ -1,14 +1,14 @@
 @extends('admin.seo._layout', [
-    'seoPageTitle' => 'Robots.txt Dinamis: MultiBasa Admin',
-    'seoBreadcrumb' => 'SEO / Robots.txt',
+    'seoPageTitle' => __('admin_seo.rob_page_title'),
+    'seoBreadcrumb' => __('admin_seo.rob_breadcrumb'),
 ])
 
-@section('seo_heading', 'Editor Robots.txt Dinamis')
-@section('seo_subheading', 'Aturan /robots.txt disajikan langsung dari Laravel tanpa mengedit berkas fisik, dilengkapi 3 preset cepat, peringatan Disallow: /, & tautan Sitemap Index otomatis.')
+@section('seo_heading', __('admin_seo.rob_heading'))
+@section('seo_subheading', __('admin_seo.rob_sub'))
 
 @section('seo_content')
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-    <form method="POST" action="{{ route('admin.seo.robots.update') }}" class="lg:col-span-2 arc-bento-card p-6 bg-white dark:bg-[#121620] space-y-5">
+    <form method="POST" action="{{ lroute('admin.seo.robots.update') }}" class="lg:col-span-2 arc-bento-card p-6 bg-white dark:bg-[#121620] space-y-5">
         @csrf
         @php
             $autoSitemap = !array_key_exists('seo_robots_auto_sitemap', $settings) || $settings['seo_robots_auto_sitemap'] === '1';
@@ -28,11 +28,11 @@
         </div>
 
         <div id="robotsDisallowWarn" class="hidden p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/70 text-amber-900 dark:text-amber-200 text-xs">
-            <strong>Peringatan Kritis:</strong> Terdapat aturan <code class="font-mono-clean font-medium">Disallow: /</code> di bawah <code class="font-mono-clean">User-agent: *</code> yang akan memblokir seluruh mesin pencari dari website Anda! Gunakan ini hanya untuk lingkungan staging.
+            {!! __('admin_seo.rob_warn_html') !!}
         </div>
 
         <div class="space-y-1.5">
-            <label for="seo_robots_txt" class="text-xs font-medium text-slate-700 dark:text-slate-300">Konten Aturan Robots.txt</label>
+            <label for="seo_robots_txt" class="text-xs font-medium text-slate-700 dark:text-slate-300">{{ __('admin_seo.rob_content_label') }}</label>
             <textarea id="seo_robots_txt" name="seo_robots_txt" rows="11" spellcheck="false"
                       class="w-full text-xs font-mono-clean px-3.5 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-900 text-slate-100 leading-relaxed">{{ old('seo_robots_txt', $robotsContent) }}</textarea>
         </div>
@@ -40,28 +40,28 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label class="flex items-start justify-between gap-3 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 text-xs cursor-pointer">
                 <span>
-                    <span class="font-medium text-slate-900 dark:text-white block">Aktifkan /robots.txt Dinamis</span>
-                    <span class="text-[11px] text-slate-400">Layani berkas robots.txt secara otomatis.</span>
+                    <span class="font-medium text-slate-900 dark:text-white block">{{ __('admin_seo.rob_dyn_title') }}</span>
+                    <span class="text-[11px] text-slate-400">{{ __('admin_seo.rob_dyn_desc') }}</span>
                 </span>
                 <input type="checkbox" name="seo_mod_robots" value="1" {{ $robotsEnabled ? 'checked' : '' }} class="arc-seo-toggle mt-0.5">
             </label>
             <label class="flex items-start justify-between gap-3 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 text-xs cursor-pointer">
                 <span>
-                    <span class="font-medium text-slate-900 dark:text-white block">Sertakan Sitemap &amp; llms.txt Otomatis</span>
-                    <span class="text-[11px] text-slate-400">Otomatis menambah baris <code class="font-mono-clean">Sitemap: /sitemap_index.xml</code>.</span>
+                    <span class="font-medium text-slate-900 dark:text-white block">{{ __('admin_seo.rob_auto_title') }}</span>
+                    <span class="text-[11px] text-slate-400">{!! __('admin_seo.rob_auto_desc_html') !!}</span>
                 </span>
                 <input type="checkbox" id="seo_robots_auto_sitemap" name="seo_robots_auto_sitemap" value="1" {{ $autoSitemap ? 'checked' : '' }} class="arc-seo-toggle mt-0.5">
             </label>
         </div>
 
         <div class="flex justify-end">
-            <button type="submit" class="arc-btn-primary !py-2.5 !px-5 !text-xs">Simpan Robots.txt</button>
+            <button type="submit" class="arc-btn-primary !py-2.5 !px-5 !text-xs">{{ __('admin_seo.rob_save_btn') }}</button>
         </div>
     </form>
 
     <div class="arc-bento-card p-5 bg-white dark:bg-[#121620] space-y-3 lg:sticky lg:top-20">
         <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-            <h3 class="text-xs font-medium text-slate-900 dark:text-white">Output Live /robots.txt</h3>
+            <h3 class="text-xs font-medium text-slate-900 dark:text-white">{{ __('admin_seo.rob_live_heading') }}</h3>
             <span class="arc-badge arc-badge-ok !text-[10px]">Real-Time</span>
         </div>
         <pre id="robotsLivePreview" data-canonical-base="{{ rtrim($canonicalBase, '/') }}" class="p-3 rounded-xl bg-slate-900 text-slate-100 font-mono-clean text-[11px] overflow-x-auto leading-relaxed">{{ $renderedPreview }}</pre>

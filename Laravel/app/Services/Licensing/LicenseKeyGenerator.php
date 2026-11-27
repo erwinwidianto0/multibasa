@@ -34,6 +34,6 @@ final class LicenseKeyGenerator
             }
         }
 
-        throw new \RuntimeException('Gagal menghasilkan license key unik.');
+        throw new \RuntimeException(__('payment_err.key_generation_failed'));
     }
 }

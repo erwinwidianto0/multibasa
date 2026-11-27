@@ -125,8 +125,8 @@ class GuideController extends Controller
         $user = $request->user();
         $guide = new Guide([
             'status' => Guide::STATUS_DRAFT,
-            'author_name' => $user?->name ?? 'Tim MultiBasa',
-            'author_role' => 'Tim Teknis MultiBasa',
+            'author_name' => $user?->name ?? __('admin_guides.author_team'),
+            'author_role' => __('admin_guides.author_tech_team'),
             'author_avatar' => 'images/avatars/avatar-1.svg',
             'image_path' => null,
             'read_time' => 4,
@@ -143,7 +143,7 @@ class GuideController extends Controller
             'admins' => User::query()->where('is_admin', true)->orderBy('name')->get(),
             'presetImages' => Guide::PRESET_IMAGES,
             'presetAvatars' => Guide::PRESET_AVATARS,
-            'categoryColors' => GuideCategory::COLORS,
+            'categoryColors' => GuideCategory::localizedColors(),
             'seoAnalysis' => $scorer->score($guide),
             'internalLinkSuggestions' => $scorer->suggestInternalLinks($guide),
             'enTranslation' => new GuideTranslation(['locale' => 'en']),
@@ -177,7 +177,7 @@ class GuideController extends Controller
             'slug' => $slug,
             'excerpt' => trim((string) $data['excerpt']),
             'content_html' => $sanitizedHtml,
-            'author_name' => trim((string) ($data['author_name'] ?? '')) !== '' ? trim((string) $data['author_name']) : ($request->user()?->name ?? 'Tim MultiBasa'),
+            'author_name' => trim((string) ($data['author_name'] ?? '')) !== '' ? trim((string) $data['author_name']) : ($request->user()?->name ?? __('admin_guides.author_team')),
             'author_role' => trim((string) ($data['author_role'] ?? '')) !== '' ? trim((string) $data['author_role']) : null,
             'author_avatar' => $this->resolveAvatar($data['author_avatar'] ?? null),
             'image_path' => $imagePath,
@@ -213,11 +213,11 @@ class GuideController extends Controller
         }
 
         $message = $status === Guide::STATUS_PUBLISHED
-            ? 'Panduan "' . $guide->title . '" berhasil diterbitkan dan tampil di halaman /panduan.'
-            : 'Draf panduan "' . $guide->title . '" berhasil disimpan.';
+            ? __('admin_flash.guide_published', ['title' => $guide->title])
+            : __('admin_flash.guide_draft_saved', ['title' => $guide->title]);
 
         return redirect()
-            ->route('admin.guides.edit', $guide)
+            ->to(lroute('admin.guides.edit', $guide))
             ->with('status', $message);
     }
 
@@ -235,7 +235,7 @@ class GuideController extends Controller
             'admins' => User::query()->where('is_admin', true)->orderBy('name')->get(),
             'presetImages' => Guide::PRESET_IMAGES,
             'presetAvatars' => Guide::PRESET_AVATARS,
-            'categoryColors' => GuideCategory::COLORS,
+            'categoryColors' => GuideCategory::localizedColors(),
             'seoAnalysis' => $scorer->score($guide),
             'internalLinkSuggestions' => $scorer->suggestInternalLinks($guide),
             'enTranslation' => $guide->translation('en') ?? new GuideTranslation(['locale' => 'en']),
@@ -333,11 +333,11 @@ class GuideController extends Controller
         }
 
         $message = $status === Guide::STATUS_PUBLISHED
-            ? 'Perubahan panduan "' . $guide->title . '" berhasil disimpan dan dipublikasikan.'
-            : 'Perubahan draf panduan "' . $guide->title . '" berhasil disimpan.';
+            ? __('admin_flash.guide_updated_published', ['title' => $guide->title])
+            : __('admin_flash.guide_updated_draft', ['title' => $guide->title]);
 
         return redirect()
-            ->route('admin.guides.edit', $guide)
+            ->to(lroute('admin.guides.edit', $guide))
             ->with('status', $message);
     }
 
@@ -346,8 +346,8 @@ class GuideController extends Controller
         $request->validate([
             'image' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ], [
-            'image.mimes' => 'Format gambar harus JPG, PNG, atau WebP (unggah SVG tidak diizinkan demi keamanan).',
-            'image.max' => 'Ukuran gambar maksimal 2 MB.',
+            'image.mimes' => __('admin_flash.guide_img_mimes'),
+            'image.max' => __('admin_flash.guide_img_max'),
         ]);
 
         $file = $request->file('image');
@@ -371,7 +371,7 @@ class GuideController extends Controller
 
     public function duplicate(Guide $guide): RedirectResponse
     {
-        $copyTitle = $guide->title . ' (Salinan)';
+        $copyTitle = $guide->title . __('admin_guides.copy_suffix');
         $clone = $guide->replicate(['slug', 'status', 'is_featured', 'published_at']);
         $clone->title = $copyTitle;
         $clone->slug = Guide::generateUniqueSlug($guide->slug . '-salinan');
@@ -381,8 +381,8 @@ class GuideController extends Controller
         $clone->save();
 
         return redirect()
-            ->route('admin.guides.edit', $clone)
-            ->with('status', 'Panduan berhasil diduplikasi sebagai draf baru.');
+            ->to(lroute('admin.guides.edit', $clone))
+            ->with('status', __('admin_flash.guide_duplicated'));
     }
 
     public function toggleStatus(Request $request, Guide $guide): RedirectResponse|JsonResponse
@@ -397,7 +397,7 @@ class GuideController extends Controller
         }
         $guide->save();
 
-        $label = $nextStatus === Guide::STATUS_PUBLISHED ? 'Diterbitkan' : 'Draf';
+        $label = $nextStatus === Guide::STATUS_PUBLISHED ? __('admin_guides.status_published') : __('admin_guides.status_draft');
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -407,7 +407,7 @@ class GuideController extends Controller
             ]);
         }
 
-        return back()->with('status', 'Status panduan "' . $guide->title . '" diubah menjadi ' . $label . '.');
+        return back()->with('status', __('admin_flash.guide_status_changed', ['title' => $guide->title, 'label' => $label]));
     }
 
     public function toggleFeatured(Request $request, Guide $guide): RedirectResponse|JsonResponse
@@ -419,13 +419,13 @@ class GuideController extends Controller
             return response()->json([
                 'ok' => true,
                 'is_featured' => (bool) $guide->is_featured,
-                'label' => $guide->is_featured ? 'Unggulan' : 'Standar',
+                'label' => $guide->is_featured ? __('admin_guides.featured_label') : __('admin_guides.standard_label'),
             ]);
         }
 
         $msg = $guide->is_featured
-            ? 'Panduan "' . $guide->title . '" ditandai sebagai panduan unggulan.'
-            : 'Status unggulan pada panduan "' . $guide->title . '" dinonaktifkan.';
+            ? __('admin_flash.guide_featured_on', ['title' => $guide->title])
+            : __('admin_flash.guide_featured_off', ['title' => $guide->title]);
 
         return back()->with('status', $msg);
     }
@@ -438,13 +438,13 @@ class GuideController extends Controller
         if ($request->expectsJson()) {
             return response()->json([
                 'ok' => true,
-                'message' => 'Panduan dipindahkan ke sampah.',
+                'message' => __('admin_flash.guide_trashed_json'),
             ]);
         }
 
         return redirect()
-            ->route('admin.guides.index')
-            ->with('status', 'Panduan "' . $title . '" dipindahkan ke Sampah. Anda masih dapat memulihkannya kapan saja.');
+            ->to(lroute('admin.guides.index'))
+            ->with('status', __('admin_flash.guide_trashed', ['title' => $title]));
     }
 
     public function restore(int $id): RedirectResponse
@@ -453,8 +453,8 @@ class GuideController extends Controller
         $guide->restore();
 
         return redirect()
-            ->route('admin.guides.index', ['status' => 'trashed'])
-            ->with('status', 'Panduan "' . $guide->title . '" berhasil dipulihkan.');
+            ->to(lroute('admin.guides.index', ['status' => 'trashed']))
+            ->with('status', __('admin_flash.guide_restored', ['title' => $guide->title]));
     }
 
     public function forceDelete(int $id): RedirectResponse
@@ -470,8 +470,8 @@ class GuideController extends Controller
         }
 
         return redirect()
-            ->route('admin.guides.index', ['status' => 'trashed'])
-            ->with('status', 'Panduan "' . $title . '" telah dihapus secara permanen.');
+            ->to(lroute('admin.guides.index', ['status' => 'trashed']))
+            ->with('status', __('admin_flash.guide_force_deleted', ['title' => $title]));
     }
 
     public function bulkAction(Request $request): RedirectResponse
@@ -481,7 +481,7 @@ class GuideController extends Controller
             'ids' => ['required', 'array', 'min:1'],
             'ids.*' => ['integer'],
         ], [
-            'ids.required' => 'Pilih minimal satu panduan sebelum menjalankan aksi massal.',
+            'ids.required' => __('admin_flash.guide_bulk_ids_required'),
         ]);
 
         $ids = array_values(array_unique(array_map('intval', $data['ids'])));
@@ -521,14 +521,14 @@ class GuideController extends Controller
         });
 
         $labels = [
-            'publish' => "{$affected} panduan berhasil diterbitkan.",
-            'draft' => "{$affected} panduan diubah ke draf.",
-            'trash' => "{$affected} panduan dipindahkan ke Sampah.",
-            'restore' => "{$affected} panduan berhasil dipulihkan dari Sampah.",
-            'force_delete' => "{$affected} panduan dihapus secara permanen.",
+            'publish' => __('admin_flash.guide_bulk_publish', ['count' => $affected]),
+            'draft' => __('admin_flash.guide_bulk_draft', ['count' => $affected]),
+            'trash' => __('admin_flash.guide_bulk_trash', ['count' => $affected]),
+            'restore' => __('admin_flash.guide_bulk_restore', ['count' => $affected]),
+            'force_delete' => __('admin_flash.guide_bulk_force_delete', ['count' => $affected]),
         ];
 
-        return back()->with('status', $labels[$action] ?? 'Aksi massal selesai dijalankan.');
+        return back()->with('status', $labels[$action] ?? __('admin_flash.guide_bulk_done'));
     }
 
     public function categories(): View
@@ -544,7 +544,7 @@ class GuideController extends Controller
 
         return view('admin.guides.categories', [
             'categories' => $categories,
-            'colors' => GuideCategory::COLORS,
+            'colors' => GuideCategory::localizedColors(),
         ]);
     }
 
@@ -562,8 +562,8 @@ class GuideController extends Controller
             'en_slug' => ['nullable', 'string', 'max:120'],
             'en_description' => ['nullable', 'string', 'max:500'],
         ], [
-            'name.required' => 'Nama kategori wajib diisi.',
-            'name.unique' => 'Nama kategori sudah terdaftar.',
+            'name.required' => __('admin_flash.cat_name_required'),
+            'name.unique' => __('admin_flash.cat_name_unique'),
         ]);
 
         $slugInput = trim((string) ($data['slug'] ?? ''));
@@ -595,8 +595,8 @@ class GuideController extends Controller
         }
 
         return redirect()
-            ->route('admin.guides.categories')
-            ->with('status', 'Kategori "' . $category->name . '" berhasil ditambahkan.');
+            ->to(lroute('admin.guides.categories'))
+            ->with('status', __('admin_flash.cat_created', ['name' => $category->name]));
     }
 
     public function updateCategory(Request $request, GuideCategory $category): RedirectResponse
@@ -629,8 +629,8 @@ class GuideController extends Controller
         $this->syncCategoryTranslation($category, $data);
 
         return redirect()
-            ->route('admin.guides.categories')
-            ->with('status', 'Kategori "' . $category->name . '" berhasil diperbarui.');
+            ->to(lroute('admin.guides.categories'))
+            ->with('status', __('admin_flash.cat_updated', ['name' => $category->name]));
     }
 
     public function destroyCategory(GuideCategory $category): RedirectResponse
@@ -639,8 +639,8 @@ class GuideController extends Controller
         $category->delete();
 
         return redirect()
-            ->route('admin.guides.categories')
-            ->with('status', 'Kategori "' . $name . '" dihapus. Panduan yang sebelumnya menggunakan kategori ini tetap aman sebagai Tanpa kategori.');
+            ->to(lroute('admin.guides.categories'))
+            ->with('status', __('admin_flash.cat_deleted', ['name' => $name]));
     }
 
     /**
@@ -686,11 +686,11 @@ class GuideController extends Controller
             'en_og_title' => ['nullable', 'string', 'max:200'],
             'en_og_description' => ['nullable', 'string', 'max:320'],
         ], [
-            'title.required' => 'Judul panduan wajib diisi.',
-            'excerpt.required' => 'Ringkasan singkat panduan wajib diisi.',
-            'content_html.required' => 'Isi konten panduan belum diisi.',
-            'image_file.mimes' => 'Format gambar sampul harus JPG, PNG, atau WebP (unggah SVG tidak diizinkan demi keamanan).',
-            'image_file.max' => 'Ukuran gambar sampul maksimal 2 MB.',
+            'title.required' => __('admin_flash.guide_title_required'),
+            'excerpt.required' => __('admin_flash.guide_excerpt_required'),
+            'content_html.required' => __('admin_flash.guide_content_required'),
+            'image_file.mimes' => __('admin_flash.guide_cover_mimes'),
+            'image_file.max' => __('admin_flash.guide_cover_max'),
         ]);
     }
 

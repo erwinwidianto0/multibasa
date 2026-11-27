@@ -104,6 +104,7 @@ return [
 
     'private_route_prefixes' => [
         'admin',
+        'en/admin',
         'api',
         'notifications',
         'media',

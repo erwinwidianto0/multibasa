@@ -52,9 +52,9 @@ function initArcConfirmMorph() {
         const trigger = container.querySelector('[data-confirm-trigger]');
         if (!trigger) return;
 
-        const promptText = container.dataset.confirmPrompt || 'Konfirmasi hapus?';
-        const yesLabel = container.dataset.confirmYes || 'Hapus';
-        const cancelLabel = container.dataset.confirmCancel || 'Batal';
+        const promptText = container.dataset.confirmPrompt || ((typeof window !== 'undefined' && window.__mlbsI18n?.confirmDeletePrompt) || 'Konfirmasi hapus?');
+        const yesLabel = container.dataset.confirmYes || ((typeof window !== 'undefined' && window.__mlbsI18n?.confirmDeleteYes) || 'Hapus');
+        const cancelLabel = container.dataset.confirmCancel || ((typeof window !== 'undefined' && window.__mlbsI18n?.confirmCancel) || 'Batal');
         const targetFormId = container.dataset.confirmForm || '';
 
         let panel = null;
@@ -126,7 +126,7 @@ function initArcConfirmMorph() {
                 if (Date.now() - openedAt < 280) return;
 
                 yesBtn.disabled = true;
-                yesBtn.textContent = 'Memproses...';
+                yesBtn.textContent = (typeof window !== 'undefined' && window.__mlbsI18n?.processing) || 'Memproses...';
 
                 const form = targetFormId
                     ? document.getElementById(targetFormId)
@@ -216,7 +216,7 @@ function initArcTableBulkSelection() {
         if (count > 0) {
             bulkBar.classList.remove('hidden');
             if (countLabel) {
-                countLabel.textContent = `${count} panduan dipilih`;
+                countLabel.textContent = ((typeof window !== 'undefined' && window.__mlbsI18n?.guidesBulkSelectedTpl) || ':count panduan dipilih').replace(':count', String(count));
             }
         } else {
             bulkBar.classList.add('hidden');
@@ -290,11 +290,11 @@ function initArcInlineSlug() {
     const updateDisplays = (val) => {
         const clean = slugifyText(val);
         if (displayText) {
-            displayText.textContent = clean || 'slug-otomatis-dari-judul';
+            displayText.textContent = clean || ((typeof window !== 'undefined' && window.__mlbsI18n?.guideSlugPlaceholder) || 'slug-otomatis-dari-judul');
         }
         const seoUrl = document.querySelector('[data-seo-preview-url]');
         if (seoUrl) {
-            seoUrl.textContent = `${baseUrl}/${clean || 'slug-panduan'}`;
+            seoUrl.textContent = `${baseUrl}/${clean || ((typeof window !== 'undefined' && window.__mlbsI18n?.guideSeoSlugFallback) || 'slug-panduan')}`;
         }
     };
 
@@ -397,11 +397,11 @@ function initArcDropzone() {
         if (!file) return;
 
         if (!allowedMimes.includes(file.type)) {
-            showError('Format gambar harus JPG, PNG, atau WebP (unggah SVG tidak diizinkan demi keamanan).');
+            showError(((typeof window !== 'undefined' && window.__mlbsI18n?.coverInvalidType) || 'Format gambar harus JPG, PNG, atau WebP (unggah SVG tidak diizinkan demi keamanan).'));
             return;
         }
         if (file.size > maxBytes) {
-            showError('Ukuran berkas melebihi batas maksimal 2 MB.');
+            showError(((typeof window !== 'undefined' && window.__mlbsI18n?.coverTooLarge) || 'Ukuran berkas melebihi batas maksimal 2 MB.'));
             return;
         }
 
@@ -411,7 +411,7 @@ function initArcDropzone() {
 
         if (!uploadUrl) return;
 
-        if (labelEl) labelEl.textContent = 'Mengunggah gambar...';
+        if (labelEl) labelEl.textContent = (typeof window !== 'undefined' && window.__mlbsI18n?.coverUploading) || 'Mengunggah gambar...';
         dropzone.setAttribute('data-uploading', 'true');
 
         try {
@@ -430,18 +430,22 @@ function initArcDropzone() {
 
             const data = await res.json();
             if (!res.ok || !data.ok) {
-                const firstError = data?.errors?.image?.[0] || data?.message || 'Gagal mengunggah gambar.';
+                const firstError = data?.errors?.image?.[0] || data?.message || (typeof window !== 'undefined' && window.__mlbsI18n?.coverUploadFailed) || 'Gagal mengunggah gambar.';
                 throw new Error(firstError);
             }
 
             if (pathInput) pathInput.value = data.path;
             setPreviewState(data.url);
             if (fileInput) fileInput.value = '';
-            if (labelEl) labelEl.textContent = 'Ganti gambar sampul';
+            if (labelEl) labelEl.textContent = (typeof window !== 'undefined' && window.__mlbsI18n?.coverReplace) || 'Ganti gambar sampul';
         } catch (err) {
             setPreviewState(prevSrc);
-            showError(err.message || 'Gagal mengunggah gambar. Silakan coba lagi.');
-            if (labelEl) labelEl.textContent = prevSrc ? 'Ganti gambar sampul' : 'Unggah gambar sampul';
+            showError(err.message || ((typeof window !== 'undefined' && window.__mlbsI18n?.coverUploadRetry) || 'Gagal mengunggah gambar. Silakan coba lagi.'));
+            if (labelEl) {
+                labelEl.textContent = prevSrc
+                    ? ((typeof window !== 'undefined' && window.__mlbsI18n?.coverReplace) || 'Ganti gambar sampul')
+                    : ((typeof window !== 'undefined' && window.__mlbsI18n?.coverUploadCta) || 'Unggah gambar sampul');
+            }
         } finally {
             dropzone.removeAttribute('data-uploading');
             URL.revokeObjectURL(localUrl);
@@ -457,7 +461,7 @@ function initArcDropzone() {
             if (fileInput) fileInput.value = '';
             setPreviewState('');
             showError('');
-            if (labelEl) labelEl.textContent = 'Unggah gambar sampul';
+            if (labelEl) labelEl.textContent = (typeof window !== 'undefined' && window.__mlbsI18n?.coverUploadCta) || 'Unggah gambar sampul';
         });
     }
 
@@ -551,7 +555,7 @@ function initQuickCategoryForm() {
         const name = nameInput.value.trim();
         if (!name) {
             if (errorEl) {
-                errorEl.textContent = 'Masukkan nama kategori terlebih dahulu.';
+                errorEl.textContent = (typeof window !== 'undefined' && window.__mlbsI18n?.catNameRequired) || 'Masukkan nama kategori terlebih dahulu.';
                 errorEl.classList.remove('hidden');
             }
             nameInput.focus();
@@ -560,7 +564,7 @@ function initQuickCategoryForm() {
 
         if (errorEl) errorEl.classList.add('hidden');
         submitBtn.disabled = true;
-        submitBtn.textContent = 'Menyimpan...';
+        submitBtn.textContent = (typeof window !== 'undefined' && window.__mlbsI18n?.saving) || 'Menyimpan...';
 
         try {
             const res = await fetch(panel.dataset.quickCatUrl, {
@@ -579,7 +583,7 @@ function initQuickCategoryForm() {
 
             const data = await res.json();
             if (!res.ok || !data.ok) {
-                const msg = data?.errors?.name?.[0] || data?.message || 'Gagal menambah kategori.';
+                const msg = data?.errors?.name?.[0] || data?.message || (typeof window !== 'undefined' && window.__mlbsI18n?.catCreateFailed) || 'Gagal menambah kategori.';
                 throw new Error(msg);
             }
 
@@ -593,12 +597,12 @@ function initQuickCategoryForm() {
             panel.classList.add('hidden');
         } catch (err) {
             if (errorEl) {
-                errorEl.textContent = err.message || 'Gagal menambah kategori.';
+                errorEl.textContent = err.message || ((typeof window !== 'undefined' && window.__mlbsI18n?.catCreateFailed) || 'Gagal menambah kategori.');
                 errorEl.classList.remove('hidden');
             }
         } finally {
             submitBtn.disabled = false;
-            submitBtn.textContent = 'Tambah';
+            submitBtn.textContent = (typeof window !== 'undefined' && window.__mlbsI18n?.addBtn) || 'Tambah';
         }
     });
 }
@@ -620,10 +624,10 @@ function initSeoAndCounters() {
 
     const syncSeo = () => {
         if (excerptInput && excerptCounter) {
-            excerptCounter.textContent = `${excerptInput.value.trim().length} karakter`;
+            excerptCounter.textContent = ((typeof window !== 'undefined' && window.__mlbsI18n?.charCountTpl) || ':count karakter').replace(':count', String(excerptInput.value.trim().length));
         }
-        const effectiveTitle = (seoTitleInput?.value.trim() || titleInput?.value.trim() || 'Judul panduan di hasil pencarian Google');
-        const effectiveDesc = (seoDescInput?.value.trim() || excerptInput?.value.trim() || 'Deskripsi meta singkat yang membantu pengunjung memahami isi panduan Anda.');
+        const effectiveTitle = (seoTitleInput?.value.trim() || titleInput?.value.trim() || ((typeof window !== 'undefined' && window.__mlbsI18n?.seoPreviewTitleFallback) || 'Judul panduan di hasil pencarian Google'));
+        const effectiveDesc = (seoDescInput?.value.trim() || excerptInput?.value.trim() || ((typeof window !== 'undefined' && window.__mlbsI18n?.seoPreviewDescFallback) || 'Deskripsi meta singkat yang membantu pengunjung memahami isi panduan Anda.'));
 
         if (previewTitle) previewTitle.textContent = effectiveTitle;
         if (previewDesc) previewDesc.textContent = effectiveDesc;
@@ -642,8 +646,8 @@ function initSeoAndCounters() {
     if (statusSelect && primaryPublishBtn && primaryPublishBtn.value === 'update') {
         const syncPublishLabel = () => {
             primaryPublishBtn.textContent = statusSelect.value === 'draft'
-                ? 'Simpan perubahan (Draf)'
-                : 'Perbarui panduan';
+                ? ((typeof window !== 'undefined' && window.__mlbsI18n?.saveDraftChanges) || 'Simpan perubahan (Draf)')
+                : ((typeof window !== 'undefined' && window.__mlbsI18n?.updateGuide) || 'Perbarui panduan');
         };
         statusSelect.addEventListener('change', syncPublishLabel);
         syncPublishLabel();

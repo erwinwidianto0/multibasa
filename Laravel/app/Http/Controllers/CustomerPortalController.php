@@ -339,15 +339,33 @@ class CustomerPortalController extends Controller
 
         $request->session()->push('checkout_order_numbers', $order->order_number);
 
-        $actionLabel = $actionType === Order::TYPE_UPGRADE ? 'upgrade' : 'perpanjangan';
+        $actionKey = $actionType === Order::TYPE_UPGRADE
+            ? 'notifications.order_type_upgrade'
+            : 'notifications.order_type_renewal';
+        $amountFormatted = number_format((int) $order->payable_amount_idr, 0, ',', '.');
         $this->notifications->notifyAdmins(
             'order',
             'info',
-            'Order '.$actionLabel.' '.$order->order_number,
-            sprintf('%s · Paket %s · Rp %s', $user->name, $plan->name, number_format((int) $order->payable_amount_idr, 0, ',', '.')),
-            route('admin.orders'),
-            'Lihat order',
-            ['order_number' => $order->order_number, 'order_type' => $actionType]
+            __('notifications.admin_action_order_title', ['action' => __($actionKey), 'order' => $order->order_number]),
+            __('notifications.admin_action_order_desc', [
+                'customer' => $user->name,
+                'plan' => $plan->name,
+                'amount' => $amountFormatted,
+            ]),
+            lroute('admin.orders'),
+            __('notifications.admin_view_order'),
+            [
+                'order_number' => $order->order_number,
+                'order_type' => $actionType,
+                'i18n' => [
+                    'title_key' => 'notifications.admin_action_order_title',
+                    'title_params' => ['action' => ['key' => $actionKey], 'order' => $order->order_number],
+                    'desc_key' => 'notifications.admin_action_order_desc',
+                    'desc_params' => ['customer' => $user->name, 'plan' => $plan->name, 'amount' => $amountFormatted],
+                    'action_key' => 'notifications.admin_view_order',
+                    'route_name' => 'admin.orders',
+                ],
+            ]
         );
 
         if ($gateway === Order::GATEWAY_MIDTRANS) {

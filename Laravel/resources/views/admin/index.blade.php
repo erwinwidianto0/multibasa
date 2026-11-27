@@ -1,23 +1,23 @@
 @extends('layouts.admin')
 
-@section('title', 'Ringkasan Admin: MultiBasa')
-@section('page_title', 'Dashboard Overview')
+@section('title', __('admin_dash.page_title'))
+@section('page_title', __('admin_dash.heading'))
 
 @section('admin_content')
 {{-- Page Header Banner --}}
 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80 dark:border-slate-800/80">
     <div class="space-y-1">
-        <h1 class="text-xl sm:text-2xl font-medium tracking-tight text-slate-900 dark:text-white">Dashboard Overview</h1>
+        <h1 class="text-xl sm:text-2xl font-medium tracking-tight text-slate-900 dark:text-white">{{ __('admin_dash.heading') }}</h1>
         <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-normal">
-            Metrik performa lisensi, verifikasi order transfer manual, dan status server terkini.
+            {{ __('admin_dash.subtitle') }}
         </p>
     </div>
     <div class="flex items-center gap-2.5 shrink-0">
-        <a href="{{ route('admin.orders') }}" class="arc-btn-secondary !text-xs !py-2 !px-3.5">
-            Daftar Order
+        <a href="{{ lroute('admin.orders') }}" class="arc-btn-secondary !text-xs !py-2 !px-3.5">
+            {{ __('admin_dash.btn_orders') }}
         </a>
-        <a href="{{ route('admin.releases') }}" class="arc-btn-primary !text-xs !py-2 !px-4">
-            + Upload Rilis Baru
+        <a href="{{ lroute('admin.releases') }}" class="arc-btn-primary !text-xs !py-2 !px-4">
+            {{ __('admin_dash.btn_upload_release') }}
         </a>
     </div>
 </div>
@@ -26,51 +26,51 @@
 <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
     <div class="arc-bento-card p-5 bg-white space-y-2">
         <div class="flex items-center justify-between">
-            <span class="text-xs font-medium text-slate-500">Total pendapatan</span>
+            <span class="text-xs font-medium text-slate-500">{{ __('admin_dash.total_revenue') }}</span>
         </div>
         <div class="text-2xl font-medium text-slate-900 tabular-nums">Rp {{ number_format($stats['revenue_idr'], 0, ',', '.') }}</div>
         <div class="text-xs text-slate-500 tabular-nums font-normal flex items-center justify-between pt-1 border-t border-slate-100">
-            <span>Order lunas</span>
-            <span class="font-medium text-slate-700">{{ $stats['paid_orders'] }} transaksi</span>
+            <span>{{ __('admin_dash.paid_orders') }}</span>
+            <span class="font-medium text-slate-700">{{ __('admin_dash.order_count', ['count' => $stats['paid_orders']]) }}</span>
         </div>
     </div>
 
     <div class="arc-bento-card p-5 bg-white space-y-2">
         <div class="flex items-center justify-between">
-            <span class="text-xs font-medium text-slate-500">Antrean transfer</span>
+            <span class="text-xs font-medium text-slate-500">{{ __('admin_dash.transfer_queue') }}</span>
         </div>
         <div class="text-2xl font-medium tabular-nums {{ $stats['pending_manual'] > 0 ? 'text-amber-700' : 'text-slate-900' }}">
             {{ $stats['pending_manual'] }}
         </div>
         <div class="text-xs text-slate-500 font-normal flex items-center justify-between pt-1 border-t border-slate-100">
-            <span>Menunggu verifikasi bukti</span>
+            <span>{{ __('admin_dash.awaiting_proof') }}</span>
             @if($stats['pending_manual'] > 0)
-                <span class="arc-badge arc-badge-warn !text-[10px] !py-0">Perlu tindakan</span>
+                <span class="arc-badge arc-badge-warn !text-[10px] !py-0">{{ __('admin_dash.needs_action') }}</span>
             @else
-                <span class="text-slate-400">Bersih</span>
+                <span class="text-slate-400">{{ __('admin_dash.clean') }}</span>
             @endif
         </div>
     </div>
 
     <div class="arc-bento-card p-5 bg-white space-y-2">
         <div class="flex items-center justify-between">
-            <span class="text-xs font-medium text-slate-500">Lisensi aktif</span>
+            <span class="text-xs font-medium text-slate-500">{{ __('admin_dash.active_licenses') }}</span>
         </div>
         <div class="text-2xl font-medium text-slate-900 tabular-nums">{{ $stats['active_licenses'] }}</div>
         <div class="text-xs text-slate-500 font-normal flex items-center justify-between pt-1 border-t border-slate-100">
-            <span>MultiBasa Pro terverifikasi</span>
-            <span class="font-medium text-slate-700">Aktif</span>
+            <span>{{ __('admin_dash.pro_verified') }}</span>
+            <span class="font-medium text-slate-700">{{ __('admin_common.active') }}</span>
         </div>
     </div>
 
     <div class="arc-bento-card p-5 bg-white space-y-2">
         <div class="flex items-center justify-between">
-            <span class="text-xs font-medium text-slate-500">Situs WordPress terhubung</span>
+            <span class="text-xs font-medium text-slate-500">{{ __('admin_dash.connected_sites') }}</span>
         </div>
         <div class="text-2xl font-medium text-slate-900 tabular-nums">{{ $stats['active_domains'] }}</div>
         <div class="text-xs text-slate-500 font-normal flex items-center justify-between pt-1 border-t border-slate-100">
-            <span>Domain produksi & staging</span>
-            <span class="font-medium text-slate-700">Live ping</span>
+            <span>{{ __('admin_dash.prod_staging') }}</span>
+            <span class="font-medium text-slate-700">{{ __('admin_dash.live_ping') }}</span>
         </div>
     </div>
 </div>
@@ -80,15 +80,15 @@
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
         <div>
             <div class="flex items-center gap-2">
-                <h1 class="text-base font-medium text-slate-900">Antrean verifikasi transfer manual</h1>
+                <h1 class="text-base font-medium text-slate-900">{{ __('admin_dash.queue_heading') }}</h1>
                 @if($pendingQueue->isNotEmpty())
-                    <span class="arc-badge arc-badge-warn">{{ $pendingQueue->count() }} menunggu</span>
+                    <span class="arc-badge arc-badge-warn">{{ __('admin_dash.pending_badge', ['count' => $pendingQueue->count()]) }}</span>
                 @endif
             </div>
-            <p class="text-xs text-slate-500 mt-0.5 font-normal">Periksa bukti transfer dari penyimpanan privat lalu klik Setujui untuk menerbitkan License Key otomatis.</p>
+            <p class="text-xs text-slate-500 mt-0.5 font-normal">{{ __('admin_dash.queue_desc') }}</p>
         </div>
-        <a href="{{ route('admin.orders', ['status' => 'awaiting_verification']) }}" class="arc-btn-secondary !py-1.5 !px-3 !text-xs self-start sm:self-auto">
-            Semua order
+        <a href="{{ lroute('admin.orders', ['status' => 'awaiting_verification']) }}" class="arc-btn-secondary !py-1.5 !px-3 !text-xs self-start sm:self-auto">
+            {{ __('admin_dash.all_orders') }}
         </a>
     </div>
 
@@ -99,8 +99,8 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
                 </svg>
             </div>
-            <p class="text-sm text-slate-600 font-medium">Antrean transfer bersih</p>
-            <p class="text-xs text-slate-400 font-normal">Tidak ada bukti transfer yang menunggu verifikasi saat ini.</p>
+            <p class="text-sm text-slate-600 font-medium">{{ __('admin_dash.queue_clean_title') }}</p>
+            <p class="text-xs text-slate-400 font-normal">{{ __('admin_dash.queue_clean_desc') }}</p>
         </div>
     @else
         <div class="space-y-3">
@@ -109,30 +109,30 @@
                     <div class="space-y-1 text-sm">
                         <div class="flex items-center gap-2">
                             <span class="font-mono-clean font-medium text-slate-900">{{ $ord->order_number }}</span>
-                            <span class="arc-badge arc-badge-warn">Menunggu verifikasi</span>
-                            <span class="text-xs text-slate-500 font-normal">Paket {{ $ord->plan?->name }}</span>
+                            <span class="arc-badge arc-badge-warn">{{ __('admin_dash.awaiting_verif') }}</span>
+                            <span class="text-xs text-slate-500 font-normal">{{ __('admin_dash.plan_label', ['plan' => $ord->plan?->name]) }}</span>
                         </div>
                         <div class="text-xs text-slate-600 font-normal">
-                            {{ $ord->customer_name }} ({{ $ord->customer_email }}) · Rekening: {{ $ord->bankAccount?->bank_name ?? 'Bank' }}
+                            {{ $ord->customer_name }} ({{ $ord->customer_email }}) · {{ __('admin_common.account_prefix') }}: {{ $ord->bankAccount?->bank_name ?? __('admin_common.bank') }}
                         </div>
                         <div class="text-sm font-medium text-teal-800 tabular-nums">
                             {{ $ord->formattedPayableIdr() }}
-                            <span class="text-xs font-normal text-slate-500 tabular-nums">(kode unik: {{ $ord->unique_code }})</span>
+                            <span class="text-xs font-normal text-slate-500 tabular-nums">{{ __('admin_dash.unique_code', ['code' => $ord->unique_code]) }}</span>
                         </div>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         @if($ord->payment_proof_path)
-                            <a href="{{ route('admin.orders.proof', ['order' => $ord->id]) }}" target="_blank" class="arc-btn-secondary !py-1.5 !px-3 !text-xs">
+                            <a href="{{ lroute('admin.orders.proof', ['order' => $ord->id]) }}" target="_blank" class="arc-btn-secondary !py-1.5 !px-3 !text-xs">
                                 <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                                 </svg>
-                                <span>Lihat bukti</span>
+                                <span>{{ __('admin_dash.view_proof') }}</span>
                             </a>
                         @endif
-                        <form method="POST" action="{{ route('admin.orders.approve', ['order' => $ord->id]) }}" class="inline">
+                        <form method="POST" action="{{ lroute('admin.orders.approve', ['order' => $ord->id]) }}" class="inline">
                             @csrf
-                            <button type="submit" class="arc-btn-primary !py-1.5 !px-3.5 !text-xs shadow-xs">Setujui dan terbitkan lisensi</button>
+                            <button type="submit" class="arc-btn-primary !py-1.5 !px-3.5 !text-xs shadow-xs">{{ __('admin_dash.approve_issue') }}</button>
                         </form>
                     </div>
                 </div>
@@ -144,18 +144,18 @@
 {{-- Recent Orders Table --}}
 <div class="arc-bento-card p-6 bg-white space-y-4">
     <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-        <h2 class="text-base font-medium text-slate-900">Order terbaru</h2>
-        <a href="{{ route('admin.orders') }}" class="text-xs text-teal-700 font-medium hover:underline">Lihat semua order &rarr;</a>
+        <h2 class="text-base font-medium text-slate-900">{{ __('admin_dash.recent_orders') }}</h2>
+        <a href="{{ lroute('admin.orders') }}" class="text-xs text-teal-700 font-medium hover:underline">{{ __('admin_dash.view_all_orders') }} &rarr;</a>
     </div>
     <div class="overflow-x-auto border border-slate-200/80 rounded-xl">
         <table class="arc-table">
             <thead>
                 <tr>
-                    <th>Order</th>
-                    <th>Pembeli</th>
-                    <th>Metode pembayaran</th>
-                    <th>Total</th>
-                    <th>Status</th>
+                    <th>{{ __('admin_dash.col_order') }}</th>
+                    <th>{{ __('admin_dash.buyer') }}</th>
+                    <th>{{ __('admin_dash.col_payment') }}</th>
+                    <th>{{ __('admin_dash.col_total') }}</th>
+                    <th>{{ __('admin_common.status') }}</th>
                 </tr>
             </thead>
             <tbody>
@@ -166,7 +166,7 @@
                             <div class="font-medium text-slate-900">{{ $ord->customer_name }}</div>
                             <div class="text-slate-500">{{ $ord->customer_email }}</div>
                         </td>
-                        <td class="text-xs font-normal text-slate-600">{{ $ord->gateway === 'midtrans' ? 'Midtrans' : 'Transfer manual' }}</td>
+                        <td class="text-xs font-normal text-slate-600">{{ $ord->gateway === 'midtrans' ? __('admin_common.gateway_midtrans') : __('admin_common.gateway_manual') }}</td>
                         <td class="tabular-nums font-medium text-xs text-slate-900">{{ $ord->formattedPayableIdr() }}</td>
                         <td>
                             <span class="arc-badge {{ $ord->status === 'paid' ? 'arc-badge-ok' : (in_array($ord->status, ['rejected', 'expired', 'refunded'], true) ? 'arc-badge-err' : 'arc-badge-warn') }}">
@@ -175,7 +175,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="5" class="py-6 px-3 text-center text-slate-500 font-normal text-xs">Belum ada order tercatat.</td></tr>
+                    <tr><td colspan="5" class="py-6 px-3 text-center text-slate-500 font-normal text-xs">{{ __('admin_dash.no_orders') }}</td></tr>
                 @endforelse
             </tbody>
         </table>

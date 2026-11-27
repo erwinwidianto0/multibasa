@@ -190,6 +190,16 @@
                        class="arc-btn-secondary !w-full !py-2 !text-xs !rounded-xl text-center block">
                         {{ __('portal.install_guide') }}
                     </a>
+                    @if(!empty($whatsappSupport))
+                        <a href="https://wa.me/{{ $whatsappSupport }}?text={{ urlencode(__('portal.wa_help_prefill', ['email' => auth()->user()?->email ?? ''])) }}"
+                           target="_blank" rel="noopener noreferrer"
+                           class="arc-shell-wa-btn !w-full justify-center">
+                            <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.312.045-.697.073-2.146-.525-1.745-.722-2.882-2.484-2.969-2.599-.087-.116-.708-.94-0.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.007c.106.005.249-.04.39.299.144.347.491 1.2.534 1.287.043.087.072.188.014.303-.058.116-.087.188-.173.289l-.26.303c-.087.087-.179.182-.077.357.101.174.453.747.971 1.209.668.594 1.232.781 1.406.868.174.087.275.072.376-.044.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.203c.043.072.043.419-.101.824z"/>
+                            </svg>
+                            <span>{{ __('portal.wa_support') }}</span>
+                        </a>
+                    @endif
                 </div>
             </div>
         </nav>
@@ -270,37 +280,12 @@
                 </nav>
             </div>
 
-            {{-- Right: Utilities (Locale Dropdown & Theme Toggle), Support, Storefront, Notification Center & Arc User Menu --}}
+            {{-- Right: Calm 3-Item Utility & Account Cluster (Locale, Notification Center & User Menu) --}}
             <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                <div class="arc-header-utilities">
-                    <x-arc-locale-menu variant="portal"
-                                       trigger-id="portalLocaleMenuBtn"
-                                       menu-id="portalLocaleMenuPanel"
-                                       :compact-mobile="true" />
-                    <x-arc-theme-toggle variant="portal" id="portalThemeToggleBtn" />
-                </div>
-
-                <span class="arc-shell-topbar-sep hidden sm:inline-block" aria-hidden="true"></span>
-
-                @if(!empty($whatsappSupport))
-                    <a href="https://wa.me/{{ $whatsappSupport }}?text={{ urlencode(__('portal.wa_help_prefill', ['email' => auth()->user()?->email ?? ''])) }}"
-                       target="_blank" rel="noopener noreferrer"
-                       class="arc-shell-wa-btn hidden sm:inline-flex">
-                        <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.312.045-.697.073-2.146-.525-1.745-.722-2.882-2.484-2.969-2.599-.087-.116-.708-.94-0.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.007c.106.005.249-.04.39.299.144.347.491 1.2.534 1.287.043.087.072.188.014.303-.058.116-.087.188-.173.289l-.26.303c-.087.087-.179.182-.077.357.101.174.453.747.971 1.209.668.594 1.232.781 1.406.868.174.087.275.072.376-.044.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.203c.043.072.043.419-.101.824z"/>
-                        </svg>
-                        <span>WhatsApp Support</span>
-                    </a>
-                @endif
-
-                {{-- Link to Storefront --}}
-                <a href="{{ lroute('home') }}"
-                   class="arc-shell-pill-btn hidden sm:inline-flex">
-                    <span>Storefront</span>
-                    <svg class="w-3.5 h-3.5 opacity-60" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
-                    </svg>
-                </a>
+                <x-arc-locale-menu variant="portal"
+                                   trigger-id="portalLocaleMenuBtn"
+                                   menu-id="portalLocaleMenuPanel"
+                                   :compact-mobile="true" />
 
                 {{-- Arc UI Notification Center (@uiarc/notification-center) --}}
                 <x-arc-notification-center audience="customer" trigger-id="portalNotificationBtn" panel-id="portalNotificationPanel" :feed="$notificationFeed ?? []" />

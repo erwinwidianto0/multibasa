@@ -112,11 +112,11 @@ class AdminPanelController extends Controller
     public function viewProof(Order $order): StreamedResponse
     {
         if ($order->payment_proof_path === null || $order->payment_proof_path === '') {
-            abort(404, 'Bukti transfer belum diunggah.');
+            abort(404, __('admin_flash.proof_not_uploaded'));
         }
 
         if (! Storage::disk('payment_proofs')->exists($order->payment_proof_path)) {
-            abort(404, 'Berkas bukti transfer tidak ditemukan.');
+            abort(404, __('admin_flash.proof_file_missing'));
         }
 
         return Storage::disk('payment_proofs')->response($order->payment_proof_path, null, [
@@ -139,7 +139,7 @@ class AdminPanelController extends Controller
 
         return back()->with(
             'status',
-            'Order '.$order->order_number.' disetujui. License Key '.$license->license_key.' diterbitkan & email dikirim.'
+            __('admin_flash.order_approved', ['order' => $order->order_number, 'key' => $license->license_key])
         );
     }
 
@@ -154,7 +154,7 @@ class AdminPanelController extends Controller
 
         $this->manualBank->reject($order, $admin, (string) $data['rejection_reason']);
 
-        return back()->with('status', 'Order '.$order->order_number.' ditolak dan notifikasi unggah ulang telah dikirim.');
+        return back()->with('status', __('admin_flash.order_rejected', ['order' => $order->order_number]));
     }
 
     public function bankAccounts(): View
@@ -183,21 +183,21 @@ class AdminPanelController extends Controller
             'is_active' => true,
         ]);
 
-        return back()->with('status', 'Rekening bank berhasil ditambahkan.');
+        return back()->with('status', __('admin_flash.bank_added'));
     }
 
     public function toggleBankAccount(BankAccount $bankAccount): RedirectResponse
     {
         $bankAccount->update(['is_active' => ! $bankAccount->is_active]);
 
-        return back()->with('status', 'Status rekening bank diperbarui.');
+        return back()->with('status', __('admin_flash.bank_toggled'));
     }
 
     public function deleteBankAccount(BankAccount $bankAccount): RedirectResponse
     {
         $bankAccount->delete();
 
-        return back()->with('status', 'Rekening bank dihapus.');
+        return back()->with('status', __('admin_flash.bank_deleted'));
     }
 
     public function licenses(Request $request): View
@@ -321,8 +321,8 @@ class AdminPanelController extends Controller
         $freeInstallation->delete();
 
         return redirect()
-            ->route('admin.licenses', ['tab' => 'free'])
-            ->with('status', 'Record instalasi gratis '.$domain.' dihapus permanen.');
+            ->to(lroute('admin.licenses', ['tab' => 'free']))
+            ->with('status', __('admin_flash.free_install_deleted', ['domain' => $domain]));
     }
 
     public function issueLicense(Request $request): RedirectResponse
@@ -360,7 +360,7 @@ class AdminPanelController extends Controller
             'status' => License::STATUS_ACTIVE,
             'max_activations' => (int) $plan->max_activations,
             'expires_at' => $days > 0 ? now()->addDays($days) : null,
-            'notes' => isset($data['notes']) ? (string) $data['notes'] : 'Diterbitkan manual oleh admin.',
+            'notes' => isset($data['notes']) ? (string) $data['notes'] : __('admin_flash.manual_license_note'),
         ]);
 
         // Create a zero-amount complimentary order record & queue LicenseIssuedMail so customer receives key + portal credentials.
@@ -384,7 +384,7 @@ class AdminPanelController extends Controller
         $compOrder->load('plan');
         Mail::to($user->email)->queue(new LicenseIssuedMail($compOrder, $license, $tempPassword));
 
-        return back()->with('status', 'Lisensi manual diterbitkan & dikirim ke email pemilik: '.$license->license_key);
+        return back()->with('status', __('admin_flash.license_issued', ['key' => $license->license_key]));
     }
 
     public function updateLicenseStatus(Request $request, License $license): RedirectResponse
@@ -395,7 +395,7 @@ class AdminPanelController extends Controller
 
         $license->update(['status' => (string) $data['status']]);
 
-        return back()->with('status', 'Status lisensi '.$license->license_key.' diubah ke '.$license->status.'.');
+        return back()->with('status', __('admin_flash.license_status_updated', ['key' => $license->license_key, 'status' => $license->status]));
     }
 
     public function updateLicense(Request $request, License $license): RedirectResponse
@@ -420,14 +420,14 @@ class AdminPanelController extends Controller
             'status' => $newStatus,
         ]);
 
-        return back()->with('status', 'Kuota & masa berlaku lisensi '.$license->license_key.' berhasil diperbarui.');
+        return back()->with('status', __('admin_flash.license_quota_updated', ['key' => $license->license_key]));
     }
 
     public function revokeActivation(LicenseActivation $activation): RedirectResponse
     {
         $activation->update(['deactivated_at' => now()]);
 
-        return back()->with('status', 'Aktivasi domain '.$activation->domain.' berhasil dilepas oleh admin.');
+        return back()->with('status', __('admin_flash.activation_revoked', ['domain' => $activation->domain]));
     }
 
     public function releases(): View
@@ -525,16 +525,21 @@ class AdminPanelController extends Controller
                 'notified_at' => now(),
                 'notified_count' => $sent,
             ]);
-            $notifiedMsg = ' Notifikasi email pembaruan berhasil dikirim ke ' . $sent . ' pengguna.';
+            $notifiedMsg = __('admin_flash.release_notify_suffix', ['count' => $sent]);
         }
 
-        return back()->with('status', 'Rilis '.$safeSlug.' v'.$safeVer.' disimpan di penyimpanan privat (SHA-256: '.substr($sha256, 0, 12).'...).' . $notifiedMsg);
+        return back()->with('status', __('admin_flash.release_saved', [
+            'slug' => $safeSlug,
+            'version' => $safeVer,
+            'hash' => substr($sha256, 0, 12),
+            'notified' => $notifiedMsg,
+        ]));
     }
 
     public function notifyRelease(Request $request, PluginRelease $release): RedirectResponse
     {
         if (! $release->is_published) {
-            return back()->withErrors(['notify' => 'Hanya rilis yang berstatus Published yang dapat disiarkan ke klien.']);
+            return back()->withErrors(['notify' => __('admin_flash.release_only_published')]);
         }
 
         $target = (string) $request->input('target', 'all');
@@ -545,11 +550,11 @@ class AdminPanelController extends Controller
         $users = $query->get();
 
         if ($users->isEmpty()) {
-            return back()->withErrors(['notify' => 'Tidak ditemukan pengguna pada target penerima yang dipilih.']);
+            return back()->withErrors(['notify' => __('admin_flash.release_no_targets')]);
         }
 
         MailConfigService::apply();
-        $portalUrl = route('portal.licenses');
+        $portalUrl = lroute('portal.licenses');
         $sentCount = 0;
         $failedCount = 0;
 
@@ -575,11 +580,21 @@ class AdminPanelController extends Controller
                 $user,
                 'release',
                 'info',
-                'Pembaruan MultiBasa Pro v'.$release->version,
-                'Rilis terbaru tersedia untuk diunduh atau diperbarui 1-klik dari WP Admin.',
+                __('notifications.user_release_title', ['version' => $release->version]),
+                __('notifications.user_release_desc'),
                 $portalUrl,
-                'Unduh rilis',
-                ['release_id' => $release->id, 'version' => $release->version]
+                __('notifications.user_release_action'),
+                [
+                    'release_id' => $release->id,
+                    'version' => $release->version,
+                    'i18n' => [
+                        'title_key' => 'notifications.user_release_title',
+                        'title_params' => ['version' => $release->version],
+                        'desc_key' => 'notifications.user_release_desc',
+                        'action_key' => 'notifications.user_release_action',
+                        'route_name' => 'portal.licenses',
+                    ],
+                ]
             );
         }
 
@@ -588,9 +603,9 @@ class AdminPanelController extends Controller
             'notified_count' => (int) $release->notified_count + $sentCount,
         ]);
 
-        $msg = "Email notifikasi pembaruan MultiBasa Pro v{$release->version} berhasil disiarkan ke {$sentCount} pengguna/klien.";
+        $msg = __('admin_flash.release_broadcast_sent', ['version' => $release->version, 'sent' => $sentCount]);
         if ($failedCount > 0) {
-            $msg .= " ({$failedCount} email gagal terkirim, periksa log).";
+            $msg .= __('admin_flash.release_broadcast_failed_suffix', ['failed' => $failedCount]);
         }
 
         return back()->with('status', $msg);
@@ -604,7 +619,10 @@ class AdminPanelController extends Controller
             'published_at' => $next ? ($release->published_at ?? now()) : null,
         ]);
 
-        return back()->with('status', 'Status rilis v'.$release->version.' diubah ke '.($next ? 'Published' : 'Draft').'.');
+        return back()->with('status', __('admin_flash.release_toggled', [
+            'version' => $release->version,
+            'state' => $next ? 'Published' : 'Draft',
+        ]));
     }
 
     public function deleteRelease(PluginRelease $release): RedirectResponse
@@ -615,7 +633,7 @@ class AdminPanelController extends Controller
         $ver = $release->version;
         $release->delete();
 
-        return back()->with('status', 'Arsip rilis v'.$ver.' berhasil dihapus.');
+        return back()->with('status', __('admin_flash.release_deleted', ['version' => $ver]));
     }
 
     public function coupons(): View
@@ -650,14 +668,14 @@ class AdminPanelController extends Controller
             'is_active' => true,
         ]);
 
-        return back()->with('status', 'Kupon promo berhasil dibuat.');
+        return back()->with('status', __('admin_flash.coupon_created'));
     }
 
     public function toggleCoupon(Coupon $coupon): RedirectResponse
     {
         $coupon->update(['is_active' => ! $coupon->is_active]);
 
-        return back()->with('status', 'Status kupon '.$coupon->code.' diperbarui.');
+        return back()->with('status', __('admin_flash.coupon_toggled', ['code' => $coupon->code]));
     }
 
     public function deleteCoupon(Coupon $coupon): RedirectResponse
@@ -665,7 +683,7 @@ class AdminPanelController extends Controller
         $code = $coupon->code;
         $coupon->delete();
 
-        return back()->with('status', 'Kupon promo '.$code.' berhasil dihapus.');
+        return back()->with('status', __('admin_flash.coupon_deleted', ['code' => $code]));
     }
 
     public function webhooks(): View
@@ -719,7 +737,7 @@ class AdminPanelController extends Controller
             SiteSetting::set($key, $val !== '' ? $val : null);
         }
 
-        return redirect()->route('admin.seo')->with('status', 'Konfigurasi SEO dan skrip web berhasil disimpan.');
+        return redirect()->to(lroute('admin.seo'))->with('status', __('admin_flash.seo_saved'));
     }
 
     public function smtpSettings(): View
@@ -767,7 +785,7 @@ class AdminPanelController extends Controller
 
         MailConfigService::apply();
 
-        return redirect()->route('admin.smtp')->with('status', 'Konfigurasi SMTP berhasil disimpan.');
+        return redirect()->to(lroute('admin.smtp'))->with('status', __('admin_flash.smtp_saved'));
     }
 
     public function testSmtpSettings(Request $request): RedirectResponse
@@ -782,10 +800,10 @@ class AdminPanelController extends Controller
             MailConfigService::apply();
             Mail::to($testEmail)->send(new TestSmtpMail($testEmail, now()->format('d M Y H:i:s T')));
 
-            return redirect()->route('admin.smtp')->with('status', 'Email uji coba berhasil dikirim ke ' . $testEmail . '. Server mail Anda bekerja dengan normal!');
+            return redirect()->to(lroute('admin.smtp'))->with('status', __('admin_flash.smtp_test_sent', ['email' => $testEmail]));
         } catch (\Throwable $e) {
-            return redirect()->route('admin.smtp')->withErrors([
-                'test_email' => 'Gagal mengirim email uji coba: ' . $e->getMessage()
+            return redirect()->to(lroute('admin.smtp'))->withErrors([
+                'test_email' => __('admin_flash.smtp_test_failed', ['error' => $e->getMessage()]),
             ])->withInput();
         }
     }
@@ -817,21 +835,21 @@ class AdminPanelController extends Controller
                 Artisan::call('optimize:clear');
                 SiteSetting::flushCache();
                 MailConfigService::apply();
-                $messages[] = 'Seluruh cache sistem (konfigurasi, rute, template view, compiled classes, dan pengaturan database) berhasil dibersihkan via optimize:clear.';
+                $messages[] = __('admin_flash.cache_optimize_cleared');
             } elseif ($type === 'app') {
                 Artisan::call('cache:clear');
                 SiteSetting::flushCache();
-                $messages[] = 'Cache aplikasi dan pengaturan database berhasil dibersihkan.';
+                $messages[] = __('admin_flash.cache_app_cleared');
             } elseif ($type === 'views') {
                 Artisan::call('view:clear');
-                $messages[] = 'Kompilasi template Blade berhasil dibersihkan.';
+                $messages[] = __('admin_flash.cache_views_cleared');
             } elseif ($type === 'routes') {
                 Artisan::call('route:clear');
-                $messages[] = 'Cache daftar rute berhasil dibersihkan.';
+                $messages[] = __('admin_flash.cache_routes_cleared');
             } elseif ($type === 'config') {
                 Artisan::call('config:clear');
                 MailConfigService::apply();
-                $messages[] = 'Cache konfigurasi environment berhasil dibersihkan.';
+                $messages[] = __('admin_flash.cache_config_cleared');
             }
 
             // Remove hot file if leftover in development
@@ -840,10 +858,10 @@ class AdminPanelController extends Controller
                 @unlink($hotFile);
             }
 
-            return redirect()->route('admin.cache')->with('status', implode(' ', $messages));
+            return redirect()->to(lroute('admin.cache'))->with('status', implode(' ', $messages));
         } catch (\Throwable $e) {
-            return redirect()->route('admin.cache')->withErrors([
-                'cache' => 'Gagal membersihkan cache: ' . $e->getMessage(),
+            return redirect()->to(lroute('admin.cache'))->withErrors([
+                'cache' => __('admin_flash.cache_clear_failed', ['error' => $e->getMessage()]),
             ]);
         }
     }
@@ -915,7 +933,7 @@ class AdminPanelController extends Controller
             $user->save();
         }
 
-        return redirect()->route('admin.users')->with('status', 'Pengguna ' . $user->name . ' berhasil ditambahkan.');
+        return redirect()->to(lroute('admin.users'))->with('status', __('admin_flash.user_created', ['name' => $user->name]));
     }
 
     public function editUser(User $user): View
@@ -954,14 +972,14 @@ class AdminPanelController extends Controller
 
         $user->save();
 
-        return redirect()->route('admin.users.edit', $user)->with('status', 'Data pengguna ' . $user->name . ' berhasil diperbarui.');
+        return redirect()->to(lroute('admin.users.edit', $user))->with('status', __('admin_flash.user_updated', ['name' => $user->name]));
     }
 
     public function deleteUser(Request $request, User $user): RedirectResponse
     {
         // Anti-Self-Deletion: Admin cannot delete their own account
         if ($user->id === auth()->id()) {
-            return back()->withErrors(['user' => 'Anda tidak dapat menghapus akun admin yang sedang Anda gunakan saat ini.']);
+            return back()->withErrors(['user' => __('admin_flash.user_delete_self')]);
         }
 
         // Safeguard: Check if user has active licenses
@@ -974,31 +992,34 @@ class AdminPanelController extends Controller
 
         if ($activeLicensesCount > 0) {
             return back()->withErrors([
-                'user' => 'Pengguna ' . $user->name . ' tidak dapat dihapus karena masih memiliki ' . $activeLicensesCount . ' lisensi aktif. Nonaktifkan atau cabut lisensi terlebih dahulu.'
+                'user' => __('admin_flash.user_delete_has_licenses', [
+                    'name' => $user->name,
+                    'count' => $activeLicensesCount,
+                ]),
             ]);
         }
 
         $userName = $user->name;
         $user->delete();
 
-        return redirect()->route('admin.users')->with('status', 'Pengguna ' . $userName . ' berhasil dihapus.');
+        return redirect()->to(lroute('admin.users'))->with('status', __('admin_flash.user_deleted', ['name' => $userName]));
     }
 
     public function verifyUserEmail(Request $request, User $user): RedirectResponse
     {
         if ($user->hasVerifiedEmail()) {
-            return back()->with('status', 'Alamat email ' . $user->email . ' sudah terverifikasi sebelumnya.');
+            return back()->with('status', __('admin_flash.user_email_already_verified_prev', ['email' => $user->email]));
         }
 
         $user->markEmailAsVerified();
 
-        return back()->with('status', 'Alamat email ' . $user->email . ' berhasil ditandai sebagai terverifikasi secara manual.');
+        return back()->with('status', __('admin_flash.user_email_verified_manual', ['email' => $user->email]));
     }
 
     public function sendUserVerification(Request $request, User $user): RedirectResponse
     {
         if ($user->hasVerifiedEmail()) {
-            return back()->with('status', 'Alamat email ' . $user->email . ' sudah terverifikasi.');
+            return back()->with('status', __('admin_flash.user_email_already_verified', ['email' => $user->email]));
         }
 
         try {
@@ -1014,7 +1035,7 @@ class AdminPanelController extends Controller
             );
             Mail::to($user->email)->send(new VerifyEmailAddressMail($user->name, $verificationUrl));
 
-            return back()->with('status', 'Tautan verifikasi email berhasil dikirim ke ' . $user->email . '.');
+            return back()->with('status', __('admin_flash.user_verification_sent', ['email' => $user->email]));
         } catch (\Throwable $e) {
             Log::error('Admin gagal mengirim email verifikasi ke ' . $user->email . ': ' . $e->getMessage(), [
                 'user_id' => $user->id,
@@ -1022,7 +1043,10 @@ class AdminPanelController extends Controller
             ]);
 
             return back()->withErrors([
-                'user' => 'Gagal mengirim email verifikasi ke ' . $user->email . ': ' . $e->getMessage(),
+                'user' => __('admin_flash.user_verification_failed', [
+                    'email' => $user->email,
+                    'error' => $e->getMessage(),
+                ]),
             ]);
         }
     }

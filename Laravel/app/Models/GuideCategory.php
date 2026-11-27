@@ -25,6 +25,22 @@ class GuideCategory extends Model
         'rose' => 'Mawar',
     ];
 
+    /**
+     * Localized label map for Guide Category colors (preserves COLORS keys for validation).
+     *
+     * @return array<string, string>
+     */
+    public static function localizedColors(): array
+    {
+        return [
+            'teal' => __('admin_guides.color_teal'),
+            'sky' => __('admin_guides.color_sky'),
+            'violet' => __('admin_guides.color_violet'),
+            'amber' => __('admin_guides.color_amber'),
+            'rose' => __('admin_guides.color_rose'),
+        ];
+    }
+
     protected $fillable = [
         'name',
         'slug',

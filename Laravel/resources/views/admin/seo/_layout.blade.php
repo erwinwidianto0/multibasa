@@ -1,25 +1,25 @@
 @extends('layouts.admin')
 
-@section('title', $seoPageTitle ?? 'SEO Suite: MultiBasa Admin')
-@section('page_title', $seoBreadcrumb ?? 'SEO Suite')
+@section('title', $seoPageTitle ?? __('admin_seo.layout_page_title_default'))
+@section('page_title', $seoBreadcrumb ?? __('admin_seo.layout_page_header_default'))
 
 @section('admin_content')
 @php
     $sub = $activeSubmenu ?? 'dashboard';
     $navTabs = [
-        ['key' => 'dashboard', 'route' => 'admin.seo', 'label' => 'Dashboard Modul'],
-        ['key' => 'meta', 'route' => 'admin.seo.meta', 'label' => 'Meta Tag'],
-        ['key' => 'social', 'route' => 'admin.seo.social', 'label' => 'Social & OG'],
-        ['key' => 'scripts', 'route' => 'admin.seo.scripts', 'label' => 'Header & Footer'],
-        ['key' => 'webmaster', 'route' => 'admin.seo.webmaster', 'label' => 'Webmaster & IndexNow'],
-        ['key' => 'schema', 'route' => 'admin.seo.schema', 'label' => 'Schema JSON-LD'],
-        ['key' => 'sitemap', 'route' => 'admin.seo.sitemap', 'label' => 'Sitemap & RSS'],
-        ['key' => 'robots', 'route' => 'admin.seo.robots', 'label' => 'Robots.txt'],
-        ['key' => 'llms', 'route' => 'admin.seo.llms', 'label' => 'llms.txt'],
-        ['key' => 'links-images', 'route' => 'admin.seo.links-images', 'label' => 'Image SEO & Links'],
-        ['key' => 'redirects', 'route' => 'admin.seo.redirects', 'label' => 'Redirects & 404'],
-        ['key' => 'bulk-editor', 'route' => 'admin.seo.bulk-editor', 'label' => 'Bulk SEO Editor'],
-        ['key' => 'analyzer', 'route' => 'admin.seo.analyzer', 'label' => 'Analyzer & Tools'],
+        ['key' => 'dashboard', 'route' => 'admin.seo', 'label' => __('admin_seo.tab_dashboard')],
+        ['key' => 'meta', 'route' => 'admin.seo.meta', 'label' => __('admin_seo.tab_meta')],
+        ['key' => 'social', 'route' => 'admin.seo.social', 'label' => __('admin_seo.tab_social')],
+        ['key' => 'scripts', 'route' => 'admin.seo.scripts', 'label' => __('admin_seo.tab_scripts')],
+        ['key' => 'webmaster', 'route' => 'admin.seo.webmaster', 'label' => __('admin_seo.tab_webmaster')],
+        ['key' => 'schema', 'route' => 'admin.seo.schema', 'label' => __('admin_seo.tab_schema')],
+        ['key' => 'sitemap', 'route' => 'admin.seo.sitemap', 'label' => __('admin_seo.tab_sitemap')],
+        ['key' => 'robots', 'route' => 'admin.seo.robots', 'label' => __('admin_seo.tab_robots')],
+        ['key' => 'llms', 'route' => 'admin.seo.llms', 'label' => __('admin_seo.tab_llms')],
+        ['key' => 'links-images', 'route' => 'admin.seo.links-images', 'label' => __('admin_seo.tab_links')],
+        ['key' => 'redirects', 'route' => 'admin.seo.redirects', 'label' => __('admin_seo.tab_redirects')],
+        ['key' => 'bulk-editor', 'route' => 'admin.seo.bulk-editor', 'label' => __('admin_seo.tab_bulk')],
+        ['key' => 'analyzer', 'route' => 'admin.seo.analyzer', 'label' => __('admin_seo.tab_analyzer')],
     ];
 @endphp
 
@@ -28,15 +28,15 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-2 border-b border-slate-200/80 dark:border-slate-800">
         <div class="min-w-0">
             <h1 class="text-xl sm:text-2xl font-medium tracking-tight text-slate-900 dark:text-white">
-                @yield('seo_heading', 'MultiBasa SEO Suite')
+                @yield('seo_heading', __('admin_seo.layout_heading_default'))
             </h1>
             <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-normal mt-0.5">
-                @yield('seo_subheading', 'Pusat kendali SEO modular berstandar Rank Math untuk Storefront publik & CMS Panduan.')
+                @yield('seo_subheading', __('admin_seo.layout_sub_default'))
             </p>
         </div>
         <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <a href="{{ route('home') }}" target="_blank" rel="noopener" class="arc-btn-secondary !text-xs !py-1.5 !px-3 inline-flex items-center gap-1.5">
-                <span>Pratinjau Storefront</span>
+            <a href="{{ lroute('home') }}" target="_blank" rel="noopener" class="arc-btn-secondary !text-xs !py-1.5 !px-3 inline-flex items-center gap-1.5">
+                <span>{{ __('admin_seo.layout_preview_storefront') }}</span>
                 <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
                 </svg>
@@ -44,10 +44,10 @@
         </div>
     </div>
 
-    {{-- Responsive Quick Submenu Strip (works seamlessly even when Sidebar Rail is collapsed) --}}
-    <nav class="arc-segmented-control overflow-x-auto max-w-full" aria-label="Submenu SEO Suite">
+    {{-- Responsive Quick Submenu Strip --}}
+    <nav class="arc-segmented-control overflow-x-auto max-w-full" aria-label="{{ __('admin_seo.layout_submenu_aria') }}">
         @foreach($navTabs as $item)
-            <a href="{{ route($item['route']) }}"
+            <a href="{{ lroute($item['route']) }}"
                class="arc-segmented-control-item whitespace-nowrap {{ $sub === $item['key'] ? 'active' : '' }}"
                @if($sub === $item['key']) aria-current="page" @endif>
                 <span>{{ $item['label'] }}</span>
@@ -78,7 +78,7 @@
     {{-- Validation Errors --}}
     @if($errors->any())
         <div class="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-800/70 text-rose-900 dark:text-rose-200 text-xs space-y-1">
-            <div class="font-medium">Terdapat kesalahan pada isian form:</div>
+            <div class="font-medium">{{ __('admin_common.validation_short') }}</div>
             <ul class="list-disc list-inside space-y-0.5 text-rose-700 dark:text-rose-300">
                 @foreach($errors->all() as $err)
                     <li>{{ $err }}</li>

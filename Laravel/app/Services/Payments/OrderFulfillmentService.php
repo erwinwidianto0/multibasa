@@ -177,26 +177,59 @@ final class OrderFulfillmentService
             );
 
             $customer = $order->user ?? User::query()->find($license->user_id);
+            $planName = $order->plan?->name ?? 'MultiBasa Pro';
+            $amountFormatted = number_format((int) $order->payable_amount_idr, 0, ',', '.');
             $this->notifications->notifyUser(
                 $customer,
                 'license',
                 'success',
-                'Lisensi Pro aktif ('.$order->order_number.')',
-                sprintf('Pembayaran paket %s terkonfirmasi. Kunci lisensi %s siap digunakan.', $order->plan?->name ?? 'MultiBasa Pro', $license->license_key),
-                route('portal.licenses'),
-                'Buka lisensi',
-                ['order_number' => $order->order_number, 'license_id' => $license->id]
+                __('notifications.user_license_active_title', ['order' => $order->order_number]),
+                __('notifications.user_license_active_desc', ['plan' => $planName, 'key' => $license->license_key]),
+                lroute('portal.licenses'),
+                __('notifications.user_open_license_action'),
+                [
+                    'order_number' => $order->order_number,
+                    'license_id' => $license->id,
+                    'i18n' => [
+                        'title_key' => 'notifications.user_license_active_title',
+                        'title_params' => ['order' => $order->order_number],
+                        'desc_key' => 'notifications.user_license_active_desc',
+                        'desc_params' => ['plan' => $planName, 'key' => $license->license_key],
+                        'action_key' => 'notifications.user_open_license_action',
+                        'route_name' => 'portal.licenses',
+                    ],
+                ]
             );
 
             if ($verifiedBy === null) {
+                $shortPlan = $order->plan?->name ?? 'Pro';
                 $this->notifications->notifyAdmins(
                     'order',
                     'success',
-                    'Pembayaran Midtrans lunas',
-                    sprintf('%s · %s (%s) · Rp %s berhasil diterbitkan otomatis.', $order->customer_name, $order->order_number, $order->plan?->name ?? 'Pro', number_format((int) $order->payable_amount_idr, 0, ',', '.')),
-                    route('admin.orders'),
-                    'Lihat order',
-                    ['order_number' => $order->order_number]
+                    __('notifications.admin_midtrans_paid_title'),
+                    __('notifications.admin_midtrans_paid_desc', [
+                        'customer' => $order->customer_name,
+                        'order' => $order->order_number,
+                        'plan' => $shortPlan,
+                        'amount' => $amountFormatted,
+                    ]),
+                    lroute('admin.orders'),
+                    __('notifications.admin_view_order'),
+                    [
+                        'order_number' => $order->order_number,
+                        'i18n' => [
+                            'title_key' => 'notifications.admin_midtrans_paid_title',
+                            'desc_key' => 'notifications.admin_midtrans_paid_desc',
+                            'desc_params' => [
+                                'customer' => $order->customer_name,
+                                'order' => $order->order_number,
+                                'plan' => $shortPlan,
+                                'amount' => $amountFormatted,
+                            ],
+                            'action_key' => 'notifications.admin_view_order',
+                            'route_name' => 'admin.orders',
+                        ],
+                    ]
                 );
             }
 
@@ -241,21 +274,39 @@ final class OrderFulfillmentService
         $this->notifications->notifyAdmins(
             'order',
             'warning',
-            'Refund / chargeback '.$order->order_number,
-            'Lisensi terkait telah dicabut secara otomatis.',
-            route('admin.orders'),
-            'Lihat order',
-            ['order_number' => $order->order_number]
+            __('notifications.admin_refund_title', ['order' => $order->order_number]),
+            __('notifications.admin_refund_desc'),
+            lroute('admin.orders'),
+            __('notifications.admin_view_order'),
+            [
+                'order_number' => $order->order_number,
+                'i18n' => [
+                    'title_key' => 'notifications.admin_refund_title',
+                    'title_params' => ['order' => $order->order_number],
+                    'desc_key' => 'notifications.admin_refund_desc',
+                    'action_key' => 'notifications.admin_view_order',
+                    'route_name' => 'admin.orders',
+                ],
+            ]
         );
         $this->notifications->notifyUser(
             $order->user,
             'license',
             'warning',
-            'Order '.$order->order_number.' direfund',
-            'Lisensi terkait telah dinonaktifkan karena pengembalian dana.',
-            route('portal.orders'),
-            'Lihat riwayat',
-            ['order_number' => $order->order_number]
+            __('notifications.user_refund_title', ['order' => $order->order_number]),
+            __('notifications.user_refund_desc'),
+            lroute('portal.orders'),
+            __('notifications.user_view_history_action'),
+            [
+                'order_number' => $order->order_number,
+                'i18n' => [
+                    'title_key' => 'notifications.user_refund_title',
+                    'title_params' => ['order' => $order->order_number],
+                    'desc_key' => 'notifications.user_refund_desc',
+                    'action_key' => 'notifications.user_view_history_action',
+                    'route_name' => 'portal.orders',
+                ],
+            ]
         );
     }
 }

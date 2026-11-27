@@ -22,9 +22,9 @@
     <span class="arc-nc-root"
           data-arc-notification-center
           data-audience="{{ $audience }}"
-          data-feed-url="{{ route('notifications.feed', ['audience' => $audience]) }}"
-          data-read-all-url="{{ route('notifications.read-all') }}"
-          data-clear-read-url="{{ route('notifications.clear-read') }}"
+          data-feed-url="{{ route('notifications.feed', ['audience' => $audience, 'locale' => current_locale()]) }}"
+          data-read-all-url="{{ route('notifications.read-all', ['locale' => current_locale()]) }}"
+          data-clear-read-url="{{ route('notifications.clear-read', ['locale' => current_locale()]) }}"
           data-base-url="{{ url('/notifications') }}">
         <script type="application/json" data-arc-nc-initial>@json($initialPayload)</script>
 

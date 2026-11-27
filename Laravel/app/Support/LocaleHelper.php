@@ -28,10 +28,8 @@ if (! function_exists('is_english')) {
 if (! function_exists('lroute')) {
     /**
      * Generate URL for a named route automatically localized to the current or requested locale.
-     *
-     * @param  array<string, mixed>  $parameters
      */
-    function lroute(string $name, array $parameters = [], ?string $locale = null, bool $absolute = true): string
+    function lroute(string $name, mixed $parameters = [], ?string $locale = null, bool $absolute = true): string
     {
         return locale_manager()->route($name, $parameters, $locale, $absolute);
     }

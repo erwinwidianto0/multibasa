@@ -271,11 +271,13 @@ class LocaleManager
 
     /**
      * Build URL for the given named route in the specified (or active) locale.
-     *
-     * @param  array<string, mixed>  $parameters
      */
-    public function route(string $name, array $parameters = [], ?string $locale = null, bool $absolute = true): string
+    public function route(string $name, mixed $parameters = [], ?string $locale = null, bool $absolute = true): string
     {
+        if (! is_array($parameters)) {
+            $parameters = ($parameters === null || $parameters === '') ? [] : [$parameters];
+        }
+
         $target = $locale !== null ? $this->normalize($locale) : $this->current();
         $base = $this->baseRouteName($name);
 
@@ -360,11 +362,36 @@ class LocaleManager
 
         if ($base !== '' && $request->isMethod('GET') && Route::has($this->localizedRouteName($base, $target))) {
             $candidate = $this->localizedRouteName($base, $target);
-            // Only preserve GET routes without mandatory unresolved parameters
             $compiled = Route::getRoutes()->getByName($candidate);
-            if ($compiled && empty($compiled->parameterNames())) {
-                return route($candidate, [], false);
+            if ($compiled) {
+                $paramNames = $compiled->parameterNames();
+                $routeParams = [];
+                $allResolved = true;
+
+                foreach ($paramNames as $pName) {
+                    $val = $route?->parameter($pName);
+                    if ($val === null || $val === '') {
+                        $allResolved = false;
+                        break;
+                    }
+                    $routeParams[$pName] = $val;
+                }
+
+                if ($allResolved) {
+                    $path = route($candidate, $routeParams, false);
+                    $query = $request->getQueryString();
+
+                    return $query !== null && $query !== '' ? $path . '?' . $query : $path;
+                }
             }
+        }
+
+        if (str_starts_with($base, 'admin.')) {
+            return $this->route('admin.index', [], $target, false);
+        }
+
+        if (str_starts_with($base, 'portal.') || $base === 'dashboard') {
+            return $this->route('dashboard', [], $target, false);
         }
 
         return $this->route('home', [], $target, false);

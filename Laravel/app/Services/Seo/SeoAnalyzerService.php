@@ -41,12 +41,12 @@ class SeoAnalyzerService
         $titleLen = mb_strlen($metaTitle);
         $checks[] = [
             'key' => 'global_title',
-            'category' => 'Basic SEO',
+            'category' => __('seo_analyzer.cat_basic'),
             'status' => ($titleLen >= 25 && $titleLen <= 65) ? 'pass' : 'warn',
-            'title' => 'Global Meta Title Default',
-            'detail' => "{$titleLen} karakter (rekomendasi Google: 25–65 karakter).",
-            'action_url' => route('admin.seo.meta'),
-            'action_label' => 'Edit Meta Tag',
+            'title' => __('seo_analyzer.chk_title_title'),
+            'detail' => __('seo_analyzer.chk_title_detail', ['len' => $titleLen]),
+            'action_url' => lroute('admin.seo.meta'),
+            'action_label' => __('seo_analyzer.chk_title_action'),
         ];
 
         $metaDesc = trim((string) ($settings['meta_description'] ?? SeoSettingsService::DEFAULT_SITE_DESCRIPTION));
@@ -54,35 +54,35 @@ class SeoAnalyzerService
         $descOk = $descLen >= 110 && $descLen <= 165;
         $checks[] = [
             'key' => 'global_desc',
-            'category' => 'Basic SEO',
+            'category' => __('seo_analyzer.cat_basic'),
             'status' => $descOk ? 'pass' : ($descLen === 0 ? 'critical' : 'warn'),
-            'title' => 'Global Meta Description Default',
-            'detail' => $descLen === 0 ? 'Belum diisi.' : "{$descLen} karakter (rekomendasi Google: 110–165 karakter).",
-            'action_url' => route('admin.seo.meta'),
-            'action_label' => 'Lengkapi Deskripsi',
+            'title' => __('seo_analyzer.chk_desc_title'),
+            'detail' => $descLen === 0 ? __('seo_analyzer.chk_desc_empty') : __('seo_analyzer.chk_desc_detail', ['len' => $descLen]),
+            'action_url' => lroute('admin.seo.meta'),
+            'action_label' => __('seo_analyzer.chk_desc_action'),
         ];
 
         $ogImage = trim((string) ($settings['og_image_url'] ?? ''));
         $checks[] = [
             'key' => 'og_image',
-            'category' => 'Basic SEO',
+            'category' => __('seo_analyzer.cat_basic'),
             'status' => ($this->seo->isModuleEnabled('seo_mod_social', $settings) && $ogImage !== '') ? 'pass' : 'warn',
-            'title' => 'Gambar Default Open Graph (1200×630)',
-            'detail' => $ogImage !== '' ? 'Gambar pratinjau sosial kustom aktif: '.$ogImage : 'Masih memakai fallback standar. Atur banner 1200×630 di Social & Open Graph.',
-            'action_url' => route('admin.seo.social'),
-            'action_label' => 'Atur Open Graph',
+            'title' => __('seo_analyzer.chk_og_title'),
+            'detail' => $ogImage !== '' ? __('seo_analyzer.chk_og_set', ['url' => $ogImage]) : __('seo_analyzer.chk_og_unset'),
+            'action_url' => lroute('admin.seo.social'),
+            'action_label' => __('seo_analyzer.chk_og_action'),
         ];
 
         $robotsContent = $this->seo->generateRobotsTxt($settings);
         $blocksRoot = preg_match('/User-agent:\s*\*[\s\S]*?Disallow:\s*\/\s*($|\n)/i', $robotsContent) === 1;
         $checks[] = [
             'key' => 'robots_txt',
-            'category' => 'Advanced SEO',
+            'category' => __('seo_analyzer.cat_advanced'),
             'status' => (! $this->seo->isModuleEnabled('seo_mod_robots', $settings) || $blocksRoot) ? 'critical' : 'pass',
-            'title' => 'Robots.txt & Pengindeksan Publik',
-            'detail' => $blocksRoot ? 'KRITIS: Disallow: / aktif dan memblokir seluruh mesin pencari!' : 'Robots.txt aktif, mengizinkan crawling & menautkan /sitemap_index.xml.',
-            'action_url' => route('admin.seo.robots'),
-            'action_label' => 'Periksa Robots.txt',
+            'title' => __('seo_analyzer.chk_robots_title'),
+            'detail' => $blocksRoot ? __('seo_analyzer.chk_robots_blocked') : __('seo_analyzer.chk_robots_ok'),
+            'action_url' => lroute('admin.seo.robots'),
+            'action_label' => __('seo_analyzer.chk_robots_action'),
         ];
 
         $canonicalBase = $this->seo->canonicalBase($settings);
@@ -92,73 +92,73 @@ class SeoAnalyzerService
         $httpsOk = $isLocalHost || str_starts_with(strtolower($canonicalBase), 'https://');
         $checks[] = [
             'key' => 'https_canonical',
-            'category' => 'Technical & Sitemap Security',
+            'category' => __('seo_analyzer.cat_tech_security'),
             'status' => $httpsOk ? 'pass' : 'critical',
-            'title' => 'Protokol HTTPS Kanonikal & Sitemap',
+            'title' => __('seo_analyzer.chk_https_title'),
             'detail' => $httpsOk
-                ? "Canonical & Sitemap menggunakan basis aman: {$canonicalBase}"
-                : "KRITIS: {$canonicalBase} memakai http:// — Google Search Console properti https:// akan mengabaikan sub-sitemap!",
-            'action_url' => route('admin.seo.meta'),
-            'action_label' => 'Perbaiki Canonical',
+                ? __('seo_analyzer.chk_https_ok', ['base' => $canonicalBase])
+                : __('seo_analyzer.chk_https_bad', ['base' => $canonicalBase]),
+            'action_url' => lroute('admin.seo.meta'),
+            'action_label' => __('seo_analyzer.chk_https_action'),
         ];
 
         $sitemapOn = $this->seo->isModuleEnabled('seo_mod_sitemap', $settings);
         $htmlSitemapOn = $this->seo->isHtmlSitemapEnabled($settings);
         $checks[] = [
             'key' => 'sitemap_xml',
-            'category' => 'Advanced SEO',
+            'category' => __('seo_analyzer.cat_advanced'),
             'status' => $sitemapOn ? 'pass' : 'critical',
-            'title' => 'XML Sitemap Index & HTML Sitemap',
+            'title' => __('seo_analyzer.chk_sitemap_title'),
             'detail' => $sitemapOn
-                ? '/sitemap_index.xml aktif (301 redirect dari /sitemap.xml), CSS XML modern, X-Robots-Tag: noindex'.($htmlSitemapOn ? ', & HTML Sitemap /sitemap aktif.' : '.')
-                : 'Modul Sitemap XML saat ini nonaktif.',
-            'action_url' => route('admin.seo.sitemap'),
-            'action_label' => 'Kelola Sitemap',
+                ? __('seo_analyzer.chk_sitemap_ok', ['html_note' => $htmlSitemapOn ? __('seo_analyzer.chk_sitemap_html_note') : '.'])
+                : __('seo_analyzer.chk_sitemap_off'),
+            'action_url' => lroute('admin.seo.sitemap'),
+            'action_label' => __('seo_analyzer.chk_sitemap_action'),
         ];
 
         $llmsOn = $this->seo->isModuleEnabled('seo_mod_llms', $settings);
         $checks[] = [
             'key' => 'llms_txt',
-            'category' => 'Advanced SEO',
+            'category' => __('seo_analyzer.cat_advanced'),
             'status' => $llmsOn ? 'pass' : 'warn',
-            'title' => 'AI Discovery (llms.txt & llms-full.txt)',
-            'detail' => $llmsOn ? '/llms.txt & /llms-full.txt aktif untuk ChatGPT/Claude/Gemini/Perplexity.' : 'Modul llms.txt tidak aktif.',
-            'action_url' => route('admin.seo.llms'),
-            'action_label' => 'Kelola llms.txt',
+            'title' => __('seo_analyzer.chk_llms_title'),
+            'detail' => $llmsOn ? __('seo_analyzer.chk_llms_ok') : __('seo_analyzer.chk_llms_off'),
+            'action_url' => lroute('admin.seo.llms'),
+            'action_label' => __('seo_analyzer.chk_llms_action'),
         ];
 
         $schemaOn = $this->seo->isModuleEnabled('seo_mod_schema', $settings);
         $checks[] = [
             'key' => 'schema_jsonld',
-            'category' => 'Advanced SEO',
+            'category' => __('seo_analyzer.cat_advanced'),
             'status' => $schemaOn ? 'pass' : 'warn',
-            'title' => 'Knowledge Graph Schema JSON-LD',
-            'detail' => $schemaOn ? 'Organization, WebSite SearchBox, & SoftwareApplication aktif.' : 'Modul Schema JSON-LD nonaktif.',
-            'action_url' => route('admin.seo.schema'),
-            'action_label' => 'Atur Schema',
+            'title' => __('seo_analyzer.chk_schema_title'),
+            'detail' => $schemaOn ? __('seo_analyzer.chk_schema_ok') : __('seo_analyzer.chk_schema_off'),
+            'action_url' => lroute('admin.seo.schema'),
+            'action_label' => __('seo_analyzer.chk_schema_action'),
         ];
 
         $xRobotsOn = $this->seo->isModuleEnabled('seo_mod_x_robots_private', $settings);
         $checks[] = [
             'key' => 'x_robots_private',
-            'category' => 'Keamanan',
+            'category' => __('seo_analyzer.cat_security'),
             'status' => $xRobotsOn ? 'pass' : 'warn',
-            'title' => 'Proteksi X-Robots-Tag Rute Privat',
-            'detail' => $xRobotsOn ? 'Halaman /admin, /dashboard, /checkout, /login mengirim X-Robots-Tag: noindex, nofollow.' : 'Aktifkan proteksi X-Robots-Tag agar halaman akun/checkout tidak terindeks.',
-            'action_url' => route('admin.seo.meta'),
-            'action_label' => 'Aktifkan Proteksi',
+            'title' => __('seo_analyzer.chk_xrobots_title'),
+            'detail' => $xRobotsOn ? __('seo_analyzer.chk_xrobots_ok') : __('seo_analyzer.chk_xrobots_off'),
+            'action_url' => lroute('admin.seo.meta'),
+            'action_label' => __('seo_analyzer.chk_xrobots_action'),
         ];
 
         $linkReport = $this->transformer->analyzeSiteLinks();
         $brokenCount = (int) $linkReport['totals']['broken_count'];
         $checks[] = [
             'key' => 'broken_links',
-            'category' => 'Keamanan',
+            'category' => __('seo_analyzer.cat_security'),
             'status' => $brokenCount === 0 ? 'pass' : 'critical',
-            'title' => 'Integritas Tautan Internal Panduan',
-            'detail' => $brokenCount === 0 ? 'Tidak ada tautan internal /panduan rusak.' : "{$brokenCount} tautan internal rusak ditemukan.",
-            'action_url' => route('admin.seo.links-images'),
-            'action_label' => 'Tinjau Tautan',
+            'title' => __('seo_analyzer.chk_links_title'),
+            'detail' => $brokenCount === 0 ? __('seo_analyzer.chk_links_ok') : __('seo_analyzer.chk_links_bad', ['count' => $brokenCount]),
+            'action_url' => lroute('admin.seo.links-images'),
+            'action_label' => __('seo_analyzer.chk_links_action'),
         ];
 
         $missingKwCount = Guide::published()->where(function ($q): void {
@@ -166,23 +166,23 @@ class SeoAnalyzerService
         })->count();
         $checks[] = [
             'key' => 'guide_focus_keywords',
-            'category' => 'Basic SEO',
+            'category' => __('seo_analyzer.cat_basic'),
             'status' => $missingKwCount === 0 ? 'pass' : 'warn',
-            'title' => 'Kelengkapan Focus Keyword Panduan',
-            'detail' => $missingKwCount === 0 ? 'Seluruh panduan terbit sudah memiliki Focus Keyword.' : "{$missingKwCount} panduan belum memiliki Focus Keyword.",
-            'action_url' => route('admin.seo.bulk-editor', ['filter' => 'missing_kw']),
-            'action_label' => 'Isi di Bulk Editor',
+            'title' => __('seo_analyzer.chk_kw_title'),
+            'detail' => $missingKwCount === 0 ? __('seo_analyzer.chk_kw_ok') : __('seo_analyzer.chk_kw_bad', ['count' => $missingKwCount]),
+            'action_url' => lroute('admin.seo.bulk-editor', ['filter' => 'missing_kw']),
+            'action_label' => __('seo_analyzer.chk_kw_action'),
         ];
 
         $open404Count = Seo404Log::query()->count();
         $checks[] = [
             'key' => 'monitor_404',
-            'category' => 'Keamanan',
+            'category' => __('seo_analyzer.cat_security'),
             'status' => $open404Count === 0 ? 'pass' : 'warn',
-            'title' => '404 Broken URL Monitor',
-            'detail' => $open404Count === 0 ? 'Belum ada URL 404 yang menunggu redirect.' : "{$open404Count} URL 404 terekam dan dapat dialihkan 1-klik.",
-            'action_url' => route('admin.seo.redirects'),
-            'action_label' => 'Lihat 404 Monitor',
+            'title' => __('seo_analyzer.chk_404_title'),
+            'detail' => $open404Count === 0 ? __('seo_analyzer.chk_404_ok') : __('seo_analyzer.chk_404_bad', ['count' => $open404Count]),
+            'action_url' => lroute('admin.seo.redirects'),
+            'action_label' => __('seo_analyzer.chk_404_action'),
         ];
 
         $publishedGuides = Guide::published()->get(['id', 'seo_score']);
@@ -223,17 +223,17 @@ class SeoAnalyzerService
         $host = strtolower((string) ($parts['host'] ?? ''));
 
         if (! in_array($scheme, ['http', 'https'], true) || $host === '') {
-            return ['ok' => false, 'message' => 'URL kompetitor harus berupa alamat http atau https yang valid.'];
+            return ['ok' => false, 'message' => __('seo_analyzer.comp_invalid_scheme')];
         }
 
         if (in_array($host, ['localhost', '127.0.0.1', '::1'], true)) {
-            return ['ok' => false, 'message' => 'Demi keamanan anti-SSRF, alamat lokal ditolak.'];
+            return ['ok' => false, 'message' => __('seo_analyzer.comp_ssrf_local')];
         }
 
         $ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (@gethostbynamel($host) ?: []);
         foreach ($ips as $ip) {
             if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
-                return ['ok' => false, 'message' => 'Host mengarah ke jaringan privat atau tercadang (diblokir).'];
+                return ['ok' => false, 'message' => __('seo_analyzer.comp_ssrf_private')];
             }
         }
 
@@ -243,7 +243,7 @@ class SeoAnalyzerService
                 ->get($url);
 
             if (! $resp->successful()) {
-                return ['ok' => false, 'message' => 'URL target mengembalikan HTTP '.$resp->status().'.'];
+                return ['ok' => false, 'message' => __('seo_analyzer.comp_http_err', ['status' => $resp->status()])];
             }
 
             $html = substr((string) $resp->body(), 0, 524288);
@@ -277,11 +277,11 @@ class SeoAnalyzerService
 
             return [
                 'ok' => true,
-                'message' => 'Analisis kompetitor selesai.',
+                'message' => __('seo_analyzer.comp_done'),
                 'data' => [
                     'url' => $url,
-                    'title' => $title ?: '(tidak ada title)',
-                    'description' => $desc ?: '(tidak ada meta description)',
+                    'title' => $title ?: __('seo_analyzer.comp_no_title'),
+                    'description' => $desc ?: __('seo_analyzer.comp_no_desc'),
                     'canonical' => trim((string) ($cM[1] ?? '-')),
                     'og_title' => trim((string) ($ogTM[1] ?? '-')),
                     'h1_count' => $h1Count,
@@ -291,7 +291,7 @@ class SeoAnalyzerService
                 ],
             ];
         } catch (\Throwable $e) {
-            return ['ok' => false, 'message' => 'Gagal menganalisis URL kompetitor: '.$e->getMessage()];
+            return ['ok' => false, 'message' => __('seo_analyzer.comp_failed', ['error' => $e->getMessage()])];
         }
     }
 }

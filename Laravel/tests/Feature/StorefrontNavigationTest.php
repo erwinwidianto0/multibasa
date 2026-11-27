@@ -313,7 +313,7 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee('<span class="arc-um-plan">Admin</span>', false)
             ->assertSee('id="siteHeaderLocaleBtn"', false)
             ->assertSee('id="siteHeaderLocaleMenu"', false)
-            ->assertSee('id="siteHeaderThemeBtn"', false)
+            ->assertDontSee('id="siteHeaderThemeBtn"', false)
             ->assertSee('hreflang="en"', false);
 
         // Guest storefront header keeps Arc globe locale dropdown + ghost theme toggle + mobile sheet preferences
@@ -326,7 +326,7 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee('data-arc-theme-segments', false)
             ->assertSee('arc-sheet-lang-segments', false);
 
-        // English storefront header & portal header both render localized dropdown + ghost theme toggle
+        // English storefront header keeps guest locale dropdown + ghost theme toggle; portal & admin keep clean 3-item topbar
         $this->get('/en')
             ->assertOk()
             ->assertSee('id="siteHeaderThemeBtn"', false)
@@ -337,11 +337,22 @@ class StorefrontNavigationTest extends TestCase
             ->get(route('dashboard'))
             ->assertOk()
             ->assertSee('id="portalLocaleMenuBtn"', false)
-            ->assertSee('id="portalThemeToggleBtn"', false);
+            ->assertSee('id="portalNotificationBtn"', false)
+            ->assertDontSee('id="portalThemeToggleBtn"', false);
 
         $this->actingAs($admin)
             ->get(route('admin.index'))
             ->assertOk()
-            ->assertSee('id="adminThemeToggleBtn"', false);
+            ->assertSee('id="adminLocaleMenuBtn"', false)
+            ->assertSee('id="adminNotificationBtn"', false)
+            ->assertDontSee('id="adminThemeToggleBtn"', false);
+
+        $this->actingAs($admin)
+            ->get('/en/admin')
+            ->assertOk()
+            ->assertSee('<html lang="en"', false)
+            ->assertSee('id="adminLocaleMenuBtn"', false)
+            ->assertSee('Orders &amp; Verification', false)
+            ->assertDontSee('id="adminThemeToggleBtn"', false);
     }
 }

@@ -300,21 +300,6 @@
 
                 {{-- Actions slot --}}
                 <div class="arc-site-header-actions">
-                    {{-- Quiet Utility Cluster: Language Dropdown & Theme Toggle --}}
-                    <div class="arc-header-utilities">
-                        <x-arc-locale-menu variant="storefront"
-                                           :id-url="$switchToIdUrl"
-                                           :en-url="$switchToEnUrl"
-                                           :current-locale="$currentLocale"
-                                           trigger-id="siteHeaderLocaleBtn"
-                                           menu-id="siteHeaderLocaleMenu"
-                                           class="arc-site-header-wide-only" />
-
-                        <x-arc-theme-toggle variant="storefront" id="siteHeaderThemeBtn" />
-                    </div>
-
-                    <span class="arc-site-header-divider arc-site-header-wide-only" aria-hidden="true"></span>
-
                     @auth
                         @php
                             $authUser = auth()->user();
@@ -325,9 +310,32 @@
                             ) ?: 'U';
                             $userPlanBadge = $authUser->is_admin ? 'Admin' : __('components.customer_badge');
                         @endphp
+                        {{-- Quiet Desktop Locale Selector (Theme selector lives inside Arc User Menu & Mobile Sheet) --}}
+                        <div class="arc-header-utilities arc-site-header-wide-only">
+                            <x-arc-locale-menu variant="storefront"
+                                               :id-url="$switchToIdUrl"
+                                               :en-url="$switchToEnUrl"
+                                               :current-locale="$currentLocale"
+                                               trigger-id="siteHeaderLocaleBtn"
+                                               menu-id="siteHeaderLocaleMenu" />
+                        </div>
+                        <span class="arc-site-header-divider arc-site-header-wide-only" aria-hidden="true"></span>
                         <a href="{{ lroute('dashboard') }}" class="arc-site-header-action primary">{{ __('nav.portal') }}</a>
                         <x-arc-user-menu context="storefront" trigger-id="siteHeaderUserBtn" menu-id="siteHeaderUserMenu" :show-name="false" />
                     @else
+                        {{-- Quiet Utility Cluster for Guests: Language Dropdown & Theme Toggle --}}
+                        <div class="arc-header-utilities">
+                            <x-arc-locale-menu variant="storefront"
+                                               :id-url="$switchToIdUrl"
+                                               :en-url="$switchToEnUrl"
+                                               :current-locale="$currentLocale"
+                                               trigger-id="siteHeaderLocaleBtn"
+                                               menu-id="siteHeaderLocaleMenu"
+                                               class="arc-site-header-wide-only" />
+
+                            <x-arc-theme-toggle variant="storefront" id="siteHeaderThemeBtn" />
+                        </div>
+                        <span class="arc-site-header-divider arc-site-header-wide-only" aria-hidden="true"></span>
                         <a href="{{ lroute('login') }}" class="arc-site-header-action secondary arc-site-header-wide-only">{{ __('nav.login') }}</a>
                         <a href="{{ lroute('pricing') }}" class="arc-site-header-action primary">{{ __('nav.buy_license') }}</a>
                     @endauth
@@ -411,7 +419,7 @@
                 <div class="sheetActions">
                     @auth
                         @if($authUser->is_admin)
-                            <a href="{{ route('admin.index') }}" class="arc-site-header-action secondary w-full">{{ __('components.admin_panel') }}</a>
+                            <a href="{{ lroute('admin.index') }}" class="arc-site-header-action secondary w-full">{{ __('components.admin_panel') }}</a>
                             <a href="{{ lroute('dashboard') }}" class="arc-site-header-action primary w-full">{{ __('nav.portal') }}</a>
                         @else
                             <a href="{{ lroute('dashboard') }}" class="arc-site-header-action primary col-span-2 w-full">{{ __('components.customer_portal') }}</a>
