@@ -361,7 +361,7 @@ class SeoPublicController extends Controller
             return false;
         }
 
-        if (preg_match('/(bot|crawl|spider|slurp|google|bing|yandex|baidu|duckduck|yahoo|applebot|petal|ahrefs|semrush|mj12|dotbot|screaming|sitebulb|sitemap|validator|w3c|curl|wget|python|httpx|aiohttp|requests|guzzle|symfony|laravel|php|java|okhttp|go-http|node|undici|axios|postman|insomnia|headless|phantom|selenium|puppeteer|playwright|cypress|lighthouse|pagespeed|gtmetrix|pingdom|uptimerobot|statuscake|facebook|twitter|whatsapp|telegram|slack|discord|linkedin|gpt|openai|claude|anthropic|perplexity|gemini|cohere|feed|rss|reader|fetcher|checker|scanner|monitor)/i', $ua) === 1) {
+        if (preg_match('/(bot|crawl|spider|slurp|yeti|seznam|sogou|exabot|qwant|mojeek|archive|ernie|mistral|ccbot|diffbot|google|bing|yandex|baidu|duckduck|yahoo|applebot|petal|ahrefs|semrush|mj12|dotbot|screaming|sitebulb|sitemap|validator|w3c|curl|wget|python|httpx|aiohttp|requests|guzzle|symfony|laravel|php|java|okhttp|go-http|node|undici|axios|postman|insomnia|headless|phantom|selenium|puppeteer|playwright|cypress|lighthouse|pagespeed|gtmetrix|pingdom|uptimerobot|statuscake|facebook|twitter|whatsapp|telegram|slack|discord|linkedin|gpt|openai|claude|anthropic|perplexity|gemini|cohere|feed|rss|reader|fetcher|checker|scanner|monitor)/i', $ua) === 1) {
             return false;
         }
 

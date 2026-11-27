@@ -1767,27 +1767,57 @@ XSL;
         Guide::ensureBootstrapped();
 
         $base = $this->canonicalBase($all);
-        $latestGuideDate = (Guide::published()->max('updated_at') ?? now());
-        $lastmod = \Illuminate\Support\Carbon::parse((string) $latestGuideDate)->toAtomString();
+        $appTz = (string) config('app.timezone', 'Asia/Jakarta');
+        $excluded = $this->excludedSlugs($all);
+
+        $maxAtom = static function (iterable $dates) use ($appTz): string {
+            $latest = null;
+            foreach ($dates as $d) {
+                if ($d === null || $d === '') {
+                    continue;
+                }
+                $c = $d instanceof \Carbon\CarbonInterface
+                    ? $d->copy()
+                    : \Illuminate\Support\Carbon::parse((string) $d);
+                if ($latest === null || $c->greaterThan($latest)) {
+                    $latest = $c;
+                }
+            }
+
+            return ($latest ?? now())->copy()->setTimezone($appTz)->toAtomString();
+        };
 
         $entries = [];
         if ($this->settingBool('seo_sitemap_include_pages', true, $all)) {
-            $entries[] = ['loc' => $base.'/page-sitemap.xml', 'lastmod' => $lastmod];
+            $pageDates = array_column($this->collectIndexablePages($base, $all), 'lastmod');
+            $entries[] = ['loc' => $base.'/page-sitemap.xml', 'lastmod' => $maxAtom($pageDates)];
         }
         if ($this->settingBool('seo_sitemap_include_guides', true, $all)) {
-            $entries[] = ['loc' => $base.'/guide-sitemap.xml', 'lastmod' => $lastmod];
+            $guideMax = $this->indexablePublishedGuides($excluded)->max('updated_at');
+            $entries[] = ['loc' => $base.'/guide-sitemap.xml', 'lastmod' => $maxAtom([$guideMax])];
         }
         if ($this->settingBool('seo_sitemap_include_categories', false, $all)) {
-            $entries[] = ['loc' => $base.'/category-sitemap.xml', 'lastmod' => $lastmod];
+            $catMax = GuideCategory::query()->max('updated_at');
+            $entries[] = ['loc' => $base.'/category-sitemap.xml', 'lastmod' => $maxAtom([$catMax])];
         }
         if ($this->isModuleEnabled('seo_mod_video_sitemap', $all) && $this->countVideoGuides($all) > 0) {
-            $entries[] = ['loc' => $base.'/video-sitemap.xml', 'lastmod' => $lastmod];
+            $videoMax = $this->indexablePublishedGuides($excluded)
+                ->get(['content_html', 'updated_at', 'published_at'])
+                ->filter(static fn (Guide $g): bool => preg_match('/<iframe[^>]+src=["\'][^"\']*(youtube\.com|youtu\.be|youtube-nocookie\.com|vimeo\.com)/i', (string) ($g->content_html ?? '')) === 1)
+                ->max('updated_at');
+            $entries[] = ['loc' => $base.'/video-sitemap.xml', 'lastmod' => $maxAtom([$videoMax])];
         }
         if ($this->isModuleEnabled('seo_mod_news_sitemap', $all)) {
-            $entries[] = ['loc' => $base.'/news-sitemap.xml', 'lastmod' => $lastmod];
+            $newsMax = $this->indexablePublishedGuides($excluded)
+                ->where('published_at', '>=', now()->subHours(48))
+                ->max('updated_at');
+            $entries[] = ['loc' => $base.'/news-sitemap.xml', 'lastmod' => $maxAtom([$newsMax])];
         }
         if ($this->isModuleEnabled('seo_mod_local_kml', $all)) {
-            $entries[] = ['loc' => $base.'/locations.kml', 'lastmod' => $lastmod];
+            $kmlUpdated = SiteSetting::query()
+                ->whereIn('key', ['seo_local_street', 'seo_local_city', 'seo_local_lat', 'seo_local_lng', 'seo_schema_name'])
+                ->max('updated_at');
+            $entries[] = ['loc' => $base.'/locations.kml', 'lastmod' => $maxAtom([$kmlUpdated])];
         }
 
         $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
