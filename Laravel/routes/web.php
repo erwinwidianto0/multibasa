@@ -36,6 +36,7 @@ Route::withoutMiddleware([
 ])->group(function (): void {
     Route::get('/sitemap.xml', [SeoPublicController::class, 'sitemap'])->name('sitemap');
     Route::get('/sitemap_index.xml', [SeoPublicController::class, 'sitemapIndex'])->name('seo.sitemap-index');
+    Route::get('/sitemap.css', [SeoPublicController::class, 'sitemapCss'])->name('seo.sitemap-css');
     Route::get('/sitemap.xsl', [SeoPublicController::class, 'sitemapXsl'])->name('seo.sitemap-xsl');
     Route::get('/page-sitemap.xml', [SeoPublicController::class, 'pageSitemap'])->name('seo.page-sitemap');
     Route::get('/guide-sitemap.xml', [SeoPublicController::class, 'guideSitemap'])->name('seo.guide-sitemap');

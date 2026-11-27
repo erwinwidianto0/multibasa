@@ -43,6 +43,20 @@ class SeoPublicController extends Controller
         ]);
     }
 
+    public function sitemapCss(): Response
+    {
+        $settings = $this->seo->allSettings();
+        if (! $this->seo->isModuleEnabled('seo_mod_sitemap', $settings)) {
+            abort(404);
+        }
+
+        return response($this->seo->sitemapCss(), 200, [
+            'Content-Type' => 'text/css; charset=UTF-8',
+            'X-Robots-Tag' => 'noindex, follow',
+            'Cache-Control' => 'public, max-age=3600, must-revalidate',
+        ]);
+    }
+
     public function sitemapXsl(): Response
     {
         $settings = $this->seo->allSettings();

@@ -22,12 +22,12 @@
             <div class="flex flex-wrap items-center gap-2">
                 <span class="text-xs font-medium text-slate-900 dark:text-white">URL Sitemap Index Utama (Daftarkan ini ke Google Search Console)</span>
                 <span class="arc-badge {{ $sitemapEnabled ? 'arc-badge-ok' : 'arc-badge-err' }} !text-[10px]">
-                    {{ $sitemapEnabled ? 'Aktif · XSL Siap' : 'Nonaktif' }}
+                    {{ $sitemapEnabled ? 'Aktif · XML + CSS Siap' : 'Nonaktif' }}
                 </span>
             </div>
             <div class="text-xs font-mono-clean text-teal-700 dark:text-teal-400 truncate">{{ $indexUrl }}</div>
             <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                Header <code class="font-mono-clean">X-Robots-Tag: noindex, follow</code> dan XSL root-relative (<code class="font-mono-clean">/sitemap.xsl</code>) aktif otomatis seperti Rank Math.
+                Header <code class="font-mono-clean">X-Robots-Tag: noindex, follow</code> dan stylesheet CSS XML modern (<code class="font-mono-clean">/sitemap.css</code>) aktif otomatis — rapi di Chrome terbaru tanpa peringatan XSLT serta 100% XML murni untuk Googlebot.
             </p>
         </div>
         <div class="flex flex-wrap items-center gap-2 shrink-0">

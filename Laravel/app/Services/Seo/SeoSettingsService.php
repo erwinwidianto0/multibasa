@@ -962,7 +962,7 @@ class SeoSettingsService
         $esc = static fn (string $v): string => htmlspecialchars($v, ENT_XML1 | ENT_COMPAT, 'UTF-8');
 
         return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
-            ."<?xml-stylesheet type=\"text/xsl\" href=\"/sitemap.xsl\"?>\n"
+            ."<?xml-stylesheet type=\"text/css\" href=\"/sitemap.css\"?>\n"
             ."<kml xmlns=\"http://www.opengis.net/kml/2.2\">\n"
             ."  <Document>\n"
             ."    <name>{$esc($name)}</name>\n"
@@ -1036,6 +1036,305 @@ class SeoSettingsService
         } catch (\Throwable $e) {
             return ['ok' => false, 'schemas' => [], 'message' => 'Gagal menghubungi URL target: '.$e->getMessage()];
         }
+    }
+
+    public function sitemapCss(): string
+    {
+        return <<<'CSS'
+@namespace "http://www.sitemaps.org/schemas/sitemap/0.9";
+@namespace image "http://www.google.com/schemas/sitemap-image/1.1";
+@namespace video "http://www.google.com/schemas/sitemap-video/1.1";
+@namespace news "http://www.google.com/schemas/sitemap-news/0.9";
+@namespace kml "http://www.opengis.net/kml/2.2";
+
+* {
+    box-sizing: border-box;
+}
+
+sitemapindex,
+urlset,
+kml|kml {
+    display: block;
+    min-height: 100vh;
+    margin: 0;
+    padding: 0 0 64px;
+    background: #f8fafc;
+    color: #0f172a;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    font-size: 14px;
+    line-height: 1.55;
+    counter-reset: sitemap-row;
+    -webkit-font-smoothing: antialiased;
+}
+
+sitemapindex::before,
+urlset::before,
+kml|kml::before {
+    display: block;
+    margin: 0 0 28px;
+    padding: 36px max(20px, calc(50% - 460px));
+    background: #0f766e;
+    color: #ffffff;
+    white-space: pre-line;
+    font-size: 14px;
+    line-height: 1.65;
+    border-bottom: 1px solid #115e59;
+}
+
+sitemapindex::before {
+    content: "XML Sitemap Index — MultiBasa\ASitemap Index ini dihasilkan otomatis oleh MultiBasa SEO Suite untuk membantu mesin pencari (Google, Bing, Yandex) merayapi seluruh sub-sitemap secara terstruktur · Standar sitemaps.org 0.9.";
+}
+
+urlset::before {
+    content: "XML Sitemap — MultiBasa\ASitemap XML murni ini dihasilkan otomatis oleh MultiBasa SEO Suite untuk mesin pencari (Google, Bing, Yandex) · Standar sitemaps.org 0.9 · X-Robots-Tag: noindex, follow.";
+}
+
+kml|kml::before {
+    content: "KML Locations Sitemap — MultiBasa\AFile koordinat geografis lokasi bisnis untuk Local SEO.";
+}
+
+sitemap,
+url {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 6px 16px;
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 13px 20px;
+    background: #ffffff;
+    border-left: 1px solid #e2e8f0;
+    border-right: 1px solid #e2e8f0;
+    border-bottom: 1px solid #e2e8f0;
+    counter-increment: sitemap-row;
+    transition: background-color 120ms ease;
+}
+
+sitemap:first-of-type,
+url:first-of-type {
+    border-top: 3px solid #0f766e;
+    border-radius: 12px 12px 0 0;
+}
+
+sitemap:last-of-type,
+url:last-of-type {
+    border-radius: 0 0 12px 12px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+}
+
+sitemap:first-of-type:last-of-type,
+url:first-of-type:last-of-type {
+    border-radius: 12px;
+}
+
+sitemap:nth-of-type(even),
+url:nth-of-type(even) {
+    background: #fbfdff;
+}
+
+sitemap:hover,
+url:hover {
+    background: #f0fdfa;
+}
+
+sitemap::before,
+url::before {
+    content: counter(sitemap-row);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: #f1f5f9;
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+loc {
+    display: block;
+    color: #0f766e;
+    font-weight: 600;
+    font-size: 13.5px;
+    word-break: break-all;
+    user-select: all;
+}
+
+lastmod {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    color: #475569;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11.5px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+image|image,
+video|video,
+news|news {
+    grid-column: 2 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin-top: 4px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    font-size: 11.5px;
+    color: #475569;
+}
+
+image|loc {
+    word-break: break-all;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+}
+
+image|loc::before {
+    content: "Gambar: ";
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-weight: 600;
+    color: #0f766e;
+}
+
+video|title::before {
+    content: "Video: ";
+    font-weight: 600;
+    color: #0f766e;
+}
+
+video|description,
+video|thumbnail_loc,
+video|player_loc,
+news|publication,
+news|publication_date {
+    font-size: 11px;
+    color: #64748b;
+}
+
+news|title::before {
+    content: "Berita: ";
+    font-weight: 600;
+    color: #0f766e;
+}
+
+kml|Document {
+    display: block;
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 20px 24px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-top: 3px solid #0f766e;
+    border-radius: 12px;
+}
+
+kml|Placemark {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+kml|name {
+    font-weight: 600;
+    color: #0f766e;
+    font-size: 15px;
+}
+
+kml|description,
+kml|address,
+kml|coordinates {
+    display: block;
+    font-size: 13px;
+    color: #475569;
+}
+
+sitemapindex::after,
+urlset::after {
+    display: block;
+    max-width: 920px;
+    margin: 18px auto 0;
+    padding: 0 20px;
+    color: #64748b;
+    font-size: 12px;
+    content: "Format XML murni tervalidasi sitemaps.org 0.9 · Kompatibel 100% dengan Googlebot, Bingbot, dan seluruh browser modern tanpa XSLT · Klik URL untuk memilih.";
+}
+
+@media (max-width: 640px) {
+    sitemap,
+    url {
+        grid-template-columns: 28px minmax(0, 1fr);
+        margin: 0 12px;
+        padding: 12px 14px;
+    }
+
+    lastmod {
+        grid-column: 2;
+        justify-self: start;
+        margin-top: 2px;
+    }
+}
+
+@media (prefers-color-scheme: dark) {
+    sitemapindex,
+    urlset,
+    kml|kml {
+        background: #0b0f17;
+        color: #e2e8f0;
+    }
+
+    sitemap,
+    url,
+    kml|Document {
+        background: #121620;
+        border-color: #1e293b;
+    }
+
+    sitemap:nth-of-type(even),
+    url:nth-of-type(even) {
+        background: #151a26;
+    }
+
+    sitemap:hover,
+    url:hover {
+        background: #0f2625;
+    }
+
+    sitemap::before,
+    url::before {
+        background: #1e293b;
+        color: #94a3b8;
+    }
+
+    loc,
+    kml|name {
+        color: #2dd4bf;
+    }
+
+    lastmod,
+    image|image,
+    video|video,
+    news|news {
+        background: #0f172a;
+        border-color: #1e293b;
+        color: #94a3b8;
+    }
+
+    image|loc::before,
+    video|title::before,
+    news|title::before {
+        color: #2dd4bf;
+    }
+}
+CSS;
     }
 
     public function sitemapXsl(): string
@@ -1284,7 +1583,7 @@ XSL;
         }
 
         $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-        $xml .= "<?xml-stylesheet type=\"text/xsl\" href=\"/sitemap.xsl\"?>\n";
+        $xml .= "<?xml-stylesheet type=\"text/css\" href=\"/sitemap.css\"?>\n";
         $xml .= "<sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
         foreach ($entries as $entry) {
             $loc = htmlspecialchars($entry['loc'], ENT_XML1 | ENT_COMPAT, 'UTF-8');
@@ -1309,7 +1608,7 @@ XSL;
         $includeImages = $this->settingBool('seo_sitemap_include_images', true, $all);
 
         $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-        $xml .= "<?xml-stylesheet type=\"text/xsl\" href=\"/sitemap.xsl\"?>\n";
+        $xml .= "<?xml-stylesheet type=\"text/css\" href=\"/sitemap.css\"?>\n";
         $xml .= "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:image=\"http://www.google.com/schemas/sitemap-image/1.1\">\n";
 
         if ($this->settingBool('seo_sitemap_include_pages', true, $all)) {
@@ -1335,7 +1634,7 @@ XSL;
         $base = $this->canonicalBase($all);
 
         $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-        $xml .= "<?xml-stylesheet type=\"text/xsl\" href=\"/sitemap.xsl\"?>\n";
+        $xml .= "<?xml-stylesheet type=\"text/css\" href=\"/sitemap.css\"?>\n";
         $xml .= "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
         $xml .= $this->renderPageUrlNodes($base, $all);
         $xml .= "</urlset>\n";
@@ -1351,7 +1650,7 @@ XSL;
         $includeImages = $this->settingBool('seo_sitemap_include_images', true, $all);
 
         $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-        $xml .= "<?xml-stylesheet type=\"text/xsl\" href=\"/sitemap.xsl\"?>\n";
+        $xml .= "<?xml-stylesheet type=\"text/css\" href=\"/sitemap.css\"?>\n";
         $xml .= "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:image=\"http://www.google.com/schemas/sitemap-image/1.1\">\n";
         $xml .= $this->renderGuideUrlNodes($base, $all, $includeImages);
         $xml .= "</urlset>\n";
@@ -1366,7 +1665,7 @@ XSL;
         $base = $this->canonicalBase($all);
 
         $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-        $xml .= "<?xml-stylesheet type=\"text/xsl\" href=\"/sitemap.xsl\"?>\n";
+        $xml .= "<?xml-stylesheet type=\"text/css\" href=\"/sitemap.css\"?>\n";
         $xml .= "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
         $xml .= $this->renderCategoryUrlNodes($base, $all);
         $xml .= "</urlset>\n";
@@ -1386,7 +1685,7 @@ XSL;
             ->get(['title', 'slug', 'excerpt', 'content_html', 'image_path', 'published_at', 'updated_at', 'seo_robots', 'canonical_url']);
 
         $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-        $xml .= "<?xml-stylesheet type=\"text/xsl\" href=\"/sitemap.xsl\"?>\n";
+        $xml .= "<?xml-stylesheet type=\"text/css\" href=\"/sitemap.css\"?>\n";
         $xml .= "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:video=\"http://www.google.com/schemas/sitemap-video/1.1\">\n";
 
         foreach ($guides as $guide) {
@@ -1444,7 +1743,7 @@ XSL;
             ->get(['title', 'slug', 'published_at', 'created_at', 'updated_at', 'seo_robots', 'canonical_url']);
 
         $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-        $xml .= "<?xml-stylesheet type=\"text/xsl\" href=\"/sitemap.xsl\"?>\n";
+        $xml .= "<?xml-stylesheet type=\"text/css\" href=\"/sitemap.css\"?>\n";
         $xml .= "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:news=\"http://www.google.com/schemas/sitemap-news/0.9\">\n";
 
         foreach ($guides as $guide) {

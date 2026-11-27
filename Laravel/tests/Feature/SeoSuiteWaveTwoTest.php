@@ -278,14 +278,21 @@ class SeoSuiteWaveTwoTest extends TestCase
             ->assertRedirect(route('admin.seo'))
             ->assertSessionHas('status');
 
-        // 2. Sitemap Index & Page Sitemap: root-relative XSL, X-Robots-Tag: noindex, follow, <lastmod> present, zero Set-Cookie
+        // 2. Sitemap Index & Page Sitemap: root-relative CSS stylesheet (Chrome 155+ safe, zero XSLT warning), X-Robots-Tag: noindex, follow, <lastmod> present, zero Set-Cookie
         $indexResp = $this->get(route('seo.sitemap-index'));
         $indexResp->assertOk()
             ->assertHeader('X-Robots-Tag', 'noindex, follow')
-            ->assertSee('href="/sitemap.xsl"', false)
+            ->assertSee('type="text/css" href="/sitemap.css"', false)
             ->assertSee('/page-sitemap.xml', false)
             ->assertSee('/guide-sitemap.xml', false);
         $this->assertEmpty($indexResp->headers->getCookies());
+
+        $cssResp = $this->get(route('seo.sitemap-css'));
+        $cssResp->assertOk()
+            ->assertHeader('X-Robots-Tag', 'noindex, follow')
+            ->assertSee('@namespace "http://www.sitemaps.org/schemas/sitemap/0.9";', false);
+        $this->assertStringContainsString('text/css', (string) $cssResp->headers->get('Content-Type'));
+        $this->assertEmpty($cssResp->headers->getCookies());
 
         $xslResp = $this->get(route('seo.sitemap-xsl'));
         $xslResp->assertOk()
