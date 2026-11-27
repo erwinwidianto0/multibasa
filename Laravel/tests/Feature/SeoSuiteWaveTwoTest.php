@@ -278,11 +278,18 @@ class SeoSuiteWaveTwoTest extends TestCase
             ->assertRedirect(route('admin.seo'))
             ->assertSessionHas('status');
 
-        // 2. Sitemap Index & Page Sitemap: root-relative CSS stylesheet (Chrome 155+ safe, zero XSLT warning), X-Robots-Tag: noindex, follow, <lastmod> present, zero Set-Cookie
+        // 2. /sitemap.xml permanently redirects (301) to canonical /sitemap_index.xml (exact Rank Math behavior, zero Set-Cookie)
+        $legacySitemapResp = $this->get(route('sitemap'));
+        $legacySitemapResp->assertStatus(301)
+            ->assertRedirect(route('seo.sitemap-index'))
+            ->assertHeader('X-Robots-Tag', 'noindex, follow');
+        $this->assertEmpty($legacySitemapResp->headers->getCookies());
+
+        // 2b. Sitemap Index & Page Sitemap: root-relative CSS stylesheet (Chrome 155+ safe, zero XSLT warning), X-Robots-Tag: noindex, follow, <lastmod> present, zero Set-Cookie
         $indexResp = $this->get(route('seo.sitemap-index'));
         $indexResp->assertOk()
             ->assertHeader('X-Robots-Tag', 'noindex, follow')
-            ->assertSee('type="text/css" href="/sitemap.css?v=4"', false)
+            ->assertSee('type="text/css" href="/sitemap.css?v=5"', false)
             ->assertSee('/page-sitemap.xml', false)
             ->assertSee('/guide-sitemap.xml', false);
         $this->assertEmpty($indexResp->headers->getCookies());
@@ -292,6 +299,7 @@ class SeoSuiteWaveTwoTest extends TestCase
             ->assertHeader('X-Robots-Tag', 'noindex, follow')
             ->assertSee('@namespace "http://www.sitemaps.org/schemas/sitemap/0.9";', false)
             ->assertSee('color-scheme: light only;', false)
+            ->assertSee('/sitemap', false)
             ->assertDontSee('prefers-color-scheme: dark', false);
         $this->assertStringContainsString('text/css', (string) $cssResp->headers->get('Content-Type'));
         $this->assertEmpty($cssResp->headers->getCookies());
@@ -309,7 +317,7 @@ class SeoSuiteWaveTwoTest extends TestCase
             ->assertDontSee('<changefreq>', false)
             ->assertDontSee('<priority>', false);
 
-        // 3. Noindex guide excluded from sitemap & llms.txt; HowTo guide renders HowToStep JSON-LD + custom title template & breadcrumbs
+        // 3. Noindex guide excluded from XML sitemap, HTML sitemap, & llms.txt; HowTo guide renders HowToStep JSON-LD + custom title template & breadcrumbs
         $hiddenGuide = Guide::query()->create([
             'title' => 'Panduan Rahasia Noindex',
             'slug' => 'panduan-rahasia-noindex',
@@ -326,6 +334,18 @@ class SeoSuiteWaveTwoTest extends TestCase
         $this->assertStringNotContainsString('<priority>', $guideXml);
         $this->assertStringNotContainsString('<image:title>', $guideXml);
         $this->assertStringContainsString('<image:loc>', $guideXml);
+
+        // 3b. Clickable HTML Sitemap (/sitemap) lists indexable pages & guides, excludes noindex, and respects admin toggle
+        $htmlSitemap = $this->get(route('seo.html-sitemap'));
+        $htmlSitemap->assertOk()
+            ->assertSee('Peta Situs', false)
+            ->assertSee('href="/fitur"', false)
+            ->assertSee('href="/panduan/quickstart-instalasi"', false)
+            ->assertDontSee($hiddenGuide->slug, false);
+
+        SiteSetting::set('seo_sitemap_html_enabled', '0');
+        $this->get(route('seo.html-sitemap'))->assertNotFound();
+        SiteSetting::set('seo_sitemap_html_enabled', '1');
 
         $llmsTxt = $this->get(route('seo.llms-txt'))->assertOk()->getContent();
         $this->assertStringNotContainsString($hiddenGuide->slug, $llmsTxt);

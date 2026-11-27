@@ -25,6 +25,7 @@ Route::get('/media/guides/{filename}', [StorefrontController::class, 'guideMedia
     ->where('filename', '[a-zA-Z0-9._-]+')
     ->name('media.guides');
 Route::get('/kontak', [StorefrontController::class, 'contact'])->name('contact');
+Route::get('/sitemap', [SeoPublicController::class, 'htmlSitemap'])->name('seo.html-sitemap');
 
 // Dynamic Rank Math-parity Public SEO Endpoints (stateless: zero Set-Cookie overhead for crawlers/CDNs)
 Route::withoutMiddleware([

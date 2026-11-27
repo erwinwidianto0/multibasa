@@ -249,17 +249,28 @@ class StorefrontNavigationTest extends TestCase
             'read_time' => 1,
         ]);
 
-        $response = $this->get(route('sitemap'));
-        $response->assertOk();
-        $this->assertStringContainsString('application/xml', (string) $response->headers->get('content-type'));
+        // Exact Rank Math behavior: /sitemap.xml permanently redirects (301) to /sitemap_index.xml
+        $redirectResponse = $this->get(route('sitemap'));
+        $redirectResponse->assertStatus(301)
+            ->assertRedirect(route('seo.sitemap-index'))
+            ->assertHeader('X-Robots-Tag', 'noindex, follow');
 
-        $xmlString = $response->getContent();
-        $xml = @simplexml_load_string($xmlString);
-        $this->assertNotFalse($xml, 'Sitemap output must be valid XML');
+        // Sub-sitemaps are strict valid XML containing published pages/guides and excluding drafts
+        $pageResp = $this->get(route('seo.page-sitemap'))->assertOk();
+        $this->assertStringContainsString('application/xml', (string) $pageResp->headers->get('content-type'));
+        $this->assertNotFalse(@simplexml_load_string($pageResp->getContent()), 'Page sitemap must be valid XML');
+        $this->assertStringContainsString('/fitur', $pageResp->getContent());
 
-        $this->assertStringContainsString('/fitur', $xmlString);
-        $this->assertStringContainsString('/panduan/quickstart-instalasi', $xmlString);
-        $this->assertStringNotContainsString($draft->slug, $xmlString);
+        $guideResp = $this->get(route('seo.guide-sitemap'))->assertOk();
+        $this->assertNotFalse(@simplexml_load_string($guideResp->getContent()), 'Guide sitemap must be valid XML');
+        $this->assertStringContainsString('/panduan/quickstart-instalasi', $guideResp->getContent());
+        $this->assertStringNotContainsString($draft->slug, $guideResp->getContent());
+
+        // Human-readable clickable HTML Sitemap (/sitemap) lists published pages & guides and excludes drafts
+        $htmlResp = $this->get(route('seo.html-sitemap'))->assertOk();
+        $htmlResp->assertSee('href="/fitur"', false)
+            ->assertSee('href="/panduan/quickstart-instalasi"', false)
+            ->assertDontSee($draft->slug, false);
     }
 
     public function test_authenticated_header_renders_account_menu_for_customer_and_admin(): void

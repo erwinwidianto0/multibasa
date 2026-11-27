@@ -17,8 +17,8 @@
             'desc' => 'Pengaturan inti judul, Open Graph sosial, skrip analitik, verifikasi mesin pencari, dan keamanan indeks.',
         ],
         'schema_sitemap' => [
-            'title' => 'Schema JSON-LD, Sitemap XML & AI Discovery',
-            'desc' => 'Data terstruktur Google Rich Results, Sitemap Index ber-XSL, Robots.txt dinamis, RSS, dan llms.txt.',
+            'title' => 'Schema JSON-LD, Sitemap XML/HTML & AI Discovery',
+            'desc' => 'Data terstruktur Google Rich Results, Sitemap Index XML, HTML Sitemap (/sitemap), Robots.txt dinamis, RSS, dan llms.txt.',
         ],
         'operations' => [
             'title' => 'Operasional PRO (Image SEO, Link Manager, Redirects & 404)',
@@ -27,10 +27,10 @@
     ];
     $endpoints = [
         ['label' => 'Sitemap Index (GSC)', 'path' => '/sitemap_index.xml', 'route' => 'seo.sitemap-index', 'on' => (bool) ($modMap['seo_mod_sitemap']['enabled'] ?? true)],
+        ['label' => 'HTML Sitemap', 'path' => '/sitemap', 'route' => 'seo.html-sitemap', 'on' => (bool) ($htmlSitemapEnabled ?? true)],
         ['label' => 'Robots.txt', 'path' => '/robots.txt', 'route' => 'seo.robots-txt', 'on' => (bool) ($modMap['seo_mod_robots']['enabled'] ?? true)],
         ['label' => 'llms.txt (AI SEO)', 'path' => '/llms.txt', 'route' => 'seo.llms-txt', 'on' => (bool) ($modMap['seo_mod_llms']['enabled'] ?? true)],
         ['label' => 'RSS 2.0 Feed', 'path' => '/feed.xml', 'route' => 'seo.feed', 'on' => (bool) ($modMap['seo_mod_rss']['enabled'] ?? true)],
-        ['label' => 'Unified Sitemap', 'path' => '/sitemap.xml', 'route' => 'sitemap', 'on' => (bool) ($modMap['seo_mod_sitemap']['enabled'] ?? true)],
     ];
 @endphp
 

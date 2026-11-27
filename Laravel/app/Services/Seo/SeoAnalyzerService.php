@@ -86,12 +86,15 @@ class SeoAnalyzerService
         ];
 
         $sitemapOn = $this->seo->isModuleEnabled('seo_mod_sitemap', $settings);
+        $htmlSitemapOn = $this->seo->isHtmlSitemapEnabled($settings);
         $checks[] = [
             'key' => 'sitemap_xml',
             'category' => 'Advanced SEO',
             'status' => $sitemapOn ? 'pass' : 'critical',
-            'title' => 'XML Sitemap Index & Sub-Sitemap',
-            'detail' => $sitemapOn ? '/sitemap_index.xml aktif dengan XSL stylesheet & header X-Robots-Tag: noindex.' : 'Modul Sitemap XML saat ini nonaktif.',
+            'title' => 'XML Sitemap Index & HTML Sitemap',
+            'detail' => $sitemapOn
+                ? '/sitemap_index.xml aktif (301 redirect dari /sitemap.xml), CSS XML modern, X-Robots-Tag: noindex'.($htmlSitemapOn ? ', & HTML Sitemap /sitemap aktif.' : '.')
+                : 'Modul Sitemap XML saat ini nonaktif.',
             'action_url' => route('admin.seo.sitemap'),
             'action_label' => 'Kelola Sitemap',
         ];

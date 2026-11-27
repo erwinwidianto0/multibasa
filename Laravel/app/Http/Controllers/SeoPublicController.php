@@ -6,8 +6,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Guide;
 use App\Services\Seo\SeoSettingsService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Str;
+use Illuminate\View\View;
 
 class SeoPublicController extends Controller
 {
@@ -15,17 +17,36 @@ class SeoPublicController extends Controller
         private readonly SeoSettingsService $seo,
     ) {}
 
-    public function sitemap(): Response
+    /**
+     * Exact Rank Math behavior: /sitemap.xml permanently redirects (301) to canonical /sitemap_index.xml
+     * so crawlers and legacy tools converge on a single XML source of truth without duplicate sitemaps.
+     */
+    public function sitemap(): RedirectResponse
     {
         $settings = $this->seo->allSettings();
         if (! $this->seo->isModuleEnabled('seo_mod_sitemap', $settings)) {
             abort(404);
         }
 
-        return response($this->seo->unifiedSitemapXml($settings), 200, [
-            'Content-Type' => 'application/xml; charset=UTF-8',
+        return redirect()->route('seo.sitemap-index', [], 301)->withHeaders([
             'X-Robots-Tag' => 'noindex, follow',
             'Cache-Control' => 'public, max-age=300, must-revalidate',
+        ]);
+    }
+
+    /**
+     * Rank Math-style human-readable clickable HTML Sitemap (/sitemap).
+     */
+    public function htmlSitemap(): View
+    {
+        $settings = $this->seo->allSettings();
+        if (! $this->seo->isHtmlSitemapEnabled($settings)) {
+            abort(404);
+        }
+
+        return view('storefront.sitemap', [
+            'sitemapData' => $this->seo->htmlSitemapData($settings),
+            'canonicalBase' => $this->seo->canonicalBase($settings),
         ]);
     }
 

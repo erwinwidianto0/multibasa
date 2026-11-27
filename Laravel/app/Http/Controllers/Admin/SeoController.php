@@ -46,6 +46,7 @@ class SeoController extends Controller
             'settings' => $settings,
             'modules' => $modules,
             'canonicalBase' => $this->seo->canonicalBase($settings),
+            'htmlSitemapEnabled' => $this->seo->isHtmlSitemapEnabled($settings),
         ]);
     }
 
@@ -553,6 +554,7 @@ class SeoController extends Controller
             'canonicalBase' => $this->seo->canonicalBase($settings),
             'counts' => $counts,
             'sitemapEnabled' => $this->seo->isModuleEnabled('seo_mod_sitemap', $settings),
+            'htmlSitemapEnabled' => $this->seo->isHtmlSitemapEnabled($settings),
             'videoEnabled' => $this->seo->isModuleEnabled('seo_mod_video_sitemap', $settings),
             'newsEnabled' => $this->seo->isModuleEnabled('seo_mod_news_sitemap', $settings),
             'rssEnabled' => $this->seo->isModuleEnabled('seo_mod_rss', $settings),
@@ -578,6 +580,7 @@ class SeoController extends Controller
 
         foreach ([
             'seo_mod_sitemap',
+            'seo_sitemap_html_enabled',
             'seo_mod_video_sitemap',
             'seo_mod_news_sitemap',
             'seo_mod_rss',
@@ -589,7 +592,7 @@ class SeoController extends Controller
             SiteSetting::set($boolKey, $request->boolean($boolKey) ? '1' : '0');
         }
 
-        return redirect()->route('admin.seo.sitemap')->with('status', 'Konfigurasi Sitemap XML, Image/Video/News Sitemap & RSS Feed disimpan.');
+        return redirect()->route('admin.seo.sitemap')->with('status', 'Konfigurasi Sitemap XML, HTML Sitemap (/sitemap), & RSS Feed disimpan.');
     }
 
     public function robots(): View

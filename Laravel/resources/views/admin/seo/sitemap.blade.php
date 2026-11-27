@@ -3,8 +3,8 @@
     'seoBreadcrumb' => 'SEO / Sitemap & RSS',
 ])
 
-@section('seo_heading', 'Sitemap XML, Video/News Sitemap (PRO) & RSS Feed')
-@section('seo_subheading', 'Berstandar Rank Math: Sitemap Index ber-stylesheet XSL rapi, otomatis mengecualikan artikel noindex & draf, serta bebas duplikat.')
+@section('seo_heading', 'Sitemap XML, HTML Sitemap & RSS Feed')
+@section('seo_subheading', 'Berstandar Rank Math: 1 Sitemap Index XML (/sitemap_index.xml) dengan 301 redirect otomatis dari /sitemap.xml, plus HTML Sitemap (/sitemap) yang dapat diklik pengunjung.')
 
 @section('seo_content')
 @php
@@ -12,6 +12,7 @@
     $incGuides = !array_key_exists('seo_sitemap_include_guides', $settings) || $settings['seo_sitemap_include_guides'] === '1';
     $incCats = !empty($settings['seo_sitemap_include_categories']) && $settings['seo_sitemap_include_categories'] === '1';
     $incImgs = !array_key_exists('seo_sitemap_include_images', $settings) || $settings['seo_sitemap_include_images'] === '1';
+    $htmlEnabled = (bool) ($htmlSitemapEnabled ?? (!array_key_exists('seo_sitemap_html_enabled', $settings) || $settings['seo_sitemap_html_enabled'] === '1'));
     $indexUrl = rtrim($canonicalBase, '/') . '/sitemap_index.xml';
 @endphp
 
@@ -27,7 +28,7 @@
             </div>
             <div class="text-xs font-mono-clean text-teal-700 dark:text-teal-400 truncate">{{ $indexUrl }}</div>
             <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                Header <code class="font-mono-clean">X-Robots-Tag: noindex, follow</code> dan stylesheet CSS XML modern (<code class="font-mono-clean">/sitemap.css</code>) aktif otomatis — rapi di Chrome terbaru tanpa peringatan XSLT serta 100% XML murni untuk Googlebot.
+                Akses ke <code class="font-mono-clean">/sitemap.xml</code> otomatis diarahkan <code class="font-mono-clean">301 Redirect</code> ke <code class="font-mono-clean">/sitemap_index.xml</code> seperti Rank Math. Untuk versi direktori yang bisa diklik manusia, gunakan <code class="font-mono-clean">/sitemap</code>.
             </p>
         </div>
         <div class="flex flex-wrap items-center gap-2 shrink-0">
@@ -36,6 +37,11 @@
                     class="arc-btn-secondary !py-2 !px-3.5 !text-xs">
                 Salin URL
             </button>
+            @if($sitemapEnabled && $htmlEnabled)
+                <a href="{{ route('seo.html-sitemap') }}" target="_blank" rel="noopener" class="arc-btn-secondary !py-2 !px-3.5 !text-xs">
+                    HTML Sitemap &rarr;
+                </a>
+            @endif
             @if($sitemapEnabled)
                 <a href="{{ route('seo.sitemap-index') }}" target="_blank" rel="noopener" class="arc-btn-primary !py-2 !px-4 !text-xs">
                     Buka Sitemap Index &rarr;
@@ -47,7 +53,15 @@
     {{-- Live Sub-Sitemap Cards with Real Counts & Active/Inactive Status --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         @php
+            $htmlTotal = ($incPages ? ($counts['pages'] ?? 0) : 0) + ($incGuides ? ($counts['guides'] ?? 0) : 0);
             $subCards = [
+                [
+                    'title' => 'HTML Sitemap (Bisa Diklik)',
+                    'path' => '/sitemap',
+                    'route' => 'seo.html-sitemap',
+                    'active' => $sitemapEnabled && $htmlEnabled,
+                    'meta' => $htmlTotal . ' tautan halaman & panduan',
+                ],
                 [
                     'title' => 'Page Sitemap',
                     'path' => '/page-sitemap.xml',
@@ -122,9 +136,16 @@
                 <label class="flex items-start justify-between gap-3 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 cursor-pointer">
                     <span class="text-xs">
                         <span class="font-medium text-slate-900 dark:text-white block">Aktifkan Sitemap XML &amp; Index</span>
-                        <span class="text-[11px] text-slate-500 dark:text-slate-400">Menyajikan /sitemap_index.xml, /sitemap.xml, dan sub-sitemap.</span>
+                        <span class="text-[11px] text-slate-500 dark:text-slate-400">Menyajikan /sitemap_index.xml &amp; sub-sitemap (/sitemap.xml otomatis 301 redirect ke /sitemap_index.xml).</span>
                     </span>
                     <input type="checkbox" name="seo_mod_sitemap" value="1" {{ $sitemapEnabled ? 'checked' : '' }} class="arc-seo-toggle mt-0.5">
+                </label>
+                <label class="flex items-start justify-between gap-3 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 cursor-pointer">
+                    <span class="text-xs">
+                        <span class="font-medium text-slate-900 dark:text-white block">Aktifkan HTML Sitemap (/sitemap)</span>
+                        <span class="text-[11px] text-slate-500 dark:text-slate-400">Halaman peta situs ramah pengunjung berisi daftar tautan Halaman &amp; Panduan yang dapat diklik langsung.</span>
+                    </span>
+                    <input type="checkbox" name="seo_sitemap_html_enabled" value="1" {{ $htmlEnabled ? 'checked' : '' }} class="arc-seo-toggle mt-0.5">
                 </label>
                 <label class="flex items-start justify-between gap-3 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 cursor-pointer">
                     <span class="text-xs">

@@ -113,8 +113,8 @@ class SeoSettingsService
                 'key' => 'seo_mod_sitemap',
                 'default' => true,
                 'group' => 'schema_sitemap',
-                'label' => 'Sitemap XML & XSL',
-                'description' => 'Sitemap Index (/sitemap_index.xml), sub-sitemap halaman & panduan, Image Sitemap, & XSL berstandar Rank Math.',
+                'label' => 'Sitemap XML & HTML',
+                'description' => 'Sitemap Index (/sitemap_index.xml), 301 redirect /sitemap.xml, sub-sitemap halaman & panduan, Image Sitemap, & HTML Sitemap (/sitemap).',
                 'badge' => 'Inti',
                 'route' => 'admin.seo.sitemap',
             ],
@@ -268,6 +268,7 @@ class SeoSettingsService
                 'seo_local_lng',
                 'seo_local_hours',
                 'seo_schema_custom_templates_json',
+                'seo_sitemap_html_enabled',
                 'seo_sitemap_include_pages',
                 'seo_sitemap_include_guides',
                 'seo_sitemap_include_categories',
@@ -962,7 +963,7 @@ class SeoSettingsService
         $esc = static fn (string $v): string => htmlspecialchars($v, ENT_XML1 | ENT_COMPAT, 'UTF-8');
 
         return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
-            ."<?xml-stylesheet type=\"text/css\" href=\"/sitemap.css?v=4\"?>\n"
+            ."<?xml-stylesheet type=\"text/css\" href=\"/sitemap.css?v=5\"?>\n"
             ."<kml xmlns=\"http://www.opengis.net/kml/2.2\">\n"
             ."  <Document>\n"
             ."    <name>{$esc($name)}</name>\n"
@@ -1094,12 +1095,12 @@ kml|kml::before {
 }
 
 sitemapindex::before {
-    content: "XML Sitemap Index ini dihasilkan secara otomatis agar seluruh halaman website mudah ditemukan dan dirayapi oleh mesin pencari seperti Google dan Bing.\APelajari informasi lebih lanjut mengenai standar XML Sitemaps di sitemaps.org.";
+    content: "XML Sitemap Index ini dihasilkan secara otomatis untuk mesin pencari seperti Google dan Bing.\AStandar resmi sitemaps.org — untuk daftar tautan yang dapat diklik langsung, buka halaman /sitemap.";
     background-image: url("data:image/svg+xml,{$titleIndexSvg}"), linear-gradient(68deg, #0f766e 0%, #0d9488 55%, #0284c7 100%);
 }
 
 urlset::before {
-    content: "XML Sitemap ini dihasilkan secara otomatis agar konten website Anda lebih mudah ditemukan dan diindeks oleh mesin pencari seperti Google dan Bing.\APelajari informasi lebih lanjut mengenai standar XML Sitemaps di sitemaps.org.";
+    content: "XML Sitemap ini dihasilkan secara otomatis agar konten website Anda mudah ditemukan dan diindeks mesin pencari.\AStandar resmi sitemaps.org — untuk daftar tautan yang dapat diklik langsung, buka halaman /sitemap.";
     background-image: url("data:image/svg+xml,{$titleUrlsetSvg}"), linear-gradient(68deg, #0f766e 0%, #0d9488 55%, #0284c7 100%);
 }
 
@@ -1178,13 +1179,13 @@ loc {
     font-size: 13.5px;
     font-weight: 500;
     word-break: break-all;
+    cursor: text;
     user-select: all;
 }
 
 sitemap:hover loc,
 url:hover loc {
-    text-decoration: underline;
-    text-underline-offset: 2px;
+    color: #115e59;
 }
 
 sitemap:first-of-type loc::before,
@@ -1620,7 +1621,7 @@ XSL;
         }
 
         $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-        $xml .= "<?xml-stylesheet type=\"text/css\" href=\"/sitemap.css?v=4\"?>\n";
+        $xml .= "<?xml-stylesheet type=\"text/css\" href=\"/sitemap.css?v=5\"?>\n";
         $xml .= "<sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
         foreach ($entries as $entry) {
             $loc = htmlspecialchars($entry['loc'], ENT_XML1 | ENT_COMPAT, 'UTF-8');
@@ -1632,37 +1633,129 @@ XSL;
     }
 
     /**
-     * Unified /sitemap.xml (<urlset>) supporting Image Sitemap & exclusion rules.
+     * Whether the human-clickable HTML Sitemap (/sitemap) is enabled.
      *
      * @param  array<string, string|null>|null  $settings
      */
-    public function unifiedSitemapXml(?array $settings = null): string
+    public function isHtmlSitemapEnabled(?array $settings = null): bool
+    {
+        $all = $settings ?? $this->allSettings();
+
+        return $this->isModuleEnabled('seo_mod_sitemap', $all)
+            && $this->settingBool('seo_sitemap_html_enabled', true, $all);
+    }
+
+    /**
+     * Build structured clickable directory data for the HTML Sitemap (/sitemap),
+     * sharing the exact same inclusion, noindex, canonical, and exclusion rules as XML Sitemaps.
+     *
+     * @param  array<string, string|null>|null  $settings
+     * @return array{
+     *     pages: list<array{key: string, label: string, path: string, loc: string, description: string, lastmod: string, lastmod_human: string}>,
+     *     guides_by_category: list<array{name: string, slug: ?string, items: list<array{title: string, slug: string, path: string, loc: string, excerpt: string, lastmod: string, lastmod_human: string}>}>,
+     *     categories: list<array{name: string, slug: string, path: string, loc: string}>,
+     *     counts: array{pages: int, guides: int, categories: int, total: int}
+     * }
+     */
+    public function htmlSitemapData(?array $settings = null): array
     {
         $all = $settings ?? $this->allSettings();
         Guide::ensureBootstrapped();
 
         $base = $this->canonicalBase($all);
-        $includeImages = $this->settingBool('seo_sitemap_include_images', true, $all);
+        $appTz = (string) config('app.timezone', 'Asia/Jakarta');
 
-        $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-        $xml .= "<?xml-stylesheet type=\"text/css\" href=\"/sitemap.css?v=4\"?>\n";
-        $xml .= "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:image=\"http://www.google.com/schemas/sitemap-image/1.1\">\n";
-
+        $pages = [];
         if ($this->settingBool('seo_sitemap_include_pages', true, $all)) {
-            $xml .= $this->renderPageUrlNodes($base, $all);
+            $metaDefs = $this->storefrontPages();
+            foreach ($this->collectIndexablePages($base, $all) as $item) {
+                $def = $metaDefs[$item['key']] ?? null;
+                $dt = \Illuminate\Support\Carbon::parse($item['lastmod'])->setTimezone($appTz);
+                $pages[] = [
+                    'key' => $item['key'],
+                    'label' => $def['label'] ?? ucfirst($item['key']),
+                    'path' => $item['path'],
+                    'loc' => $item['loc'],
+                    'description' => $def['default_desc'] ?? '',
+                    'lastmod' => $item['lastmod'],
+                    'lastmod_human' => $dt->format('d M Y'),
+                ];
+            }
         }
 
+        $guidesByCategory = [];
+        $guidesCount = 0;
         if ($this->settingBool('seo_sitemap_include_guides', true, $all)) {
-            $xml .= $this->renderGuideUrlNodes($base, $all, $includeImages);
+            $excluded = $this->excludedSlugs($all);
+            $guides = $this->indexablePublishedGuides($excluded)
+                ->with('category')
+                ->orderByDesc('updated_at')
+                ->get(['title', 'slug', 'excerpt', 'guide_category_id', 'updated_at', 'published_at', 'created_at', 'seo_robots', 'canonical_url']);
+
+            $grouped = [];
+            foreach ($guides as $guide) {
+                $selfUrl = $base.'/panduan/'.$guide->slug;
+                $customCanon = rtrim(trim((string) ($guide->canonical_url ?? '')), '/');
+                if ($customCanon !== '' && $customCanon !== rtrim($selfUrl, '/')) {
+                    continue;
+                }
+
+                $catKey = $guide->category ? 'cat-'.$guide->category->id : 'uncategorized';
+                if (! isset($grouped[$catKey])) {
+                    $grouped[$catKey] = [
+                        'name' => $guide->category ? (string) $guide->category->name : 'Dokumentasi Umum',
+                        'slug' => $guide->category ? (string) $guide->category->slug : null,
+                        'sort' => $guide->category ? (int) ($guide->category->sort_order ?? 999) : 9999,
+                        'items' => [],
+                    ];
+                }
+
+                $dt = ($guide->updated_at ?? $guide->published_at ?? $guide->created_at ?? now())->copy()->setTimezone($appTz);
+                $grouped[$catKey]['items'][] = [
+                    'title' => (string) $guide->title,
+                    'slug' => (string) $guide->slug,
+                    'path' => '/panduan/'.$guide->slug,
+                    'loc' => $selfUrl,
+                    'excerpt' => trim(strip_tags((string) ($guide->excerpt ?? ''))),
+                    'lastmod' => $dt->toAtomString(),
+                    'lastmod_human' => $dt->format('d M Y'),
+                ];
+                $guidesCount++;
+            }
+
+            uasort($grouped, static fn (array $a, array $b): int => $a['sort'] <=> $b['sort']);
+            foreach ($grouped as $group) {
+                $guidesByCategory[] = [
+                    'name' => $group['name'],
+                    'slug' => $group['slug'],
+                    'items' => $group['items'],
+                ];
+            }
         }
 
+        $categories = [];
         if ($this->settingBool('seo_sitemap_include_categories', false, $all)) {
-            $xml .= $this->renderCategoryUrlNodes($base, $all);
+            foreach (GuideCategory::query()->orderBy('sort_order')->get(['name', 'slug']) as $cat) {
+                $categories[] = [
+                    'name' => (string) $cat->name,
+                    'slug' => (string) $cat->slug,
+                    'path' => '/panduan?category='.$cat->slug,
+                    'loc' => $base.'/panduan?category='.$cat->slug,
+                ];
+            }
         }
 
-        $xml .= "</urlset>\n";
-
-        return $xml;
+        return [
+            'pages' => $pages,
+            'guides_by_category' => $guidesByCategory,
+            'categories' => $categories,
+            'counts' => [
+                'pages' => count($pages),
+                'guides' => $guidesCount,
+                'categories' => count($categories),
+                'total' => count($pages) + $guidesCount + count($categories),
+            ],
+        ];
     }
 
     public function pageSitemapXml(?array $settings = null): string
@@ -1671,7 +1764,7 @@ XSL;
         $base = $this->canonicalBase($all);
 
         $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-        $xml .= "<?xml-stylesheet type=\"text/css\" href=\"/sitemap.css?v=4\"?>\n";
+        $xml .= "<?xml-stylesheet type=\"text/css\" href=\"/sitemap.css?v=5\"?>\n";
         $xml .= "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
         $xml .= $this->renderPageUrlNodes($base, $all);
         $xml .= "</urlset>\n";
@@ -1687,7 +1780,7 @@ XSL;
         $includeImages = $this->settingBool('seo_sitemap_include_images', true, $all);
 
         $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-        $xml .= "<?xml-stylesheet type=\"text/css\" href=\"/sitemap.css?v=4\"?>\n";
+        $xml .= "<?xml-stylesheet type=\"text/css\" href=\"/sitemap.css?v=5\"?>\n";
         $xml .= "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:image=\"http://www.google.com/schemas/sitemap-image/1.1\">\n";
         $xml .= $this->renderGuideUrlNodes($base, $all, $includeImages);
         $xml .= "</urlset>\n";
@@ -1702,7 +1795,7 @@ XSL;
         $base = $this->canonicalBase($all);
 
         $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-        $xml .= "<?xml-stylesheet type=\"text/css\" href=\"/sitemap.css?v=4\"?>\n";
+        $xml .= "<?xml-stylesheet type=\"text/css\" href=\"/sitemap.css?v=5\"?>\n";
         $xml .= "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
         $xml .= $this->renderCategoryUrlNodes($base, $all);
         $xml .= "</urlset>\n";
@@ -1722,7 +1815,7 @@ XSL;
             ->get(['title', 'slug', 'excerpt', 'content_html', 'image_path', 'published_at', 'updated_at', 'seo_robots', 'canonical_url']);
 
         $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-        $xml .= "<?xml-stylesheet type=\"text/css\" href=\"/sitemap.css?v=4\"?>\n";
+        $xml .= "<?xml-stylesheet type=\"text/css\" href=\"/sitemap.css?v=5\"?>\n";
         $xml .= "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:video=\"http://www.google.com/schemas/sitemap-video/1.1\">\n";
 
         foreach ($guides as $guide) {
@@ -1780,7 +1873,7 @@ XSL;
             ->get(['title', 'slug', 'published_at', 'created_at', 'updated_at', 'seo_robots', 'canonical_url']);
 
         $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-        $xml .= "<?xml-stylesheet type=\"text/css\" href=\"/sitemap.css?v=4\"?>\n";
+        $xml .= "<?xml-stylesheet type=\"text/css\" href=\"/sitemap.css?v=5\"?>\n";
         $xml .= "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:news=\"http://www.google.com/schemas/sitemap-news/0.9\">\n";
 
         foreach ($guides as $guide) {
@@ -2022,6 +2115,7 @@ XSL;
             'seo_schema_same_as' => trim((string) ($current['seo_schema_same_as'] ?? '')) ?: 'https://github.com/erwinwidianto0/multibasa',
             'seo_schema_searchbox' => '1',
             'seo_schema_software_app' => '1',
+            'seo_sitemap_html_enabled' => '1',
             'seo_sitemap_include_pages' => '1',
             'seo_sitemap_include_guides' => '1',
             'seo_sitemap_include_categories' => '0',
@@ -2152,9 +2246,12 @@ XSL;
     }
 
     /**
+     * Collect indexable public storefront pages with accurate per-page <lastmod> timestamps.
+     *
      * @param  array<string, string|null>  $all
+     * @return list<array{key: string, path: string, loc: string, lastmod: string}>
      */
-    private function renderPageUrlNodes(string $base, array $all): string
+    private function collectIndexablePages(string $base, array $all): array
     {
         $maxGuideAt = null;
         $maxPlanAt = null;
@@ -2195,20 +2292,33 @@ XSL;
         // Follow Google Search Central & modern Rank Math: trailing slash on root domain,
         // accurate per-page <lastmod>, omit Google-ignored <changefreq> and <priority>.
         $staticRoutes = [
-            ['key' => 'home', 'loc' => $base.'/', 'lastmod' => $viewLastMod('storefront/home.blade.php', $maxPlanAt, $maxGuideAt)],
-            ['key' => 'features', 'loc' => $base.'/fitur', 'lastmod' => $viewLastMod('storefront/features.blade.php')],
-            ['key' => 'pricing', 'loc' => $base.'/harga', 'lastmod' => $viewLastMod('storefront/pricing.blade.php', $maxPlanAt)],
-            ['key' => 'about', 'loc' => $base.'/tentang', 'lastmod' => $viewLastMod('storefront/about.blade.php')],
-            ['key' => 'docs', 'loc' => $base.'/panduan', 'lastmod' => $viewLastMod('storefront/docs.blade.php', $maxGuideAt)],
-            ['key' => 'contact', 'loc' => $base.'/kontak', 'lastmod' => $viewLastMod('storefront/contact.blade.php')],
+            ['key' => 'home', 'path' => '/', 'loc' => $base.'/', 'lastmod' => $viewLastMod('storefront/home.blade.php', $maxPlanAt, $maxGuideAt)],
+            ['key' => 'features', 'path' => '/fitur', 'loc' => $base.'/fitur', 'lastmod' => $viewLastMod('storefront/features.blade.php')],
+            ['key' => 'pricing', 'path' => '/harga', 'loc' => $base.'/harga', 'lastmod' => $viewLastMod('storefront/pricing.blade.php', $maxPlanAt)],
+            ['key' => 'about', 'path' => '/tentang', 'loc' => $base.'/tentang', 'lastmod' => $viewLastMod('storefront/about.blade.php')],
+            ['key' => 'docs', 'path' => '/panduan', 'loc' => $base.'/panduan', 'lastmod' => $viewLastMod('storefront/docs.blade.php', $maxGuideAt)],
+            ['key' => 'contact', 'path' => '/kontak', 'loc' => $base.'/kontak', 'lastmod' => $viewLastMod('storefront/contact.blade.php')],
         ];
 
-        $xml = '';
+        $pages = [];
         foreach ($staticRoutes as $item) {
             $pageRobots = strtolower((string) ($overrides[$item['key']]['robots'] ?? ''));
             if (str_contains($pageRobots, 'noindex')) {
                 continue;
             }
+            $pages[] = $item;
+        }
+
+        return $pages;
+    }
+
+    /**
+     * @param  array<string, string|null>  $all
+     */
+    private function renderPageUrlNodes(string $base, array $all): string
+    {
+        $xml = '';
+        foreach ($this->collectIndexablePages($base, $all) as $item) {
             $loc = htmlspecialchars($item['loc'], ENT_XML1 | ENT_COMPAT, 'UTF-8');
             $xml .= "  <url>\n";
             $xml .= "    <loc>{$loc}</loc>\n";

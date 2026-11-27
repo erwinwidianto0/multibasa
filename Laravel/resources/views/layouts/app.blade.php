@@ -404,6 +404,9 @@
                         <li><a href="{{ route('docs') }}#security" class="arc-footer-link">Privasi &amp; Keamanan</a></li>
                         <li><a href="{{ route('pricing') }}" class="arc-footer-link">Ketentuan Lisensi</a></li>
                         <li><a href="{{ route('about') }}" class="arc-footer-link">Kepatuhan WP.org</a></li>
+                        @if($seoSvc->isHtmlSitemapEnabled($seoSettings))
+                            <li><a href="{{ route('seo.html-sitemap') }}" class="arc-footer-link">Peta Situs</a></li>
+                        @endif
                     </ul>
                 </div>
             </div>
