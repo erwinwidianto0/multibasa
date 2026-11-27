@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Mail\ContactMessageMail;
 use App\Models\BankAccount;
+use App\Models\ContactMessage;
 use App\Models\Coupon;
 use App\Models\Guide;
 use App\Models\GuideCategory;
@@ -13,6 +15,7 @@ use App\Models\Order;
 use App\Models\Plan;
 use App\Models\PluginRelease;
 use App\Models\SiteSetting;
+use App\Services\MailConfigService;
 use App\Services\NotificationService;
 use App\Services\Payments\ManualBankTransferService;
 use App\Services\Payments\MidtransService;
@@ -21,8 +24,11 @@ use App\Services\Releases\ReleaseSyncService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -243,6 +249,98 @@ class StorefrontController extends Controller
     public function contact(): View
     {
         return view('storefront.contact');
+    }
+
+    public function submitContact(Request $request): RedirectResponse
+    {
+        // Honeypot spam trap: silently ignore automated bot submissions
+        if (trim((string) $request->input('website', '')) !== '') {
+            return redirect()
+                ->to(lroute('contact'))
+                ->with('status', __('contact.form_sent_success'));
+        }
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:120'],
+            'email' => ['required', 'string', 'email', 'max:180'],
+            'whatsapp' => ['nullable', 'string', 'max:40'],
+            'category' => ['required', 'string', 'in:' . implode(',', ContactMessage::CATEGORIES)],
+            'subject' => ['required', 'string', 'min:3', 'max:200'],
+            'message' => ['required', 'string', 'min:10', 'max:4000'],
+        ]);
+
+        ContactMessage::ensureTableExists();
+
+        $whatsapp = trim((string) ($data['whatsapp'] ?? ''));
+
+        $contactMessage = ContactMessage::query()->create([
+            'user_id' => $request->user()?->id,
+            'name' => trim((string) $data['name']),
+            'email' => strtolower(trim((string) $data['email'])),
+            'whatsapp' => $whatsapp !== '' ? $whatsapp : null,
+            'category' => (string) $data['category'],
+            'subject' => trim((string) $data['subject']),
+            'message' => trim((string) $data['message']),
+            'locale' => current_locale(),
+            'source_url' => mb_substr((string) ($request->headers->get('referer') ?: lroute('contact')), 0, 255),
+            'ip_address' => mb_substr((string) ($request->ip() ?? ''), 0, 45) ?: null,
+            'status' => ContactMessage::STATUS_UNREAD,
+        ]);
+
+        $recipient = MailConfigService::resolveAdminRecipient();
+        $mailSent = false;
+        $mailError = null;
+
+        try {
+            MailConfigService::apply();
+            $recipient = MailConfigService::resolveAdminRecipient();
+
+            Mail::to($recipient)->send(new ContactMessageMail($contactMessage, $recipient));
+            $mailSent = true;
+        } catch (\Throwable $e) {
+            $mailError = mb_substr($e->getMessage(), 0, 1000);
+            Log::error('Contact form SMTP delivery failed for message #' . $contactMessage->id . ': ' . $e->getMessage(), [
+                'contact_message_id' => $contactMessage->id,
+                'recipient' => $recipient,
+            ]);
+        }
+
+        $contactMessage->forceFill([
+            'recipient_email' => $recipient,
+            'mail_sent' => $mailSent,
+            'mail_error' => $mailError,
+        ])->save();
+
+        $this->notifications->notifyAdmins(
+            'contact',
+            'info',
+            __('notifications.admin_contact_title'),
+            __('notifications.admin_contact_desc', [
+                'name' => $contactMessage->name,
+                'subject' => Str::limit($contactMessage->subject, 60),
+            ]),
+            lroute('admin.messages.show', ['contactMessage' => $contactMessage->id]),
+            __('notifications.admin_contact_action'),
+            [
+                'contact_message_id' => $contactMessage->id,
+                'i18n' => [
+                    'title_key' => 'notifications.admin_contact_title',
+                    'desc_key' => 'notifications.admin_contact_desc',
+                    'desc_params' => [
+                        'name' => $contactMessage->name,
+                        'subject' => Str::limit($contactMessage->subject, 60),
+                    ],
+                    'action_key' => 'notifications.admin_contact_action',
+                    'route_name' => 'admin.messages.show',
+                    'route_params' => ['contactMessage' => $contactMessage->id],
+                ],
+            ]
+        );
+
+        return redirect()
+            ->to(lroute('contact'))
+            ->with('status', $mailSent ? __('contact.form_sent_success') : __('contact.form_saved_smtp_pending'))
+            ->with('contact_submitted', true);
     }
 
     /**

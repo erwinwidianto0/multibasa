@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Mail\ContactReplyMail;
 use App\Mail\LicenseIssuedMail;
 use App\Mail\PluginUpdateNotificationMail;
 use App\Mail\TestSmtpMail;
 use App\Mail\VerifyEmailAddressMail;
 use App\Models\BankAccount;
+use App\Models\ContactMessage;
 use App\Models\Coupon;
 use App\Models\FreeInstallation;
 use App\Models\License;
@@ -29,6 +31,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
@@ -747,6 +750,7 @@ class AdminPanelController extends Controller
 
         return view('admin.settings.smtp', [
             'settings' => $settings,
+            'resolvedContactRecipient' => MailConfigService::resolveAdminRecipient($settings),
         ]);
     }
 
@@ -761,6 +765,7 @@ class AdminPanelController extends Controller
             'mail_encryption' => ['nullable', 'string', 'in:tls,ssl,none'],
             'mail_from_address' => ['nullable', 'string', 'email', 'max:255'],
             'mail_from_name' => ['nullable', 'string', 'max:255'],
+            'contact_recipient_email' => ['nullable', 'string', 'email', 'max:255'],
         ]);
 
         $keys = [
@@ -771,10 +776,14 @@ class AdminPanelController extends Controller
             'mail_encryption',
             'mail_from_address',
             'mail_from_name',
+            'contact_recipient_email',
         ];
 
         foreach ($keys as $key) {
             $val = isset($data[$key]) ? trim((string) $data[$key]) : null;
+            if ($key === 'contact_recipient_email' && $val !== null && $val !== '') {
+                $val = strtolower($val);
+            }
             SiteSetting::set($key, $val !== '' ? $val : null);
         }
 
@@ -1049,5 +1058,158 @@ class AdminPanelController extends Controller
                 ]),
             ]);
         }
+    }
+
+    public function messages(Request $request): View
+    {
+        ContactMessage::ensureTableExists();
+        SiteSetting::autoMigrateIfMissing();
+
+        $statusFilter = trim((string) $request->query('status', 'all'));
+        if ($statusFilter !== 'all' && ! in_array($statusFilter, ContactMessage::STATUSES, true)) {
+            $statusFilter = 'all';
+        }
+
+        $categoryFilter = trim((string) $request->query('category', 'all'));
+        if ($categoryFilter !== 'all' && ! in_array($categoryFilter, ContactMessage::CATEGORIES, true)) {
+            $categoryFilter = 'all';
+        }
+
+        $searchQuery = trim((string) $request->query('q', ''));
+
+        $query = ContactMessage::query()->with('user')->latest();
+
+        if ($statusFilter !== 'all') {
+            $query->where('status', $statusFilter);
+        }
+        if ($categoryFilter !== 'all') {
+            $query->where('category', $categoryFilter);
+        }
+        if ($searchQuery !== '') {
+            $like = '%' . addcslashes($searchQuery, '%_\\') . '%';
+            $query->where(function ($sub) use ($like): void {
+                $sub->where('name', 'like', $like)
+                    ->orWhere('email', 'like', $like)
+                    ->orWhere('subject', 'like', $like)
+                    ->orWhere('message', 'like', $like);
+            });
+        }
+
+        $messages = $query->paginate(20)->withQueryString();
+
+        $stats = [
+            'total' => ContactMessage::query()->count(),
+            'unread' => ContactMessage::query()->where('status', ContactMessage::STATUS_UNREAD)->count(),
+            'read' => ContactMessage::query()->where('status', ContactMessage::STATUS_READ)->count(),
+            'replied' => ContactMessage::query()->where('status', ContactMessage::STATUS_REPLIED)->count(),
+            'archived' => ContactMessage::query()->where('status', ContactMessage::STATUS_ARCHIVED)->count(),
+            'failed_smtp' => ContactMessage::query()->where('mail_sent', false)->count(),
+        ];
+
+        return view('admin.messages.index', [
+            'messages' => $messages,
+            'stats' => $stats,
+            'statusFilter' => $statusFilter,
+            'categoryFilter' => $categoryFilter,
+            'searchQuery' => $searchQuery,
+            'resolvedContactRecipient' => MailConfigService::resolveAdminRecipient(),
+        ]);
+    }
+
+    public function showMessage(ContactMessage $contactMessage): View
+    {
+        ContactMessage::ensureTableExists();
+
+        if ($contactMessage->status === ContactMessage::STATUS_UNREAD) {
+            $contactMessage->forceFill([
+                'status' => ContactMessage::STATUS_READ,
+                'read_at' => $contactMessage->read_at ?? now(),
+            ])->save();
+        }
+
+        $contactMessage->load(['user', 'repliedByUser']);
+
+        return view('admin.messages.show', [
+            'contactMessage' => $contactMessage,
+            'resolvedContactRecipient' => MailConfigService::resolveAdminRecipient(),
+        ]);
+    }
+
+    public function updateMessageStatus(Request $request, ContactMessage $contactMessage): RedirectResponse
+    {
+        $data = $request->validate([
+            'status' => ['required', 'string', 'in:' . implode(',', ContactMessage::STATUSES)],
+            'admin_notes' => ['nullable', 'string', 'max:4000'],
+        ]);
+
+        $newStatus = (string) $data['status'];
+        $notes = trim((string) ($data['admin_notes'] ?? ''));
+
+        $readAt = $contactMessage->read_at;
+        if ($newStatus === ContactMessage::STATUS_UNREAD) {
+            $readAt = null;
+        } elseif ($readAt === null) {
+            $readAt = now();
+        }
+
+        $contactMessage->forceFill([
+            'status' => $newStatus,
+            'admin_notes' => $notes !== '' ? $notes : null,
+            'read_at' => $readAt,
+        ])->save();
+
+        return redirect()
+            ->to(lroute('admin.messages.show', ['contactMessage' => $contactMessage->id]))
+            ->with('status', __('admin_flash.contact_status_updated'));
+    }
+
+    public function replyMessage(Request $request, ContactMessage $contactMessage): RedirectResponse
+    {
+        $data = $request->validate([
+            'reply_body' => ['required', 'string', 'min:3', 'max:5000'],
+        ]);
+
+        $replyBody = trim((string) $data['reply_body']);
+
+        try {
+            MailConfigService::apply();
+            $replyTo = MailConfigService::resolveAdminRecipient();
+            $senderName = (string) config('mail.from.name', 'MultiBasa');
+            $targetLocale = in_array($contactMessage->locale, ['id', 'en'], true) ? $contactMessage->locale : 'id';
+
+            Mail::to($contactMessage->email)
+                ->locale($targetLocale)
+                ->send(new ContactReplyMail($contactMessage, $replyBody, $replyTo, $senderName));
+
+            $contactMessage->forceFill([
+                'status' => ContactMessage::STATUS_REPLIED,
+                'reply_body' => $replyBody,
+                'replied_by' => $request->user()?->id,
+                'replied_at' => now(),
+                'read_at' => $contactMessage->read_at ?? now(),
+            ])->save();
+
+            return redirect()
+                ->to(lroute('admin.messages.show', ['contactMessage' => $contactMessage->id]))
+                ->with('status', __('admin_flash.contact_reply_sent', ['email' => $contactMessage->email]));
+        } catch (\Throwable $e) {
+            Log::error('Admin gagal mengirim balasan kontak #' . $contactMessage->id . ': ' . $e->getMessage(), [
+                'contact_message_id' => $contactMessage->id,
+                'email' => $contactMessage->email,
+            ]);
+
+            return back()
+                ->withErrors(['reply_body' => __('admin_flash.contact_reply_failed', ['error' => $e->getMessage()])])
+                ->withInput();
+        }
+    }
+
+    public function deleteMessage(ContactMessage $contactMessage): RedirectResponse
+    {
+        $contactMessage->delete();
+
+        return redirect()
+            ->to(lroute('admin.messages'))
+            ->with('status', __('admin_flash.contact_deleted'));
     }
 }

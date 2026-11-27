@@ -275,6 +275,19 @@ class MultilingualZeroMissTest extends TestCase
         Guide::ensureBootstrapped();
         $guide = Guide::query()->firstOrFail();
 
+        $contactMessage = \App\Models\ContactMessage::query()->create([
+            'user_id' => $customer->id,
+            'name' => 'Global Agency Prospect',
+            'email' => 'prospect@globalagency.test',
+            'category' => 'sales',
+            'subject' => 'Enterprise Multi-Site Inquiry',
+            'message' => 'Hello MultiBasa team, we would like to discuss enterprise deployment.',
+            'locale' => 'en',
+            'status' => \App\Models\ContactMessage::STATUS_UNREAD,
+            'recipient_email' => 'support@multibasa.com',
+            'mail_sent' => true,
+        ]);
+
         // Seed an admin notification carrying structured i18n metadata
         app(NotificationService::class)->notifyAdmins(
             'user',
@@ -295,12 +308,14 @@ class MultilingualZeroMissTest extends TestCase
             ]
         );
 
-        $rawKeyRegex = '/\b(?:nav|home|features|pricing|about|docs|contact|footer|checkout|order|auth|components|faq|js|admin|admin_core|admin_users|admin_settings|admin_guides|admin_seo|admin_flash|seo_svc|seo_analyzer|notifications|payment_err)\.[a-z0-9_]+\b|\bmail\.(?!yourdomain\b)[a-z0-9_]+\b/';
+        $rawKeyRegex = '/\b(?:nav|home|features|pricing|about|docs|contact|footer|checkout|order|auth|components|faq|js|admin|admin_core|admin_users|admin_messages|admin_settings|admin_guides|admin_seo|admin_flash|seo_svc|seo_analyzer|notifications|payment_err)\.[a-z0-9_]+\b|\bmail\.(?!yourdomain\b)[a-z0-9_]+\b/';
 
         $indonesianAdminLeaks = [
             'Dasbor Admin',
             'Ringkasan Sistem',
             'Order & Verifikasi',
+            'Pesan Kontak',
+            'Kotak Masuk Formulir Kontak',
             'Kelola Pengguna',
             'Pengaturan SMTP',
             'Manajemen Cache',
@@ -318,6 +333,8 @@ class MultilingualZeroMissTest extends TestCase
         $enAdminUrls = [
             '/en/admin' => '/admin',
             '/en/admin/orders' => '/admin/orders',
+            '/en/admin/messages' => '/admin/messages',
+            '/en/admin/messages/'.$contactMessage->id => '/admin/messages/'.$contactMessage->id,
             '/en/admin/bank-accounts' => '/admin/bank-accounts',
             '/en/admin/licenses' => '/admin/licenses',
             '/en/admin/licenses?tab=free' => '/admin/licenses?tab=free',

@@ -5,12 +5,83 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\SiteSetting;
+use App\Models\User;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 
 class MailConfigService
 {
+    /**
+     * Resolve the Admin inbox email configured in SMTP / site settings.
+     *
+     * @param  array<string, mixed>|null  $settings
+     */
+    public static function resolveAdminRecipient(?array $settings = null): string
+    {
+        if ($settings === null) {
+            try {
+                $settings = Schema::hasTable('site_settings') ? SiteSetting::allCached() : [];
+            } catch (\Throwable) {
+                $settings = [];
+            }
+        }
+
+        $isHumanInbox = static function (mixed $candidate): bool {
+            $email = strtolower(trim((string) ($candidate ?? '')));
+            if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+                return false;
+            }
+            if ($email === 'hello@example.com') {
+                return false;
+            }
+            $localPart = strstr($email, '@', true) ?: '';
+
+            return ! str_starts_with($localPart, 'noreply')
+                && ! str_starts_with($localPart, 'no-reply')
+                && ! str_starts_with($localPart, 'do-not-reply');
+        };
+
+        $explicit = strtolower(trim((string) ($settings['contact_recipient_email'] ?? '')));
+        if ($explicit !== '' && filter_var($explicit, FILTER_VALIDATE_EMAIL) !== false) {
+            return $explicit;
+        }
+
+        $fromAddr = strtolower(trim((string) ($settings['mail_from_address'] ?? '')));
+        if ($isHumanInbox($fromAddr)) {
+            return $fromAddr;
+        }
+
+        $smtpUsername = strtolower(trim((string) ($settings['mail_username'] ?? '')));
+        if ($isHumanInbox($smtpUsername)) {
+            return $smtpUsername;
+        }
+
+        try {
+            if (Schema::hasTable('users')) {
+                $adminEmail = strtolower(trim((string) (User::query()
+                    ->where('is_admin', true)
+                    ->orderBy('id')
+                    ->value('email') ?? '')));
+                if ($adminEmail !== '' && filter_var($adminEmail, FILTER_VALIDATE_EMAIL) !== false) {
+                    return $adminEmail;
+                }
+            }
+        } catch (\Throwable) {
+            // Fall through cleanly if database is unavailable
+        }
+
+        if ($fromAddr !== '' && filter_var($fromAddr, FILTER_VALIDATE_EMAIL) !== false && $fromAddr !== 'hello@example.com') {
+            return $fromAddr;
+        }
+
+        $configFallback = strtolower(trim((string) config('mail.from.address', 'support@multibasa.com')));
+
+        return filter_var($configFallback, FILTER_VALIDATE_EMAIL) !== false
+            ? $configFallback
+            : 'support@multibasa.com';
+    }
+
     /**
      * Apply dynamic mail configuration from site_settings to Laravel config runtime.
      */

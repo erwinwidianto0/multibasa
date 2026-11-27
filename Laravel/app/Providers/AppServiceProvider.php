@@ -32,7 +32,7 @@ class AppServiceProvider extends ServiceProvider
         }
 
         // Auto-heal stale route cache in production if new critical routes are missing
-        if ($this->app->routesAreCached() && (!\Illuminate\Support\Facades\Route::has('admin.seo') || !\Illuminate\Support\Facades\Route::has('admin.seo.meta') || !\Illuminate\Support\Facades\Route::has('admin.seo.llms') || !\Illuminate\Support\Facades\Route::has('admin.seo.robots') || !\Illuminate\Support\Facades\Route::has('admin.seo.redirects') || !\Illuminate\Support\Facades\Route::has('admin.seo.analyzer') || !\Illuminate\Support\Facades\Route::has('seo.sitemap-css') || !\Illuminate\Support\Facades\Route::has('admin.users') || !\Illuminate\Support\Facades\Route::has('admin.smtp') || !\Illuminate\Support\Facades\Route::has('admin.cache') || !\Illuminate\Support\Facades\Route::has('portal.profile') || !\Illuminate\Support\Facades\Route::has('notifications.feed') || !\Illuminate\Support\Facades\Route::has('admin.licenses.free.delete'))) {
+        if ($this->app->routesAreCached() && (!\Illuminate\Support\Facades\Route::has('admin.seo') || !\Illuminate\Support\Facades\Route::has('admin.seo.meta') || !\Illuminate\Support\Facades\Route::has('admin.seo.llms') || !\Illuminate\Support\Facades\Route::has('admin.seo.robots') || !\Illuminate\Support\Facades\Route::has('admin.seo.redirects') || !\Illuminate\Support\Facades\Route::has('admin.seo.analyzer') || !\Illuminate\Support\Facades\Route::has('seo.sitemap-css') || !\Illuminate\Support\Facades\Route::has('admin.users') || !\Illuminate\Support\Facades\Route::has('admin.smtp') || !\Illuminate\Support\Facades\Route::has('admin.cache') || !\Illuminate\Support\Facades\Route::has('portal.profile') || !\Illuminate\Support\Facades\Route::has('notifications.feed') || !\Illuminate\Support\Facades\Route::has('admin.licenses.free.delete') || !\Illuminate\Support\Facades\Route::has('admin.messages'))) {
             try {
                 \Illuminate\Support\Facades\Artisan::call('route:clear');
             } catch (\Throwable) {
@@ -130,6 +130,10 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('telemetry-api', function (Request $request): Limit {
             return Limit::perMinute(20)->by((string) $request->ip());
+        });
+
+        RateLimiter::for('contact-form', function (Request $request): Limit {
+            return Limit::perMinute(5)->by((string) $request->ip());
         });
     }
 }

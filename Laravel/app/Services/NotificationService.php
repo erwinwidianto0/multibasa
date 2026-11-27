@@ -107,6 +107,7 @@ final class NotificationService
         $orderTone = 'neutral';
         $failedWebhooks = 0;
         $unreadUsers = 0;
+        $unreadMessages = 0;
 
         try {
             if (Schema::hasTable('orders')) {
@@ -130,6 +131,12 @@ final class NotificationService
                     ->count();
             }
 
+            if (Schema::hasTable('contact_messages')) {
+                $unreadMessages = \App\Models\ContactMessage::query()
+                    ->where('status', \App\Models\ContactMessage::STATUS_UNREAD)
+                    ->count();
+            }
+
             if (AppNotification::ensureTableExists()) {
                 $unreadUsers = AppNotification::query()
                     ->activeFor((int) $admin->id, AppNotification::AUDIENCE_ADMIN)
@@ -143,6 +150,7 @@ final class NotificationService
 
         return [
             'admin.orders' => ['count' => $orderCount, 'tone' => $orderTone],
+            'admin.messages' => ['count' => $unreadMessages, 'tone' => $unreadMessages > 0 ? 'accent' : 'neutral'],
             'admin.webhooks' => ['count' => $failedWebhooks, 'tone' => 'warning'],
             'admin.users' => ['count' => $unreadUsers, 'tone' => 'neutral'],
         ];

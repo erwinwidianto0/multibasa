@@ -191,6 +191,19 @@
                                class="arc-input !text-xs">
                         <p class="text-[11px] text-slate-400 mt-1">{{ __('admin_smtp.from_name_help') }}</p>
                     </div>
+
+                    <div class="sm:col-span-2 pt-3 mt-1 border-t border-slate-100 dark:border-slate-800/80">
+                        <label class="block font-medium text-slate-700 dark:text-slate-300 mb-1" for="contact_recipient_email">
+                            {{ __('admin_smtp.contact_recipient_label') }}
+                        </label>
+                        <input id="contact_recipient_email" name="contact_recipient_email" type="email"
+                               value="{{ old('contact_recipient_email', $settings['contact_recipient_email'] ?? '') }}"
+                               placeholder="support@multibasa.com"
+                               class="arc-input font-mono !text-xs">
+                        <p class="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
+                            {{ __('admin_smtp.contact_recipient_help', ['resolved' => $resolvedContactRecipient ?? 'support@multibasa.com']) }}
+                        </p>
+                    </div>
                 </div>
             </div>
 

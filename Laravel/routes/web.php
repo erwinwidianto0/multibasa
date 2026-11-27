@@ -27,6 +27,9 @@ Route::get('/media/guides/{filename}', [StorefrontController::class, 'guideMedia
     ->where('filename', '[a-zA-Z0-9._-]+')
     ->name('media.guides');
 Route::get('/kontak', [StorefrontController::class, 'contact'])->name('contact');
+Route::post('/kontak', [StorefrontController::class, 'submitContact'])
+    ->middleware('throttle:contact-form')
+    ->name('contact.submit');
 Route::get('/sitemap', [SeoPublicController::class, 'htmlSitemap'])->name('seo.html-sitemap');
 
 // Dynamic Rank Math-parity Public SEO Endpoints (stateless: zero Set-Cookie overhead for crawlers/CDNs)
@@ -101,6 +104,20 @@ $registerAdminRoutes = static function (): void {
     Route::delete('/coupons/{coupon}', [AdminPanelController::class, 'deleteCoupon'])->name('coupons.delete');
 
     Route::get('/webhooks', [AdminPanelController::class, 'webhooks'])->name('webhooks');
+
+    Route::get('/messages', [AdminPanelController::class, 'messages'])->name('messages');
+    Route::get('/messages/{contactMessage}', [AdminPanelController::class, 'showMessage'])
+        ->whereNumber('contactMessage')
+        ->name('messages.show');
+    Route::post('/messages/{contactMessage}/status', [AdminPanelController::class, 'updateMessageStatus'])
+        ->whereNumber('contactMessage')
+        ->name('messages.status');
+    Route::post('/messages/{contactMessage}/reply', [AdminPanelController::class, 'replyMessage'])
+        ->whereNumber('contactMessage')
+        ->name('messages.reply');
+    Route::delete('/messages/{contactMessage}', [AdminPanelController::class, 'deleteMessage'])
+        ->whereNumber('contactMessage')
+        ->name('messages.delete');
 
     Route::get('/settings/smtp', [AdminPanelController::class, 'smtpSettings'])->name('smtp');
     Route::post('/settings/smtp', [AdminPanelController::class, 'updateSmtpSettings'])->name('smtp.update');
@@ -223,6 +240,9 @@ Route::prefix('en')->name('en.')->group(function () use ($registerAdminRoutes): 
         ->where('slug', '[a-z0-9-]+')
         ->name('docs.show');
     Route::get('/contact', [StorefrontController::class, 'contact'])->name('contact');
+    Route::post('/contact', [StorefrontController::class, 'submitContact'])
+        ->middleware('throttle:contact-form')
+        ->name('contact.submit');
     Route::get('/sitemap', [SeoPublicController::class, 'htmlSitemap'])->name('seo.html-sitemap');
     Route::get('/feed.xml', [SeoPublicController::class, 'rssFeed'])->name('seo.feed');
     Route::get('/llms.txt', [SeoPublicController::class, 'llmsTxt'])->name('seo.llms-txt');
