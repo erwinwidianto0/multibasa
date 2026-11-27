@@ -26,7 +26,7 @@ class LicenseIssuedMail extends Mailable implements ShouldQueue
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'License Key MultiBasa Pro Anda — Order '.$this->order->order_number,
+            subject: __('mail.license_issued_subject', ['order' => $this->order->order_number]),
         );
     }
 

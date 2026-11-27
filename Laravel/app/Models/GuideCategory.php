@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class GuideCategory extends Model
@@ -47,6 +49,79 @@ class GuideCategory extends Model
     {
         return $this->hasMany(Guide::class, 'guide_category_id')
             ->where('status', Guide::STATUS_PUBLISHED);
+    }
+
+    public function translations(): HasMany
+    {
+        return $this->hasMany(GuideCategoryTranslation::class, 'guide_category_id');
+    }
+
+    public function translation(?string $locale = null): ?GuideCategoryTranslation
+    {
+        $target = $locale ?? current_locale();
+        if ($target === 'id' || ! Schema::hasTable('guide_category_translations')) {
+            return null;
+        }
+
+        if ($this->relationLoaded('translations')) {
+            return $this->translations->firstWhere('locale', $target);
+        }
+
+        return $this->translations()->where('locale', $target)->first();
+    }
+
+    public function localizedName(?string $locale = null): string
+    {
+        $trans = $this->translation($locale);
+
+        return ($trans && trim((string) $trans->name) !== '')
+            ? (string) $trans->name
+            : (string) $this->name;
+    }
+
+    public function localizedSlug(?string $locale = null): string
+    {
+        $trans = $this->translation($locale);
+
+        return ($trans && trim((string) $trans->slug) !== '')
+            ? (string) $trans->slug
+            : (string) $this->slug;
+    }
+
+    public function localizedDescription(?string $locale = null): ?string
+    {
+        $trans = $this->translation($locale);
+        if ($trans && trim((string) ($trans->description ?? '')) !== '') {
+            return (string) $trans->description;
+        }
+
+        return $this->description;
+    }
+
+    public static function generateUniqueTranslationSlug(string $name, string $locale = 'en', ?int $ignoreCategoryId = null): string
+    {
+        $base = Str::slug($name);
+        if ($base === '') {
+            $base = 'category';
+        }
+
+        if (! Schema::hasTable('guide_category_translations')) {
+            return $base;
+        }
+
+        $slug = $base;
+        $counter = 2;
+
+        while (GuideCategoryTranslation::query()
+            ->where('locale', $locale)
+            ->where('slug', $slug)
+            ->when($ignoreCategoryId !== null, fn (Builder $q) => $q->where('guide_category_id', '!=', $ignoreCategoryId))
+            ->exists()) {
+            $slug = $base . '-' . $counter;
+            $counter++;
+        }
+
+        return $slug;
     }
 
     public static function generateUniqueSlug(string $name, ?int $ignoreId = null): string

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Daftar Akun: MultiBasa')
+@section('title', __('auth.register_page_title'))
 
 @section('content')
 <div class="relative min-h-[82vh] flex items-center justify-center px-4 py-12 overflow-hidden">
@@ -20,13 +20,13 @@
                 <img src="{{ asset('images/multibasa-logo.svg') }}" alt="MultiBasa" class="w-7 h-7 rounded-lg shrink-0" width="28" height="28">
                 <span class="font-medium text-[15px] tracking-tight text-slate-900 dark:text-white">MultiBasa</span>
             </div>
-            <h1 class="text-xl font-medium tracking-tight text-slate-900 dark:text-white">Buat akun pelanggan</h1>
+            <h1 class="text-xl font-medium tracking-tight text-slate-900 dark:text-white">{{ __('auth.register_heading') }}</h1>
             <p class="text-xs text-slate-500 dark:text-slate-400 font-normal leading-relaxed">
-                Satu akun terpusat untuk mengelola seluruh lisensi, domain aktif, dan faktur transaksi Anda.
+                {{ __('auth.register_subtitle') }}
             </p>
         </div>
 
-        <form method="POST" action="{{ route('register.submit') }}" class="space-y-4">
+        <form method="POST" action="{{ lroute('register.submit') }}" class="space-y-4">
             @csrf
 
             @if($errors->any())
@@ -43,30 +43,30 @@
             @endif
 
             <div>
-                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1" for="name">Nama lengkap</label>
-                <input id="name" name="name" type="text" value="{{ old('name') }}" required placeholder="Nama Anda" class="arc-input !rounded-[14px]">
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1" for="name">{{ __('auth.full_name_label') }}</label>
+                <input id="name" name="name" type="text" value="{{ old('name') }}" required placeholder="{{ __('auth.full_name_placeholder') }}" class="arc-input !rounded-[14px]">
             </div>
             <div>
-                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1" for="email">Alamat email</label>
-                <input id="email" name="email" type="email" value="{{ old('email') }}" required placeholder="nama@domain.com" class="arc-input !rounded-[14px]">
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1" for="email">{{ __('auth.email_label') }}</label>
+                <input id="email" name="email" type="email" value="{{ old('email') }}" required placeholder="{{ __('auth.email_placeholder') }}" class="arc-input !rounded-[14px]">
             </div>
             <div>
-                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1" for="whatsapp">Nomor WhatsApp (opsional)</label>
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1" for="whatsapp">{{ __('auth.whatsapp_optional_label') }}</label>
                 <input id="whatsapp" name="whatsapp" type="text" value="{{ old('whatsapp') }}" placeholder="0812xxxxxxxx" class="arc-input !rounded-[14px]">
             </div>
             <div>
-                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1" for="password">Kata sandi (min. 8 karakter)</label>
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1" for="password">{{ __('auth.password_min8_label') }}</label>
                 <input id="password" name="password" type="password" required minlength="8" placeholder="••••••••" class="arc-input !rounded-[14px]">
             </div>
             <div>
-                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1" for="password_confirmation">Ulangi kata sandi</label>
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1" for="password_confirmation">{{ __('auth.password_confirm_label') }}</label>
                 <input id="password_confirmation" name="password_confirmation" type="password" required minlength="8" placeholder="••••••••" class="arc-input !rounded-[14px]">
             </div>
-            <button type="submit" class="arc-btn-primary w-full !py-2.5 !text-xs !rounded-[14px]">Buat akun sekarang</button>
+            <button type="submit" class="arc-btn-primary w-full !py-2.5 !text-xs !rounded-[14px]">{{ __('auth.register_submit') }}</button>
         </form>
 
         <div class="text-xs text-slate-500 dark:text-slate-400 pt-3 border-t border-slate-100 dark:border-slate-800/80 text-center font-normal">
-            Sudah memiliki akun? <a href="{{ route('login') }}" class="text-teal-700 dark:text-teal-400 font-medium hover:underline">Masuk di sini</a>
+            {{ __('auth.already_have_account') }} <a href="{{ lroute('login') }}" class="text-teal-700 dark:text-teal-400 font-medium hover:underline">{{ __('auth.login_here') }}</a>
         </div>
     </div>
 </div>

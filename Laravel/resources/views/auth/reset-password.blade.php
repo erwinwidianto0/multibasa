@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Buat Kata Sandi Baru: MultiBasa')
+@section('title', __('auth.reset_page_title'))
 
 @section('content')
 <div class="relative min-h-[82vh] flex items-center justify-center px-4 py-12 overflow-hidden">
@@ -20,13 +20,13 @@
                 <img src="{{ asset('images/multibasa-logo.svg') }}" alt="MultiBasa" class="w-7 h-7 rounded-lg shrink-0" width="28" height="28">
                 <span class="font-medium text-[15px] tracking-tight text-slate-900 dark:text-white">MultiBasa</span>
             </div>
-            <h1 class="text-xl font-medium tracking-tight text-slate-900 dark:text-white">Buat kata sandi baru</h1>
+            <h1 class="text-xl font-medium tracking-tight text-slate-900 dark:text-white">{{ __('auth.reset_heading') }}</h1>
             <p class="text-xs text-slate-500 dark:text-slate-400 font-normal leading-relaxed">
-                Gunakan minimal 8 karakter untuk mengamankan akses Customer Portal Anda.
+                {{ __('auth.reset_subtitle') }}
             </p>
         </div>
 
-        <form method="POST" action="{{ route('password.update') }}" class="space-y-4">
+        <form method="POST" action="{{ lroute('password.update') }}" class="space-y-4">
             @csrf
 
             @if($errors->any())
@@ -44,22 +44,22 @@
 
             <input type="hidden" name="token" value="{{ $token }}">
             <div>
-                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1" for="email">Alamat email</label>
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1" for="email">{{ __('auth.email_label') }}</label>
                 <input id="email" name="email" type="email" value="{{ old('email', $email) }}" required class="arc-input !rounded-[14px]">
             </div>
             <div>
-                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1" for="password">Kata sandi baru (min. 8 karakter)</label>
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1" for="password">{{ __('auth.new_password_min8_label') }}</label>
                 <input id="password" name="password" type="password" required minlength="8" placeholder="••••••••" class="arc-input !rounded-[14px]">
             </div>
             <div>
-                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1" for="password_confirmation">Ulangi kata sandi baru</label>
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1" for="password_confirmation">{{ __('auth.confirm_new_password_label') }}</label>
                 <input id="password_confirmation" name="password_confirmation" type="password" required minlength="8" placeholder="••••••••" class="arc-input !rounded-[14px]">
             </div>
-            <button type="submit" class="arc-btn-primary w-full !py-2.5 !text-xs !rounded-[14px]">Simpan kata sandi baru</button>
+            <button type="submit" class="arc-btn-primary w-full !py-2.5 !text-xs !rounded-[14px]">{{ __('auth.reset_submit') }}</button>
         </form>
 
         <div class="text-xs text-slate-500 dark:text-slate-400 pt-3 border-t border-slate-100 dark:border-slate-800/80 text-center font-normal">
-            Kembali ke <a href="{{ route('login') }}" class="text-teal-700 dark:text-teal-400 font-medium hover:underline">Halaman Masuk</a>
+            {{ __('auth.back_to_prefix') }} <a href="{{ lroute('login') }}" class="text-teal-700 dark:text-teal-400 font-medium hover:underline">{{ __('auth.login_page_link') }}</a>
         </div>
     </div>
 </div>

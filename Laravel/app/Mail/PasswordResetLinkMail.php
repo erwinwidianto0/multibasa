@@ -27,7 +27,7 @@ final class PasswordResetLinkMail extends Mailable
 
         return new Envelope(
             from: !empty($fromAddress) ? new Address((string) $fromAddress, (string) ($fromName ?? config('app.name', 'MultiBasa'))) : null,
-            subject: 'Atur Ulang Kata Sandi Akun MultiBasa Anda',
+            subject: __('mail.reset_subject'),
         );
     }
 

@@ -23,7 +23,7 @@ class ManualTransferInstructionMail extends Mailable implements ShouldQueue
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Instruksi Transfer Bank — Order '.$this->order->order_number,
+            subject: __('mail.transfer_instruction_subject', ['order' => $this->order->order_number]),
         );
     }
 

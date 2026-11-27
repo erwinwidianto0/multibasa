@@ -44,7 +44,7 @@ class AuthController extends Controller
             'password' => (string) $credentials['password'],
         ], $request->boolean('remember'))) {
             return back()
-                ->withErrors(['email' => 'Email atau kata sandi tidak cocok.'])
+                ->withErrors(['email' => __('auth.failed')])
                 ->onlyInput('email');
         }
 
@@ -55,7 +55,7 @@ class AuthController extends Controller
             return redirect()->intended(route('admin.index'));
         }
 
-        return redirect()->intended(route('dashboard'));
+        return redirect()->intended(lroute('dashboard'));
     }
 
     public function showRegister(): View
@@ -101,9 +101,10 @@ class AuthController extends Controller
                 [
                     'id' => $user->getKey(),
                     'hash' => sha1($user->getEmailForVerification()),
+                    'lang' => current_locale(),
                 ]
             );
-            Mail::to($user->email)->send(new VerifyEmailAddressMail($user->name, $verificationUrl));
+            Mail::to($user->email)->locale(current_locale())->send(new VerifyEmailAddressMail($user->name, $verificationUrl));
         } catch (\Throwable $e) {
             $mailError = $e->getMessage();
             Log::error('Gagal mengirim email verifikasi saat registrasi: ' . $e->getMessage(), [
@@ -117,12 +118,12 @@ class AuthController extends Controller
         $request->session()->regenerate();
 
         if ($mailError !== null) {
-            return redirect()->route('dashboard')->withErrors([
-                'verification' => 'Akun berhasil dibuat, namun email verifikasi gagal terkirim (' . $mailError . '). Silakan hubungi admin atau klik tombol Kirim Ulang Email.',
+            return redirect()->to(lroute('dashboard'))->withErrors([
+                'verification' => __('auth.register_mail_failed', ['error' => $mailError]),
             ]);
         }
 
-        return redirect()->route('dashboard')->with('status', 'Akun MultiBasa berhasil dibuat. Tautan verifikasi telah dikirim ke email Anda. Silakan periksa kotak masuk atau folder spam.');
+        return redirect()->to(lroute('dashboard'))->with('status', __('auth.register_success'));
     }
 
     public function showForgotPassword(): View
@@ -149,10 +150,10 @@ class AuthController extends Controller
                 ]
             );
 
-            $resetUrl = route('password.reset', ['token' => $plainToken, 'email' => $email]);
+            $resetUrl = lroute('password.reset', ['token' => $plainToken, 'email' => $email]);
             try {
                 MailConfigService::apply();
-                Mail::to($email)->send(new PasswordResetLinkMail($user->name, $resetUrl));
+                Mail::to($email)->locale(current_locale())->send(new PasswordResetLinkMail($user->name, $resetUrl));
             } catch (\Throwable $e) {
                 Log::error('Gagal mengirim email reset password: ' . $e->getMessage(), [
                     'email' => $email,
@@ -161,7 +162,7 @@ class AuthController extends Controller
             }
         }
 
-        return back()->with('status', 'Jika alamat email tersebut terdaftar, tautan pengaturan ulang kata sandi telah dikirim.');
+        return back()->with('status', __('auth.reset_link_sent'));
     }
 
     public function showResetPassword(Request $request, string $token): View
@@ -184,19 +185,19 @@ class AuthController extends Controller
         $row = DB::table('password_reset_tokens')->where('email', $email)->first();
 
         if ($row === null || ! Hash::check((string) $data['token'], (string) $row->token)) {
-            return back()->withErrors(['email' => 'Tautan reset kata sandi tidak valid atau sudah digunakan.'])->onlyInput('email');
+            return back()->withErrors(['email' => __('auth.reset_invalid')])->onlyInput('email');
         }
 
         $createdAt = isset($row->created_at) ? Carbon::parse((string) $row->created_at) : null;
         if ($createdAt === null || $createdAt->addMinutes(60)->isPast()) {
             DB::table('password_reset_tokens')->where('email', $email)->delete();
 
-            return back()->withErrors(['email' => 'Tautan reset kata sandi telah kedaluwarsa (lebih dari 60 menit).'])->onlyInput('email');
+            return back()->withErrors(['email' => __('auth.reset_expired')])->onlyInput('email');
         }
 
         $user = User::query()->where('email', $email)->first();
         if ($user === null) {
-            return back()->withErrors(['email' => 'Akun tidak ditemukan.'])->onlyInput('email');
+            return back()->withErrors(['email' => __('auth.user_not_found')])->onlyInput('email');
         }
 
         $user->forceFill([
@@ -206,28 +207,29 @@ class AuthController extends Controller
 
         DB::table('password_reset_tokens')->where('email', $email)->delete();
 
-        return redirect()->route('login')->with('status', 'Kata sandi berhasil diperbarui. Silakan masuk dengan kata sandi baru Anda.');
+        return redirect()->to(lroute('login'))->with('status', __('auth.reset_success'));
     }
 
     public function logout(Request $request): RedirectResponse
     {
+        $targetHome = lroute('home');
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('home');
+        return redirect()->to($targetHome);
     }
 
     public function verifyEmail(Request $request, int $id, string $hash): RedirectResponse
     {
         if (! $request->hasValidSignature()) {
-            abort(403, 'Tautan verifikasi telah kedaluwarsa atau tidak valid.');
+            abort(403, __('auth.verify_expired'));
         }
 
         $user = User::query()->findOrFail($id);
 
         if (! hash_equals(sha1($user->getEmailForVerification()), (string) $hash)) {
-            abort(403, 'Hash verifikasi email tidak valid.');
+            abort(403, __('auth.verify_invalid_hash'));
         }
 
         if (! $user->hasVerifiedEmail()) {
@@ -235,11 +237,14 @@ class AuthController extends Controller
             event(new \Illuminate\Auth\Events\Verified($user));
         }
 
+        $lang = (string) $request->query('lang', '');
+        $targetLocale = in_array($lang, ['id', 'en'], true) ? $lang : null;
+
         if (Auth::check()) {
-            return redirect()->route('dashboard')->with('status', 'Alamat email Anda berhasil diverifikasi. Terima kasih!');
+            return redirect()->to(lroute('dashboard', [], $targetLocale))->with('status', __('auth.verify_success_logged_in', [], $targetLocale));
         }
 
-        return redirect()->route('login')->with('status', 'Alamat email Anda berhasil diverifikasi. Silakan masuk ke akun Anda.');
+        return redirect()->to(lroute('login', [], $targetLocale))->with('status', __('auth.verify_success_guest', [], $targetLocale));
     }
 
     public function resendVerificationNotification(Request $request): RedirectResponse
@@ -251,7 +256,7 @@ class AuthController extends Controller
         }
 
         if ($user->hasVerifiedEmail()) {
-            return redirect()->route('dashboard')->with('status', 'Alamat email Anda sudah terverifikasi.');
+            return redirect()->to(lroute('dashboard'))->with('status', __('auth.verify_already'));
         }
 
         try {
@@ -263,11 +268,12 @@ class AuthController extends Controller
                 [
                     'id' => $user->getKey(),
                     'hash' => sha1($user->getEmailForVerification()),
+                    'lang' => current_locale(),
                 ]
             );
-            Mail::to($user->email)->send(new VerifyEmailAddressMail($user->name, $verificationUrl));
+            Mail::to($user->email)->locale(current_locale())->send(new VerifyEmailAddressMail($user->name, $verificationUrl));
 
-            return back()->with('status', 'Tautan verifikasi baru telah dikirim ke ' . $user->email . '. Silakan periksa kotak masuk atau spam.');
+            return back()->with('status', __('auth.verify_resent', ['email' => $user->email]));
         } catch (\Throwable $e) {
             Log::error('Gagal mengirim ulang email verifikasi: ' . $e->getMessage(), [
                 'user_id' => $user->id,
@@ -275,7 +281,7 @@ class AuthController extends Controller
                 'exception' => $e,
             ]);
 
-            return back()->withErrors(['verification' => 'Gagal mengirim email verifikasi: ' . $e->getMessage()]);
+            return back()->withErrors(['verification' => __('auth.verify_send_failed', ['error' => $e->getMessage()])]);
         }
     }
 }

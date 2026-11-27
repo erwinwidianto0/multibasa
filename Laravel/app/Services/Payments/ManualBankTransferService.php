@@ -58,7 +58,7 @@ final class ManualBankTransferService
     public function sendInstructionEmail(Order $order): void
     {
         $order->loadMissing(['plan', 'bankAccount']);
-        Mail::to($order->customer_email)->queue(new ManualTransferInstructionMail($order));
+        Mail::to($order->customer_email)->locale(current_locale())->queue(new ManualTransferInstructionMail($order));
     }
 
     /**

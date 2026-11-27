@@ -1,28 +1,42 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="{{ current_locale() }}" dir="{{ locale_manager()->meta()['dir'] ?? 'ltr' }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     @php
         $seoSvc = app(\App\Services\Seo\SeoSettingsService::class);
+        $localeMgr = locale_manager();
+        $currentLocale = current_locale();
+        $isEn = $currentLocale === 'en';
         $seoSettings = $siteSettings ?? [];
         $currentRouteName = (string) (\Illuminate\Support\Facades\Route::currentRouteName() ?? '');
-        $pageMeta = $seoSvc->resolvePageMeta($currentRouteName, $seoSettings);
+        $baseRouteName = $localeMgr->baseRouteName($currentRouteName);
+        $activeGuide = request()->attributes->get('mlbs_current_guide');
+        if (! $activeGuide instanceof \App\Models\Guide) {
+            $activeGuide = null;
+        }
 
-        $siteTitle = $seoSettings['meta_title'] ?? \App\Services\Seo\SeoSettingsService::DEFAULT_SITE_TITLE;
-        $siteDesc = $seoSettings['meta_description'] ?? \App\Services\Seo\SeoSettingsService::DEFAULT_SITE_DESCRIPTION;
+        $pageMeta = $seoSvc->resolvePageMeta($currentRouteName, $seoSettings, $currentLocale);
+        $routeDefaults = $seoSvc->storefrontPages()[$baseRouteName] ?? null;
+
+        $siteTitle = $isEn
+            ? (trim((string) ($seoSettings['seo_meta_title_en'] ?? '')) ?: 'MultiBasa — Zero-Cost BYOK WordPress AI Translation Plugin')
+            : ($seoSettings['meta_title'] ?? \App\Services\Seo\SeoSettingsService::DEFAULT_SITE_TITLE);
+        $siteDesc = $isEn
+            ? (trim((string) ($seoSettings['seo_meta_description_en'] ?? '')) ?: 'Translate WordPress posts, WooCommerce HPOS, Elementor v3/v4, SEO metadata, and .po/.mo/.l10n.php files using your own AI API key.')
+            : ($seoSettings['meta_description'] ?? \App\Services\Seo\SeoSettingsService::DEFAULT_SITE_DESCRIPTION);
         $siteKeywords = $seoSettings['meta_keywords'] ?? 'wordpress plugin, translate wordpress, ai translation, byok, woocommerce multilingual, elementor translator, gettext ai';
-        $canonicalBase = $seoSvc->canonicalBase($seoSettings);
-        $currentPath = ltrim(request()->getPathInfo(), '/');
-        $canonicalUrl = $currentPath !== '' ? $canonicalBase . '/' . $currentPath : $canonicalBase . '/';
+
+        $canonicalUrl = $localeMgr->canonicalUrlForRequest(request(), $activeGuide);
+        $alternateUrls = $localeMgr->alternateUrlsForRequest(request(), $activeGuide);
         $defaultOgPath = is_file(public_path('images/og-multibasa.png')) ? asset('images/og-multibasa.png') : asset('images/multibasa-logo.png');
         $ogImage = $seoSvc->normalizeCanonicalUrlScheme(!empty($seoSettings['og_image_url']) ? (string) $seoSettings['og_image_url'] : $defaultOgPath);
 
-        $yieldedTitle = trim((string) \Illuminate\Support\Facades\View::yieldContent('title'));
-        $effectiveTitle = $pageMeta['title'] ?: ($yieldedTitle !== '' ? $yieldedTitle : $siteTitle);
+        $yieldedTitle = html_entity_decode(trim((string) \Illuminate\Support\Facades\View::yieldContent('title')), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $effectiveTitle = $pageMeta['title'] ?: ($yieldedTitle !== '' ? $yieldedTitle : (($isEn && is_array($routeDefaults)) ? ($routeDefaults['default_en_title'] ?? $siteTitle) : $siteTitle));
 
-        $yieldedDesc = trim((string) \Illuminate\Support\Facades\View::yieldContent('meta_description'));
-        $effectiveDesc = $pageMeta['description'] ?: ($yieldedDesc !== '' ? $yieldedDesc : $siteDesc);
+        $yieldedDesc = html_entity_decode(trim((string) \Illuminate\Support\Facades\View::yieldContent('meta_description')), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $effectiveDesc = $pageMeta['description'] ?: ($yieldedDesc !== '' ? $yieldedDesc : (($isEn && is_array($routeDefaults)) ? ($routeDefaults['default_en_desc'] ?? $siteDesc) : $siteDesc));
 
         $yieldedRobots = trim((string) \Illuminate\Support\Facades\View::yieldContent('robots'));
         $effectiveRobots = $yieldedRobots !== '' ? $yieldedRobots : $pageMeta['robots'];
@@ -34,7 +48,8 @@
         $effectiveOgDesc = $yieldedOgDesc !== '' ? $yieldedOgDesc : $effectiveDesc;
 
         $ogSiteName = trim((string) ($seoSettings['seo_og_site_name'] ?? 'MultiBasa')) ?: 'MultiBasa';
-        $ogLocale = trim((string) ($seoSettings['seo_og_locale'] ?? 'id_ID')) ?: 'id_ID';
+        $ogLocale = $isEn ? 'en_US' : (trim((string) ($seoSettings['seo_og_locale'] ?? 'id_ID')) ?: 'id_ID');
+        $alternateOgLocales = $localeMgr->alternateOgLocales($currentLocale);
         $twitterCard = in_array((string) ($seoSettings['seo_twitter_card'] ?? ''), ['summary_large_image', 'summary'], true)
             ? (string) $seoSettings['seo_twitter_card']
             : 'summary_large_image';
@@ -47,16 +62,99 @@
         $webmasterEnabled = $seoSvc->isModuleEnabled('seo_mod_webmaster', $seoSettings);
         $scriptsEnabled = $seoSvc->isModuleEnabled('seo_mod_scripts', $seoSettings);
         $rssEnabled = $seoSvc->isModuleEnabled('seo_mod_rss', $seoSettings);
-        $globalSchemas = $seoSvc->buildGlobalSchemas($currentRouteName, $seoSettings);
+        $globalSchemas = $seoSvc->buildGlobalSchemas($currentRouteName, $seoSettings, $currentLocale);
         $ga4Id = $webmasterEnabled ? trim((string) ($seoSettings['seo_ga4_measurement_id'] ?? '')) : '';
+
+        $suggestedBannerLocale = $localeMgr->shouldSuggestOrRedirectBanner(request());
+        $switchToIdUrl = $localeMgr->switchUrl(request(), 'id');
+        $switchToEnUrl = $localeMgr->switchUrl(request(), 'en');
+
+        $mlbsJsI18n = [
+            'locale' => $currentLocale,
+            'currency' => $isEn ? 'USD' : 'IDR',
+            'copiedToast' => __('js.copied_toast'),
+            'copyText' => __('js.copy_text'),
+            'copyTextDone' => __('js.copy_text_done'),
+            'copyCodeAria' => __('js.copy_code_aria'),
+            'copySectionAria' => __('js.copy_section_aria'),
+            'copyBtn' => __('js.copy_btn'),
+            'copiedBtn' => __('js.copied_btn'),
+            'copyLinkBtn' => __('js.copy_link_btn'),
+            'copiedLinkBtn' => __('js.copied_link_btn'),
+            'marqueePauseAria' => __('js.marquee_pause_aria'),
+            'marqueePause' => __('js.marquee_pause'),
+            'marqueeResumeAria' => __('js.marquee_resume_aria'),
+            'marqueeResume' => __('js.marquee_resume'),
+            'tourStepTpl' => __('js.tour_step_tpl'),
+            'tourLockLocked' => __('js.tour_lock_locked'),
+            'tourLockOpen' => __('js.tour_lock_open'),
+            'planDiffShowDiff' => __('js.plan_diff_show_diff'),
+            'planDiffShowAll' => __('js.plan_diff_show_all'),
+            'newsletterEmpty' => __('js.newsletter_empty'),
+            'newsletterInvalid' => __('js.newsletter_invalid'),
+            'newsletterLoading' => __('js.newsletter_loading'),
+            'newsletterDone' => __('js.newsletter_done'),
+            'newsletterSuccess' => __('js.newsletter_success'),
+            'newsletterHint' => __('footer.newsletter_hint'),
+            'allCategory' => __('docs.filter_all'),
+            'defaultCatGeneral' => __('js.default_cat_general'),
+            'minRead' => __('docs.min_read'),
+            'updatedPrefix' => __('js.updated_prefix'),
+            'teamAuthorFallback' => __('js.team_author_fallback'),
+            'docsDefaultTitle' => __('docs.default_title'),
+            'docsEmptyCategory' => __('docs.empty_category'),
+            'feedbackThanks' => __('docs.feedback_thanks'),
+            'feedbackNoPrefix' => __('js.feedback_no_prefix'),
+            'feedbackSupportLink' => __('docs.feedback_support_link'),
+            'feedbackNoSuffix' => __('js.feedback_no_suffix'),
+            'minLeftSuffix' => __('docs.min_left_suffix'),
+            'doneLabel' => __('docs.done_label'),
+            'prevLabel' => __('docs.prev_label'),
+            'nextLabel' => __('docs.next_label'),
+            'noPrevGuide' => __('js.no_prev_guide'),
+            'noNextGuide' => __('js.no_next_guide'),
+            'relatedHeading' => __('docs.related_heading'),
+            'relatedBadge' => __('js.related_badge'),
+            'relatedDescTpl' => __('js.related_desc_tpl'),
+            'recHeading' => __('js.rec_heading'),
+            'recBadge' => __('js.rec_badge'),
+            'recDesc' => __('js.rec_desc'),
+            'noRelatedGuides' => __('js.no_related_guides'),
+            'relatedSubheading' => __('docs.related_subheading'),
+            'relatedAllLink' => __('docs.related_all_link'),
+            'faqEmptyTitle' => __('faq.empty_title'),
+            'faqEmptyDesc' => __('faq.empty_desc'),
+            'faqOneFound' => __('js.faq_one_found'),
+            'faqManyFoundTpl' => __('js.faq_many_found_tpl'),
+            'faqCountTpl' => __('js.faq_count_tpl'),
+            'faqEmptyTpl' => __('js.faq_empty_tpl'),
+            'notifTitle' => __('components.notifications'),
+            'notifAriaZero' => __('components.notifications'),
+            'notifAriaUnread' => __('js.notif_aria_unread'),
+            'notifSubtitleUnread' => __('js.notif_subtitle_unread'),
+            'notifSubtitleAllRead' => __('components.all_read'),
+            'notifFooterCount' => __('js.notif_footer_count'),
+            'notifFooterEmpty' => __('js.notif_footer_empty'),
+            'notifEmptyUnread' => __('js.notif_empty_unread'),
+            'notifEmptyAll' => __('js.notif_empty_all'),
+            'notifEmptyUnreadDesc' => __('js.notif_empty_unread_desc'),
+            'notifEmptyAllDesc' => __('js.notif_empty_all_desc'),
+            'notifActionDefault' => __('js.notif_action_default'),
+            'notifMarkUnread' => __('js.notif_mark_unread'),
+            'notifMarkRead' => __('js.notif_mark_read'),
+            'notifDismiss' => __('js.notif_dismiss'),
+        ];
     @endphp
     <title>{{ $effectiveTitle }}</title>
     <meta name="description" content="{{ $effectiveDesc }}">
     <meta name="keywords" content="{{ $siteKeywords }}">
     <meta name="robots" content="{{ $effectiveRobots }}">
     <link rel="canonical" href="@yield('canonical_url', $canonicalUrl)">
+    @foreach($alternateUrls as $hrefLang => $hrefUrl)
+        <link rel="alternate" hreflang="{{ $hrefLang }}" href="{{ $hrefUrl }}">
+    @endforeach
     @if($rssEnabled)
-        <link rel="alternate" type="application/rss+xml" title="{{ $ogSiteName }} Feed" href="{{ route('seo.feed') }}">
+        <link rel="alternate" type="application/rss+xml" title="{{ $ogSiteName }} Feed" href="{{ $localeMgr->resolveCanonicalBase() . lroute('seo.feed', [], null, false) }}">
     @endif
 
     {{-- Webmaster Verification Tags --}}
@@ -87,6 +185,9 @@
         @endif
         <meta property="og:site_name" content="{{ $ogSiteName }}">
         <meta property="og:locale" content="{{ $ogLocale }}">
+        @foreach($alternateOgLocales as $altOgLocale)
+            <meta property="og:locale:alternate" content="{{ $altOgLocale }}">
+        @endforeach
         @if($fbAppId !== '')
             <meta property="fb:app_id" content="{{ $fbAppId }}">
         @endif
@@ -146,6 +247,7 @@
     @if($scriptsEnabled && !empty($seoSettings['custom_head_code']))
         {!! $seoSettings['custom_head_code'] !!}
     @endif
+    <script>window.__mlbsI18n = @json($mlbsJsI18n);</script>
     <script>
         (function() {
             try {
@@ -176,26 +278,40 @@
             <div class="arc-site-header-bar">
                 {{-- Brand slot --}}
                 <div class="arc-site-header-brand-slot">
-                    <a href="{{ route('home') }}" class="arc-site-header-brand group">
+                    <a href="{{ lroute('home') }}" class="arc-site-header-brand group">
                         <img src="{{ asset('images/multibasa-logo.svg') }}" alt="MultiBasa" class="w-7 h-7 rounded-lg shrink-0 transition-transform group-hover:scale-105" width="28" height="28">
                         <span class="tracking-tight text-slate-900 dark:text-white font-medium">MultiBasa</span>
                     </a>
                 </div>
 
                 {{-- Centered Capsule Nav (Arc Segmented Control) --}}
-                <nav class="arc-site-header-nav" aria-label="Navigasi utama">
+                <nav class="arc-site-header-nav" aria-label="{{ __('nav.main_aria') }}">
                     <ul class="arc-site-header-nav-list">
-                        <li><a href="{{ route('home') }}" class="arc-site-header-nav-item" {!! request()->routeIs('home') ? 'data-current="true" aria-current="page"' : '' !!}>Beranda</a></li>
-                        <li><a href="{{ route('about') }}" class="arc-site-header-nav-item" {!! request()->routeIs('about') ? 'data-current="true" aria-current="page"' : '' !!}>Tentang</a></li>
-                        <li><a href="{{ route('features') }}" class="arc-site-header-nav-item" {!! request()->routeIs('features') ? 'data-current="true" aria-current="page"' : '' !!}>Fitur</a></li>
-                        <li><a href="{{ route('pricing') }}" class="arc-site-header-nav-item" {!! request()->routeIs('pricing') ? 'data-current="true" aria-current="page"' : '' !!}>Harga</a></li>
-                        <li><a href="{{ route('docs') }}" class="arc-site-header-nav-item" {!! request()->routeIs('docs', 'docs.*') ? 'data-current="true" aria-current="page"' : '' !!}>Panduan</a></li>
-                        <li><a href="{{ route('contact') }}" class="arc-site-header-nav-item" {!! request()->routeIs('contact') ? 'data-current="true" aria-current="page"' : '' !!}>Kontak</a></li>
+                        <li><a href="{{ lroute('home') }}" class="arc-site-header-nav-item" {!! $baseRouteName === 'home' ? 'data-current="true" aria-current="page"' : '' !!}>{{ __('nav.home') }}</a></li>
+                        <li><a href="{{ lroute('about') }}" class="arc-site-header-nav-item" {!! $baseRouteName === 'about' ? 'data-current="true" aria-current="page"' : '' !!}>{{ __('nav.about') }}</a></li>
+                        <li><a href="{{ lroute('features') }}" class="arc-site-header-nav-item" {!! $baseRouteName === 'features' ? 'data-current="true" aria-current="page"' : '' !!}>{{ __('nav.features') }}</a></li>
+                        <li><a href="{{ lroute('pricing') }}" class="arc-site-header-nav-item" {!! $baseRouteName === 'pricing' ? 'data-current="true" aria-current="page"' : '' !!}>{{ __('nav.pricing') }}</a></li>
+                        <li><a href="{{ lroute('docs') }}" class="arc-site-header-nav-item" {!! in_array($baseRouteName, ['docs', 'docs.show'], true) ? 'data-current="true" aria-current="page"' : '' !!}>{{ __('nav.docs') }}</a></li>
+                        <li><a href="{{ lroute('contact') }}" class="arc-site-header-nav-item" {!! $baseRouteName === 'contact' ? 'data-current="true" aria-current="page"' : '' !!}>{{ __('nav.contact') }}</a></li>
                     </ul>
                 </nav>
 
                 {{-- Actions slot --}}
                 <div class="arc-site-header-actions">
+                    {{-- Compact Language Switcher Capsule (ID | EN) --}}
+                    <div class="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700/80 bg-slate-100/80 dark:bg-slate-800/80 p-0.5 text-[11px] font-semibold shrink-0" role="group" aria-label="{{ __('nav.language_switcher') }}">
+                        <a href="{{ $switchToIdUrl }}"
+                           hreflang="id"
+                           lang="id"
+                           class="px-1.5 sm:px-2 py-1 rounded-md transition-colors {{ ! $isEn ? 'bg-white dark:bg-slate-900 text-teal-800 dark:text-teal-300 shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white' }}"
+                           {!! ! $isEn ? 'aria-current="true"' : '' !!}>ID</a>
+                        <a href="{{ $switchToEnUrl }}"
+                           hreflang="en"
+                           lang="en"
+                           class="px-1.5 sm:px-2 py-1 rounded-md transition-colors {{ $isEn ? 'bg-white dark:bg-slate-900 text-teal-800 dark:text-teal-300 shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white' }}"
+                           {!! $isEn ? 'aria-current="true"' : '' !!}>EN</a>
+                    </div>
+
                     @auth
                         @php
                             $authUser = auth()->user();
@@ -204,17 +320,17 @@
                                 mb_substr((string) ($nameParts[0] ?? 'U'), 0, 1)
                                 . (count($nameParts) > 1 ? mb_substr((string) end($nameParts), 0, 1) : '')
                             ) ?: 'U';
-                            $userPlanBadge = $authUser->is_admin ? 'Admin' : 'Pelanggan';
+                            $userPlanBadge = $authUser->is_admin ? 'Admin' : __('components.customer_badge');
                         @endphp
-                        <a href="{{ route('dashboard') }}" class="arc-site-header-action primary">Portal</a>
+                        <a href="{{ lroute('dashboard') }}" class="arc-site-header-action primary">{{ __('nav.portal') }}</a>
                         <x-arc-user-menu context="storefront" trigger-id="siteHeaderUserBtn" menu-id="siteHeaderUserMenu" :show-name="false" />
                     @else
-                        <a href="{{ route('login') }}" class="arc-site-header-action secondary arc-site-header-wide-only">Masuk</a>
-                        <a href="{{ route('pricing') }}" class="arc-site-header-action primary">Beli lisensi</a>
+                        <a href="{{ lroute('login') }}" class="arc-site-header-action secondary arc-site-header-wide-only">{{ __('nav.login') }}</a>
+                        <a href="{{ lroute('pricing') }}" class="arc-site-header-action primary">{{ __('nav.buy_license') }}</a>
                     @endauth
 
                     {{-- Mobile Hamburger Menu Button --}}
-                    <button type="button" class="arc-site-header-menu-button" id="siteHeaderMenuBtn" aria-label="Menu navigasi" aria-expanded="false" aria-controls="siteHeaderSheet">
+                    <button type="button" class="arc-site-header-menu-button" id="siteHeaderMenuBtn" aria-label="{{ __('nav.menu_aria') }}" aria-expanded="false" aria-controls="siteHeaderSheet">
                         <svg class="w-5 h-5 menu-open-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
                         </svg>
@@ -233,13 +349,20 @@
         <div class="arc-site-header-sheet" id="siteHeaderSheet">
             <div class="arc-site-header-sheet-inner">
                 <ul class="sheetList space-y-1">
-                    <li class="sheetItem"><a href="{{ route('home') }}" class="sheetRow {{ request()->routeIs('home') ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>Beranda</span>@if(request()->routeIs('home'))<span class="sheetDot"></span>@endif</a></li>
-                    <li class="sheetItem"><a href="{{ route('about') }}" class="sheetRow {{ request()->routeIs('about') ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>Tentang</span>@if(request()->routeIs('about'))<span class="sheetDot"></span>@endif</a></li>
-                    <li class="sheetItem"><a href="{{ route('features') }}" class="sheetRow {{ request()->routeIs('features') ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>Fitur</span>@if(request()->routeIs('features'))<span class="sheetDot"></span>@endif</a></li>
-                    <li class="sheetItem"><a href="{{ route('pricing') }}" class="sheetRow {{ request()->routeIs('pricing') ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>Harga</span>@if(request()->routeIs('pricing'))<span class="sheetDot"></span>@endif</a></li>
-                    <li class="sheetItem"><a href="{{ route('docs') }}" class="sheetRow {{ request()->routeIs('docs', 'docs.*') ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>Panduan</span>@if(request()->routeIs('docs', 'docs.*'))<span class="sheetDot"></span>@endif</a></li>
-                    <li class="sheetItem"><a href="{{ route('contact') }}" class="sheetRow {{ request()->routeIs('contact') ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>Kontak</span>@if(request()->routeIs('contact'))<span class="sheetDot"></span>@endif</a></li>
+                    <li class="sheetItem"><a href="{{ lroute('home') }}" class="sheetRow {{ $baseRouteName === 'home' ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>{{ __('nav.home') }}</span>@if($baseRouteName === 'home')<span class="sheetDot"></span>@endif</a></li>
+                    <li class="sheetItem"><a href="{{ lroute('about') }}" class="sheetRow {{ $baseRouteName === 'about' ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>{{ __('nav.about') }}</span>@if($baseRouteName === 'about')<span class="sheetDot"></span>@endif</a></li>
+                    <li class="sheetItem"><a href="{{ lroute('features') }}" class="sheetRow {{ $baseRouteName === 'features' ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>{{ __('nav.features') }}</span>@if($baseRouteName === 'features')<span class="sheetDot"></span>@endif</a></li>
+                    <li class="sheetItem"><a href="{{ lroute('pricing') }}" class="sheetRow {{ $baseRouteName === 'pricing' ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>{{ __('nav.pricing') }}</span>@if($baseRouteName === 'pricing')<span class="sheetDot"></span>@endif</a></li>
+                    <li class="sheetItem"><a href="{{ lroute('docs') }}" class="sheetRow {{ in_array($baseRouteName, ['docs', 'docs.show'], true) ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>{{ __('nav.docs') }}</span>@if(in_array($baseRouteName, ['docs', 'docs.show'], true))<span class="sheetDot"></span>@endif</a></li>
+                    <li class="sheetItem"><a href="{{ lroute('contact') }}" class="sheetRow {{ $baseRouteName === 'contact' ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>{{ __('nav.contact') }}</span>@if($baseRouteName === 'contact')<span class="sheetDot"></span>@endif</a></li>
                 </ul>
+                <div class="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
+                    <span class="font-medium text-slate-600 dark:text-slate-400">{{ __('nav.language_label') }}</span>
+                    <div class="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-0.5 font-semibold">
+                        <a href="{{ $switchToIdUrl }}" hreflang="id" lang="id" class="px-2.5 py-1 rounded-md {{ ! $isEn ? 'bg-white dark:bg-slate-900 text-teal-800 dark:text-teal-300 shadow-xs' : 'text-slate-600 dark:text-slate-400' }}">Bahasa Indonesia</a>
+                        <a href="{{ $switchToEnUrl }}" hreflang="en" lang="en" class="px-2.5 py-1 rounded-md {{ $isEn ? 'bg-white dark:bg-slate-900 text-teal-800 dark:text-teal-300 shadow-xs' : 'text-slate-600 dark:text-slate-400' }}">English</a>
+                    </div>
+                </div>
                 @auth
                     <div class="arc-sheet-user-card">
                         <span class="arc-um-face" data-size="md">
@@ -258,23 +381,45 @@
                 <div class="sheetActions">
                     @auth
                         @if($authUser->is_admin)
-                            <a href="{{ route('admin.index') }}" class="arc-site-header-action secondary w-full">Panel Admin</a>
-                            <a href="{{ route('dashboard') }}" class="arc-site-header-action primary w-full">Portal</a>
+                            <a href="{{ route('admin.index') }}" class="arc-site-header-action secondary w-full">{{ __('components.admin_panel') }}</a>
+                            <a href="{{ lroute('dashboard') }}" class="arc-site-header-action primary w-full">{{ __('nav.portal') }}</a>
                         @else
-                            <a href="{{ route('dashboard') }}" class="arc-site-header-action primary col-span-2 w-full">Portal Pelanggan</a>
+                            <a href="{{ lroute('dashboard') }}" class="arc-site-header-action primary col-span-2 w-full">{{ __('components.customer_portal') }}</a>
                         @endif
-                        <form method="POST" action="{{ route('logout') }}" class="col-span-2">
+                        <form method="POST" action="{{ lroute('logout') }}" class="col-span-2">
                             @csrf
-                            <button type="submit" class="arc-site-header-action danger w-full">Keluar</button>
+                            <button type="submit" class="arc-site-header-action danger w-full">{{ __('components.sign_out') }}</button>
                         </form>
                     @else
-                        <a href="{{ route('login') }}" class="arc-site-header-action secondary w-full">Masuk</a>
-                        <a href="{{ route('pricing') }}" class="arc-site-header-action primary w-full">Beli lisensi</a>
+                        <a href="{{ lroute('login') }}" class="arc-site-header-action secondary w-full">{{ __('nav.login') }}</a>
+                        <a href="{{ lroute('pricing') }}" class="arc-site-header-action primary w-full">{{ __('nav.buy_license') }}</a>
                     @endauth
                 </div>
             </div>
         </div>
     </header>
+
+    @if($suggestedBannerLocale)
+        <div class="bg-teal-950 text-white border-b border-teal-800/70" role="region" aria-label="{{ __('nav.language_banner_aria') }}">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
+                <p class="text-teal-50">
+                    {{ $suggestedBannerLocale === 'en'
+                        ? __('nav.banner_suggest_en')
+                        : __('nav.banner_suggest_id') }}
+                </p>
+                <div class="flex items-center gap-2 shrink-0">
+                    <a href="{{ $suggestedBannerLocale === 'en' ? $switchToEnUrl : $switchToIdUrl }}"
+                       class="inline-flex items-center px-3 py-1 rounded-md bg-teal-500 hover:bg-teal-400 text-slate-950 font-semibold transition-colors">
+                        {{ $suggestedBannerLocale === 'en' ? __('nav.banner_switch_en') : __('nav.banner_switch_id') }}
+                    </a>
+                    <a href="{{ $currentLocale === 'en' ? $switchToEnUrl : $switchToIdUrl }}"
+                       class="inline-flex items-center px-2.5 py-1 rounded-md text-teal-200 hover:text-white border border-teal-700/80 transition-colors">
+                        {{ $currentLocale === 'en' ? __('nav.banner_stay_en') : __('nav.banner_stay_id') }}
+                    </a>
+                </div>
+            </div>
+        </div>
+    @endif
 
     <main class="flex-1">
         @if(session('status'))
@@ -301,94 +446,94 @@
     </main>
 
     {{-- Arc UI Site Footer (@uiarc/site-footer) --}}
-    <footer class="arc-footer mt-auto" data-variant="columns" aria-label="Site Footer">
+    <footer class="arc-footer mt-auto" data-variant="columns" aria-label="{{ __('footer.aria_label') }}">
         <div class="arc-footer-inner">
             <div class="arc-footer-top">
                 {{-- Intro & Newsletter --}}
                 <div class="arc-footer-intro">
                     <div class="arc-footer-brand-row">
                         <img src="{{ asset('images/multibasa-logo.svg') }}" alt="MultiBasa" class="arc-footer-brand-mark" width="26" height="26">
-                        <a href="{{ route('home') }}" class="arc-footer-brand">MultiBasa</a>
+                        <a href="{{ lroute('home') }}" class="arc-footer-brand">MultiBasa</a>
                     </div>
                     <p class="arc-footer-tagline">
-                        Plugin terjemahan AI mandiri untuk WordPress dan WooCommerce. Bebas sewa bulanan, 100% tersimpan aman di database server Anda.
+                        {{ __('footer.tagline') }}
                     </p>
 
                     {{-- In-Place Newsletter Signup (@uiarc/site-footer) --}}
                     <form class="arc-footer-newsletter" id="footerNewsletterForm" novalidate aria-labelledby="footer-newsletter-title">
                         <h2 id="footer-newsletter-title" class="arc-footer-newsletter-title">
-                            Dapatkan catatan rilis versi baru
+                            {{ __('footer.newsletter_title') }}
                         </h2>
                         <div class="arc-footer-newsletter-row">
-                            <label for="footer-email-input" class="sr-only">Alamat email</label>
+                            <label for="footer-email-input" class="sr-only">{{ __('footer.newsletter_email_label') }}</label>
                             <input
                                 id="footer-email-input"
                                 class="arc-footer-newsletter-input"
                                 type="email"
                                 inputmode="email"
                                 autocomplete="email"
-                                placeholder="emailanda@domain.com"
+                                placeholder="{{ __('footer.newsletter_placeholder') }}"
                                 aria-describedby="footer-newsletter-msg"
                             >
                             <button type="submit" class="arc-footer-newsletter-btn">
-                                <span>Berlangganan</span>
+                                <span>{{ __('footer.newsletter_btn') }}</span>
                             </button>
                         </div>
                         <div class="arc-footer-message-slot" id="footer-newsletter-msg" aria-live="polite">
                             <p class="arc-footer-message">
-                                Satu email saat rilis versi baru. Berhenti berlangganan kapan saja.
+                                {{ __('footer.newsletter_hint') }}
                             </p>
                         </div>
                     </form>
                 </div>
 
                 {{-- 3-Column Navigation --}}
-                <nav class="arc-footer-columns" aria-label="Navigasi Footer">
+                <nav class="arc-footer-columns" aria-label="{{ __('footer.nav_aria') }}">
                     <div class="arc-footer-column">
-                        <h2>Produk &amp; Lisensi</h2>
+                        <h2>{{ __('footer.col_product') }}</h2>
                         <ul>
-                            <li><a href="{{ route('home') }}" class="arc-footer-link">Beranda</a></li>
-                            <li><a href="{{ route('features') }}" class="arc-footer-link">Fitur teknis</a></li>
-                            <li><a href="{{ route('pricing') }}" class="arc-footer-link">Paket lisensi</a></li>
-                            <li><a href="{{ route('download.free') }}" class="arc-footer-link">Download gratis (.zip)</a></li>
-                            <li><a href="{{ route('pricing') }}#agency" class="arc-footer-link">Agency Lifetime</a></li>
+                            <li><a href="{{ lroute('home') }}" class="arc-footer-link">{{ __('nav.home') }}</a></li>
+                            <li><a href="{{ lroute('features') }}" class="arc-footer-link">{{ __('footer.tech_features') }}</a></li>
+                            <li><a href="{{ lroute('pricing') }}" class="arc-footer-link">{{ __('footer.license_plans') }}</a></li>
+                            <li><a href="{{ route('download.free') }}" class="arc-footer-link">{{ __('footer.download_free') }}</a></li>
+                            <li><a href="{{ lroute('pricing') }}#agency" class="arc-footer-link">{{ __('footer.agency_lifetime') }}</a></li>
                         </ul>
                     </div>
 
                     <div class="arc-footer-column">
-                        <h2>Dokumentasi</h2>
+                        <h2>{{ __('footer.col_docs') }}</h2>
                         <ul>
-                            <li><a href="{{ route('docs') }}" class="arc-footer-link">Panduan cepat</a></li>
-                            <li><a href="{{ route('docs') }}#byok" class="arc-footer-link">Konfigurasi BYOK</a></li>
-                            <li><a href="{{ route('docs') }}#seo" class="arc-footer-link">Standar SEO &amp; RTL</a></li>
-                            <li><a href="{{ route('docs') }}#gettext" class="arc-footer-link">Kompilasi PO/MO/L10n</a></li>
-                            <li><a href="{{ route('about') }}" class="arc-footer-link">Tentang kami</a></li>
+                            <li><a href="{{ lroute('docs') }}" class="arc-footer-link">{{ __('footer.quickstart') }}</a></li>
+                            <li><a href="{{ lroute('docs') }}#byok" class="arc-footer-link">{{ __('footer.byok_setup') }}</a></li>
+                            <li><a href="{{ lroute('docs') }}#seo" class="arc-footer-link">{{ __('footer.seo_rtl') }}</a></li>
+                            <li><a href="{{ lroute('docs') }}#gettext" class="arc-footer-link">{{ __('footer.gettext_compile') }}</a></li>
+                            <li><a href="{{ lroute('about') }}" class="arc-footer-link">{{ __('footer.about_us') }}</a></li>
                         </ul>
                     </div>
 
                     <div class="arc-footer-column">
-                        <h2>Komunitas &amp; Akun</h2>
+                        <h2>{{ __('footer.col_community') }}</h2>
                         <ul>
-                            <li><a href="{{ route('login') }}" class="arc-footer-link">Masuk portal</a></li>
+                            <li><a href="{{ lroute('login') }}" class="arc-footer-link">{{ __('footer.portal_login') }}</a></li>
                             <li>
                                 <a href="https://wa.me/6281234567890" target="_blank" rel="noopener noreferrer" class="arc-footer-link">
-                                    <span>WhatsApp Support</span>
+                                    <span>{{ __('footer.wa_support') }}</span>
                                     <svg class="arc-footer-external" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
                                 </a>
                             </li>
                             <li>
                                 <a href="https://wordpress.org/plugins/" target="_blank" rel="noopener noreferrer" class="arc-footer-link">
-                                    <span>Forum WordPress.org</span>
+                                    <span>{{ __('footer.wp_forum') }}</span>
                                     <svg class="arc-footer-external" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
                                 </a>
                             </li>
                             <li>
                                 <a href="https://github.com/" target="_blank" rel="noopener noreferrer" class="arc-footer-link">
-                                    <span>GitHub Repository</span>
+                                    <span>{{ __('footer.github_repo') }}</span>
                                     <svg class="arc-footer-external" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
                                 </a>
                             </li>
-                            <li><a href="{{ route('contact') }}" class="arc-footer-link">Kontak teknis</a></li>
+                            <li><a href="{{ lroute('contact') }}" class="arc-footer-link">{{ __('footer.tech_contact') }}</a></li>
                         </ul>
                     </div>
                 </nav>
@@ -398,15 +543,22 @@
             <div class="arc-footer-bottom">
                 <div class="arc-footer-bottom-start">
                     <span class="arc-footer-copyright">
-                        &copy; {{ date('Y') }} MultiBasa. Hak cipta dilindungi undang-undang.
+                        &copy; {{ date('Y') }} MultiBasa. {{ __('footer.copyright') }}
                     </span>
-                    <ul class="arc-footer-inline" aria-label="Legal">
-                        <li><a href="{{ route('docs') }}#security" class="arc-footer-link">Privasi &amp; Keamanan</a></li>
-                        <li><a href="{{ route('pricing') }}" class="arc-footer-link">Ketentuan Lisensi</a></li>
-                        <li><a href="{{ route('about') }}" class="arc-footer-link">Kepatuhan WP.org</a></li>
+                    <ul class="arc-footer-inline" aria-label="{{ __('footer.legal_aria') }}">
+                        <li><a href="{{ lroute('docs') }}#security" class="arc-footer-link">{{ __('footer.privacy_security') }}</a></li>
+                        <li><a href="{{ lroute('pricing') }}" class="arc-footer-link">{{ __('footer.license_terms') }}</a></li>
+                        <li><a href="{{ lroute('about') }}" class="arc-footer-link">{{ __('footer.wp_compliance') }}</a></li>
                         @if($seoSvc->isHtmlSitemapEnabled($seoSettings))
-                            <li><a href="{{ route('seo.html-sitemap') }}" class="arc-footer-link">Peta Situs</a></li>
+                            <li><a href="{{ lroute('seo.html-sitemap') }}" class="arc-footer-link">{{ __('footer.html_sitemap') }}</a></li>
                         @endif
+                        <li>
+                            <span class="inline-flex items-center gap-1.5 text-xs text-slate-500">
+                                <a href="{{ $switchToIdUrl }}" hreflang="id" lang="id" class="hover:text-teal-700 dark:hover:text-teal-300 {{ ! $isEn ? 'font-semibold text-teal-800 dark:text-teal-300' : '' }}">ID</a>
+                                <span aria-hidden="true">/</span>
+                                <a href="{{ $switchToEnUrl }}" hreflang="en" lang="en" class="hover:text-teal-700 dark:hover:text-teal-300 {{ $isEn ? 'font-semibold text-teal-800 dark:text-teal-300' : '' }}">EN</a>
+                            </span>
+                        </li>
                     </ul>
                 </div>
             </div>

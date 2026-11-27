@@ -23,7 +23,7 @@ class ManualTransferRejectedMail extends Mailable implements ShouldQueue
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Perlu Unggah Ulang Bukti Transfer — Order '.$this->order->order_number,
+            subject: __('mail.transfer_rejected_subject', ['order' => $this->order->order_number]),
         );
     }
 

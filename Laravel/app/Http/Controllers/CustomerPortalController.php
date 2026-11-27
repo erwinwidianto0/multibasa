@@ -41,13 +41,13 @@ class CustomerPortalController extends Controller
         $this->releaseSync->syncFromMonorepoDist();
 
         $licenses = License::query()
-            ->with(['plan', 'activeActivations'])
+            ->with(['plan.translations', 'activeActivations'])
             ->where('user_id', $user->id)
             ->latest()
             ->get();
 
         $orders = Order::query()
-            ->with(['plan', 'bankAccount'])
+            ->with(['plan.translations', 'bankAccount'])
             ->where(function ($q) use ($user): void {
                 $q->where('user_id', $user->id)
                     ->orWhere('customer_email', strtolower($user->email));
@@ -59,7 +59,7 @@ class CustomerPortalController extends Controller
         $activations = LicenseActivation::query()
             ->whereIn('license_id', $userLicenseIds)
             ->whereNull('deactivated_at')
-            ->with(['license.plan'])
+            ->with(['license.plan.translations'])
             ->latest('activated_at')
             ->get();
 
@@ -67,7 +67,7 @@ class CustomerPortalController extends Controller
             (string) config('services.multibasa.plugin_slug', 'multibasa-pro')
         );
 
-        $plans = Plan::query()->where('is_active', true)->orderBy('sort_order')->get();
+        $plans = Plan::query()->where('is_active', true)->with('translations')->orderBy('sort_order')->get();
         $waSupport = preg_replace('/\D+/', '', (string) config('services.multibasa.whatsapp_support', '')) ?? '';
 
         return view('portal.dashboard', [
@@ -89,7 +89,7 @@ class CustomerPortalController extends Controller
         $this->releaseSync->syncFromMonorepoDist();
 
         $licenses = License::query()
-            ->with(['plan', 'activeActivations'])
+            ->with(['plan.translations', 'activeActivations'])
             ->where('user_id', $user->id)
             ->latest()
             ->get();
@@ -98,7 +98,7 @@ class CustomerPortalController extends Controller
             (string) config('services.multibasa.plugin_slug', 'multibasa-pro')
         );
 
-        $plans = Plan::query()->where('is_active', true)->orderBy('sort_order')->get();
+        $plans = Plan::query()->where('is_active', true)->with('translations')->orderBy('sort_order')->get();
         $waSupport = preg_replace('/\D+/', '', (string) config('services.multibasa.whatsapp_support', '')) ?? '';
 
         return view('portal.licenses', [
@@ -191,7 +191,7 @@ class CustomerPortalController extends Controller
         $user->whatsapp = !empty($data['whatsapp']) ? trim((string) $data['whatsapp']) : null;
         $user->save();
 
-        return back()->with('status', 'Profil akun Anda berhasil diperbarui.');
+        return back()->with('status', __('portal.profile_updated'));
     }
 
     public function updatePassword(Request $request): RedirectResponse
@@ -205,7 +205,7 @@ class CustomerPortalController extends Controller
         ]);
 
         if (! Hash::check((string) $data['current_password'], (string) $user->password)) {
-            return back()->withErrors(['current_password' => 'Kata sandi saat ini tidak sesuai.']);
+            return back()->withErrors(['current_password' => __('portal.current_password_mismatch')]);
         }
 
         $user->forceFill([
@@ -215,7 +215,7 @@ class CustomerPortalController extends Controller
 
         $request->session()->regenerate();
 
-        return back()->with('status', 'Kata sandi akun Anda berhasil diperbarui.');
+        return back()->with('status', __('portal.password_updated'));
     }
 
     public function showRenewLicense(Request $request, License $license): View
@@ -224,11 +224,11 @@ class CustomerPortalController extends Controller
         if ($user === null || ((int) $license->user_id !== (int) $user->id && ! $user->is_admin)) {
             abort(403);
         }
-        abort_if($license->isRevoked(), 403, 'Lisensi yang telah dicabut tidak dapat diperpanjang.');
+        abort_if($license->isRevoked(), 403, __('portal.revoked_cannot_renew'));
 
-        $license->loadMissing('plan');
+        $license->loadMissing('plan.translations');
         $plan = $license->plan ?? Plan::query()->where('is_active', true)->orderBy('sort_order')->firstOrFail();
-        abort_if($license->expires_at === null || $plan->isLifetime(), 422, 'Lisensi Lifetime berlaku seumur hidup dan tidak memerlukan perpanjangan.');
+        abort_if($license->expires_at === null || $plan->isLifetime(), 422, __('portal.lifetime_no_renewal'));
 
         return $this->renderLicenseCheckout($license, $plan, Order::TYPE_RENEWAL, (int) $plan->price_idr, 0);
     }
@@ -241,10 +241,10 @@ class CustomerPortalController extends Controller
         }
         abort_if(! $plan->is_active || $license->isRevoked(), 403);
 
-        $license->loadMissing('plan');
+        $license->loadMissing('plan.translations');
         $currentPlan = $license->plan;
         if ($currentPlan !== null && (int) $plan->price_idr <= (int) $currentPlan->price_idr) {
-            abort(422, 'Pilih paket dengan tier lebih tinggi untuk melakukan upgrade.');
+            abort(422, __('portal.upgrade_higher_plan'));
         }
 
         [$upgradeBaseIdr, $creditIdr] = $this->calculateUpgradePricing($license, $plan);
@@ -275,13 +275,13 @@ class CustomerPortalController extends Controller
 
         if ($actionType === Order::TYPE_UPGRADE) {
             if ($license->plan !== null && (int) $plan->price_idr <= (int) $license->plan->price_idr) {
-                return back()->withErrors(['plan_slug' => 'Paket tujuan harus lebih tinggi dari paket saat ini.']);
+                return back()->withErrors(['plan_slug' => __('portal.upgrade_higher_plan')]);
             }
             [$amountIdr] = $this->calculateUpgradePricing($license, $plan);
         } else {
             $plan = $license->plan ?? $plan;
             if ($license->expires_at === null || $plan->isLifetime()) {
-                return back()->withErrors(['license' => 'Lisensi Lifetime berlaku seumur hidup dan tidak memerlukan perpanjangan.']);
+                return back()->withErrors(['license' => __('portal.lifetime_no_renewal')]);
             }
             $amountIdr = (int) $plan->price_idr;
         }
@@ -292,7 +292,7 @@ class CustomerPortalController extends Controller
         if ($couponCode !== '') {
             $coupon = Coupon::query()->where('code', $couponCode)->first();
             if ($coupon === null || ! $coupon->isUsable()) {
-                return back()->withErrors(['coupon_code' => 'Kode kupon tidak valid atau sudah habis.'])->withInput();
+                return back()->withErrors(['coupon_code' => __('checkout.coupon_invalid')])->withInput();
             }
             $discountIdr = $coupon->calculateDiscount($amountIdr);
             $appliedCoupon = $coupon->code;
@@ -311,7 +311,7 @@ class CustomerPortalController extends Controller
                 ->where('is_active', true)
                 ->first();
             if ($bank === null) {
-                return back()->withErrors(['bank_account_id' => 'Pilih rekening bank tujuan yang aktif.'])->withInput();
+                return back()->withErrors(['bank_account_id' => __('checkout.bank_invalid')])->withInput();
             }
             $bankAccountId = $bank->id;
             $uniqueCode = $this->manualBank->generateUniqueCode($afterDiscount);
@@ -354,15 +354,15 @@ class CustomerPortalController extends Controller
             $this->midtrans->createSnapTransaction($order);
 
             return redirect()
-                ->route('orders.show', ['orderNumber' => $order->order_number])
-                ->with('status', 'Order dibuat. Selesaikan pembayaran untuk memperbarui lisensi '.$license->license_key.'.');
+                ->to(lroute('orders.show', ['orderNumber' => $order->order_number]))
+                ->with('status', __('portal.order_created_midtrans', ['key' => $license->license_key]));
         }
 
         $this->manualBank->sendInstructionEmail($order);
 
         return redirect()
-            ->route('orders.show', ['orderNumber' => $order->order_number])
-            ->with('status', 'Order berhasil dibuat. Transfer sesuai nominal persis lalu unggah bukti pembayaran.');
+            ->to(lroute('orders.show', ['orderNumber' => $order->order_number]))
+            ->with('status', __('portal.order_created_manual'));
     }
 
     public function revokeActivation(Request $request, LicenseActivation $activation): RedirectResponse
@@ -376,7 +376,7 @@ class CustomerPortalController extends Controller
 
         $activation->update(['deactivated_at' => now()]);
 
-        return back()->with('status', 'Domain '.$activation->domain.' berhasil dilepas. Kuota domain tersedia kembali.');
+        return back()->with('status', __('portal.domain_revoked', ['domain' => $activation->domain]));
     }
 
     public function downloadRelease(Request $request, License $license): RedirectResponse
@@ -387,7 +387,7 @@ class CustomerPortalController extends Controller
         }
 
         if (! $license->isUsable()) {
-            return back()->withErrors(['license' => 'Lisensi tidak aktif atau telah kedaluwarsa.']);
+            return back()->withErrors(['license' => __('portal.license_inactive_expired')]);
         }
 
         $this->releaseSync->syncFromMonorepoDist();
@@ -397,7 +397,7 @@ class CustomerPortalController extends Controller
         );
 
         if ($release === null) {
-            return back()->withErrors(['license' => 'Berkas rilis MultiBasa Pro belum tersedia.']);
+            return back()->withErrors(['license' => __('portal.release_unavailable')]);
         }
 
         $signedUrl = URL::temporarySignedRoute(

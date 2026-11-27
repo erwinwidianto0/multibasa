@@ -1,21 +1,21 @@
 @extends('layouts.portal')
 
-@section('title', 'Domain Terhubung: Customer Portal MultiBasa')
-@section('page_title', 'Domain Terhubung')
+@section('title', __('portal.domains_page_title'))
+@section('page_title', __('portal.domains_heading'))
 
 @section('portal_content')
 <div class="space-y-8">
     {{-- Page Header --}}
     <div class="border border-slate-200/90 dark:border-slate-800/80 rounded-[20px] bg-white dark:bg-[#121620] p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
         <div class="space-y-1">
-            <h1 class="text-xl sm:text-2xl font-medium tracking-tight text-slate-900 dark:text-white">Domain Terhubung</h1>
+            <h1 class="text-xl sm:text-2xl font-medium tracking-tight text-slate-900 dark:text-white">{{ __('portal.domains_heading') }}</h1>
             <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-normal leading-relaxed">
-                Daftar lengkap seluruh situs WordPress yang sedang terhubung dan aktif melakukan sinkronisasi dengan lisensi Pro Anda.
+                {{ __('portal.domains_subtitle') }}
             </p>
         </div>
         <div class="flex items-center gap-2.5 shrink-0">
-            <a href="{{ route('portal.licenses') }}" class="arc-btn-secondary !py-2 !px-3.5 !text-xs">Lihat kunci lisensi</a>
-            <a href="{{ route('pricing') }}" class="arc-btn-primary !py-2 !px-4 !text-xs">Beli lisensi baru</a>
+            <a href="{{ lroute('portal.licenses') }}" class="arc-btn-secondary !py-2 !px-3.5 !text-xs">{{ __('portal.view_license_keys') }}</a>
+            <a href="{{ lroute('pricing') }}" class="arc-btn-primary !py-2 !px-4 !text-xs">{{ __('portal.buy_license') }}</a>
         </div>
     </div>
 
@@ -28,29 +28,29 @@
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div class="border border-slate-200/90 dark:border-slate-800/80 rounded-[20px] bg-white dark:bg-[#121620] p-5 space-y-1.5 shadow-2xs">
             <div class="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-normal">
-                <span>Total domain terhubung</span>
+                <span>{{ __('portal.kpi_total_domains') }}</span>
                 <span class="w-2 h-2 rounded-full {{ $totalDomains > 0 ? 'bg-teal-500' : 'bg-slate-300 dark:bg-slate-700' }}"></span>
             </div>
             <div class="text-2xl font-mono-clean font-medium text-slate-900 dark:text-white tabular-nums">{{ $totalDomains }}</div>
-            <div class="text-[11px] text-slate-500 dark:text-slate-400 font-normal">Situs aktif terikat lisensi Pro</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 font-normal">{{ __('portal.kpi_total_domains_sub') }}</div>
         </div>
 
         <div class="border border-slate-200/90 dark:border-slate-800/80 rounded-[20px] bg-white dark:bg-[#121620] p-5 space-y-1.5 shadow-2xs">
             <div class="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-normal">
-                <span>Domain produksi (Live)</span>
+                <span>{{ __('portal.kpi_prod_domains') }}</span>
                 <span class="w-2 h-2 rounded-full {{ $prodDomains > 0 ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700' }}"></span>
             </div>
             <div class="text-2xl font-mono-clean font-medium text-slate-900 dark:text-white tabular-nums">{{ $prodDomains }}</div>
-            <div class="text-[11px] text-slate-500 dark:text-slate-400 font-normal">Situs publik pengunjung aktif</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 font-normal">{{ __('portal.kpi_prod_domains_sub') }}</div>
         </div>
 
         <div class="border border-slate-200/90 dark:border-slate-800/80 rounded-[20px] bg-white dark:bg-[#121620] p-5 space-y-1.5 shadow-2xs">
             <div class="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-normal">
-                <span>Domain lokal / staging</span>
+                <span>{{ __('portal.kpi_local_domains') }}</span>
                 <span class="w-2 h-2 rounded-full {{ $localDomains > 0 ? 'bg-blue-500' : 'bg-slate-300 dark:bg-slate-700' }}"></span>
             </div>
             <div class="text-2xl font-mono-clean font-medium text-slate-900 dark:text-white tabular-nums">{{ $localDomains }}</div>
-            <div class="text-[11px] text-slate-500 dark:text-slate-400 font-normal">Localhost, test &amp; staging</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 font-normal">{{ __('portal.kpi_local_domains_sub') }}</div>
         </div>
     </div>
 
@@ -58,23 +58,23 @@
     <div class="space-y-4">
         <div class="flex items-center justify-between">
             <div class="space-y-0.5">
-                <h2 class="text-base font-medium text-slate-900 dark:text-white">Inventaris Domain Aktif</h2>
-                <p class="text-xs text-slate-500 dark:text-slate-400 font-normal">Lepas domain kapan saja untuk memindahkan lisensi ke domain lain secara instan.</p>
+                <h2 class="text-base font-medium text-slate-900 dark:text-white">{{ __('portal.active_domains_inventory') }}</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400 font-normal">{{ __('portal.active_domains_inventory_sub') }}</p>
             </div>
-            <span class="text-xs font-mono-clean text-slate-500 dark:text-slate-400">Total: {{ $activations->count() }} domain</span>
+            <span class="text-xs font-mono-clean text-slate-500 dark:text-slate-400">{{ __('portal.total_domains_count', ['count' => $activations->count()]) }}</span>
         </div>
 
         <div class="border border-slate-200/90 dark:border-slate-800/80 rounded-[20px] bg-white dark:bg-[#121620] overflow-x-auto shadow-2xs">
             <table class="arc-table">
                 <thead>
                     <tr>
-                        <th>Domain Situs</th>
-                        <th>Lingkungan</th>
-                        <th>Paket Lisensi</th>
-                        <th>Kunci Lisensi</th>
-                        <th>Versi Plugin</th>
-                        <th>Terakhir Terhubung</th>
-                        <th class="text-right">Aksi</th>
+                        <th>{{ __('portal.col_site_domain') }}</th>
+                        <th>{{ __('portal.col_environment') }}</th>
+                        <th>{{ __('portal.col_license_plan') }}</th>
+                        <th>{{ __('portal.col_license_key') }}</th>
+                        <th>{{ __('portal.col_plugin_version') }}</th>
+                        <th>{{ __('portal.col_last_seen') }}</th>
+                        <th class="text-right">{{ __('portal.col_action') }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -90,30 +90,30 @@
                             </td>
                             <td>
                                 <span class="arc-badge {{ $act->is_local ? 'arc-badge-accent' : '' }}">
-                                    {{ $act->is_local ? 'Lokal / Staging' : 'Produksi' }}
+                                    {{ $act->is_local ? __('portal.env_local') : __('portal.env_prod') }}
                                 </span>
                             </td>
                             <td class="text-xs text-slate-700 dark:text-slate-300">
-                                {{ $act->license?->plan?->name ?? 'Pro' }}
+                                {{ $act->license?->plan?->localizedName() ?? 'Pro' }}
                             </td>
                             <td class="font-mono-clean text-xs text-slate-500 dark:text-slate-400">
                                 {{ substr($act->license?->license_key ?? '', 0, 14) }}...
                             </td>
                             <td class="font-mono-clean text-xs">v{{ $act->plugin_version }}</td>
                             <td class="text-slate-500 dark:text-slate-400 tabular-nums font-normal text-xs">
-                                {{ $act->last_seen_at?->format('d M Y H:i') ?? '-' }}
+                                {{ $act->last_seen_at?->format(is_english() ? 'M j, Y H:i' : 'd M Y H:i') ?? '-' }}
                             </td>
                             <td class="text-right">
-                                <form method="POST" action="{{ route('portal.activations.revoke', ['activation' => $act->id]) }}" class="inline" onsubmit="return confirm('Lepas domain {{ $act->domain }} dari lisensi ini? Slot domain akan langsung bebas dan dapat digunakan di situs lain.');">
+                                <form method="POST" action="{{ lroute('portal.activations.revoke', ['activation' => $act->id]) }}" class="inline" onsubmit="return confirm(this.dataset.confirm);" data-confirm="{{ __('portal.confirm_revoke_domain_slot', ['domain' => $act->domain]) }}">
                                     @csrf
-                                    <button type="submit" class="arc-btn-danger !py-1 !px-2.5 !text-xs">Lepas domain</button>
+                                    <button type="submit" class="arc-btn-danger !py-1 !px-2.5 !text-xs">{{ __('portal.detach_domain_btn') }}</button>
                                 </form>
                             </td>
                         </tr>
                     @empty
                         <tr>
                             <td colspan="7" class="py-10 px-4 text-center text-slate-500 dark:text-slate-400 font-normal">
-                                Belum ada domain yang terhubung ke lisensi Pro Anda.
+                                {{ __('portal.no_domains_connected') }}
                             </td>
                         </tr>
                     @endforelse
@@ -125,28 +125,28 @@
     {{-- Setup Guide Card --}}
     <div class="border border-slate-200/90 dark:border-slate-800/80 rounded-[20px] bg-white dark:bg-[#121620] p-6 sm:p-7 space-y-4 shadow-2xs">
         <div class="space-y-1">
-            <h3 class="text-sm font-medium text-slate-900 dark:text-white">Panduan Menghubungkan Domain Baru</h3>
+            <h3 class="text-sm font-medium text-slate-900 dark:text-white">{{ __('portal.domain_guide_title') }}</h3>
             <p class="text-xs text-slate-500 dark:text-slate-400 font-normal">
-                Ikuti 3 langkah mudah berikut untuk mengaktifkan lisensi MultiBasa Pro di situs WordPress Anda:
+                {{ __('portal.domain_guide_sub') }}
             </p>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
             <div class="p-4 rounded-xl border border-slate-100 dark:border-slate-800/80 bg-slate-50/60 dark:bg-[#151924] space-y-1.5">
-                <div class="font-medium text-teal-800 dark:text-teal-400 font-mono-clean">01 · Salin Kunci</div>
+                <div class="font-medium text-teal-800 dark:text-teal-400 font-mono-clean">{{ __('portal.domain_step_1_title') }}</div>
                 <p class="text-slate-600 dark:text-slate-400 font-normal">
-                    Buka halaman <a href="{{ route('portal.licenses') }}" class="text-teal-700 dark:text-teal-400 underline">Lisensi Pro</a> dan salin kunci lisensi Anda.
+                    {!! __('portal.domain_step_1_desc', ['url' => lroute('portal.licenses')]) !!}
                 </p>
             </div>
             <div class="p-4 rounded-xl border border-slate-100 dark:border-slate-800/80 bg-slate-50/60 dark:bg-[#151924] space-y-1.5">
-                <div class="font-medium text-teal-800 dark:text-teal-400 font-mono-clean">02 · Buka WordPress</div>
+                <div class="font-medium text-teal-800 dark:text-teal-400 font-mono-clean">{{ __('portal.domain_step_2_title') }}</div>
                 <p class="text-slate-600 dark:text-slate-400 font-normal">
-                    Masuk ke WP Admin &rarr; <strong>Pengaturan &rarr; MultiBasa</strong>, lalu buka tab <strong>Lisensi &amp; Pro</strong>.
+                    {!! __('portal.domain_step_2_desc') !!}
                 </p>
             </div>
             <div class="p-4 rounded-xl border border-slate-100 dark:border-slate-800/80 bg-slate-50/60 dark:bg-[#151924] space-y-1.5">
-                <div class="font-medium text-teal-800 dark:text-teal-400 font-mono-clean">03 · Aktifkan</div>
+                <div class="font-medium text-teal-800 dark:text-teal-400 font-mono-clean">{{ __('portal.domain_step_3_title') }}</div>
                 <p class="text-slate-600 dark:text-slate-400 font-normal">
-                    Tempelkan kunci lisensi dan klik <strong>Aktifkan Lisensi</strong>. Domain akan langsung tercatat di sini.
+                    {!! __('portal.domain_step_3_desc') !!}
                 </p>
             </div>
         </div>

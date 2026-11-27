@@ -46,7 +46,7 @@ class SeoPublicController extends Controller
         }
 
         return view('storefront.sitemap', [
-            'sitemapData' => $this->seo->htmlSitemapData($settings),
+            'sitemapData' => $this->seo->htmlSitemapData($settings, current_locale()),
             'canonicalBase' => $this->seo->canonicalBase($settings),
         ]);
     }
@@ -146,7 +146,7 @@ class SeoPublicController extends Controller
             abort(404);
         }
 
-        return response($this->seo->rssFeedXml($settings), 200, [
+        return response($this->seo->rssFeedXml($settings, current_locale()), 200, [
             'Content-Type' => 'application/rss+xml; charset=UTF-8',
             'Cache-Control' => 'public, max-age=1800',
         ]);
@@ -172,7 +172,7 @@ class SeoPublicController extends Controller
             abort(404);
         }
 
-        return response($this->seo->generateLlmsTxt($settings), 200, [
+        return response($this->seo->generateLlmsTxt($settings, current_locale()), 200, [
             'Content-Type' => 'text/markdown; charset=UTF-8',
             'Cache-Control' => 'public, max-age=300, must-revalidate',
         ]);

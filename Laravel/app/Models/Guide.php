@@ -6,9 +6,11 @@ namespace App\Models;
 
 use App\Services\GuideTocBuilder;
 use Database\Seeders\GuideSeeder;
+use Database\Seeders\MultilingualContentSeeder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schema;
@@ -21,13 +23,14 @@ class Guide extends Model
     public const STATUS_DRAFT = 'draft';
     public const STATUS_PUBLISHED = 'published';
     public const SEED_FLAG_KEY = 'guides_seeded_v1';
+    public const SEED_EN_FLAG_KEY = 'multilingual_en_seeded_v1';
 
     /**
-     * Per-instance cache of processed TOC HTML & extracted headings.
+     * Per-instance cache of processed TOC HTML & extracted headings keyed by locale.
      *
-     * @var array{html: string, items: array<int, array{id: string, text: string, level: int, depth: int}>}|null
+     * @var array<string, array{html: string, items: array<int, array{id: string, text: string, level: int, depth: int}>}>
      */
-    private ?array $renderedTocCache = null;
+    private array $renderedTocCache = [];
 
     /**
      * Trusted first-party SVG guide illustrations available in public/images/guides/.
@@ -131,6 +134,209 @@ class Guide extends Model
         return $this->belongsTo(User::class, 'user_id');
     }
 
+    public function translations(): HasMany
+    {
+        return $this->hasMany(GuideTranslation::class, 'guide_id');
+    }
+
+    public function translation(?string $locale = null): ?GuideTranslation
+    {
+        $target = $locale ?? current_locale();
+        if ($target === 'id' || ! self::hasTranslationsTable()) {
+            return null;
+        }
+
+        if ($this->relationLoaded('translations')) {
+            return $this->translations->firstWhere('locale', $target);
+        }
+
+        return $this->translations()->where('locale', $target)->first();
+    }
+
+    public function hasCompleteTranslation(string $locale = 'en'): bool
+    {
+        if ($locale === 'id') {
+            return trim((string) $this->title) !== ''
+                && trim((string) $this->slug) !== ''
+                && trim(strip_tags((string) $this->content_html)) !== '';
+        }
+
+        $trans = $this->translation($locale);
+        if (! $trans) {
+            return false;
+        }
+
+        return trim((string) $trans->title) !== ''
+            && trim((string) $trans->slug) !== ''
+            && trim(strip_tags((string) $trans->content_html)) !== '';
+    }
+
+    public function isPublishedAndVisible(): bool
+    {
+        return $this->status === self::STATUS_PUBLISHED && ! $this->trashed();
+    }
+
+    public function localizedTitle(?string $locale = null): string
+    {
+        $trans = $this->translation($locale);
+
+        return ($trans && trim((string) $trans->title) !== '')
+            ? (string) $trans->title
+            : (string) $this->title;
+    }
+
+    public function localizedSlug(?string $locale = null): string
+    {
+        $trans = $this->translation($locale);
+
+        return ($trans && trim((string) $trans->slug) !== '')
+            ? (string) $trans->slug
+            : (string) $this->slug;
+    }
+
+    public function localizedExcerpt(?string $locale = null): string
+    {
+        $trans = $this->translation($locale);
+
+        return ($trans && trim((string) $trans->excerpt) !== '')
+            ? (string) $trans->excerpt
+            : (string) $this->excerpt;
+    }
+
+    public function localizedContentHtml(?string $locale = null): string
+    {
+        $trans = $this->translation($locale);
+
+        return ($trans && trim((string) $trans->content_html) !== '')
+            ? (string) $trans->content_html
+            : (string) $this->content_html;
+    }
+
+    public function localizedAuthorRole(?string $locale = null): string
+    {
+        $target = $locale ?? current_locale();
+        $trans = $this->translation($target);
+        if ($trans && trim((string) ($trans->author_role ?? '')) !== '') {
+            return (string) $trans->author_role;
+        }
+
+        $role = trim((string) ($this->author_role ?? ''));
+        if ($role !== '') {
+            if ($target === 'en' && $role === 'Tim Teknis MultiBasa') {
+                return 'MultiBasa Engineering Team';
+            }
+
+            return $role;
+        }
+
+        return $target === 'en' ? 'MultiBasa Engineering Team' : 'Tim Teknis MultiBasa';
+    }
+
+    public function localizedImageAlt(?string $locale = null): string
+    {
+        $trans = $this->translation($locale);
+        if ($trans && trim((string) ($trans->image_alt ?? '')) !== '') {
+            return (string) $trans->image_alt;
+        }
+
+        return trim((string) ($this->image_alt ?? '')) !== ''
+            ? (string) $this->image_alt
+            : $this->localizedTitle($locale);
+    }
+
+    public function localizedSeo(string $field, ?string $locale = null): ?string
+    {
+        $target = $locale ?? current_locale();
+        $trans = $this->translation($target);
+
+        if ($trans) {
+            $value = trim((string) ($trans->{$field} ?? ''));
+            if ($value !== '') {
+                return $value;
+            }
+        }
+
+        if ($target !== 'id') {
+            return match ($field) {
+                'meta_title', 'og_title' => $this->localizedTitle($target),
+                'meta_description', 'og_description' => $this->localizedExcerpt($target),
+                default => null,
+            };
+        }
+
+        $raw = trim((string) ($this->{$field} ?? ''));
+
+        return $raw !== '' ? $raw : null;
+    }
+
+    public static function findByAnySlug(string $slug): ?self
+    {
+        $clean = trim($slug);
+        if ($clean === '') {
+            return null;
+        }
+
+        $guide = static::published()
+            ->with(['category.translations', 'translations'])
+            ->where('slug', $clean)
+            ->first();
+
+        if ($guide) {
+            return $guide;
+        }
+
+        if (self::hasTranslationsTable()) {
+            $guideId = GuideTranslation::query()
+                ->where('slug', $clean)
+                ->value('guide_id');
+
+            if ($guideId) {
+                return static::published()
+                    ->with(['category.translations', 'translations'])
+                    ->where('id', (int) $guideId)
+                    ->first();
+            }
+        }
+
+        return null;
+    }
+
+    public static function generateUniqueTranslationSlug(string $title, string $locale = 'en', ?int $ignoreGuideId = null): string
+    {
+        $base = Str::slug($title);
+        if ($base === '') {
+            $base = 'guide';
+        }
+
+        if (! self::hasTranslationsTable()) {
+            return $base;
+        }
+
+        $slug = $base;
+        $counter = 2;
+
+        while (GuideTranslation::query()
+            ->where('locale', $locale)
+            ->where('slug', $slug)
+            ->when($ignoreGuideId !== null, fn (Builder $q) => $q->where('guide_id', '!=', $ignoreGuideId))
+            ->exists()) {
+            $slug = $base . '-' . $counter;
+            $counter++;
+        }
+
+        return $slug;
+    }
+
+    private static function hasTranslationsTable(): bool
+    {
+        static $cached = null;
+        if ($cached === null || app()->runningUnitTests()) {
+            $cached = Schema::hasTable('guide_translations');
+        }
+
+        return $cached;
+    }
+
     public function scopePublished(Builder $query): Builder
     {
         return $query->where('status', self::STATUS_PUBLISHED);
@@ -217,14 +423,16 @@ class Guide extends Model
         return asset('images/avatars/avatar-1.svg');
     }
 
-    public function formattedDate(): string
+    public function formattedDate(?string $locale = null): string
     {
         $date = $this->published_at ?? $this->created_at ?? now();
 
-        return self::formatIndonesianDate($date);
+        return ($locale ?? current_locale()) === 'en'
+            ? self::formatEnglishDate($date)
+            : self::formatIndonesianDate($date);
     }
 
-    public function formattedUpdatedDate(): ?string
+    public function formattedUpdatedDate(?string $locale = null): ?string
     {
         $published = $this->published_at ?? $this->created_at;
         if ($this->updated_at === null || $published === null) {
@@ -235,7 +443,14 @@ class Guide extends Model
             return null;
         }
 
-        return self::formatIndonesianDate($this->updated_at);
+        return ($locale ?? current_locale()) === 'en'
+            ? self::formatEnglishDate($this->updated_at)
+            : self::formatIndonesianDate($this->updated_at);
+    }
+
+    private static function formatEnglishDate(\DateTimeInterface $date): string
+    {
+        return $date->format('M j, Y');
     }
 
     private static function formatIndonesianDate(\DateTimeInterface $date): string
@@ -256,13 +471,14 @@ class Guide extends Model
      *
      * @return array{html: string, items: array<int, array{id: string, text: string, level: int, depth: int}>}
      */
-    public function renderWithToc(): array
+    public function renderWithToc(?string $locale = null): array
     {
-        if ($this->renderedTocCache === null) {
-            $this->renderedTocCache = GuideTocBuilder::process($this->content_html);
+        $target = $locale ?? current_locale();
+        if (! isset($this->renderedTocCache[$target])) {
+            $this->renderedTocCache[$target] = GuideTocBuilder::process($this->localizedContentHtml($target));
         }
 
-        return $this->renderedTocCache;
+        return $this->renderedTocCache[$target];
     }
 
     /**
@@ -270,39 +486,47 @@ class Guide extends Model
      *
      * @return array<string, mixed>
      */
-    public function toBlogGridPayload(): array
+    public function toBlogGridPayload(?string $locale = null): array
     {
+        $target = $locale ?? current_locale();
         $date = $this->published_at ?? $this->created_at ?? now();
-        $rendered = $this->renderWithToc();
+        $rendered = $this->renderWithToc($target);
         $tocItems = count($rendered['items']) >= 2 ? $rendered['items'] : [];
         $contentHtml = $rendered['html'];
+        $title = $this->localizedTitle($target);
+        $slug = $this->localizedSlug($target);
+
         try {
-            $contentHtml = app(\App\Services\Seo\ContentSeoTransformer::class)->transformHtml($contentHtml, (string) $this->title);
+            $contentHtml = app(\App\Services\Seo\ContentSeoTransformer::class)->transformHtml($contentHtml, $title);
         } catch (\Throwable) {
             // Fall back safely if site_settings is unavailable.
         }
 
+        $url = $target === 'en' && $this->hasCompleteTranslation('en')
+            ? lroute('docs.show', ['slug' => $slug], 'en')
+            : route('docs.show', ['slug' => $this->slug]);
+
         return [
-            'id' => $this->slug,
-            'slug' => $this->slug,
-            'url' => route('docs.show', ['slug' => $this->slug]),
-            'title' => $this->title,
-            'excerpt' => $this->excerpt,
-            'category' => $this->category?->name ?? 'Umum',
+            'id' => $slug,
+            'slug' => $slug,
+            'url' => $url,
+            'title' => $title,
+            'excerpt' => $this->localizedExcerpt($target),
+            'category' => $this->category?->localizedName($target) ?? ($target === 'en' ? 'General' : 'Umum'),
             'categoryColor' => $this->category?->color ?? 'teal',
             'date' => $date->format('Y-m-d'),
-            'formattedDate' => $this->formattedDate(),
+            'formattedDate' => $this->formattedDate($target),
             'updatedDate' => $this->updated_at?->format('Y-m-d'),
-            'formattedUpdatedDate' => $this->formattedUpdatedDate(),
+            'formattedUpdatedDate' => $this->formattedUpdatedDate($target),
             'readTime' => max(1, (int) $this->read_time),
             'author' => [
-                'name' => $this->author_name !== '' ? $this->author_name : 'Tim MultiBasa',
-                'role' => $this->author_role !== null && $this->author_role !== '' ? $this->author_role : 'Tim Teknis MultiBasa',
+                'name' => $this->author_name !== '' ? $this->author_name : ($target === 'en' ? 'MultiBasa Team' : 'Tim MultiBasa'),
+                'role' => $this->localizedAuthorRole($target),
                 'avatar' => $this->resolveAvatarUrl(),
             ],
             'image' => [
                 'src' => $this->resolveImageUrl(),
-                'alt' => $this->image_alt !== null && $this->image_alt !== '' ? $this->image_alt : $this->title,
+                'alt' => $this->localizedImageAlt($target),
             ],
             'featured' => (bool) $this->is_featured,
             'contentHtml' => $contentHtml,
@@ -325,16 +549,26 @@ class Guide extends Model
                 return;
             }
 
-            if (SiteSetting::get(self::SEED_FLAG_KEY) === '1') {
-                return;
+            if (SiteSetting::get(self::SEED_FLAG_KEY) !== '1') {
+                if (static::withTrashed()->exists()) {
+                    SiteSetting::set(self::SEED_FLAG_KEY, '1');
+                } else {
+                    (new GuideSeeder())->run();
+                }
             }
 
-            if (static::withTrashed()->exists()) {
-                SiteSetting::set(self::SEED_FLAG_KEY, '1');
-                return;
+            if (
+                Schema::hasTable('guide_translations')
+                && Schema::hasTable('guide_category_translations')
+                && Schema::hasTable('plan_translations')
+                && SiteSetting::get(self::SEED_EN_FLAG_KEY) !== '1'
+                && static::query()->exists()
+            ) {
+                (new MultilingualContentSeeder())->run();
+                if (GuideTranslation::query()->where('locale', 'en')->exists()) {
+                    SiteSetting::set(self::SEED_EN_FLAG_KEY, '1');
+                }
             }
-
-            (new GuideSeeder())->run();
         } catch (\Throwable) {
             // Fail-safe: avoid crashing storefront if DB is unavailable.
         }

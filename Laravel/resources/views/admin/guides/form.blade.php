@@ -467,6 +467,99 @@
                 </div>
             </div>
 
+            {{-- English Translation Card (/en/docs) --}}
+            @php
+                $enTrans = $enTranslation ?? ($guide->translation('en') ?? new \App\Models\GuideTranslation(['locale' => 'en']));
+                $hasEnComplete = $guide->exists ? $guide->hasCompleteTranslation('en') : false;
+            @endphp
+            <details class="arc-bento-card p-5 sm:p-6 bg-white dark:bg-[#121620] space-y-4" {{ $hasEnComplete || old('en_title') ? 'open' : '' }}>
+                <summary class="cursor-pointer flex flex-wrap items-center justify-between gap-3 list-none">
+                    <div>
+                        <h2 class="text-base font-medium text-slate-900 dark:text-white flex items-center gap-2">
+                            <span>Terjemahan Bahasa Inggris (<code class="font-mono-clean text-xs">/en/docs</code>)</span>
+                        </h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 font-normal mt-0.5">
+                            Jika diisi lengkap (Judul + Konten HTML), panduan otomatis muncul di <code>/en/docs</code>, tag <code>hreflang="en"</code>, dan Sitemap XML bilingual.
+                        </p>
+                    </div>
+                    <span class="arc-badge {{ $hasEnComplete ? 'arc-badge-ok' : 'arc-badge-accent' }} shrink-0">
+                        {{ $hasEnComplete ? 'EN Siap Publikasi' : 'Belum Diterjemahkan (Di-omit dari Hreflang EN)' }}
+                    </span>
+                </summary>
+
+                <div class="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="space-y-1.5">
+                            <label for="enTitleInput" class="block text-xs font-medium text-slate-700 dark:text-slate-300">English Title</label>
+                            <input type="text"
+                                   id="enTitleInput"
+                                   name="en_title"
+                                   value="{{ old('en_title', $enTrans->title ?? '') }}"
+                                   maxlength="200"
+                                   placeholder="e.g. Install MultiBasa in 5 Minutes"
+                                   class="arc-input !text-xs">
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <label for="enSlugInput" class="block text-xs font-medium text-slate-700 dark:text-slate-300">English URL Slug (optional)</label>
+                            <input type="text"
+                                   id="enSlugInput"
+                                   name="en_slug"
+                                   value="{{ old('en_slug', $enTrans->slug ?? '') }}"
+                                   maxlength="200"
+                                   placeholder="e.g. installation-quickstart"
+                                   class="arc-input !text-xs font-mono-clean">
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label for="enExcerptInput" class="block text-xs font-medium text-slate-700 dark:text-slate-300">English Excerpt / Summary</label>
+                        <textarea id="enExcerptInput"
+                                  name="en_excerpt"
+                                  rows="2"
+                                  maxlength="600"
+                                  placeholder="Short English summary shown on cards and feed."
+                                  class="arc-input !text-xs">{{ old('en_excerpt', $enTrans->excerpt ?? '') }}</textarea>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label for="enContentHtmlInput" class="block text-xs font-medium text-slate-700 dark:text-slate-300">English Content (HTML)</label>
+                        <textarea id="enContentHtmlInput"
+                                  name="en_content_html"
+                                  rows="12"
+                                  placeholder="<h2 id='overview'>Overview</h2><p>Write the English guide HTML here...</p>"
+                                  class="arc-input font-mono-clean !text-xs leading-relaxed">{{ old('en_content_html', $enTrans->content_html ?? '') }}</textarea>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="space-y-1.5">
+                            <label for="enAuthorRoleInput" class="block text-xs font-medium text-slate-700 dark:text-slate-300">English Author Role</label>
+                            <input type="text" id="enAuthorRoleInput" name="en_author_role" value="{{ old('en_author_role', $enTrans->author_role ?? '') }}" maxlength="120" placeholder="e.g. Core Plugin Architect" class="arc-input !text-xs">
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <label for="enImageAltInput" class="block text-xs font-medium text-slate-700 dark:text-slate-300">English Cover Alt Text</label>
+                            <input type="text" id="enImageAltInput" name="en_image_alt" value="{{ old('en_image_alt', $enTrans->image_alt ?? '') }}" maxlength="200" placeholder="Descriptive English image alt text" class="arc-input !text-xs">
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <label for="enMetaTitleInput" class="block text-xs font-medium text-slate-700 dark:text-slate-300">English Meta Title</label>
+                            <input type="text" id="enMetaTitleInput" name="en_meta_title" value="{{ old('en_meta_title', $enTrans->meta_title ?? '') }}" maxlength="200" placeholder="Custom SEO title for /en/docs/..." class="arc-input !text-xs">
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <label for="enFocusKeywordsInput" class="block text-xs font-medium text-slate-700 dark:text-slate-300">English Focus Keywords</label>
+                            <input type="text" id="enFocusKeywordsInput" name="en_focus_keywords" value="{{ old('en_focus_keywords', $enTrans->focus_keywords ?? '') }}" maxlength="255" placeholder="wordpress translation plugin, byok ai" class="arc-input !text-xs">
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label for="enMetaDescInput" class="block text-xs font-medium text-slate-700 dark:text-slate-300">English Meta Description</label>
+                        <textarea id="enMetaDescInput" name="en_meta_description" rows="2" maxlength="320" placeholder="Recommended under 160 characters for Google EN SERP." class="arc-input !text-xs">{{ old('en_meta_description', $enTrans->meta_description ?? '') }}</textarea>
+                    </div>
+                </div>
+            </details>
+
             {{-- SEO & Google SERP Snippet Preview Card (Rank Math On-Page Suite) --}}
             @php
                 $seoScore = (int) ($seoAnalysis['score'] ?? $guide->seo_score ?? 0);

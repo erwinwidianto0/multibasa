@@ -25,8 +25,15 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: '*');
         $middleware->append(HandleSeoRedirects::class);
         $middleware->web(append: [
+            \App\Http\Middleware\SetSiteLocale::class,
             ApplySeoHeaders::class,
         ]);
+        $middleware->prependToPriorityList(
+            \Illuminate\Auth\Middleware\Authenticate::class,
+            \App\Http\Middleware\SetSiteLocale::class,
+        );
+        $middleware->redirectGuestsTo(fn (\Illuminate\Http\Request $request) => function_exists('lroute') ? lroute('login', [], ($request->is('en', 'en/*') ? 'en' : 'id')) : route('login'));
+        $middleware->redirectUsersTo(fn (\Illuminate\Http\Request $request) => function_exists('lroute') ? lroute('dashboard', [], ($request->is('en', 'en/*') ? 'en' : 'id')) : route('dashboard'));
         $middleware->alias([
             'admin' => EnsureAdmin::class,
         ]);

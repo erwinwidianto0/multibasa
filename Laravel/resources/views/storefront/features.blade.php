@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Fitur dan Arsitektur Teknis: MultiBasa')
+@section('title', __('features.page_title'))
 
 @section('content')
 {{-- Editorial Hero Section (@uiarc/hero-simple) --}}
@@ -8,30 +8,30 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6">
         <div class="max-w-3xl space-y-4">
             <h1 class="text-3xl sm:text-4xl lg:text-[44px] font-medium tracking-tight text-slate-900 leading-[1.15]">
-                Arsitektur teknis dan kapabilitas lengkap MultiBasa
+                {{ __('features.hero_title') }}
             </h1>
             <p class="text-base text-slate-600 leading-relaxed font-normal">
-                MultiBasa dirancang dengan prinsip kedaulatan data penuh: seluruh konten terjemahan tersimpan di database MySQL lokal server Anda, dirender di sisi server tanpa script pelambat di browser, dan terhubung langsung ke API resmi penyedia AI tanpa server perantara.
+                {{ __('features.hero_subtitle') }}
             </p>
         </div>
 
         {{-- 4-Fact Tabular Strip --}}
         <div class="mt-10 pt-8 border-t border-slate-200/80 grid grid-cols-2 md:grid-cols-4 gap-6 lg:gap-8">
             <div class="space-y-1">
-                <div class="font-mono text-2xl font-medium tracking-tight text-slate-900">100% lokal</div>
-                <div class="text-xs text-slate-500 font-normal">Tabel MySQL lokal (<code class="font-mono text-[11px] text-teal-800">wp_mlbs_translations</code>)</div>
+                <div class="font-mono text-2xl font-medium tracking-tight text-slate-900">{{ __('features.fact1_val') }}</div>
+                <div class="text-xs text-slate-500 font-normal">{!! __('features.fact1_desc') !!}</div>
             </div>
             <div class="space-y-1">
                 <div class="font-mono text-2xl font-medium tracking-tight text-slate-900">AES-256-GCM</div>
-                <div class="text-xs text-slate-500 font-normal">Enkripsi kunci API BYOK at rest</div>
+                <div class="text-xs text-slate-500 font-normal">{{ __('features.fact2_desc') }}</div>
             </div>
             <div class="space-y-1">
-                <div class="font-mono text-2xl font-medium tracking-tight text-slate-900">0 ms script</div>
-                <div class="text-xs text-slate-500 font-normal">Diproses native PHP filter tanpa CLS</div>
+                <div class="font-mono text-2xl font-medium tracking-tight text-slate-900">{{ __('features.fact3_val') }}</div>
+                <div class="text-xs text-slate-500 font-normal">{!! __('features.fact3_desc') !!}</div>
             </div>
             <div class="space-y-1">
                 <div class="font-mono text-2xl font-medium tracking-tight text-slate-900">PHP 8.2–8.4+</div>
-                <div class="text-xs text-slate-500 font-normal">Kompatibel penuh WP 6.5 s.d. 6.8+</div>
+                <div class="text-xs text-slate-500 font-normal">{{ __('features.fact4_desc') }}</div>
             </div>
         </div>
     </div>
@@ -41,10 +41,10 @@
 <section class="max-w-7xl mx-auto px-4 sm:px-6 py-14">
     <div class="max-w-2xl mb-8 space-y-2">
         <h2 class="text-2xl sm:text-3xl font-medium tracking-tight text-slate-900">
-            Topologi jaringan mandiri vs proksi konvensional
+            {{ __('features.topo_title') }}
         </h2>
         <p class="text-sm text-slate-600 font-normal leading-relaxed">
-            Perbandingan alur komunikasi data antara pendekatan BYOK mandiri MultiBasa dengan layanan penerjemah cloud SaaS per kata.
+            {{ __('features.topo_subtitle') }}
         </p>
     </div>
 
@@ -52,8 +52,8 @@
         {{-- Pipeline Header --}}
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div>
-                <h3 class="text-base font-medium text-slate-900">Alur transmisi data terjemahan MultiBasa</h3>
-                <p class="text-xs text-slate-500 font-normal mt-0.5">Komunikasi HTTPS terenkripsi langsung dari server hosting Anda ke penyedia AI resmi</p>
+                <h3 class="text-base font-medium text-slate-900">{{ __('features.pipe_title') }}</h3>
+                <p class="text-xs text-slate-500 font-normal mt-0.5">{{ __('features.pipe_subtitle') }}</p>
             </div>
             <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono font-medium text-teal-800 bg-teal-50 border border-teal-200/80 w-fit">
                 <span class="w-1.5 h-1.5 rounded-full bg-teal-600"></span>
@@ -68,15 +68,15 @@
                 <div class="space-y-2">
                     <div class="flex items-center justify-between">
                         <span class="text-xs font-mono font-medium text-slate-500">Node 01 &middot; WordPress Server</span>
-                        <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-200/70 text-slate-700">Lokal</span>
+                        <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-200/70 text-slate-700">{{ __('features.node1_badge') }}</span>
                     </div>
-                    <div class="text-base font-medium text-slate-900">Server Hosting Anda</div>
+                    <div class="text-base font-medium text-slate-900">{{ __('features.node1_title') }}</div>
                     <p class="text-xs text-slate-600 leading-relaxed font-normal">
-                        Konten dipindai dan dipisahkan menjadi token teks menggunakan <code class="font-mono text-[11px] text-teal-800">HtmlTokenizer</code>. Tag HTML, skrip, dan shortcode dilindungi agar tidak diubah AI.
+                        {!! __('features.node1_desc') !!}
                     </p>
                 </div>
                 <div class="pt-3 border-t border-slate-200/60 text-[11px] font-mono text-slate-500">
-                    Kueri: <code class="text-slate-800 font-medium">wp_mlbs_translations</code>
+                    {{ __('features.node1_query') }} <code class="text-slate-800 font-medium">wp_mlbs_translations</code>
                 </div>
             </div>
 
@@ -84,16 +84,16 @@
             <div class="p-5 rounded-xl border border-teal-200/90 bg-teal-50/30 space-y-3 flex flex-col justify-between">
                 <div class="space-y-2">
                     <div class="flex items-center justify-between">
-                        <span class="text-xs font-mono font-medium text-teal-800">Pipe 02 &middot; HTTPS Langsung</span>
-                        <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-teal-100 text-teal-900">Terenkripsi</span>
+                        <span class="text-xs font-mono font-medium text-teal-800">{{ __('features.pipe2_label') }}</span>
+                        <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-teal-100 text-teal-900">{{ __('features.pipe2_badge') }}</span>
                     </div>
                     <div class="text-base font-medium text-slate-900">Direct AI Request (BYOK)</div>
                     <p class="text-xs text-slate-600 leading-relaxed font-normal">
-                        WordPress menghubungi endpoint resmi penyedia AI via <code class="font-mono text-[11px] text-teal-800">wp_safe_remote_post()</code> dengan header otentikasi resmi. Kunci API didekripsi saat transmisi lalu dihapus dari memori.
+                        {!! __('features.pipe2_desc') !!}
                     </p>
                 </div>
                 <div class="pt-3 border-t border-teal-200/60 text-[11px] font-mono text-teal-900">
-                    Protokol: <code class="font-medium">POST /v1/interactions</code>
+                    {{ __('features.pipe2_proto') }} <code class="font-medium">POST /v1/interactions</code>
                 </div>
             </div>
 
@@ -101,16 +101,16 @@
             <div class="p-5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3 flex flex-col justify-between">
                 <div class="space-y-2">
                     <div class="flex items-center justify-between">
-                        <span class="text-xs font-mono font-medium text-slate-500">Node 03 &middot; Endpoint Resmi</span>
-                        <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-100 text-emerald-900">Resmi</span>
+                        <span class="text-xs font-mono font-medium text-slate-500">{{ __('features.node3_label') }}</span>
+                        <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-100 text-emerald-900">{{ __('features.node3_badge') }}</span>
                     </div>
                     <div class="text-base font-medium text-slate-900">Google / DeepL / OpenAI</div>
                     <p class="text-xs text-slate-600 leading-relaxed font-normal">
-                        Menerima payload teks bersih dan mengembalikan hasil terjemahan berformat JSON Schema terstruktur. Biaya token ditagihkan langsung ke akun Anda tanpa markup pihak ketiga.
+                        {{ __('features.node3_desc') }}
                     </p>
                 </div>
                 <div class="pt-3 border-t border-slate-200/60 text-[11px] font-mono text-slate-500">
-                    Tarif grosir: <code class="text-slate-800 font-medium">~$0.10/1M char</code>
+                    {{ __('features.node3_rate') }} <code class="text-slate-800 font-medium">~$0.10/1M char</code>
                 </div>
             </div>
         </div>
@@ -119,9 +119,9 @@
         <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600">
             <div class="flex items-start sm:items-center gap-2.5">
                 <span class="w-4 h-4 rounded-full bg-teal-800 text-white flex items-center justify-center text-[10px] shrink-0 font-mono">&check;</span>
-                <span><strong>Jaminan arsitektur:</strong> MultiBasa tidak pernah menyediakan server proksi perantara. Teks website dan kunci API Anda tidak pernah melewati server pengembang plugin.</span>
+                <span>{!! __('features.topo_guarantee') !!}</span>
             </div>
-            <a href="{{ route('docs') }}" class="text-teal-800 hover:text-teal-900 font-medium underline underline-offset-2 shrink-0">Lihat dokumentasi BYOK &rarr;</a>
+            <a href="{{ lroute('docs') }}" class="text-teal-800 hover:text-teal-900 font-medium underline underline-offset-2 shrink-0">{{ __('features.topo_docs_link') }} &rarr;</a>
         </div>
     </div>
 </section>
@@ -130,10 +130,10 @@
 <section class="max-w-7xl mx-auto px-4 sm:px-6 pb-20">
     <div class="max-w-2xl mb-10 space-y-2">
         <h2 class="text-2xl sm:text-3xl font-medium tracking-tight text-slate-900">
-            Modul rekayasa teknis
+            {{ __('features.modules_title') }}
         </h2>
         <p class="text-sm text-slate-600 font-normal leading-relaxed">
-            Enam pilar teknis yang memastikan kecepatan render native, keamanan kredensial, dan stabilitas tata letak WordPress.
+            {{ __('features.modules_subtitle') }}
         </p>
     </div>
 
@@ -142,14 +142,14 @@
         <div class="arc-card p-6 sm:p-7 bg-white border-slate-200/90 shadow-2xs space-y-4 flex flex-col justify-between">
             <div class="space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-1.5">
-                    <span class="text-xs font-mono text-teal-800 font-medium">Modul 01 &middot; Keamanan Kredensial</span>
+                    <span class="text-xs font-mono text-teal-800 font-medium">{{ __('features.mod1_tag') }}</span>
                     <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-teal-50 border border-teal-200 text-teal-900">AES-256-GCM</span>
                 </div>
                 <h3 class="text-lg font-medium text-slate-900">
-                    BYOK multi-provider dan enkripsi AES-256-GCM
+                    {{ __('features.mod1_title') }}
                 </h3>
                 <p class="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal">
-                    Hubungkan langsung akun AI resmi Anda: Google AI Studio Interactions API (gemini-2.5-flash, gemini-3.1-flash-lite, gemini-4), DeepL API Free/Pro, OpenAI GPT-4o, Groq, atau server lokal LibreTranslate. Seluruh API key dienkripsi at rest menggunakan algoritma AES-256-GCM pada tabel <code class="font-mono text-[11px] text-teal-800">wp_options</code> dan tidak pernah dibocorkan ke frontend JavaScript atau log publik.
+                    {!! __('features.mod1_desc') !!}
                 </p>
             </div>
 
@@ -181,14 +181,14 @@
         <div class="arc-card p-6 sm:p-7 bg-white border-slate-200/90 shadow-2xs space-y-4 flex flex-col justify-between">
             <div class="space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-1.5">
-                    <span class="text-xs font-mono text-teal-800 font-medium">Modul 02 &middot; Pembangun Halaman</span>
+                    <span class="text-xs font-mono text-teal-800 font-medium">{{ __('features.mod2_tag') }}</span>
                     <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-50 border border-emerald-200 text-emerald-900">Zero CSS Invalidate</span>
                 </div>
                 <h3 class="text-lg font-medium text-slate-900">
-                    Elementor v3 dan v4 atomic zero-style-breakage
+                    {{ __('features.mod2_title') }}
                 </h3>
                 <p class="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal">
-                    Plugin lain sering merusak tata letak Elementor karena menimpa struktur JSON internal (<code class="font-mono text-[11px] text-teal-800">_elementor_data</code>) atau menghapus file CSS terkompilasi. MultiBasa menerapkan arsitektur non-destruktif: hanya menyimpan peta string terpisah (<code class="font-mono text-[11px] text-teal-800">strings_map</code>) dan meng-overlay teks saat render melalui filter hook <code class="font-mono text-[11px] text-teal-800">elementor/frontend/builder_content_data</code>.
+                    {!! __('features.mod2_desc') !!}
                 </p>
             </div>
 
@@ -203,14 +203,14 @@
                     <span class="text-amber-400">"w_cta.button_text"</span>: <span class="text-emerald-300">"Get Started"</span>
                 </div>
                 <div class="text-[10px] text-slate-400 italic">
-                    Struktur elemen, padding, responsivitas, dan custom CSS tetap 100% utuh.
+                    {{ __('features.mod2_note') }}
                 </div>
             </div>
 
             <div class="pt-2 flex flex-wrap gap-1.5 text-[11px] font-mono text-slate-600">
                 <span class="bg-slate-100 px-2 py-0.5 rounded">Elementor v3/v4</span>
                 <span class="bg-slate-100 px-2 py-0.5 rounded">strings_map overlay</span>
-                <span class="bg-slate-100 px-2 py-0.5 rounded">Kompatibel v4 Atomic</span>
+                <span class="bg-slate-100 px-2 py-0.5 rounded">{{ __('features.mod2_chip3') }}</span>
             </div>
         </div>
 
@@ -218,14 +218,14 @@
         <div class="arc-card p-6 sm:p-7 bg-white border-slate-200/90 shadow-2xs space-y-4 flex flex-col justify-between">
             <div class="space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-1.5">
-                    <span class="text-xs font-mono text-teal-800 font-medium">Modul 03 &middot; E-Commerce Enterprise</span>
+                    <span class="text-xs font-mono text-teal-800 font-medium">{{ __('features.mod3_tag') }}</span>
                     <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-teal-50 border border-teal-200 text-teal-900">HPOS Ready</span>
                 </div>
                 <h3 class="text-lg font-medium text-slate-900">
-                    WooCommerce HPOS dan routing toko zero-404
+                    {{ __('features.mod3_title') }}
                 </h3>
                 <p class="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal">
-                    Dukungan native untuk High-Performance Order Storage (HPOS). Menerjemahkan judul produk, variasi atribut, kategori, dan deskripsi produk. MultiBasa secara cerdas meresolusi slug halaman Toko (/toko/ &rarr; /en/shop/) langsung ke query produk tanpa layar kosong, serta menangani endpoint akun dan checkout (/orders, /downloads, /order-received) tanpa galat 404.
+                    {{ __('features.mod3_desc') }}
                 </p>
             </div>
 
@@ -237,7 +237,7 @@
                 </div>
                 <div class="flex items-center justify-between text-[11px]">
                     <span class="text-slate-400">/en/shop/</span>
-                    <span class="text-slate-200">&rarr; post_type=product (Grid aktif)</span>
+                    <span class="text-slate-200">&rarr; {{ __('features.mod3_grid') }}</span>
                 </div>
                 <div class="flex items-center justify-between text-[11px]">
                     <span class="text-slate-400">/id/akun-saya/pesanan/</span>
@@ -256,14 +256,14 @@
         <div class="arc-card p-6 sm:p-7 bg-white border-slate-200/90 shadow-2xs space-y-4 flex flex-col justify-between">
             <div class="space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-1.5">
-                    <span class="text-xs font-mono text-teal-800 font-medium">Modul 04 &middot; Optimasi SEO Global</span>
+                    <span class="text-xs font-mono text-teal-800 font-medium">{{ __('features.mod4_tag') }}</span>
                     <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-teal-50 border border-teal-200 text-teal-900">BCP 47 &amp; SERP</span>
                 </div>
                 <h3 class="text-lg font-medium text-slate-900">
-                    International SEO Google Search Central dan slug UTF-8
+                    {{ __('features.mod4_title') }}
                 </h3>
                 <p class="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal">
-                    Mematuhi standar internasional BCP 47 (ja untuk Jepang, bukan jp; ar, ko, zh-Hans, id, en). Menghasilkan tag canonical self-referencing otomatis di halaman terjemahan, tag hreflang lengkap dengan fallback x-default, penyimpanan slug aksara asli UTF-8 bersih (/ar/مرحبًا-بالعالم/), dan penyedia sitemap XML per bahasa yang terdaftar otomatis di /wp-sitemap.xml.
+                    {{ __('features.mod4_desc') }}
                 </p>
             </div>
 
@@ -291,14 +291,14 @@
         <div class="arc-card p-6 sm:p-7 bg-white border-slate-200/90 shadow-2xs space-y-4 flex flex-col justify-between">
             <div class="space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-1.5">
-                    <span class="text-xs font-mono text-teal-800 font-medium">Modul 05 &middot; Kompilasi Gettext</span>
+                    <span class="text-xs font-mono text-teal-800 font-medium">{{ __('features.mod5_tag') }}</span>
                     <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-50 border border-emerald-200 text-emerald-900">WP 6.5+ Performant</span>
                 </div>
                 <h3 class="text-lg font-medium text-slate-900">
-                    Live source string extractor dan kompilasi PO/MO/L10n
+                    {{ __('features.mod5_title') }}
                 </h3>
                 <p class="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal">
-                    Scanner tokenizer AST PHP murni (token_get_all) yang secara otomatis menemukan string gettext pada tema dan plugin aktif tanpa membutuhkan binary gettext di server hosting. Hasil terjemahan dikompilasi ganda ke file .mo standar dan format WordPress 6.5+ Performant Translations (.l10n.php) untuk performa eksekusi memori yang sangat cepat (~0.1ms).
+                    {{ __('features.mod5_desc') }}
                 </p>
             </div>
 
@@ -309,11 +309,11 @@
                     <span class="text-emerald-400">Zero Host Binaries</span>
                 </div>
                 <div class="flex items-center justify-between text-[11px]">
-                    <span class="text-slate-400">Format output:</span>
+                    <span class="text-slate-400">{{ __('features.mod5_out') }}</span>
                     <span class="text-slate-200">.mo (Binary) + .l10n.php (PHP array)</span>
                 </div>
                 <div class="flex items-center justify-between text-[11px]">
-                    <span class="text-slate-400">Pemuatan memori:</span>
+                    <span class="text-slate-400">{{ __('features.mod5_mem') }}</span>
                     <span class="text-teal-400">~0.1 ms (OPcache cached)</span>
                 </div>
             </div>
@@ -321,7 +321,7 @@
             <div class="pt-2 flex flex-wrap gap-1.5 text-[11px] font-mono text-slate-600">
                 <span class="bg-slate-100 px-2 py-0.5 rounded">AST PHP tokenizer</span>
                 <span class="bg-slate-100 px-2 py-0.5 rounded">.mo / .l10n.php</span>
-                <span class="bg-slate-100 px-2 py-0.5 rounded">WP Core packs 1-klik</span>
+                <span class="bg-slate-100 px-2 py-0.5 rounded">{{ __('features.mod5_chip3') }}</span>
             </div>
         </div>
 
@@ -329,14 +329,14 @@
         <div class="arc-card p-6 sm:p-7 bg-white border-slate-200/90 shadow-2xs space-y-4 flex flex-col justify-between">
             <div class="space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-1.5">
-                    <span class="text-xs font-mono text-teal-800 font-medium">Modul 06 &middot; Kontrol Redaksional</span>
+                    <span class="text-xs font-mono text-teal-800 font-medium">{{ __('features.mod6_tag') }}</span>
                     <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-teal-50 border border-teal-200 text-teal-900">Anti-Overwrite</span>
                 </div>
                 <h3 class="text-lg font-medium text-slate-900">
-                    Kunci pengeditan manual (Human editorial lock)
+                    {{ __('features.mod6_title') }}
                 </h3>
                 <p class="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal">
-                    Meskipun diterjemahkan otomatis oleh AI, Anda memegang kendali redaksional 100%. Melalui editor side-by-side di WP Admin SPA, Anda dapat menyunting terjemahan manual kapan saja. MultiBasa secara otomatis menandai kolom tersebut sebagai terkunci (locked) agar tidak pernah tertimpa saat proses batch AI berikutnya dijalankan.
+                    {{ __('features.mod6_desc') }}
                 </p>
             </div>
 
@@ -347,11 +347,11 @@
                     <span class="text-amber-400">Shield Active</span>
                 </div>
                 <div class="flex items-center justify-between text-[11px]">
-                    <span class="text-slate-400">Teks manual disunting:</span>
+                    <span class="text-slate-400">{{ __('features.mod6_edited') }}</span>
                     <span class="text-emerald-300 font-medium">is_manual = true (Locked)</span>
                 </div>
                 <div class="flex items-center justify-between text-[11px]">
-                    <span class="text-slate-400">Eksekusi Batch AI:</span>
+                    <span class="text-slate-400">{{ __('features.mod6_batch') }}</span>
                     <span class="text-slate-200">Skip automatically (Protected)</span>
                 </div>
             </div>
@@ -370,25 +370,25 @@
     <div class="arc-card p-6 sm:p-8 bg-white border-slate-200/90 shadow-2xs space-y-6">
         <div class="max-w-2xl space-y-2">
             <h2 class="text-2xl sm:text-3xl font-medium tracking-tight text-slate-900">
-                Matriks perbandingan model AI yang didukung
+                {{ __('features.matrix_title') }}
             </h2>
             <p class="text-sm text-slate-600 font-normal leading-relaxed">
-                Pilih mesin penerjemah yang paling pas untuk kebutuhan kecepatan eksekusi, akurasi kontekstual, dan anggaran token akun Anda.
+                {{ __('features.matrix_subtitle') }}
             </p>
         </div>
 
         <div class="flex items-center justify-end text-xs text-slate-500 sm:hidden">
-            <span>Geser horizontal &rarr;</span>
+            <span>{{ __('about.compare_mobile_swipe') }} &rarr;</span>
         </div>
         <div class="overflow-x-auto -mx-6 sm:mx-0">
             <table class="arc-table min-w-[740px]">
                 <thead>
                     <tr>
-                        <th class="text-left font-medium text-slate-900">Penyedia AI</th>
-                        <th class="text-left font-medium text-slate-900">Model yang didukung</th>
-                        <th class="text-left font-medium text-slate-900">Batas tier gratis</th>
-                        <th class="text-left font-medium text-slate-900">Biaya token grosir</th>
-                        <th class="text-left font-medium text-slate-900">Karakteristik &amp; Penggunaan</th>
+                        <th class="text-left font-medium text-slate-900">{{ __('features.col_provider') }}</th>
+                        <th class="text-left font-medium text-slate-900">{{ __('features.col_models') }}</th>
+                        <th class="text-left font-medium text-slate-900">{{ __('features.col_free_tier') }}</th>
+                        <th class="text-left font-medium text-slate-900">{{ __('features.col_token_cost') }}</th>
+                        <th class="text-left font-medium text-slate-900">{{ __('features.col_best_for') }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -403,13 +403,13 @@
                             gemini-2.5-flash, gemini-3.1-flash-lite, gemini-4-hydrogen
                         </td>
                         <td class="text-xs text-slate-600">
-                            Tersedia kuota gratis dari Google AI Studio
+                            {{ __('features.gemini_free') }}
                         </td>
                         <td class="font-mono text-xs text-teal-800 font-medium whitespace-nowrap">
-                            ~$0.10 s.d. $0.15 / 1 juta karakter
+                            {{ __('features.gemini_cost') }}
                         </td>
                         <td class="text-xs text-slate-600 leading-relaxed">
-                            Pilihan default paling hemat untuk katalog ribuan produk WooCommerce dan artikel blog masif dengan kecepatan respons tinggi.
+                            {{ __('features.gemini_use') }}
                         </td>
                     </tr>
                     <tr>
@@ -420,16 +420,16 @@
                             </div>
                         </td>
                         <td class="font-mono text-xs text-slate-700">
-                            DeepL Free (:fx) dan DeepL Pro (v2)
+                            {{ __('features.deepl_models') }}
                         </td>
                         <td class="text-xs text-slate-600">
-                            500.000 karakter per bulan gratis
+                            {{ __('features.deepl_free') }}
                         </td>
                         <td class="font-mono text-xs text-slate-700 whitespace-nowrap">
-                            ~$25 / 1 juta karakter (DeepL Pro)
+                            {{ __('features.deepl_cost') }}
                         </td>
                         <td class="text-xs text-slate-600 leading-relaxed">
-                            Standar emas tata bahasa Eropa, istilah hukum, dokumen korporat resmi, dan terjemahan sastra formal.
+                            {{ __('features.deepl_use') }}
                         </td>
                     </tr>
                     <tr>
@@ -440,16 +440,16 @@
                             </div>
                         </td>
                         <td class="font-mono text-xs text-slate-700">
-                            gpt-4o, gpt-4o-mini, model open-weights via Groq
+                            {{ __('features.openai_models') }}
                         </td>
                         <td class="text-xs text-slate-600">
-                            Tergantung saldo akun pengembang Anda
+                            {{ __('features.openai_free') }}
                         </td>
                         <td class="font-mono text-xs text-slate-700 whitespace-nowrap">
-                            ~$0.15 s.d. $0.60 / 1 juta karakter
+                            {{ __('features.openai_cost') }}
                         </td>
                         <td class="text-xs text-slate-600 leading-relaxed">
-                            Kombinasi fleksibel untuk instruksi persona unik, brand voice khusus, atau model open-source berlatensi rendah via Groq.
+                            {{ __('features.openai_use') }}
                         </td>
                     </tr>
                     <tr>
@@ -463,13 +463,13 @@
                             Self-hosted instance (Docker / Linux service)
                         </td>
                         <td class="text-xs text-emerald-800 font-medium">
-                            100% gratis tanpa batasan kuota
+                            {{ __('features.libre_free') }}
                         </td>
                         <td class="font-mono text-xs text-emerald-800 font-medium whitespace-nowrap">
-                            $0.00 (Server lokal sendiri)
+                            {{ __('features.libre_cost') }}
                         </td>
                         <td class="text-xs text-slate-600 leading-relaxed">
-                            Solusi ideal untuk kepatuhan privasi ketat (intranet perbankan, data rekam medis, instalasi pemerintah tanpa akses cloud).
+                            {{ __('features.libre_use') }}
                         </td>
                     </tr>
                 </tbody>
@@ -482,43 +482,43 @@
 <section class="max-w-7xl mx-auto px-4 sm:px-6 pb-20">
     <div class="max-w-2xl mb-8 space-y-2">
         <h2 class="text-2xl sm:text-3xl font-medium tracking-tight text-slate-900">
-            Persyaratan server dan kompatibilitas
+            {{ __('features.req_title') }}
         </h2>
         <p class="text-sm text-slate-600 font-normal leading-relaxed">
-            MultiBasa dirancang ringan dan mematuhi standar modern PHP serta WordPress core tanpa dependensi library eksternal yang memberatkan server.
+            {{ __('features.req_subtitle') }}
         </p>
     </div>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <div class="arc-card p-6 bg-white border-slate-200/90 shadow-2xs space-y-2.5">
-            <span class="text-xs font-mono text-teal-800 font-medium">Lingkungan PHP</span>
-            <h3 class="text-base font-medium text-slate-900">PHP 8.0 s.d. 8.4+</h3>
+            <span class="text-xs font-mono text-teal-800 font-medium">{{ __('features.req1_tag') }}</span>
+            <h3 class="text-base font-medium text-slate-900">{{ __('features.req1_title') }}</h3>
             <p class="text-xs text-slate-600 leading-relaxed font-normal">
-                Diuji bebas dari peringatan <code class="font-mono text-[11px]">E_DEPRECATED</code>, tipe parameter nullable eksplisit, dan kompatibel PHP 8.5.
+                {!! __('features.req1_desc') !!}
             </p>
         </div>
 
         <div class="arc-card p-6 bg-white border-slate-200/90 shadow-2xs space-y-2.5">
-            <span class="text-xs font-mono text-teal-800 font-medium">Platform CMS</span>
+            <span class="text-xs font-mono text-teal-800 font-medium">{{ __('features.req2_tag') }}</span>
             <h3 class="text-base font-medium text-slate-900">WordPress 6.4–6.8+</h3>
             <p class="text-xs text-slate-600 leading-relaxed font-normal">
-                Mendukung Gutenberg Block Editor, Full Site Editing (FSE), Classic Editor, WooCommerce HPOS, dan Elementor v3/v4 Atomic.
+                {{ __('features.req2_desc') }}
             </p>
         </div>
 
         <div class="arc-card p-6 bg-white border-slate-200/90 shadow-2xs space-y-2.5">
-            <span class="text-xs font-mono text-teal-800 font-medium">Database Server</span>
+            <span class="text-xs font-mono text-teal-800 font-medium">{{ __('features.req3_tag') }}</span>
             <h3 class="text-base font-medium text-slate-900">MySQL 5.7+ / MariaDB</h3>
             <p class="text-xs text-slate-600 leading-relaxed font-normal">
-                Tabel mandiri dengan indeks efisien (<code class="font-mono text-[11px]">object_id</code>, <code class="font-mono text-[11px]">locale</code>, <code class="font-mono text-[11px]">field_key</code>) berformat UTF-8 multibyte.
+                {!! __('features.req3_desc') !!}
             </p>
         </div>
 
         <div class="arc-card p-6 bg-white border-slate-200/90 shadow-2xs space-y-2.5">
-            <span class="text-xs font-mono text-teal-800 font-medium">Web Server &amp; Cache</span>
+            <span class="text-xs font-mono text-teal-800 font-medium">{{ __('features.req4_tag') }}</span>
             <h3 class="text-base font-medium text-slate-900">Nginx / LiteSpeed / Apache</h3>
             <p class="text-xs text-slate-600 leading-relaxed font-normal">
-                Kompatibel penuh dengan aturan rewrite subdirectory, LiteSpeed Cache, WP Rocket, Nginx FastCGI, dan Cloudflare.
+                {{ __('features.req4_desc') }}
             </p>
         </div>
     </div>
@@ -530,22 +530,22 @@
         <div class="arc-cta-centered-wrap !py-0">
             <div class="arc-cta-centered">
                 <h2 id="features-cta-title" class="arc-cta-title">
-                    Siap mencoba di website Anda?
+                    {{ __('features.cta_title') }}
                 </h2>
                 <p class="arc-cta-description">
-                    Unduh edisi gratis sekarang langsung dalam satu file .zip, atau jelajahi paket lisensi Pro untuk multi-bahasa tanpa batas.
+                    {{ __('features.cta_subtitle') }}
                 </p>
                 <div class="arc-cta-actions">
                     <a href="{{ route('download.free') }}" class="arc-cta-link" data-variant="primary">
-                        <span>Download gratis (.zip)</span>
+                        <span>{{ __('footer.download_free') }}</span>
                         <svg class="arc-cta-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
                     </a>
-                    <a href="{{ route('pricing') }}" class="arc-cta-link" data-variant="secondary">
-                        <span>Lihat paket harga</span>
+                    <a href="{{ lroute('pricing') }}" class="arc-cta-link" data-variant="secondary">
+                        <span>{{ __('features.cta_pricing_btn') }}</span>
                     </a>
                 </div>
                 <p class="arc-cta-note">
-                    <span>100% data tersimpan di server sendiri &middot; Lisensi perangkat lunak terbuka GPLv2</span>
+                    <span>{{ __('features.cta_note') }}</span>
                 </p>
             </div>
         </div>

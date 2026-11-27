@@ -7,6 +7,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Guide;
 use App\Models\GuideCategory;
+use App\Models\GuideCategoryTranslation;
+use App\Models\GuideTranslation;
 use App\Models\SeoRedirect;
 use App\Models\SiteSetting;
 use App\Models\User;
@@ -18,6 +20,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -49,8 +52,8 @@ class GuideController extends Controller
         }
 
         $query = $status === 'trashed'
-            ? Guide::onlyTrashed()->with('category')
-            : Guide::query()->with('category');
+            ? Guide::onlyTrashed()->with(['category', 'translations'])
+            : Guide::query()->with(['category', 'translations']);
 
         if ($status === 'published') {
             $query->where('status', Guide::STATUS_PUBLISHED);
@@ -84,6 +87,7 @@ class GuideController extends Controller
 
         $guides = $query->paginate(15)->withQueryString();
         $categories = GuideCategory::query()
+            ->with('translations')
             ->withCount('guides')
             ->orderBy('sort_order')
             ->orderBy('name')
@@ -142,6 +146,7 @@ class GuideController extends Controller
             'categoryColors' => GuideCategory::COLORS,
             'seoAnalysis' => $scorer->score($guide),
             'internalLinkSuggestions' => $scorer->suggestInternalLinks($guide),
+            'enTranslation' => new GuideTranslation(['locale' => 'en']),
         ]);
     }
 
@@ -195,6 +200,8 @@ class GuideController extends Controller
         $scoreResult = app(GuideSeoScorer::class)->score($guide);
         $guide->update(['seo_score' => $scoreResult['score']]);
 
+        $this->syncEnglishTranslation($guide, $request, $data, $status, false);
+
         SiteSetting::set(Guide::SEED_FLAG_KEY, '1');
 
         if ($status === Guide::STATUS_PUBLISHED) {
@@ -217,6 +224,7 @@ class GuideController extends Controller
     public function edit(Guide $guide): View
     {
         Guide::ensureBootstrapped();
+        $guide->load('translations');
 
         $scorer = app(GuideSeoScorer::class);
 
@@ -230,6 +238,7 @@ class GuideController extends Controller
             'categoryColors' => GuideCategory::COLORS,
             'seoAnalysis' => $scorer->score($guide),
             'internalLinkSuggestions' => $scorer->suggestInternalLinks($guide),
+            'enTranslation' => $guide->translation('en') ?? new GuideTranslation(['locale' => 'en']),
         ]);
     }
 
@@ -285,6 +294,8 @@ class GuideController extends Controller
 
         $scoreResult = app(GuideSeoScorer::class)->score($guide);
         $guide->update(['seo_score' => $scoreResult['score']]);
+
+        $this->syncEnglishTranslation($guide, $request, $data, $status, $wasPublished);
 
         if (
             $wasPublished
@@ -525,6 +536,7 @@ class GuideController extends Controller
         Guide::ensureBootstrapped();
 
         $categories = GuideCategory::query()
+            ->with('translations')
             ->withCount('guides')
             ->orderBy('sort_order')
             ->orderBy('name')
@@ -546,6 +558,9 @@ class GuideController extends Controller
             'color' => ['nullable', 'string', Rule::in(array_keys(GuideCategory::COLORS))],
             'description' => ['nullable', 'string', 'max:500'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:999'],
+            'en_name' => ['nullable', 'string', 'max:120'],
+            'en_slug' => ['nullable', 'string', 'max:120'],
+            'en_description' => ['nullable', 'string', 'max:500'],
         ], [
             'name.required' => 'Nama kategori wajib diisi.',
             'name.unique' => 'Nama kategori sudah terdaftar.',
@@ -564,6 +579,8 @@ class GuideController extends Controller
             'description' => trim((string) ($data['description'] ?? '')) !== '' ? trim((string) $data['description']) : null,
             'sort_order' => $nextOrder,
         ]);
+
+        $this->syncCategoryTranslation($category, $data);
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -590,6 +607,9 @@ class GuideController extends Controller
             'color' => ['required', 'string', Rule::in(array_keys(GuideCategory::COLORS))],
             'description' => ['nullable', 'string', 'max:500'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:999'],
+            'en_name' => ['nullable', 'string', 'max:120'],
+            'en_slug' => ['nullable', 'string', 'max:120'],
+            'en_description' => ['nullable', 'string', 'max:500'],
         ]);
 
         $slugInput = trim((string) ($data['slug'] ?? ''));
@@ -605,6 +625,8 @@ class GuideController extends Controller
             'description' => trim((string) ($data['description'] ?? '')) !== '' ? trim((string) $data['description']) : null,
             'sort_order' => isset($data['sort_order']) ? (int) $data['sort_order'] : $category->sort_order,
         ]);
+
+        $this->syncCategoryTranslation($category, $data);
 
         return redirect()
             ->route('admin.guides.categories')
@@ -652,6 +674,17 @@ class GuideController extends Controller
             'og_description' => ['nullable', 'string', 'max:500'],
             'og_image' => ['nullable', 'string', 'max:500'],
             'schema_type' => ['nullable', Rule::in(['TechArticle', 'Article', 'HowTo', 'FAQPage', 'VideoObject'])],
+            'en_title' => ['nullable', 'string', 'max:200'],
+            'en_slug' => ['nullable', 'string', 'max:200'],
+            'en_excerpt' => ['nullable', 'string', 'max:600'],
+            'en_content_html' => ['nullable', 'string'],
+            'en_author_role' => ['nullable', 'string', 'max:120'],
+            'en_image_alt' => ['nullable', 'string', 'max:200'],
+            'en_meta_title' => ['nullable', 'string', 'max:200'],
+            'en_meta_description' => ['nullable', 'string', 'max:320'],
+            'en_focus_keywords' => ['nullable', 'string', 'max:255'],
+            'en_og_title' => ['nullable', 'string', 'max:200'],
+            'en_og_description' => ['nullable', 'string', 'max:320'],
         ], [
             'title.required' => 'Judul panduan wajib diisi.',
             'excerpt.required' => 'Ringkasan singkat panduan wajib diisi.',
@@ -749,5 +782,105 @@ class GuideController extends Controller
         if (!$stillReferenced && Storage::disk('guide_media')->exists($filename)) {
             Storage::disk('guide_media')->delete($filename);
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function syncEnglishTranslation(Guide $guide, Request $request, array $data, string $status, bool $wasPublished): void
+    {
+        if (! Schema::hasTable('guide_translations')) {
+            return;
+        }
+
+        $enTitle = trim((string) ($data['en_title'] ?? ''));
+        $enRawHtml = (string) ($data['en_content_html'] ?? '');
+        $hasContent = trim(strip_tags($enRawHtml)) !== '';
+
+        if ($enTitle === '' && ! $hasContent) {
+            return;
+        }
+
+        $existing = GuideTranslation::query()
+            ->where('guide_id', $guide->id)
+            ->where('locale', 'en')
+            ->first();
+        $oldEnSlug = (string) ($existing?->slug ?? '');
+
+        $effectiveTitle = $enTitle !== '' ? $enTitle : (string) $guide->title;
+        $slugInput = trim((string) ($data['en_slug'] ?? ''));
+        $enSlug = Guide::generateUniqueTranslationSlug($slugInput !== '' ? $slugInput : $effectiveTitle, 'en', $guide->id);
+        $enHtml = $hasContent ? $this->sanitizer->sanitize($enRawHtml) : '<p>' . e($effectiveTitle) . '</p>';
+        $enExcerpt = trim((string) ($data['en_excerpt'] ?? ''));
+        if ($enExcerpt === '') {
+            $enExcerpt = Str::limit(trim(strip_tags($enHtml)) ?: (string) $guide->excerpt, 240);
+        }
+
+        GuideTranslation::query()->updateOrCreate(
+            ['guide_id' => $guide->id, 'locale' => 'en'],
+            [
+                'title' => $effectiveTitle,
+                'slug' => $enSlug,
+                'excerpt' => $enExcerpt,
+                'content_html' => $enHtml,
+                'author_role' => trim((string) ($data['en_author_role'] ?? '')) !== '' ? trim((string) $data['en_author_role']) : null,
+                'image_alt' => trim((string) ($data['en_image_alt'] ?? '')) !== '' ? trim((string) $data['en_image_alt']) : $effectiveTitle,
+                'meta_title' => trim((string) ($data['en_meta_title'] ?? '')) !== '' ? trim((string) $data['en_meta_title']) : null,
+                'meta_description' => trim((string) ($data['en_meta_description'] ?? '')) !== '' ? trim((string) $data['en_meta_description']) : null,
+                'focus_keywords' => trim((string) ($data['en_focus_keywords'] ?? '')) !== '' ? trim((string) $data['en_focus_keywords']) : null,
+                'og_title' => trim((string) ($data['en_og_title'] ?? '')) !== '' ? trim((string) $data['en_og_title']) : null,
+                'og_description' => trim((string) ($data['en_og_description'] ?? '')) !== '' ? trim((string) $data['en_og_description']) : null,
+            ]
+        );
+
+        if (
+            $wasPublished
+            && $status === Guide::STATUS_PUBLISHED
+            && $oldEnSlug !== ''
+            && $oldEnSlug !== $enSlug
+            && app(SeoSettingsService::class)->isModuleEnabled('seo_mod_auto_redirect_slug')
+            && SeoRedirect::ensureTableExists()
+        ) {
+            $oldPath = '/en/docs/' . ltrim($oldEnSlug, '/');
+            $newPath = '/en/docs/' . ltrim($enSlug, '/');
+            if (! SeoRedirect::isProtectedPath($oldPath)) {
+                SeoRedirect::query()->updateOrCreate(
+                    ['source_path' => $oldPath, 'match_type' => SeoRedirect::MATCH_EXACT],
+                    [
+                        'destination_url' => $newPath,
+                        'status_code' => 301,
+                        'is_active' => true,
+                        'notes' => 'Auto-Redirect saat slug Panduan EN #' . $guide->id . ' berubah',
+                    ]
+                );
+            }
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function syncCategoryTranslation(GuideCategory $category, array $data): void
+    {
+        if (! Schema::hasTable('guide_category_translations')) {
+            return;
+        }
+
+        $enName = trim((string) ($data['en_name'] ?? ''));
+        if ($enName === '') {
+            return;
+        }
+
+        $slugInput = trim((string) ($data['en_slug'] ?? ''));
+        $enSlug = GuideCategory::generateUniqueTranslationSlug($slugInput !== '' ? $slugInput : $enName, 'en', $category->id);
+
+        GuideCategoryTranslation::query()->updateOrCreate(
+            ['guide_category_id' => $category->id, 'locale' => 'en'],
+            [
+                'name' => $enName,
+                'slug' => $enSlug,
+                'description' => trim((string) ($data['en_description'] ?? '')) !== '' ? trim((string) $data['en_description']) : null,
+            ]
+        );
     }
 }

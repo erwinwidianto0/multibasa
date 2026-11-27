@@ -235,6 +235,11 @@ class SeoSettingsService
                 'seo_robots_advanced',
                 'seo_breadcrumb_separator',
                 'seo_breadcrumb_home_label',
+                'seo_auto_detect_locale_mode',
+                'seo_meta_title_en',
+                'seo_meta_description_en',
+                'seo_guide_title_template_en',
+                'seo_breadcrumb_home_label_en',
                 'seo_page_overrides_json',
                 'seo_og_site_name',
                 'seo_og_locale',
@@ -384,39 +389,63 @@ class SeoSettingsService
         return [
             'home' => [
                 'label' => 'Beranda',
+                'en_label' => 'Home',
                 'path' => '/',
+                'en_path' => '/en',
                 'default_title' => 'MultiBasa — Plugin AI WordPress Translator (BYOK), Cepat & Milik Sendiri',
                 'default_desc' => 'Terjemahkan seluruh website WordPress, WooCommerce HPOS, Elementor v3/v4, Yoast/Rank Math, dan file .po/.mo menggunakan API key Gemini, DeepL, atau OpenAI milik Anda sendiri.',
+                'default_en_title' => 'MultiBasa — Zero-Cost BYOK WordPress AI Translation Plugin',
+                'default_en_desc' => 'Translate WordPress posts, WooCommerce HPOS, Elementor v3/v4, SEO metadata, and .po/.mo/.l10n.php files using your own AI API key.',
             ],
             'about' => [
                 'label' => 'Tentang Kami',
+                'en_label' => 'About',
                 'path' => '/tentang',
+                'en_path' => '/en/about',
                 'default_title' => 'Tentang MultiBasa — Kedaulatan Data & Terjemahan WordPress BYOK',
                 'default_desc' => 'Pelajari filosofi Bring-Your-Own-Key (BYOK) MultiBasa tanpa biaya langganan per kata dan penyimpanan database WordPress lokal.',
+                'default_en_title' => 'About MultiBasa — Indonesian-Engineered BYOK WordPress Translator',
+                'default_en_desc' => 'Learn the engineering story and zero-lock-in BYOK philosophy behind MultiBasa WordPress AI Translator.',
             ],
             'features' => [
                 'label' => 'Fitur & Arsitektur',
+                'en_label' => 'Features',
                 'path' => '/fitur',
+                'en_path' => '/en/features',
                 'default_title' => 'Fitur Lengkap & Arsitektur MultiBasa WordPress Translator',
                 'default_desc' => 'Dukungan WooCommerce HPOS, Elementor v3 & v4 Atomic, SEO hreflang, UTF-8 slug, dan compiler .mo/.l10n.php untuk WordPress modern.',
+                'default_en_title' => 'Features: WooCommerce HPOS, Elementor Atomic & SEO | MultiBasa',
+                'default_en_desc' => 'Explore full support for Gemini, DeepL, OpenAI, Gutenberg, Elementor v3/v4, WooCommerce HPOS, and WordPress Core .l10n.php compilation.',
             ],
             'pricing' => [
                 'label' => 'Harga & Lisensi',
+                'en_label' => 'Pricing',
                 'path' => '/harga',
+                'en_path' => '/en/pricing',
                 'default_title' => 'Harga Lisensi MultiBasa Pro — Personal, Business, dan Agency Lifetime',
                 'default_desc' => 'Pilih paket MultiBasa Free Edition gratis selamanya atau upgrade ke lisensi Pro Personal, Business, hingga Agency Unlimited Lifetime.',
+                'default_en_title' => 'MultiBasa Pricing & Free Edition Download — Personal, Business & Agency',
+                'default_en_desc' => 'Start with MultiBasa Free Edition or unlock unlimited languages and Agency White-Label Lifetime licenses.',
             ],
             'docs' => [
                 'label' => 'Panduan & Dokumentasi',
+                'en_label' => 'Documentation',
                 'path' => '/panduan',
+                'en_path' => '/en/docs',
                 'default_title' => 'Panduan & Dokumentasi Teknis MultiBasa WordPress',
                 'default_desc' => 'Tutorial instalasi, konfigurasi API key Gemini/DeepL/OpenAI, SEO hreflang, dan praktik terbaik MultiBasa.',
+                'default_en_title' => 'Documentation & Guides — Install, Configure BYOK AI & SEO | MultiBasa',
+                'default_en_desc' => 'Official MultiBasa documentation covering installation, Gemini/DeepL API keys, WooCommerce HPOS, Elementor, and international SEO.',
             ],
             'contact' => [
                 'label' => 'Kontak & Dukungan',
+                'en_label' => 'Contact',
                 'path' => '/kontak',
+                'en_path' => '/en/contact',
                 'default_title' => 'Kontak & Bantuan Teknis MultiBasa',
                 'default_desc' => 'Hubungi tim teknis MultiBasa untuk konsultasi implementasi multibahasa, lisensi agensi, atau bantuan integrasi.',
+                'default_en_title' => 'Contact MultiBasa Technical Support & Pre-Sales Consultation',
+                'default_en_desc' => 'Reach our WordPress engineering team for licensing, multi-site deployments, and technical troubleshooting.',
             ],
         ];
     }
@@ -427,8 +456,11 @@ class SeoSettingsService
      * @param  array<string, string|null>  $settings
      * @return array{title: ?string, description: ?string, robots: string}
      */
-    public function resolvePageMeta(string $routeName, array $settings): array
+    public function resolvePageMeta(string $routeName, array $settings, ?string $locale = null): array
     {
+        $baseRoute = str_starts_with($routeName, 'en.') ? substr($routeName, 3) : $routeName;
+        $targetLocale = $locale ?? current_locale();
+
         $baseRobots = trim((string) ($settings['robots_indexing'] ?? 'index, follow'));
         if ($baseRobots === '') {
             $baseRobots = 'index, follow';
@@ -436,7 +468,7 @@ class SeoSettingsService
         $advRobots = trim((string) ($settings['seo_robots_advanced'] ?? ''));
 
         $overrides = $this->decodeJsonArray((string) ($settings['seo_page_overrides_json'] ?? ''));
-        $pageOverride = is_array($overrides[$routeName] ?? null) ? $overrides[$routeName] : [];
+        $pageOverride = is_array($overrides[$baseRoute] ?? null) ? $overrides[$baseRoute] : [];
 
         $overrideRobots = trim((string) ($pageOverride['robots'] ?? ''));
         $effectiveRobots = $overrideRobots !== '' ? $overrideRobots : $baseRobots;
@@ -444,12 +476,21 @@ class SeoSettingsService
             $effectiveRobots .= ', '.$advRobots;
         }
 
-        $title = isset($pageOverride['title']) && trim((string) $pageOverride['title']) !== ''
-            ? trim((string) $pageOverride['title'])
-            : null;
-        $desc = isset($pageOverride['description']) && trim((string) $pageOverride['description']) !== ''
-            ? trim((string) $pageOverride['description'])
-            : null;
+        if ($targetLocale === 'en') {
+            $title = isset($pageOverride['en_title']) && trim((string) $pageOverride['en_title']) !== ''
+                ? trim((string) $pageOverride['en_title'])
+                : null;
+            $desc = isset($pageOverride['en_description']) && trim((string) $pageOverride['en_description']) !== ''
+                ? trim((string) $pageOverride['en_description'])
+                : null;
+        } else {
+            $title = isset($pageOverride['title']) && trim((string) $pageOverride['title']) !== ''
+                ? trim((string) $pageOverride['title'])
+                : null;
+            $desc = isset($pageOverride['description']) && trim((string) $pageOverride['description']) !== ''
+                ? trim((string) $pageOverride['description'])
+                : null;
+        }
 
         return [
             'title' => $title,
@@ -463,21 +504,31 @@ class SeoSettingsService
      *
      * @param  array<string, string|null>|null  $settings
      */
-    public function formatGuideTitle(Guide $guide, ?array $settings = null): string
+    public function formatGuideTitle(Guide $guide, ?array $settings = null, ?string $locale = null): string
     {
         $all = $settings ?? $this->allSettings();
-        $rawTitle = trim((string) ($guide->meta_title ?: $guide->title));
+        $targetLocale = $locale ?? current_locale();
+        $customMetaTitle = $guide->localizedSeo('meta_title', $targetLocale);
+        $rawTitle = trim((string) ($customMetaTitle ?: $guide->localizedTitle($targetLocale)));
         $sep = trim((string) ($all['seo_title_separator'] ?? ':')) ?: ':';
         $siteName = trim((string) ($all['seo_og_site_name'] ?? 'MultiBasa')) ?: 'MultiBasa';
-        $category = trim((string) ($guide->category?->name ?? 'Panduan')) ?: 'Panduan';
-        $template = trim((string) ($all['seo_guide_title_template'] ?? ($sep === ':' ? '%title%: %sitename%' : '%title% %sep% %sitename%')));
+        $defaultCategory = $targetLocale === 'en' ? 'Docs' : 'Panduan';
+        $category = trim((string) ($guide->category?->localizedName($targetLocale) ?? $defaultCategory)) ?: $defaultCategory;
 
-        if ($template === '') {
-            $template = $sep === ':' ? '%title%: %sitename%' : '%title% %sep% %sitename%';
+        if ($targetLocale === 'en') {
+            $template = trim((string) ($all['seo_guide_title_template_en'] ?? '%title% %sep% MultiBasa Docs'));
+            if ($template === '') {
+                $template = '%title% %sep% MultiBasa Docs';
+            }
+        } else {
+            $template = trim((string) ($all['seo_guide_title_template'] ?? ($sep === ':' ? '%title%: %sitename%' : '%title% %sep% %sitename%')));
+            if ($template === '') {
+                $template = $sep === ':' ? '%title%: %sitename%' : '%title% %sep% %sitename%';
+            }
         }
 
         // If custom meta_title already explicitly includes the brand name, return verbatim to avoid duplication.
-        if (trim((string) ($guide->meta_title ?? '')) !== '' && str_contains(mb_strtolower($rawTitle), mb_strtolower($siteName))) {
+        if (trim((string) ($customMetaTitle ?? '')) !== '' && str_contains(mb_strtolower($rawTitle), mb_strtolower($siteName))) {
             return $rawTitle;
         }
 
@@ -496,13 +547,16 @@ class SeoSettingsService
      * @param  array<string, string|null>|null  $settings
      * @return array{enabled: bool, home_label: string, separator: string}
      */
-    public function breadcrumbConfig(?array $settings = null): array
+    public function breadcrumbConfig(?array $settings = null, ?string $locale = null): array
     {
         $all = $settings ?? $this->allSettings();
+        $target = $locale ?? current_locale();
 
         return [
             'enabled' => $this->isModuleEnabled('seo_mod_breadcrumbs', $all),
-            'home_label' => trim((string) ($all['seo_breadcrumb_home_label'] ?? 'Beranda')) ?: 'Beranda',
+            'home_label' => $target === 'en'
+                ? (trim((string) ($all['seo_breadcrumb_home_label_en'] ?? 'Home')) ?: 'Home')
+                : (trim((string) ($all['seo_breadcrumb_home_label'] ?? 'Beranda')) ?: 'Beranda'),
             'separator' => trim((string) ($all['seo_breadcrumb_separator'] ?? '›')) ?: '›',
         ];
     }
@@ -520,22 +574,26 @@ class SeoSettingsService
         string $imageUrl,
         string $seoDesc,
         array $toc,
-        array $settings
+        array $settings,
+        ?string $locale = null
     ): array {
+        $targetLocale = $locale ?? current_locale();
         $base = $this->canonicalBase($settings);
         $siteName = trim((string) ($settings['seo_schema_name'] ?? 'MultiBasa')) ?: 'MultiBasa';
         $logoUrl = trim((string) ($settings['seo_schema_logo'] ?? '')) ?: asset('images/multibasa-logo.png');
-        $authorName = trim((string) ($guide->author_name ?? '')) ?: 'Tim '.$siteName;
-        $categoryName = $guide->category?->name ?? 'Dokumentasi';
+        $authorName = trim((string) ($guide->author_name ?? '')) ?: ($targetLocale === 'en' ? $siteName.' Team' : 'Tim '.$siteName);
+        $categoryName = $guide->category?->localizedName($targetLocale) ?? ($targetLocale === 'en' ? 'Documentation' : 'Dokumentasi');
         $publishedIso = ($guide->published_at ?? $guide->created_at ?? now())->toIso8601String();
         $modifiedIso = ($guide->updated_at ?? $guide->published_at ?? $guide->created_at ?? now())->toIso8601String();
-        $headline = trim((string) ($guide->meta_title ?: $guide->title));
+        $headline = trim((string) ($guide->localizedSeo('meta_title', $targetLocale) ?: $guide->localizedTitle($targetLocale)));
+        $localizedHtml = $guide->localizedContentHtml($targetLocale);
+        $inLanguage = $targetLocale === 'en' ? 'en-US' : 'id-ID';
         $schemaType = in_array((string) ($guide->schema_type ?? ''), ['TechArticle', 'Article', 'HowTo', 'FAQPage', 'VideoObject'], true)
             ? (string) $guide->schema_type
             : 'TechArticle';
 
         if ($schemaType === 'HowTo') {
-            $steps = $this->extractHowToSteps((string) ($guide->content_html ?? ''), $canonicalUrl);
+            $steps = $this->extractHowToSteps($localizedHtml, $canonicalUrl);
             if ($steps === []) {
                 $steps[] = [
                     '@type' => 'HowToStep',
@@ -551,6 +609,7 @@ class SeoSettingsService
                 '@type' => 'HowTo',
                 'name' => $headline,
                 'description' => $seoDesc,
+                'inLanguage' => $inLanguage,
                 'image' => $imageUrl,
                 'totalTime' => 'PT'.max(1, (int) ($guide->read_time ?? 4)).'M',
                 'step' => $steps,
@@ -558,7 +617,7 @@ class SeoSettingsService
         }
 
         if ($schemaType === 'FAQPage') {
-            $questions = $this->extractFaqQuestions((string) ($guide->content_html ?? ''));
+            $questions = $this->extractFaqQuestions($localizedHtml);
             if ($questions === []) {
                 $questions[] = [
                     '@type' => 'Question',
@@ -574,18 +633,20 @@ class SeoSettingsService
                 '@context' => 'https://schema.org',
                 '@type' => 'FAQPage',
                 'name' => $headline,
+                'inLanguage' => $inLanguage,
                 'mainEntity' => $questions,
             ];
         }
 
         if ($schemaType === 'VideoObject') {
-            $embedUrl = $this->extractFirstVideoEmbed((string) ($guide->content_html ?? ''));
+            $embedUrl = $this->extractFirstVideoEmbed($localizedHtml);
 
             return array_filter([
                 '@context' => 'https://schema.org',
                 '@type' => 'VideoObject',
                 'name' => $headline,
                 'description' => $seoDesc,
+                'inLanguage' => $inLanguage,
                 'thumbnailUrl' => [$imageUrl],
                 'uploadDate' => $publishedIso,
                 'embedUrl' => $embedUrl,
@@ -609,7 +670,7 @@ class SeoSettingsService
             'image' => $imageUrl,
             'datePublished' => $publishedIso,
             'dateModified' => $modifiedIso,
-            'inLanguage' => 'id-ID',
+            'inLanguage' => $inLanguage,
             'articleSection' => $categoryName,
             'author' => [
                 '@type' => 'Person',
@@ -702,12 +763,14 @@ class SeoSettingsService
     /**
      * @param  array<string, string|null>|null  $settings
      */
-    public function generateLlmsTxt(?array $settings = null): string
+    public function generateLlmsTxt(?array $settings = null, ?string $locale = null): string
     {
         $all = $settings ?? $this->allSettings();
+        $targetLocale = $locale ?? current_locale();
+        $isEn = $targetLocale === 'en';
         $mode = (string) ($all['seo_llms_mode'] ?? 'auto');
 
-        if ($mode === 'custom') {
+        if ($mode === 'custom' && ! $isEn) {
             $manual = trim((string) ($all['seo_llms_manual_content'] ?? ''));
             if ($manual !== '') {
                 return $manual."\n";
@@ -718,29 +781,44 @@ class SeoSettingsService
 
         $base = $this->canonicalBase($all);
         $brand = trim((string) ($all['seo_schema_name'] ?? 'MultiBasa')) ?: 'MultiBasa';
-        $summary = trim((string) ($all['meta_description'] ?? 'MultiBasa adalah plugin WordPress Bring-Your-Own-Key (BYOK) untuk menerjemahkan konten, WooCommerce HPOS, Elementor, SEO hreflang, dan file .po/.mo tanpa biaya langganan per kata.'));
+        $summary = $isEn
+            ? trim((string) ($all['seo_meta_description_en'] ?? 'MultiBasa is a zero-markup Bring-Your-Own-Key (BYOK) WordPress AI translation plugin for posts, WooCommerce HPOS, Elementor v3/v4, SEO hreflang, and .po/.mo/.l10n.php files.'))
+            : trim((string) ($all['meta_description'] ?? 'MultiBasa adalah plugin WordPress Bring-Your-Own-Key (BYOK) untuk menerjemahkan konten, WooCommerce HPOS, Elementor, SEO hreflang, dan file .po/.mo tanpa biaya langganan per kata.'));
 
         $md = "# {$brand}\n\n";
         $md .= "> {$summary}\n\n";
         $md .= '- Sitemap Index: '.$base."/sitemap_index.xml\n";
-        $md .= '- Dokumentasi Lengkap (Corpus): '.$base."/llms-full.txt\n\n";
+        $md .= ($isEn ? '- Full Corpus Documentation: ' : '- Dokumentasi Lengkap (Corpus): ').$base."/llms-full.txt\n\n";
 
-        $md .= "## Halaman Utama\n\n";
+        $md .= $isEn ? "## Key Pages\n\n" : "## Halaman Utama\n\n";
         foreach ($this->storefrontPages() as $key => $page) {
-            $url = $key === 'home' ? $base.'/' : $base.$page['path'];
-            $md .= "- [{$page['label']}]({$url}): {$page['default_desc']}\n";
+            $path = $isEn ? ($page['en_path'] ?? '/en') : $page['path'];
+            $label = $isEn ? ($page['en_label'] ?? $page['label']) : $page['label'];
+            $desc = $isEn ? ($page['default_en_desc'] ?? $page['default_desc']) : $page['default_desc'];
+            $url = (! $isEn && $key === 'home') ? $base.'/' : $base.$path;
+            $md .= "- [{$label}]({$url}): {$desc}\n";
         }
 
         try {
-            $plans = Plan::query()->where('is_active', true)->orderBy('price_idr')->get(['name', 'slug', 'price_idr', 'max_activations', 'billing_cycle']);
+            $plans = Plan::query()->where('is_active', true)->with('translations')->orderBy('price_idr')->get(['id', 'name', 'slug', 'price_idr', 'price_usd', 'max_activations', 'billing_cycle']);
             if ($plans->isNotEmpty()) {
-                $md .= "\n## Paket & Lisensi\n\n";
-                $md .= "- **Free Edition (Rp 0 / Gratis Selamanya):** 100% fitur aktif (Posts, WooCommerce HPOS, Elementor v3/v4, SEO hreflang, Gettext .po/.mo/.l10n.php), maks 1 bahasa target.\n";
-                foreach ($plans as $plan) {
-                    $price = 'Rp '.number_format((int) $plan->price_idr, 0, ',', '.');
-                    $cycle = $plan->billing_cycle === 'lifetime' ? 'Sekali bayar (Lifetime)' : 'Per tahun';
-                    $sites = (int) $plan->max_activations === 0 ? 'Unlimited domain' : ((int) $plan->max_activations.' domain');
-                    $md .= "- **{$plan->name} ({$price}, {$cycle}):** {$sites}, bahasa target tanpa batas, auto-update 1-klik.\n";
+                $md .= $isEn ? "\n## Plans & Licensing\n\n" : "\n## Paket & Lisensi\n\n";
+                if ($isEn) {
+                    $md .= "- **Free Edition ($0 / Free Forever):** 100% modules active (Posts, WooCommerce HPOS, Elementor v3/v4, SEO hreflang, Gettext .po/.mo/.l10n.php), up to 1 target language.\n";
+                    foreach ($plans as $plan) {
+                        $price = $plan->formattedPriceUsd();
+                        $cycle = $plan->billing_cycle === 'lifetime' ? 'One-time (Lifetime)' : 'Per year';
+                        $sites = (int) $plan->max_activations === 0 ? 'Unlimited domains' : ((int) $plan->max_activations.' domain(s)');
+                        $md .= "- **{$plan->localizedName('en')} ({$price}, {$cycle}):** {$sites}, unlimited target languages, 1-click Pro updates.\n";
+                    }
+                } else {
+                    $md .= "- **Free Edition (Rp 0 / Gratis Selamanya):** 100% fitur aktif (Posts, WooCommerce HPOS, Elementor v3/v4, SEO hreflang, Gettext .po/.mo/.l10n.php), maks 1 bahasa target.\n";
+                    foreach ($plans as $plan) {
+                        $price = 'Rp '.number_format((int) $plan->price_idr, 0, ',', '.');
+                        $cycle = $plan->billing_cycle === 'lifetime' ? 'Sekali bayar (Lifetime)' : 'Per tahun';
+                        $sites = (int) $plan->max_activations === 0 ? 'Unlimited domain' : ((int) $plan->max_activations.' domain');
+                        $md .= "- **{$plan->name} ({$price}, {$cycle}):** {$sites}, bahasa target tanpa batas, auto-update 1-klik.\n";
+                    }
                 }
             }
         } catch (\Throwable) {
@@ -748,23 +826,29 @@ class SeoSettingsService
         }
 
         $guides = $this->indexablePublishedGuides()
-            ->with('category')
+            ->with(['category.translations', 'translations'])
             ->orderByDesc('is_featured')
             ->orderByDesc('published_at')
-            ->get(['title', 'slug', 'excerpt', 'guide_category_id', 'seo_robots', 'canonical_url']);
+            ->get(['id', 'title', 'slug', 'excerpt', 'guide_category_id', 'seo_robots', 'canonical_url']);
 
         if ($guides->isNotEmpty()) {
-            $md .= "\n## Panduan & Dokumentasi\n\n";
+            $md .= $isEn ? "\n## Documentation & Guides\n\n" : "\n## Panduan & Dokumentasi\n\n";
             foreach ($guides as $guide) {
-                $excerpt = trim(strip_tags((string) ($guide->excerpt ?? '')));
-                $catPrefix = $guide->category ? '['.$guide->category->name.'] ' : '';
-                $md .= "- [{$guide->title}]({$base}/panduan/{$guide->slug}): {$catPrefix}{$excerpt}\n";
+                if ($isEn && ! $guide->hasCompleteTranslation('en')) {
+                    continue;
+                }
+                $gTitle = $guide->localizedTitle($targetLocale);
+                $gSlug = $guide->localizedSlug($targetLocale);
+                $gPath = $isEn ? '/en/docs/'.$gSlug : '/panduan/'.$gSlug;
+                $excerpt = trim(strip_tags($guide->localizedExcerpt($targetLocale)));
+                $catPrefix = $guide->category ? '['.$guide->category->localizedName($targetLocale).'] ' : '';
+                $md .= "- [{$gTitle}]({$base}{$gPath}): {$catPrefix}{$excerpt}\n";
             }
         }
 
         $customNotes = trim((string) ($all['seo_llms_custom_notes'] ?? ''));
         if ($customNotes !== '') {
-            $md .= "\n## Catatan Tambahan\n\n{$customNotes}\n";
+            $md .= $isEn ? "\n## Additional Notes\n\n{$customNotes}\n" : "\n## Catatan Tambahan\n\n{$customNotes}\n";
         }
 
         return $md;
@@ -816,11 +900,16 @@ class SeoSettingsService
      * @param  array<string, string|null>  $settings
      * @return array<int, array<string, mixed>>
      */
-    public function buildGlobalSchemas(string $routeName, array $settings): array
+    public function buildGlobalSchemas(string $routeName, array $settings, ?string $locale = null): array
     {
         if (! $this->isModuleEnabled('seo_mod_schema', $settings)) {
             return [];
         }
+
+        $baseRoute = str_starts_with($routeName, 'en.') ? substr($routeName, 3) : $routeName;
+        $targetLocale = $locale ?? current_locale();
+        $isEn = $targetLocale === 'en';
+        $inLanguage = $isEn ? 'en-US' : 'id-ID';
 
         $base = $this->canonicalBase($settings);
         $orgType = (string) ($settings['seo_schema_type'] ?? 'Organization');
@@ -834,7 +923,9 @@ class SeoSettingsService
             $logo = ! empty($settings['og_image_url']) ? (string) $settings['og_image_url'] : asset('images/multibasa-logo.png');
         }
         $logo = $this->normalizeCanonicalUrlScheme($logo);
-        $desc = trim((string) ($settings['seo_schema_description'] ?? ($settings['meta_description'] ?? 'Plugin terjemahan AI WordPress BYOK untuk konten, WooCommerce, Elementor, dan Gettext.')));
+        $desc = $isEn
+            ? trim((string) ($settings['seo_meta_description_en'] ?? 'Bring-Your-Own-Key (BYOK) WordPress AI translation plugin for content, WooCommerce HPOS, Elementor v3/v4, SEO, and Gettext.'))
+            : trim((string) ($settings['seo_schema_description'] ?? ($settings['meta_description'] ?? 'Plugin terjemahan AI WordPress BYOK untuk konten, WooCommerce, Elementor, dan Gettext.')));
 
         $orgNode = [
             '@context' => 'https://schema.org',
@@ -903,13 +994,14 @@ class SeoSettingsService
             $schemas[] = [
                 '@context' => 'https://schema.org',
                 '@type' => 'WebSite',
-                '@id' => $base.'/#website',
+                '@id' => $base.($isEn ? '/en/#website' : '/#website'),
                 'name' => $name,
-                'url' => $base,
+                'url' => $isEn ? $base.'/en' : $base,
+                'inLanguage' => $inLanguage,
                 'publisher' => ['@id' => $base.'/#organization'],
                 'potentialAction' => [
                     '@type' => 'SearchAction',
-                    'target' => $base.'/panduan?q={search_term_string}',
+                    'target' => $base.($isEn ? '/en/docs?q={search_term_string}' : '/panduan?q={search_term_string}'),
                     'query-input' => 'required name=search_term_string',
                 ],
             ];
@@ -918,16 +1010,20 @@ class SeoSettingsService
         $includeSoftware = ! array_key_exists('seo_schema_software_app', $settings)
             || in_array((string) $settings['seo_schema_software_app'], ['1', 'true', 'yes', 'on'], true);
 
-        if ($includeSoftware && in_array($routeName, ['home', 'pricing', 'features'], true)) {
+        if ($includeSoftware && in_array($baseRoute, ['home', 'pricing', 'features'], true)) {
             $minPrice = 0;
             $maxPrice = 0;
+            $minUsd = 0;
+            $maxUsd = 0;
             $offerCount = 1;
             $pluginVersion = '1.0.0';
             try {
-                $activePlans = Plan::query()->where('is_active', true)->where('price_idr', '>', 0)->get(['price_idr']);
+                $activePlans = Plan::query()->where('is_active', true)->where('price_idr', '>', 0)->get(['price_idr', 'price_usd']);
                 if ($activePlans->isNotEmpty()) {
                     $minPrice = (int) $activePlans->min('price_idr');
                     $maxPrice = (int) $activePlans->max('price_idr');
+                    $minUsd = (int) round(((int) $activePlans->min('price_usd')) / 100);
+                    $maxUsd = (int) round(((int) $activePlans->max('price_usd')) / 100);
                     $offerCount = $activePlans->count() + 1;
                 }
                 $latestVer = PluginRelease::query()->where('is_published', true)->orderByDesc('published_at')->value('version');
@@ -938,23 +1034,26 @@ class SeoSettingsService
                 $minPrice = 0;
             }
 
+            $offerDesc = $isEn
+                ? ($minUsd > 0 ? 'Free Edition ($0) and Pro licenses starting at $'.$minUsd : 'Free Edition ($0) and Pro Licenses')
+                : ($minPrice > 0 ? 'Tersedia Free Edition (Rp 0) dan paket Pro mulai Rp '.number_format($minPrice, 0, ',', '.') : 'Tersedia Free Edition dan Lisensi Pro');
+
             $schemas[] = [
                 '@context' => 'https://schema.org',
                 '@type' => 'SoftwareApplication',
                 'name' => $name.' WordPress Plugin',
                 'applicationCategory' => 'DeveloperApplication',
-                'operatingSystem' => 'WordPress 6.4+, PHP 8.0+',
+                'operatingSystem' => 'WordPress 6.5+, PHP 8.0+',
+                'inLanguage' => $inLanguage,
                 'softwareVersion' => $pluginVersion,
-                'url' => $base,
+                'url' => $isEn ? $base.'/en' : $base,
                 'offers' => [
                     '@type' => 'AggregateOffer',
                     'lowPrice' => '0',
-                    'highPrice' => (string) max(0, $maxPrice),
+                    'highPrice' => (string) max(0, $isEn ? $maxUsd : $maxPrice),
                     'offerCount' => $offerCount,
-                    'priceCurrency' => 'IDR',
-                    'description' => $minPrice > 0
-                        ? 'Tersedia Free Edition (Rp 0) dan paket Pro mulai Rp '.number_format($minPrice, 0, ',', '.')
-                        : 'Tersedia Free Edition dan Lisensi Pro',
+                    'priceCurrency' => $isEn ? 'USD' : 'IDR',
+                    'description' => $offerDesc,
                 ],
             ];
         }
@@ -966,7 +1065,7 @@ class SeoSettingsService
                 continue;
             }
             $target = (string) ($tpl['target'] ?? 'all');
-            if ($target !== 'all' && $target !== $routeName) {
+            if ($target !== 'all' && $target !== $baseRoute && $target !== $routeName) {
                 continue;
             }
             $decoded = json_decode((string) $tpl['json_ld'], true);
@@ -1890,11 +1989,13 @@ XSL;
      *     counts: array{pages: int, guides: int, categories: int, total: int}
      * }
      */
-    public function htmlSitemapData(?array $settings = null): array
+    public function htmlSitemapData(?array $settings = null, ?string $locale = null): array
     {
         $all = $settings ?? $this->allSettings();
         Guide::ensureBootstrapped();
 
+        $targetLocale = $locale ?? current_locale();
+        $isEn = $targetLocale === 'en';
         $base = $this->canonicalBase($all);
         $appTz = (string) config('app.timezone', 'Asia/Jakarta');
 
@@ -1906,10 +2007,10 @@ XSL;
                 $dt = \Illuminate\Support\Carbon::parse($item['lastmod'])->setTimezone($appTz);
                 $pages[] = [
                     'key' => $item['key'],
-                    'label' => $def['label'] ?? ucfirst($item['key']),
-                    'path' => $item['path'],
-                    'loc' => $item['loc'],
-                    'description' => $def['default_desc'] ?? '',
+                    'label' => $isEn ? ($def['en_label'] ?? $def['label'] ?? ucfirst($item['key'])) : ($def['label'] ?? ucfirst($item['key'])),
+                    'path' => $isEn ? ($item['en_path'] ?? '/en') : $item['path'],
+                    'loc' => $isEn ? ($item['en_loc'] ?? $item['loc']) : $item['loc'],
+                    'description' => $isEn ? ($def['default_en_desc'] ?? $def['default_desc'] ?? '') : ($def['default_desc'] ?? ''),
                     'lastmod' => $item['lastmod'],
                     'lastmod_human' => $dt->format('d M Y'),
                 ];
@@ -1921,12 +2022,16 @@ XSL;
         if ($this->settingBool('seo_sitemap_include_guides', true, $all)) {
             $excluded = $this->excludedSlugs($all);
             $guides = $this->indexablePublishedGuides($excluded)
-                ->with('category')
+                ->with(['category.translations', 'translations'])
                 ->orderByDesc('updated_at')
-                ->get(['title', 'slug', 'excerpt', 'guide_category_id', 'updated_at', 'published_at', 'created_at', 'seo_robots', 'canonical_url']);
+                ->get(['id', 'title', 'slug', 'excerpt', 'guide_category_id', 'updated_at', 'published_at', 'created_at', 'seo_robots', 'canonical_url']);
 
             $grouped = [];
             foreach ($guides as $guide) {
+                if ($isEn && ! $guide->hasCompleteTranslation('en')) {
+                    continue;
+                }
+
                 $selfUrl = $base.'/panduan/'.$guide->slug;
                 $customCanon = rtrim(trim((string) ($guide->canonical_url ?? '')), '/');
                 if ($customCanon !== '' && $customCanon !== rtrim($selfUrl, '/')) {
@@ -1936,20 +2041,24 @@ XSL;
                 $catKey = $guide->category ? 'cat-'.$guide->category->id : 'uncategorized';
                 if (! isset($grouped[$catKey])) {
                     $grouped[$catKey] = [
-                        'name' => $guide->category ? (string) $guide->category->name : 'Dokumentasi Umum',
-                        'slug' => $guide->category ? (string) $guide->category->slug : null,
+                        'name' => $guide->category
+                            ? $guide->category->localizedName($targetLocale)
+                            : ($isEn ? 'General Documentation' : 'Dokumentasi Umum'),
+                        'slug' => $guide->category ? $guide->category->localizedSlug($targetLocale) : null,
                         'sort' => $guide->category ? (int) ($guide->category->sort_order ?? 999) : 9999,
                         'items' => [],
                     ];
                 }
 
+                $gSlug = $guide->localizedSlug($targetLocale);
+                $gPath = $isEn ? '/en/docs/'.$gSlug : '/panduan/'.$gSlug;
                 $dt = ($guide->updated_at ?? $guide->published_at ?? $guide->created_at ?? now())->copy()->setTimezone($appTz);
                 $grouped[$catKey]['items'][] = [
-                    'title' => (string) $guide->title,
-                    'slug' => (string) $guide->slug,
-                    'path' => '/panduan/'.$guide->slug,
-                    'loc' => $selfUrl,
-                    'excerpt' => trim(strip_tags((string) ($guide->excerpt ?? ''))),
+                    'title' => $guide->localizedTitle($targetLocale),
+                    'slug' => $gSlug,
+                    'path' => $gPath,
+                    'loc' => $base.$gPath,
+                    'excerpt' => trim(strip_tags($guide->localizedExcerpt($targetLocale))),
                     'lastmod' => $dt->toAtomString(),
                     'lastmod_human' => $dt->format('d M Y'),
                 ];
@@ -1968,12 +2077,14 @@ XSL;
 
         $categories = [];
         if ($this->settingBool('seo_sitemap_include_categories', false, $all)) {
-            foreach (GuideCategory::query()->orderBy('sort_order')->get(['name', 'slug']) as $cat) {
+            foreach (GuideCategory::query()->with('translations')->orderBy('sort_order')->get(['id', 'name', 'slug']) as $cat) {
+                $cSlug = $cat->localizedSlug($targetLocale);
+                $cPath = $isEn ? '/en/docs?category='.$cSlug : '/panduan?category='.$cSlug;
                 $categories[] = [
-                    'name' => (string) $cat->name,
-                    'slug' => (string) $cat->slug,
-                    'path' => '/panduan?category='.$cat->slug,
-                    'loc' => $base.'/panduan?category='.$cat->slug,
+                    'name' => $cat->localizedName($targetLocale),
+                    'slug' => $cSlug,
+                    'path' => $cPath,
+                    'loc' => $base.$cPath,
                 ];
             }
         }
@@ -1998,7 +2109,7 @@ XSL;
 
         $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
         $xml .= "<?xml-stylesheet type=\"text/css\" href=\"/sitemap.css?v=5\"?>\n";
-        $xml .= "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
+        $xml .= "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:xhtml=\"http://www.w3.org/1999/xhtml\">\n";
         $xml .= $this->renderPageUrlNodes($base, $all);
         $xml .= "</urlset>\n";
 
@@ -2014,7 +2125,7 @@ XSL;
 
         $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
         $xml .= "<?xml-stylesheet type=\"text/css\" href=\"/sitemap.css?v=5\"?>\n";
-        $xml .= "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:image=\"http://www.google.com/schemas/sitemap-image/1.1\">\n";
+        $xml .= "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:image=\"http://www.google.com/schemas/sitemap-image/1.1\" xmlns:xhtml=\"http://www.w3.org/1999/xhtml\">\n";
         $xml .= $this->renderGuideUrlNodes($base, $all, $includeImages);
         $xml .= "</urlset>\n";
 
@@ -2133,34 +2244,55 @@ XSL;
         return $xml;
     }
 
-    public function rssFeedXml(?array $settings = null): string
+    public function rssFeedXml(?array $settings = null, ?string $locale = null): string
     {
         $all = $settings ?? $this->allSettings();
         Guide::ensureBootstrapped();
+        $targetLocale = $locale ?? current_locale();
+        $isEn = $targetLocale === 'en';
         $base = $this->canonicalBase($all);
-        $title = htmlspecialchars(trim((string) ($all['meta_title'] ?? 'MultiBasa')), ENT_XML1 | ENT_COMPAT, 'UTF-8');
-        $desc = htmlspecialchars(trim((string) ($all['meta_description'] ?? 'Panduan dan dokumentasi MultiBasa')), ENT_XML1 | ENT_COMPAT, 'UTF-8');
+        $title = htmlspecialchars(
+            $isEn
+                ? trim((string) ($all['seo_meta_title_en'] ?? 'MultiBasa — WordPress AI Translation Plugin'))
+                : trim((string) ($all['meta_title'] ?? 'MultiBasa')),
+            ENT_XML1 | ENT_COMPAT,
+            'UTF-8'
+        );
+        $desc = htmlspecialchars(
+            $isEn
+                ? trim((string) ($all['seo_meta_description_en'] ?? 'MultiBasa Documentation and Guides'))
+                : trim((string) ($all['meta_description'] ?? 'Panduan dan dokumentasi MultiBasa')),
+            ENT_XML1 | ENT_COMPAT,
+            'UTF-8'
+        );
         $before = trim((string) ($all['seo_rss_before'] ?? ''));
-        $after = trim((string) ($all['seo_rss_after'] ?? 'Sumber resmi: '.$base));
+        $after = $isEn
+            ? 'Read the full guide at: %postlink%'
+            : trim((string) ($all['seo_rss_after'] ?? 'Sumber resmi: '.$base));
 
         $guides = Guide::published()
+            ->with('translations')
             ->orderByDesc('published_at')
             ->limit(25)
-            ->get(['title', 'slug', 'excerpt', 'published_at', 'updated_at', 'author_name']);
+            ->get(['id', 'title', 'slug', 'excerpt', 'published_at', 'updated_at', 'author_name']);
 
         $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
         $xml .= "<rss version=\"2.0\" xmlns:atom=\"http://www.w3.org/2005/Atom\">\n";
         $xml .= "  <channel>\n";
         $xml .= "    <title>{$title}</title>\n";
-        $xml .= '    <link>'.htmlspecialchars($base.'/panduan', ENT_XML1 | ENT_COMPAT, 'UTF-8')."</link>\n";
-        $xml .= '    <atom:link href="'.htmlspecialchars($base.'/feed.xml', ENT_XML1 | ENT_COMPAT, 'UTF-8')."\" rel=\"self\" type=\"application/rss+xml\" />\n";
+        $xml .= '    <link>'.htmlspecialchars($base.($isEn ? '/en/docs' : '/panduan'), ENT_XML1 | ENT_COMPAT, 'UTF-8')."</link>\n";
+        $xml .= '    <atom:link href="'.htmlspecialchars($base.($isEn ? '/en/feed.xml' : '/feed.xml'), ENT_XML1 | ENT_COMPAT, 'UTF-8')."\" rel=\"self\" type=\"application/rss+xml\" />\n";
         $xml .= "    <description>{$desc}</description>\n";
-        $xml .= "    <language>id-ID</language>\n";
+        $xml .= '    <language>'.($isEn ? 'en-US' : 'id-ID')."</language>\n";
 
         foreach ($guides as $guide) {
-            $link = htmlspecialchars($base.'/panduan/'.$guide->slug, ENT_XML1 | ENT_COMPAT, 'UTF-8');
-            $itemTitle = htmlspecialchars((string) $guide->title, ENT_XML1 | ENT_COMPAT, 'UTF-8');
-            $bodyParts = array_filter([$before, trim(strip_tags((string) ($guide->excerpt ?? ''))), str_replace('%postlink%', $base.'/panduan/'.$guide->slug, $after)]);
+            if ($isEn && ! $guide->hasCompleteTranslation('en')) {
+                continue;
+            }
+            $gUrl = $base.($isEn ? '/en/docs/'.$guide->localizedSlug('en') : '/panduan/'.$guide->slug);
+            $link = htmlspecialchars($gUrl, ENT_XML1 | ENT_COMPAT, 'UTF-8');
+            $itemTitle = htmlspecialchars($guide->localizedTitle($targetLocale), ENT_XML1 | ENT_COMPAT, 'UTF-8');
+            $bodyParts = array_filter([$before, trim(strip_tags($guide->localizedExcerpt($targetLocale))), str_replace('%postlink%', $gUrl, $after)]);
             $itemDesc = htmlspecialchars(implode("\n\n", $bodyParts), ENT_XML1 | ENT_COMPAT, 'UTF-8');
             $pubDate = ($guide->published_at ?? $guide->updated_at ?? now())->toRssString();
 
@@ -2336,6 +2468,9 @@ XSL;
             'seo_title_separator' => '—',
             'seo_guide_title_template' => '%title% %sep% Panduan MultiBasa',
             'seo_breadcrumb_home_label' => 'Beranda',
+            'seo_auto_detect_locale_mode' => 'auto_redirect',
+            'seo_guide_title_template_en' => '%title% %sep% MultiBasa Docs',
+            'seo_breadcrumb_home_label_en' => 'Home',
             'seo_breadcrumb_separator' => '›',
             'og_image_url' => $base.'/images/og-multibasa.png',
             'seo_og_site_name' => 'MultiBasa',
@@ -2526,12 +2661,12 @@ XSL;
         // Follow Google Search Central & modern Rank Math: trailing slash on root domain,
         // accurate per-page <lastmod>, omit Google-ignored <changefreq> and <priority>.
         $staticRoutes = [
-            ['key' => 'home', 'path' => '/', 'loc' => $base.'/', 'lastmod' => $viewLastMod('storefront/home.blade.php', $maxPlanAt, $maxGuideAt)],
-            ['key' => 'features', 'path' => '/fitur', 'loc' => $base.'/fitur', 'lastmod' => $viewLastMod('storefront/features.blade.php')],
-            ['key' => 'pricing', 'path' => '/harga', 'loc' => $base.'/harga', 'lastmod' => $viewLastMod('storefront/pricing.blade.php', $maxPlanAt)],
-            ['key' => 'about', 'path' => '/tentang', 'loc' => $base.'/tentang', 'lastmod' => $viewLastMod('storefront/about.blade.php')],
-            ['key' => 'docs', 'path' => '/panduan', 'loc' => $base.'/panduan', 'lastmod' => $viewLastMod('storefront/docs.blade.php', $maxGuideAt)],
-            ['key' => 'contact', 'path' => '/kontak', 'loc' => $base.'/kontak', 'lastmod' => $viewLastMod('storefront/contact.blade.php')],
+            ['key' => 'home', 'path' => '/', 'en_path' => '/en', 'loc' => $base.'/', 'en_loc' => $base.'/en', 'lastmod' => $viewLastMod('storefront/home.blade.php', $maxPlanAt, $maxGuideAt)],
+            ['key' => 'features', 'path' => '/fitur', 'en_path' => '/en/features', 'loc' => $base.'/fitur', 'en_loc' => $base.'/en/features', 'lastmod' => $viewLastMod('storefront/features.blade.php')],
+            ['key' => 'pricing', 'path' => '/harga', 'en_path' => '/en/pricing', 'loc' => $base.'/harga', 'en_loc' => $base.'/en/pricing', 'lastmod' => $viewLastMod('storefront/pricing.blade.php', $maxPlanAt)],
+            ['key' => 'about', 'path' => '/tentang', 'en_path' => '/en/about', 'loc' => $base.'/tentang', 'en_loc' => $base.'/en/about', 'lastmod' => $viewLastMod('storefront/about.blade.php')],
+            ['key' => 'docs', 'path' => '/panduan', 'en_path' => '/en/docs', 'loc' => $base.'/panduan', 'en_loc' => $base.'/en/docs', 'lastmod' => $viewLastMod('storefront/docs.blade.php', $maxGuideAt)],
+            ['key' => 'contact', 'path' => '/kontak', 'en_path' => '/en/contact', 'loc' => $base.'/kontak', 'en_loc' => $base.'/en/contact', 'lastmod' => $viewLastMod('storefront/contact.blade.php')],
         ];
 
         $pages = [];
@@ -2553,11 +2688,18 @@ XSL;
     {
         $xml = '';
         foreach ($this->collectIndexablePages($base, $all) as $item) {
-            $loc = htmlspecialchars($item['loc'], ENT_XML1 | ENT_COMPAT, 'UTF-8');
-            $xml .= "  <url>\n";
-            $xml .= "    <loc>{$loc}</loc>\n";
-            $xml .= "    <lastmod>{$item['lastmod']}</lastmod>\n";
-            $xml .= "  </url>\n";
+            $idHref = htmlspecialchars($item['loc'], ENT_XML1 | ENT_COMPAT, 'UTF-8');
+            $enHref = htmlspecialchars($item['en_loc'], ENT_XML1 | ENT_COMPAT, 'UTF-8');
+
+            foreach ([$idHref, $enHref] as $loc) {
+                $xml .= "  <url>\n";
+                $xml .= "    <loc>{$loc}</loc>\n";
+                $xml .= "    <lastmod>{$item['lastmod']}</lastmod>\n";
+                $xml .= "    <xhtml:link rel=\"alternate\" hreflang=\"id\" href=\"{$idHref}\" />\n";
+                $xml .= "    <xhtml:link rel=\"alternate\" hreflang=\"en\" href=\"{$enHref}\" />\n";
+                $xml .= "    <xhtml:link rel=\"alternate\" hreflang=\"x-default\" href=\"{$idHref}\" />\n";
+                $xml .= "  </url>\n";
+            }
         }
 
         return $xml;
@@ -2571,8 +2713,9 @@ XSL;
         $excluded = $this->excludedSlugs($all);
 
         $guides = $this->indexablePublishedGuides($excluded)
+            ->with(['translations', 'category.translations'])
             ->orderByDesc('updated_at')
-            ->get(['title', 'slug', 'image_path', 'updated_at', 'published_at', 'created_at', 'seo_robots', 'canonical_url']);
+            ->get(['id', 'title', 'slug', 'image_path', 'updated_at', 'published_at', 'created_at', 'seo_robots', 'canonical_url']);
 
         $xml = '';
         foreach ($guides as $guide) {
@@ -2582,20 +2725,46 @@ XSL;
                 continue;
             }
 
-            $loc = htmlspecialchars($selfUrl, ENT_XML1 | ENT_COMPAT, 'UTF-8');
+            $idLoc = htmlspecialchars($selfUrl, ENT_XML1 | ENT_COMPAT, 'UTF-8');
             $lastmod = ($guide->updated_at ?? $guide->published_at ?? $guide->created_at ?? now())->toAtomString();
+            $hasEn = $guide->hasCompleteTranslation('en');
+            $enUrl = $hasEn ? $base.'/en/docs/'.$guide->localizedSlug('en') : null;
+            $enLoc = $enUrl !== null ? htmlspecialchars($enUrl, ENT_XML1 | ENT_COMPAT, 'UTF-8') : null;
 
             $xml .= "  <url>\n";
-            $xml .= "    <loc>{$loc}</loc>\n";
+            $xml .= "    <loc>{$idLoc}</loc>\n";
             $xml .= "    <lastmod>{$lastmod}</lastmod>\n";
+            $xml .= "    <xhtml:link rel=\"alternate\" hreflang=\"id\" href=\"{$idLoc}\" />\n";
+            if ($enLoc !== null) {
+                $xml .= "    <xhtml:link rel=\"alternate\" hreflang=\"en\" href=\"{$enLoc}\" />\n";
+            }
+            $xml .= "    <xhtml:link rel=\"alternate\" hreflang=\"x-default\" href=\"{$idLoc}\" />\n";
             if ($includeImages) {
-                // Google Image Sitemap Extension (deprecated <image:title>/<image:caption> omitted since May 2022).
                 $img = htmlspecialchars($this->resolveGuideImageUrl($guide, $base), ENT_XML1 | ENT_COMPAT, 'UTF-8');
                 $xml .= "    <image:image>\n";
                 $xml .= "      <image:loc>{$img}</image:loc>\n";
                 $xml .= "    </image:image>\n";
             }
             $xml .= "  </url>\n";
+
+            if ($enLoc !== null) {
+                $enTrans = $guide->translation('en');
+                $enLastmod = ($enTrans?->updated_at ?? $guide->updated_at ?? $guide->published_at ?? $guide->created_at ?? now())->toAtomString();
+
+                $xml .= "  <url>\n";
+                $xml .= "    <loc>{$enLoc}</loc>\n";
+                $xml .= "    <lastmod>{$enLastmod}</lastmod>\n";
+                $xml .= "    <xhtml:link rel=\"alternate\" hreflang=\"id\" href=\"{$idLoc}\" />\n";
+                $xml .= "    <xhtml:link rel=\"alternate\" hreflang=\"en\" href=\"{$enLoc}\" />\n";
+                $xml .= "    <xhtml:link rel=\"alternate\" hreflang=\"x-default\" href=\"{$idLoc}\" />\n";
+                if ($includeImages) {
+                    $img = htmlspecialchars($this->resolveGuideImageUrl($guide, $base), ENT_XML1 | ENT_COMPAT, 'UTF-8');
+                    $xml .= "    <image:image>\n";
+                    $xml .= "      <image:loc>{$img}</image:loc>\n";
+                    $xml .= "    </image:image>\n";
+                }
+                $xml .= "  </url>\n";
+            }
         }
 
         return $xml;

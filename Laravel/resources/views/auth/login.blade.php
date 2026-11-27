@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Masuk: MultiBasa')
+@section('title', __('auth.login_page_title'))
 
 @section('content')
 <div class="relative min-h-[82vh] flex items-center justify-center px-4 py-12 overflow-hidden">
@@ -20,13 +20,13 @@
                 <img src="{{ asset('images/multibasa-logo.svg') }}" alt="MultiBasa" class="w-7 h-7 rounded-lg shrink-0" width="28" height="28">
                 <span class="font-medium text-[15px] tracking-tight text-slate-900 dark:text-white">MultiBasa</span>
             </div>
-            <h1 class="text-xl font-medium tracking-tight text-slate-900 dark:text-white">Masuk ke portal</h1>
+            <h1 class="text-xl font-medium tracking-tight text-slate-900 dark:text-white">{{ __('auth.login_heading') }}</h1>
             <p class="text-xs text-slate-500 dark:text-slate-400 font-normal leading-relaxed">
-                Kelola License Key, aktivasi domain WordPress, dan unduhan rilis MultiBasa Pro.
+                {{ __('auth.login_subtitle') }}
             </p>
         </div>
 
-        <form method="POST" action="{{ route('login.submit') }}" class="space-y-4">
+        <form method="POST" action="{{ lroute('login.submit') }}" class="space-y-4">
             @csrf
 
             @if(session('status'))
@@ -51,27 +51,27 @@
                 </div>
             @endif
             <div>
-                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1" for="email">Alamat email</label>
-                <input id="email" name="email" type="email" value="{{ old('email') }}" required autofocus placeholder="nama@domain.com" class="arc-input !rounded-[14px]">
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1" for="email">{{ __('auth.email_label') }}</label>
+                <input id="email" name="email" type="email" value="{{ old('email') }}" required autofocus placeholder="{{ __('auth.email_placeholder') }}" class="arc-input !rounded-[14px]">
             </div>
             <div>
                 <div class="flex items-center justify-between mb-1">
-                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300" for="password">Kata sandi</label>
-                    <a href="{{ route('password.request') }}" class="text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline">Lupa kata sandi?</a>
+                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300" for="password">{{ __('auth.password_label') }}</label>
+                    <a href="{{ lroute('password.request') }}" class="text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline">{{ __('auth.forgot_password_link') }}</a>
                 </div>
                 <input id="password" name="password" type="password" required placeholder="••••••••" class="arc-input !rounded-[14px]">
             </div>
             <div class="pt-0.5">
                 <label class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 font-normal cursor-pointer select-none">
                     <input type="checkbox" name="remember" value="1" class="text-teal-600 focus:ring-teal-500 rounded">
-                    <span>Ingat sesi saya di peramban ini</span>
+                    <span>{{ __('auth.remember_me') }}</span>
                 </label>
             </div>
-            <button type="submit" class="arc-btn-primary w-full !py-2.5 !text-xs !rounded-[14px]">Masuk ke portal</button>
+            <button type="submit" class="arc-btn-primary w-full !py-2.5 !text-xs !rounded-[14px]">{{ __('auth.login_submit') }}</button>
         </form>
 
         <div class="text-xs text-slate-500 dark:text-slate-400 pt-3 border-t border-slate-100 dark:border-slate-800/80 text-center font-normal">
-            Belum memiliki lisensi? <a href="{{ route('register') }}" class="text-teal-700 dark:text-teal-400 font-medium hover:underline">Daftar akun</a> atau <a href="{{ route('pricing') }}" class="text-teal-700 dark:text-teal-400 font-medium hover:underline">beli lisensi baru</a>
+            {{ __('auth.no_license_prompt') }} <a href="{{ lroute('register') }}" class="text-teal-700 dark:text-teal-400 font-medium hover:underline">{{ __('auth.register_link') }}</a> {{ __('auth.or_conjunction') }} <a href="{{ lroute('pricing') }}" class="text-teal-700 dark:text-teal-400 font-medium hover:underline">{{ __('auth.buy_new_license') }}</a>
         </div>
     </div>
 </div>

@@ -1,12 +1,12 @@
 @extends('layouts.app')
 
-@section('title', 'Peta Situs (HTML Sitemap) — MultiBasa')
-@section('meta_description', 'Daftar lengkap seluruh halaman publik dan panduan dokumentasi resmi MultiBasa yang dapat diklik langsung oleh pengunjung dan mesin pencari.')
+@section('title', __('sitemap.page_title'))
+@section('meta_description', __('sitemap.meta_description'))
 
 @push('head')
 @php
-    $baseUrl = rtrim((string) ($canonicalBase ?? config('app.url', 'https://multibasa.com')), '/');
-    $sitemapUrl = $baseUrl . '/sitemap';
+    $homeUrl = lroute('home');
+    $sitemapUrl = locale_manager()->canonicalUrlForRequest(request());
     $breadcrumbSchema = [
         '@context' => 'https://schema.org',
         '@type' => 'BreadcrumbList',
@@ -14,13 +14,13 @@
             [
                 '@type' => 'ListItem',
                 'position' => 1,
-                'name' => 'Beranda',
-                'item' => $baseUrl . '/',
+                'name' => __('nav.home'),
+                'item' => $homeUrl,
             ],
             [
                 '@type' => 'ListItem',
                 'position' => 2,
-                'name' => 'Peta Situs',
+                'name' => __('sitemap.heading'),
                 'item' => $sitemapUrl,
             ],
         ],
@@ -28,9 +28,10 @@
     $collectionSchema = [
         '@context' => 'https://schema.org',
         '@type' => 'CollectionPage',
-        'name' => 'Peta Situs — MultiBasa',
+        'name' => __('sitemap.page_title'),
+        'inLanguage' => locale_manager()->bcp47(),
         'url' => $sitemapUrl,
-        'description' => 'Indeks direktori lengkap halaman utama dan dokumentasi teknis MultiBasa.',
+        'description' => __('sitemap.schema_description'),
     ];
 @endphp
 <script type="application/ld+json">{!! json_encode($breadcrumbSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}</script>
@@ -49,18 +50,18 @@
 <section class="relative pt-10 pb-10 lg:pt-14 lg:pb-12 border-b border-slate-200/80 dark:border-slate-800/80">
     <div class="max-w-5xl mx-auto px-4 sm:px-6 space-y-5">
         <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-            <a href="{{ route('home') }}" class="hover:text-teal-700 dark:hover:text-teal-400 transition-colors">Beranda</a>
+            <a href="{{ lroute('home') }}" class="hover:text-teal-700 dark:hover:text-teal-400 transition-colors">{{ __('nav.home') }}</a>
             <span aria-hidden="true">&rsaquo;</span>
-            <span class="text-slate-800 dark:text-slate-200 font-medium">Peta Situs</span>
+            <span class="text-slate-800 dark:text-slate-200 font-medium">{{ __('sitemap.heading') }}</span>
         </nav>
 
         <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div class="max-w-2xl space-y-2.5">
                 <h1 class="text-3xl sm:text-4xl font-medium tracking-tight text-slate-900 dark:text-white leading-[1.18]">
-                    Peta Situs
+                    {{ __('sitemap.heading') }}
                 </h1>
                 <p class="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
-                    Indeks lengkap seluruh halaman publik dan panduan teknis MultiBasa yang siap diklik. Halaman ini otomatis tersinkronisasi dengan XML Sitemap mesin pencari.
+                    {{ __('sitemap.subtitle') }}
                 </p>
             </div>
             <a href="{{ route('seo.sitemap-index') }}" target="_blank" rel="noopener"
@@ -73,13 +74,13 @@
         {{-- Summary Pills --}}
         <div class="flex flex-wrap items-center gap-2.5 pt-1 text-xs">
             <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border border-teal-200/70 dark:border-teal-800/70 font-medium tabular-nums">
-                {{ $counts['total'] }} Total Tautan
+                {{ __('sitemap.count_total', ['count' => $counts['total']]) }}
             </span>
             <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 tabular-nums">
-                {{ $counts['pages'] }} Halaman Utama
+                {{ __('sitemap.count_pages', ['count' => $counts['pages']]) }}
             </span>
             <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 tabular-nums">
-                {{ $counts['guides'] }} Panduan Dokumentasi
+                {{ __('sitemap.count_guides', ['count' => $counts['guides']]) }}
             </span>
         </div>
     </div>
@@ -91,9 +92,9 @@
         <section aria-labelledby="sitemap-pages-heading" class="space-y-4">
             <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200/80 dark:border-slate-800">
                 <h2 id="sitemap-pages-heading" class="text-lg font-medium text-slate-900 dark:text-white">
-                    Halaman Utama
+                    {{ __('sitemap.section_pages') }}
                 </h2>
-                <span class="text-xs text-slate-500 dark:text-slate-400 font-mono-clean tabular-nums">{{ count($pages) }} halaman</span>
+                <span class="text-xs text-slate-500 dark:text-slate-400 font-mono-clean tabular-nums">{{ __('sitemap.pages_badge', ['count' => count($pages)]) }}</span>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -115,8 +116,8 @@
                             <span class="text-slate-400 group-hover:text-teal-600 dark:group-hover:text-teal-400 group-hover:translate-x-0.5 transition-all shrink-0 text-sm" aria-hidden="true">&rarr;</span>
                         </div>
                         <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-                            <span>Diperbarui {{ $page['lastmod_human'] }}</span>
-                            <span class="font-mono-clean text-teal-700/80 dark:text-teal-400/80">Buka halaman</span>
+                            <span>{{ __('sitemap.updated_prefix') }} {{ $page['lastmod_human'] }}</span>
+                            <span class="font-mono-clean text-teal-700/80 dark:text-teal-400/80">{{ __('sitemap.open_page') }}</span>
                         </div>
                     </a>
                 @endforeach
@@ -129,9 +130,9 @@
         <section aria-labelledby="sitemap-guides-heading" class="space-y-6">
             <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200/80 dark:border-slate-800">
                 <h2 id="sitemap-guides-heading" class="text-lg font-medium text-slate-900 dark:text-white">
-                    Panduan &amp; Dokumentasi
+                    {{ __('sitemap.section_guides') }}
                 </h2>
-                <span class="text-xs text-slate-500 dark:text-slate-400 font-mono-clean tabular-nums">{{ $counts['guides'] }} artikel</span>
+                <span class="text-xs text-slate-500 dark:text-slate-400 font-mono-clean tabular-nums">{{ __('sitemap.articles_badge', ['count' => $counts['guides']]) }}</span>
             </div>
 
             <div class="space-y-6">
@@ -142,7 +143,7 @@
                                 {{ $group['name'] }}
                             </h3>
                             <span class="text-[11px] font-mono-clean text-slate-500 dark:text-slate-400 tabular-nums">
-                                {{ count($group['items']) }} panduan
+                                {{ __('sitemap.guides_badge', ['count' => count($group['items'])]) }}
                             </span>
                         </div>
                         <ul class="divide-y divide-slate-100 dark:divide-slate-800/80">
@@ -179,9 +180,9 @@
         <section aria-labelledby="sitemap-categories-heading" class="space-y-4">
             <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200/80 dark:border-slate-800">
                 <h2 id="sitemap-categories-heading" class="text-lg font-medium text-slate-900 dark:text-white">
-                    Kategori Panduan
+                    {{ __('sitemap.section_categories') }}
                 </h2>
-                <span class="text-xs text-slate-500 dark:text-slate-400 font-mono-clean tabular-nums">{{ count($categories) }} kategori</span>
+                <span class="text-xs text-slate-500 dark:text-slate-400 font-mono-clean tabular-nums">{{ __('sitemap.categories_badge', ['count' => count($categories)]) }}</span>
             </div>
             <div class="flex flex-wrap gap-2">
                 @foreach($categories as $cat)

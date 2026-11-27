@@ -67,6 +67,24 @@
                     <textarea id="catDesc" name="description" rows="2" maxlength="500" placeholder="Catatan ruang lingkup artikel dalam kategori ini." class="arc-input !text-xs">{{ old('description') }}</textarea>
                 </div>
 
+                <div class="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-medium text-teal-700 dark:text-teal-400">Terjemahan Inggris (/en/docs — Opsional)</span>
+                    </div>
+                    <div class="space-y-1.5">
+                        <label for="catEnName" class="block text-[11px] font-medium text-slate-700 dark:text-slate-300">English Name</label>
+                        <input type="text" id="catEnName" name="en_name" value="{{ old('en_name') }}" maxlength="120" placeholder="e.g. API Integration" class="arc-input !text-xs">
+                    </div>
+                    <div class="space-y-1.5">
+                        <label for="catEnSlug" class="block text-[11px] font-medium text-slate-700 dark:text-slate-300">English Slug (optional)</label>
+                        <input type="text" id="catEnSlug" name="en_slug" value="{{ old('en_slug') }}" maxlength="120" placeholder="api-integration" class="arc-input !text-xs font-mono-clean">
+                    </div>
+                    <div class="space-y-1.5">
+                        <label for="catEnDesc" class="block text-[11px] font-medium text-slate-700 dark:text-slate-300">English Description</label>
+                        <textarea id="catEnDesc" name="en_description" rows="2" maxlength="500" placeholder="English summary shown on /en/docs." class="arc-input !text-xs">{{ old('en_description') }}</textarea>
+                    </div>
+                </div>
+
                 <button type="submit" class="arc-btn-primary w-full !py-2 !text-xs justify-center">
                     Tambah kategori
                 </button>
@@ -105,11 +123,19 @@
                         </thead>
                         <tbody>
                             @foreach($categories as $category)
+                                @php $enCat = $category->translation('en'); @endphp
                                 <tr class="align-top">
                                     <td class="!px-3">
-                                        <span class="arc-badge arc-badge-cat-{{ $category->color }}">
-                                            {{ $category->name }}
-                                        </span>
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <span class="arc-badge arc-badge-cat-{{ $category->color }}">
+                                                {{ $category->name }}
+                                            </span>
+                                            @if($enCat && trim((string) $enCat->name) !== '')
+                                                <span class="arc-badge arc-badge-ok !text-[10px]">EN: {{ $enCat->name }}</span>
+                                            @else
+                                                <span class="arc-badge !text-[10px] bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">ID only</span>
+                                            @endif
+                                        </div>
                                         @if($category->description)
                                             <p class="text-[11.5px] text-slate-500 dark:text-slate-400 font-normal mt-1 max-w-[210px] leading-relaxed">
                                                 {{ $category->description }}
@@ -149,6 +175,23 @@
                                                 <div>
                                                     <label class="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">Deskripsi</label>
                                                     <input type="text" name="description" value="{{ $category->description }}" maxlength="500" class="arc-input !py-1.5 !text-xs">
+                                                </div>
+                                                <div class="pt-2 border-t border-slate-200/80 dark:border-slate-800 space-y-2.5">
+                                                    <div class="text-[11px] font-medium text-teal-700 dark:text-teal-400">Versi Bahasa Inggris (/en/docs)</div>
+                                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                                        <div>
+                                                            <label class="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">English Name</label>
+                                                            <input type="text" name="en_name" value="{{ $enCat?->name ?? '' }}" maxlength="120" class="arc-input !py-1.5 !text-xs">
+                                                        </div>
+                                                        <div>
+                                                            <label class="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">English Slug</label>
+                                                            <input type="text" name="en_slug" value="{{ $enCat?->slug ?? '' }}" maxlength="120" class="arc-input !py-1.5 !text-xs font-mono-clean">
+                                                        </div>
+                                                    </div>
+                                                    <div>
+                                                        <label class="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">English Description</label>
+                                                        <input type="text" name="en_description" value="{{ $enCat?->description ?? '' }}" maxlength="500" class="arc-input !py-1.5 !text-xs">
+                                                    </div>
                                                 </div>
                                                 <div class="flex justify-end">
                                                     <button type="submit" class="arc-btn-primary !py-1.5 !px-3.5 !text-xs">Simpan kategori</button>

@@ -43,7 +43,7 @@ class GuideSeoScorer
         $imgAltsLower = mb_strtolower(implode(' ', $imgAltMatches[1] ?? []));
         $coverAltLower = mb_strtolower((string) ($guide->image_alt ?? ''));
 
-        $hasInternalLink = preg_match('/href=["\'][^"\']*\/(?:panduan|fitur|harga|tentang|kontak)/i', $html) === 1;
+        $hasInternalLink = preg_match('/href=["\'][^"\']*\/(?:panduan|fitur|harga|tentang|kontak|en\/docs|en\/features|en\/pricing|en\/about|en\/contact)/i', $html) === 1;
         $hasExternalLink = preg_match('/href=["\']https?:\/\/(?!(?:www\.)?multibasa\.com)/i', $html) === 1;
 
         $checks = [];

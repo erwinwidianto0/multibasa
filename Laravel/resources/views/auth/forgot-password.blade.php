@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Lupa Kata Sandi: MultiBasa')
+@section('title', __('auth.forgot_page_title'))
 
 @section('content')
 <div class="relative min-h-[82vh] flex items-center justify-center px-4 py-12 overflow-hidden">
@@ -20,13 +20,13 @@
                 <img src="{{ asset('images/multibasa-logo.svg') }}" alt="MultiBasa" class="w-7 h-7 rounded-lg shrink-0" width="28" height="28">
                 <span class="font-medium text-[15px] tracking-tight text-slate-900 dark:text-white">MultiBasa</span>
             </div>
-            <h1 class="text-xl font-medium tracking-tight text-slate-900 dark:text-white">Atur ulang kata sandi</h1>
+            <h1 class="text-xl font-medium tracking-tight text-slate-900 dark:text-white">{{ __('auth.forgot_heading') }}</h1>
             <p class="text-xs text-slate-500 dark:text-slate-400 font-normal leading-relaxed">
-                Masukkan alamat email akun pembelian Anda untuk menerima tautan pembuatan kata sandi baru.
+                {{ __('auth.forgot_subtitle') }}
             </p>
         </div>
 
-        <form method="POST" action="{{ route('password.email') }}" class="space-y-4">
+        <form method="POST" action="{{ lroute('password.email') }}" class="space-y-4">
             @csrf
 
             @if(session('status'))
@@ -52,14 +52,14 @@
             @endif
 
             <div>
-                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1" for="email">Alamat email terdaftar</label>
-                <input id="email" name="email" type="email" value="{{ old('email') }}" required autofocus placeholder="nama@domain.com" class="arc-input !rounded-[14px]">
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1" for="email">{{ __('auth.registered_email_label') }}</label>
+                <input id="email" name="email" type="email" value="{{ old('email') }}" required autofocus placeholder="{{ __('auth.email_placeholder') }}" class="arc-input !rounded-[14px]">
             </div>
-            <button type="submit" class="arc-btn-primary w-full !py-2.5 !text-xs !rounded-[14px]">Kirim tautan pemulihan</button>
+            <button type="submit" class="arc-btn-primary w-full !py-2.5 !text-xs !rounded-[14px]">{{ __('auth.forgot_submit') }}</button>
         </form>
 
         <div class="text-xs text-slate-500 dark:text-slate-400 pt-3 border-t border-slate-100 dark:border-slate-800/80 text-center font-normal">
-            Sudah ingat kata sandi? <a href="{{ route('login') }}" class="text-teal-700 dark:text-teal-400 font-medium hover:underline">Kembali masuk</a>
+            {{ __('auth.remembered_password') }} <a href="{{ lroute('login') }}" class="text-teal-700 dark:text-teal-400 font-medium hover:underline">{{ __('auth.back_to_login') }}</a>
         </div>
     </div>
 </div>

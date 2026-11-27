@@ -167,6 +167,11 @@ class SeoController extends Controller
             'seo_guide_title_template' => ['nullable', 'string', 'max:160'],
             'seo_breadcrumb_separator' => ['nullable', 'string', 'max:10'],
             'seo_breadcrumb_home_label' => ['nullable', 'string', 'max:60'],
+            'seo_auto_detect_locale_mode' => ['nullable', Rule::in(['auto_redirect', 'banner', 'off'])],
+            'seo_meta_title_en' => ['nullable', 'string', 'max:255'],
+            'seo_meta_description_en' => ['nullable', 'string', 'max:500'],
+            'seo_guide_title_template_en' => ['nullable', 'string', 'max:160'],
+            'seo_breadcrumb_home_label_en' => ['nullable', 'string', 'max:60'],
             'overrides' => ['nullable', 'array'],
         ]);
 
@@ -181,6 +186,11 @@ class SeoController extends Controller
             'seo_guide_title_template',
             'seo_breadcrumb_separator',
             'seo_breadcrumb_home_label',
+            'seo_auto_detect_locale_mode',
+            'seo_meta_title_en',
+            'seo_meta_description_en',
+            'seo_guide_title_template_en',
+            'seo_breadcrumb_home_label_en',
         ] as $key) {
             $val = isset($data[$key]) ? trim((string) $data[$key]) : null;
             if ($val !== null && $val !== '' && $key === 'canonical_base_url') {
@@ -201,11 +211,15 @@ class SeoController extends Controller
             $t = trim((string) ($row['title'] ?? ''));
             $d = trim((string) ($row['description'] ?? ''));
             $r = trim((string) ($row['robots'] ?? ''));
-            if ($t !== '' || $d !== '' || $r !== '') {
+            $enT = trim((string) ($row['en_title'] ?? ''));
+            $enD = trim((string) ($row['en_description'] ?? ''));
+            if ($t !== '' || $d !== '' || $r !== '' || $enT !== '' || $enD !== '') {
                 $cleanOverrides[$pageKey] = [
                     'title' => substr($t, 0, 255),
                     'description' => substr($d, 0, 500),
                     'robots' => substr($r, 0, 60),
+                    'en_title' => substr($enT, 0, 255),
+                    'en_description' => substr($enD, 0, 500),
                 ];
             }
         }

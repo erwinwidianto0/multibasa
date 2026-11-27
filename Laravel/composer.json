@@ -20,6 +20,9 @@
         "phpunit/phpunit": "^11.5.50"
     },
     "autoload": {
+        "files": [
+            "app/Support/LocaleHelper.php"
+        ],
         "psr-4": {
             "App\\": "app/",
             "Database\\Factories\\": "database/factories/",

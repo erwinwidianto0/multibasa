@@ -181,6 +181,22 @@
                                 <label class="block text-[11px] font-medium text-slate-700 dark:text-slate-300 mb-1">Meta Description</label>
                                 <textarea name="overrides[{{ $pageKey }}][description]" rows="2" placeholder="{{ $pageInfo['default_desc'] }}" class="arc-input !text-xs">{{ old('overrides.'.$pageKey.'.description', $ov['description'] ?? '') }}</textarea>
                             </div>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-200/70 dark:border-slate-800">
+                                <div>
+                                    <label class="block text-[11px] font-medium text-teal-700 dark:text-teal-400 mb-1">English Meta Title ({{ $pageInfo['en_path'] ?? '/en' }})</label>
+                                    <input type="text" name="overrides[{{ $pageKey }}][en_title]"
+                                           value="{{ old('overrides.'.$pageKey.'.en_title', $ov['en_title'] ?? '') }}"
+                                           placeholder="{{ $pageInfo['default_en_title'] ?? $pageInfo['default_title'] }}"
+                                           class="arc-input !text-xs">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-medium text-teal-700 dark:text-teal-400 mb-1">English Meta Description</label>
+                                    <input type="text" name="overrides[{{ $pageKey }}][en_description]"
+                                           value="{{ old('overrides.'.$pageKey.'.en_description', $ov['en_description'] ?? '') }}"
+                                           placeholder="{{ $pageInfo['default_en_desc'] ?? $pageInfo['default_desc'] }}"
+                                           class="arc-input !text-xs">
+                                </div>
+                            </div>
                             <div>
                                 <label class="block text-[11px] font-medium text-slate-700 dark:text-slate-300 mb-1">Robots Override (opsional)</label>
                                 @php $pageRobots = old('overrides.'.$pageKey.'.robots', $ov['robots'] ?? ''); @endphp
@@ -194,6 +210,56 @@
                         </div>
                     </details>
                 @endforeach
+            </div>
+        </div>
+
+        {{-- Multilingual Auto-Detect & Global English Defaults --}}
+        <div class="arc-bento-card p-6 bg-white dark:bg-[#121620] space-y-4">
+            <div class="border-b border-slate-100 dark:border-slate-800 pb-3">
+                <h2 class="text-sm font-medium text-slate-900 dark:text-white">Website Multibahasa &amp; Deteksi Bahasa Otomatis (<code class="font-mono-clean text-xs">ID | EN</code>)</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Crawler mesin pencari (Googlebot, Bingbot, Yandex, dll.) selalu bebas merayapi <code>/</code> dan <code>/en</code> tanpa pernah dialihkan oleh redirect otomatis.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label for="seo_auto_detect_locale_mode" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Mode Deteksi Bahasa Pengunjung Pertama Kali di <code>/</code></label>
+                    @php $detectMode = old('seo_auto_detect_locale_mode', $settings['seo_auto_detect_locale_mode'] ?? 'auto_redirect'); @endphp
+                    <select id="seo_auto_detect_locale_mode" name="seo_auto_detect_locale_mode" class="arc-input !text-xs">
+                        <option value="auto_redirect" {{ $detectMode === 'auto_redirect' ? 'selected' : '' }}>Auto-Redirect Manusia (Accept-Language / Lokasi Inggris &rarr; /en)</option>
+                        <option value="banner" {{ $detectMode === 'banner' ? 'selected' : '' }}>Tampilkan Banner Saran Bahasa (Tanpa Redirect)</option>
+                        <option value="off" {{ $detectMode === 'off' ? 'selected' : '' }}>Nonaktif (Hanya Tombol Switcher Manual)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="seo_breadcrumb_home_label_en" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">English Breadcrumb Home Label</label>
+                    <input type="text" id="seo_breadcrumb_home_label_en" name="seo_breadcrumb_home_label_en"
+                           value="{{ old('seo_breadcrumb_home_label_en', $settings['seo_breadcrumb_home_label_en'] ?? 'Home') }}"
+                           maxlength="60" placeholder="Home" class="arc-input !text-xs">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label for="seo_meta_title_en" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Default Global Meta Title (English)</label>
+                    <input type="text" id="seo_meta_title_en" name="seo_meta_title_en"
+                           value="{{ old('seo_meta_title_en', $settings['seo_meta_title_en'] ?? '') }}"
+                           maxlength="255" placeholder="MultiBasa — Zero-Cost BYOK WordPress AI Translation Plugin" class="arc-input !text-xs">
+                </div>
+
+                <div>
+                    <label for="seo_guide_title_template_en" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">English Guide Title Template</label>
+                    <input type="text" id="seo_guide_title_template_en" name="seo_guide_title_template_en"
+                           value="{{ old('seo_guide_title_template_en', $settings['seo_guide_title_template_en'] ?? '%title% %sep% MultiBasa Docs') }}"
+                           maxlength="160" placeholder="%title% %sep% MultiBasa Docs" class="arc-input !text-xs font-mono-clean">
+                </div>
+            </div>
+
+            <div>
+                <label for="seo_meta_description_en" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Default Global Meta Description (English)</label>
+                <textarea id="seo_meta_description_en" name="seo_meta_description_en" rows="2" maxlength="500" placeholder="Translate WordPress posts, WooCommerce HPOS, Elementor v3/v4, SEO metadata, and .po/.mo/.l10n.php files using your own AI API key." class="arc-input !text-xs">{{ old('seo_meta_description_en', $settings['seo_meta_description_en'] ?? '') }}</textarea>
             </div>
         </div>
 

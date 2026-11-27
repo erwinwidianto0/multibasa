@@ -313,8 +313,13 @@
                                                 @endif
                                             </div>
 
-                                            <div class="text-[11px] font-mono-clean text-slate-400 dark:text-slate-500 truncate">
-                                                /panduan/{{ $guide->slug }}
+                                            <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono-clean text-slate-400 dark:text-slate-500 truncate">
+                                                <span>/panduan/{{ $guide->slug }}</span>
+                                                @if($guide->hasCompleteTranslation('en'))
+                                                    <span class="arc-badge arc-badge-ok !py-0 !px-1.5 !text-[10px]">ID + EN</span>
+                                                @else
+                                                    <span class="arc-badge !py-0 !px-1.5 !text-[10px] bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">ID only</span>
+                                                @endif
                                             </div>
 
                                             {{-- WordPress-Style Inline Row Actions --}}

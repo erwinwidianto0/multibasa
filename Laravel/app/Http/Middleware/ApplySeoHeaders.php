@@ -39,7 +39,17 @@ class ApplySeoHeaders
             'dashboard',
             'portal.*',
             'admin.*',
-            'notifications.*'
+            'notifications.*',
+            'en.login',
+            'en.login.*',
+            'en.register',
+            'en.register.*',
+            'en.password.*',
+            'en.verification.*',
+            'en.checkout.*',
+            'en.orders.*',
+            'en.dashboard',
+            'en.portal.*'
         );
 
         $isDraftPreview = $request->query('preview') === '1';

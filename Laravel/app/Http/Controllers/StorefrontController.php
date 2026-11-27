@@ -8,6 +8,7 @@ use App\Models\BankAccount;
 use App\Models\Coupon;
 use App\Models\Guide;
 use App\Models\GuideCategory;
+use App\Models\GuideTranslation;
 use App\Models\Order;
 use App\Models\Plan;
 use App\Models\PluginRelease;
@@ -20,6 +21,7 @@ use App\Services\Releases\ReleaseSyncService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -40,6 +42,7 @@ class StorefrontController extends Controller
 
         $plans = Plan::query()
             ->where('is_active', true)
+            ->with('translations')
             ->orderBy('sort_order')
             ->get();
 
@@ -64,6 +67,7 @@ class StorefrontController extends Controller
 
         $plans = Plan::query()
             ->where('is_active', true)
+            ->with('translations')
             ->orderBy('sort_order')
             ->get();
 
@@ -85,24 +89,30 @@ class StorefrontController extends Controller
     public function docs(): View
     {
         Guide::ensureBootstrapped();
+        $locale = current_locale();
 
         $categories = GuideCategory::query()
+            ->with('translations')
             ->orderBy('sort_order')
             ->orderBy('name')
             ->get();
 
         $guides = Guide::published()
-            ->with('category')
+            ->with(['category.translations', 'translations'])
             ->orderByDesc('is_featured')
             ->orderByRaw('COALESCE(published_at, created_at) DESC')
             ->orderByDesc('id')
             ->get();
 
+        if ($locale === 'en') {
+            $guides = $guides->filter(fn (Guide $g): bool => $g->hasCompleteTranslation('en'))->values();
+        }
+
         $relatedGuides = $guides->take(3);
 
         return view('storefront.docs', [
             'categories' => $categories,
-            'guidesPayload' => $guides->map(fn (Guide $g): array => $g->toBlogGridPayload())->values()->all(),
+            'guidesPayload' => $guides->map(fn (Guide $g): array => $g->toBlogGridPayload($locale))->values()->all(),
             'activeGuide' => null,
             'prevGuide' => null,
             'nextGuide' => null,
@@ -111,36 +121,73 @@ class StorefrontController extends Controller
         ]);
     }
 
-    public function showDoc(Request $request, string $slug): View
+    public function showDoc(Request $request, string $slug): View|RedirectResponse
     {
         Guide::ensureBootstrapped();
+        $locale = current_locale();
 
         $guide = Guide::query()
-            ->with('category')
+            ->with(['category.translations', 'translations'])
             ->where('slug', $slug)
-            ->firstOrFail();
+            ->first();
+
+        if (! $guide && Schema::hasTable('guide_translations')) {
+            $translatedId = GuideTranslation::query()->where('slug', $slug)->value('guide_id');
+            if ($translatedId) {
+                $guide = Guide::query()
+                    ->with(['category.translations', 'translations'])
+                    ->find((int) $translatedId);
+            }
+        }
+
+        if (! $guide) {
+            abort(404);
+        }
 
         $isPreview = false;
         if ($guide->status !== Guide::STATUS_PUBLISHED) {
-            if (!$request->boolean('preview') || !((bool) $request->user()?->is_admin)) {
+            if (! $request->boolean('preview') || ! ((bool) $request->user()?->is_admin)) {
                 abort(404);
             }
             $isPreview = true;
         }
 
+        if ($locale === 'en') {
+            if (! $guide->hasCompleteTranslation('en') && ! $isPreview) {
+                abort(404);
+            }
+            $enSlug = $guide->localizedSlug('en');
+            if (! $isPreview && $enSlug !== '' && $slug !== $enSlug) {
+                return redirect()->to(lroute('docs.show', ['slug' => $enSlug], 'en'), 301);
+            }
+        } elseif (! $isPreview && $slug !== $guide->slug) {
+            if ($guide->hasCompleteTranslation('en')) {
+                return redirect()->to(lroute('docs.show', ['slug' => $guide->localizedSlug('en')], 'en'), 301);
+            }
+
+            return redirect()->to(route('docs.show', ['slug' => $guide->slug]), 301);
+        }
+
+        $request->attributes->set('mlbs_current_guide', $guide);
+
         $categories = GuideCategory::query()
+            ->with('translations')
             ->orderBy('sort_order')
             ->orderBy('name')
             ->get();
 
         $guides = Guide::published()
-            ->with('category')
+            ->with(['category.translations', 'translations'])
             ->orderByDesc('is_featured')
             ->orderByRaw('COALESCE(published_at, created_at) DESC')
             ->orderByDesc('id')
             ->get();
 
-        if ($isPreview && !$guides->contains('id', $guide->id)) {
+        if ($locale === 'en') {
+            $guides = $guides->filter(fn (Guide $g): bool => $g->hasCompleteTranslation('en'))->values();
+        }
+
+        if ($isPreview && ! $guides->contains('id', $guide->id)) {
             $guides->prepend($guide);
         }
 
@@ -159,7 +206,7 @@ class StorefrontController extends Controller
 
         return view('storefront.docs', [
             'categories' => $categories,
-            'guidesPayload' => $guides->map(fn (Guide $g): array => $g->toBlogGridPayload())->values()->all(),
+            'guidesPayload' => $guides->map(fn (Guide $g): array => $g->toBlogGridPayload($locale))->values()->all(),
             'activeGuide' => $guide,
             'prevGuide' => $prevGuide,
             'nextGuide' => $nextGuide,
@@ -212,8 +259,8 @@ class StorefrontController extends Controller
 
         if ($release === null || ! Storage::disk('releases')->exists($release->zip_path)) {
             return redirect()
-                ->route('home')
-                ->withErrors(['download' => 'Berkas instalasi MultiBasa belum tersedia saat ini.']);
+                ->to(lroute('home'))
+                ->withErrors(['download' => __('checkout.download_unavailable')]);
         }
 
         try {
@@ -300,7 +347,7 @@ class StorefrontController extends Controller
 
             if ($bank === null) {
                 return back()
-                    ->withErrors(['bank_account_id' => 'Pilih rekening bank tujuan yang aktif.'])
+                    ->withErrors(['bank_account_id' => __('checkout.bank_invalid')])
                     ->withInput();
             }
 
@@ -356,25 +403,25 @@ class StorefrontController extends Controller
         if ($gateway === Order::GATEWAY_MIDTRANS) {
             $snap = $this->midtrans->createSnapTransaction($order);
             $flash = $snap['ok']
-                ? 'Order dibuat. Silakan selesaikan pembayaran melalui Midtrans.'
-                : ($snap['message'] ?? 'Order tercatat. Selesaikan pembayaran atau hubungi admin.');
+                ? __('checkout.order_created_midtrans')
+                : ($snap['message'] ?? __('checkout.order_recorded_fallback'));
 
             return redirect()
-                ->route('orders.show', ['orderNumber' => $order->order_number])
+                ->to(lroute('orders.show', ['orderNumber' => $order->order_number]))
                 ->with('status', $flash);
         }
 
         $this->manualBank->sendInstructionEmail($order);
 
         return redirect()
-            ->route('orders.show', ['orderNumber' => $order->order_number])
-            ->with('status', 'Order berhasil dibuat. Silakan transfer sesuai nominal persis lalu unggah bukti transfer.');
+            ->to(lroute('orders.show', ['orderNumber' => $order->order_number]))
+            ->with('status', __('checkout.order_created_manual'));
     }
 
     public function showOrder(Request $request, string $orderNumber): View
     {
         $order = Order::query()
-            ->with(['plan', 'bankAccount', 'license', 'targetLicense'])
+            ->with(['plan.translations', 'bankAccount', 'license', 'targetLicense'])
             ->where('order_number', $orderNumber)
             ->firstOrFail();
 
@@ -406,26 +453,26 @@ class StorefrontController extends Controller
         $canManageOrder = $this->canAccessOrderSensitive($request, $order);
 
         if (! $order->canUploadProof($canManageOrder)) {
-            return back()->withErrors(['proof' => 'Order ini tidak lagi menerima upload bukti transfer.']);
+            return back()->withErrors(['proof' => __('checkout.proof_closed')]);
         }
 
         $request->validate([
             'proof' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:3072'],
         ], [
-            'proof.mimes' => 'Format bukti transfer harus JPG, PNG, WebP, atau PDF.',
-            'proof.max' => 'Ukuran maksimal bukti transfer adalah 3 MB.',
+            'proof.mimes' => __('checkout.proof_mimes'),
+            'proof.max' => __('checkout.proof_max'),
         ]);
 
         $file = $request->file('proof');
         if ($file === null) {
-            return back()->withErrors(['proof' => 'Berkas bukti transfer wajib diunggah.']);
+            return back()->withErrors(['proof' => __('checkout.proof_required')]);
         }
 
         $this->manualBank->attachProof($order, $file, $canManageOrder);
 
         return redirect()
-            ->route('orders.show', ['orderNumber' => $order->order_number])
-            ->with('status', 'Bukti transfer berhasil diterima dan sedang menunggu verifikasi admin.');
+            ->to(lroute('orders.show', ['orderNumber' => $order->order_number]))
+            ->with('status', __('checkout.proof_received'));
     }
 
     private function canAccessOrderSensitive(Request $request, Order $order): bool

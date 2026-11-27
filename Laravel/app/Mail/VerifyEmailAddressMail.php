@@ -27,7 +27,7 @@ final class VerifyEmailAddressMail extends Mailable
 
         return new Envelope(
             from: !empty($fromAddress) ? new Address((string) $fromAddress, (string) ($fromName ?? config('app.name', 'MultiBasa'))) : null,
-            subject: 'Verifikasi Alamat Email Anda: MultiBasa',
+            subject: __('mail.verify_subject'),
         );
     }
 

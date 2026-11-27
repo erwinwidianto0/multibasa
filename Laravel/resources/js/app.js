@@ -1,6 +1,14 @@
 import './bootstrap';
 import { initArcGuideCms } from './guide-cms';
 
+const getMlbsI18n = () => (typeof window !== 'undefined' && window.__mlbsI18n) ? window.__mlbsI18n : {};
+const mlbsEscHtml = (val) => String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
 // Global Arc UI Interactive Helpers (uiarc.dev)
 window.mlbsCopyText = function (btn, text) {
     if (!navigator.clipboard) {
@@ -34,7 +42,7 @@ function morphButtonFeedback(btn) {
         <svg class="w-3.5 h-3.5 text-teal-600 inline mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
             <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
         </svg>
-        <span class="text-teal-900 font-medium">Tersalin!</span>
+        <span class="text-teal-900 font-medium">${mlbsEscHtml(getMlbsI18n().copiedToast || 'Tersalin!')}</span>
     `;
     btn.classList.add('!border-teal-400', '!bg-teal-50');
 
@@ -175,16 +183,17 @@ function initArcLogoMarquee() {
 
     pauseBtn.addEventListener('click', () => {
         const isPaused = track.classList.toggle('paused');
+        const i18n = getMlbsI18n();
         if (isPaused) {
-            pauseBtn.setAttribute('aria-label', 'Putar animasi logo');
+            pauseBtn.setAttribute('aria-label', i18n.marqueeResumeAria || 'Putar animasi logo');
             if (pauseIcon) pauseIcon.classList.add('hidden');
             if (playIcon) playIcon.classList.remove('hidden');
-            if (pauseText) pauseText.textContent = 'Putar';
+            if (pauseText) pauseText.textContent = i18n.marqueeResume || 'Putar';
         } else {
-            pauseBtn.setAttribute('aria-label', 'Jeda animasi logo');
+            pauseBtn.setAttribute('aria-label', i18n.marqueePauseAria || 'Jeda animasi logo');
             if (pauseIcon) pauseIcon.classList.remove('hidden');
             if (playIcon) playIcon.classList.add('hidden');
-            if (pauseText) pauseText.textContent = 'Jeda';
+            if (pauseText) pauseText.textContent = i18n.marqueePause || 'Jeda';
         }
     });
 }
@@ -515,7 +524,8 @@ function initArcProductTour() {
 
         if (announce && liveEl && activeTab) {
             const title = activeTab.getAttribute('data-ql-title') || '';
-            liveEl.textContent = `${next + 1} dari ${count}: ${title}`;
+            const tpl = getMlbsI18n().tourStepTpl || ':step dari :total: :title';
+            liveEl.textContent = tpl.replace(':step', String(next + 1)).replace(':total', String(count)).replace(':title', title);
         }
     };
 
@@ -612,7 +622,8 @@ function initArcProductTour() {
             const nextLocked = !isLocked;
             lockBtn.setAttribute('aria-pressed', nextLocked ? 'true' : 'false');
             if (lockLabel) {
-                lockLabel.textContent = nextLocked ? 'Revisi manual terkunci' : 'Terbuka untuk AI';
+                const i18n = getMlbsI18n();
+                lockLabel.textContent = nextLocked ? (i18n.tourLockLocked || 'Revisi manual terkunci') : (i18n.tourLockOpen || 'Terbuka untuk AI');
             }
         });
     }
@@ -819,9 +830,10 @@ function initArcPlanComparison() {
                 });
 
                 if (livePolite) {
+                    const i18n = getMlbsI18n();
                     livePolite.textContent = onlyDiff
-                        ? 'Menampilkan hanya fitur dengan perbedaan antar paket'
-                        : 'Menampilkan seluruh fitur paket lisensi';
+                        ? (i18n.planDiffShowDiff || 'Menampilkan hanya fitur dengan perbedaan antar paket')
+                        : (i18n.planDiffShowAll || 'Menampilkan seluruh fitur paket lisensi');
                 }
             });
         }
@@ -1149,10 +1161,11 @@ function initArcSiteFooter() {
             if (state !== 'idle') return;
 
             const val = input.value.trim();
+            const i18n = getMlbsI18n();
             if (!val) {
                 row.setAttribute('data-invalid', 'true');
                 msg.setAttribute('data-tone', 'error');
-                msg.textContent = 'Masukkan alamat email Anda';
+                msg.textContent = i18n.newsletterEmpty || 'Masukkan alamat email Anda';
                 input.focus();
                 return;
             }
@@ -1160,7 +1173,7 @@ function initArcSiteFooter() {
             if (!EMAIL_REGEX.test(val)) {
                 row.setAttribute('data-invalid', 'true');
                 msg.setAttribute('data-tone', 'error');
-                msg.textContent = 'Format email belum sesuai (contoh: nama@domain.com)';
+                msg.textContent = i18n.newsletterInvalid || 'Format email belum sesuai (contoh: nama@domain.com)';
                 input.focus();
                 return;
             }
@@ -1170,20 +1183,21 @@ function initArcSiteFooter() {
             btn.setAttribute('aria-disabled', 'true');
             btn.innerHTML = `
                 <svg class="animate-spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle><path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"></path></svg>
-                <span>Memproses...</span>
+                <span>${mlbsEscHtml(i18n.newsletterLoading || 'Memproses...')}</span>
             `;
 
             setTimeout(() => {
+                const doneI18n = getMlbsI18n();
                 state = 'done';
                 row.setAttribute('data-done', 'true');
                 input.setAttribute('readonly', 'true');
                 btn.innerHTML = `
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                    <span>Terdaftar</span>
+                    <span>${mlbsEscHtml(doneI18n.newsletterDone || 'Terdaftar')}</span>
                 `;
                 btn.style.background = 'var(--success)';
                 msg.setAttribute('data-tone', 'success');
-                msg.textContent = `Terima kasih! Catatan rilis MultiBasa akan dikirimkan ke ${val}.`;
+                msg.textContent = (doneI18n.newsletterSuccess || 'Terima kasih! Catatan rilis MultiBasa akan dikirimkan ke :email.').replace(':email', val);
             }, 800);
         });
 
@@ -1191,7 +1205,7 @@ function initArcSiteFooter() {
             if (row.hasAttribute('data-invalid')) {
                 row.removeAttribute('data-invalid');
                 msg.removeAttribute('data-tone');
-                msg.textContent = 'Satu email saat rilis versi baru. Berhenti berlangganan kapan saja.';
+                msg.textContent = getMlbsI18n().newsletterHint || 'Satu email saat rilis versi baru. Berhenti berlangganan kapan saja.';
             }
         });
     });
@@ -1240,7 +1254,7 @@ function initArcBlogGrid() {
     const readerBreadcrumbCat = readerEl.querySelector('.arc-breadcrumb-category');
     const readerUpdatedSep = readerEl.querySelector('.arc-blog-meta-updated-sep');
     const readerUpdated = readerEl.querySelector('.arc-blog-meta-updated');
-    const defaultDocsTitle = 'Panduan Instalasi dan Dokumentasi Teknis: MultiBasa';
+    const defaultDocsTitle = getMlbsI18n().docsDefaultTitle || 'Panduan Instalasi dan Dokumentasi Teknis: MultiBasa';
 
     // Reader UX Enhancements: Feedback Widget & Image Lightbox
     const feedbackRoot = readerEl.querySelector('[data-feedback-root]');
@@ -1296,7 +1310,8 @@ function initArcBlogGrid() {
     const relatedDesc = relatedSection ? relatedSection.querySelector('.arc-related-description') : null;
     const troubleshootingSection = document.getElementById('troubleshooting-section');
 
-    let currentCategory = 'Semua';
+    const allCategoryLabel = getMlbsI18n().allCategory || 'Semua';
+    let currentCategory = allCategoryLabel;
     let currentPage = 1;
     const pageSize = 6;
     let lastOpenedPostId = null;
@@ -1329,7 +1344,7 @@ function initArcBlogGrid() {
                     <div class="arc-blog-byline">
                         <img class="arc-blog-avatar" src="${escapeHtml(post.author.avatar)}" alt="" width="26" height="26" loading="lazy">
                         <span class="arc-blog-author-name">${escapeHtml(post.author.name)}</span>
-                        <span class="arc-blog-read-time">${escapeHtml(post.readTime)} min baca</span>
+                        <span class="arc-blog-read-time">${escapeHtml(post.readTime)} ${escapeHtml(getMlbsI18n().minRead || 'min baca')}</span>
                     </div>
                 </div>
             </a>
@@ -1338,7 +1353,7 @@ function initArcBlogGrid() {
 
     function updateView() {
         const sorted = [...posts].sort((a, b) => b.date.localeCompare(a.date));
-        const filtered = currentCategory === 'Semua' 
+        const filtered = currentCategory === allCategoryLabel 
             ? sorted 
             : sorted.filter(p => p.category.toLowerCase() === currentCategory.toLowerCase());
 
@@ -1369,7 +1384,7 @@ function initArcBlogGrid() {
             gridContainer.innerHTML = '';
             gridContainer.style.display = 'none';
             emptyEl.style.display = 'block';
-            emptyEl.textContent = `Belum ada panduan dalam kategori ${currentCategory}.`;
+            emptyEl.textContent = (getMlbsI18n().docsEmptyCategory || 'Belum ada panduan dalam kategori :category.').replace(':category', currentCategory);
         } else {
             gridContainer.innerHTML = '';
             gridContainer.style.display = 'none';
@@ -1432,14 +1447,15 @@ function initArcBlogGrid() {
         lastOpenedPostId = postId;
         readerCategory.textContent = post.category;
         readerCategory.className = `arc-blog-meta-category arc-category-${post.categoryColor || 'teal'}`;
+        const readerI18n = getMlbsI18n();
         if (readerBreadcrumbCat) {
-            readerBreadcrumbCat.textContent = post.category || 'Umum';
+            readerBreadcrumbCat.textContent = post.category || (readerI18n.defaultCatGeneral || 'Umum');
         }
         readerDate.textContent = post.formattedDate;
         readerDate.setAttribute('datetime', post.date);
         if (readerUpdatedSep && readerUpdated) {
             if (post.formattedUpdatedDate) {
-                readerUpdated.textContent = `Diperbarui ${post.formattedUpdatedDate}`;
+                readerUpdated.textContent = (readerI18n.updatedPrefix || 'Diperbarui :date').replace(':date', post.formattedUpdatedDate);
                 readerUpdatedSep.style.display = '';
                 readerUpdated.style.display = '';
             } else {
@@ -1450,9 +1466,9 @@ function initArcBlogGrid() {
         }
         readerTitle.textContent = post.title;
         readerAvatar.src = post.author.avatar;
-        readerAvatar.alt = (post.author && post.author.name) ? post.author.name : 'Tim MultiBasa';
+        readerAvatar.alt = (post.author && post.author.name) ? post.author.name : (readerI18n.teamAuthorFallback || 'Tim MultiBasa');
         readerAuthor.textContent = post.author.role ? `${post.author.name} · ${post.author.role}` : post.author.name;
-        readerReadTime.textContent = `${post.readTime} min baca`;
+        readerReadTime.textContent = `${post.readTime} ${readerI18n.minRead || 'min baca'}`;
 
         if (readerImgWrap) {
             if (post.image && post.image.src) {
@@ -1586,13 +1602,18 @@ function initArcBlogGrid() {
 
     function renderFeedbackResult(vote) {
         if (!feedbackRoot || !feedbackPrompt || !feedbackThanks) return;
-        const contactUrl = feedbackRoot.getAttribute('data-contact-url') || '/kontak';
+        const i18n = getMlbsI18n();
+        const fallbackContact = i18n.locale === 'en' ? '/en/contact' : '/kontak';
+        const contactUrl = feedbackRoot.getAttribute('data-contact-url') || fallbackContact;
         feedbackPrompt.hidden = true;
         feedbackThanks.hidden = false;
         if (vote === 'yes') {
-            feedbackThanks.textContent = 'Terima kasih atas masukan Anda! Senang panduan ini dapat membantu.';
+            feedbackThanks.textContent = i18n.feedbackThanks || 'Terima kasih atas masukan Anda! Senang panduan ini dapat membantu.';
         } else {
-            feedbackThanks.innerHTML = `Terima kasih atas masukannya. Masih mengalami kendala? <a href="${escapeHtml(contactUrl)}">Hubungi tim teknis kami</a> untuk bantuan langsung.`;
+            const prefix = i18n.feedbackNoPrefix || 'Terima kasih atas masukannya. Masih mengalami kendala?';
+            const linkLabel = i18n.feedbackSupportLink || 'Hubungi tim teknis kami';
+            const suffix = i18n.feedbackNoSuffix || 'untuk bantuan langsung.';
+            feedbackThanks.innerHTML = `${escapeHtml(prefix)} <a href="${escapeHtml(contactUrl)}">${escapeHtml(linkLabel)}</a> ${escapeHtml(suffix)}`;
         }
     }
 
@@ -1652,19 +1673,22 @@ function initArcBlogGrid() {
             pre.parentNode.insertBefore(wrap, pre);
             wrap.appendChild(pre);
 
+            const copyI18n = getMlbsI18n();
+            const copyLabel = copyI18n.copyBtn || 'Salin';
+            const copiedLabel = copyI18n.copiedBtn || '✓ Tersalin';
             const copyBtn = document.createElement('button');
             copyBtn.type = 'button';
             copyBtn.className = 'arc-code-copy-btn';
-            copyBtn.setAttribute('aria-label', 'Salin kode');
-            copyBtn.textContent = 'Salin';
+            copyBtn.setAttribute('aria-label', copyI18n.copyCodeAria || 'Salin kode');
+            copyBtn.textContent = copyLabel;
             copyBtn.addEventListener('click', () => {
                 const codeText = pre.querySelector('code')?.textContent ?? pre.textContent ?? '';
                 copyTextToClipboard(codeText, () => {
                     copyBtn.classList.add('is-copied');
-                    copyBtn.textContent = '✓ Tersalin';
+                    copyBtn.textContent = copiedLabel;
                     setTimeout(() => {
                         copyBtn.classList.remove('is-copied');
-                        copyBtn.textContent = 'Salin';
+                        copyBtn.textContent = copyLabel;
                     }, 2000);
                 });
             });
@@ -1674,11 +1698,12 @@ function initArcBlogGrid() {
         // 3. Heading hover copy-link anchor (#)
         readerBody.querySelectorAll('h2[id], h3[id], h4[id]').forEach((h) => {
             if (h.querySelector('.arc-heading-anchor')) return;
+            const anchorI18n = getMlbsI18n();
             const anchorBtn = document.createElement('button');
             anchorBtn.type = 'button';
             anchorBtn.className = 'arc-heading-anchor';
-            anchorBtn.setAttribute('aria-label', 'Salin tautan bagian ini');
-            anchorBtn.setAttribute('title', 'Salin tautan bagian ini');
+            anchorBtn.setAttribute('aria-label', anchorI18n.copySectionAria || 'Salin tautan bagian ini');
+            anchorBtn.setAttribute('title', anchorI18n.copySectionAria || 'Salin tautan bagian ini');
             anchorBtn.textContent = '#';
             anchorBtn.addEventListener('click', (e) => {
                 e.preventDefault();
@@ -1812,15 +1837,16 @@ function initArcBlogGrid() {
 
         const updateTimeLeftDisplay = (overallPct) => {
             if (!tocTimeLeft) return;
+            const tocI18n = getMlbsI18n();
             const finished = overallPct >= 0.96;
             const minsLeft = Math.max(1, Math.ceil(tocState.readMinutes * (1 - overallPct)));
-            const key = finished ? 'finished' : `${minsLeft} mnt tersisa`;
+            const key = finished ? 'finished' : `${minsLeft} ${tocI18n.minLeftSuffix || 'mnt tersisa'}`;
             if (key === tocState.lastTimeText) return;
             tocState.lastTimeText = key;
 
             if (finished) {
                 tocTimeLeft.setAttribute('data-state', 'finished');
-                tocTimeLeft.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg><span>Selesai</span>`;
+                tocTimeLeft.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg><span>${escapeHtml(tocI18n.doneLabel || 'Selesai')}</span>`;
             } else {
                 tocTimeLeft.setAttribute('data-state', 'reading');
                 tocTimeLeft.textContent = key;
@@ -2044,7 +2070,7 @@ function initArcBlogGrid() {
 
         if (tocTimeLeft) {
             tocTimeLeft.setAttribute('data-state', 'reading');
-            tocTimeLeft.textContent = `${readMins} mnt tersisa`;
+            tocTimeLeft.textContent = `${readMins} ${getMlbsI18n().minLeftSuffix || 'mnt tersisa'}`;
         }
 
         tocList.innerHTML = rawItems.map((item, idx) => {
@@ -2126,6 +2152,8 @@ function initArcBlogGrid() {
         const prevPost = (currentIndex > 0) ? posts[currentIndex - 1] : null;
         const nextPost = (currentIndex !== -1 && currentIndex < posts.length - 1) ? posts[currentIndex + 1] : null;
 
+        const navI18n = getMlbsI18n();
+        const minReadSuffix = navI18n.minRead || 'min baca';
         if (adjacentPrev) {
             const titleEl = adjacentPrev.querySelector('.arc-adjacent-title');
             const metaEl = adjacentPrev.querySelector('.arc-adjacent-meta');
@@ -2134,12 +2162,12 @@ function initArcBlogGrid() {
                 adjacentPrev.setAttribute('data-post-id', prevPost.id);
                 adjacentPrev.href = prevPost.url || `${docsBaseUrl}/${encodeURIComponent(prevPost.id)}`;
                 if (titleEl) titleEl.textContent = prevPost.title;
-                if (metaEl) metaEl.textContent = `${prevPost.category} · ${prevPost.readTime} min baca`;
+                if (metaEl) metaEl.textContent = `${prevPost.category} · ${prevPost.readTime} ${minReadSuffix}`;
             } else {
                 adjacentPrev.classList.add('arc-adjacent-disabled');
                 adjacentPrev.removeAttribute('data-post-id');
                 adjacentPrev.href = '#';
-                if (titleEl) titleEl.textContent = 'Tidak ada panduan sebelumnya';
+                if (titleEl) titleEl.textContent = navI18n.noPrevGuide || 'Tidak ada panduan sebelumnya';
                 if (metaEl) metaEl.textContent = '';
             }
         }
@@ -2152,12 +2180,12 @@ function initArcBlogGrid() {
                 adjacentNext.setAttribute('data-post-id', nextPost.id);
                 adjacentNext.href = nextPost.url || `${docsBaseUrl}/${encodeURIComponent(nextPost.id)}`;
                 if (titleEl) titleEl.textContent = nextPost.title;
-                if (metaEl) metaEl.textContent = `${nextPost.category} · ${nextPost.readTime} min baca`;
+                if (metaEl) metaEl.textContent = `${nextPost.category} · ${nextPost.readTime} ${minReadSuffix}`;
             } else {
                 adjacentNext.classList.add('arc-adjacent-disabled');
                 adjacentNext.removeAttribute('data-post-id');
                 adjacentNext.href = '#';
-                if (titleEl) titleEl.textContent = 'Tidak ada panduan berikutnya';
+                if (titleEl) titleEl.textContent = navI18n.noNextGuide || 'Tidak ada panduan berikutnya';
                 if (metaEl) metaEl.textContent = '';
             }
         }
@@ -2165,6 +2193,7 @@ function initArcBlogGrid() {
 
     function updateRelatedPosts(post) {
         if (!relatedSection || !relatedGrid) return;
+        const relI18n = getMlbsI18n();
 
         let related = [];
         if (post) {
@@ -2173,20 +2202,20 @@ function initArcBlogGrid() {
             const otherCat = otherPosts.filter(p => p.category.toLowerCase() !== post.category.toLowerCase());
             related = [...sameCat, ...otherCat].slice(0, 3);
 
-            if (relatedHeading) relatedHeading.textContent = 'Panduan Terkait';
-            if (relatedBadge) relatedBadge.textContent = 'Rekomendasi Terkait';
-            if (relatedDesc) relatedDesc.textContent = `Pelajari topik dan panduan lainnya seputar ${post.category} serta optimasi MultiBasa.`;
+            if (relatedHeading) relatedHeading.textContent = relI18n.relatedHeading || 'Panduan Terkait';
+            if (relatedBadge) relatedBadge.textContent = relI18n.relatedBadge || 'Rekomendasi Terkait';
+            if (relatedDesc) relatedDesc.textContent = (relI18n.relatedDescTpl || 'Pelajari topik dan panduan lainnya seputar :category serta optimasi MultiBasa.').replace(':category', post.category);
         } else {
             related = posts.slice(0, 3);
-            if (relatedHeading) relatedHeading.textContent = 'Panduan Pilihan & Rekomendasi';
-            if (relatedBadge) relatedBadge.textContent = 'Topik Pilihan';
-            if (relatedDesc) relatedDesc.textContent = 'Pelajari dokumentasi teknis pilihan dari tim pengembang MultiBasa.';
+            if (relatedHeading) relatedHeading.textContent = relI18n.recHeading || 'Panduan Pilihan & Rekomendasi';
+            if (relatedBadge) relatedBadge.textContent = relI18n.recBadge || 'Topik Pilihan';
+            if (relatedDesc) relatedDesc.textContent = relI18n.recDesc || 'Pelajari dokumentasi teknis pilihan dari tim pengembang MultiBasa.';
         }
 
         if (related.length > 0) {
             relatedGrid.innerHTML = related.map(p => renderCardHtml(p, false)).join('');
         } else {
-            relatedGrid.innerHTML = '<p class="text-sm text-slate-500 col-span-3">Belum ada panduan terkait lainnya.</p>';
+            relatedGrid.innerHTML = `<p class="text-sm text-slate-500 col-span-3">${escapeHtml(relI18n.noRelatedGuides || 'Belum ada panduan terkait lainnya.')}</p>`;
         }
     }
 
@@ -2245,11 +2274,12 @@ function initArcBlogGrid() {
             } else if (platform === 'telegram') {
                 window.open(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(title)}`, '_blank', 'noopener,noreferrer');
             } else if (platform === 'copy') {
+                const shareI18n = getMlbsI18n();
                 const copyTextEl = btn.querySelector('.arc-share-copy-text');
-                const origText = copyTextEl ? copyTextEl.textContent : 'Salin Tautan';
+                const origText = copyTextEl ? copyTextEl.textContent : (shareI18n.copyLinkBtn || 'Salin Tautan');
                 copyTextToClipboard(url, () => {
                     btn.classList.add('arc-share-copied');
-                    if (copyTextEl) copyTextEl.textContent = '✓ Tersalin!';
+                    if (copyTextEl) copyTextEl.textContent = shareI18n.copiedLinkBtn || '✓ Tersalin!';
                     setTimeout(() => {
                         btn.classList.remove('arc-share-copied');
                         if (copyTextEl) copyTextEl.textContent = origText;
@@ -2426,7 +2456,7 @@ function initArcFaqSection() {
             const qSpan = el.querySelector('.arc-faq-question');
             const aP = el.querySelector('.arc-faq-answer');
             const panel = el.querySelector('.arc-faq-panel');
-            const category = el.getAttribute('data-category') || 'Umum';
+            const category = el.getAttribute('data-category') || (getMlbsI18n().defaultCatGeneral || 'Umum');
             return {
                 el,
                 trigger,
@@ -2550,11 +2580,14 @@ function initArcFaqSection() {
                 }
             });
 
+            const faqI18n = getMlbsI18n();
             if (countEl) {
                 if (normalizedQ) {
-                    countEl.textContent = matchCount === 1 ? '1 jawaban ditemukan' : `${matchCount} jawaban ditemukan`;
+                    countEl.textContent = matchCount === 1
+                        ? (faqI18n.faqOneFound || '1 jawaban ditemukan')
+                        : (faqI18n.faqManyFoundTpl || ':count jawaban ditemukan').replace(':count', String(matchCount));
                 } else {
-                    countEl.textContent = `${itemData.length} pertanyaan`;
+                    countEl.textContent = (faqI18n.faqCountTpl || ':count pertanyaan').replace(':count', String(itemData.length));
                 }
             }
 
@@ -2562,7 +2595,7 @@ function initArcFaqSection() {
                 emptyEl.style.display = matchCount === 0 ? 'grid' : 'none';
                 const emptyText = emptyEl.querySelector('p');
                 if (emptyText && normalizedQ) {
-                    emptyText.textContent = `Tidak ada jawaban yang memuat "${query}".`;
+                    emptyText.textContent = (faqI18n.faqEmptyTpl || 'Tidak ada jawaban yang memuat ":query".').replace(':query', query);
                 }
             }
         }
@@ -3347,12 +3380,18 @@ function initArcNotificationCenters() {
                 badgeEl.textContent = unreadText;
                 badgeEl.hidden = unreadCount <= 0;
             }
-            trigger.setAttribute('aria-label', unreadCount > 0 ? `Notifikasi, ${unreadCount} belum dibaca` : 'Notifikasi');
+            const ncI18n = getMlbsI18n();
+            trigger.setAttribute(
+                'aria-label',
+                unreadCount > 0
+                    ? (ncI18n.notifAriaUnread || 'Notifikasi, :count belum dibaca').replace(':count', String(unreadCount))
+                    : (ncI18n.notifAriaZero || 'Notifikasi')
+            );
             if (countEl) countEl.textContent = unreadText;
             if (subtitleEl) {
                 subtitleEl.textContent = unreadCount > 0
-                    ? `${unreadCount} notifikasi belum dibaca`
-                    : 'Semua pembaruan sudah terbaca';
+                    ? (ncI18n.notifSubtitleUnread || ':count notifikasi belum dibaca').replace(':count', String(unreadCount))
+                    : (ncI18n.notifSubtitleAllRead || 'Semua pembaruan sudah terbaca');
             }
             if (markAllBtn) markAllBtn.disabled = unreadCount <= 0;
 
@@ -3360,8 +3399,8 @@ function initArcNotificationCenters() {
             if (clearReadBtn) clearReadBtn.hidden = !hasReadItems;
             if (footerSummaryEl) {
                 footerSummaryEl.textContent = items.length > 0
-                    ? `${items.length} aktivitas terkini`
-                    : 'Belum ada aktivitas';
+                    ? (ncI18n.notifFooterCount || ':count aktivitas terkini').replace(':count', String(items.length))
+                    : (ncI18n.notifFooterEmpty || 'Belum ada aktivitas');
             }
 
             if (state.sidebar_badges) {
@@ -3382,11 +3421,13 @@ function initArcNotificationCenters() {
                 const emptyWrap = document.createElement('div');
                 emptyWrap.className = 'arc-nc-empty';
                 const strong = document.createElement('strong');
-                strong.textContent = currentView === 'unread' ? 'Tidak ada notifikasi belum dibaca' : 'Belum ada notifikasi';
+                strong.textContent = currentView === 'unread'
+                    ? (ncI18n.notifEmptyUnread || 'Tidak ada notifikasi belum dibaca')
+                    : (ncI18n.notifEmptyAll || 'Belum ada notifikasi');
                 const desc = document.createElement('p');
                 desc.textContent = currentView === 'unread'
-                    ? 'Semua transaksi dan aktivitas telah Anda periksa.'
-                    : 'Transaksi baru, bukti transfer, dan pembaruan sistem akan tampil di sini.';
+                    ? (ncI18n.notifEmptyUnreadDesc || 'Semua transaksi dan aktivitas telah Anda periksa.')
+                    : (ncI18n.notifEmptyAllDesc || 'Transaksi baru, bukti transfer, dan pembaruan sistem akan tampil di sini.');
                 emptyWrap.append(strong, desc);
                 listEl.appendChild(emptyWrap);
                 return;
@@ -3465,7 +3506,7 @@ function initArcNotificationCenters() {
                     const openLink = document.createElement('a');
                     openLink.className = 'arc-nc-action-link';
                     openLink.href = String(item.action_url);
-                    openLink.textContent = String(item.action_label || 'Buka');
+                    openLink.textContent = String(item.action_label || (getMlbsI18n().notifActionDefault || 'Buka'));
                     openLink.addEventListener('click', () => {
                         if (!item.read) {
                             fetch(`${baseUrl}/${item.id}/read`, {
@@ -3488,7 +3529,8 @@ function initArcNotificationCenters() {
                 readBtn.type = 'button';
                 readBtn.className = 'arc-nc-action-btn';
                 readBtn.setAttribute('data-arc-nc-toggle-read', String(item.id));
-                readBtn.textContent = item.read ? 'Tandai belum dibaca' : 'Tandai dibaca';
+                const ncActionI18n = getMlbsI18n();
+                readBtn.textContent = item.read ? (ncActionI18n.notifMarkUnread || 'Tandai belum dibaca') : (ncActionI18n.notifMarkRead || 'Tandai dibaca');
                 readBtn.addEventListener('click', async () => {
                     const nextRead = !item.read;
                     item.read = nextRead;
@@ -3505,7 +3547,7 @@ function initArcNotificationCenters() {
                 dismissBtn.type = 'button';
                 dismissBtn.className = 'arc-nc-action-btn is-danger';
                 dismissBtn.setAttribute('data-arc-nc-dismiss', String(item.id));
-                dismissBtn.textContent = 'Hapus';
+                dismissBtn.textContent = ncActionI18n.notifDismiss || 'Hapus';
                 dismissBtn.addEventListener('click', async () => {
                     state.items = items.filter((it) => it.id !== item.id);
                     if (!item.read) state.unread_count = Math.max(0, Number(state.unread_count ?? 0) - 1);
