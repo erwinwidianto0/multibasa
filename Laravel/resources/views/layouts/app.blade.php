@@ -281,7 +281,7 @@
                 {{-- Brand slot --}}
                 <div class="arc-site-header-brand-slot">
                     <a href="{{ lroute('home') }}" class="arc-site-header-brand group">
-                        <img src="{{ asset('images/multibasa-logo.svg') }}" alt="MultiBasa" class="w-7 h-7 rounded-lg shrink-0 transition-transform group-hover:scale-105" width="28" height="28">
+                        <img src="{{ asset('images/multibasa-logo.svg') }}" alt="" aria-hidden="true" class="w-7 h-7 rounded-lg shrink-0 transition-transform group-hover:scale-105" width="28" height="28">
                         <span class="tracking-tight text-slate-900 dark:text-white font-medium">MultiBasa</span>
                     </a>
                 </div>
@@ -490,7 +490,7 @@
                 {{-- Intro & Newsletter --}}
                 <div class="arc-footer-intro">
                     <div class="arc-footer-brand-row">
-                        <img src="{{ asset('images/multibasa-logo.svg') }}" alt="MultiBasa" class="arc-footer-brand-mark" width="26" height="26">
+                        <img src="{{ asset('images/multibasa-logo.svg') }}" alt="" aria-hidden="true" class="arc-footer-brand-mark" width="26" height="26">
                         <a href="{{ lroute('home') }}" class="arc-footer-brand">MultiBasa</a>
                     </div>
                     <p class="arc-footer-tagline">

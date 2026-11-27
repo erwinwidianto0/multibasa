@@ -1,5 +1,9 @@
 @extends('layouts.app')
 
+@push('head')
+    @vite(['resources/css/docs.css'])
+@endpush
+
 @php
     $docSeoSvc = app(\App\Services\Seo\SeoSettingsService::class);
     $docLocale = current_locale();

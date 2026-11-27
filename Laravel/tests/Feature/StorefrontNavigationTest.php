@@ -468,4 +468,32 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee('Orders &amp; Verification', false)
             ->assertDontSee('id="adminThemeToggleBtn"', false);
     }
+
+    public function test_pagespeed_security_headers_aria_structure_and_htaccess_cache_rules(): void
+    {
+        $homeResp = $this->get(route('home'))
+            ->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
+            ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+            ->assertHeader('Cross-Origin-Opener-Policy', 'same-origin');
+
+        $this->assertStringContainsString("frame-ancestors 'self'", (string) $homeResp->headers->get('Content-Security-Policy'));
+
+        $html = $homeResp->getContent();
+        // ARIA tablist/table fixes verified: zero intermediate <li class="arc-tour-li">, role="group" on demo lang selector
+        $this->assertStringNotContainsString('class="arc-tour-li"', $html);
+        $this->assertStringContainsString('<div class="arc-tour-list" role="tablist"', $html);
+        $this->assertStringContainsString('role="group" aria-label="Pilih bahasa contoh"', $html);
+
+        // Checkout keeps same-origin-allow-popups for Midtrans Snap compatibility
+        $this->get(route('checkout.show', ['plan' => 'personal']))
+            ->assertOk()
+            ->assertHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+
+        // .htaccess enforces 1-year immutable caching for Vite build assets
+        $htaccess = (string) file_get_contents(public_path('.htaccess'));
+        $this->assertStringContainsString('max-age=31536000, immutable', $htaccess);
+        $this->assertStringContainsString('ExpiresByType application/javascript', $htaccess);
+    }
 }

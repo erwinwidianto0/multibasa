@@ -132,11 +132,11 @@
                     <div class="text-xs text-slate-500 font-normal">
                         {{ __('home.studio_preview_hint') }}
                     </div>
-                    <div class="flex items-center gap-1.5" role="tablist" aria-label="{{ __('home.studio_lang_tablist_aria') }}">
-                        <button type="button" data-demo-lang="id" class="px-3 py-1 rounded-md text-xs transition-colors {{ ! $homeEn ? 'font-medium bg-teal-800 text-white shadow-2xs' : 'font-normal text-slate-600 hover:text-slate-900 bg-slate-100' }}">{{ __('home.demo_btn_id') }}</button>
-                        <button type="button" data-demo-lang="en" class="px-3 py-1 rounded-md text-xs transition-colors {{ $homeEn ? 'font-medium bg-teal-800 text-white shadow-2xs' : 'font-normal text-slate-600 hover:text-slate-900 bg-slate-100' }}">{{ __('home.demo_btn_en') }}</button>
-                        <button type="button" data-demo-lang="ja" class="px-3 py-1 rounded-md text-xs font-normal text-slate-600 hover:text-slate-900 bg-slate-100">{{ __('home.demo_btn_ja') }}</button>
-                        <button type="button" data-demo-lang="ar" class="px-3 py-1 rounded-md text-xs font-normal text-slate-600 hover:text-slate-900 bg-slate-100">{{ __('home.demo_btn_ar') }}</button>
+                    <div class="flex items-center gap-1.5" role="group" aria-label="{{ __('home.studio_lang_tablist_aria') }}">
+                        <button type="button" data-demo-lang="id" aria-pressed="{{ ! $homeEn ? 'true' : 'false' }}" class="px-3 py-1 rounded-md text-xs {{ ! $homeEn ? 'font-medium bg-teal-800 text-white shadow-2xs' : 'font-normal text-slate-600 hover:text-slate-900 bg-slate-100' }}">{{ __('home.demo_btn_id') }}</button>
+                        <button type="button" data-demo-lang="en" aria-pressed="{{ $homeEn ? 'true' : 'false' }}" class="px-3 py-1 rounded-md text-xs {{ $homeEn ? 'font-medium bg-teal-800 text-white shadow-2xs' : 'font-normal text-slate-600 hover:text-slate-900 bg-slate-100' }}">{{ __('home.demo_btn_en') }}</button>
+                        <button type="button" data-demo-lang="ja" aria-pressed="false" class="px-3 py-1 rounded-md text-xs font-normal text-slate-600 hover:text-slate-900 bg-slate-100">{{ __('home.demo_btn_ja') }}</button>
+                        <button type="button" data-demo-lang="ar" aria-pressed="false" class="px-3 py-1 rounded-md text-xs font-normal text-slate-600 hover:text-slate-900 bg-slate-100">{{ __('home.demo_btn_ar') }}</button>
                     </div>
                 </div>
 
@@ -260,7 +260,7 @@
                         @foreach($brands as $b)
                             <li class="arc-marquee-brand">
                                 <span class="arc-marquee-mark" style="color: {{ $b['color'] }}">
-                                    <img src="{{ asset('images/logos/' . $b['icon']) }}" alt="{{ $b['name'] }}" width="24" height="24" loading="lazy" draggable="false">
+                                    <img src="{{ asset('images/logos/' . $b['icon']) }}" alt="" aria-hidden="true" width="24" height="24" loading="lazy" decoding="async" draggable="false">
                                 </span>
                                 <span class="arc-marquee-name">{{ $b['name'] }}</span>
                             </li>
@@ -270,7 +270,7 @@
                         @foreach($brands as $b)
                             <li class="arc-marquee-brand">
                                 <span class="arc-marquee-mark" style="color: {{ $b['color'] }}">
-                                    <img src="{{ asset('images/logos/' . $b['icon']) }}" alt="" width="24" height="24" loading="lazy" draggable="false">
+                                    <img src="{{ asset('images/logos/' . $b['icon']) }}" alt="" aria-hidden="true" width="24" height="24" loading="lazy" decoding="async" draggable="false">
                                 </span>
                                 <span class="arc-marquee-name">{{ $b['name'] }}</span>
                             </li>
@@ -404,53 +404,51 @@
 
             {{-- Numbered 01-06 Feature Accordion List (Left Bottom on Desktop, Bottom on Mobile) --}}
             <div class="arc-tour-list-wrap arc-reveal" style="--arc-reveal-delay: 160ms;">
-                <ol class="arc-tour-list" role="tablist" aria-orientation="vertical" aria-label="{{ __('home.tour_list_aria') }}">
+                <div class="arc-tour-list" role="tablist" aria-orientation="vertical" aria-label="{{ __('home.tour_list_aria') }}">
                     @foreach($pluginTourItems as $index => $item)
-                        <li class="arc-tour-li">
-                            <button
-                                type="button"
-                                class="arc-tour-item"
-                                role="tab"
-                                id="arc-tour-tab-{{ $index }}"
-                                aria-controls="arc-tour-panel-{{ $index }}"
-                                aria-selected="{{ $index === 0 ? 'true' : 'false' }}"
-                                tabindex="{{ $index === 0 ? '0' : '-1' }}"
-                                data-tour-tab="{{ $index }}"
-                                data-active="{{ $index === 0 ? 'true' : 'false' }}"
-                                data-tour-crumb="{{ $item['crumb'] }}"
-                                data-ql-img="{{ $item['img'] }}"
-                                data-ql-title="{{ $item['title'] }}"
-                                data-ql-desc="{{ $item['desc'] }}"
-                                data-ql-meta="{{ $item['meta'] }}"
-                                data-ql-status="{{ $item['status'] }}"
-                                data-ql-points='@json($item["points"])'
-                            >
-                                <span class="arc-tour-row">
-                                    <span class="arc-tour-num">{{ sprintf('%02d', $index + 1) }}</span>
-                                    <span class="arc-tour-title">{{ $item['title'] }}</span>
-                                </span>
-                                <div class="arc-tour-detail" aria-hidden="{{ $index === 0 ? 'false' : 'true' }}">
-                                    <div class="arc-tour-detail-inner">
-                                        <span class="arc-tour-progress" aria-hidden="true">
-                                            <span class="arc-tour-progress-fill"></span>
+                        <button
+                            type="button"
+                            class="arc-tour-item"
+                            role="tab"
+                            id="arc-tour-tab-{{ $index }}"
+                            aria-controls="arc-tour-panel-{{ $index }}"
+                            aria-selected="{{ $index === 0 ? 'true' : 'false' }}"
+                            tabindex="{{ $index === 0 ? '0' : '-1' }}"
+                            data-tour-tab="{{ $index }}"
+                            data-active="{{ $index === 0 ? 'true' : 'false' }}"
+                            data-tour-crumb="{{ $item['crumb'] }}"
+                            data-ql-img="{{ $item['img'] }}"
+                            data-ql-title="{{ $item['title'] }}"
+                            data-ql-desc="{{ $item['desc'] }}"
+                            data-ql-meta="{{ $item['meta'] }}"
+                            data-ql-status="{{ $item['status'] }}"
+                            data-ql-points='@json($item["points"])'
+                        >
+                            <span class="arc-tour-row">
+                                <span class="arc-tour-num">{{ sprintf('%02d', $index + 1) }}</span>
+                                <span class="arc-tour-title">{{ $item['title'] }}</span>
+                            </span>
+                            <span class="arc-tour-detail" aria-hidden="{{ $index === 0 ? 'false' : 'true' }}">
+                                <span class="arc-tour-detail-inner">
+                                    <span class="arc-tour-progress" aria-hidden="true">
+                                        <span class="arc-tour-progress-fill"></span>
+                                    </span>
+                                    <span class="arc-tour-detail-body">
+                                        <span class="arc-tour-desc block">{{ $item['desc'] }}</span>
+                                        <span class="arc-tour-points">
+                                            @foreach(array_slice($item['points'], 0, 3) as $pt)
+                                                <span class="arc-tour-point">
+                                                    <span class="arc-tour-check" aria-hidden="true">&#10003;</span>
+                                                    <span>{{ $pt }}</span>
+                                                </span>
+                                            @endforeach
                                         </span>
-                                        <div class="arc-tour-detail-body">
-                                            <p class="arc-tour-desc">{{ $item['desc'] }}</p>
-                                            <ul class="arc-tour-points">
-                                                @foreach(array_slice($item['points'], 0, 3) as $pt)
-                                                    <li>
-                                                        <span class="arc-tour-check" aria-hidden="true">&#10003;</span>
-                                                        <span>{{ $pt }}</span>
-                                                    </li>
-                                                @endforeach
-                                            </ul>
-                                        </div>
-                                    </div>
-                                </div>
-                            </button>
-                        </li>
+                                    </span>
+                                </span>
+                            </span>
+                        </button>
                     @endforeach
-                </ol>
+                </div>
 
                 <div class="arc-tour-more">
                     <a href="{{ lroute('features') }}" class="arc-section-link">
@@ -1775,15 +1773,19 @@
                         </div>
                     </div>
 
-                    {{-- Banner Callout to Full Comparison --}}
-                    <div class="p-4 sm:p-5 bg-slate-50/90 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                        <div class="flex items-center gap-2.5 text-xs text-slate-600 font-normal">
-                            <span class="w-2 h-2 rounded-full bg-teal-600 shrink-0"></span>
-                            <span>{{ __('home.matrix_callout') }}</span>
+                    {{-- Banner Callout to Full Comparison (valid ARIA rowgroup/row/cell inside role="table") --}}
+                    <div role="rowgroup">
+                        <div role="row">
+                            <div role="cell" class="p-4 sm:p-5 bg-slate-50/90 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                                <div class="flex items-center gap-2.5 text-xs text-slate-600 font-normal">
+                                    <span class="w-2 h-2 rounded-full bg-teal-600 shrink-0"></span>
+                                    <span>{{ __('home.matrix_callout') }}</span>
+                                </div>
+                                <a href="{{ $pricingAnchorUrl }}" class="arc-btn-secondary !text-xs !py-1.5 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                                    <span>{{ __('home.open_full_matrix_desktop') }} &rarr;</span>
+                                </a>
+                            </div>
                         </div>
-                        <a href="{{ $pricingAnchorUrl }}" class="arc-btn-secondary !text-xs !py-1.5 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
-                            <span>{{ __('home.open_full_matrix_desktop') }} &rarr;</span>
-                        </a>
                     </div>
 
                     {{-- Table Foot Row: Legend & Repeat CTAs --}}
@@ -2124,8 +2126,9 @@
 
         if (smooth && demoCardBox) {
             demoCardBox.classList.remove('arc-demo-swap');
-            void demoCardBox.offsetWidth;
-            demoCardBox.classList.add('arc-demo-swap');
+            requestAnimationFrame(() => {
+                demoCardBox.classList.add('arc-demo-swap');
+            });
         }
 
         document.getElementById('studio-url').textContent = d.url;
@@ -2144,8 +2147,9 @@
 
         langButtons.forEach(b => {
             const active = b.getAttribute('data-demo-lang') === lang;
+            b.setAttribute('aria-pressed', active ? 'true' : 'false');
             b.className = active
-                ? 'px-3 py-1 rounded-md text-xs font-medium transition-colors bg-teal-800 text-white shadow-2xs'
+                ? 'px-3 py-1 rounded-md text-xs font-medium bg-teal-800 text-white shadow-2xs'
                 : 'px-3 py-1 rounded-md text-xs font-normal text-slate-600 hover:text-slate-900 bg-slate-100';
         });
     }
@@ -2161,22 +2165,24 @@
         });
     });
 
-    // Auto-cycle demo languages every 4.5 seconds until user manually interacts
-    autoTourTimer = setInterval(() => {
-        if (userInteracted) {
-            clearInterval(autoTourTimer);
-            return;
-        }
-        // Only cycle if hero is visible in viewport
-        const studioRootEl = document.getElementById('mlbs-studio-root');
-        if (studioRootEl) {
-            const rect = studioRootEl.getBoundingClientRect();
-            if (rect.top < window.innerHeight && rect.bottom > 0) {
-                currentLangIdx = (currentLangIdx + 1) % langs.length;
-                applyLanguage(langs[currentLangIdx], true);
+    // Defer auto-cycle start until after initial load/LCP settles, then cycle every 5.5s
+    setTimeout(() => {
+        if (userInteracted) return;
+        autoTourTimer = setInterval(() => {
+            if (userInteracted) {
+                clearInterval(autoTourTimer);
+                return;
             }
-        }
-    }, 4500);
+            const studioRootEl = document.getElementById('mlbs-studio-root');
+            if (studioRootEl) {
+                const rect = studioRootEl.getBoundingClientRect();
+                if (rect.top < window.innerHeight && rect.bottom > 0) {
+                    currentLangIdx = (currentLangIdx + 1) % langs.length;
+                    applyLanguage(langs[currentLangIdx], true);
+                }
+            }
+        }, 5500);
+    }, 9000);
 })();
 </script>
 @endsection

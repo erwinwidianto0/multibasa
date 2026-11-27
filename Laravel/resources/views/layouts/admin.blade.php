@@ -157,7 +157,7 @@
             } catch(e) {}
         })();
     </script>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @vite(['resources/css/app.css', 'resources/css/shell.css', 'resources/css/docs.css', 'resources/css/guide-cms.css', 'resources/js/app.js'])
 </head>
 <body class="arc-shell-body h-full overflow-clip flex antialiased font-sans">
 
@@ -176,7 +176,7 @@
         {{-- Sidebar Brand Header --}}
         <div class="arc-shell-brand-bar">
             <a href="{{ lroute('admin.index') }}" class="flex items-center gap-2.5 group min-w-0">
-                <img src="{{ asset('images/multibasa-logo.svg') }}" alt="MultiBasa" class="w-7 h-7 rounded-lg shrink-0 transition-transform group-hover:scale-105" width="28" height="28">
+                <img src="{{ asset('images/multibasa-logo.svg') }}" alt="" aria-hidden="true" class="w-7 h-7 rounded-lg shrink-0 transition-transform group-hover:scale-105" width="28" height="28">
                 <div class="arc-shell-brand-text min-w-0 flex flex-col">
                     <span class="font-medium text-[13px] leading-tight tracking-tight truncate" style="color: var(--foreground)">{{ __('admin.brand_title') }}</span>
                     <span class="text-[11px] leading-tight font-mono-clean truncate" style="color: var(--accent)">{{ __('admin.brand_sub') }}</span>

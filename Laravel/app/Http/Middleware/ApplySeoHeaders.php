@@ -19,6 +19,8 @@ class ApplySeoHeaders
     {
         $response = $next($request);
 
+        $this->applySecurityHeaders($request, $response);
+
         if ($response->headers->has('X-Robots-Tag')) {
             return $response;
         }
@@ -60,5 +62,43 @@ class ApplySeoHeaders
         }
 
         return $response;
+    }
+
+    private function applySecurityHeaders(Request $request, Response $response): void
+    {
+        if (! $response->headers->has('X-Content-Type-Options')) {
+            $response->headers->set('X-Content-Type-Options', 'nosniff');
+        }
+
+        if (! $response->headers->has('X-Frame-Options')) {
+            $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
+        }
+
+        if (! $response->headers->has('Referrer-Policy')) {
+            $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
+        }
+
+        if (! $response->headers->has('Permissions-Policy')) {
+            $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+        }
+
+        if (! $response->headers->has('Cross-Origin-Opener-Policy')) {
+            $needsPopups = $request->routeIs('checkout.*', 'orders.*', 'en.checkout.*', 'en.orders.*');
+            $response->headers->set(
+                'Cross-Origin-Opener-Policy',
+                $needsPopups ? 'same-origin-allow-popups' : 'same-origin'
+            );
+        }
+
+        if (! $response->headers->has('Content-Security-Policy')) {
+            $response->headers->set(
+                'Content-Security-Policy',
+                "frame-ancestors 'self'; base-uri 'self'; object-src 'none'"
+            );
+        }
+
+        if ($request->isSecure() && ! $response->headers->has('Strict-Transport-Security')) {
+            $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+        }
     }
 }

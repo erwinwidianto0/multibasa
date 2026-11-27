@@ -216,10 +216,10 @@
             </div>
 
             {{-- Preset Buttons --}}
-            <div class="flex items-center gap-1.5" role="tablist" aria-label="{{ __('pricing.calc_tablist_aria') }}">
-                <button type="button" data-calc-words="50000" class="px-3 py-1.5 rounded-md text-xs font-medium transition-colors bg-teal-800 text-white shadow-2xs">{{ __('pricing.calc_btn_50k') }}</button>
-                <button type="button" data-calc-words="200000" class="px-3 py-1.5 rounded-md text-xs font-normal text-slate-600 hover:text-slate-900 bg-slate-100">{{ __('pricing.calc_btn_200k') }}</button>
-                <button type="button" data-calc-words="1000000" class="px-3 py-1.5 rounded-md text-xs font-normal text-slate-600 hover:text-slate-900 bg-slate-100">{{ __('pricing.calc_btn_1m') }}</button>
+            <div class="flex items-center gap-1.5" role="group" aria-label="{{ __('pricing.calc_tablist_aria') }}">
+                <button type="button" data-calc-words="50000" aria-pressed="true" class="px-3 py-1.5 rounded-md text-xs font-medium bg-teal-800 text-white shadow-2xs">{{ __('pricing.calc_btn_50k') }}</button>
+                <button type="button" data-calc-words="200000" aria-pressed="false" class="px-3 py-1.5 rounded-md text-xs font-normal text-slate-600 hover:text-slate-900 bg-slate-100">{{ __('pricing.calc_btn_200k') }}</button>
+                <button type="button" data-calc-words="1000000" aria-pressed="false" class="px-3 py-1.5 rounded-md text-xs font-normal text-slate-600 hover:text-slate-900 bg-slate-100">{{ __('pricing.calc_btn_1m') }}</button>
             </div>
         </div>
 
@@ -1226,8 +1226,9 @@
 
             calcButtons.forEach(b => {
                 const active = b === btn;
+                b.setAttribute('aria-pressed', active ? 'true' : 'false');
                 b.className = active
-                    ? 'px-3 py-1.5 rounded-md text-xs font-medium transition-colors bg-teal-800 text-white shadow-2xs'
+                    ? 'px-3 py-1.5 rounded-md text-xs font-medium bg-teal-800 text-white shadow-2xs'
                     : 'px-3 py-1.5 rounded-md text-xs font-normal text-slate-600 hover:text-slate-900 bg-slate-100';
             });
         });
