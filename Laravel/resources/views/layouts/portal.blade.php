@@ -28,6 +28,8 @@
             'notifDismiss' => __('js.notif_dismiss'),
             'copyText' => __('js.copy_text'),
             'copyTextDone' => __('js.copy_text_done'),
+            'themeToDark' => __('js.theme_to_dark'),
+            'themeToLight' => __('js.theme_to_light'),
         ];
     @endphp
     <script>window.__mlbsI18n = @json($mlbsPortalI18n);</script>
@@ -268,12 +270,17 @@
                 </nav>
             </div>
 
-            {{-- Right: Support, Switcher, Storefront, Notification Center & Arc User Menu --}}
-            <div class="flex items-center gap-2 shrink-0">
-                <div class="inline-flex items-center p-0.5 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-800/70 text-[11px] font-medium" role="group" aria-label="{{ __('nav.language_switcher') }}">
-                    <a href="{{ switch_locale_url('id') }}" hreflang="id" lang="id" class="px-2 py-0.5 rounded-full transition-colors {{ current_locale() === 'id' ? 'bg-teal-700 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900' }}">ID</a>
-                    <a href="{{ switch_locale_url('en') }}" hreflang="en" lang="en" class="px-2 py-0.5 rounded-full transition-colors {{ current_locale() === 'en' ? 'bg-teal-700 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900' }}">EN</a>
+            {{-- Right: Utilities (Locale Dropdown & Theme Toggle), Support, Storefront, Notification Center & Arc User Menu --}}
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <div class="arc-header-utilities">
+                    <x-arc-locale-menu variant="portal"
+                                       trigger-id="portalLocaleMenuBtn"
+                                       menu-id="portalLocaleMenuPanel"
+                                       :compact-mobile="true" />
+                    <x-arc-theme-toggle variant="portal" id="portalThemeToggleBtn" />
                 </div>
+
+                <span class="arc-shell-topbar-sep hidden sm:inline-block" aria-hidden="true"></span>
 
                 @if(!empty($whatsappSupport))
                     <a href="https://wa.me/{{ $whatsappSupport }}?text={{ urlencode(__('portal.wa_help_prefill', ['email' => auth()->user()?->email ?? ''])) }}"

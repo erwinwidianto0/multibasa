@@ -143,6 +143,8 @@
             'notifMarkUnread' => __('js.notif_mark_unread'),
             'notifMarkRead' => __('js.notif_mark_read'),
             'notifDismiss' => __('js.notif_dismiss'),
+            'themeToDark' => __('js.theme_to_dark'),
+            'themeToLight' => __('js.theme_to_light'),
         ];
     @endphp
     <title>{{ $effectiveTitle }}</title>
@@ -298,19 +300,20 @@
 
                 {{-- Actions slot --}}
                 <div class="arc-site-header-actions">
-                    {{-- Compact Language Switcher Capsule (ID | EN) --}}
-                    <div class="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700/80 bg-slate-100/80 dark:bg-slate-800/80 p-0.5 text-[11px] font-semibold shrink-0" role="group" aria-label="{{ __('nav.language_switcher') }}">
-                        <a href="{{ $switchToIdUrl }}"
-                           hreflang="id"
-                           lang="id"
-                           class="px-1.5 sm:px-2 py-1 rounded-md transition-colors {{ ! $isEn ? 'bg-white dark:bg-slate-900 text-teal-800 dark:text-teal-300 shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white' }}"
-                           {!! ! $isEn ? 'aria-current="true"' : '' !!}>ID</a>
-                        <a href="{{ $switchToEnUrl }}"
-                           hreflang="en"
-                           lang="en"
-                           class="px-1.5 sm:px-2 py-1 rounded-md transition-colors {{ $isEn ? 'bg-white dark:bg-slate-900 text-teal-800 dark:text-teal-300 shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white' }}"
-                           {!! $isEn ? 'aria-current="true"' : '' !!}>EN</a>
+                    {{-- Quiet Utility Cluster: Language Dropdown & Theme Toggle --}}
+                    <div class="arc-header-utilities">
+                        <x-arc-locale-menu variant="storefront"
+                                           :id-url="$switchToIdUrl"
+                                           :en-url="$switchToEnUrl"
+                                           :current-locale="$currentLocale"
+                                           trigger-id="siteHeaderLocaleBtn"
+                                           menu-id="siteHeaderLocaleMenu"
+                                           class="arc-site-header-wide-only" />
+
+                        <x-arc-theme-toggle variant="storefront" id="siteHeaderThemeBtn" />
                     </div>
+
+                    <span class="arc-site-header-divider arc-site-header-wide-only" aria-hidden="true"></span>
 
                     @auth
                         @php
@@ -356,11 +359,38 @@
                     <li class="sheetItem"><a href="{{ lroute('docs') }}" class="sheetRow {{ in_array($baseRouteName, ['docs', 'docs.show'], true) ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>{{ __('nav.docs') }}</span>@if(in_array($baseRouteName, ['docs', 'docs.show'], true))<span class="sheetDot"></span>@endif</a></li>
                     <li class="sheetItem"><a href="{{ lroute('contact') }}" class="sheetRow {{ $baseRouteName === 'contact' ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>{{ __('nav.contact') }}</span>@if($baseRouteName === 'contact')<span class="sheetDot"></span>@endif</a></li>
                 </ul>
-                <div class="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
-                    <span class="font-medium text-slate-600 dark:text-slate-400">{{ __('nav.language_label') }}</span>
-                    <div class="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-0.5 font-semibold">
-                        <a href="{{ $switchToIdUrl }}" hreflang="id" lang="id" class="px-2.5 py-1 rounded-md {{ ! $isEn ? 'bg-white dark:bg-slate-900 text-teal-800 dark:text-teal-300 shadow-xs' : 'text-slate-600 dark:text-slate-400' }}">Bahasa Indonesia</a>
-                        <a href="{{ $switchToEnUrl }}" hreflang="en" lang="en" class="px-2.5 py-1 rounded-md {{ $isEn ? 'bg-white dark:bg-slate-900 text-teal-800 dark:text-teal-300 shadow-xs' : 'text-slate-600 dark:text-slate-400' }}">English</a>
+
+                {{-- Mobile Language & Appearance Preferences --}}
+                <div class="arc-sheet-preferences">
+                    <div class="arc-sheet-pref-row">
+                        <span class="arc-sheet-pref-label">{{ __('nav.language_label') }}</span>
+                        <div class="arc-sheet-lang-segments" role="group" aria-label="{{ __('nav.language_switcher') }}">
+                            <a href="{{ $switchToIdUrl }}"
+                               hreflang="id"
+                               lang="id"
+                               class="arc-sheet-lang-link {{ ! $isEn ? 'is-active' : '' }}"
+                               {!! ! $isEn ? 'aria-current="true"' : '' !!}>{{ __('nav.language_name_id') }}</a>
+                            <a href="{{ $switchToEnUrl }}"
+                               hreflang="en"
+                               lang="en"
+                               class="arc-sheet-lang-link {{ $isEn ? 'is-active' : '' }}"
+                               {!! $isEn ? 'aria-current="true"' : '' !!}>{{ __('nav.language_name_en') }}</a>
+                        </div>
+                    </div>
+                    <div class="arc-sheet-pref-row">
+                        <span class="arc-sheet-pref-label">{{ __('nav.theme_label') }}</span>
+                        <div class="arc-um-segments" data-arc-theme-segments role="radiogroup" aria-label="{{ __('components.theme') }}">
+                            <span class="arc-um-thumb" aria-hidden="true" style="--index: 0"></span>
+                            <button type="button" class="arc-um-segment" role="radio" data-theme-value="light" aria-checked="false" aria-label="{{ __('components.theme_light') }}" title="{{ __('components.theme_light') }}">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>
+                            </button>
+                            <button type="button" class="arc-um-segment" role="radio" data-theme-value="dark" aria-checked="false" aria-label="{{ __('components.theme_dark') }}" title="{{ __('components.theme_dark') }}">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>
+                            </button>
+                            <button type="button" class="arc-um-segment" role="radio" data-theme-value="system" aria-checked="false" aria-label="{{ __('components.theme_system') }}" title="{{ __('components.theme_system') }}">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"></rect><line x1="8" x2="16" y1="21" y2="21"></line><line x1="12" x2="12" y1="17" y2="21"></line></svg>
+                            </button>
+                        </div>
                     </div>
                 </div>
                 @auth

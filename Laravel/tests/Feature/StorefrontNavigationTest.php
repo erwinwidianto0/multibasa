@@ -311,12 +311,37 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee('Lisensi Saya')
             ->assertSee('Keluar')
             ->assertSee('<span class="arc-um-plan">Admin</span>', false)
-            ->assertDontSee('arc-theme-toggle', false);
+            ->assertSee('id="siteHeaderLocaleBtn"', false)
+            ->assertSee('id="siteHeaderLocaleMenu"', false)
+            ->assertSee('id="siteHeaderThemeBtn"', false)
+            ->assertSee('hreflang="en"', false);
 
-        // Guest storefront header should also omit duplicate standalone theme toggle button
+        // Guest storefront header keeps Arc globe locale dropdown + ghost theme toggle + mobile sheet preferences
         $this->post(route('logout'));
         $this->get(route('home'))
             ->assertOk()
-            ->assertDontSee('arc-theme-toggle', false);
+            ->assertSee('id="siteHeaderThemeBtn"', false)
+            ->assertSee('id="siteHeaderLocaleBtn"', false)
+            ->assertSee('id="siteHeaderLocaleMenu"', false)
+            ->assertSee('data-arc-theme-segments', false)
+            ->assertSee('arc-sheet-lang-segments', false);
+
+        // English storefront header & portal header both render localized dropdown + ghost theme toggle
+        $this->get('/en')
+            ->assertOk()
+            ->assertSee('id="siteHeaderThemeBtn"', false)
+            ->assertSee('Switch to dark mode', false)
+            ->assertSee('Choose website language', false);
+
+        $this->actingAs($customer)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('id="portalLocaleMenuBtn"', false)
+            ->assertSee('id="portalThemeToggleBtn"', false);
+
+        $this->actingAs($admin)
+            ->get(route('admin.index'))
+            ->assertOk()
+            ->assertSee('id="adminThemeToggleBtn"', false);
     }
 }

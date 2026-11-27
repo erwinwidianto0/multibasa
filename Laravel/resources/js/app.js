@@ -85,6 +85,7 @@ function initArcSiteHeader() {
             const isOpen = open !== undefined ? open : sheet.dataset.open !== 'true';
             if (isOpen) {
                 window.dispatchEvent(new CustomEvent('arc-close-user-menus'));
+                window.dispatchEvent(new CustomEvent('arc-close-locale-menus'));
                 sheet.dataset.open = 'true';
                 if (scrim) scrim.dataset.open = 'true';
                 menuBtn.setAttribute('aria-expanded', 'true');
@@ -2652,6 +2653,39 @@ function applyArcTheme(theme, persist = true) {
     window.dispatchEvent(new CustomEvent('arc-theme-changed', { detail: { theme: valid, isDark } }));
 }
 
+function syncArcThemeControls() {
+    const themeOrder = ['light', 'dark', 'system'];
+    let stored = 'system';
+    try {
+        const val = localStorage.getItem('theme');
+        if (val === 'light' || val === 'dark' || val === 'system') stored = val;
+    } catch (e) {}
+
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark'
+        || document.documentElement.classList.contains('dark');
+    const i18n = getMlbsI18n();
+
+    document.querySelectorAll('.arc-theme-toggle').forEach((btn) => {
+        const label = isDark
+            ? (btn.dataset.themeLabelLight || i18n.themeToLight || 'Aktifkan mode terang')
+            : (btn.dataset.themeLabelDark || i18n.themeToDark || 'Aktifkan mode gelap');
+        btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+        btn.setAttribute('aria-label', label);
+        btn.setAttribute('title', label);
+    });
+
+    const idx = Math.max(0, themeOrder.indexOf(stored));
+    document.querySelectorAll('.arc-um-segments').forEach((segGroup) => {
+        const thumb = segGroup.querySelector('.arc-um-thumb');
+        if (thumb) {
+            thumb.style.setProperty('--index', String(idx));
+        }
+        segGroup.querySelectorAll('.arc-um-segment').forEach((btn) => {
+            btn.setAttribute('aria-checked', btn.dataset.themeValue === stored ? 'true' : 'false');
+        });
+    });
+}
+
 function initArcThemeToggle() {
     document.querySelectorAll('.arc-theme-toggle').forEach(btn => {
         if (btn.dataset.initialized === '1') return;
@@ -2665,8 +2699,37 @@ function initArcThemeToggle() {
         });
     });
 
+    document.querySelectorAll('[data-arc-theme-segments]').forEach((segGroup) => {
+        if (segGroup.dataset.themeSegmentsBound === '1') return;
+        segGroup.dataset.themeSegmentsBound = '1';
+
+        const buttons = Array.from(segGroup.querySelectorAll('.arc-um-segment'));
+        buttons.forEach((btn) => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                applyArcTheme(btn.dataset.themeValue || 'system');
+            });
+            btn.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const curIdx = buttons.indexOf(btn);
+                    const delta = e.key === 'ArrowRight' ? 1 : -1;
+                    const nextIdx = (curIdx + delta + buttons.length) % buttons.length;
+                    const nextBtn = buttons[nextIdx];
+                    nextBtn.focus();
+                    applyArcTheme(nextBtn.dataset.themeValue || 'system');
+                }
+            });
+        });
+    });
+
+    syncArcThemeControls();
+
     if (window.__arcThemeWatcherBound) return;
     window.__arcThemeWatcherBound = true;
+
+    window.addEventListener('arc-theme-changed', syncArcThemeControls);
 
     try {
         window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
@@ -2683,6 +2746,144 @@ function initArcThemeToggle() {
         if (e.key === 'theme') {
             applyArcTheme(e.newValue || 'system', false);
         }
+    });
+}
+
+// Arc Locale Dropdown (@uiarc/dropdown-menu pattern with native <a hreflang> anchors)
+function initArcLocaleMenus() {
+    const roots = document.querySelectorAll('[data-arc-locale-menu]');
+    if (!roots.length) return;
+
+    let closeCurrentLocale = null;
+
+    window.addEventListener('arc-close-locale-menus', () => {
+        if (closeCurrentLocale) closeCurrentLocale(false);
+    });
+
+    roots.forEach((root) => {
+        if (root.dataset.localeInitialized === '1') return;
+        root.dataset.localeInitialized = '1';
+
+        const trigger = root.querySelector('.arc-locale-trigger');
+        const panel = root.querySelector('.arc-locale-panel');
+        if (!trigger || !panel) return;
+
+        // Portal dropdown panel to body to escape header backdrop-filter containing block
+        if (panel.parentElement !== document.body) {
+            document.body.appendChild(panel);
+        }
+
+        const items = Array.from(panel.querySelectorAll('.arc-locale-item'));
+        let isOpen = false;
+
+        const positionPanel = () => {
+            panel.style.left = '0px';
+            panel.style.top = '0px';
+            panel.hidden = false;
+            const panelRect = panel.getBoundingClientRect();
+            const trRect = trigger.getBoundingClientRect();
+            const margin = 12;
+            const left = Math.max(margin, Math.min(window.innerWidth - panelRect.width - margin, trRect.right - panelRect.width));
+            const below = trRect.bottom + 8;
+            const above = trRect.top - panelRect.height - 8;
+            const top = below + panelRect.height <= window.innerHeight - margin
+                ? below
+                : (above >= margin ? above : Math.max(margin, window.innerHeight - panelRect.height - margin));
+
+            panel.style.left = `${Math.round(left)}px`;
+            panel.style.top = `${Math.round(top)}px`;
+            panel.style.setProperty('--origin-x', `${Math.round(trRect.left + trRect.width / 2 - left)}px`);
+            panel.style.setProperty('--origin-y', trRect.bottom < top ? '0px' : `${Math.round(panelRect.height)}px`);
+        };
+
+        const close = (restoreFocus = false) => {
+            if (!isOpen) return;
+            isOpen = false;
+            delete panel.dataset.open;
+            panel.hidden = true;
+            trigger.setAttribute('data-state', 'closed');
+            trigger.setAttribute('aria-expanded', 'false');
+            if (closeCurrentLocale === close) closeCurrentLocale = null;
+            if (restoreFocus) trigger.focus();
+        };
+
+        const open = (focusTarget = 'none') => {
+            if (closeCurrentLocale && closeCurrentLocale !== close) {
+                closeCurrentLocale(false);
+            }
+            window.dispatchEvent(new CustomEvent('arc-close-user-menus'));
+            window.dispatchEvent(new CustomEvent('arc-close-locale-menus'));
+            window.dispatchEvent(new CustomEvent('arc-close-notification-centers'));
+            window.dispatchEvent(new CustomEvent('arc-close-locale-menus'));
+            closeCurrentLocale = close;
+            isOpen = true;
+
+            positionPanel();
+            requestAnimationFrame(() => {
+                panel.dataset.open = 'true';
+            });
+
+            trigger.setAttribute('data-state', 'open');
+            trigger.setAttribute('aria-expanded', 'true');
+
+            if (focusTarget === 'first' && items.length) {
+                requestAnimationFrame(() => items[0].focus());
+            } else if (focusTarget === 'last' && items.length) {
+                requestAnimationFrame(() => items[items.length - 1].focus());
+            } else {
+                requestAnimationFrame(() => panel.focus({ preventScroll: true }));
+            }
+        };
+
+        trigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (isOpen) close(false);
+            else open('none');
+        });
+
+        trigger.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                open('first');
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                open('last');
+            }
+        });
+
+        panel.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' || e.key === 'Tab') {
+                e.preventDefault();
+                close(true);
+                return;
+            }
+            if (!items.length) return;
+            const cur = items.indexOf(document.activeElement);
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                items[cur < 0 ? 0 : (cur + 1) % items.length].focus();
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                items[cur <= 0 ? items.length - 1 : cur - 1].focus();
+            } else if (e.key === 'Home') {
+                e.preventDefault();
+                items[0].focus();
+            } else if (e.key === 'End') {
+                e.preventDefault();
+                items[items.length - 1].focus();
+            }
+        });
+
+        document.addEventListener('click', (e) => {
+            const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
+            if (isOpen && !panel.contains(e.target) && !path.includes(panel) && !trigger.contains(e.target)) {
+                close(false);
+            }
+        });
+
+        window.addEventListener('resize', () => {
+            if (isOpen) positionPanel();
+        }, { passive: true });
     });
 }
 
@@ -2808,6 +3009,7 @@ function initArcUserMenus() {
                 closeCurrentMenu(false);
             }
             window.dispatchEvent(new CustomEvent('arc-close-notification-centers'));
+            window.dispatchEvent(new CustomEvent('arc-close-locale-menus'));
             closeCurrentMenu = close;
             isOpen = true;
             const isSheet = compactMedia.matches;
@@ -3606,6 +3808,7 @@ function initArcNotificationCenters() {
                 closeCurrentCenter(false);
             }
             window.dispatchEvent(new CustomEvent('arc-close-user-menus'));
+            window.dispatchEvent(new CustomEvent('arc-close-locale-menus'));
             closeCurrentCenter = close;
             isOpen = true;
 
@@ -3723,6 +3926,7 @@ function initArcNotificationCenters() {
 function initAllArcFeatures() {
     initArcThemeToggle();
     initArcSiteHeader();
+    initArcLocaleMenus();
     initArcUserMenus();
     initArcNotificationCenters();
     initArcSidebarNav();

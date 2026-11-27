@@ -337,8 +337,10 @@
                 </nav>
             </div>
 
-            {{-- Right: Storefront, Notification Center & Arc User Menu --}}
-            <div class="flex items-center gap-2 shrink-0">
+            {{-- Right: Theme Toggle, Storefront, Notification Center & Arc User Menu --}}
+            <div class="flex items-center gap-1.5 shrink-0">
+                <x-arc-theme-toggle variant="portal" id="adminThemeToggleBtn" />
+
                 {{-- Link to Storefront --}}
                 <a href="{{ route('home') }}"
                    class="arc-shell-pill-btn hidden sm:inline-flex">
