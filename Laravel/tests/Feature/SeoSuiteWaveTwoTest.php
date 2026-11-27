@@ -282,7 +282,7 @@ class SeoSuiteWaveTwoTest extends TestCase
         $indexResp = $this->get(route('seo.sitemap-index'));
         $indexResp->assertOk()
             ->assertHeader('X-Robots-Tag', 'noindex, follow')
-            ->assertSee('type="text/css" href="/sitemap.css"', false)
+            ->assertSee('type="text/css" href="/sitemap.css?v=4"', false)
             ->assertSee('/page-sitemap.xml', false)
             ->assertSee('/guide-sitemap.xml', false);
         $this->assertEmpty($indexResp->headers->getCookies());
