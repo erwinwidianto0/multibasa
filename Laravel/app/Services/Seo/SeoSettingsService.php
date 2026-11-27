@@ -14,9 +14,9 @@ use Illuminate\Support\Str;
 
 class SeoSettingsService
 {
-    public const DEFAULT_SITE_TITLE = 'MultiBasa — Plugin AI WordPress Translator (BYOK)';
+    public const DEFAULT_SITE_TITLE = 'MultiBasa | Plugin AI Translate WordPress Tanpa Langganan Bulanan';
 
-    public const DEFAULT_SITE_DESCRIPTION = 'Terjemahkan WordPress, WooCommerce HPOS, Elementor & .po/.mo memakai API AI sendiri (BYOK) tanpa langganan bulanan. 100% lokal & ramah SEO.';
+    public const DEFAULT_SITE_DESCRIPTION = 'Terjemahkan halaman WordPress, toko WooCommerce, desain Elementor, dan teks tema memakai API AI pilihan Anda tanpa biaya per kata. Cepat, lokal, dan ramah SEO.';
 
     public const DEFAULT_ROBOTS_ADVANCED = 'max-snippet:-1, max-image-preview:large, max-video-preview:-1';
 
@@ -392,60 +392,60 @@ class SeoSettingsService
                 'en_label' => 'Home',
                 'path' => '/',
                 'en_path' => '/en',
-                'default_title' => 'MultiBasa — Plugin AI WordPress Translator (BYOK), Cepat & Milik Sendiri',
-                'default_desc' => 'Terjemahkan seluruh website WordPress, WooCommerce HPOS, Elementor v3/v4, Yoast/Rank Math, dan file .po/.mo menggunakan API key Gemini, DeepL, atau OpenAI milik Anda sendiri.',
-                'default_en_title' => 'MultiBasa — Zero-Cost BYOK WordPress AI Translation Plugin',
-                'default_en_desc' => 'Translate WordPress posts, WooCommerce HPOS, Elementor v3/v4, SEO metadata, and .po/.mo/.l10n.php files using your own AI API key.',
+                'default_title' => 'MultiBasa | Plugin AI Translate WordPress Tanpa Langganan Per Kata',
+                'default_desc' => 'Terjemahkan website WordPress, toko WooCommerce, halaman Elementor, dan teks tema memakai API AI milik sendiri. Tersimpan lokal, cepat, dan ramah SEO Google.',
+                'default_en_title' => 'MultiBasa | WordPress AI Translation Plugin Without Per-Word Fees',
+                'default_en_desc' => 'Translate WordPress pages, WooCommerce stores, Elementor designs, and theme strings using your own AI API key. Locally stored, fast, and built for international SEO.',
             ],
             'about' => [
                 'label' => __('seo_svc.page_about'),
                 'en_label' => 'About',
                 'path' => '/tentang',
                 'en_path' => '/en/about',
-                'default_title' => 'Tentang MultiBasa — Kedaulatan Data & Terjemahan WordPress BYOK',
-                'default_desc' => 'Pelajari filosofi Bring-Your-Own-Key (BYOK) MultiBasa tanpa biaya langganan per kata dan penyimpanan database WordPress lokal.',
-                'default_en_title' => 'About MultiBasa — Indonesian-Engineered BYOK WordPress Translator',
-                'default_en_desc' => 'Learn the engineering story and zero-lock-in BYOK philosophy behind MultiBasa WordPress AI Translator.',
+                'default_title' => 'Tentang MultiBasa | Cerita & Komitmen Produk Kami',
+                'default_desc' => 'Kenali alasan di balik MultiBasa: mengapa hasil terjemahan website WordPress seharusnya tersimpan di hosting Anda sendiri tanpa biaya sewa bulanan.',
+                'default_en_title' => 'About MultiBasa | Why We Built a Self-Hosted WordPress Translator',
+                'default_en_desc' => 'Read the story behind MultiBasa and why your website translations should live safely on your own WordPress hosting without recurring word-count bills.',
             ],
             'features' => [
                 'label' => __('seo_svc.page_features'),
-                'en_label' => 'Features',
+                'en_label' => 'Key Features',
                 'path' => '/fitur',
                 'en_path' => '/en/features',
-                'default_title' => 'Fitur Lengkap & Arsitektur MultiBasa WordPress Translator',
-                'default_desc' => 'Dukungan WooCommerce HPOS, Elementor v3 & v4 Atomic, SEO hreflang, UTF-8 slug, dan compiler .mo/.l10n.php untuk WordPress modern.',
-                'default_en_title' => 'Features: WooCommerce HPOS, Elementor Atomic & SEO | MultiBasa',
-                'default_en_desc' => 'Explore full support for Gemini, DeepL, OpenAI, Gutenberg, Elementor v3/v4, WooCommerce HPOS, and WordPress Core .l10n.php compilation.',
+                'default_title' => 'Fitur Utama MultiBasa | WooCommerce, Elementor, SEO & Terjemahan Tema',
+                'default_desc' => 'Lihat cara MultiBasa menerjemahkan produk WooCommerce, menjaga kerapian Elementor v3/v4, mengatur SEO hreflang otomatis, serta menerjemahkan tombol tema.',
+                'default_en_title' => 'Key Features | WooCommerce, Elementor, International SEO & Themes | MultiBasa',
+                'default_en_desc' => 'Discover how MultiBasa translates WooCommerce products, protects Elementor layouts, automates Google hreflang SEO, and translates theme and plugin strings.',
             ],
             'pricing' => [
                 'label' => __('seo_svc.page_pricing'),
                 'en_label' => 'Pricing',
                 'path' => '/harga',
                 'en_path' => '/en/pricing',
-                'default_title' => 'Harga Lisensi MultiBasa Pro — Personal, Business, dan Agency Lifetime',
-                'default_desc' => 'Pilih paket MultiBasa Free Edition gratis selamanya atau upgrade ke lisensi Pro Personal, Business, hingga Agency Unlimited Lifetime.',
-                'default_en_title' => 'MultiBasa Pricing & Free Edition Download — Personal, Business & Agency',
-                'default_en_desc' => 'Start with MultiBasa Free Edition or unlock unlimited languages and Agency White-Label Lifetime licenses.',
+                'default_title' => 'Harga Lisensi MultiBasa Pro | Gratis Selamanya, Personal, Business & Agency',
+                'default_desc' => 'Mulai gratis selamanya dengan Free Edition (1 bahasa target) atau pilih lisensi Pro Personal, Business, hingga Agency Lifetime tanpa batas website.',
+                'default_en_title' => 'Pricing & Free Download | Personal, Business & Agency Lifetime | MultiBasa',
+                'default_en_desc' => 'Start free forever with Free Edition (1 target language) or upgrade to Personal, Business, or one-time Agency Lifetime licenses with unlimited languages.',
             ],
             'docs' => [
                 'label' => __('seo_svc.page_docs'),
                 'en_label' => 'Documentation',
                 'path' => '/panduan',
                 'en_path' => '/en/docs',
-                'default_title' => 'Panduan & Dokumentasi Teknis MultiBasa WordPress',
-                'default_desc' => 'Tutorial instalasi, konfigurasi API key Gemini/DeepL/OpenAI, SEO hreflang, dan praktik terbaik MultiBasa.',
-                'default_en_title' => 'Documentation & Guides — Install, Configure BYOK AI & SEO | MultiBasa',
-                'default_en_desc' => 'Official MultiBasa documentation covering installation, Gemini/DeepL API keys, WooCommerce HPOS, Elementor, and international SEO.',
+                'default_title' => 'Panduan & Tutorial Lengkap MultiBasa WordPress',
+                'default_desc' => 'Panduan langkah demi langkah memasang plugin, mengklaim API key Gemini gratis, mengatur SEO multibahasa, dan menerjemahkan toko WooCommerce serta Elementor.',
+                'default_en_title' => 'Guides & Documentation | Setup, Free AI Keys & Multilingual SEO | MultiBasa',
+                'default_en_desc' => 'Step-by-step guides to install MultiBasa, claim a free Google Gemini API key, translate WooCommerce and Elementor safely, and rank on global search.',
             ],
             'contact' => [
                 'label' => __('seo_svc.page_contact'),
                 'en_label' => 'Contact',
                 'path' => '/kontak',
                 'en_path' => '/en/contact',
-                'default_title' => 'Kontak & Bantuan Teknis MultiBasa',
-                'default_desc' => 'Hubungi tim teknis MultiBasa untuk konsultasi implementasi multibahasa, lisensi agensi, atau bantuan integrasi.',
-                'default_en_title' => 'Contact MultiBasa Technical Support & Pre-Sales Consultation',
-                'default_en_desc' => 'Reach our WordPress engineering team for licensing, multi-site deployments, and technical troubleshooting.',
+                'default_title' => 'Kontak & Bantuan Tim MultiBasa',
+                'default_desc' => 'Butuh bantuan instalasi, konsultasi paket lisensi, atau pertanyaan teknis WordPress? Hubungi tim MultiBasa lewat formulir kontak, email, atau WhatsApp.',
+                'default_en_title' => 'Contact MultiBasa Support & Pre-Sales Team',
+                'default_en_desc' => 'Need help choosing a plan, setting up your site, or migrating to MultiBasa? Reach our support team directly via our contact form, email, or WhatsApp.',
             ],
         ];
     }
@@ -581,7 +581,7 @@ class SeoSettingsService
         $base = $this->canonicalBase($settings);
         $siteName = trim((string) ($settings['seo_schema_name'] ?? 'MultiBasa')) ?: 'MultiBasa';
         $logoUrl = trim((string) ($settings['seo_schema_logo'] ?? '')) ?: asset('images/multibasa-logo.png');
-        $authorName = trim((string) ($guide->author_name ?? '')) ?: ($targetLocale === 'en' ? $siteName.' Team' : 'Tim '.$siteName);
+        $authorName = $guide->localizedAuthorName($targetLocale);
         $categoryName = $guide->category?->localizedName($targetLocale) ?? ($targetLocale === 'en' ? 'Documentation' : 'Dokumentasi');
         $publishedIso = ($guide->published_at ?? $guide->created_at ?? now())->toIso8601String();
         $modifiedIso = ($guide->updated_at ?? $guide->published_at ?? $guide->created_at ?? now())->toIso8601String();
@@ -782,8 +782,8 @@ class SeoSettingsService
         $base = $this->canonicalBase($all);
         $brand = trim((string) ($all['seo_schema_name'] ?? 'MultiBasa')) ?: 'MultiBasa';
         $summary = $isEn
-            ? trim((string) ($all['seo_meta_description_en'] ?? 'MultiBasa is a zero-markup Bring-Your-Own-Key (BYOK) WordPress AI translation plugin for posts, WooCommerce HPOS, Elementor v3/v4, SEO hreflang, and .po/.mo/.l10n.php files.'))
-            : trim((string) ($all['meta_description'] ?? 'MultiBasa adalah plugin WordPress Bring-Your-Own-Key (BYOK) untuk menerjemahkan konten, WooCommerce HPOS, Elementor, SEO hreflang, dan file .po/.mo tanpa biaya langganan per kata.'));
+            ? trim((string) ($all['seo_meta_description_en'] ?? 'MultiBasa is a self-hosted WordPress AI translation plugin using your own API key (Gemini, DeepL, OpenAI) for pages, WooCommerce stores, Elementor layouts, SEO metadata, and theme strings with zero per-word monthly fees.'))
+            : trim((string) ($all['meta_description'] ?? 'MultiBasa adalah plugin AI translate WordPress yang memakai API key pilihan Anda sendiri untuk halaman, toko WooCommerce, Elementor, SEO multibahasa, dan teks tema tanpa biaya langganan per kata.'));
 
         $md = "# {$brand}\n\n";
         $md .= "> {$summary}\n\n";
@@ -805,7 +805,7 @@ class SeoSettingsService
             if ($plans->isNotEmpty()) {
                 $md .= $isEn ? "\n## Plans & Licensing\n\n" : "\n## Paket & Lisensi\n\n";
                 if ($isEn) {
-                    $md .= "- **Free Edition ($0 / Free Forever):** 100% modules active (Posts, WooCommerce HPOS, Elementor v3/v4, SEO hreflang, Gettext .po/.mo/.l10n.php), up to 1 target language.\n";
+                    $md .= "- **Free Edition ($0 / Free Forever):** All core modules included (Pages, WooCommerce, Elementor v3/v4, International SEO, Themes & Plugins), up to 1 target language.\n";
                     foreach ($plans as $plan) {
                         $price = $plan->formattedPriceUsd();
                         $cycle = $plan->billing_cycle === 'lifetime' ? 'One-time (Lifetime)' : 'Per year';
@@ -813,7 +813,7 @@ class SeoSettingsService
                         $md .= "- **{$plan->localizedName('en')} ({$price}, {$cycle}):** {$sites}, unlimited target languages, 1-click Pro updates.\n";
                     }
                 } else {
-                    $md .= "- **Free Edition (Rp 0 / Gratis Selamanya):** 100% fitur aktif (Posts, WooCommerce HPOS, Elementor v3/v4, SEO hreflang, Gettext .po/.mo/.l10n.php), maks 1 bahasa target.\n";
+                    $md .= "- **Free Edition (Rp 0 / Gratis Selamanya):** Semua fitur inti aktif (Halaman, WooCommerce, Elementor v3/v4, SEO Internasional, Tema & Plugin), maks 1 bahasa target.\n";
                     foreach ($plans as $plan) {
                         $price = 'Rp '.number_format((int) $plan->price_idr, 0, ',', '.');
                         $cycle = $plan->billing_cycle === 'lifetime' ? 'Sekali bayar (Lifetime)' : 'Per tahun';
@@ -926,8 +926,8 @@ class SeoSettingsService
         }
         $logo = $this->normalizeCanonicalUrlScheme($logo);
         $desc = $isEn
-            ? trim((string) ($settings['seo_meta_description_en'] ?? 'Bring-Your-Own-Key (BYOK) WordPress AI translation plugin for content, WooCommerce HPOS, Elementor v3/v4, SEO, and Gettext.'))
-            : trim((string) ($settings['seo_schema_description'] ?? ($settings['meta_description'] ?? 'Plugin terjemahan AI WordPress BYOK untuk konten, WooCommerce, Elementor, dan Gettext.')));
+            ? trim((string) ($settings['seo_meta_description_en'] ?? 'Self-hosted WordPress AI translation plugin for pages, WooCommerce stores, Elementor designs, international SEO, and theme strings with your own API key.'))
+            : trim((string) ($settings['seo_schema_description'] ?? ($settings['meta_description'] ?? 'Plugin AI translate WordPress yang memakai API key sendiri untuk halaman, toko WooCommerce, Elementor, SEO multibahasa, dan teks tema.')));
 
         $orgNode = [
             '@context' => 'https://schema.org',
@@ -2516,45 +2516,45 @@ XSL;
         // Seed curated Focus Keywords & SEO metadata on seeded/blank guides and recalculate scores.
         $curatedPresets = [
             'quickstart-instalasi' => [
-                'focus_keywords' => 'instalasi, multibasa wordpress, setup wizard',
-                'meta_title' => 'Panduan Cepat 3 Langkah Instalasi MultiBasa WordPress',
-                'meta_description' => 'Pelajari 3 langkah instalasi MultiBasa di WordPress, jalankan Setup Wizard 5 menit, dan terjemahkan website multibahasa tanpa merusak layout.',
+                'focus_keywords' => 'cara pasang multibasa, plugin translate wordpress, website wordpress multibahasa',
+                'meta_title' => 'Panduan Cepat 3 Langkah Pasang MultiBasa di WordPress',
+                'meta_description' => 'Ikuti panduan 3 langkah memasang MultiBasa di WordPress, jalankan setup 5 menit, dan terbitkan website multibahasa tanpa biaya langganan bulanan.',
                 'schema_type' => 'HowTo',
             ],
             'byok-konfigurasi-ai' => [
-                'focus_keywords' => 'byok, api key gemini gratis, google ai studio',
-                'meta_title' => 'Konfigurasi BYOK AI & Cara Dapat API Key Gemini Gratis',
-                'meta_description' => 'Panduan konfigurasi BYOK AI di MultiBasa: cara mendapatkan API key gratis Google AI Studio dengan enkripsi AES-256-GCM dan hemat 99%.',
+                'focus_keywords' => 'cara dapat api key gemini gratis, google ai studio wordpress, translate wordpress gratis',
+                'meta_title' => 'Cara Mendapatkan API Key Gratis Google Gemini untuk WordPress',
+                'meta_description' => 'Panduan lengkap mengklaim API key gratis dari Google AI Studio dan menghubungkannya ke MultiBasa agar terjemahan WordPress hemat dan aman.',
                 'schema_type' => 'HowTo',
             ],
             'seo-hreflang-sitemaps' => [
-                'focus_keywords' => 'hreflang, sitemap multibahasa, slug utf-8 wordpress',
-                'meta_title' => 'Panduan Standar SEO: Hreflang, XML Sitemaps & Slug UTF-8',
-                'meta_description' => 'Standar Google Search Central untuk implementasi tag hreflang dua arah, XML sitemap multibahasa, dan slug URL UTF-8 tanpa redirect loop.',
+                'focus_keywords' => 'seo website multibahasa wordpress, hreflang wordpress, sitemap multibahasa',
+                'meta_title' => 'Panduan SEO Website Multibahasa: URL, Hreflang & Sitemap Google',
+                'meta_description' => 'Pelajari cara kerja folder bahasa, terjemahan URL ramah SEO, tag hreflang dua arah, dan XML Sitemap otomatis agar website multibahasa tampil di Google.',
                 'schema_type' => 'TechArticle',
             ],
             'woocommerce-hpos' => [
-                'focus_keywords' => 'woocommerce hpos, translate woocommerce, produk multibahasa',
-                'meta_title' => 'Integrasi WooCommerce HPOS: Translate Produk & Checkout',
-                'meta_description' => 'Cara menerjemahkan produk, variasi, keranjang, dan endpoint checkout WooCommerce HPOS tanpa error 404 menggunakan MultiBasa WordPress.',
+                'focus_keywords' => 'translate woocommerce, toko online multibahasa wordpress, woocommerce multibahasa',
+                'meta_title' => 'Cara Membuat Toko Online WooCommerce Multibahasa Tanpa Duplikat Stok',
+                'meta_description' => 'Terjemahkan produk, variasi ukuran dan warna, halaman toko, keranjang, hingga checkout WooCommerce secara otomatis dengan stok tetap sinkron.',
                 'schema_type' => 'TechArticle',
             ],
             'elementor-zero-breakage' => [
-                'focus_keywords' => 'elementor, elementor v4 atomic, translate elementor',
-                'meta_title' => 'Translate Elementor v3 & v4 Atomic Tanpa Merusak Layout',
-                'meta_description' => 'Arsitektur leaf-string map MultiBasa menerjemahkan widget Elementor v3 dan v4 Atomic secara aman tanpa memecahkan CSS kustom atau desain.',
+                'focus_keywords' => 'translate elementor, elementor multibahasa, terjemahkan halaman elementor',
+                'meta_title' => 'Cara Menerjemahkan Halaman Elementor Tanpa Merusak Desain',
+                'meta_description' => 'Pelajari cara MultiBasa menerjemahkan halaman Elementor v3 dan v4 secara otomatis sambil menjaga 100% tampilan, warna, dan responsivitas tetap utuh.',
                 'schema_type' => 'TechArticle',
             ],
             'gettext-theme-plugin' => [
-                'focus_keywords' => 'gettext, kompilasi po mo l10n, translate tema wordpress',
-                'meta_title' => 'Kompilasi Gettext PO/MO/L10n: Translate Tema & Plugin',
-                'meta_description' => 'Ekstrak string Gettext langsung dari PHP tema dan plugin WordPress lalu kompilasi otomatis ke format cepat .l10n.php bawaan WordPress 6.5+.',
+                'focus_keywords' => 'translate tema wordpress, terjemahkan tombol woocommerce, translate plugin wordpress',
+                'meta_title' => 'Cara Menerjemahkan Teks Tombol Tema & Plugin WordPress Otomatis',
+                'meta_description' => 'Ubah teks Read More, Add to Cart, dan label tema WordPress ke bahasa pilihan Anda dalam hitungan detik tanpa menyentuh file kode.',
                 'schema_type' => 'TechArticle',
             ],
             'performance-token-shielding' => [
-                'focus_keywords' => 'token shielding, performa translate wordpress, hemat kuota ai',
-                'meta_title' => 'Optimalisasi Performa & Token Shielding HTML MultiBasa',
-                'meta_description' => 'Cara kerja token shielding MultiBasa melindungi tag HTML dan shortcode agar hemat kuota API AI dengan 0ms JS overhead di frontend WordPress.',
+                'focus_keywords' => 'plugin translate wordpress ringan, hemat kuota ai wordpress, performa website multibahasa',
+                'meta_title' => 'Mengapa MultiBasa Ringan di Hosting & Hemat Kuota AI Hingga 99%',
+                'meta_description' => 'Ketahui bagaimana cache lokal database, pelindung kode HTML, dan fitur glosarium membuat website multibahasa tetap cepat sekaligus hemat kuota AI.',
                 'schema_type' => 'TechArticle',
             ],
         ];

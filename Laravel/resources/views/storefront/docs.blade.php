@@ -22,7 +22,7 @@
         $guideSeoDesc = $activeGuide->localizedSeo('meta_description', $docLocale) ?: $activeExcerpt;
         $guideOgTitle = trim((string) ($activeGuide->localizedSeo('og_title', $docLocale) ?? '')) ?: $guideSeoTitle;
         $guideOgDesc = trim((string) ($activeGuide->localizedSeo('og_description', $docLocale) ?? '')) ?: $guideSeoDesc;
-        $guideAuthorName = $activeGuide->author_name ?: __('docs.default_author');
+        $guideAuthorName = $activeGuide->localizedAuthorName($docLocale);
         $guideCategoryName = $activeGuide->category?->localizedName($docLocale) ?? __('docs.default_category');
         $ogWatermarkOn = !empty($docSiteSettings['seo_og_watermark_enabled']) && $docSiteSettings['seo_og_watermark_enabled'] === '1';
         $guideImageUrl = trim((string) ($activeGuide->og_image ?? ''))
@@ -216,8 +216,8 @@
                     <h2 class="arc-blog-reader-title"></h2>
                 @endif
                 <div class="arc-blog-byline">
-                    <img class="arc-blog-avatar" @if($activeGuide && $activeGuide->resolveAvatarUrl()) src="{{ $activeGuide->resolveAvatarUrl() }}" @endif alt="{{ $activeGuide ? ($activeGuide->author_name ?: __('docs.default_author')) : '' }}" width="26" height="26" loading="lazy">
-                    <span class="arc-blog-author-name">{{ $activeGuide ? trim(($activeGuide->author_name ?: __('docs.default_author')) . ($activeGuide->localizedAuthorRole($docLocale) ? ' · ' . $activeGuide->localizedAuthorRole($docLocale) : '')) : '' }}</span>
+                    <img class="arc-blog-avatar" @if($activeGuide && $activeGuide->resolveAvatarUrl()) src="{{ $activeGuide->resolveAvatarUrl() }}" @endif alt="{{ $activeGuide ? $activeGuide->localizedAuthorName($docLocale) : '' }}" width="26" height="26" loading="lazy">
+                    <span class="arc-blog-author-name">{{ $activeGuide ? trim($activeGuide->localizedAuthorName($docLocale) . ($activeGuide->localizedAuthorRole($docLocale) ? ' · ' . $activeGuide->localizedAuthorRole($docLocale) : '')) : '' }}</span>
                     <span class="arc-blog-read-time">{{ $activeGuide ? ($activeGuide->read_time . ' ' . __('docs.min_read')) : '' }}</span>
                 </div>
             </header>
@@ -434,7 +434,7 @@
                         <p class="arc-blog-excerpt">{{ $related->localizedExcerpt($docLocale) }}</p>
                         <div class="arc-blog-byline">
                             <img class="arc-blog-avatar" src="{{ $related->resolveAvatarUrl() }}" alt="" width="26" height="26" loading="lazy">
-                            <span class="arc-blog-author-name">{{ $related->author_name ?: __('docs.default_author') }}</span>
+                            <span class="arc-blog-author-name">{{ $related->localizedAuthorName($docLocale) }}</span>
                             <span class="arc-blog-read-time">{{ $related->read_time }} {{ __('docs.min_read') }}</span>
                         </div>
                     </div>

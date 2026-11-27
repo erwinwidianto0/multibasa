@@ -91,8 +91,8 @@ class AdminGuideManagementTest extends TestCase
         $this->actingAs($this->admin)
             ->get(route('admin.guides.index', ['search' => 'WooCommerce']))
             ->assertOk()
-            ->assertSee('Integrasi WooCommerce HPOS')
-            ->assertDontSee('Kompilasi PO/MO/L10n');
+            ->assertSee('Cara Membuat Toko Online WooCommerce Multibahasa Tanpa Menggandakan Stok Produk')
+            ->assertDontSee('Cara Menerjemahkan Teks Tema');
 
         $this->actingAs($this->admin)
             ->get(route('admin.guides.index', ['status' => 'draft']))

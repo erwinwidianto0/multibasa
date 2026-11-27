@@ -135,6 +135,7 @@ class MultilingualZeroMissTest extends TestCase
             'Download gratis',
             'Ringkasan Akun',
             'Belum memiliki akun portal',
+            'Tim MultiBasa',
         ];
 
         foreach ($publicEnUrls as $url) {

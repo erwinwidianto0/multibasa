@@ -194,7 +194,7 @@ class MultilingualRoutingAndSeoTest extends TestCase
         // /en/docs directory omits untranslated guide
         $this->get('/en/docs')
             ->assertOk()
-            ->assertSee('Install MultiBasa & 5-Minute Multilingual Setup')
+            ->assertSee('3-Step Quickstart: Install MultiBasa & Launch a Multilingual WordPress Site')
             ->assertDontSee('Panduan Khusus Bahasa Indonesia Saja');
 
         // Indonesian guide page emits self + x-default ONLY (omits non-existent EN <link rel="alternate" hreflang="en">)

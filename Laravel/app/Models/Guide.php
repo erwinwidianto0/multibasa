@@ -216,6 +216,18 @@ class Guide extends Model
             : (string) $this->content_html;
     }
 
+    public function localizedAuthorName(?string $locale = null): string
+    {
+        $target = $locale ?? current_locale();
+        $name = trim((string) ($this->author_name ?? ''));
+
+        if ($name === '' || strcasecmp($name, 'Tim MultiBasa') === 0 || strcasecmp($name, 'MultiBasa Team') === 0) {
+            return $target === 'en' ? 'MultiBasa Team' : 'Tim MultiBasa';
+        }
+
+        return $name;
+    }
+
     public function localizedAuthorRole(?string $locale = null): string
     {
         $target = $locale ?? current_locale();
@@ -551,7 +563,7 @@ class Guide extends Model
             'formattedUpdatedDate' => $this->formattedUpdatedDate($target),
             'readTime' => max(1, (int) $this->read_time),
             'author' => [
-                'name' => $this->author_name !== '' ? $this->author_name : ($target === 'en' ? 'MultiBasa Team' : 'Tim MultiBasa'),
+                'name' => $this->localizedAuthorName($target),
                 'role' => $this->localizedAuthorRole($target),
                 'avatar' => $this->resolveAvatarUrl(),
             ],

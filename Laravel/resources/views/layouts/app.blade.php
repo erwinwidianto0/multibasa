@@ -20,10 +20,10 @@
         $routeDefaults = $seoSvc->storefrontPages()[$baseRouteName] ?? null;
 
         $siteTitle = $isEn
-            ? (trim((string) ($seoSettings['seo_meta_title_en'] ?? '')) ?: 'MultiBasa — Zero-Cost BYOK WordPress AI Translation Plugin')
+            ? (trim((string) ($seoSettings['seo_meta_title_en'] ?? '')) ?: 'MultiBasa | WordPress AI Translation Plugin Without Per-Word Fees')
             : ($seoSettings['meta_title'] ?? \App\Services\Seo\SeoSettingsService::DEFAULT_SITE_TITLE);
         $siteDesc = $isEn
-            ? (trim((string) ($seoSettings['seo_meta_description_en'] ?? '')) ?: 'Translate WordPress posts, WooCommerce HPOS, Elementor v3/v4, SEO metadata, and .po/.mo/.l10n.php files using your own AI API key.')
+            ? (trim((string) ($seoSettings['seo_meta_description_en'] ?? '')) ?: 'Translate WordPress pages, WooCommerce stores, Elementor designs, and theme strings using your own AI API key. Fast, local, and SEO-ready.')
             : ($seoSettings['meta_description'] ?? \App\Services\Seo\SeoSettingsService::DEFAULT_SITE_DESCRIPTION);
         $siteKeywords = $seoSettings['meta_keywords'] ?? 'wordpress plugin, translate wordpress, ai translation, byok, woocommerce multilingual, elementor translator, gettext ai';
 

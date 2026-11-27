@@ -35,26 +35,26 @@ class MultilingualContentSeeder extends Seeder
         $translations = [
             'personal' => [
                 'name' => 'Personal',
-                'tagline' => 'Best for 1 business site, portfolio, or personal blog.',
+                'tagline' => 'Ideal for 1 business website, company profile, or personal blog.',
                 'features' => [
-                    '1 active WordPress domain',
+                    '1 active WordPress website',
                     'Unlimited target languages',
                     'Zero per-word monthly fees',
-                    'WooCommerce & Elementor protection',
-                    'Theme & plugin text translation',
+                    'WooCommerce & Elementor design protection',
+                    'Automatic theme & plugin text translation',
                     'Clean localized URLs & Google SEO',
                     '1 year of official Pro updates & support',
                 ],
             ],
             'business' => [
                 'name' => 'Business',
-                'tagline' => 'Built for WooCommerce stores and growing multi-site brands.',
+                'tagline' => 'Built for WooCommerce stores and growing multi-site businesses.',
                 'features' => [
-                    '5 active WordPress domains',
+                    '5 active WordPress websites',
                     'Unlimited target languages',
                     'Zero per-word monthly fees',
                     'WooCommerce & Elementor v3/v4 protection',
-                    'Glossary & manual edit lock',
+                    'Brand glossary & manual edit lock',
                     'Automatic XML Sitemaps & Google hreflang',
                     '1 year of priority updates & fast support',
                 ],
@@ -63,13 +63,13 @@ class MultilingualContentSeeder extends Seeder
                 'name' => 'Agency',
                 'tagline' => 'One-time Lifetime license with unlimited client sites and White-Label.',
                 'features' => [
-                    'Unlimited client domains',
+                    'Unlimited client websites',
                     'Lifetime license with one-time payment',
                     'Unlimited target languages on every site',
                     'Full Agency White-Label rebranding',
                     'Priority Pro updates forever',
                     'WooCommerce, Elementor & theme translation',
-                    'VIP agency technical support',
+                    'VIP agency priority support',
                 ],
             ],
         ];
@@ -97,27 +97,27 @@ class MultilingualContentSeeder extends Seeder
             'memulai' => [
                 'name' => 'Getting Started',
                 'slug' => 'getting-started',
-                'description' => 'Server requirements, WordPress plugin installation, and quick setup in under 5 minutes.',
+                'description' => 'Quick steps to install MultiBasa, add your first language, and activate your license.',
             ],
             'konfigurasi-ai' => [
-                'name' => 'AI Providers & BYOK',
+                'name' => 'AI Setup & Billing',
                 'slug' => 'ai-providers-byok',
-                'description' => 'Configure Gemini, DeepL, OpenAI, OpenRouter, Groq, and self-hosted LibreTranslate with AES-256-GCM encryption.',
+                'description' => 'How to claim a free AI API key (Gemini, DeepL, OpenAI) and keep translation costs ultra-low.',
             ],
             'seo-url' => [
-                'name' => 'International SEO & URLs',
+                'name' => 'International SEO',
                 'slug' => 'international-seo-urls',
-                'description' => 'Language subdirectory architecture, clean UTF-8 URL slugs, bidirectional hreflang, and XML sitemaps.',
+                'description' => 'Help your translated pages rank on global Google searches with clean URLs, hreflang, and sitemaps.',
             ],
             'woocommerce-elementor' => [
                 'name' => 'WooCommerce & Elementor',
                 'slug' => 'woocommerce-elementor',
-                'description' => 'Zero-breakage multilingual workflows for WooCommerce HPOS stores and Elementor v3 & v4 Atomic page builders.',
+                'description' => 'Translate WooCommerce product catalogs and Elementor pages cleanly without breaking layouts.',
             ],
             'gettext-tema' => [
-                'name' => 'Themes, Plugins & Gettext',
+                'name' => 'Themes & Plugins',
                 'slug' => 'themes-plugins-gettext',
-                'description' => 'Translate WordPress Core, .po/.mo/.l10n.php catalogs, official language packs, and visual theme strings.',
+                'description' => 'Translate theme buttons, navigation labels, and WooCommerce interface text inside WordPress.',
             ],
         ];
 
@@ -142,233 +142,228 @@ class MultilingualContentSeeder extends Seeder
     {
         $guides = [
             'quickstart-instalasi' => [
-                'title' => 'Install MultiBasa & 5-Minute Multilingual Setup',
+                'title' => '3-Step Quickstart: Install MultiBasa & Launch a Multilingual WordPress Site',
                 'slug' => 'installation-quickstart',
-                'excerpt' => 'Complete step-by-step installation guide from ZIP upload, server compatibility verification, default/target language selection, to publishing clean /en/, /ar/, and /ja/ multilingual URLs.',
-                'author_role' => 'Core Plugin Architect',
-                'image_alt' => 'MultiBasa WordPress plugin quick installation and setup wizard workflow',
-                'meta_title' => 'Install MultiBasa WordPress Plugin in 5 Minutes | MultiBasa Docs',
-                'meta_description' => 'Step-by-step guide to installing MultiBasa on WordPress 6.5+, configuring PHP 8.0+ requirements, choosing languages, and generating SEO-ready URLs.',
-                'focus_keywords' => 'install multibasa wordpress, wordpress ai translator setup, multilingual setup wizard',
+                'excerpt' => 'Follow this straightforward 3-step guide to install MultiBasa, connect a free AI key, and publish a fast multilingual WordPress website in under 5 minutes.',
+                'author_role' => 'Product Guide',
+                'image_alt' => 'MultiBasa WordPress quick installation and setup wizard guide',
+                'meta_title' => '3-Step Quickstart: Install MultiBasa on WordPress | MultiBasa',
+                'meta_description' => 'Install MultiBasa on WordPress in 3 easy steps, complete the 5-minute setup wizard, and translate pages without monthly per-word fees.',
+                'focus_keywords' => 'install multibasa wordpress, wordpress multilingual setup guide, translate wordpress site without monthly fees',
                 'content_html' => <<<'HTML'
-<h2 id="persyaratan-sistem">System Requirements &amp; Compatibility</h2>
-<p>MultiBasa is engineered for modern WordPress stacks with lightweight SQL storage and full PHP 8.0–8.5 compatibility. Before installing, make sure your hosting meets these requirements:</p>
-<ul>
-  <li><strong>WordPress:</strong> Version 6.5 or newer (verified up to 6.8+)</li>
-  <li><strong>PHP:</strong> Version 8.0 – 8.5 with extensions <code>openssl</code>, <code>mbstring</code>, <code>json</code>, and <code>curl</code></li>
-  <li><strong>Permalinks:</strong> Custom / Pretty Permalinks active (e.g., <code>/%postname%/</code>) so subdirectory routes like <code>/en/</code> resolve cleanly</li>
-  <li><strong>Storage:</strong> Write permissions on <code>wp-content/languages/multibasa/</code> for theme &amp; plugin translation catalogs</li>
-</ul>
+<p>Turning a WordPress website multilingual should not require complex server work or recurring per-word subscriptions. MultiBasa saves every translated page directly inside your own WordPress hosting, keeping your site fast and ensuring your translations remain yours forever.</p>
+<p>Before starting, confirm that your site runs WordPress 6.4 or newer, PHP 8.0 or newer, and uses pretty <strong>Permalinks</strong> (anything other than Plain). Then follow these three quick steps.</p>
 
-<h2 id="unggah-aktivasi">Upload Plugin ZIP &amp; Activate</h2>
+<h2 id="upload-activate">Step 1: Upload and Activate the Plugin</h2>
+<p>Download <code>multibasa.zip</code> from our <a href="/en/pricing">Pricing &amp; Download page</a> (or download the Pro package from your Customer Portal if you already purchased a license):</p>
 <ol>
-  <li>Download MultiBasa Free from <a href="/en/pricing">the Pricing &amp; Download page</a> or download Pro inside your customer portal after checkout.</li>
-  <li>Open WordPress Admin &rarr; <strong>Plugins &rarr; Add New &rarr; Upload Plugin</strong> and choose <code>multibasa.zip</code>.</li>
-  <li>Click <strong>Install Now</strong> and <strong>Activate Plugin</strong>.</li>
-  <li>Navigate to <strong>MultiBasa</strong> in your sidebar to launch the interactive Setup Wizard.</li>
+  <li>Open your WordPress Admin dashboard and go to <strong>Plugins &rarr; Add New Plugin</strong>.</li>
+  <li>Click <strong>Upload Plugin</strong> at the top, select the <code>.zip</code> file, and click <strong>Install Now</strong>.</li>
+  <li>Click <strong>Activate Plugin</strong>. MultiBasa sets up its local translation storage automatically without changing your existing posts or theme layout.</li>
 </ol>
 
-<h2 id="wizard-awal">Complete the Initial Setup Wizard</h2>
-<p>Inside the wizard, complete four quick steps:</p>
-<ul>
-  <li><strong>Site Default Language:</strong> Pick the native language of your existing WordPress content (for example, English or Indonesian).</li>
-  <li><strong>Target Languages:</strong> Free Edition unlocks 1 active target language; Pro Edition unlocks unlimited languages including Arabic (RTL), Japanese, Korean, French, and German.</li>
-  <li><strong>BYOK AI Provider:</strong> Paste your API key (Gemini 4 Hydrogen offers a generous free tier) and test the connection live. See our <a href="/en/docs/byok-ai-provider-setup">BYOK AI Provider Setup guide</a>.</li>
-  <li><strong>Translate &amp; Flush Rewrite Rules:</strong> Launch batch translation or inspect translated pages directly in the frontend switcher.</li>
+<h2 id="setup-wizard">Step 2: Complete the 5-Minute Setup Wizard</h2>
+<p>Click <strong>MultiBasa</strong> in your WordPress sidebar to launch the guided setup. Complete five quick items:</p>
+<ol>
+  <li><strong>Choose Edition:</strong> Continue immediately with the Free Edition (1 target language with all core features active) or paste your Pro license key for unlimited languages.</li>
+  <li><strong>Select Languages:</strong> Pick your site's original language and choose the target languages you want to offer visitors (such as English, Spanish, Japanese, or Arabic).</li>
+  <li><strong>Connect Your AI Key:</strong> Choose Google Gemini, DeepL, or OpenAI, paste your API key, and click Test Connection. Need a free key first? Follow our <a href="/en/docs/byok-ai-provider-setup">free Google AI Studio API key guide</a>.</li>
+  <li><strong>Preview Your Language Switcher:</strong> Choose where visitors switch languages, whether in your top menu, floating in a corner, or inside an Elementor header widget.</li>
+  <li><strong>Review Site Content:</strong> MultiBasa scans your pages, blog posts, WooCommerce products, and theme text so you can see everything ready to translate.</li>
 </ol>
-<blockquote>Tip: Whenever you enable or add a new target language, MultiBasa automatically flushes WordPress rewrite rules so <code>/id/</code> or <code>/ja/</code> links work with zero manual steps.</blockquote>
+
+<h2 id="translate-one-click">Step 3: Translate Your Site in One Click</h2>
+<p>Click <strong>Start Translation</strong>. MultiBasa translates your content in small batches in the background so your hosting stays responsive. You can safely close the browser tab while the queue completes.</p>
+<blockquote>Tip: Once finished, visit your live website, switch to your new language folder (for example <code>/en/</code> or <code>/ja/</code>), and review key pages. Any sentence you polish manually in MultiBasa locks automatically so future AI runs never overwrite your wording.</blockquote>
 HTML,
             ],
 
             'byok-konfigurasi-ai' => [
-                'title' => 'BYOK AI Configuration: Gemini, DeepL, OpenAI, Groq & LibreTranslate',
+                'title' => 'How to Get a Free Google AI Studio API Key & Pick the Most Affordable AI Engine',
                 'slug' => 'byok-ai-provider-setup',
-                'excerpt' => 'Connect your own API key safely with AES-256-GCM encryption, compare official free tiers across providers, and lock brand terminology with MultiBasa Glossary.',
-                'author_role' => 'AI Pipeline Engineer',
-                'image_alt' => 'MultiBasa BYOK AI Provider Setup supporting Gemini, DeepL, OpenAI, and Groq',
-                'meta_title' => 'BYOK AI Setup: Gemini, DeepL, OpenAI & Groq | MultiBasa Docs',
-                'meta_description' => 'Configure Bring Your Own Key AI translation providers in WordPress with AES-256-GCM key encryption, HTML token shielding, and terminology glossary.',
-                'focus_keywords' => 'byok ai translation wordpress, gemini interactions api wordpress, deepl wordpress byok',
+                'excerpt' => 'New to AI API keys? Claim a free Google Gemini key in 2 minutes, compare real usage costs across Gemini, DeepL, and OpenAI, and see how MultiBasa keeps your key safe.',
+                'author_role' => 'Product Guide',
+                'image_alt' => 'How to claim a free Google Gemini API key and compare AI providers in MultiBasa',
+                'meta_title' => 'Get a Free Google AI Studio API Key for MultiBasa | MultiBasa',
+                'meta_description' => 'Step-by-step beginner guide to creating a free Google Gemini API key, comparing Gemini, DeepL, and OpenAI pricing, and keeping keys encrypted in WordPress.',
+                'focus_keywords' => 'free google gemini api key wordpress, affordable wordpress ai translation, byok ai translator setup',
                 'content_html' => <<<'HTML'
-<h2 id="konsep-byok">Why BYOK Means Zero Recurring Markup</h2>
-<p>Unlike SaaS translation plugins that charge monthly per-word markups and hold your translated database hostage if you cancel, <strong>Bring Your Own Key (BYOK)</strong> lets you connect directly to official AI providers using your own account:</p>
+<p>MultiBasa never charges recurring per-word translation rent. Instead, you connect your own account from an official AI provider and pay only real usage fees directly to them. For most blogs and small business sites, official free quotas are more than enough to translate the entire site at zero extra cost.</p>
+
+<h2 id="free-gemini-key">Create a Free API Key in Google AI Studio</h2>
+<p>Google AI Studio includes a generous official free tier for modern models like <strong>Gemini 4 Hydrogen</strong> and <strong>Gemini 3.5 Flash Lite</strong>. Here is how to get your key in two minutes:</p>
+<ol>
+  <li>Visit <strong>aistudio.google.com</strong> and sign in with your Google account.</li>
+  <li>Select <strong>Get API key</strong> in the left menu and click <strong>Create API key</strong>.</li>
+  <li>Copy the generated key (it starts with <code>AIzaSy...</code>).</li>
+  <li>In WordPress Admin, open <strong>MultiBasa &rarr; AI Providers</strong>, pick <strong>Google Gemini</strong>, paste your key, and click <strong>Test Connection &amp; Save</strong>.</li>
+</ol>
+
+<h2 id="compare-providers">Quick Comparison of Supported AI Providers</h2>
+<p>You can switch AI providers at any time inside MultiBasa without losing a single existing translation:</p>
 <ul>
-  <li><strong>100% Ownership:</strong> Every translated post, WooCommerce product, Elementor page, and <code>.l10n.php</code> catalog stays in your own WordPress database forever.</li>
-  <li><strong>AES-256-GCM Encryption at Rest:</strong> MultiBasa encrypts all API keys using your site cryptographic salt (<code>AUTH_KEY</code> + <code>SECURE_AUTH_KEY</code>) and never leaks keys to REST responses, logs, or HTML.</li>
-  <li><strong>Zero Token Waste:</strong> Combined with HTML token shielding and translation memory caching, unchanged headings or shortcodes are never re-billed.</li>
+  <li><strong>Google Gemini (Recommended for most sites):</strong> Offers a free official quota. On paid usage for very large stores, costs average around $0.07 to $0.10 per 1 million characters.</li>
+  <li><strong>DeepL API:</strong> Includes up to 500,000 free characters every month. Especially strong for crisp, natural phrasing across European languages and Japanese.</li>
+  <li><strong>OpenAI, Groq &amp; OpenRouter:</strong> Great if you already maintain credits there or want finely tailored marketing copy tone.</li>
+  <li><strong>LibreTranslate (Self-Hosted):</strong> 100% free and unlimited for organizations that prefer running translation strictly on private internal servers.</li>
 </ul>
 
-<h2 id="perbandingan-provider">Supported AI Providers &amp; Recommended Tiers</h2>
-<table>
-  <thead>
-    <tr>
-      <th>Provider</th>
-      <th>Default Model / Endpoint</th>
-      <th>Best Use Case</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td><strong>Google Gemini</strong></td>
-      <td>Interactions API v1 (<code>gemini-4-hydrogen</code> / <code>3.5-flash-lite</code>)</td>
-      <td>Generous free tier, ultra-fast JSON structured output, nuanced tone across 100+ languages</td>
-    </tr>
-    <tr>
-      <td><strong>DeepL API</strong></td>
-      <td>Official Free / Pro REST v2</td>
-      <td>Precision European &amp; Japanese technical phrasing and official glossaries</td>
-    </tr>
-    <tr>
-      <td><strong>OpenAI</strong></td>
-      <td><code>gpt-4.1-mini</code> / <code>gpt-4o-mini</code></td>
-      <td>Consistent editorial voice for long-form guides and marketing landing pages</td>
-    </tr>
-    <tr>
-      <td><strong>OpenRouter &amp; Groq</strong></td>
-      <td>Llama / Qwen / Open-weights LPU</td>
-      <td>Ultra-low-latency bulk translation via Groq LPU or multi-model routing</td>
-    </tr>
-    <tr>
-      <td><strong>LibreTranslate</strong></td>
-      <td>Self-Hosted Custom URL</td>
-      <td>Air-gapped intranet or maximum GDPR privacy with zero external cloud calls</td>
-    </tr>
-  </tbody>
-</table>
-
-<h2 id="glossary-merek">Protect Brand Names with Glossary Rules</h2>
-<p>Before running bulk translations, open <strong>MultiBasa &rarr; Glossary</strong> and register brand terms, SaaS feature names, SKU codes, or custom phrases with rules such as <em>Never Translate</em> or <em>Exact Term Mapping</em>. MultiBasa injects glossary constraints directly into the AI prompt schema.</p>
-<p>Ready to optimize search visibility across every translated language? Continue to <a href="/en/docs/international-seo-hreflang-sitemaps">International SEO &amp; Hreflang Sitemaps</a>.</p>
+<h2 id="api-key-security">How MultiBasa Keeps Your API Key Safe</h2>
+<p>The moment you save your key, MultiBasa encrypts it inside your WordPress database using strong AES-256-GCM encryption. Your plain key is never exposed in frontend HTML, never shared with MultiBasa servers, and never visible to site visitors.</p>
+<blockquote>Cost-saving tip: Register your brand names in <strong>Glossary</strong> first and install official WordPress language packs under <a href="/en/docs/gettext-themes-plugins-l10n">Themes &amp; Plugins</a> so your AI quota goes strictly toward your unique business copy.</blockquote>
 HTML,
             ],
 
             'seo-hreflang-sitemaps' => [
-                'title' => 'International SEO: UTF-8 Slugs, Bidirectional Hreflang & XML Sitemaps',
+                'title' => 'Multilingual WordPress SEO Guide: Help Your Translated Pages Rank on Global Google',
                 'slug' => 'international-seo-hreflang-sitemaps',
-                'excerpt' => 'How MultiBasa implements Google Search Central multilingual SEO: clean directory URLs, native UTF-8 Arabic/Japanese/Korean slugs, canonical tags, and per-language XML sitemaps.',
-                'author_role' => 'Technical SEO Lead',
-                'image_alt' => 'International SEO architecture with hreflang and per-language XML sitemaps',
-                'meta_title' => 'WordPress International SEO, Hreflang & XML Sitemaps | MultiBasa',
-                'meta_description' => 'Configure Google-compliant subdirectories, bidirectional hreflang tags, x-default, Yoast/Rank Math canonical filters, and multilingual XML sitemaps.',
-                'focus_keywords' => 'wordpress hreflang plugin, multilingual xml sitemap wordpress, utf8 url slugs seo',
+                'excerpt' => 'Learn why many multilingual websites fail to bring international traffic and how MultiBasa automates clean language URLs, hreflang tags, and XML Sitemaps for Google.',
+                'author_role' => 'SEO Guide',
+                'image_alt' => 'International WordPress SEO guide covering clean URLs, hreflang tags, and XML sitemaps',
+                'meta_title' => 'Multilingual WordPress SEO Guide: URLs, Hreflang & Sitemaps | MultiBasa',
+                'meta_description' => 'Rank translated WordPress pages on international Google searches using clean language folders, automatic hreflang tags, and dedicated XML sitemaps.',
+                'focus_keywords' => 'multilingual wordpress seo guide, wordpress hreflang setup, multilingual xml sitemap google',
                 'content_html' => <<<'HTML'
-<h2 id="arsitektur-url">Subdirectory URL Architecture &amp; Clean UTF-8 Slugs</h2>
-<p>Search engines strongly favor distinct URLs per language over fragile query strings or cookie-only swaps. MultiBasa maps every active target language into clean subdirectories—using standard ISO 639-1 / BCP 47 codes such as <code>/en/</code>, <code>/ja/</code>, <code>/ko/</code>, and <code>/ar/</code>.</p>
-<p>When <strong>Auto Translate URL Slugs</strong> is active, MultiBasa generates readable native UTF-8 Unicode slugs (such as <code>/ar/مرحبًا-بالعالم/</code> or <code>/ja/ハロー-ワールド/</code>) capped cleanly and encoded once per RFC 3986 without double percent-encoding or WordPress canonical redirect loops.</p>
+<p>Translating your pages is only half the win. The real goal is bringing overseas buyers straight from Google Search to your products and articles. Many browser-based translation widgets only swap words using JavaScript after load, which means Google still sees only your original language.</p>
 
-<h2 id="hreflang-canonical">Bidirectional Hreflang &amp; Self-Referencing Canonicals</h2>
-<p>On every indexable page and localized archive, MultiBasa automatically emits:</p>
+<h2 id="localized-urls">1. Clean, Separate URLs for Every Language</h2>
+<p>Google recommends giving every language its own permanent URL. MultiBasa organizes your site into clean language folders and automatically translates URL slugs into each target language:</p>
 <ul>
-  <li><strong>Self-Referencing <code>&lt;link rel="canonical"&gt;</code>:</strong> Stripped of tracking query noise (<code>utm_*</code>, <code>fbclid</code>, <code>gclid</code>) and synchronized with Yoast SEO, Rank Math, and AIOSEO filters.</li>
-  <li><strong>Reciprocal <code>hreflang</code> Cluster + <code>x-default</code>:</strong> Every translated variant explicitly cross-links back to all published sibling languages plus <code>x-default</code> pointing to your primary default root URL.</li>
-  <li><strong>Clean Noindex Hygiene:</strong> Internal <code>404</code>, search results, feed URLs, and preview pages omit conflicting hreflang clusters automatically.</li>
+  <li>Indonesian: <code>yoursite.com/produk/kopi-gayo/</code></li>
+  <li>English: <code>yoursite.com/en/product/gayo-coffee/</code></li>
+  <li>Japanese: <code>yoursite.com/ja/製品/ガヨコーヒー/</code></li>
+  <li>Arabic: <code>yoursite.com/ar/منتج/قهوة-غايو/</code> (automatically switches layout to right-to-left)</li>
 </ul>
 
-<h2 id="sitemap-multibahasa">Native Multilingual XML Sitemaps</h2>
-<p>MultiBasa integrates directly into WordPress Core's sitemap provider (<code>/wp-sitemap.xml</code>), publishing dedicated per-language child sitemaps such as <code>/wp-sitemap-multibasa-en-1.xml</code> with translated titles/slugs and up-to-date <code>&lt;lastmod&gt;</code> timestamps.</p>
-<blockquote>Read our <a href="/en/docs/woocommerce-hpos-multilingual">WooCommerce HPOS Multilingual guide</a> next to see how translated product and shop archives behave automatically.</blockquote>
+<h2 id="hreflang-canonical">2. Automatic Google Language Signals (hreflang) &amp; Canonicals</h2>
+<p>To prevent Google from treating translated versions as duplicate content, MultiBasa automatically inserts reciprocal <code>hreflang</code> and self-referencing <code>canonical</code> tags on every indexable page. There is zero manual code to maintain, and everything works smoothly alongside Yoast SEO, Rank Math, and All in One SEO.</p>
+
+<h2 id="submit-sitemaps">3. Submit Your Multilingual Sitemap to Google Search Console</h2>
+<p>Each active language receives its own child XML sitemap inside <code>/wp-sitemap.xml</code> (such as <code>/wp-sitemap-multibasa-en-1.xml</code>). To help Google discover your new pages faster:</p>
+<ol>
+  <li>Open <strong>Google Search Console</strong> for your website domain.</li>
+  <li>Click <strong>Sitemaps</strong> in the left sidebar.</li>
+  <li>Enter <code>wp-sitemap.xml</code> and click <strong>Submit</strong>.</li>
+</ol>
+<blockquote>SEO checklist: After bulk-translating key landing pages or best-selling products, spend two minutes reviewing translated SEO titles and meta descriptions so they match how overseas shoppers search. Running an online store? Continue to our <a href="/en/docs/woocommerce-hpos-multilingual">WooCommerce multilingual guide</a>.</blockquote>
 HTML,
             ],
 
             'woocommerce-hpos' => [
-                'title' => 'Translate WooCommerce Stores: HPOS, Products, Checkout & Emails',
+                'title' => 'How to Run a Multilingual WooCommerce Store Without Duplicating Inventory',
                 'slug' => 'woocommerce-hpos-multilingual',
-                'excerpt' => 'Complete e-commerce localization covering High-Performance Order Storage (HPOS), variable product attributes, Shop grid routing, Cart/Checkout fragments, and official WC language packs.',
-                'author_role' => 'WooCommerce Systems Architect',
-                'image_alt' => 'WooCommerce HPOS multilingual product and checkout translation diagram',
-                'meta_title' => 'WooCommerce HPOS Multilingual Store Guide | MultiBasa Docs',
-                'meta_description' => 'Translate WooCommerce products, variable attributes, Shop archives, Cart, Checkout endpoints, and customer order emails with full HPOS compatibility.',
-                'focus_keywords' => 'woocommerce hpos multilingual, translate woocommerce checkout, woocommerce ai translator',
+                'excerpt' => 'Translate WooCommerce products, size and color variations, shop archives, carts, and checkout cleanly on modern HPOS stores while keeping a single synced stock count.',
+                'author_role' => 'Product Guide',
+                'image_alt' => 'Multilingual WooCommerce store setup keeping product inventory synced across languages',
+                'meta_title' => 'Multilingual WooCommerce Store Guide Without Duplicate Stock | MultiBasa',
+                'meta_description' => 'Translate WooCommerce products, variations, shop grids, cart, and checkout on modern HPOS stores with one unified inventory and zero 404 errors.',
+                'focus_keywords' => 'multilingual woocommerce store, translate woocommerce products, woocommerce hpos translation plugin',
                 'content_html' => <<<'HTML'
-<h2 id="kompatibilitas-hpos">Built for WooCommerce HPOS from Day One</h2>
-<p>MultiBasa declares explicit compatibility with WooCommerce <strong>High-Performance Order Storage (HPOS / <code>custom_order_tables</code>)</strong> on <code>before_woocommerce_init</code>. You get zero deprecation notices, zero legacy <code>wp_postmeta</code> fallbacks, and safe storage of order locale context inside dedicated HPOS order metadata.</p>
+<p>Inventory sync is the biggest headache when taking a WooCommerce store international. Older multilingual plugins duplicate every product into separate database posts for each language, which frequently leads to mismatched stock counts and messy order reports.</p>
 
-<h2 id="produk-toko-endpoint">Products, Shop Archives &amp; Zero-404 Checkout Endpoints</h2>
-<p>Out of the box, <code>WooCommerceTranslator</code> handles every critical storefront layer:</p>
+<h2 id="single-inventory">One Product Catalog, Multiple Languages, Always Synced</h2>
+<p>MultiBasa never clones your products. You continue managing a single product catalog and a single inventory count inside WooCommerce. MultiBasa stores only the translated text for titles, short and long descriptions, product categories, tags, and variation attributes like <em>Color</em> and <em>Size</em>.</p>
+
+<h2 id="smooth-checkout">Shop, Cart, Checkout &amp; My Account Without 404 Errors</h2>
+<p>Shoppers abandon carts immediately if checkout pages break or show 404 errors after switching languages. MultiBasa keeps every shopping screen seamless:</p>
 <ul>
-  <li><strong>Products &amp; Attributes:</strong> Titles, short descriptions, long rich descriptions, variation labels, attribute taxonomies, product categories, and tags.</li>
-  <li><strong>Shop Grid Routing:</strong> Even when your Shop page slug is translated (for example <code>/en/shop/</code> or <code>/id/toko/</code>), MultiBasa routes directly to <code>post_type = 'product'</code> preserving pagination and sidebar filters cleanly.</li>
-  <li><strong>Checkout &amp; My Account Endpoints:</strong> Translated endpoints such as <code>/orders/</code>, <code>/edit-address/</code>, <code>/edit-account/</code>, <code>/order-received/</code>, and <code>/lost-password/</code> resolve cleanly without 404 errors.</li>
-  <li><strong>Instant WooCommerce Core UI Strings:</strong> MultiBasa installs official WordPress.org WooCommerce language packs so "Add to cart", "Subtotal", "Place order", and validation alerts translate immediately without burning AI tokens.</li>
+  <li><strong>Shop Catalog:</strong> Keeps product grids, category filters, and pagination working properly even on localized URLs such as <code>/en/shop/</code> or <code>/id/toko/</code>.</li>
+  <li><strong>Cart &amp; Checkout:</strong> Order summaries, shipping labels, and thank-you screens stay cleanly matched to the buyer's chosen language.</li>
+  <li><strong>My Account Endpoints:</strong> Orders, Addresses, Account Details, and Lost Password tabs open cleanly with zero 404 errors.</li>
+  <li><strong>Modern WooCommerce (HPOS) Ready:</strong> Officially compatible with WooCommerce High-Performance Order Storage with zero warnings.</li>
 </ul>
-<p>Also running Elementor on product or landing templates? See <a href="/en/docs/elementor-zero-style-breakage">Elementor v3 &amp; v4 Atomic Zero-Breakage Architecture</a>.</p>
+
+<h2 id="quick-store-steps">Quick Steps to Translate Your WooCommerce Store</h2>
+<ol>
+  <li>Go to <strong>MultiBasa &rarr; Themes &amp; Plugins</strong> and click <strong>Install Official Language Packs</strong> so built-in phrases like <em>Add to cart</em>, <em>Subtotal</em>, and <em>Place order</em> switch instantly without spending AI tokens.</li>
+  <li>Open <strong>MultiBasa &rarr; Bulk Translate</strong>, select <strong>WooCommerce Products</strong> and <strong>Product Categories</strong>, and click <strong>Translate All</strong>.</li>
+  <li>Open a product page in an incognito window, switch languages, and test adding an item to your cart to confirm the complete buying journey feels natural.</li>
+</ol>
+<blockquote>Using Elementor for product or landing pages? Read our <a href="/en/docs/elementor-zero-style-breakage">Elementor multilingual guide</a> next to see how your styling stays 100% intact.</blockquote>
 HTML,
             ],
 
             'elementor-zero-breakage' => [
-                'title' => 'Elementor v3 & v4 Atomic: Zero Style Breakage Translation Architecture',
+                'title' => 'How to Translate Elementor Pages Without Breaking Layouts or Styling',
                 'slug' => 'elementor-zero-style-breakage',
-                'excerpt' => 'Learn why MultiBasa uses a non-destructive strings_map tree overlay for Elementor Free & Pro v3 widgets and v4 Atomic elements without corrupting JSON layout CSS.',
-                'author_role' => 'Page Builder Integration Lead',
-                'image_alt' => 'Elementor v3 and v4 Atomic non-destructive translation architecture',
-                'meta_title' => 'Translate Elementor v3 & v4 Atomic Without Layout Breakage | MultiBasa',
-                'meta_description' => 'Discover how MultiBasa translates Elementor Classic v3 widgets and v4 Atomic props non-destructively while keeping CSS, responsive grids, and styling intact.',
-                'focus_keywords' => 'translate elementor without breaking layout, elementor v4 atomic translation, multibasa elementor widget',
+                'excerpt' => 'Tired of shifted buttons, broken mobile spacing, or missing styles after translating Elementor pages? Learn why it happens and how MultiBasa keeps every layout spotless.',
+                'author_role' => 'Design Guide',
+                'image_alt' => 'How MultiBasa translates Elementor v3 and v4 pages without breaking layouts',
+                'meta_title' => 'Translate Elementor Pages Without Breaking Layouts | MultiBasa',
+                'meta_description' => 'See how MultiBasa translates Elementor Classic v3 and Elementor v4 pages while preserving your colors, spacing, responsive grids, and CSS intact.',
+                'focus_keywords' => 'translate elementor without breaking layout, elementor multilingual plugin, elementor language switcher widget',
                 'content_html' => <<<'HTML'
-<h2 id="masalah-kloning-elementor">Why Naive Elementor Duplication Breaks Layouts</h2>
-<p>Many legacy translation plugins clone an entire <code>_elementor_data</code> JSON blob per language or hook raw post meta prematurely—causing stale regenerated CSS caches, mismatched container IDs, lost mobile breakpoints, or corrupted Elementor v4 Atomic prop structures.</p>
+<p>If you design landing pages with Elementor, nothing is more frustrating than translating a page only to watch button padding vanish, fonts reset, or mobile columns collapse on the second language. Worse still, plugins that duplicate entire Elementor templates force you to repeat every design tweak across every language.</p>
 
-<h2 id="arsitektur-strings-map">Non-Destructive <code>strings_map</code> Tree Overlay</h2>
-<p>MultiBasa takes a surgical, read-only-layout approach:</p>
+<h2 id="why-layouts-stay-safe">Why Elementor Designs Stay 100% Intact in MultiBasa</h2>
+<p>MultiBasa separates your visible wording from your Elementor layout settings. When you translate a page built with Elementor Classic v3 or the latest Elementor v4, MultiBasa extracts only human-readable text such as headings, paragraphs, button labels, icon lists, and tab titles.</p>
+<p>Your colors, typography, spacing, responsive breakpoints, animations, and custom CSS are never modified or duplicated. Whenever you update a design section in Elementor later, that updated layout automatically reflects across every language at once.</p>
+
+<h2 id="elementor-switcher">Add the Language Switcher Directly Inside Elementor Headers</h2>
+<p>You do not need shortcodes or custom CSS to place a language selector inside your Elementor header:</p>
 <ol>
-  <li><strong>Exact Path Extraction:</strong> Only human-readable text leaves are extracted into <code>wp_mlbs_translations</code> as a compact <code>strings_map</code> (<code>{ dot_path =&gt; translated_text }</code>), supporting BOTH Classic v3 settings and Elementor v4 Atomic typed props (<code>$$type: "string"|"html"|"html-v2"|"html-v3"|"escaped-html"</code>).</li>
-  <li><strong>Strict CSS &amp; Prop Isolation:</strong> Keys such as <code>styles</code>, <code>classes</code>, <code>variants</code>, <code>custom_css</code>, breakpoints, URLs, and widget IDs are <em>never</em> modified or duplicated.</li>
-  <li><strong>Render-Time Injection + Element Cache Bypass:</strong> Translated leaves overlay cleanly via <code>elementor/frontend/builder_content_data</code> while bypassing Elementor's single-language static element cache strictly on secondary languages in memory.</li>
+  <li>Open your Header template or page inside the <strong>Elementor</strong> editor.</li>
+  <li>Search for <strong>MultiBasa</strong> in the Elementor widget panel.</li>
+  <li>Drag the <strong>MultiBasa Language Switcher</strong> widget right beside your navigation menu or CTA button.</li>
+  <li>Adjust dropdown or inline layout, fonts, colors, and spacing under Elementor's native <strong>Style</strong> tab, then click <strong>Publish</strong>.</li>
 </ol>
-
-<h2 id="widget-switcher-native">Native MultiBasa Elementor Switcher Widget</h2>
-<p>MultiBasa also registers an official <strong>MultiBasa</strong> widget inside the Elementor widget drawer (compatible with both Elementor Free and Pro Headers), giving you typography, padding, pill radius, dropdown style, and flag toggle controls directly in the Elementor visual editor.</p>
-<p>Want to translate theme strings outside page content? Read <a href="/en/docs/gettext-themes-plugins-l10n">Themes, Plugins &amp; Gettext Compilation</a>.</p>
+<blockquote>Design tip: Some languages expand slightly longer than English. After translating key landing pages, preview them on mobile to make sure button labels fit cleanly on one line, and shorten any long phrase right inside MultiBasa's manual editor.</blockquote>
 HTML,
             ],
 
             'gettext-theme-plugin' => [
-                'title' => 'Translate WordPress Core, Themes & Plugins (.po/.mo/.l10n.php)',
+                'title' => 'How to Translate Theme Buttons, "Add to Cart", and Built-In WordPress Labels',
                 'slug' => 'gettext-themes-plugins-l10n',
-                'excerpt' => 'Scan any theme or plugin—even without a .pot file—download official WordPress.org language packs in 1 click, and compile lightning-fast WP 6.5+ .l10n.php catalogs.',
-                'author_role' => 'i18n & Gettext Engineer',
-                'image_alt' => 'WordPress Core, theme, and plugin .po/.mo/.l10n.php translation workflow',
-                'meta_title' => 'Translate WordPress Themes & Plugins (.po/.mo/.l10n.php) | MultiBasa',
-                'meta_description' => 'Extract strings from WordPress themes and plugins with pure PHP tokenizer, install official WP.org packs, and compile high-speed .l10n.php catalogs.',
-                'focus_keywords' => 'translate wordpress theme without pot, wordpress l10n.php compiler, multibasa gettext translator',
+                'excerpt' => 'Your pages are already translated, yet "Read More", "Leave a Reply", or month names still appear in the original language? Fix them in 1 click inside WordPress.',
+                'author_role' => 'Product Guide',
+                'image_alt' => 'Translate WordPress theme buttons, navigation text, and plugin labels automatically',
+                'meta_title' => 'Translate WordPress Theme Buttons & Plugin Labels | MultiBasa',
+                'meta_description' => 'Fix untranslated Read More, Add to Cart, and WordPress theme strings in 1 click without extra tools and keep translations safe across updates.',
+                'focus_keywords' => 'translate wordpress theme strings, translate add to cart button woocommerce, wordpress plugin translation guide',
                 'content_html' => <<<'HTML'
-<h2 id="scanner-tanpa-pot">Built-In Pure-PHP String Scanner (No .POT Required)</h2>
-<p>Many custom agency themes or lightweight plugins ship without a <code>.pot</code> file. MultiBasa inspects 100% of installed themes, plugins, MU-plugins, and WordPress Core using a safe pure-PHP <code>token_get_all()</code> + <code>block.json</code> + <code>theme.json</code> scanner—without shell commands or WP-CLI binaries.</p>
+<p>Have you ever switched a WordPress site to another language and noticed leftover labels like <em>"Read More"</em>, <em>"Search results for"</em>, <em>"Leave a Reply"</em>, or untranslated dates? Those interface phrases live inside your WordPress theme and plugins rather than inside your posts or pages.</p>
 
-<h2 id="pack-resmi-compiler">Official Language Packs &amp; Dual .MO + .l10n.php Compiler</h2>
-<ul>
-  <li><strong>1-Click Core &amp; Plugin Language Packs:</strong> Fetch verified community translations directly from WordPress.org for WooCommerce, Elementor, Yoast, Astra, Blocksy, and Core dates/weekdays.</li>
-  <li><strong>MultiBasa Override Layer:</strong> Every edit you make compiles into BOTH binary <code>.mo</code> and WordPress 6.5+ OPCache-friendly <code>.l10n.php</code> inside <code>wp-content/languages/multibasa/</code>, surviving theme/plugin updates untouched.</li>
-  <li><strong>Visual String Catch-All:</strong> Hardcoded footer labels, menu buttons, and block navigation links can also be captured safely with SVG/script/style-shielded replacement.</li>
-</ul>
-<p>Next, learn how MultiBasa achieves sub-10ms overhead in <a href="/en/docs/performance-token-shielding-cache">Performance &amp; Token Shielding Architecture</a>.</p>
+<h2 id="official-packs">Step 1: Install Official Language Packs in One Click</h2>
+<p>There is no reason to spend AI credits translating standard phrases from WordPress, WooCommerce, Elementor, Astra, or Blocksy. Open <strong>MultiBasa &rarr; Themes &amp; Plugins</strong> and click <strong>Install Official Language Packs</strong>. MultiBasa automatically downloads official community translations from WordPress.org for every active language on your site.</p>
+
+<h2 id="custom-theme-scan">Step 2: Scan &amp; Translate Custom Theme or Plugin Text</h2>
+<p>For custom agency themes or niche plugins that do not include an official translation pack:</p>
+<ol>
+  <li>Pick the theme or plugin from the list inside <strong>MultiBasa &rarr; Themes &amp; Plugins</strong>.</li>
+  <li>MultiBasa scans all translatable phrases automatically, even if the theme author did not bundle a <code>.pot</code> template file.</li>
+  <li>Click <strong>Translate with AI</strong> or edit specific button labels manually, then click <strong>Save</strong>.</li>
+</ol>
+
+<h2 id="update-safe">Your Translations Survive Every Theme &amp; Plugin Update</h2>
+<p>All theme and plugin translations are saved in MultiBasa's isolated folder (<code>wp-content/languages/multibasa/</code>) using fast WordPress 6.5+ translation files. Whenever you update your theme or WooCommerce, your custom wording stays completely safe.</p>
 HTML,
             ],
 
             'performance-token-shielding' => [
-                'title' => 'Performance, HTML Token Shielding & Translation Memory Cache',
+                'title' => 'Keep Your Multilingual WordPress Site Fast on Shared Hosting & High on PageSpeed',
                 'slug' => 'performance-token-shielding-cache',
-                'excerpt' => 'How MultiBasa prevents broken Gutenberg blocks, preserves inline scripts and SVGs, avoids DOM parser layout bugs, and serves secondary languages at full native speed.',
-                'author_role' => 'Performance & Caching Lead',
-                'image_alt' => 'HTML token shielding and PHP OPcache translation architecture',
-                'meta_title' => 'WordPress Multilingual Performance & HTML Token Shielding | MultiBasa',
-                'meta_description' => 'See how MultiBasa shields Gutenberg blocks, HTML attributes, and inline SVGs before AI translation and leverages OPcache-ready .l10n.php caching.',
-                'focus_keywords' => 'wordpress translation performance, html token shielding ai, multibasa caching',
+                'excerpt' => 'Worried that adding extra languages will slow down WordPress? See how MultiBasa local storage preserves fast load times and pairs seamlessly with your caching plugin.',
+                'author_role' => 'Performance Guide',
+                'image_alt' => 'Keep multilingual WordPress websites fast with local storage and page caching',
+                'meta_title' => 'Keep Multilingual WordPress Fast on Shared Hosting | MultiBasa',
+                'meta_description' => 'Learn why MultiBasa keeps multilingual WordPress sites fast on standard shared hosting with zero text flicker and full LiteSpeed Cache and WP Rocket compatibility.',
+                'focus_keywords' => 'fast multilingual wordpress plugin, wordpress multilingual speed optimization, core web vitals multilingual site',
                 'content_html' => <<<'HTML'
-<h2 id="proteksi-token-html">HTML &amp; Shortcode Token Shielding Before AI Calls</h2>
-<p>Sending raw Gutenberg block comments (<code>&lt;!-- wp:paragraph --&gt;</code>), inline SVGs, CSS classes, or shortcodes directly into an LLM risks corrupting markup or burning API quota on non-translatable syntax.</p>
-<p>MultiBasa's <code>HtmlTokenizer</code> strips and shields every tag, structural comment, <code>&lt;code&gt;</code> block, and shortcode token into compact numbered placeholders before dispatching to your AI provider—then deterministically re-hydrates your exact markup structure once the translation returns.</p>
+<p>Speed is one of the first concerns site owners raise before adding extra languages. Slow pages frustrate mobile visitors and hurt Google rankings. Fortunately, running 2, 5, or 10 languages with MultiBasa keeps your site just as snappy as a single-language WordPress install.</p>
 
-<h2 id="tanpa-dom-mangling">Lossless String Replacement Without HTML4 DOM Mangling</h2>
-<p>When applying visual UI overrides across full pages, MultiBasa intentionally avoids legacy libxml <code>DOMDocument::loadHTML()</code> re-serialization—which corrupts HTML5 void elements, breaks SVG camelCase attributes (<code>viewBox</code>, <code>clipPath</code>), and reorders late theme stylesheets (such as Blocksy <code>ct-entries-styles</code>). Instead, a single non-overlapping scanner shields protected regions and replaces visible text deterministically.</p>
+<h2 id="local-speed">Why MultiBasa Keeps Page Loads Fast</h2>
+<p>Many cloud or widget-based translators load external JavaScript that swaps text in the browser after the page renders. Visitors briefly see the original language flicker before switching, which hurts Core Web Vitals and makes the site feel sluggish.</p>
+<p>MultiBasa calls your AI provider <strong>only once</strong> when you trigger translation inside WP Admin. The finished translation is saved locally inside your WordPress database. Whenever visitors open <code>/en/</code> or <code>/ja/</code>, your server delivers the translated page immediately with zero external AI calls.</p>
 
-<h2 id="lapisan-cache-database">Indexed SQL Cache + .l10n.php OPcache</h2>
+<h2 id="protect-shortcodes-brands">Automatic Protection for Shortcodes, Links &amp; Brand Terms</h2>
+<p>Before sending sentences to AI, MultiBasa automatically protects buttons, internal links, WordPress shortcodes (like contact forms or galleries), and terms registered in your <strong>Glossary</strong>. Beyond protecting your layout, this also lowers AI costs because only readable human sentences are translated.</p>
+
+<h2 id="caching-tips">Best Practices with WordPress Caching Plugins</h2>
 <ul>
-  <li>Translated fields are cached per <code>(object_id, object_type, field_key, target_locale)</code> with composite indexes and source-hash invalidation.</li>
-  <li>If an AI response echoes untranslated source text verbatim or the source post changes, MultiBasa automatically flags or refreshes only the affected delta.</li>
-  <li>Combined with Redis/Memcached or LiteSpeed Cache page rules segmented by language URL (<code>/en/</code>, <code>/ja/</code>, <code>/ar/</code>), multilingual TTFB remains indistinguishable from single-language WordPress.</li>
+  <li><strong>LiteSpeed Cache, WP Rocket, or W3 Total Cache:</strong> Because every language lives on its own folder URL (<code>/en/</code>, <code>/ja/</code>, <code>/ar/</code>), page caching plugins automatically cache each language cleanly with zero cross-language mixups.</li>
+  <li><strong>Clear Page Cache After Bulk Runs:</strong> After translating a large batch of pages or products, run <em>Purge All Cache</em> once so visitors immediately see the newest cached pages.</li>
+  <li><strong>Use Official Language Packs First:</strong> For built-in WordPress and WooCommerce labels, install <a href="/en/docs/gettext-themes-plugins-l10n">official 1-click language packs</a> so they load via WordPress 6.5+ fast translation catalogs.</li>
 </ul>
-<p>Have a question about custom enterprise deployments? Reach out anytime via our <a href="/en/contact">Contact &amp; Support page</a>.</p>
 HTML,
             ],
         ];

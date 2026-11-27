@@ -304,12 +304,12 @@
             $pluginTourItems = [
                 [
                     'key' => 'live-editor',
-                    'crumb' => 'Admin bar › Translate Page',
+                    'crumb' => __('home.tour1_crumb'),
                     'img' => asset('images/plugin-screens/live-editor.png'),
                     'title' => __('home.tour1_title'),
                     'desc' => __('home.tour1_desc'),
                     'meta' => 'MultiBasa Live',
-                    'status' => 'Desktop · Tablet · Mobile',
+                    'status' => __('home.tour1_status'),
                     'points' => [
                         __('home.tour1_pt1'),
                         __('home.tour1_pt2'),
@@ -535,7 +535,7 @@
                                             <span class="arc-illus-chip-neutral font-mono-clean">{{ __('home.scene2_ai_saved') }}</span>
                                         </div>
                                         <div class="arc-illus-tr">
-                                            <span class="arc-illus-name">{{ __('about.hero_title_short') }}</span>
+                                            <span class="arc-illus-name">{{ __('home.scene2_row3_name') }}</span>
                                             <span class="arc-illus-type">{{ __('home.scene2_type_page') }}</span>
                                             <span class="arc-illus-chip-teal font-mono-clean">{{ __('home.scene2_manual_lock') }}</span>
                                         </div>
@@ -775,7 +775,7 @@
                                             <span class="arc-illus-gloss-note font-mono-clean">{{ __('home.scene6_keep_intact') }}</span>
                                         </div>
                                         <div class="arc-illus-gloss-item">
-                                            <span class="arc-illus-gloss-term">WooCommerce HPOS</span>
+                                            <span class="arc-illus-gloss-term">Kopi Gayo Aceh</span>
                                             <span class="arc-illus-gloss-note font-mono-clean">{{ __('home.scene6_dont_change') }}</span>
                                         </div>
                                     </div>

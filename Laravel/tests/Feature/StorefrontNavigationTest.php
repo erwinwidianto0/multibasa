@@ -36,16 +36,17 @@ class StorefrontNavigationTest extends TestCase
         // 1. Home Page
         $this->get(route('home'))
             ->assertOk()
-            ->assertSee('Buat website WordPress dan toko online Anda multibahasa tanpa bayar per kata')
+            ->assertSee('Ubah website WordPress &amp; toko online Anda jadi multibahasa, tanpa bayar sewa per kata', false)
             ->assertSee('Download gratis')
             ->assertSee('Kopi Arabika')
             ->assertDontSee('bg-rose-400', false)
-            ->assertDontSee('avatar-1.svg', false);
+            ->assertDontSee('avatar-1.svg', false)
+            ->assertDontSee('1. Tombol ganti bahasa');
 
         // 2. Features Page
         $this->get(route('features'))
             ->assertOk()
-            ->assertSee('Semua yang Anda butuhkan untuk website WordPress multibahasa')
+            ->assertSee('Semua fitur penting agar website Anda siap melayani pelanggan global')
             ->assertSee('Bebas pilih AI sendiri &amp; kunci API aman', false)
             ->assertSee('Desain Elementor &amp; Gutenberg tetap rapi 100%', false)
             ->assertSee('Toko online WooCommerce siap jualan global')
@@ -55,7 +56,7 @@ class StorefrontNavigationTest extends TestCase
         // 3. Pricing Page
         $this->get(route('pricing'))
             ->assertOk()
-            ->assertSee('Harga jujur tanpa biaya tersembunyi per kata')
+            ->assertSee('Harga jelas dan adil, tanpa tagihan tambahan per kata')
             ->assertSee('Personal')
             ->assertSee('Download Gratis (.zip)')
             ->assertSee('Pilih Personal')
@@ -63,22 +64,24 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee('/checkout/personal', false)
             ->assertSee('#komparasi-lengkap')
             ->assertSee('Perbandingan lengkap 19 fitur: Free vs Pro')
-            ->assertSee('Hitung sendiri penghematan Anda dibanding plugin sewa bulanan');
+            ->assertSee('Hitung sendiri penghematan Anda dibanding plugin sewa bulanan')
+            ->assertDontSee('Kedaulatan Data')
+            ->assertDontSee('Domain hidup');
 
         // 4. About Page
         $this->get(route('about'))
             ->assertOk()
-            ->assertSee('Dibangun agar website multibahasa Anda benar-benar menjadi milik Anda')
+            ->assertSee('Website multibahasa seharusnya jadi milik Anda, bukan disewa tiap bulan')
             ->assertSee('Kenapa kami membuat MultiBasa')
             ->assertSee('Empat jaminan utama MultiBasa')
             ->assertDontSee('Tim di balik MultiBasa')
             ->assertDontSee('avatar-1.svg', false)
-            ->assertSee('Siap membawa website WordPress Anda ke pasar global?');
+            ->assertSee('Siap membawa website WordPress Anda ke pasar internasional?');
 
         // 5. Docs Page
         $this->get(route('docs'))
             ->assertOk()
-            ->assertSee('Panduan praktis instalasi dan penggunaan MultiBasa')
+            ->assertSee('Panduan praktis memasang dan memaksimalkan MultiBasa')
             ->assertSee('Panduan cepat 3 langkah')
             ->assertSee('Cara mendapatkan API key gratis')
             ->assertSee('Panduan Terkait')
@@ -88,12 +91,29 @@ class StorefrontNavigationTest extends TestCase
         // 6. Contact Page
         $this->get(route('contact'))
             ->assertOk()
-            ->assertSee('Butuh bantuan atau konsultasi? Hubungi tim MultiBasa')
+            ->assertSee('Ada pertanyaan sebelum memilih paket? Tim kami siap membantu')
             ->assertSee('Portal pelanggan MultiBasa')
-            ->assertSee('WhatsApp resmi agensi')
+            ->assertSee('WhatsApp Resmi MultiBasa')
             ->assertSee('support@multibasa.com')
             ->assertDontSee('github.com', false)
             ->assertDontSee('Repositori GitHub');
+
+        // HTML Sitemap renders actual numeric counters and clean jargon-free page card copy
+        $sitemapHtml = $this->get('/sitemap')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/\d+\s+Tautan Aktif/', $sitemapHtml);
+        $this->assertMatchesRegularExpression('/\d+\s+Halaman Utama/', $sitemapHtml);
+        $this->assertMatchesRegularExpression('/\d+\s+Artikel Panduan/', $sitemapHtml);
+        $this->assertStringNotContainsString('Fitur &amp; Arsitektur', $sitemapHtml);
+        $this->assertStringNotContainsString('Bring-Your-Own-Key', $sitemapHtml);
+
+        // Guide SVG illustrations must be valid XML and free of stale jargon or fake macOS dots
+        foreach (glob(public_path('images/guides/*.svg')) ?: [] as $svgFile) {
+            $svgRaw = (string) file_get_contents($svgFile);
+            $this->assertNotFalse(@simplexml_load_string($svgRaw), "Invalid XML in guide SVG: {$svgFile}");
+            $this->assertStringNotContainsStringIgnoringCase('daun teks', $svgRaw, "Stale phrase in {$svgFile}");
+            $this->assertStringNotContainsStringIgnoringCase('gemini-2.5-flash', $svgRaw, "Outdated model in {$svgFile}");
+            $this->assertStringNotContainsString('#EF4444', $svgRaw, "Fake macOS red dot in {$svgFile}");
+        }
 
         // English Pricing Page also renders direct Download & Checkout CTAs cleanly
         $this->get('/en/pricing')
@@ -130,6 +150,28 @@ class StorefrontNavigationTest extends TestCase
                             "Em-dash found in {$file} key [{$key}]: {$value}"
                         );
                     }
+                }
+            }
+
+            // Product tour titles must not duplicate the HTML 01..06 prefix
+            for ($i = 1; $i <= 6; $i++) {
+                $this->assertDoesNotMatchRegularExpression('/^\d+\./', (string) ($map["home.tour{$i}_title"] ?? ''));
+            }
+        }
+
+        // Seeded ID & EN guide articles must be free of em-dashes and literal machine-translation phrases
+        $this->seed(\Database\Seeders\GuideSeeder::class);
+        $this->seed(\Database\Seeders\MultilingualContentSeeder::class);
+        $forbiddenPhrases = ['daun teks', 'peta kunci titik', 'perute cerdas', 'split-rail', "\u{2014}"];
+        foreach (\App\Models\Guide::query()->with('translations')->get() as $guide) {
+            $idBlob = $guide->title . ' ' . $guide->excerpt . ' ' . $guide->content_html;
+            foreach ($forbiddenPhrases as $bad) {
+                $this->assertStringNotContainsStringIgnoringCase($bad, $idBlob, "Forbidden phrase [{$bad}] in ID guide [{$guide->slug}]");
+            }
+            foreach ($guide->translations as $tr) {
+                $enBlob = $tr->title . ' ' . $tr->excerpt . ' ' . $tr->content_html;
+                foreach ($forbiddenPhrases as $bad) {
+                    $this->assertStringNotContainsStringIgnoringCase($bad, $enBlob, "Forbidden phrase [{$bad}] in EN guide [{$tr->slug}]");
                 }
             }
         }
