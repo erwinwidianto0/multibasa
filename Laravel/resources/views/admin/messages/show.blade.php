@@ -140,7 +140,7 @@
                     </div>
                     @if($contactMessage->mail_error)
                         <div class="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 text-[11px] text-rose-700 dark:text-rose-300 font-mono-clean break-words">
-                            <span class="font-semibold block mb-0.5">{{ __('admin_messages.smtp_error_label') }}</span>
+                            <span class="font-medium block mb-0.5">{{ __('admin_messages.smtp_error_label') }}</span>
                             {{ $contactMessage->mail_error }}
                         </div>
                     @endif

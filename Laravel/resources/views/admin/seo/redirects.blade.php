@@ -13,19 +13,19 @@
 
 <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
     <div class="arc-bento-card p-4 bg-white dark:bg-[#121620]">
-        <div class="text-[11px] uppercase tracking-wide text-slate-400">{{ __('admin_seo.rd_total_rules') }}</div>
+        <div class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ __('admin_seo.rd_total_rules') }}</div>
         <div class="text-2xl font-medium text-slate-900 dark:text-white mt-1 tabular-nums">{{ $stats['total_redirects'] ?? 0 }}</div>
     </div>
     <div class="arc-bento-card p-4 bg-white dark:bg-[#121620]">
-        <div class="text-[11px] uppercase tracking-wide text-slate-400">{{ __('admin_seo.rd_active') }}</div>
+        <div class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ __('admin_seo.rd_active') }}</div>
         <div class="text-2xl font-medium text-teal-700 dark:text-teal-400 mt-1 tabular-nums">{{ $stats['active_redirects'] ?? 0 }}</div>
     </div>
     <div class="arc-bento-card p-4 bg-white dark:bg-[#121620]">
-        <div class="text-[11px] uppercase tracking-wide text-slate-400">{{ __('admin_seo.rd_total_hits') }}</div>
+        <div class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ __('admin_seo.rd_total_hits') }}</div>
         <div class="text-2xl font-medium text-slate-900 dark:text-white mt-1 tabular-nums">{{ number_format($stats['total_hits'] ?? 0) }}</div>
     </div>
     <div class="arc-bento-card p-4 bg-white dark:bg-[#121620]">
-        <div class="text-[11px] uppercase tracking-wide text-slate-400">{{ __('admin_seo.rd_404_open') }}</div>
+        <div class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ __('admin_seo.rd_404_open') }}</div>
         <div class="text-2xl font-medium {{ ($stats['open_404'] ?? 0) > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-teal-700 dark:text-teal-400' }} mt-1 tabular-nums">{{ $stats['open_404'] ?? 0 }}</div>
     </div>
 </div>

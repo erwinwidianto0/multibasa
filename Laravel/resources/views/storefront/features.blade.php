@@ -7,468 +7,307 @@
 <section class="relative pt-12 pb-14 lg:pt-16 lg:pb-16 border-b border-slate-200/80 dark:border-slate-800/80">
     <div class="max-w-7xl mx-auto px-4 sm:px-6">
         <div class="max-w-3xl space-y-4">
-            <h1 class="text-3xl sm:text-4xl lg:text-[44px] font-medium tracking-tight text-slate-900 leading-[1.15]">
+            <h1 class="text-3xl sm:text-4xl lg:text-[44px] font-medium tracking-tight text-slate-900 dark:text-white leading-[1.15]">
                 {{ __('features.hero_title') }}
             </h1>
-            <p class="text-base text-slate-600 leading-relaxed font-normal">
+            <p class="text-base text-slate-600 dark:text-slate-400 leading-relaxed font-normal">
                 {{ __('features.hero_subtitle') }}
             </p>
         </div>
 
         {{-- 4-Fact Tabular Strip --}}
-        <div class="mt-10 pt-8 border-t border-slate-200/80 grid grid-cols-2 md:grid-cols-4 gap-6 lg:gap-8">
+        <div class="mt-10 pt-8 border-t border-slate-200/80 dark:border-slate-800/80 grid grid-cols-2 md:grid-cols-4 gap-6 lg:gap-8">
             <div class="space-y-1">
-                <div class="font-mono text-2xl font-medium tracking-tight text-slate-900">{{ __('features.fact1_val') }}</div>
-                <div class="text-xs text-slate-500 font-normal">{!! __('features.fact1_desc') !!}</div>
+                <div class="font-mono text-2xl font-medium tracking-tight text-slate-900 dark:text-white tabular-nums">{{ __('features.fact1_val') }}</div>
+                <div class="text-xs text-slate-500 dark:text-slate-400 font-normal">{{ __('features.fact1_desc') }}</div>
             </div>
             <div class="space-y-1">
-                <div class="font-mono text-2xl font-medium tracking-tight text-slate-900">AES-256-GCM</div>
-                <div class="text-xs text-slate-500 font-normal">{{ __('features.fact2_desc') }}</div>
+                <div class="font-mono text-2xl font-medium tracking-tight text-slate-900 dark:text-white tabular-nums">{{ __('features.fact2_val') }}</div>
+                <div class="text-xs text-slate-500 dark:text-slate-400 font-normal">{{ __('features.fact2_desc') }}</div>
             </div>
             <div class="space-y-1">
-                <div class="font-mono text-2xl font-medium tracking-tight text-slate-900">{{ __('features.fact3_val') }}</div>
-                <div class="text-xs text-slate-500 font-normal">{!! __('features.fact3_desc') !!}</div>
+                <div class="font-mono text-2xl font-medium tracking-tight text-slate-900 dark:text-white tabular-nums">{{ __('features.fact3_val') }}</div>
+                <div class="text-xs text-slate-500 dark:text-slate-400 font-normal">{{ __('features.fact3_desc') }}</div>
             </div>
             <div class="space-y-1">
-                <div class="font-mono text-2xl font-medium tracking-tight text-slate-900">PHP 8.2–8.4+</div>
-                <div class="text-xs text-slate-500 font-normal">{{ __('features.fact4_desc') }}</div>
+                <div class="font-mono text-2xl font-medium tracking-tight text-slate-900 dark:text-white tabular-nums">{{ __('features.fact4_val') }}</div>
+                <div class="text-xs text-slate-500 dark:text-slate-400 font-normal">{{ __('features.fact4_desc') }}</div>
             </div>
         </div>
     </div>
 </section>
 
-{{-- Visual BYOK Network Topology & Data Pipeline --}}
-<section class="max-w-7xl mx-auto px-4 sm:px-6 py-14">
-    <div class="max-w-2xl mb-8 space-y-2">
-        <h2 class="text-2xl sm:text-3xl font-medium tracking-tight text-slate-900">
+{{-- Simple 3-Step Direct Translation Flow --}}
+<section class="max-w-7xl mx-auto px-4 sm:px-6 py-10 lg:py-12">
+    <div class="max-w-2xl mb-6 space-y-2">
+        <h2 class="text-2xl sm:text-3xl font-medium tracking-tight text-slate-900 dark:text-white">
             {{ __('features.topo_title') }}
         </h2>
-        <p class="text-sm text-slate-600 font-normal leading-relaxed">
+        <p class="text-sm text-slate-600 dark:text-slate-400 font-normal leading-relaxed">
             {{ __('features.topo_subtitle') }}
         </p>
     </div>
 
-    <div class="arc-card p-6 sm:p-8 bg-white border-slate-200/90 shadow-2xs space-y-8">
-        {{-- Pipeline Header --}}
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+    <div class="arc-card p-6 sm:p-7 bg-white dark:bg-[#121620] border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-5">
+        {{-- Section Header --}}
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
             <div>
-                <h3 class="text-base font-medium text-slate-900">{{ __('features.pipe_title') }}</h3>
-                <p class="text-xs text-slate-500 font-normal mt-0.5">{{ __('features.pipe_subtitle') }}</p>
+                <h3 class="text-base font-medium text-slate-900 dark:text-white">{{ __('features.pipe_title') }}</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 font-normal mt-0.5">{{ __('features.pipe_subtitle') }}</p>
             </div>
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono font-medium text-teal-800 bg-teal-50 border border-teal-200/80 w-fit">
-                <span class="w-1.5 h-1.5 rounded-full bg-teal-600"></span>
-                <span>Zero middleman proxy</span>
-            </span>
+            <span class="arc-badge arc-badge-ok w-fit">{{ __('features.pipe_badge') }}</span>
         </div>
 
-        {{-- Interactive 3-Stage Diagram --}}
+        {{-- 3-Step Plain-Language Cards --}}
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
-            {{-- Step 1: Local WordPress --}}
-            <div class="p-5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3 flex flex-col justify-between">
+            {{-- Step 1 --}}
+            <div class="p-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#151924] space-y-3 flex flex-col justify-between">
                 <div class="space-y-2">
-                    <div class="flex items-center justify-between">
-                        <span class="text-xs font-mono font-medium text-slate-500">Node 01 &middot; WordPress Server</span>
-                        <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-200/70 text-slate-700">{{ __('features.node1_badge') }}</span>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ __('features.node1_label') }}</span>
+                        <span class="arc-badge arc-badge-neutral !text-[11px]">{{ __('features.node1_badge') }}</span>
                     </div>
-                    <div class="text-base font-medium text-slate-900">{{ __('features.node1_title') }}</div>
-                    <p class="text-xs text-slate-600 leading-relaxed font-normal">
-                        {!! __('features.node1_desc') !!}
+                    <div class="text-base font-medium text-slate-900 dark:text-white">{{ __('features.node1_title') }}</div>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed font-normal">
+                        {{ __('features.node1_desc') }}
                     </p>
                 </div>
-                <div class="pt-3 border-t border-slate-200/60 text-[11px] font-mono text-slate-500">
-                    {{ __('features.node1_query') }} <code class="text-slate-800 font-medium">wp_mlbs_translations</code>
+                <div class="pt-3 border-t border-slate-200/60 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+                    {{ __('features.node1_foot') }}
                 </div>
             </div>
 
-            {{-- Step 2: Direct HTTPS Call --}}
-            <div class="p-5 rounded-xl border border-teal-200/90 bg-teal-50/30 space-y-3 flex flex-col justify-between">
+            {{-- Step 2 --}}
+            <div class="p-5 rounded-xl border border-teal-200/90 dark:border-teal-800/70 bg-teal-50/30 dark:bg-teal-950/20 space-y-3 flex flex-col justify-between">
                 <div class="space-y-2">
-                    <div class="flex items-center justify-between">
-                        <span class="text-xs font-mono font-medium text-teal-800">{{ __('features.pipe2_label') }}</span>
-                        <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-teal-100 text-teal-900">{{ __('features.pipe2_badge') }}</span>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-medium text-teal-800 dark:text-teal-300">{{ __('features.pipe2_label') }}</span>
+                        <span class="arc-badge arc-badge-ok !text-[11px]">{{ __('features.pipe2_badge') }}</span>
                     </div>
-                    <div class="text-base font-medium text-slate-900">Direct AI Request (BYOK)</div>
-                    <p class="text-xs text-slate-600 leading-relaxed font-normal">
-                        {!! __('features.pipe2_desc') !!}
+                    <div class="text-base font-medium text-slate-900 dark:text-white">{{ __('features.pipe2_title') }}</div>
+                    <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
+                        {{ __('features.pipe2_desc') }}
                     </p>
                 </div>
-                <div class="pt-3 border-t border-teal-200/60 text-[11px] font-mono text-teal-900">
-                    {{ __('features.pipe2_proto') }} <code class="font-medium">POST /v1/interactions</code>
+                <div class="pt-3 border-t border-teal-200/60 dark:border-teal-800/60 text-xs text-teal-800 dark:text-teal-300">
+                    {{ __('features.pipe2_foot') }}
                 </div>
             </div>
 
-            {{-- Step 3: Official AI Provider --}}
-            <div class="p-5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3 flex flex-col justify-between">
+            {{-- Step 3 --}}
+            <div class="p-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#151924] space-y-3 flex flex-col justify-between">
                 <div class="space-y-2">
-                    <div class="flex items-center justify-between">
-                        <span class="text-xs font-mono font-medium text-slate-500">{{ __('features.node3_label') }}</span>
-                        <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-100 text-emerald-900">{{ __('features.node3_badge') }}</span>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ __('features.node3_label') }}</span>
+                        <span class="arc-badge arc-badge-ok !text-[11px]">{{ __('features.node3_badge') }}</span>
                     </div>
-                    <div class="text-base font-medium text-slate-900">Google / DeepL / OpenAI</div>
-                    <p class="text-xs text-slate-600 leading-relaxed font-normal">
+                    <div class="text-base font-medium text-slate-900 dark:text-white">{{ __('features.node3_title') }}</div>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed font-normal">
                         {{ __('features.node3_desc') }}
                     </p>
                 </div>
-                <div class="pt-3 border-t border-slate-200/60 text-[11px] font-mono text-slate-500">
-                    {{ __('features.node3_rate') }} <code class="text-slate-800 font-medium">~$0.10/1M char</code>
+                <div class="pt-3 border-t border-slate-200/60 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+                    {{ __('features.node3_foot') }}
                 </div>
             </div>
         </div>
 
-        {{-- Contrast Callout Box --}}
-        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600">
+        {{-- Guarantee Callout Box --}}
+        <div class="p-4 rounded-xl bg-slate-50 dark:bg-[#151924] border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-300">
             <div class="flex items-start sm:items-center gap-2.5">
-                <span class="w-4 h-4 rounded-full bg-teal-800 text-white flex items-center justify-center text-[10px] shrink-0 font-mono">&check;</span>
-                <span>{!! __('features.topo_guarantee') !!}</span>
+                <svg class="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0 mt-0.5 sm:mt-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                </svg>
+                <span>{{ __('features.topo_guarantee') }}</span>
             </div>
-            <a href="{{ lroute('docs') }}" class="text-teal-800 hover:text-teal-900 font-medium underline underline-offset-2 shrink-0">{{ __('features.topo_docs_link') }} &rarr;</a>
+            <a href="{{ lroute('docs') }}" class="text-teal-800 dark:text-teal-400 hover:text-teal-900 dark:hover:text-teal-300 font-medium underline underline-offset-2 shrink-0">{{ __('features.topo_docs_link') }} &rarr;</a>
         </div>
     </div>
 </section>
 
-{{-- 6 Deep-Dive Bento Technical Modules --}}
+{{-- 6 Clean Benefit Modules --}}
+@php
+    $featureModules = [
+        [
+            'tag' => __('features.mod1_tag'),
+            'title' => __('features.mod1_title'),
+            'desc' => __('features.mod1_desc'),
+            'points' => [__('features.mod1_pt1'), __('features.mod1_pt2'), __('features.mod1_pt3')],
+        ],
+        [
+            'tag' => __('features.mod2_tag'),
+            'title' => __('features.mod2_title'),
+            'desc' => __('features.mod2_desc'),
+            'points' => [__('features.mod2_pt1'), __('features.mod2_pt2'), __('features.mod2_pt3')],
+        ],
+        [
+            'tag' => __('features.mod3_tag'),
+            'title' => __('features.mod3_title'),
+            'desc' => __('features.mod3_desc'),
+            'points' => [__('features.mod3_pt1'), __('features.mod3_pt2'), __('features.mod3_pt3')],
+        ],
+        [
+            'tag' => __('features.mod4_tag'),
+            'title' => __('features.mod4_title'),
+            'desc' => __('features.mod4_desc'),
+            'points' => [__('features.mod4_pt1'), __('features.mod4_pt2'), __('features.mod4_pt3')],
+        ],
+        [
+            'tag' => __('features.mod5_tag'),
+            'title' => __('features.mod5_title'),
+            'desc' => __('features.mod5_desc'),
+            'points' => [__('features.mod5_pt1'), __('features.mod5_pt2'), __('features.mod5_pt3')],
+        ],
+        [
+            'tag' => __('features.mod6_tag'),
+            'title' => __('features.mod6_title'),
+            'desc' => __('features.mod6_desc'),
+            'points' => [__('features.mod6_pt1'), __('features.mod6_pt2'), __('features.mod6_pt3')],
+        ],
+    ];
+@endphp
 <section class="max-w-7xl mx-auto px-4 sm:px-6 pb-20">
     <div class="max-w-2xl mb-10 space-y-2">
-        <h2 class="text-2xl sm:text-3xl font-medium tracking-tight text-slate-900">
+        <h2 class="text-2xl sm:text-3xl font-medium tracking-tight text-slate-900 dark:text-white">
             {{ __('features.modules_title') }}
         </h2>
-        <p class="text-sm text-slate-600 font-normal leading-relaxed">
+        <p class="text-sm text-slate-600 dark:text-slate-400 font-normal leading-relaxed">
             {{ __('features.modules_subtitle') }}
         </p>
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
-        {{-- Module 1: BYOK Encryption --}}
-        <div class="arc-card p-6 sm:p-7 bg-white border-slate-200/90 shadow-2xs space-y-4 flex flex-col justify-between">
-            <div class="space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-1.5">
-                    <span class="text-xs font-mono text-teal-800 font-medium">{{ __('features.mod1_tag') }}</span>
-                    <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-teal-50 border border-teal-200 text-teal-900">AES-256-GCM</span>
+        @foreach($featureModules as $module)
+            <article class="arc-card p-6 sm:p-7 bg-white dark:bg-[#121620] border-slate-200/90 dark:border-slate-800 shadow-2xs flex flex-col justify-between gap-5">
+                <div class="space-y-2.5">
+                    <span class="text-xs font-medium text-teal-800 dark:text-teal-400">{{ $module['tag'] }}</span>
+                    <h3 class="text-lg font-medium text-slate-900 dark:text-white leading-snug">
+                        {{ $module['title'] }}
+                    </h3>
+                    <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed font-normal">
+                        {{ $module['desc'] }}
+                    </p>
                 </div>
-                <h3 class="text-lg font-medium text-slate-900">
-                    {{ __('features.mod1_title') }}
-                </h3>
-                <p class="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal">
-                    {!! __('features.mod1_desc') !!}
-                </p>
-            </div>
 
-            {{-- Interactive Vault Mockup --}}
-            <div class="p-3.5 rounded-lg bg-slate-900 text-slate-300 font-mono text-xs space-y-2">
-                <div class="flex items-center justify-between text-[11px] text-slate-400 border-b border-slate-800 pb-1.5">
-                    <span>wp_options :: mlbs_credentials</span>
-                    <span class="text-emerald-400">Encrypted</span>
-                </div>
-                <div class="flex items-center justify-between text-[11px]">
-                    <span class="text-slate-400">gemini_api_key:</span>
-                    <span class="text-slate-200">AIzaSy••••••••••••••••••••3d8F</span>
-                </div>
-                <div class="flex items-center justify-between text-[11px]">
-                    <span class="text-slate-400">cipher_suite:</span>
-                    <span class="text-teal-400">AES-256-GCM (IV 12-byte + Auth Tag)</span>
-                </div>
-            </div>
-
-            <div class="pt-2 flex flex-wrap gap-1.5 text-[11px] font-mono text-slate-600">
-                <span class="bg-slate-100 px-2 py-0.5 rounded">Google Gemini</span>
-                <span class="bg-slate-100 px-2 py-0.5 rounded">DeepL Free (:fx)</span>
-                <span class="bg-slate-100 px-2 py-0.5 rounded">OpenAI GPT-4o</span>
-                <span class="bg-slate-100 px-2 py-0.5 rounded">LibreTranslate</span>
-            </div>
-        </div>
-
-        {{-- Module 2: Elementor Atomic Non-Destructive --}}
-        <div class="arc-card p-6 sm:p-7 bg-white border-slate-200/90 shadow-2xs space-y-4 flex flex-col justify-between">
-            <div class="space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-1.5">
-                    <span class="text-xs font-mono text-teal-800 font-medium">{{ __('features.mod2_tag') }}</span>
-                    <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-50 border border-emerald-200 text-emerald-900">Zero CSS Invalidate</span>
-                </div>
-                <h3 class="text-lg font-medium text-slate-900">
-                    {{ __('features.mod2_title') }}
-                </h3>
-                <p class="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal">
-                    {!! __('features.mod2_desc') !!}
-                </p>
-            </div>
-
-            {{-- JSON Structure Mockup --}}
-            <div class="p-3.5 rounded-lg bg-slate-900 text-slate-300 font-mono text-xs space-y-2">
-                <div class="flex items-center justify-between text-[11px] text-slate-400 border-b border-slate-800 pb-1.5">
-                    <span>wp_mlbs_translations :: strings_map</span>
-                    <span class="text-teal-400">Non-destructive overlay</span>
-                </div>
-                <div class="text-[11px] text-slate-300">
-                    <span class="text-amber-400">"w_hero.title"</span>: <span class="text-emerald-300">"Modern Multilingual WordPress"</span>,<br>
-                    <span class="text-amber-400">"w_cta.button_text"</span>: <span class="text-emerald-300">"Get Started"</span>
-                </div>
-                <div class="text-[10px] text-slate-400 italic">
-                    {{ __('features.mod2_note') }}
-                </div>
-            </div>
-
-            <div class="pt-2 flex flex-wrap gap-1.5 text-[11px] font-mono text-slate-600">
-                <span class="bg-slate-100 px-2 py-0.5 rounded">Elementor v3/v4</span>
-                <span class="bg-slate-100 px-2 py-0.5 rounded">strings_map overlay</span>
-                <span class="bg-slate-100 px-2 py-0.5 rounded">{{ __('features.mod2_chip3') }}</span>
-            </div>
-        </div>
-
-        {{-- Module 3: WooCommerce HPOS --}}
-        <div class="arc-card p-6 sm:p-7 bg-white border-slate-200/90 shadow-2xs space-y-4 flex flex-col justify-between">
-            <div class="space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-1.5">
-                    <span class="text-xs font-mono text-teal-800 font-medium">{{ __('features.mod3_tag') }}</span>
-                    <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-teal-50 border border-teal-200 text-teal-900">HPOS Ready</span>
-                </div>
-                <h3 class="text-lg font-medium text-slate-900">
-                    {{ __('features.mod3_title') }}
-                </h3>
-                <p class="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal">
-                    {{ __('features.mod3_desc') }}
-                </p>
-            </div>
-
-            {{-- Routing Table Mockup --}}
-            <div class="p-3.5 rounded-lg bg-slate-900 text-slate-300 font-mono text-xs space-y-2">
-                <div class="flex items-center justify-between text-[11px] text-slate-400 border-b border-slate-800 pb-1.5">
-                    <span>Router :: resolve_translated_slug_query()</span>
-                    <span class="text-emerald-400">200 OK</span>
-                </div>
-                <div class="flex items-center justify-between text-[11px]">
-                    <span class="text-slate-400">/en/shop/</span>
-                    <span class="text-slate-200">&rarr; {{ __('features.mod3_grid') }}</span>
-                </div>
-                <div class="flex items-center justify-between text-[11px]">
-                    <span class="text-slate-400">/id/akun-saya/pesanan/</span>
-                    <span class="text-slate-200">&rarr; wc_endpoint=orders (Zero-404)</span>
-                </div>
-            </div>
-
-            <div class="pt-2 flex flex-wrap gap-1.5 text-[11px] font-mono text-slate-600">
-                <span class="bg-slate-100 px-2 py-0.5 rounded">HPOS compatible</span>
-                <span class="bg-slate-100 px-2 py-0.5 rounded">Zero-404 endpoints</span>
-                <span class="bg-slate-100 px-2 py-0.5 rounded">Product variations</span>
-            </div>
-        </div>
-
-        {{-- Module 4: International SEO --}}
-        <div class="arc-card p-6 sm:p-7 bg-white border-slate-200/90 shadow-2xs space-y-4 flex flex-col justify-between">
-            <div class="space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-1.5">
-                    <span class="text-xs font-mono text-teal-800 font-medium">{{ __('features.mod4_tag') }}</span>
-                    <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-teal-50 border border-teal-200 text-teal-900">BCP 47 &amp; SERP</span>
-                </div>
-                <h3 class="text-lg font-medium text-slate-900">
-                    {{ __('features.mod4_title') }}
-                </h3>
-                <p class="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal">
-                    {{ __('features.mod4_desc') }}
-                </p>
-            </div>
-
-            {{-- Google SERP Snippet Mockup --}}
-            <div class="p-3.5 rounded-lg bg-slate-900 text-slate-300 font-mono text-xs space-y-2">
-                <div class="flex items-center justify-between text-[11px] text-slate-400 border-b border-slate-800 pb-1.5">
-                    <span>Google Search Central :: hreflang Cluster</span>
-                    <span class="text-teal-400">Self-referencing</span>
-                </div>
-                <div class="text-[11px] text-slate-300 space-y-1">
-                    <div>&lt;link rel="alternate" hreflang="ja" href="https://site.com/ja/..." /&gt;</div>
-                    <div>&lt;link rel="alternate" hreflang="x-default" href="https://site.com/..." /&gt;</div>
-                    <div>&lt;link rel="canonical" href="https://site.com/ja/..." /&gt;</div>
-                </div>
-            </div>
-
-            <div class="pt-2 flex flex-wrap gap-1.5 text-[11px] font-mono text-slate-600">
-                <span class="bg-slate-100 px-2 py-0.5 rounded">BCP 47 language codes</span>
-                <span class="bg-slate-100 px-2 py-0.5 rounded">Auto hreflang</span>
-                <span class="bg-slate-100 px-2 py-0.5 rounded">Clean UTF-8 slugs</span>
-            </div>
-        </div>
-
-        {{-- Module 5: AST String Extractor & PO/MO/L10n --}}
-        <div class="arc-card p-6 sm:p-7 bg-white border-slate-200/90 shadow-2xs space-y-4 flex flex-col justify-between">
-            <div class="space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-1.5">
-                    <span class="text-xs font-mono text-teal-800 font-medium">{{ __('features.mod5_tag') }}</span>
-                    <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-50 border border-emerald-200 text-emerald-900">WP 6.5+ Performant</span>
-                </div>
-                <h3 class="text-lg font-medium text-slate-900">
-                    {{ __('features.mod5_title') }}
-                </h3>
-                <p class="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal">
-                    {{ __('features.mod5_desc') }}
-                </p>
-            </div>
-
-            {{-- AST Compiler Mockup --}}
-            <div class="p-3.5 rounded-lg bg-slate-900 text-slate-300 font-mono text-xs space-y-2">
-                <div class="flex items-center justify-between text-[11px] text-slate-400 border-b border-slate-800 pb-1.5">
-                    <span>SourceStringExtractor :: token_get_all()</span>
-                    <span class="text-emerald-400">Zero Host Binaries</span>
-                </div>
-                <div class="flex items-center justify-between text-[11px]">
-                    <span class="text-slate-400">{{ __('features.mod5_out') }}</span>
-                    <span class="text-slate-200">.mo (Binary) + .l10n.php (PHP array)</span>
-                </div>
-                <div class="flex items-center justify-between text-[11px]">
-                    <span class="text-slate-400">{{ __('features.mod5_mem') }}</span>
-                    <span class="text-teal-400">~0.1 ms (OPcache cached)</span>
-                </div>
-            </div>
-
-            <div class="pt-2 flex flex-wrap gap-1.5 text-[11px] font-mono text-slate-600">
-                <span class="bg-slate-100 px-2 py-0.5 rounded">AST PHP tokenizer</span>
-                <span class="bg-slate-100 px-2 py-0.5 rounded">.mo / .l10n.php</span>
-                <span class="bg-slate-100 px-2 py-0.5 rounded">{{ __('features.mod5_chip3') }}</span>
-            </div>
-        </div>
-
-        {{-- Module 6: Human Editorial Lock --}}
-        <div class="arc-card p-6 sm:p-7 bg-white border-slate-200/90 shadow-2xs space-y-4 flex flex-col justify-between">
-            <div class="space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-1.5">
-                    <span class="text-xs font-mono text-teal-800 font-medium">{{ __('features.mod6_tag') }}</span>
-                    <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-teal-50 border border-teal-200 text-teal-900">Anti-Overwrite</span>
-                </div>
-                <h3 class="text-lg font-medium text-slate-900">
-                    {{ __('features.mod6_title') }}
-                </h3>
-                <p class="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal">
-                    {{ __('features.mod6_desc') }}
-                </p>
-            </div>
-
-            {{-- Editorial Lock Mockup --}}
-            <div class="p-3.5 rounded-lg bg-slate-900 text-slate-300 font-mono text-xs space-y-2">
-                <div class="flex items-center justify-between text-[11px] text-slate-400 border-b border-slate-800 pb-1.5">
-                    <span>WP Admin SPA :: Editorial Status</span>
-                    <span class="text-amber-400">Shield Active</span>
-                </div>
-                <div class="flex items-center justify-between text-[11px]">
-                    <span class="text-slate-400">{{ __('features.mod6_edited') }}</span>
-                    <span class="text-emerald-300 font-medium">is_manual = true (Locked)</span>
-                </div>
-                <div class="flex items-center justify-between text-[11px]">
-                    <span class="text-slate-400">{{ __('features.mod6_batch') }}</span>
-                    <span class="text-slate-200">Skip automatically (Protected)</span>
-                </div>
-            </div>
-
-            <div class="pt-2 flex flex-wrap gap-1.5 text-[11px] font-mono text-slate-600">
-                <span class="bg-slate-100 px-2 py-0.5 rounded">Side-by-side editor</span>
-                <span class="bg-slate-100 px-2 py-0.5 rounded">Editorial lock</span>
-                <span class="bg-slate-100 px-2 py-0.5 rounded">Zero overwrite</span>
-            </div>
-        </div>
+                <ul class="pt-4 border-t border-slate-100 dark:border-slate-800/80 space-y-2.5">
+                    @foreach($module['points'] as $point)
+                        <li class="flex items-start gap-2.5 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                            <svg class="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                            </svg>
+                            <span>{{ $point }}</span>
+                        </li>
+                    @endforeach
+                </ul>
+            </article>
+        @endforeach
     </div>
 </section>
 
 {{-- AI Provider Comparison Matrix (@uiarc/table) --}}
 <section class="max-w-7xl mx-auto px-4 sm:px-6 pb-20">
-    <div class="arc-card p-6 sm:p-8 bg-white border-slate-200/90 shadow-2xs space-y-6">
+    <div class="arc-card p-6 sm:p-8 bg-white dark:bg-[#121620] border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-6">
         <div class="max-w-2xl space-y-2">
-            <h2 class="text-2xl sm:text-3xl font-medium tracking-tight text-slate-900">
+            <h2 class="text-2xl sm:text-3xl font-medium tracking-tight text-slate-900 dark:text-white">
                 {{ __('features.matrix_title') }}
             </h2>
-            <p class="text-sm text-slate-600 font-normal leading-relaxed">
+            <p class="text-sm text-slate-600 dark:text-slate-400 font-normal leading-relaxed">
                 {{ __('features.matrix_subtitle') }}
             </p>
         </div>
 
-        <div class="flex items-center justify-end text-xs text-slate-500 sm:hidden">
+        <div class="flex items-center justify-end text-xs text-slate-500 dark:text-slate-400 sm:hidden">
             <span>{{ __('about.compare_mobile_swipe') }} &rarr;</span>
         </div>
         <div class="overflow-x-auto -mx-6 sm:mx-0">
             <table class="arc-table min-w-[740px]">
                 <thead>
                     <tr>
-                        <th class="text-left font-medium text-slate-900">{{ __('features.col_provider') }}</th>
-                        <th class="text-left font-medium text-slate-900">{{ __('features.col_models') }}</th>
-                        <th class="text-left font-medium text-slate-900">{{ __('features.col_free_tier') }}</th>
-                        <th class="text-left font-medium text-slate-900">{{ __('features.col_token_cost') }}</th>
-                        <th class="text-left font-medium text-slate-900">{{ __('features.col_best_for') }}</th>
+                        <th class="text-left font-medium text-slate-900 dark:text-white">{{ __('features.col_provider') }}</th>
+                        <th class="text-left font-medium text-slate-900 dark:text-white">{{ __('features.col_models') }}</th>
+                        <th class="text-left font-medium text-slate-900 dark:text-white">{{ __('features.col_free_tier') }}</th>
+                        <th class="text-left font-medium text-slate-900 dark:text-white">{{ __('features.col_token_cost') }}</th>
+                        <th class="text-left font-medium text-slate-900 dark:text-white">{{ __('features.col_best_for') }}</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr>
-                        <td class="font-medium text-slate-900 whitespace-nowrap">
+                        <td class="font-medium text-slate-900 dark:text-white whitespace-nowrap">
                             <div class="flex items-center gap-2">
-                                <span class="w-2 h-2 rounded-full bg-teal-600"></span>
+                                <span class="w-2 h-2 rounded-full bg-teal-600" aria-hidden="true"></span>
                                 <span>Google Gemini</span>
                             </div>
                         </td>
-                        <td class="font-mono text-xs text-slate-700">
-                            gemini-2.5-flash, gemini-3.1-flash-lite, gemini-4-hydrogen
+                        <td class="text-xs text-slate-700 dark:text-slate-300">
+                            {{ __('features.gemini_models') }}
                         </td>
-                        <td class="text-xs text-slate-600">
+                        <td class="text-xs text-slate-600 dark:text-slate-400">
                             {{ __('features.gemini_free') }}
                         </td>
-                        <td class="font-mono text-xs text-teal-800 font-medium whitespace-nowrap">
+                        <td class="font-mono text-xs text-teal-800 dark:text-teal-400 font-medium whitespace-nowrap">
                             {{ __('features.gemini_cost') }}
                         </td>
-                        <td class="text-xs text-slate-600 leading-relaxed">
+                        <td class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                             {{ __('features.gemini_use') }}
                         </td>
                     </tr>
                     <tr>
-                        <td class="font-medium text-slate-900 whitespace-nowrap">
+                        <td class="font-medium text-slate-900 dark:text-white whitespace-nowrap">
                             <div class="flex items-center gap-2">
-                                <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+                                <span class="w-2 h-2 rounded-full bg-slate-400" aria-hidden="true"></span>
                                 <span>DeepL API</span>
                             </div>
                         </td>
-                        <td class="font-mono text-xs text-slate-700">
+                        <td class="text-xs text-slate-700 dark:text-slate-300">
                             {{ __('features.deepl_models') }}
                         </td>
-                        <td class="text-xs text-slate-600">
+                        <td class="text-xs text-slate-600 dark:text-slate-400">
                             {{ __('features.deepl_free') }}
                         </td>
-                        <td class="font-mono text-xs text-slate-700 whitespace-nowrap">
+                        <td class="font-mono text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">
                             {{ __('features.deepl_cost') }}
                         </td>
-                        <td class="text-xs text-slate-600 leading-relaxed">
+                        <td class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                             {{ __('features.deepl_use') }}
                         </td>
                     </tr>
                     <tr>
-                        <td class="font-medium text-slate-900 whitespace-nowrap">
+                        <td class="font-medium text-slate-900 dark:text-white whitespace-nowrap">
                             <div class="flex items-center gap-2">
-                                <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+                                <span class="w-2 h-2 rounded-full bg-slate-400" aria-hidden="true"></span>
                                 <span>OpenAI / OpenRouter</span>
                             </div>
                         </td>
-                        <td class="font-mono text-xs text-slate-700">
+                        <td class="text-xs text-slate-700 dark:text-slate-300">
                             {{ __('features.openai_models') }}
                         </td>
-                        <td class="text-xs text-slate-600">
+                        <td class="text-xs text-slate-600 dark:text-slate-400">
                             {{ __('features.openai_free') }}
                         </td>
-                        <td class="font-mono text-xs text-slate-700 whitespace-nowrap">
+                        <td class="font-mono text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">
                             {{ __('features.openai_cost') }}
                         </td>
-                        <td class="text-xs text-slate-600 leading-relaxed">
+                        <td class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                             {{ __('features.openai_use') }}
                         </td>
                     </tr>
                     <tr>
-                        <td class="font-medium text-slate-900 whitespace-nowrap">
+                        <td class="font-medium text-slate-900 dark:text-white whitespace-nowrap">
                             <div class="flex items-center gap-2">
-                                <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+                                <span class="w-2 h-2 rounded-full bg-emerald-600" aria-hidden="true"></span>
                                 <span>LibreTranslate</span>
                             </div>
                         </td>
-                        <td class="font-mono text-xs text-slate-700">
-                            Self-hosted instance (Docker / Linux service)
+                        <td class="text-xs text-slate-700 dark:text-slate-300">
+                            {{ __('features.libre_models') }}
                         </td>
-                        <td class="text-xs text-emerald-800 font-medium">
+                        <td class="text-xs text-emerald-800 dark:text-emerald-400 font-medium">
                             {{ __('features.libre_free') }}
                         </td>
-                        <td class="font-mono text-xs text-emerald-800 font-medium whitespace-nowrap">
+                        <td class="font-mono text-xs text-emerald-800 dark:text-emerald-400 font-medium whitespace-nowrap">
                             {{ __('features.libre_cost') }}
                         </td>
-                        <td class="text-xs text-slate-600 leading-relaxed">
+                        <td class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                             {{ __('features.libre_use') }}
                         </td>
                     </tr>
@@ -478,46 +317,46 @@
     </div>
 </section>
 
-{{-- Technical System Requirements Section --}}
+{{-- Hosting Compatibility Section --}}
 <section class="max-w-7xl mx-auto px-4 sm:px-6 pb-20">
     <div class="max-w-2xl mb-8 space-y-2">
-        <h2 class="text-2xl sm:text-3xl font-medium tracking-tight text-slate-900">
+        <h2 class="text-2xl sm:text-3xl font-medium tracking-tight text-slate-900 dark:text-white">
             {{ __('features.req_title') }}
         </h2>
-        <p class="text-sm text-slate-600 font-normal leading-relaxed">
+        <p class="text-sm text-slate-600 dark:text-slate-400 font-normal leading-relaxed">
             {{ __('features.req_subtitle') }}
         </p>
     </div>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div class="arc-card p-6 bg-white border-slate-200/90 shadow-2xs space-y-2.5">
-            <span class="text-xs font-mono text-teal-800 font-medium">{{ __('features.req1_tag') }}</span>
-            <h3 class="text-base font-medium text-slate-900">{{ __('features.req1_title') }}</h3>
-            <p class="text-xs text-slate-600 leading-relaxed font-normal">
-                {!! __('features.req1_desc') !!}
+        <div class="arc-card p-6 bg-white dark:bg-[#121620] border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-2.5">
+            <span class="text-xs text-teal-800 dark:text-teal-400 font-medium">{{ __('features.req1_tag') }}</span>
+            <h3 class="text-base font-medium text-slate-900 dark:text-white">{{ __('features.req1_title') }}</h3>
+            <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed font-normal">
+                {{ __('features.req1_desc') }}
             </p>
         </div>
 
-        <div class="arc-card p-6 bg-white border-slate-200/90 shadow-2xs space-y-2.5">
-            <span class="text-xs font-mono text-teal-800 font-medium">{{ __('features.req2_tag') }}</span>
-            <h3 class="text-base font-medium text-slate-900">WordPress 6.4–6.8+</h3>
-            <p class="text-xs text-slate-600 leading-relaxed font-normal">
+        <div class="arc-card p-6 bg-white dark:bg-[#121620] border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-2.5">
+            <span class="text-xs text-teal-800 dark:text-teal-400 font-medium">{{ __('features.req2_tag') }}</span>
+            <h3 class="text-base font-medium text-slate-900 dark:text-white">{{ __('features.req2_title') }}</h3>
+            <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed font-normal">
                 {{ __('features.req2_desc') }}
             </p>
         </div>
 
-        <div class="arc-card p-6 bg-white border-slate-200/90 shadow-2xs space-y-2.5">
-            <span class="text-xs font-mono text-teal-800 font-medium">{{ __('features.req3_tag') }}</span>
-            <h3 class="text-base font-medium text-slate-900">MySQL 5.7+ / MariaDB</h3>
-            <p class="text-xs text-slate-600 leading-relaxed font-normal">
-                {!! __('features.req3_desc') !!}
+        <div class="arc-card p-6 bg-white dark:bg-[#121620] border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-2.5">
+            <span class="text-xs text-teal-800 dark:text-teal-400 font-medium">{{ __('features.req3_tag') }}</span>
+            <h3 class="text-base font-medium text-slate-900 dark:text-white">{{ __('features.req3_title') }}</h3>
+            <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed font-normal">
+                {{ __('features.req3_desc') }}
             </p>
         </div>
 
-        <div class="arc-card p-6 bg-white border-slate-200/90 shadow-2xs space-y-2.5">
-            <span class="text-xs font-mono text-teal-800 font-medium">{{ __('features.req4_tag') }}</span>
-            <h3 class="text-base font-medium text-slate-900">Nginx / LiteSpeed / Apache</h3>
-            <p class="text-xs text-slate-600 leading-relaxed font-normal">
+        <div class="arc-card p-6 bg-white dark:bg-[#121620] border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-2.5">
+            <span class="text-xs text-teal-800 dark:text-teal-400 font-medium">{{ __('features.req4_tag') }}</span>
+            <h3 class="text-base font-medium text-slate-900 dark:text-white">{{ __('features.req4_title') }}</h3>
+            <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed font-normal">
                 {{ __('features.req4_desc') }}
             </p>
         </div>

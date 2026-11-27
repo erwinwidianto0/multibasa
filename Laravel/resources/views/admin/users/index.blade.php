@@ -25,27 +25,6 @@
         </div>
     </div>
 
-    {{-- Status Alerts --}}
-    @if(session('status'))
-        <div class="p-4 rounded-2xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 text-teal-900 dark:text-teal-200 text-xs flex items-center gap-2.5">
-            <svg class="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            <span class="font-medium">{{ session('status') }}</span>
-        </div>
-    @endif
-
-    @if($errors->any())
-        <div class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-200 text-xs space-y-1">
-            <div class="font-medium">{{ __('admin_users.errors_heading') }}</div>
-            <ul class="list-disc list-inside space-y-0.5 text-rose-700 dark:text-rose-300">
-                @foreach($errors->all() as $err)
-                    <li>{{ $err }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
-
     {{-- Bento Metric Cards --}}
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="arc-bento-card p-5 bg-white dark:bg-[#121620] space-y-1.5">

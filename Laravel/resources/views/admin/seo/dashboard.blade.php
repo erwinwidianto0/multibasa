@@ -86,7 +86,7 @@
             @if(!empty($groupMods))
                 <div class="space-y-3">
                     <div>
-                        <h3 class="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">{{ $groupMeta['title'] }}</h3>
+                        <h3 class="text-xs font-medium text-slate-600 dark:text-slate-300">{{ $groupMeta['title'] }}</h3>
                         <p class="text-[11px] text-slate-400 dark:text-slate-500">{{ $groupMeta['desc'] }}</p>
                     </div>
                     <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">

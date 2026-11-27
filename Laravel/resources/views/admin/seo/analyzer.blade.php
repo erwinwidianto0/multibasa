@@ -29,7 +29,7 @@
                             stroke-dasharray="{{ $circumference }}" stroke-dashoffset="{{ $dashOffset }}"></circle>
                 </svg>
                 <div class="absolute inset-0 flex flex-col items-center justify-center">
-                    <span class="text-2xl font-semibold text-slate-900 dark:text-white tabular-nums leading-none">{{ $siteScore }}</span>
+                    <span class="text-2xl font-medium text-slate-900 dark:text-white tabular-nums leading-none">{{ $siteScore }}</span>
                     <span class="text-[10px] text-slate-400 mt-0.5">/ 100</span>
                 </div>
             </div>
@@ -68,7 +68,7 @@
             <h3 class="text-sm font-medium text-slate-900 dark:text-white pb-2 border-b border-slate-100 dark:border-slate-800">{{ __('admin_seo.an_checks_heading') }}</h3>
             @foreach($groupedChecks as $category => $items)
                 <div class="space-y-2.5">
-                    <div class="text-[11px] font-medium uppercase tracking-wider text-slate-400">{{ $category }}</div>
+                    <div class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ $category }}</div>
                     @foreach($items as $check)
                         @php
                             $badge = match($check['status']) {

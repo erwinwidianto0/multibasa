@@ -8,7 +8,7 @@
     $initialStudioSample = $homeEn
         ? [
             'url' => 'https://kopinusantara.id/en/product/gayo-coffee/',
-            'cat' => 'Arabica Coffee · WooCommerce HPOS',
+            'cat' => 'Arabica Coffee · WooCommerce Store',
             'title' => 'Aceh Gayo Arabica Coffee Beans (Medium Roast)',
             'price' => '$9.50',
             'desc' => 'Harvested from the Gayo highlands at 1,500 masl with dark chocolate notes, warm spice, and a clean finish. Ideal for V60 and espresso.',
@@ -19,7 +19,7 @@
         ]
         : [
             'url' => 'https://kopinusantara.id/produk/kopi-gayo/',
-            'cat' => 'Kopi Arabika · WooCommerce HPOS',
+            'cat' => 'Kopi Arabika · Toko WooCommerce',
             'title' => 'Biji Kopi Arabika Gayo Aceh (Sangrai Medium)',
             'price' => 'Rp 145.000',
             'desc' => 'Dipetik dari dataran tinggi Gayo 1.500 mdpl dengan aroma cokelat hitam, rempah hangat, dan rasa bersih. Cocok untuk V60 maupun espresso.',
@@ -85,11 +85,11 @@
             </li>
             <li class="inline-flex items-center gap-1.5">
                 <span class="text-teal-700 font-medium">&#10003;</span>
-                <span>WordPress 6.4–6.8+ &amp; PHP 8.0–8.4+</span>
+                <span>{{ __('home.hero_meta_2') }}</span>
             </li>
             <li class="inline-flex items-center gap-1.5">
                 <span class="text-teal-700 font-medium">&#10003;</span>
-                <span>WooCommerce HPOS &amp; Elementor v4 ready</span>
+                <span>{{ __('home.hero_meta_3') }}</span>
             </li>
         </ul>
     </div>
@@ -101,18 +101,13 @@
             <div class="arc-hero-tilt">
                 <div class="arc-studio-window" id="mlbs-studio-root">
             {{-- Window Header Bar --}}
-            <div class="bg-slate-100/90 border-b border-slate-200/80 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-                <div class="flex items-center gap-2">
-                    <div class="flex items-center gap-1.5">
-                        <span class="w-3 h-3 rounded-full bg-rose-400/80 border border-rose-500/30 inline-block"></span>
-                        <span class="w-3 h-3 rounded-full bg-amber-400/80 border border-amber-500/30 inline-block"></span>
-                        <span class="w-3 h-3 rounded-full bg-emerald-400/80 border border-emerald-500/30 inline-block"></span>
-                    </div>
-                    <div class="hidden sm:flex items-center gap-1.5 bg-white border border-slate-200/90 px-3 py-1 rounded-md text-xs font-mono-clean text-slate-600 shadow-2xs">
+            <div class="bg-slate-50/95 dark:bg-[#151924] border-b border-slate-200/80 dark:border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2 min-w-0">
+                    <div class="hidden sm:flex items-center gap-1.5 bg-white dark:bg-[#121620] border border-slate-200/90 dark:border-slate-700/80 px-3 py-1 rounded-md text-xs font-mono-clean text-slate-600 dark:text-slate-300 shadow-2xs truncate max-w-[320px] md:max-w-[380px]">
                         <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                         </svg>
-                        <span id="studio-url">{{ $initialStudioSample['url'] }}</span>
+                        <span id="studio-url" class="truncate">{{ $initialStudioSample['url'] }}</span>
                     </div>
                 </div>
 
@@ -122,10 +117,10 @@
                         {{ __('home.studio_tab_live') }}
                     </button>
                     <button type="button" data-studio-mode="tokenizer" class="arc-segmented-control-item" role="tab" aria-selected="false">
-                        AST tokenizer
+                        {{ __('home.studio_tab_layout') }}
                     </button>
                     <button type="button" data-studio-mode="queue" class="arc-segmented-control-item" role="tab" aria-selected="false">
-                        WP queue
+                        {{ __('home.studio_tab_bulk') }}
                     </button>
                 </div>
             </div>
@@ -178,54 +173,49 @@
                 </div>
             </div>
 
-            {{-- Mode 2: AST Tokenizer Live View --}}
+            {{-- Mode 2: Layout Protection Side-by-Side View --}}
             <div id="studio-pane-tokenizer" class="p-6 lg:p-8 space-y-4 hidden">
-                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                    <div class="text-xs font-medium text-slate-900">{{ __('home.studio_tok_title') }}</div>
-                    <span class="arc-badge arc-badge-ok">AST Protected</span>
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <div class="text-xs font-medium text-slate-900 dark:text-white">{{ __('home.studio_tok_title') }}</div>
+                    <span class="arc-badge arc-badge-ok">{{ __('home.studio_tok_badge') }}</span>
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div class="space-y-1.5">
-                        <div class="text-[11px] font-mono-clean text-slate-500">{{ __('home.studio_tok_src_label') }}</div>
-                        <pre class="p-3.5 rounded-lg bg-slate-900 text-slate-100 font-mono-clean text-xs overflow-x-auto leading-relaxed">&lt;h2 class="wp-block-heading"&gt;
-  Selamat datang di &lt;strong&gt;%s&lt;/strong&gt;!
-&lt;/h2&gt;
-&lt;p&gt;Hemat hingga &lt;span class="badge"&gt;%1$d%%&lt;/span&gt;&lt;/p&gt;</pre>
+                    <div class="p-4 rounded-xl bg-slate-50 dark:bg-[#151924] border border-slate-200/80 dark:border-slate-800 space-y-2.5">
+                        <div class="text-xs text-slate-500 dark:text-slate-400">{{ __('home.studio_tok_src_heading') }}</div>
+                        <div class="text-base font-medium text-slate-900 dark:text-white">{{ __('home.studio_tok_src_h2') }}</div>
+                        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{{ __('home.studio_tok_src_p') }}</p>
+                        <span class="inline-flex items-center px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-700 text-white text-xs font-medium">{{ __('home.studio_tok_src_btn') }}</span>
                     </div>
-                    <div class="space-y-1.5">
-                        <div class="text-[11px] font-mono-clean text-teal-800 font-medium">{{ __('home.studio_tok_dst_label') }}</div>
-                        <pre class="p-3.5 rounded-lg bg-slate-900 text-teal-300 font-mono-clean text-xs overflow-x-auto leading-relaxed">&lt;h2 class="wp-block-heading"&gt;
-  Welcome to &lt;strong&gt;%s&lt;/strong&gt;!
-&lt;/h2&gt;
-&lt;p&gt;Save up to &lt;span class="badge"&gt;%1$d%%&lt;/span&gt;&lt;/p&gt;</pre>
+                    <div class="p-4 rounded-xl bg-teal-50/40 dark:bg-teal-950/20 border border-teal-200/80 dark:border-teal-800/70 space-y-2.5">
+                        <div class="text-xs text-teal-800 dark:text-teal-300 font-medium">{{ __('home.studio_tok_dst_heading') }}</div>
+                        <div class="text-base font-medium text-slate-900 dark:text-white">{{ __('home.studio_tok_dst_h2') }}</div>
+                        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{{ __('home.studio_tok_dst_p') }}</p>
+                        <span class="inline-flex items-center px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-teal-700 text-white text-xs font-medium">{{ __('home.studio_tok_dst_btn') }}</span>
                     </div>
                 </div>
-                <p class="text-xs text-slate-600 font-normal leading-relaxed">
-                    {!! __('home.studio_tok_note') !!}
+                <p class="text-xs text-slate-600 dark:text-slate-400 font-normal leading-relaxed">
+                    {{ __('home.studio_tok_note') }}
                 </p>
             </div>
 
-            {{-- Mode 3: WP Admin Queue View --}}
+            {{-- Mode 3: Bulk Translation Queue View --}}
             <div id="studio-pane-queue" class="p-6 lg:p-8 space-y-4 hidden">
-                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                    <div class="text-xs font-medium text-slate-900">{{ __('home.studio_q_title') }}</div>
-                    <span class="inline-flex items-center gap-1.5 text-xs text-emerald-800 font-medium">
-                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                        <span>{{ __('home.studio_q_running') }}</span>
-                    </span>
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <div class="text-xs font-medium text-slate-900 dark:text-white">{{ __('home.studio_q_title') }}</div>
+                    <span class="arc-badge arc-badge-ok">{{ __('home.studio_q_running') }}</span>
                 </div>
                 <div class="space-y-3">
-                    <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-4 space-y-2">
-                        <div class="flex items-center justify-between text-xs font-medium text-slate-700">
+                    <div class="bg-slate-50 dark:bg-[#151924] border border-slate-200/80 dark:border-slate-800 rounded-xl p-4 space-y-2.5">
+                        <div class="flex items-center justify-between text-xs font-medium text-slate-700 dark:text-slate-200">
                             <span>{{ __('home.studio_q_task') }}</span>
-                            <span class="font-mono-clean text-teal-800">{{ __('home.studio_q_progress') }}</span>
+                            <span class="font-mono-clean text-teal-800 dark:text-teal-300">{{ __('home.studio_q_progress') }}</span>
                         </div>
-                        <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                        <div class="w-full bg-slate-200 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
                             <div class="bg-teal-700 arc-queue-progress h-2 rounded-full transition-all duration-500" style="width: 98%;"></div>
                         </div>
-                        <div class="flex items-center justify-between text-[11px] text-slate-500 font-mono-clean">
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
                             <span>{{ __('home.studio_q_speed') }}</span>
-                            <span>Provider: Google Gemini 2.5 Flash</span>
+                            <span>{{ __('home.studio_q_provider') }}</span>
                         </div>
                     </div>
                 </div>
@@ -256,7 +246,7 @@
                     @php
                         $brands = [
                             ['name' => 'WordPress 6.4–6.8+', 'icon' => 'wordpress.svg', 'color' => '#21759B'],
-                            ['name' => 'WooCommerce HPOS', 'icon' => 'woocommerce.svg', 'color' => '#96588A'],
+                            ['name' => 'WooCommerce', 'icon' => 'woocommerce.svg', 'color' => '#96588A'],
                             ['name' => 'Elementor v3 & v4', 'icon' => 'elementor.svg', 'color' => '#92003B'],
                             ['name' => 'Google Gemini AI', 'icon' => 'gemini.svg', 'color' => '#1A73E8'],
                             ['name' => 'DeepL API', 'icon' => 'deepl.svg', 'color' => '#0F2B46'],
@@ -881,7 +871,7 @@
                         <tr>
                             <th class="col-feature" scope="col">
                                 <div class="space-y-1">
-                                    <span class="text-[11px] font-mono-clean text-slate-400 uppercase tracking-wider block">{{ __('about.col_param') }}</span>
+                                    <span class="text-xs text-slate-500 dark:text-slate-400 block">{{ __('about.col_param') }}</span>
                                     <span class="text-sm font-medium text-slate-900 dark:text-white block">{{ __('about.col_aspect') }}</span>
                                 </div>
                             </th>
@@ -1194,7 +1184,7 @@
                     </div>
 
                     <div class="space-y-2 pt-1 text-xs">
-                        <div class="text-[11px] font-mono uppercase tracking-wider text-slate-400 dark:text-slate-500 font-medium pb-1">{{ __('home.spec_heading') }}</div>
+                        <div class="text-xs text-slate-500 dark:text-slate-400 font-medium pb-1">{{ __('home.spec_heading') }}</div>
                         <div class="py-2 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80">
                             <span class="text-slate-600 dark:text-slate-400">{{ __('home.row_domains') }}</span>
                             <span class="font-medium text-slate-900 dark:text-white font-mono-clean">{{ __('home.val_1_domain') }}</span>
@@ -1261,7 +1251,7 @@
                     </div>
 
                     <div class="space-y-2 pt-1 text-xs">
-                        <div class="text-[11px] font-mono uppercase tracking-wider text-slate-400 dark:text-slate-500 font-medium pb-1">{{ __('home.spec_heading') }}</div>
+                        <div class="text-xs text-slate-500 dark:text-slate-400 font-medium pb-1">{{ __('home.spec_heading') }}</div>
                         <div class="py-2 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80">
                             <span class="text-slate-600 dark:text-slate-400">{{ __('home.row_domains') }}</span>
                             <span class="font-medium text-slate-900 dark:text-white font-mono-clean">{{ __('home.val_1_domain') }}</span>
@@ -1331,7 +1321,7 @@
                     </div>
 
                     <div class="space-y-2 pt-1 text-xs">
-                        <div class="text-[11px] font-mono uppercase tracking-wider text-slate-400 dark:text-slate-500 font-medium pb-1">{{ __('home.spec_heading') }}</div>
+                        <div class="text-xs text-slate-500 dark:text-slate-400 font-medium pb-1">{{ __('home.spec_heading') }}</div>
                         <div class="py-2 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80">
                             <span class="text-slate-600 dark:text-slate-400">{{ __('home.row_domains') }}</span>
                             <span class="font-medium text-teal-700 dark:text-teal-400 font-mono-clean">{{ __('home.val_5_domains') }}</span>
@@ -1381,7 +1371,7 @@
                 </div>
 
                 {{-- Card 3: Agency (Lifetime) --}}
-                <div class="arc-mobile-plan-card p-6 rounded-2xl border-2 border-teal-500/80 dark:border-teal-500 bg-gradient-to-b from-teal-50/50 via-white to-white dark:from-teal-950/20 dark:via-[#121620] dark:to-[#121620] space-y-5 shadow-sm" data-plan="agency">
+                <div class="arc-mobile-plan-card p-6 rounded-2xl border-2 border-teal-600/80 dark:border-teal-500 bg-teal-50/30 dark:bg-[#121620] space-y-5 shadow-xs" data-plan="agency">
                     <div>
                         <div class="flex items-center justify-between gap-2">
                             <h3 class="text-xl font-medium text-teal-950 dark:text-teal-100">{{ $agencyPlanName }}</h3>
@@ -1395,13 +1385,13 @@
                     </div>
 
                     <div>
-                        <a href="{{ lroute('checkout.show', ['plan' => 'agency']) }}" class="arc-btn-primary !text-xs w-full text-center !py-2.5 !bg-teal-700 hover:!bg-teal-800">
+                        <a href="{{ lroute('checkout.show', ['plan' => 'agency']) }}" class="arc-btn-primary !text-xs w-full text-center !py-2.5">
                             {{ __('home.choose_agency') }}
                         </a>
                     </div>
 
                     <div class="space-y-2 pt-1 text-xs">
-                        <div class="text-[11px] font-mono uppercase tracking-wider text-teal-700/80 dark:text-teal-400 font-medium pb-1">{{ __('home.spec_heading') }}</div>
+                        <div class="text-xs text-teal-800 dark:text-teal-400 font-medium pb-1">{{ __('home.spec_heading') }}</div>
                         <div class="py-2 flex items-center justify-between border-b border-teal-100 dark:border-teal-900/40">
                             <span class="text-slate-700 dark:text-slate-300">{{ __('home.row_domains') }}</span>
                             <span class="font-medium text-teal-800 dark:text-teal-300 font-mono-clean">{{ __('home.val_unlimited_full') }}</span>
@@ -1478,7 +1468,7 @@
                     <div class="arc-plan-head" role="rowgroup">
                         <div class="arc-plan-head-row" role="row">
                             <div class="arc-plan-head-feature" role="columnheader">
-                                <span class="text-xs font-mono-clean text-slate-400 uppercase tracking-wider">{{ __('home.col_main_features') }}</span>
+                                <span class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ __('home.col_main_features') }}</span>
                             </div>
 
                             {{-- Column 0: Free --}}
@@ -1552,7 +1542,7 @@
                                     </div>
                                 </div>
                                 <div class="mt-5">
-                                    <a href="{{ lroute('checkout.show', ['plan' => 'agency']) }}" class="arc-btn-primary !text-xs w-full text-center !bg-teal-700 hover:!bg-teal-800">
+                                    <a href="{{ lroute('checkout.show', ['plan' => 'agency']) }}" class="arc-btn-primary !text-xs w-full text-center">
                                         {{ __('home.choose_agency') }}
                                     </a>
                                 </div>
@@ -1829,7 +1819,7 @@
                             </div>
 
                             <div class="arc-plan-foot-cell" role="cell" data-col="agency" data-own="true">
-                                <a href="{{ lroute('checkout.show', ['plan' => 'agency']) }}" class="arc-btn-primary !text-xs w-full text-center !bg-teal-700 hover:!bg-teal-800">
+                                <a href="{{ lroute('checkout.show', ['plan' => 'agency']) }}" class="arc-btn-primary !text-xs w-full text-center">
                                     {{ __('home.choose_agency') }}
                                 </a>
                             </div>
@@ -1863,15 +1853,9 @@
                         <span>{{ __('home.cta_read_docs') }}</span>
                     </a>
                 </div>
-                <div class="arc-cta-note">
-                    <span class="arc-cta-faces" aria-hidden="true">
-                        <img src="{{ asset('images/avatars/avatar-1.svg') }}" alt="" width="26" height="26">
-                        <img src="{{ asset('images/avatars/avatar-2.svg') }}" alt="" width="26" height="26">
-                        <img src="{{ asset('images/avatars/avatar-3.svg') }}" alt="" width="26" height="26">
-                        <img src="{{ asset('images/avatars/avatar-4.svg') }}" alt="" width="26" height="26">
-                    </span>
+                <p class="arc-cta-note">
                     <span>{{ __('home.cta_note') }}</span>
-                </div>
+                </p>
             </div>
         </div>
     </div>
@@ -2079,7 +2063,7 @@
     const samples = {
         id: {
             url: 'https://kopinusantara.id/produk/kopi-gayo/',
-            cat: 'Kopi Arabika · WooCommerce HPOS',
+            cat: 'Kopi Arabika · Toko WooCommerce',
             title: 'Biji Kopi Arabika Gayo Aceh (Sangrai Medium)',
             price: 'Rp 145.000',
             desc: 'Dipetik dari dataran tinggi Gayo 1.500 mdpl dengan aroma cokelat hitam, rempah hangat, dan rasa bersih. Cocok untuk V60 maupun espresso.',
@@ -2091,7 +2075,7 @@
         },
         en: {
             url: 'https://kopinusantara.id/en/product/gayo-coffee/',
-            cat: 'Arabica Coffee · WooCommerce HPOS',
+            cat: 'Arabica Coffee · WooCommerce Store',
             title: 'Aceh Gayo Arabica Coffee Beans (Medium Roast)',
             price: '$9.50',
             desc: 'Harvested from the Gayo highlands at 1,500 masl with dark chocolate notes, warm spice, and a clean finish. Ideal for V60 and espresso.',
@@ -2103,7 +2087,7 @@
         },
         ja: {
             url: 'https://kopinusantara.id/ja/product/gayo-coffee/',
-            cat: 'アラビカコーヒー · WooCommerce HPOS',
+            cat: 'アラビカコーヒー · WooCommerce ストア',
             title: 'アチェ・ガヨ アラビカ珈琲豆 (中煎り)',
             price: '¥1,450',
             desc: '標高1,500mのガヨ高原で収穫。ダークチョコレートとほのかなスパイス、すっきりとした後味が特長でハンドドリップにも最適です。',
@@ -2115,7 +2099,7 @@
         },
         ar: {
             url: 'https://kopinusantara.id/ar/product/gayo-coffee/',
-            cat: 'قهوة أرابيكا · WooCommerce HPOS',
+            cat: 'قهوة أرابيكا · متجر WooCommerce',
             title: 'حبوب قهوة غايو أرابيكا آتشيه (تحميص متوسط)',
             price: '٣٥ ر.س',
             desc: 'محصودة من مرتفعات غايو على ارتفاع 1500 متر مع إيحاءات الشوكولاتة الداكنة والتوابل الدافئة ونكهة نظيفة مناسبة للإسبريسو والتقطير.',

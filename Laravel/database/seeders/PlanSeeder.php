@@ -16,7 +16,7 @@ class PlanSeeder extends Seeder
             [
                 'slug' => 'personal',
                 'name' => 'Personal',
-                'tagline' => 'Untuk 1 website bisnis, portofolio, atau blog pribadi.',
+                'tagline' => 'Untuk 1 website bisnis, profil perusahaan, atau blog pribadi.',
                 'price_idr' => 199000,
                 'price_usd' => 1900,
                 'billing_cycle' => 'yearly',
@@ -36,7 +36,7 @@ class PlanSeeder extends Seeder
             [
                 'slug' => 'business',
                 'name' => 'Business',
-                'tagline' => 'Untuk toko WooCommerce & pemilik banyak situs usaha.',
+                'tagline' => 'Untuk toko WooCommerce dan pemilik beberapa website usaha.',
                 'price_idr' => 499000,
                 'price_usd' => 4900,
                 'billing_cycle' => 'yearly',
@@ -56,7 +56,7 @@ class PlanSeeder extends Seeder
             [
                 'slug' => 'agency',
                 'name' => 'Agency',
-                'tagline' => 'Untuk agensi, developer & pengelolaan multi-klien.',
+                'tagline' => 'Untuk agensi web dan developer dengan banyak situs klien.',
                 'price_idr' => 999000,
                 'price_usd' => 9900,
                 'billing_cycle' => 'lifetime',

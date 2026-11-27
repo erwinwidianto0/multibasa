@@ -55,38 +55,6 @@
         @endforeach
     </nav>
 
-    {{-- Flash Status --}}
-    @if(session('status'))
-        <div class="p-3.5 rounded-xl bg-teal-50/90 dark:bg-teal-950/35 border border-teal-200 dark:border-teal-800/70 text-teal-900 dark:text-teal-200 text-xs flex items-center gap-2.5">
-            <svg class="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            <span class="font-medium">{{ session('status') }}</span>
-        </div>
-    @endif
-
-    {{-- Flash Error --}}
-    @if(session('error'))
-        <div class="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-800/70 text-rose-900 dark:text-rose-200 text-xs flex items-center gap-2.5">
-            <svg class="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-            </svg>
-            <span class="font-medium">{{ session('error') }}</span>
-        </div>
-    @endif
-
-    {{-- Validation Errors --}}
-    @if($errors->any())
-        <div class="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-800/70 text-rose-900 dark:text-rose-200 text-xs space-y-1">
-            <div class="font-medium">{{ __('admin_common.validation_short') }}</div>
-            <ul class="list-disc list-inside space-y-0.5 text-rose-700 dark:text-rose-300">
-                @foreach($errors->all() as $err)
-                    <li>{{ $err }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
-
     @yield('seo_content')
 </div>
 @endsection

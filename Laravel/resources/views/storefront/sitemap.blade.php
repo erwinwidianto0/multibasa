@@ -139,7 +139,7 @@
                 @foreach($guidesByCategory as $group)
                     <div class="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#121620] overflow-hidden">
                         <div class="px-5 py-3.5 bg-slate-50/90 dark:bg-slate-900/50 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3">
-                            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                            <h3 class="text-xs font-medium text-slate-700 dark:text-slate-300">
                                 {{ $group['name'] }}
                             </h3>
                             <span class="text-[11px] font-mono-clean text-slate-500 dark:text-slate-400 tabular-nums">

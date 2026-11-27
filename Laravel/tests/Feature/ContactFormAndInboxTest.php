@@ -32,12 +32,12 @@ class ContactFormAndInboxTest extends TestCase
     {
         $this->get('/kontak')
             ->assertOk()
-            ->assertSee('Kirim Pesan Langsung ke Tim Admin')
+            ->assertSee('Kirim pesan langsung ke tim kami')
             ->assertSee('action="' . url('/kontak') . '"', false);
 
         $this->get('/en/contact')
             ->assertOk()
-            ->assertSee('Send a Direct Message to Our Team')
+            ->assertSee('Send a message directly to our team')
             ->assertSee('action="' . url('/en/contact') . '"', false);
     }
 

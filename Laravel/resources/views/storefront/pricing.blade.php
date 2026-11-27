@@ -16,14 +16,10 @@
 {{-- Hero Header --}}
 <section class="relative pt-12 pb-14 lg:pt-16 lg:pb-16 border-b border-slate-200/80 dark:border-slate-800/80">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 text-center space-y-4">
-        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-normal bg-white border border-slate-200/80 shadow-2xs">
-            <span class="w-1.5 h-1.5 rounded-full bg-teal-600"></span>
-            <span class="text-slate-600">{{ __('pricing.hero_pill') }}</span>
-        </div>
-        <h1 class="text-3xl sm:text-4xl lg:text-[44px] font-medium tracking-tight text-slate-900 leading-[1.15]">
+        <h1 class="text-3xl sm:text-4xl lg:text-[44px] font-medium tracking-tight text-slate-900 dark:text-white leading-[1.15]">
             {{ __('pricing.hero_title') }}
         </h1>
-        <p class="text-base text-slate-600 leading-relaxed max-w-2xl mx-auto font-normal">
+        <p class="text-base text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl mx-auto font-normal">
             {{ __('pricing.hero_subtitle') }}
         </p>
     </div>
@@ -83,12 +79,10 @@
             </ul>
 
             <div class="arc-pricing-card-cta">
-                <a href="#komparasi-lengkap"
-                   data-scroll-compare
-                   data-plan-col="free"
+                <a href="{{ route('download.free') }}"
                    class="arc-btn-secondary w-full !text-xs sm:!text-sm text-center inline-flex items-center justify-center gap-1.5">
-                    <span>{{ __('pricing.learn_more') }}</span>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                    <span>{{ __('pricing.btn_download_free') }}</span>
                 </a>
             </div>
         </div>
@@ -179,17 +173,32 @@
                     @endif
                 </ul>
 
+                @php
+                    $planCtaLabel = match ($plan->slug) {
+                        'agency' => __('pricing.btn_choose_agency'),
+                        'business' => __('pricing.btn_choose_business'),
+                        default => __('pricing.btn_choose_personal'),
+                    };
+                @endphp
                 <div class="arc-pricing-card-cta">
-                    <a href="#komparasi-lengkap"
-                       data-scroll-compare
-                       data-plan-col="{{ $plan->slug }}"
+                    <a href="{{ lroute('checkout.show', ['plan' => $plan->slug]) }}"
                        class="{{ $plan->is_featured || $plan->isLifetime() ? 'arc-btn-primary' : 'arc-btn-secondary' }} w-full !text-xs sm:!text-sm text-center inline-flex items-center justify-center gap-1.5">
-                        <span>{{ __('pricing.learn_more') }}</span>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
+                        <span>{{ $planCtaLabel }}</span>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
                     </a>
                 </div>
             </div>
         @endforeach
+    </div>
+
+    <div class="mt-8 text-center flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+        <span>{{ __('pricing.see_full_compare_note') }}</span>
+        <a href="#komparasi-lengkap"
+           data-scroll-compare
+           class="text-teal-800 dark:text-teal-400 hover:text-teal-900 dark:hover:text-teal-300 font-medium inline-flex items-center gap-1 underline underline-offset-4">
+            <span>{{ __('pricing.learn_more') }}</span>
+            <span aria-hidden="true">&darr;</span>
+        </a>
     </div>
 </section>
 
@@ -287,7 +296,7 @@
                 <div class="arc-plan-head" role="rowgroup">
                     <div class="arc-plan-head-row" role="row">
                         <div class="arc-plan-head-feature" role="columnheader">
-                            <span class="text-xs font-mono-clean text-slate-400 uppercase tracking-wider">{{ __('pricing.col_features') }}</span>
+                            <span class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ __('pricing.col_features') }}</span>
                         </div>
 
                         {{-- Column 0: Free --}}

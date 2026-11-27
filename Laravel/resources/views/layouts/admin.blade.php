@@ -506,6 +506,15 @@
                 </div>
             @endif
 
+            @if(session('error'))
+                <div class="rounded-xl border border-rose-200 dark:border-rose-800/80 bg-rose-50/90 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200 px-4 py-3 text-sm font-normal flex items-start gap-3 shadow-2xs">
+                    <svg class="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+                    </svg>
+                    <div>{{ session('error') }}</div>
+                </div>
+            @endif
+
             @if($errors->any())
                 <div class="rounded-xl border border-red-200 dark:border-red-800/80 bg-red-50/90 dark:bg-red-950/40 text-red-900 dark:text-red-200 px-4 py-3 text-sm font-normal space-y-1 shadow-2xs">
                     <div class="font-medium">{{ __('admin.validation_heading') }}</div>

@@ -36,41 +36,49 @@ class StorefrontNavigationTest extends TestCase
         // 1. Home Page
         $this->get(route('home'))
             ->assertOk()
-            ->assertSee('Terjemahkan WordPress dan WooCommerce dengan AI tanpa bayar per kata')
-            ->assertSee('Download plugin gratis')
-            ->assertSee('Kopi Arabika');
+            ->assertSee('Buat website WordPress dan toko online Anda multibahasa tanpa bayar per kata')
+            ->assertSee('Download gratis')
+            ->assertSee('Kopi Arabika')
+            ->assertDontSee('bg-rose-400', false)
+            ->assertDontSee('avatar-1.svg', false);
 
         // 2. Features Page
         $this->get(route('features'))
             ->assertOk()
-            ->assertSee('Arsitektur teknis dan kapabilitas lengkap MultiBasa')
-            ->assertSee('BYOK multi-provider dan enkripsi AES-256-GCM')
-            ->assertSee('Elementor v3 dan v4 atomic zero-style-breakage')
-            ->assertSee('WooCommerce HPOS dan routing toko zero-404');
+            ->assertSee('Semua yang Anda butuhkan untuk website WordPress multibahasa')
+            ->assertSee('Bebas pilih AI sendiri &amp; kunci API aman', false)
+            ->assertSee('Desain Elementor &amp; Gutenberg tetap rapi 100%', false)
+            ->assertSee('Toko online WooCommerce siap jualan global')
+            ->assertDontSee('SourceStringExtractor :: token_get_all()', false)
+            ->assertDontSee('Zero middleman proxy', false);
 
         // 3. Pricing Page
         $this->get(route('pricing'))
             ->assertOk()
-            ->assertSee('Harga transparan untuk lisensi tahunan dan Lifetime')
+            ->assertSee('Harga jujur tanpa biaya tersembunyi per kata')
             ->assertSee('Personal')
-            ->assertSee('Selengkapnya')
+            ->assertSee('Download Gratis (.zip)')
+            ->assertSee('Pilih Personal')
+            ->assertSee(route('download.free'), false)
+            ->assertSee('/checkout/personal', false)
             ->assertSee('#komparasi-lengkap')
-            ->assertSee('Perbandingan jujur: MultiBasa Free vs Pro')
-            ->assertSee('Simulasi penghematan riil vs layanan SaaS terjemahan');
+            ->assertSee('Perbandingan lengkap 19 fitur: Free vs Pro')
+            ->assertSee('Hitung sendiri penghematan Anda dibanding plugin sewa bulanan');
 
         // 4. About Page
         $this->get(route('about'))
             ->assertOk()
-            ->assertSee('Tentang MultiBasa dan independensi website WordPress')
-            ->assertSee('Perbandingan pendekatan arsitektur')
-            ->assertSee('Lini masa pengembangan sistem')
+            ->assertSee('Dibangun agar website multibahasa Anda benar-benar menjadi milik Anda')
+            ->assertSee('Kenapa kami membuat MultiBasa')
+            ->assertSee('Empat jaminan utama MultiBasa')
             ->assertDontSee('Tim di balik MultiBasa')
-            ->assertSee('Siap membangun website multibahasa yang mandiri?');
+            ->assertDontSee('avatar-1.svg', false)
+            ->assertSee('Siap membawa website WordPress Anda ke pasar global?');
 
         // 5. Docs Page
         $this->get(route('docs'))
             ->assertOk()
-            ->assertSee('Panduan instalasi dan dokumentasi teknis')
+            ->assertSee('Panduan praktis instalasi dan penggunaan MultiBasa')
             ->assertSee('Panduan cepat 3 langkah')
             ->assertSee('Cara mendapatkan API key gratis')
             ->assertSee('Panduan Terkait')
@@ -80,12 +88,20 @@ class StorefrontNavigationTest extends TestCase
         // 6. Contact Page
         $this->get(route('contact'))
             ->assertOk()
-            ->assertSee('Hubungi tim MultiBasa')
+            ->assertSee('Butuh bantuan atau konsultasi? Hubungi tim MultiBasa')
             ->assertSee('Portal pelanggan MultiBasa')
             ->assertSee('WhatsApp resmi agensi')
             ->assertSee('support@multibasa.com')
             ->assertDontSee('github.com', false)
             ->assertDontSee('Repositori GitHub');
+
+        // English Pricing Page also renders direct Download & Checkout CTAs cleanly
+        $this->get('/en/pricing')
+            ->assertOk()
+            ->assertSee('Download Free (.zip)')
+            ->assertSee('Get Personal')
+            ->assertSee('/en/checkout/personal', false)
+            ->assertSee('Compare all 19 features');
 
         // Landing Page Footer must not promote public GitHub links
         $this->get('/')
@@ -97,6 +113,48 @@ class StorefrontNavigationTest extends TestCase
             ->assertOk()
             ->assertDontSee('github.com', false)
             ->assertDontSee('GitHub Repository');
+    }
+
+    public function test_public_copy_has_zero_em_dashes_and_admin_views_have_no_duplicate_flash_alerts(): void
+    {
+        $publicPrefixes = ['nav.', 'home.', 'about.', 'features.', 'pricing.', 'contact.', 'footer.', 'faq.', 'docs.', 'checkout.', 'order.', 'sitemap.', 'portal.'];
+
+        foreach (['id.json', 'en.json'] as $file) {
+            $map = json_decode((string) file_get_contents(lang_path($file)), true, 512, JSON_THROW_ON_ERROR);
+            foreach ($map as $key => $value) {
+                foreach ($publicPrefixes as $prefix) {
+                    if (str_starts_with($key, $prefix) && is_string($value)) {
+                        $this->assertStringNotContainsString(
+                            "\u{2014}",
+                            $value,
+                            "Em-dash found in {$file} key [{$key}]: {$value}"
+                        );
+                    }
+                }
+            }
+        }
+
+        // Verify Admin views rely on layouts/admin.blade.php for flash alerts (no duplicate banners)
+        $adminViews = [
+            resource_path('views/admin/settings/smtp.blade.php'),
+            resource_path('views/admin/settings/cache.blade.php'),
+            resource_path('views/admin/users/index.blade.php'),
+            resource_path('views/admin/users/edit.blade.php'),
+            resource_path('views/admin/seo/_layout.blade.php'),
+        ];
+
+        foreach ($adminViews as $viewPath) {
+            $content = (string) file_get_contents($viewPath);
+            $this->assertStringNotContainsString("session('status')", $content, "Duplicate flash alert in {$viewPath}");
+        }
+
+        // Verify Order localizedStatusLabel() returns human-friendly Indonesian & English text
+        $order = new \App\Models\Order(['status' => \App\Models\Order::STATUS_AWAITING_VERIFICATION]);
+        app()->setLocale('id');
+        $this->assertSame('Menunggu verifikasi', $order->localizedStatusLabel());
+        app()->setLocale('en');
+        $this->assertSame('Awaiting verification', $order->localizedStatusLabel());
+        app()->setLocale('id');
     }
 
     public function test_canonical_english_url_aliases_redirect_properly(): void

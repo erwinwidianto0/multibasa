@@ -21,19 +21,19 @@
 
 <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
     <div class="arc-bento-card p-4 bg-white dark:bg-[#121620]">
-        <div class="text-[11px] uppercase tracking-wide text-slate-400">{{ __('admin_seo.li_pub_card') }}</div>
+        <div class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ __('admin_seo.li_pub_card') }}</div>
         <div class="text-2xl font-medium text-slate-900 dark:text-white mt-1 tabular-nums">{{ $totals['guides'] }}</div>
     </div>
     <div class="arc-bento-card p-4 bg-white dark:bg-[#121620]">
-        <div class="text-[11px] uppercase tracking-wide text-slate-400">{{ __('admin_seo.li_orphan_card') }}</div>
+        <div class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ __('admin_seo.li_orphan_card') }}</div>
         <div class="text-2xl font-medium {{ $totals['orphan_count'] > 2 ? 'text-amber-600 dark:text-amber-400' : 'text-teal-700 dark:text-teal-400' }} mt-1 tabular-nums">{{ $totals['orphan_count'] }}</div>
     </div>
     <div class="arc-bento-card p-4 bg-white dark:bg-[#121620]">
-        <div class="text-[11px] uppercase tracking-wide text-slate-400">{{ __('admin_seo.li_broken_card') }}</div>
+        <div class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ __('admin_seo.li_broken_card') }}</div>
         <div class="text-2xl font-medium {{ $totals['broken_count'] > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-teal-700 dark:text-teal-400' }} mt-1 tabular-nums">{{ $totals['broken_count'] }}</div>
     </div>
     <div class="arc-bento-card p-4 bg-white dark:bg-[#121620]">
-        <div class="text-[11px] uppercase tracking-wide text-slate-400">{{ __('admin_seo.li_missing_alt_card') }}</div>
+        <div class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ __('admin_seo.li_missing_alt_card') }}</div>
         <div class="text-2xl font-medium text-slate-900 dark:text-white mt-1 tabular-nums">{{ $totals['missing_alt_count'] }}</div>
     </div>
 </div>
@@ -78,7 +78,7 @@
         </div>
 
         <div class="p-3 rounded-xl bg-slate-900 text-slate-100 font-mono-clean text-[11px] space-y-1">
-            <div class="text-[10px] text-slate-400 uppercase tracking-wider">{{ __('admin_seo.li_img_preview_head') }}</div>
+            <div class="text-[11px] text-slate-400">{{ __('admin_seo.li_img_preview_head') }}</div>
             <div id="imgTransformPreview" class="text-teal-300 break-all"></div>
         </div>
     </div>
@@ -112,7 +112,7 @@
         </div>
 
         <div class="p-3 rounded-xl bg-slate-900 text-slate-100 font-mono-clean text-[11px] space-y-1">
-            <div class="text-[10px] text-slate-400 uppercase tracking-wider">{{ __('admin_seo.li_link_preview_head') }}</div>
+            <div class="text-[11px] text-slate-400">{{ __('admin_seo.li_link_preview_head') }}</div>
             <div id="linkTransformPreview" class="text-teal-300 break-all"></div>
         </div>
 

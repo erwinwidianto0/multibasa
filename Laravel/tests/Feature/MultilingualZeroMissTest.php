@@ -132,6 +132,7 @@ class MultilingualZeroMissTest extends TestCase
             'Paket Lisensi',
             'Beli lisensi baru',
             'Download plugin gratis',
+            'Download gratis',
             'Ringkasan Akun',
             'Belum memiliki akun portal',
         ];
@@ -141,6 +142,8 @@ class MultilingualZeroMissTest extends TestCase
             $this->assertDoesNotMatchRegularExpression($rawKeyRegex, $html, "Raw translation key leaked on {$url}");
             $this->assertStringNotContainsString('&amp;amp;', $html, "Double-escaped entity detected on {$url}");
             $this->assertStringNotContainsString('&lt;code&gt;', $html, "Escaped <code> literal detected on {$url}");
+            $htmlWithoutCodeTags = (string) preg_replace('/<code\b[^>]*>.*?<\/code>/is', '', $html);
+            $this->assertStringNotContainsString('&lt;strong&gt;', $htmlWithoutCodeTags, "Escaped <strong> literal detected on {$url}");
             $visibleHtml = (string) preg_replace('/<script>window\.__mlbsI18n\s*=.*?<\/script>/s', '', $html);
             $this->assertDoesNotMatchRegularExpression('/(?<![a-z0-9_]):(?:version|domains|count|email|plan|order)\b/', $visibleHtml, "Unreplaced placeholder detected on {$url}");
 
@@ -166,10 +169,13 @@ class MultilingualZeroMissTest extends TestCase
 
         auth('web')->logout();
 
-        // Indonesian public URLs also must never leak raw translation keys
+        // Indonesian public URLs also must never leak raw translation keys or escaped HTML tags
         foreach (['/', '/fitur', '/harga', '/tentang', '/panduan', '/kontak', '/sitemap', '/login', '/register'] as $idUrl) {
             $html = $this->get($idUrl)->assertOk()->getContent();
             $this->assertDoesNotMatchRegularExpression($rawKeyRegex, $html, "Raw translation key leaked on {$idUrl}");
+            $htmlWithoutCodeTags = (string) preg_replace('/<code\b[^>]*>.*?<\/code>/is', '', $html);
+            $this->assertStringNotContainsString('&lt;strong&gt;', $htmlWithoutCodeTags, "Escaped <strong> literal detected on {$idUrl}");
+            $this->assertStringNotContainsString('&lt;code&gt;', $html, "Escaped <code> literal detected on {$idUrl}");
             $this->assertStringContainsString('<html lang="id"', $html);
         }
     }

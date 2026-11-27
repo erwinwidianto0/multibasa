@@ -144,6 +144,19 @@ class Order extends Model
         return $this->status === self::STATUS_PAID;
     }
 
+    public function localizedStatusLabel(): string
+    {
+        return match ($this->status) {
+            self::STATUS_PENDING => __('admin_orders.status_pending'),
+            self::STATUS_AWAITING_VERIFICATION => __('admin_orders.status_awaiting_verification'),
+            self::STATUS_PAID => __('admin_orders.status_paid'),
+            self::STATUS_REJECTED => __('admin_orders.status_rejected'),
+            self::STATUS_EXPIRED => __('admin_orders.status_expired'),
+            self::STATUS_REFUNDED => __('admin_orders.status_refunded'),
+            default => ucfirst(str_replace('_', ' ', (string) $this->status)),
+        };
+    }
+
     public function canUploadProof(bool $allowOverwriteAwaiting = false): bool
     {
         if ($this->gateway !== self::GATEWAY_MANUAL_BANK) {
