@@ -53,7 +53,7 @@ class SeoPublicController extends Controller
         return response($this->seo->sitemapCss(), 200, [
             'Content-Type' => 'text/css; charset=UTF-8',
             'X-Robots-Tag' => 'noindex, follow',
-            'Cache-Control' => 'public, max-age=3600, must-revalidate',
+            'Cache-Control' => 'public, max-age=300, must-revalidate',
         ]);
     }
 

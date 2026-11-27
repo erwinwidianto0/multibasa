@@ -290,7 +290,9 @@ class SeoSuiteWaveTwoTest extends TestCase
         $cssResp = $this->get(route('seo.sitemap-css'));
         $cssResp->assertOk()
             ->assertHeader('X-Robots-Tag', 'noindex, follow')
-            ->assertSee('@namespace "http://www.sitemaps.org/schemas/sitemap/0.9";', false);
+            ->assertSee('@namespace "http://www.sitemaps.org/schemas/sitemap/0.9";', false)
+            ->assertSee('color-scheme: light only;', false)
+            ->assertDontSee('prefers-color-scheme: dark', false);
         $this->assertStringContainsString('text/css', (string) $cssResp->headers->get('Content-Type'));
         $this->assertEmpty($cssResp->headers->getCookies());
 

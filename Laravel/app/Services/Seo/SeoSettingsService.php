@@ -1051,13 +1051,20 @@ class SeoSettingsService
     box-sizing: border-box;
 }
 
+:root,
+sitemapindex,
+urlset,
+kml|kml {
+    color-scheme: light only;
+}
+
 sitemapindex,
 urlset,
 kml|kml {
     display: block;
     min-height: 100vh;
     margin: 0;
-    padding: 0 0 64px;
+    padding: 0 0 72px;
     background: #f8fafc;
     color: #0f172a;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
@@ -1072,36 +1079,44 @@ urlset::before,
 kml|kml::before {
     display: block;
     margin: 0 0 28px;
-    padding: 36px max(20px, calc(50% - 460px));
-    background: #0f766e;
-    color: #ffffff;
-    white-space: pre-line;
-    font-size: 14px;
-    line-height: 1.65;
-    border-bottom: 1px solid #115e59;
+    padding: 26px max(20px, calc(50% - 480px)) 26px calc(max(20px, calc(50% - 480px)) + 44px);
+    background-color: #ffffff;
+    background-image: url("/images/multibasa-logo.svg");
+    background-repeat: no-repeat;
+    background-size: 30px 30px;
+    background-position: max(20px, calc(50% - 480px)) center;
+    color: #0f172a;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.3;
+    border-top: 3px solid #0f766e;
+    border-bottom: 1px solid #e2e8f0;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
 }
 
 sitemapindex::before {
-    content: "XML Sitemap Index — MultiBasa\ASitemap Index ini dihasilkan otomatis oleh MultiBasa SEO Suite untuk membantu mesin pencari (Google, Bing, Yandex) merayapi seluruh sub-sitemap secara terstruktur · Standar sitemaps.org 0.9.";
+    content: "XML Sitemap Index — MultiBasa";
 }
 
 urlset::before {
-    content: "XML Sitemap — MultiBasa\ASitemap XML murni ini dihasilkan otomatis oleh MultiBasa SEO Suite untuk mesin pencari (Google, Bing, Yandex) · Standar sitemaps.org 0.9 · X-Robots-Tag: noindex, follow.";
+    content: "XML Sitemap — MultiBasa";
 }
 
 kml|kml::before {
-    content: "KML Locations Sitemap — MultiBasa\AFile koordinat geografis lokasi bisnis untuk Local SEO.";
+    content: "KML Locations Sitemap — MultiBasa";
 }
 
 sitemap,
 url {
+    position: relative;
     display: grid;
-    grid-template-columns: 36px minmax(0, 1fr) auto;
-    align-items: baseline;
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    align-items: center;
     gap: 6px 16px;
-    max-width: 920px;
+    max-width: 960px;
     margin: 0 auto;
-    padding: 13px 20px;
+    padding: 14px 20px;
     background: #ffffff;
     border-left: 1px solid #e2e8f0;
     border-right: 1px solid #e2e8f0;
@@ -1112,14 +1127,23 @@ url {
 
 sitemap:first-of-type,
 url:first-of-type {
-    border-top: 3px solid #0f766e;
+    padding-top: 52px;
+    border-top: 1px solid #e2e8f0;
     border-radius: 12px 12px 0 0;
+    background-image: linear-gradient(
+        to bottom,
+        #f1f5f9 0px,
+        #f1f5f9 38px,
+        #e2e8f0 38px,
+        #e2e8f0 39px,
+        transparent 39px
+    );
 }
 
 sitemap:last-of-type,
 url:last-of-type {
     border-radius: 0 0 12px 12px;
-    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
 }
 
 sitemap:first-of-type:last-of-type,
@@ -1129,12 +1153,12 @@ url:first-of-type:last-of-type {
 
 sitemap:nth-of-type(even),
 url:nth-of-type(even) {
-    background: #fbfdff;
+    background-color: #fcfdfe;
 }
 
 sitemap:hover,
 url:hover {
-    background: #f0fdfa;
+    background-color: #f0fdfa;
 }
 
 sitemap::before,
@@ -1147,6 +1171,7 @@ url::before {
     height: 24px;
     border-radius: 6px;
     background: #f1f5f9;
+    border: 1px solid #e2e8f0;
     color: #64748b;
     font-size: 11px;
     font-weight: 600;
@@ -1156,15 +1181,43 @@ url::before {
 loc {
     display: block;
     color: #0f766e;
-    font-weight: 600;
+    font-weight: 500;
     font-size: 13.5px;
     word-break: break-all;
     user-select: all;
 }
 
+sitemap:hover loc,
+url:hover loc {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+sitemap:first-of-type loc::before,
+url:first-of-type loc::before {
+    position: absolute;
+    top: 12px;
+    left: 68px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #475569;
+    text-decoration: none;
+    pointer-events: none;
+}
+
+sitemap:first-of-type loc::before {
+    content: "Sub-Sitemap XML";
+}
+
+url:first-of-type loc::before {
+    content: "URL Halaman";
+}
+
 lastmod {
     display: inline-block;
-    padding: 2px 8px;
+    padding: 3px 9px;
     border-radius: 6px;
     background: #f8fafc;
     border: 1px solid #e2e8f0;
@@ -1173,6 +1226,21 @@ lastmod {
     font-size: 11.5px;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+}
+
+sitemap:first-of-type lastmod::before,
+url:first-of-type lastmod::before {
+    content: "Terakhir Diperbarui";
+    position: absolute;
+    top: 12px;
+    right: 20px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #475569;
+    pointer-events: none;
 }
 
 image|image,
@@ -1184,8 +1252,8 @@ news|news {
     align-items: center;
     gap: 6px 12px;
     margin-top: 4px;
-    padding: 5px 10px;
-    border-radius: 6px;
+    padding: 6px 10px;
+    border-radius: 7px;
     background: #f8fafc;
     border: 1px solid #e2e8f0;
     font-size: 11.5px;
@@ -1196,6 +1264,7 @@ image|loc {
     word-break: break-all;
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 11px;
+    color: #334155;
 }
 
 image|loc::before {
@@ -1228,13 +1297,14 @@ news|title::before {
 
 kml|Document {
     display: block;
-    max-width: 920px;
+    max-width: 960px;
     margin: 0 auto;
     padding: 20px 24px;
     background: #ffffff;
     border: 1px solid #e2e8f0;
     border-top: 3px solid #0f766e;
     border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
 }
 
 kml|Placemark {
@@ -1260,15 +1330,29 @@ kml|coordinates {
 sitemapindex::after,
 urlset::after {
     display: block;
-    max-width: 920px;
+    max-width: 960px;
     margin: 18px auto 0;
-    padding: 0 20px;
+    padding: 12px 16px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
     color: #64748b;
     font-size: 12px;
-    content: "Format XML murni tervalidasi sitemaps.org 0.9 · Kompatibel 100% dengan Googlebot, Bingbot, dan seluruh browser modern tanpa XSLT · Klik URL untuk memilih.";
+    line-height: 1.55;
+    content: "Dihasilkan otomatis oleh MultiBasa SEO Suite · Format XML murni berstandar sitemaps.org 0.9 & Google Search Central · Header X-Robots-Tag: noindex, follow · Klik URL mana saja untuk memilih.";
 }
 
 @media (max-width: 640px) {
+    sitemapindex::before,
+    urlset::before,
+    kml|kml::before {
+        font-size: 17px;
+        padding: 20px 16px 20px 54px;
+        background-position: 16px center;
+        background-size: 26px 26px;
+        margin-bottom: 18px;
+    }
+
     sitemap,
     url {
         grid-template-columns: 28px minmax(0, 1fr);
@@ -1276,62 +1360,30 @@ urlset::after {
         padding: 12px 14px;
     }
 
+    sitemap:first-of-type,
+    url:first-of-type {
+        padding-top: 48px;
+    }
+
+    sitemap:first-of-type loc::before,
+    url:first-of-type loc::before {
+        left: 56px;
+    }
+
+    sitemap:first-of-type lastmod::before,
+    url:first-of-type lastmod::before {
+        display: none;
+    }
+
     lastmod {
         grid-column: 2;
         justify-self: start;
         margin-top: 2px;
     }
-}
 
-@media (prefers-color-scheme: dark) {
-    sitemapindex,
-    urlset,
-    kml|kml {
-        background: #0b0f17;
-        color: #e2e8f0;
-    }
-
-    sitemap,
-    url,
-    kml|Document {
-        background: #121620;
-        border-color: #1e293b;
-    }
-
-    sitemap:nth-of-type(even),
-    url:nth-of-type(even) {
-        background: #151a26;
-    }
-
-    sitemap:hover,
-    url:hover {
-        background: #0f2625;
-    }
-
-    sitemap::before,
-    url::before {
-        background: #1e293b;
-        color: #94a3b8;
-    }
-
-    loc,
-    kml|name {
-        color: #2dd4bf;
-    }
-
-    lastmod,
-    image|image,
-    video|video,
-    news|news {
-        background: #0f172a;
-        border-color: #1e293b;
-        color: #94a3b8;
-    }
-
-    image|loc::before,
-    video|title::before,
-    news|title::before {
-        color: #2dd4bf;
+    sitemapindex::after,
+    urlset::after {
+        margin: 14px 12px 0;
     }
 }
 CSS;
