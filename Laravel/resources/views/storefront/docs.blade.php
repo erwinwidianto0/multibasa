@@ -1,17 +1,13 @@
 @extends('layouts.app')
 
 @php
-    try {
-        $docSiteSettings = \App\Models\SiteSetting::allCached();
-    } catch (\Throwable) {
-        $docSiteSettings = [];
-    }
-    $docCanonicalBase = rtrim((string) ($docSiteSettings['canonical_base_url'] ?? config('app.url')), '/');
+    $docSeoSvc = app(\App\Services\Seo\SeoSettingsService::class);
+    $docSiteSettings = $docSeoSvc->allSettings();
+    $docCanonicalBase = $docSeoSvc->canonicalBase($docSiteSettings);
 @endphp
 
 @if(!empty($activeGuide))
     @php
-        $docSeoSvc = app(\App\Services\Seo\SeoSettingsService::class);
         $breadcrumbCfg = $docSeoSvc->breadcrumbConfig($docSiteSettings);
         $renderedActive = $activeGuide->renderWithToc();
         $activeToc = count($renderedActive['items']) >= 2 ? $renderedActive['items'] : [];

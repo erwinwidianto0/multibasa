@@ -339,7 +339,39 @@ class SeoSettingsService
             $base = rtrim(url('/'), '/');
         }
 
-        return $base;
+        return $this->normalizeCanonicalUrlScheme($base);
+    }
+
+    /**
+     * Upgrade accidental http:// URLs to https:// on production / HTTPS non-local hosts so
+     * Google Search Console HTTPS properties never drop cross-protocol sitemap or canonical URLs.
+     */
+    public function normalizeCanonicalUrlScheme(string $url): string
+    {
+        $trimmed = trim($url);
+        if (! str_starts_with(strtolower($trimmed), 'http://')) {
+            return $trimmed;
+        }
+
+        $host = strtolower((string) parse_url($trimmed, PHP_URL_HOST));
+        if ($host === '' || in_array($host, ['localhost', '127.0.0.1', '::1'], true)
+            || str_ends_with($host, '.local') || str_ends_with($host, '.test')) {
+            return $trimmed;
+        }
+
+        $appEnv = strtolower((string) config('app.env', 'production'));
+        $isHttpsRequest = false;
+        try {
+            $isHttpsRequest = app()->bound('request') && request()->isSecure();
+        } catch (\Throwable) {
+            $isHttpsRequest = false;
+        }
+
+        if ($appEnv === 'production' || $isHttpsRequest || str_starts_with(strtolower((string) config('app.url')), 'https://')) {
+            return 'https://'.substr($trimmed, 7);
+        }
+
+        return $trimmed;
     }
 
     /**
@@ -801,6 +833,7 @@ class SeoSettingsService
         if ($logo === '') {
             $logo = ! empty($settings['og_image_url']) ? (string) $settings['og_image_url'] : asset('images/multibasa-logo.png');
         }
+        $logo = $this->normalizeCanonicalUrlScheme($logo);
         $desc = trim((string) ($settings['seo_schema_description'] ?? ($settings['meta_description'] ?? 'Plugin terjemahan AI WordPress BYOK untuk konten, WooCommerce, Elementor, dan Gettext.')));
 
         $orgNode = [
@@ -2273,6 +2306,7 @@ XSL;
         if ($base === '') {
             $base = 'https://multibasa.com';
         }
+        $base = $this->normalizeCanonicalUrlScheme($base);
 
         $recommended = [
             'seo_mod_meta' => '1',

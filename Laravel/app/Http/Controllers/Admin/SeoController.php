@@ -128,6 +128,9 @@ class SeoController extends Controller
 
         foreach (array_keys($data) as $key) {
             $val = isset($data[$key]) ? trim((string) $data[$key]) : null;
+            if ($val !== null && $val !== '' && in_array($key, ['canonical_base_url', 'og_image_url'], true)) {
+                $val = $this->seo->normalizeCanonicalUrlScheme($val);
+            }
             SiteSetting::set($key, $val !== '' ? $val : null);
         }
 
@@ -180,6 +183,9 @@ class SeoController extends Controller
             'seo_breadcrumb_home_label',
         ] as $key) {
             $val = isset($data[$key]) ? trim((string) $data[$key]) : null;
+            if ($val !== null && $val !== '' && $key === 'canonical_base_url') {
+                $val = $this->seo->normalizeCanonicalUrlScheme($val);
+            }
             SiteSetting::set($key, $val !== '' ? $val : null);
         }
 
@@ -412,6 +418,9 @@ class SeoController extends Controller
             'seo_local_hours',
         ] as $key) {
             $val = isset($data[$key]) ? trim((string) $data[$key]) : null;
+            if ($val !== null && $val !== '' && $key === 'seo_schema_logo') {
+                $val = $this->seo->normalizeCanonicalUrlScheme($val);
+            }
             SiteSetting::set($key, $val !== '' ? $val : null);
         }
 

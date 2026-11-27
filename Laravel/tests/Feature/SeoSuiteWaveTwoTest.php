@@ -477,5 +477,19 @@ class SeoSuiteWaveTwoTest extends TestCase
 
         $this->actingAs($admin)->delete(route('admin.seo.schema.template.delete', 0))
             ->assertRedirect(route('admin.seo.schema'));
+        // Verify accidental http:// canonical_base_url on live HTTPS / production upgrades cleanly to https:// in sitemaps, robots.txt, canonical & og:url (preventing GSC 0 URL drop)
+        SiteSetting::set('canonical_base_url', 'http://multibasa.com');
+        SiteSetting::set('og_image_url', 'http://multibasa.com/images/og-multibasa.png');
+        $prodIdx = $this->get('https://multibasa.com/sitemap_index.xml')->assertOk()->getContent();
+        $this->assertStringContainsString('<loc>https://multibasa.com/page-sitemap.xml</loc>', $prodIdx);
+        $this->assertStringNotContainsString('http://multibasa.com/', $prodIdx);
+
+        $prodRobots = $this->get('https://multibasa.com/robots.txt')->assertOk()->getContent();
+        $this->assertStringContainsString('Sitemap: https://multibasa.com/sitemap_index.xml', $prodRobots);
+
+        $prodHome = $this->get('https://multibasa.com/')->assertOk();
+        $prodHome->assertSee('<link rel="canonical" href="https://multibasa.com/">', false)
+            ->assertSee('<meta property="og:url" content="https://multibasa.com/">', false)
+            ->assertSee('<meta property="og:image" content="https://multibasa.com/images/og-multibasa.png">', false);
     }
 }

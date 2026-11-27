@@ -198,65 +198,6 @@ class StorefrontController extends Controller
         return view('storefront.contact');
     }
 
-    public function sitemap(): Response
-    {
-        Guide::ensureBootstrapped();
-
-        try {
-            $siteSettings = SiteSetting::allCached();
-        } catch (\Throwable) {
-            $siteSettings = [];
-        }
-
-        $canonicalBase = rtrim((string) ($siteSettings['canonical_base_url'] ?? config('app.url')), '/');
-        if ($canonicalBase === '') {
-            $canonicalBase = rtrim(url('/'), '/');
-        }
-
-        $staticRoutes = [
-            ['loc' => $canonicalBase, 'changefreq' => 'weekly', 'priority' => '1.0'],
-            ['loc' => $canonicalBase.'/fitur', 'changefreq' => 'monthly', 'priority' => '0.9'],
-            ['loc' => $canonicalBase.'/harga', 'changefreq' => 'monthly', 'priority' => '0.9'],
-            ['loc' => $canonicalBase.'/tentang', 'changefreq' => 'monthly', 'priority' => '0.7'],
-            ['loc' => $canonicalBase.'/panduan', 'changefreq' => 'weekly', 'priority' => '0.9'],
-            ['loc' => $canonicalBase.'/kontak', 'changefreq' => 'yearly', 'priority' => '0.6'],
-        ];
-
-        $guides = Guide::published()
-            ->orderByDesc('updated_at')
-            ->get(['slug', 'updated_at', 'published_at', 'created_at']);
-
-        $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-        $xml .= "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
-
-        foreach ($staticRoutes as $item) {
-            $loc = htmlspecialchars($item['loc'], ENT_XML1 | ENT_COMPAT, 'UTF-8');
-            $xml .= "  <url>\n";
-            $xml .= "    <loc>{$loc}</loc>\n";
-            $xml .= "    <changefreq>{$item['changefreq']}</changefreq>\n";
-            $xml .= "    <priority>{$item['priority']}</priority>\n";
-            $xml .= "  </url>\n";
-        }
-
-        foreach ($guides as $guide) {
-            $loc = htmlspecialchars($canonicalBase.'/panduan/'.$guide->slug, ENT_XML1 | ENT_COMPAT, 'UTF-8');
-            $lastmod = ($guide->updated_at ?? $guide->published_at ?? $guide->created_at ?? now())->toAtomString();
-            $xml .= "  <url>\n";
-            $xml .= "    <loc>{$loc}</loc>\n";
-            $xml .= "    <lastmod>{$lastmod}</lastmod>\n";
-            $xml .= "    <changefreq>monthly</changefreq>\n";
-            $xml .= "    <priority>0.8</priority>\n";
-            $xml .= "  </url>\n";
-        }
-
-        $xml .= "</urlset>\n";
-
-        return response($xml, 200, [
-            'Content-Type' => 'application/xml; charset=UTF-8',
-            'Cache-Control' => 'public, max-age=3600',
-        ]);
-    }
-
     /**
      * Public 1-click download of the all-in-one MultiBasa plugin .zip.
      * Runs strictly in Free Edition (max 1 target language, no White-Label) until a verified Pro License Key is activated.

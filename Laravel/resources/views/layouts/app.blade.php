@@ -16,7 +16,7 @@
         $currentPath = ltrim(request()->getPathInfo(), '/');
         $canonicalUrl = $currentPath !== '' ? $canonicalBase . '/' . $currentPath : $canonicalBase . '/';
         $defaultOgPath = is_file(public_path('images/og-multibasa.png')) ? asset('images/og-multibasa.png') : asset('images/multibasa-logo.png');
-        $ogImage = !empty($seoSettings['og_image_url']) ? $seoSettings['og_image_url'] : $defaultOgPath;
+        $ogImage = $seoSvc->normalizeCanonicalUrlScheme(!empty($seoSettings['og_image_url']) ? (string) $seoSettings['og_image_url'] : $defaultOgPath);
 
         $yieldedTitle = trim((string) \Illuminate\Support\Facades\View::yieldContent('title'));
         $effectiveTitle = $pageMeta['title'] ?: ($yieldedTitle !== '' ? $yieldedTitle : $siteTitle);

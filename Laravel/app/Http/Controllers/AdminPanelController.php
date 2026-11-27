@@ -713,6 +713,9 @@ class AdminPanelController extends Controller
 
         foreach ($keys as $key) {
             $val = isset($data[$key]) ? trim((string) $data[$key]) : null;
+            if ($val !== null && $val !== '' && in_array($key, ['canonical_base_url', 'og_image_url'], true)) {
+                $val = app(\App\Services\Seo\SeoSettingsService::class)->normalizeCanonicalUrlScheme($val);
+            }
             SiteSetting::set($key, $val !== '' ? $val : null);
         }
 

@@ -85,6 +85,23 @@ class SeoAnalyzerService
             'action_label' => 'Periksa Robots.txt',
         ];
 
+        $canonicalBase = $this->seo->canonicalBase($settings);
+        $canonicalHost = strtolower((string) parse_url($canonicalBase, PHP_URL_HOST));
+        $isLocalHost = $canonicalHost === '' || in_array($canonicalHost, ['localhost', '127.0.0.1', '::1'], true)
+            || str_ends_with($canonicalHost, '.local') || str_ends_with($canonicalHost, '.test');
+        $httpsOk = $isLocalHost || str_starts_with(strtolower($canonicalBase), 'https://');
+        $checks[] = [
+            'key' => 'https_canonical',
+            'category' => 'Technical & Sitemap Security',
+            'status' => $httpsOk ? 'pass' : 'critical',
+            'title' => 'Protokol HTTPS Kanonikal & Sitemap',
+            'detail' => $httpsOk
+                ? "Canonical & Sitemap menggunakan basis aman: {$canonicalBase}"
+                : "KRITIS: {$canonicalBase} memakai http:// — Google Search Console properti https:// akan mengabaikan sub-sitemap!",
+            'action_url' => route('admin.seo.meta'),
+            'action_label' => 'Perbaiki Canonical',
+        ];
+
         $sitemapOn = $this->seo->isModuleEnabled('seo_mod_sitemap', $settings);
         $htmlSitemapOn = $this->seo->isHtmlSitemapEnabled($settings);
         $checks[] = [
