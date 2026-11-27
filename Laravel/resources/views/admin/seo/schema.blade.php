@@ -63,7 +63,7 @@
 
             <div class="space-y-1.5">
                 <label for="seo_schema_same_as" class="text-xs font-medium text-slate-700 dark:text-slate-300">{!! __('admin_seo.sch_same_as_html') !!}</label>
-                <textarea id="seo_schema_same_as" name="seo_schema_same_as" rows="2" placeholder="https://github.com/erwinwidianto0/multibasa&#10;https://wordpress.org/plugins/multibasa/" class="arc-input font-mono-clean !text-xs">{{ old('seo_schema_same_as', $settings['seo_schema_same_as'] ?? '') }}</textarea>
+                <textarea id="seo_schema_same_as" name="seo_schema_same_as" rows="2" placeholder="https://wordpress.org/plugins/multibasa/" class="arc-input font-mono-clean !text-xs">{{ old('seo_schema_same_as', $settings['seo_schema_same_as'] ?? '') }}</textarea>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">

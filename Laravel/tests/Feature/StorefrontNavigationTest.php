@@ -83,7 +83,20 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee('Hubungi tim MultiBasa')
             ->assertSee('Portal pelanggan MultiBasa')
             ->assertSee('WhatsApp resmi agensi')
-            ->assertSee('support@multibasa.com');
+            ->assertSee('support@multibasa.com')
+            ->assertDontSee('github.com', false)
+            ->assertDontSee('Repositori GitHub');
+
+        // Landing Page Footer must not promote public GitHub links
+        $this->get('/')
+            ->assertOk()
+            ->assertDontSee('github.com', false)
+            ->assertDontSee('Repositori GitHub');
+
+        $this->get('/en')
+            ->assertOk()
+            ->assertDontSee('github.com', false)
+            ->assertDontSee('GitHub Repository');
     }
 
     public function test_canonical_english_url_aliases_redirect_properly(): void

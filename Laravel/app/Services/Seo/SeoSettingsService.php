@@ -2485,7 +2485,7 @@ XSL;
             'seo_schema_logo' => $base.'/images/multibasa-logo.png',
             'seo_schema_email' => trim((string) ($current['seo_schema_email'] ?? '')) ?: 'info@multibasa.com',
             'seo_schema_description' => self::DEFAULT_SITE_DESCRIPTION,
-            'seo_schema_same_as' => trim((string) ($current['seo_schema_same_as'] ?? '')) ?: 'https://github.com/erwinwidianto0/multibasa',
+            'seo_schema_same_as' => trim((string) ($current['seo_schema_same_as'] ?? '')) ?: 'https://wordpress.org/plugins/multibasa/',
             'seo_schema_searchbox' => '1',
             'seo_schema_software_app' => '1',
             'seo_sitemap_html_enabled' => '1',

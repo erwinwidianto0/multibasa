@@ -141,10 +141,10 @@
             </form>
         </div>
 
-        {{-- Right Column (5 cols): 4 Verified Channels Stack --}}
+        {{-- Right Column (5 cols): 3 Verified Channels Stack --}}
         <div class="lg:col-span-5 space-y-4">
             {{-- Channel 1: Customer Portal --}}
-            <div class="arc-bento-card p-5 bg-white dark:bg-[#121620] space-y-2.5">
+            <div class="arc-bento-card p-6 bg-white dark:bg-[#121620] space-y-3">
                 <div class="flex items-center justify-between gap-2">
                     <h2 class="text-base font-medium text-slate-900 dark:text-white">{{ __('contact.ch_portal_title') }}</h2>
                     <span class="arc-badge arc-badge-ok">{{ __('contact.ch_portal_badge') }}</span>
@@ -160,7 +160,7 @@
             </div>
 
             {{-- Channel 2: WhatsApp Agency & Manual Transfer --}}
-            <div class="arc-bento-card p-5 bg-white dark:bg-[#121620] space-y-2.5">
+            <div class="arc-bento-card p-6 bg-white dark:bg-[#121620] space-y-3">
                 <div class="flex items-center justify-between gap-2">
                     <h2 class="text-base font-medium text-slate-900 dark:text-white">{{ __('contact.ch_wa_title') }}</h2>
                     <span class="arc-badge">{{ __('contact.ch_wa_badge') }}</span>
@@ -179,7 +179,7 @@
             </div>
 
             {{-- Channel 3: Email Technical Support --}}
-            <div class="arc-bento-card p-5 bg-white dark:bg-[#121620] space-y-2.5">
+            <div class="arc-bento-card p-6 bg-white dark:bg-[#121620] space-y-3">
                 <h2 class="text-base font-medium text-slate-900 dark:text-white">{{ __('contact.ch_email_title') }}</h2>
                 <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed font-normal">
                     {{ __('contact.ch_email_desc') }}
@@ -187,22 +187,6 @@
                 <div class="pt-1">
                     <a href="mailto:support@multibasa.com" class="arc-btn-secondary !text-xs !py-2 !px-3.5">
                         {{ __('contact.ch_email_cta') }}
-                    </a>
-                </div>
-            </div>
-
-            {{-- Channel 4: GitHub Issues --}}
-            <div class="arc-bento-card p-5 bg-white dark:bg-[#121620] space-y-2.5">
-                <h2 class="text-base font-medium text-slate-900 dark:text-white">{{ __('contact.ch_github_title') }}</h2>
-                <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed font-normal">
-                    {{ __('contact.ch_github_desc') }}
-                </p>
-                <div class="pt-1">
-                    <a href="https://github.com/multibasa/multibasa/issues"
-                       target="_blank"
-                       rel="noopener noreferrer"
-                       class="arc-btn-secondary !text-xs !py-2 !px-3.5">
-                        {{ __('contact.ch_github_cta') }}
                     </a>
                 </div>
             </div>
