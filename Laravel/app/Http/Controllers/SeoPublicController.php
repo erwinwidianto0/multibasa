@@ -318,7 +318,7 @@ class SeoPublicController extends Controller
     }
 
     /**
-     * Serve raw strict XML to Googlebot, Bingbot, SEO fetchers, curl, ?raw=1, and automated clients,
+     * Serve raw strict XML to Googlebot, Bingbot, SEO fetchers, and automated clients,
      * while rendering a Chrome 158+-compatible server-side HTML clickable table for interactive
      * human browser navigations (preventing Chrome's XSLT removal from breaking clickable links).
      *
@@ -332,7 +332,6 @@ class SeoPublicController extends Controller
             $html = view('seo.sitemap-human', [
                 'parsed' => $this->seo->parseSitemapForHumanView($xml),
                 'settings' => $settings,
-                'htmlSitemapEnabled' => $this->seo->isHtmlSitemapEnabled($settings),
             ])->render();
 
             return response($html, 200, [
@@ -353,14 +352,10 @@ class SeoPublicController extends Controller
 
     /**
      * Identify genuine top-level human browser navigation without catching bots, Googlebot/WRS,
-     * Google-InspectionTool, cURL, SEO auditors, or explicit XML/raw requests.
+     * Google-InspectionTool, cURL, or SEO auditors.
      */
     private function isInteractiveBrowserRequest(Request $request): bool
     {
-        if ($request->boolean('raw') || strtolower((string) $request->query('format', '')) === 'xml') {
-            return false;
-        }
-
         $ua = strtolower(trim((string) $request->userAgent()));
         if ($ua === '') {
             return false;

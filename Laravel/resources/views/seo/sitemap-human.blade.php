@@ -17,8 +17,6 @@
             default => 'XML Sitemap',
         };
         $brandName = trim((string) ($settings['seo_schema_name'] ?? 'MultiBasa')) ?: 'MultiBasa';
-        $htmlSitemapOn = (bool) ($htmlSitemapEnabled ?? true);
-        $rawUrl = request()->fullUrlWithQuery(['raw' => '1']);
     @endphp
     <title>{{ $pageTitle }} — {{ $brandName }}</title>
     <style>
@@ -303,22 +301,18 @@
         <div class="sm-toolbar">
             <p class="sm-summary">
                 @if($type === 'sitemapindex')
-                    File XML Sitemap Index ini memuat <strong>{{ count($rows) }}</strong> sub-sitemap aktif:
+                    File XML Sitemap Index ini memuat <strong>{{ count($rows) }}</strong> sub-sitemap:
                 @elseif($type === 'kml')
                     Berkas KML ini memuat <strong>{{ count($rows) }}</strong> lokasi terdaftar:
                 @else
-                    File XML Sitemap ini memuat <strong>{{ count($rows) }}</strong> URL publik terindeks:
+                    File XML Sitemap ini memuat <strong>{{ count($rows) }}</strong> URL publik:
                 @endif
             </p>
-            <div class="sm-actions">
-                @if($type !== 'sitemapindex')
+            @if($type !== 'sitemapindex')
+                <div class="sm-actions">
                     <a class="sm-btn" href="/sitemap_index.xml">&larr; Sitemap Index</a>
-                @endif
-                @if($htmlSitemapOn)
-                    <a class="sm-btn" href="/sitemap">HTML Peta Situs</a>
-                @endif
-                <a class="sm-btn" href="{{ $rawUrl }}">Lihat XML Murni</a>
-            </div>
+                </div>
+            @endif
         </div>
 
         <div class="sm-card">

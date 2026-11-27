@@ -331,15 +331,22 @@ class SeoSuiteWaveTwoTest extends TestCase
             ->assertSee('class="sm-loc">', false)
             ->assertSee('/page-sitemap.xml</a>', false)
             ->assertSee('/guide-sitemap.xml</a>', false)
-            ->assertSee('?raw=1', false);
+            ->assertDontSee('Lihat XML Murni', false)
+            ->assertDontSee('?raw=1', false);
         $this->assertStringContainsString('text/html', (string) $humanIndexResp->headers->get('Content-Type'));
         $this->assertStringContainsString('no-store', (string) $humanIndexResp->headers->get('Cache-Control'));
 
-        // Explicit ?raw=1 forces strict XML even in interactive Chrome
-        $rawIndexResp = $this->withHeaders($chromeHeaders)->get(route('seo.sitemap-index', ['raw' => '1']));
-        $rawIndexResp->assertOk();
-        $this->assertStringContainsString('application/xml', (string) $rawIndexResp->headers->get('Content-Type'));
-        $this->assertNotFalse(@simplexml_load_string($rawIndexResp->getContent()));
+        // Clients requesting application/xml directly always receive strict XML
+        $xmlAcceptResp = $this->withHeaders([
+            'User-Agent' => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36',
+            'Accept' => 'application/xml,text/xml;q=0.9,*/*;q=0.8',
+            'Sec-Fetch-Dest' => 'document',
+            'Sec-Fetch-Mode' => 'navigate',
+            'Sec-Fetch-User' => '?1',
+        ])->get(route('seo.sitemap-index'));
+        $xmlAcceptResp->assertOk();
+        $this->assertStringContainsString('application/xml', (string) $xmlAcceptResp->headers->get('Content-Type'));
+        $this->assertNotFalse(@simplexml_load_string($xmlAcceptResp->getContent()));
 
         // Human interactive Chrome navigation on sub-sitemaps renders clickable URLs + Back link
         $humanPageResp = $this->withHeaders($chromeHeaders)->get(route('seo.page-sitemap'));
