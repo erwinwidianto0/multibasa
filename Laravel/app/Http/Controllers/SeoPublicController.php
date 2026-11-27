@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Models\Guide;
 use App\Services\Seo\SeoSettingsService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -50,18 +51,14 @@ class SeoPublicController extends Controller
         ]);
     }
 
-    public function sitemapIndex(): Response
+    public function sitemapIndex(Request $request): Response
     {
         $settings = $this->seo->allSettings();
         if (! $this->seo->isModuleEnabled('seo_mod_sitemap', $settings)) {
             abort(404);
         }
 
-        return response($this->seo->sitemapIndexXml($settings), 200, [
-            'Content-Type' => 'application/xml; charset=UTF-8',
-            'X-Robots-Tag' => 'noindex, follow',
-            'Cache-Control' => 'public, max-age=300, must-revalidate',
-        ]);
+        return $this->respondSitemapXmlOrHuman($request, $this->seo->sitemapIndexXml($settings), $settings);
     }
 
     public function sitemapCss(): Response
@@ -92,74 +89,54 @@ class SeoPublicController extends Controller
         ]);
     }
 
-    public function pageSitemap(): Response
+    public function pageSitemap(Request $request): Response
     {
         $settings = $this->seo->allSettings();
         if (! $this->seo->isModuleEnabled('seo_mod_sitemap', $settings)) {
             abort(404);
         }
 
-        return response($this->seo->pageSitemapXml($settings), 200, [
-            'Content-Type' => 'application/xml; charset=UTF-8',
-            'X-Robots-Tag' => 'noindex, follow',
-            'Cache-Control' => 'public, max-age=300, must-revalidate',
-        ]);
+        return $this->respondSitemapXmlOrHuman($request, $this->seo->pageSitemapXml($settings), $settings);
     }
 
-    public function guideSitemap(): Response
+    public function guideSitemap(Request $request): Response
     {
         $settings = $this->seo->allSettings();
         if (! $this->seo->isModuleEnabled('seo_mod_sitemap', $settings)) {
             abort(404);
         }
 
-        return response($this->seo->guideSitemapXml($settings), 200, [
-            'Content-Type' => 'application/xml; charset=UTF-8',
-            'X-Robots-Tag' => 'noindex, follow',
-            'Cache-Control' => 'public, max-age=300, must-revalidate',
-        ]);
+        return $this->respondSitemapXmlOrHuman($request, $this->seo->guideSitemapXml($settings), $settings);
     }
 
-    public function categorySitemap(): Response
+    public function categorySitemap(Request $request): Response
     {
         $settings = $this->seo->allSettings();
         if (! $this->seo->isModuleEnabled('seo_mod_sitemap', $settings)) {
             abort(404);
         }
 
-        return response($this->seo->categorySitemapXml($settings), 200, [
-            'Content-Type' => 'application/xml; charset=UTF-8',
-            'X-Robots-Tag' => 'noindex, follow',
-            'Cache-Control' => 'public, max-age=300, must-revalidate',
-        ]);
+        return $this->respondSitemapXmlOrHuman($request, $this->seo->categorySitemapXml($settings), $settings);
     }
 
-    public function videoSitemap(): Response
+    public function videoSitemap(Request $request): Response
     {
         $settings = $this->seo->allSettings();
         if (! $this->seo->isModuleEnabled('seo_mod_sitemap', $settings) || ! $this->seo->isModuleEnabled('seo_mod_video_sitemap', $settings)) {
             abort(404);
         }
 
-        return response($this->seo->videoSitemapXml($settings), 200, [
-            'Content-Type' => 'application/xml; charset=UTF-8',
-            'X-Robots-Tag' => 'noindex, follow',
-            'Cache-Control' => 'public, max-age=300, must-revalidate',
-        ]);
+        return $this->respondSitemapXmlOrHuman($request, $this->seo->videoSitemapXml($settings), $settings);
     }
 
-    public function newsSitemap(): Response
+    public function newsSitemap(Request $request): Response
     {
         $settings = $this->seo->allSettings();
         if (! $this->seo->isModuleEnabled('seo_mod_sitemap', $settings) || ! $this->seo->isModuleEnabled('seo_mod_news_sitemap', $settings)) {
             abort(404);
         }
 
-        return response($this->seo->newsSitemapXml($settings), 200, [
-            'Content-Type' => 'application/xml; charset=UTF-8',
-            'X-Robots-Tag' => 'noindex, follow',
-            'Cache-Control' => 'public, max-age=900',
-        ]);
+        return $this->respondSitemapXmlOrHuman($request, $this->seo->newsSitemapXml($settings), $settings, 900);
     }
 
     public function rssFeed(): Response
@@ -214,18 +191,14 @@ class SeoPublicController extends Controller
         ]);
     }
 
-    public function locationsKml(): Response
+    public function locationsKml(Request $request): Response
     {
         $settings = $this->seo->allSettings();
         if (! $this->seo->isModuleEnabled('seo_mod_schema', $settings) || ! $this->seo->isModuleEnabled('seo_mod_local_kml', $settings)) {
             abort(404);
         }
 
-        return response($this->seo->generateLocationsKml($settings), 200, [
-            'Content-Type' => 'application/xml; charset=UTF-8',
-            'X-Robots-Tag' => 'noindex, follow',
-            'Cache-Control' => 'public, max-age=300, must-revalidate',
-        ]);
+        return $this->respondSitemapXmlOrHuman($request, $this->seo->generateLocationsKml($settings), $settings);
     }
 
     public function indexNowKeyFile(string $key): Response
@@ -342,5 +315,96 @@ class SeoPublicController extends Controller
             'Content-Type' => 'image/png',
             'Cache-Control' => 'public, max-age=86400',
         ]);
+    }
+
+    /**
+     * Serve raw strict XML to Googlebot, Bingbot, SEO fetchers, curl, ?raw=1, and automated clients,
+     * while rendering a Chrome 158+-compatible server-side HTML clickable table for interactive
+     * human browser navigations (preventing Chrome's XSLT removal from breaking clickable links).
+     *
+     * @param  array<string, string|null>  $settings
+     */
+    private function respondSitemapXmlOrHuman(Request $request, string $xml, array $settings, int $xmlMaxAge = 300): Response
+    {
+        $vary = 'User-Agent, Accept, Sec-Fetch-Dest, Sec-Fetch-Mode, Sec-Fetch-User';
+
+        if ($this->isInteractiveBrowserRequest($request)) {
+            $html = view('seo.sitemap-human', [
+                'parsed' => $this->seo->parseSitemapForHumanView($xml),
+                'settings' => $settings,
+                'htmlSitemapEnabled' => $this->seo->isHtmlSitemapEnabled($settings),
+            ])->render();
+
+            return response($html, 200, [
+                'Content-Type' => 'text/html; charset=UTF-8',
+                'X-Robots-Tag' => 'noindex, follow',
+                'Cache-Control' => 'private, no-store, no-cache, must-revalidate',
+                'Vary' => $vary,
+            ]);
+        }
+
+        return response($xml, 200, [
+            'Content-Type' => 'application/xml; charset=UTF-8',
+            'X-Robots-Tag' => 'noindex, follow',
+            'Cache-Control' => 'public, max-age='.$xmlMaxAge.', must-revalidate',
+            'Vary' => $vary,
+        ]);
+    }
+
+    /**
+     * Identify genuine top-level human browser navigation without catching bots, Googlebot/WRS,
+     * Google-InspectionTool, cURL, SEO auditors, or explicit XML/raw requests.
+     */
+    private function isInteractiveBrowserRequest(Request $request): bool
+    {
+        if ($request->boolean('raw') || strtolower((string) $request->query('format', '')) === 'xml') {
+            return false;
+        }
+
+        $ua = strtolower(trim((string) $request->userAgent()));
+        if ($ua === '') {
+            return false;
+        }
+
+        if (preg_match('/(bot|crawl|spider|slurp|google|bing|yandex|baidu|duckduck|yahoo|applebot|petal|ahrefs|semrush|mj12|dotbot|screaming|sitebulb|sitemap|validator|w3c|curl|wget|python|httpx|aiohttp|requests|guzzle|symfony|laravel|php|java|okhttp|go-http|node|undici|axios|postman|insomnia|headless|phantom|selenium|puppeteer|playwright|cypress|lighthouse|pagespeed|gtmetrix|pingdom|uptimerobot|statuscake|facebook|twitter|whatsapp|telegram|slack|discord|linkedin|gpt|openai|claude|anthropic|perplexity|gemini|cohere|feed|rss|reader|fetcher|checker|scanner|monitor)/i', $ua) === 1) {
+            return false;
+        }
+
+        if (! str_contains($ua, 'mozilla/5.0') || preg_match('/(chrome\/|firefox\/|safari\/|edg\/|opr\/|crios\/|fxios\/)/i', $ua) !== 1) {
+            return false;
+        }
+
+        $dest = strtolower(trim((string) $request->header('Sec-Fetch-Dest', '')));
+        $mode = strtolower(trim((string) $request->header('Sec-Fetch-Mode', '')));
+        $user = trim((string) $request->header('Sec-Fetch-User', ''));
+
+        if ($dest !== 'document' || $mode !== 'navigate') {
+            return false;
+        }
+
+        $isWebKitSafariOnly = str_contains($ua, 'safari/')
+            && ! str_contains($ua, 'chrome/')
+            && ! str_contains($ua, 'chromium/')
+            && ! str_contains($ua, 'crios/')
+            && ! str_contains($ua, 'fxios/')
+            && ! str_contains($ua, 'edg/');
+
+        if ($user !== '?1' && ! $isWebKitSafariOnly) {
+            return false;
+        }
+
+        $accept = strtolower((string) $request->header('Accept', ''));
+        $htmlPos = strpos($accept, 'text/html');
+        if ($htmlPos === false) {
+            return false;
+        }
+
+        $xmlPos = strpos($accept, 'application/xml');
+        $textXmlPos = strpos($accept, 'text/xml');
+        if (($xmlPos !== false && $xmlPos < $htmlPos) || ($textXmlPos !== false && $textXmlPos < $htmlPos)) {
+            return false;
+        }
+
+        return true;
     }
 }

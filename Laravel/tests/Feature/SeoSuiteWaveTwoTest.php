@@ -285,14 +285,84 @@ class SeoSuiteWaveTwoTest extends TestCase
             ->assertHeader('X-Robots-Tag', 'noindex, follow');
         $this->assertEmpty($legacySitemapResp->headers->getCookies());
 
-        // 2b. Sitemap Index & Page Sitemap: root-relative CSS stylesheet (Chrome 155+ safe, zero XSLT warning), X-Robots-Tag: noindex, follow, <lastmod> present, zero Set-Cookie
+        // 2b. Sitemap Index & Page Sitemap: strict raw XML for crawlers/fetchers/GSC/?raw=1, plus Chrome 158+-safe clickable HTML viewer for interactive human browser navigation
         $indexResp = $this->get(route('seo.sitemap-index'));
         $indexResp->assertOk()
             ->assertHeader('X-Robots-Tag', 'noindex, follow')
             ->assertSee('type="text/css" href="/sitemap.css?v=5"', false)
             ->assertSee('/page-sitemap.xml', false)
             ->assertSee('/guide-sitemap.xml', false);
+        $this->assertStringContainsString('application/xml', (string) $indexResp->headers->get('Content-Type'));
         $this->assertEmpty($indexResp->headers->getCookies());
+
+        // Search engine bots & Chrome-based inspection tools MUST ALWAYS get pure XML even if Fetch Metadata headers are sent
+        foreach ([
+            'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
+            'Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 (compatible; Google-InspectionTool/1.0;)',
+            'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)',
+            'curl/8.7.1',
+        ] as $botUa) {
+            $botResp = $this->withHeaders([
+                'User-Agent' => $botUa,
+                'Accept' => 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                'Sec-Fetch-Dest' => 'document',
+                'Sec-Fetch-Mode' => 'navigate',
+                'Sec-Fetch-User' => '?1',
+            ])->get(route('seo.sitemap-index'));
+            $botResp->assertOk()
+                ->assertHeader('X-Robots-Tag', 'noindex, follow');
+            $this->assertStringContainsString('application/xml', (string) $botResp->headers->get('Content-Type'));
+            $this->assertNotFalse(@simplexml_load_string($botResp->getContent()), "Bot {$botUa} must receive pure XML");
+        }
+
+        // Human interactive Chrome browser gets Light-Mode-Only HTML table with real clickable <a href> links
+        $chromeHeaders = [
+            'User-Agent' => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36',
+            'Accept' => 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+            'Sec-Fetch-Dest' => 'document',
+            'Sec-Fetch-Mode' => 'navigate',
+            'Sec-Fetch-Site' => 'none',
+            'Sec-Fetch-User' => '?1',
+        ];
+        $humanIndexResp = $this->withHeaders($chromeHeaders)->get(route('seo.sitemap-index'));
+        $humanIndexResp->assertOk()
+            ->assertHeader('X-Robots-Tag', 'noindex, follow')
+            ->assertSee('color-scheme: light only', false)
+            ->assertSee('class="sm-loc">', false)
+            ->assertSee('/page-sitemap.xml</a>', false)
+            ->assertSee('/guide-sitemap.xml</a>', false)
+            ->assertSee('?raw=1', false);
+        $this->assertStringContainsString('text/html', (string) $humanIndexResp->headers->get('Content-Type'));
+        $this->assertStringContainsString('no-store', (string) $humanIndexResp->headers->get('Cache-Control'));
+
+        // Explicit ?raw=1 forces strict XML even in interactive Chrome
+        $rawIndexResp = $this->withHeaders($chromeHeaders)->get(route('seo.sitemap-index', ['raw' => '1']));
+        $rawIndexResp->assertOk();
+        $this->assertStringContainsString('application/xml', (string) $rawIndexResp->headers->get('Content-Type'));
+        $this->assertNotFalse(@simplexml_load_string($rawIndexResp->getContent()));
+
+        // Human interactive Chrome navigation on sub-sitemaps renders clickable URLs + Back link
+        $humanPageResp = $this->withHeaders($chromeHeaders)->get(route('seo.page-sitemap'));
+        $humanPageResp->assertOk()
+            ->assertSee('/fitur</a>', false)
+            ->assertSee('href="/sitemap_index.xml"', false);
+        $this->assertStringContainsString('text/html', (string) $humanPageResp->headers->get('Content-Type'));
+
+        $humanGuideResp = $this->withHeaders($chromeHeaders)->get(route('seo.guide-sitemap'));
+        $humanGuideResp->assertOk()
+            ->assertSee('/panduan/quickstart-instalasi</a>', false)
+            ->assertSee('>Images</th>', false);
+
+        // Safari macOS navigation (omits Sec-Fetch-User) also receives interactive clickable view
+        $safariResp = $this->withHeaders([
+            'User-Agent' => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15',
+            'Accept' => 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            'Sec-Fetch-Dest' => 'document',
+            'Sec-Fetch-Mode' => 'navigate',
+        ])->get(route('seo.sitemap-index'));
+        $safariResp->assertOk();
+        $this->assertStringContainsString('text/html', (string) $safariResp->headers->get('Content-Type'));
+        $this->flushHeaders();
 
         $cssResp = $this->get(route('seo.sitemap-css'));
         $cssResp->assertOk()

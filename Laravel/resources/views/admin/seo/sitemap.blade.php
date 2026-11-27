@@ -23,12 +23,12 @@
             <div class="flex flex-wrap items-center gap-2">
                 <span class="text-xs font-medium text-slate-900 dark:text-white">URL Sitemap Index Utama (Daftarkan ini ke Google Search Console)</span>
                 <span class="arc-badge {{ $sitemapEnabled ? 'arc-badge-ok' : 'arc-badge-err' }} !text-[10px]">
-                    {{ $sitemapEnabled ? 'Aktif · XML + CSS Siap' : 'Nonaktif' }}
+                    {{ $sitemapEnabled ? 'Aktif · Bot XML + Klik Langsung Browser' : 'Nonaktif' }}
                 </span>
             </div>
             <div class="text-xs font-mono-clean text-teal-700 dark:text-teal-400 truncate">{{ $indexUrl }}</div>
             <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                Akses ke <code class="font-mono-clean">/sitemap.xml</code> otomatis diarahkan <code class="font-mono-clean">301 Redirect</code> ke <code class="font-mono-clean">/sitemap_index.xml</code> seperti Rank Math. Untuk versi direktori yang bisa diklik manusia, gunakan <code class="font-mono-clean">/sitemap</code>.
+                Googlebot/GSC menerima XML murni <code class="font-mono-clean">application/xml</code> secara ketat (tambahkan <code class="font-mono-clean">?raw=1</code> untuk inspeksi mentah), sedangkan browser manusia otomatis menerima tabel interaktif bertautan klik langsung bebas error XSLT Chrome terbaru, <code class="font-mono-clean">/sitemap.xml</code> redirect 301 ke <code class="font-mono-clean">/sitemap_index.xml</code>, dan direktori publik tersedia di <code class="font-mono-clean">/sitemap</code>.
             </p>
         </div>
         <div class="flex flex-wrap items-center gap-2 shrink-0">

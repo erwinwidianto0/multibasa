@@ -1375,6 +1375,176 @@ kml|coordinates {
 CSS;
     }
 
+    /**
+     * Parse internally generated XML Sitemap / Sitemap Index / KML document into structured rows
+     * for Chrome 158+-compatible server-rendered interactive HTML presentation (with real clickable links).
+     *
+     * @return array{
+     *     type: 'sitemapindex'|'urlset'|'kml',
+     *     has_images: bool,
+     *     has_videos: bool,
+     *     has_news: bool,
+     *     rows: list<array<string, mixed>>
+     * }
+     */
+    public function parseSitemapForHumanView(string $xmlString): array
+    {
+        $prevErrors = libxml_use_internal_errors(true);
+        $xml = @simplexml_load_string($xmlString, \SimpleXMLElement::class, LIBXML_NONET | LIBXML_NOCDATA);
+        libxml_clear_errors();
+        libxml_use_internal_errors($prevErrors);
+
+        $formatDate = static function (string $raw): string {
+            $raw = trim($raw);
+            if ($raw === '') {
+                return '—';
+            }
+            try {
+                return \Illuminate\Support\Carbon::parse($raw)->format('Y-m-d H:i P');
+            } catch (\Throwable) {
+                return $raw;
+            }
+        };
+
+        if (! $xml instanceof \SimpleXMLElement) {
+            return [
+                'type' => 'urlset',
+                'has_images' => false,
+                'has_videos' => false,
+                'has_news' => false,
+                'rows' => [],
+            ];
+        }
+
+        $rootName = strtolower($xml->getName());
+        $nsSitemaps = 'http://www.sitemaps.org/schemas/sitemap/0.9';
+        $nsImage = 'http://www.google.com/schemas/sitemap-image/1.1';
+        $nsVideo = 'http://www.google.com/schemas/sitemap-video/1.1';
+        $nsNews = 'http://www.google.com/schemas/sitemap-news/0.9';
+        $nsKml = 'http://www.opengis.net/kml/2.2';
+
+        if ($rootName === 'kml') {
+            $rows = [];
+            $kmlDoc = $xml->children($nsKml)->Document ?? null;
+            if ($kmlDoc instanceof \SimpleXMLElement) {
+                foreach ($kmlDoc->children($nsKml)->Placemark as $placemark) {
+                    $point = $placemark->children($nsKml)->Point ?? null;
+                    $rows[] = [
+                        'name' => trim((string) ($placemark->children($nsKml)->name ?? '')),
+                        'address' => trim((string) ($placemark->children($nsKml)->address ?? '')),
+                        'coordinates' => trim((string) ($point?->children($nsKml)->coordinates ?? '')),
+                    ];
+                }
+            }
+
+            return [
+                'type' => 'kml',
+                'has_images' => false,
+                'has_videos' => false,
+                'has_news' => false,
+                'rows' => $rows,
+            ];
+        }
+
+        if ($rootName === 'sitemapindex') {
+            $rows = [];
+            foreach ($xml->children($nsSitemaps)->sitemap as $item) {
+                $children = $item->children($nsSitemaps);
+                $loc = trim((string) ($children->loc ?? ''));
+                $lastmod = trim((string) ($children->lastmod ?? ''));
+                if ($loc === '') {
+                    continue;
+                }
+                $rows[] = [
+                    'loc' => $loc,
+                    'lastmod_raw' => $lastmod,
+                    'lastmod_display' => $formatDate($lastmod),
+                    'images' => [],
+                    'videos' => [],
+                    'news_title' => null,
+                ];
+            }
+
+            return [
+                'type' => 'sitemapindex',
+                'has_images' => false,
+                'has_videos' => false,
+                'has_news' => false,
+                'rows' => $rows,
+            ];
+        }
+
+        $rows = [];
+        $hasImages = false;
+        $hasVideos = false;
+        $hasNews = false;
+
+        foreach ($xml->children($nsSitemaps)->url as $urlNode) {
+            $core = $urlNode->children($nsSitemaps);
+            $loc = trim((string) ($core->loc ?? ''));
+            if ($loc === '') {
+                continue;
+            }
+            $lastmod = trim((string) ($core->lastmod ?? ''));
+
+            $images = [];
+            foreach ($urlNode->children($nsImage)->image as $imgNode) {
+                $imgLoc = trim((string) ($imgNode->children($nsImage)->loc ?? ''));
+                if ($imgLoc !== '') {
+                    $images[] = $imgLoc;
+                    $hasImages = true;
+                }
+            }
+
+            $videos = [];
+            foreach ($urlNode->children($nsVideo)->video as $vidNode) {
+                $v = $vidNode->children($nsVideo);
+                $videos[] = [
+                    'title' => trim((string) ($v->title ?? 'Video')),
+                    'player_loc' => trim((string) ($v->player_loc ?? '')),
+                    'thumbnail_loc' => trim((string) ($v->thumbnail_loc ?? '')),
+                ];
+                if ($lastmod === '' && trim((string) ($v->publication_date ?? '')) !== '') {
+                    $lastmod = trim((string) $v->publication_date);
+                }
+                $hasVideos = true;
+            }
+
+            $newsTitle = null;
+            $newsNodes = $urlNode->children($nsNews)->news;
+            if ($newsNodes->count() > 0) {
+                $n = $newsNodes[0]->children($nsNews);
+                $newsTitle = trim((string) ($n->title ?? ''));
+                if ($lastmod === '' && trim((string) ($n->publication_date ?? '')) !== '') {
+                    $lastmod = trim((string) $n->publication_date);
+                }
+                if ($newsTitle !== '') {
+                    $hasNews = true;
+                }
+            }
+
+            $rows[] = [
+                'loc' => $loc,
+                'lastmod_raw' => $lastmod,
+                'lastmod_display' => $formatDate($lastmod),
+                'images' => $images,
+                'videos' => $videos,
+                'news_title' => $newsTitle,
+            ];
+        }
+
+        return [
+            'type' => 'urlset',
+            'has_images' => $hasImages,
+            'has_videos' => $hasVideos,
+            'has_news' => $hasNews,
+            'rows' => $rows,
+        ];
+    }
+
+    /**
+     * Legacy XSL fallback stylesheet (kept clean, Light-Mode-Only, white-label for non-Chromium XML+XSL clients).
+     */
     public function sitemapXsl(): string
     {
         return <<<'XSL'
@@ -1405,29 +1575,29 @@ CSS;
         </xsl:otherwise>
     </xsl:choose>
     <style type="text/css">
+        :root { color-scheme: light only; }
         * { box-sizing: border-box; }
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif; font-size: 14px; color: #334155; background: #f8fafc; margin: 0; line-height: 1.55; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif; font-size: 14px; color: #334155; background: #ffffff; margin: 0; line-height: 1.55; }
         a { color: #0f766e; text-decoration: none; font-weight: 500; word-break: break-all; }
         a:hover { text-decoration: underline; }
-        #description { background: #0f766e; color: #ffffff; padding: 32px 24px 28px; }
-        #description .inner { max-width: 1020px; margin: 0 auto; }
-        #description h1 { margin: 0 0 8px; font-size: 24px; font-weight: 600; letter-spacing: -0.01em; color: #ffffff; }
-        #description p { margin: 4px 0 0; font-size: 14px; color: #ccfbf1; max-width: 780px; }
-        #description a { color: #ffffff; border-bottom: 1px dotted rgba(255,255,255,0.65); }
-        #description a:hover { border-bottom-style: solid; text-decoration: none; }
-        #content { max-width: 1020px; margin: 24px auto 48px; padding: 0 24px; }
-        .meta-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; font-size: 13px; color: #475569; }
+        #description { background: linear-gradient(68deg, #0f766e 0%, #0d9488 55%, #0284c7 100%); color: #ffffff; padding: 34px 24px 32px; }
+        #description .inner { max-width: 1000px; margin: 0 auto; }
+        #description h1 { margin: 0 0 10px; font-size: 29px; font-weight: 700; letter-spacing: -0.02em; color: #ffffff; }
+        #description p { margin: 0; font-size: 14px; color: rgba(255,255,255,0.93); max-width: 760px; }
+        #description a { color: #ffffff; text-decoration: underline; text-underline-offset: 2px; }
+        #content { max-width: 1000px; margin: 28px auto 72px; padding: 0 24px; }
+        .meta-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; font-size: 13.5px; color: #475569; }
         .meta-bar strong { color: #0f172a; }
-        .back-link { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12px; color: #0f766e; }
+        .back-link { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12.5px; color: #0f766e; }
         .back-link:hover { background: #f0fdfa; border-color: #99f6e4; text-decoration: none; }
-        .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow-x: auto; box-shadow: 0 1px 2px rgba(15,23,42,0.04); }
-        table { width: 100%; border-collapse: collapse; font-size: 13px; }
-        th { background: #0f766e; color: #ffffff; text-align: left; padding: 13px 16px; font-size: 12px; font-weight: 600; letter-spacing: 0.02em; white-space: nowrap; }
-        td { padding: 11px 16px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
-        tbody tr:nth-child(even) { background: #f8fafc; }
+        .card { background: #ffffff; border: 1px solid #e2e8f0; border-top: none; border-radius: 6px; overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+        th { background: #0f766e; color: #ffffff; text-align: left; padding: 11px 18px; font-size: 13px; font-weight: 600; letter-spacing: 0.01em; white-space: nowrap; }
+        td { padding: 12px 18px; border-bottom: 1px solid #eceff3; vertical-align: middle; }
+        tbody tr:nth-child(even) { background: #f9fafb; }
         tbody tr:hover { background: #f0fdfa; }
         tbody tr:last-child td { border-bottom: none; }
-        .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: #64748b; white-space: nowrap; }
+        .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; color: #64748b; white-space: nowrap; }
         .num { text-align: center; font-variant-numeric: tabular-nums; }
         .empty { padding: 28px 16px; text-align: center; color: #64748b; }
     </style>
