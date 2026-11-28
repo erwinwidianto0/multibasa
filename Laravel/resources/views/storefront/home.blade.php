@@ -73,8 +73,8 @@
                             id="hero-demo-video"
                             class="arc-hero-video"
                             poster="{{ $heroVideoPoster }}"
-                            width="1280"
-                            height="800"
+                            width="1920"
+                            height="1200"
                             autoplay
                             muted
                             loop
@@ -82,8 +82,8 @@
                             preload="metadata"
                             aria-label="{{ __('home.video_aria') }}"
                         >
-                            <source src="{{ $heroVideoWebm }}" type="video/webm">
                             <source src="{{ $heroVideoMp4 }}" type="video/mp4">
+                            <source src="{{ $heroVideoWebm }}" type="video/webm">
                         </video>
                     </div>
                 </div>
