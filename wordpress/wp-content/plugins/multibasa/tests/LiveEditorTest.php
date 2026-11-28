@@ -132,6 +132,18 @@ final class LiveEditorTest {
 		$tex_html = '<p>Toko&rsquo;s Best &ndash; Coffee</p>';
 		$tex_out  = OutputFilter::apply_visual_strings_to_html( $tex_html, array( "Toko\u{2019}s Best \u{2013} Coffee" => 'Kopi Terbaik Toko' ) );
 		$this->assertTrue( str_contains( $tex_out, '<p>Kopi Terbaik Toko</p>' ), 'HTML5 wptexturize entities must be translated cleanly.' );
+
+		// Merged inline HTML block (Translation Block) & CSS background-image localization
+		$block_html = '<section style="background-image: url(\'https://example.com/hero-en.jpg\');"><p><strong><a href="https://example.com/lorem">Lorem Ipsum</a></strong> is dummy text.</p></section>';
+		$block_out  = OutputFilter::apply_visual_strings_to_html(
+			$block_html,
+			array(
+				'https://example.com/hero-en.jpg'                                    => 'https://example.com/hero-ko.jpg',
+				'<strong><a href="https://example.com/lorem">Lorem Ipsum</a></strong> is dummy text.' => '<a href="https://example.com/lorem">로렘 입섬</a>은 더미 텍스트입니다.',
+			)
+		);
+		$this->assertTrue( str_contains( $block_out, 'hero-ko.jpg' ), 'CSS inline background-image URL must be localized.' );
+		$this->assertTrue( str_contains( $block_out, '<p><a href="https://example.com/lorem">로렘 입섬</a>은 더미 텍스트입니다.</p>' ), 'Merged inline HTML block must be replaced as a single unit.' );
 	}
 
 	private function assertTrue( bool $cond, string $msg ): void {

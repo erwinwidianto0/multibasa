@@ -899,6 +899,33 @@ final class OutputFilter {
 					}
 				}
 
+				// For elements with inline CSS background-image: url(...): localize background image URL.
+				if ( stripos( $attrs, 'background-image' ) !== false ) {
+					$attrs = preg_replace_callback(
+						'/\bstyle=([\"\'])([\s\S]*?)\1/i',
+						function ( array $sm ) use ( $lookup ): string {
+							$style_val = preg_replace_callback(
+								'/(background-image\s*:\s*url\(\s*)([\"\']?)([^)\"\']+)\2(\s*\))/i',
+								function ( array $bm ) use ( $lookup, $sm ): string {
+									$raw_bg = html_entity_decode( trim( $bm[3] ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+									$hit    = $lookup( $raw_bg );
+									if ( null === $hit && str_contains( $raw_bg, '?' ) ) {
+										$hit = $lookup( (string) strtok( $raw_bg, '?' ) );
+									}
+									if ( null === $hit ) {
+										return $bm[0];
+									}
+									$inner_q = ( '"' === $sm[1] ) ? "'" : '"';
+									return $bm[1] . $inner_q . htmlspecialchars( $hit, ENT_QUOTES, 'UTF-8' ) . $inner_q . $bm[4];
+								},
+								$sm[2]
+							) ?? $sm[2];
+							return 'style=' . $sm[1] . $style_val . $sm[1];
+						},
+						$attrs
+					) ?? $attrs;
+				}
+
 				// For input submit/button/reset: translate value attribute
 				if ( 'input' === $tag_name && preg_match( '/\btype=[\"\'](submit|button|reset)[\"\']/i', $attrs ) ) {
 					$attrs = preg_replace_callback(
@@ -916,6 +943,36 @@ final class OutputFilter {
 			},
 			$html
 		) ?? $html;
+
+		// 4.5. Translate merged inline HTML blocks (<p>, <li>, <h1>-<h6>, <blockquote>) before individual text nodes.
+		$has_html_keys = false;
+		foreach ( $exact_map as $k => $_v ) {
+			if ( str_contains( $k, '<' ) ) {
+				$has_html_keys = true;
+				break;
+			}
+		}
+		if ( $has_html_keys ) {
+			$html = preg_replace_callback(
+				'/<(p|li|h[1-6]|blockquote)\b([^>]*)>([\s\S]*?)<\/\1>/iu',
+				function ( array $bm ) use ( $lookup ): string {
+					$inner = $bm[3];
+					if ( ! str_contains( $inner, '<' ) ) {
+						return $bm[0];
+					}
+					$hit = $lookup( $inner );
+					if ( null === $hit ) {
+						$hit = $lookup( html_entity_decode( $inner, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+					}
+					if ( null !== $hit ) {
+						$safe_hit = function_exists( 'wp_kses_post' ) ? wp_kses_post( $hit ) : $hit;
+						return '<' . $bm[1] . $bm[2] . '>' . $safe_hit . '</' . $bm[1] . '>';
+					}
+					return $bm[0];
+				},
+				$html
+			) ?? $html;
+		}
 
 		// 5. Translate text nodes between HTML tags.
 		$html = preg_replace_callback(

@@ -286,6 +286,24 @@
 			}
 
 			if (tag !== 'img') {
+				var inlineBg = el.style && el.style.backgroundImage ? String(el.style.backgroundImage).trim() : '';
+				if (inlineBg && inlineBg !== 'none') {
+					var bgMatch = inlineBg.match(/url\(\s*['"]?([^'")]+)['"]?\s*\)/i);
+					if (bgMatch && bgMatch[1]) {
+						var bgUrl = String(bgMatch[1]).trim();
+						if (bgUrl && bgUrl.indexOf('data:image/svg+xml') !== 0) {
+							addItem({
+								region: 'media',
+								typeLabel: 'Gambar · background',
+								attr: 'bg_image',
+								source: bgUrl,
+								current: bgUrl,
+								el: el,
+								textNode: null,
+							});
+						}
+					}
+				}
 				var titleAttr = (el.getAttribute('title') || '').trim();
 				if (isMeaningfulText(titleAttr) && (el.textContent || '').trim() !== titleAttr) {
 					addItem({
@@ -656,6 +674,29 @@
 		true
 	);
 
+	function getBlockMergeContext(hit) {
+		if (!hit || hit.attr !== 'text') return null;
+		var startEl = hit.textNode && hit.textNode.parentElement ? hit.textNode.parentElement : hit.el;
+		if (!startEl || !startEl.closest) return null;
+		var blockEl = startEl.closest('p, li, h1, h2, h3, h4, h5, h6, blockquote');
+		if (!blockEl || isInsideIgnored(blockEl)) return null;
+		var hasInline = Boolean(blockEl.querySelector('a, strong, b, em, i, span, u, s, mark, small, sub, sup'));
+		if (!hasInline) return null;
+		var blockHtml = String(blockEl.innerHTML || '').replace(/\s+/g, ' ').trim();
+		if (!blockHtml || blockHtml.length > 1500 || blockHtml.indexOf('<') === -1) return null;
+		return {
+			blockTag: blockEl.tagName.toLowerCase(),
+			blockHtml: cleanPreviewUrlInHtml(blockHtml),
+			blockText: String(blockEl.textContent || '').replace(/\s+/g, ' ').trim(),
+		};
+	}
+
+	function cleanPreviewUrlInHtml(htmlStr) {
+		return String(htmlStr || '').replace(/([?&])(?:mlbs_live_preview|mlbs_live_editor)=1(&|(?=['"\s>]))/gi, function (_m, sep, tail) {
+			return sep === '?' && tail === '&' ? '?' : (tail === '&' ? sep : '');
+		});
+	}
+
 	document.addEventListener(
 		'click',
 		function (e) {
@@ -683,6 +724,7 @@
 			if (anchorHref === '#' || anchorHref.indexOf('javascript:') === 0) {
 				anchorHref = '';
 			}
+			var mergeCtx = getBlockMergeContext(hit);
 
 			window.parent.postMessage(
 				{
@@ -695,6 +737,10 @@
 						source: hit.source,
 						current: hit.current,
 						linkHref: anchorHref,
+						hasInlineSiblings: Boolean(mergeCtx),
+						parentBlockTag: mergeCtx ? mergeCtx.blockTag : '',
+						parentBlockHtml: mergeCtx ? mergeCtx.blockHtml : '',
+						parentBlockText: mergeCtx ? mergeCtx.blockText : '',
 					},
 				},
 				ORIGIN
@@ -737,16 +783,17 @@
 		} else if (msg.type === 'mlbs:patch-item') {
 			var target = itemById[msg.id];
 			var newVal = String(msg.value == null ? '' : msg.value);
+			var isHtmlPatch = Boolean(msg.isHtml);
 			if (target) {
 				target.current = newVal;
-				applyDomPatch(target, newVal);
+				applyDomPatch(target, newVal, isHtmlPatch);
 				updateSelectedBox();
 			}
-			if (msg.matchSource) {
+			if (msg.matchSource && !isHtmlPatch) {
 				scannedItems.forEach(function (s) {
 					if (s.id !== msg.id && s.source === msg.matchSource) {
 						s.current = newVal;
-						applyDomPatch(s, newVal);
+						applyDomPatch(s, newVal, false);
 					}
 				});
 			}
@@ -764,10 +811,26 @@
 		}
 	});
 
-	function applyDomPatch(item, val) {
+	function applyDomPatch(item, val, isHtml) {
 		if (!item) return;
+		if (isHtml) {
+			var startEl = item.textNode && item.textNode.parentElement ? item.textNode.parentElement : item.el;
+			var blockEl = startEl && startEl.closest ? startEl.closest('p, li, h1, h2, h3, h4, h5, h6, blockquote') : null;
+			if (blockEl) {
+				blockEl.innerHTML = val;
+				return;
+			}
+		}
 		if (item.attr === 'document_title') {
 			document.title = val;
+		} else if (item.attr === 'bg_image' && item.el) {
+			if (!item.el.dataset.mlbsOrigBg) {
+				item.el.dataset.mlbsOrigBg = item.source || '';
+			}
+			var targetBg = String(val || '').trim() || item.el.dataset.mlbsOrigBg;
+			if (targetBg) {
+				item.el.style.backgroundImage = 'url("' + targetBg.replace(/"/g, '\\"') + '")';
+			}
 		} else if (item.attr === 'src' && item.el) {
 			if (!item.el.dataset.mlbsOrigSrc) {
 				item.el.dataset.mlbsOrigSrc = item.el.getAttribute('src') || item.source || '';

@@ -84,10 +84,12 @@
 		defaultDomBuckets: {}, // { 'region|attr': [text1, text2, ...] } from default-language page HTML
 		defaultSnapshotUrl: '',
 		selected: null, // unified editable item
+		unmergedBackup: null,
 		draftText: '',
 		draftGlobal: false, // STRICTLY per-page by default!
 		saving: false,
 		savingLink: false,
+		locking: false,
 		aiBusy: false,
 		draftLinkUrl: '',
 		mediaOpen: false,
@@ -504,6 +506,7 @@
 			state.draftLinkUrl = '';
 		}
 		state.selected = item;
+		state.unmergedBackup = null;
 		state.draftText = item ? (item.translated || '') : '';
 		state.draftGlobal = Boolean(item && item.isGlobal);
 		state.tab = 'editor';
@@ -577,8 +580,9 @@
 				field_key: item.fieldKey || '',
 				source_text: item.source || '',
 				translated_text: state.draftText,
-				is_image: item.attr === 'src',
+				is_image: item.attr === 'src' || item.attr === 'bg_image',
 				is_url: item.attr === 'href',
+				is_html: Boolean(item.isHtml),
 				is_global: item.kind === 'visual_string' ? Boolean(state.draftGlobal) : false,
 			},
 		})
@@ -596,7 +600,7 @@
 					}
 				}
 				if (item.domId) {
-					postToFrame({ type: 'mlbs:patch-item', id: item.domId, value: savedVal, matchSource: item.renderedText || item.source });
+					postToFrame({ type: 'mlbs:patch-item', id: item.domId, value: savedVal, matchSource: item.renderedText || item.source, isHtml: Boolean(item.isHtml) });
 				}
 				state.notice = {
 					type: 'ok',
@@ -672,6 +676,7 @@
 				text: item.source,
 				locale: state.editLocale,
 				is_slug: Boolean(item.isSlug),
+				is_html: Boolean(item.isHtml),
 			},
 		})
 			.then(function (res) {
@@ -679,7 +684,7 @@
 				if (res.translated_text) {
 					state.draftText = res.translated_text;
 					if (item.domId) {
-						postToFrame({ type: 'mlbs:patch-item', id: item.domId, value: res.translated_text, matchSource: item.source });
+						postToFrame({ type: 'mlbs:patch-item', id: item.domId, value: res.translated_text, matchSource: item.source, isHtml: Boolean(item.isHtml) });
 					}
 					state.notice = { type: 'ok', text: t('Hasil AI dimuat ke editor. Klik Simpan untuk mengunci perubahan.', 'AI suggestion loaded. Click Save to persist.') };
 				}
@@ -690,6 +695,100 @@
 				state.notice = { type: 'err', text: err.message || t('Gagal menerjemahkan via AI.', 'AI translation failed.') };
 				renderSidebar();
 			});
+	}
+
+	function lockSelectedTerm() {
+		if (!state.selected || state.locking) return;
+		var item = state.selected;
+		var srcText = String(item.source || '').trim();
+		if (!srcText) return;
+		state.locking = true;
+		state.notice = null;
+		renderSidebar();
+
+		apiFetch('/live-editor/lock-term', {
+			method: 'POST',
+			body: {
+				source_text: srcText,
+				locale: state.editLocale,
+				post_id: state.pageContext.postId || 0,
+				page_key: state.pageContext.pageKey || '',
+				is_global: Boolean(state.draftGlobal),
+			},
+		})
+			.then(function (res) {
+				state.locking = false;
+				var lockedVal = res.translated_text || srcText;
+				item.translated = lockedVal;
+				state.draftText = lockedVal;
+				if (state.contextData) {
+					state.contextData.visual_map = state.contextData.visual_map || {};
+					state.contextData.visual_map[srcText] = lockedVal;
+				}
+				if (item.domId) {
+					postToFrame({ type: 'mlbs:patch-item', id: item.domId, value: lockedVal, matchSource: item.renderedText || srcText });
+				}
+				state.notice = {
+					type: 'ok',
+					text: t('Teks dikunci asli & masuk Glosarium agar Auto AI tidak mengubahnya.', 'Locked original text & added to Glossary so Auto AI skips it.'),
+				};
+				loadContext();
+			})
+			.catch(function (err) {
+				state.locking = false;
+				state.notice = { type: 'err', text: err.message || t('Gagal mengunci teks.', 'Failed to lock term.') };
+				renderSidebar();
+			});
+	}
+
+	function jumpUntranslated(direction, allItems) {
+		var pool = (allItems || buildUnifiedItems()).filter(function (it) {
+			return it.region !== 'meta' && it.attr !== 'src' && it.attr !== 'href' && it.attr !== 'bg_image' && String(it.translated || '').trim() === '';
+		});
+		if (pool.length === 0) {
+			state.notice = { type: 'ok', text: t('Semua teks konten di halaman ini sudah diterjemahkan!', 'All content strings on this page are already translated!') };
+			renderSidebar();
+			return;
+		}
+		var curUid = state.selected ? state.selected.uid : '';
+		var curIdx = pool.findIndex(function (it) { return it.uid === curUid; });
+		var nextIdx = 0;
+		if (curIdx !== -1) {
+			nextIdx = (curIdx + direction + pool.length) % pool.length;
+		} else if (direction < 0) {
+			nextIdx = pool.length - 1;
+		}
+		selectItem(pool[nextIdx]);
+	}
+
+	function toggleMergeBlock(merge) {
+		if (merge) {
+			var item = state.selected;
+			if (!item || !item.parentBlockHtml) return;
+			state.unmergedBackup = item;
+			var blockSrc = item.parentBlockHtml;
+			var existingTr = (state.contextData.visual_map && state.contextData.visual_map[blockSrc]) || '';
+			state.selected = {
+				uid: 'block:' + (item.domId || Date.now()),
+				domId: item.domId,
+				kind: 'visual_string',
+				fieldKey: '',
+				region: item.region || 'content',
+				typeLabel: t('Blok Kalimat Utuh', 'Merged HTML Block') + ' · <' + (item.parentBlockTag || 'p') + '>',
+				attr: 'text',
+				source: blockSrc,
+				translated: existingTr,
+				isHtml: true,
+				multiline: true,
+				isSlug: false,
+				isGlobal: Boolean(state.draftGlobal),
+			};
+			state.draftText = existingTr;
+			state.notice = null;
+			renderSidebar();
+		} else if (state.unmergedBackup) {
+			selectItem(state.unmergedBackup);
+		}
 	}
 
 	function runAutoTranslateBuilder() {
@@ -703,7 +802,7 @@
 			? buildUnifiedItems()
 				.filter(function (it) {
 					if (it.kind !== 'visual_string') return false;
-					if (it.attr === 'src' || it.attr === 'href') return false;
+					if (it.attr === 'src' || it.attr === 'href' || it.attr === 'bg_image') return false;
 					if (!state.autoScopes.overwrite && it.translated) return false;
 					if (!it.source || seenVisual[it.source]) return false;
 					seenVisual[it.source] = true;
@@ -914,13 +1013,17 @@
 							)) +
 						'</p>' +
 						'<div style="display:flex;flex-direction:column;gap:8px;">' +
+							'<div style="display:flex;gap:6px;">' +
+								'<button type="button" class="mlbs-le-btn" style="flex:1;" data-act="prev-untr">' + esc(t('‹ Belum', '‹ Prev Untranslated')) + '</button>' +
+								'<button type="button" class="mlbs-le-btn" style="flex:1;" data-act="next-untr">' + esc(t('Belum ›', 'Next Untranslated ›')) + '</button>' +
+							'</div>' +
 							'<button type="button" class="mlbs-le-btn" data-act="go-list">' + esc(t('Lihat konten halaman (' + contentItems.length + ')', 'Browse page content (' + contentItems.length + ')')) + '</button>' +
 							'<button type="button" class="mlbs-le-btn" data-act="go-meta">' + esc(t('Kelola Meta Tag & SEO (' + metaItems.length + ')', 'Manage Meta Tags & SEO (' + metaItems.length + ')')) + '</button>' +
 						'</div>' +
 					'</div>';
 			} else {
 				var sel = state.selected;
-				var isImageItem = sel.attr === 'src';
+				var isImageItem = sel.attr === 'src' || sel.attr === 'bg_image';
 				var isHrefItem = sel.attr === 'href';
 				if (isImageItem) {
 					var previewTrSrc = String(state.draftText || '').trim() || sel.source;
@@ -994,12 +1097,20 @@
 						'<div class="mlbs-le-card">' +
 							'<div class="mlbs-le-label">' +
 								'<span class="mlbs-le-badge is-accent">' + esc(sel.typeLabel) + '</span>' +
-								'<span class="mlbs-le-badge is-neutral">' + esc(sel.kind === 'visual_string' ? t('Khusus halaman ini', 'This page only') : sel.kind) + '</span>' +
+								'<div style="display:flex;gap:4px;align-items:center;">' +
+									'<button type="button" class="mlbs-le-btn mlbs-le-btn-sm" data-act="prev-untr" title="' + esc(t('Item belum diterjemahkan sebelumnya', 'Previous untranslated item')) + '">‹</button>' +
+									'<button type="button" class="mlbs-le-btn mlbs-le-btn-sm" data-act="next-untr" title="' + esc(t('Item belum diterjemahkan berikutnya', 'Next untranslated item')) + '">' + esc(t('Belum ›', 'Next ›')) + '</button>' +
+								'</div>' +
 							'</div>' +
 							'<div>' +
 								'<div class="mlbs-le-label" style="margin-bottom:4px;"><span>' + esc(t('Teks asli atau default (' + (defMeta.native || defLocale) + ')', 'Original or default (' + (defMeta.native || defLocale) + ')')) + '</span></div>' +
 								'<div class="mlbs-le-srcbox">' + esc(sel.source || '-') + '</div>' +
 							'</div>' +
+							(sel.hasInlineSiblings && sel.parentBlockHtml && !sel.isHtml
+								? '<button type="button" class="mlbs-le-btn mlbs-le-btn-sm" data-act="merge-block">' + esc(t('Gabung sebagai 1 Blok Kalimat (<' + (sel.parentBlockTag || 'p') + '> utuh)', 'Merge as 1 Sentence Block (full <' + (sel.parentBlockTag || 'p') + '>)')) + '</button>'
+								: (sel.isHtml && state.unmergedBackup
+									? '<button type="button" class="mlbs-le-btn mlbs-le-btn-sm" data-act="split-block">' + esc(t('Pecah Kembali per Node (Split)', 'Split Back per Node')) + '</button>'
+									: '')) +
 							'<div>' +
 								'<div class="mlbs-le-label" style="margin-bottom:4px;">' +
 									'<span>' + esc(t('Terjemahan (' + (curMeta.native || state.editLocale) + ')', 'Translation (' + (curMeta.native || state.editLocale) + ')')) + '</span>' +
@@ -1017,11 +1128,16 @@
 									'<span>' + esc(t('Terapkan ke seluruh situs (global) - biarkan tidak dicentang agar khusus halaman ini saja', 'Apply site-wide (global) - leave unchecked to scope strictly to this page')) + '</span>' +
 								  '</label>'
 								: '') +
-							'<div style="display:flex;gap:8px;justify-content:flex-end;">' +
-								'<button type="button" class="mlbs-le-btn" data-act="clear-sel">' + esc(t('Tutup item', 'Clear')) + '</button>' +
-								'<button type="button" class="mlbs-le-btn mlbs-le-btn-primary" data-act="save-item" ' + (state.saving ? 'disabled' : '') + '>' +
-									esc(state.saving ? t('Menyimpan...', 'Saving...') : t('Simpan manual (Ctrl+S)', 'Save manual (Ctrl+S)')) +
-								'</button>' +
+							'<div style="display:flex;gap:6px;justify-content:space-between;flex-wrap:wrap;align-items:center;">' +
+								(!sel.isHtml && !sel.isSlug
+									? '<button type="button" class="mlbs-le-btn mlbs-le-btn-sm" data-act="lock-term" ' + (state.locking ? 'disabled' : '') + ' title="' + esc(t('Simpan teks asli & tambahkan ke Glosarium agar Auto AI tidak menerjemahkannya', 'Keep original & add to Glossary so Auto AI never translates it')) + '">' + esc(state.locking ? t('Mengunci...', 'Locking...') : t('Kunci Asli', 'Lock Term')) + '</button>'
+									: '<span></span>') +
+								'<div style="display:flex;gap:6px;">' +
+									'<button type="button" class="mlbs-le-btn" data-act="clear-sel">' + esc(t('Tutup item', 'Clear')) + '</button>' +
+									'<button type="button" class="mlbs-le-btn mlbs-le-btn-primary" data-act="save-item" ' + (state.saving ? 'disabled' : '') + '>' +
+										esc(state.saving ? t('Menyimpan...', 'Saving...') : t('Simpan manual (Ctrl+S)', 'Save manual (Ctrl+S)')) +
+									'</button>' +
+								'</div>' +
 							'</div>' +
 						'</div>' +
 						(sel.linkHref
@@ -1129,6 +1245,18 @@
 				'<button type="button" class="mlbs-le-tab ' + (state.tab === 'list' ? 'is-active' : '') + '" data-act="tab-list"><span>' + esc(t('Konten', 'Content')) + '</span><span class="mlbs-le-tab-count">' + contentItems.length + '</span></button>' +
 				'<button type="button" class="mlbs-le-tab ' + (state.tab === 'meta' ? 'is-active' : '') + '" data-act="tab-meta"><span>' + esc(t('Meta Tag', 'Meta Tags')) + '</span><span class="mlbs-le-tab-count">' + metaItems.length + '</span></button>' +
 			'</div>' +
+			(function () {
+				var trackable = contentItems.filter(function (it) { return it.attr !== 'src' && it.attr !== 'href' && it.attr !== 'bg_image'; });
+				var doneCount = trackable.filter(function (it) { return String(it.translated || '').trim() !== ''; }).length;
+				var pct = trackable.length > 0 ? Math.round((doneCount / trackable.length) * 100) : 0;
+				return '<div style="padding:6px 14px 4px;border-bottom:1px solid var(--border);background:var(--surface-muted);">' +
+					'<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-secondary);margin-bottom:4px;">' +
+						'<span>' + esc(t('Progres halaman', 'Page progress')) + '</span>' +
+						'<strong style="color:var(--foreground);font-variant-numeric:tabular-nums;">' + doneCount + '/' + trackable.length + ' (' + pct + '%)</strong>' +
+					'</div>' +
+					'<div class="mlbs-le-bar" style="height:4px;"><div class="mlbs-le-bar-fill" style="width:' + pct + '%"></div></div>' +
+				'</div>';
+			})() +
 			'<div class="mlbs-le-scroll">' +
 				(state.notice ? '<div class="mlbs-le-notice ' + (state.notice.type === 'err' ? 'is-err' : '') + '">' + esc(state.notice.text) + '</div>' : '') +
 				autoHtml +
@@ -1204,6 +1332,7 @@
 						id: state.selected.domId,
 						value: state.draftText,
 						matchSource: state.selected.source,
+						isHtml: Boolean(state.selected.isHtml),
 					});
 				}
 			});
@@ -1345,8 +1474,19 @@
 					saveLinkUrl();
 				} else if (act === 'ai-one') {
 					aiTranslateSelected();
+				} else if (act === 'lock-term') {
+					lockSelectedTerm();
+				} else if (act === 'prev-untr') {
+					jumpUntranslated(-1, items);
+				} else if (act === 'next-untr') {
+					jumpUntranslated(1, items);
+				} else if (act === 'merge-block') {
+					toggleMergeBlock(true);
+				} else if (act === 'split-block') {
+					toggleMergeBlock(false);
 				} else if (act === 'clear-sel') {
 					state.selected = null;
+					state.unmergedBackup = null;
 					renderSidebar();
 				}
 			});
@@ -1398,10 +1538,23 @@
 					return it.renderedText === clickedNorm;
 				});
 				if (dupMatch) {
-					matched = Object.assign({}, dupMatch, { domId: clicked.id, linkHref: clicked.linkHref || '' });
+					matched = Object.assign({}, dupMatch, {
+						domId: clicked.id,
+						linkHref: clicked.linkHref || '',
+						hasInlineSiblings: Boolean(clicked.hasInlineSiblings),
+						parentBlockTag: clicked.parentBlockTag || '',
+						parentBlockHtml: clicked.parentBlockHtml || '',
+						parentBlockText: clicked.parentBlockText || '',
+					});
 				}
-			} else if (clicked.linkHref && !matched.linkHref) {
-				matched = Object.assign({}, matched, { linkHref: clicked.linkHref });
+			} else {
+				matched = Object.assign({}, matched, {
+					linkHref: matched.linkHref || clicked.linkHref || '',
+					hasInlineSiblings: Boolean(clicked.hasInlineSiblings),
+					parentBlockTag: clicked.parentBlockTag || '',
+					parentBlockHtml: clicked.parentBlockHtml || '',
+					parentBlockText: clicked.parentBlockText || '',
+				});
 			}
 			if (!matched) {
 				matched = {
@@ -1415,6 +1568,10 @@
 					source: clicked.source || '',
 					translated: (state.contextData.visual_map && state.contextData.visual_map[clicked.source]) || '',
 					linkHref: clicked.linkHref || '',
+					hasInlineSiblings: Boolean(clicked.hasInlineSiblings),
+					parentBlockTag: clicked.parentBlockTag || '',
+					parentBlockHtml: clicked.parentBlockHtml || '',
+					parentBlockText: clicked.parentBlockText || '',
 					multiline: String(clicked.source || '').length > 90,
 					isSlug: false,
 					isGlobal: false,

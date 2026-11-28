@@ -296,6 +296,16 @@ final class RestController {
 
 		register_rest_route(
 			self::NAMESPACE,
+			'/live-editor/lock-term',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'lock_live_editor_term' ),
+				'permission_callback' => array( $this, 'can_use_live_editor' ),
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
 			'/live-editor/auto-translate-page',
 			array(
 				'methods'             => 'POST',
@@ -3022,8 +3032,17 @@ final class RestController {
 		// Default: strict per-page `visual_string` (global only when explicitly checked by admin).
 		$is_image  = ! empty( $body['is_image'] );
 		$is_url    = ! empty( $body['is_url'] );
-		$clean_src = ( $is_image || $is_url ) ? esc_url_raw( trim( $source_text ) ) : trim( wp_strip_all_tags( $source_text ) );
-		$clean_tr  = ( $is_image || $is_url ) ? esc_url_raw( trim( $translated ) ) : sanitize_textarea_field( $translated );
+		$is_html   = ! empty( $body['is_html'] );
+		if ( $is_image || $is_url ) {
+			$clean_src = esc_url_raw( trim( $source_text ) );
+			$clean_tr  = esc_url_raw( trim( $translated ) );
+		} elseif ( $is_html ) {
+			$clean_src = trim( wp_kses_post( $source_text ) );
+			$clean_tr  = trim( wp_kses_post( $translated ) );
+		} else {
+			$clean_src = trim( wp_strip_all_tags( $source_text ) );
+			$clean_tr  = sanitize_textarea_field( $translated );
+		}
 		if ( '' === $clean_src ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Teks atau URL sumber tidak boleh kosong.' ), 400 );
 		}
@@ -3152,18 +3171,24 @@ final class RestController {
 	 * Instant 1-click AI translation for a single string/field inside the Live Visual Page Translator.
 	 */
 	public function translate_live_editor_string( \WP_REST_Request $request ): \WP_REST_Response {
-		$body        = $request->get_json_params();
-		$text        = (string) ( $body['text'] ?? '' );
-		$locale      = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
-		$is_slug     = ! empty( $body['is_slug'] );
+		$body    = $request->get_json_params();
+		$text    = (string) ( $body['text'] ?? '' );
+		$locale  = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
+		$is_slug = ! empty( $body['is_slug'] );
+		$is_html = ! empty( $body['is_html'] );
 
 		if ( '' === trim( $text ) || '' === $locale ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Teks dan bahasa target wajib diisi.' ), 400 );
 		}
 
 		try {
-			$res = $this->plugin->translator()->translate_plain_batch( array( 'item' => $text ), $locale );
-			$out = (string) ( $res['translations']['item'] ?? '' );
+			if ( $is_html ) {
+				$res = $this->plugin->translator()->translate_html_fragment( $text, $locale );
+				$out = (string) ( $res['text'] ?? '' );
+			} else {
+				$res = $this->plugin->translator()->translate_plain_batch( array( 'item' => $text ), $locale );
+				$out = (string) ( $res['translations']['item'] ?? '' );
+			}
 			if ( $is_slug ) {
 				$out = Settings::sanitize_unicode_slug( $out );
 			}
@@ -3183,6 +3208,59 @@ final class RestController {
 				$e->get_http_status() >= 400 ? $e->get_http_status() : 502
 			);
 		}
+	}
+
+	/**
+	 * Lock a term/phrase from Live Translate so Auto AI never translates it (saved to Glossary + current page).
+	 */
+	public function lock_live_editor_term( \WP_REST_Request $request ): \WP_REST_Response {
+		$body          = $request->get_json_params();
+		$source_text   = trim( wp_strip_all_tags( (string) ( $body['source_text'] ?? '' ) ) );
+		$locale        = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
+		$post_id       = absint( $body['post_id'] ?? 0 );
+		$page_key      = sanitize_key( (string) ( $body['page_key'] ?? '' ) );
+		$is_global     = ! empty( $body['is_global'] );
+		$source_locale = (string) $this->plugin->settings()->get( 'source_locale', 'id_ID' );
+
+		if ( '' === $source_text ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Teks sumber tidak boleh kosong.' ), 400 );
+		}
+
+		$glossary_id = $this->plugin->glossary()->upsert(
+			array(
+				'source_term'    => $source_text,
+				'target_term'    => $source_text,
+				'target_locale'  => '*',
+				'lock_term'      => 1,
+				'case_sensitive' => 0,
+				'notes'          => 'Locked via MultiBasa Live',
+			)
+		);
+
+		if ( '' !== $locale ) {
+			if ( '' === $page_key ) {
+				$page_key = \MultiBasa\Database\TranslationRepo::build_page_key( '/', $post_id, 0 );
+			}
+			$this->plugin->translations()->upsert_visual_string(
+				$source_text,
+				$source_text,
+				$locale,
+				$source_locale,
+				$page_key,
+				$is_global,
+				true,
+				'manual',
+				true
+			);
+		}
+
+		return rest_ensure_response(
+			array(
+				'ok'              => true,
+				'glossary_id'     => $glossary_id,
+				'translated_text' => $source_text,
+			)
+		);
 	}
 
 	/**

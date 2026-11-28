@@ -194,6 +194,30 @@ final class TranslationService {
 	}
 
 	/**
+	 * Translate a single inline HTML fragment while preserving tags/links via HtmlTokenizer.
+	 *
+	 * @param string  $html          Source HTML fragment.
+	 * @param string  $target_locale Target locale.
+	 * @param ?string $source_locale Optional source locale override.
+	 * @return array{text: string, intact: bool, provider: string}
+	 * @throws ProviderException On provider errors.
+	 */
+	public function translate_html_fragment(
+		string $html,
+		string $target_locale,
+		?string $source_locale = null
+	): array {
+		$src      = null !== $source_locale && '' !== $source_locale
+			? $source_locale
+			: (string) $this->settings->get( 'source_locale', 'id_ID' );
+		$provider = $this->resolve_provider();
+
+		$res             = $this->translate_html_content( $html, $src, $target_locale, $provider );
+		$res['provider'] = $provider->get_id();
+		return $res;
+	}
+
+	/**
 	 * Translate HTML/Gutenberg fragment while preserving tags, Gutenberg comments, and protected blocks.
 	 *
 	 * @param string            $html          Source HTML.
