@@ -225,7 +225,12 @@ html.dark body {
 :root[data-theme="dark"] .arc-grid-canvas,
 html.dark .arc-grid-canvas {
     background-color: var(--background) !important;
-    background-image: none !important;
+    background-image:
+        radial-gradient(ellipse 85% 420px at 50% -60px, rgba(20, 184, 166, 0.13), transparent 72%),
+        radial-gradient(ellipse 520px 380px at 88% 40px, rgba(56, 189, 248, 0.07), transparent 72%),
+        radial-gradient(ellipse 480px 360px at 12% 60px, rgba(13, 148, 136, 0.08), transparent 72%) !important;
+    background-size: 100% 920px !important;
+    background-repeat: no-repeat !important;
 }
 
 /* Global Selection Styling */
@@ -1700,11 +1705,14 @@ h1, h2, h3, h4, h5, h6 {
    Architectural & Minimalist Enhancements (Linear / Raycast / Arc Studio)
    ========================================================================== */
 
-/* Calm Seamless Canvas Ambiance (Matches Hero Surface 1:1, Zero Grid Clutter) */
+/* Calm Seamless Canvas Ambiance Across All Pages (Pure CSS, Zero Clutter) */
 .arc-grid-canvas {
     background-color: var(--background);
-    background-image: radial-gradient(ellipse 75% 40% at 50% -8%, rgba(15, 118, 110, 0.045), transparent 70%);
-    background-size: 100% 900px;
+    background-image:
+        radial-gradient(ellipse 85% 420px at 50% -60px, rgba(13, 148, 136, 0.085), transparent 72%),
+        radial-gradient(ellipse 520px 380px at 88% 40px, rgba(14, 165, 233, 0.06), transparent 72%),
+        radial-gradient(ellipse 480px 360px at 12% 60px, rgba(20, 184, 166, 0.055), transparent 72%);
+    background-size: 100% 920px;
     background-repeat: no-repeat;
 }
 
@@ -2783,7 +2791,7 @@ html.dark .arc-sheet-lang-link.is-active {
     padding-bottom: 2.5rem;
 }
 
-/* Ambient Studio Aura + Subtle Global Language Backdrop (Pure CSS + Inline SVG, Zero-Image) */
+/* Ambient Studio Aura (Pure CSS, Zero-Image, Seamless with .arc-grid-canvas) */
 .arc-hero-mesh {
     position: absolute;
     inset: 0;
@@ -2791,9 +2799,9 @@ html.dark .arc-sheet-lang-link.is-active {
     pointer-events: none;
     z-index: 0;
     background-image:
-        radial-gradient(ellipse 76% 56% at 50% -10%, rgba(13, 148, 136, 0.14), transparent 72%),
-        radial-gradient(circle 460px at 14% 24%, rgba(20, 184, 166, 0.08), transparent 72%),
-        radial-gradient(circle 480px at 86% 18%, rgba(14, 165, 233, 0.08), transparent 72%);
+        radial-gradient(ellipse 78% 54% at 50% -10%, rgba(13, 148, 136, 0.12), transparent 72%),
+        radial-gradient(circle 460px at 14% 22%, rgba(20, 184, 166, 0.075), transparent 72%),
+        radial-gradient(circle 480px at 86% 18%, rgba(14, 165, 233, 0.075), transparent 72%);
     -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
     mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
 }
@@ -2801,55 +2809,9 @@ html.dark .arc-sheet-lang-link.is-active {
 html.dark .arc-hero-mesh,
 [data-theme="dark"] .arc-hero-mesh {
     background-image:
-        radial-gradient(ellipse 76% 58% at 50% -10%, rgba(20, 184, 166, 0.18), transparent 72%),
-        radial-gradient(circle 460px at 14% 24%, rgba(13, 148, 136, 0.11), transparent 72%),
-        radial-gradient(circle 480px at 86% 18%, rgba(56, 189, 248, 0.1), transparent 72%);
-}
-
-.arc-hero-lang-backdrop {
-    position: absolute;
-    inset: 0 auto auto 50%;
-    width: min(1280px, 100%);
-    height: 440px;
-    transform: translateX(-50%);
-    pointer-events: none;
-    user-select: none;
-}
-
-.arc-hero-meridian {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    color: rgba(15, 118, 110, 0.11);
-}
-
-html.dark .arc-hero-meridian,
-[data-theme="dark"] .arc-hero-meridian {
-    color: rgba(45, 212, 191, 0.12);
-}
-
-.arc-hero-glyph {
-    position: absolute;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-    color: rgba(15, 23, 42, 0.075);
-    border: 1px solid rgba(15, 118, 110, 0.09);
-    background: rgba(255, 255, 255, 0.45);
-    border-radius: 14px;
-    padding: 0.4rem 0.72rem;
-    font-size: 1.05rem;
-    line-height: 1;
-}
-
-html.dark .arc-hero-glyph,
-[data-theme="dark"] .arc-hero-glyph {
-    color: rgba(226, 232, 240, 0.11);
-    border-color: rgba(45, 212, 191, 0.12);
-    background: rgba(15, 23, 42, 0.35);
+        radial-gradient(ellipse 78% 56% at 50% -10%, rgba(20, 184, 166, 0.16), transparent 72%),
+        radial-gradient(circle 460px at 14% 22%, rgba(13, 148, 136, 0.1), transparent 72%),
+        radial-gradient(circle 480px at 86% 18%, rgba(56, 189, 248, 0.09), transparent 72%);
 }
 
 /* Copy Container */

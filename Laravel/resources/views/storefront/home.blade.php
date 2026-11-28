@@ -31,23 +31,8 @@
 @endphp
 {{-- Hero Section (@uiarc/hero-section Lumen Architecture) --}}
 <section class="arc-hero">
-    {{-- Ambient Studio Aura & Subtle Multilingual Backdrop --}}
-    <div class="arc-hero-mesh" aria-hidden="true">
-        <div class="arc-hero-lang-backdrop hidden lg:block">
-            <svg class="arc-hero-meridian" viewBox="0 0 1280 440" fill="none" preserveAspectRatio="xMidYMin slice">
-                <path d="M-40 310 C 210 120, 420 40, 640 40 C 860 40, 1070 120, 1320 310" stroke="currentColor" stroke-width="1" stroke-dasharray="4 6" />
-                <path d="M60 390 C 280 210, 460 135, 640 135 C 820 135, 1000 210, 1220 390" stroke="currentColor" stroke-width="1" opacity="0.65" />
-                <circle cx="172" cy="184" r="3" fill="currentColor" opacity="0.55" />
-                <circle cx="1108" cy="184" r="3" fill="currentColor" opacity="0.55" />
-            </svg>
-            <span class="arc-hero-glyph" style="top: 78px; left: 4.5%;">Aa</span>
-            <span class="arc-hero-glyph" style="top: 174px; left: 8.5%; font-size: 1.15rem;">あ</span>
-            <span class="arc-hero-glyph" style="top: 274px; left: 3.5%; font-size: 1.2rem;">ع</span>
-            <span class="arc-hero-glyph" style="top: 84px; right: 5%;">한</span>
-            <span class="arc-hero-glyph" style="top: 182px; right: 8.5%; font-size: 1.15rem;">文</span>
-            <span class="arc-hero-glyph" style="top: 280px; right: 4%;">É</span>
-        </div>
-    </div>
+    {{-- Ambient Studio Aura --}}
+    <div class="arc-hero-mesh" aria-hidden="true"></div>
 
     {{-- Hero Copy with Staggered Entrance Animations --}}
     <div class="arc-hero-copy">
