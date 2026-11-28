@@ -812,18 +812,18 @@ final class OutputFilter {
 			$html
 		) ?? $html;
 
-		// 2. Translate `<head>` `<title>`.
+		// 2. Translate `<head>` `<title>` (decode WP wptexturize / esc_html entities like &#8211; &amp; first).
 		$html = preg_replace_callback(
 			'/(<title\b[^>]*>)([\s\S]*?)(<\/title>)/i',
 			function ( array $m ) use ( $lookup ): string {
-				$hit = $lookup( (string) $m[2] );
+				$hit = $lookup( html_entity_decode( (string) $m[2], ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
 				return null !== $hit ? $m[1] . htmlspecialchars( $hit, ENT_NOQUOTES, 'UTF-8' ) . $m[3] : $m[0];
 			},
 			$html
 		) ?? $html;
 
-		// 3. Translate SEO `<meta>` tags (description, og:title, og:description, twitter:title, twitter:description).
-		$meta_regex = '/<meta\s+[^>]*\b(?:name|property)=[\"\'](description|og:title|og:description|twitter:title|twitter:description)[\"\'][^>]*>/i';
+		// 3. Translate SEO `<meta>` tags (description, keywords, og:*, twitter:*).
+		$meta_regex = '/<meta\s+[^>]*\b(?:name|property)=[\"\'](description|keywords|og:title|og:description|og:site_name|twitter:title|twitter:description)[\"\'][^>]*>/i';
 		$html       = preg_replace_callback(
 			$meta_regex,
 			function ( array $m ) use ( $lookup ): string {

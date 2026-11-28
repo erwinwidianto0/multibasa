@@ -265,14 +265,17 @@
 
 		var metaSelectors = [
 			{ sel: 'meta[name="description"]', label: 'Meta · description' },
+			{ sel: 'meta[name="keywords"]', label: 'Meta · keywords' },
 			{ sel: 'meta[property="og:title"]', label: 'Meta · og:title' },
 			{ sel: 'meta[property="og:description"]', label: 'Meta · og:description' },
-			{ sel: 'meta[name="twitter:title"]', label: 'Meta · twitter:title' },
-			{ sel: 'meta[name="twitter:description"]', label: 'Meta · twitter:description' },
+			{ sel: 'meta[property="og:site_name"]', label: 'Meta · og:site_name' },
+			{ sel: 'meta[name="twitter:title"], meta[property="twitter:title"]', label: 'Meta · twitter:title' },
+			{ sel: 'meta[name="twitter:description"], meta[property="twitter:description"]', label: 'Meta · twitter:description' },
 		];
 		metaSelectors.forEach(function (ms) {
-			var m = document.querySelector(ms.sel);
-			if (m) {
+			var list = document.querySelectorAll(ms.sel);
+			for (var i = 0; i < list.length; i++) {
+				var m = list[i];
 				var c = (m.getAttribute('content') || '').trim();
 				if (isMeaningfulText(c)) {
 					addItem({
@@ -284,6 +287,7 @@
 						el: m,
 						textNode: null,
 					});
+					break;
 				}
 			}
 		});

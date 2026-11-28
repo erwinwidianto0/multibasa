@@ -12,9 +12,10 @@ final class LiveEditorTest {
 
 	public function test_visual_strings_translate_full_rendered_page_head_header_body_alt_placeholder_footer_safely(): void {
 		$html = '<!DOCTYPE html><html lang="ko"><head>'
-			. '<title>Original Page Title</title>'
+			. '<title>Original &#8211; Page &amp; Title</title>'
 			. '<meta name="description" content="Original Meta Desc" />'
 			. '<meta property="og:title" content="Original OG Title" />'
+			. '<meta property="twitter:title" content="Original Twitter Title" />'
 			. '</head><body>'
 			. '<header><a href="/home">Home Menu</a></header>'
 			. '<main>'
@@ -31,10 +32,11 @@ final class LiveEditorTest {
 			. '</body></html>';
 
 		$map = array(
-			'Original Page Title' => '원본 페이지 제목',
-			'Original Meta Desc'  => '원본 메타 설명',
-			'Original OG Title'   => '원본 OG 제목',
-			'Home Menu'           => '홈 메뉴',
+			'Original – Page & Title' => '원본 – 페이지 & 제목',
+			'Original Meta Desc'      => '원본 메타 설명',
+			'Original OG Title'       => '원본 OG 제목',
+			'Original Twitter Title'  => '원본 트위터 제목',
+			'Home Menu'               => '홈 메뉴',
 			'Hero Heading'        => '히어로 제목',
 			'Product Banner Alt'  => '제품 배너 대체 텍스트',
 			'Banner Tooltip'      => '배너 툴팁',
@@ -45,9 +47,10 @@ final class LiveEditorTest {
 
 		$out = OutputFilter::apply_visual_strings_to_html( $html, $map );
 
-		$this->assertTrue( str_contains( $out, '<title>원본 페이지 제목</title>' ), 'Head <title> must be translated.' );
+		$this->assertTrue( str_contains( $out, '<title>원본 – 페이지 &amp; 제목</title>' ), 'Head <title> with HTML entities must be translated.' );
 		$this->assertTrue( str_contains( $out, 'content="원본 메타 설명"' ), 'Meta description must be translated.' );
 		$this->assertTrue( str_contains( $out, 'content="원본 OG 제목"' ), 'OG title must be translated.' );
+		$this->assertTrue( str_contains( $out, 'content="원본 트위터 제목"' ), 'Twitter title (property=) must be translated.' );
 		$this->assertTrue( str_contains( $out, '>홈 메뉴</a>' ), 'Header navigation text must be translated.' );
 		$this->assertTrue( str_contains( $out, '<h1>히어로 제목</h1>' ), 'Main heading must be translated.' );
 		$this->assertTrue( str_contains( $out, 'alt="제품 배너 대체 텍스트"' ), 'Image alt attribute must be translated.' );
