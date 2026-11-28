@@ -285,8 +285,8 @@
                 {{-- Brand slot --}}
                 <div class="arc-site-header-brand-slot">
                     <a href="{{ lroute('home') }}" class="arc-site-header-brand group">
-                        <img src="{{ asset('images/multibasa-logo.svg') }}" alt="" aria-hidden="true" class="w-7 h-7 rounded-lg shrink-0 transition-transform group-hover:scale-105" width="28" height="28">
-                        <span class="tracking-tight text-slate-900 dark:text-white font-medium">MultiBasa</span>
+                        <img src="{{ asset('images/multibasa-logo.svg') }}" alt="" aria-hidden="true" class="arc-site-header-brand-mark shrink-0 transition-transform group-hover:scale-105" width="36" height="36">
+                        <span class="arc-site-header-brand-text text-slate-900 dark:text-white">MultiBasa</span>
                     </a>
                 </div>
 
@@ -485,6 +485,7 @@
             </div>
         </div>
     </header>
+    <script>(function(){var h=document.getElementById('siteHeader');if(!h)return;var t=parseInt(h.dataset.scrollThreshold||'4',10);var u=function(){if((window.scrollY||document.documentElement.scrollTop||0)>t)h.dataset.scrolled='true';else delete h.dataset.scrolled;};u();window.addEventListener('scroll',u,{passive:true});})();</script>
 
     @if($suggestedBannerLocale)
         <div class="bg-teal-950 text-white border-b border-teal-800/70" role="region" aria-label="{{ __('nav.language_banner_aria') }}">
