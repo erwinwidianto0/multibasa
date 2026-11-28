@@ -57,9 +57,10 @@ function initArcSiteHeader() {
     const header = document.querySelector('.arc-site-header');
     if (!header) return;
 
-    const threshold = parseInt(header.dataset.scrollThreshold || '4', 10);
+    const threshold = parseInt(header.dataset.scrollThreshold || '1', 10);
     const onScroll = () => {
-        const scrolled = window.scrollY > threshold;
+        const y = window.scrollY || document.documentElement.scrollTop || 0;
+        const scrolled = y > threshold;
         if (scrolled) {
             header.dataset.scrolled = 'true';
         } else {
@@ -68,6 +69,7 @@ function initArcSiteHeader() {
     };
 
     window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('scrollend', onScroll, { passive: true });
     window.addEventListener('resize', onScroll, { passive: true });
     onScroll();
     requestAnimationFrame(onScroll);

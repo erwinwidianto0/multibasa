@@ -259,7 +259,8 @@ html.dark .arc-site-header {
 html.dark .arc-site-header[data-scrolled="true"],
 html.dark .arc-site-header[data-scrolled],
 html.dark .arc-site-header[data-hero-overlay="false"] {
-    background: #0e121a;
+    background: #0e121a !important;
+    background-color: #0e121a !important;
     border-bottom-color: rgba(255, 255, 255, 0.1);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
@@ -1738,22 +1739,6 @@ h1, h2, h3, h4, h5, h6 {
     color: var(--foreground);
 }
 
-@media (max-width: 520px) {
-    #mlbs-studio-root .arc-segmented-control {
-        display: flex;
-        width: 100%;
-        justify-content: space-between;
-    }
-
-    #mlbs-studio-root .arc-segmented-control-item {
-        flex: 1 1 auto;
-        text-align: center;
-        padding: 5px 4px;
-        font-size: 10.5px;
-        letter-spacing: -0.01em;
-    }
-}
-
 /* Arc Table */
 .arc-table {
     width: 100%;
@@ -1820,13 +1805,39 @@ h1, h2, h3, h4, h5, h6 {
     border-color: var(--border-strong);
 }
 
-/* Studio Window Shell */
+/* Hero Display Window Shell (@uiarc/hero-lumen Architecture) */
 .arc-studio-window {
+    position: relative;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: var(--radius-surface);
-    box-shadow: 0 18px 44px -16px rgba(15, 23, 42, 0.09), 0 1px 2px rgba(15, 23, 42, 0.04);
+    border-radius: 16px;
+    color: var(--foreground);
+    text-align: left;
+    box-shadow: 0 1px 1px rgb(20 24 40 / 0.04),
+                0 24px 48px -16px rgb(20 24 40 / 0.14),
+                0 40px 80px -36px rgb(13 148 136 / 0.08);
     overflow: hidden;
+}
+
+:root[data-theme="dark"] .arc-studio-window,
+html.dark .arc-studio-window {
+    border-color: color-mix(in oklab, var(--foreground) 14%, transparent);
+    box-shadow: inset 0 1px 0 color-mix(in oklab, var(--foreground) 9%, transparent),
+                0 24px 48px -16px rgb(0 0 0 / 0.6),
+                0 48px 100px -36px rgb(13 148 136 / 0.14);
+}
+
+:root[data-theme="dark"] .arc-studio-window::after,
+html.dark .arc-studio-window::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 12%;
+    right: 12%;
+    height: 1px;
+    background: linear-gradient(to right, transparent, color-mix(in oklab, var(--accent) 45%, var(--foreground) 35%), transparent);
+    pointer-events: none;
+    z-index: 20;
 }
 
 /* Accordion Smooth Chevron Rotation */
@@ -1864,7 +1875,7 @@ details.arc-accordion[open] summary .arc-chevron {
 
 .arc-site-header {
     position: relative;
-    z-index: 40;
+    z-index: 50;
     container: site-header / inline-size;
     width: 100%;
     margin: 0;
@@ -1875,9 +1886,7 @@ details.arc-accordion[open] summary .arc-chevron {
     -webkit-backdrop-filter: none;
     color: var(--foreground);
     pointer-events: auto;
-    transition: background-color 80ms ease,
-                border-color 80ms ease,
-                box-shadow 120ms var(--ease-standard);
+    transition: box-shadow 120ms var(--ease-standard);
 }
 
 .arc-site-header.sticky {
@@ -1893,7 +1902,8 @@ details.arc-accordion[open] summary .arc-chevron {
 .arc-site-header[data-scrolled],
 .arc-site-header[data-hero-overlay="false"] {
     border-bottom-color: var(--border);
-    background: #ffffff;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.08);
@@ -3269,7 +3279,7 @@ html.dark .arc-hero-mesh {
 .arc-hero-delay-3 { animation-delay: 0.06s; }
 .arc-hero-delay-4 { animation-delay: 0.09s; }
 
-/* 3D Perspective Tilt Stage & Glow (HeroLumen Architecture) */
+/* 3D Perspective Tilt Stage & Glow (HeroLumen Architecture — 1:1 Max-W-7XL Layout Width) */
 .arc-hero-stage {
     --halo: 80px;
     position: relative;
@@ -3277,67 +3287,44 @@ html.dark .arc-hero-mesh {
     width: 100%;
     max-width: 1280px;
     margin: 2.5rem auto 0;
-    padding: 0 1.5rem;
+    padding: 0 1rem;
+}
+
+@media (min-width: 640px) {
+    .arc-hero-stage {
+        padding: 0 1.5rem;
+    }
 }
 
 .arc-hero-glow {
     display: none;
 }
 
-/* Studio Mockup Semantic Tokens (100% Light & Dark Compatible) */
-.arc-studio-lang-btn {
-    padding: 0.25rem 0.7rem;
-    border-radius: 6px;
-    font-size: 12px;
-    font-weight: 500;
-    border: 1px solid transparent;
-    background: var(--surface-muted);
-    color: var(--text-secondary);
-    cursor: pointer;
-    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+/* Hero Promo Video Stage (16:10 Studio Canvas Full Layout Width inside HeroLumen Shell) */
+.arc-studio-window--video {
+    width: 100%;
+    margin: 0 auto;
+    padding: 0;
 }
 
-.arc-studio-lang-btn:hover {
-    color: var(--foreground);
-    border-color: var(--border);
+.arc-hero-video-aspect {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    background: #eef9f7;
+    overflow: hidden;
 }
 
-.arc-studio-lang-btn[aria-pressed="true"] {
-    background: var(--accent);
-    color: var(--accent-foreground, #ffffff);
-    border-color: var(--accent);
-    font-weight: 600;
+:root[data-theme="dark"] .arc-hero-video-aspect,
+html.dark .arc-hero-video-aspect {
+    background: #14191b;
 }
 
-.arc-studio-cta-mock {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.5rem 1rem;
-    border-radius: 8px;
-    background: var(--foreground);
-    color: var(--background);
-    font-size: 12px;
-    font-weight: 600;
-}
-
-.arc-studio-serp-card {
-    background: var(--surface-muted);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 1rem;
-}
-
-.arc-studio-hreflang {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.15rem 0.45rem;
-    border-radius: 4px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    color: var(--text-secondary);
-    font-size: 11px;
-    white-space: nowrap;
-    flex-shrink: 0;
+.arc-hero-video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
 }
 
 .arc-hero-perspective {

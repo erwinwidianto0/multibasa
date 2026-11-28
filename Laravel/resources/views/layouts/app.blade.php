@@ -469,7 +469,7 @@
             </div>
         </div>
     </header>
-    <script>(function(){var h=document.getElementById('siteHeader');if(!h)return;var t=parseInt(h.dataset.scrollThreshold||'4',10);var u=function(){if((window.scrollY||document.documentElement.scrollTop||0)>t)h.dataset.scrolled='true';else delete h.dataset.scrolled;};u();window.addEventListener('scroll',u,{passive:true});})();</script>
+    <script>(function(){var h=document.getElementById('siteHeader');if(!h)return;var t=parseInt(h.dataset.scrollThreshold||'1',10);var u=function(){if((window.scrollY||document.documentElement.scrollTop||0)>t)h.dataset.scrolled='true';else delete h.dataset.scrolled;};u();window.addEventListener('scroll',u,{passive:true});window.addEventListener('scrollend',u,{passive:true});})();</script>
 
     @if($suggestedBannerLocale)
         <div class="bg-teal-950 text-white border-b border-teal-800/70" role="region" aria-label="{{ __('nav.language_banner_aria') }}">

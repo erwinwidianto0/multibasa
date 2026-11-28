@@ -38,7 +38,8 @@ class StorefrontNavigationTest extends TestCase
             ->assertOk()
             ->assertSee('Plugin WordPress Multibahasa Gratis dengan Semua Fitur Premium', false)
             ->assertSee('Download gratis')
-            ->assertSee('Kopi Arabika')
+            ->assertSee('id="hero-demo-video"', false)
+            ->assertSee('multibasa-demo-id.mp4', false)
             ->assertDontSee('bg-rose-400', false)
             ->assertDontSee('avatar-1.svg', false)
             ->assertDontSee('1. Tombol ganti bahasa');
@@ -482,10 +483,12 @@ class StorefrontNavigationTest extends TestCase
         $this->assertStringContainsString("frame-ancestors 'self'", (string) $homeResp->headers->get('Content-Security-Policy'));
 
         $html = $homeResp->getContent();
-        // ARIA tablist/table fixes verified: zero intermediate <li class="arc-tour-li">, role="group" on demo lang selector
+        // ARIA tablist/table fixes verified: zero intermediate <li class="arc-tour-li">, clean hero demo video without bottom controls
         $this->assertStringNotContainsString('class="arc-tour-li"', $html);
         $this->assertStringContainsString('<div class="arc-tour-list" role="tablist"', $html);
-        $this->assertStringContainsString('role="group" aria-label="Pilih bahasa contoh"', $html);
+        $this->assertStringContainsString('id="hero-demo-video"', $html);
+        $this->assertStringNotContainsString('id="hero-video-toggle"', $html);
+        $this->assertStringNotContainsString('arc-hero-video-progress', $html);
 
         // Checkout keeps same-origin-allow-popups for Midtrans Snap compatibility
         $this->get(route('checkout.show', ['plan' => 'personal']))

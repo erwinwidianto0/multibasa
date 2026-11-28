@@ -5,29 +5,15 @@
 @section('content')
 @php
     $homeEn = is_english();
-    $initialStudioSample = $homeEn
-        ? [
-            'url' => 'https://kopinusantara.id/en/product/gayo-coffee/',
-            'cat' => 'Arabica Coffee · WooCommerce Store',
-            'title' => 'Aceh Gayo Arabica Coffee Beans (Medium Roast)',
-            'price' => '$9.50',
-            'desc' => 'Harvested from the Gayo highlands at 1,500 masl with dark chocolate notes, warm spice, and a clean finish. Ideal for V60 and espresso.',
-            'cta' => 'Add to cart',
-            'hreflang' => 'hreflang="en-US"',
-            'seoTitle' => 'Authentic Aceh Gayo Arabica Coffee Beans: Kopi Nusantara',
-            'seoDesc' => 'Order freshly roasted Gayo Arabica beans direct from Aceh farmers. Fast nationwide and international shipping.',
-        ]
-        : [
-            'url' => 'https://kopinusantara.id/produk/kopi-gayo/',
-            'cat' => 'Kopi Arabika · Toko WooCommerce',
-            'title' => 'Biji Kopi Arabika Gayo Aceh (Sangrai Medium)',
-            'price' => 'Rp 145.000',
-            'desc' => 'Dipetik dari dataran tinggi Gayo 1.500 mdpl dengan aroma cokelat hitam, rempah hangat, dan rasa bersih. Cocok untuk V60 maupun espresso.',
-            'cta' => 'Tambah ke keranjang',
-            'hreflang' => 'hreflang="id-ID"',
-            'seoTitle' => 'Jual Kopi Arabika Gayo Aceh Asli: Kopi Nusantara',
-            'seoDesc' => 'Pesan biji kopi Arabika Gayo sangrai segar langsung dari petani Aceh. Pengiriman cepat ke seluruh Indonesia.',
-        ];
+    $vidTag = $homeEn ? 'en' : 'id';
+    $videoFileVer = static function (string $relPath): string {
+        $full = public_path($relPath);
+        $ver = is_file($full) ? (string) @filemtime($full) : '1';
+        return asset($relPath) . '?v=' . $ver;
+    };
+    $heroVideoMp4 = $videoFileVer("videos/multibasa-demo-{$vidTag}.mp4");
+    $heroVideoWebm = $videoFileVer("videos/multibasa-demo-{$vidTag}.webm");
+    $heroVideoPoster = $videoFileVer("images/multibasa-demo-poster-{$vidTag}.png");
 @endphp
 {{-- Hero Section (@uiarc/hero-section Lumen Architecture) --}}
 <section class="arc-hero">
@@ -79,129 +65,29 @@
         </div>
     </div>
 
-    {{-- Interactive Product Studio Window --}}
+    {{-- Studio Demo Video Stage (@uiarc/hero-lumen Architecture, Zero Mobile DOM Bloat) --}}
     <div class="arc-hero-stage">
         <div class="arc-hero-perspective">
             <div class="arc-hero-tilt">
-                <div class="arc-studio-window" id="mlbs-studio-root">
-            {{-- Window Header Bar --}}
-            <div class="bg-[var(--surface-muted)] border-b border-[var(--border)] px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3">
-                <div class="hidden sm:flex items-center gap-2 min-w-0 flex-1">
-                    <div class="flex items-center gap-2 bg-[var(--surface)] border border-[var(--border)] px-3 py-1.5 rounded-lg text-xs font-mono-clean text-[var(--text-secondary)] truncate max-w-[460px]">
-                        <svg class="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                        </svg>
-                        <span id="studio-url" class="truncate">{{ $initialStudioSample['url'] }}</span>
+                <div class="arc-studio-window arc-studio-window--video" id="mlbs-studio-root" role="region" aria-label="{{ __('home.video_aria') }}">
+                    <div class="arc-hero-video-aspect" id="hero-video-box">
+                        <video
+                            id="hero-demo-video"
+                            class="arc-hero-video"
+                            poster="{{ $heroVideoPoster }}"
+                            width="1280"
+                            height="800"
+                            autoplay
+                            muted
+                            loop
+                            playsinline
+                            preload="metadata"
+                            aria-label="{{ __('home.video_aria') }}"
+                        >
+                            <source src="{{ $heroVideoWebm }}" type="video/webm">
+                            <source src="{{ $heroVideoMp4 }}" type="video/mp4">
+                        </video>
                     </div>
-                </div>
-
-                {{-- Studio Mode Tabs --}}
-                <div class="arc-segmented-control w-full sm:w-auto sm:shrink-0" role="tablist" aria-label="{{ __('home.studio_mode_aria') }}">
-                    <button type="button" data-studio-mode="preview" class="arc-segmented-control-item active" role="tab" aria-selected="true">
-                        {{ __('home.studio_tab_live') }}
-                    </button>
-                    <button type="button" data-studio-mode="tokenizer" class="arc-segmented-control-item" role="tab" aria-selected="false">
-                        {{ __('home.studio_tab_layout') }}
-                    </button>
-                    <button type="button" data-studio-mode="queue" class="arc-segmented-control-item" role="tab" aria-selected="false">
-                        {{ __('home.studio_tab_bulk') }}
-                    </button>
-                </div>
-            </div>
-
-            {{-- Mode 1: Live Storefront Preview --}}
-            <div id="studio-pane-preview" class="p-6 lg:p-8 space-y-6">
-                {{-- Language Selector Row --}}
-                <div class="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
-                    <div class="text-xs text-[var(--text-secondary)] font-normal">
-                        {{ __('home.studio_preview_hint') }}
-                    </div>
-                    <div class="flex items-center gap-1.5" role="group" aria-label="{{ __('home.studio_lang_tablist_aria') }}">
-                        <button type="button" data-demo-lang="id" aria-pressed="{{ ! $homeEn ? 'true' : 'false' }}" class="arc-studio-lang-btn">{{ __('home.demo_btn_id') }}</button>
-                        <button type="button" data-demo-lang="en" aria-pressed="{{ $homeEn ? 'true' : 'false' }}" class="arc-studio-lang-btn">{{ __('home.demo_btn_en') }}</button>
-                        <button type="button" data-demo-lang="ja" aria-pressed="false" class="arc-studio-lang-btn">{{ __('home.demo_btn_ja') }}</button>
-                        <button type="button" data-demo-lang="ar" aria-pressed="false" class="arc-studio-lang-btn">{{ __('home.demo_btn_ar') }}</button>
-                    </div>
-                </div>
-
-                {{-- Product Showcase Card --}}
-                <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-start" id="demo-card-box">
-                    <div class="md:col-span-7 space-y-4">
-                        <div>
-                            <div class="text-xs font-medium text-[var(--accent-strong)]" id="demo-cat">{{ $initialStudioSample['cat'] }}</div>
-                            <h2 class="text-lg sm:text-xl font-medium text-[var(--foreground)] mt-1" id="demo-title">{{ $initialStudioSample['title'] }}</h2>
-                        </div>
-                        <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed font-normal" id="demo-desc">
-                            {{ $initialStudioSample['desc'] }}
-                        </p>
-                        <div class="flex flex-wrap items-center gap-4 pt-1">
-                            <span class="arc-studio-cta-mock" id="demo-cta">
-                                {{ $initialStudioSample['cta'] }}
-                            </span>
-                            <span class="text-lg font-medium text-[var(--foreground)] tabular-nums" id="demo-price">
-                                {{ $initialStudioSample['price'] }}
-                            </span>
-                        </div>
-                    </div>
-                    <div class="md:col-span-5 arc-studio-serp-card space-y-2.5">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="text-xs font-medium text-[var(--text-muted)] truncate">{{ __('home.studio_serp_label') }}</span>
-                            <span class="arc-studio-hreflang font-mono-clean" id="demo-hreflang" dir="ltr">{{ $initialStudioSample['hreflang'] }}</span>
-                        </div>
-                        <div class="text-xs font-medium text-[var(--accent-strong)] truncate" id="demo-seo-title">{{ $initialStudioSample['seoTitle'] }}</div>
-                        <div class="text-[11.5px] text-[var(--text-secondary)] line-clamp-2 leading-relaxed" id="demo-seo-desc">{{ $initialStudioSample['seoDesc'] }}</div>
-                        <div class="pt-1 text-[11px] text-[var(--text-muted)]">{{ __('home.demo_local_price') }} <span id="demo-serp-price" class="font-mono-clean text-[var(--text-secondary)]">{{ $initialStudioSample['price'] }}</span> &middot; SEO Meta &amp; Hreflang</div>
-                    </div>
-                </div>
-            </div>
-
-            {{-- Mode 2: Layout Protection Side-by-Side View --}}
-            <div id="studio-pane-tokenizer" class="p-6 lg:p-8 space-y-4 hidden">
-                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
-                    <div class="text-xs font-medium text-[var(--foreground)]">{{ __('home.studio_tok_title') }}</div>
-                    <span class="arc-badge arc-badge-ok">{{ __('home.studio_tok_badge') }}</span>
-                </div>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div class="p-4 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] space-y-2.5">
-                        <div class="text-xs text-[var(--text-muted)]">{{ __('home.studio_tok_src_heading') }}</div>
-                        <div class="text-base font-medium text-[var(--foreground)]">{{ __('home.studio_tok_src_h2') }}</div>
-                        <p class="text-xs text-[var(--text-secondary)] leading-relaxed">{{ __('home.studio_tok_src_p') }}</p>
-                        <span class="arc-studio-cta-mock">{{ __('home.studio_tok_src_btn') }}</span>
-                    </div>
-                    <div class="p-4 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] space-y-2.5">
-                        <div class="text-xs text-[var(--accent-strong)] font-medium">{{ __('home.studio_tok_dst_heading') }}</div>
-                        <div class="text-base font-medium text-[var(--foreground)]">{{ __('home.studio_tok_dst_h2') }}</div>
-                        <p class="text-xs text-[var(--text-secondary)] leading-relaxed">{{ __('home.studio_tok_dst_p') }}</p>
-                        <span class="arc-studio-cta-mock">{{ __('home.studio_tok_dst_btn') }}</span>
-                    </div>
-                </div>
-                <p class="text-xs text-[var(--text-secondary)] font-normal leading-relaxed">
-                    {{ __('home.studio_tok_note') }}
-                </p>
-            </div>
-
-            {{-- Mode 3: Bulk Translation Queue View --}}
-            <div id="studio-pane-queue" class="p-6 lg:p-8 space-y-4 hidden">
-                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
-                    <div class="text-xs font-medium text-[var(--foreground)]">{{ __('home.studio_q_title') }}</div>
-                    <span class="arc-badge arc-badge-ok">{{ __('home.studio_q_running') }}</span>
-                </div>
-                <div class="space-y-3">
-                    <div class="bg-[var(--surface-muted)] border border-[var(--border)] rounded-xl p-4 space-y-2.5">
-                        <div class="flex items-center justify-between text-xs font-medium text-[var(--foreground)]">
-                            <span>{{ __('home.studio_q_task') }}</span>
-                            <span class="font-mono-clean text-[var(--accent-strong)]">{{ __('home.studio_q_progress') }}</span>
-                        </div>
-                        <div class="w-full bg-[var(--border)] h-2 rounded-full overflow-hidden">
-                            <div class="arc-queue-progress h-2 rounded-full transition-all duration-500" style="width: 84%;"></div>
-                        </div>
-                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
-                            <span>{{ __('home.studio_q_speed') }}</span>
-                            <span>{{ __('home.studio_q_provider') }}</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
                 </div>
             </div>
         </div>
@@ -1642,164 +1528,31 @@
     </div>
 </section>
 
-{{-- Interactive Studio JavaScript --}}
+{{-- Hero Promo Video Controller (Reduced Motion + Viewport Auto-Pause) --}}
 <script>
 (function () {
-    const initialStudioLang = @json($homeEn ? 'en' : 'id');
+    const video = document.getElementById('hero-demo-video');
+    if (!video) return;
 
-    // Mode Switcher (Toko Live / AST Tokenizer / WP Queue)
-    const studioRoot = document.getElementById('mlbs-studio-root');
-    if (studioRoot) {
-        const modeButtons = studioRoot.querySelectorAll('[data-studio-mode]');
-        const panePreview = document.getElementById('studio-pane-preview');
-        const paneTokenizer = document.getElementById('studio-pane-tokenizer');
-        const paneQueue = document.getElementById('studio-pane-queue');
-        const studioUrl = document.getElementById('studio-url');
-
-        modeButtons.forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                const mode = btn.getAttribute('data-studio-mode');
-                modeButtons.forEach(b => {
-                    const active = b === btn;
-                    b.className = active ? 'arc-segmented-control-item active' : 'arc-segmented-control-item';
-                    b.setAttribute('aria-selected', active ? 'true' : 'false');
-                });
-
-                if (panePreview) panePreview.classList.toggle('hidden', mode !== 'preview');
-                if (paneTokenizer) paneTokenizer.classList.toggle('hidden', mode !== 'tokenizer');
-                if (paneQueue) paneQueue.classList.toggle('hidden', mode !== 'queue');
-
-                if (studioUrl) {
-                    if (mode === 'preview') studioUrl.textContent = samples[langs[currentLangIdx]]?.url || samples[initialStudioLang].url;
-                    if (mode === 'tokenizer') studioUrl.textContent = 'https://kopinusantara.id/wp-admin/post.php?post=42&action=edit';
-                    if (mode === 'queue') studioUrl.textContent = 'https://kopinusantara.id/wp-admin/admin.php?page=multibasa-queue';
-                }
-            });
-        });
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reducedMotion) {
+        video.removeAttribute('autoplay');
+        video.pause();
+        return;
     }
 
-    // Language Samples (ID, EN, JA, AR)
-    const samples = {
-        id: {
-            url: 'https://kopinusantara.id/produk/kopi-gayo/',
-            cat: 'Kopi Arabika · Toko WooCommerce',
-            title: 'Biji Kopi Arabika Gayo Aceh (Sangrai Medium)',
-            price: 'Rp 145.000',
-            desc: 'Dipetik dari dataran tinggi Gayo 1.500 mdpl dengan aroma cokelat hitam, rempah hangat, dan rasa bersih. Cocok untuk V60 maupun espresso.',
-            cta: 'Tambah ke keranjang',
-            hreflang: 'hreflang="id-ID"',
-            seoTitle: 'Jual Kopi Arabika Gayo Aceh Asli: Kopi Nusantara',
-            seoDesc: 'Pesan biji kopi Arabika Gayo sangrai segar langsung dari petani Aceh. Pengiriman cepat ke seluruh Indonesia.',
-            rtl: false
-        },
-        en: {
-            url: 'https://kopinusantara.id/en/product/gayo-coffee/',
-            cat: 'Arabica Coffee · WooCommerce Store',
-            title: 'Aceh Gayo Arabica Coffee Beans (Medium Roast)',
-            price: '$9.50',
-            desc: 'Harvested from the Gayo highlands at 1,500 masl with dark chocolate notes, warm spice, and a clean finish. Ideal for V60 and espresso.',
-            cta: 'Add to cart',
-            hreflang: 'hreflang="en-US"',
-            seoTitle: 'Authentic Aceh Gayo Arabica Coffee Beans: Kopi Nusantara',
-            seoDesc: 'Order freshly roasted Gayo Arabica beans direct from Aceh farmers. Fast nationwide and international shipping.',
-            rtl: false
-        },
-        ja: {
-            url: 'https://kopinusantara.id/ja/product/gayo-coffee/',
-            cat: 'アラビカコーヒー · WooCommerce ストア',
-            title: 'アチェ・ガヨ アラビカ珈琲豆 (中煎り)',
-            price: '¥1,450',
-            desc: '標高1,500mのガヨ高原で収穫。ダークチョコレートとほのかなスパイス、すっきりとした後味が特長でハンドドリップにも最適です。',
-            cta: 'カートに追加',
-            hreflang: 'hreflang="ja"',
-            seoTitle: 'アチェ・ガヨ産アラビカ珈琲豆: Kopi Nusantara',
-            seoDesc: '自家焙煎の新鮮なガヨ・アラビカ豆を産地直送でお届けします。',
-            rtl: false
-        },
-        ar: {
-            url: 'https://kopinusantara.id/ar/product/gayo-coffee/',
-            cat: 'قهوة أرابيكا · متجر WooCommerce',
-            title: 'حبوب قهوة غايو أرابيكا آتشيه (تحميص متوسط)',
-            price: '٣٥ ر.س',
-            desc: 'محصودة من مرتفعات غايو على ارتفاع 1500 متر مع إيحاءات الشوكولاتة الداكنة والتوابل الدافئة ونكهة نظيفة مناسبة للإسبريسو والتقطير.',
-            cta: 'أضف إلى السلة',
-            hreflang: 'hreflang="ar"',
-            seoTitle: 'حبوب قهوة غايو أرابيكا الأصلية: كوفي نوسانتارا',
-            seoDesc: 'اطلب حبوب قهوة غايو أرابيكا المحمصة طازجة مباشرة من المزارعين.',
-            rtl: true
-        }
-    };
-
-    const langButtons = document.querySelectorAll('[data-demo-lang]');
-    const demoCardBox = document.getElementById('demo-card-box');
-    const langs = initialStudioLang === 'en' ? ['en', 'ja', 'ar', 'id'] : ['id', 'en', 'ja', 'ar'];
-    let currentLangIdx = 0;
-    let autoTourTimer = null;
-    let userInteracted = false;
-
-    function applyLanguage(lang, smooth = true) {
-        const d = samples[lang];
-        if (!d) return;
-
-        if (smooth && demoCardBox) {
-            demoCardBox.classList.remove('arc-demo-swap');
-            requestAnimationFrame(() => {
-                demoCardBox.classList.add('arc-demo-swap');
-            });
-        }
-
-        document.getElementById('studio-url').textContent = d.url;
-        document.getElementById('demo-cat').textContent = d.cat;
-        document.getElementById('demo-title').textContent = d.title;
-        document.getElementById('demo-price').textContent = d.price;
-        const serpPriceEl = document.getElementById('demo-serp-price');
-        if (serpPriceEl) serpPriceEl.textContent = d.price;
-        document.getElementById('demo-desc').textContent = d.desc;
-        document.getElementById('demo-cta').textContent = d.cta;
-        document.getElementById('demo-hreflang').textContent = d.hreflang;
-        document.getElementById('demo-seo-title').textContent = d.seoTitle;
-        document.getElementById('demo-seo-desc').textContent = d.seoDesc;
-
-        if (demoCardBox) {
-            demoCardBox.style.direction = d.rtl ? 'rtl' : 'ltr';
-        }
-
-        langButtons.forEach(b => {
-            const active = b.getAttribute('data-demo-lang') === lang;
-            b.setAttribute('aria-pressed', active ? 'true' : 'false');
-            b.className = 'arc-studio-lang-btn';
-        });
-    }
-
-    langButtons.forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            userInteracted = true;
-            if (autoTourTimer) clearInterval(autoTourTimer);
-            const lang = btn.getAttribute('data-demo-lang');
-            const foundIdx = langs.indexOf(lang);
-            if (foundIdx !== -1) currentLangIdx = foundIdx;
-            applyLanguage(lang, true);
-        });
-    });
-
-    // Defer auto-cycle start until after initial load/LCP settles, then cycle every 5.5s
-    setTimeout(() => {
-        if (userInteracted) return;
-        autoTourTimer = setInterval(() => {
-            if (userInteracted) {
-                clearInterval(autoTourTimer);
-                return;
-            }
-            const studioRootEl = document.getElementById('mlbs-studio-root');
-            if (studioRootEl) {
-                const rect = studioRootEl.getBoundingClientRect();
-                if (rect.top < window.innerHeight && rect.bottom > 0) {
-                    currentLangIdx = (currentLangIdx + 1) % langs.length;
-                    applyLanguage(langs[currentLangIdx], true);
+    if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver((entries) => {
+            entries.forEach((entry) => {
+                if (entry.isIntersecting) {
+                    if (video.paused) video.play().catch(() => {});
+                } else if (!video.paused) {
+                    video.pause();
                 }
-            }
-        }, 5500);
-    }, 9000);
+            });
+        }, { threshold: 0.1 });
+        io.observe(video);
+    }
 })();
 </script>
 @endsection
