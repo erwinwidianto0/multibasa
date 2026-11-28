@@ -57,6 +57,30 @@ final class RouterTest {
 		if ( $router->should_bypass_request( '/ide/wordpress/en/produk/kopi-arabika/' ) ) {
 			throw new \RuntimeException( 'Frontend translated URL should NOT be bypassed.' );
 		}
+
+		// WooCommerce Blocks Store API & ?wc-ajax= must resolve shopper locale from same-host HTTP_REFERER,
+		// while ?wc-api= payment webhooks and foreign referers stay strictly on default locale.
+		$settings = new Settings();
+		$settings->update(
+			array(
+				'source_locale'  => 'id_ID',
+				'target_locales' => array( 'en_US' ),
+				'url_mode'       => 'subdirectory',
+			)
+		);
+		$wc_router = new Router( $settings, new TranslationRepo() );
+		if ( 'en_US' !== $wc_router->resolve_wc_context_locale( '/wp-json/wc/store/v1/cart', 'http://localhost/en/checkout/' ) ) {
+			throw new \RuntimeException( 'WooCommerce Store API failed to detect secondary locale from HTTP_REFERER.' );
+		}
+		if ( 'en_US' !== $wc_router->resolve_wc_context_locale( '/?wc-ajax=get_refreshed_fragments', 'http://localhost/en/shop/' ) ) {
+			throw new \RuntimeException( 'WooCommerce ?wc-ajax= failed to detect secondary locale from HTTP_REFERER.' );
+		}
+		if ( 'id_ID' !== $wc_router->resolve_wc_context_locale( '/?wc-api=wc_gateway_midtrans', 'http://localhost/en/checkout/' ) ) {
+			throw new \RuntimeException( 'WooCommerce ?wc-api= payment webhook MUST stay on default locale.' );
+		}
+		if ( 'id_ID' !== $wc_router->resolve_wc_context_locale( '/wp-json/wc/store/v1/cart', 'https://evil.example/en/checkout/' ) ) {
+			throw new \RuntimeException( 'Foreign HTTP_REFERER must be ignored for WooCommerce Store API.' );
+		}
 	}
 
 	public function test_subdirectory_url_generation_works_on_subpath_and_root_installs(): void {

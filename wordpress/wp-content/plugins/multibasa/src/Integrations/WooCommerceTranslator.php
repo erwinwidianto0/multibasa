@@ -30,6 +30,8 @@ final class WooCommerceTranslator {
 	private TranslationService $service;
 	private ContentTranslator $content;
 	private Router $router;
+	private string $active_email_locale = '';
+	private bool $email_locale_switched = false;
 
 	public function __construct(
 		Settings $settings,
@@ -71,15 +73,34 @@ final class WooCommerceTranslator {
 			return;
 		}
 
+		// Persist shopper's active language on orders (Classic & Block Checkout) for localized emails.
+		add_action( 'woocommerce_checkout_create_order', array( $this, 'save_order_locale_meta' ), 10, 2 );
+		add_action( 'woocommerce_store_api_checkout_update_order_meta', array( $this, 'save_order_locale_meta' ), 10, 1 );
+
+		// Switch locale during WooCommerce customer order emails (even when triggered in wp-admin or webhooks).
+		foreach ( array(
+			'customer_processing_order',
+			'customer_completed_order',
+			'customer_on_hold_order',
+			'customer_invoice',
+			'customer_note',
+			'customer_refunded_order',
+			'customer_partially_refunded_order',
+		) as $email_id ) {
+			add_filter( 'woocommerce_email_recipient_' . $email_id, array( $this, 'maybe_switch_email_locale' ), 1, 2 );
+		}
+		add_action( 'woocommerce_email_footer', array( $this, 'restore_email_locale' ), 999 );
+		add_filter( 'woocommerce_order_item_name', array( $this, 'filter_order_item_name' ), 20, 3 );
+
 		if ( $this->router->is_secondary_language() && ! is_admin() ) {
 			add_filter( 'woocommerce_product_get_name', array( $this, 'filter_product_name' ), 20, 2 );
+			add_filter( 'woocommerce_product_variation_get_name', array( $this, 'filter_variation_name' ), 20, 2 );
 			add_filter( 'woocommerce_product_get_description', array( $this, 'filter_product_description' ), 20, 2 );
 			add_filter( 'woocommerce_product_get_short_description', array( $this, 'filter_product_short_desc' ), 20, 2 );
 			add_filter( 'woocommerce_attribute_label', array( $this, 'filter_attribute_label' ), 20, 1 );
 			add_filter( 'woocommerce_available_variation', array( $this, 'filter_variation_data' ), 20, 3 );
 			add_filter( 'woocommerce_page_title', array( $this, 'filter_wc_page_title' ), 20, 1 );
 			add_filter( 'woocommerce_cart_item_name', array( $this, 'filter_cart_item_name' ), 20, 3 );
-			add_filter( 'woocommerce_order_item_name', array( $this, 'filter_order_item_name' ), 20, 3 );
 			add_filter( 'woocommerce_get_breadcrumb', array( $this, 'filter_breadcrumb' ), 20, 1 );
 			add_filter( 'woocommerce_get_shop_page_permalink', array( $this, 'filter_wc_url' ), 20, 1 );
 			add_filter( 'woocommerce_get_cart_url', array( $this, 'filter_wc_url' ), 20, 1 );
@@ -151,6 +172,74 @@ final class WooCommerceTranslator {
 		$str = (string) ( $name ?? '' );
 		$id  = is_object( $product ) && method_exists( $product, 'get_id' ) ? (int) $product->get_id() : 0;
 		return $this->lookup_product_field( $id, 'post_title', $str );
+	}
+
+	/**
+	 * Translate parent product title inside variation names (`"T-Shirt - Red, L"`).
+	 */
+	public function filter_variation_name( mixed $name, mixed $variation ): string {
+		$str = (string) ( $name ?? '' );
+		if ( ! is_object( $variation ) || ! method_exists( $variation, 'get_parent_id' ) ) {
+			return $str;
+		}
+		$parent_id = (int) $variation->get_parent_id();
+		if ( $parent_id <= 0 ) {
+			return $str;
+		}
+		$parent = get_post( $parent_id );
+		if ( ! ( $parent instanceof \WP_Post ) || '' === $parent->post_title ) {
+			return $str;
+		}
+		$translated = $this->lookup_product_field( $parent_id, 'post_title', (string) $parent->post_title );
+		if ( '' !== $translated && $translated !== $parent->post_title ) {
+			return str_replace( $parent->post_title, $translated, $str );
+		}
+		return $str;
+	}
+
+	/**
+	 * Save shopper's active locale onto WooCommerce Order meta (HPOS-compatible).
+	 *
+	 * @param mixed $order WC_Order instance.
+	 * @param mixed $data  Optional checkout data.
+	 */
+	public function save_order_locale_meta( mixed $order, mixed $data = null ): void {
+		if ( ! is_object( $order ) || ! method_exists( $order, 'update_meta_data' ) ) {
+			return;
+		}
+		$locale = $this->router->get_current_locale();
+		if ( '' !== $locale ) {
+			$order->update_meta_data( '_mlbs_locale', sanitize_text_field( $locale ) );
+		}
+	}
+
+	/**
+	 * Switch WP locale to the customer's checkout locale (`_mlbs_locale`) before rendering WooCommerce order emails.
+	 */
+	public function maybe_switch_email_locale( mixed $recipient, mixed $order = null ): mixed {
+		if ( ! is_object( $order ) || ! method_exists( $order, 'get_meta' ) ) {
+			return $recipient;
+		}
+		$order_locale = (string) $order->get_meta( '_mlbs_locale', true );
+		if ( '' === $order_locale || $order_locale === $this->router->get_default_locale() ) {
+			return $recipient;
+		}
+		$this->active_email_locale = $order_locale;
+		if ( function_exists( 'switch_to_locale' ) ) {
+			$this->email_locale_switched = (bool) switch_to_locale( $order_locale );
+		}
+		return $recipient;
+	}
+
+	/**
+	 * Restore original WP locale after WooCommerce order email rendering completes.
+	 */
+	public function restore_email_locale(): void {
+		$this->active_email_locale = '';
+		if ( $this->email_locale_switched && function_exists( 'restore_previous_locale' ) ) {
+			restore_previous_locale();
+		}
+		$this->email_locale_switched = false;
 	}
 
 	public function filter_product_description( mixed $desc, mixed $product ): string {
@@ -227,6 +316,9 @@ final class WooCommerceTranslator {
 	 */
 	public function filter_order_item_name( mixed $name, mixed $item = null, mixed $is_visible = true ): string {
 		$str = (string) ( $name ?? '' );
+		if ( '' === $this->active_email_locale && ( ! $this->router->is_secondary_language() || is_admin() ) ) {
+			return $str;
+		}
 		if ( ! is_object( $item ) || ! method_exists( $item, 'get_product_id' ) ) {
 			return $str;
 		}
@@ -304,7 +396,7 @@ final class WooCommerceTranslator {
 		if ( $post_id <= 0 ) {
 			return $source_text;
 		}
-		$locale = $this->router->get_current_locale();
+		$locale = '' !== $this->active_email_locale ? $this->active_email_locale : $this->router->get_current_locale();
 		$exact  = $this->translations->find_by_source( $source_text, $locale, 'post', $post_id, $field_key );
 		if ( is_array( $exact ) && '' !== (string) $exact['translated_text'] ) {
 			return (string) $exact['translated_text'];
