@@ -291,11 +291,16 @@
 <section class="bg-[var(--surface)] border-t border-[var(--border)] arc-tour-section" id="kapabilitas">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 w-full">
         @php
+            $screenAsset = static function (string $file): string {
+                $path = public_path('images/plugin-screens/' . $file);
+                $ver = is_file($path) ? (string) @filemtime($path) : '1';
+                return asset('images/plugin-screens/' . $file) . '?v=' . $ver;
+            };
             $pluginTourItems = [
                 [
                     'key' => 'live-editor',
                     'crumb' => __('home.tour1_crumb'),
-                    'img' => asset('images/plugin-screens/live-editor.png'),
+                    'img' => $screenAsset('live-editor.png'),
                     'title' => __('home.tour1_title'),
                     'desc' => __('home.tour1_desc'),
                     'meta' => 'MultiBasa Live',
@@ -308,9 +313,9 @@
                     ],
                 ],
                 [
-                    'key' => 'bulk-translate',
+                    'key' => 'one-click-ai',
                     'crumb' => __('home.tour2_crumb'),
-                    'img' => asset('images/plugin-screens/bulk-translate.png'),
+                    'img' => $screenAsset('one-click-ai.png'),
                     'title' => __('home.tour2_title'),
                     'desc' => __('home.tour2_desc'),
                     'meta' => __('home.tour2_meta'),
@@ -323,13 +328,13 @@
                     ],
                 ],
                 [
-                    'key' => 'languages-seo',
+                    'key' => 'seo-slugs',
                     'crumb' => __('home.tour3_crumb'),
-                    'img' => asset('images/plugin-screens/languages-seo.png'),
+                    'img' => $screenAsset('seo-slugs.png'),
                     'title' => __('home.tour3_title'),
                     'desc' => __('home.tour3_desc'),
                     'meta' => __('home.tour3_meta'),
-                    'status' => '/id/ · /ja/ · /ko/ · /ar/ RTL',
+                    'status' => __('home.tour3_status'),
                     'points' => [
                         __('home.tour3_pt1'),
                         __('home.tour3_pt2'),
@@ -338,13 +343,13 @@
                     ],
                 ],
                 [
-                    'key' => 'gettext-theme',
+                    'key' => 'languages-all-wp',
                     'crumb' => __('home.tour4_crumb'),
-                    'img' => asset('images/plugin-screens/gettext-theme.png'),
+                    'img' => $screenAsset('languages-all-wp.png'),
                     'title' => __('home.tour4_title'),
                     'desc' => __('home.tour4_desc'),
                     'meta' => __('home.tour4_meta'),
-                    'status' => 'WP Core · WooCommerce · Elementor',
+                    'status' => __('home.tour4_status'),
                     'points' => [
                         __('home.tour4_pt1'),
                         __('home.tour4_pt2'),
@@ -353,13 +358,13 @@
                     ],
                 ],
                 [
-                    'key' => 'providers-ai',
+                    'key' => 'glossary-exclusion',
                     'crumb' => __('home.tour5_crumb'),
-                    'img' => asset('images/plugin-screens/providers-ai.png'),
+                    'img' => $screenAsset('glossary-exclusion.png'),
                     'title' => __('home.tour5_title'),
                     'desc' => __('home.tour5_desc'),
                     'meta' => __('home.tour5_meta'),
-                    'status' => 'Gemini · DeepL · OpenAI · Groq',
+                    'status' => __('home.tour5_status'),
                     'points' => [
                         __('home.tour5_pt1'),
                         __('home.tour5_pt2'),
@@ -368,9 +373,9 @@
                     ],
                 ],
                 [
-                    'key' => 'switcher',
+                    'key' => 'switcher-themes',
                     'crumb' => __('home.tour6_crumb'),
-                    'img' => asset('images/plugin-screens/switcher.png'),
+                    'img' => $screenAsset('switcher-themes.png'),
                     'title' => __('home.tour6_title'),
                     'desc' => __('home.tour6_desc'),
                     'meta' => __('home.tour6_meta'),
@@ -380,6 +385,21 @@
                         __('home.tour6_pt2'),
                         __('home.tour6_pt3'),
                         __('home.tour6_pt4'),
+                    ],
+                ],
+                [
+                    'key' => 'wizard-free',
+                    'crumb' => __('home.tour7_crumb'),
+                    'img' => $screenAsset('wizard-free.png'),
+                    'title' => __('home.tour7_title'),
+                    'desc' => __('home.tour7_desc'),
+                    'meta' => __('home.tour7_meta'),
+                    'status' => __('home.tour7_status'),
+                    'points' => [
+                        __('home.tour7_pt1'),
+                        __('home.tour7_pt2'),
+                        __('home.tour7_pt3'),
+                        __('home.tour7_pt4'),
                     ],
                 ],
             ];
@@ -456,7 +476,7 @@
                     <div class="arc-tour-bar">
                         <span class="arc-tour-crumb font-mono-clean" data-tour-crumb-display>{{ $pluginTourItems[0]['crumb'] }}</span>
                         <span class="arc-tour-step-meta font-mono-clean" aria-hidden="true">
-                            <span data-tour-step-display>01 / 06</span>
+                            <span data-tour-step-display>01 / {{ str_pad((string) count($pluginTourItems), 2, '0', STR_PAD_LEFT) }}</span>
                         </span>
                     </div>
 
