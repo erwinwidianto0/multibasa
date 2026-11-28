@@ -4,7 +4,7 @@
 
 @section('content')
 {{-- Hero Header --}}
-<section class="relative overflow-hidden pt-12 pb-12 lg:pt-16 lg:pb-14 border-b border-slate-200/80 dark:border-slate-800/80">
+<section class="arc-page-hero">
     <div class="arc-hero-mesh" aria-hidden="true"></div>
     <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6">
         <div class="max-w-3xl space-y-3">

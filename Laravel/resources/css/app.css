@@ -2785,6 +2785,15 @@ html.dark .arc-sheet-lang-link.is-active {
     padding-bottom: 2.5rem;
 }
 
+/* Shared Subpage Hero Container & Spacing (Matches .arc-hero top rhythm 1:1) */
+.arc-page-hero {
+    position: relative;
+    overflow: clip;
+    padding-top: clamp(36px, 5vh, 60px);
+    padding-bottom: clamp(2.5rem, 4vw, 3.5rem);
+    border-bottom: 1px solid var(--border);
+}
+
 /* Ambient Drifting Mesh */
 .arc-hero-mesh {
     position: absolute;
@@ -2808,14 +2817,10 @@ html.dark .arc-sheet-lang-link.is-active {
 
 :root[data-theme="dark"] .arc-hero-mesh,
 html.dark .arc-hero-mesh {
-    --mesh-1: #e0f2fe;
-    --mesh-2: #ccfbf1;
-    --mesh-3: #f0fdfa;
     background-image:
-        radial-gradient(ellipse 70% 50% at 50% -10%, rgba(15, 118, 110, 0.12), transparent 70%),
-        radial-gradient(circle 420px at 15% 18%, rgba(204, 251, 241, 0.45), transparent 70%),
-        radial-gradient(circle 460px at 85% 12%, rgba(224, 242, 254, 0.45), transparent 70%),
-        radial-gradient(circle 520px at 50% 55%, rgba(240, 253, 250, 0.5), transparent 70%);
+        radial-gradient(ellipse 72% 55% at 50% -10%, rgba(20, 184, 166, 0.16), transparent 72%),
+        radial-gradient(circle 380px at 16% 20%, rgba(13, 148, 136, 0.12), transparent 70%),
+        radial-gradient(circle 420px at 84% 15%, rgba(56, 189, 248, 0.11), transparent 70%);
 }
 
 /* Copy Container */

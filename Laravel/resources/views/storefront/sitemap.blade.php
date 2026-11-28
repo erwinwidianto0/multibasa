@@ -47,7 +47,7 @@
 @endphp
 
 {{-- Editorial Header --}}
-<section class="relative overflow-hidden pt-10 pb-10 lg:pt-14 lg:pb-12 border-b border-slate-200/80 dark:border-slate-800/80">
+<section class="arc-page-hero">
     <div class="arc-hero-mesh" aria-hidden="true"></div>
     <div class="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 space-y-5">
         <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
