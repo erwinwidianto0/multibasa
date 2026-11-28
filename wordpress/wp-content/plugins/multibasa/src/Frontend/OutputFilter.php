@@ -881,6 +881,16 @@ final class OutputFilter {
 					}
 				}
 
+				// For <a>: replace localized href if a visual link override exists.
+				if ( 'a' === $tag_name && preg_match( '/\bhref=([\"\'])([\s\S]*?)\1/i', $attrs, $hm ) ) {
+					$raw_href = html_entity_decode( $hm[2], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+					$href_hit = $lookup( $raw_href );
+					if ( null !== $href_hit ) {
+						$safe_href = htmlspecialchars( $href_hit, ENT_QUOTES, 'UTF-8' );
+						$attrs     = preg_replace( '/\bhref=([\"\'])[\s\S]*?\1/i', 'href=' . $hm[1] . $safe_href . $hm[1], $attrs, 1 ) ?? $attrs;
+					}
+				}
+
 				// For input submit/button/reset: translate value attribute
 				if ( 'input' === $tag_name && preg_match( '/\btype=[\"\'](submit|button|reset)[\"\']/i', $attrs ) ) {
 					$attrs = preg_replace_callback(

@@ -87,7 +87,9 @@
 		draftText: '',
 		draftGlobal: false, // STRICTLY per-page by default!
 		saving: false,
+		savingLink: false,
 		aiBusy: false,
+		draftLinkUrl: '',
 		mediaOpen: false,
 		mediaLoading: false,
 		mediaUploading: false,
@@ -358,7 +360,7 @@
 			} else {
 				// Layer 3: Structural pair against the rendered Default Language (`source_locale`) page snapshot
 				var defBucket = state.defaultDomBuckets[bKey] || [];
-				if (d.attr === 'src') {
+				if (d.attr === 'src' || d.attr === 'href') {
 					trueSource = defBucket[bIdx] || rendered;
 					currentTr = visualMap[trueSource] || visualMap[rendered] || '';
 					isManual = Boolean(currentTr);
@@ -472,6 +474,7 @@
 		state.selected = item;
 		state.draftText = item ? (item.translated || '') : '';
 		state.draftGlobal = Boolean(item && item.isGlobal);
+		state.draftLinkUrl = item && item.linkHref ? ((state.contextData && state.contextData.visual_map && state.contextData.visual_map[item.linkHref]) || '') : '';
 		state.tab = 'editor';
 		state.notice = null;
 		renderSidebar();
@@ -544,6 +547,7 @@
 				source_text: item.source || '',
 				translated_text: state.draftText,
 				is_image: item.attr === 'src',
+				is_url: item.attr === 'href',
 				is_global: item.kind === 'visual_string' ? Boolean(state.draftGlobal) : false,
 			},
 		})
@@ -564,6 +568,45 @@
 			.catch(function (err) {
 				state.saving = false;
 				state.notice = { type: 'err', text: err.message || t('Gagal menyimpan.', 'Failed to save.') };
+				renderSidebar();
+			});
+	}
+
+	function saveLinkUrl() {
+		if (!state.selected || !state.selected.linkHref || state.savingLink) return;
+		var origHref = state.selected.linkHref;
+		var nextHref = String(state.draftLinkUrl || '').trim();
+		state.savingLink = true;
+		state.notice = null;
+		renderSidebar();
+
+		apiFetch('/live-editor/save', {
+			method: 'POST',
+			body: {
+				kind: 'visual_string',
+				locale: state.editLocale,
+				post_id: state.pageContext.postId || 0,
+				page_key: state.pageContext.pageKey || '',
+				source_text: origHref,
+				translated_text: nextHref,
+				is_url: true,
+				is_global: Boolean(state.draftGlobal),
+			},
+		})
+			.then(function (res) {
+				state.savingLink = false;
+				var savedHref = res.translated_text != null ? res.translated_text : nextHref;
+				state.draftLinkUrl = savedHref;
+				postToFrame({ type: 'mlbs:patch-link', origHref: origHref, value: savedHref });
+				state.notice = {
+					type: 'ok',
+					text: t('URL Link tersimpan untuk bahasa ini.', 'Link URL saved for this language.'),
+				};
+				loadContext();
+			})
+			.catch(function (err) {
+				state.savingLink = false;
+				state.notice = { type: 'err', text: err.message || t('Gagal menyimpan URL link.', 'Failed to save link URL.') };
 				renderSidebar();
 			});
 	}
@@ -613,7 +656,7 @@
 			? buildUnifiedItems()
 				.filter(function (it) {
 					if (it.kind !== 'visual_string') return false;
-					if (it.attr === 'src') return false;
+					if (it.attr === 'src' || it.attr === 'href') return false;
 					if (!state.autoScopes.overwrite && it.translated) return false;
 					if (!it.source || seenVisual[it.source]) return false;
 					seenVisual[it.source] = true;
@@ -831,6 +874,7 @@
 			} else {
 				var sel = state.selected;
 				var isImageItem = sel.attr === 'src';
+				var isHrefItem = sel.attr === 'href';
 				if (isImageItem) {
 					var previewTrSrc = String(state.draftText || '').trim() || sel.source;
 					bodyHtml =
@@ -872,6 +916,32 @@
 								'</button>' +
 							'</div>' +
 						'</div>';
+				} else if (isHrefItem) {
+					bodyHtml =
+						'<div class="mlbs-le-card">' +
+							'<div class="mlbs-le-label">' +
+								'<span class="mlbs-le-badge is-accent">' + esc(sel.typeLabel) + '</span>' +
+								'<span class="mlbs-le-badge is-neutral">' + esc(t('Link Tujuan (href)', 'Target Link (href)')) + '</span>' +
+							'</div>' +
+							'<div>' +
+								'<div class="mlbs-le-label" style="margin-bottom:4px;"><span>' + esc(t('URL Asli (' + (defMeta.native || defLocale) + ')', 'Original URL (' + (defMeta.native || defLocale) + ')')) + '</span></div>' +
+								'<div class="mlbs-le-srcbox">' + esc(sel.source || '-') + '</div>' +
+							'</div>' +
+							'<div>' +
+								'<div class="mlbs-le-label" style="margin-bottom:4px;"><span>' + esc(t('URL Link (' + (curMeta.native || state.editLocale) + ')', 'Link URL (' + (curMeta.native || state.editLocale) + ')')) + '</span></div>' +
+								'<input id="mlbs-le-draft" type="url" class="mlbs-le-input" value="' + esc(state.draftText) + '" placeholder="' + esc(sel.source) + '" />' +
+							'</div>' +
+							'<label class="mlbs-le-check">' +
+								'<input type="checkbox" data-act="toggle-global" ' + (state.draftGlobal ? 'checked' : '') + ' />' +
+								'<span>' + esc(t('Terapkan URL link ini ke seluruh situs (global)', 'Apply this link URL site-wide (global)')) + '</span>' +
+							'</label>' +
+							'<div style="display:flex;gap:8px;justify-content:flex-end;">' +
+								'<button type="button" class="mlbs-le-btn" data-act="clear-sel">' + esc(t('Tutup item', 'Clear')) + '</button>' +
+								'<button type="button" class="mlbs-le-btn mlbs-le-btn-primary" data-act="save-item" ' + (state.saving ? 'disabled' : '') + '>' +
+									esc(state.saving ? t('Menyimpan...', 'Saving...') : t('Simpan URL Link', 'Save Link URL')) +
+								'</button>' +
+							'</div>' +
+						'</div>';
 				} else {
 					bodyHtml =
 						'<div class="mlbs-le-card">' +
@@ -906,7 +976,28 @@
 									esc(state.saving ? t('Menyimpan...', 'Saving...') : t('Simpan manual (Ctrl+S)', 'Save manual (Ctrl+S)')) +
 								'</button>' +
 							'</div>' +
-						'</div>';
+						'</div>' +
+						(sel.linkHref
+							? '<div class="mlbs-le-card" style="margin-top:10px;">' +
+								'<div class="mlbs-le-label">' +
+									'<span class="mlbs-le-badge is-accent">' + esc(t('Link Tujuan (href)', 'Target Link (href)')) + '</span>' +
+									'<span class="mlbs-le-badge is-neutral">' + esc(t('Opsional', 'Optional')) + '</span>' +
+								'</div>' +
+								'<div>' +
+									'<div class="mlbs-le-label" style="margin-bottom:4px;"><span>' + esc(t('URL Asli', 'Original URL')) + '</span></div>' +
+									'<div class="mlbs-le-srcbox" style="word-break:break-all;">' + esc(sel.linkHref) + '</div>' +
+								'</div>' +
+								'<div>' +
+									'<div class="mlbs-le-label" style="margin-bottom:4px;"><span>' + esc(t('Ganti URL Link (' + (curMeta.native || state.editLocale) + ')', 'Replace Link URL (' + (curMeta.native || state.editLocale) + ')')) + '</span></div>' +
+									'<input id="mlbs-le-link-draft" type="url" class="mlbs-le-input" value="' + esc(state.draftLinkUrl) + '" placeholder="' + esc(sel.linkHref) + '" />' +
+								'</div>' +
+								'<div style="display:flex;justify-content:flex-end;">' +
+									'<button type="button" class="mlbs-le-btn mlbs-le-btn-sm mlbs-le-btn-primary" data-act="save-link-url" ' + (state.savingLink ? 'disabled' : '') + '>' +
+										esc(state.savingLink ? t('Menyimpan...', 'Saving...') : t('Simpan URL Link', 'Save Link URL')) +
+									'</button>' +
+								'</div>' +
+							  '</div>'
+							: '');
 				}
 			}
 		} else {
@@ -1046,6 +1137,13 @@
 		if (langSel) {
 			langSel.addEventListener('change', function () {
 				switchLocale(langSel.value);
+			});
+		}
+
+		var draftLinkEl = document.getElementById('mlbs-le-link-draft');
+		if (draftLinkEl) {
+			draftLinkEl.addEventListener('input', function () {
+				state.draftLinkUrl = draftLinkEl.value;
 			});
 		}
 
@@ -1196,6 +1294,8 @@
 					renderSidebar();
 				} else if (act === 'save-item') {
 					saveSelectedItem();
+				} else if (act === 'save-link-url') {
+					saveLinkUrl();
 				} else if (act === 'ai-one') {
 					aiTranslateSelected();
 				} else if (act === 'clear-sel') {
@@ -1251,8 +1351,10 @@
 					return it.renderedText === clickedNorm;
 				});
 				if (dupMatch) {
-					matched = Object.assign({}, dupMatch, { domId: clicked.id });
+					matched = Object.assign({}, dupMatch, { domId: clicked.id, linkHref: clicked.linkHref || '' });
 				}
+			} else if (clicked.linkHref && !matched.linkHref) {
+				matched = Object.assign({}, matched, { linkHref: clicked.linkHref });
 			}
 			if (!matched) {
 				matched = {
@@ -1265,6 +1367,7 @@
 					attr: clicked.attr || 'text',
 					source: clicked.source || '',
 					translated: (state.contextData.visual_map && state.contextData.visual_map[clicked.source]) || '',
+					linkHref: clicked.linkHref || '',
 					multiline: String(clicked.source || '').length > 90,
 					isSlug: false,
 					isGlobal: false,

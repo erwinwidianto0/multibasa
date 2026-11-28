@@ -239,6 +239,21 @@
 				}
 			}
 
+			if (tag === 'a') {
+				var rawHref = (el.getAttribute('href') || '').trim();
+				if (rawHref && rawHref !== '#' && rawHref.indexOf('javascript:') !== 0) {
+					addItem({
+						region: reg === 'header' || reg === 'footer' ? reg : 'content',
+						typeLabel: regionLabel(reg) + ' · Link URL',
+						attr: 'href',
+						source: rawHref,
+						current: rawHref,
+						el: el,
+						textNode: null,
+					});
+				}
+			}
+
 			var aria = (el.getAttribute('aria-label') || '').trim();
 			if (isMeaningfulText(aria) && (el.textContent || '').trim() !== aria) {
 				addItem({
@@ -644,6 +659,12 @@
 			selectedItem = hit;
 			updateSelectedBox();
 
+			var anchorEl = hit.el && hit.el.closest ? hit.el.closest('a[href]') : null;
+			var anchorHref = anchorEl ? (anchorEl.getAttribute('href') || '').trim() : '';
+			if (anchorHref === '#' || anchorHref.indexOf('javascript:') === 0) {
+				anchorHref = '';
+			}
+
 			window.parent.postMessage(
 				{
 					type: 'mlbs:element-selected',
@@ -654,6 +675,7 @@
 						attr: hit.attr,
 						source: hit.source,
 						current: hit.current,
+						linkHref: anchorHref,
 					},
 				},
 				ORIGIN
@@ -709,6 +731,15 @@
 					}
 				});
 			}
+		} else if (msg.type === 'mlbs:patch-link' && msg.origHref) {
+			var nextHref = String(msg.value || '').trim() || String(msg.origHref);
+			document.querySelectorAll('a[href]').forEach(function (aEl) {
+				if (isInsideIgnored(aEl)) return;
+				var curH = (aEl.getAttribute('href') || '').trim();
+				if (curH === msg.origHref || curH === msg.prevVal) {
+					aEl.setAttribute('href', nextHref);
+				}
+			});
 		} else if (msg.type === 'mlbs:rescan') {
 			scanDocument(true);
 		}

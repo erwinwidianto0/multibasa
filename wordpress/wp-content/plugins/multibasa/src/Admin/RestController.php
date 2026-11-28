@@ -3021,8 +3021,9 @@ final class RestController {
 
 		// Default: strict per-page `visual_string` (global only when explicitly checked by admin).
 		$is_image  = ! empty( $body['is_image'] );
-		$clean_src = $is_image ? esc_url_raw( trim( $source_text ) ) : trim( wp_strip_all_tags( $source_text ) );
-		$clean_tr  = $is_image ? esc_url_raw( trim( $translated ) ) : sanitize_textarea_field( $translated );
+		$is_url    = ! empty( $body['is_url'] );
+		$clean_src = ( $is_image || $is_url ) ? esc_url_raw( trim( $source_text ) ) : trim( wp_strip_all_tags( $source_text ) );
+		$clean_tr  = ( $is_image || $is_url ) ? esc_url_raw( trim( $translated ) ) : sanitize_textarea_field( $translated );
 		if ( '' === $clean_src ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Teks atau URL sumber tidak boleh kosong.' ), 400 );
 		}

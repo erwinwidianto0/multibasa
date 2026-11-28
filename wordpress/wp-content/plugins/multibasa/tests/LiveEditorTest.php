@@ -22,6 +22,7 @@ final class LiveEditorTest {
 			. '<h1>Hero Heading</h1>'
 			. '<img src="a.jpg" alt="Product Banner Alt" title="Banner Tooltip" />'
 			. '<img src="https://example.com/banner-id.png" srcset="https://example.com/banner-id-300x100.png 300w" sizes="100vw" data-src="https://example.com/banner-id.png" alt="Promo ID" />'
+			. '<a href="https://example.com/promo-id">Klik Promo</a>'
 			. '<input type="search" placeholder="Search products..." />'
 			. '<input type="submit" value="Subscribe Now" />'
 			. '<script>var x = "Hero Heading";</script>'
@@ -43,6 +44,8 @@ final class LiveEditorTest {
 			'Banner Tooltip'      => '배너 툴팁',
 			'https://example.com/banner-id.png' => 'https://example.com/banner-en.png',
 			'Promo ID'            => 'Promo EN',
+			'https://example.com/promo-id' => 'https://example.com/promo-en',
+			'Klik Promo'          => 'Click Promo',
 			'Search products...'  => '상품 검색...',
 			'Subscribe Now'       => '지금 구독',
 			'All rights reserved' => '모든 권리 보유',
@@ -62,6 +65,7 @@ final class LiveEditorTest {
 		$this->assertTrue( str_contains( $out, 'data-src="https://example.com/banner-en.png"' ), 'Localized image data-src must be replaced.' );
 		$this->assertTrue( ! str_contains( $out, 'banner-id-300x100.png' ), 'Original image srcset must be stripped when image is localized.' );
 		$this->assertTrue( str_contains( $out, 'alt="Promo EN"' ), 'Localized image alt must also translate.' );
+		$this->assertTrue( str_contains( $out, 'href="https://example.com/promo-en">Click Promo</a>' ), 'Localized link href and text must both update.' );
 
 		// Verify newly added source wp:image blocks are preserved inside existing translated post_content without losing Korean text.
 		$src_with_img = "<!-- wp:heading --><h2>What is Lorem Ipsum?</h2><!-- /wp:heading -->\n\n<!-- wp:image {\"id\":54} --><figure class=\"wp-block-image\"><img src=\"http://localhost/new-img.png\" alt=\"\"/></figure><!-- /wp:image -->\n\n<!-- wp:paragraph --><p>Body text</p><!-- /wp:paragraph -->";
