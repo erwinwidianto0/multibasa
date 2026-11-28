@@ -429,7 +429,7 @@ class StorefrontNavigationTest extends TestCase
             ->assertDontSee('id="siteHeaderThemeBtn"', false)
             ->assertSee('hreflang="en"', false);
 
-        // Guest storefront header keeps Arc globe locale dropdown + ghost theme toggle + mobile sheet preferences
+        // Guest storefront header keeps Arc globe locale dropdown on desktop + mobile topbar, hides top CTA on mobile, and keeps theme segments in sheet
         $this->post(route('logout'));
         $this->get(route('home'))
             ->assertOk()
@@ -437,7 +437,8 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee('id="siteHeaderLocaleBtn"', false)
             ->assertSee('id="siteHeaderLocaleMenu"', false)
             ->assertSee('data-arc-theme-segments', false)
-            ->assertSee('arc-sheet-lang-segments', false);
+            ->assertSee('class="arc-site-header-action primary arc-site-header-wide-only"', false)
+            ->assertDontSee('arc-sheet-lang-segments', false);
 
         // English storefront header keeps guest locale dropdown + ghost theme toggle; portal & admin keep clean 3-item topbar
         $this->get('/en')

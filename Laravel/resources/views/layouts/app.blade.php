@@ -313,8 +313,8 @@
                             ) ?: 'U';
                             $userPlanBadge = $authUser->is_admin ? 'Admin' : __('components.customer_badge');
                         @endphp
-                        {{-- Quiet Desktop Locale Selector (Theme selector lives inside Arc User Menu & Mobile Sheet) --}}
-                        <div class="arc-header-utilities arc-site-header-wide-only">
+                        {{-- Header Locale Selector (Visible on Desktop & Mobile Header; Theme lives inside Arc User Menu & Mobile Sheet) --}}
+                        <div class="arc-header-utilities">
                             <x-arc-locale-menu variant="storefront"
                                                :id-url="$switchToIdUrl"
                                                :en-url="$switchToEnUrl"
@@ -323,24 +323,23 @@
                                                menu-id="siteHeaderLocaleMenu" />
                         </div>
                         <span class="arc-site-header-divider arc-site-header-wide-only" aria-hidden="true"></span>
-                        <a href="{{ lroute('dashboard') }}" class="arc-site-header-action primary">{{ __('nav.portal') }}</a>
+                        <a href="{{ lroute('dashboard') }}" class="arc-site-header-action primary arc-site-header-wide-only">{{ __('nav.portal') }}</a>
                         <x-arc-user-menu context="storefront" trigger-id="siteHeaderUserBtn" menu-id="siteHeaderUserMenu" :show-name="false" />
                     @else
-                        {{-- Quiet Utility Cluster for Guests: Language Dropdown & Theme Toggle --}}
+                        {{-- Utility Cluster for Guests: Language Dropdown & Theme Toggle (Visible on Desktop & Mobile Header) --}}
                         <div class="arc-header-utilities">
                             <x-arc-locale-menu variant="storefront"
                                                :id-url="$switchToIdUrl"
                                                :en-url="$switchToEnUrl"
                                                :current-locale="$currentLocale"
                                                trigger-id="siteHeaderLocaleBtn"
-                                               menu-id="siteHeaderLocaleMenu"
-                                               class="arc-site-header-wide-only" />
+                                               menu-id="siteHeaderLocaleMenu" />
 
                             <x-arc-theme-toggle variant="storefront" id="siteHeaderThemeBtn" />
                         </div>
                         <span class="arc-site-header-divider arc-site-header-wide-only" aria-hidden="true"></span>
                         <a href="{{ lroute('login') }}" class="arc-site-header-action secondary arc-site-header-wide-only" {!! $baseRouteName === 'login' ? 'data-current="true" aria-current="page"' : '' !!}>{{ __('nav.login') }}</a>
-                        <a href="{{ lroute('pricing') }}" class="arc-site-header-action primary">{{ __('nav.buy_license') }}</a>
+                        <a href="{{ lroute('pricing') }}" class="arc-site-header-action primary arc-site-header-wide-only">{{ __('nav.buy_license') }}</a>
                     @endauth
 
                     {{-- Mobile Hamburger Menu Button --}}
@@ -417,23 +416,8 @@
                     @endforeach
                 </ul>
 
-                {{-- Mobile Language & Appearance Preferences --}}
+                {{-- Mobile Appearance Preference (Language switcher lives on the top header bar) --}}
                 <div class="arc-sheet-preferences">
-                    <div class="arc-sheet-pref-row">
-                        <span class="arc-sheet-pref-label">{{ $isEn ? 'Language' : 'Bahasa' }}</span>
-                        <div class="arc-sheet-lang-segments" role="group" aria-label="{{ __('nav.language_switcher') }}">
-                            <a href="{{ $switchToIdUrl }}"
-                               hreflang="id"
-                               lang="id"
-                               class="arc-sheet-lang-link {{ ! $isEn ? 'is-active' : '' }}"
-                               {!! ! $isEn ? 'aria-current="true"' : '' !!}>{{ __('nav.language_name_id') }}</a>
-                            <a href="{{ $switchToEnUrl }}"
-                               hreflang="en"
-                               lang="en"
-                               class="arc-sheet-lang-link {{ $isEn ? 'is-active' : '' }}"
-                               {!! $isEn ? 'aria-current="true"' : '' !!}>{{ __('nav.language_name_en') }}</a>
-                        </div>
-                    </div>
                     <div class="arc-sheet-pref-row">
                         <span class="arc-sheet-pref-label">{{ $isEn ? 'Theme' : 'Tema' }}</span>
                         <div class="arc-um-segments" data-arc-theme-segments role="radiogroup" aria-label="{{ __('components.theme') }}">

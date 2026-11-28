@@ -127,6 +127,10 @@ function initArcSiteHeader() {
             }
         }, { passive: true });
 
+        window.addEventListener('arc-close-mobile-sheets', () => {
+            if (sheet.dataset.open === 'true') toggleSheet(false);
+        });
+
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && sheet.dataset.open === 'true') {
                 toggleSheet(false, true);
@@ -1475,9 +1479,9 @@ function initArcLocaleMenus() {
                 closeCurrentLocale(false);
             }
             window.dispatchEvent(new CustomEvent('arc-close-user-menus'));
+            window.dispatchEvent(new CustomEvent('arc-close-mobile-sheets'));
             window.dispatchEvent(new CustomEvent('arc-close-locale-menus'));
             window.dispatchEvent(new CustomEvent('arc-close-notification-centers'));
-            window.dispatchEvent(new CustomEvent('arc-close-locale-menus'));
             closeCurrentLocale = close;
             isOpen = true;
 

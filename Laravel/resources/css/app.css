@@ -2760,48 +2760,6 @@ html.dark .arc-um-thumb {
     white-space: nowrap;
 }
 
-.arc-sheet-lang-segments {
-    display: inline-grid;
-    grid-auto-flow: column;
-    padding: 2px;
-    border-radius: 7px;
-    background: color-mix(in oklab, var(--foreground) 5%, transparent);
-    gap: 2px;
-}
-
-.arc-sheet-lang-link {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    height: 28px;
-    padding: 0 10px;
-    border-radius: 5px;
-    color: var(--text-muted);
-    font-family: var(--font-body);
-    font-size: 12px;
-    font-weight: 500;
-    text-decoration: none;
-    white-space: nowrap;
-    transition: background-color var(--duration-fast) var(--ease-standard),
-                color var(--duration-fast) var(--ease-standard);
-}
-
-.arc-sheet-lang-link:hover {
-    color: var(--foreground);
-}
-
-.arc-sheet-lang-link.is-active {
-    background: var(--surface-raised);
-    color: var(--foreground);
-    box-shadow: 0 1px 1.5px oklch(0% 0 0 / 0.08), 0 0 0 0.5px color-mix(in oklab, var(--foreground) 9%, transparent);
-}
-
-:root[data-theme="dark"] .arc-sheet-lang-link.is-active,
-html.dark .arc-sheet-lang-link.is-active {
-    background: color-mix(in oklab, var(--foreground) 20%, var(--surface-raised));
-    box-shadow: none;
-}
-
 .arc-site-header-sheet .arc-site-header-action {
     height: 40px;
     border-radius: 10px;
@@ -3005,9 +2963,6 @@ html.dark .arc-sheet-lang-link.is-active {
         display: flex;
         justify-content: space-between;
     }
-    .arc-site-header:has(.arc-site-header-sheet[data-open="true"]) .arc-site-header-actions > .arc-site-header-action.primary {
-        display: none;
-    }
 }
 
 @container site-header (min-width: 1024px) {
@@ -3035,9 +2990,6 @@ html.dark .arc-sheet-lang-link.is-active {
     .arc-site-header[data-variant="centered"] .arc-site-header-bar {
         display: flex;
         justify-content: space-between;
-    }
-    .arc-site-header:has(.arc-site-header-sheet[data-open="true"]) .arc-site-header-actions > .arc-site-header-action.primary {
-        display: none;
     }
 }
 
