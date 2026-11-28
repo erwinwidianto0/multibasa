@@ -1732,9 +1732,67 @@ function initPasswordToggles() {
     });
 }
 
+/**
+ * Lightweight GPU-only scroll-expand effect for the Hero demo video:
+ * shrinks gently at top of page (0.88 desktop / 0.92 mobile) and scales smoothly up to 1.0 on scroll down.
+ * Uses only window.scrollY inside a coalesced rAF callback -> zero layout reads/reflows and zero idle CPU.
+ */
+function initArcHeroVideoScroll() {
+    const tilt = document.getElementById('mlbs-studio-root');
+    if (!tilt) return;
+
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+        tilt.style.transform = 'none';
+        return;
+    }
+
+    let isMobile = window.innerWidth < 640;
+    let travel = Math.max(240, Math.min(380, Math.round(window.innerHeight * 0.44)));
+    let ticking = false;
+    let lastProgress = -1;
+
+    const applyScale = () => {
+        ticking = false;
+        const y = window.scrollY || document.documentElement.scrollTop || 0;
+        const raw = Math.min(1, Math.max(0, y / travel));
+        const p = 1 - Math.pow(1 - raw, 1.8);
+        if (Math.abs(p - lastProgress) < 0.0005) return;
+        lastProgress = p;
+
+        const startScale = isMobile ? 0.92 : 0.88;
+        const scale = startScale + (1 - startScale) * p;
+        const ty = (isMobile ? 6 : 10) * (1 - p);
+        const rx = isMobile ? 0 : 3 * (1 - p);
+
+        tilt.style.transform = isMobile
+            ? `translate3d(0, ${ty.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`
+            : `translate3d(0, ${ty.toFixed(2)}px, 0) rotateX(${rx.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+    };
+
+    const requestTick = () => {
+        if (!ticking) {
+            ticking = true;
+            window.requestAnimationFrame(applyScale);
+        }
+    };
+
+    const onResize = () => {
+        isMobile = window.innerWidth < 640;
+        travel = Math.max(240, Math.min(380, Math.round(window.innerHeight * 0.44)));
+        lastProgress = -1;
+        requestTick();
+    };
+
+    applyScale();
+    window.addEventListener('scroll', requestTick, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
+}
+
 function initAllArcFeatures() {
     initArcThemeToggle();
     initArcSiteHeader();
+    initArcHeroVideoScroll();
     initArcLocaleMenus();
     initArcLogoMarquee();
     initArcResizablePanels();
