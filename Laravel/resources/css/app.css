@@ -225,13 +225,10 @@ html.dark body {
 :root[data-theme="dark"] .arc-grid-canvas,
 html.dark .arc-grid-canvas {
     background-color: var(--background) !important;
-    background-image:
-        radial-gradient(ellipse 88% 520px at 50% -80px, rgba(20, 184, 166, 0.26), rgba(13, 148, 136, 0.1) 46%, transparent 76%),
-        radial-gradient(circle 480px at 12% 140px, rgba(56, 189, 248, 0.14), transparent 72%),
-        radial-gradient(circle 520px at 88% 100px, rgba(45, 212, 191, 0.14), transparent 72%),
-        radial-gradient(rgba(148, 163, 184, 0.13) 1px, transparent 1px) !important;
-    background-size: 100% 980px, 100% 980px, 100% 980px, 24px 24px !important;
-    background-repeat: no-repeat, no-repeat, no-repeat, repeat !important;
+    background-image: url('../images/editorial-world-dark.svg') !important;
+    background-size: max(1440px, 100%) auto !important;
+    background-position: top center !important;
+    background-repeat: no-repeat !important;
 }
 
 /* Global Selection Styling */
@@ -1706,16 +1703,13 @@ h1, h2, h3, h4, h5, h6 {
    Architectural & Minimalist Enhancements (Linear / Raycast / Arc Studio)
    ========================================================================== */
 
-/* Linear / Resend Style Canvas: Subtle Dot Matrix + Top-Page Organic Aurora Across All Pages */
+/* Editorial Fine-Line Cartography & Global Translation Bridges Across All Pages */
 .arc-grid-canvas {
     background-color: var(--background);
-    background-image:
-        radial-gradient(ellipse 88% 500px at 50% -80px, rgba(20, 184, 166, 0.2), rgba(204, 251, 241, 0.34) 44%, transparent 76%),
-        radial-gradient(circle 480px at 12% 140px, rgba(14, 165, 233, 0.13), transparent 72%),
-        radial-gradient(circle 520px at 88% 100px, rgba(13, 148, 136, 0.13), transparent 72%),
-        radial-gradient(rgba(15, 23, 42, 0.085) 1px, transparent 1px);
-    background-size: 100% 980px, 100% 980px, 100% 980px, 24px 24px;
-    background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+    background-image: url('../images/editorial-world-light.svg');
+    background-size: max(1440px, 100%) auto;
+    background-position: top center;
+    background-repeat: no-repeat;
 }
 
 /* Bento Grid Cards */
@@ -2793,25 +2787,24 @@ html.dark .arc-sheet-lang-link.is-active {
     padding-bottom: 2.5rem;
 }
 
-/* Ambient Studio Horizon Glow (Pure CSS, Zero-Image, Layers Over Global Dot Matrix) */
+/* Illustrative Translation Scene Backdrop (Vector Line-Art + Compass/Manuscript Relief) */
 .arc-hero-mesh {
     position: absolute;
     inset: 0;
     overflow: hidden;
     pointer-events: none;
     z-index: 0;
-    background-image:
-        radial-gradient(ellipse 74% 50% at 50% 6%, rgba(20, 184, 166, 0.16), rgba(204, 251, 241, 0.22) 45%, transparent 74%),
-        radial-gradient(ellipse 65% 42% at 50% 62%, rgba(14, 165, 233, 0.11), transparent 72%);
-    -webkit-mask-image: linear-gradient(to bottom, #000 76%, transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 76%, transparent 100%);
+    background-image: url('../images/hero-translation-scene-light.svg');
+    background-size: min(1440px, 100%) auto;
+    background-position: top center;
+    background-repeat: no-repeat;
+    -webkit-mask-image: linear-gradient(to bottom, #000 82%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 82%, transparent 100%);
 }
 
 html.dark .arc-hero-mesh,
 [data-theme="dark"] .arc-hero-mesh {
-    background-image:
-        radial-gradient(ellipse 74% 50% at 50% 6%, rgba(20, 184, 166, 0.2), rgba(13, 148, 136, 0.08) 45%, transparent 74%),
-        radial-gradient(ellipse 65% 42% at 50% 62%, rgba(56, 189, 248, 0.12), transparent 72%);
+    background-image: url('../images/hero-translation-scene-dark.svg');
 }
 
 /* Copy Container */
