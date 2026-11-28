@@ -956,8 +956,8 @@ final class OutputFilter {
 				! empty( $all[ $field_key ]['source_hash'] ) &&
 				$all[ $field_key ]['source_hash'] !== $this->translations->hash_text( $source_text )
 			) {
-				// Keep the existing translated text intact while preserving any newly added <img> / wp:image blocks from source.
-				return self::preserve_new_source_images( $source_text, $tr_text );
+				// Keep the existing translated text intact while preserving any newly added <img> / <a> links from source.
+				return self::preserve_new_source_media_and_links( $source_text, $tr_text );
 			}
 			return $tr_text;
 		}
@@ -972,51 +972,111 @@ final class OutputFilter {
 	 * Keeps 100% of existing translated text intact while ensuring new images never vanish on secondary languages.
 	 */
 	public static function preserve_new_source_images( string $source_html, string $translated_html ): string {
-		if ( '' === trim( $source_html ) || '' === trim( $translated_html ) || ! str_contains( $source_html, '<img' ) ) {
-			return $translated_html;
-		}
+		return self::preserve_new_source_media_and_links( $source_html, $translated_html );
+	}
 
-		// Match Gutenberg wp:image blocks or standalone <figure>...<img>...</figure> or <img> tags in source.
-		$pattern = '/<!--\s*wp:image\b[^>]*-->[\s\S]*?<!--\s*\/wp:image\s*-->|<figure\b[^>]*>[\s\S]*?<img\b[^>]*>[\s\S]*?<\/figure>|<img\b[^>]*>/i';
-		if ( ! preg_match_all( $pattern, $source_html, $matches, PREG_OFFSET_CAPTURE ) || empty( $matches[0] ) ) {
+	/**
+	 * Inject newly added `<!-- wp:image -->` / `<figure><img ...></figure>` / `<img>` elements AND
+	 * newly added `<a href="...">` links from `$source_html` into `$translated_html` when a post was edited
+	 * after its last translation.
+	 *
+	 * Keeps 100% of existing translated text intact while ensuring new images and links never vanish.
+	 */
+	public static function preserve_new_source_media_and_links( string $source_html, string $translated_html ): string {
+		if ( '' === trim( $source_html ) || '' === trim( $translated_html ) ) {
 			return $translated_html;
 		}
 
 		$total_src_len = max( 1, strlen( $source_html ) );
 		$out           = $translated_html;
 
-		foreach ( $matches[0] as $match ) {
-			$block_html = $match[0];
-			$offset     = (int) $match[1];
-			if ( ! preg_match( '/\bsrc=[\"\']([^\"\']+)[\"\']/i', $block_html, $sm ) ) {
-				continue;
-			}
-			$img_src = trim( html_entity_decode( $sm[1], ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
-			if ( '' === $img_src || str_contains( $out, $img_src ) ) {
-				continue;
-			}
+		// 1. Inject newly added images.
+		if ( str_contains( $source_html, '<img' ) ) {
+			$pattern = '/<!--\s*wp:image\b[^>]*-->[\s\S]*?<!--\s*\/wp:image\s*-->|<figure\b[^>]*>[\s\S]*?<img\b[^>]*>[\s\S]*?<\/figure>|<img\b[^>]*>/i';
+			if ( preg_match_all( $pattern, $source_html, $matches, PREG_OFFSET_CAPTURE ) && ! empty( $matches[0] ) ) {
+				foreach ( $matches[0] as $match ) {
+					$block_html = $match[0];
+					$offset     = (int) $match[1];
+					if ( ! preg_match( '/\bsrc=[\"\']([^\"\']+)[\"\']/i', $block_html, $sm ) ) {
+						continue;
+					}
+					$img_src = trim( html_entity_decode( $sm[1], ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+					if ( '' === $img_src || str_contains( $out, $img_src ) ) {
+						continue;
+					}
 
-			// Estimate proportional block boundary in `$out` (prefer inserting right before the nearest closing block/paragraph).
-			$ratio      = $offset / $total_src_len;
-			$target_pos = (int) round( $ratio * strlen( $out ) );
-			$insert_at  = null;
+					$ratio      = $offset / $total_src_len;
+					$target_pos = (int) round( $ratio * strlen( $out ) );
+					$insert_at  = null;
 
-			if ( preg_match_all( '/(?:<\/(?:p|h[1-6]|figure|div|ul|ol|blockquote)>|<!--\s*\/wp:[^>]+-->)/i', $out, $ends, PREG_OFFSET_CAPTURE ) && ! empty( $ends[0] ) ) {
-				$best_diff = PHP_INT_MAX;
-				foreach ( $ends[0] as $em ) {
-					$end_pos = (int) $em[1] + strlen( $em[0] );
-					$diff    = abs( $end_pos - $target_pos );
-					if ( $diff < $best_diff ) {
-						$best_diff = $diff;
-						$insert_at = $end_pos;
+					if ( preg_match_all( '/(?:<\/(?:p|h[1-6]|figure|div|ul|ol|blockquote)>|<!--\s*\/wp:[^>]+-->)/i', $out, $ends, PREG_OFFSET_CAPTURE ) && ! empty( $ends[0] ) ) {
+						$best_diff = PHP_INT_MAX;
+						foreach ( $ends[0] as $em ) {
+							$end_pos = (int) $em[1] + strlen( $em[0] );
+							$diff    = abs( $end_pos - $target_pos );
+							if ( $diff < $best_diff ) {
+								$best_diff = $diff;
+								$insert_at = $end_pos;
+							}
+						}
+					}
+
+					if ( null !== $insert_at ) {
+						$out = substr( $out, 0, $insert_at ) . "\n\n" . $block_html . "\n\n" . substr( $out, $insert_at );
+					} else {
+						$out = $block_html . "\n\n" . $out;
 					}
 				}
 			}
+		}
 
-			if ( null !== $insert_at ) {
-				$out = substr( $out, 0, $insert_at ) . "\n\n" . $block_html . "\n\n" . substr( $out, $insert_at );
-			} else {
-				$out = $block_html . "\n\n" . $out;
+		// 2. Sync newly added <a href="..."> links (e.g. <strong><a href="...">...</a></strong>) that are missing in `$out`.
+		if ( str_contains( $source_html, '<a ' ) && preg_match_all( '/(<(strong|b|em|i)\b[^>]*>\s*)?(<a\b[^>]*\bhref=([\"\'])([^\"\']+)\4[^>]*>)([\s\S]*?)(<\/a>)(\s*<\/\2>)?/i', $source_html, $link_matches, PREG_OFFSET_CAPTURE | PREG_SET_ORDER ) ) {
+			foreach ( $link_matches as $lm ) {
+				$href_raw = trim( html_entity_decode( (string) $lm[5][0], ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+				if ( '' === $href_raw || '#' === $href_raw || str_starts_with( $href_raw, 'javascript:' ) || str_contains( $out, $href_raw ) ) {
+					continue;
+				}
+				$link_open  = (string) $lm[3][0];
+				$raw_inner  = (string) $lm[6][0];
+				$link_text  = trim( function_exists( 'wp_strip_all_tags' ) ? wp_strip_all_tags( $raw_inner ) : strip_tags( $raw_inner ) );
+				$wrap_tag   = strtolower( (string) ( $lm[2][0] ?? '' ) );
+				$src_offset = (int) $lm[0][1];
+				$target_pos = (int) round( ( $src_offset / $total_src_len ) * strlen( $out ) );
+
+				// Case A: Link wraps an inline tag like <strong><a href="...">text</a></strong>.
+				if ( '' !== $wrap_tag && preg_match_all( '/<' . preg_quote( $wrap_tag, '/' ) . '\b[^>]*>([^<]+)<\/' . preg_quote( $wrap_tag, '/' ) . '>/i', $out, $wrap_hits, PREG_OFFSET_CAPTURE ) && ! empty( $wrap_hits[0] ) ) {
+					$best_idx  = null;
+					$best_diff = PHP_INT_MAX;
+					foreach ( $wrap_hits[0] as $wi => $wh ) {
+						$pos  = (int) $wh[1];
+						$diff = abs( $pos - $target_pos );
+						if ( $diff < $best_diff ) {
+							$best_diff = $diff;
+							$best_idx  = $wi;
+						}
+					}
+					if ( null !== $best_idx ) {
+						$full_match = (string) $wrap_hits[0][ $best_idx ][0];
+						$full_pos   = (int) $wrap_hits[0][ $best_idx ][1];
+						$inner_txt  = (string) $wrap_hits[1][ $best_idx ][0];
+						$new_wrap   = str_replace( $inner_txt, $link_open . $inner_txt . '</a>', $full_match );
+						$out        = substr( $out, 0, $full_pos ) . $new_wrap . substr( $out, $full_pos + strlen( $full_match ) );
+						continue;
+					}
+				}
+
+				// Case B: Exact anchor text still exists verbatim in `$out` outside an <a> tag.
+				if ( '' !== $link_text && str_contains( $out, $link_text ) ) {
+					$pos = strpos( $out, $link_text );
+					if ( false !== $pos ) {
+						$before = substr( $out, 0, $pos );
+						// Ensure we are not inside an attribute or existing <a> tag.
+						if ( ! preg_match( '/<a\b[^>]*>(?:(?!<\/a>).)*$/is', $before ) && ! preg_match( '/<[^>]*$/s', $before ) ) {
+							$out = $before . $link_open . $link_text . '</a>' . substr( $out, $pos + strlen( $link_text ) );
+						}
+					}
+				}
 			}
 		}
 

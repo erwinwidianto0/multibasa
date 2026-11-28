@@ -68,11 +68,12 @@ final class LiveEditorTest {
 		$this->assertTrue( str_contains( $out, 'href="https://example.com/promo-en">Click Promo</a>' ), 'Localized link href and text must both update.' );
 
 		// Verify newly added source wp:image blocks are preserved inside existing translated post_content without losing Korean text.
-		$src_with_img = "<!-- wp:heading --><h2>What is Lorem Ipsum?</h2><!-- /wp:heading -->\n\n<!-- wp:image {\"id\":54} --><figure class=\"wp-block-image\"><img src=\"http://localhost/new-img.png\" alt=\"\"/></figure><!-- /wp:image -->\n\n<!-- wp:paragraph --><p>Body text</p><!-- /wp:paragraph -->";
-		$stale_ko     = "<!-- wp:heading --><h2>로렘 입섬이란 무엇인가요?</h2><!-- /wp:heading -->\n\n<!-- wp:paragraph --><p>본문 텍스트</p><!-- /wp:paragraph -->";
-		$merged       = OutputFilter::preserve_new_source_images( $src_with_img, $stale_ko );
+		$src_with_img = "<!-- wp:heading --><h2>What is Lorem Ipsum?</h2><!-- /wp:heading -->\n\n<!-- wp:image {\"id\":54} --><figure class=\"wp-block-image\"><img src=\"http://localhost/new-img.png\" alt=\"\"/></figure><!-- /wp:image -->\n\n<!-- wp:paragraph --><p><strong><a href=\"https://example.com/link\">Lorem Ipsum</a></strong> Body text</p><!-- /wp:paragraph -->";
+		$stale_ko     = "<!-- wp:heading --><h2>로렘 입섬이란 무엇인가요?</h2><!-- /wp:heading -->\n\n<!-- wp:paragraph --><p><strong>로렘 입섬</strong> 본문 텍스트</p><!-- /wp:paragraph -->";
+		$merged       = OutputFilter::preserve_new_source_media_and_links( $src_with_img, $stale_ko );
 		$this->assertTrue( str_contains( $merged, '로렘 입섬이란 무엇인가요?' ), 'Existing Korean translation must be preserved.' );
 		$this->assertTrue( str_contains( $merged, 'http://localhost/new-img.png' ), 'Newly added image must be injected into translated post_content.' );
+		$this->assertTrue( str_contains( $merged, '<a href="https://example.com/link">로렘 입섬</a>' ), 'Newly added link inside <strong> must be synced into translated post_content.' );
 		$this->assertTrue( str_contains( $out, 'placeholder="상품 검색..."' ), 'Input placeholder must be translated.' );
 		$this->assertTrue( str_contains( $out, 'value="지금 구독"' ), 'Submit button value must be translated.' );
 		$this->assertTrue( str_contains( $out, '<p>모든 권리 보유</p>' ), 'Footer text must be translated.' );
