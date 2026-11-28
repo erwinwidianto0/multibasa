@@ -307,10 +307,6 @@
                     'desc' => __('home.tour1_desc'),
                     'meta' => 'MultiBasa Live',
                     'status' => __('home.tour1_status'),
-                    'points' => [
-                        __('home.tour1_pt1'),
-                        __('home.tour1_pt2'),
-                    ],
                 ],
                 [
                     'key' => 'wizard-oneclick',
@@ -320,10 +316,6 @@
                     'desc' => __('home.tour2_desc'),
                     'meta' => __('home.tour2_meta'),
                     'status' => __('home.tour2_status'),
-                    'points' => [
-                        __('home.tour2_pt1'),
-                        __('home.tour2_pt2'),
-                    ],
                 ],
                 [
                     'key' => 'providers-ai',
@@ -333,10 +325,6 @@
                     'desc' => __('home.tour3_desc'),
                     'meta' => __('home.tour3_meta'),
                     'status' => __('home.tour3_status'),
-                    'points' => [
-                        __('home.tour3_pt1'),
-                        __('home.tour3_pt2'),
-                    ],
                 ],
                 [
                     'key' => 'seo-slugs',
@@ -346,10 +334,6 @@
                     'desc' => __('home.tour4_desc'),
                     'meta' => __('home.tour4_meta'),
                     'status' => __('home.tour4_status'),
-                    'points' => [
-                        __('home.tour4_pt1'),
-                        __('home.tour4_pt2'),
-                    ],
                 ],
                 [
                     'key' => 'all-languages',
@@ -359,10 +343,6 @@
                     'desc' => __('home.tour5_desc'),
                     'meta' => __('home.tour5_meta'),
                     'status' => __('home.tour5_status'),
-                    'points' => [
-                        __('home.tour5_pt1'),
-                        __('home.tour5_pt2'),
-                    ],
                 ],
                 [
                     'key' => 'themes-plugins',
@@ -372,10 +352,6 @@
                     'desc' => __('home.tour6_desc'),
                     'meta' => __('home.tour6_meta'),
                     'status' => __('home.tour6_status'),
-                    'points' => [
-                        __('home.tour6_pt1'),
-                        __('home.tour6_pt2'),
-                    ],
                 ],
                 [
                     'key' => 'glossary-rules',
@@ -385,10 +361,6 @@
                     'desc' => __('home.tour7_desc'),
                     'meta' => __('home.tour7_meta'),
                     'status' => __('home.tour7_status'),
-                    'points' => [
-                        __('home.tour7_pt1'),
-                        __('home.tour7_pt2'),
-                    ],
                 ],
                 [
                     'key' => 'switcher-themes',
@@ -398,10 +370,6 @@
                     'desc' => __('home.tour8_desc'),
                     'meta' => __('home.tour8_meta'),
                     'status' => __('home.tour8_status'),
-                    'points' => [
-                        __('home.tour8_pt1'),
-                        __('home.tour8_pt2'),
-                    ],
                 ],
             ];
         @endphp
@@ -447,18 +415,6 @@
                                     </span>
                                     <span class="arc-tour-detail-body">
                                         <span class="arc-tour-desc block">{{ $item['desc'] }}</span>
-                                        <span class="arc-tour-points">
-                                            @foreach(array_slice($item['points'], 0, 2) as $pt)
-                                                <span class="arc-tour-point">
-                                                    <span class="arc-tour-check" aria-hidden="true">
-                                                        <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.3">
-                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M3.5 8.5L6.5 11.5L12.5 4.5" />
-                                                        </svg>
-                                                    </span>
-                                                    <span class="arc-tour-point-text">{{ $pt }}</span>
-                                                </span>
-                                            @endforeach
-                                        </span>
                                     </span>
                                 </span>
                             </span>

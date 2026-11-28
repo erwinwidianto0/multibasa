@@ -419,16 +419,28 @@ function initArcProductTour() {
 
     let index = -1;
     let rafScroll = 0;
+    let flipTimer = 0;
     let scrollLockTarget = null;
     let scrollLockUntil = 0;
 
     const isScrollPinned = () =>
         !reduced && Boolean(track && sticky) && window.matchMedia('(min-width: 1024px) and (min-height: 620px)').matches;
 
+    const clearFlipStates = () => {
+        if (flipTimer) {
+            clearTimeout(flipTimer);
+            flipTimer = 0;
+        }
+        scenes.forEach((scene) => {
+            delete scene.dataset.flip;
+        });
+    };
+
     const select = (toIndex, { announce = false, focusTab = false, force = false } = {}) => {
         const next = clamp(toIndex, 0, count - 1);
         if (!force && next === index) return;
 
+        const prev = index;
         index = next;
         const activeTab = tabs[next];
 
@@ -442,11 +454,34 @@ function initArcProductTour() {
             if (detail) detail.setAttribute('aria-hidden', active ? 'false' : 'true');
         });
 
+        clearFlipStates();
+
+        const shouldAnimateFlip = !reduced && prev >= 0 && prev !== next;
+        const direction = next > prev ? 'forward' : 'backward';
+
         scenes.forEach((scene, i) => {
             const active = i === next;
             scene.dataset.active = active ? 'true' : 'false';
             scene.setAttribute('aria-hidden', active ? 'false' : 'true');
         });
+
+        if (shouldAnimateFlip) {
+            const outgoing = scenes[prev];
+            const incoming = scenes[next];
+            if (incoming) {
+                void incoming.offsetWidth;
+                incoming.dataset.flip = direction === 'forward' ? 'enter-forward' : 'enter-backward';
+            }
+            if (outgoing) {
+                outgoing.dataset.flip = direction === 'forward' ? 'leave-forward' : 'leave-backward';
+            }
+            flipTimer = setTimeout(() => {
+                scenes.forEach((scene) => {
+                    delete scene.dataset.flip;
+                });
+                flipTimer = 0;
+            }, 560);
+        }
 
         if (prevBtn) prevBtn.disabled = next <= 0;
         if (nextBtn) nextBtn.disabled = next >= count - 1;
