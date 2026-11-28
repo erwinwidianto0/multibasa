@@ -840,6 +840,41 @@ final class OutputFilter {
 			$html
 		) ?? $html;
 
+		// 3.5. Translate merged inline HTML blocks (<p>, <li>, <h1>-<h6>, <blockquote>) BEFORE attribute/text-node rewrites.
+		$has_html_keys = false;
+		foreach ( $exact_map as $k => $_v ) {
+			if ( str_contains( $k, '<' ) ) {
+				$has_html_keys = true;
+				break;
+			}
+		}
+		if ( $has_html_keys ) {
+			$html = preg_replace_callback(
+				'/<(p|li|h[1-6]|blockquote)\b([^>]*)>([\s\S]*?)<\/\1>/iu',
+				function ( array $bm ) use ( $lookup ): string {
+					$inner = $bm[3];
+					if ( ! str_contains( $inner, '<' ) || false !== stripos( $inner, '<' . $bm[1] ) ) {
+						return $bm[0];
+					}
+					$hit = $lookup( $inner );
+					if ( null === $hit ) {
+						$decoded_text = preg_replace_callback(
+							'/(>|^)([^<]+)(<|$)/u',
+							static fn( array $tm ): string => $tm[1] . html_entity_decode( $tm[2], ENT_QUOTES | ENT_HTML5, 'UTF-8' ) . $tm[3],
+							$inner
+						) ?? $inner;
+						$hit = $lookup( $decoded_text );
+					}
+					if ( null !== $hit ) {
+						$safe_hit = function_exists( 'wp_kses_post' ) ? wp_kses_post( $hit ) : $hit;
+						return '<' . $bm[1] . $bm[2] . '>' . $safe_hit . '</' . $bm[1] . '>';
+					}
+					return $bm[0];
+				},
+				$html
+			) ?? $html;
+		}
+
 		// 4. Translate safe HTML attributes in tags (`alt`, `title`, `placeholder`, `aria-label`, submit/button `value`).
 		$html = preg_replace_callback(
 			'/<([a-zA-Z0-9\-]+)(\s+[^>]*)>/i',
@@ -899,13 +934,13 @@ final class OutputFilter {
 					}
 				}
 
-				// For elements with inline CSS background-image: url(...): localize background image URL.
-				if ( stripos( $attrs, 'background-image' ) !== false ) {
+				// For elements with inline CSS background / background-image: url(...): localize background image URL.
+				if ( stripos( $attrs, 'url(' ) !== false ) {
 					$attrs = preg_replace_callback(
 						'/\bstyle=([\"\'])([\s\S]*?)\1/i',
 						function ( array $sm ) use ( $lookup ): string {
 							$style_val = preg_replace_callback(
-								'/(background-image\s*:\s*url\(\s*)([\"\']?)([^)\"\']+)\2(\s*\))/i',
+								'/(background(?:-image)?\s*:[^;]*?\burl\(\s*)([\"\']?)([^)\"\']+)\2(\s*\))/i',
 								function ( array $bm ) use ( $lookup, $sm ): string {
 									$raw_bg = html_entity_decode( trim( $bm[3] ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 									$hit    = $lookup( $raw_bg );
@@ -943,36 +978,6 @@ final class OutputFilter {
 			},
 			$html
 		) ?? $html;
-
-		// 4.5. Translate merged inline HTML blocks (<p>, <li>, <h1>-<h6>, <blockquote>) before individual text nodes.
-		$has_html_keys = false;
-		foreach ( $exact_map as $k => $_v ) {
-			if ( str_contains( $k, '<' ) ) {
-				$has_html_keys = true;
-				break;
-			}
-		}
-		if ( $has_html_keys ) {
-			$html = preg_replace_callback(
-				'/<(p|li|h[1-6]|blockquote)\b([^>]*)>([\s\S]*?)<\/\1>/iu',
-				function ( array $bm ) use ( $lookup ): string {
-					$inner = $bm[3];
-					if ( ! str_contains( $inner, '<' ) ) {
-						return $bm[0];
-					}
-					$hit = $lookup( $inner );
-					if ( null === $hit ) {
-						$hit = $lookup( html_entity_decode( $inner, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
-					}
-					if ( null !== $hit ) {
-						$safe_hit = function_exists( 'wp_kses_post' ) ? wp_kses_post( $hit ) : $hit;
-						return '<' . $bm[1] . $bm[2] . '>' . $safe_hit . '</' . $bm[1] . '>';
-					}
-					return $bm[0];
-				},
-				$html
-			) ?? $html;
-		}
 
 		// 5. Translate text nodes between HTML tags.
 		$html = preg_replace_callback(

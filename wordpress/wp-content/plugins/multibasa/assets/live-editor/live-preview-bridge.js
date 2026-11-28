@@ -817,7 +817,11 @@
 			var startEl = item.textNode && item.textNode.parentElement ? item.textNode.parentElement : item.el;
 			var blockEl = startEl && startEl.closest ? startEl.closest('p, li, h1, h2, h3, h4, h5, h6, blockquote') : null;
 			if (blockEl) {
-				blockEl.innerHTML = val;
+				if (!blockEl.dataset.mlbsOrigHtml) {
+					blockEl.dataset.mlbsOrigHtml = blockEl.innerHTML;
+				}
+				var nextHtml = String(val || '').trim() ? val : blockEl.dataset.mlbsOrigHtml;
+				blockEl.innerHTML = nextHtml;
 				return;
 			}
 		}

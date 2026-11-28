@@ -224,7 +224,7 @@
 		var updated = items.find(function (it) { return it.uid === state.selected.uid; });
 		if (updated) {
 			var wasPristine = state.draftText === (state.selected.translated || '');
-			state.selected = updated;
+			state.selected = Object.assign({}, state.selected, updated);
 			if (wasPristine && updated.translated) {
 				state.draftText = updated.translated;
 			}
@@ -742,7 +742,11 @@
 	}
 
 	function jumpUntranslated(direction, allItems) {
+		var wantMeta = (state.selected && state.selected.region === 'meta') || state.tab === 'meta';
 		var pool = (allItems || buildUnifiedItems()).filter(function (it) {
+			if (wantMeta) {
+				return it.region === 'meta' && String(it.translated || '').trim() === '';
+			}
 			return it.region !== 'meta' && it.attr !== 'src' && it.attr !== 'href' && it.attr !== 'bg_image' && String(it.translated || '').trim() === '';
 		});
 		if (pool.length === 0) {
