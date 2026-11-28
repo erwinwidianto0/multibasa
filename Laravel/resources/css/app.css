@@ -1703,7 +1703,9 @@ h1, h2, h3, h4, h5, h6 {
 /* Calm Seamless Canvas Ambiance (Matches Hero Surface 1:1, Zero Grid Clutter) */
 .arc-grid-canvas {
     background-color: var(--background);
-    background-image: radial-gradient(ellipse 75% 40% at 50% -8%, rgba(15, 118, 110, 0.045), transparent 70%);
+    background-image:
+        radial-gradient(ellipse 75% 40% at 50% -8%, rgba(13, 148, 136, 0.11), transparent 70%),
+        radial-gradient(circle 440px at 85% 6%, rgba(125, 211, 252, 0.2), transparent 70%);
     background-size: 100% 900px;
     background-repeat: no-repeat;
 }
@@ -2791,17 +2793,29 @@ html.dark .arc-sheet-lang-link.is-active {
     pointer-events: none;
     z-index: 0;
     --mesh-base: var(--background);
+    --mesh-1: #7dd3fc;
+    --mesh-2: #5eead4;
+    --mesh-3: #99f6e4;
+    --mesh-4: #f1f5f9;
+    background-image:
+        radial-gradient(ellipse 70% 50% at 50% -10%, rgba(13, 148, 136, 0.2), transparent 70%),
+        radial-gradient(circle 420px at 15% 18%, rgba(94, 234, 212, 0.32), transparent 70%),
+        radial-gradient(circle 460px at 85% 12%, rgba(125, 211, 252, 0.34), transparent 70%),
+        radial-gradient(circle 520px at 50% 55%, rgba(153, 246, 228, 0.24), transparent 70%);
+    -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+}
+
+:root[data-theme="dark"] .arc-hero-mesh,
+html.dark .arc-hero-mesh {
     --mesh-1: #e0f2fe;
     --mesh-2: #ccfbf1;
     --mesh-3: #f0fdfa;
-    --mesh-4: #f1f5f9;
     background-image:
         radial-gradient(ellipse 70% 50% at 50% -10%, rgba(15, 118, 110, 0.12), transparent 70%),
         radial-gradient(circle 420px at 15% 18%, rgba(204, 251, 241, 0.45), transparent 70%),
         radial-gradient(circle 460px at 85% 12%, rgba(224, 242, 254, 0.45), transparent 70%),
         radial-gradient(circle 520px at 50% 55%, rgba(240, 253, 250, 0.5), transparent 70%);
-    -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
 }
 
 /* Copy Container */
