@@ -16,6 +16,7 @@ export default function SwitcherTab({ settings, catalog, flagsUrl, uiLang = 'id'
 	const [form, setForm] = useState({
 		admin_language: settings.admin_language || 'auto',
 		switcher_style: settings.switcher_style || 'dropdown',
+		switcher_theme: settings.switcher_theme || 'clean_light',
 		switcher_show_flags: Boolean(settings.switcher_show_flags),
 		switcher_show_native: Boolean(settings.switcher_show_native),
 		switcher_floating: Boolean(settings.switcher_floating),
@@ -98,11 +99,114 @@ export default function SwitcherTab({ settings, catalog, flagsUrl, uiLang = 'id'
 			);
 		});
 
-	const styleOptions = [
-		{ value: 'dropdown', label: t('Dropdown pill', 'Dropdown pill') },
-		{ value: 'inline', label: t('Inline horizontal', 'Inline horizontal') },
-		{ value: 'flags', label: t('Bendera saja', 'Flags only') },
+	const templateOptions = [
+		{
+			value: 'dropdown',
+			label: t('Dropdown Pill', 'Dropdown Pill'),
+			desc: t('Kapsul modern dengan bendera & menu turun', 'Modern pill with flag & dropdown menu'),
+		},
+		{
+			value: 'dropdown_minimal',
+			label: t('Dropdown Minimalis', 'Minimal Dropdown'),
+			desc: t('Ringan tanpa bingkai berlebih untuk navbar', 'Borderless clean look for navigation bars'),
+		},
+		{
+			value: 'segmented',
+			label: t('Segmented Bar', 'Segmented Bar'),
+			desc: t('Bar terpadu gaya SaaS & Apple/Arc UI', 'Unified SaaS segmented pill bar'),
+		},
+		{
+			value: 'inline',
+			label: t('Tombol Inline', 'Inline Buttons'),
+			desc: t('Deretan tombol terpisah sejajar', 'Clean row of individual language buttons'),
+		},
+		{
+			value: 'compact_code',
+			label: t('Kode Kompak (ID · EN)', 'Compact Code (ID · EN)'),
+			desc: t('Hemat ruang hanya 2 huruf kode ISO', 'Space-saving 2-letter ISO code chips'),
+		},
+		{
+			value: 'flags',
+			label: t('Bendera Saja', 'Flags Only'),
+			desc: t('Ikon bendera SVG lokal minimalis', 'Minimal local SVG flag badges'),
+		},
 	];
+
+	const themeOptions = [
+		{ value: 'clean_light', label: t('Clean Light', 'Clean Light'), bg: '#ffffff', border: '#cbd5e1', accent: '#0f766e' },
+		{ value: 'midnight_dark', label: t('Midnight Dark', 'Midnight Dark'), bg: '#0f172a', border: '#334155', accent: '#2dd4bf' },
+		{ value: 'glassmorphism', label: t('Glass Frost', 'Glass Frost'), bg: '#e2e8f0', border: '#94a3b8', accent: '#0f766e' },
+		{ value: 'teal_brand', label: t('Teal Studio', 'Teal Studio'), bg: '#0f766e', border: '#0d9488', accent: '#ffffff' },
+		{ value: 'warm_editorial', label: t('Warm Paper', 'Warm Paper'), bg: '#faf8f5', border: '#dfd8cc', accent: '#92400e' },
+		{ value: 'royal_indigo', label: t('Indigo Modern', 'Indigo Modern'), bg: '#eef2ff', border: '#c7d2fe', accent: '#4338ca' },
+	];
+
+	const renderTemplateThumb = (tplValue) => {
+		const isDark = form.switcher_theme === 'midnight_dark';
+		const cls = `mlbs-switcher mlbs-style-${tplValue} mlbs-theme-${form.switcher_theme}`;
+		const sample = previewLocales.slice(0, 2);
+		const wrapStyle = {
+			display: 'flex',
+			alignItems: 'center',
+			justifyContent: 'center',
+			minHeight: '46px',
+			padding: '6px 8px',
+			borderRadius: '8px',
+			background: isDark ? '#0f172a' : 'var(--ui-canvas)',
+			border: '1px solid var(--ui-border)',
+			pointerEvents: 'none',
+			transform: 'scale(0.86)',
+			transformOrigin: 'center',
+		};
+		if (tplValue === 'dropdown' || tplValue === 'dropdown_minimal') {
+			const firstLoc = sample[0] || 'id_ID';
+			const meta = catalog?.[firstLoc] || { flag: 'id', code: 'id', native: 'Indonesia' };
+			return (
+				<div style={wrapStyle}>
+					<div className={cls}>
+						<button type="button" className="mlbs-switcher-btn" tabIndex={-1}>
+							{form.switcher_show_flags && (
+								<img className="mlbs-flag" src={`${flagsUrl}${meta.flag}.svg`} alt="" width="18" height="12" />
+							)}
+							<span>{form.switcher_show_native ? meta.native : String(meta.code || 'ID').toUpperCase()}</span>
+							<svg className="mlbs-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+								<path d="M4 6L8 10L12 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+							</svg>
+						</button>
+					</div>
+				</div>
+			);
+		}
+		return (
+			<div style={wrapStyle}>
+				<div className={cls}>
+					<ul className="mlbs-switcher-inline">
+						{sample.map((loc, idx) => {
+							const meta = catalog?.[loc] || { flag: idx === 0 ? 'id' : 'en', code: loc.slice(0, 2), native: loc };
+							const lbl =
+								tplValue === 'flags'
+									? ''
+									: tplValue === 'compact_code'
+										? String(meta.code || loc.slice(0, 2)).toUpperCase()
+										: form.switcher_show_native
+											? meta.native
+											: String(meta.code || loc.slice(0, 2)).toUpperCase();
+							return (
+								<li key={loc}>
+									<a href="#thumb" tabIndex={-1} className={`mlbs-switcher-link${idx === 0 ? ' is-active' : ''}`}>
+										{(form.switcher_show_flags || tplValue === 'flags') && (
+											<img className="mlbs-flag" src={`${flagsUrl}${meta.flag}.svg`} alt="" width="18" height="12" />
+										)}
+										{lbl && <span>{lbl}</span>}
+									</a>
+								</li>
+							);
+						})}
+					</ul>
+				</div>
+			</div>
+		);
+	};
 
 	const floatingPosOptions = [
 		{ value: 'bottom-end', label: t('Pojok kanan bawah', 'Bottom end') },
@@ -151,6 +255,7 @@ export default function SwitcherTab({ settings, catalog, flagsUrl, uiLang = 'id'
 						catalog={catalog}
 						flagsUrl={flagsUrl}
 						style={form.switcher_style}
+						theme={form.switcher_theme}
 						showFlags={form.switcher_show_flags}
 						showNative={form.switcher_show_native}
 						floating={form.switcher_floating}
@@ -186,20 +291,95 @@ export default function SwitcherTab({ settings, catalog, flagsUrl, uiLang = 'id'
 						</div>
 					</div>
 
-					<div className={ui.settingRow}>
-						<div className={ui.settingCopy}>
-							<span className={ui.settingTitle}>{t('Gaya tampilan default', 'Default switcher style')}</span>
+					<div style={{ padding: '16px 20px', borderBottom: '1px solid var(--ui-border)' }}>
+						<div style={{ marginBottom: '10px' }}>
+							<span className={ui.settingTitle}>{t('Pilih Template Tampilan (6 Gaya)', 'Choose Display Template (6 Styles)')}</span>
 							<p className={ui.settingHint}>
-								{t('Diterapkan pada shortcode, blok Gutenberg, dan widget pemilih bahasa.', 'Applied to language switcher shortcodes, Gutenberg blocks, and widgets.')}
+								{t('Klik kartu template untuk melihat pratinjau langsung 1:1. Berlaku di floating pill, shortcode, blok Gutenberg, dan widget.', 'Click any template card for an instant 1:1 preview. Applies to floating pill, shortcode, Gutenberg block, and widgets.')}
 							</p>
 						</div>
-						<div className={ui.settingControl}>
-							<SegmentedControl
-								label={t('Pilih gaya switcher', 'Select switcher style')}
-								options={styleOptions}
-								value={form.switcher_style}
-								onValueChange={(switcher_style) => patchForm({ switcher_style })}
-							/>
+						<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: '10px' }}>
+							{templateOptions.map((tpl) => {
+								const active = form.switcher_style === tpl.value;
+								return (
+									<button
+										key={tpl.value}
+										type="button"
+										onClick={() => patchForm({ switcher_style: tpl.value })}
+										style={{
+											textAlign: 'left',
+											padding: '10px',
+											borderRadius: '10px',
+											border: active ? '1.5px solid var(--ui-accent)' : '1px solid var(--ui-border)',
+											background: active ? 'var(--ui-accent-soft)' : 'var(--ui-surface)',
+											cursor: 'pointer',
+											display: 'flex',
+											flexDirection: 'column',
+											gap: '8px',
+											transition: 'border-color 0.15s ease, background-color 0.15s ease',
+										}}
+									>
+										{renderTemplateThumb(tpl.value)}
+										<div>
+											<div style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--ui-ink)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+												<span>{tpl.label}</span>
+												{active && <Check size={13} strokeWidth={2.2} style={{ color: 'var(--ui-accent)' }} aria-hidden="true" />}
+											</div>
+											<div style={{ fontSize: '11.5px', color: 'var(--ui-ink-muted)', marginTop: '2px', lineHeight: 1.35 }}>
+												{tpl.desc}
+											</div>
+										</div>
+									</button>
+								);
+							})}
+						</div>
+					</div>
+
+					<div style={{ padding: '16px 20px', borderBottom: '1px solid var(--ui-border)' }}>
+						<div style={{ marginBottom: '10px' }}>
+							<span className={ui.settingTitle}>{t('Pilih Tema Warna & Permukaan (6 Tema)', 'Choose Color & Surface Theme (6 Themes)')}</span>
+							<p className={ui.settingHint}>
+								{t('Sesuaikan palet warna switcher dengan header, footer, atau identitas merek website Anda.', 'Match the switcher palette with your header, footer, or brand identity.')}
+							</p>
+						</div>
+						<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '8px' }}>
+							{themeOptions.map((th) => {
+								const active = form.switcher_theme === th.value;
+								return (
+									<button
+										key={th.value}
+										type="button"
+										onClick={() => patchForm({ switcher_theme: th.value })}
+										style={{
+											display: 'flex',
+											alignItems: 'center',
+											gap: '8px',
+											padding: '9px 11px',
+											borderRadius: '9px',
+											border: active ? '1.5px solid var(--ui-accent)' : '1px solid var(--ui-border)',
+											background: active ? 'var(--ui-accent-soft)' : 'var(--ui-surface)',
+											cursor: 'pointer',
+											textAlign: 'left',
+										}}
+									>
+										<span
+											aria-hidden="true"
+											style={{
+												width: '20px',
+												height: '20px',
+												borderRadius: '999px',
+												background: th.bg,
+												border: `2px solid ${th.border}`,
+												boxShadow: `inset 0 0 0 4px ${th.accent}`,
+												flexShrink: 0,
+											}}
+										/>
+										<span style={{ fontSize: '12.5px', fontWeight: active ? 600 : 500, color: 'var(--ui-ink)' }}>
+											{th.label}
+										</span>
+									</button>
+								);
+							})}
 						</div>
 					</div>
 

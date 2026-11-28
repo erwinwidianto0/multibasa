@@ -331,6 +331,7 @@ final class Switcher {
 		return $this->render(
 			array(
 				'style'       => (string) ( $atts['style'] ?? $this->settings->get( 'switcher_style', 'dropdown' ) ),
+				'theme'       => (string) ( $atts['theme'] ?? $this->settings->get( 'switcher_theme', 'clean_light' ) ),
 				'show_flags'  => isset( $atts['show_flags'] ) ? filter_var( $atts['show_flags'], FILTER_VALIDATE_BOOLEAN ) : (bool) $this->settings->get( 'switcher_show_flags', true ),
 				'show_native' => isset( $atts['show_native'] ) ? filter_var( $atts['show_native'], FILTER_VALIDATE_BOOLEAN ) : (bool) $this->settings->get( 'switcher_show_native', true ),
 			)
@@ -352,6 +353,7 @@ final class Switcher {
 		$html = $this->render(
 			array(
 				'style'       => (string) $this->settings->get( 'switcher_style', 'dropdown' ),
+				'theme'       => (string) $this->settings->get( 'switcher_theme', 'clean_light' ),
 				'show_flags'  => (bool) $this->settings->get( 'switcher_show_flags', true ),
 				'show_native' => (bool) $this->settings->get( 'switcher_show_native', true ),
 				'extra_class' => $class,
@@ -378,12 +380,18 @@ final class Switcher {
 
 		$this->enqueue_assets();
 
-		$style       = in_array( (string) ( $args['style'] ?? 'dropdown' ), array( 'dropdown', 'inline', 'flags' ), true )
-			? (string) ( $args['style'] ?? 'dropdown' )
-			: 'dropdown';
+		$allowed_styles = array( 'dropdown', 'dropdown_minimal', 'inline', 'segmented', 'compact_code', 'flags' );
+		$raw_style      = (string) ( $args['style'] ?? $this->settings->get( 'switcher_style', 'dropdown' ) );
+		$style          = in_array( $raw_style, $allowed_styles, true ) ? $raw_style : 'dropdown';
+
+		$allowed_themes = array( 'clean_light', 'midnight_dark', 'glassmorphism', 'teal_brand', 'warm_editorial', 'royal_indigo' );
+		$raw_theme      = (string) ( $args['theme'] ?? $this->settings->get( 'switcher_theme', 'clean_light' ) );
+		$theme          = in_array( $raw_theme, $allowed_themes, true ) ? $raw_theme : 'clean_light';
+
 		$show_flags  = ! isset( $args['show_flags'] ) || (bool) $args['show_flags'];
 		$show_native = ! isset( $args['show_native'] ) || (bool) $args['show_native'];
 		$extra_class = isset( $args['extra_class'] ) ? ' ' . esc_attr( (string) $args['extra_class'] ) : '';
+		$variant_cls = ' mlbs-style-' . esc_attr( $style ) . ' mlbs-theme-' . esc_attr( $theme ) . $extra_class;
 
 		$current = $items[0];
 		foreach ( $items as $item ) {
@@ -394,14 +402,20 @@ final class Switcher {
 		}
 		$active_locale = (string) ( $current['locale'] ?? $this->router->get_current_locale() );
 
-		if ( 'inline' === $style || 'flags' === $style ) {
+		if ( in_array( $style, array( 'inline', 'segmented', 'compact_code', 'flags' ), true ) ) {
 			$li = '';
 			foreach ( $items as $item ) {
 				$active_cls = $item['active'] ? ' is-active' : '';
 				$loc_name   = Settings::get_localized_language_name( (string) $item['locale'], $active_locale );
-				$label      = 'flags' === $style ? '' : ( $show_native ? $loc_name : strtoupper( $item['code'] ) );
-				$flag_html  = ( $show_flags || 'flags' === $style ) ? $this->flag_img( $item['flag'] ) : '';
-				$aria_cur   = $item['active'] ? ' aria-current="page"' : '';
+				if ( 'flags' === $style ) {
+					$label = '';
+				} elseif ( 'compact_code' === $style ) {
+					$label = strtoupper( $item['code'] );
+				} else {
+					$label = $show_native ? $loc_name : strtoupper( $item['code'] );
+				}
+				$flag_html = ( $show_flags || 'flags' === $style ) ? $this->flag_img( $item['flag'] ) : '';
+				$aria_cur  = $item['active'] ? ' aria-current="page"' : '';
 
 				$li .= sprintf(
 					'<li><a class="mlbs-switcher-link%s" href="%s" hreflang="%s" lang="%s"%s title="%s">%s%s</a></li>',
@@ -418,13 +432,13 @@ final class Switcher {
 
 			return sprintf(
 				'<nav class="mlbs-switcher%s" aria-label="%s"><ul class="mlbs-switcher-inline">%s</ul></nav>',
-				$extra_class,
+				$variant_cls,
 				esc_attr( __( 'Language Switcher', 'multibasa' ) ),
 				$li
 			);
 		}
 
-		// Default: Craftsman Dropdown style.
+		// Dropdown variants (`dropdown` pill & `dropdown_minimal`).
 		$cur_name  = Settings::get_localized_language_name( (string) $current['locale'], $active_locale );
 		$cur_label = $show_native ? $cur_name : strtoupper( $current['code'] );
 		$cur_flag  = $show_flags ? $this->flag_img( $current['flag'] ) : '';
@@ -452,7 +466,7 @@ final class Switcher {
 
 		return sprintf(
 			'<nav class="mlbs-switcher%s" aria-label="%s"><button type="button" class="mlbs-switcher-btn" aria-expanded="false">%s<span>%s</span>%s</button><ul class="mlbs-switcher-menu">%s</ul></nav>',
-			$extra_class,
+			$variant_cls,
 			esc_attr( __( 'Language Switcher', 'multibasa' ) ),
 			$cur_flag,
 			esc_html( $cur_label ),

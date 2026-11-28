@@ -99,6 +99,7 @@ export default function SwitcherPreview({
 	catalog = {},
 	flagsUrl = '',
 	style = 'dropdown',
+	theme = 'clean_light',
 	showFlags = true,
 	showNative = true,
 	floating = true,
@@ -125,6 +126,8 @@ export default function SwitcherPreview({
 		: String(activeMeta.code || activeLoc.slice(0, 2)).toUpperCase();
 
 	const alignStart = floating && floatingPos === 'bottom-start';
+	const isInlineVariant = ['inline', 'segmented', 'compact_code', 'flags'].includes(style);
+	const variantCls = `mlbs-switcher mlbs-style-${style} mlbs-theme-${theme}`;
 
 	return (
 		<div
@@ -213,8 +216,8 @@ export default function SwitcherPreview({
 					transition: 'min-height 0.15s ease',
 				}}
 			>
-				{style === 'inline' || style === 'flags' ? (
-					<nav className="mlbs-switcher" aria-label={t('Pratinjau Switcher', 'Switcher Preview')}>
+				{isInlineVariant ? (
+					<nav className={variantCls} aria-label={t('Pratinjau Switcher', 'Switcher Preview')}>
 						<ul className="mlbs-switcher-inline">
 							{items.map((loc) => {
 								const meta = catalog?.[loc] || { flag: 'id', code: loc.slice(0, 2), native: loc };
@@ -223,9 +226,11 @@ export default function SwitcherPreview({
 								const label =
 									style === 'flags'
 										? ''
-										: showNative
-											? locName
-											: String(meta.code || loc.slice(0, 2)).toUpperCase();
+										: style === 'compact_code'
+											? String(meta.code || loc.slice(0, 2)).toUpperCase()
+											: showNative
+												? locName
+												: String(meta.code || loc.slice(0, 2)).toUpperCase();
 								return (
 									<li key={loc}>
 										<a
@@ -249,7 +254,7 @@ export default function SwitcherPreview({
 					</nav>
 				) : (
 					<nav
-						className={`mlbs-switcher${open ? ' is-open' : ''}${alignStart || !floating ? ' mlbs-preview-start' : ''}`}
+						className={`${variantCls}${open ? ' is-open' : ''}${alignStart || !floating ? ' mlbs-preview-start' : ''}`}
 						aria-label={t('Pratinjau Switcher', 'Switcher Preview')}
 					>
 						<button

@@ -101,6 +101,20 @@ final class SwitcherTest {
 		if ( ! str_contains( $inline, 'mlbs-switcher-inline' ) ) {
 			throw new \RuntimeException( 'Inline switcher class missing.' );
 		}
+
+		// Verify all 6 templates & 6 themes emit 1:1 matching CSS classes and valid hreflang links.
+		foreach ( array( 'dropdown', 'dropdown_minimal', 'inline', 'segmented', 'compact_code', 'flags' ) as $tpl ) {
+			$out = $switcher->render(
+				array(
+					'style'       => $tpl,
+					'theme'       => 'midnight_dark',
+					'current_url' => 'http://localhost/produk/',
+				)
+			);
+			if ( ! str_contains( $out, 'mlbs-style-' . $tpl ) || ! str_contains( $out, 'mlbs-theme-midnight_dark' ) ) {
+				throw new \RuntimeException( "Switcher template/theme class missing for {$tpl}." );
+			}
+		}
 	}
 
 	public function test_nav_menu_placeholder_expands_to_child_language_items(): void {

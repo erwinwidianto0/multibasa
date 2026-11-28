@@ -53,7 +53,8 @@ final class Settings {
 			'custom_instructions'      => '',
 			'auto_translate_slugs'     => true,
 			'auto_detect_banner'       => false,
-			'switcher_style'           => 'dropdown',     // dropdown | inline | flags
+			'switcher_style'           => 'dropdown',     // dropdown | dropdown_minimal | inline | segmented | compact_code | flags
+			'switcher_theme'           => 'clean_light',  // clean_light | midnight_dark | glassmorphism | teal_brand | warm_editorial | royal_indigo
 			'switcher_show_flags'      => true,
 			'switcher_show_native'     => true,
 			'switcher_floating'        => false,
@@ -602,10 +603,15 @@ final class Settings {
 			? (string) $raw['brand_voice']
 			: 'natural_professional';
 
-		$styles         = array( 'dropdown', 'inline', 'flags' );
+		$styles         = array( 'dropdown', 'dropdown_minimal', 'inline', 'segmented', 'compact_code', 'flags' );
 		$switcher_style = in_array( (string) ( $raw['switcher_style'] ?? '' ), $styles, true )
 			? (string) $raw['switcher_style']
 			: 'dropdown';
+
+		$themes         = array( 'clean_light', 'midnight_dark', 'glassmorphism', 'teal_brand', 'warm_editorial', 'royal_indigo' );
+		$switcher_theme = in_array( (string) ( $raw['switcher_theme'] ?? '' ), $themes, true )
+			? (string) $raw['switcher_theme']
+			: 'clean_light';
 
 		$positions    = array( 'bottom-end', 'bottom-start' );
 		$floating_pos = in_array( (string) ( $raw['switcher_floating_pos'] ?? '' ), $positions, true )
@@ -646,6 +652,7 @@ final class Settings {
 			'auto_translate_slugs'     => ! empty( $raw['auto_translate_slugs'] ),
 			'auto_detect_banner'       => ! empty( $raw['auto_detect_banner'] ),
 			'switcher_style'           => $switcher_style,
+			'switcher_theme'           => $switcher_theme,
 			'switcher_show_flags'      => ! empty( $raw['switcher_show_flags'] ),
 			'switcher_show_native'     => ! empty( $raw['switcher_show_native'] ),
 			'switcher_floating'        => ! empty( $raw['switcher_floating'] ),

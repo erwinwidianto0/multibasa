@@ -250,6 +250,147 @@
 	inset-inline-start: 0;
 }
 
+/* ==========================================================================
+   6 Switcher Color Themes (CSS Custom Properties — 1:1 Admin Preview & Frontend)
+   ========================================================================== */
+.mlbs-switcher.mlbs-theme-midnight_dark {
+	--mlbs-bg: #0f172a;
+	--mlbs-hv: #1e293b;
+	--mlbs-bd: #334155;
+	--mlbs-bds: #475569;
+	--mlbs-ink: #f8fafc;
+	--mlbs-mut: #94a3b8;
+	--mlbs-ac: #2dd4bf;
+	--mlbs-acs: rgba(45, 212, 191, 0.14);
+}
+
+.mlbs-switcher.mlbs-theme-glassmorphism {
+	--mlbs-bg: rgba(255, 255, 255, 0.72);
+	--mlbs-hv: rgba(255, 255, 255, 0.92);
+	--mlbs-bd: rgba(148, 163, 184, 0.45);
+	--mlbs-bds: rgba(15, 118, 110, 0.45);
+	--mlbs-ink: #0f172a;
+	--mlbs-mut: #475569;
+	--mlbs-ac: #0f766e;
+	--mlbs-acs: rgba(15, 118, 110, 0.12);
+}
+
+.mlbs-switcher.mlbs-theme-glassmorphism button.mlbs-switcher-btn,
+.mlbs-switcher.mlbs-theme-glassmorphism ul.mlbs-switcher-menu,
+.mlbs-switcher.mlbs-theme-glassmorphism ul.mlbs-switcher-inline {
+	backdrop-filter: blur(12px);
+	-webkit-backdrop-filter: blur(12px);
+}
+
+.mlbs-switcher.mlbs-theme-teal_brand {
+	--mlbs-bg: #0f766e;
+	--mlbs-hv: #115e59;
+	--mlbs-bd: #0d9488;
+	--mlbs-bds: #14b8a6;
+	--mlbs-ink: #ffffff;
+	--mlbs-mut: #ccfbf1;
+	--mlbs-ac: #ffffff;
+	--mlbs-acs: #0d9488;
+}
+
+.mlbs-switcher.mlbs-theme-teal_brand ul.mlbs-switcher-menu {
+	background: #ffffff;
+	border-color: #cbd5e1;
+}
+
+.mlbs-switcher.mlbs-theme-teal_brand ul.mlbs-switcher-menu a.mlbs-switcher-link {
+	color: #0f172a;
+}
+
+.mlbs-switcher.mlbs-theme-teal_brand ul.mlbs-switcher-menu a.mlbs-switcher-link:hover,
+.mlbs-switcher.mlbs-theme-teal_brand ul.mlbs-switcher-menu a.mlbs-switcher-link.is-active {
+	background: #f0fdfa;
+	color: #0f766e;
+}
+
+.mlbs-switcher.mlbs-theme-warm_editorial {
+	--mlbs-bg: #faf8f5;
+	--mlbs-hv: #f3efe6;
+	--mlbs-bd: #dfd8cc;
+	--mlbs-bds: #b8aa96;
+	--mlbs-ink: #292524;
+	--mlbs-mut: #78716c;
+	--mlbs-ac: #92400e;
+	--mlbs-acs: #fef3c7;
+}
+
+.mlbs-switcher.mlbs-theme-royal_indigo {
+	--mlbs-bg: #ffffff;
+	--mlbs-hv: #eef2ff;
+	--mlbs-bd: #c7d2fe;
+	--mlbs-bds: #818cf8;
+	--mlbs-ink: #1e1b4b;
+	--mlbs-mut: #6366f1;
+	--mlbs-ac: #4338ca;
+	--mlbs-acs: #e0e7ff;
+}
+
+/* ==========================================================================
+   Additional Layout Templates (Dropdown Minimal, Segmented Control, Compact Code, Flags)
+   ========================================================================== */
+.mlbs-switcher.mlbs-style-dropdown_minimal button.mlbs-switcher-btn {
+	border-radius: 8px;
+	padding: 6px 11px;
+	box-shadow: none;
+	border-color: transparent;
+	background: transparent;
+}
+
+.mlbs-switcher.mlbs-style-dropdown_minimal button.mlbs-switcher-btn:hover,
+.mlbs-switcher.mlbs-style-dropdown_minimal.is-open button.mlbs-switcher-btn {
+	background: var(--mlbs-hv);
+	border-color: var(--mlbs-bd);
+}
+
+.mlbs-switcher.mlbs-style-segmented ul.mlbs-switcher-inline {
+	gap: 2px;
+	padding: 3px;
+	background: var(--mlbs-hv);
+	border: 1px solid var(--mlbs-bd);
+	border-radius: 10px;
+}
+
+.mlbs-switcher.mlbs-style-segmented ul.mlbs-switcher-inline a.mlbs-switcher-link {
+	padding: 5px 10px;
+	border-radius: 7px;
+	border: none;
+	background: transparent;
+	box-shadow: none;
+	color: var(--mlbs-mut);
+}
+
+.mlbs-switcher.mlbs-style-segmented ul.mlbs-switcher-inline a.mlbs-switcher-link:hover {
+	color: var(--mlbs-ink);
+}
+
+.mlbs-switcher.mlbs-style-segmented ul.mlbs-switcher-inline a.mlbs-switcher-link.is-active {
+	background: var(--mlbs-bg);
+	color: var(--mlbs-ac);
+	box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+}
+
+.mlbs-switcher.mlbs-style-compact_code ul.mlbs-switcher-inline {
+	gap: 4px;
+}
+
+.mlbs-switcher.mlbs-style-compact_code ul.mlbs-switcher-inline a.mlbs-switcher-link {
+	padding: 4px 8px;
+	border-radius: 6px;
+	font-size: 12px;
+	font-weight: 600;
+	letter-spacing: 0.03em;
+}
+
+.mlbs-switcher.mlbs-style-flags ul.mlbs-switcher-inline a.mlbs-switcher-link {
+	padding: 6px 8px;
+	border-radius: 999px;
+}
+
 /* Non-intrusive browser language suggestion bar */
 .mlbs-detect-banner {
 	position: fixed;
