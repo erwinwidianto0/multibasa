@@ -77,15 +77,6 @@
                 </svg>
             </a>
         </div>
-
-        {{-- Quiet Specification Strip --}}
-        <ul class="arc-hero-meta arc-hero-rise arc-hero-delay-5">
-            <li>{{ __('home.hero_meta_1') }}</li>
-            <li aria-hidden="true" class="hidden sm:inline opacity-40">&middot;</li>
-            <li>{{ __('home.hero_meta_2') }}</li>
-            <li aria-hidden="true" class="hidden sm:inline opacity-40">&middot;</li>
-            <li>{{ __('home.hero_meta_3') }}</li>
-        </ul>
     </div>
 
     {{-- Interactive Product Studio Window --}}

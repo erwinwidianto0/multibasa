@@ -3250,18 +3250,6 @@ html.dark .arc-hero-mesh {
     transform: translateX(3px);
 }
 
-.arc-hero-meta {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0.5rem 1.5rem;
-    margin-top: 0.75rem;
-    color: var(--text-muted);
-    font-size: 12.5px;
-    list-style: none;
-    padding: 0;
-}
-
 /* Staggered Entrance Motion (100% GPU-composited transform only, instant FCP/LCP opacity: 1) */
 @keyframes arc-hero-rise {
     from {
@@ -3280,7 +3268,6 @@ html.dark .arc-hero-mesh {
 .arc-hero-delay-2 { animation-delay: 0.03s; }
 .arc-hero-delay-3 { animation-delay: 0.06s; }
 .arc-hero-delay-4 { animation-delay: 0.09s; }
-.arc-hero-delay-5 { animation-delay: 0.12s; }
 
 /* 3D Perspective Tilt Stage & Glow (HeroLumen Architecture) */
 .arc-hero-stage {
