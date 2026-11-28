@@ -690,6 +690,8 @@
 			var lead = (raw.match(/^\s*/) || [''])[0];
 			var trail = (raw.match(/\s*$/) || [''])[0];
 			item.textNode.nodeValue = lead + val + trail;
+		} else if (item.attr === 'text' && item.el) {
+			item.el.textContent = val;
 		} else if (item.el && item.attr) {
 			if (item.attr === 'value' && 'value' in item.el) {
 				item.el.value = val;
@@ -743,9 +745,12 @@
 						shouldRescan = true;
 						break;
 					}
-				} else if (m.type === 'attributes' && m.target !== document.documentElement) {
-					shouldRescan = true;
-					break;
+				} else if (m.type === 'attributes' && m.target && m.target !== document.documentElement) {
+					var attrName = m.attributeName;
+					if (attrName === 'hidden' || attrName === 'aria-hidden' || (attrName === 'style' && !m.target.closest('.elementor-sticky--active')) || (attrName === 'class' && !m.target.classList.contains('elementor-sticky--active'))) {
+						shouldRescan = true;
+						break;
+					}
 				}
 			}
 			if (shouldRescan) {

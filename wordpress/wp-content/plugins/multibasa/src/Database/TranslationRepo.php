@@ -638,6 +638,8 @@ final class TranslationRepo {
 			$force_overwrite
 		);
 
+		$safe_page = preg_replace( '/[^a-zA-Z0-9_-]/', '', $page_key ) ?? 'u0';
+		wp_cache_delete( 'vs_' . md5( $target_locale . '|' . $safe_page ), self::CACHE_GROUP );
 		if ( function_exists( 'wp_cache_flush_group' ) ) {
 			wp_cache_flush_group( self::CACHE_GROUP );
 		}

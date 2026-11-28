@@ -89,9 +89,16 @@ final class LiveEditorTest {
 
 		$editor_js = (string) file_get_contents( dirname( __DIR__ ) . '/assets/live-editor/live-editor.js' );
 		$this->assertTrue( str_contains( $editor_js, 'visualChunks' ), 'Live Editor Auto Translate must chunk large Elementor pages safely.' );
+		$this->assertTrue( str_contains( $editor_js, 'domByText' ), 'Structured items must link to rendered domId for preview scroll/patch.' );
+		$this->assertTrue( str_contains( $editor_js, '!state.autoScopes.overwrite' ), 'Auto Translate visual filter must honor overwrite_manual toggle.' );
 
 		$rest = (string) file_get_contents( dirname( __DIR__ ) . '/src/Admin/RestController.php' );
 		$this->assertTrue( str_contains( $rest, 'count( $to_translate ) >= 400' ), 'REST auto-translate-page must not truncate at 60 strings.' );
+
+		// HTML5 wptexturize entities (&rsquo;, &ndash;) must match plain UTF-8 visual strings
+		$tex_html = '<p>Toko&rsquo;s Best &ndash; Coffee</p>';
+		$tex_out  = OutputFilter::apply_visual_strings_to_html( $tex_html, array( "Toko\u{2019}s Best \u{2013} Coffee" => 'Kopi Terbaik Toko' ) );
+		$this->assertTrue( str_contains( $tex_out, '<p>Kopi Terbaik Toko</p>' ), 'HTML5 wptexturize entities must be translated cleanly.' );
 	}
 
 	private function assertTrue( bool $cond, string $msg ): void {

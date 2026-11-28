@@ -731,6 +731,10 @@ final class OutputFilter {
 		$term_id = 0;
 		if ( function_exists( 'is_singular' ) && is_singular() && function_exists( 'get_queried_object_id' ) ) {
 			$post_id = (int) get_queried_object_id();
+		} elseif ( function_exists( 'is_shop' ) && is_shop() && function_exists( 'wc_get_page_id' ) ) {
+			$post_id = max( 0, (int) wc_get_page_id( 'shop' ) );
+		} elseif ( function_exists( 'is_home' ) && is_home() && ! is_front_page() ) {
+			$post_id = max( 0, (int) get_option( 'page_for_posts', 0 ) );
 		} elseif ( function_exists( 'get_queried_object' ) ) {
 			$q = get_queried_object();
 			if ( $q instanceof \WP_Term ) {
@@ -827,7 +831,7 @@ final class OutputFilter {
 				return preg_replace_callback(
 					'/\bcontent=([\"\'])([\s\S]*?)\1/i',
 					function ( array $cm ) use ( $lookup ): string {
-						$hit = $lookup( html_entity_decode( $cm[2], ENT_QUOTES, 'UTF-8' ) );
+						$hit = $lookup( html_entity_decode( $cm[2], ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
 						return null !== $hit ? 'content=' . $cm[1] . htmlspecialchars( $hit, ENT_QUOTES, 'UTF-8' ) . $cm[1] : $cm[0];
 					},
 					$tag
@@ -847,7 +851,7 @@ final class OutputFilter {
 				$attrs = preg_replace_callback(
 					'/\b(alt|title|placeholder|aria-label)=([\"\'])([\s\S]*?)\2/i',
 					function ( array $am ) use ( $lookup ): string {
-						$raw_val = html_entity_decode( $am[3], ENT_QUOTES, 'UTF-8' );
+						$raw_val = html_entity_decode( $am[3], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 						$hit     = $lookup( $raw_val );
 						return null !== $hit ? $am[1] . '=' . $am[2] . htmlspecialchars( $hit, ENT_QUOTES, 'UTF-8' ) . $am[2] : $am[0];
 					},
@@ -859,7 +863,7 @@ final class OutputFilter {
 					$attrs = preg_replace_callback(
 						'/\bvalue=([\"\'])([\s\S]*?)\1/i',
 						function ( array $vm ) use ( $lookup ): string {
-							$raw_val = html_entity_decode( $vm[2], ENT_QUOTES, 'UTF-8' );
+							$raw_val = html_entity_decode( $vm[2], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 							$hit     = $lookup( $raw_val );
 							return null !== $hit ? 'value=' . $vm[1] . htmlspecialchars( $hit, ENT_QUOTES, 'UTF-8' ) . $vm[1] : $vm[0];
 						},
@@ -880,7 +884,7 @@ final class OutputFilter {
 				if ( '' === trim( $raw ) ) {
 					return $m[0];
 				}
-				$hit = $lookup( html_entity_decode( $raw, ENT_QUOTES, 'UTF-8' ) );
+				$hit = $lookup( html_entity_decode( $raw, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
 				if ( null !== $hit ) {
 					preg_match( '/^(\s*)/u', $raw, $lm );
 					preg_match( '/(\s*)$/u', $raw, $tm );

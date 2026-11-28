@@ -378,6 +378,24 @@
 			});
 		});
 
+		// Link structured items (el:*, post:*, site:*) to their rendered domId so clicking them in "Semua elemen" highlights & live-patches the preview
+		var domByText = {};
+		list.forEach(function (it) {
+			if (!it.domId) return;
+			if (it.source && !domByText[it.source]) domByText[it.source] = it.domId;
+			if (it.renderedText && !domByText[it.renderedText]) domByText[it.renderedText] = it.domId;
+		});
+		list.forEach(function (it) {
+			if (it.domId) return;
+			var plainSrc = String(it.source || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+			var plainTr = String(it.translated || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+			if (plainTr && domByText[plainTr]) {
+				it.domId = domByText[plainTr];
+			} else if (plainSrc && domByText[plainSrc]) {
+				it.domId = domByText[plainSrc];
+			}
+		});
+
 		return list;
 	}
 
@@ -520,9 +538,16 @@
 			? cfg.targetLocales.slice()
 			: [state.editLocale];
 
+		var seenVisual = {};
 		var visualList = state.autoScopes.visual
 			? buildUnifiedItems()
-				.filter(function (it) { return it.kind === 'visual_string' && !it.translated; })
+				.filter(function (it) {
+					if (it.kind !== 'visual_string') return false;
+					if (!state.autoScopes.overwrite && it.translated) return false;
+					if (!it.source || seenVisual[it.source]) return false;
+					seenVisual[it.source] = true;
+					return true;
+				})
 				.map(function (it) { return it.source; })
 			: [];
 
