@@ -389,24 +389,54 @@ body.mlbs-le-body {
    Arc UI Tabs
    ========================================================================== */
 .mlbs-le-tabs {
-	display: grid;
-	grid-template-columns: repeat(3, 1fr);
+	display: flex;
+	align-items: stretch;
+	gap: 2px;
+	padding: 0 8px;
 	border-bottom: 1px solid var(--border);
 	background: var(--surface);
 }
 
 .mlbs-le-tab {
+	flex: 1 1 0;
+	min-width: 0;
 	appearance: none;
 	border: none;
 	border-bottom: 2px solid transparent;
 	background: transparent;
-	padding: 10px 8px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+	padding: 10px 4px;
 	font-family: var(--font-body);
 	font-size: 12.5px;
 	font-weight: 500;
 	color: var(--text-secondary);
 	white-space: nowrap;
+	text-align: center;
 	cursor: pointer;
+}
+
+.mlbs-le-tab-count {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 18px;
+	height: 18px;
+	padding: 0 5px;
+	border-radius: 999px;
+	background: var(--surface-muted);
+	color: var(--text-secondary);
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 1;
+}
+
+.mlbs-le-tab.is-active .mlbs-le-tab-count {
+	background: var(--foreground);
+	color: var(--surface);
+}
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;

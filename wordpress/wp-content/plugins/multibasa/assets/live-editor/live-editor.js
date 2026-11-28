@@ -873,8 +873,8 @@
 			'</div>' +
 			'<div class="mlbs-le-tabs">' +
 				'<button type="button" class="mlbs-le-tab ' + (state.tab === 'editor' ? 'is-active' : '') + '" data-act="tab-editor"><span>' + esc(t('Edit pilihan', 'Selected')) + '</span></button>' +
-				'<button type="button" class="mlbs-le-tab ' + (state.tab === 'list' ? 'is-active' : '') + '" data-act="tab-list"><span>' + esc(t('Konten (' + contentItems.length + ')', 'Content (' + contentItems.length + ')')) + '</span></button>' +
-				'<button type="button" class="mlbs-le-tab ' + (state.tab === 'meta' ? 'is-active' : '') + '" data-act="tab-meta"><span>' + esc(t('Meta Tag (' + metaItems.length + ')', 'Meta Tags (' + metaItems.length + ')')) + '</span></button>' +
+				'<button type="button" class="mlbs-le-tab ' + (state.tab === 'list' ? 'is-active' : '') + '" data-act="tab-list"><span>' + esc(t('Konten', 'Content')) + '</span><span class="mlbs-le-tab-count">' + contentItems.length + '</span></button>' +
+				'<button type="button" class="mlbs-le-tab ' + (state.tab === 'meta' ? 'is-active' : '') + '" data-act="tab-meta"><span>' + esc(t('Meta Tag', 'Meta Tags')) + '</span><span class="mlbs-le-tab-count">' + metaItems.length + '</span></button>' +
 			'</div>' +
 			'<div class="mlbs-le-scroll">' +
 				(state.notice ? '<div class="mlbs-le-notice ' + (state.notice.type === 'err' ? 'is-err' : '') + '">' + esc(state.notice.text) + '</div>' : '') +

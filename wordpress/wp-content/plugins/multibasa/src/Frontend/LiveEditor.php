@@ -176,8 +176,10 @@ final class LiveEditor {
 	public function enqueue_preview_bridge_assets(): void {
 		$ver = defined( 'MLBS_VERSION' ) ? MLBS_VERSION : '1.0.0';
 		if ( defined( 'MLBS_URL' ) ) {
-			wp_enqueue_style( 'mlbs-live-preview-bridge', MLBS_URL . 'assets/live-editor/live-preview-bridge.css', array(), $ver );
-			wp_enqueue_script( 'mlbs-live-preview-bridge', MLBS_URL . 'assets/live-editor/live-preview-bridge.js', array(), $ver, true );
+			$b_css_ver = $ver . ( defined( 'MLBS_DIR' ) && file_exists( MLBS_DIR . 'assets/live-editor/live-preview-bridge.css' ) ? '.' . (string) filemtime( MLBS_DIR . 'assets/live-editor/live-preview-bridge.css' ) : '' );
+			$b_js_ver  = $ver . ( defined( 'MLBS_DIR' ) && file_exists( MLBS_DIR . 'assets/live-editor/live-preview-bridge.js' ) ? '.' . (string) filemtime( MLBS_DIR . 'assets/live-editor/live-preview-bridge.js' ) : '' );
+			wp_enqueue_style( 'mlbs-live-preview-bridge', MLBS_URL . 'assets/live-editor/live-preview-bridge.css', array(), $b_css_ver );
+			wp_enqueue_script( 'mlbs-live-preview-bridge', MLBS_URL . 'assets/live-editor/live-preview-bridge.js', array(), $b_js_ver, true );
 		}
 	}
 
@@ -276,12 +278,14 @@ final class LiveEditor {
 		$preview_url    = add_query_arg( 'mlbs_live_preview', '1', $preview_base );
 		$ctx            = $this->build_current_page_context( $post_id );
 		$ver            = defined( 'MLBS_VERSION' ) ? MLBS_VERSION : '1.0.0';
+		$css_ver        = $ver . ( file_exists( MLBS_DIR . 'assets/live-editor/live-editor.css' ) ? '.' . (string) filemtime( MLBS_DIR . 'assets/live-editor/live-editor.css' ) : '' );
+		$js_ver         = $ver . ( file_exists( MLBS_DIR . 'assets/live-editor/live-editor.js' ) ? '.' . (string) filemtime( MLBS_DIR . 'assets/live-editor/live-editor.js' ) : '' );
 		$admin_css_path = MLBS_DIR . 'assets/build/admin/index.css';
 		$admin_css_url  = file_exists( $admin_css_path )
 			? ( defined( 'MLBS_URL' ) ? MLBS_URL : '' ) . 'assets/build/admin/index.css?ver=' . rawurlencode( $ver )
 			: '';
-		$css_url        = ( defined( 'MLBS_URL' ) ? MLBS_URL : '' ) . 'assets/live-editor/live-editor.css?ver=' . rawurlencode( $ver );
-		$js_url         = ( defined( 'MLBS_URL' ) ? MLBS_URL : '' ) . 'assets/live-editor/live-editor.js?ver=' . rawurlencode( $ver );
+		$css_url        = ( defined( 'MLBS_URL' ) ? MLBS_URL : '' ) . 'assets/live-editor/live-editor.css?ver=' . rawurlencode( $css_ver );
+		$js_url         = ( defined( 'MLBS_URL' ) ? MLBS_URL : '' ) . 'assets/live-editor/live-editor.js?ver=' . rawurlencode( $js_ver );
 		$logo_url       = ( defined( 'MLBS_URL' ) ? MLBS_URL : '' ) . 'assets/images/logo.svg';
 		$flags_url      = ( defined( 'MLBS_URL' ) ? MLBS_URL : '' ) . 'assets/flags/';
 
