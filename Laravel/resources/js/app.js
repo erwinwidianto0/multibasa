@@ -406,7 +406,8 @@ function initArcProductTour() {
     const metaDisplay = root.querySelector('[data-tour-meta-display]');
     const statusDisplay = root.querySelector('[data-tour-status-display]');
     const stepDisplay = root.querySelector('[data-tour-step-display]');
-    const quickLookBtn = root.querySelector('.arc-tour-screenshot-btn[data-quicklook-open]') || root.querySelector('[data-quicklook-open]');
+    const prevBtn = root.querySelector('[data-tour-prev]');
+    const nextBtn = root.querySelector('[data-tour-next]');
     const liveEl = root.querySelector('[data-tour-live]');
 
     if (tabs.length === 0 || scenes.length === 0) return;
@@ -418,19 +419,11 @@ function initArcProductTour() {
 
     let index = -1;
     let rafScroll = 0;
+    let scrollLockTarget = null;
+    let scrollLockUntil = 0;
 
     const isScrollPinned = () =>
-        !reduced && Boolean(track && sticky) && window.matchMedia('(min-width: 1024px) and (min-height: 700px)').matches;
-
-    const syncQuickLookAttributes = (activeTab) => {
-        if (!quickLookBtn || !activeTab) return;
-        ['data-ql-img', 'data-ql-title', 'data-ql-desc', 'data-ql-meta', 'data-ql-status', 'data-ql-points'].forEach((attr) => {
-            const val = activeTab.getAttribute(attr);
-            if (val !== null) {
-                quickLookBtn.setAttribute(attr, val);
-            }
-        });
-    };
+        !reduced && Boolean(track && sticky) && window.matchMedia('(min-width: 1024px) and (min-height: 620px)').matches;
 
     const select = (toIndex, { announce = false, focusTab = false, force = false } = {}) => {
         const next = clamp(toIndex, 0, count - 1);
@@ -443,6 +436,7 @@ function initArcProductTour() {
             const active = i === next;
             tab.dataset.active = active ? 'true' : 'false';
             tab.setAttribute('aria-selected', active ? 'true' : 'false');
+            tab.setAttribute('aria-expanded', active ? 'true' : 'false');
             tab.setAttribute('tabindex', active ? '0' : '-1');
             const detail = tab.querySelector('.arc-tour-detail');
             if (detail) detail.setAttribute('aria-hidden', active ? 'false' : 'true');
@@ -454,27 +448,29 @@ function initArcProductTour() {
             scene.setAttribute('aria-hidden', active ? 'false' : 'true');
         });
 
+        if (prevBtn) prevBtn.disabled = next <= 0;
+        if (nextBtn) nextBtn.disabled = next >= count - 1;
+
         if (activeTab) {
             if (crumbDisplay) {
                 crumbDisplay.textContent = activeTab.getAttribute('data-tour-crumb') || '';
             }
             if (metaDisplay) {
-                metaDisplay.textContent = activeTab.getAttribute('data-ql-meta') || '';
+                metaDisplay.textContent = activeTab.getAttribute('data-tour-meta') || '';
             }
             if (statusDisplay) {
-                statusDisplay.textContent = activeTab.getAttribute('data-ql-status') || '';
+                statusDisplay.textContent = activeTab.getAttribute('data-tour-status') || '';
             }
             if (stepDisplay) {
                 stepDisplay.textContent = `${pad2(next + 1)} / ${pad2(count)}`;
             }
-            syncQuickLookAttributes(activeTab);
             if (focusTab && typeof activeTab.focus === 'function') {
                 activeTab.focus({ preventScroll: true });
             }
         }
 
         if (announce && liveEl && activeTab) {
-            const title = activeTab.getAttribute('data-ql-title') || '';
+            const title = activeTab.getAttribute('data-tour-title') || '';
             const tpl = getMlbsI18n().tourStepTpl || ':step dari :total: :title';
             liveEl.textContent = tpl.replace(':step', String(next + 1)).replace(':total', String(count)).replace(':title', title);
         }
@@ -506,6 +502,15 @@ function initArcProductTour() {
         const nextIndex = Math.min(count - 1, Math.floor(scaled));
         const stepProgress = clamp(scaled - nextIndex, 0.08, 1);
 
+        if (scrollLockTarget !== null) {
+            if (performance.now() < scrollLockUntil && nextIndex !== scrollLockTarget) {
+                root.style.setProperty('--tour-progress', '0.16');
+                return;
+            }
+            scrollLockTarget = null;
+            scrollLockUntil = 0;
+        }
+
         select(nextIndex, { announce: false });
         root.style.setProperty('--tour-progress', stepProgress.toFixed(3));
     };
@@ -513,12 +518,21 @@ function initArcProductTour() {
     const scrollToStep = (targetIndex) => {
         if (!isScrollPinned()) return;
         measureTravel();
+        const safeTarget = clamp(targetIndex, 0, count - 1);
         const rect = track.getBoundingClientRect();
         const stickyTop = 76;
         const travel = cachedTravel || 1;
-        const targetProgress = (clamp(targetIndex, 0, count - 1) + 0.12) / count;
+        const targetProgress = (safeTarget + 0.16) / count;
         const targetY = window.scrollY + rect.top - stickyTop + targetProgress * travel;
+
+        scrollLockTarget = safeTarget;
+        scrollLockUntil = performance.now() + 720;
         window.scrollTo({ top: Math.max(0, targetY), behavior: reduced ? 'auto' : 'smooth' });
+    };
+
+    const releaseScrollLock = () => {
+        scrollLockTarget = null;
+        scrollLockUntil = 0;
     };
 
     tabs.forEach((tab, i) => {
@@ -527,6 +541,22 @@ function initArcProductTour() {
             scrollToStep(i);
         });
     });
+
+    if (prevBtn) {
+        prevBtn.addEventListener('click', () => {
+            const target = clamp(index - 1, 0, count - 1);
+            select(target, { announce: true, force: true });
+            scrollToStep(target);
+        });
+    }
+
+    if (nextBtn) {
+        nextBtn.addEventListener('click', () => {
+            const target = clamp(index + 1, 0, count - 1);
+            select(target, { announce: true, force: true });
+            scrollToStep(target);
+        });
+    }
 
     if (list) {
         list.addEventListener('keydown', (e) => {
@@ -560,6 +590,8 @@ function initArcProductTour() {
     };
 
     if (track && sticky) {
+        window.addEventListener('wheel', releaseScrollLock, { passive: true });
+        window.addEventListener('touchstart', releaseScrollLock, { passive: true });
         window.addEventListener('scroll', requestSync, { passive: true });
         window.addEventListener('resize', () => {
             cachedTravel = 0;
@@ -569,164 +601,17 @@ function initArcProductTour() {
         root.style.setProperty('--tour-progress', '1');
     }
 
-    // Scene 01 micro-interaction: Desktop / Tablet / Mobile preview width
-    const liveCanvas = root.querySelector('[data-illus-live-canvas]');
-    const viewportBtns = Array.from(root.querySelectorAll('[data-illus-viewport]'));
-    viewportBtns.forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const vp = btn.getAttribute('data-illus-viewport') || 'desktop';
-            if (liveCanvas) liveCanvas.setAttribute('data-viewport', vp);
-            viewportBtns.forEach((b) => {
-                const active = b === btn;
-                b.classList.toggle('active', active);
-                b.setAttribute('aria-pressed', active ? 'true' : 'false');
-            });
-        });
-    });
-
-    // Scene 02 micro-interaction: Manual lock toggle
-    const lockBtn = root.querySelector('[data-illus-lock-btn]');
-    const lockLabel = root.querySelector('[data-illus-lock-label]');
-    if (lockBtn) {
-        lockBtn.addEventListener('click', () => {
-            const isLocked = lockBtn.getAttribute('aria-pressed') === 'true';
-            const nextLocked = !isLocked;
-            lockBtn.setAttribute('aria-pressed', nextLocked ? 'true' : 'false');
-            if (lockLabel) {
-                const i18n = getMlbsI18n();
-                lockLabel.textContent = nextLocked ? (i18n.tourLockLocked || 'Revisi manual terkunci') : (i18n.tourLockOpen || 'Terbuka untuk AI');
-            }
-        });
-    }
-
-    // Scene 05 micro-interaction: Interactive BYOK Provider & Brand Voice switcher
-    const providerBtns = Array.from(root.querySelectorAll('[data-illus-provider]'));
-    const modelDisplay = root.querySelector('[data-illus-model-display]');
-    providerBtns.forEach((btn) => {
-        btn.addEventListener('click', () => {
-            providerBtns.forEach((b) => {
-                const active = b === btn;
-                b.classList.toggle('is-selected', active);
-                b.setAttribute('aria-pressed', active ? 'true' : 'false');
-            });
-            if (modelDisplay) {
-                modelDisplay.textContent = btn.getAttribute('data-illus-model') || '';
-            }
-        });
-    });
-
-    const voiceBtns = Array.from(root.querySelectorAll('[data-illus-voice]'));
-    voiceBtns.forEach((btn) => {
-        btn.addEventListener('click', () => {
-            voiceBtns.forEach((b) => {
-                const active = b === btn;
-                b.classList.toggle('is-selected', active);
-                b.setAttribute('aria-pressed', active ? 'true' : 'false');
-            });
-        });
-    });
-
-    // Scene 06 micro-interaction: Light / Dark Switcher Theme Preview
-    const switcherBox = root.querySelector('[data-illus-switcher-box]');
-    const themeBtns = Array.from(root.querySelectorAll('[data-illus-theme]'));
-    themeBtns.forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const theme = btn.getAttribute('data-illus-theme') || 'light';
-            if (switcherBox) switcherBox.setAttribute('data-theme', theme);
-            themeBtns.forEach((b) => {
-                const active = b === btn;
-                b.classList.toggle('active', active);
-                b.setAttribute('aria-pressed', active ? 'true' : 'false');
-            });
-        });
-    });
-
     select(0, { announce: false, force: true });
     requestAnimationFrame(() => {
         measureTravel();
         syncFromScroll();
     });
-}
-
-function initArcQuickLookCards() {
-    const modal = document.getElementById('arcCardQuickLook');
-    if (!modal) return;
-
-    const overlay = modal.querySelector('[data-quicklook-overlay]');
-    const closeBtn = modal.querySelector('[data-quicklook-close]');
-    const panel = modal.querySelector('[data-quicklook-panel]');
-    const imgEl = document.getElementById('arcQuickLookImg');
-    const titleEl = document.getElementById('arcQuickLookTitle');
-    const descEl = document.getElementById('arcQuickLookDesc');
-    const metaEl = document.getElementById('arcQuickLookMeta');
-    const statusEl = document.getElementById('arcQuickLookStatus');
-    const listEl = document.getElementById('arcQuickLookList');
-
-    let lastTrigger = null;
-
-    const closeModal = () => {
-        if (modal.hidden) return;
-        modal.hidden = true;
-        document.body.style.overflow = '';
-        if (lastTrigger && typeof lastTrigger.focus === 'function') {
-            lastTrigger.focus();
-        }
-    };
-
-    const openModal = (card, trigger) => {
-        lastTrigger = trigger;
-        const img = card.getAttribute('data-ql-img') || '';
-        const title = card.getAttribute('data-ql-title') || '';
-        const desc = card.getAttribute('data-ql-desc') || '';
-        const meta = card.getAttribute('data-ql-meta') || '';
-        const status = card.getAttribute('data-ql-status') || '';
-        const points = JSON.parse(card.getAttribute('data-ql-points') || '[]');
-
-        if (imgEl) {
-            imgEl.src = img;
-            imgEl.alt = title;
-        }
-        if (titleEl) titleEl.textContent = title;
-        if (descEl) descEl.textContent = desc;
-        if (metaEl) metaEl.textContent = meta;
-        if (statusEl) statusEl.textContent = status;
-        if (listEl) {
-            listEl.innerHTML = '';
-            points.forEach((pt) => {
-                const li = document.createElement('li');
-                li.className = 'flex items-start gap-2.5 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed';
-                li.innerHTML = '<span class="text-[var(--accent)] font-medium shrink-0 mt-0.5">&#10003;</span>';
-                const span = document.createElement('span');
-                span.textContent = pt;
-                li.appendChild(span);
-                listEl.appendChild(li);
-            });
-        }
-
-        modal.hidden = false;
-        document.body.style.overflow = 'hidden';
-        if (panel) panel.focus();
-    };
-
-    document.querySelectorAll('[data-arc-quicklook-card]').forEach((card) => {
-        const trigger = card.querySelector('.arc-ui-card-trigger, .arc-card-trigger');
-        if (!trigger) return;
-        trigger.addEventListener('click', () => {
-            openModal(card, trigger);
+    if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => {
+            cachedTravel = 0;
+            requestSync();
         });
-    });
-
-    document.querySelectorAll('[data-quicklook-open]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            openModal(btn, btn);
-        });
-    });
-
-    if (closeBtn) closeBtn.addEventListener('click', closeModal);
-    if (overlay) overlay.addEventListener('click', closeModal);
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && !modal.hidden) closeModal();
-    });
+    }
 }
 
 function initArcPlanComparison() {
@@ -1640,7 +1525,6 @@ function initAllArcFeatures() {
     initArcLogoMarquee();
     initArcResizablePanels();
     initArcProductTour();
-    initArcQuickLookCards();
     initArcPlanComparison();
     initMobilePricingShowcase();
     initArcCtaSection();

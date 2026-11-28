@@ -287,9 +287,11 @@
     </div>
 </section>
 
-{{-- Band 3: 1-Screen Interactive Tabbed Product Showcase (Real Plugin UI Screenshots) --}}
+{{-- Band 3: GitHub-Style Sticky Scroll Accordion Tour (Auto-Scroll Synced, Zero Popup) --}}
 <section class="bg-[var(--surface)] border-t border-[var(--border)] arc-tour-section" id="kapabilitas">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 w-full">
+    <div class="arc-tour-scroll-track" data-tour-track>
+        <div class="arc-tour-sticky" data-tour-sticky>
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 w-full">
         @php
             $screenAsset = static function (string $file): string {
                 $path = public_path('images/plugin-screens/' . $file);
@@ -308,8 +310,6 @@
                     'points' => [
                         __('home.tour1_pt1'),
                         __('home.tour1_pt2'),
-                        __('home.tour1_pt3'),
-                        __('home.tour1_pt4'),
                     ],
                 ],
                 [
@@ -323,8 +323,6 @@
                     'points' => [
                         __('home.tour2_pt1'),
                         __('home.tour2_pt2'),
-                        __('home.tour2_pt3'),
-                        __('home.tour2_pt4'),
                     ],
                 ],
                 [
@@ -338,8 +336,6 @@
                     'points' => [
                         __('home.tour3_pt1'),
                         __('home.tour3_pt2'),
-                        __('home.tour3_pt3'),
-                        __('home.tour3_pt4'),
                     ],
                 ],
                 [
@@ -353,8 +349,6 @@
                     'points' => [
                         __('home.tour4_pt1'),
                         __('home.tour4_pt2'),
-                        __('home.tour4_pt3'),
-                        __('home.tour4_pt4'),
                     ],
                 ],
                 [
@@ -368,8 +362,6 @@
                     'points' => [
                         __('home.tour5_pt1'),
                         __('home.tour5_pt2'),
-                        __('home.tour5_pt3'),
-                        __('home.tour5_pt4'),
                     ],
                 ],
                 [
@@ -383,8 +375,6 @@
                     'points' => [
                         __('home.tour6_pt1'),
                         __('home.tour6_pt2'),
-                        __('home.tour6_pt3'),
-                        __('home.tour6_pt4'),
                     ],
                 ],
                 [
@@ -398,8 +388,6 @@
                     'points' => [
                         __('home.tour7_pt1'),
                         __('home.tour7_pt2'),
-                        __('home.tour7_pt3'),
-                        __('home.tour7_pt4'),
                     ],
                 ],
                 [
@@ -413,8 +401,6 @@
                     'points' => [
                         __('home.tour8_pt1'),
                         __('home.tour8_pt2'),
-                        __('home.tour8_pt3'),
-                        __('home.tour8_pt4'),
                     ],
                 ],
             ];
@@ -427,7 +413,7 @@
                 <p class="arc-tour-lead arc-reveal" style="--arc-reveal-delay: 80ms;">{{ __('home.tour_subtitle') }}</p>
             </div>
 
-            {{-- Numbered 01-06 Feature Accordion List (Left Bottom on Desktop, Bottom on Mobile) --}}
+            {{-- Numbered 01-08 Auto-Scroll Accordion List --}}
             <div class="arc-tour-list-wrap arc-reveal" style="--arc-reveal-delay: 160ms;">
                 <div class="arc-tour-list" role="tablist" aria-orientation="vertical" aria-label="{{ __('home.tour_list_aria') }}">
                     @foreach($pluginTourItems as $index => $item)
@@ -438,20 +424,21 @@
                             id="arc-tour-tab-{{ $index }}"
                             aria-controls="arc-tour-panel-{{ $index }}"
                             aria-selected="{{ $index === 0 ? 'true' : 'false' }}"
+                            aria-expanded="{{ $index === 0 ? 'true' : 'false' }}"
                             tabindex="{{ $index === 0 ? '0' : '-1' }}"
                             data-tour-tab="{{ $index }}"
                             data-active="{{ $index === 0 ? 'true' : 'false' }}"
                             data-tour-crumb="{{ $item['crumb'] }}"
-                            data-ql-img="{{ $item['img'] }}"
-                            data-ql-title="{{ $item['title'] }}"
-                            data-ql-desc="{{ $item['desc'] }}"
-                            data-ql-meta="{{ $item['meta'] }}"
-                            data-ql-status="{{ $item['status'] }}"
-                            data-ql-points='@json($item["points"])'
+                            data-tour-title="{{ $item['title'] }}"
+                            data-tour-meta="{{ $item['meta'] }}"
+                            data-tour-status="{{ $item['status'] }}"
                         >
                             <span class="arc-tour-row">
                                 <span class="arc-tour-num">{{ sprintf('%02d', $index + 1) }}</span>
                                 <span class="arc-tour-title">{{ $item['title'] }}</span>
+                                <svg class="arc-tour-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6" />
+                                </svg>
                             </span>
                             <span class="arc-tour-detail" aria-hidden="{{ $index === 0 ? 'false' : 'true' }}">
                                 <span class="arc-tour-detail-inner">
@@ -463,8 +450,12 @@
                                         <span class="arc-tour-points">
                                             @foreach(array_slice($item['points'], 0, 2) as $pt)
                                                 <span class="arc-tour-point">
-                                                    <span class="arc-tour-check" aria-hidden="true">&#10003;</span>
-                                                    <span>{{ $pt }}</span>
+                                                    <span class="arc-tour-check" aria-hidden="true">
+                                                        <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.3">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M3.5 8.5L6.5 11.5L12.5 4.5" />
+                                                        </svg>
+                                                    </span>
+                                                    <span class="arc-tour-point-text">{{ $pt }}</span>
                                                 </span>
                                             @endforeach
                                         </span>
@@ -485,7 +476,7 @@
                 </div>
             </div>
 
-            {{-- Right Authentic Plugin UI Screenshot Stage --}}
+            {{-- Right Authentic Plugin UI Screenshot Stage (Sticky, Zero Popup) --}}
             <div class="arc-tour-stage arc-reveal-stage" style="--arc-reveal-delay: 100ms;">
                 <figure class="arc-tour-frame">
                     <div class="arc-tour-bar">
@@ -498,28 +489,15 @@
                     <div class="arc-tour-canvas">
                         @foreach($pluginTourItems as $index => $item)
                             <div class="arc-tour-scene" id="arc-tour-panel-{{ $index }}" role="tabpanel" aria-labelledby="arc-tour-tab-{{ $index }}" data-tour-scene="{{ $index }}" data-active="{{ $index === 0 ? 'true' : 'false' }}" aria-hidden="{{ $index === 0 ? 'false' : 'true' }}">
-                                <button
-                                    type="button"
-                                    class="arc-tour-screen-trigger"
-                                    data-quicklook-open
-                                    data-ql-img="{{ $item['img'] }}"
-                                    data-ql-title="{{ $item['title'] }}"
-                                    data-ql-desc="{{ $item['desc'] }}"
-                                    data-ql-meta="{{ $item['meta'] }}"
-                                    data-ql-status="{{ $item['status'] }}"
-                                    data-ql-points='@json($item["points"])'
-                                    aria-label="{{ __('home.tour_see_real_ui') }}: {{ $item['title'] }}"
+                                <img
+                                    src="{{ $item['img'] }}"
+                                    alt="{{ $item['title'] }}"
+                                    class="arc-tour-screen-img"
+                                    loading="{{ $index === 0 ? 'eager' : 'lazy' }}"
+                                    decoding="async"
+                                    width="1280"
+                                    height="800"
                                 >
-                                    <img
-                                        src="{{ $item['img'] }}"
-                                        alt="{{ $item['title'] }}"
-                                        class="arc-tour-screen-img"
-                                        loading="lazy"
-                                        decoding="async"
-                                        width="1280"
-                                        height="800"
-                                    >
-                                </button>
                             </div>
                         @endforeach
                     </div>
@@ -530,57 +508,39 @@
                             <span class="opacity-35" aria-hidden="true">&middot;</span>
                             <span class="text-[var(--text-secondary)] font-mono-clean text-xs" data-tour-status-display>{{ $pluginTourItems[0]['status'] }}</span>
                         </div>
-                        <button
-                            type="button"
-                            class="arc-tour-screenshot-btn"
-                            data-quicklook-open
-                            data-ql-img="{{ $pluginTourItems[0]['img'] }}"
-                            data-ql-title="{{ $pluginTourItems[0]['title'] }}"
-                            data-ql-desc="{{ $pluginTourItems[0]['desc'] }}"
-                            data-ql-meta="{{ $pluginTourItems[0]['meta'] }}"
-                            data-ql-status="{{ $pluginTourItems[0]['status'] }}"
-                            data-ql-points='@json($pluginTourItems[0]["points"])'
-                        >
-                            <span>{{ __('home.tour_see_real_ui') }}</span>
-                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 19.5l15-15m0 0H8.25m11.25 0v11.25" />
-                            </svg>
-                        </button>
+                        <div class="arc-tour-nav-group">
+                            <button
+                                type="button"
+                                class="arc-tour-nav-btn"
+                                data-tour-prev
+                                disabled
+                                aria-label="{{ __('home.tour_prev_aria') }}"
+                            >
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+                                </svg>
+                            </button>
+                            <button
+                                type="button"
+                                class="arc-tour-nav-btn"
+                                data-tour-next
+                                aria-label="{{ __('home.tour_next_aria') }}"
+                            >
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+                                </svg>
+                            </button>
+                        </div>
                     </figcaption>
                 </figure>
 
                 <div class="arc-tour-sr" aria-live="polite" data-tour-live></div>
             </div>
         </div>
+            </div>
+        </div>
     </div>
 </section>
-
-{{-- @uiarc/card Quick Look Modal Dialog --}}
-<div id="arcCardQuickLook" class="arc-ui-card-modal" hidden>
-    <div class="arc-ui-card-overlay" data-quicklook-overlay></div>
-    <div class="arc-ui-card-panel" role="dialog" aria-modal="true" aria-labelledby="arcQuickLookTitle" aria-describedby="arcQuickLookDesc" tabindex="-1" data-quicklook-panel>
-        <div class="arc-ui-card-panel-media">
-            <img id="arcQuickLookImg" alt="">
-            <button type="button" class="arc-ui-card-close" data-quicklook-close aria-label="{{ __('home.ql_close_aria') }}">
-                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-            </button>
-        </div>
-        <div class="arc-ui-card-panel-body">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-                <span id="arcQuickLookMeta" class="arc-badge arc-badge-ok"></span>
-                <span id="arcQuickLookStatus" class="text-xs text-[var(--text-muted)] font-normal"></span>
-            </div>
-            <h2 id="arcQuickLookTitle" class="text-xl font-medium text-[var(--foreground)] tracking-tight"></h2>
-            <p id="arcQuickLookDesc" class="text-sm text-[var(--text-secondary)] mt-2 leading-relaxed font-normal"></p>
-            <div class="arc-ui-card-details">
-                <div class="text-xs font-medium text-[var(--foreground)] mb-3">{{ __('home.ql_points_title') }}</div>
-                <ul id="arcQuickLookList" class="space-y-2.5"></ul>
-            </div>
-        </div>
-    </div>
-</div>
 
 {{-- Band 4: Arc UI Comparison Table (@uiarc/comparison-table) --}}
 <section class="bg-[var(--background)] border-t border-[var(--border)] py-20 lg:py-24" id="perbandingan">
