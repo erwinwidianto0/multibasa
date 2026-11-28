@@ -31,7 +31,7 @@
 @endphp
 {{-- Hero Section (@uiarc/hero-section Lumen Architecture) --}}
 <section class="arc-hero">
-    {{-- Ambient Studio Aura --}}
+    {{-- Ambient Drifting Mesh --}}
     <div class="arc-hero-mesh" aria-hidden="true"></div>
 
     {{-- Hero Copy with Staggered Entrance Animations --}}

@@ -1,6 +1,6 @@
 {
   "resources/css/app.css": {
-    "file": "assets/app-DQjDaWmM.css",
+    "file": "assets/app-DivdNioM.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -34,22 +34,6 @@
     "names": [
       "shell.css"
     ]
-  },
-  "resources/images/editorial-world-dark.svg": {
-    "file": "assets/editorial-world-dark-WMiLCnM4.svg",
-    "src": "resources/images/editorial-world-dark.svg"
-  },
-  "resources/images/editorial-world-light.svg": {
-    "file": "assets/editorial-world-light-Dv_3cq93.svg",
-    "src": "resources/images/editorial-world-light.svg"
-  },
-  "resources/images/hero-translation-scene-dark.svg": {
-    "file": "assets/hero-translation-scene-dark-ORufkIBl.svg",
-    "src": "resources/images/hero-translation-scene-dark.svg"
-  },
-  "resources/images/hero-translation-scene-light.svg": {
-    "file": "assets/hero-translation-scene-light-Cq9u7yq3.svg",
-    "src": "resources/images/hero-translation-scene-light.svg"
   },
   "resources/js/app.js": {
     "file": "assets/app-jwVrgS3f.js",

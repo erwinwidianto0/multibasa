@@ -225,10 +225,7 @@ html.dark body {
 :root[data-theme="dark"] .arc-grid-canvas,
 html.dark .arc-grid-canvas {
     background-color: var(--background) !important;
-    background-image: url('../images/editorial-world-dark.svg') !important;
-    background-size: max(1440px, 100%) auto !important;
-    background-position: top center !important;
-    background-repeat: no-repeat !important;
+    background-image: none !important;
 }
 
 /* Global Selection Styling */
@@ -1703,12 +1700,11 @@ h1, h2, h3, h4, h5, h6 {
    Architectural & Minimalist Enhancements (Linear / Raycast / Arc Studio)
    ========================================================================== */
 
-/* Editorial Fine-Line Cartography & Global Translation Bridges Across All Pages */
+/* Calm Seamless Canvas Ambiance (Matches Hero Surface 1:1, Zero Grid Clutter) */
 .arc-grid-canvas {
     background-color: var(--background);
-    background-image: url('../images/editorial-world-light.svg');
-    background-size: max(1440px, 100%) auto;
-    background-position: top center;
+    background-image: radial-gradient(ellipse 75% 40% at 50% -8%, rgba(15, 118, 110, 0.045), transparent 70%);
+    background-size: 100% 900px;
     background-repeat: no-repeat;
 }
 
@@ -2781,30 +2777,31 @@ html.dark .arc-sheet-lang-link.is-active {
     position: relative;
     container: hero / inline-size;
     overflow: clip;
-    background: transparent;
+    background: var(--background);
     color: var(--foreground);
     padding-top: clamp(36px, 5vh, 60px);
     padding-bottom: 2.5rem;
 }
 
-/* Illustrative Translation Scene Backdrop (Vector Line-Art + Compass/Manuscript Relief) */
+/* Ambient Drifting Mesh */
 .arc-hero-mesh {
     position: absolute;
     inset: 0;
     overflow: hidden;
     pointer-events: none;
     z-index: 0;
-    background-image: url('../images/hero-translation-scene-light.svg');
-    background-size: min(1440px, 100%) auto;
-    background-position: top center;
-    background-repeat: no-repeat;
-    -webkit-mask-image: linear-gradient(to bottom, #000 82%, transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 82%, transparent 100%);
-}
-
-html.dark .arc-hero-mesh,
-[data-theme="dark"] .arc-hero-mesh {
-    background-image: url('../images/hero-translation-scene-dark.svg');
+    --mesh-base: var(--background);
+    --mesh-1: #e0f2fe;
+    --mesh-2: #ccfbf1;
+    --mesh-3: #f0fdfa;
+    --mesh-4: #f1f5f9;
+    background-image:
+        radial-gradient(ellipse 70% 50% at 50% -10%, rgba(15, 118, 110, 0.12), transparent 70%),
+        radial-gradient(circle 420px at 15% 18%, rgba(204, 251, 241, 0.45), transparent 70%),
+        radial-gradient(circle 460px at 85% 12%, rgba(224, 242, 254, 0.45), transparent 70%),
+        radial-gradient(circle 520px at 50% 55%, rgba(240, 253, 250, 0.5), transparent 70%);
+    -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
 }
 
 /* Copy Container */
