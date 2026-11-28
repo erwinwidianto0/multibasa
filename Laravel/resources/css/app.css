@@ -2783,25 +2783,33 @@ html.dark .arc-sheet-lang-link.is-active {
     padding-bottom: 2.5rem;
 }
 
-/* Ambient Drifting Mesh */
+/* Ambient Studio Mesh + Architectural Grid (Pure CSS, Zero-Image, GPU-Friendly) */
 .arc-hero-mesh {
     position: absolute;
     inset: 0;
     overflow: hidden;
     pointer-events: none;
     z-index: 0;
-    --mesh-base: var(--background);
-    --mesh-1: #e0f2fe;
-    --mesh-2: #ccfbf1;
-    --mesh-3: #f0fdfa;
-    --mesh-4: #f1f5f9;
     background-image:
-        radial-gradient(ellipse 70% 50% at 50% -10%, rgba(15, 118, 110, 0.12), transparent 70%),
-        radial-gradient(circle 420px at 15% 18%, rgba(204, 251, 241, 0.45), transparent 70%),
-        radial-gradient(circle 460px at 85% 12%, rgba(224, 242, 254, 0.45), transparent 70%),
-        radial-gradient(circle 520px at 50% 55%, rgba(240, 253, 250, 0.5), transparent 70%);
-    -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+        radial-gradient(ellipse 72% 52% at 50% -8%, rgba(13, 148, 136, 0.15), transparent 72%),
+        radial-gradient(circle 440px at 14% 20%, rgba(20, 184, 166, 0.09), transparent 70%),
+        radial-gradient(circle 480px at 86% 16%, rgba(14, 165, 233, 0.09), transparent 70%),
+        linear-gradient(to right, rgba(15, 23, 42, 0.045) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(15, 23, 42, 0.045) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 100% 100%, 56px 56px, 56px 56px;
+    background-position: 0 0, 0 0, 0 0, center top, center top;
+    -webkit-mask-image: radial-gradient(ellipse 88% 82% at 50% 24%, #000 48%, transparent 100%);
+    mask-image: radial-gradient(ellipse 88% 82% at 50% 24%, #000 48%, transparent 100%);
+}
+
+html.dark .arc-hero-mesh,
+[data-theme="dark"] .arc-hero-mesh {
+    background-image:
+        radial-gradient(ellipse 72% 54% at 50% -8%, rgba(20, 184, 166, 0.2), transparent 72%),
+        radial-gradient(circle 440px at 14% 20%, rgba(13, 148, 136, 0.12), transparent 70%),
+        radial-gradient(circle 480px at 86% 16%, rgba(56, 189, 248, 0.11), transparent 70%),
+        linear-gradient(to right, rgba(148, 163, 184, 0.075) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.075) 1px, transparent 1px);
 }
 
 /* Copy Container */
