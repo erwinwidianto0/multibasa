@@ -940,6 +940,16 @@ final class OutputFilter {
 
 		$all = $this->translations->get_for_object( 'post', $post_id, $locale );
 		if ( isset( $all[ $field_key ]['translated_text'] ) && '' !== (string) $all[ $field_key ]['translated_text'] ) {
+			// Never serve stale AI-translated `post_content` after the source post was edited
+			// (e.g., new images or blocks added in Gutenberg/Classic Editor) — prevents dropping new <img> tags!
+			if (
+				'post_content' === $field_key &&
+				0 === (int) ( $all[ $field_key ]['is_manual'] ?? 0 ) &&
+				! empty( $all[ $field_key ]['source_hash'] ) &&
+				$all[ $field_key ]['source_hash'] !== $this->translations->hash_text( $source_text )
+			) {
+				return null;
+			}
 			return (string) $all[ $field_key ]['translated_text'];
 		}
 
