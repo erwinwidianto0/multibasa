@@ -214,10 +214,10 @@ final class Router {
 		$path  = (string) ( wp_parse_url( $request_uri, PHP_URL_PATH ) ?? '/' );
 		$query = (string) ( wp_parse_url( $request_uri, PHP_URL_QUERY ) ?? '' );
 
-		// Bypass WooCommerce payment gateway callbacks (?wc-api=...) & AJAX fragments (?wc-ajax=...).
+		// Bypass WooCommerce payment gateway callbacks (?wc-api=...), AJAX fragments (?wc-ajax=...), & Elementor Editor preview.
 		if ( '' !== $query ) {
 			parse_str( $query, $qvars );
-			if ( isset( $qvars['wc-api'] ) || isset( $qvars['wc-ajax'] ) || isset( $qvars['rest_route'] ) ) {
+			if ( isset( $qvars['wc-api'] ) || isset( $qvars['wc-ajax'] ) || isset( $qvars['rest_route'] ) || isset( $qvars['elementor-preview'] ) ) {
 				return true;
 			}
 		}

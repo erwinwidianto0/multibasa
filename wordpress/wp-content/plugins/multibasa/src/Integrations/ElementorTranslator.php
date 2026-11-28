@@ -43,16 +43,19 @@ final class ElementorTranslator {
 	 * @var array<int, string>
 	 */
 	private const TRANSLATABLE_KEYS = array(
-		'title', 'title_text', 'sub_title', 'subtitle', 'heading', 'heading_title',
+		'title', 'title_text', 'sub_title', 'subtitle', 'heading', 'sub_heading', 'heading_title',
 		'editor', 'text', 'paragraph', 'content', 'description', 'description_text',
-		'button_text', 'btn_text', 'button_label', 'link_text',
-		'placeholder', 'field_label', 'label', 'caption', 'alt',
+		'button', 'button_text', 'btn_text', 'button_label', 'link_text',
+		'placeholder', 'field_label', 'field_options', 'field_html', 'label', 'caption', 'alt',
 		'tab_title', 'tab_content', 'toggle_title', 'accordion_title',
-		'testimonial_content', 'testimonial_name', 'testimonial_job',
-		'alert_title', 'alert_description', 'prefix', 'suffix',
+		'testimonial_content', 'testimonial_name', 'testimonial_job', 'name', 'header',
+		'alert_title', 'alert_description', 'prefix', 'suffix', 'period', 'footer_additional_info',
 		'ribbon_title', 'item_text', 'item_description', 'list_text', 'badge_text',
 		'price_title', 'price_suffix', 'html', 'blockquote_content', 'author_name',
 		'before_text', 'highlighted_text', 'rotating_text', 'after_text',
+		'title_text_a', 'description_text_a', 'title_text_b', 'description_text_b',
+		'label_days', 'label_hours', 'label_minutes', 'label_seconds',
+		'form_name', 'step_next_label', 'step_previous_label',
 	);
 
 	/**
@@ -63,7 +66,7 @@ final class ElementorTranslator {
 	private const REPEATER_KEYS = array(
 		'tabs', 'slides', 'icon_list', 'form_fields', 'features_list',
 		'price_list', 'social_icon_list', 'items', 'carousel',
-		'accordion_items', 'list_items', 'testimonials',
+		'accordion_items', 'list_items', 'testimonials', 'hotspot',
 	);
 
 	/**
@@ -103,6 +106,7 @@ final class ElementorTranslator {
 	private const TRANSLATABLE_SUFFIXES = array(
 		'_title', '_text', '_label', '_heading', '_content', '_description',
 		'_caption', '_placeholder', '_subtitle', '_quote', '_btn', '_button',
+		'_message', '_notice',
 	);
 
 	/**
@@ -263,6 +267,21 @@ final class ElementorTranslator {
 	 * @return mixed
 	 */
 	public function filter_builder_content_data( mixed $data, mixed $post_id ): mixed {
+		// Never overlay translated text inside Elementor Editor or Preview mode.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_GET['elementor-preview'] ) ) {
+			return $data;
+		}
+		if ( class_exists( '\Elementor\Plugin' ) && isset( \Elementor\Plugin::$instance ) ) {
+			$el = \Elementor\Plugin::$instance;
+			if (
+				( isset( $el->editor ) && is_object( $el->editor ) && method_exists( $el->editor, 'is_edit_mode' ) && $el->editor->is_edit_mode() ) ||
+				( isset( $el->preview ) && is_object( $el->preview ) && method_exists( $el->preview, 'is_preview_mode' ) && $el->preview->is_preview_mode() )
+			) {
+				return $data;
+			}
+		}
+
 		$id = is_numeric( $post_id ) ? (int) $post_id : 0;
 		if ( ! is_array( $data ) || empty( $data ) || $id <= 0 ) {
 			return $data;

@@ -758,7 +758,6 @@ final class RestController {
 			'attachment',
 			'revision',
 			'nav_menu_item',
-			'elementor_library',
 			'e-floating-buttons',
 			'wp_block',
 			'wp_navigation',
@@ -806,6 +805,9 @@ final class RestController {
 			);
 			foreach ( $posts as $p ) {
 				if ( ! ( $p instanceof \WP_Post ) ) {
+					continue;
+				}
+				if ( 'elementor_library' === $p->post_type && 'kit' === (string) get_post_meta( (int) $p->ID, '_elementor_template_type', true ) ) {
 					continue;
 				}
 				$post_ids[] = (int) $p->ID;

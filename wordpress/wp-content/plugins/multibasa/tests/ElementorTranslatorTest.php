@@ -168,5 +168,89 @@ final class ElementorTranslatorTest {
 		) {
 			throw new \RuntimeException( 'Elementor v4 Atomic translation corrupted styles or failed to apply.' );
 		}
+
+		// 3. Elementor Pro widgets: Flip Box, Price Table, CTA, Countdown, Form options/messages, Hotspot.
+		$pro_tree = array(
+			array(
+				'id'         => 'pro1',
+				'elType'     => 'widget',
+				'widgetType' => 'flip-box',
+				'settings'   => array(
+					'title_text_a'       => 'Front Title',
+					'description_text_a' => 'Front Desc',
+					'title_text_b'       => 'Back Title',
+					'description_text_b' => 'Back Desc',
+					'button_text'        => 'Learn More',
+					'background_color'   => '#112233',
+				),
+			),
+			array(
+				'id'         => 'pro2',
+				'elType'     => 'widget',
+				'widgetType' => 'price-table',
+				'settings'   => array(
+					'heading'                => 'Pro Plan',
+					'sub_heading'            => 'Best for agencies',
+					'period'                 => '/ year',
+					'footer_additional_info' => 'Cancel anytime',
+					'button'                 => 'Buy Now',
+				),
+			),
+			array(
+				'id'         => 'pro3',
+				'elType'     => 'widget',
+				'widgetType' => 'countdown',
+				'settings'   => array(
+					'label_days'     => 'Days',
+					'label_hours'    => 'Hours',
+					'expire_message' => 'Offer ended!',
+				),
+			),
+			array(
+				'id'         => 'pro4',
+				'elType'     => 'widget',
+				'widgetType' => 'form',
+				'settings'   => array(
+					'form_name'       => 'Contact Us',
+					'success_message' => 'Message sent!',
+					'form_fields'     => array(
+						array(
+							'_id'           => 'f1',
+							'field_label'   => 'Service',
+							'field_options' => "Support\nSales",
+						),
+					),
+				),
+			),
+		);
+
+		$pro_extracted = $el->extract_strings( $pro_tree );
+		$expected_keys = array(
+			'0.settings.title_text_a',
+			'0.settings.description_text_a',
+			'0.settings.title_text_b',
+			'0.settings.description_text_b',
+			'0.settings.button_text',
+			'1.settings.heading',
+			'1.settings.sub_heading',
+			'1.settings.period',
+			'1.settings.footer_additional_info',
+			'1.settings.button',
+			'2.settings.label_days',
+			'2.settings.label_hours',
+			'2.settings.expire_message',
+			'3.settings.form_name',
+			'3.settings.success_message',
+			'3.settings.form_fields.0.field_label',
+			'3.settings.form_fields.0.field_options',
+		);
+		foreach ( $expected_keys as $ek ) {
+			if ( ! isset( $pro_extracted[ $ek ] ) ) {
+				throw new \RuntimeException( 'Missing Elementor Pro widget key in extract_strings(): ' . $ek );
+			}
+		}
+		if ( isset( $pro_extracted['0.settings.background_color'] ) ) {
+			throw new \RuntimeException( 'Forbidden Elementor Pro style key extracted.' );
+		}
 	}
 }
