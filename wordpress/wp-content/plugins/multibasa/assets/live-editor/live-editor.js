@@ -88,6 +88,13 @@
 		draftGlobal: false, // STRICTLY per-page by default!
 		saving: false,
 		aiBusy: false,
+		mediaOpen: false,
+		mediaLoading: false,
+		mediaUploading: false,
+		mediaSearch: '',
+		mediaItems: [],
+		mediaPage: 1,
+		mediaTotalPages: 1,
 		notice: null,
 		autoOpen: false,
 		autoRunning: false,
@@ -399,6 +406,64 @@
 		return list;
 	}
 
+	function loadMediaLibrary() {
+		state.mediaLoading = true;
+		renderSidebar();
+		var qs = new URLSearchParams({
+			search: state.mediaSearch || '',
+			page: String(state.mediaPage || 1),
+		}).toString();
+		apiFetch('/live-editor/media?' + qs)
+			.then(function (res) {
+				state.mediaLoading = false;
+				state.mediaItems = Array.isArray(res.items) ? res.items : [];
+				state.mediaTotalPages = Number(res.total_pages || 1);
+				renderSidebar();
+			})
+			.catch(function (err) {
+				state.mediaLoading = false;
+				state.notice = { type: 'err', text: err.message || t('Gagal memuat Media Library.', 'Failed to load Media Library.') };
+				renderSidebar();
+			});
+	}
+
+	function uploadMediaFile(file) {
+		if (!file || state.mediaUploading) return;
+		state.mediaUploading = true;
+		renderSidebar();
+		var fd = new FormData();
+		fd.append('file', file);
+		fetch(cfg.restUrl.replace(/\/$/, '') + '/live-editor/media', {
+			method: 'POST',
+			credentials: 'same-origin',
+			headers: { 'X-WP-Nonce': cfg.nonce || '' },
+			body: fd,
+		})
+			.then(function (res) {
+				return res.json().catch(function () { return {}; }).then(function (data) {
+					if (!res.ok) throw new Error(data.message || ('HTTP ' + res.status));
+					return data;
+				});
+			})
+			.then(function (res) {
+				state.mediaUploading = false;
+				if (res.item && res.item.url && state.selected) {
+					state.draftText = res.item.url;
+					state.mediaOpen = false;
+					if (state.selected.domId) {
+						postToFrame({ type: 'mlbs:patch-item', id: state.selected.domId, value: res.item.url, matchSource: state.selected.source });
+					}
+					state.notice = { type: 'ok', text: t('Gambar diunggah! Klik "Simpan gambar" untuk menyimpan permanen.', 'Image uploaded! Click "Save image" to persist.') };
+				}
+				renderSidebar();
+			})
+			.catch(function (err) {
+				state.mediaUploading = false;
+				state.notice = { type: 'err', text: err.message || t('Gagal mengunggah gambar.', 'Image upload failed.') };
+				renderSidebar();
+			});
+	}
+
 	function selectItem(item) {
 		state.selected = item;
 		state.draftText = item ? (item.translated || '') : '';
@@ -474,6 +539,7 @@
 				field_key: item.fieldKey || '',
 				source_text: item.source || '',
 				translated_text: state.draftText,
+				is_image: item.attr === 'src',
 				is_global: item.kind === 'visual_string' ? Boolean(state.draftGlobal) : false,
 			},
 		})
@@ -543,6 +609,7 @@
 			? buildUnifiedItems()
 				.filter(function (it) {
 					if (it.kind !== 'visual_string') return false;
+					if (it.attr === 'src') return false;
 					if (!state.autoScopes.overwrite && it.translated) return false;
 					if (!it.source || seenVisual[it.source]) return false;
 					seenVisual[it.source] = true;
@@ -759,40 +826,84 @@
 					'</div>';
 			} else {
 				var sel = state.selected;
-				bodyHtml =
-					'<div class="mlbs-le-card">' +
-						'<div class="mlbs-le-label">' +
-							'<span class="mlbs-le-badge is-accent">' + esc(sel.typeLabel) + '</span>' +
-							'<span class="mlbs-le-badge is-neutral">' + esc(sel.kind === 'visual_string' ? t('Khusus halaman ini', 'This page only') : sel.kind) + '</span>' +
-						'</div>' +
-						'<div>' +
-							'<div class="mlbs-le-label" style="margin-bottom:4px;"><span>' + esc(t('Teks asli atau default (' + (defMeta.native || defLocale) + ')', 'Original or default (' + (defMeta.native || defLocale) + ')')) + '</span></div>' +
-							'<div class="mlbs-le-srcbox">' + esc(sel.source || '-') + '</div>' +
-						'</div>' +
-						'<div>' +
-							'<div class="mlbs-le-label" style="margin-bottom:4px;">' +
-								'<span>' + esc(t('Terjemahan (' + (curMeta.native || state.editLocale) + ')', 'Translation (' + (curMeta.native || state.editLocale) + ')')) + '</span>' +
-								'<button type="button" class="mlbs-le-btn mlbs-le-btn-sm" data-act="ai-one" ' + (state.aiBusy ? 'disabled' : '') + '>' +
-									ICONS.sparkles + '<span>' + esc(state.aiBusy ? t('Memproses...', 'Translating...') : t('Auto AI', 'Auto AI')) + '</span>' +
+				var isImageItem = sel.attr === 'src';
+				if (isImageItem) {
+					var previewTrSrc = String(state.draftText || '').trim() || sel.source;
+					bodyHtml =
+						'<div class="mlbs-le-card">' +
+							'<div class="mlbs-le-label">' +
+								'<span class="mlbs-le-badge is-accent">' + esc(sel.typeLabel) + '</span>' +
+								'<span class="mlbs-le-badge is-neutral">' + esc(t('Gambar Per-Bahasa', 'Localized Image')) + '</span>' +
+							'</div>' +
+							'<div class="mlbs-le-img-compare">' +
+								'<div class="mlbs-le-img-box">' +
+									'<div class="mlbs-le-img-cap">' + esc(t('Gambar Asli (' + (defMeta.native || defLocale) + ')', 'Original (' + (defMeta.native || defLocale) + ')')) + '</div>' +
+									'<img src="' + esc(sel.source) + '" alt="" class="mlbs-le-img-thumb" />' +
+								'</div>' +
+								'<div class="mlbs-le-img-box">' +
+									'<div class="mlbs-le-img-cap">' + esc(t('Versi ' + (curMeta.native || state.editLocale), (curMeta.native || state.editLocale) + ' Version')) + '</div>' +
+									'<img src="' + esc(previewTrSrc) + '" alt="" class="mlbs-le-img-thumb" />' +
+								'</div>' +
+							'</div>' +
+							'<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+								'<button type="button" class="mlbs-le-btn mlbs-le-btn-sm" data-act="open-media">' + esc(t('Pilih Media Library', 'Media Library')) + '</button>' +
+								'<label class="mlbs-le-btn mlbs-le-btn-sm" style="cursor:pointer;">' +
+									'<span>' + esc(state.mediaUploading ? t('Mengunggah...', 'Uploading...') : t('Upload Gambar', 'Upload Image')) + '</span>' +
+									'<input type="file" accept="image/*" data-act="upload-media" style="display:none;" ' + (state.mediaUploading ? 'disabled' : '') + ' />' +
+								'</label>' +
+								'<button type="button" class="mlbs-le-btn mlbs-le-btn-sm" data-act="reset-image">' + esc(t('Reset Asli', 'Reset')) + '</button>' +
+							'</div>' +
+							'<div>' +
+								'<div class="mlbs-le-label" style="margin-bottom:4px;"><span>' + esc(t('URL Gambar (' + (curMeta.native || state.editLocale) + ')', 'Image URL (' + (curMeta.native || state.editLocale) + ')')) + '</span></div>' +
+								'<input id="mlbs-le-draft" type="url" class="mlbs-le-input" value="' + esc(state.draftText) + '" placeholder="' + esc(sel.source) + '" />' +
+							'</div>' +
+							'<label class="mlbs-le-check">' +
+								'<input type="checkbox" data-act="toggle-global" ' + (state.draftGlobal ? 'checked' : '') + ' />' +
+								'<span>' + esc(t('Terapkan gambar ini ke seluruh situs (global)', 'Apply this image site-wide (global)')) + '</span>' +
+							'</label>' +
+							'<div style="display:flex;gap:8px;justify-content:flex-end;">' +
+								'<button type="button" class="mlbs-le-btn" data-act="clear-sel">' + esc(t('Tutup item', 'Clear')) + '</button>' +
+								'<button type="button" class="mlbs-le-btn mlbs-le-btn-primary" data-act="save-item" ' + (state.saving ? 'disabled' : '') + '>' +
+									esc(state.saving ? t('Menyimpan...', 'Saving...') : t('Simpan gambar', 'Save image')) +
 								'</button>' +
 							'</div>' +
-							(sel.multiline
-								? '<textarea id="mlbs-le-draft" class="mlbs-le-textarea" rows="5" dir="' + dir + '" placeholder="' + esc(t('Ketik terjemahan custom manual di sini...', 'Type custom manual translation here...')) + '">' + esc(state.draftText) + '</textarea>'
-								: '<input id="mlbs-le-draft" type="text" class="mlbs-le-input" dir="' + dir + '" value="' + esc(state.draftText) + '" placeholder="' + esc(t('Ketik terjemahan custom manual di sini...', 'Type custom manual translation here...')) + '" />') +
-						'</div>' +
-						(sel.kind === 'visual_string'
-							? '<label class="mlbs-le-check">' +
-								'<input type="checkbox" data-act="toggle-global" ' + (state.draftGlobal ? 'checked' : '') + ' />' +
-								'<span>' + esc(t('Terapkan ke seluruh situs (global) - biarkan tidak dicentang agar khusus halaman ini saja', 'Apply site-wide (global) - leave unchecked to scope strictly to this page')) + '</span>' +
-							  '</label>'
-							: '') +
-						'<div style="display:flex;gap:8px;justify-content:flex-end;">' +
-							'<button type="button" class="mlbs-le-btn" data-act="clear-sel">' + esc(t('Tutup item', 'Clear')) + '</button>' +
-							'<button type="button" class="mlbs-le-btn mlbs-le-btn-primary" data-act="save-item" ' + (state.saving ? 'disabled' : '') + '>' +
-								esc(state.saving ? t('Menyimpan...', 'Saving...') : t('Simpan manual (Ctrl+S)', 'Save manual (Ctrl+S)')) +
-							'</button>' +
-						'</div>' +
-					'</div>';
+						'</div>';
+				} else {
+					bodyHtml =
+						'<div class="mlbs-le-card">' +
+							'<div class="mlbs-le-label">' +
+								'<span class="mlbs-le-badge is-accent">' + esc(sel.typeLabel) + '</span>' +
+								'<span class="mlbs-le-badge is-neutral">' + esc(sel.kind === 'visual_string' ? t('Khusus halaman ini', 'This page only') : sel.kind) + '</span>' +
+							'</div>' +
+							'<div>' +
+								'<div class="mlbs-le-label" style="margin-bottom:4px;"><span>' + esc(t('Teks asli atau default (' + (defMeta.native || defLocale) + ')', 'Original or default (' + (defMeta.native || defLocale) + ')')) + '</span></div>' +
+								'<div class="mlbs-le-srcbox">' + esc(sel.source || '-') + '</div>' +
+							'</div>' +
+							'<div>' +
+								'<div class="mlbs-le-label" style="margin-bottom:4px;">' +
+									'<span>' + esc(t('Terjemahan (' + (curMeta.native || state.editLocale) + ')', 'Translation (' + (curMeta.native || state.editLocale) + ')')) + '</span>' +
+									'<button type="button" class="mlbs-le-btn mlbs-le-btn-sm" data-act="ai-one" ' + (state.aiBusy ? 'disabled' : '') + '>' +
+										ICONS.sparkles + '<span>' + esc(state.aiBusy ? t('Memproses...', 'Translating...') : t('Auto AI', 'Auto AI')) + '</span>' +
+									'</button>' +
+								'</div>' +
+								(sel.multiline
+									? '<textarea id="mlbs-le-draft" class="mlbs-le-textarea" rows="5" dir="' + dir + '" placeholder="' + esc(t('Ketik terjemahan custom manual di sini...', 'Type custom manual translation here...')) + '">' + esc(state.draftText) + '</textarea>'
+									: '<input id="mlbs-le-draft" type="text" class="mlbs-le-input" dir="' + dir + '" value="' + esc(state.draftText) + '" placeholder="' + esc(t('Ketik terjemahan custom manual di sini...', 'Type custom manual translation here...')) + '" />') +
+							'</div>' +
+							(sel.kind === 'visual_string'
+								? '<label class="mlbs-le-check">' +
+									'<input type="checkbox" data-act="toggle-global" ' + (state.draftGlobal ? 'checked' : '') + ' />' +
+									'<span>' + esc(t('Terapkan ke seluruh situs (global) - biarkan tidak dicentang agar khusus halaman ini saja', 'Apply site-wide (global) - leave unchecked to scope strictly to this page')) + '</span>' +
+								  '</label>'
+								: '') +
+							'<div style="display:flex;gap:8px;justify-content:flex-end;">' +
+								'<button type="button" class="mlbs-le-btn" data-act="clear-sel">' + esc(t('Tutup item', 'Clear')) + '</button>' +
+								'<button type="button" class="mlbs-le-btn mlbs-le-btn-primary" data-act="save-item" ' + (state.saving ? 'disabled' : '') + '>' +
+									esc(state.saving ? t('Menyimpan...', 'Saving...') : t('Simpan manual (Ctrl+S)', 'Save manual (Ctrl+S)')) +
+								'</button>' +
+							'</div>' +
+						'</div>';
+				}
 			}
 		} else {
 			var isMetaTab = state.tab === 'meta';
@@ -880,7 +991,45 @@
 				(state.notice ? '<div class="mlbs-le-notice ' + (state.notice.type === 'err' ? 'is-err' : '') + '">' + esc(state.notice.text) + '</div>' : '') +
 				autoHtml +
 				bodyHtml +
-			'</div>';
+			'</div>' +
+			(state.mediaOpen
+				? '<div class="mlbs-le-media-modal" id="mlbs-le-media-modal">' +
+					'<div class="mlbs-le-media-dialog">' +
+						'<div class="mlbs-le-media-head">' +
+							'<strong>' + esc(t('Pilih Gambar Media Library', 'Select Media Library Image')) + '</strong>' +
+							'<button type="button" class="mlbs-le-btn mlbs-le-btn-sm" data-act="close-media" aria-label="' + esc(t('Tutup', 'Close')) + '">' + ICONS.close + '</button>' +
+						'</div>' +
+						'<div class="mlbs-le-media-bar">' +
+							'<input id="mlbs-le-media-search" type="search" class="mlbs-le-input" value="' + esc(state.mediaSearch) + '" placeholder="' + esc(t('Cari nama gambar...', 'Search images...')) + '" />' +
+							'<label class="mlbs-le-btn mlbs-le-btn-sm mlbs-le-btn-primary" style="cursor:pointer;white-space:nowrap;">' +
+								'<span>' + esc(state.mediaUploading ? t('Mengunggah...', 'Uploading...') : t('+ Upload', '+ Upload')) + '</span>' +
+								'<input type="file" accept="image/*" data-act="upload-media" style="display:none;" ' + (state.mediaUploading ? 'disabled' : '') + ' />' +
+							'</label>' +
+						'</div>' +
+						'<div class="mlbs-le-media-body">' +
+							(state.mediaLoading
+								? '<div class="mlbs-le-help" style="text-align:center;padding:24px;">' + esc(t('Memuat Media Library...', 'Loading Media Library...')) + '</div>'
+								: (state.mediaItems.length === 0
+									? '<div class="mlbs-le-help" style="text-align:center;padding:24px;">' + esc(t('Tidak ada gambar ditemukan.', 'No images found.')) + '</div>'
+									: '<div class="mlbs-le-media-grid">' +
+										state.mediaItems.map(function (mi) {
+											return '<button type="button" class="mlbs-le-media-tile" data-pick-media="' + esc(mi.url) + '" title="' + esc(mi.title) + '">' +
+												'<img src="' + esc(mi.thumb || mi.url) + '" alt="" />' +
+												'<span>' + esc(mi.title) + '</span>' +
+											'</button>';
+										}).join('') +
+									  '</div>')) +
+						'</div>' +
+						(state.mediaTotalPages > 1
+							? '<div class="mlbs-le-media-foot">' +
+								'<button type="button" class="mlbs-le-btn mlbs-le-btn-sm" data-act="media-prev" ' + (state.mediaPage <= 1 ? 'disabled' : '') + '>' + esc(t('Sebelumnya', 'Prev')) + '</button>' +
+								'<span>' + state.mediaPage + ' / ' + state.mediaTotalPages + '</span>' +
+								'<button type="button" class="mlbs-le-btn mlbs-le-btn-sm" data-act="media-next" ' + (state.mediaPage >= state.mediaTotalPages ? 'disabled' : '') + '>' + esc(t('Berikutnya', 'Next')) + '</button>' +
+							  '</div>'
+							: '') +
+					'</div>' +
+				  '</div>'
+				: '');
 
 		bindSidebarEvents(items);
 	}
@@ -946,22 +1095,75 @@
 			});
 		});
 
+		sb.querySelectorAll('[data-pick-media]').forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				var chosenUrl = btn.getAttribute('data-pick-media') || '';
+				if (chosenUrl && state.selected) {
+					state.draftText = chosenUrl;
+					state.mediaOpen = false;
+					if (state.selected.domId) {
+						postToFrame({ type: 'mlbs:patch-item', id: state.selected.domId, value: chosenUrl, matchSource: state.selected.source });
+					}
+					renderSidebar();
+				}
+			});
+		});
+
+		var mediaSearchEl = document.getElementById('mlbs-le-media-search');
+		if (mediaSearchEl) {
+			mediaSearchEl.addEventListener('input', function () {
+				state.mediaSearch = mediaSearchEl.value;
+				state.mediaPage = 1;
+				loadMediaLibrary();
+			});
+		}
+
+		sb.querySelectorAll('[data-act="upload-media"]').forEach(function (fileInput) {
+			fileInput.addEventListener('change', function () {
+				if (fileInput.files && fileInput.files[0]) {
+					uploadMediaFile(fileInput.files[0]);
+				}
+			});
+		});
+
 		sb.querySelectorAll('[data-act]').forEach(function (el) {
 			var act = el.getAttribute('data-act');
-			if (el.tagName === 'INPUT' && el.type === 'checkbox') {
-				el.addEventListener('change', function () {
-					if (act === 'toggle-global') {
-						state.draftGlobal = el.checked;
-					} else if (act === 'toggle-untr') {
-						state.onlyUntranslated = el.checked;
-						renderSidebar();
-					}
-				});
+			if (el.tagName === 'INPUT' && (el.type === 'checkbox' || el.type === 'file')) {
+				if (el.type === 'checkbox') {
+					el.addEventListener('change', function () {
+						if (act === 'toggle-global') {
+							state.draftGlobal = el.checked;
+						} else if (act === 'toggle-untr') {
+							state.onlyUntranslated = el.checked;
+							renderSidebar();
+						}
+					});
+				}
 				return;
 			}
 			el.addEventListener('click', function () {
 				if (act === 'toggle-auto') {
 					state.autoOpen = !state.autoOpen;
+					renderSidebar();
+				} else if (act === 'open-media') {
+					state.mediaOpen = true;
+					state.mediaPage = 1;
+					loadMediaLibrary();
+					renderSidebar();
+				} else if (act === 'close-media') {
+					state.mediaOpen = false;
+					renderSidebar();
+				} else if (act === 'media-prev' && state.mediaPage > 1) {
+					state.mediaPage -= 1;
+					loadMediaLibrary();
+				} else if (act === 'media-next' && state.mediaPage < state.mediaTotalPages) {
+					state.mediaPage += 1;
+					loadMediaLibrary();
+				} else if (act === 'reset-image' && state.selected) {
+					state.draftText = '';
+					if (state.selected.domId) {
+						postToFrame({ type: 'mlbs:patch-item', id: state.selected.domId, value: state.selected.source, matchSource: state.selected.source });
+					}
 					renderSidebar();
 				} else if (act === 'auto-lang-current') {
 					state.autoLangMode = 'current';

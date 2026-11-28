@@ -858,6 +858,29 @@ final class OutputFilter {
 					$attrs
 				) ?? $attrs;
 
+				// For <img>: replace localized src / data-src / data-lazy-src and strip original srcset/sizes.
+				if ( 'img' === $tag_name ) {
+					$img_hit = null;
+					foreach ( array( 'data-src', 'data-lazy-src', 'src' ) as $src_attr ) {
+						if ( preg_match( '/\b' . preg_quote( $src_attr, '/' ) . '=([\"\'])([\s\S]*?)\1/i', $attrs, $sm ) ) {
+							$cand = html_entity_decode( $sm[2], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+							$hit  = $lookup( $cand );
+							if ( null === $hit && str_contains( $cand, '?' ) ) {
+								$hit = $lookup( (string) strtok( $cand, '?' ) );
+							}
+							if ( null !== $hit ) {
+								$img_hit = $hit;
+								break;
+							}
+						}
+					}
+					if ( null !== $img_hit ) {
+						$safe_img = htmlspecialchars( $img_hit, ENT_QUOTES, 'UTF-8' );
+						$attrs    = preg_replace( '/\b(src|data-src|data-lazy-src)=([\"\'])[\s\S]*?\2/i', '$1=$2' . $safe_img . '$2', $attrs ) ?? $attrs;
+						$attrs    = preg_replace( '/\s+\b(?:srcset|sizes)=([\"\'])[\s\S]*?\1/i', '', $attrs ) ?? $attrs;
+					}
+				}
+
 				// For input submit/button/reset: translate value attribute
 				if ( 'input' === $tag_name && preg_match( '/\btype=[\"\'](submit|button|reset)[\"\']/i', $attrs ) ) {
 					$attrs = preg_replace_callback(

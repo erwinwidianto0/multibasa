@@ -304,6 +304,23 @@ final class RestController {
 			)
 		);
 
+		register_rest_route(
+			self::NAMESPACE,
+			'/live-editor/media',
+			array(
+				array(
+					'methods'             => 'GET',
+					'callback'            => array( $this, 'list_live_editor_media' ),
+					'permission_callback' => array( $this, 'can_use_live_editor' ),
+				),
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( $this, 'upload_live_editor_media' ),
+					'permission_callback' => array( $this, 'can_upload_live_editor_media' ),
+				),
+			)
+		);
+
 		// Async Jobs Queue (Start, Poll, AJAX Tick Heartbeat, Pause/Resume/Cancel).
 		register_rest_route(
 			self::NAMESPACE,
@@ -3003,10 +3020,11 @@ final class RestController {
 		}
 
 		// Default: strict per-page `visual_string` (global only when explicitly checked by admin).
-		$clean_src = trim( wp_strip_all_tags( $source_text ) );
-		$clean_tr  = sanitize_textarea_field( $translated );
+		$is_image  = ! empty( $body['is_image'] );
+		$clean_src = $is_image ? esc_url_raw( trim( $source_text ) ) : trim( wp_strip_all_tags( $source_text ) );
+		$clean_tr  = $is_image ? esc_url_raw( trim( $translated ) ) : sanitize_textarea_field( $translated );
 		if ( '' === $clean_src ) {
-			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Teks sumber tidak boleh kosong.' ), 400 );
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Teks atau URL sumber tidak boleh kosong.' ), 400 );
 		}
 		if ( '' === $page_key ) {
 			$page_key = \MultiBasa\Database\TranslationRepo::build_page_key( '/', $post_id, 0 );
@@ -3030,6 +3048,101 @@ final class RestController {
 				'translated_text' => $clean_tr,
 				'page_key'        => $page_key,
 				'is_global'       => $is_global,
+			)
+		);
+	}
+
+	/**
+	 * Permission callback for uploading images inside Live Translate.
+	 */
+	public function can_upload_live_editor_media(): bool {
+		return $this->can_use_live_editor() && current_user_can( 'upload_files' );
+	}
+
+	/**
+	 * List WordPress Media Library images for the Live Translate Image Picker modal.
+	 */
+	public function list_live_editor_media( \WP_REST_Request $request ): \WP_REST_Response {
+		$search = sanitize_text_field( (string) ( $request->get_param( 'search' ) ?: '' ) );
+		$page   = max( 1, absint( $request->get_param( 'page' ) ?: 1 ) );
+
+		$query = new \WP_Query(
+			array(
+				'post_type'      => 'attachment',
+				'post_status'    => 'inherit',
+				'post_mime_type' => 'image',
+				'posts_per_page' => 24,
+				'paged'          => $page,
+				's'              => $search,
+				'orderby'        => 'date',
+				'order'          => 'DESC',
+			)
+		);
+
+		$items = array();
+		foreach ( $query->posts as $att ) {
+			if ( ! ( $att instanceof \WP_Post ) ) {
+				continue;
+			}
+			$full_url  = (string) wp_get_attachment_url( (int) $att->ID );
+			$thumb_arr = wp_get_attachment_image_src( (int) $att->ID, 'medium' );
+			$thumb_url = is_array( $thumb_arr ) && ! empty( $thumb_arr[0] ) ? (string) $thumb_arr[0] : $full_url;
+			if ( '' === $full_url ) {
+				continue;
+			}
+			$items[] = array(
+				'id'    => (int) $att->ID,
+				'title' => '' !== trim( (string) $att->post_title ) ? (string) $att->post_title : basename( $full_url ),
+				'url'   => esc_url_raw( $full_url ),
+				'thumb' => esc_url_raw( $thumb_url ),
+			);
+		}
+
+		return rest_ensure_response(
+			array(
+				'ok'          => true,
+				'items'       => $items,
+				'total_pages' => max( 1, (int) $query->max_num_pages ),
+			)
+		);
+	}
+
+	/**
+	 * Handle direct image upload from Live Translate into WordPress Media Library.
+	 */
+	public function upload_live_editor_media( \WP_REST_Request $request ): \WP_REST_Response {
+		$files = $request->get_file_params();
+		if ( empty( $files['file'] ) || ! is_array( $files['file'] ) || empty( $files['file']['name'] ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'File gambar wajib dipilih.' ), 400 );
+		}
+
+		$check = wp_check_filetype_and_ext( (string) ( $files['file']['tmp_name'] ?? '' ), (string) $files['file']['name'] );
+		$mime  = (string) ( $check['type'] ?? '' );
+		if ( '' === $mime || ! str_starts_with( $mime, 'image/' ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Hanya file gambar (JPG, PNG, WebP, GIF, SVG) yang diperbolehkan.' ), 400 );
+		}
+
+		if ( ! function_exists( 'media_handle_upload' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/image.php';
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+			require_once ABSPATH . 'wp-admin/includes/media.php';
+		}
+
+		$att_id = media_handle_upload( 'file', 0 );
+		if ( is_wp_error( $att_id ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => $att_id->get_error_message() ), 400 );
+		}
+
+		$url = (string) wp_get_attachment_url( (int) $att_id );
+		return rest_ensure_response(
+			array(
+				'ok'   => true,
+				'item' => array(
+					'id'    => (int) $att_id,
+					'title' => (string) get_the_title( (int) $att_id ),
+					'url'   => esc_url_raw( $url ),
+					'thumb' => esc_url_raw( $url ),
+				),
 			)
 		);
 	}

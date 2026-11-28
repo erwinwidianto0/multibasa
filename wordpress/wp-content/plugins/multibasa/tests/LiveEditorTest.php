@@ -21,6 +21,7 @@ final class LiveEditorTest {
 			. '<main>'
 			. '<h1>Hero Heading</h1>'
 			. '<img src="a.jpg" alt="Product Banner Alt" title="Banner Tooltip" />'
+			. '<img src="https://example.com/banner-id.png" srcset="https://example.com/banner-id-300x100.png 300w" sizes="100vw" data-src="https://example.com/banner-id.png" alt="Promo ID" />'
 			. '<input type="search" placeholder="Search products..." />'
 			. '<input type="submit" value="Subscribe Now" />'
 			. '<script>var x = "Hero Heading";</script>'
@@ -40,6 +41,8 @@ final class LiveEditorTest {
 			'Hero Heading'        => '히어로 제목',
 			'Product Banner Alt'  => '제품 배너 대체 텍스트',
 			'Banner Tooltip'      => '배너 툴팁',
+			'https://example.com/banner-id.png' => 'https://example.com/banner-en.png',
+			'Promo ID'            => 'Promo EN',
 			'Search products...'  => '상품 검색...',
 			'Subscribe Now'       => '지금 구독',
 			'All rights reserved' => '모든 권리 보유',
@@ -55,6 +58,10 @@ final class LiveEditorTest {
 		$this->assertTrue( str_contains( $out, '<h1>히어로 제목</h1>' ), 'Main heading must be translated.' );
 		$this->assertTrue( str_contains( $out, 'alt="제품 배너 대체 텍스트"' ), 'Image alt attribute must be translated.' );
 		$this->assertTrue( str_contains( $out, 'title="배너 툴팁"' ), 'Image title attribute must be translated.' );
+		$this->assertTrue( str_contains( $out, 'src="https://example.com/banner-en.png"' ), 'Localized image src must be replaced.' );
+		$this->assertTrue( str_contains( $out, 'data-src="https://example.com/banner-en.png"' ), 'Localized image data-src must be replaced.' );
+		$this->assertTrue( ! str_contains( $out, 'banner-id-300x100.png' ), 'Original image srcset must be stripped when image is localized.' );
+		$this->assertTrue( str_contains( $out, 'alt="Promo EN"' ), 'Localized image alt must also translate.' );
 		$this->assertTrue( str_contains( $out, 'placeholder="상품 검색..."' ), 'Input placeholder must be translated.' );
 		$this->assertTrue( str_contains( $out, 'value="지금 구독"' ), 'Submit button value must be translated.' );
 		$this->assertTrue( str_contains( $out, '<p>모든 권리 보유</p>' ), 'Footer text must be translated.' );

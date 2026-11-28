@@ -138,6 +138,20 @@
 			var reg = detectRegion(el);
 
 			if (tag === 'img') {
+				var imgSrc = (el.getAttribute('data-src') || el.getAttribute('data-lazy-src') || el.getAttribute('src') || el.currentSrc || '').trim();
+				var rect = el.getBoundingClientRect ? el.getBoundingClientRect() : { width: 100, height: 100 };
+				var isTinyPixel = (rect.width > 0 && rect.width <= 2 && rect.height > 0 && rect.height <= 2);
+				if (imgSrc && !isTinyPixel && imgSrc.indexOf('data:image/svg+xml') !== 0) {
+					addItem({
+						region: 'media',
+						typeLabel: 'Gambar · src',
+						attr: 'src',
+						source: imgSrc,
+						current: imgSrc,
+						el: el,
+						textNode: null,
+					});
+				}
 				var altVal = (el.getAttribute('alt') || '').trim();
 				var titleVal = (el.getAttribute('title') || '').trim();
 				if (isMeaningfulText(altVal)) {
@@ -689,6 +703,18 @@
 		if (!item) return;
 		if (item.attr === 'document_title') {
 			document.title = val;
+		} else if (item.attr === 'src' && item.el) {
+			if (!item.el.dataset.mlbsOrigSrc) {
+				item.el.dataset.mlbsOrigSrc = item.el.getAttribute('src') || item.source || '';
+			}
+			var targetSrc = String(val || '').trim() || item.el.dataset.mlbsOrigSrc;
+			if (targetSrc) {
+				item.el.setAttribute('src', targetSrc);
+				item.el.removeAttribute('srcset');
+				item.el.removeAttribute('sizes');
+				if (item.el.hasAttribute('data-src')) item.el.setAttribute('data-src', targetSrc);
+				if (item.el.hasAttribute('data-lazy-src')) item.el.setAttribute('data-lazy-src', targetSrc);
+			}
 		} else if (item.attr === 'text' && item.textNode) {
 			var raw = item.textNode.nodeValue || '';
 			var lead = (raw.match(/^\s*/) || [''])[0];
