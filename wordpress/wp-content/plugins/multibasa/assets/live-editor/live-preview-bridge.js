@@ -138,10 +138,25 @@
 			var reg = detectRegion(el);
 
 			if (tag === 'img') {
-				var imgSrc = (el.getAttribute('data-src') || el.getAttribute('data-lazy-src') || el.getAttribute('src') || el.currentSrc || '').trim();
+				var candSrcs = [
+					el.getAttribute('data-orig-src'),
+					el.getAttribute('data-litespeed-src'),
+					el.getAttribute('data-lazy-src'),
+					el.getAttribute('data-src'),
+					el.getAttribute('src'),
+					el.currentSrc,
+				];
+				var imgSrc = '';
+				for (var cs = 0; cs < candSrcs.length; cs++) {
+					var sVal = String(candSrcs[cs] || '').trim();
+					if (sVal && sVal.indexOf('data:image/svg+xml') !== 0) {
+						imgSrc = sVal;
+						break;
+					}
+				}
 				var rect = el.getBoundingClientRect ? el.getBoundingClientRect() : { width: 100, height: 100 };
 				var isTinyPixel = (rect.width > 0 && rect.width <= 2 && rect.height > 0 && rect.height <= 2);
-				if (imgSrc && !isTinyPixel && imgSrc.indexOf('data:image/svg+xml') !== 0) {
+				if (imgSrc && !isTinyPixel) {
 					addItem({
 						region: 'media',
 						typeLabel: 'Gambar · src',

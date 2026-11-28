@@ -358,7 +358,11 @@
 			} else {
 				// Layer 3: Structural pair against the rendered Default Language (`source_locale`) page snapshot
 				var defBucket = state.defaultDomBuckets[bKey] || [];
-				if (defBucket[bIdx] && defBucket[bIdx] !== rendered) {
+				if (d.attr === 'src') {
+					trueSource = defBucket[bIdx] || rendered;
+					currentTr = visualMap[trueSource] || visualMap[rendered] || '';
+					isManual = Boolean(currentTr);
+				} else if (defBucket[bIdx] && defBucket[bIdx] !== rendered) {
 					trueSource = defBucket[bIdx];
 					currentTr = visualMap[trueSource] || rendered;
 					isManual = Boolean(visualMap[trueSource]);
