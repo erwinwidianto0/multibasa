@@ -226,11 +226,12 @@ html.dark body {
 html.dark .arc-grid-canvas {
     background-color: var(--background) !important;
     background-image:
-        radial-gradient(ellipse 90% 540px at 50% -80px, rgba(20, 184, 166, 0.24), rgba(13, 148, 136, 0.1) 45%, transparent 74%),
-        radial-gradient(circle 480px at 10% 140px, rgba(56, 189, 248, 0.14), transparent 72%),
-        radial-gradient(circle 520px at 90% 100px, rgba(45, 212, 191, 0.14), transparent 72%) !important;
-    background-size: 100% 1050px !important;
-    background-repeat: no-repeat !important;
+        radial-gradient(ellipse 88% 520px at 50% -80px, rgba(20, 184, 166, 0.26), rgba(13, 148, 136, 0.1) 46%, transparent 76%),
+        radial-gradient(circle 480px at 12% 140px, rgba(56, 189, 248, 0.14), transparent 72%),
+        radial-gradient(circle 520px at 88% 100px, rgba(45, 212, 191, 0.14), transparent 72%),
+        radial-gradient(rgba(148, 163, 184, 0.13) 1px, transparent 1px) !important;
+    background-size: 100% 980px, 100% 980px, 100% 980px, 24px 24px !important;
+    background-repeat: no-repeat, no-repeat, no-repeat, repeat !important;
 }
 
 /* Global Selection Styling */
@@ -1705,15 +1706,16 @@ h1, h2, h3, h4, h5, h6 {
    Architectural & Minimalist Enhancements (Linear / Raycast / Arc Studio)
    ========================================================================== */
 
-/* Calm Seamless Canvas Ambiance Across All Pages (Pure CSS, Zero Clutter) */
+/* Linear / Resend Style Canvas: Subtle Dot Matrix + Top-Page Organic Aurora Across All Pages */
 .arc-grid-canvas {
     background-color: var(--background);
     background-image:
-        radial-gradient(ellipse 90% 520px at 50% -80px, rgba(20, 184, 166, 0.16), rgba(204, 251, 241, 0.28) 42%, transparent 74%),
-        radial-gradient(circle 480px at 10% 140px, rgba(14, 165, 233, 0.12), transparent 72%),
-        radial-gradient(circle 520px at 90% 100px, rgba(13, 148, 136, 0.12), transparent 72%);
-    background-size: 100% 1050px;
-    background-repeat: no-repeat;
+        radial-gradient(ellipse 88% 500px at 50% -80px, rgba(20, 184, 166, 0.2), rgba(204, 251, 241, 0.34) 44%, transparent 76%),
+        radial-gradient(circle 480px at 12% 140px, rgba(14, 165, 233, 0.13), transparent 72%),
+        radial-gradient(circle 520px at 88% 100px, rgba(13, 148, 136, 0.13), transparent 72%),
+        radial-gradient(rgba(15, 23, 42, 0.085) 1px, transparent 1px);
+    background-size: 100% 980px, 100% 980px, 100% 980px, 24px 24px;
+    background-repeat: no-repeat, no-repeat, no-repeat, repeat;
 }
 
 /* Bento Grid Cards */
@@ -2791,7 +2793,7 @@ html.dark .arc-sheet-lang-link.is-active {
     padding-bottom: 2.5rem;
 }
 
-/* Ambient Studio Aura (Pure CSS, Zero-Image, Seamless with .arc-grid-canvas) */
+/* Ambient Studio Horizon Glow (Pure CSS, Zero-Image, Layers Over Global Dot Matrix) */
 .arc-hero-mesh {
     position: absolute;
     inset: 0;
@@ -2799,19 +2801,17 @@ html.dark .arc-sheet-lang-link.is-active {
     pointer-events: none;
     z-index: 0;
     background-image:
-        radial-gradient(ellipse 80% 58% at 50% -6%, rgba(20, 184, 166, 0.18), rgba(204, 251, 241, 0.25) 42%, transparent 74%),
-        radial-gradient(circle 480px at 14% 24%, rgba(14, 165, 233, 0.12), transparent 72%),
-        radial-gradient(circle 500px at 86% 20%, rgba(13, 148, 136, 0.12), transparent 72%);
-    -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+        radial-gradient(ellipse 74% 50% at 50% 6%, rgba(20, 184, 166, 0.16), rgba(204, 251, 241, 0.22) 45%, transparent 74%),
+        radial-gradient(ellipse 65% 42% at 50% 62%, rgba(14, 165, 233, 0.11), transparent 72%);
+    -webkit-mask-image: linear-gradient(to bottom, #000 76%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 76%, transparent 100%);
 }
 
 html.dark .arc-hero-mesh,
 [data-theme="dark"] .arc-hero-mesh {
     background-image:
-        radial-gradient(ellipse 80% 58% at 50% -6%, rgba(20, 184, 166, 0.24), rgba(13, 148, 136, 0.1) 44%, transparent 74%),
-        radial-gradient(circle 480px at 14% 24%, rgba(56, 189, 248, 0.14), transparent 72%),
-        radial-gradient(circle 500px at 86% 20%, rgba(45, 212, 191, 0.14), transparent 72%);
+        radial-gradient(ellipse 74% 50% at 50% 6%, rgba(20, 184, 166, 0.2), rgba(13, 148, 136, 0.08) 45%, transparent 74%),
+        radial-gradient(ellipse 65% 42% at 50% 62%, rgba(56, 189, 248, 0.12), transparent 72%);
 }
 
 /* Copy Container */
