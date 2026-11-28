@@ -359,21 +359,68 @@
         {{-- Mobile Scrim --}}
         <div class="arc-site-header-scrim" id="siteHeaderScrim"></div>
 
-        {{-- Mobile Sheet --}}
+        {{-- Floating Arc Mobile Sheet --}}
         <div class="arc-site-header-sheet" id="siteHeaderSheet">
             <div class="arc-site-header-sheet-inner">
-                <ul class="sheetList space-y-1">
-                    <li class="sheetItem"><a href="{{ lroute('about') }}" class="sheetRow {{ $baseRouteName === 'about' ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>{{ __('nav.about') }}</span>@if($baseRouteName === 'about')<span class="sheetDot"></span>@endif</a></li>
-                    <li class="sheetItem"><a href="{{ lroute('features') }}" class="sheetRow {{ $baseRouteName === 'features' ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>{{ __('nav.features') }}</span>@if($baseRouteName === 'features')<span class="sheetDot"></span>@endif</a></li>
-                    <li class="sheetItem"><a href="{{ lroute('pricing') }}" class="sheetRow {{ $baseRouteName === 'pricing' ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>{{ __('nav.pricing') }}</span>@if($baseRouteName === 'pricing')<span class="sheetDot"></span>@endif</a></li>
-                    <li class="sheetItem"><a href="{{ lroute('docs') }}" class="sheetRow {{ in_array($baseRouteName, ['docs', 'docs.show'], true) ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>{{ __('nav.docs') }}</span>@if(in_array($baseRouteName, ['docs', 'docs.show'], true))<span class="sheetDot"></span>@endif</a></li>
-                    <li class="sheetItem"><a href="{{ lroute('contact') }}" class="sheetRow {{ $baseRouteName === 'contact' ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>{{ __('nav.contact') }}</span>@if($baseRouteName === 'contact')<span class="sheetDot"></span>@endif</a></li>
+                @php
+                    $isDocsRoute = in_array($baseRouteName, ['docs', 'docs.show'], true);
+                    $sheetLinks = [
+                        [
+                            'href' => lroute('about'),
+                            'label' => __('nav.about'),
+                            'current' => $baseRouteName === 'about',
+                            'icon' => '<svg class="sheetRowIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>',
+                        ],
+                        [
+                            'href' => lroute('features'),
+                            'label' => __('nav.features'),
+                            'current' => $baseRouteName === 'features',
+                            'icon' => '<svg class="sheetRowIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>',
+                        ],
+                        [
+                            'href' => lroute('pricing'),
+                            'label' => __('nav.pricing'),
+                            'current' => $baseRouteName === 'pricing',
+                            'icon' => '<svg class="sheetRowIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/></svg>',
+                        ],
+                        [
+                            'href' => lroute('docs'),
+                            'label' => __('nav.docs'),
+                            'current' => $isDocsRoute,
+                            'icon' => '<svg class="sheetRowIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>',
+                        ],
+                        [
+                            'href' => lroute('contact'),
+                            'label' => __('nav.contact'),
+                            'current' => $baseRouteName === 'contact',
+                            'icon' => '<svg class="sheetRowIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+                        ],
+                    ];
+                @endphp
+                <ul class="sheetList">
+                    @foreach($sheetLinks as $item)
+                        <li class="sheetItem">
+                            <a href="{{ $item['href'] }}"
+                               class="sheetRow"
+                               {!! $item['current'] ? 'data-current="true" aria-current="page"' : '' !!}>
+                                <span class="sheetRowMain">
+                                    {!! $item['icon'] !!}
+                                    <span>{{ $item['label'] }}</span>
+                                </span>
+                                @if($item['current'])
+                                    <span class="sheetDot" aria-hidden="true"></span>
+                                @else
+                                    <svg class="sheetChevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+                                @endif
+                            </a>
+                        </li>
+                    @endforeach
                 </ul>
 
                 {{-- Mobile Language & Appearance Preferences --}}
                 <div class="arc-sheet-preferences">
                     <div class="arc-sheet-pref-row">
-                        <span class="arc-sheet-pref-label">{{ __('nav.language_label') }}</span>
+                        <span class="arc-sheet-pref-label">{{ $isEn ? 'Language' : 'Bahasa' }}</span>
                         <div class="arc-sheet-lang-segments" role="group" aria-label="{{ __('nav.language_switcher') }}">
                             <a href="{{ $switchToIdUrl }}"
                                hreflang="id"
@@ -388,7 +435,7 @@
                         </div>
                     </div>
                     <div class="arc-sheet-pref-row">
-                        <span class="arc-sheet-pref-label">{{ __('nav.theme_label') }}</span>
+                        <span class="arc-sheet-pref-label">{{ $isEn ? 'Theme' : 'Tema' }}</span>
                         <div class="arc-um-segments" data-arc-theme-segments role="radiogroup" aria-label="{{ __('components.theme') }}">
                             <span class="arc-um-thumb" aria-hidden="true" style="--index: 0"></span>
                             <button type="button" class="arc-um-segment" role="radio" data-theme-value="light" aria-checked="false" aria-label="{{ __('components.theme_light') }}" title="{{ __('components.theme_light') }}">

@@ -80,12 +80,18 @@ function initArcSiteHeader() {
     if (menuBtn && sheet) {
         const openIcon = menuBtn.querySelector('.menu-open-icon');
         const closeIcon = menuBtn.querySelector('.menu-close-icon');
+        let previousOverflow = '';
 
-        const toggleSheet = (open) => {
-            const isOpen = open !== undefined ? open : sheet.dataset.open !== 'true';
+        const toggleSheet = (open, returnFocus = false) => {
+            const currentlyOpen = sheet.dataset.open === 'true';
+            const isOpen = open !== undefined ? open : !currentlyOpen;
+            if (isOpen === currentlyOpen && open !== undefined) return;
+
             if (isOpen) {
                 window.dispatchEvent(new CustomEvent('arc-close-user-menus'));
                 window.dispatchEvent(new CustomEvent('arc-close-locale-menus'));
+                previousOverflow = document.documentElement.style.overflow;
+                document.documentElement.style.overflow = 'hidden';
                 sheet.dataset.open = 'true';
                 if (scrim) scrim.dataset.open = 'true';
                 menuBtn.setAttribute('aria-expanded', 'true');
@@ -94,9 +100,11 @@ function initArcSiteHeader() {
             } else {
                 delete sheet.dataset.open;
                 if (scrim) delete scrim.dataset.open;
+                document.documentElement.style.overflow = previousOverflow;
                 menuBtn.setAttribute('aria-expanded', 'false');
                 if (openIcon) openIcon.classList.remove('hidden');
                 if (closeIcon) closeIcon.classList.add('hidden');
+                if (returnFocus) menuBtn.focus();
             }
         };
 
@@ -109,9 +117,19 @@ function initArcSiteHeader() {
             scrim.addEventListener('click', () => toggleSheet(false));
         }
 
+        sheet.querySelectorAll('a.sheetRow, a.arc-site-header-action').forEach((link) => {
+            link.addEventListener('click', () => toggleSheet(false));
+        });
+
+        window.addEventListener('resize', () => {
+            if (window.innerWidth >= 1024 && sheet.dataset.open === 'true') {
+                toggleSheet(false);
+            }
+        }, { passive: true });
+
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && sheet.dataset.open === 'true') {
-                toggleSheet(false);
+                toggleSheet(false, true);
             }
         });
     }
