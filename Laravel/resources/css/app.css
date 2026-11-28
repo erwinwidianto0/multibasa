@@ -270,12 +270,7 @@ html.dark .arc-site-header-nav {
 }
 
 :root[data-theme="dark"] .arc-site-header[data-variant="centered"] .arc-site-header-nav-list,
-html.dark .arc-site-header[data-variant="centered"] .arc-site-header-nav-list {
-    background: rgba(255, 255, 255, 0.055);
-    border-color: rgba(255, 255, 255, 0.09);
-    box-shadow: 0 2px 14px -4px rgba(0, 0, 0, 0.35);
-}
-
+html.dark .arc-site-header[data-variant="centered"] .arc-site-header-nav-list,
 :root[data-theme="dark"] .arc-site-header[data-scrolled="true"][data-variant="centered"] .arc-site-header-nav-list,
 :root[data-theme="dark"] .arc-site-header[data-scrolled][data-variant="centered"] .arc-site-header-nav-list,
 html.dark .arc-site-header[data-scrolled="true"][data-variant="centered"] .arc-site-header-nav-list,
@@ -283,17 +278,21 @@ html.dark .arc-site-header[data-scrolled][data-variant="centered"] .arc-site-hea
     background: transparent;
     border-color: transparent;
     box-shadow: none;
+    padding: 0;
 }
 
 :root[data-theme="dark"] .arc-site-header-nav-item,
 html.dark .arc-site-header-nav-item {
     color: #94a3b8;
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
 }
 
 :root[data-theme="dark"] .arc-site-header-nav-item:hover,
 html.dark .arc-site-header-nav-item:hover {
     color: #f8fafc;
-    background: rgba(255, 255, 255, 0.07);
+    background: transparent;
 }
 
 :root[data-theme="dark"] .arc-site-header-nav-item:is([data-current="true"], [aria-current="page"]),
@@ -302,11 +301,11 @@ html.dark .arc-site-header-nav-item:is([data-current="true"], [aria-current="pag
 :root[data-theme="dark"] .arc-site-header[data-scrolled] .arc-site-header-nav-item:is([data-current="true"], [aria-current="page"]),
 html.dark .arc-site-header[data-scrolled="true"] .arc-site-header-nav-item:is([data-current="true"], [aria-current="page"]),
 html.dark .arc-site-header[data-scrolled] .arc-site-header-nav-item:is([data-current="true"], [aria-current="page"]) {
-    color: #ffffff;
-    background: rgba(255, 255, 255, 0.13);
+    color: var(--accent);
+    background: transparent;
     border-color: transparent;
     font-weight: 600;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    box-shadow: none;
 }
 
 :root[data-theme="dark"] .arc-site-header-action.secondary[data-current="true"],
@@ -1931,44 +1930,35 @@ details.arc-accordion[open] summary .arc-chevron {
 .arc-site-header-nav-list {
     display: flex;
     align-items: center;
-    gap: 2px;
+    gap: 4px;
     margin: 0;
     padding: 0;
     list-style: none;
 }
 
-.arc-site-header[data-variant="centered"] .arc-site-header-nav-list {
-    padding: 4px;
-    border: 1px solid rgba(15, 23, 42, 0.08);
-    border-radius: 9999px;
-    background: rgba(255, 255, 255, 0.62);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    box-shadow: 0 2px 12px -3px rgba(15, 23, 42, 0.06);
-    transition: background-color 220ms var(--ease-standard),
-                border-color 220ms var(--ease-standard),
-                box-shadow 220ms var(--ease-standard);
-}
-
+.arc-site-header[data-variant="centered"] .arc-site-header-nav-list,
 .arc-site-header[data-scrolled="true"][data-variant="centered"] .arc-site-header-nav-list,
 .arc-site-header[data-scrolled][data-variant="centered"] .arc-site-header-nav-list {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
     background: transparent;
-    border-color: transparent;
-    box-shadow: none;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    box-shadow: none;
 }
 
-.arc-site-header-nav-item {
+.arc-site-header-nav-item,
+.arc-site-header[data-variant="centered"] .arc-site-header-nav-item {
     position: relative;
     isolation: isolate;
     display: inline-flex;
     height: 32px;
     align-items: center;
     gap: 4px;
-    border: 1px solid transparent;
-    border-radius: 9999px;
-    padding: 0 14px;
+    border: 0;
+    border-radius: 6px;
+    padding: 0 12px;
     background: transparent;
     color: var(--text-secondary);
     font-size: 13.5px;
@@ -1977,33 +1967,20 @@ details.arc-accordion[open] summary .arc-chevron {
     text-decoration: none;
     white-space: nowrap;
     cursor: pointer;
+    box-shadow: none;
     -webkit-tap-highlight-color: transparent;
-    transition: color var(--duration-fast) var(--ease-standard),
-                background-color var(--duration-fast) var(--ease-standard),
-                box-shadow var(--duration-fast) var(--ease-standard);
-}
-
-.arc-site-header[data-variant="centered"] .arc-site-header-nav-item {
-    height: 32px;
-    border-radius: 9999px;
-    padding: 0 14px;
-    font-size: 13.5px;
+    transition: color var(--duration-fast) var(--ease-standard);
 }
 
 .arc-site-header-nav-item:is([data-current="true"], [aria-current="page"]),
-.arc-site-header[data-variant="centered"] .arc-site-header-nav-item:is([data-current="true"], [aria-current="page"]) {
-    color: #0f172a;
-    background: #ffffff;
-    border-color: transparent;
-    font-weight: 600;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1), 0 0 0 1px rgba(15, 23, 42, 0.05);
-}
-
+.arc-site-header[data-variant="centered"] .arc-site-header-nav-item:is([data-current="true"], [aria-current="page"]),
 .arc-site-header[data-scrolled="true"] .arc-site-header-nav-item:is([data-current="true"], [aria-current="page"]),
 .arc-site-header[data-scrolled] .arc-site-header-nav-item:is([data-current="true"], [aria-current="page"]) {
-    color: #0f172a;
-    background: var(--surface-muted);
-    box-shadow: inset 0 0 0 1px var(--border);
+    color: var(--accent-strong);
+    background: transparent;
+    border-color: transparent;
+    font-weight: 600;
+    box-shadow: none;
 }
 
 .arc-site-header-action.secondary[data-current="true"] {
@@ -2015,7 +1992,7 @@ details.arc-accordion[open] summary .arc-chevron {
 @media (hover: hover) and (pointer: fine) {
     .arc-site-header-nav-item:hover:not([data-current="true"]):not([aria-current="page"]) {
         color: var(--foreground);
-        background: color-mix(in oklab, var(--foreground) 5%, transparent);
+        background: transparent;
     }
 }
 

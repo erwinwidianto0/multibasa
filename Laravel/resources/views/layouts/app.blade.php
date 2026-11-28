@@ -290,10 +290,9 @@
                     </a>
                 </div>
 
-                {{-- Centered Capsule Nav (Arc Segmented Control) --}}
+                {{-- Centered Clean Text Nav (Home via brand logo) --}}
                 <nav class="arc-site-header-nav" aria-label="{{ __('nav.main_aria') }}">
                     <ul class="arc-site-header-nav-list">
-                        <li><a href="{{ lroute('home') }}" class="arc-site-header-nav-item" {!! $baseRouteName === 'home' ? 'data-current="true" aria-current="page"' : '' !!}>{{ __('nav.home') }}</a></li>
                         <li><a href="{{ lroute('about') }}" class="arc-site-header-nav-item" {!! $baseRouteName === 'about' ? 'data-current="true" aria-current="page"' : '' !!}>{{ __('nav.about') }}</a></li>
                         <li><a href="{{ lroute('features') }}" class="arc-site-header-nav-item" {!! $baseRouteName === 'features' ? 'data-current="true" aria-current="page"' : '' !!}>{{ __('nav.features') }}</a></li>
                         <li><a href="{{ lroute('pricing') }}" class="arc-site-header-nav-item" {!! $baseRouteName === 'pricing' ? 'data-current="true" aria-current="page"' : '' !!}>{{ __('nav.pricing') }}</a></li>
@@ -364,7 +363,6 @@
         <div class="arc-site-header-sheet" id="siteHeaderSheet">
             <div class="arc-site-header-sheet-inner">
                 <ul class="sheetList space-y-1">
-                    <li class="sheetItem"><a href="{{ lroute('home') }}" class="sheetRow {{ $baseRouteName === 'home' ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>{{ __('nav.home') }}</span>@if($baseRouteName === 'home')<span class="sheetDot"></span>@endif</a></li>
                     <li class="sheetItem"><a href="{{ lroute('about') }}" class="sheetRow {{ $baseRouteName === 'about' ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>{{ __('nav.about') }}</span>@if($baseRouteName === 'about')<span class="sheetDot"></span>@endif</a></li>
                     <li class="sheetItem"><a href="{{ lroute('features') }}" class="sheetRow {{ $baseRouteName === 'features' ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>{{ __('nav.features') }}</span>@if($baseRouteName === 'features')<span class="sheetDot"></span>@endif</a></li>
                     <li class="sheetItem"><a href="{{ lroute('pricing') }}" class="sheetRow {{ $baseRouteName === 'pricing' ? 'text-teal-900 font-medium' : 'text-slate-700' }}"><span>{{ __('nav.pricing') }}</span>@if($baseRouteName === 'pricing')<span class="sheetDot"></span>@endif</a></li>
