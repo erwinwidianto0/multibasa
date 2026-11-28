@@ -940,19 +940,76 @@ final class OutputFilter {
 
 		$all = $this->translations->get_for_object( 'post', $post_id, $locale );
 		if ( isset( $all[ $field_key ]['translated_text'] ) && '' !== (string) $all[ $field_key ]['translated_text'] ) {
-			// Never serve stale AI-translated `post_content` after the source post was edited
-			// (e.g., new images or blocks added in Gutenberg/Classic Editor) — prevents dropping new <img> tags!
+			$tr_text = (string) $all[ $field_key ]['translated_text'];
 			if (
 				'post_content' === $field_key &&
-				0 === (int) ( $all[ $field_key ]['is_manual'] ?? 0 ) &&
 				! empty( $all[ $field_key ]['source_hash'] ) &&
 				$all[ $field_key ]['source_hash'] !== $this->translations->hash_text( $source_text )
 			) {
-				return null;
+				// Keep the existing translated text intact while preserving any newly added <img> / wp:image blocks from source.
+				return self::preserve_new_source_images( $source_text, $tr_text );
 			}
-			return (string) $all[ $field_key ]['translated_text'];
+			return $tr_text;
 		}
 
 		return null;
+	}
+
+	/**
+	 * Inject newly added `<!-- wp:image -->` / `<figure><img ...></figure>` / `<img>` elements from `$source_html`
+	 * into `$translated_html` when a post was edited to add images after its last translation.
+	 *
+	 * Keeps 100% of existing translated text intact while ensuring new images never vanish on secondary languages.
+	 */
+	public static function preserve_new_source_images( string $source_html, string $translated_html ): string {
+		if ( '' === trim( $source_html ) || '' === trim( $translated_html ) || ! str_contains( $source_html, '<img' ) ) {
+			return $translated_html;
+		}
+
+		// Match Gutenberg wp:image blocks or standalone <figure>...<img>...</figure> or <img> tags in source.
+		$pattern = '/<!--\s*wp:image\b[^>]*-->[\s\S]*?<!--\s*\/wp:image\s*-->|<figure\b[^>]*>[\s\S]*?<img\b[^>]*>[\s\S]*?<\/figure>|<img\b[^>]*>/i';
+		if ( ! preg_match_all( $pattern, $source_html, $matches, PREG_OFFSET_CAPTURE ) || empty( $matches[0] ) ) {
+			return $translated_html;
+		}
+
+		$total_src_len = max( 1, strlen( $source_html ) );
+		$out           = $translated_html;
+
+		foreach ( $matches[0] as $match ) {
+			$block_html = $match[0];
+			$offset     = (int) $match[1];
+			if ( ! preg_match( '/\bsrc=[\"\']([^\"\']+)[\"\']/i', $block_html, $sm ) ) {
+				continue;
+			}
+			$img_src = trim( html_entity_decode( $sm[1], ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+			if ( '' === $img_src || str_contains( $out, $img_src ) ) {
+				continue;
+			}
+
+			// Estimate proportional block boundary in `$out` (prefer inserting right before the nearest closing block/paragraph).
+			$ratio      = $offset / $total_src_len;
+			$target_pos = (int) round( $ratio * strlen( $out ) );
+			$insert_at  = null;
+
+			if ( preg_match_all( '/(?:<\/(?:p|h[1-6]|figure|div|ul|ol|blockquote)>|<!--\s*\/wp:[^>]+-->)/i', $out, $ends, PREG_OFFSET_CAPTURE ) && ! empty( $ends[0] ) ) {
+				$best_diff = PHP_INT_MAX;
+				foreach ( $ends[0] as $em ) {
+					$end_pos = (int) $em[1] + strlen( $em[0] );
+					$diff    = abs( $end_pos - $target_pos );
+					if ( $diff < $best_diff ) {
+						$best_diff = $diff;
+						$insert_at = $end_pos;
+					}
+				}
+			}
+
+			if ( null !== $insert_at ) {
+				$out = substr( $out, 0, $insert_at ) . "\n\n" . $block_html . "\n\n" . substr( $out, $insert_at );
+			} else {
+				$out = $block_html . "\n\n" . $out;
+			}
+		}
+
+		return $out;
 	}
 }
