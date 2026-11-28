@@ -63,30 +63,26 @@
         </div>
     </div>
 
-    {{-- Studio Demo Video Stage (@uiarc/hero-lumen Architecture, Zero Mobile DOM Bloat) --}}
+    {{-- Studio Demo Video Stage (@uiarc/hero-lumen Architecture, Pure Rounded Video Without Extra Wrapper Box) --}}
     <div class="arc-hero-stage">
         <div class="arc-hero-perspective">
-            <div class="arc-hero-tilt">
-                <div class="arc-studio-window arc-studio-window--video" id="mlbs-studio-root" role="region" aria-label="{{ __('home.video_aria') }}">
-                    <div class="arc-hero-video-aspect" id="hero-video-box">
-                        <video
-                            id="hero-demo-video"
-                            class="arc-hero-video"
-                            poster="{{ $heroVideoPoster }}"
-                            width="1920"
-                            height="1200"
-                            autoplay
-                            muted
-                            loop
-                            playsinline
-                            preload="metadata"
-                            aria-label="{{ __('home.video_aria') }}"
-                        >
-                            <source src="{{ $heroVideoMp4 }}" type="video/mp4">
-                            <source src="{{ $heroVideoWebm }}" type="video/webm">
-                        </video>
-                    </div>
-                </div>
+            <div class="arc-hero-tilt" id="mlbs-studio-root">
+                <video
+                    id="hero-demo-video"
+                    class="arc-hero-video"
+                    poster="{{ $heroVideoPoster }}"
+                    width="1920"
+                    height="1200"
+                    autoplay
+                    muted
+                    loop
+                    playsinline
+                    preload="metadata"
+                    aria-label="{{ __('home.video_aria') }}"
+                >
+                    <source src="{{ $heroVideoMp4 }}" type="video/mp4">
+                    <source src="{{ $heroVideoWebm }}" type="video/webm">
+                </video>
             </div>
         </div>
     </div>
