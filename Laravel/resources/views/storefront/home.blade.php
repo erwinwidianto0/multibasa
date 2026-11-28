@@ -140,20 +140,6 @@
                     </ul>
                 </div>
             </div>
-
-            <div class="arc-marquee-footer">
-                <p class="arc-marquee-note">{{ __('home.marquee_footer_note') }}</p>
-                <button type="button" class="arc-btn-ghost !text-xs !py-1 !px-2.5 !gap-1.5 text-[var(--text-muted)]" id="marqueePauseBtn" aria-pressed="false" aria-label="{{ __('home.marquee_pause_aria') }}">
-                    <svg class="w-3.5 h-3.5 pause-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <rect x="6" y="4" width="4" height="16" rx="1" />
-                        <rect x="14" y="4" width="4" height="16" rx="1" />
-                    </svg>
-                    <svg class="w-3.5 h-3.5 play-icon hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <polygon points="5 3 19 12 5 21 5 3" />
-                    </svg>
-                    <span id="marqueePauseText" class="font-medium text-xs">{{ __('home.marquee_pause_btn') }}</span>
-                </button>
-            </div>
         </div>
     </div>
 </section>

@@ -141,34 +141,7 @@ function initArcSiteHeader() {
     }
 }
 
-// Arc Hero Mesh Specification (@uiarc/hero-section)
-
-function initArcLogoMarquee() {
-    const pauseBtn = document.getElementById('marqueePauseBtn');
-    const track = document.getElementById('marqueeTrack');
-    const pauseText = document.getElementById('marqueePauseText');
-    if (!pauseBtn || !track) return;
-
-    const pauseIcon = pauseBtn.querySelector('.pause-icon');
-    const playIcon = pauseBtn.querySelector('.play-icon');
-
-    pauseBtn.addEventListener('click', () => {
-        const isPaused = track.classList.toggle('paused');
-        const i18n = getMlbsI18n();
-        pauseBtn.setAttribute('aria-pressed', isPaused ? 'true' : 'false');
-        if (isPaused) {
-            pauseBtn.setAttribute('aria-label', i18n.marqueeResumeAria || 'Putar animasi logo');
-            if (pauseIcon) pauseIcon.classList.add('hidden');
-            if (playIcon) playIcon.classList.remove('hidden');
-            if (pauseText) pauseText.textContent = i18n.marqueeResume || 'Putar';
-        } else {
-            pauseBtn.setAttribute('aria-label', i18n.marqueePauseAria || 'Jeda animasi logo');
-            if (pauseIcon) pauseIcon.classList.remove('hidden');
-            if (playIcon) playIcon.classList.add('hidden');
-            if (pauseText) pauseText.textContent = i18n.marqueePause || 'Jeda';
-        }
-    });
-}
+// Arc UI Split / Resizable Workbench Panels
 
 function initArcResizablePanels() {
     const group = document.querySelector('.arc-resizable-group');
@@ -1794,7 +1767,6 @@ function initAllArcFeatures() {
     initArcSiteHeader();
     initArcHeroVideoScroll();
     initArcLocaleMenus();
-    initArcLogoMarquee();
     initArcResizablePanels();
     initArcProductTour();
     initArcPlanComparison();

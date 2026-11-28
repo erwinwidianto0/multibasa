@@ -3376,11 +3376,11 @@ html.dark .arc-hero-video {
 }
 
 .arc-marquee-intro {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 0.75fr);
-    align-items: end;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
     gap: 36px;
-    padding: 0 0 24px;
+    padding: 0 0 22px;
 }
 
 .arc-marquee-intro h2 {
@@ -3395,12 +3395,13 @@ html.dark .arc-hero-video {
 }
 
 .arc-marquee-intro p {
-    max-width: 42ch;
+    max-width: 44ch;
     margin: 0;
     color: var(--text-secondary);
     font-size: 13.5px;
-    line-height: 1.55;
-    text-wrap: pretty;
+    line-height: 1.5;
+    text-align: right;
+    text-wrap: balance;
 }
 
 .arc-marquee {
@@ -3420,11 +3421,6 @@ html.dark .arc-hero-video {
     animation: arc-marquee-travel 28s linear infinite;
     -webkit-animation: arc-marquee-travel 28s linear infinite;
     will-change: transform;
-}
-
-.arc-marquee-track.paused {
-    animation-play-state: paused !important;
-    -webkit-animation-play-state: paused !important;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -3483,23 +3479,6 @@ html.dark .arc-hero-video {
     color: var(--foreground);
 }
 
-.arc-marquee-footer {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px 16px;
-    padding: 12px 0 0;
-}
-
-.arc-marquee-note {
-    margin: 0;
-    color: var(--text-muted);
-    font-size: 12.5px;
-    font-weight: 400;
-    line-height: 1.45;
-}
-
 html.dark .arc-marquee-mark img[src*="deepl.svg"],
 :root[data-theme="dark"] .arc-marquee-mark img[src*="deepl.svg"] {
     filter: brightness(2.8) saturate(1.25);
@@ -3532,12 +3511,17 @@ html.dark .arc-marquee-mark img[src*="elementor.svg"],
 
 @container logos (max-width: 720px) {
     .arc-marquee-intro {
-        grid-template-columns: 1fr;
-        gap: 12px;
-        padding: 0 0 20px;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 0 0 18px;
     }
     .arc-marquee-intro h2 { font-size: 1.25rem; }
-    .arc-marquee-intro p { font-size: 13px; }
+    .arc-marquee-intro p {
+        max-width: none;
+        font-size: 13px;
+        text-align: left;
+    }
     .arc-marquee { padding-block: 20px; }
     .arc-marquee-brand-list { gap: 36px; padding-right: 36px; }
     .arc-marquee-name { font-size: 13.5px; }
@@ -3560,9 +3544,6 @@ html.dark .arc-marquee-mark img[src*="elementor.svg"],
         padding: 0 24px;
     }
     .arc-marquee-brand-list[aria-hidden="true"] {
-        display: none;
-    }
-    .arc-marquee-footer {
         display: none;
     }
 }
