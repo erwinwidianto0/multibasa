@@ -1,62 +1,47 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 760" width="1440" height="760" fill="none">
   <defs>
-    <radialGradient id="topWash" cx="50%" cy="0%" r="70%">
-      <stop offset="0%" stop-color="#0d9488" stop-opacity="0.09"/>
-      <stop offset="55%" stop-color="#0284c7" stop-opacity="0.04"/>
+    <radialGradient id="studioSpot" cx="50%" cy="0%" r="68%">
+      <stop offset="0%" stop-color="#14b8a6" stop-opacity="0.18"/>
+      <stop offset="48%" stop-color="#0ea5e9" stop-opacity="0.08"/>
       <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="edgeFade" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#000000" stop-opacity="0.9"/>
-      <stop offset="68%" stop-color="#000000" stop-opacity="0.55"/>
-      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    <linearGradient id="ribbon1" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0d9488" stop-opacity="0.04"/>
+      <stop offset="50%" stop-color="#14b8a6" stop-opacity="0.11"/>
+      <stop offset="100%" stop-color="#0284c7" stop-opacity="0.05"/>
     </linearGradient>
-    <mask id="fadeMask">
-      <rect width="1600" height="900" fill="url(#edgeFade)"/>
-    </mask>
+    <linearGradient id="ribbon2" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0284c7" stop-opacity="0.03"/>
+      <stop offset="50%" stop-color="#0ea5e9" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#0d9488" stop-opacity="0.04"/>
+    </linearGradient>
+    <linearGradient id="strokeTeal" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0f766e" stop-opacity="0.05"/>
+      <stop offset="50%" stop-color="#0d9488" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#0284c7" stop-opacity="0.06"/>
+    </linearGradient>
+    <linearGradient id="strokeSky" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0284c7" stop-opacity="0.04"/>
+      <stop offset="50%" stop-color="#0284c7" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#0f766e" stop-opacity="0.05"/>
+    </linearGradient>
   </defs>
 
-  <rect width="1600" height="900" fill="url(#topWash)"/>
+  <rect width="1440" height="760" fill="url(#studioSpot)"/>
 
-  <g mask="url(#fadeMask)">
-    <!-- Subtle Cartographic Parallels & Meridians -->
-    <g stroke="#0f766e" stroke-opacity="0.08" stroke-width="1">
-      <path d="M-80 210 Q 400 130, 800 130 T 1680 210"/>
-      <path d="M-80 420 Q 400 350, 800 350 T 1680 420"/>
-      <path d="M-80 650 Q 400 590, 800 590 T 1680 650"/>
-      <path d="M260 -40 Q 170 420, 290 920" stroke-dasharray="3 7"/>
-      <path d="M1340 -40 Q 1430 420, 1310 920" stroke-dasharray="3 7"/>
-    </g>
+  <!-- Layered Architectural Horizon Ribbons (Clean, Modern, Uncluttered) -->
+  <path d="M-80 270 C 260 155, 510 120, 720 120 C 930 120, 1180 155, 1520 270 L 1520 420 C 1180 315, 930 280, 720 280 C 510 280, 260 315, -80 420 Z" fill="url(#ribbon1)"/>
+  <path d="M-80 330 C 280 215, 520 185, 720 185 C 920 185, 1160 215, 1520 330 L 1520 510 C 1160 405, 920 375, 720 375 C 520 375, 280 405, -80 510 Z" fill="url(#ribbon2)"/>
 
-    <!-- Left Topographic Continent Contour (Editorial Fine-Line Relief) -->
-    <g stroke="#0f766e" stroke-opacity="0.14" stroke-width="1.15" stroke-linecap="round">
-      <path d="M-40 165 C 45 145, 92 178, 138 162 C 182 146, 206 112, 254 128 C 296 142, 318 192, 286 232 C 254 272, 298 308, 274 356 C 250 404, 184 418, 152 462 C 122 504, 154 558, 118 602 C 84 644, 18 636, -40 662" fill="#ccfbf1" fill-opacity="0.18"/>
-      <path d="M-30 198 C 32 184, 78 210, 124 196 C 166 184, 192 152, 230 166 C 266 178, 276 218, 246 250 C 218 280, 250 318, 224 358 C 198 398, 142 406, 114 446 C 88 484, 108 534, 74 568 C 44 598, 4 596, -30 612"/>
-      <path d="M-20 234 C 24 224, 62 246, 104 234 C 142 222, 168 196, 196 210 C 222 224, 224 256, 198 282 C 174 306, 194 342, 168 372 C 144 400, 98 408, 76 442 C 56 472, 64 510, 32 532 C 8 548, -10 548, -20 558"/>
-      <path d="M12 276 C 48 268, 76 284, 108 274 C 138 264, 156 248, 170 264 C 184 280, 162 314, 140 332 C 118 350, 128 380, 98 392 C 70 404, 38 416, 16 442"/>
-      <!-- Small Archipelago Isles -->
-      <path d="M294 422 C 316 410, 342 426, 336 448 C 330 468, 298 472, 286 452 C 276 436, 282 428, 294 422 Z" fill="#e0f2fe" fill-opacity="0.35"/>
-      <path d="M214 554 C 234 544, 258 558, 250 578 C 242 596, 212 594, 206 574 C 202 562, 206 558, 214 554 Z"/>
-    </g>
+  <!-- Crisp Fine-Line Meridian Curves -->
+  <path d="M-80 270 C 260 155, 510 120, 720 120 C 930 120, 1180 155, 1520 270" stroke="url(#strokeTeal)" stroke-width="1.25"/>
+  <path d="M-80 330 C 280 215, 520 185, 720 185 C 920 185, 1160 215, 1520 330" stroke="url(#strokeSky)" stroke-width="1.15"/>
+  <path d="M-80 418 C 280 312, 520 282, 720 282 C 920 282, 1160 312, 1520 418" stroke="url(#strokeTeal)" stroke-width="1" stroke-dasharray="5 7"/>
 
-    <!-- Right Topographic Continent Contour (Editorial Fine-Line Relief) -->
-    <g stroke="#0369a1" stroke-opacity="0.13" stroke-width="1.15" stroke-linecap="round">
-      <path d="M1640 120 C 1545 104, 1482 144, 1424 134 C 1368 124, 1326 168, 1346 218 C 1364 264, 1310 302, 1332 356 C 1354 408, 1418 424, 1438 476 C 1458 526, 1412 576, 1448 624 C 1482 668, 1564 654, 1640 688" fill="#e0f2fe" fill-opacity="0.22"/>
-      <path d="M1630 160 C 1554 148, 1498 182, 1446 172 C 1396 162, 1364 198, 1384 242 C 1402 282, 1358 318, 1378 364 C 1398 410, 1452 424, 1472 470 C 1490 512, 1456 558, 1488 598 C 1518 634, 1580 622, 1630 644"/>
-      <path d="M1620 204 C 1562 194, 1516 222, 1472 214 C 1430 206, 1408 236, 1426 272 C 1442 304, 1408 338, 1426 376 C 1444 414, 1488 428, 1506 466 C 1522 500, 1500 538, 1528 566 C 1552 590, 1588 584, 1620 598"/>
-      <path d="M1586 254 C 1546 248, 1514 268, 1484 262 C 1456 256, 1446 286, 1464 310 C 1482 334, 1466 364, 1486 388 C 1506 412, 1544 418, 1566 446"/>
-      <!-- Small Archipelago Isles -->
-      <path d="M1284 268 C 1306 258, 1326 274, 1318 294 C 1310 314, 1282 312, 1276 292 C 1272 280, 1276 272, 1284 268 Z" fill="#ccfbf1" fill-opacity="0.32"/>
-      <path d="M1354 516 C 1376 508, 1394 526, 1384 544 C 1374 562, 1346 558, 1342 538 C 1340 526, 1346 520, 1354 516 Z"/>
-    </g>
-
-    <!-- Global Language Connection Arcs & Waypoints -->
-    <g stroke="#0f766e" stroke-opacity="0.16" stroke-width="1.2">
-      <path d="M236 226 C 480 86, 1120 86, 1364 236" stroke-dasharray="5 5"/>
-      <path d="M174 378 C 460 510, 1140 510, 1426 378" stroke-dasharray="4 6"/>
-      <circle cx="236" cy="226" r="4" fill="#0d9488" fill-opacity="0.22" stroke="#0f766e" stroke-opacity="0.32"/>
-      <circle cx="1364" cy="236" r="4" fill="#0284c7" fill-opacity="0.22" stroke="#0369a1" stroke-opacity="0.32"/>
-      <circle cx="174" cy="378" r="3.5" fill="#0d9488" fill-opacity="0.2" stroke="#0f766e" stroke-opacity="0.28"/>
-      <circle cx="1426" cy="378" r="3.5" fill="#0284c7" fill-opacity="0.2" stroke="#0369a1" stroke-opacity="0.28"/>
-    </g>
-  </g>
+  <!-- Subtle Language Node Waypoints on the Curve -->
+  <circle cx="242" cy="184" r="3.5" fill="#0d9488" fill-opacity="0.32"/>
+  <circle cx="242" cy="184" r="8" stroke="#0d9488" stroke-opacity="0.16" stroke-width="1"/>
+  <circle cx="1198" cy="184" r="3.5" fill="#0284c7" fill-opacity="0.32"/>
+  <circle cx="1198" cy="184" r="8" stroke="#0284c7" stroke-opacity="0.16" stroke-width="1"/>
+  <circle cx="720" cy="185" r="3" fill="#0d9488" fill-opacity="0.28"/>
 </svg>

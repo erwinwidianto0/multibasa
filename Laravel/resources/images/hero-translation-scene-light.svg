@@ -1,50 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 620" width="1440" height="620" fill="none">
   <defs>
-    <radialGradient id="heroGlowL" cx="18%" cy="42%" r="36%">
-      <stop offset="0%" stop-color="#99f6e4" stop-opacity="0.38"/>
-      <stop offset="100%" stop-color="#99f6e4" stop-opacity="0"/>
+    <radialGradient id="heroHalo" cx="50%" cy="56%" r="48%">
+      <stop offset="0%" stop-color="#14b8a6" stop-opacity="0.16"/>
+      <stop offset="55%" stop-color="#38bdf8" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="heroGlowR" cx="82%" cy="38%" r="36%">
-      <stop offset="0%" stop-color="#bae6fd" stop-opacity="0.38"/>
-      <stop offset="100%" stop-color="#bae6fd" stop-opacity="0"/>
-    </radialGradient>
+    <linearGradient id="horizonStroke" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0d9488" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#0d9488" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#0284c7" stop-opacity="0"/>
+    </linearGradient>
   </defs>
 
-  <rect width="1440" height="620" fill="url(#heroGlowL)"/>
-  <rect width="1440" height="620" fill="url(#heroGlowR)"/>
+  <rect width="1440" height="620" fill="url(#heroHalo)"/>
 
-  <!-- Left Editorial Scene: Wireframe Document & Compass Rose -->
-  <g stroke="#0f766e" stroke-opacity="0.18" stroke-width="1.2">
-    <!-- Compass Meridian Rings -->
-    <circle cx="152" cy="250" r="118" stroke-dasharray="3 5"/>
-    <ellipse cx="152" cy="250" rx="54" ry="118"/>
-    <line x1="34" y1="250" x2="270" y2="250"/>
-    <line x1="152" y1="132" x2="152" y2="368"/>
-    <!-- Architectural Manuscript Frame -->
-    <rect x="76" y="392" width="176" height="114" rx="14" fill="#ffffff" fill-opacity="0.55" stroke-opacity="0.22"/>
-    <line x1="96" y1="420" x2="164" y2="420" stroke-width="2" stroke-opacity="0.26"/>
-    <line x1="96" y1="442" x2="224" y2="442" stroke-opacity="0.16"/>
-    <line x1="96" y1="458" x2="206" y2="458" stroke-opacity="0.16"/>
-    <line x1="96" y1="474" x2="180" y2="474" stroke-opacity="0.16"/>
-    <circle cx="222" cy="418" r="9" fill="#ccfbf1" fill-opacity="0.7" stroke-opacity="0.28"/>
-  </g>
-
-  <!-- Right Editorial Scene: Translated Manuscript & Globe Arc -->
-  <g stroke="#0369a1" stroke-opacity="0.18" stroke-width="1.2">
-    <!-- Globe Parallels -->
-    <circle cx="1286" cy="242" r="124" stroke-dasharray="3 5"/>
-    <ellipse cx="1286" cy="242" rx="124" ry="48"/>
-    <ellipse cx="1286" cy="242" rx="52" ry="124"/>
-    <!-- Translated Output Frame -->
-    <rect x="1186" y="388" width="176" height="114" rx="14" fill="#ffffff" fill-opacity="0.55" stroke-opacity="0.22"/>
-    <line x1="1206" y1="416" x2="1282" y2="416" stroke-width="2" stroke-opacity="0.26"/>
-    <line x1="1206" y1="438" x2="1334" y2="438" stroke-opacity="0.16"/>
-    <line x1="1206" y1="454" x2="1316" y2="454" stroke-opacity="0.16"/>
-    <line x1="1206" y1="470" x2="1290" y2="470" stroke-opacity="0.16"/>
-    <path d="M1324 416 l5 5 l10 -11" stroke="#0d9488" stroke-opacity="0.45" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-  </g>
-
-  <!-- Connecting Translation Bridge Arcs (Sweeping cleanly behind hero stage, clear of headline) -->
-  <path d="M252 448 C 460 560, 980 560, 1186 444" stroke="#0f766e" stroke-opacity="0.16" stroke-width="1.25" stroke-dasharray="5 6"/>
-  <path d="M270 230 C 480 44, 960 44, 1162 228" stroke="#0369a1" stroke-opacity="0.13" stroke-width="1.15" stroke-dasharray="4 6"/>
+  <!-- Sweeping Horizon Arc Framing the Studio Window Stage -->
+  <path d="M40 520 C 340 360, 1100 360, 1400 520" stroke="url(#horizonStroke)" stroke-width="1.4"/>
+  <path d="M120 570 C 400 430, 1040 430, 1320 570" stroke="url(#horizonStroke)" stroke-width="1" stroke-dasharray="4 6" opacity="0.7"/>
 </svg>

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 620" width="1440" height="620" fill="none">
+  <defs>
+    <radialGradient id="heroHaloD" cx="50%" cy="56%" r="48%">
+      <stop offset="0%" stop-color="#14b8a6" stop-opacity="0.22"/>
+      <stop offset="55%" stop-color="#38bdf8" stop-opacity="0.1"/>
+      <stop offset="100%" stop-color="#090b0f" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="horizonStrokeD" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2dd4bf" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#2dd4bf" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1440" height="620" fill="url(#heroHaloD)"/>
+
+  <path d="M40 520 C 340 360, 1100 360, 1400 520" stroke="url(#horizonStrokeD)" stroke-width="1.4"/>
+  <path d="M120 570 C 400 430, 1040 430, 1320 570" stroke="url(#horizonStrokeD)" stroke-width="1" stroke-dasharray="4 6" opacity="0.7"/>
+</svg>
