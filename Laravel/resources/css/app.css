@@ -2783,7 +2783,7 @@ html.dark .arc-sheet-lang-link.is-active {
     padding-bottom: 2.5rem;
 }
 
-/* Ambient Studio Mesh + Architectural Grid (Pure CSS, Zero-Image, GPU-Friendly) */
+/* Ambient Studio Aura + Subtle Global Language Backdrop (Pure CSS + Inline SVG, Zero-Image) */
 .arc-hero-mesh {
     position: absolute;
     inset: 0;
@@ -2791,25 +2791,65 @@ html.dark .arc-sheet-lang-link.is-active {
     pointer-events: none;
     z-index: 0;
     background-image:
-        radial-gradient(ellipse 72% 52% at 50% -8%, rgba(13, 148, 136, 0.15), transparent 72%),
-        radial-gradient(circle 440px at 14% 20%, rgba(20, 184, 166, 0.09), transparent 70%),
-        radial-gradient(circle 480px at 86% 16%, rgba(14, 165, 233, 0.09), transparent 70%),
-        linear-gradient(to right, rgba(15, 23, 42, 0.045) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(15, 23, 42, 0.045) 1px, transparent 1px);
-    background-size: 100% 100%, 100% 100%, 100% 100%, 56px 56px, 56px 56px;
-    background-position: 0 0, 0 0, 0 0, center top, center top;
-    -webkit-mask-image: radial-gradient(ellipse 88% 82% at 50% 24%, #000 48%, transparent 100%);
-    mask-image: radial-gradient(ellipse 88% 82% at 50% 24%, #000 48%, transparent 100%);
+        radial-gradient(ellipse 76% 56% at 50% -10%, rgba(13, 148, 136, 0.14), transparent 72%),
+        radial-gradient(circle 460px at 14% 24%, rgba(20, 184, 166, 0.08), transparent 72%),
+        radial-gradient(circle 480px at 86% 18%, rgba(14, 165, 233, 0.08), transparent 72%);
+    -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
 }
 
 html.dark .arc-hero-mesh,
 [data-theme="dark"] .arc-hero-mesh {
     background-image:
-        radial-gradient(ellipse 72% 54% at 50% -8%, rgba(20, 184, 166, 0.2), transparent 72%),
-        radial-gradient(circle 440px at 14% 20%, rgba(13, 148, 136, 0.12), transparent 70%),
-        radial-gradient(circle 480px at 86% 16%, rgba(56, 189, 248, 0.11), transparent 70%),
-        linear-gradient(to right, rgba(148, 163, 184, 0.075) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(148, 163, 184, 0.075) 1px, transparent 1px);
+        radial-gradient(ellipse 76% 58% at 50% -10%, rgba(20, 184, 166, 0.18), transparent 72%),
+        radial-gradient(circle 460px at 14% 24%, rgba(13, 148, 136, 0.11), transparent 72%),
+        radial-gradient(circle 480px at 86% 18%, rgba(56, 189, 248, 0.1), transparent 72%);
+}
+
+.arc-hero-lang-backdrop {
+    position: absolute;
+    inset: 0 auto auto 50%;
+    width: min(1280px, 100%);
+    height: 440px;
+    transform: translateX(-50%);
+    pointer-events: none;
+    user-select: none;
+}
+
+.arc-hero-meridian {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    color: rgba(15, 118, 110, 0.11);
+}
+
+html.dark .arc-hero-meridian,
+[data-theme="dark"] .arc-hero-meridian {
+    color: rgba(45, 212, 191, 0.12);
+}
+
+.arc-hero-glyph {
+    position: absolute;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: rgba(15, 23, 42, 0.075);
+    border: 1px solid rgba(15, 118, 110, 0.09);
+    background: rgba(255, 255, 255, 0.45);
+    border-radius: 14px;
+    padding: 0.4rem 0.72rem;
+    font-size: 1.05rem;
+    line-height: 1;
+}
+
+html.dark .arc-hero-glyph,
+[data-theme="dark"] .arc-hero-glyph {
+    color: rgba(226, 232, 240, 0.11);
+    border-color: rgba(45, 212, 191, 0.12);
+    background: rgba(15, 23, 42, 0.35);
 }
 
 /* Copy Container */
