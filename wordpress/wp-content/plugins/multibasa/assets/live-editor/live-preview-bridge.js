@@ -228,6 +228,34 @@
 				return;
 			}
 
+			if (tag === 'optgroup') {
+				var ogLabel = (el.getAttribute('label') || '').trim();
+				if (isMeaningfulText(ogLabel)) {
+					addItem({
+						region: 'media',
+						typeLabel: 'Dropdown · optgroup',
+						attr: 'label',
+						source: ogLabel,
+						current: ogLabel,
+						el: el,
+						textNode: null,
+					});
+				}
+			}
+
+			var dataPh = (el.getAttribute('data-placeholder') || '').trim();
+			if (isMeaningfulText(dataPh)) {
+				addItem({
+					region: 'media',
+					typeLabel: 'Form · data-placeholder',
+					attr: 'data-placeholder',
+					source: dataPh,
+					current: dataPh,
+					el: el,
+					textNode: null,
+				});
+			}
+
 			if (tag === 'input' || tag === 'textarea') {
 				var ph = (el.getAttribute('placeholder') || '').trim();
 				if (isMeaningfulText(ph)) {

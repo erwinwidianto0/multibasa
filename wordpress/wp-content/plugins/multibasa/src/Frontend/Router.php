@@ -70,12 +70,13 @@ final class Router {
 		$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '/'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 
 		if ( $this->should_bypass_request( $request_uri ) ) {
-			// WooCommerce Blocks Store API (/wp-json/wc/store/*) & AJAX fragments (?wc-ajax=*)
-			// must still resolve the shopper's secondary language from HTTP_REFERER (never ?wc-api= webhooks)
+			// Frontend AJAX (`admin-ajax.php`, `?wc-ajax=`) and 3rd-party REST endpoints (Contact Form 7,
+			// WPForms, Fluent Forms, WooCommerce Store API `/wc/store/`) must resolve the visitor's active
+			// language from same-host `HTTP_REFERER` (never `?wc-api=` webhooks or `/wp-admin/`),
 			// without enabling frontend URL/permalink/redirect rewriting.
-			if ( $this->is_wc_dynamic_context_request( $request_uri ) ) {
+			if ( $this->is_frontend_dynamic_context_request( $request_uri ) ) {
 				$referer = isset( $_SERVER['HTTP_REFERER'] ) ? (string) wp_unslash( $_SERVER['HTTP_REFERER'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-				$ref_loc = $this->resolve_wc_context_locale( $request_uri, $referer );
+				$ref_loc = $this->resolve_frontend_context_locale( $request_uri, $referer );
 				if ( $ref_loc !== $this->default_locale ) {
 					$this->current_locale = $ref_loc;
 					$this->is_secondary   = true;
@@ -253,17 +254,15 @@ final class Router {
 	}
 
 	/**
-	 * True ONLY for WooCommerce Blocks Store API (`/wc/store/`) and frontend AJAX (`?wc-ajax=`),
-	 * explicitly excluding `?wc-api=` payment webhooks, WP Admin, and standard REST endpoints.
+	 * True for frontend dynamic AJAX/REST requests (WooCommerce Store API, `?wc-ajax=`,
+	 * `admin-ajax.php`, and 3rd-party REST endpoints like Contact Form 7 / WPForms / Fluent Forms),
+	 * explicitly excluding `?wc-api=` payment webhooks, `/wp-json/multibasa/`, and WP Admin screens.
 	 *
 	 * @param string $request_uri Raw request URI including query string.
 	 * @return bool
 	 */
-	public function is_wc_dynamic_context_request( string $request_uri ): bool {
-		if (
-			( function_exists( 'is_admin' ) && is_admin() ) ||
-			( function_exists( 'wp_doing_cron' ) && wp_doing_cron() )
-		) {
+	public function is_frontend_dynamic_context_request( string $request_uri ): bool {
+		if ( function_exists( 'wp_doing_cron' ) && wp_doing_cron() ) {
 			return false;
 		}
 
@@ -277,13 +276,16 @@ final class Router {
 		if ( isset( $qvars['wc-api'] ) ) {
 			return false;
 		}
+		if ( str_contains( $path, '/multibasa/v1/' ) || ( isset( $qvars['rest_route'] ) && str_contains( (string) $qvars['rest_route'], '/multibasa/v1/' ) ) ) {
+			return false;
+		}
 		if ( isset( $qvars['wc-ajax'] ) ) {
 			return true;
 		}
-		if ( str_contains( $path, '/wc/store/' ) ) {
+		if ( ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() ) || str_contains( $path, 'admin-ajax.php' ) ) {
 			return true;
 		}
-		if ( isset( $qvars['rest_route'] ) && str_contains( (string) $qvars['rest_route'], '/wc/store/' ) ) {
+		if ( str_contains( $path, '/wp-json/' ) || isset( $qvars['rest_route'] ) ) {
 			return true;
 		}
 
@@ -291,14 +293,21 @@ final class Router {
 	}
 
 	/**
-	 * Resolve shopper locale for WooCommerce Store API / `?wc-ajax=` requests from same-host `HTTP_REFERER`.
+	 * Backward-compatible alias for `is_frontend_dynamic_context_request()`.
+	 */
+	public function is_wc_dynamic_context_request( string $request_uri ): bool {
+		return $this->is_frontend_dynamic_context_request( $request_uri );
+	}
+
+	/**
+	 * Resolve visitor locale for frontend AJAX/REST requests from same-host non-admin `HTTP_REFERER`.
 	 *
-	 * @param string $request_uri Current Store API or `?wc-ajax=` URI.
+	 * @param string $request_uri Current AJAX or REST URI.
 	 * @param string $referer_url HTTP_REFERER header value.
 	 * @return string Active WP locale (falls back to default locale).
 	 */
-	public function resolve_wc_context_locale( string $request_uri, string $referer_url ): string {
-		if ( ! $this->is_wc_dynamic_context_request( $request_uri ) || '' === trim( $referer_url ) ) {
+	public function resolve_frontend_context_locale( string $request_uri, string $referer_url ): string {
+		if ( ! $this->is_frontend_dynamic_context_request( $request_uri ) || '' === trim( $referer_url ) ) {
 			return $this->default_locale;
 		}
 
@@ -308,8 +317,13 @@ final class Router {
 			return $this->default_locale;
 		}
 
-		$saved_loc = $this->current_locale;
-		$saved_sec = $this->is_secondary;
+		$ref_path = (string) ( wp_parse_url( $referer_url, PHP_URL_PATH ) ?? '' );
+		if ( str_contains( $ref_path, '/wp-admin' ) || str_contains( $ref_path, '/wp-login.php' ) ) {
+			return $this->default_locale;
+		}
+
+		$saved_loc            = $this->current_locale;
+		$saved_sec            = $this->is_secondary;
 		$this->current_locale = $this->default_locale;
 		$this->is_secondary   = false;
 
@@ -320,6 +334,13 @@ final class Router {
 		$this->is_secondary   = $saved_sec;
 
 		return $resolved;
+	}
+
+	/**
+	 * Backward-compatible alias for `resolve_frontend_context_locale()`.
+	 */
+	public function resolve_wc_context_locale( string $request_uri, string $referer_url ): string {
+		return $this->resolve_frontend_context_locale( $request_uri, $referer_url );
 	}
 
 	/**

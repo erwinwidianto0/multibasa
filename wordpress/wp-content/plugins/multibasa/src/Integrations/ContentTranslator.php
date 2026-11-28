@@ -171,6 +171,9 @@ final class ContentTranslator {
 			$translated_fields[ $field_key ] = $res['text'];
 		}
 
+		// Translate custom post meta / ACF text fields (opt-in via filter or ACF field objects).
+		$this->translate_custom_post_meta( $post_id, $post, $target_locale, $overwrite_manual );
+
 		// Translate featured image alt text if attached.
 		$thumb_id = (int) get_post_thumbnail_id( $post_id );
 		if ( $thumb_id > 0 ) {
@@ -649,6 +652,50 @@ final class ContentTranslator {
 		}
 
 		return $statuses;
+	}
+
+	/**
+	 * Translate ACF text/textarea/wysiwyg fields and custom meta keys opted in via `mlbs_translatable_post_meta_keys`.
+	 */
+	private function translate_custom_post_meta( int $post_id, \WP_Post $post, string $target_locale, bool $overwrite_manual ): void {
+		$meta_keys = apply_filters( 'mlbs_translatable_post_meta_keys', array(), $post_id, $post );
+		$meta_keys = is_array( $meta_keys ) ? array_values( array_unique( array_filter( array_map( 'strval', $meta_keys ) ) ) ) : array();
+
+		// Auto-discover Advanced Custom Fields (ACF) text-like fields when ACF is active.
+		if ( function_exists( 'get_field_objects' ) ) {
+			$acf_fields = get_field_objects( $post_id );
+			if ( is_array( $acf_fields ) ) {
+				foreach ( $acf_fields as $field ) {
+					if ( ! is_array( $field ) || empty( $field['name'] ) || empty( $field['type'] ) ) {
+						continue;
+					}
+					if ( in_array( (string) $field['type'], array( 'text', 'textarea', 'wysiwyg' ), true ) ) {
+						$meta_keys[] = (string) $field['name'];
+					}
+				}
+				$meta_keys = array_values( array_unique( $meta_keys ) );
+			}
+		}
+
+		foreach ( $meta_keys as $meta_key ) {
+			if ( '' === $meta_key || str_starts_with( $meta_key, '_' ) ) {
+				continue;
+			}
+			$raw_val = get_post_meta( $post_id, $meta_key, true );
+			if ( ! is_string( $raw_val ) || '' === trim( $raw_val ) ) {
+				continue;
+			}
+			$is_html = str_contains( $raw_val, '<' );
+			$this->service->translate_field(
+				$raw_val,
+				$target_locale,
+				'post_meta',
+				$post_id,
+				$meta_key,
+				$overwrite_manual,
+				$is_html
+			);
+		}
 	}
 
 	/**

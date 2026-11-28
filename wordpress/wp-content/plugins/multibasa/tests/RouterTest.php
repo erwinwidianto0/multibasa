@@ -287,4 +287,36 @@ final class RouterTest {
 			throw new \RuntimeException( 'WooCommerce Checkout order-received endpoint URL failed to localize cleanly: ' . $ep_val );
 		}
 	}
+
+	public function test_frontend_ajax_and_third_party_rest_resolve_referer_locale_safely(): void {
+		$settings = new Settings();
+		$settings->update(
+			array(
+				'source_locale'  => 'id_ID',
+				'target_locales' => array( 'en_US' ),
+				'url_mode'       => 'subdirectory',
+			)
+		);
+		$router = new Router( $settings, new TranslationRepo() );
+		$ref_en = 'http://localhost/en/contact/';
+
+		if ( 'en_US' !== $router->resolve_frontend_context_locale( '/wp-json/contact-form-7/v1/contact-forms/5/feedback', $ref_en ) ) {
+			throw new \RuntimeException( 'Contact Form 7 REST submit from /en/ referer must resolve to en_US.' );
+		}
+		if ( 'en_US' !== $router->resolve_frontend_context_locale( '/wp-admin/admin-ajax.php', $ref_en ) ) {
+			throw new \RuntimeException( 'Frontend admin-ajax.php submit from /en/ referer must resolve to en_US.' );
+		}
+		if ( 'id_ID' !== $router->resolve_frontend_context_locale( '/wp-admin/admin-ajax.php', 'http://localhost/wp-admin/edit.php' ) ) {
+			throw new \RuntimeException( 'WP Admin AJAX must stay on default locale.' );
+		}
+		if ( 'id_ID' !== $router->resolve_frontend_context_locale( '/?wc-api=WC_Gateway_Midtrans', $ref_en ) ) {
+			throw new \RuntimeException( '?wc-api= payment webhook must never resolve secondary locale.' );
+		}
+		if ( 'id_ID' !== $router->resolve_frontend_context_locale( '/wp-json/multibasa/v1/settings', $ref_en ) ) {
+			throw new \RuntimeException( 'MultiBasa internal REST API must not be treated as frontend dynamic context.' );
+		}
+		if ( 'id_ID' !== $router->resolve_frontend_context_locale( '/wp-json/contact-form-7/v1/contact-forms/5/feedback', 'https://evil.example.com/en/contact/' ) ) {
+			throw new \RuntimeException( 'Cross-origin referer must be rejected.' );
+		}
+	}
 }

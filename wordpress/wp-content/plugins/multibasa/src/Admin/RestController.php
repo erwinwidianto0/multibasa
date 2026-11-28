@@ -3316,7 +3316,16 @@ final class RestController {
 		$include_comments = ! empty( $body['include_comments'] );
 		$include_visual   = ! array_key_exists( 'include_visual', is_array( $body ) ? $body : array() ) || ! empty( $body['include_visual'] );
 		$include_site     = ! empty( $body['include_site'] );
-		$overwrite_manual = ! empty( $body['overwrite_manual'] );
+		$overwrite_manual      = ! empty( $body['overwrite_manual'] );
+		$global_shared_ui      = ! empty( $body['global_shared_ui'] ) && current_user_can( 'manage_options' );
+		$shared_visual_strings = is_array( $body['shared_visual_strings'] ?? null ) ? $body['shared_visual_strings'] : array();
+		$shared_lookup         = array();
+		foreach ( $shared_visual_strings as $svs ) {
+			$c_svs = trim( wp_strip_all_tags( (string) $svs ) );
+			if ( '' !== $c_svs ) {
+				$shared_lookup[ $c_svs ] = true;
+			}
+		}
 		$visual_strings   = is_array( $body['visual_strings'] ?? null ) ? $body['visual_strings'] : array();
 		$source_locale    = (string) $this->plugin->settings()->get( 'source_locale', 'id_ID' );
 
@@ -3424,13 +3433,14 @@ final class RestController {
 							if ( '' === $tr_text ) {
 								continue;
 							}
+							$is_shared_global = $global_shared_ui && isset( $shared_lookup[ $src_text ] );
 							$this->plugin->translations()->upsert_visual_string(
 								$src_text,
 								$tr_text,
 								$target_locale,
 								$source_locale,
 								$page_key,
-								false,
+								$is_shared_global,
 								false,
 								$provider,
 								$overwrite_manual

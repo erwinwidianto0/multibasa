@@ -77,7 +77,9 @@ final class OutputFilter {
 		add_filter( 'widget_text', array( $this, 'rewrite_internal_links_in_html' ), 99 );
 		add_filter( 'widget_block_content', array( $this, 'filter_widget_content' ), 20, 1 );
 		add_filter( 'widget_block_content', array( $this, 'rewrite_internal_links_in_html' ), 99 );
+		add_filter( 'get_post_metadata', array( $this, 'filter_custom_post_meta' ), 20, 4 );
 		add_action( 'template_redirect', array( $this, 'maybe_start_visual_string_buffer' ), 2 );
+		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_dynamic_dom_script' ), 99 );
 	}
 
 	public function filter_post_title( mixed $title, mixed $post_id = 0 ): string {
@@ -696,6 +698,68 @@ final class OutputFilter {
 		);
 	}
 
+	/**
+	 * Enqueue the lightweight (<2 KB) Dynamic DOM MutationObserver strictly on secondary-language
+	 * pages that have active visual string overrides (translates JS/AJAX-injected form & modal messages).
+	 */
+	public function enqueue_dynamic_dom_script(): void {
+		if ( empty( $this->active_visual_map ) || ! defined( 'MLBS_URL' ) || ! defined( 'MLBS_DIR' ) ) {
+			return;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_GET['mlbs_live_preview'] ) || isset( $_GET['mlbs_live_editor'] ) ) {
+			return;
+		}
+		if ( ! file_exists( MLBS_DIR . 'assets/frontend/dynamic-dom.js' ) ) {
+			return;
+		}
+		$settings = function_exists( 'get_option' ) ? get_option( 'mlbs_settings', array() ) : array();
+		if ( is_array( $settings ) && array_key_exists( 'enable_dynamic_dom', $settings ) && empty( $settings['enable_dynamic_dom'] ) ) {
+			return;
+		}
+
+		$plain_map = array();
+		foreach ( $this->active_visual_map as $src => $tr ) {
+			$src_s = trim( (string) $src );
+			$tr_s  = (string) $tr;
+			if ( '' !== $src_s && '' !== trim( $tr_s ) && $src_s !== trim( $tr_s ) && ! str_contains( $src_s, '<' ) ) {
+				$plain_map[ $src_s ] = $tr_s;
+			}
+		}
+		if ( empty( $plain_map ) ) {
+			return;
+		}
+
+		$ver = defined( 'MLBS_VERSION' ) ? MLBS_VERSION : '1.0.0';
+		wp_enqueue_script( 'mlbs-dynamic-dom', MLBS_URL . 'assets/frontend/dynamic-dom.js', array(), $ver, true );
+		wp_localize_script(
+			'mlbs-dynamic-dom',
+			'mlbsDynamicDomConfig',
+			array( 'map' => $plain_map )
+		);
+	}
+
+	/**
+	 * Overlay translated custom post meta / ACF text fields on secondary languages.
+	 *
+	 * @param mixed  $value     Null to let WP fetch normally, or non-null to short-circuit.
+	 * @param int    $object_id Post ID.
+	 * @param string $meta_key  Meta key.
+	 * @param bool   $single    Whether a single value was requested.
+	 * @return mixed
+	 */
+	public function filter_custom_post_meta( mixed $value, int $object_id, string $meta_key, bool $single ): mixed {
+		if ( $this->filtering || ! $single || $object_id <= 0 || '' === $meta_key || str_starts_with( $meta_key, '_' ) ) {
+			return $value;
+		}
+		$locale = $this->router->get_current_locale();
+		$rows   = $this->translations->get_for_object( 'post_meta', $object_id, $locale );
+		if ( isset( $rows[ $meta_key ]['translated_text'] ) && '' !== (string) $rows[ $meta_key ]['translated_text'] ) {
+			return (string) $rows[ $meta_key ]['translated_text'];
+		}
+		return $value;
+	}
+
 	public function filter_visual_gettext( mixed $translation, mixed $text, mixed $domain = 'default' ): string {
 		$tr  = (string) ( $translation ?? '' );
 		$src = trim( (string) ( $text ?? '' ) );
@@ -882,9 +946,9 @@ final class OutputFilter {
 				$tag_name = strtolower( $m[1] );
 				$attrs    = $m[2];
 
-				// Target attributes: alt, title, placeholder, aria-label
+				// Target attributes: alt, title, placeholder, aria-label, data-placeholder
 				$attrs = preg_replace_callback(
-					'/\b(alt|title|placeholder|aria-label)=([\"\'])([\s\S]*?)\2/i',
+					'/\b(alt|title|placeholder|aria-label|data-placeholder)=([\"\'])([\s\S]*?)\2/i',
 					function ( array $am ) use ( $lookup ): string {
 						$raw_val = html_entity_decode( $am[3], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 						$hit     = $lookup( $raw_val );
@@ -892,6 +956,19 @@ final class OutputFilter {
 					},
 					$attrs
 				) ?? $attrs;
+
+				// For <optgroup label="...">: translate group label attribute
+				if ( 'optgroup' === $tag_name ) {
+					$attrs = preg_replace_callback(
+						'/\blabel=([\"\'])([\s\S]*?)\1/i',
+						function ( array $lm ) use ( $lookup ): string {
+							$raw_val = html_entity_decode( $lm[2], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+							$hit     = $lookup( $raw_val );
+							return null !== $hit ? 'label=' . $lm[1] . htmlspecialchars( $hit, ENT_QUOTES, 'UTF-8' ) . $lm[1] : $lm[0];
+						},
+						$attrs
+					) ?? $attrs;
+				}
 
 				// For <img>: replace localized src / data-src / data-lazy-src and strip original srcset/sizes.
 				if ( 'img' === $tag_name ) {

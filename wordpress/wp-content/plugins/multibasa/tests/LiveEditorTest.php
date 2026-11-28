@@ -144,6 +144,20 @@ final class LiveEditorTest {
 		);
 		$this->assertTrue( str_contains( $block_out, 'hero-ko.jpg' ), 'CSS inline background-image URL must be localized.' );
 		$this->assertTrue( str_contains( $block_out, '<p><a href="https://example.com/lorem">로렘 입섬</a>은 더미 텍스트입니다.</p>' ), 'Merged inline HTML block must be replaced as a single unit.' );
+
+		// Third-party form attributes: <optgroup label="..."> & data-placeholder="..."
+		$form_html = '<select data-placeholder="Select country..."><optgroup label="Asia"><option>Indonesia</option></optgroup></select>';
+		$form_out  = OutputFilter::apply_visual_strings_to_html(
+			$form_html,
+			array(
+				'Select country...' => 'Pilih negara...',
+				'Asia'              => 'Benua Asia',
+				'Indonesia'         => 'Republik Indonesia',
+			)
+		);
+		$this->assertTrue( str_contains( $form_out, 'data-placeholder="Pilih negara..."' ), 'data-placeholder attribute must be translated.' );
+		$this->assertTrue( str_contains( $form_out, '<optgroup label="Benua Asia">' ), 'optgroup label attribute must be translated.' );
+		$this->assertTrue( str_contains( $form_out, '<option>Republik Indonesia</option>' ), 'option text must be translated.' );
 	}
 
 	private function assertTrue( bool $cond, string $msg ): void {

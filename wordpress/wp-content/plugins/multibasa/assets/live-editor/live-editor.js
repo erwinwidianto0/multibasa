@@ -111,6 +111,7 @@
 			visual: true,
 			comments: true,
 			site: true,
+			globalSharedUi: true,
 			overwrite: false,
 		},
 	};
@@ -803,6 +804,7 @@
 
 		var isAllLangs = state.autoLangMode === 'all' && targetLocales.length > 1;
 		var seenVisual = {};
+		var sharedSet = {};
 		var visualList = state.autoScopes.visual
 			? buildUnifiedItems()
 				.filter(function (it) {
@@ -811,6 +813,9 @@
 					if (!isAllLangs && !state.autoScopes.overwrite && it.translated) return false;
 					if (!it.source || seenVisual[it.source]) return false;
 					seenVisual[it.source] = true;
+					if (it.region === 'header' || it.region === 'footer' || it.region === 'media') {
+						sharedSet[it.source] = true;
+					}
 					return true;
 				})
 				.map(function (it) { return it.source; })
@@ -883,6 +888,10 @@
 					include_comments: isFirstChunk ? state.autoScopes.comments : false,
 					include_site: isFirstChunk ? state.autoScopes.site : false,
 					overwrite_manual: state.autoScopes.overwrite,
+					global_shared_ui: Boolean(state.autoScopes.globalSharedUi),
+					shared_visual_strings: state.autoScopes.globalSharedUi
+						? chunkPayload.filter(function (s) { return Boolean(sharedSet[s]); })
+						: [],
 					visual_strings: chunkPayload,
 				},
 			})
@@ -999,6 +1008,7 @@
 					'<label class="mlbs-le-check"><input type="checkbox" data-scope="visual" ' + (state.autoScopes.visual ? 'checked' : '') + ' /> <span>' + esc(t('Header, meta, alt, placeholder, sidebar dan footer (' + state.domItems.length + ' teks per halaman)', 'Header, meta, alt, placeholder, sidebar and footer (' + state.domItems.length + ' page strings)')) + '</span></label>' +
 					'<label class="mlbs-le-check"><input type="checkbox" data-scope="comments" ' + (state.autoScopes.comments ? 'checked' : '') + ' /> <span>' + esc(t('Komentar dan ulasan di halaman ini', 'Comments and reviews on this page')) + '</span></label>' +
 					'<label class="mlbs-le-check"><input type="checkbox" data-scope="site" ' + (state.autoScopes.site ? 'checked' : '') + ' /> <span>' + esc(t('Identitas situs (judul dan slogan)', 'Site identity (title and tagline)')) + '</span></label>' +
+					'<label class="mlbs-le-check"><input type="checkbox" data-scope="globalSharedUi" ' + (state.autoScopes.globalSharedUi ? 'checked' : '') + ' /> <span>' + esc(t('Simpan Header, Footer & Form sebagai Global (semua halaman)', 'Save Header, Footer & Form strings globally (site-wide)')) + '</span></label>' +
 					'<label class="mlbs-le-check"><input type="checkbox" data-scope="overwrite" ' + (state.autoScopes.overwrite ? 'checked' : '') + ' /> <span>' + esc(t('Timpa edit manual', 'Overwrite manual edits')) + '</span></label>' +
 					(state.autoRunning
 						? '<div style="font-size:12px;font-weight:500;color:var(--accent);">' + esc(state.autoProgressText) + '</div><div class="mlbs-le-bar"><div class="mlbs-le-bar-fill" style="width:' + state.autoProgressPct + '%"></div></div>'
