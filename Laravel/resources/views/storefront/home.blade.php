@@ -36,13 +36,14 @@
 
     {{-- Hero Copy with Staggered Entrance Animations --}}
     <div class="arc-hero-copy">
-        {{-- Release Announcement Pill --}}
+        {{-- Release Announcement Inline Strip --}}
         <div class="arc-hero-rise arc-hero-delay-1">
             <a href="{{ lroute('features') }}" class="arc-hero-announcement group">
+                <span class="w-1.5 h-1.5 rounded-full bg-[var(--accent)] shrink-0" aria-hidden="true"></span>
                 <span>MultiBasa v{{ $latestRelease?->version ?? '1.0' }}<span class="hidden sm:inline"> {{ __('home.hero_release_stable') }}</span></span>
-                <span class="text-slate-300" aria-hidden="true">&middot;</span>
-                <span class="font-medium text-teal-800"><span class="sm:hidden">{{ __('home.hero_release_cta_short') }}</span><span class="hidden sm:inline">{{ __('home.hero_release_cta') }}</span></span>
-                <svg class="w-3.5 h-3.5 arc-hero-arrow text-slate-400 group-hover:text-teal-800" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <span class="opacity-40" aria-hidden="true">&middot;</span>
+                <span class="font-medium text-[var(--accent-strong)]"><span class="sm:hidden">{{ __('home.hero_release_cta_short') }}</span><span class="hidden sm:inline">{{ __('home.hero_release_cta') }}</span></span>
+                <svg class="w-3.5 h-3.5 arc-hero-arrow opacity-65 group-hover:opacity-100" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
                 </svg>
             </a>
@@ -65,46 +66,38 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                 </svg>
                 <span>{{ __('home.hero_btn_free') }}{{ $latestRelease ? ' · v'.$latestRelease->version : '' }}</span>
-                <svg class="w-4 h-4 arc-hero-arrow text-teal-200 group-hover:text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <svg class="w-4 h-4 arc-hero-arrow opacity-80 group-hover:opacity-100" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
                 </svg>
             </a>
             <a href="{{ lroute('pricing') }}" class="arc-hero-action secondary group">
                 <span>{{ __('home.hero_btn_pro') }}</span>
-                <svg class="w-4 h-4 arc-hero-arrow text-slate-400 group-hover:text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <svg class="w-4 h-4 arc-hero-arrow opacity-65 group-hover:opacity-100" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
                 </svg>
             </a>
         </div>
 
-        {{-- Meta Checklist --}}
+        {{-- Quiet Specification Strip --}}
         <ul class="arc-hero-meta arc-hero-rise arc-hero-delay-5">
-            <li class="inline-flex items-center gap-1.5">
-                <span class="text-teal-700 font-medium">&#10003;</span>
-                <span>{{ __('home.hero_meta_1') }}</span>
-            </li>
-            <li class="inline-flex items-center gap-1.5">
-                <span class="text-teal-700 font-medium">&#10003;</span>
-                <span>{{ __('home.hero_meta_2') }}</span>
-            </li>
-            <li class="inline-flex items-center gap-1.5">
-                <span class="text-teal-700 font-medium">&#10003;</span>
-                <span>{{ __('home.hero_meta_3') }}</span>
-            </li>
+            <li>{{ __('home.hero_meta_1') }}</li>
+            <li aria-hidden="true" class="hidden sm:inline opacity-40">&middot;</li>
+            <li>{{ __('home.hero_meta_2') }}</li>
+            <li aria-hidden="true" class="hidden sm:inline opacity-40">&middot;</li>
+            <li>{{ __('home.hero_meta_3') }}</li>
         </ul>
     </div>
 
-    {{-- 3D Perspective Tilt Stage & Glow (HeroLumen Architecture) --}}
+    {{-- Interactive Product Studio Window --}}
     <div class="arc-hero-stage">
-        <div class="arc-hero-glow" aria-hidden="true"></div>
         <div class="arc-hero-perspective">
             <div class="arc-hero-tilt">
                 <div class="arc-studio-window" id="mlbs-studio-root">
             {{-- Window Header Bar --}}
-            <div class="bg-slate-50/95 dark:bg-[#151924] border-b border-slate-200/80 dark:border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-                <div class="flex items-center gap-2 min-w-0">
-                    <div class="hidden sm:flex items-center gap-1.5 bg-white dark:bg-[#121620] border border-slate-200/90 dark:border-slate-700/80 px-3 py-1 rounded-md text-xs font-mono-clean text-slate-600 dark:text-slate-300 shadow-2xs truncate max-w-[320px] md:max-w-[380px]">
-                        <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <div class="bg-[var(--surface-muted)] border-b border-[var(--border)] px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+                <div class="hidden sm:flex items-center gap-2 min-w-0 flex-1">
+                    <div class="flex items-center gap-2 bg-[var(--surface)] border border-[var(--border)] px-3 py-1.5 rounded-lg text-xs font-mono-clean text-[var(--text-secondary)] truncate max-w-[460px]">
+                        <svg class="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                         </svg>
                         <span id="studio-url" class="truncate">{{ $initialStudioSample['url'] }}</span>
@@ -112,7 +105,7 @@
                 </div>
 
                 {{-- Studio Mode Tabs --}}
-                <div class="arc-segmented-control" role="tablist" aria-label="{{ __('home.studio_mode_aria') }}">
+                <div class="arc-segmented-control w-full sm:w-auto sm:shrink-0" role="tablist" aria-label="{{ __('home.studio_mode_aria') }}">
                     <button type="button" data-studio-mode="preview" class="arc-segmented-control-item active" role="tab" aria-selected="true">
                         {{ __('home.studio_tab_live') }}
                     </button>
@@ -127,48 +120,46 @@
 
             {{-- Mode 1: Live Storefront Preview --}}
             <div id="studio-pane-preview" class="p-6 lg:p-8 space-y-6">
-                {{-- Language Selector Pills --}}
-                <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
-                    <div class="text-xs text-slate-500 font-normal">
+                {{-- Language Selector Row --}}
+                <div class="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
+                    <div class="text-xs text-[var(--text-secondary)] font-normal">
                         {{ __('home.studio_preview_hint') }}
                     </div>
                     <div class="flex items-center gap-1.5" role="group" aria-label="{{ __('home.studio_lang_tablist_aria') }}">
-                        <button type="button" data-demo-lang="id" aria-pressed="{{ ! $homeEn ? 'true' : 'false' }}" class="px-3 py-1 rounded-md text-xs {{ ! $homeEn ? 'font-medium bg-teal-800 text-white shadow-2xs' : 'font-normal text-slate-600 hover:text-slate-900 bg-slate-100' }}">{{ __('home.demo_btn_id') }}</button>
-                        <button type="button" data-demo-lang="en" aria-pressed="{{ $homeEn ? 'true' : 'false' }}" class="px-3 py-1 rounded-md text-xs {{ $homeEn ? 'font-medium bg-teal-800 text-white shadow-2xs' : 'font-normal text-slate-600 hover:text-slate-900 bg-slate-100' }}">{{ __('home.demo_btn_en') }}</button>
-                        <button type="button" data-demo-lang="ja" aria-pressed="false" class="px-3 py-1 rounded-md text-xs font-normal text-slate-600 hover:text-slate-900 bg-slate-100">{{ __('home.demo_btn_ja') }}</button>
-                        <button type="button" data-demo-lang="ar" aria-pressed="false" class="px-3 py-1 rounded-md text-xs font-normal text-slate-600 hover:text-slate-900 bg-slate-100">{{ __('home.demo_btn_ar') }}</button>
+                        <button type="button" data-demo-lang="id" aria-pressed="{{ ! $homeEn ? 'true' : 'false' }}" class="arc-studio-lang-btn">{{ __('home.demo_btn_id') }}</button>
+                        <button type="button" data-demo-lang="en" aria-pressed="{{ $homeEn ? 'true' : 'false' }}" class="arc-studio-lang-btn">{{ __('home.demo_btn_en') }}</button>
+                        <button type="button" data-demo-lang="ja" aria-pressed="false" class="arc-studio-lang-btn">{{ __('home.demo_btn_ja') }}</button>
+                        <button type="button" data-demo-lang="ar" aria-pressed="false" class="arc-studio-lang-btn">{{ __('home.demo_btn_ar') }}</button>
                     </div>
                 </div>
 
                 {{-- Product Showcase Card --}}
                 <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-start" id="demo-card-box">
-                    <div class="md:col-span-8 space-y-4">
+                    <div class="md:col-span-7 space-y-4">
                         <div>
-                            <div class="text-xs font-medium text-teal-800" id="demo-cat">{{ $initialStudioSample['cat'] }}</div>
-                            <h2 class="text-lg sm:text-xl font-medium text-slate-900 mt-1" id="demo-title">{{ $initialStudioSample['title'] }}</h2>
+                            <div class="text-xs font-medium text-[var(--accent-strong)]" id="demo-cat">{{ $initialStudioSample['cat'] }}</div>
+                            <h2 class="text-lg sm:text-xl font-medium text-[var(--foreground)] mt-1" id="demo-title">{{ $initialStudioSample['title'] }}</h2>
                         </div>
-                        <p class="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal" id="demo-desc">
+                        <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed font-normal" id="demo-desc">
                             {{ $initialStudioSample['desc'] }}
                         </p>
-                        <div class="flex flex-wrap items-center gap-3 pt-1">
-                            <span class="inline-flex items-center px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-medium shadow-2xs" id="demo-cta">
+                        <div class="flex flex-wrap items-center gap-4 pt-1">
+                            <span class="arc-studio-cta-mock" id="demo-cta">
                                 {{ $initialStudioSample['cta'] }}
                             </span>
-                            <span class="font-mono-clean text-xs text-slate-500 bg-slate-50 border border-slate-200/80 px-2.5 py-1 rounded" id="demo-hreflang">
-                                {{ $initialStudioSample['hreflang'] }}
+                            <span class="text-lg font-medium text-[var(--foreground)] tabular-nums" id="demo-price">
+                                {{ $initialStudioSample['price'] }}
                             </span>
                         </div>
                     </div>
-                    <div class="md:col-span-4 bg-slate-50/70 border border-slate-200/70 rounded-xl p-4 space-y-3">
-                        <div class="text-xs font-medium text-slate-500">{{ __('home.demo_local_price') }}</div>
-                        <div class="text-2xl font-medium text-slate-900 tabular-nums" id="demo-price">
-                            {{ $initialStudioSample['price'] }}
+                    <div class="md:col-span-5 arc-studio-serp-card space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-medium text-[var(--text-muted)] uppercase tracking-wider">Google Search SERP</span>
+                            <span class="arc-studio-hreflang font-mono-clean" id="demo-hreflang" dir="ltr">{{ $initialStudioSample['hreflang'] }}</span>
                         </div>
-                        <div class="border-t border-slate-200/70 pt-2.5 space-y-1">
-                            <div class="text-[11px] font-medium text-slate-500">Google Search SERP</div>
-                            <div class="text-xs font-medium text-teal-900 truncate" id="demo-seo-title">{{ $initialStudioSample['seoTitle'] }}</div>
-                            <div class="text-[11px] text-slate-500 line-clamp-2 leading-relaxed" id="demo-seo-desc">{{ $initialStudioSample['seoDesc'] }}</div>
-                        </div>
+                        <div class="text-xs font-medium text-[var(--accent-strong)] truncate" id="demo-seo-title">{{ $initialStudioSample['seoTitle'] }}</div>
+                        <div class="text-[11.5px] text-[var(--text-secondary)] line-clamp-2 leading-relaxed" id="demo-seo-desc">{{ $initialStudioSample['seoDesc'] }}</div>
+                        <div class="pt-1 text-[11px] text-[var(--text-muted)]">{{ __('home.demo_local_price') }} <span id="demo-serp-price" class="font-mono-clean text-[var(--text-secondary)]">{{ $initialStudioSample['price'] }}</span> &middot; SEO Meta &amp; Hreflang</div>
                     </div>
                 </div>
             </div>
@@ -226,8 +217,8 @@
     </div>
 </section>
 
-{{-- Band 2: Ecosystem Logo Marquee (@uiarc/logo-marquee) --}}
-<section class="bg-[var(--background)] pt-4 pb-20">
+{{-- Band 2: Curated Static Ecosystem Compatibility Grid (Zero Clipped Marquee) --}}
+<section class="bg-[var(--background)] pt-6 pb-20">
     <div class="max-w-7xl mx-auto px-4 sm:px-6">
         <div class="arc-logo-marquee-card">
             <div class="arc-marquee-intro">
@@ -241,65 +232,39 @@
                 </p>
             </div>
 
-            <div class="arc-marquee" role="region" aria-label="{{ __('home.marquee_aria') }}">
-                <div class="arc-marquee-track" id="marqueeTrack">
-                    @php
-                        $brands = [
-                            ['name' => 'WordPress 6.4–6.8+', 'icon' => 'wordpress.svg', 'color' => '#21759B'],
-                            ['name' => 'WooCommerce', 'icon' => 'woocommerce.svg', 'color' => '#96588A'],
-                            ['name' => 'Elementor v3 & v4', 'icon' => 'elementor.svg', 'color' => '#92003B'],
-                            ['name' => 'Google Gemini AI', 'icon' => 'gemini.svg', 'color' => '#1A73E8'],
-                            ['name' => 'DeepL API', 'icon' => 'deepl.svg', 'color' => '#0F2B46'],
-                            ['name' => 'OpenAI GPT-4o', 'icon' => 'openai.svg', 'color' => '#10A37F'],
-                            ['name' => 'Yoast SEO', 'icon' => 'yoast.svg', 'color' => '#A4286A'],
-                            ['name' => 'Rank Math SEO', 'icon' => 'rankmath.svg', 'color' => '#636EB9'],
-                            ['name' => 'PHP 8.0–8.4+', 'icon' => 'php.svg', 'color' => '#777BB4'],
-                        ];
-                    @endphp
-                    <ul class="arc-marquee-brand-list">
-                        @foreach($brands as $b)
-                            <li class="arc-marquee-brand">
-                                <span class="arc-marquee-mark" style="color: {{ $b['color'] }}">
-                                    <img src="{{ asset('images/logos/' . $b['icon']) }}" alt="" aria-hidden="true" width="24" height="24" loading="lazy" decoding="async" draggable="false">
-                                </span>
-                                <span class="arc-marquee-name">{{ $b['name'] }}</span>
-                            </li>
-                        @endforeach
-                    </ul>
-                    <ul class="arc-marquee-brand-list" aria-hidden="true">
-                        @foreach($brands as $b)
-                            <li class="arc-marquee-brand">
-                                <span class="arc-marquee-mark" style="color: {{ $b['color'] }}">
-                                    <img src="{{ asset('images/logos/' . $b['icon']) }}" alt="" aria-hidden="true" width="24" height="24" loading="lazy" decoding="async" draggable="false">
-                                </span>
-                                <span class="arc-marquee-name">{{ $b['name'] }}</span>
-                            </li>
-                        @endforeach
-                    </ul>
-                </div>
-            </div>
-
-            <div class="arc-marquee-footer">
-                <button type="button" class="arc-btn-ghost !text-xs !py-1 !px-2.5 !gap-1.5" id="marqueePauseBtn" aria-label="{{ __('home.marquee_pause_aria') }}">
-                    <svg class="w-3.5 h-3.5 pause-icon text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <rect x="6" y="4" width="4" height="16" rx="1" />
-                        <rect x="14" y="4" width="4" height="16" rx="1" />
-                    </svg>
-                    <svg class="w-3.5 h-3.5 play-icon hidden text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <polygon points="5 3 19 12 5 21 5 3" />
-                    </svg>
-                    <span id="marqueePauseText" class="text-slate-500 font-medium text-xs">{{ __('home.marquee_pause_btn') }}</span>
-                </button>
+            @php
+                $brands = [
+                    ['name' => 'WordPress 6.4–6.8+', 'role' => 'Core & FSE', 'icon' => 'wordpress.svg'],
+                    ['name' => 'WooCommerce HPOS', 'role' => 'E-Commerce', 'icon' => 'woocommerce.svg'],
+                    ['name' => 'Elementor v3 & v4', 'role' => 'Page Builder', 'icon' => 'elementor.svg'],
+                    ['name' => 'Google Gemini AI', 'role' => 'BYOK Engine', 'icon' => 'gemini.svg'],
+                    ['name' => 'DeepL API', 'role' => 'BYOK Engine', 'icon' => 'deepl.svg'],
+                    ['name' => 'OpenAI & Groq', 'role' => 'BYOK Engine', 'icon' => 'openai.svg'],
+                    ['name' => 'Yoast SEO', 'role' => 'Meta & Sitemap', 'icon' => 'yoast.svg'],
+                    ['name' => 'Rank Math SEO', 'role' => 'Meta & Sitemap', 'icon' => 'rankmath.svg'],
+                    ['name' => 'PHP 8.0–8.4+', 'role' => 'Native Runtime', 'icon' => 'php.svg'],
+                ];
+            @endphp
+            <div class="arc-eco-grid" role="list" aria-label="{{ __('home.marquee_aria') }}">
+                @foreach($brands as $b)
+                    <div class="arc-eco-item" role="listitem">
+                        <span class="arc-eco-logo-wrap">
+                            <img src="{{ asset('images/logos/' . $b['icon']) }}" alt="" aria-hidden="true" width="20" height="20" loading="lazy" decoding="async" draggable="false">
+                        </span>
+                        <div class="min-w-0">
+                            <div class="arc-eco-name truncate">{{ $b['name'] }}</div>
+                            <div class="arc-eco-role truncate">{{ $b['role'] }}</div>
+                        </div>
+                    </div>
+                @endforeach
             </div>
         </div>
     </div>
 </section>
 
-{{-- Band 3: Interactive Scroll-Driven Product Tour + 6 Living UI Illustrations --}}
-<section class="bg-white border-y border-[var(--border)] arc-tour-section" id="kapabilitas">
-    <div class="arc-tour-scroll-track" data-tour-track>
-        <div class="arc-tour-sticky" data-tour-sticky>
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 w-full">
+{{-- Band 3: 1-Screen Interactive Tabbed Product Showcase (Real Plugin UI Screenshots) --}}
+<section class="bg-[var(--surface)] border-y border-[var(--border)] arc-tour-section" id="kapabilitas">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 w-full">
         @php
             $pluginTourItems = [
                 [
@@ -460,334 +425,50 @@
                 </div>
             </div>
 
-            {{-- Right Sticky Interactive UI Illustration Stage --}}
+            {{-- Right Authentic Plugin UI Screenshot Stage --}}
             <div class="arc-tour-stage arc-reveal-stage" style="--arc-reveal-delay: 100ms;">
                 <figure class="arc-tour-frame">
                     <div class="arc-tour-bar">
                         <span class="arc-tour-crumb font-mono-clean" data-tour-crumb-display>{{ $pluginTourItems[0]['crumb'] }}</span>
                         <span class="arc-tour-step-meta font-mono-clean" aria-hidden="true">
                             <span data-tour-step-display>01 / 06</span>
-                            <span class="hidden lg:inline text-slate-400">&middot; Scroll</span>
                         </span>
                     </div>
 
                     <div class="arc-tour-canvas">
-                        {{-- Scene 01: Live Visual Page Editor --}}
-                        <div class="arc-tour-scene" id="arc-tour-panel-0" role="tabpanel" aria-labelledby="arc-tour-tab-0" data-tour-scene="0" data-active="true">
-                            <div class="arc-illus-toolbar">
-                                <span class="arc-illus-label">{{ __('home.scene1_label') }}</span>
-                                <div class="arc-illus-seg" role="group" aria-label="{{ __('home.scene1_viewport_aria') }}">
-                                    <button type="button" class="arc-illus-seg-btn active" data-illus-viewport="desktop" aria-pressed="true">Desktop</button>
-                                    <button type="button" class="arc-illus-seg-btn" data-illus-viewport="tablet" aria-pressed="false">Tablet</button>
-                                    <button type="button" class="arc-illus-seg-btn" data-illus-viewport="mobile" aria-pressed="false">Mobile</button>
-                                </div>
+                        @foreach($pluginTourItems as $index => $item)
+                            <div class="arc-tour-scene" id="arc-tour-panel-{{ $index }}" role="tabpanel" aria-labelledby="arc-tour-tab-{{ $index }}" data-tour-scene="{{ $index }}" data-active="{{ $index === 0 ? 'true' : 'false' }}" aria-hidden="{{ $index === 0 ? 'false' : 'true' }}">
+                                <button
+                                    type="button"
+                                    class="arc-tour-screen-trigger"
+                                    data-quicklook-open
+                                    data-ql-img="{{ $item['img'] }}"
+                                    data-ql-title="{{ $item['title'] }}"
+                                    data-ql-desc="{{ $item['desc'] }}"
+                                    data-ql-meta="{{ $item['meta'] }}"
+                                    data-ql-status="{{ $item['status'] }}"
+                                    data-ql-points='@json($item["points"])'
+                                    aria-label="{{ __('home.tour_see_real_ui') }}: {{ $item['title'] }}"
+                                >
+                                    <img
+                                        src="{{ $item['img'] }}"
+                                        alt="{{ $item['title'] }}"
+                                        class="arc-tour-screen-img"
+                                        loading="lazy"
+                                        decoding="async"
+                                        width="1280"
+                                        height="800"
+                                    >
+                                </button>
                             </div>
-                            <div class="arc-illus-browser" data-illus-live-canvas data-viewport="desktop">
-                                <div class="arc-illus-site-nav">
-                                    <span class="arc-illus-site-brand">Kopi Nusantara</span>
-                                    <div class="arc-illus-site-links">
-                                        <span>{{ __('nav.home') }}</span>
-                                        <span>{{ __('home.scene1_nav_catalog') }}</span>
-                                        <span>{{ __('nav.contact') }}</span>
-                                    </div>
-                                </div>
-                                <div class="arc-illus-selection">
-                                    <span class="arc-illus-tag font-mono-clean">h1 · {{ __('home.scene1_selected') }}</span>
-                                    <div class="arc-illus-heading">ガヨ・アラビカコーヒー</div>
-                                    <div class="arc-illus-subline">{{ __('home.scene1_subline') }}</div>
-                                </div>
-                                <div class="arc-illus-popover">
-                                    <div class="arc-illus-popover-row">
-                                        <span class="arc-illus-lang-code font-mono-clean">ID</span>
-                                        <span class="arc-illus-popover-src">Kopi Arabika Gayo</span>
-                                    </div>
-                                    <div class="arc-illus-popover-row is-target">
-                                        <span class="arc-illus-lang-code is-accent font-mono-clean">JA</span>
-                                        <span class="arc-illus-popover-val">ガヨ・アラビカコーヒー</span>
-                                    </div>
-                                    <div class="arc-illus-popover-foot">
-                                        <span class="arc-illus-chip-teal">{{ __('home.scene1_manual_lock') }}</span>
-                                        <span class="arc-illus-muted">{{ __('home.scene1_saved') }}</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        {{-- Scene 02: Bulk Translate & Side-by-Side Editor --}}
-                        <div class="arc-tour-scene" id="arc-tour-panel-1" role="tabpanel" aria-labelledby="arc-tour-tab-1" data-tour-scene="1" data-active="false" aria-hidden="true">
-                            <div class="arc-illus-stack">
-                                <div class="arc-illus-card">
-                                    <div class="arc-illus-card-head">
-                                        <span>{{ __('home.scene2_queue_title') }}</span>
-                                        <span class="arc-illus-muted font-mono-clean">{{ __('home.scene2_3_items') }}</span>
-                                    </div>
-                                    <div class="arc-illus-table">
-                                        <div class="arc-illus-tr is-selected">
-                                            <span class="arc-illus-name">Kopi Arabika Gayo</span>
-                                            <span class="arc-illus-type">{{ __('home.scene2_type_woo') }}</span>
-                                            <span class="arc-illus-chip-teal font-mono-clean">{{ __('home.scene2_8_langs') }}</span>
-                                        </div>
-                                        <div class="arc-illus-tr">
-                                            <span class="arc-illus-name">{{ __('home.scene2_row2_name') }}</span>
-                                            <span class="arc-illus-type">{{ __('home.scene2_type_elem') }}</span>
-                                            <span class="arc-illus-chip-neutral font-mono-clean">{{ __('home.scene2_ai_saved') }}</span>
-                                        </div>
-                                        <div class="arc-illus-tr">
-                                            <span class="arc-illus-name">{{ __('home.scene2_row3_name') }}</span>
-                                            <span class="arc-illus-type">{{ __('home.scene2_type_page') }}</span>
-                                            <span class="arc-illus-chip-teal font-mono-clean">{{ __('home.scene2_manual_lock') }}</span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="arc-illus-card">
-                                    <div class="arc-illus-card-head">
-                                        <span>{{ __('home.scene2_split_head') }}</span>
-                                        <button type="button" class="arc-illus-lock-btn" data-illus-lock-btn aria-pressed="true">
-                                            <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/></svg>
-                                            <span data-illus-lock-label>{{ __('home.scene2_lock_label') }}</span>
-                                        </button>
-                                    </div>
-                                    <div class="arc-illus-split">
-                                        <div class="arc-illus-pane">
-                                            <span class="arc-illus-pane-label font-mono-clean">ID · {{ __('home.scene2_src_lang') }}</span>
-                                            <p class="arc-illus-pane-text">Sangrai segar dari <code class="arc-illus-code">&lt;strong&gt;</code>Kopi Nusantara<code class="arc-illus-code">&lt;/strong&gt;</code> Aceh.</p>
-                                        </div>
-                                        <div class="arc-illus-pane is-target">
-                                            <span class="arc-illus-pane-label font-mono-clean">EN · {{ __('home.scene2_dst_lang') }}</span>
-                                            <p class="arc-illus-pane-text">Freshly roasted by <code class="arc-illus-code">&lt;strong&gt;</code>Kopi Nusantara<code class="arc-illus-code">&lt;/strong&gt;</code> Aceh.</p>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        {{-- Scene 03: Languages, Clean SEO URLs & RTL --}}
-                        <div class="arc-tour-scene" id="arc-tour-panel-2" role="tabpanel" aria-labelledby="arc-tour-tab-2" data-tour-scene="2" data-active="false" aria-hidden="true">
-                            <div class="arc-illus-routing">
-                                <div class="arc-illus-source-node">
-                                    <span class="arc-illus-lang-code font-mono-clean">ID</span>
-                                    <span class="arc-illus-url-label">{{ __('home.scene3_orig_url') }}</span>
-                                    <code class="arc-illus-url font-mono-clean">/produk/kopi-gayo/</code>
-                                </div>
-
-                                <svg class="arc-illus-branch-svg" viewBox="0 0 360 36" fill="none" aria-hidden="true">
-                                    <path d="M180 0 V14 M60 14 H300 M60 14 V36 M180 14 V36 M300 14 V36" stroke="currentColor" stroke-width="1.25"/>
-                                </svg>
-
-                                <div class="arc-illus-routes-grid">
-                                    <div class="arc-illus-route-card">
-                                        <div class="arc-illus-route-top">
-                                            <span class="arc-illus-lang-code font-mono-clean">EN</span>
-                                            <span class="arc-illus-muted font-mono-clean">hreflang="en-US"</span>
-                                        </div>
-                                        <code class="arc-illus-route-slug font-mono-clean">/en/product/gayo-coffee/</code>
-                                    </div>
-                                    <div class="arc-illus-route-card">
-                                        <div class="arc-illus-route-top">
-                                            <span class="arc-illus-lang-code font-mono-clean">JA</span>
-                                            <span class="arc-illus-muted font-mono-clean">hreflang="ja"</span>
-                                        </div>
-                                        <code class="arc-illus-route-slug font-mono-clean">/ja/製品/ガヨコーヒー/</code>
-                                    </div>
-                                    <div class="arc-illus-route-card is-rtl">
-                                        <div class="arc-illus-route-top">
-                                            <span class="arc-illus-lang-code is-accent font-mono-clean">AR</span>
-                                            <span class="arc-illus-chip-teal font-mono-clean">RTL</span>
-                                        </div>
-                                        <code class="arc-illus-route-slug font-mono-clean">/ar/منتج/قهوة-غايو/</code>
-                                        <div class="arc-illus-rtl-preview" dir="rtl">
-                                            <div class="arc-illus-rtl-title">قهوة أرابيكا غايو</div>
-                                            <span class="arc-illus-rtl-btn">أضف إلى السلة</span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="arc-illus-seo-strip font-mono-clean">
-                                    <span>Yoast SEO</span>
-                                    <span>&middot;</span>
-                                    <span>Rank Math</span>
-                                    <span>&middot;</span>
-                                    <span>AIOSEO</span>
-                                    <span>&middot;</span>
-                                    <span>/wp-sitemap-multibasa.xml</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        {{-- Scene 04: Theme, Plugin & Core Gettext Compilation --}}
-                        <div class="arc-tour-scene" id="arc-tour-panel-3" role="tabpanel" aria-labelledby="arc-tour-tab-3" data-tour-scene="3" data-active="false" aria-hidden="true">
-                            <div class="arc-illus-pipe">
-                                <div class="arc-illus-pipe-sources">
-                                    <span class="arc-illus-source-pill">
-                                        <img src="{{ asset('images/logos/wordpress.svg') }}" alt="" width="15" height="15">
-                                        <span>WP Core</span>
-                                    </span>
-                                    <span class="arc-illus-source-pill">
-                                        <img src="{{ asset('images/logos/woocommerce.svg') }}" alt="" width="15" height="15">
-                                        <span>WooCommerce</span>
-                                    </span>
-                                    <span class="arc-illus-source-pill">
-                                        <img src="{{ asset('images/logos/elementor.svg') }}" alt="" width="15" height="15">
-                                        <span>Elementor</span>
-                                    </span>
-                                </div>
-
-                                <div class="arc-illus-pipe-arrow" aria-hidden="true">
-                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m0 0l6.75-6.75M12 19.5l-6.75-6.75"/></svg>
-                                    <span class="font-mono-clean">{{ __('home.scene4_extract') }}</span>
-                                </div>
-
-                                <div class="arc-illus-card">
-                                    <div class="arc-illus-po-row">
-                                        <span class="arc-illus-po-src">Add to cart</span>
-                                        <span class="arc-illus-po-arrow">&rarr;</span>
-                                        <span class="arc-illus-po-dst">Tambah ke keranjang</span>
-                                    </div>
-                                    <div class="arc-illus-po-row">
-                                        <span class="arc-illus-po-src">Proceed to checkout</span>
-                                        <span class="arc-illus-po-arrow">&rarr;</span>
-                                        <span class="arc-illus-po-dst">Lanjut ke pembayaran</span>
-                                    </div>
-                                    <div class="arc-illus-po-row">
-                                        <span class="arc-illus-po-src">Search products...</span>
-                                        <span class="arc-illus-po-arrow">&rarr;</span>
-                                        <span class="arc-illus-po-dst">Cari produk...</span>
-                                    </div>
-                                </div>
-
-                                <div class="arc-illus-pipe-arrow" aria-hidden="true">
-                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m0 0l6.75-6.75M12 19.5l-6.75-6.75"/></svg>
-                                    <span class="font-mono-clean">{{ __('home.scene4_compile') }}</span>
-                                </div>
-
-                                <div class="arc-illus-output-box">
-                                    <div class="arc-illus-output-files font-mono-clean">
-                                        <span class="arc-illus-code">.mo</span>
-                                        <span>+</span>
-                                        <span class="arc-illus-code">.l10n.php</span>
-                                        <span class="arc-illus-output-path">/wp-content/languages/multibasa/</span>
-                                    </div>
-                                    <span class="arc-illus-chip-teal">{{ __('home.scene4_safe_update') }}</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        {{-- Scene 05: Direct BYOK AI Providers & Brand Voice --}}
-                        <div class="arc-tour-scene" id="arc-tour-panel-4" role="tabpanel" aria-labelledby="arc-tour-tab-4" data-tour-scene="4" data-active="false" aria-hidden="true">
-                            <div class="arc-illus-byok">
-                                <div class="arc-illus-byok-flow">
-                                    <div class="arc-illus-wp-node">
-                                        <img src="{{ asset('images/logos/wordpress.svg') }}" alt="" width="18" height="18">
-                                        <div>
-                                            <div class="arc-illus-wp-title">{{ __('home.scene5_wp_db') }}</div>
-                                            <div class="arc-illus-wp-sub font-mono-clean">{{ __('home.scene5_aes') }}</div>
-                                        </div>
-                                    </div>
-                                    <div class="arc-illus-direct-link">
-                                        <span class="arc-illus-direct-line"></span>
-                                        <span class="arc-illus-direct-badge">{{ __('home.scene5_direct') }}</span>
-                                    </div>
-                                </div>
-
-                                <div class="arc-illus-providers-grid" role="group" aria-label="{{ __('home.scene5_provider_aria') }}">
-                                    <button type="button" class="arc-illus-provider-btn is-selected" data-illus-provider="gemini" data-illus-model="{{ __('home.scene5_model_gemini') }}" aria-pressed="true">
-                                        <img src="{{ asset('images/logos/gemini.svg') }}" alt="" width="18" height="18">
-                                        <span>Google Gemini</span>
-                                    </button>
-                                    <button type="button" class="arc-illus-provider-btn" data-illus-provider="deepl" data-illus-model="{{ __('home.scene5_model_deepl') }}" aria-pressed="false">
-                                        <img src="{{ asset('images/logos/deepl.svg') }}" alt="" width="18" height="18">
-                                        <span>DeepL API</span>
-                                    </button>
-                                    <button type="button" class="arc-illus-provider-btn" data-illus-provider="openai" data-illus-model="{{ __('home.scene5_model_openai') }}" aria-pressed="false">
-                                        <img src="{{ asset('images/logos/openai.svg') }}" alt="" width="18" height="18">
-                                        <span>OpenAI / Groq</span>
-                                    </button>
-                                    <button type="button" class="arc-illus-provider-btn" data-illus-provider="libre" data-illus-model="{{ __('home.scene5_model_libre') }}" aria-pressed="false">
-                                        <svg class="w-[18px] h-[18px] text-slate-700 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 14.25h13.5m-13.5 0a3 3 0 01-3-3m3 3a3 3 0 100 6h13.5a3 3 0 100-6m-16.5-3a3 3 0 013-3h13.5a3 3 0 013 3m-19.5 0a4.5 4.5 0 01.9-2.7L5.737 5.1a3.375 3.375 0 012.7-1.35h7.126c1.062 0 2.062.5 2.7 1.35l2.587 3.45a4.5 4.5 0 01.9 2.7m0 0a3 3 0 01-3 3m0 3h.008v.008h-.008v-.008zm0-6h.008v.008h-.008v-.008z"/></svg>
-                                        <span>LibreTranslate</span>
-                                    </button>
-                                </div>
-
-                                <div class="arc-illus-byok-foot">
-                                    <span class="font-mono-clean text-slate-600" data-illus-model-display>{{ __('home.scene5_model_gemini') }}</span>
-                                    <div class="arc-illus-voices" role="group" aria-label="{{ __('home.scene5_voice_aria') }}">
-                                        <button type="button" class="arc-illus-voice-btn is-selected" data-illus-voice="{{ __('home.scene5_voice_pro') }}" aria-pressed="true">{{ __('home.scene5_voice_pro') }}</button>
-                                        <button type="button" class="arc-illus-voice-btn" data-illus-voice="{{ __('home.scene5_voice_friendly') }}" aria-pressed="false">{{ __('home.scene5_voice_friendly') }}</button>
-                                        <button type="button" class="arc-illus-voice-btn" data-illus-voice="{{ __('home.scene5_voice_tech') }}" aria-pressed="false">{{ __('home.scene5_voice_tech') }}</button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        {{-- Scene 06: Lightweight Language Switcher & Brand Glossary --}}
-                        <div class="arc-tour-scene" id="arc-tour-panel-5" role="tabpanel" aria-labelledby="arc-tour-tab-5" data-tour-scene="5" data-active="false" aria-hidden="true">
-                            <div class="arc-illus-scene5-grid">
-                                <div class="arc-illus-switcher-card">
-                                    <div class="arc-illus-card-head">
-                                        <span>Switcher &lt; 5 KB</span>
-                                        <div class="arc-illus-seg" role="group" aria-label="{{ __('home.scene6_theme_aria') }}">
-                                            <button type="button" class="arc-illus-seg-btn active" data-illus-theme="light" aria-pressed="true">{{ __('home.scene6_light') }}</button>
-                                            <button type="button" class="arc-illus-seg-btn" data-illus-theme="dark" aria-pressed="false">{{ __('home.scene6_dark') }}</button>
-                                        </div>
-                                    </div>
-                                    <div class="arc-illus-switcher-preview" data-illus-switcher-box data-theme="light">
-                                        <div class="arc-illus-sw-trigger">
-                                            <span class="font-mono-clean">ID</span>
-                                            <span>Bahasa Indonesia</span>
-                                            <svg class="w-3.5 h-3.5 opacity-60 ml-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
-                                        </div>
-                                        <div class="arc-illus-sw-menu">
-                                            <div class="arc-illus-sw-opt is-current">
-                                                <span class="font-mono-clean">ID</span>
-                                                <span>Indonesia</span>
-                                            </div>
-                                            <div class="arc-illus-sw-opt">
-                                                <span class="font-mono-clean">EN</span>
-                                                <span>English</span>
-                                            </div>
-                                            <div class="arc-illus-sw-opt">
-                                                <span class="font-mono-clean">JA</span>
-                                                <span>日本語</span>
-                                            </div>
-                                            <div class="arc-illus-sw-opt">
-                                                <span class="font-mono-clean">AR</span>
-                                                <span>العربية</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="arc-illus-glossary-card">
-                                    <div class="arc-illus-card-head">
-                                        <span>{{ __('home.scene6_glossary_title') }}</span>
-                                        <span class="arc-illus-chip-teal">{{ __('home.scene6_locked') }}</span>
-                                    </div>
-                                    <div class="arc-illus-glossary-list">
-                                        <div class="arc-illus-gloss-item">
-                                            <span class="arc-illus-gloss-term">Kopi Nusantara</span>
-                                            <span class="arc-illus-gloss-note font-mono-clean">ID = EN = JA</span>
-                                        </div>
-                                        <div class="arc-illus-gloss-item">
-                                            <span class="arc-illus-gloss-term">MultiBasa</span>
-                                            <span class="arc-illus-gloss-note font-mono-clean">{{ __('home.scene6_keep_intact') }}</span>
-                                        </div>
-                                        <div class="arc-illus-gloss-item">
-                                            <span class="arc-illus-gloss-term">Kopi Gayo Aceh</span>
-                                            <span class="arc-illus-gloss-note font-mono-clean">{{ __('home.scene6_dont_change') }}</span>
-                                        </div>
-                                    </div>
-                                    <p class="arc-illus-gloss-foot">{{ __('home.scene6_glossary_foot') }}</p>
-                                </div>
-                            </div>
-                        </div>
+                        @endforeach
                     </div>
 
                     <figcaption class="arc-tour-caption">
                         <div class="arc-tour-caption-meta">
-                            <span class="font-medium text-slate-900" data-tour-meta-display>{{ $pluginTourItems[0]['meta'] }}</span>
-                            <span class="text-slate-300" aria-hidden="true">&middot;</span>
-                            <span class="text-slate-500 font-mono-clean text-xs" data-tour-status-display>{{ $pluginTourItems[0]['status'] }}</span>
+                            <span class="font-medium text-[var(--foreground)]" data-tour-meta-display>{{ $pluginTourItems[0]['meta'] }}</span>
+                            <span class="opacity-35" aria-hidden="true">&middot;</span>
+                            <span class="text-[var(--text-secondary)] font-mono-clean text-xs" data-tour-status-display>{{ $pluginTourItems[0]['status'] }}</span>
                         </div>
                         <button
                             type="button"
@@ -811,8 +492,6 @@
                 <div class="arc-tour-sr" aria-live="polite" data-tour-live></div>
             </div>
         </div>
-            </div>
-        </div>
     </div>
 </section>
 
@@ -831,12 +510,12 @@
         <div class="arc-ui-card-panel-body">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <span id="arcQuickLookMeta" class="arc-badge arc-badge-ok"></span>
-                <span id="arcQuickLookStatus" class="text-xs text-slate-500 font-normal"></span>
+                <span id="arcQuickLookStatus" class="text-xs text-[var(--text-muted)] font-normal"></span>
             </div>
-            <h2 id="arcQuickLookTitle" class="text-xl font-medium text-slate-900 tracking-tight"></h2>
-            <p id="arcQuickLookDesc" class="text-sm text-slate-600 mt-2 leading-relaxed font-normal"></p>
+            <h2 id="arcQuickLookTitle" class="text-xl font-medium text-[var(--foreground)] tracking-tight"></h2>
+            <p id="arcQuickLookDesc" class="text-sm text-[var(--text-secondary)] mt-2 leading-relaxed font-normal"></p>
             <div class="arc-ui-card-details">
-                <div class="text-xs font-medium text-slate-900 mb-3">{{ __('home.ql_points_title') }}</div>
+                <div class="text-xs font-medium text-[var(--foreground)] mb-3">{{ __('home.ql_points_title') }}</div>
                 <ul id="arcQuickLookList" class="space-y-2.5"></ul>
             </div>
         </div>
@@ -897,8 +576,8 @@
                         {{-- Row 1: Model Biaya --}}
                         <tr>
                             <td class="col-feature">
-                                <div class="font-medium text-slate-900 text-sm">{{ __('about.row1_feature') }}</div>
-                                <div class="text-xs text-slate-500 mt-0.5">{{ __('about.row1_sub') }}</div>
+                                <div class="font-medium text-[var(--foreground)] text-sm">{{ __('about.row1_feature') }}</div>
+                                <div class="text-xs text-[var(--text-muted)] mt-0.5">{{ __('about.row1_sub') }}</div>
                             </td>
                             <td class="col-saas">
                                 <div class="flex items-start gap-3">
@@ -922,10 +601,7 @@
                                         </svg>
                                     </span>
                                     <div class="arc-compare-item-body">
-                                        <div class="flex flex-wrap items-center gap-2 mb-1">
-                                            <div class="arc-compare-item-title !mb-0">{{ __('about.row1_mb_title') }}</div>
-                                            <span class="arc-compare-chip">{{ __('about.row1_mb_chip') }}</span>
-                                        </div>
+                                        <div class="arc-compare-item-title">{{ __('about.row1_mb_title') }}</div>
                                         <div class="arc-compare-item-desc">{{ __('about.row1_mb_desc') }}</div>
                                     </div>
                                 </div>
@@ -935,8 +611,8 @@
                         {{-- Row 2: Kepemilikan Data --}}
                         <tr>
                             <td class="col-feature">
-                                <div class="font-medium text-slate-900 text-sm">{{ __('about.row2_feature') }}</div>
-                                <div class="text-xs text-slate-500 mt-0.5">{{ __('about.row2_sub') }}</div>
+                                <div class="font-medium text-[var(--foreground)] text-sm">{{ __('about.row2_feature') }}</div>
+                                <div class="text-xs text-[var(--text-muted)] mt-0.5">{{ __('about.row2_sub') }}</div>
                             </td>
                             <td class="col-saas">
                                 <div class="flex items-start gap-3">
@@ -960,10 +636,7 @@
                                         </svg>
                                     </span>
                                     <div class="arc-compare-item-body">
-                                        <div class="flex flex-wrap items-center gap-2 mb-1">
-                                            <div class="arc-compare-item-title !mb-0">{{ __('about.row2_mb_title') }}</div>
-                                            <span class="arc-compare-chip">{{ __('about.row2_mb_chip') }}</span>
-                                        </div>
+                                        <div class="arc-compare-item-title">{{ __('about.row2_mb_title') }}</div>
                                         <div class="arc-compare-item-desc">{{ __('about.row2_mb_desc') }}</div>
                                     </div>
                                 </div>
@@ -973,8 +646,8 @@
                         {{-- Row 3: Performa SEO --}}
                         <tr>
                             <td class="col-feature">
-                                <div class="font-medium text-slate-900 text-sm">{{ __('about.row3_feature') }}</div>
-                                <div class="text-xs text-slate-500 mt-0.5">{{ __('about.row3_sub') }}</div>
+                                <div class="font-medium text-[var(--foreground)] text-sm">{{ __('about.row3_feature') }}</div>
+                                <div class="text-xs text-[var(--text-muted)] mt-0.5">{{ __('about.row3_sub') }}</div>
                             </td>
                             <td class="col-saas">
                                 <div class="flex items-start gap-3">
@@ -998,10 +671,7 @@
                                         </svg>
                                     </span>
                                     <div class="arc-compare-item-body">
-                                        <div class="flex flex-wrap items-center gap-2 mb-1">
-                                            <div class="arc-compare-item-title !mb-0">{{ __('about.row3_mb_title') }}</div>
-                                            <span class="arc-compare-chip">{{ __('about.row3_mb_chip') }}</span>
-                                        </div>
+                                        <div class="arc-compare-item-title">{{ __('about.row3_mb_title') }}</div>
                                         <div class="arc-compare-item-desc">{{ __('about.row3_mb_desc') }}</div>
                                     </div>
                                 </div>
@@ -1011,8 +681,8 @@
                         {{-- Row 4: Kelangsungan Lisensi --}}
                         <tr>
                             <td class="col-feature">
-                                <div class="font-medium text-slate-900 text-sm">{{ __('about.row4_feature') }}</div>
-                                <div class="text-xs text-slate-500 mt-0.5">{{ __('about.row4_sub') }}</div>
+                                <div class="font-medium text-[var(--foreground)] text-sm">{{ __('about.row4_feature') }}</div>
+                                <div class="text-xs text-[var(--text-muted)] mt-0.5">{{ __('about.row4_sub') }}</div>
                             </td>
                             <td class="col-saas">
                                 <div class="flex items-start gap-3">
@@ -1036,10 +706,7 @@
                                         </svg>
                                     </span>
                                     <div class="arc-compare-item-body">
-                                        <div class="flex flex-wrap items-center gap-2 mb-1">
-                                            <div class="arc-compare-item-title !mb-0">{{ __('about.row4_mb_title') }}</div>
-                                            <span class="arc-compare-chip">{{ __('about.row4_mb_chip') }}</span>
-                                        </div>
+                                        <div class="arc-compare-item-title">{{ __('about.row4_mb_title') }}</div>
                                         <div class="arc-compare-item-desc">{{ __('about.row4_mb_desc') }}</div>
                                     </div>
                                 </div>
@@ -1058,7 +725,7 @@
                                         {{ __('about.legend_asset') }}
                                     </span>
                                     <span>
-                                        <span class="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-slate-100 border border-slate-300 text-slate-500">
+                                        <span class="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text-muted)]">
                                             <svg class="w-2 h-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
                                         </span>
                                         {{ __('about.legend_saas') }}
@@ -1066,17 +733,17 @@
                                 </div>
                             </td>
                             <td class="col-saas">
-                                <span class="text-xs text-slate-500 font-normal">{{ __('about.tfoot_saas_note') }}</span>
+                                <span class="text-xs text-[var(--text-secondary)] font-normal">{{ __('about.tfoot_saas_note') }}</span>
                             </td>
                             <td class="col-multibasa">
-                                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                    <div>
-                                        <div class="text-xs text-teal-950 font-medium">{{ __('about.tfoot_mb_title') }}</div>
-                                        <div class="text-[11px] text-teal-800/80 font-normal">{{ __('about.tfoot_mb_sub') }}</div>
+                                <div class="flex flex-wrap items-center justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <div class="text-xs text-[var(--foreground)] font-medium">{{ __('about.tfoot_mb_title') }}</div>
+                                        <div class="text-[11px] text-[var(--text-secondary)] font-normal">{{ __('about.tfoot_mb_sub') }}</div>
                                     </div>
-                                    <a href="#harga" class="arc-btn-primary !text-xs !py-2 !px-4 !w-auto inline-flex items-center gap-1.5 shadow-sm">
+                                    <a href="#harga" class="arc-btn-primary !text-xs !py-2 !px-4 whitespace-nowrap shrink-0 inline-flex items-center gap-1.5">
                                         <span>{{ __('about.choose_plan_cta') }}</span>
-                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
                                         </svg>
                                     </a>
@@ -1111,9 +778,9 @@
 
     $pricingAnchorUrl = lroute('pricing') . '#komparasi-lengkap';
 @endphp
-<section class="bg-white border-y border-[var(--border)] py-20 lg:py-24" id="harga">
+<section class="bg-[var(--surface)] border-y border-[var(--border)] py-20 lg:py-24" id="harga">
     <div class="max-w-7xl mx-auto px-4 sm:px-6">
-        {{-- Section Editorial Header with Differences Toggle & Full Comparison Link --}}
+        {{-- Section Editorial Header & Full Comparison Link --}}
         <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10 lg:mb-12">
             <div class="max-w-2xl">
                 <h2 class="arc-section-title arc-reveal" style="--arc-reveal-delay: 0ms;">
@@ -1124,16 +791,8 @@
                 </p>
             </div>
 
-            {{-- Differences-Only Switch Control & Link to Full Table --}}
             <div class="hidden sm:flex flex-wrap items-center gap-4 arc-reveal" style="--arc-reveal-delay: 120ms;">
-                <label class="arc-plan-toggle" title="{{ __('home.diff_only_title') }}">
-                    <span>{{ __('home.diff_only_label') }}</span>
-                    <input type="checkbox" role="switch" id="planDiffToggle" aria-label="{{ __('home.diff_only_aria') }}" />
-                    <span class="arc-plan-switch" aria-hidden="true">
-                        <span class="arc-plan-thumb"></span>
-                    </span>
-                </label>
-                <a href="{{ $pricingAnchorUrl }}" class="text-xs text-teal-800 hover:text-teal-900 font-medium inline-flex items-center gap-1.5 transition-colors">
+                <a href="{{ $pricingAnchorUrl }}" class="arc-section-link">
                     <span>{{ __('home.compare_all_features') }}</span>
                     <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
                 </a>
@@ -1298,8 +957,8 @@
                     </div>
                 </div>
 
-                {{-- Card 2: Business (Featured) --}}
-                <div class="arc-mobile-plan-card arc-card p-6 rounded-2xl border-2 border-slate-300 dark:border-slate-700 bg-white dark:bg-[#121620] space-y-5 shadow-xs" data-plan="business">
+                {{-- Card 2: Business (Single Highlighted Focus) --}}
+                <div class="arc-mobile-plan-card arc-card p-6 rounded-2xl border-2 border-[var(--accent)] bg-[var(--surface)] space-y-5 shadow-xs" data-plan="business">
                     <div>
                         <div class="flex items-center justify-between gap-2">
                             <h3 class="text-xl font-medium text-slate-900 dark:text-white">{{ $businessPlanName }}</h3>
@@ -1368,22 +1027,22 @@
                     </div>
                 </div>
 
-                {{-- Card 3: Agency (Lifetime) --}}
-                <div class="arc-mobile-plan-card p-6 rounded-2xl border-2 border-teal-600/80 dark:border-teal-500 bg-teal-50/30 dark:bg-[#121620] space-y-5 shadow-xs" data-plan="agency">
+                {{-- Card 3: Agency (Lifetime — Calm Neutral Prestige) --}}
+                <div class="arc-mobile-plan-card arc-card p-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] space-y-5" data-plan="agency">
                     <div>
                         <div class="flex items-center justify-between gap-2">
-                            <h3 class="text-xl font-medium text-teal-950 dark:text-teal-100">{{ $agencyPlanName }}</h3>
-                            <span class="arc-badge arc-badge-ok">{{ __('home.badge_agency') }}</span>
+                            <h3 class="text-xl font-medium text-[var(--foreground)]">{{ $agencyPlanName }}</h3>
+                            <span class="arc-badge">{{ __('home.badge_agency') }}</span>
                         </div>
-                        <p class="text-xs text-teal-800/80 dark:text-teal-300/80 mt-1 font-normal">{{ __('home.agency_desc') }}</p>
-                        <div class="mt-4 pb-4 border-b border-teal-200/60 dark:border-teal-900/60">
-                            <div class="text-3xl font-medium tracking-tight text-teal-950 dark:text-white tabular-nums">{{ $agencyPriceLabel }}</div>
-                            <div class="text-xs text-teal-700 dark:text-teal-400 mt-1 font-normal">{{ __('home.agency_cycle_note') }}</div>
+                        <p class="text-xs text-[var(--text-secondary)] mt-1 font-normal">{{ __('home.agency_desc') }}</p>
+                        <div class="mt-4 pb-4 border-b border-[var(--border-subtle)]">
+                            <div class="text-3xl font-medium tracking-tight text-[var(--foreground)] tabular-nums">{{ $agencyPriceLabel }}</div>
+                            <div class="text-xs text-[var(--text-muted)] mt-1 font-normal">{{ __('home.agency_cycle_note') }}</div>
                         </div>
                     </div>
 
                     <div>
-                        <a href="{{ lroute('checkout.show', ['plan' => 'agency']) }}" class="arc-btn-primary !text-xs w-full text-center !py-2.5">
+                        <a href="{{ lroute('checkout.show', ['plan' => 'agency']) }}" class="arc-btn-secondary !text-xs w-full text-center !py-2.5">
                             {{ __('home.choose_agency') }}
                         </a>
                     </div>
@@ -1462,24 +1121,31 @@
         <div class="hidden md:block arc-plan-table-card arc-reveal" style="--arc-reveal-delay: 100ms;">
             <div class="arc-plan-table-scroller">
                 <div class="arc-plan-table" role="table" aria-label="{{ __('home.table_aria') }}">
-                    {{-- Sticky Header Row: Plan Summary Cards as Column Headers --}}
+                    {{-- Sticky Header Row: Single-Focus Business Highlight + Integrated Differences Switch --}}
                     <div class="arc-plan-head" role="rowgroup">
                         <div class="arc-plan-head-row" role="row">
-                            <div class="arc-plan-head-feature" role="columnheader">
-                                <span class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ __('home.col_main_features') }}</span>
+                            <div class="arc-plan-head-feature gap-3 justify-between" role="columnheader">
+                                <span class="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wider">{{ __('home.col_main_features') }}</span>
+                                <label class="arc-plan-toggle" title="{{ __('home.diff_only_title') }}">
+                                    <input type="checkbox" role="switch" id="planDiffToggle" aria-label="{{ __('home.diff_only_aria') }}" />
+                                    <span class="arc-plan-switch" aria-hidden="true">
+                                        <span class="arc-plan-thumb"></span>
+                                    </span>
+                                    <span class="text-xs">{{ __('home.diff_only_label') }}</span>
+                                </label>
                             </div>
 
                             {{-- Column 0: Free --}}
                             <div class="arc-plan-head-cell" role="columnheader" data-col="free">
                                 <div>
                                     <div class="flex items-center justify-between gap-2">
-                                        <h3 class="text-lg font-medium text-slate-900">{{ $freePlanName }}</h3>
-                                        <span class="arc-badge arc-badge-neutral">{{ __('home.badge_free') }}</span>
+                                        <h3 class="text-lg font-medium text-[var(--foreground)]">{{ $freePlanName }}</h3>
+                                        <span class="arc-badge">{{ __('home.badge_free') }}</span>
                                     </div>
-                                    <p class="text-xs text-slate-500 mt-1 font-normal">{{ __('home.free_desc') }}</p>
+                                    <p class="text-xs text-[var(--text-secondary)] mt-1 font-normal">{{ __('home.free_desc') }}</p>
                                     <div class="mt-4">
-                                        <div class="text-2xl sm:text-3xl font-medium tracking-tight text-slate-900 tabular-nums">{{ $freePriceLabel }}</div>
-                                        <div class="text-xs text-slate-500 mt-1 font-normal">{{ __('home.free_cycle_note') }}</div>
+                                        <div class="text-2xl sm:text-3xl font-medium tracking-tight text-[var(--foreground)] tabular-nums">{{ $freePriceLabel }}</div>
+                                        <div class="text-xs text-[var(--text-muted)] mt-1 font-normal">{{ __('home.free_cycle_note') }}</div>
                                     </div>
                                 </div>
                                 <div class="mt-5">
@@ -1492,11 +1158,11 @@
                             {{-- Column 1: Personal --}}
                             <div class="arc-plan-head-cell" role="columnheader" data-col="personal">
                                 <div>
-                                    <h3 class="text-lg font-medium text-slate-900">{{ $personalPlanName }}</h3>
-                                    <p class="text-xs text-slate-500 mt-1 font-normal">{{ __('home.personal_desc') }}</p>
+                                    <h3 class="text-lg font-medium text-[var(--foreground)]">{{ $personalPlanName }}</h3>
+                                    <p class="text-xs text-[var(--text-secondary)] mt-1 font-normal">{{ __('home.personal_desc') }}</p>
                                     <div class="mt-4">
-                                        <div class="text-2xl sm:text-3xl font-medium tracking-tight text-slate-900 tabular-nums">{{ $personalPriceLabel }}</div>
-                                        <div class="text-xs text-slate-500 mt-1 font-normal">{{ __('home.personal_cycle_note') }}</div>
+                                        <div class="text-2xl sm:text-3xl font-medium tracking-tight text-[var(--foreground)] tabular-nums">{{ $personalPriceLabel }}</div>
+                                        <div class="text-xs text-[var(--text-muted)] mt-1 font-normal">{{ __('home.personal_cycle_note') }}</div>
                                     </div>
                                 </div>
                                 <div class="mt-5">
@@ -1506,17 +1172,17 @@
                                 </div>
                             </div>
 
-                            {{-- Column 2: Business --}}
-                            <div class="arc-plan-head-cell" role="columnheader" data-col="business">
+                            {{-- Column 2: Business (Single Highlighted Recommended Focus) --}}
+                            <div class="arc-plan-head-cell" role="columnheader" data-col="business" data-own="true">
                                 <div>
                                     <div class="flex items-center justify-between gap-2">
-                                        <h3 class="text-lg font-medium text-slate-900">{{ $businessPlanName }}</h3>
+                                        <h3 class="text-lg font-medium text-[var(--foreground)]">{{ $businessPlanName }}</h3>
                                         <span class="arc-badge arc-badge-accent">{{ __('home.badge_popular') }}</span>
                                     </div>
-                                    <p class="text-xs text-slate-500 mt-1 font-normal">{{ __('home.business_desc') }}</p>
+                                    <p class="text-xs text-[var(--text-secondary)] mt-1 font-normal">{{ __('home.business_desc') }}</p>
                                     <div class="mt-4">
-                                        <div class="text-2xl sm:text-3xl font-medium tracking-tight text-slate-900 tabular-nums">{{ $businessPriceLabel }}</div>
-                                        <div class="text-xs text-slate-500 mt-1 font-normal">{{ __('home.business_cycle_note') }}</div>
+                                        <div class="text-2xl sm:text-3xl font-medium tracking-tight text-[var(--foreground)] tabular-nums">{{ $businessPriceLabel }}</div>
+                                        <div class="text-xs text-[var(--text-muted)] mt-1 font-normal">{{ __('home.business_cycle_note') }}</div>
                                     </div>
                                 </div>
                                 <div class="mt-5">
@@ -1526,21 +1192,21 @@
                                 </div>
                             </div>
 
-                            {{-- Column 3: Agency (Highlighted with [data-own]) --}}
-                            <div class="arc-plan-head-cell" role="columnheader" data-col="agency" data-own="true">
+                            {{-- Column 3: Agency (Calm Prestige Neutral, No Competing Accent Tint) --}}
+                            <div class="arc-plan-head-cell" role="columnheader" data-col="agency">
                                 <div>
                                     <div class="flex flex-wrap items-center justify-between gap-1.5">
-                                        <h3 class="text-lg font-medium text-teal-950">{{ $agencyPlanName }}</h3>
-                                        <span class="arc-badge arc-badge-ok !text-[10px] !px-1.5 !py-0.5 whitespace-nowrap">{{ __('home.badge_agency') }}</span>
+                                        <h3 class="text-lg font-medium text-[var(--foreground)]">{{ $agencyPlanName }}</h3>
+                                        <span class="arc-badge !text-[10px] !px-2 !py-0.5 whitespace-nowrap">{{ __('home.badge_agency') }}</span>
                                     </div>
-                                    <p class="text-xs text-teal-800/80 mt-1 font-normal">{{ __('home.agency_desc') }}</p>
+                                    <p class="text-xs text-[var(--text-secondary)] mt-1 font-normal">{{ __('home.agency_desc') }}</p>
                                     <div class="mt-4">
-                                        <div class="text-2xl sm:text-3xl font-medium tracking-tight text-teal-950 tabular-nums">{{ $agencyPriceLabel }}</div>
-                                        <div class="text-xs text-teal-700 mt-1 font-normal">{{ __('home.agency_cycle_note') }}</div>
+                                        <div class="text-2xl sm:text-3xl font-medium tracking-tight text-[var(--foreground)] tabular-nums">{{ $agencyPriceLabel }}</div>
+                                        <div class="text-xs text-[var(--text-muted)] mt-1 font-normal">{{ __('home.agency_cycle_note') }}</div>
                                     </div>
                                 </div>
                                 <div class="mt-5">
-                                    <a href="{{ lroute('checkout.show', ['plan' => 'agency']) }}" class="arc-btn-primary !text-xs w-full text-center">
+                                    <a href="{{ lroute('checkout.show', ['plan' => 'agency']) }}" class="arc-btn-secondary !text-xs w-full text-center">
                                         {{ __('home.choose_agency') }}
                                     </a>
                                 </div>
@@ -1562,11 +1228,11 @@
                             <div class="arc-plan-cell" role="cell" data-col="personal">
                                 <span class="arc-plan-val-text">{{ __('home.val_1_domain') }}</span>
                             </div>
-                            <div class="arc-plan-cell" role="cell" data-col="business">
-                                <span class="arc-plan-val-text">{{ __('home.val_5_domains') }}</span>
+                            <div class="arc-plan-cell" role="cell" data-col="business" data-own="true">
+                                <span class="arc-plan-val-text font-medium">{{ __('home.val_5_domains') }}</span>
                             </div>
-                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
-                                <span class="arc-plan-val-text text-teal-800 font-medium">{{ __('home.val_unlimited_full') }}</span>
+                            <div class="arc-plan-cell" role="cell" data-col="agency">
+                                <span class="arc-plan-val-text font-medium text-[var(--foreground)]">{{ __('home.val_unlimited_full') }}</span>
                             </div>
                         </div>
 
@@ -1582,11 +1248,11 @@
                             <div class="arc-plan-cell" role="cell" data-col="personal">
                                 <span class="arc-plan-val-text">{{ __('home.val_1_year') }}</span>
                             </div>
-                            <div class="arc-plan-cell" role="cell" data-col="business">
+                            <div class="arc-plan-cell" role="cell" data-col="business" data-own="true">
                                 <span class="arc-plan-val-text">{{ __('home.val_1_year') }}</span>
                             </div>
-                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
-                                <span class="arc-plan-val-text text-teal-800 font-medium">{{ __('home.val_lifetime') }}</span>
+                            <div class="arc-plan-cell" role="cell" data-col="agency">
+                                <span class="arc-plan-val-text font-medium text-[var(--foreground)]">{{ __('home.val_lifetime') }}</span>
                             </div>
                         </div>
 
@@ -1602,11 +1268,11 @@
                             <div class="arc-plan-cell" role="cell" data-col="personal">
                                 <span class="arc-plan-val-text">{{ $personalPriceLabel }} {{ __('home.per_year_short') }}</span>
                             </div>
-                            <div class="arc-plan-cell" role="cell" data-col="business">
+                            <div class="arc-plan-cell" role="cell" data-col="business" data-own="true">
                                 <span class="arc-plan-val-text">{{ $businessPriceLabel }} {{ __('home.per_year_short') }}</span>
                             </div>
-                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
-                                <span class="arc-plan-val-text text-teal-800 font-medium">{{ __('home.renewal_agency_val') }}</span>
+                            <div class="arc-plan-cell" role="cell" data-col="agency">
+                                <span class="arc-plan-val-text font-medium text-[var(--foreground)]">{{ __('home.renewal_agency_val') }}</span>
                             </div>
                         </div>
 
@@ -1617,16 +1283,16 @@
                                 <span class="arc-plan-hint">{{ __('home.row_languages_hint') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="free">
-                                <span class="arc-plan-val-text font-medium text-slate-700">{{ __('home.val_1_target_lang') }}</span>
+                                <span class="arc-plan-val-text">{{ __('home.val_1_target_lang') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="personal">
                                 <span class="arc-plan-val-text">{{ __('home.val_unlimited') }}</span>
                             </div>
-                            <div class="arc-plan-cell" role="cell" data-col="business">
-                                <span class="arc-plan-val-text">{{ __('home.val_unlimited') }}</span>
+                            <div class="arc-plan-cell" role="cell" data-col="business" data-own="true">
+                                <span class="arc-plan-val-text font-medium">{{ __('home.val_unlimited') }}</span>
                             </div>
-                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
-                                <span class="arc-plan-val-text text-teal-800 font-medium">{{ __('home.val_unlimited') }}</span>
+                            <div class="arc-plan-cell" role="cell" data-col="agency">
+                                <span class="arc-plan-val-text">{{ __('home.val_unlimited') }}</span>
                             </div>
                         </div>
 
@@ -1648,13 +1314,13 @@
                                     <span class="sr-only">{{ __('home.included') }}</span>
                                 </span>
                             </div>
-                            <div class="arc-plan-cell" role="cell" data-col="business">
+                            <div class="arc-plan-cell" role="cell" data-col="business" data-own="true">
                                 <span class="arc-plan-mark-wrap">
                                     <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
                                     <span class="sr-only">{{ __('home.included') }}</span>
                                 </span>
                             </div>
-                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
+                            <div class="arc-plan-cell" role="cell" data-col="agency">
                                 <span class="arc-plan-mark-wrap">
                                     <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
                                     <span class="sr-only">{{ __('home.included') }}</span>
@@ -1680,13 +1346,13 @@
                                     <span class="sr-only">{{ __('home.included') }}</span>
                                 </span>
                             </div>
-                            <div class="arc-plan-cell" role="cell" data-col="business">
+                            <div class="arc-plan-cell" role="cell" data-col="business" data-own="true">
                                 <span class="arc-plan-mark-wrap">
                                     <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
                                     <span class="sr-only">{{ __('home.included') }}</span>
                                 </span>
                             </div>
-                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
+                            <div class="arc-plan-cell" role="cell" data-col="agency">
                                 <span class="arc-plan-mark-wrap">
                                     <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
                                     <span class="sr-only">{{ __('home.included') }}</span>
@@ -1701,7 +1367,7 @@
                                 <span class="arc-plan-hint">{{ __('home.row_autoupdate_hint') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="free">
-                                <span class="arc-plan-val-text text-xs text-slate-400 font-normal">{{ __('home.val_manual_zip') }}</span>
+                                <span class="arc-plan-val-text text-xs text-[var(--text-muted)] font-normal">{{ __('home.val_manual_zip') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="personal">
                                 <span class="arc-plan-mark-wrap">
@@ -1709,13 +1375,13 @@
                                     <span class="sr-only">{{ __('home.included') }}</span>
                                 </span>
                             </div>
-                            <div class="arc-plan-cell" role="cell" data-col="business">
+                            <div class="arc-plan-cell" role="cell" data-col="business" data-own="true">
                                 <span class="arc-plan-mark-wrap">
                                     <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
                                     <span class="sr-only">{{ __('home.included') }}</span>
                                 </span>
                             </div>
-                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
+                            <div class="arc-plan-cell" role="cell" data-col="agency">
                                 <span class="arc-plan-mark-wrap">
                                     <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
                                     <span class="sr-only">{{ __('home.included') }}</span>
@@ -1723,7 +1389,7 @@
                             </div>
                         </div>
 
-                        {{-- Row 8: Agency White-Label --}}
+                        {{-- Row 8: Agency White-Label (Consistent SVG Checkmark) --}}
                         <div class="arc-plan-row" role="row" data-differs="true">
                             <div class="arc-plan-feature" role="rowheader">
                                 <span>{{ __('home.row_whitelabel_long') }}</span>
@@ -1741,14 +1407,17 @@
                                     <span class="sr-only">{{ __('home.not_included') }}</span>
                                 </span>
                             </div>
-                            <div class="arc-plan-cell" role="cell" data-col="business">
+                            <div class="arc-plan-cell" role="cell" data-col="business" data-own="true">
                                 <span class="arc-plan-mark-wrap">
                                     <svg class="arc-plan-cross" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12" /></svg>
                                     <span class="sr-only">{{ __('home.not_included') }}</span>
                                 </span>
                             </div>
-                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
-                                <span class="arc-plan-val-text text-teal-800 font-medium">&#10003; {{ __('home.val_full_active') }}</span>
+                            <div class="arc-plan-cell" role="cell" data-col="agency">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">{{ __('home.val_full_active') }}</span>
+                                </span>
                             </div>
                         </div>
 
@@ -1759,70 +1428,34 @@
                                 <span class="arc-plan-hint">{{ __('home.row_support_hint') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="free">
-                                <span class="arc-plan-val-text text-xs text-slate-500 font-normal">{{ __('home.val_wp_community') }}</span>
+                                <span class="arc-plan-val-text text-xs text-[var(--text-muted)] font-normal">{{ __('home.val_wp_community') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="personal">
                                 <span class="arc-plan-val-text">{{ __('home.val_standard_support') }}</span>
                             </div>
-                            <div class="arc-plan-cell" role="cell" data-col="business">
-                                <span class="arc-plan-val-text font-medium text-slate-800">{{ __('home.val_fast_priority') }}</span>
+                            <div class="arc-plan-cell" role="cell" data-col="business" data-own="true">
+                                <span class="arc-plan-val-text font-medium">{{ __('home.val_fast_priority') }}</span>
                             </div>
-                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
-                                <span class="arc-plan-val-text font-medium text-teal-800">{{ __('home.val_vip_agency') }}</span>
+                            <div class="arc-plan-cell" role="cell" data-col="agency">
+                                <span class="arc-plan-val-text font-medium text-[var(--foreground)]">{{ __('home.val_vip_agency') }}</span>
                             </div>
                         </div>
                     </div>
 
-                    {{-- Banner Callout to Full Comparison (valid ARIA rowgroup/row/cell inside role="table") --}}
+                    {{-- Banner Callout to Full Comparison (No Redundant 2nd CTA Row) --}}
                     <div role="rowgroup">
                         <div role="row">
-                            <div role="cell" class="p-4 sm:p-5 bg-slate-50/90 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                                <div class="flex items-center gap-2.5 text-xs text-slate-600 font-normal">
-                                    <span class="w-2 h-2 rounded-full bg-teal-600 shrink-0"></span>
+                            <div role="cell" class="px-6 py-4 bg-[var(--surface-muted)] border-t border-[var(--border)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                                <div class="flex items-center gap-3 text-xs text-[var(--text-secondary)] font-normal">
+                                    <span class="inline-flex items-center gap-1.5">
+                                        <svg class="arc-plan-check" style="width: 15px; height: 15px;" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                        <span>{{ __('home.included') }}</span>
+                                    </span>
+                                    <span class="opacity-35" aria-hidden="true">&middot;</span>
                                     <span>{{ __('home.matrix_callout') }}</span>
                                 </div>
                                 <a href="{{ $pricingAnchorUrl }}" class="arc-btn-secondary !text-xs !py-1.5 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
                                     <span>{{ __('home.open_full_matrix_desktop') }} &rarr;</span>
-                                </a>
-                            </div>
-                        </div>
-                    </div>
-
-                    {{-- Table Foot Row: Legend & Repeat CTAs --}}
-                    <div role="rowgroup">
-                        <div class="arc-plan-foot-row" role="row">
-                            <div class="arc-plan-legend" role="cell">
-                                <span>
-                                    <svg class="arc-plan-check" style="width: 16px; height: 16px;" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
-                                    {{ __('home.included') }}
-                                </span>
-                                <span>
-                                    <svg class="arc-plan-cross" style="width: 14px; height: 14px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12" /></svg>
-                                    {{ __('home.not_included') }}
-                                </span>
-                            </div>
-
-                            <div class="arc-plan-foot-cell" role="cell" data-col="free">
-                                <a href="{{ route('download.free') }}" class="arc-btn-secondary !text-xs w-full text-center">
-                                    {{ __('home.download_free_btn') }}
-                                </a>
-                            </div>
-
-                            <div class="arc-plan-foot-cell" role="cell" data-col="personal">
-                                <a href="{{ lroute('checkout.show', ['plan' => 'personal']) }}" class="arc-btn-secondary !text-xs w-full text-center">
-                                    {{ __('home.choose_personal') }}
-                                </a>
-                            </div>
-
-                            <div class="arc-plan-foot-cell" role="cell" data-col="business">
-                                <a href="{{ lroute('checkout.show', ['plan' => 'business']) }}" class="arc-btn-primary !text-xs w-full text-center">
-                                    {{ __('home.choose_business') }}
-                                </a>
-                            </div>
-
-                            <div class="arc-plan-foot-cell" role="cell" data-col="agency" data-own="true">
-                                <a href="{{ lroute('checkout.show', ['plan' => 'agency']) }}" class="arc-btn-primary !text-xs w-full text-center">
-                                    {{ __('home.choose_agency') }}
                                 </a>
                             </div>
                         </div>
@@ -1834,18 +1467,19 @@
     </div>
 </section>
 
-{{-- Band 6: Call to Action (@uiarc/cta-section) --}}
-<section class="arc-cta pt-12 pb-16 sm:pt-16 sm:pb-20" aria-labelledby="cta-title">
+{{-- Band 6: Editorial Split Closing Call to Action --}}
+<section class="arc-cta py-16 lg:py-20" aria-labelledby="cta-title">
     <div class="max-w-7xl mx-auto px-4 sm:px-6">
-        {{-- Centered Signature Closing Section --}}
-        <div class="arc-cta-centered-wrap !py-0">
-            <div class="arc-cta-centered">
+        <div class="arc-cta-centered">
+            <div class="arc-cta-editorial-copy">
                 <h2 id="cta-title" class="arc-cta-title">
                     {{ __('home.cta_title') }}
                 </h2>
                 <p class="arc-cta-description">
                     {{ __('home.cta_desc') }}
                 </p>
+            </div>
+            <div class="arc-cta-editorial-side">
                 <div class="arc-cta-actions">
                     <a href="{{ route('download.free') }}" class="arc-cta-link" data-variant="primary">
                         <span>{{ __('home.download_free_zip') }}</span>
@@ -1855,7 +1489,7 @@
                         <span>{{ __('home.cta_read_docs') }}</span>
                     </a>
                 </div>
-                <p class="arc-cta-note">
+                <p class="arc-cta-note !mt-0 !text-xs">
                     <span>{{ __('home.cta_note') }}</span>
                 </p>
             </div>
@@ -1863,32 +1497,26 @@
     </div>
 </section>
 
-{{-- Band 7: Arc UI Frequently Asked Questions (@uiarc/faq-section) --}}
-<section class="arc-faq py-16 lg:py-20 bg-white border-t border-[var(--border)]" id="faq" data-arc-faq data-variant="search" aria-labelledby="home-faq-title">
-    <div class="arc-faq-stack">
-        <div class="arc-faq-intro">
-            <h2 id="home-faq-title" class="arc-faq-title">{{ __('home.faq_heading') }}</h2>
-            <p class="arc-faq-description">{{ __('home.faq_desc') }}</p>
-        </div>
-
-        {{-- Live Instant Search Field --}}
-        <div class="arc-faq-search-row">
-            <div class="arc-faq-search-box">
-                <svg class="arc-faq-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="11" cy="11" r="8"></circle>
-                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                </svg>
-                <input
-                    type="search"
-                    class="arc-faq-search-input"
-                    placeholder="{{ __('home.faq_search_placeholder') }}"
-                    aria-label="{{ __('home.faq_search_aria') }}"
-                >
+{{-- Band 7: Editorial 2-Column Frequently Asked Questions (Zero Redundant Search Box) --}}
+<section class="arc-faq py-16 lg:py-20 bg-[var(--surface)] border-t border-[var(--border)]" id="faq" data-arc-faq data-variant="accordion" aria-labelledby="home-faq-title">
+    <div class="arc-faq-editorial">
+        <div class="arc-faq-editorial-aside">
+            <h2 id="home-faq-title" class="arc-section-title">{{ __('home.faq_heading') }}</h2>
+            <p class="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">{{ __('home.faq_desc') }}</p>
+            <div class="arc-faq-editorial-contact">
+                <div class="text-sm font-medium text-[var(--foreground)]">{{ __('home.faq_contact_title') }}</div>
+                <p class="text-xs text-[var(--text-secondary)] leading-relaxed">{{ __('home.faq_contact_desc') }}</p>
+                <a href="{{ lroute('contact') }}" class="arc-faq-editorial-link">
+                    <span>{{ __('nav.contact') }}</span>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                        <polyline points="12 5 19 12 12 19"></polyline>
+                    </svg>
+                </a>
             </div>
-            <p class="arc-faq-result-count" aria-live="polite">{{ __('home.faq_initial_count') }}</p>
         </div>
 
-        {{-- FAQ Items List --}}
+        {{-- Clean 6-Item FAQ List --}}
         <ul class="arc-faq-list" role="list">
             <li class="arc-faq-item" data-open data-category="{{ __('home.faq_cat_billing') }}">
                 <h3 class="arc-faq-heading">
@@ -2004,24 +1632,6 @@
                 </div>
             </li>
         </ul>
-
-        {{-- Empty Search Results State --}}
-        <div class="arc-faq-empty" style="display: none;">
-            <p>{{ __('home.faq_empty') }}</p>
-            <button type="button" class="arc-faq-clear">{{ __('home.faq_clear') }}</button>
-        </div>
-
-        {{-- Contact Reassurance Card (@uiarc/faq-section) --}}
-        <a href="{{ lroute('contact') }}" class="arc-faq-contact">
-            <span class="arc-faq-contact-text">
-                <span>{{ __('home.faq_contact_title') }}</span>
-                <span>{{ __('home.faq_contact_desc') }}</span>
-            </span>
-            <svg class="arc-faq-contact-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <line x1="5" y1="12" x2="19" y2="12"></line>
-                <polyline points="12 5 19 12 12 19"></polyline>
-            </svg>
-        </a>
     </div>
 </section>
 
@@ -2135,6 +1745,8 @@
         document.getElementById('demo-cat').textContent = d.cat;
         document.getElementById('demo-title').textContent = d.title;
         document.getElementById('demo-price').textContent = d.price;
+        const serpPriceEl = document.getElementById('demo-serp-price');
+        if (serpPriceEl) serpPriceEl.textContent = d.price;
         document.getElementById('demo-desc').textContent = d.desc;
         document.getElementById('demo-cta').textContent = d.cta;
         document.getElementById('demo-hreflang').textContent = d.hreflang;
@@ -2148,9 +1760,7 @@
         langButtons.forEach(b => {
             const active = b.getAttribute('data-demo-lang') === lang;
             b.setAttribute('aria-pressed', active ? 'true' : 'false');
-            b.className = active
-                ? 'px-3 py-1 rounded-md text-xs font-medium bg-teal-800 text-white shadow-2xs'
-                : 'px-3 py-1 rounded-md text-xs font-normal text-slate-600 hover:text-slate-900 bg-slate-100';
+            b.className = 'arc-studio-lang-btn';
         });
     }
 

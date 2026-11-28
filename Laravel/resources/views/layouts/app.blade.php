@@ -340,7 +340,7 @@
                             <x-arc-theme-toggle variant="storefront" id="siteHeaderThemeBtn" />
                         </div>
                         <span class="arc-site-header-divider arc-site-header-wide-only" aria-hidden="true"></span>
-                        <a href="{{ lroute('login') }}" class="arc-site-header-action secondary arc-site-header-wide-only">{{ __('nav.login') }}</a>
+                        <a href="{{ lroute('login') }}" class="arc-site-header-action secondary arc-site-header-wide-only" {!! $baseRouteName === 'login' ? 'data-current="true" aria-current="page"' : '' !!}>{{ __('nav.login') }}</a>
                         <a href="{{ lroute('pricing') }}" class="arc-site-header-action primary">{{ __('nav.buy_license') }}</a>
                     @endauth
 

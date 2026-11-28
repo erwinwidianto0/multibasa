@@ -69,9 +69,9 @@
     --shadow-floating: 0 16px 36px oklch(0% 0 0 / .07), 0 2px 6px oklch(0% 0 0 / .03);
 
     /* Arc Radii */
-    --radius-control: 12px;
+    --radius-control: 10px;
     --radius-panel: 16px;
-    --radius-surface: 20px;
+    --radius-surface: 16px;
     --radius-pill: 9999px;
 
     /* Arc Motion & Animation Tokens (from uiarc.dev motion.md) */
@@ -250,14 +250,16 @@ html.dark .arc-site-header {
 
 :root[data-theme="dark"] .arc-site-header[data-scrolled="true"],
 :root[data-theme="dark"] .arc-site-header[data-scrolled],
+:root[data-theme="dark"] .arc-site-header[data-hero-overlay="false"],
 :root[data-theme="dark"] .arc-site-header:has(.arc-site-header-sheet[data-open="true"]),
 html.dark .arc-site-header[data-scrolled="true"],
 html.dark .arc-site-header[data-scrolled],
+html.dark .arc-site-header[data-hero-overlay="false"],
 html.dark .arc-site-header:has(.arc-site-header-sheet[data-open="true"]) {
-    background: rgba(15, 19, 28, 0.88);
+    background: #0e121a;
     border-bottom-color: rgba(255, 255, 255, 0.1);
-    backdrop-filter: blur(16px) saturate(1.4);
-    -webkit-backdrop-filter: blur(16px) saturate(1.4);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     box-shadow: 0 6px 24px -4px rgba(0, 0, 0, 0.45);
 }
 
@@ -295,7 +297,11 @@ html.dark .arc-site-header-nav-item:hover {
 }
 
 :root[data-theme="dark"] .arc-site-header-nav-item:is([data-current="true"], [aria-current="page"]),
-html.dark .arc-site-header-nav-item:is([data-current="true"], [aria-current="page"]) {
+html.dark .arc-site-header-nav-item:is([data-current="true"], [aria-current="page"]),
+:root[data-theme="dark"] .arc-site-header[data-scrolled="true"] .arc-site-header-nav-item:is([data-current="true"], [aria-current="page"]),
+:root[data-theme="dark"] .arc-site-header[data-scrolled] .arc-site-header-nav-item:is([data-current="true"], [aria-current="page"]),
+html.dark .arc-site-header[data-scrolled="true"] .arc-site-header-nav-item:is([data-current="true"], [aria-current="page"]),
+html.dark .arc-site-header[data-scrolled] .arc-site-header-nav-item:is([data-current="true"], [aria-current="page"]) {
     color: #ffffff;
     background: rgba(255, 255, 255, 0.13);
     border-color: transparent;
@@ -303,13 +309,11 @@ html.dark .arc-site-header-nav-item:is([data-current="true"], [aria-current="pag
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
-:root[data-theme="dark"] .arc-site-header[data-scrolled="true"] .arc-site-header-nav-item:is([data-current="true"], [aria-current="page"]),
-:root[data-theme="dark"] .arc-site-header[data-scrolled] .arc-site-header-nav-item:is([data-current="true"], [aria-current="page"]),
-html.dark .arc-site-header[data-scrolled="true"] .arc-site-header-nav-item:is([data-current="true"], [aria-current="page"]),
-html.dark .arc-site-header[data-scrolled] .arc-site-header-nav-item:is([data-current="true"], [aria-current="page"]) {
-    color: #5eead4;
-    background: rgba(45, 212, 191, 0.13);
-    box-shadow: none;
+:root[data-theme="dark"] .arc-site-header-action.secondary[data-current="true"],
+html.dark .arc-site-header-action.secondary[data-current="true"] {
+    background: rgba(255, 255, 255, 0.12) !important;
+    color: #ffffff !important;
+    font-weight: 600;
 }
 
 :root[data-theme="dark"] .arc-site-header-action.secondary,
@@ -900,14 +904,16 @@ html.dark .ui-badge,
     color: var(--text-secondary);
 }
 
-/* Primary Buttons in Dark Mode: Luminous mint accent background with deep ink text for WCAG AAA contrast */
+/* Primary Buttons in Dark Mode: Unified luminous accent background with deep ink text across ALL sections */
 html.dark .arc-btn-primary,
 html.dark .ui-btn-primary,
+html.dark .arc-hero-action.primary,
 html.dark .arc-site-header-action.primary,
 html.dark .arc-cta-link[data-variant="primary"],
 html.dark .arc-footer-newsletter-btn,
 :root[data-theme="dark"] .arc-btn-primary,
 :root[data-theme="dark"] .ui-btn-primary,
+:root[data-theme="dark"] .arc-hero-action.primary,
 :root[data-theme="dark"] .arc-site-header-action.primary,
 :root[data-theme="dark"] .arc-cta-link[data-variant="primary"],
 :root[data-theme="dark"] .arc-footer-newsletter-btn {
@@ -919,11 +925,13 @@ html.dark .arc-footer-newsletter-btn,
 
 html.dark .arc-btn-primary:hover,
 html.dark .ui-btn-primary:hover,
+html.dark .arc-hero-action.primary:hover,
 html.dark .arc-site-header-action.primary:hover,
 html.dark .arc-cta-link[data-variant="primary"]:hover,
 html.dark .arc-footer-newsletter-btn:hover,
 :root[data-theme="dark"] .arc-btn-primary:hover,
 :root[data-theme="dark"] .ui-btn-primary:hover,
+:root[data-theme="dark"] .arc-hero-action.primary:hover,
 :root[data-theme="dark"] .arc-site-header-action.primary:hover,
 :root[data-theme="dark"] .arc-cta-link[data-variant="primary"]:hover,
 :root[data-theme="dark"] .arc-footer-newsletter-btn:hover {
@@ -1021,14 +1029,9 @@ html.dark .arc-cta,
 
 html.dark .arc-cta-centered,
 :root[data-theme="dark"] .arc-cta-centered {
-    background: linear-gradient(
-        180deg,
-        color-mix(in oklab, var(--accent) 13%, var(--surface)) 0%,
-        color-mix(in oklab, var(--accent) 7%, var(--surface)) 100%
-    ) !important;
-    border-color: color-mix(in oklab, var(--accent) 34%, var(--border)) !important;
-    box-shadow: 0 16px 36px -14px rgba(0, 0, 0, 0.55),
-                inset 0 1px 0 color-mix(in oklab, var(--accent) 20%, transparent) !important;
+    background: var(--surface) !important;
+    border-color: var(--border) !important;
+    box-shadow: var(--shadow-raised) !important;
 }
 
 html.dark .arc-cta-centered .arc-cta-faces img,
@@ -1686,6 +1689,22 @@ h1, h2, h3, h4, h5, h6 {
     color: var(--foreground);
 }
 
+@media (max-width: 520px) {
+    .arc-segmented-control {
+        display: flex;
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .arc-segmented-control-item {
+        flex: 1 1 auto;
+        text-align: center;
+        padding: 5px 6px;
+        font-size: 11px;
+        letter-spacing: -0.01em;
+    }
+}
+
 /* Arc Table */
 .arc-table {
     width: 100%;
@@ -1808,10 +1827,9 @@ details.arc-accordion[open] summary .arc-chevron {
     -webkit-backdrop-filter: none;
     color: var(--foreground);
     pointer-events: auto;
-    transition: background-color 220ms var(--ease-standard),
-                border-color 220ms var(--ease-standard),
-                box-shadow 220ms var(--ease-standard),
-                backdrop-filter 220ms var(--ease-standard);
+    transition: background-color 140ms var(--ease-standard),
+                border-color 140ms var(--ease-standard),
+                box-shadow 140ms var(--ease-standard);
 }
 
 .arc-site-header.sticky {
@@ -1825,11 +1843,12 @@ details.arc-accordion[open] summary .arc-chevron {
 
 .arc-site-header[data-scrolled="true"],
 .arc-site-header[data-scrolled],
+.arc-site-header[data-hero-overlay="false"],
 .arc-site-header:has(.arc-site-header-sheet[data-open="true"]) {
     border-bottom-color: var(--border);
-    background: color-mix(in oklab, var(--surface) 94%, transparent);
-    backdrop-filter: blur(16px) saturate(1.5);
-    -webkit-backdrop-filter: blur(16px) saturate(1.5);
+    background: #ffffff;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.08);
 }
 
@@ -1983,9 +2002,15 @@ details.arc-accordion[open] summary .arc-chevron {
 
 .arc-site-header[data-scrolled="true"] .arc-site-header-nav-item:is([data-current="true"], [aria-current="page"]),
 .arc-site-header[data-scrolled] .arc-site-header-nav-item:is([data-current="true"], [aria-current="page"]) {
-    color: var(--accent-strong, #0f766e);
-    background: color-mix(in oklab, var(--accent) 11%, transparent);
-    box-shadow: none;
+    color: #0f172a;
+    background: var(--surface-muted);
+    box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.arc-site-header-action.secondary[data-current="true"] {
+    background: var(--surface-muted);
+    color: var(--foreground);
+    font-weight: 600;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -3051,13 +3076,14 @@ html.dark .arc-hero-mesh {
 }
 
 .arc-hero-action.primary {
-    background: var(--foreground);
-    color: var(--background);
-    border-color: var(--foreground);
+    background: var(--accent);
+    color: var(--accent-foreground, #ffffff);
+    border-color: var(--accent);
 }
 
 .arc-hero-action.primary:hover {
-    opacity: 0.92;
+    background: var(--accent-strong);
+    border-color: var(--accent-strong);
 }
 
 .arc-hero-action.primary:hover .arc-hero-arrow {
@@ -3124,15 +3150,61 @@ html.dark .arc-hero-mesh {
 }
 
 .arc-hero-glow {
-    position: absolute;
-    z-index: 0;
-    top: -40px;
-    left: 8%;
-    right: 8%;
-    height: 280px;
-    background: radial-gradient(50% 50% at 50% 50%, color-mix(in oklab, var(--accent) 26%, #38bdf8 18%), transparent 72%);
-    pointer-events: none;
-    opacity: 0.72;
+    display: none;
+}
+
+/* Studio Mockup Semantic Tokens (100% Light & Dark Compatible) */
+.arc-studio-lang-btn {
+    padding: 0.25rem 0.7rem;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    border: 1px solid transparent;
+    background: var(--surface-muted);
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.arc-studio-lang-btn:hover {
+    color: var(--foreground);
+    border-color: var(--border);
+}
+
+.arc-studio-lang-btn[aria-pressed="true"] {
+    background: var(--accent);
+    color: var(--accent-foreground, #ffffff);
+    border-color: var(--accent);
+    font-weight: 600;
+}
+
+.arc-studio-cta-mock {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.5rem 1rem;
+    border-radius: 8px;
+    background: var(--foreground);
+    color: var(--background);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.arc-studio-serp-card {
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1rem;
+}
+
+.arc-studio-hreflang {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.15rem 0.45rem;
+    border-radius: 4px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    font-size: 11px;
 }
 
 .arc-hero-perspective {
@@ -3427,29 +3499,73 @@ details.arc-accordion .arc-chevron {
     }
 }
 
-/* WP Queue Progress Bar Animation */
-@keyframes arc-progress-stripes {
-    0% {
-        background-position: 0 0;
-    }
-    100% {
-        background-position: 40px 0;
+/* Curated Static Ecosystem Grid (Zero clipped marquee words, crisp Dark Mode marks) */
+.arc-eco-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+@media (max-width: 900px) {
+    .arc-eco-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
+@media (max-width: 520px) {
+    .arc-eco-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.arc-eco-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    transition: border-color var(--duration-fast) var(--ease-standard);
+}
+
+.arc-eco-item:hover {
+    border-color: var(--border-strong);
+}
+
+.arc-eco-logo-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    flex: none;
+    border-radius: 8px;
+    background: #ffffff;
+    border: 1px solid var(--border-subtle);
+}
+
+html.dark .arc-eco-logo-wrap,
+:root[data-theme="dark"] .arc-eco-logo-wrap {
+    background: rgba(255, 255, 255, 0.92);
+    border-color: rgba(255, 255, 255, 0.14);
+}
+
+.arc-eco-name {
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--foreground);
+    line-height: 1.3;
+}
+
+.arc-eco-role {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    line-height: 1.3;
+}
+
 .arc-queue-progress {
-    background-image: linear-gradient(
-        45deg,
-        rgba(255, 255, 255, 0.18) 25%,
-        transparent 25%,
-        transparent 50%,
-        rgba(255, 255, 255, 0.18) 50%,
-        rgba(255, 255, 255, 0.18) 75%,
-        transparent 75%,
-        transparent
-    );
-    background-size: 20px 20px;
-    animation: arc-progress-stripes 1.2s linear infinite;
+    background: var(--accent);
 }
 
 /* ==========================================================================
@@ -3870,41 +3986,21 @@ details.arc-accordion .arc-chevron {
     margin-top: clamp(1.5rem, 1.25rem + 1vw, 2.25rem);
 }
 
-/* Right Sticky Illustration Stage */
+/* Right Interactive Real-Screenshot Stage (1-Screen Tabbed, Zero Scroll-Hijack, Zero Dot-Grid Clutter) */
 .arc-tour-stage {
     grid-area: stage;
     position: sticky;
-    top: 96px;
+    top: 92px;
     min-width: 0;
-}
-
-@media (min-width: 1024px) and (min-height: 700px) {
-    .arc-tour-section {
-        padding-block: 0;
-    }
-    .arc-tour-scroll-track {
-        height: calc(100vh + 5 * 44vh);
-    }
-    .arc-tour-sticky {
-        position: sticky;
-        top: 76px;
-        min-height: calc(100vh - 76px);
-        display: flex;
-        align-items: center;
-        padding-block: 1.5rem;
-    }
-    .arc-tour-stage {
-        position: static;
-    }
 }
 
 .arc-tour-frame {
     margin: 0;
     border: 1px solid var(--border);
-    border-radius: var(--radius-surface);
+    border-radius: var(--radius-panel);
     background: var(--surface);
     overflow: hidden;
-    box-shadow: var(--shadow-resting);
+    box-shadow: var(--shadow-raised);
 }
 
 .arc-tour-bar {
@@ -3914,7 +4010,7 @@ details.arc-accordion .arc-chevron {
     gap: 12px;
     padding: 11px 16px;
     border-bottom: 1px solid var(--border);
-    background: var(--surface);
+    background: var(--surface-muted);
 }
 
 .arc-tour-crumb {
@@ -3938,32 +4034,50 @@ details.arc-accordion .arc-chevron {
 
 .arc-tour-canvas {
     position: relative;
-    min-height: 416px;
-    padding: 22px;
-    background-color: var(--background);
-    background-image: radial-gradient(color-mix(in oklab, var(--border-strong) 55%, transparent) 1px, transparent 1px);
-    background-size: 20px 20px;
+    padding: 0;
+    background: var(--surface-muted);
     display: grid;
     align-items: center;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
 }
 
 .arc-tour-scene {
     grid-area: 1 / 1;
     width: 100%;
+    height: 100%;
     min-width: 0;
     opacity: 0;
-    transform: translateY(8px) scale(0.99);
+    transform: translateY(6px);
     pointer-events: none;
     visibility: hidden;
-    transition: opacity 420ms var(--ease-enter), transform 420ms var(--ease-enter), visibility 0s linear 420ms;
+    transition: opacity 280ms var(--ease-enter), transform 280ms var(--ease-enter), visibility 0s linear 280ms;
 }
 
 .arc-tour-scene[data-active="true"] {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
     pointer-events: auto;
     visibility: visible;
-    transition: opacity 420ms var(--ease-enter), transform 420ms var(--ease-enter), visibility 0s;
+    transition: opacity 280ms var(--ease-enter), transform 280ms var(--ease-enter), visibility 0s;
+}
+
+.arc-tour-screen-trigger {
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: zoom-in;
+}
+
+.arc-tour-screen-img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top left;
 }
 
 .arc-tour-caption {
@@ -4995,7 +5109,7 @@ details.arc-accordion .arc-chevron {
     font-weight: 500;
     color: var(--text-primary);
     border-bottom: 1px solid var(--border);
-    vertical-align: bottom;
+    vertical-align: top;
     background: color-mix(in oklab, var(--surface) 97%, transparent);
     backdrop-filter: blur(12px) saturate(1.4);
     -webkit-backdrop-filter: blur(12px) saturate(1.4);
@@ -5078,14 +5192,13 @@ details.arc-accordion .arc-chevron {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    padding: 2.5px 8.5px;
+    padding: 2.5px 9px;
     border-radius: var(--radius-pill);
     font-size: 11px;
-    font-weight: 500;
-    letter-spacing: 0.03em;
+    font-weight: 600;
+    letter-spacing: 0.02em;
     background: var(--accent);
-    color: #ffffff;
-    box-shadow: 0 1px 2px rgba(15, 118, 110, 0.2);
+    color: var(--accent-foreground, #ffffff);
     white-space: nowrap;
     flex-shrink: 0;
 }
@@ -5316,11 +5429,11 @@ details.arc-accordion .arc-chevron {
 
 .arc-reveal {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(8px);
 }
 
 .arc-reveal.is-visible {
-    animation: arc-reveal-fade 0.5s var(--ease-enter) var(--arc-reveal-delay, 0ms) both;
+    animation: arc-reveal-fade 0.28s var(--ease-enter) var(--arc-reveal-delay, 0ms) both;
 }
 
 .arc-reveal-stage {
@@ -5611,6 +5724,7 @@ details.arc-accordion .arc-chevron {
 
 .arc-plan-head-cell[data-own="true"] {
     background: var(--band);
+    box-shadow: inset 0 2px 0 var(--accent);
 }
 
 .arc-plan-section-title {
@@ -6060,35 +6174,93 @@ html.dark .arc-mobile-plan-tab[aria-selected="true"],
 }
 
 .arc-cta-centered {
-    display: grid;
-    justify-items: center;
-    gap: var(--space-4);
-    border: 1px solid color-mix(in oklab, var(--accent) 24%, var(--border));
-    border-radius: var(--radius-surface);
-    padding: var(--space-20) var(--space-8);
-    background: linear-gradient(
-        180deg,
-        color-mix(in oklab, var(--accent) 7.5%, var(--surface)) 0%,
-        color-mix(in oklab, var(--accent) 4%, var(--surface-muted)) 100%
-    );
-    text-align: center;
-    box-shadow: 0 12px 32px -14px color-mix(in oklab, var(--accent) 16%, transparent),
-                0 1px 2px oklch(0% 0 0 / 0.04);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 2rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    padding: clamp(2rem, 4vw, 3.25rem);
+    background: var(--surface);
+    text-align: left;
+    box-shadow: var(--shadow-resting);
     position: relative;
     overflow: hidden;
 }
 
+.arc-cta-centered::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 1px;
+    opacity: 0.6;
+    background: linear-gradient(90deg, var(--accent) 0%, transparent 55%);
+}
+
+@media (min-width: 900px) {
+    .arc-cta-centered {
+        flex-direction: row;
+        align-items: center;
+    }
+}
+
+.arc-cta-editorial-copy {
+    display: grid;
+    gap: 0.65rem;
+    max-width: 580px;
+}
+
+.arc-cta-editorial-side {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+    flex: none;
+    width: 100%;
+}
+
+@media (min-width: 900px) {
+    .arc-cta-editorial-side {
+        width: auto;
+        min-width: 272px;
+        align-items: stretch;
+    }
+}
+
 .arc-cta-centered .arc-cta-title {
-    max-width: 22ch;
+    max-width: 24ch;
+    font-size: clamp(1.5rem, 1.1rem + 1.5vw, 2.15rem);
 }
 
 .arc-cta-centered .arc-cta-description {
-    max-width: 36rem;
+    max-width: 48ch;
+    font-size: var(--text-base);
 }
 
 .arc-cta-centered .arc-cta-actions {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 0.625rem;
+    margin-top: 0;
+}
+
+.arc-cta-centered .arc-cta-actions .arc-cta-link {
+    width: 100%;
     justify-content: center;
-    margin-top: var(--space-4);
+}
+
+.arc-cta-centered .arc-cta-note {
+    justify-content: flex-start;
+    text-align: left;
+}
+
+@media (min-width: 900px) {
+    .arc-cta-centered .arc-cta-note {
+        justify-content: center;
+        text-align: center;
+    }
 }
 
 .arc-cta-note {
@@ -6542,7 +6714,7 @@ html.dark .arc-mobile-plan-tab[aria-selected="true"],
 
 .arc-footer-top {
     display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.25fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
     gap: var(--space-12);
 }
 
@@ -6640,6 +6812,11 @@ html.dark .arc-mobile-plan-tab[aria-selected="true"],
 
 .arc-footer-newsletter-input::placeholder {
     color: var(--text-muted);
+}
+
+html.dark .arc-footer-newsletter-input::placeholder,
+:root[data-theme="dark"] .arc-footer-newsletter-input::placeholder {
+    color: #94a3b8;
 }
 
 .arc-footer-newsletter-row[data-done="true"] .arc-footer-newsletter-input {
@@ -6897,6 +7074,183 @@ html.dark .arc-mobile-plan-tab[aria-selected="true"],
     }
 }
 
+
+/* Editorial 2-Column FAQ Layout (Home) */
+.arc-faq-editorial {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.5rem;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 var(--space-6);
+}
+
+@media (min-width: 1024px) {
+    .arc-faq-editorial {
+        grid-template-columns: minmax(0, 4.5fr) minmax(0, 7.5fr);
+        gap: clamp(3rem, 5vw, 5.5rem);
+        align-items: start;
+    }
+    .arc-faq-editorial-aside {
+        position: sticky;
+        top: 96px;
+    }
+}
+
+.arc-faq-editorial-aside {
+    display: grid;
+    gap: 1rem;
+    text-align: left;
+}
+
+.arc-faq-editorial-contact {
+    margin-top: 0.75rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--border);
+    display: grid;
+    gap: 0.35rem;
+}
+
+.arc-faq-editorial-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 0.25rem;
+    font-size: var(--text-sm);
+    font-weight: 500;
+    color: var(--accent-strong);
+    text-decoration: none;
+}
+
+.arc-faq-editorial-link:hover svg {
+    transform: translateX(3px);
+}
+
+.arc-faq-editorial-link svg {
+    transition: transform var(--duration-fast) var(--ease-standard);
+}
+
+/* ==========================================================================
+   Editorial 2-Column Auth Pages (/login, /register, /forgot-password, /reset)
+   Clean structured layout, zero AI concentric SVG rings, unified 16px/10px radii
+   ========================================================================== */
+.arc-auth-shell {
+    flex: 1;
+    min-height: calc(100svh - 69px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(2rem, 5vh, 4rem) 1rem;
+}
+
+.arc-auth-card {
+    width: 100%;
+    max-width: 880px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+    box-shadow: var(--shadow-raised);
+    overflow: hidden;
+}
+
+@media (min-width: 860px) {
+    .arc-auth-card {
+        grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    }
+}
+
+.arc-auth-form-pane {
+    padding: clamp(1.75rem, 3vw, 2.75rem);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1.5rem;
+}
+
+.arc-auth-aside {
+    display: none;
+    padding: clamp(2rem, 3.5vw, 2.75rem);
+    background: var(--surface-muted);
+    border-left: 1px solid var(--border);
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1.75rem;
+}
+
+@media (min-width: 860px) {
+    .arc-auth-aside {
+        display: flex;
+    }
+}
+
+.arc-auth-aside-eyebrow {
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--accent-strong);
+}
+
+.arc-auth-aside-list {
+    display: grid;
+    gap: 1.1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.arc-auth-aside-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+}
+
+.arc-auth-aside-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--accent-strong);
+    margin-top: 1px;
+}
+
+.arc-pw-wrap {
+    position: relative;
+}
+
+.arc-pw-wrap .arc-input {
+    padding-right: 42px;
+}
+
+.arc-pw-toggle {
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    transform: translateY(-50%);
+    width: 30px;
+    height: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard);
+}
+
+.arc-pw-toggle:hover {
+    color: var(--foreground);
+    background: var(--surface-muted);
+}
 
 /* ==========================================================================
    Arc UI FAQ Section Block (@uiarc/faq-section)

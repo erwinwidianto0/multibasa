@@ -68,6 +68,8 @@ function initArcSiteHeader() {
     };
 
     window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    onScroll();
     requestAnimationFrame(onScroll);
 
     // Mobile Sheet Toggle
@@ -324,17 +326,6 @@ function initArcScrollReveal() {
         });
     });
 
-    // Reveal footer columns smoothly as well
-    const footer = document.querySelector('footer');
-    if (footer) {
-        const footerInner = footer.querySelector(':scope > div');
-        if (footerInner) {
-            footerInner.classList.add('arc-reveal');
-            footerInner.style.setProperty('--arc-reveal-delay', '60ms');
-            candidates.add(footerInner);
-        }
-    }
-
     const targets = Array.from(candidates);
     if (!targets.length) return;
 
@@ -354,7 +345,7 @@ function initArcScrollReveal() {
                 el.classList.remove('is-visible');
                 el.classList.add('arc-revealed');
             }
-        }, 1100);
+        }, 600);
     };
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
@@ -372,8 +363,8 @@ function initArcScrollReveal() {
             });
         },
         {
-            threshold: 0.06,
-            rootMargin: '0px 0px -36px 0px',
+            threshold: 0.01,
+            rootMargin: '120px 0px 120px 0px',
         }
     );
 
@@ -395,7 +386,7 @@ function initArcProductTour() {
     const metaDisplay = root.querySelector('[data-tour-meta-display]');
     const statusDisplay = root.querySelector('[data-tour-status-display]');
     const stepDisplay = root.querySelector('[data-tour-step-display]');
-    const quickLookBtn = root.querySelector('[data-quicklook-open]');
+    const quickLookBtn = root.querySelector('.arc-tour-screenshot-btn[data-quicklook-open]') || root.querySelector('[data-quicklook-open]');
     const liveEl = root.querySelector('[data-tour-live]');
 
     if (tabs.length === 0 || scenes.length === 0) return;
@@ -548,11 +539,15 @@ function initArcProductTour() {
         });
     };
 
-    window.addEventListener('scroll', requestSync, { passive: true });
-    window.addEventListener('resize', () => {
-        cachedTravel = 0;
-        requestSync();
-    }, { passive: true });
+    if (track && sticky) {
+        window.addEventListener('scroll', requestSync, { passive: true });
+        window.addEventListener('resize', () => {
+            cachedTravel = 0;
+            requestSync();
+        }, { passive: true });
+    } else {
+        root.style.setProperty('--tour-progress', '1');
+    }
 
     // Scene 01 micro-interaction: Desktop / Tablet / Mobile preview width
     const liveCanvas = root.querySelector('[data-illus-live-canvas]');
@@ -679,8 +674,8 @@ function initArcQuickLookCards() {
             listEl.innerHTML = '';
             points.forEach((pt) => {
                 const li = document.createElement('li');
-                li.className = 'flex items-start gap-2.5 text-xs sm:text-sm text-slate-700 leading-relaxed';
-                li.innerHTML = '<span class="text-teal-700 font-medium shrink-0 mt-0.5">&#10003;</span>';
+                li.className = 'flex items-start gap-2.5 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed';
+                li.innerHTML = '<span class="text-[var(--accent)] font-medium shrink-0 mt-0.5">&#10003;</span>';
                 const span = document.createElement('span');
                 span.textContent = pt;
                 li.appendChild(span);
@@ -1628,6 +1623,28 @@ function initArcLocaleMenus() {
 
 window.applyArcTheme = applyArcTheme;
 
+function initPasswordToggles() {
+    document.querySelectorAll('[data-pw-toggle]').forEach((btn) => {
+        if (btn.dataset.pwToggleBound === 'true') return;
+        btn.dataset.pwToggleBound = 'true';
+        const targetId = btn.getAttribute('data-pw-toggle');
+        const input = targetId ? document.getElementById(targetId) : btn.parentElement?.querySelector('input');
+        if (!input) return;
+
+        const eyeOpen = btn.querySelector('.pw-eye-open');
+        const eyeClosed = btn.querySelector('.pw-eye-closed');
+
+        btn.addEventListener('click', () => {
+            const reveal = input.type === 'password';
+            input.type = reveal ? 'text' : 'password';
+            btn.setAttribute('aria-pressed', reveal ? 'true' : 'false');
+            if (eyeOpen) eyeOpen.classList.toggle('hidden', reveal);
+            if (eyeClosed) eyeClosed.classList.toggle('hidden', !reveal);
+            input.focus({ preventScroll: true });
+        });
+    });
+}
+
 function initAllArcFeatures() {
     initArcThemeToggle();
     initArcSiteHeader();
@@ -1642,6 +1659,7 @@ function initAllArcFeatures() {
     initArcSiteFooter();
     initArcFaqSection();
     initArcScrollReveal();
+    initPasswordToggles();
 
     // Lazy-load page-specific heavy chunks only when present in the DOM
     if (document.querySelector('[data-arc-user-menu], [data-arc-notification-center], [data-arc-sidebar], [data-arc-sidebar-nav]')) {
