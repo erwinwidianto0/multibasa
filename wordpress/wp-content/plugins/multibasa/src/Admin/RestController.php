@@ -3164,7 +3164,7 @@ final class RestController {
 					}
 					$k = 'v_' . $idx++;
 					$to_translate[ $k ] = $clean;
-					if ( count( $to_translate ) >= 60 ) {
+					if ( count( $to_translate ) >= 400 ) {
 						break;
 					}
 				}

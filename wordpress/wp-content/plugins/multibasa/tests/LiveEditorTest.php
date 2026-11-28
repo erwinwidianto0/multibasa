@@ -78,6 +78,22 @@ final class LiveEditorTest {
 		$this->assertTrue( $home !== $shop, 'Different non-singular URLs have isolated page keys.' );
 	}
 
+	public function test_live_preview_bridge_has_outer_add_item_and_elements_from_point_and_no_60_cap(): void {
+		$bridge = (string) file_get_contents( dirname( __DIR__ ) . '/assets/live-editor/live-preview-bridge.js' );
+		$this->assertTrue( str_contains( $bridge, 'document.elementsFromPoint' ), 'Bridge must pierce Elementor overlays via elementsFromPoint.' );
+		$this->assertTrue( str_contains( $bridge, 'scanRootContainer' ), 'Bridge must recursively scan body and open shadow roots.' );
+		$this->assertTrue(
+			1 === preg_match( '/\n\tfunction addItem\(/', $bridge ),
+			'addItem() must be declared in the outer IIFE scope so registerDynamicItem() never throws ReferenceError.'
+		);
+
+		$editor_js = (string) file_get_contents( dirname( __DIR__ ) . '/assets/live-editor/live-editor.js' );
+		$this->assertTrue( str_contains( $editor_js, 'visualChunks' ), 'Live Editor Auto Translate must chunk large Elementor pages safely.' );
+
+		$rest = (string) file_get_contents( dirname( __DIR__ ) . '/src/Admin/RestController.php' );
+		$this->assertTrue( str_contains( $rest, 'count( $to_translate ) >= 400' ), 'REST auto-translate-page must not truncate at 60 strings.' );
+	}
+
 	private function assertTrue( bool $cond, string $msg ): void {
 		if ( ! $cond ) {
 			throw new \RuntimeException( $msg );

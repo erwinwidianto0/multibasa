@@ -526,16 +526,28 @@
 				.map(function (it) { return it.source; })
 			: [];
 
+		// Split visual strings into safe 60-item batches so even huge Elementor pages translate 100% without server timeouts
+		var visualChunks = [];
+		for (var vc = 0; vc < visualList.length; vc += 60) {
+			visualChunks.push(visualList.slice(vc, vc + 60));
+		}
+		if (visualChunks.length === 0) {
+			visualChunks.push([]);
+		}
+
 		state.autoRunning = true;
 		state.autoProgressPct = 8;
 		state.notice = null;
 		renderSidebar();
 
+		var totalSteps = targetLocales.length * visualChunks.length;
+		var completedSteps = 0;
 		var idx = 0;
+		var chunkIdx = 0;
 		var okCount = 0;
 		var errMsgs = [];
 
-		function nextLocale() {
+		function nextStep() {
 			if (idx >= targetLocales.length) {
 				state.autoRunning = false;
 				state.autoProgressPct = 100;
@@ -561,8 +573,11 @@
 
 			var loc = targetLocales[idx];
 			var nativeName = (cfg.catalog && cfg.catalog[loc] && cfg.catalog[loc].native) || loc;
-			state.autoProgressText = t('Menerjemahkan seluruh halaman → ', 'Translating full page → ') + nativeName + ' (' + (idx + 1) + '/' + targetLocales.length + ')...';
-			state.autoProgressPct = Math.max(10, Math.round((idx / targetLocales.length) * 100));
+			var isFirstChunk = chunkIdx === 0;
+			var chunkPayload = visualChunks[chunkIdx] || [];
+
+			state.autoProgressText = t('Menerjemahkan seluruh halaman → ', 'Translating full page → ') + nativeName + ' (' + (completedSteps + 1) + '/' + totalSteps + ')...';
+			state.autoProgressPct = Math.max(10, Math.round((completedSteps / Math.max(1, totalSteps)) * 100));
 			renderSidebar();
 
 			apiFetch('/live-editor/auto-translate-page', {
@@ -571,28 +586,35 @@
 					post_id: state.pageContext.postId || 0,
 					page_key: state.pageContext.pageKey || '',
 					locale: loc,
-					include_content: state.autoScopes.content,
-					include_seo: state.autoScopes.seo,
-					include_visual: state.autoScopes.visual,
-					include_comments: state.autoScopes.comments,
-					include_site: state.autoScopes.site,
+					include_content: isFirstChunk ? state.autoScopes.content : false,
+					include_seo: isFirstChunk ? state.autoScopes.seo : false,
+					include_visual: state.autoScopes.visual && chunkPayload.length > 0,
+					include_comments: isFirstChunk ? state.autoScopes.comments : false,
+					include_site: isFirstChunk ? state.autoScopes.site : false,
 					overwrite_manual: state.autoScopes.overwrite,
-					visual_strings: visualList,
+					visual_strings: chunkPayload,
 				},
 			})
 				.then(function () {
-					okCount += 1;
+					if (chunkIdx === visualChunks.length - 1) {
+						okCount += 1;
+					}
 				})
 				.catch(function (err) {
 					errMsgs.push(nativeName + ': ' + (err.message || 'Gagal'));
 				})
 				.finally(function () {
-					idx += 1;
-					nextLocale();
+					completedSteps += 1;
+					chunkIdx += 1;
+					if (chunkIdx >= visualChunks.length) {
+						chunkIdx = 0;
+						idx += 1;
+					}
+					nextStep();
 				});
 		}
 
-		nextLocale();
+		nextStep();
 	}
 
 	function mountShell() {
@@ -971,6 +993,18 @@
 			var all = buildUnifiedItems();
 			var clicked = msg.item;
 			var matched = all.find(function (it) { return it.domId === clicked.id; });
+			if (!matched) {
+				var clickedRegion = clicked.region === 'sidebar' ? 'footer' : (clicked.region || 'content');
+				var clickedNorm = String(clicked.source || '').replace(/\s+/g, ' ').trim();
+				var dupMatch = all.find(function (it) {
+					return it.renderedText === clickedNorm && it.region === clickedRegion;
+				}) || all.find(function (it) {
+					return it.renderedText === clickedNorm;
+				});
+				if (dupMatch) {
+					matched = Object.assign({}, dupMatch, { domId: clicked.id });
+				}
+			}
 			if (!matched) {
 				matched = {
 					uid: 'dom:' + clicked.id,

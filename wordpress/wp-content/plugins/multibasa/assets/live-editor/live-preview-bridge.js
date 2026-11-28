@@ -20,8 +20,22 @@
 	var inspectMode = true;
 	var scannedItems = []; // [{ id, region, typeLabel, attr, source, current, el, textNode }]
 	var itemById = {};
+	var itemByEl = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+	var seq = 1;
+	var lastScanFingerprint = '';
 	var selectedItem = null;
 	var hoverEl = null;
+
+	function addItem(entry) {
+		var id = 'dom_' + seq++;
+		entry.id = id;
+		scannedItems.push(entry);
+		itemById[id] = entry;
+		if (itemByEl && entry.el && !itemByEl.has(entry.el)) {
+			itemByEl.set(entry.el, entry);
+		}
+		return entry;
+	}
 
 	// Create non-intrusive fixed highlight boxes (never mutates page box model or Elementor CSS!)
 	var hoverBox = document.createElement('div');
@@ -49,16 +63,6 @@
 		return false;
 	}
 
-	function isElementVisible(el) {
-		if (!el || el.nodeType !== 1) return false;
-		var st = window.getComputedStyle(el);
-		if (!st || st.display === 'none' || st.visibility === 'hidden' || st.opacity === '0') {
-			return false;
-		}
-		var rect = el.getBoundingClientRect();
-		return rect.width > 0 || rect.height > 0;
-	}
-
 	function isMeaningfulText(str) {
 		var s = String(str || '').replace(/\s+/g, ' ').trim();
 		if (!s) return false;
@@ -81,9 +85,6 @@
 		if (el.closest('aside, [role="complementary"], .widget-area, .sidebar, .widget')) {
 			return 'sidebar';
 		}
-		if (el.closest('.elementor-widget, [data-element_type]')) {
-			return 'content';
-		}
 		return 'content';
 	}
 
@@ -96,64 +97,10 @@
 		return 'Konten & Halaman';
 	}
 
-	function scanDocument() {
-		ensureOverlays();
-		scannedItems = [];
-		itemById = {};
-		var seq = 1;
+	function scanRootContainer(container) {
+		if (!container) return;
 
-		function addItem(entry) {
-			var id = 'dom_' + seq++;
-			entry.id = id;
-			scannedItems.push(entry);
-			itemById[id] = entry;
-		}
-
-		// 1. Scan <head> Meta & Document Title
-		if (isMeaningfulText(document.title)) {
-			addItem({
-				region: 'meta',
-				typeLabel: 'Meta · <title>',
-				attr: 'document_title',
-				source: document.title.trim(),
-				current: document.title.trim(),
-				el: document.querySelector('title'),
-				textNode: null,
-			});
-		}
-
-		var metaSelectors = [
-			{ sel: 'meta[name="description"]', label: 'Meta · description' },
-			{ sel: 'meta[property="og:title"]', label: 'Meta · og:title' },
-			{ sel: 'meta[property="og:description"]', label: 'Meta · og:description' },
-			{ sel: 'meta[name="twitter:title"]', label: 'Meta · twitter:title' },
-			{ sel: 'meta[name="twitter:description"]', label: 'Meta · twitter:description' },
-		];
-		metaSelectors.forEach(function (ms) {
-			var m = document.querySelector(ms.sel);
-			if (m) {
-				var c = (m.getAttribute('content') || '').trim();
-				if (isMeaningfulText(c)) {
-					addItem({
-						region: 'meta',
-						typeLabel: ms.label,
-						attr: 'content',
-						source: c,
-						current: c,
-						el: m,
-						textNode: null,
-					});
-				}
-			}
-		});
-
-		if (!document.body) {
-			postScan();
-			return;
-		}
-
-		// 2. Scan ALL text nodes across <header>, <nav>, <main>, <aside>, <footer>, drawers, modals, accordions
-		var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+		var walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, {
 			acceptNode: function (node) {
 				var p = node.parentElement;
 				if (!p || isInsideIgnored(p)) return NodeFilter.FILTER_REJECT;
@@ -179,9 +126,14 @@
 			});
 		}
 
-		// 3. Scan ALL images (alt/title), form placeholders, buttons/inputs, select options, and aria-labels/titles
-		document.body.querySelectorAll('img, input, textarea, button, select, option, [aria-label], [title]').forEach(function (el) {
+		// Scan images, form placeholders, buttons/inputs, select options, aria-labels/titles, and open Shadow DOMs
+		container.querySelectorAll('*').forEach(function (el) {
 			if (isInsideIgnored(el)) return;
+
+			if (el.shadowRoot) {
+				scanRootContainer(el.shadowRoot);
+			}
+
 			var tag = el.tagName.toLowerCase();
 			var reg = detectRegion(el);
 
@@ -286,6 +238,79 @@
 				}
 			}
 		});
+	}
+
+	function scanDocument(forcePost) {
+		ensureOverlays();
+		var prevSelectedEl = selectedItem ? selectedItem.el : null;
+		var prevSelectedTextNode = selectedItem ? selectedItem.textNode : null;
+
+		scannedItems = [];
+		itemById = {};
+		itemByEl = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+		seq = 1;
+
+		// 1. Scan <head> Meta & Document Title
+		if (isMeaningfulText(document.title)) {
+			addItem({
+				region: 'meta',
+				typeLabel: 'Meta · <title>',
+				attr: 'document_title',
+				source: document.title.trim(),
+				current: document.title.trim(),
+				el: document.querySelector('title'),
+				textNode: null,
+			});
+		}
+
+		var metaSelectors = [
+			{ sel: 'meta[name="description"]', label: 'Meta · description' },
+			{ sel: 'meta[property="og:title"]', label: 'Meta · og:title' },
+			{ sel: 'meta[property="og:description"]', label: 'Meta · og:description' },
+			{ sel: 'meta[name="twitter:title"]', label: 'Meta · twitter:title' },
+			{ sel: 'meta[name="twitter:description"]', label: 'Meta · twitter:description' },
+		];
+		metaSelectors.forEach(function (ms) {
+			var m = document.querySelector(ms.sel);
+			if (m) {
+				var c = (m.getAttribute('content') || '').trim();
+				if (isMeaningfulText(c)) {
+					addItem({
+						region: 'meta',
+						typeLabel: ms.label,
+						attr: 'content',
+						source: c,
+						current: c,
+						el: m,
+						textNode: null,
+					});
+				}
+			}
+		});
+
+		if (document.body) {
+			scanRootContainer(document.body);
+		}
+
+		// Re-link selectedItem after rescan so active selection survives DOM updates
+		if (prevSelectedTextNode || prevSelectedEl) {
+			for (var s = 0; s < scannedItems.length; s++) {
+				if ((prevSelectedTextNode && scannedItems[s].textNode === prevSelectedTextNode) ||
+					(prevSelectedEl && scannedItems[s].el === prevSelectedEl)) {
+					selectedItem = scannedItems[s];
+					updateSelectedBox();
+					break;
+				}
+			}
+		}
+
+		var firstSrc = scannedItems.length ? scannedItems[0].source : '';
+		var lastSrc = scannedItems.length ? scannedItems[scannedItems.length - 1].source : '';
+		var fp = scannedItems.length + '|' + firstSrc + '|' + lastSrc;
+		if (!forcePost && fp === lastScanFingerprint) {
+			return;
+		}
+		lastScanFingerprint = fp;
 
 		postScan();
 	}
@@ -327,7 +352,14 @@
 	function registerDynamicItem(target) {
 		if (!target || target.nodeType !== 1 || isInsideIgnored(target)) return null;
 
-		// 1. Check attributes
+		// Skip broad layout wrappers so we don't accidentally register an entire section as one string
+		if (target === document.body || target === document.documentElement ||
+			target.classList.contains('elementor-section') ||
+			target.classList.contains('elementor-background-overlay') ||
+			target.classList.contains('e-con')) {
+			return null;
+		}
+
 		var attrs = [
 			{ name: 'placeholder', label: 'Form · placeholder' },
 			{ name: 'alt', label: 'Gambar · alt' },
@@ -338,7 +370,7 @@
 			var val = (target.getAttribute(attrs[a].name) || '').trim();
 			if (isMeaningfulText(val)) {
 				var attrReg = detectRegion(target);
-				var attrEntry = {
+				var attrEntry = addItem({
 					region: attrReg === 'header' || attrReg === 'footer' ? attrReg : 'media',
 					typeLabel: attrs[a].label,
 					attr: attrs[a].name,
@@ -346,8 +378,7 @@
 					current: val,
 					el: target,
 					textNode: null
-				};
-				addItem(attrEntry);
+				});
 				window.parent.postMessage({
 					type: 'mlbs:dynamic-item-added',
 					item: {
@@ -363,9 +394,8 @@
 			}
 		}
 
-		// 2. Check inner text
 		var rawText = (target.textContent || '').replace(/\s+/g, ' ').trim();
-		if (!isMeaningfulText(rawText)) return null;
+		if (!isMeaningfulText(rawText) || rawText.length > 1200) return null;
 
 		var bestEl = target;
 		var allChildren = target.querySelectorAll('*');
@@ -387,7 +417,7 @@
 		var tagName = bestEl.tagName.toLowerCase();
 		var textNode = findDirectTextNode(bestEl);
 
-		var dynEntry = {
+		var dynEntry = addItem({
 			region: reg,
 			typeLabel: regionLabel(reg) + ' · <' + tagName + '>',
 			attr: 'text',
@@ -395,8 +425,7 @@
 			current: cleanText,
 			el: bestEl,
 			textNode: textNode
-		};
-		addItem(dynEntry);
+		});
 
 		window.parent.postMessage({
 			type: 'mlbs:dynamic-item-added',
@@ -411,6 +440,24 @@
 		}, ORIGIN);
 
 		return dynEntry;
+	}
+
+	function matchElementOrAncestor(el) {
+		var cur = el;
+		var depth = 0;
+		while (cur && depth < 8 && !isInsideIgnored(cur) && cur !== document.body) {
+			if (itemByEl && itemByEl.has(cur)) {
+				return itemByEl.get(cur);
+			}
+			for (var i = 0; i < scannedItems.length; i++) {
+				if (scannedItems[i].el === cur) {
+					return scannedItems[i];
+				}
+			}
+			cur = cur.parentElement;
+			depth++;
+		}
+		return null;
 	}
 
 	function findItemForTarget(target, e) {
@@ -437,19 +484,34 @@
 					}
 				}
 			}
-		}
 
-		// 2. Direct match on scanned element
-		for (var i = 0; i < scannedItems.length; i++) {
-			if (scannedItems[i].el === target) {
-				return scannedItems[i];
+			// 2. Pierce through Elementor overlays (.elementor-background-overlay, motion layers, transparent wrappers)
+			//    using document.elementsFromPoint(x, y) to inspect the full Z-stack under the pointer.
+			if (typeof document.elementsFromPoint === 'function') {
+				var stack = document.elementsFromPoint(e.clientX, e.clientY);
+				for (var s = 0; s < stack.length; s++) {
+					var stackEl = stack[s];
+					if (!stackEl || stackEl === document.body || stackEl === document.documentElement || isInsideIgnored(stackEl)) {
+						continue;
+					}
+					if (itemByEl && itemByEl.has(stackEl)) {
+						return itemByEl.get(stackEl);
+					}
+				}
 			}
 		}
 
-		// 3. Match candidate descendants if target is a container/card
+		// 3. Direct match or ancestor walk (up to 8 levels)
+		var directOrAncestor = matchElementOrAncestor(target);
+		if (directOrAncestor) {
+			return directOrAncestor;
+		}
+
+		// 4. Match candidate descendants inside a hovered widget/card (e.g., button padding or Elementor widget box)
+		var scopeRoot = target.closest('.elementor-widget, a, button, li, article, [data-element_type]') || target;
 		var candidateChildren = [];
 		for (var k = 0; k < scannedItems.length; k++) {
-			if (scannedItems[k].el && target.contains(scannedItems[k].el) && scannedItems[k].el !== target) {
+			if (scannedItems[k].el && scopeRoot.contains(scannedItems[k].el) && scannedItems[k].el !== scopeRoot) {
 				candidateChildren.push(scannedItems[k]);
 			}
 		}
@@ -460,6 +522,10 @@
 				for (var bc = 0; bc < candidateChildren.length; bc++) {
 					var r = candidateChildren[bc].el.getBoundingClientRect();
 					if (r.width === 0 && r.height === 0) continue;
+					// Prefer element whose bounding box directly contains the pointer
+					if (e.clientX >= r.left - 8 && e.clientX <= r.right + 8 && e.clientY >= r.top - 8 && e.clientY <= r.bottom + 8) {
+						return candidateChildren[bc];
+					}
 					var cx = r.left + r.width / 2;
 					var cy = r.top + r.height / 2;
 					var dist = Math.hypot(cx - e.clientX, cy - e.clientY);
@@ -468,31 +534,14 @@
 						bestChild = candidateChildren[bc];
 					}
 				}
-				if (bestChild) return bestChild;
+				if (bestChild && bestDist <= 180) return bestChild;
+			} else {
+				return candidateChildren[0];
 			}
-			return candidateChildren[0];
 		}
 
-		// 4. Walk up ancestors (up to 8 levels or document.body)
-		var cur = target.parentElement;
-		var depth = 0;
-		while (cur && depth < 8 && !isInsideIgnored(cur) && cur !== document.body) {
-			for (var j = 0; j < scannedItems.length; j++) {
-				if (scannedItems[j].el === cur) {
-					return scannedItems[j];
-				}
-			}
-			cur = cur.parentElement;
-			depth++;
-		}
-
-		// 5. On-the-fly Dynamic Registration fallback: NEVER let an element be unselectable!
-		var dyn = registerDynamicItem(target);
-		if (dyn) {
-			return dyn;
-		}
-
-		return null;
+		// 5. On-the-fly Dynamic Registration fallback for newly revealed widgets
+		return registerDynamicItem(target);
 	}
 
 	function positionBox(box, el) {
@@ -544,7 +593,6 @@
 		'click',
 		function (e) {
 			if (!inspectMode) {
-				// In browse mode, keep ?mlbs_live_preview=1 on internal same-origin links!
 				var link = e.target.closest('a[href]');
 				if (link && link.origin === ORIGIN && !link.href.includes('wp-admin')) {
 					var nextUrl = new URL(link.href);
@@ -581,7 +629,10 @@
 		true
 	);
 
-	window.addEventListener('scroll', updateSelectedBox, true);
+	window.addEventListener('scroll', function () {
+		updateSelectedBox();
+		scheduleRescan(450);
+	}, true);
 	window.addEventListener('resize', updateSelectedBox);
 
 	// Listen for commands from parent Live Editor sidebar
@@ -617,7 +668,6 @@
 				applyDomPatch(target, newVal);
 				updateSelectedBox();
 			}
-			// Also live-patch any other scanned node sharing the exact same source if requested
 			if (msg.matchSource) {
 				scannedItems.forEach(function (s) {
 					if (s.id !== msg.id && s.source === msg.matchSource) {
@@ -627,7 +677,7 @@
 				});
 			}
 		} else if (msg.type === 'mlbs:rescan') {
-			scanDocument();
+			scanDocument(true);
 		}
 	});
 
@@ -651,21 +701,26 @@
 
 	document.documentElement.classList.add('mlbs-le-inspect-on');
 
-	if (document.readyState === 'complete') {
-		window.setTimeout(scanDocument, 120);
+	// Scan immediately once DOM is ready AND again after full window load (so slow assets or Elementor init never block scanning)
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', function () {
+			window.setTimeout(function () { scanDocument(true); }, 80);
+		});
 	} else {
+		window.setTimeout(function () { scanDocument(true); }, 80);
+	}
+	if (document.readyState !== 'complete') {
 		window.addEventListener('load', function () {
-			window.setTimeout(scanDocument, 160);
+			window.setTimeout(function () { scanDocument(false); }, 180);
 		});
 	}
 
-	// Auto-rescan when DOM changes dynamically (modals, accordions, tabs, AJAX content)
 	var rescanDebounce = null;
-	function scheduleRescan() {
+	function scheduleRescan(delay) {
 		if (rescanDebounce) clearTimeout(rescanDebounce);
 		rescanDebounce = window.setTimeout(function () {
-			scanDocument();
-		}, 300);
+			scanDocument(false);
+		}, delay || 320);
 	}
 
 	if (window.MutationObserver && document.body) {
@@ -673,6 +728,9 @@
 			var shouldRescan = false;
 			for (var i = 0; i < mutations.length; i++) {
 				var m = mutations[i];
+				if (m.target === hoverBox || m.target === selectedBox || m.target === hoverPill) {
+					continue;
+				}
 				if (m.type === 'childList' && (m.addedNodes.length > 0 || m.removedNodes.length > 0)) {
 					var isOverlay = false;
 					for (var a = 0; a < m.addedNodes.length; a++) {
@@ -685,12 +743,20 @@
 						shouldRescan = true;
 						break;
 					}
+				} else if (m.type === 'attributes' && m.target !== document.documentElement) {
+					shouldRescan = true;
+					break;
 				}
 			}
 			if (shouldRescan) {
-				scheduleRescan();
+				scheduleRescan(320);
 			}
 		});
-		observer.observe(document.body, { childList: true, subtree: true });
+		observer.observe(document.body, {
+			childList: true,
+			subtree: true,
+			attributes: true,
+			attributeFilter: ['class', 'style', 'hidden', 'aria-hidden'],
+		});
 	}
 })();
