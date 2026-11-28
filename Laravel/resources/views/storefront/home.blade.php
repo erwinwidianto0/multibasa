@@ -72,7 +72,7 @@
                     class="arc-hero-video"
                     poster="{{ $heroVideoPoster }}"
                     width="1920"
-                    height="1200"
+                    height="960"
                     autoplay
                     muted
                     loop

@@ -3300,12 +3300,12 @@ html.dark .arc-hero-mesh {
     display: none;
 }
 
-/* Pure Rounded Hero Demo Video (Full Layout Width, Zero Outer Shell Box) */
+/* Pure Rounded Hero Demo Video (Full Layout Width, 16:8 Widescreen, Zero Outer Shell Box) */
 .arc-hero-video {
     display: block;
     width: 100%;
     height: auto;
-    aspect-ratio: 16 / 10;
+    aspect-ratio: 16 / 8;
     object-fit: cover;
     border-radius: 16px;
     border: 1px solid var(--border);
