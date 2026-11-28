@@ -16,7 +16,7 @@ class SeoSettingsService
 {
     public const DEFAULT_SITE_TITLE = 'MultiBasa | Plugin WordPress Multibahasa Gratis & Ramah SEO Google';
 
-    public const DEFAULT_SITE_DESCRIPTION = 'Plugin WordPress multibahasa gratis dengan semua fitur terbuka untuk 1 situs dan 1 bahasa tambahan. Kompatibel dengan semua tema & plugin serta siap diindeks Google.';
+    public const DEFAULT_SITE_DESCRIPTION = 'Plugin WordPress Multibahasa Gratis dengan Semua Fitur Premium untuk 1 situs dan 1 bahasa tambahan. Kompatibel dengan semua tema & plugin serta siap diindeks Google.';
 
     public const DEFAULT_ROBOTS_ADVANCED = 'max-snippet:-1, max-image-preview:large, max-video-preview:-1';
 
@@ -393,9 +393,9 @@ class SeoSettingsService
                 'path' => '/',
                 'en_path' => '/en',
                 'default_title' => 'MultiBasa | Plugin WordPress Multibahasa Gratis & Ramah SEO Google',
-                'default_desc' => 'Plugin WordPress multibahasa gratis dengan semua fitur terbuka untuk 1 situs dan 1 bahasa tambahan. Kompatibel dengan semua tema & plugin serta siap diindeks Google.',
+                'default_desc' => 'Plugin WordPress Multibahasa Gratis dengan Semua Fitur Premium untuk 1 situs dan 1 bahasa tambahan. Kompatibel dengan semua tema & plugin serta siap diindeks Google.',
                 'default_en_title' => 'MultiBasa | Free WordPress Multilingual Plugin & Indexable SEO',
-                'default_en_desc' => 'Free WordPress multilingual plugin with every feature unlocked for 1 website and 1 extra language. Compatible with all themes and plugins, Google-indexable SEO, and your own AI key.',
+                'default_en_desc' => 'Free WordPress Multilingual Plugin with All Premium Features for 1 website and 1 extra language. Compatible with all themes and plugins, Google-indexable SEO, and your own AI key.',
             ],
             'about' => [
                 'label' => __('seo_svc.page_about'),
