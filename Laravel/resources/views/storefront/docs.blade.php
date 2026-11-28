@@ -124,11 +124,12 @@
 @endif
 
 {{-- Arc UI Blog Grid Specification (@uiarc/blog-grid) --}}
-<section class="arc-blog-root"
+<section class="arc-blog-root relative overflow-hidden"
          aria-label="{{ __('docs.section_aria') }}"
          data-active-slug="{{ $activeSlug }}"
          data-docs-base-url="{{ lroute('docs') }}">
-    <div class="arc-blog-inner">
+    <div class="arc-hero-mesh" aria-hidden="true" style="height: 360px;"></div>
+    <div class="arc-blog-inner relative z-10">
         {{-- Index View: Header, Category Filters, Featured Post, Card Grid, & Pagination --}}
         <div class="arc-blog-index" style="{{ !empty($activeGuide) ? 'display: none;' : '' }}">
             <header class="arc-blog-header">

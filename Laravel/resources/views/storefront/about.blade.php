@@ -4,8 +4,9 @@
 
 @section('content')
 {{-- Editorial Header --}}
-<section class="relative pt-12 pb-14 lg:pt-16 lg:pb-16 border-b border-slate-200/80 dark:border-slate-800/80">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
+<section class="relative overflow-hidden pt-12 pb-14 lg:pt-16 lg:pb-16 border-b border-slate-200/80 dark:border-slate-800/80">
+    <div class="arc-hero-mesh" aria-hidden="true"></div>
+    <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6">
         <div class="max-w-3xl space-y-4">
             <h1 class="text-3xl sm:text-4xl lg:text-[42px] font-medium tracking-tight text-slate-900 dark:text-white leading-[1.18]">
                 {{ __('about.hero_title') }}
