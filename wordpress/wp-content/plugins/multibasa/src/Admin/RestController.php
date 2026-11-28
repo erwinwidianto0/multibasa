@@ -3271,6 +3271,7 @@ final class RestController {
 	public function auto_translate_live_page( \WP_REST_Request $request ): \WP_REST_Response {
 		$body             = $request->get_json_params();
 		$post_id          = absint( $body['post_id'] ?? 0 );
+		$term_id          = absint( $body['term_id'] ?? 0 );
 		$page_key         = sanitize_key( (string) ( $body['page_key'] ?? '' ) );
 		$target_locale    = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
 		$include_content  = ! array_key_exists( 'include_content', is_array( $body ) ? $body : array() ) || ! empty( $body['include_content'] );
@@ -3339,6 +3340,9 @@ final class RestController {
 						}
 					}
 				}
+			} elseif ( $term_id > 0 && $include_content ) {
+				$this->plugin->content()->translate_term( $term_id, $target_locale, $overwrite_manual );
+				$summary['content_translated'] = true;
 			}
 
 			// Batch-translate all detected per-page DOM strings (Header, Meta, Alt, Placeholder, Sidebar, Footer) strictly scoped to $page_key!
@@ -3350,7 +3354,7 @@ final class RestController {
 
 				foreach ( $visual_strings as $raw_str ) {
 					$clean = trim( wp_strip_all_tags( (string) $raw_str ) );
-					if ( '' === $clean || mb_strlen( $clean, 'UTF-8' ) < 2 || mb_strlen( $clean, 'UTF-8' ) > 1200 ) {
+					if ( '' === $clean || mb_strlen( $clean, 'UTF-8' ) > 4000 ) {
 						continue;
 					}
 					if ( ! $overwrite_manual && isset( $exist_map[ $clean ] ) && '' !== trim( (string) $exist_map[ $clean ] ) ) {
@@ -3371,7 +3375,7 @@ final class RestController {
 						$provider = (string) ( $batch['provider'] ?? 'ai' );
 						foreach ( $chunk as $k => $src_text ) {
 							$tr_text = trim( (string) ( $batch['translations'][ $k ] ?? '' ) );
-							if ( '' === $tr_text || $tr_text === $src_text ) {
+							if ( '' === $tr_text ) {
 								continue;
 							}
 							$this->plugin->translations()->upsert_visual_string(

@@ -110,7 +110,7 @@
 			seo: true,
 			visual: true,
 			comments: true,
-			site: false,
+			site: true,
 			overwrite: false,
 		},
 	};
@@ -801,13 +801,14 @@
 			? cfg.targetLocales.slice()
 			: [state.editLocale];
 
+		var isAllLangs = state.autoLangMode === 'all' && targetLocales.length > 1;
 		var seenVisual = {};
 		var visualList = state.autoScopes.visual
 			? buildUnifiedItems()
 				.filter(function (it) {
 					if (it.kind !== 'visual_string') return false;
 					if (it.attr === 'src' || it.attr === 'href' || it.attr === 'bg_image') return false;
-					if (!state.autoScopes.overwrite && it.translated) return false;
+					if (!isAllLangs && !state.autoScopes.overwrite && it.translated) return false;
 					if (!it.source || seenVisual[it.source]) return false;
 					seenVisual[it.source] = true;
 					return true;
@@ -873,6 +874,7 @@
 				method: 'POST',
 				body: {
 					post_id: state.pageContext.postId || 0,
+					term_id: state.pageContext.termId || 0,
 					page_key: state.pageContext.pageKey || '',
 					locale: loc,
 					include_content: isFirstChunk ? state.autoScopes.content : false,
