@@ -658,7 +658,7 @@ final class OutputFilter {
 	public function maybe_start_visual_string_buffer(): void {
 		// Never buffer inside the Live Editor shell itself (allow live_preview so admins see live server overrides).
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		if ( isset( $_GET['mlbs_live_editor'] ) && '1' === (string) $_GET['mlbs_live_editor'] ) {
+		if ( isset( $_GET['mlbs_live_editor'] ) && '1' === sanitize_text_field( wp_unslash( (string) $_GET['mlbs_live_editor'] ) ) ) {
 			return;
 		}
 		if (

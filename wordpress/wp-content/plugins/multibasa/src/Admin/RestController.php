@@ -629,7 +629,10 @@ final class RestController {
 		$manual_by_loc  = array();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$manual_rows = $wpdb->get_results(
-			"SELECT target_locale, COUNT(*) AS cnt FROM {$t_table} WHERE is_manual = 1 GROUP BY target_locale",
+			$wpdb->prepare(
+				"SELECT target_locale, COUNT(*) AS cnt FROM {$t_table} WHERE is_manual = %d GROUP BY target_locale",
+				1
+			),
 			ARRAY_A
 		);
 		if ( is_array( $manual_rows ) ) {
@@ -2640,8 +2643,26 @@ final class RestController {
 	/**
 	 * Capability gate for Live Visual Page Translator REST endpoints.
 	 */
-	public function can_use_live_editor(): bool {
-		return is_user_logged_in() && ( current_user_can( 'manage_options' ) || current_user_can( 'edit_posts' ) );
+	/**
+	 * Permission callback for Live Visual Page Translator REST routes.
+	 * Enforces strict per-object capability checks to prevent Contributor/Author IDOR or site-wide escalation.
+	 */
+	public function can_use_live_editor( ?\WP_REST_Request $request = null ): bool {
+		if ( ! is_user_logged_in() ) {
+			return false;
+		}
+		if ( current_user_can( 'manage_options' ) ) {
+			return true;
+		}
+		if ( $request instanceof \WP_REST_Request ) {
+			$body      = $request->get_json_params();
+			$post_id   = absint( $request->get_param( 'post_id' ) ?: ( is_array( $body ) ? ( $body['post_id'] ?? 0 ) : 0 ) );
+			$object_id = absint( is_array( $body ) ? ( $body['object_id'] ?? $post_id ) : $post_id );
+			if ( $object_id > 0 ) {
+				return current_user_can( 'edit_post', $object_id );
+			}
+		}
+		return current_user_can( 'edit_others_posts' );
 	}
 
 	/**
@@ -2915,6 +2936,19 @@ final class RestController {
 
 		if ( '' === $locale ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Bahasa target wajib diisi.' ), 400 );
+		}
+
+		// Strict authorization guard against horizontal/vertical privilege escalation.
+		if ( ! current_user_can( 'manage_options' ) ) {
+			if ( 'site' === $kind || $is_global ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Hanya Administrator yang dapat mengubah pengaturan situs atau global.' ), 403 );
+			}
+			if ( in_array( $kind, array( 'post_field', 'elementor', 'seo' ), true ) && $object_id > 0 && ! current_user_can( 'edit_post', $object_id ) ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengedit konten ini.' ), 403 );
+			}
+			if ( in_array( $kind, array( 'term', 'comment', 'user', 'archive', 'widget' ), true ) && ! current_user_can( 'edit_others_posts' ) ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengedit elemen ini.' ), 403 );
+			}
 		}
 
 		if ( 'post_field' === $kind && $object_id > 0 && '' !== $field_key ) {
@@ -3225,6 +3259,9 @@ final class RestController {
 		if ( '' === $source_text ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Teks sumber tidak boleh kosong.' ), 400 );
 		}
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Hanya Administrator yang dapat mengunci istilah ke Glosarium global.' ), 403 );
+		}
 
 		$glossary_id = $this->plugin->glossary()->upsert(
 			array(
@@ -3285,6 +3322,15 @@ final class RestController {
 
 		if ( '' === $target_locale ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Bahasa target wajib diisi.' ), 400 );
+		}
+		if ( ! current_user_can( 'manage_options' ) ) {
+			$include_site = false;
+			if ( $post_id > 0 && ! current_user_can( 'edit_post', $post_id ) ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin menerjemahkan konten ini.' ), 403 );
+			}
+			if ( $post_id <= 0 && ! current_user_can( 'edit_others_posts' ) ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin menerjemahkan halaman arsip ini.' ), 403 );
+			}
 		}
 		if ( '' === $page_key ) {
 			$page_key = \MultiBasa\Database\TranslationRepo::build_page_key( '/', $post_id, 0 );

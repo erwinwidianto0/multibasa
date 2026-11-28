@@ -100,13 +100,18 @@ export default function SetupWizard({
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
 	const wizardSteps = useMemo(
 		() => [
-			{ id: 1, num: '01', title: t('Paket & Aktivasi', 'Plan & Activation'), sub: t('Pilih edisi & lisensi', 'Choose edition & license') },
+			{
+				id: 1,
+				num: '01',
+				title: isProBuild ? t('Paket & Aktivasi', 'Plan & Activation') : t('Profil Situs', 'Site Profile'),
+				sub: isProBuild ? t('Pilih edisi & lisensi', 'Choose edition & license') : t('Pilih pola konfigurasi awal', 'Choose initial setup profile'),
+			},
 			{ id: 2, num: '02', title: t('Bahasa & URL', 'Languages & URLs'), sub: t('Bahasa target & permalink', 'Target locales & permalinks') },
 			{ id: 3, num: '03', title: t('Provider AI', 'AI Provider'), sub: t('API key BYOK & gaya bahasa', 'BYOK API key & brand voice') },
 			{ id: 4, num: '04', title: t('Switcher & Sistem', 'Switcher & Core'), sub: t('Tampilan & WordPress Core', 'Display & WordPress Core') },
 			{ id: 5, num: '05', title: t('Selesai', 'Finish'), sub: t('Tinjau & mulai terjemahkan', 'Review & start translating') },
 		],
-		[uiLang]
+		[uiLang, isProBuild]
 	);
 	const isPreviouslyConfigured = Boolean(settings.onboarding_dismissed);
 	const [step, setStep] = useState(isPreviouslyConfigured ? 5 : 1);
@@ -200,7 +205,9 @@ export default function SetupWizard({
 		const exists = form.target_locales.includes(loc);
 		if (!exists && targetLimit > 0 && form.target_locales.length >= targetLimit) {
 			onNotify(
-				'Mode Free mendukung maksimal 1 bahasa target (1 bahasa utama + 1 bahasa switch). Hapus centang bahasa saat ini untuk mengganti, atau aktifkan Lisensi Pro di Langkah 01.',
+				isProBuild
+					? 'Mode Free mendukung maksimal 1 bahasa target (1 bahasa utama + 1 bahasa switch). Hapus centang bahasa saat ini untuk mengganti, atau aktifkan Lisensi Pro di Langkah 01.'
+					: 'Mode Free mendukung maksimal 1 bahasa target (1 bahasa utama + 1 bahasa switch). Hapus centang bahasa saat ini untuk mengganti.',
 				'err'
 			);
 			return;

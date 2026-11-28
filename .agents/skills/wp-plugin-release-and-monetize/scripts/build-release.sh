@@ -104,7 +104,9 @@ build_one() {
     --exclude='phpunit.xml*' \
     --exclude='phpcs.xml*' \
     --exclude='phpstan.neon' \
+    --exclude='composer.json' \
     --exclude='composer.lock' \
+    --exclude='package.json' \
     --exclude='package-lock.json' \
     --exclude='*.log' \
     --exclude='.DS_Store' \

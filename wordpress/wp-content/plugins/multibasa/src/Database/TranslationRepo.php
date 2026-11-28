@@ -228,7 +228,10 @@ final class TranslationRepo {
 		// 1. Decode any legacy percent-encoded `%xx` slugs in place.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$slug_rows = $wpdb->get_results(
-			"SELECT id, translated_text FROM {$table} WHERE field_key = 'slug'",
+			$wpdb->prepare(
+				"SELECT id, translated_text FROM {$table} WHERE field_key = %s",
+				'slug'
+			),
 			ARRAY_A
 		);
 		if ( is_array( $slug_rows ) ) {
@@ -253,7 +256,12 @@ final class TranslationRepo {
 		if ( $auto_generate_missing && function_exists( 'get_post' ) ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			$title_rows = $wpdb->get_results(
-				"SELECT object_id, source_locale, target_locale, translated_text FROM {$table} WHERE object_type = 'post' AND field_key = 'post_title' AND status = 'published'",
+				$wpdb->prepare(
+					"SELECT object_id, source_locale, target_locale, translated_text FROM {$table} WHERE object_type = %s AND field_key = %s AND status = %s",
+					'post',
+					'post_title',
+					'published'
+				),
 				ARRAY_A
 			);
 			if ( is_array( $title_rows ) ) {

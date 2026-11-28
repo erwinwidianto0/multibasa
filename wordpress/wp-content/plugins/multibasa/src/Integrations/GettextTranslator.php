@@ -441,8 +441,22 @@ final class GettextTranslator {
 					continue;
 				}
 
-				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-				file_put_contents( $tmp_zip, $zip_body );
+				if ( ! function_exists( 'WP_Filesystem' ) && defined( 'ABSPATH' ) && file_exists( ABSPATH . 'wp-admin/includes/file.php' ) ) {
+					require_once ABSPATH . 'wp-admin/includes/file.php';
+				}
+				global $wp_filesystem;
+				if ( ! is_object( $wp_filesystem ) && function_exists( 'WP_Filesystem' ) ) {
+					WP_Filesystem();
+				}
+				$fs_mode = defined( 'FS_CHMOD_FILE' ) ? FS_CHMOD_FILE : 0644;
+				$use_fs  = is_object( $wp_filesystem ) && method_exists( $wp_filesystem, 'put_contents' );
+
+				if ( $use_fs ) {
+					$wp_filesystem->put_contents( $tmp_zip, $zip_body, $fs_mode );
+				} else {
+					// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+					file_put_contents( $tmp_zip, $zip_body );
+				}
 				$zip = new \ZipArchive();
 				if ( true === $zip->open( $tmp_zip ) ) {
 					$real_target = realpath( $target_dir );
@@ -462,13 +476,22 @@ final class GettextTranslator {
 							$stream = $zip->getFromIndex( $i );
 							$dest   = $real_target . DIRECTORY_SEPARATOR . $base_name;
 							if ( is_string( $stream ) && is_writable( $real_target ) && ( ! file_exists( $dest ) || is_writable( $dest ) ) ) {
-								// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-								file_put_contents( $dest, $stream );
+								if ( $use_fs ) {
+									$wp_filesystem->put_contents( $dest, $stream, $fs_mode );
+								} else {
+									// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+									file_put_contents( $dest, $stream );
+								}
 							}
 						}
 						if ( $is_fallback_dir && is_writable( $real_target ) ) {
-							// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-							file_put_contents( $real_target . DIRECTORY_SEPARATOR . '.' . $slug . '-' . $lang . '.official', gmdate( 'c' ) );
+							$marker = $real_target . DIRECTORY_SEPARATOR . '.' . $slug . '-' . $lang . '.official';
+							if ( $use_fs ) {
+								$wp_filesystem->put_contents( $marker, gmdate( 'c' ), $fs_mode );
+							} else {
+								// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+								file_put_contents( $marker, gmdate( 'c' ) );
+							}
 						}
 						$counts[ $lang ] = ( $counts[ $lang ] ?? 0 ) + 1;
 					}

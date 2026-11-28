@@ -51,7 +51,7 @@ final class LiveEditor {
 		}
 
 		add_action( 'admin_bar_menu', array( $this, 'add_admin_bar_button' ), 80 );
-		add_action( 'wp_head', array( $this, 'print_admin_bar_style' ), 99 );
+		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_admin_bar_style' ), 99 );
 		add_action( 'template_redirect', array( $this, 'maybe_handle_live_mode' ), 0 );
 	}
 
@@ -68,7 +68,7 @@ final class LiveEditor {
 		if ( $post_id > 0 ) {
 			return current_user_can( 'edit_post', $post_id );
 		}
-		return current_user_can( 'edit_posts' );
+		return current_user_can( 'edit_others_posts' );
 	}
 
 	/**
@@ -84,7 +84,7 @@ final class LiveEditor {
 			return;
 		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		if ( isset( $_GET['mlbs_live_preview'] ) && '1' === (string) $_GET['mlbs_live_preview'] ) {
+		if ( isset( $_GET['mlbs_live_preview'] ) && '1' === sanitize_text_field( wp_unslash( (string) $_GET['mlbs_live_preview'] ) ) ) {
 			return;
 		}
 
@@ -113,18 +113,17 @@ final class LiveEditor {
 	}
 
 	/**
-	 * Print minimal Admin Bar button styling strictly when WP Admin Bar is visible to authorized admins.
+	 * Attach minimal Admin Bar button styling via wp_add_inline_style() strictly when Admin Bar is visible.
 	 */
-	public function print_admin_bar_style(): void {
-		if ( ! is_admin_bar_showing() || ! $this->can_use_editor() ) {
+	public function enqueue_admin_bar_style(): void {
+		if ( ! is_admin_bar_showing() || ! $this->can_use_editor( $this->detect_queried_post_id() ) ) {
 			return;
 		}
-		echo '<style id="mlbs-adminbar-css">'
-			. '#wpadminbar #wp-admin-bar-mlbs-live-translate-page > .ab-item{display:inline-flex!important;align-items:center!important;gap:6px!important;background:#0f766e!important;color:#ffffff!important;font-weight:600!important;padding:0 11px!important;}'
+		$css = '#wpadminbar #wp-admin-bar-mlbs-live-translate-page > .ab-item{display:inline-flex!important;align-items:center!important;gap:6px!important;background:#0f766e!important;color:#ffffff!important;font-weight:600!important;padding:0 11px!important;}'
 			. '#wpadminbar #wp-admin-bar-mlbs-live-translate-page > .ab-item:hover{background:#115e59!important;color:#ffffff!important;}'
 			. '#wpadminbar #wp-admin-bar-mlbs-live-translate-page .mlbs-ab-icon{display:inline-flex;align-items:center;line-height:1;}'
-			. '#wpadminbar #wp-admin-bar-mlbs-live-translate-page svg{width:14px;height:14px;display:block;}'
-			. '</style>';
+			. '#wpadminbar #wp-admin-bar-mlbs-live-translate-page svg{width:14px;height:14px;display:block;}';
+		wp_add_inline_style( 'admin-bar', $css );
 	}
 
 	/**
@@ -132,9 +131,9 @@ final class LiveEditor {
 	 */
 	public function maybe_handle_live_mode(): void {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$is_editor = isset( $_GET['mlbs_live_editor'] ) && '1' === (string) $_GET['mlbs_live_editor'];
+		$is_editor = isset( $_GET['mlbs_live_editor'] ) && '1' === sanitize_text_field( wp_unslash( (string) $_GET['mlbs_live_editor'] ) );
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$is_preview = isset( $_GET['mlbs_live_preview'] ) && '1' === (string) $_GET['mlbs_live_preview'];
+		$is_preview = isset( $_GET['mlbs_live_preview'] ) && '1' === sanitize_text_field( wp_unslash( (string) $_GET['mlbs_live_preview'] ) );
 
 		if ( ! $is_editor && ! $is_preview ) {
 			return;
@@ -234,15 +233,13 @@ final class LiveEditor {
 	}
 
 	/**
-	 * Output safe, non-sensitive page context JSON inside the preview iframe footer.
+	 * Output safe, non-sensitive page context JSON inside the preview iframe footer via WP core script tag API.
 	 */
 	public function output_preview_context_script(): void {
 		$ctx                   = $this->build_current_page_context();
 		$ctx['gettextReverse'] = $this->preview_gettext_reverse;
-		printf(
-			'<script id="mlbs-live-preview-ctx">window.mlbsLivePreviewContext=%s;</script>',
-			wp_json_encode( $ctx, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES )
-		);
+		$js                    = 'window.mlbsLivePreviewContext=' . wp_json_encode( $ctx, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) . ';';
+		wp_print_inline_script_tag( $js, array( 'id' => 'mlbs-live-preview-ctx' ) );
 	}
 
 	/**
@@ -282,10 +279,10 @@ final class LiveEditor {
 		$js_ver         = $ver . ( file_exists( MLBS_DIR . 'assets/live-editor/live-editor.js' ) ? '.' . (string) filemtime( MLBS_DIR . 'assets/live-editor/live-editor.js' ) : '' );
 		$admin_css_path = MLBS_DIR . 'assets/build/admin/index.css';
 		$admin_css_url  = file_exists( $admin_css_path )
-			? ( defined( 'MLBS_URL' ) ? MLBS_URL : '' ) . 'assets/build/admin/index.css?ver=' . rawurlencode( $ver )
+			? ( defined( 'MLBS_URL' ) ? MLBS_URL : '' ) . 'assets/build/admin/index.css'
 			: '';
-		$css_url        = ( defined( 'MLBS_URL' ) ? MLBS_URL : '' ) . 'assets/live-editor/live-editor.css?ver=' . rawurlencode( $css_ver );
-		$js_url         = ( defined( 'MLBS_URL' ) ? MLBS_URL : '' ) . 'assets/live-editor/live-editor.js?ver=' . rawurlencode( $js_ver );
+		$css_url        = ( defined( 'MLBS_URL' ) ? MLBS_URL : '' ) . 'assets/live-editor/live-editor.css';
+		$js_url         = ( defined( 'MLBS_URL' ) ? MLBS_URL : '' ) . 'assets/live-editor/live-editor.js';
 		$logo_url       = ( defined( 'MLBS_URL' ) ? MLBS_URL : '' ) . 'assets/images/logo.svg';
 		$flags_url      = ( defined( 'MLBS_URL' ) ? MLBS_URL : '' ) . 'assets/flags/';
 
@@ -306,6 +303,21 @@ final class LiveEditor {
 			'pageContext'   => $ctx,
 		);
 
+		$style_handles = array();
+		if ( '' !== $admin_css_url ) {
+			wp_register_style( 'mlbs-live-admin-tokens', $admin_css_url, array(), $ver );
+			$style_handles[] = 'mlbs-live-admin-tokens';
+		}
+		wp_register_style( 'mlbs-live-editor-shell', $css_url, $style_handles, $css_ver );
+		$style_handles[] = 'mlbs-live-editor-shell';
+
+		wp_register_script( 'mlbs-live-editor-shell', $js_url, array(), $js_ver, true );
+		wp_add_inline_script(
+			'mlbs-live-editor-shell',
+			'window.mlbsLiveEditorConfig = ' . wp_json_encode( $boot_config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) . ';',
+			'before'
+		);
+
 		status_header( 200 );
 		header( 'Content-Type: text/html; charset=UTF-8' );
 		?>
@@ -316,15 +328,11 @@ final class LiveEditor {
 	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 	<meta name="robots" content="noindex, nofollow" />
 	<title><?php echo esc_html( 'MultiBasa Live Translator: ' . (string) $ctx['pageTitle'] ); ?></title>
-<?php if ( '' !== $admin_css_url ) : ?>
-	<link rel="stylesheet" href="<?php echo esc_url( $admin_css_url ); ?>" />
-<?php endif; ?>
-	<link rel="stylesheet" href="<?php echo esc_url( $css_url ); ?>" />
+<?php wp_print_styles( $style_handles ); ?>
 </head>
 <body class="mlbs-le-body">
 	<div id="mlbs-le-app" class="mlbs-le-shell"></div>
-	<script>window.mlbsLiveEditorConfig = <?php echo wp_json_encode( $boot_config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ); ?>;</script>
-	<script src="<?php echo esc_url( $js_url ); ?>" defer></script>
+<?php wp_print_scripts( array( 'mlbs-live-editor-shell' ) ); ?>
 </body>
 </html>
 		<?php

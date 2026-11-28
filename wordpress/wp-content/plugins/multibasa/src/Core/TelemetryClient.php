@@ -57,9 +57,9 @@ final class TelemetryClient {
 			$host   = $this->normalize_domain( $home );
 			$parent = dirname( rtrim( (string) ABSPATH, '/\\' ) );
 			if ( in_array( $host, array( 'localhost', '127.0.0.1' ), true ) && file_exists( $parent . '/Laravel/public/index.php' ) ) {
-				$scheme    = (string) ( parse_url( $home, PHP_URL_SCHEME ) ?: 'http' );
-				$port      = parse_url( $home, PHP_URL_PORT );
-				$home_path = rtrim( (string) ( parse_url( $home, PHP_URL_PATH ) ?: '' ), '/' );
+				$scheme    = (string) ( wp_parse_url( $home, PHP_URL_SCHEME ) ?: 'http' );
+				$port      = wp_parse_url( $home, PHP_URL_PORT );
+				$home_path = rtrim( (string) ( wp_parse_url( $home, PHP_URL_PATH ) ?: '' ), '/' );
 				$base_path = dirname( $home_path );
 				$base_path = ( '/' === $base_path || '.' === $base_path || '\\' === $base_path ) ? '' : rtrim( $base_path, '/' );
 
@@ -263,7 +263,7 @@ final class TelemetryClient {
 		$args = array(
 			'timeout'   => max( 1, $timeout ),
 			'blocking'  => $blocking,
-			'sslverify' => ! $is_local_dev,
+			'sslverify' => true,
 			'headers'   => array(
 				'Accept'       => 'application/json',
 				'Content-Type' => 'application/json',

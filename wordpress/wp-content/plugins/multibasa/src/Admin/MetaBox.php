@@ -53,12 +53,45 @@ final class MetaBox {
 	}
 
 	/**
-	 * Enqueue lightweight vanilla JS & CSS strictly on wp-admin/edit.php for supported post types.
+	 * Return active target locales capped by the active edition limit (1 in Free mode, unlimited in Pro).
+	 *
+	 * @return array<int, string>
+	 */
+	private function get_active_target_locales(): array {
+		$targets     = array_values( (array) $this->plugin->settings()->get( 'target_locales', array() ) );
+		$max_targets = $this->plugin->max_target_locales();
+		if ( $max_targets > 0 && count( $targets ) > $max_targets ) {
+			$targets = array_slice( $targets, 0, $max_targets );
+		}
+		return $targets;
+	}
+
+	/**
+	 * Enqueue lightweight vanilla JS & CSS strictly on wp-admin/edit.php and classic post editor screens.
 	 *
 	 * @param string $hook_suffix Current WP Admin screen hook.
 	 * @return void
 	 */
 	public function enqueue_post_list_assets( string $hook_suffix ): void {
+		if ( in_array( $hook_suffix, array( 'post.php', 'post-new.php' ), true ) ) {
+			if ( file_exists( MLBS_DIR . 'assets/admin/metabox.js' ) ) {
+				wp_enqueue_script( 'mlbs-metabox', MLBS_URL . 'assets/admin/metabox.js', array(), MLBS_VERSION, true );
+				wp_localize_script(
+					'mlbs-metabox',
+					'mlbsMetaboxConfig',
+					array(
+						'restUrl'         => esc_url_raw( rest_url( RestController::NAMESPACE . '/translate/post' ) ),
+						'nonce'           => wp_create_nonce( 'wp_rest' ),
+						'labelProcessing' => __( 'Memproses...', 'multibasa' ),
+						'labelTranslate'  => __( 'Terjemahkan', 'multibasa' ),
+						'labelDone'       => __( 'Terjemahan selesai disimpan.', 'multibasa' ),
+						'labelFailed'     => __( 'Gagal menerjemahkan.', 'multibasa' ),
+					)
+				);
+			}
+			return;
+		}
+
 		if ( 'edit.php' !== $hook_suffix ) {
 			return;
 		}
@@ -83,7 +116,7 @@ final class MetaBox {
 					'flagsUrl'         => esc_url_raw( MLBS_URL . 'assets/flags/' ),
 					'bulkPageUrl'      => esc_url_raw( admin_url( 'admin.php?page=multibasa-bulk' ) ),
 					'languagesPageUrl' => esc_url_raw( admin_url( 'admin.php?page=multibasa-languages' ) ),
-					'targetLocales'    => array_values( (array) $this->plugin->settings()->get( 'target_locales', array() ) ),
+					'targetLocales'    => $this->get_active_target_locales(),
 					'catalog'          => Settings::locale_catalog(),
 					'uiLang'           => $this->plugin->settings()->resolve_admin_language(),
 					'currentPostType'  => $pt,
@@ -134,7 +167,7 @@ final class MetaBox {
 		if ( ! is_array( $columns ) ) {
 			return $columns;
 		}
-		$targets = (array) $this->plugin->settings()->get( 'target_locales', array() );
+		$targets = $this->get_active_target_locales();
 		if ( empty( $targets ) ) {
 			return $columns;
 		}
@@ -172,7 +205,7 @@ final class MetaBox {
 			return;
 		}
 
-		$targets  = (array) $this->plugin->settings()->get( 'target_locales', array() );
+		$targets  = $this->get_active_target_locales();
 		$catalog  = Settings::locale_catalog();
 		$statuses = $this->plugin->content()->get_post_status_map( $post_id );
 
@@ -253,7 +286,7 @@ final class MetaBox {
 			'mlbs-editor-sidebar',
 			'mlbsEditorConfig',
 			array(
-				'targetLocales' => (array) $this->plugin->settings()->get( 'target_locales', array() ),
+				'targetLocales' => $this->get_active_target_locales(),
 				'catalog'       => Settings::locale_catalog(),
 			)
 		);
@@ -282,7 +315,7 @@ final class MetaBox {
 	}
 
 	public function render_box( \WP_Post $post ): void {
-		$targets = (array) $this->plugin->settings()->get( 'target_locales', array() );
+		$targets = $this->get_active_target_locales();
 		if ( empty( $targets ) ) {
 			printf(
 				'<p style="margin:0;color:#475569;font-size:13px;">%s <a href="%s">%s</a></p>',
@@ -295,8 +328,6 @@ final class MetaBox {
 
 		$catalog  = Settings::locale_catalog();
 		$statuses = $this->plugin->content()->get_post_status_map( (int) $post->ID );
-		$rest_url = esc_url_raw( rest_url( RestController::NAMESPACE . '/translate/post' ) );
-		$nonce    = wp_create_nonce( 'wp_rest' );
 
 		echo '<div id="mlbs-metabox-root" style="display:flex;flex-direction:column;gap:8px;font-size:13px;">';
 		foreach ( $targets as $loc ) {
@@ -334,16 +365,5 @@ final class MetaBox {
 		}
 		echo '<div id="mlbs-mb-msg" style="font-size:12px;color:#0f766e;display:none;"></div>';
 		echo '</div>';
-
-		// Inline scoped zero-jQuery listener for 1-click post translation inside post editor.
-		printf(
-			'<script>(function(){var root=document.getElementById("mlbs-metabox-root");if(!root)return;var msg=document.getElementById("mlbs-mb-msg");root.addEventListener("click",function(e){var btn=e.target.closest(".mlbs-mb-translate");if(!btn)return;btn.disabled=true;btn.textContent="%s";fetch(%s,{method:"POST",headers:{"Content-Type":"application/json","X-WP-Nonce":%s},body:JSON.stringify({post_id:Number(btn.dataset.post),target_locale:btn.dataset.locale})}).then(function(r){return r.json()}).then(function(d){btn.disabled=false;btn.textContent="%s";msg.style.display="block";msg.style.color=d.ok?"#0f766e":"#b91c1c";msg.textContent=d.ok?"%s":(d.message||"Gagal menerjemahkan.");}).catch(function(){btn.disabled=false;btn.textContent="%s";});});})();</script>',
-			esc_js( __( 'Memproses...', 'multibasa' ) ),
-			wp_json_encode( $rest_url ),
-			wp_json_encode( $nonce ),
-			esc_js( __( 'Terjemahkan', 'multibasa' ) ),
-			esc_js( __( 'Terjemahan selesai disimpan.', 'multibasa' ) ),
-			esc_js( __( 'Terjemahkan', 'multibasa' ) )
-		);
 	}
 }

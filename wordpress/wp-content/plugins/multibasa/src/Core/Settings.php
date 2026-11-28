@@ -90,7 +90,7 @@ final class Settings {
 		if ( '' === $decoded ) {
 			return '';
 		}
-		$decoded = strip_tags( $decoded );
+		$decoded = function_exists( 'wp_strip_all_tags' ) ? wp_strip_all_tags( $decoded ) : strip_tags( $decoded ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
 
 		// If the string contains only Latin/ASCII + Latin diacritics, strip accents cleanly (e.g., política -> politica).
 		if ( 1 === preg_match( '/^[\p{Latin}\p{N}\p{P}\p{S}\s]+$/u', $decoded ) ) {

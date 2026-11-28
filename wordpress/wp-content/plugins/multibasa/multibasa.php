@@ -9,7 +9,7 @@
  * Requires PHP:      8.0
  * Author:            MultiBasa
  * Author URI:        https://multibasa.com
- * License:           GPL-2.0-or-later
+ * License:           GPLv2 or later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       multibasa
  * Domain Path:       /languages
@@ -109,18 +109,7 @@ add_action(
 	}
 );
 
-// WordPress 6.7+ rule: load plugin textdomain strictly on 'init' (never earlier on 'plugins_loaded').
-add_action(
-	'init',
-	static function (): void {
-		load_plugin_textdomain(
-			'multibasa',
-			false,
-			dirname( MLBS_BASENAME ) . '/languages'
-		);
-	},
-	1
-);
+// WordPress 4.6+ automatically loads plugin translations from WordPress.org for the `multibasa` text domain.
 
 add_action(
 	'plugins_loaded',

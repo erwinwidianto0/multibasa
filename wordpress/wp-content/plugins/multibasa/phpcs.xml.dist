@@ -28,6 +28,8 @@
 			<property name="prefixes" type="array">
 				<element value="multibasa"/>
 				<element value="MultiBasa"/>
+				<element value="mlbs"/>
+				<element value="MLBS"/>
 			</property>
 		</properties>
 	</rule>

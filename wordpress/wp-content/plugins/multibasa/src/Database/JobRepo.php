@@ -198,7 +198,12 @@ final class JobRepo {
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$deleted = $wpdb->query(
-			"DELETE FROM {$table} WHERE status IN ('completed', 'failed', 'cancelled')"
+			$wpdb->prepare(
+				"DELETE FROM {$table} WHERE status IN (%s, %s, %s)",
+				'completed',
+				'failed',
+				'cancelled'
+			)
 		);
 
 		return is_int( $deleted ) ? $deleted : 0;

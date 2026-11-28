@@ -272,12 +272,31 @@ final class MoCompiler {
 			return false;
 		}
 
+		// Prefer official WP_Filesystem API inside WordPress for full WP.org Plugin Check (PCP) compliance.
+		if ( defined( 'ABSPATH' ) && function_exists( 'WP_Filesystem' ) ) {
+			if ( ! function_exists( 'get_filesystem_method' ) && file_exists( ABSPATH . 'wp-admin/includes/file.php' ) ) {
+				require_once ABSPATH . 'wp-admin/includes/file.php';
+			}
+			global $wp_filesystem;
+			if ( ( ! is_object( $wp_filesystem ) ) && function_exists( 'WP_Filesystem' ) ) {
+				WP_Filesystem();
+			}
+			if ( is_object( $wp_filesystem ) && method_exists( $wp_filesystem, 'put_contents' ) ) {
+				$mode = defined( 'FS_CHMOD_FILE' ) ? FS_CHMOD_FILE : 0644;
+				if ( $wp_filesystem->put_contents( $target, $contents, $mode ) ) {
+					return true;
+				}
+			}
+		}
+
 		$rand     = bin2hex( random_bytes( 4 ) );
 		$tmp_file = $target . '.tmp.' . $rand;
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 		if ( false === file_put_contents( $tmp_file, $contents, LOCK_EX ) ) {
 			return false;
 		}
 
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename
 		return rename( $tmp_file, $target );
 	}
 }

@@ -38,6 +38,8 @@ $mlbs_cleanup_site = static function (): void {
 		'mlbs_db_version',
 		'mlbs_api_keys',
 		'mlbs_license_state',
+		'mlbs_telemetry_state',
+		'mlbs_slug_unicode_v2',
 		'mlbs_flush_rewrite_rules',
 	);
 	foreach ( $options as $opt ) {
@@ -47,6 +49,7 @@ $mlbs_cleanup_site = static function (): void {
 	wp_clear_scheduled_hook( 'mlbs_process_queue' );
 	wp_clear_scheduled_hook( 'mlbs_prune_logs' );
 	wp_clear_scheduled_hook( 'mlbs_daily_license_check' );
+	wp_clear_scheduled_hook( 'mlbs_weekly_telemetry_ping' );
 };
 
 if ( is_multisite() ) {

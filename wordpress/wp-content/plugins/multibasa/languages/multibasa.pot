@@ -3,7 +3,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: multibasa\n"
-"POT-Creation-Date: 2026-11-28 13:34+0000\n"
+"POT-Creation-Date: 2026-11-28 13:47+0000\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -43,46 +43,49 @@ msgstr ""
 msgid "Buka Live Visual Page Translator MultiBasa untuk halaman ini"
 msgstr ""
 
-#: src/Admin/MetaBox.php:274
-msgid "MultiBasa — Status Terjemahan"
-msgstr ""
-
-#: src/Admin/MetaBox.php:289
-msgid "Belum ada bahasa target aktif."
-msgstr ""
-
-#: src/Admin/MetaBox.php:291
-msgid "Atur Bahasa"
-msgstr ""
-
-#: src/Admin/MetaBox.php:308
-msgid "Tersimpan (AI)"
-msgstr ""
-
-#: src/Admin/MetaBox.php:309
-msgid "Edit Manual"
-msgstr ""
-
-#: src/Admin/MetaBox.php:310
-msgid "Perlu Update"
-msgstr ""
-
-#: src/Admin/MetaBox.php:311
-msgid "Belum"
-msgstr ""
-
-#: src/Admin/MetaBox.php:332
-#: src/Admin/MetaBox.php:344
-#: src/Admin/MetaBox.php:346
-msgid "Terjemahkan"
-msgstr ""
-
-#: src/Admin/MetaBox.php:341
+#: src/Admin/MetaBox.php:85
 msgid "Memproses..."
 msgstr ""
 
-#: src/Admin/MetaBox.php:345
+#: src/Admin/MetaBox.php:86
+#: src/Admin/MetaBox.php:363
+msgid "Terjemahkan"
+msgstr ""
+
+#: src/Admin/MetaBox.php:87
 msgid "Terjemahan selesai disimpan."
+msgstr ""
+
+#: src/Admin/MetaBox.php:88
+msgid "Gagal menerjemahkan."
+msgstr ""
+
+#: src/Admin/MetaBox.php:307
+msgid "MultiBasa — Status Terjemahan"
+msgstr ""
+
+#: src/Admin/MetaBox.php:322
+msgid "Belum ada bahasa target aktif."
+msgstr ""
+
+#: src/Admin/MetaBox.php:324
+msgid "Atur Bahasa"
+msgstr ""
+
+#: src/Admin/MetaBox.php:339
+msgid "Tersimpan (AI)"
+msgstr ""
+
+#: src/Admin/MetaBox.php:340
+msgid "Edit Manual"
+msgstr ""
+
+#: src/Admin/MetaBox.php:341
+msgid "Perlu Update"
+msgstr ""
+
+#: src/Admin/MetaBox.php:342
+msgid "Belum"
 msgstr ""
 
 #: src/Admin/AdminMenu.php:161
