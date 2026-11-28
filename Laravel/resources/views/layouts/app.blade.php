@@ -274,8 +274,12 @@
         {!! $seoSettings['custom_body_open_code'] ?? $siteSettings['custom_body_open_code'] !!}
     @endif
 
-    {{-- Arc Site Header (@uiarc/site-header centered capsule) --}}
-    <header class="arc-site-header sticky" data-variant="centered" id="siteHeader">
+    @php
+        $hasHeroOverlay = in_array($baseRouteName, ['home', 'features', 'pricing', 'about', 'docs', 'docs.show', 'contact', 'sitemap'], true)
+            && empty($suggestedBannerLocale);
+    @endphp
+    {{-- Arc Site Header (@uiarc/site-header transparent-to-sticky capsule) --}}
+    <header class="arc-site-header sticky" data-variant="centered" data-hero-overlay="{{ $hasHeroOverlay ? 'true' : 'false' }}" id="siteHeader">
         <div class="arc-site-header-inner">
             <div class="arc-site-header-bar">
                 {{-- Brand slot --}}

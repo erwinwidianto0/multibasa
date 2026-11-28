@@ -128,7 +128,7 @@
          aria-label="{{ __('docs.section_aria') }}"
          data-active-slug="{{ $activeSlug }}"
          data-docs-base-url="{{ lroute('docs') }}">
-    <div class="arc-hero-mesh" aria-hidden="true" style="height: 360px;"></div>
+    <div class="arc-hero-mesh" aria-hidden="true" style="height: 460px;"></div>
     <div class="arc-blog-inner relative z-10">
         {{-- Index View: Header, Category Filters, Featured Post, Card Grid, & Pagination --}}
         <div class="arc-blog-index" style="{{ !empty($activeGuide) ? 'display: none;' : '' }}">
