@@ -74,6 +74,17 @@ final class LiveEditorTest {
 		$this->assertTrue( str_contains( $merged, '로렘 입섬이란 무엇인가요?' ), 'Existing Korean translation must be preserved.' );
 		$this->assertTrue( str_contains( $merged, 'http://localhost/new-img.png' ), 'Newly added image must be injected into translated post_content.' );
 		$this->assertTrue( str_contains( $merged, '<a href="https://example.com/link">로렘 입섬</a>' ), 'Newly added link inside <strong> must be synced into translated post_content.' );
+
+		// Preview query params on <a> href must still match saved link overrides.
+		$preview_link_html = '<a href="https://example.com/promo-id?mlbs_live_preview=1">Klik Promo</a>';
+		$preview_link_out  = OutputFilter::apply_visual_strings_to_html(
+			$preview_link_html,
+			array(
+				'https://example.com/promo-id' => 'https://example.com/promo-en',
+				'Klik Promo'                   => 'Click Promo',
+			)
+		);
+		$this->assertTrue( str_contains( $preview_link_out, 'href="https://example.com/promo-en">Click Promo</a>' ), 'Preview query params on href must still match saved link overrides.' );
 		$this->assertTrue( str_contains( $out, 'placeholder="상품 검색..."' ), 'Input placeholder must be translated.' );
 		$this->assertTrue( str_contains( $out, 'value="지금 구독"' ), 'Submit button value must be translated.' );
 		$this->assertTrue( str_contains( $out, '<p>모든 권리 보유</p>' ), 'Footer text must be translated.' );

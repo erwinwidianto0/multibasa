@@ -74,6 +74,24 @@
 		return s.length >= 2 && !/^[\s.,:;!?@#$%^&*()_+=\-\/\\|<>~`'"•·–—[\]{}]+$/.test(s);
 	}
 
+	function cleanPreviewUrl(rawUrl) {
+		var s = String(rawUrl || '').trim();
+		if (!s || s === '#' || s.indexOf('javascript:') === 0 || s.indexOf('mailto:') === 0 || s.indexOf('tel:') === 0) {
+			return s;
+		}
+		if (s.indexOf('mlbs_live_preview') === -1 && s.indexOf('mlbs_live_editor') === -1) {
+			return s;
+		}
+		try {
+			var u = new URL(s, ORIGIN);
+			u.searchParams.delete('mlbs_live_preview');
+			u.searchParams.delete('mlbs_live_editor');
+			return u.toString();
+		} catch (_e) {
+			return s;
+		}
+	}
+
 	function detectRegion(el) {
 		if (!el || el.nodeType !== 1) return 'content';
 		if (el.closest('header, [role="banner"], .site-header, .ast-above-header-bar, .ast-primary-header-bar, .elementor-location-header, nav, .main-navigation')) {
@@ -240,7 +258,7 @@
 			}
 
 			if (tag === 'a') {
-				var rawHref = (el.getAttribute('href') || '').trim();
+				var rawHref = cleanPreviewUrl((el.getAttribute('href') || '').trim());
 				if (rawHref && rawHref !== '#' && rawHref.indexOf('javascript:') !== 0) {
 					addItem({
 						region: reg === 'header' || reg === 'footer' ? reg : 'content',
@@ -288,6 +306,7 @@
 		ensureOverlays();
 		var prevSelectedEl = selectedItem ? selectedItem.el : null;
 		var prevSelectedTextNode = selectedItem ? selectedItem.textNode : null;
+		var prevSelectedAttr = selectedItem ? selectedItem.attr : '';
 
 		scannedItems = [];
 		itemById = {};
@@ -344,7 +363,7 @@
 		if (prevSelectedTextNode || prevSelectedEl) {
 			for (var s = 0; s < scannedItems.length; s++) {
 				if ((prevSelectedTextNode && scannedItems[s].textNode === prevSelectedTextNode) ||
-					(prevSelectedEl && scannedItems[s].el === prevSelectedEl)) {
+					(prevSelectedEl && scannedItems[s].el === prevSelectedEl && (!prevSelectedAttr || scannedItems[s].attr === prevSelectedAttr))) {
 					selectedItem = scannedItems[s];
 					updateSelectedBox();
 					break;
@@ -660,7 +679,7 @@
 			updateSelectedBox();
 
 			var anchorEl = hit.el && hit.el.closest ? hit.el.closest('a[href]') : null;
-			var anchorHref = anchorEl ? (anchorEl.getAttribute('href') || '').trim() : '';
+			var anchorHref = anchorEl ? cleanPreviewUrl((anchorEl.getAttribute('href') || '').trim()) : '';
 			if (anchorHref === '#' || anchorHref.indexOf('javascript:') === 0) {
 				anchorHref = '';
 			}

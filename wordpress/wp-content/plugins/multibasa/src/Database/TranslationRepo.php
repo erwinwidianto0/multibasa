@@ -540,7 +540,8 @@ final class TranslationRepo {
 	 */
 	public function get_visual_strings( string $target_locale, string $page_key ): array {
 		$safe_page = preg_replace( '/[^a-zA-Z0-9_-]/', '', $page_key ) ?? 'u0';
-		$cache_key = 'vs_' . md5( $target_locale . '|' . $safe_page );
+		$ver       = (string) wp_cache_get( 'vs_ver_' . $target_locale, self::CACHE_GROUP );
+		$cache_key = 'vs_' . md5( $target_locale . '|' . $safe_page . '|' . $ver );
 		$cached    = wp_cache_get( $cache_key, self::CACHE_GROUP );
 		if ( is_array( $cached ) && isset( $cached['map'], $cached['rows'] ) ) {
 			return $cached;
@@ -639,7 +640,11 @@ final class TranslationRepo {
 		);
 
 		$safe_page = preg_replace( '/[^a-zA-Z0-9_-]/', '', $page_key ) ?? 'u0';
-		wp_cache_delete( 'vs_' . md5( $target_locale . '|' . $safe_page ), self::CACHE_GROUP );
+		$ver       = (string) wp_cache_get( 'vs_ver_' . $target_locale, self::CACHE_GROUP );
+		wp_cache_delete( 'vs_' . md5( $target_locale . '|' . $safe_page . '|' . $ver ), self::CACHE_GROUP );
+		if ( $is_global ) {
+			wp_cache_set( 'vs_ver_' . $target_locale, (string) microtime( true ), self::CACHE_GROUP, self::CACHE_TTL );
+		}
 		if ( function_exists( 'wp_cache_flush_group' ) ) {
 			wp_cache_flush_group( self::CACHE_GROUP );
 		}

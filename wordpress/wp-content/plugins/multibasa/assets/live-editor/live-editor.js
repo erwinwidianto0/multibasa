@@ -157,7 +157,7 @@
 		try {
 			var doc = new DOMParser().parseFromString(htmlStr, 'text/html');
 			if (doc.title) pushBucket('meta', 'document_title', doc.title);
-			['meta[name="description"]', 'meta[property="og:title"]', 'meta[property="og:description"]', 'meta[name="twitter:title"]', 'meta[name="twitter:description"]'].forEach(function (sel) {
+			['meta[name="description"]', 'meta[name="keywords"]', 'meta[property="og:title"]', 'meta[property="og:description"]', 'meta[property="og:site_name"]', 'meta[name="twitter:title"], meta[property="twitter:title"]', 'meta[name="twitter:description"], meta[property="twitter:description"]'].forEach(function (sel) {
 				var m = doc.querySelector(sel);
 				if (m && m.getAttribute('content')) pushBucket('meta', 'content', m.getAttribute('content'));
 			});
@@ -176,13 +176,26 @@
 				while ((tn = walker.nextNode())) {
 					pushBucket(detectRegionOnNode(tn.parentElement), 'text', tn.nodeValue);
 				}
-				doc.body.querySelectorAll('img, input, textarea, button, select, option, [aria-label], [title]').forEach(function (el) {
+				doc.body.querySelectorAll('img, a[href], input, textarea, button, select, option, [aria-label], [title]').forEach(function (el) {
 					if (el.closest('#wpadminbar, .mlbs-switcher')) return;
 					var tag = el.tagName.toLowerCase();
 					var reg = detectRegionOnNode(el);
 					if (tag === 'img') {
+						var dImg = (el.getAttribute('data-orig-src') || el.getAttribute('data-litespeed-src') || el.getAttribute('data-lazy-src') || el.getAttribute('data-src') || el.getAttribute('src') || '').trim();
+						if (dImg && dImg.indexOf('data:image/svg+xml') !== 0) pushBucket('media', 'src', dImg);
 						if (el.getAttribute('alt')) pushBucket('media', 'alt', el.getAttribute('alt'));
 						if (el.getAttribute('title')) pushBucket('media', 'title', el.getAttribute('title'));
+					} else if (tag === 'a') {
+						var dHref = (el.getAttribute('href') || '').trim();
+						if (dHref && dHref !== '#' && dHref.indexOf('javascript:') !== 0) {
+							try {
+								var du = new URL(dHref, ORIGIN);
+								du.searchParams.delete('mlbs_live_preview');
+								du.searchParams.delete('mlbs_live_editor');
+								dHref = du.toString();
+							} catch (_e) {}
+							pushBucket(reg === 'header' || reg === 'footer' ? reg : 'content', 'href', dHref);
+						}
 					} else if (tag === 'option') {
 						if (el.textContent) pushBucket('media', 'text', el.textContent);
 					} else if (tag === 'input' || tag === 'textarea') {
@@ -470,11 +483,29 @@
 			});
 	}
 
+	function resolveLinkHrefState(rawHref) {
+		var h = String(rawHref || '').trim();
+		if (!h) return { origHref: '', draftUrl: '' };
+		var ctx = state.contextData || {};
+		var rev = (ctx.reverse_map && ctx.reverse_map[h]) || null;
+		if (rev && rev.kind === 'visual_string' && rev.source) {
+			return { origHref: rev.source, draftUrl: rev.translated || h };
+		}
+		var vMap = ctx.visual_map || {};
+		return { origHref: h, draftUrl: vMap[h] || '' };
+	}
+
 	function selectItem(item) {
+		if (item && item.linkHref) {
+			var resolvedLink = resolveLinkHrefState(item.linkHref);
+			item = Object.assign({}, item, { linkHref: resolvedLink.origHref });
+			state.draftLinkUrl = resolvedLink.draftUrl;
+		} else {
+			state.draftLinkUrl = '';
+		}
 		state.selected = item;
 		state.draftText = item ? (item.translated || '') : '';
 		state.draftGlobal = Boolean(item && item.isGlobal);
-		state.draftLinkUrl = item && item.linkHref ? ((state.contextData && state.contextData.visual_map && state.contextData.visual_map[item.linkHref]) || '') : '';
 		state.tab = 'editor';
 		state.notice = null;
 		renderSidebar();
@@ -556,6 +587,14 @@
 				var savedVal = res.translated_text != null ? res.translated_text : state.draftText;
 				item.translated = savedVal;
 				state.draftText = savedVal;
+				if (item.kind === 'visual_string' && item.source && state.contextData) {
+					state.contextData.visual_map = state.contextData.visual_map || {};
+					if (String(savedVal).trim() === '') {
+						delete state.contextData.visual_map[item.source];
+					} else {
+						state.contextData.visual_map[item.source] = savedVal;
+					}
+				}
 				if (item.domId) {
 					postToFrame({ type: 'mlbs:patch-item', id: item.domId, value: savedVal, matchSource: item.renderedText || item.source });
 				}
@@ -597,6 +636,14 @@
 				state.savingLink = false;
 				var savedHref = res.translated_text != null ? res.translated_text : nextHref;
 				state.draftLinkUrl = savedHref;
+				if (state.contextData) {
+					state.contextData.visual_map = state.contextData.visual_map || {};
+					if (String(savedHref).trim() === '') {
+						delete state.contextData.visual_map[origHref];
+					} else {
+						state.contextData.visual_map[origHref] = savedHref;
+					}
+				}
 				postToFrame({ type: 'mlbs:patch-link', origHref: origHref, value: savedHref });
 				state.notice = {
 					type: 'ok',

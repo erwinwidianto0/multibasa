@@ -881,10 +881,18 @@ final class OutputFilter {
 					}
 				}
 
-				// For <a>: replace localized href if a visual link override exists.
+				// For <a>: replace localized href if a visual link override exists (checking clean preview/decoded variants).
 				if ( 'a' === $tag_name && preg_match( '/\bhref=([\"\'])([\s\S]*?)\1/i', $attrs, $hm ) ) {
 					$raw_href = html_entity_decode( $hm[2], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 					$href_hit = $lookup( $raw_href );
+					if ( null === $href_hit && ( str_contains( $raw_href, 'mlbs_live_preview' ) || str_contains( $raw_href, 'mlbs_live_editor' ) ) ) {
+						$clean_href = (string) preg_replace( '/([?&])(?:mlbs_live_preview|mlbs_live_editor)=1(&|$)/i', '$1', $raw_href );
+						$clean_href = rtrim( $clean_href, '?&' );
+						$href_hit   = $lookup( $clean_href );
+					}
+					if ( null === $href_hit && str_contains( $raw_href, '%' ) ) {
+						$href_hit = $lookup( rawurldecode( $raw_href ) );
+					}
 					if ( null !== $href_hit ) {
 						$safe_href = htmlspecialchars( $href_hit, ENT_QUOTES, 'UTF-8' );
 						$attrs     = preg_replace( '/\bhref=([\"\'])[\s\S]*?\1/i', 'href=' . $hm[1] . $safe_href . $hm[1], $attrs, 1 ) ?? $attrs;
@@ -1034,7 +1042,14 @@ final class OutputFilter {
 		if ( str_contains( $source_html, '<a ' ) && preg_match_all( '/(<(strong|b|em|i)\b[^>]*>\s*)?(<a\b[^>]*\bhref=([\"\'])([^\"\']+)\4[^>]*>)([\s\S]*?)(<\/a>)(\s*<\/\2>)?/i', $source_html, $link_matches, PREG_OFFSET_CAPTURE | PREG_SET_ORDER ) ) {
 			foreach ( $link_matches as $lm ) {
 				$href_raw = trim( html_entity_decode( (string) $lm[5][0], ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
-				if ( '' === $href_raw || '#' === $href_raw || str_starts_with( $href_raw, 'javascript:' ) || str_contains( $out, $href_raw ) ) {
+				$href_dec = rawurldecode( $href_raw );
+				if (
+					'' === $href_raw ||
+					'#' === $href_raw ||
+					str_starts_with( $href_raw, 'javascript:' ) ||
+					str_contains( $out, $href_raw ) ||
+					( '' !== $href_dec && str_contains( $out, $href_dec ) )
+				) {
 					continue;
 				}
 				$link_open  = (string) $lm[3][0];
