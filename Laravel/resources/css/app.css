@@ -29,27 +29,27 @@
     --neutral-10: oklch(23% 0 0);
     --neutral-11: oklch(15% 0 0);
 
-    /* Arc Semantic Surfaces & Typography */
-    --background: var(--neutral-1);
-    --surface: var(--neutral-0);
-    --surface-raised: var(--neutral-0);
-    --surface-muted: var(--neutral-2);
-    --foreground: var(--neutral-11);
-    --text-secondary: var(--neutral-8);
-    --text-muted: var(--neutral-7);
+    /* Arc Semantic Surfaces & Typography (Crisp Editorial Light Mode) */
+    --background: oklch(97.5% 0.003 248);
+    --surface: oklch(100% 0 0);
+    --surface-raised: oklch(100% 0 0);
+    --surface-muted: oklch(95.2% 0.004 248);
+    --foreground: oklch(17% 0.018 258);
+    --text-secondary: oklch(37% 0.02 256);
+    --text-muted: oklch(45% 0.018 256);
 
     /* Arc Borders */
-    --border: oklch(93.5% 0 0);
-    --border-subtle: oklch(96.5% 0 0);
-    --border-strong: oklch(84% 0 0);
+    --border: oklch(89.5% 0.006 248);
+    --border-subtle: oklch(93.8% 0.004 248);
+    --border-strong: oklch(82% 0.01 248);
 
-    /* Arc Tone Accent (Deep Teal: oklch(50% .095 182) ~ #0f766e) */
-    --tone-teal: oklch(50% .095 182);
+    /* Arc Tone Accent (Deep Editorial Teal) */
+    --tone-teal: oklch(47% .105 182);
     --accent: var(--tone-teal);
-    --accent-strong: oklch(42% .095 182);
+    --accent-strong: oklch(39% .098 182);
     --accent-hover: var(--accent-strong);
-    --accent-subtle: color-mix(in oklab, var(--accent) 8%, transparent);
-    --accent-border: color-mix(in oklab, var(--accent) 26%, transparent);
+    --accent-subtle: oklch(96% .02 182);
+    --accent-border: oklch(85% .048 182);
     --accent-foreground: var(--neutral-0);
 
     /* Arc Status Roles */
@@ -814,11 +814,11 @@ html.dark .arc-stepper-item[data-status="current"] .arc-stepper-badge,
 /* MultiBasa Comparison Column & Card Typography */
 .col-multibasa .arc-compare-item-title,
 .arc-compare-card.multibasa .arc-compare-item-title {
-    color: #042f2e;
+    color: var(--foreground);
 }
 .col-multibasa .arc-compare-item-desc,
 .arc-compare-card.multibasa .arc-compare-item-desc {
-    color: #334155;
+    color: var(--text-secondary);
 }
 
 html.dark .col-multibasa .arc-compare-item-title,
@@ -1033,7 +1033,7 @@ html.dark .arc-cta-editorial,
 :root[data-theme="dark"] .arc-cta-editorial {
     background: var(--surface) !important;
     border-color: var(--border) !important;
-    box-shadow: var(--shadow-raised) !important;
+    box-shadow: none !important;
 }
 
 html.dark .arc-cta-centered .arc-cta-faces img,
@@ -1095,24 +1095,24 @@ html.dark button[data-calc-words]:not(.bg-teal-800):hover,
     border-color: var(--border-strong) !important;
 }
 
-/* Demo Language Pill Selector in Dark Mode */
-html.dark button[data-demo-lang].bg-teal-800,
-:root[data-theme="dark"] button[data-demo-lang].bg-teal-800 {
+/* Demo Language Pill Selector in Dark Mode (Semantic aria-pressed) */
+html.dark .arc-studio-lang-btn[aria-pressed="true"],
+:root[data-theme="dark"] .arc-studio-lang-btn[aria-pressed="true"] {
     background-color: var(--accent) !important;
     color: var(--accent-foreground) !important;
     border-color: var(--accent) !important;
     font-weight: 600 !important;
 }
 
-html.dark button[data-demo-lang]:not(.bg-teal-800),
-:root[data-theme="dark"] button[data-demo-lang]:not(.bg-teal-800) {
+html.dark .arc-studio-lang-btn[aria-pressed="false"],
+:root[data-theme="dark"] .arc-studio-lang-btn[aria-pressed="false"] {
     background-color: var(--surface-muted) !important;
     color: var(--text-secondary) !important;
     border: 1px solid var(--border) !important;
 }
 
-html.dark button[data-demo-lang]:not(.bg-teal-800):hover,
-:root[data-theme="dark"] button[data-demo-lang]:not(.bg-teal-800):hover {
+html.dark .arc-studio-lang-btn[aria-pressed="false"]:hover,
+:root[data-theme="dark"] .arc-studio-lang-btn[aria-pressed="false"]:hover {
     color: var(--foreground) !important;
     border-color: var(--border-strong) !important;
 }
@@ -1430,16 +1430,14 @@ h1, h2, h3, h4, h5, h6 {
    Arc Component Primitives
    ========================================================================== */
 
-/* Cards & Surfaces */
+/* Cards & Surfaces (Arc UI: 1px hairline border, zero resting shadow) */
 .arc-card,
 .ui-card {
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius-panel);
-    box-shadow: var(--shadow-resting);
-    transition: transform var(--duration-spring) var(--ease-spring),
-                box-shadow var(--duration-spring) var(--ease-spring),
-                border-color var(--duration-fast) var(--ease-standard);
+    box-shadow: none;
+    transition: border-color var(--duration-fast) var(--ease-standard);
 }
 
 .arc-card:hover,
@@ -1754,9 +1752,9 @@ h1, h2, h3, h4, h5, h6 {
 .arc-grid-canvas {
     background-color: var(--background);
     background-image:
-        radial-gradient(ellipse 75% 40% at 50% -8%, rgba(13, 148, 136, 0.11), transparent 70%),
-        radial-gradient(circle 440px at 85% 6%, rgba(125, 211, 252, 0.2), transparent 70%);
-    background-size: 100% 900px;
+        radial-gradient(ellipse 70% 34% at 50% -10%, rgba(13, 148, 136, 0.06), transparent 68%),
+        radial-gradient(circle 420px at 84% 4%, rgba(56, 189, 248, 0.07), transparent 68%);
+    background-size: 100% 780px;
     background-repeat: no-repeat;
 }
 
@@ -1765,21 +1763,20 @@ h1, h2, h3, h4, h5, h6 {
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius-surface);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 1px 2px rgba(0, 0, 0, 0.03);
-    transition: border-color 160ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1), transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+    box-shadow: none;
+    transition: border-color 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .arc-bento-card:hover {
     border-color: var(--border-strong);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.04), 0 2px 6px rgba(0, 0, 0, 0.02);
 }
 
-/* Studio Window Shell (macOS Style) */
+/* Studio Window Shell */
 .arc-studio-window {
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius-surface);
-    box-shadow: 0 20px 48px -12px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(0, 0, 0, 0.04);
+    box-shadow: 0 18px 44px -16px rgba(15, 23, 42, 0.09), 0 1px 2px rgba(15, 23, 42, 0.04);
     overflow: hidden;
 }
 
@@ -1801,12 +1798,12 @@ details.arc-accordion[open] summary .arc-chevron {
     transition: transform 180ms ease;
 }
 
-/* Metallic Edge for Agency Lifetime Plan */
+/* Highlighted Card for Agency Lifetime Plan (Calm Arc border, zero glow) */
 .arc-card-premium {
     background: var(--surface);
-    border: 1.5px solid var(--accent);
+    border: 1px solid var(--accent-border);
     border-radius: var(--radius-panel);
-    box-shadow: 0 8px 24px -4px rgba(15, 118, 110, 0.12), 0 2px 6px rgba(0, 0, 0, 0.03);
+    box-shadow: none;
     position: relative;
 }
 
@@ -2899,12 +2896,11 @@ html.dark .arc-sheet-lang-link.is-active {
     --mesh-3: #99f6e4;
     --mesh-4: #f1f5f9;
     background-image:
-        radial-gradient(ellipse 70% 50% at 50% -10%, rgba(13, 148, 136, 0.2), transparent 70%),
-        radial-gradient(circle 420px at 15% 18%, rgba(94, 234, 212, 0.32), transparent 70%),
-        radial-gradient(circle 460px at 85% 12%, rgba(125, 211, 252, 0.34), transparent 70%),
-        radial-gradient(circle 520px at 50% 55%, rgba(153, 246, 228, 0.24), transparent 70%);
-    -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+        radial-gradient(ellipse 72% 48% at 50% -10%, rgba(13, 148, 136, 0.13), transparent 70%),
+        radial-gradient(circle 420px at 14% 16%, rgba(45, 212, 191, 0.14), transparent 70%),
+        radial-gradient(circle 460px at 86% 12%, rgba(56, 189, 248, 0.13), transparent 70%);
+    -webkit-mask-image: linear-gradient(to bottom, #000 66%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 66%, transparent 100%);
 }
 
 :root[data-theme="dark"] .arc-hero-mesh,
@@ -2945,10 +2941,9 @@ html.dark .arc-hero-mesh {
     white-space: nowrap;
     text-decoration: none;
     cursor: pointer;
-    box-shadow: var(--shadow-resting);
+    box-shadow: none;
     transition: color var(--duration-fast) var(--ease-standard),
-                border-color var(--duration-fast) var(--ease-standard),
-                box-shadow var(--duration-fast) var(--ease-standard);
+                border-color var(--duration-fast) var(--ease-standard);
 }
 
 @media (max-width: 639px) {
@@ -2963,7 +2958,6 @@ html.dark .arc-hero-mesh {
 .arc-hero-announcement:hover {
     border-color: var(--border-strong);
     color: var(--foreground);
-    box-shadow: var(--shadow-raised);
 }
 
 .arc-hero-arrow {
@@ -3096,7 +3090,7 @@ html.dark .arc-hero-mesh {
     border-color: var(--border);
     background: var(--surface);
     color: var(--foreground);
-    box-shadow: var(--shadow-resting);
+    box-shadow: none;
 }
 
 .arc-hero-action.secondary:hover {
@@ -3503,69 +3497,56 @@ details.arc-accordion .arc-chevron {
     }
 }
 
-/* Curated Static Ecosystem Grid (Zero clipped marquee words, crisp Dark Mode marks) */
-.arc-eco-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
-}
-
-@media (max-width: 900px) {
-    .arc-eco-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-@media (max-width: 520px) {
-    .arc-eco-grid {
-        grid-template-columns: minmax(0, 1fr);
-    }
-}
-
-.arc-eco-item {
+/* Open Arc Integration Strip (Zero mini-cards, zero boxed icon tiles, true brand colors) */
+.arc-eco-strip {
     display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 14px;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    background: var(--surface);
-    transition: border-color var(--duration-fast) var(--ease-standard);
-}
-
-.arc-eco-item:hover {
-    border-color: var(--border-strong);
-}
-
-.arc-eco-logo-wrap {
-    display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    width: 34px;
-    height: 34px;
-    flex: none;
-    border-radius: 8px;
-    background: #ffffff;
-    border: 1px solid var(--border-subtle);
+    gap: 1.25rem 2.25rem;
 }
 
-html.dark .arc-eco-logo-wrap,
-:root[data-theme="dark"] .arc-eco-logo-wrap {
-    background: rgba(255, 255, 255, 0.92);
-    border-color: rgba(255, 255, 255, 0.14);
+@media (min-width: 1024px) {
+    .arc-eco-strip {
+        gap: 1.5rem 2.75rem;
+    }
+}
+
+.arc-eco-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    color: var(--text-secondary);
+    transition: color var(--duration-fast) var(--ease-standard);
+}
+
+.arc-eco-brand:hover {
+    color: var(--foreground);
+}
+
+.arc-eco-brand img {
+    width: 20px;
+    height: 20px;
+    flex: none;
+    object-fit: contain;
+}
+
+html.dark .arc-eco-brand img[src*="deepl.svg"],
+:root[data-theme="dark"] .arc-eco-brand img[src*="deepl.svg"] {
+    filter: brightness(2.8) saturate(1.25);
+}
+
+html.dark .arc-eco-brand img[src*="elementor.svg"],
+:root[data-theme="dark"] .arc-eco-brand img[src*="elementor.svg"] {
+    filter: brightness(1.65);
 }
 
 .arc-eco-name {
     font-size: 13.5px;
     font-weight: 500;
-    color: var(--foreground);
+    color: inherit;
     line-height: 1.3;
-}
-
-.arc-eco-role {
-    font-size: 11.5px;
-    color: var(--text-muted);
-    line-height: 1.3;
+    white-space: nowrap;
 }
 
 .arc-queue-progress {
@@ -3890,7 +3871,7 @@ html.dark .arc-eco-logo-wrap,
     font-weight: 500;
     line-height: 1.35;
     letter-spacing: var(--tracking-body);
-    color: var(--text-muted);
+    color: var(--text-secondary);
     transition: color var(--duration-fast) var(--ease-standard);
 }
 
@@ -4004,7 +3985,7 @@ html.dark .arc-eco-logo-wrap,
     border-radius: var(--radius-panel);
     background: var(--surface);
     overflow: hidden;
-    box-shadow: var(--shadow-raised);
+    box-shadow: none;
 }
 
 .arc-tour-bar {
@@ -5069,10 +5050,8 @@ html.dark .arc-eco-logo-wrap,
     border-radius: var(--radius-panel);
     border: 1px solid var(--border);
     background: var(--surface);
-    box-shadow: var(--shadow-resting);
+    box-shadow: none;
     overflow: hidden;
-    transition: transform var(--duration-spring) var(--ease-spring),
-                box-shadow var(--duration-standard) var(--ease-standard);
 }
 
 .arc-compare-table-scroller {
@@ -5127,7 +5106,7 @@ html.dark .arc-eco-logo-wrap,
     padding: 1.5rem 1.5rem 1.25rem;
     font-size: var(--text-sm);
     font-weight: 500;
-    color: var(--text-primary);
+    color: var(--foreground);
     border-bottom: 1px solid var(--border);
     vertical-align: top;
     background: color-mix(in oklab, var(--surface) 97%, transparent);
@@ -5270,7 +5249,7 @@ html.dark .arc-eco-logo-wrap,
 
 .arc-compare-mark.check svg path {
     fill: none;
-    stroke: #ffffff;
+    stroke: var(--accent-foreground, #ffffff);
     stroke-width: 2.2;
     stroke-linecap: round;
     stroke-linejoin: round;
@@ -5280,9 +5259,9 @@ html.dark .arc-eco-logo-wrap,
     width: 22px;
     height: 22px;
     border-radius: var(--radius-pill);
-    background: #F1F5F9;
-    color: #64748B;
-    border: 1px solid #CBD5E1;
+    background: var(--surface-muted);
+    color: var(--text-muted);
+    border: 1px solid var(--border);
 }
 
 .arc-compare-card {
@@ -5294,17 +5273,14 @@ html.dark .arc-eco-logo-wrap,
     border: 1px solid var(--border);
     background: var(--surface);
     color: var(--foreground);
-    box-shadow: var(--shadow-resting);
+    box-shadow: none;
     overflow: hidden;
-    transition: transform var(--duration-spring) var(--ease-spring),
-                border-color var(--duration-fast) var(--ease-standard),
-                box-shadow var(--duration-standard) var(--ease-standard);
+    transition: border-color var(--duration-fast) var(--ease-standard);
 }
 
 @media (hover: hover) and (pointer: fine) {
     .arc-compare-card:hover {
-        transform: translateY(-2px);
-        box-shadow: var(--shadow-raised);
+        border-color: var(--border-strong);
     }
 }
 
@@ -5381,7 +5357,7 @@ html.dark .arc-eco-logo-wrap,
     font-size: 14px;
     font-weight: 500;
     line-height: 1.4;
-    color: var(--text-primary);
+    color: var(--foreground);
     margin-bottom: 2px;
 }
 
@@ -5393,19 +5369,19 @@ html.dark .arc-eco-logo-wrap,
 }
 
 .arc-compare-card.saas .arc-compare-item-title {
-    color: #1E293B;
+    color: var(--foreground);
 }
 
 .arc-compare-card.saas .arc-compare-item-desc {
-    color: #64748B;
+    color: var(--text-secondary);
 }
 
 .arc-compare-card.multibasa .arc-compare-item-title {
-    color: #0F172A;
+    color: var(--foreground);
 }
 
 .arc-compare-card.multibasa .arc-compare-item-desc {
-    color: #475569;
+    color: var(--text-secondary);
 }
 
 .arc-compare-icon {
@@ -5419,9 +5395,9 @@ html.dark .arc-eco-logo-wrap,
 }
 
 .arc-compare-icon.saas {
-    background: #F1F5F9;
-    color: #64748B;
-    border: 1px solid #CBD5E1;
+    background: var(--surface-muted);
+    color: var(--text-muted);
+    border: 1px solid var(--border);
 }
 
 .arc-compare-icon.multibasa {
@@ -5555,7 +5531,7 @@ html.dark .arc-eco-logo-wrap,
     border-radius: var(--radius-panel);
     border: 1px solid var(--border);
     background: var(--surface);
-    box-shadow: var(--shadow-resting);
+    box-shadow: none;
     overflow: hidden;
     container: compare / inline-size;
 }
@@ -5744,18 +5720,15 @@ html.dark .arc-eco-logo-wrap,
 
 .arc-plan-head-cell[data-own="true"] {
     background: var(--band);
-    box-shadow: inset 0 2px 0 var(--accent);
 }
 
 .arc-plan-section-title {
-    padding: 1rem 1.5rem 0.6rem 2rem;
+    padding: 0.85rem 1.5rem 0.65rem 2rem;
     color: var(--text-muted);
     font-size: var(--text-xs);
     font-weight: 500;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    font-family: var(--font-mono, monospace);
-    background: color-mix(in oklab, var(--foreground) 1.5%, var(--surface));
+    letter-spacing: var(--tracking-body);
+    background: color-mix(in oklab, var(--foreground) 2%, var(--surface));
 }
 
 .arc-plan-section-band[data-own="true"] {
@@ -5861,7 +5834,7 @@ html.dark .arc-eco-logo-wrap,
 }
 
 .arc-plan-cell[data-own="true"] .arc-plan-check path {
-    stroke: #FFFFFF;
+    stroke: var(--accent-foreground, #FFFFFF);
 }
 
 .arc-plan-cross {
@@ -6189,22 +6162,11 @@ html.dark .arc-mobile-plan-tab[aria-selected="true"],
     gap: 1rem;
     border: 1px solid var(--border);
     border-radius: var(--radius-panel);
-    padding: clamp(1.75rem, 4.5vw, 3.5rem) clamp(1.25rem, 3.5vw, 2.5rem);
+    padding: clamp(2rem, 5vw, 3.75rem) clamp(1.25rem, 3.5vw, 2.5rem);
     background: var(--surface);
     text-align: center;
-    box-shadow: var(--shadow-resting);
     position: relative;
     overflow: hidden;
-}
-
-.arc-cta-centered::before,
-.arc-cta-editorial::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto 0;
-    height: 1px;
-    opacity: 0.6;
-    background: linear-gradient(90deg, var(--accent) 0%, transparent 55%);
 }
 
 .arc-cta-centered .arc-cta-title {
@@ -6213,7 +6175,7 @@ html.dark .arc-mobile-plan-tab[aria-selected="true"],
 }
 
 .arc-cta-centered .arc-cta-description {
-    max-width: 54ch;
+    max-width: 52ch;
     font-size: var(--text-base);
 }
 
@@ -6222,7 +6184,7 @@ html.dark .arc-mobile-plan-tab[aria-selected="true"],
     margin-top: 0.5rem;
 }
 
-/* Editorial Split CTA (Home Band 6 — balanced desktop grid, horizontal tablet buttons, full-width mobile stack) */
+/* Editorial Split CTA (Clean border, zero accent top stripe) */
 .arc-cta-editorial {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -6233,7 +6195,6 @@ html.dark .arc-mobile-plan-tab[aria-selected="true"],
     padding: clamp(1.5rem, 4vw, 3rem);
     background: var(--surface);
     text-align: left;
-    box-shadow: var(--shadow-resting);
     position: relative;
     overflow: hidden;
 }
@@ -7201,7 +7162,6 @@ html.dark .arc-footer-newsletter-input::placeholder,
     border: 1px solid var(--border);
     border-radius: var(--radius-panel);
     background: var(--surface);
-    box-shadow: var(--shadow-raised);
     overflow: hidden;
 }
 
@@ -7235,17 +7195,9 @@ html.dark .arc-footer-newsletter-input::placeholder,
     }
 }
 
-.arc-auth-aside-eyebrow {
-    font-size: 11.5px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--accent-strong);
-}
-
 .arc-auth-aside-list {
     display: grid;
-    gap: 1.1rem;
+    gap: 1.15rem;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -7258,17 +7210,12 @@ html.dark .arc-footer-newsletter-input::placeholder,
 }
 
 .arc-auth-aside-icon {
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
     flex: none;
-    display: flex;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: var(--surface);
-    border: 1px solid var(--border);
     color: var(--accent-strong);
-    margin-top: 1px;
+    margin-top: 2px;
 }
 
 .arc-pw-wrap {

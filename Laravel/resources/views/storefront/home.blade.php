@@ -154,7 +154,7 @@
                     </div>
                     <div class="md:col-span-5 arc-studio-serp-card space-y-2.5">
                         <div class="flex items-center justify-between gap-2">
-                            <span class="text-[10.5px] font-medium text-[var(--text-muted)] uppercase tracking-wider truncate">Google Search SERP</span>
+                            <span class="text-xs font-medium text-[var(--text-muted)] truncate">{{ __('home.studio_serp_label') }}</span>
                             <span class="arc-studio-hreflang font-mono-clean" id="demo-hreflang" dir="ltr">{{ $initialStudioSample['hreflang'] }}</span>
                         </div>
                         <div class="text-xs font-medium text-[var(--accent-strong)] truncate" id="demo-seo-title">{{ $initialStudioSample['seoTitle'] }}</div>
@@ -166,45 +166,45 @@
 
             {{-- Mode 2: Layout Protection Side-by-Side View --}}
             <div id="studio-pane-tokenizer" class="p-6 lg:p-8 space-y-4 hidden">
-                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
-                    <div class="text-xs font-medium text-slate-900 dark:text-white">{{ __('home.studio_tok_title') }}</div>
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
+                    <div class="text-xs font-medium text-[var(--foreground)]">{{ __('home.studio_tok_title') }}</div>
                     <span class="arc-badge arc-badge-ok">{{ __('home.studio_tok_badge') }}</span>
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div class="p-4 rounded-xl bg-slate-50 dark:bg-[#151924] border border-slate-200/80 dark:border-slate-800 space-y-2.5">
-                        <div class="text-xs text-slate-500 dark:text-slate-400">{{ __('home.studio_tok_src_heading') }}</div>
-                        <div class="text-base font-medium text-slate-900 dark:text-white">{{ __('home.studio_tok_src_h2') }}</div>
-                        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{{ __('home.studio_tok_src_p') }}</p>
-                        <span class="inline-flex items-center px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-700 text-white text-xs font-medium">{{ __('home.studio_tok_src_btn') }}</span>
+                    <div class="p-4 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] space-y-2.5">
+                        <div class="text-xs text-[var(--text-muted)]">{{ __('home.studio_tok_src_heading') }}</div>
+                        <div class="text-base font-medium text-[var(--foreground)]">{{ __('home.studio_tok_src_h2') }}</div>
+                        <p class="text-xs text-[var(--text-secondary)] leading-relaxed">{{ __('home.studio_tok_src_p') }}</p>
+                        <span class="arc-studio-cta-mock">{{ __('home.studio_tok_src_btn') }}</span>
                     </div>
-                    <div class="p-4 rounded-xl bg-teal-50/40 dark:bg-teal-950/20 border border-teal-200/80 dark:border-teal-800/70 space-y-2.5">
-                        <div class="text-xs text-teal-800 dark:text-teal-300 font-medium">{{ __('home.studio_tok_dst_heading') }}</div>
-                        <div class="text-base font-medium text-slate-900 dark:text-white">{{ __('home.studio_tok_dst_h2') }}</div>
-                        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{{ __('home.studio_tok_dst_p') }}</p>
-                        <span class="inline-flex items-center px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-teal-700 text-white text-xs font-medium">{{ __('home.studio_tok_dst_btn') }}</span>
+                    <div class="p-4 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent-border)] space-y-2.5">
+                        <div class="text-xs text-[var(--accent-strong)] font-medium">{{ __('home.studio_tok_dst_heading') }}</div>
+                        <div class="text-base font-medium text-[var(--foreground)]">{{ __('home.studio_tok_dst_h2') }}</div>
+                        <p class="text-xs text-[var(--text-secondary)] leading-relaxed">{{ __('home.studio_tok_dst_p') }}</p>
+                        <span class="arc-studio-cta-mock">{{ __('home.studio_tok_dst_btn') }}</span>
                     </div>
                 </div>
-                <p class="text-xs text-slate-600 dark:text-slate-400 font-normal leading-relaxed">
+                <p class="text-xs text-[var(--text-secondary)] font-normal leading-relaxed">
                     {{ __('home.studio_tok_note') }}
                 </p>
             </div>
 
             {{-- Mode 3: Bulk Translation Queue View --}}
             <div id="studio-pane-queue" class="p-6 lg:p-8 space-y-4 hidden">
-                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
-                    <div class="text-xs font-medium text-slate-900 dark:text-white">{{ __('home.studio_q_title') }}</div>
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
+                    <div class="text-xs font-medium text-[var(--foreground)]">{{ __('home.studio_q_title') }}</div>
                     <span class="arc-badge arc-badge-ok">{{ __('home.studio_q_running') }}</span>
                 </div>
                 <div class="space-y-3">
-                    <div class="bg-slate-50 dark:bg-[#151924] border border-slate-200/80 dark:border-slate-800 rounded-xl p-4 space-y-2.5">
-                        <div class="flex items-center justify-between text-xs font-medium text-slate-700 dark:text-slate-200">
+                    <div class="bg-[var(--surface-muted)] border border-[var(--border)] rounded-xl p-4 space-y-2.5">
+                        <div class="flex items-center justify-between text-xs font-medium text-[var(--foreground)]">
                             <span>{{ __('home.studio_q_task') }}</span>
-                            <span class="font-mono-clean text-teal-800 dark:text-teal-300">{{ __('home.studio_q_progress') }}</span>
+                            <span class="font-mono-clean text-[var(--accent-strong)]">{{ __('home.studio_q_progress') }}</span>
                         </div>
-                        <div class="w-full bg-slate-200 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
-                            <div class="bg-teal-700 arc-queue-progress h-2 rounded-full transition-all duration-500" style="width: 98%;"></div>
+                        <div class="w-full bg-[var(--border)] h-2 rounded-full overflow-hidden">
+                            <div class="arc-queue-progress h-2 rounded-full transition-all duration-500" style="width: 84%;"></div>
                         </div>
-                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
                             <span>{{ __('home.studio_q_speed') }}</span>
                             <span>{{ __('home.studio_q_provider') }}</span>
                         </div>
@@ -217,53 +217,38 @@
     </div>
 </section>
 
-{{-- Band 2: Curated Static Ecosystem Compatibility Grid (Zero Clipped Marquee) --}}
-<section class="bg-[var(--background)] pt-6 pb-20">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
-        <div class="arc-logo-marquee-card">
-            <div class="arc-marquee-intro">
-                <div>
-                    <h2>
-                        {{ __('home.marquee_title') }}
-                    </h2>
-                </div>
-                <p>
-                    {{ __('home.marquee_subtitle') }}
-                </p>
-            </div>
+{{-- Band 2: Open Borderless Arc Integration Strip (True brand colors, zero icon boxes) --}}
+<section class="bg-[var(--surface)] border-y border-[var(--border)] py-10 lg:py-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 space-y-6">
+        <p class="text-center text-sm text-[var(--text-secondary)]">
+            {{ __('home.marquee_title') }}
+        </p>
 
-            @php
-                $brands = [
-                    ['name' => 'WordPress 6.4–6.8+', 'role' => 'Core & FSE', 'icon' => 'wordpress.svg'],
-                    ['name' => 'WooCommerce HPOS', 'role' => 'E-Commerce', 'icon' => 'woocommerce.svg'],
-                    ['name' => 'Elementor v3 & v4', 'role' => 'Page Builder', 'icon' => 'elementor.svg'],
-                    ['name' => 'Google Gemini AI', 'role' => 'BYOK Engine', 'icon' => 'gemini.svg'],
-                    ['name' => 'DeepL API', 'role' => 'BYOK Engine', 'icon' => 'deepl.svg'],
-                    ['name' => 'OpenAI & Groq', 'role' => 'BYOK Engine', 'icon' => 'openai.svg'],
-                    ['name' => 'Yoast SEO', 'role' => 'Meta & Sitemap', 'icon' => 'yoast.svg'],
-                    ['name' => 'Rank Math SEO', 'role' => 'Meta & Sitemap', 'icon' => 'rankmath.svg'],
-                    ['name' => 'PHP 8.0–8.4+', 'role' => 'Native Runtime', 'icon' => 'php.svg'],
-                ];
-            @endphp
-            <div class="arc-eco-grid" role="list" aria-label="{{ __('home.marquee_aria') }}">
-                @foreach($brands as $b)
-                    <div class="arc-eco-item" role="listitem">
-                        <span class="arc-eco-logo-wrap">
-                            <img src="{{ asset('images/logos/' . $b['icon']) }}" alt="" aria-hidden="true" width="20" height="20" loading="lazy" decoding="async" draggable="false">
-                        </span>
-                        <div class="min-w-0">
-                            <div class="arc-eco-name truncate">{{ $b['name'] }}</div>
-                            <div class="arc-eco-role truncate">{{ $b['role'] }}</div>
-                        </div>
-                    </div>
-                @endforeach
-            </div>
+        @php
+            $brands = [
+                ['name' => 'WordPress', 'icon' => 'wordpress.svg'],
+                ['name' => 'WooCommerce', 'icon' => 'woocommerce.svg'],
+                ['name' => 'Elementor', 'icon' => 'elementor.svg'],
+                ['name' => 'Google Gemini', 'icon' => 'gemini.svg'],
+                ['name' => 'DeepL', 'icon' => 'deepl.svg'],
+                ['name' => 'OpenAI', 'icon' => 'openai.svg'],
+                ['name' => 'Yoast SEO', 'icon' => 'yoast.svg'],
+                ['name' => 'Rank Math', 'icon' => 'rankmath.svg'],
+            ];
+        @endphp
+        <div class="arc-eco-strip" role="list" aria-label="{{ __('home.marquee_aria') }}">
+            @foreach($brands as $b)
+                <div class="arc-eco-brand" role="listitem">
+                    <img src="{{ asset('images/logos/' . $b['icon']) }}" alt="" aria-hidden="true" width="20" height="20" loading="lazy" decoding="async" draggable="false">
+                    <span class="arc-eco-name">{{ $b['name'] }}</span>
+                </div>
+            @endforeach
         </div>
     </div>
 </section>
 
 {{-- Band 3: 1-Screen Interactive Tabbed Product Showcase (Real Plugin UI Screenshots) --}}
-<section class="bg-[var(--surface)] border-y border-[var(--border)] arc-tour-section" id="kapabilitas">
+<section class="bg-[var(--background)] arc-tour-section" id="kapabilitas">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 w-full">
         @php
             $pluginTourItems = [
@@ -401,7 +386,7 @@
                                     <span class="arc-tour-detail-body">
                                         <span class="arc-tour-desc block">{{ $item['desc'] }}</span>
                                         <span class="arc-tour-points">
-                                            @foreach(array_slice($item['points'], 0, 3) as $pt)
+                                            @foreach(array_slice($item['points'], 0, 2) as $pt)
                                                 <span class="arc-tour-point">
                                                     <span class="arc-tour-check" aria-hidden="true">&#10003;</span>
                                                     <span>{{ $pt }}</span>
@@ -523,24 +508,23 @@
 </div>
 
 {{-- Band 4: Arc UI Comparison Table (@uiarc/comparison-table) --}}
-<section class="bg-[var(--background)] py-20 lg:py-24" id="perbandingan">
+<section class="bg-[var(--surface)] border-t border-[var(--border)] py-20 lg:py-24" id="perbandingan">
     <div class="max-w-7xl mx-auto px-4 sm:px-6">
         {{-- Section Editorial Header --}}
-        <div class="max-w-3xl mb-10 lg:mb-12">
+        <div class="max-w-2xl mb-10 lg:mb-12">
             <h2 class="arc-section-title arc-reveal" style="--arc-reveal-delay: 0ms;">
                 {{ __('home.compare_title') }}
             </h2>
-            <p class="arc-section-lead arc-reveal mt-5 sm:mt-6" style="--arc-reveal-delay: 80ms;">
+            <p class="arc-section-lead arc-reveal mt-4" style="--arc-reveal-delay: 80ms;">
                 {{ __('home.compare_subtitle') }}
             </p>
         </div>
 
-        {{-- Mobile Stacked Comparison Cards (Zero horizontal clipping on phones < 768px) --}}
+        {{-- Mobile & Tablet Stacked Comparison Cards (< 1024px) --}}
         @php
             $mobileCompareRows = [
                 [
                     'feature' => __('about.row1_feature'),
-                    'sub' => __('about.row1_sub'),
                     'saas_title' => __('about.row1_saas_title'),
                     'saas_desc' => __('about.row1_saas_desc'),
                     'mb_title' => __('about.row1_mb_title'),
@@ -548,7 +532,6 @@
                 ],
                 [
                     'feature' => __('about.row2_feature'),
-                    'sub' => __('about.row2_sub'),
                     'saas_title' => __('about.row2_saas_title'),
                     'saas_desc' => __('about.row2_saas_desc'),
                     'mb_title' => __('about.row2_mb_title'),
@@ -556,7 +539,6 @@
                 ],
                 [
                     'feature' => __('about.row3_feature'),
-                    'sub' => __('about.row3_sub'),
                     'saas_title' => __('about.row3_saas_title'),
                     'saas_desc' => __('about.row3_saas_desc'),
                     'mb_title' => __('about.row3_mb_title'),
@@ -564,7 +546,6 @@
                 ],
                 [
                     'feature' => __('about.row4_feature'),
-                    'sub' => __('about.row4_sub'),
                     'saas_title' => __('about.row4_saas_title'),
                     'saas_desc' => __('about.row4_saas_desc'),
                     'mb_title' => __('about.row4_mb_title'),
@@ -577,7 +558,6 @@
                 <div class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden flex flex-col">
                     <div class="px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--surface-muted)]">
                         <div class="text-sm font-medium text-[var(--foreground)]">{{ $mRow['feature'] }}</div>
-                        <div class="text-xs text-[var(--text-muted)] mt-0.5">{{ $mRow['sub'] }}</div>
                     </div>
                     <div class="divide-y divide-[var(--border-subtle)] flex-1 flex flex-col">
                         <div class="p-4 flex items-start gap-3">
@@ -587,12 +567,12 @@
                                 </svg>
                             </span>
                             <div class="min-w-0">
-                                <div class="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] mb-0.5">{{ __('about.saas_title') }}</div>
+                                <div class="text-xs font-medium text-[var(--text-muted)] mb-0.5">{{ __('about.saas_title') }}</div>
                                 <div class="text-sm font-medium text-[var(--foreground)]">{{ $mRow['saas_title'] }}</div>
                                 <div class="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">{{ $mRow['saas_desc'] }}</div>
                             </div>
                         </div>
-                        <div class="p-4 flex items-start gap-3 flex-1 bg-[color-mix(in_oklab,var(--accent)_7%,var(--surface))]">
+                        <div class="p-4 flex items-start gap-3 flex-1 bg-[color-mix(in_oklab,var(--accent)_6%,var(--surface))]">
                             <span class="arc-compare-mark check mt-0.5" aria-hidden="true">
                                 <svg class="w-5 h-5 text-teal-700 shrink-0" viewBox="0 0 22 22" fill="none">
                                     <circle cx="11" cy="11" r="10" fill="currentColor"/>
@@ -601,8 +581,8 @@
                             </span>
                             <div class="min-w-0">
                                 <div class="flex items-center gap-2 mb-0.5">
-                                    <span class="arc-compare-pill-hero font-mono-clean">{{ __('about.mb_pill') }}</span>
-                                    <span class="text-[11px] font-medium text-[var(--accent-strong)]">{{ __('about.mb_title') }}</span>
+                                    <span class="text-xs font-medium text-[var(--accent-strong)]">{{ __('about.mb_title') }}</span>
+                                    <span class="arc-compare-pill-hero">{{ __('about.mb_pill') }}</span>
                                 </div>
                                 <div class="text-sm font-medium text-[var(--foreground)] mt-1">{{ $mRow['mb_title'] }}</div>
                                 <div class="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">{{ $mRow['mb_desc'] }}</div>
@@ -612,10 +592,7 @@
                 </div>
             @endforeach
             <div class="md:col-span-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div>
-                    <div class="text-sm font-medium text-[var(--foreground)]">{{ __('about.tfoot_mb_title') }}</div>
-                    <div class="text-xs text-[var(--text-secondary)] mt-0.5">{{ __('about.tfoot_mb_sub') }}</div>
-                </div>
+                <div class="text-sm font-medium text-[var(--foreground)]">{{ __('about.tfoot_mb_title') }}</div>
                 <a href="#harga" class="arc-btn-primary !text-xs !py-2.5 sm:!px-5 w-full sm:w-auto whitespace-nowrap shrink-0 inline-flex items-center justify-center gap-1.5">
                     <span>{{ __('about.choose_plan_cta') }}</span>
                     <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -632,37 +609,26 @@
                     <thead>
                         <tr>
                             <th class="col-feature" scope="col">
-                                <div class="space-y-1">
-                                    <span class="text-xs text-slate-500 dark:text-slate-400 block">{{ __('about.col_param') }}</span>
-                                    <span class="text-sm font-medium text-slate-900 dark:text-white block">{{ __('about.col_aspect') }}</span>
-                                </div>
+                                <span class="text-sm font-medium text-[var(--foreground)] block">{{ __('about.col_param') }}</span>
                             </th>
                             <th class="col-saas" scope="col">
-                                <div class="space-y-1.5">
-                                    <div class="flex items-center justify-between gap-2">
-                                        <span class="arc-compare-model-pill saas font-mono-clean shrink-0 whitespace-nowrap">{{ __('about.saas_pill') }}</span>
-                                        <span class="text-xs text-slate-500 dark:text-slate-400 font-mono-clean shrink-0 whitespace-nowrap">{{ __('about.saas_cost_tag') }}</span>
-                                    </div>
-                                    <span class="text-sm sm:text-base font-medium text-slate-900 dark:text-white block">{{ __('about.saas_title') }}</span>
-                                </div>
+                                <span class="text-base font-medium text-[var(--foreground)] block">{{ __('about.saas_title') }}</span>
+                                <span class="text-xs text-[var(--text-muted)] font-normal block mt-0.5">{{ __('about.saas_cost_tag') }}</span>
                             </th>
                             <th class="col-multibasa" scope="col">
-                                <div class="space-y-1.5">
-                                    <div class="flex items-center justify-between gap-2">
-                                        <span class="arc-compare-pill-hero font-mono-clean shrink-0 whitespace-nowrap">{{ __('about.mb_pill') }}</span>
-                                        <span class="text-xs text-teal-800 dark:text-teal-300 font-mono-clean font-medium shrink-0 whitespace-nowrap">{{ __('about.mb_asset_tag') }}</span>
-                                    </div>
-                                    <span class="text-sm sm:text-base font-medium text-teal-950 dark:text-teal-100 block">{{ __('about.mb_title') }}</span>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-base font-medium text-[var(--foreground)]">{{ __('about.mb_title') }}</span>
+                                    <span class="arc-compare-pill-hero shrink-0 whitespace-nowrap">{{ __('about.mb_pill') }}</span>
                                 </div>
+                                <span class="text-xs text-[var(--accent-strong)] font-normal block mt-0.5">{{ __('about.mb_asset_tag') }}</span>
                             </th>
                         </tr>
                     </thead>
                     <tbody>
-                        {{-- Row 1: Model Biaya --}}
+                        {{-- Row 1: Kepemilikan Data --}}
                         <tr>
                             <td class="col-feature">
                                 <div class="font-medium text-[var(--foreground)] text-sm">{{ __('about.row1_feature') }}</div>
-                                <div class="text-xs text-[var(--text-muted)] mt-0.5">{{ __('about.row1_sub') }}</div>
                             </td>
                             <td class="col-saas">
                                 <div class="flex items-start gap-3">
@@ -693,11 +659,10 @@
                             </td>
                         </tr>
 
-                        {{-- Row 2: Kepemilikan Data --}}
+                        {{-- Row 2: Biaya AI --}}
                         <tr>
                             <td class="col-feature">
                                 <div class="font-medium text-[var(--foreground)] text-sm">{{ __('about.row2_feature') }}</div>
-                                <div class="text-xs text-[var(--text-muted)] mt-0.5">{{ __('about.row2_sub') }}</div>
                             </td>
                             <td class="col-saas">
                                 <div class="flex items-start gap-3">
@@ -728,11 +693,10 @@
                             </td>
                         </tr>
 
-                        {{-- Row 3: Performa SEO --}}
+                        {{-- Row 3: Kecepatan & Privasi --}}
                         <tr>
                             <td class="col-feature">
                                 <div class="font-medium text-[var(--foreground)] text-sm">{{ __('about.row3_feature') }}</div>
-                                <div class="text-xs text-[var(--text-muted)] mt-0.5">{{ __('about.row3_sub') }}</div>
                             </td>
                             <td class="col-saas">
                                 <div class="flex items-start gap-3">
@@ -763,11 +727,10 @@
                             </td>
                         </tr>
 
-                        {{-- Row 4: Kelangsungan Lisensi --}}
+                        {{-- Row 4: Desain & SEO --}}
                         <tr>
                             <td class="col-feature">
                                 <div class="font-medium text-[var(--foreground)] text-sm">{{ __('about.row4_feature') }}</div>
-                                <div class="text-xs text-[var(--text-muted)] mt-0.5">{{ __('about.row4_sub') }}</div>
                             </td>
                             <td class="col-saas">
                                 <div class="flex items-start gap-3">
@@ -800,32 +763,11 @@
                     </tbody>
                     <tfoot>
                         <tr>
-                            <td class="col-feature">
-                                <div class="arc-compare-legend">
-                                    <span>
-                                        <svg class="w-3.5 h-3.5" viewBox="0 0 22 22" fill="none">
-                                            <circle cx="11" cy="11" r="10" fill="var(--accent)"/>
-                                            <path d="M6.6 11.3l3 3 5.9-6.4" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-                                        </svg>
-                                        {{ __('about.legend_asset') }}
-                                    </span>
-                                    <span>
-                                        <span class="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text-muted)]">
-                                            <svg class="w-2 h-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-                                        </span>
-                                        {{ __('about.legend_saas') }}
-                                    </span>
-                                </div>
-                            </td>
-                            <td class="col-saas">
-                                <span class="text-xs text-[var(--text-secondary)] font-normal">{{ __('about.tfoot_saas_note') }}</span>
+                            <td class="col-feature" colspan="2">
+                                <span class="text-xs text-[var(--text-secondary)] font-normal">{{ __('about.tfoot_mb_title') }}</span>
                             </td>
                             <td class="col-multibasa">
-                                <div class="flex flex-wrap items-center justify-between gap-3">
-                                    <div class="min-w-0">
-                                        <div class="text-xs text-[var(--foreground)] font-medium">{{ __('about.tfoot_mb_title') }}</div>
-                                        <div class="text-[11px] text-[var(--text-secondary)] font-normal">{{ __('about.tfoot_mb_sub') }}</div>
-                                    </div>
+                                <div class="flex items-center justify-end">
                                     <a href="#harga" class="arc-btn-primary !text-xs !py-2 !px-4 whitespace-nowrap shrink-0 inline-flex items-center gap-1.5">
                                         <span>{{ __('about.choose_plan_cta') }}</span>
                                         <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -863,7 +805,7 @@
 
     $pricingAnchorUrl = lroute('pricing') . '#komparasi-lengkap';
 @endphp
-<section class="bg-[var(--surface)] border-y border-[var(--border)] py-20 lg:py-24" id="harga">
+<section class="bg-[var(--background)] border-t border-[var(--border)] py-20 lg:py-24" id="harga">
     <div class="max-w-7xl mx-auto px-4 sm:px-6">
         {{-- Section Editorial Header & Full Comparison Link --}}
         <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10 lg:mb-12">
@@ -1043,7 +985,7 @@
                 </div>
 
                 {{-- Card 2: Business (Single Highlighted Focus — Default Active on Mobile/Tablet) --}}
-                <div class="arc-mobile-plan-card arc-card p-6 rounded-2xl border-2 border-[var(--accent)] bg-[var(--surface)] space-y-5 shadow-xs" data-plan="business" data-active="true">
+                <div class="arc-mobile-plan-card arc-card p-6 rounded-2xl border border-[var(--accent-border)] bg-[var(--surface)] space-y-5" data-plan="business" data-active="true">
                     <div>
                         <div class="flex items-center justify-between gap-2">
                             <h3 class="text-xl font-medium text-slate-900 dark:text-white">{{ $businessPlanName }}</h3>
@@ -1210,7 +1152,7 @@
                     <div class="arc-plan-head" role="rowgroup">
                         <div class="arc-plan-head-row" role="row">
                             <div class="arc-plan-head-feature gap-3 justify-between" role="columnheader">
-                                <span class="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wider">{{ __('home.col_main_features') }}</span>
+                                <span class="text-xs font-medium text-[var(--text-muted)]">{{ __('home.col_main_features') }}</span>
                                 <label class="arc-plan-toggle" title="{{ __('home.diff_only_title') }}">
                                     <input type="checkbox" role="switch" id="planDiffToggle" aria-label="{{ __('home.diff_only_aria') }}" />
                                     <span class="arc-plan-switch" aria-hidden="true">
@@ -1299,13 +1241,12 @@
                         </div>
                     </div>
 
-                    {{-- Body Rows: Concise General Selection for Homepage --}}
+                    {{-- Body Rows: Crisp 1-line Arc Feature Labels (Zero Sub-Paragraph Spam) --}}
                     <div role="rowgroup">
                         {{-- Row 1: Domain Quota --}}
                         <div class="arc-plan-row" role="row" data-differs="true">
                             <div class="arc-plan-feature" role="rowheader">
                                 <span>{{ __('home.row_domains') }}</span>
-                                <span class="arc-plan-hint">{{ __('home.row_domains_hint') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="free">
                                 <span class="arc-plan-val-text">{{ __('home.val_1_domain') }}</span>
@@ -1325,7 +1266,6 @@
                         <div class="arc-plan-row" role="row" data-differs="true">
                             <div class="arc-plan-feature" role="rowheader">
                                 <span>{{ __('home.row_duration') }}</span>
-                                <span class="arc-plan-hint">{{ __('home.row_duration_hint') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="free">
                                 <span class="arc-plan-val-text">{{ __('home.val_forever') }}</span>
@@ -1344,8 +1284,7 @@
                         {{-- Row 3: Renewal Price --}}
                         <div class="arc-plan-row" role="row" data-differs="true">
                             <div class="arc-plan-feature" role="rowheader">
-                                <span>{{ __('home.row_renewal_long') }}</span>
-                                <span class="arc-plan-hint">{{ __('home.row_renewal_hint') }}</span>
+                                <span>{{ __('home.row_renewal') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="free">
                                 <span class="arc-plan-val-text">{{ __('home.renewal_free_val') }}</span>
@@ -1364,8 +1303,7 @@
                         {{-- Row 4: Target Languages --}}
                         <div class="arc-plan-row" role="row" data-differs="true">
                             <div class="arc-plan-feature" role="rowheader">
-                                <span>{{ __('home.row_languages_long') }}</span>
-                                <span class="arc-plan-hint">{{ __('home.row_languages_hint') }}</span>
+                                <span>{{ __('home.row_languages') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="free">
                                 <span class="arc-plan-val-text">{{ __('home.val_1_target_lang') }}</span>
@@ -1384,8 +1322,7 @@
                         {{-- Row 5: WooCommerce & Elementor --}}
                         <div class="arc-plan-row" role="row" data-differs="false">
                             <div class="arc-plan-feature" role="rowheader">
-                                <span>{{ __('home.row_wc_elementor_long') }}</span>
-                                <span class="arc-plan-hint">{{ __('home.row_wc_elementor_hint') }}</span>
+                                <span>{{ __('home.row_wc_elementor') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="free">
                                 <span class="arc-plan-mark-wrap">
@@ -1416,8 +1353,7 @@
                         {{-- Row 6: SEO & Slug URL --}}
                         <div class="arc-plan-row" role="row" data-differs="false">
                             <div class="arc-plan-feature" role="rowheader">
-                                <span>{{ __('home.row_seo_slug_long') }}</span>
-                                <span class="arc-plan-hint">{{ __('home.row_seo_slug_hint') }}</span>
+                                <span>{{ __('home.row_seo_slug') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="free">
                                 <span class="arc-plan-mark-wrap">
@@ -1448,8 +1384,7 @@
                         {{-- Row 7: 1-Click Auto-Update --}}
                         <div class="arc-plan-row" role="row" data-differs="true">
                             <div class="arc-plan-feature" role="rowheader">
-                                <span>{{ __('home.row_autoupdate_long') }}</span>
-                                <span class="arc-plan-hint">{{ __('home.row_autoupdate_hint') }}</span>
+                                <span>{{ __('home.row_autoupdate') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="free">
                                 <span class="arc-plan-val-text text-xs text-[var(--text-muted)] font-normal">{{ __('home.val_manual_zip') }}</span>
@@ -1474,11 +1409,10 @@
                             </div>
                         </div>
 
-                        {{-- Row 8: Agency White-Label (Consistent SVG Checkmark) --}}
+                        {{-- Row 8: Agency White-Label --}}
                         <div class="arc-plan-row" role="row" data-differs="true">
                             <div class="arc-plan-feature" role="rowheader">
-                                <span>{{ __('home.row_whitelabel_long') }}</span>
-                                <span class="arc-plan-hint">{{ __('home.row_whitelabel_hint') }}</span>
+                                <span>{{ __('home.row_whitelabel') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="free">
                                 <span class="arc-plan-mark-wrap">
@@ -1509,8 +1443,7 @@
                         {{-- Row 9: Priority Support --}}
                         <div class="arc-plan-row" role="row" data-differs="true">
                             <div class="arc-plan-feature" role="rowheader">
-                                <span>{{ __('home.row_support_long') }}</span>
-                                <span class="arc-plan-hint">{{ __('home.row_support_hint') }}</span>
+                                <span>{{ __('home.row_support') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="free">
                                 <span class="arc-plan-val-text text-xs text-[var(--text-muted)] font-normal">{{ __('home.val_wp_community') }}</span>
@@ -1552,32 +1485,28 @@
     </div>
 </section>
 
-{{-- Band 6: Editorial Split Closing Call to Action (Dedicated .arc-cta-editorial grid) --}}
-<section class="arc-cta py-16 lg:py-20" aria-labelledby="cta-title">
+{{-- Band 6: Official Arc Centered Closing Call to Action (@uiarc/cta-section) --}}
+<section class="arc-cta bg-[var(--background)] py-16 lg:py-20" data-variant="centered" aria-labelledby="cta-title">
     <div class="max-w-7xl mx-auto px-4 sm:px-6">
-        <div class="arc-cta-editorial">
-            <div class="arc-cta-editorial-copy">
-                <h2 id="cta-title" class="arc-cta-title">
-                    {{ __('home.cta_title') }}
-                </h2>
-                <p class="arc-cta-description">
-                    {{ __('home.cta_desc') }}
-                </p>
-                <p class="arc-cta-note">
-                    <span>{{ __('home.cta_note') }}</span>
-                </p>
+        <div class="arc-cta-centered">
+            <h2 id="cta-title" class="arc-cta-title">
+                {{ __('home.cta_title') }}
+            </h2>
+            <p class="arc-cta-description">
+                {{ __('home.cta_desc') }}
+            </p>
+            <div class="arc-cta-actions">
+                <a href="{{ route('download.free') }}" class="arc-cta-link" data-variant="primary">
+                    <span>{{ __('home.download_free_zip') }}</span>
+                    <svg class="arc-cta-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+                </a>
+                <a href="{{ lroute('docs') }}" class="arc-cta-link" data-variant="secondary">
+                    <span>{{ __('home.cta_read_docs') }}</span>
+                </a>
             </div>
-            <div class="arc-cta-editorial-side">
-                <div class="arc-cta-actions">
-                    <a href="{{ route('download.free') }}" class="arc-cta-link" data-variant="primary">
-                        <span>{{ __('home.download_free_zip') }}</span>
-                        <svg class="arc-cta-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
-                    </a>
-                    <a href="{{ lroute('docs') }}" class="arc-cta-link" data-variant="secondary">
-                        <span>{{ __('home.cta_read_docs') }}</span>
-                    </a>
-                </div>
-            </div>
+            <p class="arc-cta-note">
+                <span>{{ __('home.cta_note') }}</span>
+            </p>
         </div>
     </div>
 </section>

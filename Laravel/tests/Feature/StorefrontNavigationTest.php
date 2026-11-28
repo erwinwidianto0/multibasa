@@ -36,7 +36,7 @@ class StorefrontNavigationTest extends TestCase
         // 1. Home Page
         $this->get(route('home'))
             ->assertOk()
-            ->assertSee('Ubah website WordPress &amp; toko online Anda jadi multibahasa, tanpa bayar sewa per kata', false)
+            ->assertSee('Website WordPress multibahasa, tanpa sewa per kata', false)
             ->assertSee('Download gratis')
             ->assertSee('Kopi Arabika')
             ->assertDontSee('bg-rose-400', false)
