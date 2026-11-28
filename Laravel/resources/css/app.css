@@ -225,22 +225,10 @@ html.dark body {
 :root[data-theme="dark"] .arc-grid-canvas,
 html.dark .arc-grid-canvas {
     background-color: var(--background) !important;
-    background-image:
-        radial-gradient(ellipse 72% 460px at 50% -60px, rgba(20, 184, 166, 0.16), rgba(56, 189, 248, 0.06) 50%, transparent 76%) !important;
-    background-size: 100% 900px !important;
+    background-image: url('../images/editorial-world-dark.svg') !important;
+    background-size: max(1440px, 100%) auto !important;
+    background-position: top center !important;
     background-repeat: no-repeat !important;
-}
-
-@media (min-width: 1340px) {
-    :root[data-theme="dark"] .arc-grid-canvas,
-    html.dark .arc-grid-canvas {
-        background-image:
-            radial-gradient(ellipse 72% 460px at 50% -60px, rgba(20, 184, 166, 0.16), rgba(56, 189, 248, 0.06) 50%, transparent 76%),
-            linear-gradient(to right, transparent calc(50% - 640px - 1px), rgba(148, 163, 184, 0.1) calc(50% - 640px - 1px), rgba(148, 163, 184, 0.1) calc(50% - 640px), var(--background) calc(50% - 640px), var(--background) calc(50% + 640px), rgba(148, 163, 184, 0.1) calc(50% + 640px), rgba(148, 163, 184, 0.1) calc(50% + 640px + 1px), transparent calc(50% + 640px + 1px)),
-            repeating-linear-gradient(-45deg, rgba(148, 163, 184, 0.05) 0, rgba(148, 163, 184, 0.05) 1px, transparent 1px, transparent 10px) !important;
-        background-size: 100% 900px, 100% 100%, 100% 100% !important;
-        background-repeat: no-repeat, repeat-y, repeat !important;
-    }
 }
 
 /* Global Selection Styling */
@@ -1715,24 +1703,13 @@ h1, h2, h3, h4, h5, h6 {
    Architectural & Minimalist Enhancements (Linear / Raycast / Arc Studio)
    ========================================================================== */
 
-/* Efferd Architectural Outer Framing Rails + Diagonal Side Hatch Across All Pages */
+/* Editorial Fine-Line Cartography & Global Translation Bridges Across All Pages */
 .arc-grid-canvas {
     background-color: var(--background);
-    background-image:
-        radial-gradient(ellipse 72% 460px at 50% -60px, rgba(13, 148, 136, 0.11), rgba(14, 165, 233, 0.04) 50%, transparent 76%);
-    background-size: 100% 900px;
+    background-image: url('../images/editorial-world-light.svg');
+    background-size: max(1440px, 100%) auto;
+    background-position: top center;
     background-repeat: no-repeat;
-}
-
-@media (min-width: 1340px) {
-    .arc-grid-canvas {
-        background-image:
-            radial-gradient(ellipse 72% 460px at 50% -60px, rgba(13, 148, 136, 0.11), rgba(14, 165, 233, 0.04) 50%, transparent 76%),
-            linear-gradient(to right, transparent calc(50% - 640px - 1px), rgba(15, 23, 42, 0.08) calc(50% - 640px - 1px), rgba(15, 23, 42, 0.08) calc(50% - 640px), var(--background) calc(50% - 640px), var(--background) calc(50% + 640px), rgba(15, 23, 42, 0.08) calc(50% + 640px), rgba(15, 23, 42, 0.08) calc(50% + 640px + 1px), transparent calc(50% + 640px + 1px)),
-            repeating-linear-gradient(-45deg, rgba(15, 23, 42, 0.04) 0, rgba(15, 23, 42, 0.04) 1px, transparent 1px, transparent 10px);
-        background-size: 100% 900px, 100% 100%, 100% 100%;
-        background-repeat: no-repeat, repeat-y, repeat;
-    }
 }
 
 /* Bento Grid Cards */
@@ -2810,28 +2787,27 @@ html.dark .arc-sheet-lang-link.is-active {
     padding-bottom: 2.5rem;
 }
 
-/* Efferd Hero-7 Inspired Spotlight Backdrop (Pure CSS, Zero-Image) */
+/* Illustrative Translation Scene Backdrop (Vector Line-Art + Compass/Manuscript Relief) */
 .arc-hero-mesh {
     position: absolute;
     inset: 0;
     overflow: hidden;
     pointer-events: none;
     z-index: 0;
-    background-image:
-        radial-gradient(ellipse 68% 52% at 24% 8%, rgba(13, 148, 136, 0.11), transparent 70%),
-        radial-gradient(ellipse 56% 48% at 78% 64%, rgba(14, 165, 233, 0.09), transparent 72%);
+    background-image: url('../images/hero-translation-scene-light.svg');
+    background-size: min(1440px, 100%) auto;
+    background-position: top center;
+    background-repeat: no-repeat;
     -webkit-mask-image: linear-gradient(to bottom, #000 82%, transparent 100%);
     mask-image: linear-gradient(to bottom, #000 82%, transparent 100%);
 }
 
 html.dark .arc-hero-mesh,
 [data-theme="dark"] .arc-hero-mesh {
-    background-image:
-        radial-gradient(ellipse 68% 52% at 24% 8%, rgba(20, 184, 166, 0.16), transparent 70%),
-        radial-gradient(ellipse 56% 48% at 78% 64%, rgba(56, 189, 248, 0.11), transparent 72%);
+    background-image: url('../images/hero-translation-scene-dark.svg');
 }
 
-/* Copy Container (@efferd/hero-7 Left-Aligned Desktop Framing) */
+/* Copy Container */
 .arc-hero-copy {
     position: relative;
     z-index: 1;
@@ -2839,17 +2815,10 @@ html.dark .arc-hero-mesh,
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
     gap: 1.15rem;
-    max-width: 1280px;
+    max-width: 980px;
     margin: 0 auto;
     padding-inline: 1.5rem;
     text-align: center;
-}
-
-@media (min-width: 1024px) {
-    .arc-hero-copy {
-        justify-items: start;
-        text-align: left;
-    }
 }
 
 .arc-hero-announcement {
@@ -2975,12 +2944,6 @@ html.dark .arc-hero-mesh,
     margin-top: 0.5rem;
 }
 
-@media (min-width: 1024px) {
-    .arc-hero-actions {
-        justify-content: flex-start;
-    }
-}
-
 .arc-hero-action {
     display: inline-flex;
     height: 42px;
@@ -3048,12 +3011,6 @@ html.dark .arc-hero-mesh,
     padding: 0;
 }
 
-@media (min-width: 1024px) {
-    .arc-hero-meta {
-        justify-content: flex-start;
-    }
-}
-
 /* Staggered Entrance Motion (100% GPU-composited transform only, instant FCP/LCP opacity: 1) */
 @keyframes arc-hero-rise {
     from {
@@ -3111,17 +3068,7 @@ html.dark .arc-hero-mesh,
     width: 100%;
     transform-origin: 50% 0%;
     animation: arc-hero-tilt-in 0.48s cubic-bezier(.16, 1, .3, 1) both;
-    transition: transform 320ms cubic-bezier(.16, 1, .3, 1);
-}
-
-@media (min-width: 1024px) {
-    .arc-hero-tilt {
-        transform: rotateX(5deg) rotateY(-1.5deg);
-    }
-
-    .arc-hero-stage:hover .arc-hero-tilt {
-        transform: rotateX(0deg) rotateY(0deg);
-    }
+    transition: transform 300ms cubic-bezier(.16, 1, .3, 1);
 }
 
 @keyframes arc-hero-tilt-in {
