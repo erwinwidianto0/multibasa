@@ -380,11 +380,11 @@ final class Switcher {
 
 		$this->enqueue_assets();
 
-		$allowed_styles = array( 'dropdown', 'dropdown_minimal', 'inline', 'segmented', 'compact_code', 'flags' );
+		$allowed_styles = array( 'dropdown', 'dropdown_minimal', 'dropdown_card', 'segmented', 'underline_tabs', 'inline', 'pill_chips', 'compact_code', 'slash_links', 'flags' );
 		$raw_style      = (string) ( $args['style'] ?? $this->settings->get( 'switcher_style', 'dropdown' ) );
 		$style          = in_array( $raw_style, $allowed_styles, true ) ? $raw_style : 'dropdown';
 
-		$allowed_themes = array( 'clean_light', 'midnight_dark', 'glassmorphism', 'teal_brand', 'warm_editorial', 'royal_indigo' );
+		$allowed_themes = array( 'clean_light', 'midnight_dark', 'obsidian_gold', 'glassmorphism', 'glass_dark', 'teal_brand', 'ocean_blue', 'emerald_mint', 'warm_editorial', 'royal_indigo' );
 		$raw_theme      = (string) ( $args['theme'] ?? $this->settings->get( 'switcher_theme', 'clean_light' ) );
 		$theme          = in_array( $raw_theme, $allowed_themes, true ) ? $raw_theme : 'clean_light';
 
@@ -402,19 +402,19 @@ final class Switcher {
 		}
 		$active_locale = (string) ( $current['locale'] ?? $this->router->get_current_locale() );
 
-		if ( in_array( $style, array( 'inline', 'segmented', 'compact_code', 'flags' ), true ) ) {
+		if ( in_array( $style, array( 'inline', 'segmented', 'underline_tabs', 'pill_chips', 'compact_code', 'slash_links', 'flags' ), true ) ) {
 			$li = '';
 			foreach ( $items as $item ) {
 				$active_cls = $item['active'] ? ' is-active' : '';
 				$loc_name   = Settings::get_localized_language_name( (string) $item['locale'], $active_locale );
 				if ( 'flags' === $style ) {
 					$label = '';
-				} elseif ( 'compact_code' === $style ) {
+				} elseif ( 'compact_code' === $style || 'slash_links' === $style ) {
 					$label = strtoupper( $item['code'] );
 				} else {
 					$label = $show_native ? $loc_name : strtoupper( $item['code'] );
 				}
-				$flag_html = ( $show_flags || 'flags' === $style ) ? $this->flag_img( $item['flag'] ) : '';
+				$flag_html = ( ( $show_flags && 'slash_links' !== $style ) || 'flags' === $style ) ? $this->flag_img( $item['flag'] ) : '';
 				$aria_cur  = $item['active'] ? ' aria-current="page"' : '';
 
 				$li .= sprintf(
@@ -438,10 +438,11 @@ final class Switcher {
 			);
 		}
 
-		// Dropdown variants (`dropdown` pill & `dropdown_minimal`).
+		// Dropdown variants (`dropdown`, `dropdown_minimal`, `dropdown_card`).
 		$cur_name  = Settings::get_localized_language_name( (string) $current['locale'], $active_locale );
 		$cur_label = $show_native ? $cur_name : strtoupper( $current['code'] );
 		$cur_flag  = $show_flags ? $this->flag_img( $current['flag'] ) : '';
+		$code_chip = 'dropdown_card' === $style ? '<span class="mlbs-code-badge">' . esc_html( strtoupper( $current['code'] ) ) . '</span>' : '';
 		$chevron   = '<svg class="mlbs-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6L8 10L12 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 		$menu_li = '';
@@ -465,10 +466,11 @@ final class Switcher {
 		}
 
 		return sprintf(
-			'<nav class="mlbs-switcher%s" aria-label="%s"><button type="button" class="mlbs-switcher-btn" aria-expanded="false">%s<span>%s</span>%s</button><ul class="mlbs-switcher-menu">%s</ul></nav>',
+			'<nav class="mlbs-switcher%s" aria-label="%s"><button type="button" class="mlbs-switcher-btn" aria-expanded="false">%s%s<span>%s</span>%s</button><ul class="mlbs-switcher-menu">%s</ul></nav>',
 			$variant_cls,
 			esc_attr( __( 'Language Switcher', 'multibasa' ) ),
 			$cur_flag,
+			$code_chip,
 			esc_html( $cur_label ),
 			$chevron,
 			$menu_li
@@ -486,6 +488,10 @@ final class Switcher {
 		$ver                   = defined( 'MLBS_VERSION' ) ? MLBS_VERSION : '1.0.0';
 
 		wp_enqueue_style( 'mlbs-switcher', MLBS_URL . 'assets/frontend/switcher.css', array(), $ver );
+		$custom_css = trim( (string) $this->settings->get( 'switcher_custom_css', '' ) );
+		if ( '' !== $custom_css && function_exists( 'wp_add_inline_style' ) ) {
+			wp_add_inline_style( 'mlbs-switcher', $custom_css );
+		}
 		wp_enqueue_script( 'mlbs-switcher', MLBS_URL . 'assets/frontend/switcher.js', array(), $ver, true );
 	}
 

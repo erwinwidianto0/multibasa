@@ -102,18 +102,29 @@ final class SwitcherTest {
 			throw new \RuntimeException( 'Inline switcher class missing.' );
 		}
 
-		// Verify all 6 templates & 6 themes emit 1:1 matching CSS classes and valid hreflang links.
-		foreach ( array( 'dropdown', 'dropdown_minimal', 'inline', 'segmented', 'compact_code', 'flags' ) as $tpl ) {
+		// Verify all 10 templates & 10 themes emit 1:1 matching CSS classes and valid hreflang links.
+		foreach ( array( 'dropdown', 'dropdown_minimal', 'dropdown_card', 'segmented', 'underline_tabs', 'inline', 'pill_chips', 'compact_code', 'slash_links', 'flags' ) as $tpl ) {
 			$out = $switcher->render(
 				array(
 					'style'       => $tpl,
-					'theme'       => 'midnight_dark',
+					'theme'       => 'obsidian_gold',
 					'current_url' => 'http://localhost/produk/',
 				)
 			);
-			if ( ! str_contains( $out, 'mlbs-style-' . $tpl ) || ! str_contains( $out, 'mlbs-theme-midnight_dark' ) ) {
+			if ( ! str_contains( $out, 'mlbs-style-' . $tpl ) || ! str_contains( $out, 'mlbs-theme-obsidian_gold' ) ) {
 				throw new \RuntimeException( "Switcher template/theme class missing for {$tpl}." );
 			}
+		}
+
+		// Verify custom CSS sanitization strips unsafe tags & @import while preserving valid CSS.
+		$settings->update(
+			array(
+				'switcher_custom_css' => ".mlbs-switcher { border-radius: 0; } </style><script>alert(1)</script> @import url(evil);",
+			)
+		);
+		$clean_css = (string) $settings->get( 'switcher_custom_css', '' );
+		if ( str_contains( $clean_css, '<script>' ) || str_contains( $clean_css, '@import' ) || ! str_contains( $clean_css, 'border-radius: 0' ) ) {
+			throw new \RuntimeException( 'Custom CSS sanitization failed: ' . $clean_css );
 		}
 	}
 

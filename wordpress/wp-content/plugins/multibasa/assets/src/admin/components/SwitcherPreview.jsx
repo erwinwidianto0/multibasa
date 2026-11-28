@@ -100,6 +100,7 @@ export default function SwitcherPreview({
 	flagsUrl = '',
 	style = 'dropdown',
 	theme = 'clean_light',
+	customCss = '',
 	showFlags = true,
 	showNative = true,
 	floating = true,
@@ -126,8 +127,9 @@ export default function SwitcherPreview({
 		: String(activeMeta.code || activeLoc.slice(0, 2)).toUpperCase();
 
 	const alignStart = floating && floatingPos === 'bottom-start';
-	const isInlineVariant = ['inline', 'segmented', 'compact_code', 'flags'].includes(style);
+	const isInlineVariant = ['inline', 'segmented', 'underline_tabs', 'pill_chips', 'compact_code', 'slash_links', 'flags'].includes(style);
 	const variantCls = `mlbs-switcher mlbs-style-${style} mlbs-theme-${theme}`;
+	const safePreviewCss = String(customCss || '').replace(/<[^>]*>/g, '');
 
 	return (
 		<div
@@ -140,6 +142,7 @@ export default function SwitcherPreview({
 				transition: 'background-color 0.18s ease',
 			}}
 		>
+			{safePreviewCss.trim() !== '' && <style>{safePreviewCss}</style>}
 			<div
 				style={{
 					display: 'flex',
@@ -226,7 +229,7 @@ export default function SwitcherPreview({
 								const label =
 									style === 'flags'
 										? ''
-										: style === 'compact_code'
+										: style === 'compact_code' || style === 'slash_links'
 											? String(meta.code || loc.slice(0, 2)).toUpperCase()
 											: showNative
 												? locName
@@ -242,7 +245,7 @@ export default function SwitcherPreview({
 												setActiveLoc(loc);
 											}}
 										>
-											{(showFlags || style === 'flags') && (
+											{((showFlags && style !== 'slash_links') || style === 'flags') && (
 												<img className="mlbs-flag" src={`${flagsUrl}${meta.flag}.svg`} alt="" width="18" height="12" />
 											)}
 											{label && <span>{label}</span>}
@@ -265,6 +268,9 @@ export default function SwitcherPreview({
 						>
 							{showFlags && (
 								<img className="mlbs-flag" src={`${flagsUrl}${activeMeta.flag}.svg`} alt="" width="18" height="12" />
+							)}
+							{style === 'dropdown_card' && (
+								<span className="mlbs-code-badge">{String(activeMeta.code || activeLoc.slice(0, 2)).toUpperCase()}</span>
 							)}
 							<span>{activeLabel}</span>
 							<svg className="mlbs-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">

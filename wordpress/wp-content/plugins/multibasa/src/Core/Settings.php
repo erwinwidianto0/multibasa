@@ -53,8 +53,9 @@ final class Settings {
 			'custom_instructions'      => '',
 			'auto_translate_slugs'     => true,
 			'auto_detect_banner'       => false,
-			'switcher_style'           => 'dropdown',     // dropdown | dropdown_minimal | inline | segmented | compact_code | flags
-			'switcher_theme'           => 'clean_light',  // clean_light | midnight_dark | glassmorphism | teal_brand | warm_editorial | royal_indigo
+			'switcher_style'           => 'dropdown',     // dropdown | dropdown_minimal | dropdown_card | segmented | underline_tabs | inline | pill_chips | compact_code | slash_links | flags
+			'switcher_theme'           => 'clean_light',  // clean_light | midnight_dark | obsidian_gold | glassmorphism | glass_dark | teal_brand | ocean_blue | emerald_mint | warm_editorial | royal_indigo
+			'switcher_custom_css'      => '',
 			'switcher_show_flags'      => true,
 			'switcher_show_native'     => true,
 			'switcher_floating'        => false,
@@ -603,15 +604,17 @@ final class Settings {
 			? (string) $raw['brand_voice']
 			: 'natural_professional';
 
-		$styles         = array( 'dropdown', 'dropdown_minimal', 'inline', 'segmented', 'compact_code', 'flags' );
+		$styles         = array( 'dropdown', 'dropdown_minimal', 'dropdown_card', 'segmented', 'underline_tabs', 'inline', 'pill_chips', 'compact_code', 'slash_links', 'flags' );
 		$switcher_style = in_array( (string) ( $raw['switcher_style'] ?? '' ), $styles, true )
 			? (string) $raw['switcher_style']
 			: 'dropdown';
 
-		$themes         = array( 'clean_light', 'midnight_dark', 'glassmorphism', 'teal_brand', 'warm_editorial', 'royal_indigo' );
+		$themes         = array( 'clean_light', 'midnight_dark', 'obsidian_gold', 'glassmorphism', 'glass_dark', 'teal_brand', 'ocean_blue', 'emerald_mint', 'warm_editorial', 'royal_indigo' );
 		$switcher_theme = in_array( (string) ( $raw['switcher_theme'] ?? '' ), $themes, true )
 			? (string) $raw['switcher_theme']
 			: 'clean_light';
+
+		$switcher_custom_css = $this->clean_custom_css( (string) ( $raw['switcher_custom_css'] ?? '' ) );
 
 		$positions    = array( 'bottom-end', 'bottom-start' );
 		$floating_pos = in_array( (string) ( $raw['switcher_floating_pos'] ?? '' ), $positions, true )
@@ -653,6 +656,7 @@ final class Settings {
 			'auto_detect_banner'       => ! empty( $raw['auto_detect_banner'] ),
 			'switcher_style'           => $switcher_style,
 			'switcher_theme'           => $switcher_theme,
+			'switcher_custom_css'      => $switcher_custom_css,
 			'switcher_show_flags'      => ! empty( $raw['switcher_show_flags'] ),
 			'switcher_show_native'     => ! empty( $raw['switcher_show_native'] ),
 			'switcher_floating'        => ! empty( $raw['switcher_floating'] ),
@@ -757,6 +761,21 @@ final class Settings {
 			return sanitize_textarea_field( $value );
 		}
 		return trim( strip_tags( $value ) );
+	}
+
+	/**
+	 * Sanitize user-entered Custom CSS safely (strips HTML/script tags, JS URIs, and @import).
+	 */
+	private function clean_custom_css( string $css ): string {
+		$css = str_replace( "\0", '', $css );
+		$css = preg_replace( '/<[^>]*>/', '', $css ) ?? '';
+		$css = preg_replace( '/(?:javascript|vbscript|expression)\s*[:(]/i', '', $css ) ?? '';
+		$css = preg_replace( '/@import\b/i', '', $css ) ?? '';
+		$css = trim( $css );
+		if ( mb_strlen( $css, 'UTF-8' ) > 8000 ) {
+			$css = mb_substr( $css, 0, 8000, 'UTF-8' );
+		}
+		return $css;
 	}
 
 	/**
