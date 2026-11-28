@@ -2032,8 +2032,8 @@
     "home.marquee_aria": "WordPress Ecosystem Compatibility",
     "home.marquee_pause_aria": "Pause logo marquee",
     "home.marquee_pause_btn": "Pause",
-    "home.marquee_subtitle": "No need to rebuild your site or switch themes. MultiBasa integrates cleanly with WooCommerce, Elementor, Yoast SEO, Rank Math, and modern block themes.",
-    "home.marquee_title": "Works seamlessly with the WordPress stack you already run",
+    "home.marquee_subtitle": "Works cleanly across every WordPress theme, page builder, store, and custom plugin without switching themes or rebuilding your site.",
+    "home.marquee_title": "Supports all WordPress themes and plugins you already use",
     "home.matrix_callout": "All 19 core features are unlocked starting on the Free plan.",
     "home.mobile_tabs_aria": "Select License Plan",
     "home.not_included": "Not included",
@@ -3072,5 +3072,6 @@
     "auth.aside_p2_title": "Verified Pro downloads",
     "auth.aside_p2_desc": "Signed release downloads and 1-click auto-updates inside WordPress.",
     "auth.aside_p3_title": "Invoices & order history",
-    "auth.aside_p3_desc": "Track payments, official invoices, and license status in one place."
+    "auth.aside_p3_desc": "Track payments, official invoices, and license status in one place.",
+    "home.marquee_footer_note": "Works with all WordPress themes and plugins, not limited to the examples above."
 }

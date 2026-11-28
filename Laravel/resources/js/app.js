@@ -131,6 +131,7 @@ function initArcLogoMarquee() {
     pauseBtn.addEventListener('click', () => {
         const isPaused = track.classList.toggle('paused');
         const i18n = getMlbsI18n();
+        pauseBtn.setAttribute('aria-pressed', isPaused ? 'true' : 'false');
         if (isPaused) {
             pauseBtn.setAttribute('aria-label', i18n.marqueeResumeAria || 'Putar animasi logo');
             if (pauseIcon) pauseIcon.classList.add('hidden');

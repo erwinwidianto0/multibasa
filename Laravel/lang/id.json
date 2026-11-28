@@ -2032,8 +2032,8 @@
     "home.marquee_aria": "Kompatibilitas Ekosistem WordPress",
     "home.marquee_pause_aria": "Jeda animasi logo",
     "home.marquee_pause_btn": "Jeda",
-    "home.marquee_subtitle": "Tidak perlu ganti tema atau membangun ulang website. MultiBasa bekerja mulus bersama WooCommerce, Elementor, Yoast SEO, Rank Math, dan tema modern lainnya.",
-    "home.marquee_title": "Langsung cocok dengan tema dan plugin WordPress yang sudah Anda pakai",
+    "home.marquee_subtitle": "Mendukung penuh semua tema WordPress, page builder, toko online, maupun plugin kustom tanpa perlu ubah desain atau bangun ulang website.",
+    "home.marquee_title": "Support semua tema dan plugin WordPress yang sudah Anda pakai",
     "home.matrix_callout": "Semua 19 fitur inti aktif penuh sejak versi gratis.",
     "home.mobile_tabs_aria": "Pilih Paket Lisensi",
     "home.not_included": "Tidak termasuk",
@@ -3072,5 +3072,6 @@
     "auth.aside_p2_title": "Unduhan Pro resmi & terverifikasi",
     "auth.aside_p2_desc": "Tautan unduh aman dan pembaruan otomatis 1 klik langsung dari WordPress.",
     "auth.aside_p3_title": "Faktur & riwayat pesanan lengkap",
-    "auth.aside_p3_desc": "Pantau pembayaran, invoice resmi, dan masa aktif lisensi di satu tempat."
+    "auth.aside_p3_desc": "Pantau pembayaran, invoice resmi, dan masa aktif lisensi di satu tempat.",
+    "home.marquee_footer_note": "Support semua tema & plugin WordPress lainnya, tidak terbatas pada contoh di atas."
 }

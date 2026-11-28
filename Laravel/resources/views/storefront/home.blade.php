@@ -217,38 +217,78 @@
     </div>
 </section>
 
-{{-- Band 2: Open Borderless Arc Integration Strip (True brand colors, zero icon boxes) --}}
-<section class="bg-[var(--surface)] border-y border-[var(--border)] py-10 lg:py-12">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 space-y-6">
-        <p class="text-center text-sm text-[var(--text-secondary)]">
-            {{ __('home.marquee_title') }}
-        </p>
-
-        @php
-            $brands = [
-                ['name' => 'WordPress', 'icon' => 'wordpress.svg'],
-                ['name' => 'WooCommerce', 'icon' => 'woocommerce.svg'],
-                ['name' => 'Elementor', 'icon' => 'elementor.svg'],
-                ['name' => 'Google Gemini', 'icon' => 'gemini.svg'],
-                ['name' => 'DeepL', 'icon' => 'deepl.svg'],
-                ['name' => 'OpenAI', 'icon' => 'openai.svg'],
-                ['name' => 'Yoast SEO', 'icon' => 'yoast.svg'],
-                ['name' => 'Rank Math', 'icon' => 'rankmath.svg'],
-            ];
-        @endphp
-        <div class="arc-eco-strip" role="list" aria-label="{{ __('home.marquee_aria') }}">
-            @foreach($brands as $b)
-                <div class="arc-eco-brand" role="listitem">
-                    <img src="{{ asset('images/logos/' . $b['icon']) }}" alt="" aria-hidden="true" width="20" height="20" loading="lazy" decoding="async" draggable="false">
-                    <span class="arc-eco-name">{{ $b['name'] }}</span>
+{{-- Band 2: Ecosystem Logo Marquee (@uiarc/logo-marquee — GitHub Reference Style) --}}
+<section class="bg-[var(--background)] pt-6 pb-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6">
+        <div class="arc-logo-marquee-card">
+            <div class="arc-marquee-intro">
+                <div>
+                    <h2>
+                        {{ __('home.marquee_title') }}
+                    </h2>
                 </div>
-            @endforeach
+                <p>
+                    {{ __('home.marquee_subtitle') }}
+                </p>
+            </div>
+
+            <div class="arc-marquee" role="region" aria-label="{{ __('home.marquee_aria') }}">
+                <div class="arc-marquee-track" id="marqueeTrack">
+                    @php
+                        $brands = [
+                            ['name' => 'WordPress 6.4–6.8+', 'icon' => 'wordpress.svg', 'color' => '#21759B'],
+                            ['name' => 'WooCommerce', 'icon' => 'woocommerce.svg', 'color' => '#96588A'],
+                            ['name' => 'Elementor v3 & v4', 'icon' => 'elementor.svg', 'color' => '#92003B'],
+                            ['name' => 'Google Gemini AI', 'icon' => 'gemini.svg', 'color' => '#1A73E8'],
+                            ['name' => 'DeepL API', 'icon' => 'deepl.svg', 'color' => '#0F2B46'],
+                            ['name' => 'OpenAI GPT-4o', 'icon' => 'openai.svg', 'color' => '#10A37F'],
+                            ['name' => 'Yoast SEO', 'icon' => 'yoast.svg', 'color' => '#A4286A'],
+                            ['name' => 'Rank Math SEO', 'icon' => 'rankmath.svg', 'color' => '#636EB9'],
+                            ['name' => 'PHP 8.0–8.4+', 'icon' => 'php.svg', 'color' => '#777BB4'],
+                        ];
+                    @endphp
+                    <ul class="arc-marquee-brand-list">
+                        @foreach($brands as $b)
+                            <li class="arc-marquee-brand">
+                                <span class="arc-marquee-mark" style="color: {{ $b['color'] }}">
+                                    <img src="{{ asset('images/logos/' . $b['icon']) }}" alt="" aria-hidden="true" width="24" height="24" loading="lazy" decoding="async" draggable="false">
+                                </span>
+                                <span class="arc-marquee-name">{{ $b['name'] }}</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                    <ul class="arc-marquee-brand-list" aria-hidden="true">
+                        @foreach($brands as $b)
+                            <li class="arc-marquee-brand">
+                                <span class="arc-marquee-mark" style="color: {{ $b['color'] }}">
+                                    <img src="{{ asset('images/logos/' . $b['icon']) }}" alt="" aria-hidden="true" width="24" height="24" loading="lazy" decoding="async" draggable="false">
+                                </span>
+                                <span class="arc-marquee-name">{{ $b['name'] }}</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+            </div>
+
+            <div class="arc-marquee-footer">
+                <p class="arc-marquee-note">{{ __('home.marquee_footer_note') }}</p>
+                <button type="button" class="arc-btn-ghost !text-xs !py-1 !px-2.5 !gap-1.5 text-[var(--text-muted)]" id="marqueePauseBtn" aria-pressed="false" aria-label="{{ __('home.marquee_pause_aria') }}">
+                    <svg class="w-3.5 h-3.5 pause-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <rect x="6" y="4" width="4" height="16" rx="1" />
+                        <rect x="14" y="4" width="4" height="16" rx="1" />
+                    </svg>
+                    <svg class="w-3.5 h-3.5 play-icon hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <polygon points="5 3 19 12 5 21 5 3" />
+                    </svg>
+                    <span id="marqueePauseText" class="font-medium text-xs">{{ __('home.marquee_pause_btn') }}</span>
+                </button>
+            </div>
         </div>
     </div>
 </section>
 
 {{-- Band 3: 1-Screen Interactive Tabbed Product Showcase (Real Plugin UI Screenshots) --}}
-<section class="bg-[var(--background)] arc-tour-section" id="kapabilitas">
+<section class="bg-[var(--surface)] border-t border-[var(--border)] arc-tour-section" id="kapabilitas">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 w-full">
         @php
             $pluginTourItems = [
@@ -508,7 +548,7 @@
 </div>
 
 {{-- Band 4: Arc UI Comparison Table (@uiarc/comparison-table) --}}
-<section class="bg-[var(--surface)] border-t border-[var(--border)] py-20 lg:py-24" id="perbandingan">
+<section class="bg-[var(--background)] border-t border-[var(--border)] py-20 lg:py-24" id="perbandingan">
     <div class="max-w-7xl mx-auto px-4 sm:px-6">
         {{-- Section Editorial Header --}}
         <div class="max-w-2xl mb-10 lg:mb-12">
@@ -805,7 +845,7 @@
 
     $pricingAnchorUrl = lroute('pricing') . '#komparasi-lengkap';
 @endphp
-<section class="bg-[var(--background)] border-t border-[var(--border)] py-20 lg:py-24" id="harga">
+<section class="bg-[var(--surface)] border-t border-[var(--border)] py-20 lg:py-24" id="harga">
     <div class="max-w-7xl mx-auto px-4 sm:px-6">
         {{-- Section Editorial Header & Full Comparison Link --}}
         <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10 lg:mb-12">
@@ -1486,7 +1526,7 @@
 </section>
 
 {{-- Band 6: Official Arc Centered Closing Call to Action (@uiarc/cta-section) --}}
-<section class="arc-cta bg-[var(--background)] py-16 lg:py-20" data-variant="centered" aria-labelledby="cta-title">
+<section class="arc-cta bg-[var(--background)] border-t border-[var(--border)] py-16 lg:py-20" data-variant="centered" aria-labelledby="cta-title">
     <div class="max-w-7xl mx-auto px-4 sm:px-6">
         <div class="arc-cta-centered">
             <h2 id="cta-title" class="arc-cta-title">
