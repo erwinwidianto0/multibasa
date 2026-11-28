@@ -1,5 +1,5 @@
 import { useId, useState } from '@wordpress/element';
-import { Check, Download, Trash2, Upload } from 'lucide-react';
+import { Check, Copy, Download, Trash2, Upload } from 'lucide-react';
 import { api } from '../api/client';
 import { pickText } from '../i18n/ui';
 import SwitcherPreview from '../components/SwitcherPreview';
@@ -36,6 +36,42 @@ export default function SwitcherTab({ settings, catalog, flagsUrl, uiLang = 'id'
 	const [includeManual, setIncludeManual] = useState(false);
 	const [importJson, setImportJson] = useState('');
 	const [importing, setImporting] = useState(false);
+	const [copiedCode, setCopiedCode] = useState('');
+
+	const copyShortcode = (text) => {
+		const done = () => {
+			setCopiedCode(text);
+			onNotify(t(`Shortcode "${text}" disalin ke clipboard.`, `Shortcode "${text}" copied to clipboard.`));
+			window.setTimeout(() => setCopiedCode((prev) => (prev === text ? '' : prev)), 2200);
+		};
+		if (navigator.clipboard && navigator.clipboard.writeText) {
+			navigator.clipboard.writeText(text).then(done).catch(() => {
+				const ta = document.createElement('textarea');
+				ta.value = text;
+				ta.style.position = 'fixed';
+				ta.style.opacity = '0';
+				document.body.appendChild(ta);
+				ta.select();
+				try {
+					document.execCommand('copy');
+					done();
+				} catch (_e) {}
+				document.body.removeChild(ta);
+			});
+			return;
+		}
+		const ta = document.createElement('textarea');
+		ta.value = text;
+		ta.style.position = 'fixed';
+		ta.style.opacity = '0';
+		document.body.appendChild(ta);
+		ta.select();
+		try {
+			document.execCommand('copy');
+			done();
+		} catch (_e) {}
+		document.body.removeChild(ta);
+	};
 
 	const patchForm = (patch) => {
 		setSaved(false);
@@ -284,9 +320,31 @@ export default function SwitcherTab({ settings, catalog, flagsUrl, uiLang = 'id'
 			<header className={ui.header}>
 				<div className={ui.headingGroup}>
 					<h2 className={ui.title}>{t('Switcher dan sistem', 'Switcher and system')}</h2>
-					<p className={ui.subtitle}>
-						{t('Ringan (< 5 KB vanilla JS/CSS tanpa jQuery) dengan bendera SVG lokal. Shortcode:', 'Lightweight (< 5 KB vanilla JS/CSS, zero jQuery) with local SVG flags. Shortcode:')}{' '}
-						<code className={ui.codeChip}>[mlbs_switcher]</code>
+					<p className={ui.subtitle} style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+						<span>
+							{t('Ringan (< 5 KB vanilla JS/CSS tanpa jQuery) dengan bendera SVG lokal. Shortcode:', 'Lightweight (< 5 KB vanilla JS/CSS, zero jQuery) with local SVG flags. Shortcode:')}
+						</span>
+						<span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+							<code className={ui.codeChip}>[mlbs_switcher]</code>
+							<Button
+								variant="secondary"
+								size="sm"
+								onClick={() => copyShortcode('[mlbs_switcher]')}
+								aria-label={t('Salin shortcode [mlbs_switcher]', 'Copy shortcode [mlbs_switcher]')}
+							>
+								{copiedCode === '[mlbs_switcher]' ? <Check size={13} strokeWidth={2} aria-hidden="true" /> : <Copy size={13} strokeWidth={1.75} aria-hidden="true" />}
+								<span>{copiedCode === '[mlbs_switcher]' ? t('Tersalin', 'Copied') : t('Salin', 'Copy')}</span>
+							</Button>
+							<Button
+								variant="ghost"
+								size="sm"
+								onClick={() => copyShortcode(`[mlbs_switcher style="${form.switcher_style}" theme="${form.switcher_theme}"]`)}
+								title={t('Salin shortcode beserta style & tema yang sedang dipilih', 'Copy shortcode with active style & theme attributes')}
+							>
+								{copiedCode.includes('style=') ? <Check size={13} strokeWidth={2} aria-hidden="true" /> : <Copy size={13} strokeWidth={1.75} aria-hidden="true" />}
+								<span>{copiedCode.includes('style=') ? t('Tersalin', 'Copied') : t('Salin + Tema', 'Copy + Theme')}</span>
+							</Button>
+						</span>
 					</p>
 				</div>
 			</header>
