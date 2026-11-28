@@ -154,7 +154,7 @@
                     </div>
                     <div class="md:col-span-5 arc-studio-serp-card space-y-2.5">
                         <div class="flex items-center justify-between gap-2">
-                            <span class="text-[11px] font-medium text-[var(--text-muted)] uppercase tracking-wider">Google Search SERP</span>
+                            <span class="text-[10.5px] font-medium text-[var(--text-muted)] uppercase tracking-wider truncate">Google Search SERP</span>
                             <span class="arc-studio-hreflang font-mono-clean" id="demo-hreflang" dir="ltr">{{ $initialStudioSample['hreflang'] }}</span>
                         </div>
                         <div class="text-xs font-medium text-[var(--accent-strong)] truncate" id="demo-seo-title">{{ $initialStudioSample['seoTitle'] }}</div>
@@ -535,13 +535,98 @@
             </p>
         </div>
 
-        {{-- Comparison Table Card (@uiarc/comparison-table) --}}
-        <div class="arc-compare-table-card arc-reveal" style="--arc-reveal-delay: 100ms;">
-            <div class="flex items-center justify-between text-xs text-slate-500 font-mono-clean px-4 py-2 border-b border-slate-100 md:hidden bg-slate-50/60">
-                <span>{{ __('about.compare_mobile_label') }}</span>
-                <span>{{ __('about.compare_mobile_swipe') }} &rarr;</span>
+        {{-- Mobile Stacked Comparison Cards (Zero horizontal clipping on phones < 768px) --}}
+        @php
+            $mobileCompareRows = [
+                [
+                    'feature' => __('about.row1_feature'),
+                    'sub' => __('about.row1_sub'),
+                    'saas_title' => __('about.row1_saas_title'),
+                    'saas_desc' => __('about.row1_saas_desc'),
+                    'mb_title' => __('about.row1_mb_title'),
+                    'mb_desc' => __('about.row1_mb_desc'),
+                ],
+                [
+                    'feature' => __('about.row2_feature'),
+                    'sub' => __('about.row2_sub'),
+                    'saas_title' => __('about.row2_saas_title'),
+                    'saas_desc' => __('about.row2_saas_desc'),
+                    'mb_title' => __('about.row2_mb_title'),
+                    'mb_desc' => __('about.row2_mb_desc'),
+                ],
+                [
+                    'feature' => __('about.row3_feature'),
+                    'sub' => __('about.row3_sub'),
+                    'saas_title' => __('about.row3_saas_title'),
+                    'saas_desc' => __('about.row3_saas_desc'),
+                    'mb_title' => __('about.row3_mb_title'),
+                    'mb_desc' => __('about.row3_mb_desc'),
+                ],
+                [
+                    'feature' => __('about.row4_feature'),
+                    'sub' => __('about.row4_sub'),
+                    'saas_title' => __('about.row4_saas_title'),
+                    'saas_desc' => __('about.row4_saas_desc'),
+                    'mb_title' => __('about.row4_mb_title'),
+                    'mb_desc' => __('about.row4_mb_desc'),
+                ],
+            ];
+        @endphp
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 md:gap-4 lg:hidden">
+            @foreach($mobileCompareRows as $mRow)
+                <div class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden flex flex-col">
+                    <div class="px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--surface-muted)]">
+                        <div class="text-sm font-medium text-[var(--foreground)]">{{ $mRow['feature'] }}</div>
+                        <div class="text-xs text-[var(--text-muted)] mt-0.5">{{ $mRow['sub'] }}</div>
+                    </div>
+                    <div class="divide-y divide-[var(--border-subtle)] flex-1 flex flex-col">
+                        <div class="p-4 flex items-start gap-3">
+                            <span class="arc-compare-icon saas mt-0.5" aria-hidden="true">
+                                <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </span>
+                            <div class="min-w-0">
+                                <div class="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] mb-0.5">{{ __('about.saas_title') }}</div>
+                                <div class="text-sm font-medium text-[var(--foreground)]">{{ $mRow['saas_title'] }}</div>
+                                <div class="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">{{ $mRow['saas_desc'] }}</div>
+                            </div>
+                        </div>
+                        <div class="p-4 flex items-start gap-3 flex-1 bg-[color-mix(in_oklab,var(--accent)_7%,var(--surface))]">
+                            <span class="arc-compare-mark check mt-0.5" aria-hidden="true">
+                                <svg class="w-5 h-5 text-teal-700 shrink-0" viewBox="0 0 22 22" fill="none">
+                                    <circle cx="11" cy="11" r="10" fill="currentColor"/>
+                                    <path d="M6.6 11.3l3 3 5.9-6.4" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                            </span>
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2 mb-0.5">
+                                    <span class="arc-compare-pill-hero font-mono-clean">{{ __('about.mb_pill') }}</span>
+                                    <span class="text-[11px] font-medium text-[var(--accent-strong)]">{{ __('about.mb_title') }}</span>
+                                </div>
+                                <div class="text-sm font-medium text-[var(--foreground)] mt-1">{{ $mRow['mb_title'] }}</div>
+                                <div class="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">{{ $mRow['mb_desc'] }}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            @endforeach
+            <div class="md:col-span-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                    <div class="text-sm font-medium text-[var(--foreground)]">{{ __('about.tfoot_mb_title') }}</div>
+                    <div class="text-xs text-[var(--text-secondary)] mt-0.5">{{ __('about.tfoot_mb_sub') }}</div>
+                </div>
+                <a href="#harga" class="arc-btn-primary !text-xs !py-2.5 sm:!px-5 w-full sm:w-auto whitespace-nowrap shrink-0 inline-flex items-center justify-center gap-1.5">
+                    <span>{{ __('about.choose_plan_cta') }}</span>
+                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                    </svg>
+                </a>
             </div>
+        </div>
 
+        {{-- Comparison Table Card (@uiarc/comparison-table — Desktop >= 1024px) --}}
+        <div class="hidden lg:block arc-compare-table-card arc-reveal" style="--arc-reveal-delay: 100ms;">
             <div class="arc-compare-table-scroller">
                 <table class="arc-compare-table">
                     <thead>
@@ -799,29 +884,29 @@
             </div>
         </div>
 
-        {{-- Mobile Plan Showcase (Dedicated Swipeable Carousel + Segmented Switcher for Mobile Screens) --}}
-        <div class="block md:hidden arc-reveal space-y-5" id="mobilePricingShowcase" style="--arc-reveal-delay: 100ms;">
+        {{-- Mobile & Tablet Tabbed Plan Showcase (< 1024px, instant zero-clip switching, Business highlighted by default) --}}
+        <div class="block lg:hidden max-w-lg mx-auto space-y-5" id="mobilePricingShowcase">
             {{-- Segmented Plan Switcher --}}
-            <div class="bg-slate-100 dark:bg-[#151924] p-1 rounded-2xl flex items-center justify-between border border-slate-200/80 dark:border-slate-800 arc-mobile-plan-tabs" role="tablist" aria-label="{{ __('home.mobile_tabs_aria') }}">
-                <button type="button" class="arc-mobile-plan-tab flex-1 py-2 px-1 text-center rounded-xl text-xs font-medium transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white" data-plan="free" role="tab" aria-selected="true">
+            <div class="bg-[var(--surface-muted)] p-1 rounded-2xl flex items-center justify-between border border-[var(--border)] arc-mobile-plan-tabs" role="tablist" aria-label="{{ __('home.mobile_tabs_aria') }}">
+                <button type="button" class="arc-mobile-plan-tab flex-1 py-2 px-1 text-center rounded-xl text-xs font-medium transition-all text-[var(--text-secondary)] hover:text-[var(--foreground)]" data-plan="free" role="tab" aria-selected="false">
                     <span>{{ $freePlanName }}</span>
                 </button>
-                <button type="button" class="arc-mobile-plan-tab flex-1 py-2 px-1 text-center rounded-xl text-xs font-medium transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white" data-plan="personal" role="tab" aria-selected="false">
+                <button type="button" class="arc-mobile-plan-tab flex-1 py-2 px-1 text-center rounded-xl text-xs font-medium transition-all text-[var(--text-secondary)] hover:text-[var(--foreground)]" data-plan="personal" role="tab" aria-selected="false">
                     <span>{{ $personalPlanName }}</span>
                 </button>
-                <button type="button" class="arc-mobile-plan-tab flex-1 py-2 px-1 text-center rounded-xl text-xs font-medium transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white relative" data-plan="business" role="tab" aria-selected="false">
+                <button type="button" class="arc-mobile-plan-tab flex-1 py-2 px-1 text-center rounded-xl text-xs font-medium transition-all text-[var(--text-secondary)] hover:text-[var(--foreground)] relative" data-plan="business" role="tab" aria-selected="true">
                     <span>{{ $businessPlanName }}</span>
                     <span class="w-1.5 h-1.5 rounded-full bg-teal-500 inline-block ml-0.5"></span>
                 </button>
-                <button type="button" class="arc-mobile-plan-tab flex-1 py-2 px-1 text-center rounded-xl text-xs font-medium transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white" data-plan="agency" role="tab" aria-selected="false">
+                <button type="button" class="arc-mobile-plan-tab flex-1 py-2 px-1 text-center rounded-xl text-xs font-medium transition-all text-[var(--text-secondary)] hover:text-[var(--foreground)]" data-plan="agency" role="tab" aria-selected="false">
                     <span>{{ $agencyPlanName }}</span>
                 </button>
             </div>
 
-            {{-- Swipeable Snap Track --}}
+            {{-- Instant Tabbed Plan Panel Container (Zero scroll-snap offset bugs) --}}
             <div class="arc-mobile-plan-track">
                 {{-- Card 0: Free --}}
-                <div class="arc-mobile-plan-card arc-card p-6 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#121620] space-y-5" data-plan="free">
+                <div class="arc-mobile-plan-card arc-card p-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] space-y-5" data-plan="free" data-active="false" hidden>
                     <div>
                         <div class="flex items-center justify-between gap-2">
                             <h3 class="text-xl font-medium text-slate-900 dark:text-white">{{ $freePlanName }}</h3>
@@ -888,7 +973,7 @@
                 </div>
 
                 {{-- Card 1: Personal --}}
-                <div class="arc-mobile-plan-card arc-card p-6 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#121620] space-y-5" data-plan="personal">
+                <div class="arc-mobile-plan-card arc-card p-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] space-y-5" data-plan="personal" data-active="false" hidden>
                     <div>
                         <div class="flex items-center justify-between gap-2">
                             <h3 class="text-xl font-medium text-slate-900 dark:text-white">{{ $personalPlanName }}</h3>
@@ -957,8 +1042,8 @@
                     </div>
                 </div>
 
-                {{-- Card 2: Business (Single Highlighted Focus) --}}
-                <div class="arc-mobile-plan-card arc-card p-6 rounded-2xl border-2 border-[var(--accent)] bg-[var(--surface)] space-y-5 shadow-xs" data-plan="business">
+                {{-- Card 2: Business (Single Highlighted Focus — Default Active on Mobile/Tablet) --}}
+                <div class="arc-mobile-plan-card arc-card p-6 rounded-2xl border-2 border-[var(--accent)] bg-[var(--surface)] space-y-5 shadow-xs" data-plan="business" data-active="true">
                     <div>
                         <div class="flex items-center justify-between gap-2">
                             <h3 class="text-xl font-medium text-slate-900 dark:text-white">{{ $businessPlanName }}</h3>
@@ -1028,7 +1113,7 @@
                 </div>
 
                 {{-- Card 3: Agency (Lifetime — Calm Neutral Prestige) --}}
-                <div class="arc-mobile-plan-card arc-card p-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] space-y-5" data-plan="agency">
+                <div class="arc-mobile-plan-card arc-card p-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] space-y-5" data-plan="agency" data-active="false" hidden>
                     <div>
                         <div class="flex items-center justify-between gap-2">
                             <h3 class="text-xl font-medium text-[var(--foreground)]">{{ $agencyPlanName }}</h3>
@@ -1103,9 +1188,9 @@
 
             {{-- Dots & Navigation Indicator --}}
             <div class="flex items-center justify-center gap-1.5 pt-1">
-                <button type="button" class="arc-mobile-dot h-1.5 rounded-full transition-all bg-teal-600 w-6" data-plan="free" aria-label="{{ __('home.dot_free_aria') }}" data-active="true"></button>
+                <button type="button" class="arc-mobile-dot h-1.5 rounded-full transition-all bg-slate-300 dark:bg-slate-700 w-1.5" data-plan="free" aria-label="{{ __('home.dot_free_aria') }}" data-active="false"></button>
                 <button type="button" class="arc-mobile-dot h-1.5 rounded-full transition-all bg-slate-300 dark:bg-slate-700 w-1.5" data-plan="personal" aria-label="{{ __('home.dot_personal_aria') }}" data-active="false"></button>
-                <button type="button" class="arc-mobile-dot h-1.5 rounded-full transition-all bg-slate-300 dark:bg-slate-700 w-1.5" data-plan="business" aria-label="{{ __('home.dot_business_aria') }}" data-active="false"></button>
+                <button type="button" class="arc-mobile-dot h-1.5 rounded-full transition-all bg-teal-600 w-6" data-plan="business" aria-label="{{ __('home.dot_business_aria') }}" data-active="true"></button>
                 <button type="button" class="arc-mobile-dot h-1.5 rounded-full transition-all bg-slate-300 dark:bg-slate-700 w-1.5" data-plan="agency" aria-label="{{ __('home.dot_agency_aria') }}" data-active="false"></button>
             </div>
 
@@ -1117,8 +1202,8 @@
             </div>
         </div>
 
-        {{-- Comparison Table Card (@uiarc/comparison-table - General Compact Version for Desktop / Tablet) --}}
-        <div class="hidden md:block arc-plan-table-card arc-reveal" style="--arc-reveal-delay: 100ms;">
+        {{-- Comparison Table Card (@uiarc/comparison-table — Desktop >= 1024px) --}}
+        <div class="hidden lg:block arc-plan-table-card arc-reveal" style="--arc-reveal-delay: 100ms;">
             <div class="arc-plan-table-scroller">
                 <div class="arc-plan-table" role="table" aria-label="{{ __('home.table_aria') }}">
                     {{-- Sticky Header Row: Single-Focus Business Highlight + Integrated Differences Switch --}}
@@ -1467,16 +1552,19 @@
     </div>
 </section>
 
-{{-- Band 6: Editorial Split Closing Call to Action --}}
+{{-- Band 6: Editorial Split Closing Call to Action (Dedicated .arc-cta-editorial grid) --}}
 <section class="arc-cta py-16 lg:py-20" aria-labelledby="cta-title">
     <div class="max-w-7xl mx-auto px-4 sm:px-6">
-        <div class="arc-cta-centered">
+        <div class="arc-cta-editorial">
             <div class="arc-cta-editorial-copy">
                 <h2 id="cta-title" class="arc-cta-title">
                     {{ __('home.cta_title') }}
                 </h2>
                 <p class="arc-cta-description">
                     {{ __('home.cta_desc') }}
+                </p>
+                <p class="arc-cta-note">
+                    <span>{{ __('home.cta_note') }}</span>
                 </p>
             </div>
             <div class="arc-cta-editorial-side">
@@ -1489,9 +1577,6 @@
                         <span>{{ __('home.cta_read_docs') }}</span>
                     </a>
                 </div>
-                <p class="arc-cta-note !mt-0 !text-xs">
-                    <span>{{ __('home.cta_note') }}</span>
-                </p>
             </div>
         </div>
     </div>

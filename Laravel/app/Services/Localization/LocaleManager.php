@@ -310,7 +310,9 @@ class LocaleManager
         $target = $this->normalize($targetLocale);
         $targetPath = $this->equivalentRelativeUrl($request, $target);
 
-        return route('lang.switch', ['locale' => $target], false) . '?redirect=' . rawurlencode($targetPath);
+        $baseUrl = rtrim((string) $request->getBaseUrl(), '/');
+
+        return $baseUrl . route('lang.switch', ['locale' => $target], false) . '?redirect=' . rawurlencode($targetPath);
     }
 
     /**

@@ -1028,7 +1028,9 @@ html.dark .arc-cta,
 }
 
 html.dark .arc-cta-centered,
-:root[data-theme="dark"] .arc-cta-centered {
+:root[data-theme="dark"] .arc-cta-centered,
+html.dark .arc-cta-editorial,
+:root[data-theme="dark"] .arc-cta-editorial {
     background: var(--surface) !important;
     border-color: var(--border) !important;
     box-shadow: var(--shadow-raised) !important;
@@ -1690,13 +1692,13 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 @media (max-width: 520px) {
-    .arc-segmented-control {
+    #mlbs-studio-root .arc-segmented-control {
         display: flex;
         width: 100%;
         justify-content: space-between;
     }
 
-    .arc-segmented-control-item {
+    #mlbs-studio-root .arc-segmented-control-item {
         flex: 1 1 auto;
         text-align: center;
         padding: 5px 6px;
@@ -1827,9 +1829,9 @@ details.arc-accordion[open] summary .arc-chevron {
     -webkit-backdrop-filter: none;
     color: var(--foreground);
     pointer-events: auto;
-    transition: background-color 140ms var(--ease-standard),
-                border-color 140ms var(--ease-standard),
-                box-shadow 140ms var(--ease-standard);
+    transition: background-color 80ms ease,
+                border-color 80ms ease,
+                box-shadow 120ms var(--ease-standard);
 }
 
 .arc-site-header.sticky {
@@ -2806,8 +2808,8 @@ html.dark .arc-sheet-lang-link.is-active {
     margin-top: 1.25rem;
 }
 
-/* Container queries & responsive folding */
-@container site-header (max-width: 759px) {
+/* Container queries & responsive folding (fold cleanly below lg 1024px so Tablet 768px never collides) */
+@container site-header (max-width: 1023px) {
     .arc-site-header-inner {
         padding: 0 1rem;
     }
@@ -2824,7 +2826,7 @@ html.dark .arc-sheet-lang-link.is-active {
     }
 }
 
-@container site-header (min-width: 760px) {
+@container site-header (min-width: 1024px) {
     .arc-site-header-sheet,
     .arc-site-header-scrim {
         display: none !important;
@@ -2832,7 +2834,7 @@ html.dark .arc-sheet-lang-link.is-active {
 }
 
 /* Media query fallback for viewport without container query */
-@media (max-width: 759px) {
+@media (max-width: 1023px) {
     .arc-site-header-nav,
     .arc-site-header-wide-only {
         display: none;
@@ -3205,6 +3207,8 @@ html.dark .arc-hero-mesh {
     border: 1px solid var(--border);
     color: var(--text-secondary);
     font-size: 11px;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .arc-hero-perspective {
@@ -4075,9 +4079,10 @@ html.dark .arc-eco-logo-wrap,
 .arc-tour-screen-img {
     display: block;
     width: 100%;
+    max-width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: top left;
+    object-position: top center;
 }
 
 .arc-tour-caption {
@@ -4923,8 +4928,9 @@ html.dark .arc-eco-logo-wrap,
 
 @media (max-width: 639px) {
     .arc-tour-canvas {
-        min-height: 360px;
-        padding: 16px;
+        min-height: 0;
+        padding: 0;
+        aspect-ratio: 16 / 10;
     }
     .arc-illus-browser[data-viewport="mobile"] {
         max-width: 100%;
@@ -5093,11 +5099,25 @@ html.dark .arc-eco-logo-wrap,
 
 .arc-compare-table {
     width: 100%;
-    min-width: 860px;
+    min-width: 680px;
     border-collapse: separate;
     border-spacing: 0;
     text-align: left;
     --band: color-mix(in oklab, var(--accent) 4%, var(--surface));
+}
+
+@media (max-width: 1023px) {
+    .arc-compare-table thead th,
+    .arc-compare-table td,
+    .arc-compare-table tfoot td {
+        padding: 1rem;
+    }
+
+    .arc-compare-table thead th.col-feature,
+    .arc-compare-table td.col-feature,
+    .arc-compare-table tfoot td.col-feature {
+        padding-left: 1.15rem;
+    }
 }
 
 .arc-compare-table thead th {
@@ -6019,34 +6039,19 @@ html.dark .arc-mobile-plan-tab[aria-selected="true"],
 }
 
 .arc-mobile-plan-track {
-    display: flex;
-    gap: 1rem;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scroll-behavior: smooth;
-    -webkit-overflow-scrolling: touch;
-    padding-bottom: 0.5rem;
-    padding-left: 0.25rem;
-    padding-right: 0.25rem;
-    scrollbar-width: none;
-}
-
-.arc-mobile-plan-track::-webkit-scrollbar {
-    display: none;
+    display: block;
+    width: 100%;
 }
 
 .arc-mobile-plan-card {
+    display: none;
     width: 100%;
-    min-width: 100%;
-    scroll-snap-align: center;
+    min-width: 0;
     box-sizing: border-box;
 }
 
-@media (min-width: 480px) and (max-width: 767px) {
-    .arc-mobile-plan-card {
-        min-width: 380px;
-        width: 380px;
-    }
+.arc-mobile-plan-card[data-active="true"] {
+    display: block;
 }
 
 .arc-mobile-dot {
@@ -6119,16 +6124,19 @@ html.dark .arc-mobile-plan-tab[aria-selected="true"],
 
 .arc-cta-link {
     display: inline-flex;
-    height: var(--control-height-lg);
+    min-height: var(--control-height-lg);
     align-items: center;
     justify-content: center;
     gap: 8px;
     border: 1px solid transparent;
     border-radius: var(--radius-control);
-    padding: 0 20px;
+    padding: 0.625rem 1.25rem;
     font-size: var(--text-sm);
     font-weight: 500;
+    line-height: 1.3;
+    text-align: center;
     text-decoration: none;
+    white-space: nowrap;
     transition: background-color var(--duration-fast) var(--ease-standard),
                 border-color var(--duration-fast) var(--ease-standard),
                 color var(--duration-fast) var(--ease-standard),
@@ -6166,7 +6174,7 @@ html.dark .arc-mobile-plan-tab[aria-selected="true"],
     transform: scale(.97);
 }
 
-/* Centered: a closing section on one quiet surface */
+/* Centered: clean calm vertical surface (used on /fitur, /tentang, etc.) */
 .arc-cta-centered-wrap {
     max-width: 1120px;
     margin: 0 auto;
@@ -6176,20 +6184,21 @@ html.dark .arc-mobile-plan-tab[aria-selected="true"],
 .arc-cta-centered {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 2rem;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
     border: 1px solid var(--border);
     border-radius: var(--radius-panel);
-    padding: clamp(2rem, 4vw, 3.25rem);
+    padding: clamp(1.75rem, 4.5vw, 3.5rem) clamp(1.25rem, 3.5vw, 2.5rem);
     background: var(--surface);
-    text-align: left;
+    text-align: center;
     box-shadow: var(--shadow-resting);
     position: relative;
     overflow: hidden;
 }
 
-.arc-cta-centered::before {
+.arc-cta-centered::before,
+.arc-cta-editorial::before {
     content: "";
     position: absolute;
     inset: 0 0 auto 0;
@@ -6198,68 +6207,102 @@ html.dark .arc-mobile-plan-tab[aria-selected="true"],
     background: linear-gradient(90deg, var(--accent) 0%, transparent 55%);
 }
 
-@media (min-width: 900px) {
-    .arc-cta-centered {
-        flex-direction: row;
-        align-items: center;
-    }
+.arc-cta-centered .arc-cta-title {
+    max-width: 24ch;
+    font-size: clamp(1.5rem, 1.15rem + 1.5vw, 2.25rem);
+}
+
+.arc-cta-centered .arc-cta-description {
+    max-width: 54ch;
+    font-size: var(--text-base);
+}
+
+.arc-cta-centered .arc-cta-actions {
+    justify-content: center;
+    margin-top: 0.5rem;
+}
+
+/* Editorial Split CTA (Home Band 6 — balanced desktop grid, horizontal tablet buttons, full-width mobile stack) */
+.arc-cta-editorial {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    gap: 1.5rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    padding: clamp(1.5rem, 4vw, 3rem);
+    background: var(--surface);
+    text-align: left;
+    box-shadow: var(--shadow-resting);
+    position: relative;
+    overflow: hidden;
 }
 
 .arc-cta-editorial-copy {
     display: grid;
-    gap: 0.65rem;
-    max-width: 580px;
+    gap: 0.75rem;
+    max-width: 600px;
+}
+
+.arc-cta-editorial .arc-cta-title {
+    max-width: 24ch;
+    font-size: clamp(1.4rem, 1.1rem + 1.4vw, 2.15rem);
+}
+
+.arc-cta-editorial .arc-cta-description {
+    max-width: 50ch;
+    font-size: var(--text-base);
+}
+
+.arc-cta-editorial .arc-cta-note {
+    justify-content: flex-start;
+    text-align: left;
+    margin-top: 0.25rem;
+    font-size: var(--text-xs);
 }
 
 .arc-cta-editorial-side {
     display: flex;
     flex-direction: column;
-    align-items: stretch;
-    gap: 0.75rem;
-    flex: none;
     width: 100%;
 }
 
-@media (min-width: 900px) {
-    .arc-cta-editorial-side {
+.arc-cta-editorial .arc-cta-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.625rem;
+    width: 100%;
+}
+
+.arc-cta-editorial .arc-cta-actions .arc-cta-link {
+    width: 100%;
+}
+
+/* Tablet (640px-959px): tidy side-by-side auto-width buttons instead of giant 660px stretched bars */
+@media (min-width: 640px) and (max-width: 959px) {
+    .arc-cta-editorial .arc-cta-actions {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
         width: auto;
-        min-width: 272px;
-        align-items: stretch;
+    }
+
+    .arc-cta-editorial .arc-cta-actions .arc-cta-link {
+        width: auto;
     }
 }
 
-.arc-cta-centered .arc-cta-title {
-    max-width: 24ch;
-    font-size: clamp(1.5rem, 1.1rem + 1.5vw, 2.15rem);
-}
+/* Desktop (>= 960px): disciplined 2-column grid with fixed 260px button rail on the right */
+@media (min-width: 960px) {
+    .arc-cta-editorial {
+        grid-template-columns: minmax(0, 1fr) 264px;
+        gap: clamp(2rem, 4vw, 3.5rem);
+    }
 
-.arc-cta-centered .arc-cta-description {
-    max-width: 48ch;
-    font-size: var(--text-base);
-}
-
-.arc-cta-centered .arc-cta-actions {
-    flex-direction: column;
-    align-items: stretch;
-    justify-content: flex-start;
-    gap: 0.625rem;
-    margin-top: 0;
-}
-
-.arc-cta-centered .arc-cta-actions .arc-cta-link {
-    width: 100%;
-    justify-content: center;
-}
-
-.arc-cta-centered .arc-cta-note {
-    justify-content: flex-start;
-    text-align: left;
-}
-
-@media (min-width: 900px) {
-    .arc-cta-centered .arc-cta-note {
-        justify-content: center;
-        text-align: center;
+    .arc-cta-editorial-side {
+        width: 264px;
+        justify-self: end;
     }
 }
 
@@ -6635,21 +6678,22 @@ html.dark .arc-mobile-plan-tab[aria-selected="true"],
 
 @container cta (max-width: 560px) {
     .arc-cta-centered-wrap {
-        padding: var(--space-10) var(--space-4);
+        padding: var(--space-8) var(--space-4);
     }
-    .arc-cta-centered {
-        padding: var(--space-14) var(--space-5);
-        border-radius: 24px;
+    .arc-cta-centered,
+    .arc-cta-editorial {
+        padding: 1.5rem 1.25rem;
+        border-radius: var(--radius-panel);
     }
     .arc-cta-split {
         padding: var(--space-10) var(--space-4);
     }
     .arc-cta-stage {
         padding: var(--space-5);
-        border-radius: 24px;
+        border-radius: var(--radius-panel);
     }
     .arc-cta-description {
-        font-size: var(--text-base);
+        font-size: var(--text-sm);
     }
     .arc-cta-actions {
         width: 100%;
@@ -7079,10 +7123,16 @@ html.dark .arc-footer-newsletter-input::placeholder,
 .arc-faq-editorial {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 2.5rem;
+    gap: 2.25rem;
     max-width: 1280px;
     margin: 0 auto;
-    padding: 0 var(--space-6);
+    padding: 0 1rem;
+}
+
+@media (min-width: 640px) {
+    .arc-faq-editorial {
+        padding: 0 1.5rem;
+    }
 }
 
 @media (min-width: 1024px) {

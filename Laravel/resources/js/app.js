@@ -57,7 +57,7 @@ function initArcSiteHeader() {
     const header = document.querySelector('.arc-site-header');
     if (!header) return;
 
-    const threshold = parseInt(header.dataset.scrollThreshold || '8', 10);
+    const threshold = parseInt(header.dataset.scrollThreshold || '4', 10);
     const onScroll = () => {
         const scrolled = window.scrollY > threshold;
         if (scrolled) {
@@ -345,13 +345,29 @@ function initArcScrollReveal() {
                 el.classList.remove('is-visible');
                 el.classList.add('arc-revealed');
             }
-        }, 600);
+        }, 420);
     };
 
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
+    // Never hide content behind opacity: 0 on small touch screens or reduced-motion
+    if (
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+        window.matchMedia('(max-width: 767px)').matches ||
+        !('IntersectionObserver' in window)
+    ) {
         targets.forEach((el) => el.classList.add('arc-revealed'));
         return;
     }
+
+    const revealVisibleNow = () => {
+        const limitY = window.innerHeight + 160;
+        targets.forEach((el) => {
+            if (el.classList.contains('arc-revealed') || el.classList.contains('is-visible')) return;
+            const rect = el.getBoundingClientRect();
+            if (rect.top <= limitY) {
+                revealElement(el);
+            }
+        });
+    };
 
     const observer = new IntersectionObserver(
         (entries) => {
@@ -364,13 +380,16 @@ function initArcScrollReveal() {
         },
         {
             threshold: 0.01,
-            rootMargin: '120px 0px 120px 0px',
+            rootMargin: '160px 0px 160px 0px',
         }
     );
 
     targets.forEach((el) => {
         observer.observe(el);
     });
+
+    revealVisibleNow();
+    window.addEventListener('scroll', revealVisibleNow, { passive: true });
 }
 
 function initArcProductTour() {
@@ -862,23 +881,23 @@ function initMobilePricingShowcase() {
     const showcase = document.getElementById('mobilePricingShowcase');
     if (!showcase) return;
 
-    const track = showcase.querySelector('.arc-mobile-plan-track');
     const tabs = showcase.querySelectorAll('.arc-mobile-plan-tab');
     const dots = showcase.querySelectorAll('.arc-mobile-dot');
     const cards = showcase.querySelectorAll('.arc-mobile-plan-card');
-    if (!track || !cards.length) return;
+    if (!cards.length) return;
 
-    let isProgrammaticScroll = false;
-    let scrollTimeout = null;
-
-    function setActivePlan(planName, scrollTrack = true) {
-        // Update segmented tabs
+    function setActivePlan(planName) {
         tabs.forEach((tab) => {
             const matches = tab.getAttribute('data-plan') === planName;
             tab.setAttribute('aria-selected', matches ? 'true' : 'false');
         });
 
-        // Update indicator dots
+        cards.forEach((card) => {
+            const matches = card.getAttribute('data-plan') === planName;
+            card.setAttribute('data-active', matches ? 'true' : 'false');
+            card.hidden = !matches;
+        });
+
         dots.forEach((dot) => {
             const matches = dot.getAttribute('data-plan') === planName;
             dot.setAttribute('data-active', matches ? 'true' : 'false');
@@ -890,57 +909,25 @@ function initMobilePricingShowcase() {
                 dot.classList.add('w-1.5', 'bg-slate-300', 'dark:bg-slate-700');
             }
         });
-
-        // Scroll track to matching card (pure horizontal scroll, zero vertical jump)
-        if (scrollTrack) {
-            const targetCard = showcase.querySelector(`.arc-mobile-plan-card[data-plan="${planName}"]`);
-            if (targetCard) {
-                isProgrammaticScroll = true;
-                if (scrollTimeout) clearTimeout(scrollTimeout);
-                const targetLeft = targetCard.offsetLeft - track.offsetLeft;
-                track.scrollTo({ left: targetLeft, behavior: 'smooth' });
-                scrollTimeout = setTimeout(() => {
-                    isProgrammaticScroll = false;
-                }, 600);
-            }
-        }
     }
 
-    // Segmented tab clicks
     tabs.forEach((tab) => {
         tab.addEventListener('click', () => {
             const plan = tab.getAttribute('data-plan');
-            if (plan) setActivePlan(plan, true);
+            if (plan) setActivePlan(plan);
         });
     });
 
-    // Dot clicks
     dots.forEach((dot) => {
         dot.addEventListener('click', () => {
             const plan = dot.getAttribute('data-plan');
-            if (plan) setActivePlan(plan, true);
+            if (plan) setActivePlan(plan);
         });
     });
 
-    // IntersectionObserver to sync active tab/dot during manual swipe
-    if ('IntersectionObserver' in window) {
-        const observer = new IntersectionObserver((entries) => {
-            if (isProgrammaticScroll) return;
-            entries.forEach((entry) => {
-                if (entry.isIntersecting && entry.intersectionRatio >= 0.5) {
-                    const plan = entry.target.getAttribute('data-plan');
-                    if (plan) {
-                        setActivePlan(plan, false);
-                    }
-                }
-            });
-        }, {
-            root: track,
-            threshold: 0.5
-        });
-
-        cards.forEach((card) => observer.observe(card));
-    }
+    const initialTab = showcase.querySelector('.arc-mobile-plan-tab[aria-selected="true"]');
+    const initialPlan = initialTab ? initialTab.getAttribute('data-plan') : cards[0].getAttribute('data-plan');
+    if (initialPlan) setActivePlan(initialPlan);
 }
 
 /**
