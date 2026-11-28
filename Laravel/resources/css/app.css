@@ -259,19 +259,35 @@ html.dark .arc-site-header {
 html.dark .arc-site-header[data-scrolled="true"],
 html.dark .arc-site-header[data-scrolled],
 html.dark .arc-site-header[data-hero-overlay="false"] {
-    background: #0e121a !important;
-    background-color: #0e121a !important;
-    border-bottom-color: rgba(255, 255, 255, 0.1);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    box-shadow: 0 6px 24px -4px rgba(0, 0, 0, 0.45);
+    background: transparent !important;
+    background-color: transparent !important;
+    border-bottom-color: rgba(255, 255, 255, 0.11);
+    box-shadow: 0 6px 24px -4px rgba(0, 0, 0, 0.42);
+}
+
+:root[data-theme="dark"] .arc-site-header[data-scrolled="true"]::before,
+:root[data-theme="dark"] .arc-site-header[data-scrolled]::before,
+:root[data-theme="dark"] .arc-site-header[data-hero-overlay="false"]::before,
+html.dark .arc-site-header[data-scrolled="true"]::before,
+html.dark .arc-site-header[data-scrolled]::before,
+html.dark .arc-site-header[data-hero-overlay="false"]::before {
+    background: rgba(14, 18, 26, 0.78);
+    backdrop-filter: blur(14px) saturate(160%);
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
 }
 
 :root[data-theme="dark"] .arc-site-header:has(.arc-site-header-sheet[data-open="true"]),
 html.dark .arc-site-header:has(.arc-site-header-sheet[data-open="true"]) {
-    background: var(--surface);
+    background: transparent;
     border-bottom-color: var(--border);
     box-shadow: none;
+}
+
+:root[data-theme="dark"] .arc-site-header:has(.arc-site-header-sheet[data-open="true"])::before,
+html.dark .arc-site-header:has(.arc-site-header-sheet[data-open="true"])::before {
+    background: rgba(14, 18, 26, 0.90);
+    backdrop-filter: blur(14px) saturate(160%);
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
 }
 
 :root[data-theme="dark"] .arc-site-header-nav,
@@ -1882,11 +1898,22 @@ details.arc-accordion[open] summary .arc-chevron {
     padding: 0;
     border-bottom: 1px solid transparent;
     background: transparent;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
     color: var(--foreground);
     pointer-events: auto;
-    transition: box-shadow 120ms var(--ease-standard);
+    transition: box-shadow 120ms var(--ease-standard), border-color 120ms var(--ease-standard);
+}
+
+/* Dedicated frosted glass plane keeps backdrop-filter off <header> so fixed mobile scrim still spans 100dvh */
+.arc-site-header::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 39;
+    pointer-events: none;
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    transition: background-color 140ms var(--ease-standard);
 }
 
 .arc-site-header.sticky {
@@ -1901,20 +1928,30 @@ details.arc-accordion[open] summary .arc-chevron {
 .arc-site-header[data-scrolled="true"],
 .arc-site-header[data-scrolled],
 .arc-site-header[data-hero-overlay="false"] {
-    border-bottom-color: var(--border);
-    background: #ffffff !important;
-    background-color: #ffffff !important;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.08);
+    border-bottom-color: rgba(15, 23, 42, 0.08);
+    background: transparent !important;
+    background-color: transparent !important;
+    box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.06);
+}
+
+.arc-site-header[data-scrolled="true"]::before,
+.arc-site-header[data-scrolled]::before,
+.arc-site-header[data-hero-overlay="false"]::before {
+    background: rgba(255, 255, 255, 0.78);
+    backdrop-filter: blur(14px) saturate(160%);
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
 }
 
 .arc-site-header:has(.arc-site-header-sheet[data-open="true"]) {
     border-bottom-color: var(--border);
-    background: var(--surface);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
+    background: transparent;
     box-shadow: none;
+}
+
+.arc-site-header:has(.arc-site-header-sheet[data-open="true"])::before {
+    background: rgba(255, 255, 255, 0.90);
+    backdrop-filter: blur(14px) saturate(160%);
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
 }
 
 .arc-site-header-inner {
