@@ -400,6 +400,7 @@ function initArcProductTour() {
     if (!root) return;
 
     const list = root.querySelector('.arc-tour-list');
+    const canvas = root.querySelector('.arc-tour-canvas');
     const tabs = Array.from(root.querySelectorAll('[data-tour-tab]'));
     const scenes = Array.from(root.querySelectorAll('[data-tour-scene]'));
     const crumbDisplay = root.querySelector('[data-tour-crumb-display]');
@@ -430,6 +431,9 @@ function initArcProductTour() {
         if (flipTimer) {
             clearTimeout(flipTimer);
             flipTimer = 0;
+        }
+        if (canvas) {
+            delete canvas.dataset.sweep;
         }
         scenes.forEach((scene) => {
             delete scene.dataset.flip;
@@ -468,6 +472,10 @@ function initArcProductTour() {
         if (shouldAnimateFlip) {
             const outgoing = scenes[prev];
             const incoming = scenes[next];
+            if (canvas) {
+                void canvas.offsetWidth;
+                canvas.dataset.sweep = direction;
+            }
             if (incoming) {
                 void incoming.offsetWidth;
                 incoming.dataset.flip = direction === 'forward' ? 'enter-forward' : 'enter-backward';
@@ -476,11 +484,8 @@ function initArcProductTour() {
                 outgoing.dataset.flip = direction === 'forward' ? 'leave-forward' : 'leave-backward';
             }
             flipTimer = setTimeout(() => {
-                scenes.forEach((scene) => {
-                    delete scene.dataset.flip;
-                });
-                flipTimer = 0;
-            }, 560);
+                clearFlipStates();
+            }, 1020);
         }
 
         if (prevBtn) prevBtn.disabled = next <= 0;
