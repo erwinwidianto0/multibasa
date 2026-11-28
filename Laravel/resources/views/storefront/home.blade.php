@@ -4,16 +4,14 @@
 
 @section('content')
 @php
-    $homeEn = is_english();
-    $vidTag = $homeEn ? 'en' : 'id';
     $videoFileVer = static function (string $relPath): string {
         $full = public_path($relPath);
         $ver = is_file($full) ? (string) @filemtime($full) : '1';
         return asset($relPath) . '?v=' . $ver;
     };
-    $heroVideoMp4 = $videoFileVer("videos/multibasa-demo-{$vidTag}.mp4");
-    $heroVideoWebm = $videoFileVer("videos/multibasa-demo-{$vidTag}.webm");
-    $heroVideoPoster = $videoFileVer("images/multibasa-demo-poster-{$vidTag}.png");
+    $heroVideoMp4 = $videoFileVer('videos/multibasa-demo.mp4');
+    $heroVideoWebm = $videoFileVer('videos/multibasa-demo.webm');
+    $heroVideoPoster = $videoFileVer('images/multibasa-demo-poster.png');
 @endphp
 {{-- Hero Section (@uiarc/hero-section Lumen Architecture) --}}
 <section class="arc-hero">

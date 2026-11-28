@@ -39,7 +39,8 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee('Plugin WordPress Multibahasa Gratis dengan Semua Fitur Premium', false)
             ->assertSee('Download gratis')
             ->assertSee('id="hero-demo-video"', false)
-            ->assertSee('multibasa-demo-id.mp4', false)
+            ->assertSee('multibasa-demo.mp4', false)
+            ->assertSee('multibasa-demo.webm', false)
             ->assertDontSee('bg-rose-400', false)
             ->assertDontSee('avatar-1.svg', false)
             ->assertDontSee('1. Tombol ganti bahasa');
