@@ -390,7 +390,7 @@ body.mlbs-le-body {
    ========================================================================== */
 .mlbs-le-tabs {
 	display: grid;
-	grid-template-columns: 1fr 1fr;
+	grid-template-columns: repeat(3, 1fr);
 	border-bottom: 1px solid var(--border);
 	background: var(--surface);
 }
@@ -400,11 +400,12 @@ body.mlbs-le-body {
 	border: none;
 	border-bottom: 2px solid transparent;
 	background: transparent;
-	padding: 10px 14px;
+	padding: 10px 8px;
 	font-family: var(--font-body);
-	font-size: var(--text-sm);
+	font-size: 12.5px;
 	font-weight: 500;
 	color: var(--text-secondary);
+	white-space: nowrap;
 	cursor: pointer;
 	display: inline-flex;
 	align-items: center;

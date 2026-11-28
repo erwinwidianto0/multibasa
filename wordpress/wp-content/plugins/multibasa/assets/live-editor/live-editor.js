@@ -697,14 +697,17 @@
 
 		var targets = Array.isArray(cfg.targetLocales) ? cfg.targetLocales : [];
 		var items = buildUnifiedItems();
+		var metaItems = items.filter(function (it) { return it.region === 'meta'; });
+		var contentItems = items.filter(function (it) { return it.region !== 'meta'; });
 		var curMeta = (cfg.catalog && cfg.catalog[state.editLocale]) || { native: state.editLocale, dir: 'ltr' };
 		var defLocale = (state.contextData && state.contextData.default_locale) || cfg.defaultLocale || 'en_US';
 		var defMeta = (cfg.catalog && cfg.catalog[defLocale]) || { native: defLocale };
 		var dir = curMeta.dir === 'rtl' ? 'rtl' : 'ltr';
 		var exitHref = (cfg.languageUrls && cfg.languageUrls[state.editLocale]) || cfg.exitUrl || '/';
 
-		var filtered = items.filter(function (it) {
-			if (state.filterRegion !== 'all' && it.region !== state.filterRegion) return false;
+		var activeSourceList = state.tab === 'meta' ? metaItems : contentItems;
+		var filtered = activeSourceList.filter(function (it) {
+			if (state.tab !== 'meta' && state.filterRegion !== 'all' && it.region !== state.filterRegion) return false;
 			if (state.onlyUntranslated && String(it.translated || '').trim() !== '') return false;
 			if (state.search) {
 				var q = state.search.toLowerCase();
@@ -742,14 +745,17 @@
 			if (!state.selected) {
 				bodyHtml =
 					'<div class="mlbs-le-card">' +
-						'<div class="mlbs-le-label"><span>' + esc(t('Klik elemen di pratinjau', 'Click any element in preview')) + '</span><span class="mlbs-le-badge is-accent">' + items.length + ' ' + esc(t('item', 'items')) + '</span></div>' +
+						'<div class="mlbs-le-label"><span>' + esc(t('Klik elemen di pratinjau', 'Click any element in preview')) + '</span><span class="mlbs-le-badge is-accent">' + contentItems.length + ' ' + esc(t('konten', 'content')) + '</span></div>' +
 						'<p class="mlbs-le-help" style="margin:0;">' +
 							esc(t(
 								'Arahkan kursor dan klik teks atau gambar apa saja di pratinjau kanan (Header, Menu, Judul, Elementor, Produk, Gambar alt, Placeholder, atau Footer) untuk menerjemahkan manual atau dengan Auto AI. Semua edit teks visual otomatis dikunci khusus halaman ini.',
 								'Hover and click any text or image in the right preview (Header, Menu, Title, Elementor, Product, Image alt, Placeholder, or Footer) to translate manually or via Auto AI. Visual edits are scoped strictly to this page by default.'
 							)) +
 						'</p>' +
-						'<button type="button" class="mlbs-le-btn" data-act="go-list">' + esc(t('Lihat semua elemen halaman (' + items.length + ')', 'Browse all page elements (' + items.length + ')')) + '</button>' +
+						'<div style="display:flex;flex-direction:column;gap:8px;">' +
+							'<button type="button" class="mlbs-le-btn" data-act="go-list">' + esc(t('Lihat konten halaman (' + contentItems.length + ')', 'Browse page content (' + contentItems.length + ')')) + '</button>' +
+							'<button type="button" class="mlbs-le-btn" data-act="go-meta">' + esc(t('Kelola Meta Tag & SEO (' + metaItems.length + ')', 'Manage Meta Tags & SEO (' + metaItems.length + ')')) + '</button>' +
+						'</div>' +
 					'</div>';
 			} else {
 				var sel = state.selected;
@@ -789,9 +795,9 @@
 					'</div>';
 			}
 		} else {
+			var isMetaTab = state.tab === 'meta';
 			var regions = [
 				{ id: 'all', label: t('Semua', 'All') },
-				{ id: 'meta', label: t('Meta dan SEO', 'Meta and SEO') },
 				{ id: 'header', label: t('Header', 'Header') },
 				{ id: 'content', label: t('Konten', 'Content') },
 				{ id: 'media', label: t('Alt dan form', 'Alt and forms') },
@@ -799,15 +805,23 @@
 			];
 
 			bodyHtml =
+				(isMetaTab
+					? '<div class="mlbs-le-card" style="padding:10px 12px;margin-bottom:2px;">' +
+						'<div class="mlbs-le-label" style="margin-bottom:2px;"><span>' + esc(t('Setelan Meta Tag & SEO Halaman', 'Page Meta Tags & SEO Settings')) + '</span><span class="mlbs-le-badge is-accent">' + metaItems.length + '</span></div>' +
+						'<p class="mlbs-le-help" style="margin:0;font-size:11.5px;">' + esc(t('Kelola judul <title>, meta description, Open Graph, Twitter Card, dan slug URL khusus untuk halaman ini.', 'Manage <title>, meta description, Open Graph, Twitter Card, and URL slug for this page.')) + '</p>' +
+					  '</div>'
+					: '') +
 				'<div class="mlbs-le-search-wrap">' +
 					'<span class="mlbs-le-search-icon">' + ICONS.search + '</span>' +
-					'<input id="mlbs-le-search" type="search" class="mlbs-le-input mlbs-le-search-input" value="' + esc(state.search) + '" placeholder="' + esc(t('Cari teks di halaman ini...', 'Search text on this page...')) + '" />' +
+					'<input id="mlbs-le-search" type="search" class="mlbs-le-input mlbs-le-search-input" value="' + esc(state.search) + '" placeholder="' + esc(isMetaTab ? t('Cari meta tag atau SEO...', 'Search meta tags or SEO...') : t('Cari teks konten halaman...', 'Search page content text...')) + '" />' +
 				'</div>' +
-				'<div class="mlbs-le-pills">' +
-					regions.map(function (rg) {
-						return '<button type="button" class="mlbs-le-pill ' + (state.filterRegion === rg.id ? 'is-active' : '') + '" data-region="' + rg.id + '">' + esc(rg.label) + '</button>';
-					}).join('') +
-				'</div>' +
+				(!isMetaTab
+					? '<div class="mlbs-le-pills">' +
+						regions.map(function (rg) {
+							return '<button type="button" class="mlbs-le-pill ' + (state.filterRegion === rg.id ? 'is-active' : '') + '" data-region="' + rg.id + '">' + esc(rg.label) + '</button>';
+						}).join('') +
+					  '</div>'
+					: '') +
 				'<label class="mlbs-le-check"><input type="checkbox" data-act="toggle-untr" ' + (state.onlyUntranslated ? 'checked' : '') + ' /> <span>' + esc(t('Tampilkan yang belum diterjemahkan saja', 'Show untranslated items only')) + '</span></label>' +
 				'<div class="mlbs-le-list">' +
 					(filtered.length === 0
@@ -858,8 +872,9 @@
 				'</div>' +
 			'</div>' +
 			'<div class="mlbs-le-tabs">' +
-				'<button type="button" class="mlbs-le-tab ' + (state.tab === 'editor' ? 'is-active' : '') + '" data-act="tab-editor"><span>' + esc(t('Edit pilihan', 'Selected item')) + '</span></button>' +
-				'<button type="button" class="mlbs-le-tab ' + (state.tab === 'list' ? 'is-active' : '') + '" data-act="tab-list"><span>' + esc(t('Semua elemen (' + items.length + ')', 'All elements (' + items.length + ')')) + '</span></button>' +
+				'<button type="button" class="mlbs-le-tab ' + (state.tab === 'editor' ? 'is-active' : '') + '" data-act="tab-editor"><span>' + esc(t('Edit pilihan', 'Selected')) + '</span></button>' +
+				'<button type="button" class="mlbs-le-tab ' + (state.tab === 'list' ? 'is-active' : '') + '" data-act="tab-list"><span>' + esc(t('Konten (' + contentItems.length + ')', 'Content (' + contentItems.length + ')')) + '</span></button>' +
+				'<button type="button" class="mlbs-le-tab ' + (state.tab === 'meta' ? 'is-active' : '') + '" data-act="tab-meta"><span>' + esc(t('Meta Tag (' + metaItems.length + ')', 'Meta Tags (' + metaItems.length + ')')) + '</span></button>' +
 			'</div>' +
 			'<div class="mlbs-le-scroll">' +
 				(state.notice ? '<div class="mlbs-le-notice ' + (state.notice.type === 'err' ? 'is-err' : '') + '">' + esc(state.notice.text) + '</div>' : '') +
@@ -969,6 +984,9 @@
 					renderSidebar();
 				} else if (act === 'tab-list' || act === 'go-list') {
 					state.tab = 'list';
+					renderSidebar();
+				} else if (act === 'tab-meta' || act === 'go-meta') {
+					state.tab = 'meta';
 					renderSidebar();
 				} else if (act === 'save-item') {
 					saveSelectedItem();
