@@ -423,6 +423,12 @@ function initArcProductTour() {
 
     const list = root.querySelector('.arc-tour-list');
     const canvas = root.querySelector('.arc-tour-canvas');
+    const curlCast = root.querySelector('[data-tour-curl-cast]');
+    const curlCastGrad = root.querySelector('[data-tour-curl-cast-grad]');
+    const curlWrap = root.querySelector('[data-tour-curl-wrap]');
+    const curlFlap = root.querySelector('[data-tour-curl-flap]');
+    const curlBackImg = root.querySelector('[data-tour-curl-back-img]');
+    const curlPaper = root.querySelector('[data-tour-curl-paper]');
     const tabs = Array.from(root.querySelectorAll('[data-tour-tab]'));
     const scenes = Array.from(root.querySelectorAll('[data-tour-scene]'));
     const crumbDisplay = root.querySelector('[data-tour-crumb-display]');
@@ -442,7 +448,7 @@ function initArcProductTour() {
 
     let index = -1;
     let rafScroll = 0;
-    let flipTimer = 0;
+    let rafFlip = 0;
     let scrollLockTarget = null;
     let scrollLockUntil = 0;
 
@@ -450,16 +456,169 @@ function initArcProductTour() {
         !reduced && Boolean(track && sticky) && window.matchMedia('(min-width: 1024px) and (min-height: 620px)').matches;
 
     const clearFlipStates = () => {
-        if (flipTimer) {
-            clearTimeout(flipTimer);
-            flipTimer = 0;
+        if (rafFlip) {
+            cancelAnimationFrame(rafFlip);
+            rafFlip = 0;
         }
-        if (canvas) {
-            delete canvas.dataset.sweep;
+        if (curlCast) curlCast.hidden = true;
+        if (curlWrap) {
+            curlWrap.hidden = true;
+            curlWrap.style.opacity = '';
         }
+        if (curlFlap) curlFlap.style.clipPath = '';
+        if (curlCastGrad) curlCastGrad.style.opacity = '';
         scenes.forEach((scene) => {
             delete scene.dataset.flip;
+            scene.style.clipPath = '';
         });
+    };
+
+    // Sutherland-Hodgman polygon half-plane clipper (sign = +1 keeps N.(P-M) >= 0, -1 keeps N.(P-M) <= 0)
+    const clipHalfPlane = (poly, mx, my, nx, ny, sign) => {
+        const out = [];
+        const n = poly.length;
+        for (let i = 0; i < n; i += 1) {
+            const a = poly[i];
+            const b = poly[(i + 1) % n];
+            const da = ((a.x - mx) * nx + (a.y - my) * ny) * sign;
+            const db = ((b.x - mx) * nx + (b.y - my) * ny) * sign;
+            const inA = da >= -1e-4;
+            const inB = db >= -1e-4;
+
+            if (inA && inB) {
+                out.push(b);
+            } else if (inA && !inB) {
+                const denom = da - db;
+                const frac = Math.abs(denom) > 1e-6 ? da / denom : 0;
+                out.push({ x: a.x + (b.x - a.x) * frac, y: a.y + (b.y - a.y) * frac });
+            } else if (!inA && inB) {
+                const denom = da - db;
+                const frac = Math.abs(denom) > 1e-6 ? da / denom : 0;
+                out.push({ x: a.x + (b.x - a.x) * frac, y: a.y + (b.y - a.y) * frac });
+                out.push(b);
+            }
+        }
+        return out;
+    };
+
+    const toClipPath = (poly) =>
+        poly.length >= 3
+            ? `polygon(${poly.map((pt) => `${pt.x.toFixed(1)}px ${pt.y.toFixed(1)}px`).join(', ')})`
+            : 'polygon(0px 0px, 0px 0px, 0px 0px)';
+
+    const runPageCurlTransition = (overScene, underScene, direction) => {
+        if (!canvas || !overScene || !underScene || !curlCast || !curlCastGrad || !curlWrap || !curlFlap || !curlPaper) {
+            return;
+        }
+
+        const W = canvas.clientWidth || 640;
+        const H = canvas.clientHeight || 400;
+        if (W < 20 || H < 20) return;
+
+        const rectPoly = [
+            { x: 0, y: 0 },
+            { x: W, y: 0 },
+            { x: W, y: H },
+            { x: 0, y: H },
+        ];
+
+        underScene.dataset.flip = 'under';
+        overScene.dataset.flip = 'over';
+
+        const overImg = overScene.querySelector('img');
+        if (curlBackImg && overImg) {
+            curlBackImg.src = overImg.currentSrc || overImg.src || '';
+        }
+
+        curlCast.hidden = false;
+        curlWrap.hidden = false;
+
+        const duration = 860;
+        const startTime = performance.now();
+
+        const renderFrame = (p) => {
+            // Smooth cubic easeInOut; backward un-peels smoothly from top-left back down to bottom-right
+            const progress = direction === 'forward' ? p : 1 - p;
+            const eased = progress < 0.5
+                ? 4 * progress * progress * progress
+                : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+
+            // Corner C = (W, H) curls along a gentle arched path off top-left
+            const fx = W - (W * 2.18) * eased;
+            const fy = H - (H * 2.08) * eased - (H * 0.16) * Math.sin(Math.PI * eased);
+
+            const dx = fx - W;
+            const dy = fy - H;
+            const dist = Math.hypot(dx, dy);
+
+            if (dist < 1.5) {
+                overScene.style.clipPath = toClipPath(rectPoly);
+                curlWrap.style.opacity = '0';
+                curlCastGrad.style.opacity = '0';
+                return;
+            }
+
+            const nx = dx / dist;
+            const ny = dy / dist;
+            const mx = (W + fx) * 0.5;
+            const my = (H + fy) * 0.5;
+
+            const unfolded = clipHalfPlane(rectPoly, mx, my, nx, ny, 1);
+            const cutPoly = clipHalfPlane(rectPoly, mx, my, nx, ny, -1);
+
+            overScene.style.clipPath = toClipPath(unfolded);
+
+            if (cutPoly.length < 3 || unfolded.length < 3) {
+                curlWrap.style.opacity = '0';
+                curlCastGrad.style.opacity = '0';
+                return;
+            }
+
+            // Mirror cutaway polygon across crease line L: P' = P - 2 * ((P - M) . N) * N
+            const flapPoly = cutPoly.map((pt) => {
+                const d = (pt.x - mx) * nx + (pt.y - my) * ny;
+                return { x: pt.x - 2 * d * nx, y: pt.y - 2 * d * ny };
+            });
+
+            curlFlap.style.clipPath = toClipPath(flapPoly);
+
+            // Unit tangent along crease L (u = (-ny, nx)) for 2D reflection matrix on page back image
+            const ux = -ny;
+            const uy = nx;
+            const a = 2 * ux * ux - 1;
+            const b = 2 * ux * uy;
+            const c = b;
+            const d = 2 * uy * uy - 1;
+            const tx = mx - a * mx - c * my;
+            const ty = my - b * mx - d * my;
+
+            if (curlBackImg) {
+                curlBackImg.style.transform = `matrix(${a.toFixed(6)}, ${b.toFixed(6)}, ${c.toFixed(6)}, ${d.toFixed(6)}, ${tx.toFixed(2)}, ${ty.toFixed(2)})`;
+            }
+
+            const deg = (Math.atan2(ny, nx) * 180) / Math.PI;
+            const bandXform = `translate3d(${mx.toFixed(1)}px, ${my.toFixed(1)}px, 0) translate(-50%, -50%) rotate(${deg.toFixed(2)}deg)`;
+            curlCastGrad.style.transform = bandXform;
+            curlPaper.style.transform = bandXform;
+
+            // Gentle envelope fades shadow smoothly at very start & end of turn
+            const env = clamp(Math.min(progress / 0.09, (1 - progress) / 0.1), 0, 1);
+            curlWrap.style.opacity = String(clamp(env * 1.15, 0, 1));
+            curlCastGrad.style.opacity = String(env);
+        };
+
+        const tick = (now) => {
+            const p = clamp((now - startTime) / duration, 0, 1);
+            renderFrame(p);
+            if (p < 1) {
+                rafFlip = requestAnimationFrame(tick);
+            } else {
+                clearFlipStates();
+            }
+        };
+
+        renderFrame(0);
+        rafFlip = requestAnimationFrame(tick);
     };
 
     const select = (toIndex, { announce = false, focusTab = false, force = false } = {}) => {
@@ -494,20 +653,11 @@ function initArcProductTour() {
         if (shouldAnimateFlip) {
             const outgoing = scenes[prev];
             const incoming = scenes[next];
-            if (canvas) {
-                void canvas.offsetWidth;
-                canvas.dataset.sweep = direction;
+            if (direction === 'forward') {
+                runPageCurlTransition(outgoing, incoming, 'forward');
+            } else {
+                runPageCurlTransition(incoming, outgoing, 'backward');
             }
-            if (incoming) {
-                void incoming.offsetWidth;
-                incoming.dataset.flip = direction === 'forward' ? 'enter-forward' : 'enter-backward';
-            }
-            if (outgoing) {
-                outgoing.dataset.flip = direction === 'forward' ? 'leave-forward' : 'leave-backward';
-            }
-            flipTimer = setTimeout(() => {
-                clearFlipStates();
-            }, 1020);
         }
 
         if (prevBtn) prevBtn.disabled = next <= 0;

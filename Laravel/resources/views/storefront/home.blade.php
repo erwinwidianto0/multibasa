@@ -456,6 +456,17 @@
                                 >
                             </div>
                         @endforeach
+
+                        {{-- Real Euclidean Corner Page-Curl Layers (driven cleanly at 60fps by initArcProductTour) --}}
+                        <div class="arc-tour-curl-cast" data-tour-curl-cast aria-hidden="true" hidden>
+                            <div class="arc-tour-curl-cast-grad" data-tour-curl-cast-grad></div>
+                        </div>
+                        <div class="arc-tour-curl-wrap" data-tour-curl-wrap aria-hidden="true" hidden>
+                            <div class="arc-tour-curl-flap" data-tour-curl-flap>
+                                <img class="arc-tour-curl-back-img" data-tour-curl-back-img src="" alt="" aria-hidden="true">
+                                <div class="arc-tour-curl-paper" data-tour-curl-paper></div>
+                            </div>
+                        </div>
                     </div>
 
                     <figcaption class="arc-tour-caption">
