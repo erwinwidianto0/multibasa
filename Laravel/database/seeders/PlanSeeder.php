@@ -36,7 +36,7 @@ class PlanSeeder extends Seeder
             [
                 'slug' => 'business',
                 'name' => 'Business',
-                'tagline' => 'Untuk toko WooCommerce dan pemilik beberapa website usaha.',
+                'tagline' => 'Untuk bisnis berkembang, toko online, dan hingga 5 website aktif.',
                 'price_idr' => 499000,
                 'price_usd' => 4900,
                 'billing_cycle' => 'yearly',

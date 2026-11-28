@@ -14,9 +14,9 @@ use Illuminate\Support\Str;
 
 class SeoSettingsService
 {
-    public const DEFAULT_SITE_TITLE = 'MultiBasa | Plugin AI Translate WordPress Tanpa Langganan Bulanan';
+    public const DEFAULT_SITE_TITLE = 'MultiBasa | Plugin WordPress Multibahasa Gratis & SEO Terindeks Google';
 
-    public const DEFAULT_SITE_DESCRIPTION = 'Terjemahkan halaman WordPress, toko WooCommerce, desain Elementor, dan teks tema memakai API AI pilihan Anda tanpa biaya per kata. Cepat, lokal, dan ramah SEO.';
+    public const DEFAULT_SITE_DESCRIPTION = 'Plugin WordPress multibahasa gratis dengan semua fitur aktif penuh untuk 1 situs dan 1 bahasa switch. Support semua tema & plugin WordPress, AI API sendiri, dan SEO indexable Google.';
 
     public const DEFAULT_ROBOTS_ADVANCED = 'max-snippet:-1, max-image-preview:large, max-video-preview:-1';
 
@@ -392,40 +392,40 @@ class SeoSettingsService
                 'en_label' => 'Home',
                 'path' => '/',
                 'en_path' => '/en',
-                'default_title' => 'MultiBasa | Plugin AI Translate WordPress Tanpa Langganan Per Kata',
-                'default_desc' => 'Terjemahkan website WordPress, toko WooCommerce, halaman Elementor, dan teks tema memakai API AI milik sendiri. Tersimpan lokal, cepat, dan ramah SEO Google.',
-                'default_en_title' => 'MultiBasa | WordPress AI Translation Plugin Without Per-Word Fees',
-                'default_en_desc' => 'Translate WordPress pages, WooCommerce stores, Elementor designs, and theme strings using your own AI API key. Locally stored, fast, and built for international SEO.',
+                'default_title' => 'MultiBasa | Plugin WordPress Multibahasa Gratis & SEO Terindeks Google',
+                'default_desc' => 'Plugin WordPress multibahasa gratis dengan semua fitur aktif penuh untuk 1 situs dan 1 bahasa switch. Support semua tema & plugin, AI API sendiri, serta SEO indexable Google.',
+                'default_en_title' => 'MultiBasa | Free WordPress Multilingual Plugin & Indexable SEO',
+                'default_en_desc' => 'Free WordPress multilingual plugin with every feature unlocked for 1 website and 1 switch language. Supports all themes and plugins with indexable Google SEO and your own AI key.',
             ],
             'about' => [
                 'label' => __('seo_svc.page_about'),
                 'en_label' => 'About',
                 'path' => '/tentang',
                 'en_path' => '/en/about',
-                'default_title' => 'Tentang MultiBasa | Cerita & Komitmen Produk Kami',
-                'default_desc' => 'Kenali alasan di balik MultiBasa: mengapa hasil terjemahan website WordPress seharusnya tersimpan di hosting Anda sendiri tanpa biaya sewa bulanan.',
-                'default_en_title' => 'About MultiBasa | Why We Built a Self-Hosted WordPress Translator',
-                'default_en_desc' => 'Read the story behind MultiBasa and why your website translations should live safely on your own WordPress hosting without recurring word-count bills.',
+                'default_title' => 'Tentang MultiBasa | Plugin WordPress Multibahasa Gratis Tanpa Fitur Terkunci',
+                'default_desc' => 'Mengapa MultiBasa hadir sebagai plugin WordPress multibahasa gratis tanpa fitur berbayar yang disembunyikan, ramah mesin pencari (indexable), dan tersimpan permanen di hosting Anda.',
+                'default_en_title' => 'About MultiBasa | Free WordPress Multilingual Plugin Without Hidden Paywalls',
+                'default_en_desc' => 'Why we built a free WordPress multilingual plugin with zero hidden feature paywalls, full search-engine indexability, and permanent local database ownership.',
             ],
             'features' => [
                 'label' => __('seo_svc.page_features'),
                 'en_label' => 'Key Features',
                 'path' => '/fitur',
                 'en_path' => '/en/features',
-                'default_title' => 'Fitur Utama MultiBasa | WooCommerce, Elementor, SEO & Terjemahan Tema',
-                'default_desc' => 'Lihat cara MultiBasa menerjemahkan produk WooCommerce, menjaga kerapian Elementor v3/v4, mengatur SEO hreflang otomatis, serta menerjemahkan tombol tema.',
-                'default_en_title' => 'Key Features | WooCommerce, Elementor, International SEO & Themes | MultiBasa',
-                'default_en_desc' => 'Discover how MultiBasa translates WooCommerce products, protects Elementor layouts, automates Google hreflang SEO, and translates theme and plugin strings.',
+                'default_title' => 'Fitur Lengkap Plugin WordPress Multibahasa Gratis | MultiBasa',
+                'default_desc' => 'Semua fitur aktif sejak edisi gratis: terjemah semua tema & plugin WordPress, SEO indexable Google (URL, hreflang, sitemap XML), glosarium, dan API AI sendiri.',
+                'default_en_title' => 'All Features Included Free | WordPress Multilingual Plugin | MultiBasa',
+                'default_en_desc' => 'Every feature works free out of the box: translate any WordPress theme or plugin, Google-indexable SEO (URLs, hreflang, XML sitemaps), glossary protection, and BYOK AI.',
             ],
             'pricing' => [
                 'label' => __('seo_svc.page_pricing'),
                 'en_label' => 'Pricing',
                 'path' => '/harga',
                 'en_path' => '/en/pricing',
-                'default_title' => 'Harga Lisensi MultiBasa Pro | Gratis Selamanya, Personal, Business & Agency',
-                'default_desc' => 'Mulai gratis selamanya dengan Free Edition (1 bahasa target) atau pilih lisensi Pro Personal, Business, hingga Agency Lifetime tanpa batas website.',
-                'default_en_title' => 'Pricing & Free Download | Personal, Business & Agency Lifetime | MultiBasa',
-                'default_en_desc' => 'Start free forever with Free Edition (1 target language) or upgrade to Personal, Business, or one-time Agency Lifetime licenses with unlimited languages.',
+                'default_title' => 'Gratis Fitur Penuh, Upgrade Hanya untuk Banyak Situs & Bahasa | MultiBasa',
+                'default_desc' => 'Gunakan semua fitur plugin WordPress multibahasa ini gratis selamanya (1 situs & 1 bahasa switch). Upgrade ke Pro hanya saat butuh banyak bahasa atau banyak website.',
+                'default_en_title' => 'Free Full-Featured Plugin, Pay Only for More Sites & Languages | MultiBasa',
+                'default_en_desc' => 'Use every translation and indexable SEO feature free forever (1 website & 1 switch language). Upgrade only when scaling to unlimited languages or multiple sites.',
             ],
             'docs' => [
                 'label' => __('seo_svc.page_docs'),

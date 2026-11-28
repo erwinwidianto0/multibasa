@@ -20,12 +20,12 @@
         $routeDefaults = $seoSvc->storefrontPages()[$baseRouteName] ?? null;
 
         $siteTitle = $isEn
-            ? (trim((string) ($seoSettings['seo_meta_title_en'] ?? '')) ?: 'MultiBasa | WordPress AI Translation Plugin Without Per-Word Fees')
+            ? (trim((string) ($seoSettings['seo_meta_title_en'] ?? '')) ?: 'MultiBasa | Free WordPress Multilingual Plugin & Indexable SEO')
             : ($seoSettings['meta_title'] ?? \App\Services\Seo\SeoSettingsService::DEFAULT_SITE_TITLE);
         $siteDesc = $isEn
-            ? (trim((string) ($seoSettings['seo_meta_description_en'] ?? '')) ?: 'Translate WordPress pages, WooCommerce stores, Elementor designs, and theme strings using your own AI API key. Fast, local, and SEO-ready.')
+            ? (trim((string) ($seoSettings['seo_meta_description_en'] ?? '')) ?: 'Free WordPress multilingual plugin with every feature unlocked for 1 website and 1 switch language. Supports all themes and plugins with indexable Google SEO and your own AI key.')
             : ($seoSettings['meta_description'] ?? \App\Services\Seo\SeoSettingsService::DEFAULT_SITE_DESCRIPTION);
-        $siteKeywords = $seoSettings['meta_keywords'] ?? 'wordpress plugin, translate wordpress, ai translation, byok, woocommerce multilingual, elementor translator, gettext ai';
+        $siteKeywords = $seoSettings['meta_keywords'] ?? 'plugin wordpress multibahasa gratis, free wordpress multilingual plugin, seo multibahasa google, indexable wordpress translation, hreflang wordpress, multibasa';
 
         $canonicalUrl = $localeMgr->canonicalUrlForRequest(request(), $activeGuide);
         $alternateUrls = $localeMgr->alternateUrlsForRequest(request(), $activeGuide);

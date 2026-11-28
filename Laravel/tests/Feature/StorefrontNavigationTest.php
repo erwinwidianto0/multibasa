@@ -36,7 +36,7 @@ class StorefrontNavigationTest extends TestCase
         // 1. Home Page
         $this->get(route('home'))
             ->assertOk()
-            ->assertSee('Website WordPress multibahasa, tanpa sewa per kata', false)
+            ->assertSee('Plugin WordPress multibahasa gratis, semua fitur aktif tanpa terkunci', false)
             ->assertSee('Download gratis')
             ->assertSee('Kopi Arabika')
             ->assertDontSee('bg-rose-400', false)
@@ -46,17 +46,17 @@ class StorefrontNavigationTest extends TestCase
         // 2. Features Page
         $this->get(route('features'))
             ->assertOk()
-            ->assertSee('Semua fitur penting agar website Anda siap melayani pelanggan global')
+            ->assertSee('Semua fitur plugin multibahasa aktif sejak versi gratis')
             ->assertSee('Bebas pilih AI sendiri &amp; kunci API aman', false)
-            ->assertSee('Desain Elementor &amp; Gutenberg tetap rapi 100%', false)
-            ->assertSee('Toko online WooCommerce siap jualan global')
+            ->assertSee('Semua page builder &amp; tema tetap rapi 100%', false)
+            ->assertSee('Support semua plugin WordPress &amp; toko online', false)
             ->assertDontSee('SourceStringExtractor :: token_get_all()', false)
             ->assertDontSee('Zero middleman proxy', false);
 
         // 3. Pricing Page
         $this->get(route('pricing'))
             ->assertOk()
-            ->assertSee('Harga jelas dan adil, tanpa tagihan tambahan per kata')
+            ->assertSee('Gratis dengan fitur penuh, bayar hanya saat butuh banyak situs dan bahasa')
             ->assertSee('Personal')
             ->assertSee('Download Gratis (.zip)')
             ->assertSee('Pilih Personal')
@@ -71,12 +71,12 @@ class StorefrontNavigationTest extends TestCase
         // 4. About Page
         $this->get(route('about'))
             ->assertOk()
-            ->assertSee('Website multibahasa seharusnya jadi milik Anda, bukan disewa tiap bulan')
+            ->assertSee('Plugin WordPress multibahasa gratis tanpa fitur yang disembunyikan')
             ->assertSee('Kenapa kami membuat MultiBasa')
             ->assertSee('Empat jaminan utama MultiBasa')
             ->assertDontSee('Tim di balik MultiBasa')
             ->assertDontSee('avatar-1.svg', false)
-            ->assertSee('Siap membawa website WordPress Anda ke pasar internasional?');
+            ->assertSee('Siap membuat website WordPress multibahasa gratis dan terindeks Google?');
 
         // 5. Docs Page
         $this->get(route('docs'))
