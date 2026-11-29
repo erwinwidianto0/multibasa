@@ -121,52 +121,69 @@
 
             {{-- 3D Opening Laptop Stage with Chromeless YouTube Demo Video --}}
             <div class="hm-laptop-rig">
-                <div class="hm-laptop-lid" id="mlbs-studio-root" data-hm-stage-managed="1">
-                    <div class="arc-hero-video" data-hero-video-stage data-playing="false" role="region" aria-label="{{ __('home.video_aria') }}">
-                        <div class="arc-hero-video-frame" aria-hidden="true">
-                            <iframe
-                                id="hero-demo-video"
-                                src="{{ $heroEmbedSrc }}"
-                                title="{{ $heroVideo['title'] }}"
-                                width="{{ $heroVideo['width'] }}"
-                                height="{{ $heroVideo['height'] }}"
-                                tabindex="-1"
-                                loading="eager"
-                                allow="autoplay; encrypted-media; picture-in-picture"
-                                referrerpolicy="strict-origin-when-cross-origin"
-                                data-youtube-id="{{ $heroVideo['id'] }}"
-                            ></iframe>
-                        </div>
-                        <img
-                            src="{{ $heroVideo['poster_src'] }}"
-                            alt="{{ __('home.video_aria') }}"
-                            width="{{ $heroVideo['width'] }}"
-                            height="{{ $heroVideo['height'] }}"
-                            fetchpriority="high"
-                            decoding="async"
-                            class="arc-hero-video-poster"
-                            draggable="false"
-                        >
-                        <div class="arc-hero-video-curtain" aria-hidden="true">
-                            <div class="arc-hero-intro-inner">
-                                <span class="arc-hero-intro-eyebrow">MULTIBASA FOR WORDPRESS</span>
-                                <span class="arc-hero-intro-title">
-                                    <span>Turn one WordPress site</span>
-                                    <span class="arc-hero-intro-accent">into any language you need.</span>
-                                </span>
-                                <span class="arc-hero-intro-sub">No theme rebuilds, no duplicate sites, and no monthly per-word fees.</span>
-                                <div class="arc-hero-intro-pills">
-                                    <span class="arc-hero-intro-pill" style="--pill-delay: 240ms"><span class="arc-hero-intro-code">EN</span><span>English</span></span>
-                                    <span class="arc-hero-intro-pill" style="--pill-delay: 420ms"><span class="arc-hero-intro-code">KO</span><span>한국어</span></span>
-                                    <span class="arc-hero-intro-pill" style="--pill-delay: 600ms"><span class="arc-hero-intro-code">AR</span><span>العربية RTL</span></span>
-                                    <span class="arc-hero-intro-pill" style="--pill-delay: 780ms"><span class="arc-hero-intro-code">JA</span><span>日本語</span></span>
-                                    <span class="arc-hero-intro-pill" style="--pill-delay: 960ms"><span class="arc-hero-intro-code">ES</span><span>Español</span></span>
+                <div class="hm-laptop-3d">
+                    <div class="hm-laptop-lid" id="mlbs-studio-root" data-hm-stage-managed="1">
+                        <div class="hm-laptop-lid-face">
+                            <div class="arc-hero-video" data-hero-video-stage data-playing="false" role="region" aria-label="{{ __('home.video_aria') }}">
+                                <div class="arc-hero-video-frame" aria-hidden="true">
+                                    <iframe
+                                        id="hero-demo-video"
+                                        src="{{ $heroEmbedSrc }}"
+                                        title="{{ $heroVideo['title'] }}"
+                                        width="{{ $heroVideo['width'] }}"
+                                        height="{{ $heroVideo['height'] }}"
+                                        tabindex="-1"
+                                        loading="eager"
+                                        allow="autoplay; encrypted-media; picture-in-picture"
+                                        referrerpolicy="strict-origin-when-cross-origin"
+                                        data-youtube-id="{{ $heroVideo['id'] }}"
+                                    ></iframe>
+                                </div>
+                                <img
+                                    src="{{ $heroVideo['poster_src'] }}"
+                                    alt="{{ __('home.video_aria') }}"
+                                    width="{{ $heroVideo['width'] }}"
+                                    height="{{ $heroVideo['height'] }}"
+                                    fetchpriority="high"
+                                    decoding="async"
+                                    class="arc-hero-video-poster"
+                                    draggable="false"
+                                >
+                                <div class="arc-hero-video-curtain" aria-hidden="true">
+                                    <div class="arc-hero-intro-inner">
+                                        <span class="arc-hero-intro-eyebrow">MULTIBASA FOR WORDPRESS</span>
+                                        <span class="arc-hero-intro-title">
+                                            <span>Turn one WordPress site</span>
+                                            <span class="arc-hero-intro-accent">into any language you need.</span>
+                                        </span>
+                                        <span class="arc-hero-intro-sub">No theme rebuilds, no duplicate sites, and no monthly per-word fees.</span>
+                                        <div class="arc-hero-intro-pills">
+                                            <span class="arc-hero-intro-pill" style="--pill-delay: 240ms"><span class="arc-hero-intro-code">EN</span><span>English</span></span>
+                                            <span class="arc-hero-intro-pill" style="--pill-delay: 420ms"><span class="arc-hero-intro-code">KO</span><span>한국어</span></span>
+                                            <span class="arc-hero-intro-pill" style="--pill-delay: 600ms"><span class="arc-hero-intro-code">AR</span><span>العربية RTL</span></span>
+                                            <span class="arc-hero-intro-pill" style="--pill-delay: 780ms"><span class="arc-hero-intro-code">JA</span><span>日本語</span></span>
+                                            <span class="arc-hero-intro-pill" style="--pill-delay: 960ms"><span class="arc-hero-intro-code">ES</span><span>Español</span></span>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
+                        <div class="hm-laptop-lid-back" aria-hidden="true"></div>
+                    </div>
+
+                    <div class="hm-laptop-deck-3d" aria-hidden="true">
+                        <div class="hm-kb-hinge"></div>
+                        <div class="hm-kb-well">
+                            <div class="hm-kb-row hm-kb-r1">@for($k = 0; $k < 13; $k++)<span></span>@endfor</div>
+                            <div class="hm-kb-row hm-kb-r2">@for($k = 0; $k < 13; $k++)<span></span>@endfor</div>
+                            <div class="hm-kb-row hm-kb-r3">@for($k = 0; $k < 12; $k++)<span></span>@endfor</div>
+                            <div class="hm-kb-row hm-kb-r4">@for($k = 0; $k < 11; $k++)<span></span>@endfor</div>
+                            <div class="hm-kb-row hm-kb-r5"><span></span><span></span><span class="hm-kb-space"></span><span></span><span></span></div>
+                        </div>
+                        <div class="hm-kb-trackpad"></div>
+                        <div class="hm-kb-lip"></div>
                     </div>
                 </div>
-                <div class="hm-laptop-deck" aria-hidden="true"></div>
             </div>
 
             <div class="hm-stage-watch-bar">
@@ -221,147 +238,149 @@
             </div>
         </section>
 
-        {{-- Band 3: Interactive 3D Perspective Stack (#fitur-utama) --}}
+        {{-- Band 3: Interactive Scroll-Driven 3D Cube Showcase (#fitur-utama) --}}
         <section id="fitur-utama" class="hm-stack-section" data-hm-stack>
-            <div class="hm-container">
-                <div class="hm-stack-grid">
-                    {{-- Left Sticky Controls --}}
-                    <div class="hm-stack-nav-col">
-                        <h2 class="hm-section-title">{{ __('home.stack_title') }}</h2>
+            <div class="hm-stack-sticky">
+                <div class="hm-container w-full">
+                    <div class="hm-stack-grid">
+                        {{-- Left Sticky Controls --}}
+                        <div class="hm-stack-nav-col">
+                            <h2 class="hm-section-title">{{ __('home.stack_title') }}</h2>
 
-                        <div class="arc-tour-list" role="tablist" data-hm-stack-tabs aria-orientation="vertical" aria-label="{{ __('home.tour_list_aria') }}">
-                            @php
-                                $stackItems = [
-                                    ['title' => __('home.stack1_title'), 'desc' => __('home.stack1_desc')],
-                                    ['title' => __('home.stack2_title'), 'desc' => __('home.stack2_desc')],
-                                    ['title' => __('home.stack3_title'), 'desc' => __('home.stack3_desc')],
-                                    ['title' => __('home.stack4_title'), 'desc' => __('home.stack4_desc')],
-                                ];
-                            @endphp
-                            @foreach($stackItems as $idx => $sItem)
-                                @php $sNum = $idx + 1; @endphp
-                                <button
-                                    type="button"
-                                    class="hm-stack-tab"
-                                    role="tab"
-                                    id="hm-stack-tab-{{ $sNum }}"
-                                    aria-controls="hm-stack-card-{{ $sNum }}"
-                                    aria-selected="{{ $sNum === 1 ? 'true' : 'false' }}"
-                                    aria-expanded="{{ $sNum === 1 ? 'true' : 'false' }}"
-                                    tabindex="{{ $sNum === 1 ? '0' : '-1' }}"
-                                    data-stack-tab="{{ $idx }}"
-                                    data-active="{{ $sNum === 1 ? 'true' : 'false' }}"
-                                >
-                                    <span class="hm-stack-num">{{ $sNum }}</span>
-                                    <span>
-                                        <span class="hm-stack-tab-title">{{ $sItem['title'] }}</span>
-                                        <span class="hm-stack-tab-desc">
-                                            <span>{{ $sItem['desc'] }}</span>
+                            <div class="arc-tour-list" role="tablist" data-hm-stack-tabs aria-orientation="vertical" aria-label="{{ __('home.tour_list_aria') }}">
+                                @php
+                                    $stackItems = [
+                                        ['title' => __('home.stack1_title'), 'desc' => __('home.stack1_desc')],
+                                        ['title' => __('home.stack2_title'), 'desc' => __('home.stack2_desc')],
+                                        ['title' => __('home.stack3_title'), 'desc' => __('home.stack3_desc')],
+                                        ['title' => __('home.stack4_title'), 'desc' => __('home.stack4_desc')],
+                                    ];
+                                @endphp
+                                @foreach($stackItems as $idx => $sItem)
+                                    @php $sNum = $idx + 1; @endphp
+                                    <button
+                                        type="button"
+                                        class="hm-stack-tab"
+                                        role="tab"
+                                        id="hm-stack-tab-{{ $sNum }}"
+                                        aria-controls="hm-stack-card-{{ $sNum }}"
+                                        aria-selected="{{ $sNum === 1 ? 'true' : 'false' }}"
+                                        aria-expanded="{{ $sNum === 1 ? 'true' : 'false' }}"
+                                        tabindex="{{ $sNum === 1 ? '0' : '-1' }}"
+                                        data-stack-tab="{{ $idx }}"
+                                        data-active="{{ $sNum === 1 ? 'true' : 'false' }}"
+                                    >
+                                        <span class="hm-stack-num">{{ $sNum }}</span>
+                                        <span>
+                                            <span class="hm-stack-tab-title">{{ $sItem['title'] }}</span>
+                                            <span class="hm-stack-tab-desc">
+                                                <span>{{ $sItem['desc'] }}</span>
+                                            </span>
                                         </span>
-                                    </span>
-                                </button>
-                            @endforeach
+                                    </button>
+                                @endforeach
+                            </div>
+
+                            <a href="{{ lroute('features') }}" class="hm-quiet-link">
+                                <span>{{ __('home.tour_see_all_features') }}</span>
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                                </svg>
+                            </a>
                         </div>
 
-                        <a href="{{ lroute('features') }}" class="hm-quiet-link">
-                            <span>{{ __('home.tour_see_all_features') }}</span>
-                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-                            </svg>
-                        </a>
-                    </div>
-
-                    {{-- Right 3D Card Stack --}}
-                    <div class="hm-stack-stage">
-                        <div class="hm-stack-cards">
-                            {{-- Card 1: Live AI Translate with EN/JA/AR Interactive Switch --}}
-                            <div class="hm-card hm-stack-card" id="hm-stack-card-1" role="tabpanel" aria-labelledby="hm-stack-tab-1" data-stack-card="0" data-pos="active">
-                                <div class="hm-card-bar">
-                                    <div class="hm-window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
-                                    <span class="hm-card-bar-title">MultiBasa Live Editor</span>
-                                </div>
-                                <div class="hm-card-body">
-                                    <div class="hm-prompt-box">
-                                        <span>{{ __('home.stack1_prompt') }}</span>
-                                        <span class="hm-prompt-send" aria-hidden="true">
-                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0-6 6m6-6 6 6"/></svg>
-                                        </span>
+                        {{-- Right Scroll-Driven 3D Cube Drum --}}
+                        <div class="hm-stack-stage">
+                            <div class="hm-cube-drum" data-hm-cube-drum>
+                                {{-- Face 1: Free Forever & Live EN/JA/AR Switch --}}
+                                <div class="hm-card hm-stack-card" id="hm-stack-card-1" role="tabpanel" aria-labelledby="hm-stack-tab-1" data-stack-card="0" data-pos="active">
+                                    <div class="hm-card-bar">
+                                        <div class="hm-window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+                                        <span class="hm-card-bar-title">MultiBasa Free Edition · {{ $freePriceLabel }}</span>
                                     </div>
-
-                                    <div class="hm-editor-surface" data-stack-surface dir="ltr">
-                                        <div class="hm-editor-subject" data-stack-subject>{{ __('home.stack1_subject_en') }}</div>
-                                        <div class="hm-editor-copy" data-stack-body>{{ __('home.stack1_body_en') }}</div>
-                                    </div>
-
-                                    <div class="hm-tone-row" role="group" aria-label="{{ __('nav.language_switcher') }}">
-                                        <button type="button" class="hm-tone-pill" data-stack-lang="en" data-dir="ltr" data-subject="{{ __('home.stack1_subject_en') }}" data-body="{{ __('home.stack1_body_en') }}" aria-pressed="true">English</button>
-                                        <button type="button" class="hm-tone-pill" data-stack-lang="ja" data-dir="ltr" data-subject="{{ __('home.stack1_subject_ja') }}" data-body="{{ __('home.stack1_body_ja') }}" aria-pressed="false">日本語</button>
-                                        <button type="button" class="hm-tone-pill" data-stack-lang="ar" data-dir="rtl" data-subject="{{ __('home.stack1_subject_ar') }}" data-body="{{ __('home.stack1_body_ar') }}" aria-pressed="false">العربية RTL</button>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {{-- Card 2: Elementor v3/v4 & WooCommerce HPOS --}}
-                            <div class="hm-card hm-stack-card" id="hm-stack-card-2" role="tabpanel" aria-labelledby="hm-stack-tab-2" data-stack-card="1" data-pos="after" aria-hidden="true">
-                                <div class="hm-card-bar">
-                                    <div class="hm-window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
-                                    <span class="hm-card-bar-title">WooCommerce HPOS &amp; Elementor</span>
-                                </div>
-                                <div class="hm-card-body">
-                                    <div class="hm-chip-row">
-                                        <div class="hm-mini-row">
-                                            <span>{{ __('home.stack2_chip1') }}</span>
-                                            <span class="hm-mini-badge">CSS Safe</span>
+                                    <div class="hm-card-body">
+                                        <div class="hm-prompt-box">
+                                            <span>{{ __('home.stack1_prompt') }}</span>
+                                            <span class="hm-prompt-send" aria-hidden="true">
+                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0-6 6m6-6 6 6"/></svg>
+                                            </span>
                                         </div>
-                                        <div class="hm-mini-row">
-                                            <span>{{ __('home.stack2_chip2') }}</span>
-                                            <span class="hm-mini-badge">HPOS</span>
-                                        </div>
-                                        <div class="hm-mini-row">
-                                            <span>{{ __('home.stack2_chip3') }}</span>
-                                            <span class="hm-mini-badge">Zero 404</span>
-                                        </div>
-                                    </div>
-                                    <div class="hm-editor-surface">
-                                        <div class="hm-editor-subject">{{ __('home.stack2_title') }}</div>
-                                        <div class="hm-editor-copy">{{ __('home.stack2_desc') }}</div>
-                                    </div>
-                                </div>
-                            </div>
 
-                            {{-- Card 3: International Google SEO --}}
-                            <div class="hm-card hm-stack-card" id="hm-stack-card-3" role="tabpanel" aria-labelledby="hm-stack-tab-3" data-stack-card="2" data-pos="far" aria-hidden="true">
-                                <div class="hm-card-bar">
-                                    <div class="hm-window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
-                                    <span class="hm-card-bar-title">SEO &amp; Hreflang Engine</span>
-                                </div>
-                                <div class="hm-card-body">
-                                    <div class="hm-editor-surface">
-                                        <div class="hm-editor-subject">{{ __('home.stack3_url_label') }}</div>
-                                        <div class="hm-chip-row mt-2">
-                                            <div class="hm-mini-row"><code>/en/organic-coffee-beans/</code><span class="hm-mini-badge">hreflang="en"</span></div>
-                                            <div class="hm-mini-row"><code>/ja/コーヒー豆/</code><span class="hm-mini-badge">hreflang="ja"</span></div>
-                                            <div class="hm-mini-row"><code>/wp-sitemap-multibasa.xml</code><span class="hm-mini-badge">Google Ready</span></div>
+                                        <div class="hm-editor-surface" data-stack-surface dir="ltr">
+                                            <div class="hm-editor-subject" data-stack-subject>{{ __('home.stack1_subject_en') }}</div>
+                                            <div class="hm-editor-copy" data-stack-body>{{ __('home.stack1_body_en') }}</div>
+                                        </div>
+
+                                        <div class="hm-tone-row" role="group" aria-label="{{ __('nav.language_switcher') }}">
+                                            <button type="button" class="hm-tone-pill" data-stack-lang="en" data-dir="ltr" data-subject="{{ __('home.stack1_subject_en') }}" data-body="{{ __('home.stack1_body_en') }}" aria-pressed="true">English</button>
+                                            <button type="button" class="hm-tone-pill" data-stack-lang="ja" data-dir="ltr" data-subject="{{ __('home.stack1_subject_ja') }}" data-body="{{ __('home.stack1_body_ja') }}" aria-pressed="false">日本語</button>
+                                            <button type="button" class="hm-tone-pill" data-stack-lang="ar" data-dir="rtl" data-subject="{{ __('home.stack1_subject_ar') }}" data-body="{{ __('home.stack1_body_ar') }}" aria-pressed="false">العربية RTL</button>
                                         </div>
                                     </div>
                                 </div>
-                            </div>
 
-                            {{-- Card 4: BYOK AI Keys & .l10n.php Compiler --}}
-                            <div class="hm-card hm-stack-card" id="hm-stack-card-4" role="tabpanel" aria-labelledby="hm-stack-tab-4" data-stack-card="3" data-pos="far" aria-hidden="true">
-                                <div class="hm-card-bar">
-                                    <div class="hm-window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
-                                    <span class="hm-card-bar-title">BYOK AI &amp; Gettext Compiler</span>
-                                </div>
-                                <div class="hm-card-body">
-                                    <div class="hm-chip-row">
-                                        <div class="hm-mini-row"><span>{{ __('home.stack4_item1') }}</span><span class="hm-toggle-pill" aria-hidden="true"></span></div>
-                                        <div class="hm-mini-row"><span>{{ __('home.stack4_item2') }}</span><span class="hm-toggle-pill" aria-hidden="true"></span></div>
-                                        <div class="hm-mini-row"><span>{{ __('home.stack4_item3') }}</span><span class="hm-toggle-pill" aria-hidden="true"></span></div>
+                                {{-- Face 2: Easy 5-Step Setup Wizard --}}
+                                <div class="hm-card hm-stack-card" id="hm-stack-card-2" role="tabpanel" aria-labelledby="hm-stack-tab-2" data-stack-card="1" data-pos="after" aria-hidden="true">
+                                    <div class="hm-card-bar">
+                                        <div class="hm-window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+                                        <span class="hm-card-bar-title">Setup Wizard &amp; 1-Click Translate</span>
                                     </div>
-                                    <div class="hm-editor-surface">
-                                        <div class="hm-editor-subject">{{ __('home.stack4_title') }}</div>
-                                        <div class="hm-editor-copy">{{ __('home.stack4_desc') }}</div>
+                                    <div class="hm-card-body">
+                                        <div class="hm-chip-row">
+                                            <div class="hm-mini-row">
+                                                <span>{{ __('home.stack2_chip1') }}</span>
+                                                <span class="hm-mini-badge">Easy</span>
+                                            </div>
+                                            <div class="hm-mini-row">
+                                                <span>{{ __('home.stack2_chip2') }}</span>
+                                                <span class="hm-mini-badge">AES-256</span>
+                                            </div>
+                                            <div class="hm-mini-row">
+                                                <span>{{ __('home.stack2_chip3') }}</span>
+                                                <span class="hm-mini-badge">1-Click</span>
+                                            </div>
+                                        </div>
+                                        <div class="hm-editor-surface">
+                                            <div class="hm-editor-subject">{{ __('home.stack2_title') }}</div>
+                                            <div class="hm-editor-copy">{{ __('home.stack2_desc') }}</div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {{-- Face 3: Google Index & Multilingual SEO --}}
+                                <div class="hm-card hm-stack-card" id="hm-stack-card-3" role="tabpanel" aria-labelledby="hm-stack-tab-3" data-stack-card="2" data-pos="far" aria-hidden="true">
+                                    <div class="hm-card-bar">
+                                        <div class="hm-window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+                                        <span class="hm-card-bar-title">Google SEO &amp; Hreflang Index</span>
+                                    </div>
+                                    <div class="hm-card-body">
+                                        <div class="hm-editor-surface">
+                                            <div class="hm-editor-subject">{{ __('home.stack3_url_label') }}</div>
+                                            <div class="hm-chip-row mt-2">
+                                                <div class="hm-mini-row"><code>/en/wireless-headphones/</code><span class="hm-mini-badge">hreflang="en"</span></div>
+                                                <div class="hm-mini-row"><code>/ja/ワイヤレス音響/</code><span class="hm-mini-badge">hreflang="ja"</span></div>
+                                                <div class="hm-mini-row"><code>/wp-sitemap-multibasa.xml</code><span class="hm-mini-badge">Google Index</span></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {{-- Face 4: Universal Theme, Builder & Plugin Compatibility --}}
+                                <div class="hm-card hm-stack-card" id="hm-stack-card-4" role="tabpanel" aria-labelledby="hm-stack-tab-4" data-stack-card="3" data-pos="far" aria-hidden="true">
+                                    <div class="hm-card-bar">
+                                        <div class="hm-window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+                                        <span class="hm-card-bar-title">Universal WordPress Compatibility</span>
+                                    </div>
+                                    <div class="hm-card-body">
+                                        <div class="hm-chip-row">
+                                            <div class="hm-mini-row"><span>{{ __('home.stack4_item1') }}</span><span class="hm-toggle-pill" aria-hidden="true"></span></div>
+                                            <div class="hm-mini-row"><span>{{ __('home.stack4_item2') }}</span><span class="hm-toggle-pill" aria-hidden="true"></span></div>
+                                            <div class="hm-mini-row"><span>{{ __('home.stack4_item3') }}</span><span class="hm-toggle-pill" aria-hidden="true"></span></div>
+                                        </div>
+                                        <div class="hm-editor-surface">
+                                            <div class="hm-editor-subject">{{ __('home.stack4_title') }}</div>
+                                            <div class="hm-editor-copy">{{ __('home.stack4_desc') }}</div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -793,38 +812,72 @@
     </div>
 
     {{-- =====================================================================
-         Band 10: Closing Aurora CTA Stage (#get-started)
+         Band 10: Closing Aurora CTA Stage + Closing 3D Laptop (#get-started)
          ===================================================================== --}}
     <section id="get-started" class="hm-closing-stage hm-aurora-stage" aria-labelledby="cta-title">
-        <div class="hm-aurora-bg" aria-hidden="true">
-            <div class="hm-aurora-silk"></div>
-            <svg class="hm-stage-contours" viewBox="0 0 1440 600" fill="none" preserveAspectRatio="none">
-                <path d="M-80 420C280 220 660 220 960 320C1220 400 1380 280 1520 120" stroke="#9aeccd" stroke-opacity="0.32" stroke-width="1" />
-            </svg>
-        </div>
-
-        <div class="hm-closing-inner">
-            <h2 id="cta-title" class="hm-closing-title">
-                {{ __('home.cta_title') }}
-            </h2>
-            <p class="hm-closing-sub">
-                {{ __('home.cta_desc') }}
-            </p>
-            <div class="hm-hero-actions">
-                <a href="{{ route('download.free') }}" class="hm-pill-white">
-                    <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                    </svg>
-                    <span>{{ __('home.download_free_zip') }}</span>
-                </a>
-                <a href="{{ lroute('docs') }}" class="hm-pill-ghost">
-                    <span>{{ __('home.cta_read_docs') }}</span>
-                </a>
+        <div class="hm-closing-sticky">
+            <div class="hm-aurora-bg" aria-hidden="true">
+                <div class="hm-aurora-silk"></div>
+                <svg class="hm-stage-contours" viewBox="0 0 1440 600" fill="none" preserveAspectRatio="none">
+                    <path d="M-80 420C280 220 660 220 960 320C1220 400 1380 280 1520 120" stroke="#9aeccd" stroke-opacity="0.32" stroke-width="1" />
+                </svg>
             </div>
-            <p class="mt-6 text-xs text-[#bdf3df]/75">
-                {{ __('home.cta_note') }}
-            </p>
-            <div class="hm-closing-hardware" aria-hidden="true"></div>
+
+            <div class="hm-closing-wordmark" aria-hidden="true">MultiBasa</div>
+
+            <div class="hm-closing-inner">
+                <h2 id="cta-title" class="hm-closing-title">
+                    {{ __('home.cta_title') }}
+                </h2>
+                <p class="hm-closing-sub">
+                    {{ __('home.cta_desc') }}
+                </p>
+                <div class="hm-hero-actions">
+                    <a href="{{ route('download.free') }}" class="hm-pill-white">
+                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                        </svg>
+                        <span>{{ __('home.download_free_zip') }}</span>
+                    </a>
+                    <a href="{{ lroute('docs') }}" class="hm-pill-ghost">
+                        <span>{{ __('home.cta_read_docs') }}</span>
+                    </a>
+                </div>
+                <p class="mt-6 text-xs text-[#bdf3df]/75">
+                    {{ __('home.cta_note') }}
+                </p>
+            </div>
+
+            {{-- Closing 3D MacBook Hardware Stage --}}
+            <div class="hm-closing-laptop-rig" aria-hidden="true">
+                <div class="hm-laptop-3d hm-closing-laptop-3d">
+                    <div class="hm-closing-lid">
+                        <div class="hm-closing-lid-face">
+                            <img
+                                src="{{ $heroVideo['poster_src'] }}"
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                                draggable="false"
+                            >
+                        </div>
+                        <div class="hm-laptop-lid-back"></div>
+                    </div>
+
+                    <div class="hm-laptop-deck-3d">
+                        <div class="hm-kb-hinge"></div>
+                        <div class="hm-kb-well">
+                            <div class="hm-kb-row hm-kb-r1">@for($k = 0; $k < 13; $k++)<span></span>@endfor</div>
+                            <div class="hm-kb-row hm-kb-r2">@for($k = 0; $k < 13; $k++)<span></span>@endfor</div>
+                            <div class="hm-kb-row hm-kb-r3">@for($k = 0; $k < 12; $k++)<span></span>@endfor</div>
+                            <div class="hm-kb-row hm-kb-r4">@for($k = 0; $k < 11; $k++)<span></span>@endfor</div>
+                            <div class="hm-kb-row hm-kb-r5"><span></span><span></span><span class="hm-kb-space"></span><span></span><span></span></div>
+                        </div>
+                        <div class="hm-kb-trackpad"></div>
+                        <div class="hm-kb-lip"></div>
+                    </div>
+                </div>
+            </div>
         </div>
     </section>
 </div>

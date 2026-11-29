@@ -1834,7 +1834,11 @@ function initArcHeroVideoPlayer() {
     };
 
     const attachPlayer = () => {
-        if (!window.YT || typeof window.YT.Player !== 'function') return;
+        if (player || !window.YT || typeof window.YT.Player !== 'function') return;
+        const heroStage = document.getElementById('stage');
+        if (heroStage && heroStage.getAttribute('data-lid-open') !== 'true') {
+            return;
+        }
         player = new window.YT.Player(iframe, {
             events: {
                 onReady: (event) => {
@@ -1928,6 +1932,7 @@ function initArcHeroVideoPlayer() {
     }
 
     const unlockAutoplayOnce = () => {
+        attachPlayer();
         if (!playerReady || !player || !window.YT || !window.YT.PlayerState) return;
         try {
             const st = Number(player.getPlayerState());
@@ -1939,6 +1944,7 @@ function initArcHeroVideoPlayer() {
     };
     window.addEventListener('pointerdown', unlockAutoplayOnce, { once: true, passive: true });
     window.addEventListener('keydown', unlockAutoplayOnce, { once: true, passive: true });
+    window.addEventListener('mlbs:hero-lid-open', unlockAutoplayOnce, { passive: true });
 
     if (window.YT && typeof window.YT.Player === 'function') {
         attachPlayer();

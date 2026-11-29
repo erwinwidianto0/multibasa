@@ -124,11 +124,12 @@ function initHeroScrollStage(reducedMotion) {
         if (reducedMotion) {
             stage.style.setProperty('--p', '0.5');
             stage.style.setProperty('--copy', '1');
-            stage.style.setProperty('--rise', '0.35');
+            stage.style.setProperty('--rise', '1');
             stage.style.setProperty('--open', '1');
             stage.style.setProperty('--word', '0.6');
             stage.style.setProperty('--watch', '1');
             stage.style.setProperty('--hint', '0');
+            stage.setAttribute('data-lid-open', 'true');
             return;
         }
 
@@ -136,10 +137,11 @@ function initHeroScrollStage(reducedMotion) {
         const maxScroll = Math.max(1, rect.height - window.innerHeight);
         const rawP = clamp01(-rect.top / maxScroll);
 
-        const copyFade = 1 - clamp01(rawP / 0.28);
-        const hintFade = 1 - clamp01(rawP / 0.14);
-        const rise = easeOutCubic(clamp01(rawP / 0.56));
-        const open = 0.08 + 0.92 * easeOutCubic(clamp01((rawP - 0.06) / 0.52));
+        const copyFade = 1 - clamp01(rawP / 0.20);
+        const hintFade = 1 - clamp01(rawP / 0.12);
+        const rise = easeOutCubic(clamp01(rawP / 0.50));
+        const open = clamp01(easeOutCubic(clamp01((rawP - 0.03) / 0.48)));
+        const lidOpen = open >= 0.96;
         const word = easeOutCubic(clamp01((rawP - 0.18) / 0.44));
         const wordSink = clamp01((rawP - 0.65) / 0.35);
         const watch = easeOutCubic(clamp01((rawP - 0.46) / 0.3));
@@ -153,6 +155,11 @@ function initHeroScrollStage(reducedMotion) {
         stage.style.setProperty('--word-sink', wordSink.toFixed(4));
         stage.style.setProperty('--watch', watch.toFixed(4));
 
+        const prevLidOpen = stage.getAttribute('data-lid-open') === 'true';
+        stage.setAttribute('data-lid-open', lidOpen ? 'true' : 'false');
+        if (lidOpen && !prevLidOpen) {
+            window.dispatchEvent(new CustomEvent('mlbs:hero-lid-open'));
+        }
         stage.setAttribute('data-copy-hidden', copyFade < 0.2 ? 'true' : 'false');
         stage.setAttribute('data-watch-visible', watch > 0.35 ? 'true' : 'false');
 
@@ -183,18 +190,43 @@ function initHeroScrollStage(reducedMotion) {
     }, { passive: true });
 }
 
-/* ---------- 2. Closing Aurora Stage ---------- */
+/* ---------- 2. Closing Aurora Stage (3D Closing Laptop) ---------- */
 function initClosingScrollStage(reducedMotion) {
     const closing = document.getElementById('get-started');
-    if (!closing || reducedMotion) return;
+    if (!closing) return;
+
+    if (reducedMotion) {
+        closing.style.setProperty('--open', '0');
+        closing.style.setProperty('--copy', '1');
+        closing.style.setProperty('--word', '0.4');
+        closing.setAttribute('data-copy-hidden', 'false');
+        return;
+    }
 
     let rafId = null;
     const update = () => {
         rafId = null;
+        if (window.innerWidth < 768) {
+            closing.style.setProperty('--open', '0.72');
+            closing.style.setProperty('--copy', '1');
+            closing.style.setProperty('--word', '0.5');
+            closing.setAttribute('data-copy-hidden', 'false');
+            return;
+        }
+
         const rect = closing.getBoundingClientRect();
-        const prog = clamp01((window.innerHeight - rect.top) / (window.innerHeight * 0.85));
-        const open = Math.max(0.02, 1 - easeOutCubic(prog));
-        closing.style.setProperty('--open', open.toFixed(3));
+        const range = Math.max(1, rect.height - window.innerHeight);
+        const rawP = clamp01(-rect.top / range);
+
+        // Laptop starts wide open upon arriving, swings cleanly shut over the first 72% of travel
+        const open = Math.max(0, 1 - easeOutCubic(clamp01(rawP / 0.72)));
+        const copy = easeOutCubic(clamp01((rawP - 0.14) / 0.46));
+        const word = clamp01(0.86 - rawP * 0.72);
+
+        closing.style.setProperty('--open', open.toFixed(4));
+        closing.style.setProperty('--copy', copy.toFixed(4));
+        closing.style.setProperty('--word', word.toFixed(4));
+        closing.setAttribute('data-copy-hidden', copy < 0.2 ? 'true' : 'false');
     };
 
     const schedule = () => {
@@ -203,11 +235,12 @@ function initClosingScrollStage(reducedMotion) {
     };
 
     window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
     update();
 }
 
-/* ---------- 3. Interactive 3D Perspective Card Stack ---------- */
-function initStackShowcase() {
+/* ---------- 3. Scroll-Driven 3D Cube Card Deck Showcase ---------- */
+function initStackShowcase(reducedMotion) {
     const section = document.querySelector('[data-hm-stack]');
     if (!section) return;
 
@@ -217,8 +250,33 @@ function initStackShowcase() {
 
     let currentIdx = 0;
 
-    const activate = (nextIdx) => {
-        const idx = ((nextIdx % tabs.length) + tabs.length) % tabs.length;
+    // Dwell on each cube face cleanly, smoothly turning between faces as user scrolls
+    const cubeCurve = (rawP) => {
+        const stops = [
+            [0.00, 0.12, 0, 0],
+            [0.12, 0.34, 0, 1],
+            [0.34, 0.44, 1, 1],
+            [0.44, 0.66, 1, 2],
+            [0.66, 0.76, 2, 2],
+            [0.76, 0.94, 2, 3],
+            [0.94, 1.00, 3, 3],
+        ];
+        for (let i = 0; i < stops.length; i++) {
+            const [s0, s1, v0, v1] = stops[i];
+            if (rawP <= s1 || i === stops.length - 1) {
+                if (v0 === v1) return v0;
+                const local = clamp01((rawP - s0) / Math.max(0.0001, s1 - s0));
+                const smooth = local * local * (3 - 2 * local);
+                return v0 + (v1 - v0) * smooth;
+            }
+        }
+        return 0;
+    };
+
+    const targetTForIdx = [0.06, 0.39, 0.71, 0.97];
+
+    const activateState = (nextIdx) => {
+        const idx = Math.max(0, Math.min(tabs.length - 1, nextIdx));
         currentIdx = idx;
 
         tabs.forEach((tab, i) => {
@@ -239,24 +297,43 @@ function initStackShowcase() {
             } else if (i === idx + 1) {
                 card.setAttribute('data-pos', 'after');
             } else {
-                card.setAttribute('data-pos', i < idx ? 'before' : 'far');
+                card.setAttribute('data-pos', 'far');
             }
         });
     };
 
+    const activateAndScroll = (idx) => {
+        const clamped = Math.max(0, Math.min(tabs.length - 1, idx));
+        activateState(clamped);
+
+        if (reducedMotion || window.innerWidth < 1024) {
+            section.style.setProperty('--cube-pos', String(clamped));
+            return;
+        }
+
+        const rect = section.getBoundingClientRect();
+        const maxScroll = Math.max(1, rect.height - window.innerHeight);
+        const sectionTop = rect.top + window.scrollY;
+        const targetY = Math.round(sectionTop + targetTForIdx[clamped] * maxScroll);
+        window.scrollTo({
+            top: targetY,
+            behavior: 'smooth',
+        });
+    };
+
     tabs.forEach((tab, idx) => {
-        tab.addEventListener('click', () => activate(idx));
+        tab.addEventListener('click', () => activateAndScroll(idx));
         tab.addEventListener('keydown', (e) => {
             if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
                 e.preventDefault();
                 const n = (idx + 1) % tabs.length;
                 tabs[n].focus();
-                activate(n);
+                activateAndScroll(n);
             } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
                 e.preventDefault();
                 const n = (idx - 1 + tabs.length) % tabs.length;
                 tabs[n].focus();
-                activate(n);
+                activateAndScroll(n);
             }
         });
     });
@@ -264,11 +341,11 @@ function initStackShowcase() {
     cards.forEach((card, idx) => {
         card.addEventListener('click', (e) => {
             if (e.target.closest('button, a')) return;
-            if (idx !== currentIdx) activate(idx);
+            if (idx !== currentIdx) activateAndScroll(idx);
         });
     });
 
-    // Interactive locale tone/language switch inside Card 1
+    // Interactive live translation preview inside Card 1
     const langBtns = Array.from(section.querySelectorAll('[data-stack-lang]'));
     const subjectEl = section.querySelector('[data-stack-subject]');
     const bodyEl = section.querySelector('[data-stack-body]');
@@ -286,7 +363,33 @@ function initStackShowcase() {
         });
     });
 
-    activate(0);
+    let rafId = null;
+    const syncCubeToScroll = () => {
+        rafId = null;
+        if (reducedMotion || window.innerWidth < 1024) {
+            return;
+        }
+        const rect = section.getBoundingClientRect();
+        const maxScroll = Math.max(1, rect.height - window.innerHeight);
+        const rawP = clamp01(-rect.top / maxScroll);
+        const pos = cubeCurve(rawP);
+        section.style.setProperty('--cube-pos', pos.toFixed(4));
+        const nearest = Math.max(0, Math.min(tabs.length - 1, Math.round(pos)));
+        if (nearest !== currentIdx) {
+            activateState(nearest);
+        }
+    };
+
+    const scheduleCube = () => {
+        if (rafId !== null) return;
+        rafId = requestAnimationFrame(syncCubeToScroll);
+    };
+
+    window.addEventListener('scroll', scheduleCube, { passive: true });
+    window.addEventListener('resize', scheduleCube, { passive: true });
+
+    activateState(0);
+    syncCubeToScroll();
 }
 
 /* ---------- 4. Scroll-Driven 3D Isometric Glass Layers ---------- */

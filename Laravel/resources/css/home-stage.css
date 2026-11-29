@@ -274,7 +274,7 @@ body.arc-home-stage-page .arc-site-header[data-hero-overlay="true"]:not([data-sc
 
 .hm-hero-copy {
     position: relative;
-    z-index: 12;
+    z-index: 6;
     max-width: 780px;
     margin: 0 auto;
     text-align: center;
@@ -405,7 +405,7 @@ body.arc-home-stage-page .arc-site-header[data-hero-overlay="true"]:not([data-sc
 
 .hm-scroll-cue {
     position: absolute;
-    bottom: 1.85rem;
+    bottom: 2.45rem;
     left: 50%;
     transform: translate3d(-50%, calc((1 - var(--hint)) * 12px), 0);
     z-index: 14;
@@ -424,7 +424,7 @@ body.arc-home-stage-page .arc-site-header[data-hero-overlay="true"]:not([data-sc
 
 @media (min-width: 768px) {
     .hm-scroll-cue {
-        bottom: 4.1rem;
+        bottom: 4.5rem;
     }
 }
 
@@ -432,40 +432,81 @@ body.arc-home-stage-page .arc-site-header[data-hero-overlay="true"]:not([data-sc
     color: #ffffff;
 }
 
-/* 2D Hardware Laptop Bezel Housing Chromeless YouTube OOPIF Safely */
+/* True 3D Hinged MacBook Assembly Housing Chromeless YouTube OOPIF Safely */
 .hm-laptop-rig {
     position: absolute;
     left: 50%;
-    bottom: clamp(2.5rem, 6vh, 4.25rem);
-    width: min(860px, calc(100vw - 2.5rem));
+    bottom: clamp(2.8rem, 6.2vh, 4.4rem);
+    width: min(760px, calc(100vw - 2.5rem));
     z-index: 8;
-    transform: translate3d(-50%, calc((1 - var(--rise)) * (100% - 82px + 6vh)), 0);
+    transform: translate3d(-50%, calc((1 - var(--rise)) * 248px), 0);
     pointer-events: none;
+}
+
+.hm-laptop-3d {
+    position: relative;
+    width: 100%;
+    perspective: 1450px;
 }
 
 .hm-laptop-lid {
     position: relative;
-    border-radius: 18px 18px 6px 6px;
-    padding: 12px 12px 14px;
-    background: linear-gradient(160deg, #1b221f 0%, #090d0b 65%, #040706 100%);
-    box-shadow:
-        0 32px 72px -18px rgba(0, 0, 0, 0.85),
-        inset 0 1px 0 rgba(189, 243, 223, 0.36),
-        0 0 0 1px rgba(82, 229, 171, 0.2);
+    z-index: 4;
+    transform-style: preserve-3d;
     transform-origin: center bottom;
-    transform: translate3d(0, 0, 0) scale(calc(0.9 + var(--open) * 0.1));
+    transform: rotateX(calc((1 - var(--open)) * -76deg));
+    will-change: transform;
 }
 
-.hm-laptop-lid::before {
+/* Switch to pure 2D flat plane at --open >= 0.96 so Chromium clips YouTube OOPIF cleanly */
+.hm-hero-stage[data-lid-open="true"] .hm-laptop-3d {
+    perspective: none;
+}
+
+.hm-hero-stage[data-lid-open="true"] .hm-laptop-lid {
+    transform-style: flat;
+    transform: translate3d(0, 0, 0);
+}
+
+.hm-laptop-lid-face {
+    position: relative;
+    border-radius: 18px 18px 6px 6px;
+    padding: 11px 11px 13px;
+    background: linear-gradient(160deg, #1b221f 0%, #090d0b 65%, #040706 100%);
+    box-shadow:
+        0 28px 64px -18px rgba(0, 0, 0, 0.85),
+        inset 0 1px 0 rgba(189, 243, 223, 0.42),
+        0 0 0 1px rgba(82, 229, 171, 0.24);
+    backface-visibility: hidden;
+}
+
+.hm-laptop-lid-face::before {
     content: "";
     position: absolute;
     top: 4px;
     left: 50%;
     transform: translateX(-50%);
-    width: 6px;
-    height: 6px;
+    width: 5px;
+    height: 5px;
     border-radius: 9999px;
-    background: rgba(82, 229, 171, 0.38);
+    background: rgba(82, 229, 171, 0.48);
+    opacity: calc(0.15 + var(--open) * 0.85);
+}
+
+.hm-laptop-lid-back {
+    position: absolute;
+    inset: 0;
+    border-radius: 18px 18px 6px 6px;
+    background:
+        radial-gradient(80% 55% at 50% 25%, rgba(82, 229, 171, 0.14) 0%, transparent 65%),
+        linear-gradient(180deg, #212a26 0%, #0c1210 60%, #050807 100%);
+    box-shadow:
+        inset 0 1.5px 0 rgba(189, 243, 223, 0.45),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+        0 18px 36px rgba(0, 0, 0, 0.85);
+    transform: rotateY(180deg) translateZ(2px);
+    backface-visibility: hidden;
+    pointer-events: none;
 }
 
 .hm-laptop-rig .arc-hero-video {
@@ -477,6 +518,13 @@ body.arc-home-stage-page .arc-site-header[data-hero-overlay="true"]:not([data-sc
     overflow: hidden;
     background: #060b09;
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    opacity: min(1, calc(var(--open) * 1.45));
+}
+
+/* Destroy Viz OOPIF surface whenever lid is swinging in 3D so zero unclipped rect can leak */
+.hm-hero-stage:not([data-lid-open="true"]) .hm-laptop-rig .arc-hero-video-frame,
+.hm-hero-stage:not([data-lid-open="true"]) #hero-demo-video {
+    display: none !important;
 }
 
 .hm-laptop-rig .arc-hero-video-frame {
@@ -486,6 +534,15 @@ body.arc-home-stage-page .arc-site-header[data-hero-overlay="true"]:not([data-sc
     height: calc(100% + 8px) !important;
     border: 0;
     background: #060b09;
+    pointer-events: none;
+}
+
+.hm-hero-stage[data-lid-open="true"] .hm-laptop-rig .arc-hero-video-frame {
+    display: block !important;
+}
+
+.hm-hero-stage[data-lid-open="true"] #hero-demo-video {
+    display: block !important;
 }
 
 .hm-laptop-rig .arc-hero-video-frame iframe {
@@ -499,36 +556,97 @@ body.arc-home-stage-page .arc-site-header[data-hero-overlay="true"]:not([data-sc
 
 .hm-laptop-rig .arc-hero-video-poster,
 .hm-laptop-rig .arc-hero-video-curtain {
-    inset: 2px;
-    width: calc(100% - 4px);
-    height: calc(100% - 4px);
-    border-radius: 8px;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 10px;
 }
 
-.hm-laptop-deck {
+/* Realistic 3D Tilted Aluminum & Backlit Keyboard Deck */
+.hm-laptop-deck-3d {
     position: relative;
-    height: 18px;
-    margin: -1px auto 0;
-    width: 108%;
-    left: -4%;
-    border-radius: 3px 3px 14px 14px;
-    background: linear-gradient(180deg, #1e2623 0%, #0d1210 55%, #050807 100%);
+    z-index: 2;
+    width: 106%;
+    left: -3%;
+    margin-top: -4px;
+    padding: 8px 26px 14px;
+    border-radius: 6px 6px 20px 20px;
+    background:
+        linear-gradient(180deg, #1b2420 0%, #0f1513 42%, #070b09 86%, #131b18 100%);
     box-shadow:
-        0 18px 40px rgba(0, 0, 0, 0.9),
-        inset 0 1px 0 rgba(255, 255, 255, 0.16);
-    opacity: calc(0.15 + var(--open) * 0.85);
+        0 28px 54px -10px rgba(0, 0, 0, 0.92),
+        inset 0 1px 0 rgba(189, 243, 223, 0.25),
+        inset 0 -3px 6px rgba(0, 0, 0, 0.7),
+        0 6px 0 -2px #050807;
+    transform-origin: center top;
+    transform: perspective(1100px) rotateX(62deg);
+    opacity: calc(0.28 + var(--open) * 0.72);
 }
 
-.hm-laptop-deck::after {
-    content: "";
+.hm-kb-hinge {
+    width: 56%;
+    height: 5px;
+    margin: 0 auto 7px;
+    border-radius: 9999px;
+    background: #040605;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(189, 243, 223, 0.14);
+}
+
+.hm-kb-well {
+    padding: 5px 8px;
+    border-radius: 8px;
+    background: #060908;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.hm-kb-row {
+    display: grid;
+    gap: 3px;
+    grid-template-columns: repeat(13, minmax(0, 1fr));
+}
+
+.hm-kb-r3 {
+    grid-template-columns: 1.3fr repeat(10, minmax(0, 1fr)) 1.3fr;
+}
+
+.hm-kb-r4 {
+    grid-template-columns: 1.6fr repeat(9, minmax(0, 1fr)) 1.6fr;
+}
+
+.hm-kb-r5 {
+    grid-template-columns: 1.1fr 1.2fr 5.4fr 1.2fr 1.1fr;
+}
+
+.hm-kb-row span {
+    height: 11px;
+    border-radius: 2.5px;
+    background: linear-gradient(180deg, #1b221f 0%, #101513 100%);
+    border: 1px solid rgba(189, 243, 223, 0.08);
+    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.7);
+}
+
+.hm-kb-trackpad {
+    width: 34%;
+    height: 36px;
+    margin: 7px auto 0;
+    border-radius: 7px;
+    background: linear-gradient(180deg, #121816 0%, #0b100e 100%);
+    border: 1px solid rgba(189, 243, 223, 0.1);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.hm-kb-lip {
     position: absolute;
-    top: 2px;
+    bottom: 2px;
     left: 50%;
     transform: translateX(-50%);
-    width: 96px;
+    width: 82px;
     height: 4px;
-    border-radius: 0 0 4px 4px;
-    background: rgba(255, 255, 255, 0.14);
+    border-radius: 9999px;
+    background: rgba(189, 243, 223, 0.18);
 }
 
 .hm-stage-watch-bar {
@@ -744,14 +862,30 @@ html.dark .hm-marquee-item img[src*="elementor.svg"] {
     }
 }
 
-/* ---------- Band 3: #fitur-utama Interactive 3D Stack ---------- */
+/* ---------- Band 3: #fitur-utama Scroll-Driven 3D Cube Showcase ---------- */
 .hm-stack-section {
-    padding: 2rem 0 6.5rem;
+    --cube-pos: 0;
+    padding: 3rem 0 6.5rem;
+}
+
+.hm-stack-sticky {
+    position: relative;
 }
 
 @media (min-width: 1024px) {
     .hm-stack-section {
-        padding: 3rem 0 9rem;
+        min-height: 310svh;
+        padding: 0;
+    }
+
+    .hm-stack-sticky {
+        position: sticky;
+        top: 0;
+        min-height: 100svh;
+        display: flex;
+        align-items: center;
+        overflow: clip;
+        padding: 4rem 0;
     }
 }
 
@@ -759,7 +893,7 @@ html.dark .hm-marquee-item img[src*="elementor.svg"] {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 3rem;
-    align-items: start;
+    align-items: center;
 }
 
 @media (min-width: 1024px) {
@@ -771,13 +905,6 @@ html.dark .hm-marquee-item img[src*="elementor.svg"] {
 
 .hm-stack-nav-col {
     position: relative;
-}
-
-@media (min-width: 1024px) {
-    .hm-stack-nav-col {
-        position: sticky;
-        top: 7rem;
-    }
 }
 
 [data-hm-stack-tabs] {
@@ -866,27 +993,28 @@ html.dark .hm-marquee-item img[src*="elementor.svg"] {
     position: relative;
 }
 
-@media (min-width: 1024px) {
-    .hm-stack-stage {
-        min-height: 500px;
-        display: flex;
-        align-items: center;
-    }
-}
-
-.hm-stack-cards {
+.hm-cube-drum {
     position: relative;
     width: 100%;
     display: flex;
     flex-direction: column;
     gap: 1.25rem;
-    isolation: isolate;
 }
 
 @media (min-width: 1024px) {
-    .hm-stack-cards {
-        height: 430px;
-        transform-style: flat;
+    .hm-stack-stage {
+        min-height: 510px;
+        display: flex;
+        align-items: center;
+        perspective: 1450px;
+    }
+
+    .hm-cube-drum {
+        display: block;
+        height: 390px;
+        transform-style: preserve-3d;
+        transform: translate3d(0, 0, -355px) rotateX(calc(var(--cube-pos, 0) * 66deg));
+        will-change: transform;
     }
 
     .hm-stack-card {
@@ -894,48 +1022,58 @@ html.dark .hm-marquee-item img[src*="elementor.svg"] {
         inset: 0;
         cursor: pointer;
         background: var(--hm-card) !important;
+        backface-visibility: hidden;
         transition:
-            transform 520ms var(--hm-ease-spring),
-            opacity 360ms ease,
-            box-shadow 360ms ease;
+            opacity 260ms ease,
+            box-shadow 320ms ease,
+            border-color 260ms ease;
     }
 
-    .hm-stack-card[data-pos="before"] {
-        transform: translate3d(0, -13%, 0) scale(0.91);
-        opacity: 0.72;
-        z-index: 1;
+    .hm-stack-card[data-stack-card="0"] {
+        transform: rotateX(0deg) translate3d(0, 0, 355px);
+    }
+
+    .hm-stack-card[data-stack-card="1"] {
+        transform: rotateX(-66deg) translate3d(0, 0, 355px);
+    }
+
+    .hm-stack-card[data-stack-card="2"] {
+        transform: rotateX(-132deg) translate3d(0, 0, 355px);
+    }
+
+    .hm-stack-card[data-stack-card="3"] {
+        transform: rotateX(-198deg) translate3d(0, 0, 355px);
     }
 
     .hm-stack-card[data-pos="active"] {
-        transform: translate3d(0, 0, 0) scale(1);
         opacity: 1 !important;
         z-index: 6;
         cursor: default;
-        box-shadow: 0 32px 72px -20px rgba(0, 0, 0, 0.55);
+        border-color: color-mix(in oklab, var(--hm-accent) 42%, var(--hm-border));
+        box-shadow: 0 32px 72px -20px rgba(0, 0, 0, 0.58);
     }
 
     :root[data-theme="light"] .hm-stack-card[data-pos="active"] {
-        box-shadow: 0 28px 64px -22px rgba(7, 53, 38, 0.2);
+        box-shadow: 0 28px 64px -22px rgba(7, 53, 38, 0.22);
     }
 
+    .hm-stack-card[data-pos="before"],
     .hm-stack-card[data-pos="after"] {
-        transform: translate3d(0, 13%, 0) scale(0.91);
-        opacity: 0.76;
+        opacity: 0.85;
         z-index: 2;
+    }
+
+    .hm-stack-card[data-pos="far"] {
+        opacity: 0;
+        z-index: 0;
+        pointer-events: none;
     }
 
     .hm-stack-card[data-pos="before"] .hm-card-body,
     .hm-stack-card[data-pos="after"] .hm-card-body,
     .hm-stack-card[data-pos="far"] .hm-card-body {
-        opacity: 0.14;
-        transition: opacity 240ms ease;
-    }
-
-    .hm-stack-card[data-pos="far"] {
-        transform: translate3d(0, 20%, 0) scale(0.84);
-        opacity: 0;
-        z-index: 0;
-        pointer-events: none;
+        opacity: 0.24;
+        transition: opacity 220ms ease;
     }
 }
 
@@ -2077,18 +2215,30 @@ html.dark .hm-marquee-item img[src*="elementor.svg"] {
     text-decoration: underline;
 }
 
-/* ---------- Band 10: #get-started Closing Aurora Stage & Watermark Footer ---------- */
+/* ---------- Band 10: #get-started Closing Aurora Stage & Closing 3D Laptop ---------- */
 .hm-closing-stage {
-    --open: 0.25;
+    --open: 0.85;
     --copy: 1;
+    --word: 0.45;
     position: relative;
     z-index: 1;
     margin-top: -2.5rem;
-    padding-top: 8rem;
-    padding-bottom: 5.5rem;
-    overflow: hidden;
+    min-height: 175svh;
     background: var(--hm-stage-floor);
     color: var(--hm-stage-ink);
+}
+
+.hm-closing-sticky {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    min-height: 680px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 5.5rem 1.25rem 2.5rem;
 }
 
 .hm-closing-stage .hm-aurora-bg {
@@ -2098,16 +2248,42 @@ html.dark .hm-marquee-item img[src*="elementor.svg"] {
         linear-gradient(180deg, var(--hm-stage-floor) 0%, var(--hm-stage-floor) 12%, #064231 44%, var(--hm-stage-mid) 72%, var(--hm-stage-floor) 100%);
 }
 
+.hm-closing-wordmark {
+    position: absolute;
+    left: 50%;
+    top: 12%;
+    z-index: 3;
+    font-size: clamp(5.25rem, 16.5vw, 15rem);
+    font-weight: 500;
+    letter-spacing: -0.055em;
+    line-height: 0.88;
+    white-space: nowrap;
+    pointer-events: none;
+    user-select: none;
+    background: linear-gradient(180deg, var(--hm-word-from) 10%, var(--hm-word-to) 86%, transparent 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    opacity: calc(var(--word) * 0.72);
+    transform: translate3d(-50%, calc((1 - var(--word)) * 54px), 0);
+}
+
 .hm-closing-inner {
     position: relative;
-    z-index: 6;
+    z-index: 12;
     max-width: 820px;
-    margin: 0 auto;
+    margin: 0 auto 3.5rem;
     padding: 0 1.25rem;
     text-align: center;
     display: flex;
     flex-direction: column;
     align-items: center;
+    opacity: var(--copy);
+    transform: translate3d(0, calc((1 - var(--copy)) * 28px), 0);
+}
+
+.hm-closing-stage[data-copy-hidden="true"] .hm-closing-inner {
+    pointer-events: none;
 }
 
 .hm-closing-title {
@@ -2132,14 +2308,48 @@ html.dark .hm-marquee-item img[src*="elementor.svg"] {
     color: rgba(245, 251, 248, 0.78);
 }
 
-.hm-closing-hardware {
-    margin: 3.5rem auto -2rem;
-    width: min(620px, 90%);
-    height: 16px;
-    border-radius: 6px 6px 2px 2px;
-    background: linear-gradient(180deg, #1b221f 0%, #070b09 100%);
-    box-shadow: 0 -10px 36px color-mix(in oklab, var(--hm-stage-accent) 24%, transparent), inset 0 1px 0 rgba(189, 243, 223, 0.35);
-    transform: perspective(1000px) rotateX(calc(24deg + var(--open) * 18deg));
+.hm-closing-laptop-rig {
+    position: absolute;
+    left: 50%;
+    bottom: clamp(1.25rem, 3.8vh, 2.5rem);
+    width: min(680px, calc(100vw - 2.5rem));
+    z-index: 8;
+    transform: translate3d(-50%, calc((1 - var(--open)) * 36px), 0);
+    pointer-events: none;
+}
+
+.hm-closing-lid {
+    position: relative;
+    z-index: 4;
+    transform-style: preserve-3d;
+    transform-origin: center bottom;
+    transform: rotateX(calc((1 - var(--open)) * -78deg));
+    will-change: transform;
+}
+
+.hm-closing-lid-face {
+    position: relative;
+    border-radius: 16px 16px 5px 5px;
+    padding: 10px 10px 12px;
+    background: linear-gradient(160deg, #1b221f 0%, #090d0b 65%, #040706 100%);
+    box-shadow:
+        0 24px 56px -18px rgba(0, 0, 0, 0.85),
+        inset 0 1px 0 rgba(189, 243, 223, 0.36),
+        0 0 0 1px rgba(82, 229, 171, 0.2);
+    backface-visibility: hidden;
+    opacity: calc(0.18 + var(--open) * 0.82);
+}
+
+.hm-closing-lid-face img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 8;
+    object-fit: cover;
+    border-radius: 8px;
+}
+
+.hm-closing-laptop-rig .hm-laptop-deck-3d {
+    opacity: calc(0.32 + var(--open) * 0.68);
 }
 
 /* Giant Watermark Footer scoped on Homepage */
@@ -2190,9 +2400,40 @@ body.arc-home-stage-page .arc-footer::before {
     }
 
     .hm-laptop-rig {
-        bottom: 1.5rem;
+        bottom: 1.25rem;
         width: calc(100vw - 1.5rem);
-        transform: translate3d(-50%, calc((1 - var(--rise)) * (100% - 14px + 4vh)), 0);
+        transform: translate3d(-50%, calc((1 - var(--rise)) * 196px), 0);
+    }
+
+    .hm-closing-stage {
+        min-height: auto;
+        padding: 6.5rem 0 4.5rem;
+    }
+
+    .hm-closing-sticky {
+        position: relative;
+        height: auto;
+        min-height: 0;
+        padding: 0 1.25rem;
+    }
+
+    .hm-closing-inner {
+        margin-bottom: 2.25rem;
+        opacity: 1 !important;
+        transform: none !important;
+    }
+
+    .hm-closing-laptop-rig {
+        position: relative;
+        left: auto;
+        bottom: auto;
+        width: min(540px, 100%);
+        margin: 0 auto;
+        transform: none !important;
+    }
+
+    .hm-closing-lid {
+        transform: rotateX(-24deg);
     }
 
     .hm-sheet {
@@ -2213,9 +2454,12 @@ body.arc-home-stage-page .arc-footer::before {
         opacity: 1 !important;
     }
 
+    .hm-cube-drum,
     .hm-stack-card,
     .hm-tilt-card,
     .hm-iso-stack,
+    .hm-laptop-lid,
+    .hm-closing-lid,
     .hm-pill-white,
     .hm-pill-ghost {
         transition: none !important;
