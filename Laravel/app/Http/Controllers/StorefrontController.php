@@ -91,7 +91,13 @@ class StorefrontController extends Controller
 
     public function about(): View
     {
-        return view('storefront.about');
+        $latestRelease = PluginRelease::latestPublished(
+            (string) config('services.multibasa.plugin_slug', 'multibasa-pro')
+        );
+
+        return view('storefront.about', [
+            'latestRelease' => $latestRelease,
+        ]);
     }
 
     public function docs(): View

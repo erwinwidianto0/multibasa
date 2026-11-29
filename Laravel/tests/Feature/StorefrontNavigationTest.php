@@ -70,15 +70,25 @@ class StorefrontNavigationTest extends TestCase
             ->assertDontSee('Kedaulatan Data')
             ->assertDontSee('Domain hidup');
 
-        // 4. About Page
+        // 4. About Page (ID & EN)
         $this->get(route('about'))
             ->assertOk()
-            ->assertSee('Plugin WordPress multibahasa gratis tanpa fitur yang disembunyikan')
-            ->assertSee('Kenapa kami membuat MultiBasa')
-            ->assertSee('Empat jaminan utama MultiBasa')
-            ->assertDontSee('Tim di balik MultiBasa')
+            ->assertSee('Plugin multibahasa WordPress yang bekerja dari server Anda sendiri')
+            ->assertSee('Apa kegunaan MultiBasa untuk situs Anda')
+            ->assertSee('Keunggulan arsitektur MultiBasa')
+            ->assertSee('Cocok untuk berbagai skala situs WordPress')
+            ->assertDontSee('Kenapa kami membuat MultiBasa')
+            ->assertDontSee('Jaminan 01')
             ->assertDontSee('avatar-1.svg', false)
-            ->assertSee('Siap membuat website WordPress multibahasa gratis dan terindeks Google?');
+            ->assertSee('Siap menjalankan situs WordPress multibahasa dari server Anda sendiri');
+
+        $this->get('/en/about')
+            ->assertOk()
+            ->assertSee('A WordPress multilingual plugin built to run from your own server')
+            ->assertSee('What MultiBasa does on your site')
+            ->assertSee('Why its architecture stands out')
+            ->assertSee('Built for different WordPress workflows')
+            ->assertSee('Ready to run a multilingual WordPress site on your own server');
 
         // 5. Docs Page
         $this->get(route('docs'))
