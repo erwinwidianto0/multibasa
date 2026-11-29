@@ -893,7 +893,7 @@ html.lenis body {
 
 .hm-stage-watch-bar {
     position: absolute;
-    top: var(--deck-y, 78%);
+    top: min(calc(var(--fade-from, 78%) + var(--fade-span, 70px) * 1.15), calc(100% - 56px));
     bottom: auto;
     left: 50%;
     transform: translate3d(-50%, calc(-50% + (1 - var(--watch)) * 10px), 0);
@@ -4646,7 +4646,7 @@ body.arc-storefront-stage-page .hm-tx-input.arc-input:focus {
     }
 
     .hm-stage-watch-bar {
-        top: min(calc(100% - 38px), calc(var(--deck-y, 76%) + 42px));
+        top: min(calc(100% - 52px), calc(var(--deck-y, 76%) + 42px));
     }
 
     .hm-closing-stage {
@@ -4739,7 +4739,7 @@ body.arc-storefront-stage-page .hm-tx-input.arc-input:focus {
     }
 
     .hm-stage-watch-bar {
-        top: min(calc(100% - 28px), calc(var(--deck-y, 80%) + 26px));
+        top: min(calc(var(--fade-from, 78%) + var(--fade-span, 40px) * 1.15), calc(100% - 40px));
     }
 
     .hm-stage-watch-btn {
