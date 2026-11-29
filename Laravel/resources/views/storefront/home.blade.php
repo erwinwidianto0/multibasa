@@ -38,7 +38,7 @@
         <div class="hm-hero-sticky">
             @include('storefront.partials.aurora-backdrop')
 
-            <div class="hm-hero-wordmark" aria-hidden="true">MultiBasa</div>
+            <div class="hm-hero-wordmark" aria-hidden="true"><span class="hm-hero-wordmark-text">MultiBasa</span></div>
 
             <button type="button" class="hm-scroll-cue" data-hm-scroll-open>
                 <span>{{ __('home.stage_scroll_open') }}</span>
@@ -58,10 +58,10 @@
             >
                 <img
                     id="hero-demo-preview"
-                    src="{{ asset('images/multibasa-preview.gif') }}"
+                    src="{{ asset('images/multibasa-preview.gif') }}?v=1610"
                     alt="{{ __('home.video_aria') }}"
-                    width="1280"
-                    height="760"
+                    width="1240"
+                    height="800"
                     decoding="async"
                     class="hm-screen-gif"
                     draggable="false"
@@ -721,7 +721,7 @@
         <div class="hm-closing-sticky">
             @include('storefront.partials.aurora-backdrop')
 
-            <div class="hm-closing-wordmark" aria-hidden="true">MultiBasa</div>
+            <div class="hm-closing-wordmark" aria-hidden="true"><span class="hm-closing-wordmark-text">MultiBasa</span></div>
 
             <div class="hm-closing-inner">
                 <h2 id="cta-title" class="hm-closing-title">

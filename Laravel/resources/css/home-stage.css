@@ -623,12 +623,12 @@ body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-locale-item.is-ac
     --rise: 0;
     --copy: 1;
     --word: 0;
-    --word-sink: 0.46em;
+    --word-sink: 0.46;
     --fade: 0;
     --watch: 0;
     --hint: 1;
     --lid-x: 50vw;
-    --lid-y: 255px;
+    --lid-y: 238px;
     --lid-w: 660px;
     --deck-y: 780px;
     position: relative;
@@ -644,29 +644,43 @@ body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-locale-item.is-ac
     overflow: hidden;
 }
 
+html.lenis,
+html.lenis body {
+    height: auto;
+}
+
+.lenis.lenis-smooth {
+    scroll-behavior: auto !important;
+}
+
 .hm-hero-wordmark {
     position: absolute;
     top: 0;
     left: 0;
     z-index: 3;
-    font-size: calc(var(--lid-w, 660px) * 0.215);
+    font-size: calc(var(--lid-w, 653px) * 0.255);
     font-weight: 500;
-    letter-spacing: -0.048em;
-    line-height: 0.90;
+    letter-spacing: -0.045em;
+    line-height: 1;
     white-space: nowrap;
     pointer-events: none;
     user-select: none;
-    background: linear-gradient(180deg, var(--hm-word-from) 0%, var(--hm-word-to) 84%, transparent 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    opacity: calc(var(--word) * 0.90);
+    opacity: calc(var(--word, 0) * 0.90);
     transform: translate3d(
         calc(var(--lid-x, 50vw) - 50%),
-        calc(var(--lid-y, 255px) - 100% + var(--word-sink, 0.46em)),
+        calc(var(--lid-y, 238px) - 100% + var(--word-sink, 0.46) * 1em),
         0
     );
-    will-change: transform, opacity;
+}
+
+.hm-hero-wordmark-text,
+.hm-closing-wordmark-text {
+    display: inline-block;
+    background-image: linear-gradient(180deg, var(--hm-word-from) 0%, var(--hm-word-to) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
 }
 
 .hm-hero-copy {
@@ -676,7 +690,7 @@ body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-locale-item.is-ac
     height: 100svh;
     min-height: 560px;
     z-index: 12;
-    padding: 2.5rem 1.25rem clamp(8rem, 17vh, 10.5rem);
+    padding: 0 1.25rem;
     text-align: center;
     display: flex;
     flex-direction: column;
@@ -692,9 +706,9 @@ body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-locale-item.is-ac
 }
 
 .hm-hero-title {
-    font-size: clamp(2.15rem, 3.65vw, 4.35rem);
+    font-size: clamp(2.25rem, 3.7vw, 5.5rem);
     font-weight: 400;
-    line-height: 1.11;
+    line-height: 1.12;
     letter-spacing: -0.035em;
     max-width: 22ch;
     text-wrap: balance;
@@ -712,11 +726,11 @@ body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-locale-item.is-ac
 }
 
 .hm-hero-sub {
-    margin: 1.35rem auto 0;
-    max-width: 34rem;
+    margin: 1.75rem auto 0;
+    max-width: 29rem;
     font-size: 0.9375rem;
-    line-height: 1.60;
-    color: rgba(245, 251, 248, 0.88);
+    line-height: 1.625;
+    color: rgba(245, 251, 248, 0.90);
     font-weight: 400;
 }
 
@@ -725,7 +739,7 @@ body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-locale-item.is-ac
 }
 
 .hm-hero-actions {
-    margin-top: clamp(1.75rem, 2.8vw, 2.5rem);
+    margin-top: clamp(2.5rem, 3.4vw, 3.25rem);
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -773,7 +787,7 @@ body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-locale-item.is-ac
 
 .hm-scroll-cue {
     position: absolute;
-    bottom: clamp(7.2rem, 13.5svh, 8.6rem);
+    bottom: 13svh;
     left: 50%;
     transform: translate3d(-50%, calc((1 - var(--hint)) * 10px), 0);
     z-index: 14;
@@ -828,8 +842,11 @@ body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-locale-item.is-ac
     height: 0;
     display: block;
     overflow: hidden;
-    border-radius: var(--hm-screen-radius, 12px);
+    border-radius: var(--hm-screen-radius, 15px);
     background: #faf8f4;
+    transform-origin: 0 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
@@ -846,7 +863,7 @@ body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-locale-item.is-ac
     display: block;
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: fill;
     border-radius: inherit;
     user-select: none;
     -webkit-user-select: none;
@@ -2528,10 +2545,6 @@ html.dark .hm-marquee-item img[src*="elementor.svg"] {
     white-space: nowrap;
     pointer-events: none;
     user-select: none;
-    background: linear-gradient(180deg, var(--hm-word-from) 10%, var(--hm-word-to) 86%, transparent 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
     opacity: calc(var(--word) * 0.72);
     transform: translate3d(-50%, calc((1 - var(--word)) * 54px), 0);
 }
