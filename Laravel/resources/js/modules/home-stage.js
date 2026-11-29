@@ -145,8 +145,8 @@ export function initHomeStage() {
     initHeaderNightTracker();
     initHeroScrollStage(reducedMotion, syncHeroLaptopVisual, lenis);
     initClosingScrollStage(reducedMotion, syncClosingLaptopVisual);
-    initStackShowcase(reducedMotion);
-    initIsometricLayers(reducedMotion);
+    initStackShowcase(reducedMotion, lenis);
+    initIsometricLayers(reducedMotion, lenis);
     initTiltCards(reducedMotion);
     initVoiceShowcase(reducedMotion);
     initFaqTypewriter(reducedMotion);
@@ -796,8 +796,8 @@ function initClosingScrollStage(reducedMotion, onClosingFrame) {
     update();
 }
 
-/* ---------- 3. Scroll-Driven 3D Cube Card Deck Showcase ---------- */
-function initStackShowcase(reducedMotion) {
+/* ---------- 3. Scroll-Driven 3D Cylinder Showcase ---------- */
+function initStackShowcase(reducedMotion, lenis) {
     const section = document.querySelector('[data-hm-stack]');
     if (!section) return;
 
@@ -805,77 +805,138 @@ function initStackShowcase(reducedMotion) {
     const cards = Array.from(section.querySelectorAll('[data-stack-card]'));
     if (!tabs.length || !cards.length) return;
 
-    let currentIdx = 0;
+    const dims = cards.map((card) => card.querySelector('[data-stack-dim]'));
+    const maxIdx = Math.max(1, cards.length - 1);
 
-    // Dwell on each cube face cleanly, smoothly turning between faces as user scrolls
-    const cubeCurve = (rawP) => {
-        const stops = [
-            [0.00, 0.12, 0, 0],
-            [0.12, 0.34, 0, 1],
-            [0.34, 0.44, 1, 1],
-            [0.44, 0.66, 1, 2],
-            [0.66, 0.76, 2, 2],
-            [0.76, 0.94, 2, 3],
-            [0.94, 1.00, 3, 3],
-        ];
-        for (let i = 0; i < stops.length; i++) {
-            const [s0, s1, v0, v1] = stops[i];
-            if (rawP <= s1 || i === stops.length - 1) {
-                if (v0 === v1) return v0;
-                const local = clamp01((rawP - s0) / Math.max(0.0001, s1 - s0));
-                const smooth = local * local * (3 - 2 * local);
-                return v0 + (v1 - v0) * smooth;
-            }
-        }
-        return 0;
+    const isDesktop3D = () =>
+        !reducedMotion &&
+        Boolean(window.matchMedia && window.matchMedia('(min-width: 1024px) and (min-height: 660px)').matches);
+
+    let activeIdx = 0;
+    let targetPos = 0;
+    let currentPos = 0;
+    let lastScrollTs = 0;
+    let lastFrameTs = 0;
+    let animRaf = null;
+    let scrollRaf = null;
+
+    // Exact reference dwell-then-turn smoothstep curve across cards 0..3
+    const scrollToPos = (progress) => {
+        const s = clamp01(progress) * maxIdx;
+        const a = Math.min(Math.floor(s), Math.max(0, maxIdx - 1));
+        const t = clamp01((s - a - 0.24) / 0.52);
+        return a + t * t * (3 - 2 * t);
     };
 
-    const targetTForIdx = [0.06, 0.39, 0.71, 0.97];
-
-    const activateState = (nextIdx) => {
+    const activateState = (nextIdx, allowInert = true) => {
         const idx = Math.max(0, Math.min(tabs.length - 1, nextIdx));
-        currentIdx = idx;
+        activeIdx = idx;
 
         tabs.forEach((tab, i) => {
             const active = i === idx;
             tab.setAttribute('data-active', active ? 'true' : 'false');
             tab.setAttribute('aria-selected', active ? 'true' : 'false');
             tab.setAttribute('aria-expanded', active ? 'true' : 'false');
+            tab.setAttribute('aria-current', active ? 'step' : 'false');
             tab.setAttribute('tabindex', active ? '0' : '-1');
         });
 
         cards.forEach((card, i) => {
-            card.setAttribute('data-active', i === idx ? 'true' : 'false');
-            card.setAttribute('aria-hidden', i === idx ? 'false' : 'true');
-            if (i === idx) {
-                card.setAttribute('data-pos', 'active');
-            } else if (i === idx - 1) {
-                card.setAttribute('data-pos', 'before');
-            } else if (i === idx + 1) {
-                card.setAttribute('data-pos', 'after');
+            const active = i === idx;
+            card.setAttribute('data-active', active ? 'true' : 'false');
+            if (allowInert) {
+                if (active) {
+                    card.removeAttribute('inert');
+                } else {
+                    card.setAttribute('inert', '');
+                }
             } else {
-                card.setAttribute('data-pos', 'far');
+                card.removeAttribute('inert');
             }
         });
     };
 
+    const renderCylinder = (pos) => {
+        cards.forEach((card, idx) => {
+            const delta = idx - pos;
+            const visible = Math.abs(delta) <= 1.45;
+            card.style.visibility = visible ? 'visible' : 'hidden';
+            card.style.setProperty('--turn', `${(-(62 * delta)).toFixed(2)}deg`);
+            const dimEl = dims[idx];
+            if (dimEl) {
+                dimEl.style.opacity = Math.min(0.52 * Math.abs(delta), 0.78).toFixed(3);
+            }
+        });
+    };
+
+    const clearCylinderStyles = () => {
+        if (animRaf !== null) {
+            cancelAnimationFrame(animRaf);
+            animRaf = null;
+        }
+        cards.forEach((card, idx) => {
+            card.style.visibility = '';
+            card.style.removeProperty('--turn');
+            card.removeAttribute('inert');
+            const dimEl = dims[idx];
+            if (dimEl) dimEl.style.opacity = '';
+        });
+    };
+
+    const tickCylinder = (now) => {
+        if (!isDesktop3D()) {
+            animRaf = null;
+            return;
+        }
+        const dt = Math.min(Math.max(1, now - lastFrameTs), 50);
+        lastFrameTs = now;
+        const settledIdle = now - lastScrollTs > 140;
+        const dest = settledIdle ? Math.round(targetPos) : targetPos;
+        currentPos += (dest - currentPos) * (1 - Math.exp(-dt / 120));
+        renderCylinder(currentPos);
+
+        const nearest = Math.max(0, Math.min(maxIdx, Math.round(currentPos)));
+        if (nearest !== activeIdx) {
+            activateState(nearest, true);
+        }
+
+        if (Math.abs(dest - currentPos) < 8e-4 && settledIdle) {
+            currentPos = dest;
+            renderCylinder(currentPos);
+            animRaf = null;
+            return;
+        }
+        animRaf = requestAnimationFrame(tickCylinder);
+    };
+
+    const ensureAnimating = () => {
+        if (animRaf !== null) return;
+        lastFrameTs = performance.now();
+        animRaf = requestAnimationFrame(tickCylinder);
+    };
+
     const activateAndScroll = (idx) => {
         const clamped = Math.max(0, Math.min(tabs.length - 1, idx));
-        activateState(clamped);
+        activateState(clamped, isDesktop3D());
 
-        if (reducedMotion || window.innerWidth < 1024) {
-            section.style.setProperty('--cube-pos', String(clamped));
+        if (!isDesktop3D()) {
+            cards[clamped]?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
             return;
         }
 
         const rect = section.getBoundingClientRect();
-        const maxScroll = Math.max(1, rect.height - window.innerHeight);
+        const span = Math.max(1, section.offsetHeight - window.innerHeight);
         const sectionTop = rect.top + window.scrollY;
-        const targetY = Math.round(sectionTop + targetTForIdx[clamped] * maxScroll);
-        window.scrollTo({
-            top: targetY,
-            behavior: 'smooth',
-        });
+        const targetY = Math.round(sectionTop + (clamped / maxIdx) * span);
+
+        if (lenis && typeof lenis.scrollTo === 'function') {
+            lenis.scrollTo(targetY, { duration: 1.2 });
+        } else {
+            window.scrollTo({
+                top: targetY,
+                behavior: 'smooth',
+            });
+        }
     };
 
     tabs.forEach((tab, idx) => {
@@ -897,102 +958,198 @@ function initStackShowcase(reducedMotion) {
 
     cards.forEach((card, idx) => {
         card.addEventListener('click', (e) => {
+            if (!isDesktop3D()) return;
             if (e.target.closest('button, a')) return;
-            if (idx !== currentIdx) activateAndScroll(idx);
+            if (idx !== activeIdx) activateAndScroll(idx);
         });
     });
 
-    // Interactive live translation preview inside Card 1
+    // Interactive Card 1: EN / JA / AR RTL preview with typewriter reveal
     const langBtns = Array.from(section.querySelectorAll('[data-stack-lang]'));
     const subjectEl = section.querySelector('[data-stack-subject]');
     const bodyEl = section.querySelector('[data-stack-body]');
     const surfaceEl = section.querySelector('[data-stack-surface]');
+    let langTypeTimer = null;
+
     langBtns.forEach((btn) => {
         btn.addEventListener('click', (e) => {
             e.stopPropagation();
+            if (langTypeTimer) {
+                clearInterval(langTypeTimer);
+                langTypeTimer = null;
+            }
             const subj = btn.getAttribute('data-subject') || '';
             const body = btn.getAttribute('data-body') || '';
             const dir = btn.getAttribute('data-dir') || 'ltr';
             langBtns.forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
-            if (subjectEl) subjectEl.textContent = subj;
-            if (bodyEl) bodyEl.textContent = body;
             if (surfaceEl) surfaceEl.setAttribute('dir', dir);
+            if (subjectEl) subjectEl.textContent = subj;
+            if (!bodyEl) return;
+
+            if (reducedMotion || !body.length) {
+                bodyEl.textContent = body;
+                return;
+            }
+
+            let pos = 0;
+            const step = Math.max(2, Math.ceil(body.length / 28));
+            bodyEl.textContent = '';
+            langTypeTimer = setInterval(() => {
+                pos += step;
+                if (pos >= body.length) {
+                    bodyEl.textContent = body;
+                    clearInterval(langTypeTimer);
+                    langTypeTimer = null;
+                } else {
+                    bodyEl.textContent = body.slice(0, pos);
+                }
+            }, 18);
         });
     });
 
-    let rafId = null;
+    // Interactive Card 2: hover/focus summary point links matching row above
+    const summaryRows = Array.from(section.querySelectorAll('[data-summary-row]'));
+    const summaryPoints = Array.from(section.querySelectorAll('[data-summary-point]'));
+    const summaryWell = section.querySelector('.hm-summary-well');
+    const highlightSummaryRow = (rowIdx) => {
+        summaryRows.forEach((r) => {
+            r.classList.toggle('is-linked', r.getAttribute('data-summary-row') === String(rowIdx));
+        });
+    };
+    summaryPoints.forEach((pt) => {
+        const idx = pt.getAttribute('data-summary-point');
+        pt.addEventListener('pointerenter', () => highlightSummaryRow(idx));
+        pt.addEventListener('focus', () => highlightSummaryRow(idx));
+        pt.addEventListener('click', (e) => {
+            e.stopPropagation();
+            highlightSummaryRow(idx);
+        });
+    });
+    if (summaryWell) {
+        summaryWell.addEventListener('pointerleave', () => highlightSummaryRow(-1));
+        summaryWell.addEventListener('focusout', (e) => {
+            if (!summaryWell.contains(e.relatedTarget)) highlightSummaryRow(-1);
+        });
+    }
+
+    // Interactive Card 4: compatibility module switch toggles
+    section.querySelectorAll('[data-routine-switch]').forEach((sw) => {
+        sw.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const checked = sw.getAttribute('aria-checked') === 'true';
+            const next = checked ? 'false' : 'true';
+            sw.setAttribute('aria-checked', next);
+            const row = sw.closest('.hm-routine-row');
+            if (row) row.setAttribute('data-routine-enabled', next);
+        });
+    });
+
     const syncCubeToScroll = () => {
-        rafId = null;
-        if (reducedMotion || window.innerWidth < 1024) {
+        scrollRaf = null;
+        if (!isDesktop3D()) {
+            clearCylinderStyles();
+            activateState(activeIdx, false);
             return;
         }
         const rect = section.getBoundingClientRect();
         const maxScroll = Math.max(1, rect.height - window.innerHeight);
         const rawP = clamp01(-rect.top / maxScroll);
-        const pos = cubeCurve(rawP);
-        section.style.setProperty('--cube-pos', pos.toFixed(4));
-        const nearest = Math.max(0, Math.min(tabs.length - 1, Math.round(pos)));
-        if (nearest !== currentIdx) {
-            activateState(nearest);
-        }
+        targetPos = scrollToPos(rawP);
+        lastScrollTs = performance.now();
+        ensureAnimating();
     };
 
     const scheduleCube = () => {
-        if (rafId !== null) return;
-        rafId = requestAnimationFrame(syncCubeToScroll);
+        if (scrollRaf !== null) return;
+        scrollRaf = requestAnimationFrame(syncCubeToScroll);
     };
 
     window.addEventListener('scroll', scheduleCube, { passive: true });
     window.addEventListener('resize', scheduleCube, { passive: true });
 
-    activateState(0);
-    syncCubeToScroll();
+    if (isDesktop3D()) {
+        const rect = section.getBoundingClientRect();
+        const maxScroll = Math.max(1, rect.height - window.innerHeight);
+        const rawP = clamp01(-rect.top / maxScroll);
+        targetPos = scrollToPos(rawP);
+        currentPos = targetPos;
+        renderCylinder(currentPos);
+        activateState(Math.round(currentPos), true);
+    } else {
+        clearCylinderStyles();
+        activateState(0, false);
+    }
 }
 
 /* ---------- 4. Scroll-Driven 3D Isometric Glass Layers ---------- */
-function initIsometricLayers(reducedMotion) {
+function initIsometricLayers(reducedMotion, lenis) {
     const section = document.querySelector('[data-hm-layers]');
     if (!section) return;
 
+    const planes = Array.from(section.querySelectorAll('[data-layer]'));
     const steps = Array.from(section.querySelectorAll('[data-layer-step]'));
-    let activeStep = 0;
+    if (!planes.length || !steps.length) return;
 
-    const setStep = (idx) => {
-        activeStep = Math.max(0, Math.min(steps.length - 1, idx));
+    const isDesktop3D = () =>
+        !reducedMotion &&
+        Boolean(window.matchMedia && window.matchMedia('(min-width: 1024px) and (min-height: 660px)').matches);
+
+    let activeStep = -1;
+
+    const setActive = (idx, highlightAll = false) => {
+        if (highlightAll) {
+            activeStep = -1;
+            planes.forEach((p) => p.setAttribute('data-active', 'true'));
+            steps.forEach((s) => s.setAttribute('data-active', 'true'));
+            return;
+        }
+        const clamped = Math.max(0, Math.min(steps.length - 1, idx));
+        if (clamped === activeStep) return;
+        activeStep = clamped;
+        planes.forEach((plane, i) => {
+            plane.setAttribute('data-active', i === clamped ? 'true' : 'false');
+        });
         steps.forEach((step, i) => {
-            step.setAttribute('data-active', i === activeStep ? 'true' : 'false');
+            step.setAttribute('data-active', i === clamped ? 'true' : 'false');
         });
     };
 
+    const stopTargets = [0.16, 0.48, 0.86];
     steps.forEach((step, idx) => {
-        step.addEventListener('click', () => setStep(idx));
+        step.addEventListener('click', () => {
+            if (!isDesktop3D()) return;
+            const rect = section.getBoundingClientRect();
+            const range = Math.max(1, section.offsetHeight - window.innerHeight);
+            const sectionTop = rect.top + window.scrollY;
+            const targetY = Math.round(sectionTop + (stopTargets[idx] ?? 0.5) * range);
+            if (lenis && typeof lenis.scrollTo === 'function') {
+                lenis.scrollTo(targetY, { duration: 1.1 });
+            } else {
+                window.scrollTo({ top: targetY, behavior: 'smooth' });
+            }
+        });
     });
-
-    if (reducedMotion || window.innerWidth < 1024) {
-        setStep(1);
-        return;
-    }
 
     let rafId = null;
     const update = () => {
         rafId = null;
+        if (!isDesktop3D()) {
+            section.style.setProperty('--lift', '1');
+            section.style.setProperty('--turn', '0.5');
+            setActive(0, true);
+            return;
+        }
+
         const rect = section.getBoundingClientRect();
         const range = Math.max(1, rect.height - window.innerHeight);
         const progress = clamp01(-rect.top / range);
 
-        const lift = easeOutCubic(clamp01(progress * 1.25));
-        const turn = (progress - 0.5) * 1.1;
+        const lift = smoothstep(clamp01(progress / 0.55));
+        section.style.setProperty('--lift', lift.toFixed(4));
+        section.style.setProperty('--turn', progress.toFixed(4));
 
-        section.style.setProperty('--lift', lift.toFixed(3));
-        section.style.setProperty('--turn', turn.toFixed(3));
-
-        if (progress < 0.34) {
-            setStep(0);
-        } else if (progress < 0.72) {
-            setStep(1);
-        } else {
-            setStep(2);
-        }
+        const nextIdx = Math.min(2, Math.floor(3.1 * progress));
+        setActive(nextIdx, false);
     };
 
     const schedule = () => {
@@ -1001,6 +1158,7 @@ function initIsometricLayers(reducedMotion) {
     };
 
     window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
     update();
 }
 

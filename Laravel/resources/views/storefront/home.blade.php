@@ -141,14 +141,14 @@
             </div>
         </section>
 
-        {{-- Band 3: Interactive Scroll-Driven 3D Cube Showcase (#fitur-utama) --}}
-        <section id="fitur-utama" class="hm-stack-section" data-hm-stack>
+        {{-- Band 3: Interactive Scroll-Driven 3D Cylinder Showcase (#fitur-utama) --}}
+        <section id="fitur-utama" class="hm-stack-section" data-hm-stack aria-labelledby="fitur-utama-title">
             <div class="hm-stack-sticky">
                 <div class="hm-container w-full">
                     <div class="hm-stack-grid">
                         {{-- Left Sticky Controls --}}
                         <div class="hm-stack-nav-col">
-                            <h2 class="hm-section-title">{{ __('home.stack_title') }}</h2>
+                            <h2 id="fitur-utama-title" class="hm-section-title hm-stack-heading">{{ __('home.stack_title') }}</h2>
 
                             <div class="arc-tour-list" role="tablist" data-hm-stack-tabs aria-orientation="vertical" aria-label="{{ __('home.tour_list_aria') }}">
                                 @php
@@ -169,15 +169,16 @@
                                         aria-controls="hm-stack-card-{{ $sNum }}"
                                         aria-selected="{{ $sNum === 1 ? 'true' : 'false' }}"
                                         aria-expanded="{{ $sNum === 1 ? 'true' : 'false' }}"
+                                        aria-current="{{ $sNum === 1 ? 'step' : 'false' }}"
                                         tabindex="{{ $sNum === 1 ? '0' : '-1' }}"
                                         data-stack-tab="{{ $idx }}"
                                         data-active="{{ $sNum === 1 ? 'true' : 'false' }}"
                                     >
                                         <span class="hm-stack-num">{{ $sNum }}</span>
-                                        <span>
+                                        <span class="hm-stack-tab-content">
                                             <span class="hm-stack-tab-title">{{ $sItem['title'] }}</span>
                                             <span class="hm-stack-tab-desc">
-                                                <span>{{ $sItem['desc'] }}</span>
+                                                <span class="hm-stack-tab-desc-inner">{{ $sItem['desc'] }}</span>
                                             </span>
                                         </span>
                                     </button>
@@ -192,11 +193,13 @@
                             </a>
                         </div>
 
-                        {{-- Right Scroll-Driven 3D Cube Drum --}}
+                        {{-- Right Scroll-Driven 3D Cylinder Showcase --}}
                         <div class="hm-stack-stage">
                             <div class="hm-cube-drum" data-hm-cube-drum>
-                                {{-- Face 1: Free Forever & Live EN/JA/AR Switch --}}
-                                <div class="hm-card hm-stack-card" id="hm-stack-card-1" role="tabpanel" aria-labelledby="hm-stack-tab-1" data-stack-card="0" data-pos="active">
+                                {{-- Card 1: Free Forever & Live EN/JA/AR Switch --}}
+                                <div class="hm-stack-card" id="hm-stack-card-1" role="tabpanel" aria-labelledby="hm-stack-tab-1" data-stack-card="0" data-active="true">
+                                    <span class="hm-stack-hairline" aria-hidden="true"></span>
+                                    <div class="hm-stack-dim" data-stack-dim aria-hidden="true"></div>
                                     <div class="hm-card-bar">
                                         <div class="hm-window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
                                         <span class="hm-card-bar-title">MultiBasa Free Edition · {{ $freePriceLabel }}</span>
@@ -211,7 +214,9 @@
 
                                         <div class="hm-editor-surface" data-stack-surface dir="ltr">
                                             <div class="hm-editor-subject" data-stack-subject>{{ __('home.stack1_subject_en') }}</div>
-                                            <div class="hm-editor-copy" data-stack-body>{{ __('home.stack1_body_en') }}</div>
+                                            <div class="hm-editor-copy">
+                                                <span data-stack-body>{{ __('home.stack1_body_en') }}</span><span class="hm-stack-caret" aria-hidden="true"></span>
+                                            </div>
                                         </div>
 
                                         <div class="hm-tone-row" role="group" aria-label="{{ __('nav.language_switcher') }}">
@@ -222,71 +227,121 @@
                                     </div>
                                 </div>
 
-                                {{-- Face 2: Easy 5-Step Setup Wizard --}}
-                                <div class="hm-card hm-stack-card" id="hm-stack-card-2" role="tabpanel" aria-labelledby="hm-stack-tab-2" data-stack-card="1" data-pos="after" aria-hidden="true">
+                                {{-- Card 2: Easy 5-Step Setup Wizard & Linked Summary --}}
+                                <div class="hm-stack-card" id="hm-stack-card-2" role="tabpanel" aria-labelledby="hm-stack-tab-2" data-stack-card="1" data-active="false" inert>
+                                    <span class="hm-stack-hairline" aria-hidden="true"></span>
+                                    <div class="hm-stack-dim" data-stack-dim aria-hidden="true"></div>
                                     <div class="hm-card-bar">
                                         <div class="hm-window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
-                                        <span class="hm-card-bar-title">Setup Wizard &amp; 1-Click Translate</span>
+                                        <span class="hm-card-bar-title">{{ __('home.stack2_window_title') }}</span>
                                     </div>
                                     <div class="hm-card-body">
-                                        <div class="hm-chip-row">
-                                            <div class="hm-mini-row">
-                                                <span>{{ __('home.stack2_chip1') }}</span>
-                                                <span class="hm-mini-badge">Easy</span>
-                                            </div>
-                                            <div class="hm-mini-row">
-                                                <span>{{ __('home.stack2_chip2') }}</span>
-                                                <span class="hm-mini-badge">AES-256</span>
-                                            </div>
-                                            <div class="hm-mini-row">
-                                                <span>{{ __('home.stack2_chip3') }}</span>
-                                                <span class="hm-mini-badge">1-Click</span>
-                                            </div>
+                                        @php
+                                            $summaryRows = [
+                                                ['title' => __('home.stack2_row1_title'), 'meta' => __('home.stack2_row1_meta'), 'point' => __('home.stack2_point1')],
+                                                ['title' => __('home.stack2_row2_title'), 'meta' => __('home.stack2_row2_meta'), 'point' => __('home.stack2_point2')],
+                                                ['title' => __('home.stack2_row3_title'), 'meta' => __('home.stack2_row3_meta'), 'point' => __('home.stack2_point3')],
+                                            ];
+                                        @endphp
+                                        <div class="hm-summary-rows">
+                                            @foreach($summaryRows as $rIdx => $sRow)
+                                                <div class="hm-summary-row" data-summary-row="{{ $rIdx }}">
+                                                    <span class="hm-summary-row-left">
+                                                        <svg class="hm-summary-row-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M14 2v6h6M8 13h8M8 17h5"/>
+                                                        </svg>
+                                                        <span class="hm-summary-row-title">{{ $sRow['title'] }}</span>
+                                                    </span>
+                                                    <span class="hm-summary-row-meta">{{ $sRow['meta'] }}</span>
+                                                </div>
+                                            @endforeach
                                         </div>
-                                        <div class="hm-editor-surface">
-                                            <div class="hm-editor-subject">{{ __('home.stack2_title') }}</div>
-                                            <div class="hm-editor-copy">{{ __('home.stack2_desc') }}</div>
+
+                                        <div class="hm-summary-well">
+                                            @foreach($summaryRows as $rIdx => $sRow)
+                                                <button type="button" class="hm-summary-point" data-summary-point="{{ $rIdx }}">
+                                                    <span class="hm-summary-badge">{{ $rIdx + 1 }}</span>
+                                                    <span class="hm-summary-point-text">{{ $sRow['point'] }}</span>
+                                                </button>
+                                            @endforeach
                                         </div>
                                     </div>
                                 </div>
 
-                                {{-- Face 3: Google Index & Multilingual SEO --}}
-                                <div class="hm-card hm-stack-card" id="hm-stack-card-3" role="tabpanel" aria-labelledby="hm-stack-tab-3" data-stack-card="2" data-pos="far" aria-hidden="true">
+                                {{-- Card 3: Google Index & Multilingual SEO Q&A + Citations --}}
+                                <div class="hm-stack-card" id="hm-stack-card-3" role="tabpanel" aria-labelledby="hm-stack-tab-3" data-stack-card="2" data-active="false" inert>
+                                    <span class="hm-stack-hairline" aria-hidden="true"></span>
+                                    <div class="hm-stack-dim" data-stack-dim aria-hidden="true"></div>
                                     <div class="hm-card-bar">
                                         <div class="hm-window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
-                                        <span class="hm-card-bar-title">Google SEO &amp; Hreflang Index</span>
+                                        <span class="hm-card-bar-title">{{ __('home.stack3_window_title') }}</span>
                                     </div>
-                                    <div class="hm-card-body">
-                                        <div class="hm-editor-surface">
-                                            <div class="hm-editor-subject">{{ __('home.stack3_url_label') }}</div>
-                                            <div class="hm-chip-row mt-2">
-                                                <div class="hm-mini-row"><code>/en/wireless-headphones/</code><span class="hm-mini-badge">hreflang="en"</span></div>
-                                                <div class="hm-mini-row"><code>/ja/ワイヤレス音響/</code><span class="hm-mini-badge">hreflang="ja"</span></div>
-                                                <div class="hm-mini-row"><code>/wp-sitemap-multibasa.xml</code><span class="hm-mini-badge">Google Index</span></div>
+                                    <div class="hm-card-body hm-chat-card-body">
+                                        <div class="hm-chat-user">{{ __('home.stack3_question') }}</div>
+
+                                        <div class="hm-chat-assistant">
+                                            <p class="hm-chat-answer">{{ __('home.stack3_answer') }}</p>
+                                            <div class="hm-chat-cites">
+                                                <span class="hm-chat-cite"><span class="hm-chat-cite-dot" aria-hidden="true"></span><code>{{ __('home.stack3_cite1') }}</code></span>
+                                                <span class="hm-chat-cite"><span class="hm-chat-cite-dot" aria-hidden="true"></span><code>{{ __('home.stack3_cite2') }}</code></span>
+                                                <span class="hm-chat-cite"><span class="hm-chat-cite-dot" aria-hidden="true"></span><code>{{ __('home.stack3_cite3') }}</code></span>
                                             </div>
                                         </div>
                                     </div>
                                 </div>
 
-                                {{-- Face 4: Universal Theme, Builder & Plugin Compatibility --}}
-                                <div class="hm-card hm-stack-card" id="hm-stack-card-4" role="tabpanel" aria-labelledby="hm-stack-tab-4" data-stack-card="3" data-pos="far" aria-hidden="true">
+                                {{-- Card 4: Universal Theme, Builder & Plugin Routines --}}
+                                <div class="hm-stack-card" id="hm-stack-card-4" role="tabpanel" aria-labelledby="hm-stack-tab-4" data-stack-card="3" data-active="false" inert>
+                                    <span class="hm-stack-hairline" aria-hidden="true"></span>
+                                    <div class="hm-stack-dim" data-stack-dim aria-hidden="true"></div>
                                     <div class="hm-card-bar">
                                         <div class="hm-window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
-                                        <span class="hm-card-bar-title">Universal WordPress Compatibility</span>
+                                        <span class="hm-card-bar-title">{{ __('home.stack4_window_title') }}</span>
                                     </div>
-                                    <div class="hm-card-body">
-                                        <div class="hm-chip-row">
-                                            <div class="hm-mini-row"><span>{{ __('home.stack4_item1') }}</span><span class="hm-toggle-pill" aria-hidden="true"></span></div>
-                                            <div class="hm-mini-row"><span>{{ __('home.stack4_item2') }}</span><span class="hm-toggle-pill" aria-hidden="true"></span></div>
-                                            <div class="hm-mini-row"><span>{{ __('home.stack4_item3') }}</span><span class="hm-toggle-pill" aria-hidden="true"></span></div>
-                                        </div>
-                                        <div class="hm-editor-surface">
-                                            <div class="hm-editor-subject">{{ __('home.stack4_title') }}</div>
-                                            <div class="hm-editor-copy">{{ __('home.stack4_desc') }}</div>
-                                        </div>
+                                    <div class="hm-card-body hm-routine-list">
+                                        @php
+                                            $routineMods = [
+                                                ['title' => __('home.stack4_mod1_title'), 'sub' => __('home.stack4_mod1_sub'), 'icon' => 'layers'],
+                                                ['title' => __('home.stack4_mod2_title'), 'sub' => __('home.stack4_mod2_sub'), 'icon' => 'store'],
+                                                ['title' => __('home.stack4_mod3_title'), 'sub' => __('home.stack4_mod3_sub'), 'icon' => 'globe'],
+                                            ];
+                                        @endphp
+                                        @foreach($routineMods as $mIdx => $rMod)
+                                            <div class="hm-routine-row" data-routine-enabled="true">
+                                                <div class="hm-routine-left">
+                                                    <span class="hm-routine-icon" aria-hidden="true">
+                                                        @if($rMod['icon'] === 'layers')
+                                                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="m12 3 9 4.5-9 4.5-9-4.5L12 3Z"/><path stroke-linecap="round" stroke-linejoin="round" d="m3 12 9 4.5 9-4.5M3 16.5 12 21l9-4.5"/></svg>
+                                                        @elseif($rMod['icon'] === 'store')
+                                                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M6 7V6a6 6 0 1 1 12 0v1"/><rect x="4" y="7" width="16" height="13" rx="2"/></svg>
+                                                        @else
+                                                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+                                                        @endif
+                                                    </span>
+                                                    <span class="hm-routine-text">
+                                                        <span class="hm-routine-title">{{ $rMod['title'] }}</span>
+                                                        <span class="hm-routine-sub">{{ $rMod['sub'] }}</span>
+                                                    </span>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    role="switch"
+                                                    aria-checked="true"
+                                                    aria-label="{{ $rMod['title'] }}"
+                                                    class="hm-stack-switch"
+                                                    data-routine-switch
+                                                >
+                                                    <span class="hm-stack-switch-thumb" aria-hidden="true"></span>
+                                                </button>
+                                            </div>
+                                        @endforeach
                                     </div>
                                 </div>
                             </div>
+
+                            <div class="hm-stack-fade hm-stack-fade-top" aria-hidden="true"></div>
+                            <div class="hm-stack-fade hm-stack-fade-bottom" aria-hidden="true"></div>
                         </div>
                     </div>
                 </div>
@@ -294,37 +349,40 @@
         </section>
 
         {{-- Band 4: Scroll-Driven 3D Isometric Layers (#cara-kerja) --}}
-        <section id="cara-kerja" class="hm-layers-section" data-hm-layers>
+        <section id="cara-kerja" class="hm-layers-section" data-hm-layers aria-labelledby="cara-kerja-title">
             <div class="hm-layers-sticky">
                 <div class="hm-container w-full">
                     <div class="hm-layers-grid">
                         {{-- 3D Isometric Planes Stack --}}
                         <div class="hm-iso-stage" aria-hidden="true">
                             <div class="hm-iso-stack">
-                                <div class="hm-iso-plane" data-layer="1">
+                                <div class="hm-iso-plane" data-layer="0" data-active="true">
                                     <div class="hm-iso-tiles">
-                                        <div class="hm-iso-tile is-lit"></div>
-                                        <div class="hm-iso-tile"></div>
-                                        <div class="hm-iso-tile is-lit"></div>
-                                        <div class="hm-iso-tile"></div>
+                                        @for($t = 0; $t < 8; $t++)
+                                            <div class="hm-iso-tile {{ in_array($t, [1, 6], true) ? 'is-lit' : '' }}"></div>
+                                        @endfor
                                     </div>
                                     <span class="hm-iso-plane-title">{{ __('home.layer1_title') }}</span>
                                 </div>
 
-                                <div class="hm-iso-plane" data-layer="2">
-                                    <div class="hm-iso-dots">
-                                        @for($d = 0; $d < 16; $d++)
-                                            <span class="hm-iso-dot {{ in_array($d, [1, 6, 9, 14], true) ? 'is-glow' : '' }}"></span>
-                                        @endfor
+                                <div class="hm-iso-plane" data-layer="1" data-active="false">
+                                    <div class="hm-iso-matrix">
+                                        <div class="hm-iso-dotgrid"></div>
+                                        @foreach([[18, 22], [46, 58], [70, 30], [84, 66], [30, 74]] as $node)
+                                            <span class="hm-iso-node" style="left: {{ $node[0] }}%; top: {{ $node[1] }}%;"></span>
+                                        @endforeach
                                     </div>
                                     <span class="hm-iso-plane-title">{{ __('home.layer2_title') }}</span>
                                 </div>
 
-                                <div class="hm-iso-plane" data-layer="3">
+                                <div class="hm-iso-plane" data-layer="2" data-active="false">
                                     <div class="hm-iso-lines">
                                         <span class="hm-iso-line is-accent"></span>
-                                        <span class="hm-iso-line" style="width: 82%;"></span>
-                                        <span class="hm-iso-line" style="width: 68%;"></span>
+                                        <span class="hm-iso-line" style="width: 100%;"></span>
+                                        <span class="hm-iso-line" style="width: 91.67%;"></span>
+                                        <span class="hm-iso-line" style="width: 80%;"></span>
+                                        <span class="hm-iso-line" style="width: 100%;"></span>
+                                        <span class="hm-iso-line" style="width: 60%;"></span>
                                     </div>
                                     <span class="hm-iso-plane-title">{{ __('home.layer3_title') }}</span>
                                 </div>
@@ -333,8 +391,8 @@
 
                         {{-- Right 3 Sequential Steps --}}
                         <div>
-                            <h2 class="hm-section-title">{{ __('home.layers_title') }}</h2>
-                            <div class="hm-layer-steps">
+                            <h2 id="cara-kerja-title" class="hm-section-title hm-layers-heading">{{ __('home.layers_title') }}</h2>
+                            <ol class="hm-layer-steps">
                                 @php
                                     $layerSteps = [
                                         ['title' => __('home.layer_step1_title'), 'desc' => __('home.layer_step1_desc')],
@@ -344,15 +402,15 @@
                                 @endphp
                                 @foreach($layerSteps as $idx => $lStep)
                                     @php $lNum = $idx + 1; @endphp
-                                    <div class="hm-layer-step" data-layer-step="{{ $idx }}" data-active="{{ $lNum === 2 ? 'true' : 'false' }}">
+                                    <li class="hm-layer-step" data-layer-step="{{ $idx }}" data-active="{{ $idx === 0 ? 'true' : 'false' }}">
                                         <span class="hm-step-badge">{{ $lNum }}</span>
                                         <div>
                                             <h3 class="hm-layer-step-title">{{ $lStep['title'] }}</h3>
                                             <p class="hm-layer-step-desc">{{ $lStep['desc'] }}</p>
                                         </div>
-                                    </div>
+                                    </li>
                                 @endforeach
-                            </div>
+                            </ol>
                         </div>
                     </div>
                 </div>
