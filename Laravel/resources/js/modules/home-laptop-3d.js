@@ -39,98 +39,100 @@ import {
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 const DECK_W = 3.56;
-const DECK_D = 2.38;
-const DECK_H = 0.080;
-const DECK_R = 0.135;
+const DECK_D = 2.22;
+const DECK_H = 0.072;
+const DECK_R = 0.115;
 
 const LID_W = 3.56;
-const LID_H = 2.22;
-const LID_THICK = 0.038;
-const LID_R = 0.11;
+const LID_H = 2.24;
+const LID_THICK = 0.032;
+const LID_R = 0.088;
 
-const BEZEL_W = 3.50;
-const BEZEL_H = 2.18;
+const BEZEL_W = 3.548;
+const BEZEL_H = 2.228;
 const SCREEN_W = 3.43;
-const SCREEN_H = 2.08;
+const SCREEN_H = 2.09;
 
 const KEYBOARD_WELL_W = 2.74;
-const KEYBOARD_WELL_D = 1.04;
-const KEYBOARD_WELL_Z = -0.34;
+const KEYBOARD_WELL_D = 0.96;
+const KEYBOARD_WELL_Z = -0.52;
 
-const HINGE_Y = DECK_H * 0.5 + 0.006;
-const HINGE_Z = -DECK_D * 0.5 + 0.042;
-const LID_CENTER_Y = LID_H * 0.5 + 0.032;
-const LID_FRONT_SURFACE_Z = LID_THICK * 0.5 + 0.011;
+const HINGE_Y = DECK_H * 0.5 + 0.020;
+const HINGE_Z = -DECK_D * 0.5 + 0.044;
+const LID_CENTER_Y = LID_H * 0.5 + 0.015;
+const LID_FRONT_SURFACE_Z = LID_THICK * 0.5 + 0.009;
 const SCREEN_Z_FRONT = LID_FRONT_SURFACE_Z + 0.0046;
 
 const PALETTES = {
     dark: {
-        metalBody: 0x0e1312,
-        metalRim: 0x1c2623,
+        metalBody: 0x0f1413,
+        metalRim: 0x1b2421,
         rimMetalness: 0.72,
         rimRoughness: 0.34,
         metalness: 0.66,
-        roughness: 0.42,
+        roughness: 0.40,
         bezel: 0x050606,
-        hinge: 0x070a09,
-        keyWell: 0x050707,
-        keyCap: 0x0e1211,
-        keyCapBorder: '#040605',
-        keyLegend: 'rgba(194, 224, 210, 0.76)',
-        deckTopBg: '#101514',
-        deckHighlight: 'rgba(154, 236, 205, 0.14)',
-        speakerWell: '#080b0a',
-        trackpadFill: '#0d1211',
-        trackpadRim: 'rgba(154, 236, 205, 0.13)',
+        hinge: 0x181e20,
+        hingePocket: 0x080b0b,
+        keyWell: 0x040606,
+        keyCap: 0x151b19,
+        keyCapBorder: '#050707',
+        keyLegend: 'rgba(216, 242, 230, 0.84)',
+        deckTopBg: '#121816',
+        deckHighlight: 'rgba(154, 236, 205, 0.13)',
+        speakerWell: '#070a09',
+        trackpadFill: '#0f1413',
+        trackpadRim: 'rgba(154, 236, 205, 0.14)',
         lipShadow: 'rgba(0, 0, 0, 0.68)',
         hemiSky: 0xd0f3e5,
         hemiGround: 0x030d09,
-        hemiInt: 0.64,
+        hemiInt: 0.66,
         ambient: 0x92ceb8,
-        ambientInt: 0.52,
-        keyLight: 0xdff7ec,
-        keyInt: 1.38,
+        ambientInt: 0.54,
+        keyLight: 0xe4fbf1,
+        keyInt: 1.45,
         rimLight: 0x52e5ab,
-        rimInt: 1.95,
+        rimInt: 1.85,
         fillLight: 0x1e604a,
         fillInt: 0.45,
-        envInt: 0.34,
+        envInt: 0.36,
         shadowAlpha: 0.84,
-        streakColor: 0xbafae1,
+        streakColor: 0xc2fce6,
     },
     light: {
-        metalBody: 0xdcdfdd,
-        metalRim: 0xf1f5f3,
-        rimMetalness: 0.76,
-        rimRoughness: 0.26,
-        metalness: 0.68,
-        roughness: 0.30,
-        bezel: 0x080a09,
-        hinge: 0x535e5a,
-        keyWell: 0xc2cac7,
-        keyCap: 0xf6f8f7,
-        keyCapBorder: '#b2bab6',
-        keyLegend: 'rgba(42, 50, 47, 0.86)',
-        deckTopBg: '#d8dedb',
-        deckHighlight: 'rgba(255, 255, 255, 0.85)',
-        speakerWell: '#c4ccca',
-        trackpadFill: '#cdd4d1',
-        trackpadRim: 'rgba(65, 76, 71, 0.24)',
-        lipShadow: 'rgba(46, 58, 53, 0.32)',
+        metalBody: 0xdcdfde,
+        metalRim: 0xebeeed,
+        rimMetalness: 0.58,
+        rimRoughness: 0.42,
+        metalness: 0.58,
+        roughness: 0.38,
+        bezel: 0x070808,
+        hinge: 0x6c7378,
+        hingePocket: 0x2a2f33,
+        keyWell: 0x1d2226,
+        keyCap: 0xf4f6f7,
+        keyCapBorder: '#343a3f',
+        keyLegend: 'rgba(32, 38, 42, 0.92)',
+        deckTopBg: '#d8dddf',
+        deckHighlight: 'rgba(255, 255, 255, 0.82)',
+        speakerWell: '#23282c',
+        trackpadFill: '#cfd5d7',
+        trackpadRim: 'rgba(65, 76, 78, 0.22)',
+        lipShadow: 'rgba(46, 58, 53, 0.30)',
         hemiSky: 0xffffff,
-        hemiGround: 0xc2e6d6,
-        hemiInt: 1.04,
+        hemiGround: 0xc4e2d5,
+        hemiInt: 1.02,
         ambient: 0xffffff,
         ambientInt: 0.96,
         keyLight: 0xffffff,
         keyInt: 1.55,
         rimLight: 0x84d6b6,
-        rimInt: 1.15,
+        rimInt: 1.05,
         fillLight: 0xe2f4ec,
-        fillInt: 0.55,
-        envInt: 0.48,
+        fillInt: 0.50,
+        envInt: 0.46,
         shadowAlpha: 0.28,
-        streakColor: 0x076849,
+        streakColor: 0x10a875,
     },
 };
 
@@ -268,11 +270,18 @@ function createDeckSurfaceTexture(palette, maxAniso) {
     drawRoundedRectPath(ctx, wellX, wellY, wellW, wellH, 16);
     ctx.fill();
 
+    // Dark rear clutch hinge pocket recessed right behind the Esc-F12 row
+    const hingeCutW = W * 0.67;
+    const hingeCutX = (W - hingeCutW) * 0.5;
+    ctx.fillStyle = palette.speakerWell;
+    drawRoundedRectPath(ctx, hingeCutX, 0, hingeCutW, Math.max(24, wellY - 12), 10);
+    ctx.fill();
+
     // Recessed Force Touch Glass Trackpad (clean unibody wings with zero speaker dots)
     const tpW = W * 0.355;
-    const tpH = H * 0.325;
+    const tpH = H * 0.285;
     const tpX = (W - tpW) * 0.5;
-    const tpY = wellY + wellH + 34;
+    const tpY = wellY + wellH + 26;
 
     ctx.fillStyle = palette.trackpadFill;
     drawRoundedRectPath(ctx, tpX, tpY, tpW, tpH, 22);
@@ -456,15 +465,15 @@ function buildKeycapInstances(keyMat) {
     const totalKeys = KEYBOARD_ROWS.reduce((acc, row) => acc + row.length, 0);
 
     const padW = KEYBOARD_WELL_W - 0.06;
-    const padD = KEYBOARD_WELL_D - 0.05;
-    const rowGap = 0.017;
-    const colGap = 0.016;
+    const padD = KEYBOARD_WELL_D - 0.04;
+    const rowGap = 0.018;
+    const colGap = 0.018;
     const rowWeights = KEYBOARD_ROWS.map((_, idx) => (idx === 0 ? 0.68 : 1));
     const totalRowWeight = rowWeights.reduce((a, b) => a + b, 0);
     const usableD = padD - rowGap * (rowCount - 1);
 
-    // Normalize geometry at 1x1x1 and scale each instance
-    const unitKeyGeo = new BoxGeometry(1, 0.018, 1);
+    // Sculpted 3D keycap elevation for crisp dark scissor-switch contrast between keys
+    const unitKeyGeo = new BoxGeometry(1, 0.024, 1);
     const inst = new InstancedMesh(unitKeyGeo, keyMat, totalKeys);
     const dummy = new Object3D();
     let idx = 0;
@@ -523,19 +532,24 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
     scene.environmentIntensity = palette.envInt;
     pmremGen.dispose();
 
-    // Soft gradient comet needle texture used for 3D radial streaks behind display
+    // Tapered supersonic warp comet bolt texture (needle tail -> bright teardrop head)
     const createStreakTexture = () => {
         const sc = document.createElement('canvas');
         sc.width = 256;
-        sc.height = 16;
+        sc.height = 32;
         const sctx = sc.getContext('2d');
         const g = sctx.createLinearGradient(0, 0, sc.width, 0);
         g.addColorStop(0.0, 'rgba(255, 255, 255, 0)');
-        g.addColorStop(0.55, 'rgba(255, 255, 255, 0.45)');
-        g.addColorStop(0.88, 'rgba(255, 255, 255, 0.96)');
+        g.addColorStop(0.45, 'rgba(255, 255, 255, 0.42)');
+        g.addColorStop(0.84, 'rgba(255, 255, 255, 0.96)');
         g.addColorStop(1.0, 'rgba(255, 255, 255, 0)');
         sctx.fillStyle = g;
-        sctx.fillRect(0, 5, sc.width, 6);
+        sctx.beginPath();
+        sctx.moveTo(4, 16);
+        sctx.lineTo(222, 6.5);
+        sctx.quadraticCurveTo(250, 16, 222, 25.5);
+        sctx.closePath();
+        sctx.fill();
         const stex = new CanvasTexture(sc);
         stex.colorSpace = SRGBColorSpace;
         stex.needsUpdate = true;
@@ -547,9 +561,17 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
     const streakEntries = [];
     if (role === 'hero') {
         streakTex = createStreakTexture();
-        const streakCount = 44;
+        const rawAngles = [];
+        const candidates = 48;
+        for (let c = 0; c < candidates; c++) {
+            const ang = ((c / candidates) * Math.PI * 2) + ((c % 3) * 0.085);
+            // Keep lower trackpad fade clean while framing top + left/right perimeter
+            if (Math.sin(ang) < -0.32 && Math.abs(Math.cos(ang)) < 0.72) continue;
+            rawAngles.push({ ang, idx: c });
+        }
         const streakGeo = new PlaneGeometry(1, 1);
-        for (let i = 0; i < streakCount; i++) {
+        for (let k = 0; k < rawAngles.length; k++) {
+            const { ang: angle, idx: i } = rawAngles[k];
             const mat = new MeshBasicMaterial({
                 map: streakTex,
                 color: palette.streakColor,
@@ -560,15 +582,14 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
                 blending: currentTheme === 'light' ? NormalBlending : AdditiveBlending,
             });
             const mesh = new Mesh(streakGeo, mat);
-            const angle = ((i / streakCount) * Math.PI * 2) + ((i % 5) * 0.085);
             const phase = ((i * 37) % 100) / 100;
-            const speed = 0.09 + ((i * 19) % 35) / 280;
-            const radiusMin = 1.65 + ((i * 29) % 40) / 80;
-            const radiusSpan = 3.2 + ((i * 43) % 45) / 18;
-            const len = 0.95 + ((i * 61) % 100) / 72;
-            const thick = (i % 4 === 0) ? 0.034 : 0.022;
-            const zDepth = -2.05 - ((i % 6) * 0.24);
-            const baseAlpha = 0.36 + ((i * 23) % 52) / 86;
+            const speed = 0.14 + ((i * 19) % 35) / 210;
+            const radiusMin = 1.92 + ((i * 29) % 45) / 36;
+            const radiusSpan = 1.90 + ((i * 43) % 45) / 22;
+            const len = 0.44 + ((i * 61) % 100) / 155;
+            const thick = (i % 4 === 0) ? 0.056 : 0.036;
+            const zDepth = -1.95 - ((i % 6) * 0.22);
+            const baseAlpha = 0.48 + ((i * 23) % 48) / 100;
             mesh.rotation.z = angle;
             mesh.scale.set(len, thick, 1);
             streakGroup.add(mesh);
@@ -621,8 +642,18 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
     });
     const hingeMat = new MeshStandardMaterial({
         color: palette.hinge,
-        metalness: 0.52,
+        metalness: 0.42,
         roughness: 0.44,
+    });
+    const hingePocketMat = new MeshStandardMaterial({
+        color: palette.hingePocket,
+        metalness: 0.25,
+        roughness: 0.68,
+    });
+    const keyTrayMat = new MeshStandardMaterial({
+        color: palette.keyWell,
+        metalness: 0.08,
+        roughness: 0.78,
     });
     const bezelMat = new MeshPhysicalMaterial({
         color: palette.bezel,
@@ -684,8 +715,8 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
     const deckGeo = new ExtrudeGeometry(deckShape, {
         depth: DECK_H,
         bevelEnabled: true,
-        bevelThickness: 0.018,
-        bevelSize: 0.018,
+        bevelThickness: 0.014,
+        bevelSize: 0.014,
         bevelSegments: 4,
     });
     deckGeo.center();
@@ -693,51 +724,61 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
     deckMesh.rotation.x = Math.PI * 0.5;
     rootGroup.add(deckMesh);
 
-    // Top deck detail plane (speakers, keyboard recess, trackpad chamfer, thumb scoop)
-    const deckTopMesh = new Mesh(new PlaneGeometry(DECK_W - 0.04, DECK_D - 0.04), deckTopMat);
+    // Top deck detail plane (keyboard recess, trackpad chamfer, thumb scoop)
+    const deckTopMesh = new Mesh(new PlaneGeometry(DECK_W - 0.03, DECK_D - 0.03), deckTopMat);
     deckTopMesh.rotation.x = -Math.PI * 0.5;
-    deckTopMesh.position.set(0, DECK_H * 0.5 + 0.0185, 0);
+    deckTopMesh.position.set(0, DECK_H * 0.5 + 0.0145, 0);
     rootGroup.add(deckTopMesh);
 
-    // Sculpted 3D instanced QWERTY keycaps + aligned key legends
+    // Sculpted 3D instanced QWERTY keycaps over dark scissor-switch tray
     const kbGroup = new Group();
-    kbGroup.position.set(0, DECK_H * 0.5 + 0.024, KEYBOARD_WELL_Z);
+    kbGroup.position.set(0, DECK_H * 0.5 + 0.020, KEYBOARD_WELL_Z);
+
+    const keyTrayMesh = new Mesh(new PlaneGeometry(KEYBOARD_WELL_W - 0.02, KEYBOARD_WELL_D - 0.01), keyTrayMat);
+    keyTrayMesh.rotation.x = -Math.PI * 0.5;
+    keyTrayMesh.position.set(0, -0.004, 0);
+    kbGroup.add(keyTrayMesh);
+
     const keyInstances = buildKeycapInstances(keyMat);
     kbGroup.add(keyInstances);
 
     const legendsPlane = new Mesh(new PlaneGeometry(KEYBOARD_WELL_W, KEYBOARD_WELL_D), legendsMat);
     legendsPlane.rotation.x = -Math.PI * 0.5;
-    legendsPlane.position.set(0, 0.0102, 0);
+    legendsPlane.position.set(0, 0.0132, 0);
     kbGroup.add(legendsPlane);
     rootGroup.add(kbGroup);
 
-    // Rear clutch hinge barrel
-    const hingeGeo = new CylinderGeometry(0.034, 0.034, LID_W * 0.72, 18);
+    // Realistic dark recessed clutch pocket + nested anodized rear hinge barrel
+    const hingePocketMesh = new Mesh(new BoxGeometry(LID_W * 0.67, 0.022, 0.135), hingePocketMat);
+    hingePocketMesh.position.set(0, DECK_H * 0.5 + 0.006, -DECK_D * 0.5 + 0.048);
+    rootGroup.add(hingePocketMesh);
+
+    const hingeGeo = new CylinderGeometry(0.031, 0.031, LID_W * 0.65, 24);
     hingeGeo.rotateZ(Math.PI * 0.5);
     const hingeMesh = new Mesh(hingeGeo, hingeMat);
-    hingeMesh.position.set(0, HINGE_Y - 0.008, HINGE_Z);
+    hingeMesh.position.set(0, HINGE_Y - 0.002, HINGE_Z);
     rootGroup.add(hingeMesh);
 
-    // 2. Pivoted aluminum lid assembly
+    // 2. Pivoted aluminum lid assembly (flush bottom edge nesting directly into hinge pocket)
     const lidPivot = new Group();
     lidPivot.position.set(0, HINGE_Y, HINGE_Z);
     rootGroup.add(lidPivot);
 
-    // Outer brushed aluminum lid shell
+    // Sleek outer anodized lid shell with ultra-thin hairline metallic rim
     const lidShape = createRoundedRectShape(LID_W, LID_H, LID_R, true);
     const lidGeo = new ExtrudeGeometry(lidShape, {
         depth: LID_THICK,
         bevelEnabled: true,
-        bevelThickness: 0.012,
-        bevelSize: 0.012,
+        bevelThickness: 0.008,
+        bevelSize: 0.008,
         bevelSegments: 3,
     });
     const lidShell = new Mesh(lidGeo, rimMat);
-    lidShell.position.set(0, 0.018, -LID_THICK * 0.5);
+    lidShell.position.set(0, 0.006, -LID_THICK * 0.5);
     lidPivot.add(lidShell);
 
-    // Glossy inner black screen bezel
-    const bezelShape = createRoundedRectShape(BEZEL_W, BEZEL_H, 0.09, false);
+    // Full-edge single black glass display bezel (eliminates thick double silver frame)
+    const bezelShape = createRoundedRectShape(BEZEL_W, BEZEL_H, 0.080, false);
     const bezelGeo = new ExtrudeGeometry(bezelShape, {
         depth: 0.004,
         bevelEnabled: false,
@@ -747,14 +788,14 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
     lidPivot.add(bezelMesh);
 
     // Active screen surface (live GIF frames while swinging/closing)
-    const screenPlane = new Mesh(createRoundedScreenPlane(SCREEN_W, SCREEN_H, 0.052), screenMat);
-    screenPlane.position.set(0, LID_CENTER_Y - 0.002, SCREEN_Z_FRONT);
+    const screenPlane = new Mesh(createRoundedScreenPlane(SCREEN_W, SCREEN_H, 0.048), screenMat);
+    screenPlane.position.set(0, LID_CENTER_Y + 0.006, SCREEN_Z_FRONT);
     lidPivot.add(screenPlane);
 
     // Subtle integrated camera pinhole dot inside thin top bezel
     const camDotMesh = new Mesh(new CylinderGeometry(0.011, 0.011, 0.004, 14), bezelMat);
     camDotMesh.rotation.x = Math.PI * 0.5;
-    camDotMesh.position.set(0, LID_CENTER_Y + BEZEL_H * 0.5 - 0.026, SCREEN_Z_FRONT + 0.001);
+    camDotMesh.position.set(0, LID_CENTER_Y + BEZEL_H * 0.5 - 0.024, SCREEN_Z_FRONT + 0.001);
     lidPivot.add(camDotMesh);
 
     let lastW = 0;
@@ -794,6 +835,8 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
         rimMat.metalness = palette.rimMetalness;
         rimMat.roughness = palette.rimRoughness;
         hingeMat.color.setHex(palette.hinge);
+        hingePocketMat.color.setHex(palette.hingePocket);
+        keyTrayMat.color.setHex(palette.keyWell);
         keyMat.color.setHex(palette.keyCap);
         shadowMat.opacity = palette.shadowAlpha;
 
@@ -869,11 +912,14 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
             const cycle = (s.phase + tSec * s.speed) % 1.0;
             const travel = s.radiusMin + cycle * s.radiusSpan;
             const edgeFade = Math.sin(cycle * Math.PI);
-            const x = Math.cos(s.angle) * travel;
-            const y = hubY + Math.sin(s.angle) * travel * 0.68;
+            const dx = Math.cos(s.angle);
+            const dy = Math.sin(s.angle) * 0.68;
+            const x = dx * travel;
+            const y = hubY + dy * travel;
+            s.mesh.rotation.z = Math.atan2(dy, dx);
             s.mesh.position.set(x, y, s.zDepth);
-            s.mesh.scale.set(s.len * (0.72 + 0.48 * streakVis), s.thick, 1);
-            s.mat.opacity = s.baseAlpha * streakVis * Math.min(1, edgeFade * 1.45) * pulse;
+            s.mesh.scale.set(s.len * (0.70 + 0.45 * streakVis), s.thick, 1);
+            s.mat.opacity = s.baseAlpha * streakVis * Math.min(1, edgeFade * 1.65) * pulse;
         }
     };
 
@@ -896,36 +942,36 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
             const clampedOpen = MathUtils.clamp(dampedOpen, 0, 1);
             const clampedRise = MathUtils.clamp(dampedRise, 0, 1);
 
-            const closedCamZ = isMobile ? 7.35 : 6.72;
-            const openCamZ = isMobile ? 6.75 : 6.68;
-            const closedFov = isMobile ? 33 : 32.0;
-            const openFov = isMobile ? 33 : 30.5;
+            const closedCamZ = isMobile ? 7.35 : 6.95;
+            const openCamZ = isMobile ? 6.75 : 6.45;
+            const closedFov = isMobile ? 33 : 34.0;
+            const openFov = isMobile ? 33 : 33.5;
             const widthFill = isMobile ? 0.89 : 0.90;
 
             const fitRatio = Math.min(w / 1440, h / 880);
             const closedScale = Math.min(
                 isMobile
                     ? Math.min(0.66, (w / Math.max(540, h)) * 1.15)
-                    : MathUtils.clamp(fitRatio * 0.86, 0.56, 0.86),
+                    : MathUtils.clamp(fitRatio * 0.85, 0.56, 0.85),
                 maxScaleForWidth(w, h, closedCamZ, closedFov, widthFill),
             );
             const openScale = Math.min(
                 isMobile
                     ? Math.min(0.68, (w / Math.max(540, h)) * 1.18)
-                    : MathUtils.clamp(fitRatio * 0.87, 0.56, 0.87),
+                    : MathUtils.clamp(fitRatio * 0.85, 0.56, 0.85),
                 maxScaleForWidth(w, h, openCamZ, openFov, widthFill),
             );
             const activeScale = MathUtils.lerp(closedScale, openScale, clampedRise);
             rootGroup.scale.setScalar(activeScale);
 
-            const closedPosY = isMobile ? -1.70 : -1.42;
-            const openPosY = isMobile ? -0.20 : -0.68;
+            const closedPosY = isMobile ? -1.94 : -1.86;
+            const openPosY = isMobile ? -0.22 : -0.66;
             rootGroup.position.set(0, MathUtils.lerp(closedPosY, openPosY, clampedRise), 0);
 
-            // Low-angle cracked gap near bottom of viewport at y=0 (zero collision with hero copy), sweeping up to Studio open pose
-            const camY = MathUtils.lerp(isMobile ? -0.64 : -0.62, isMobile ? 1.08 : 1.14, clampedRise);
+            // Low-angle ~38px cracked opening at y=0, rising smoothly to sculpted studio pitch showcasing full 3D keyboard + flush hinge
+            const camY = MathUtils.lerp(isMobile ? -0.74 : -0.86, isMobile ? 1.38 : 1.72, clampedRise);
             const camZ = MathUtils.lerp(closedCamZ, openCamZ, clampedRise);
-            const lookY = MathUtils.lerp(isMobile ? 0.20 : 0.18, isMobile ? 0.24 : 0.16, clampedRise);
+            const lookY = MathUtils.lerp(isMobile ? 0.02 : -0.04, isMobile ? 0.22 : 0.22, clampedRise);
             const targetFov = isMobile ? 33 : MathUtils.lerp(closedFov, openFov, clampedRise);
 
             if (Math.abs(targetFov - lastFov) > 0.01) {
@@ -934,16 +980,16 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
                 camera.updateProjectionMatrix();
             }
 
-            // Cracked ~10.6 deg at y=0, opening perpendicular to camera ray at full scroll for zero keystone distortion
+            // Cracked ~8-9 deg at y=0, swinging open perpendicular to studio camera lens at full scroll
             const openLidAngle = -Math.atan2(camY - lookY, camZ - (-0.25));
-            lidPivot.rotation.x = MathUtils.lerp(1.385, openLidAngle, clampedOpen);
+            lidPivot.rotation.x = MathUtils.lerp(isMobile ? 1.410 : 1.430, openLidAngle, clampedOpen);
 
             camera.position.set(0, camY, camZ);
             camera.lookAt(0, lookY, -0.25);
 
             screenMat.emissiveIntensity = MathUtils.lerp(0.24, 0.96, MathUtils.smoothstep(clampedOpen, 0.08, 0.55));
             spillLight.intensity = currentTheme === 'light'
-                ? MathUtils.lerp(0.22, 0.14, clampedOpen)
+                ? MathUtils.lerp(0.20, 0.12, clampedOpen)
                 : MathUtils.lerp(0.42, 0.22, clampedOpen);
 
             updateStreaks(clampedOpen, nowMs);
@@ -953,7 +999,7 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
 
             const halfW = SCREEN_W * 0.5;
             const halfH = SCREEN_H * 0.5;
-            const cy = LID_CENTER_Y - 0.002;
+            const cy = LID_CENTER_Y + 0.006;
             const cz = SCREEN_Z_FRONT + 0.001;
 
             projVecs[0].set(-halfW, cy + halfH, cz).applyMatrix4(lidPivot.matrixWorld).project(camera);
@@ -968,27 +1014,27 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
             const projW = Math.max(0, right - left);
             const projH = Math.max(0, bottom - top);
 
-            lidTopVec.set(0, 0.018 + LID_H, 0).applyMatrix4(lidPivot.matrixWorld).project(camera);
+            lidTopVec.set(0, 0.014 + LID_H, 0).applyMatrix4(lidPivot.matrixWorld).project(camera);
             lidEdgeL.set(-LID_W * 0.5, LID_CENTER_Y, 0).applyMatrix4(lidPivot.matrixWorld).project(camera);
             lidEdgeR.set(LID_W * 0.5, LID_CENTER_Y, 0).applyMatrix4(lidPivot.matrixWorld).project(camera);
             deckFrontVec.set(0, DECK_H * 0.5, DECK_D * 0.5).applyMatrix4(rootGroup.matrixWorld).project(camera);
-            kbBottomVec.set(0, DECK_H * 0.5 + 0.024, KEYBOARD_WELL_Z + KEYBOARD_WELL_D * 0.5).applyMatrix4(rootGroup.matrixWorld).project(camera);
+            kbBottomVec.set(0, DECK_H * 0.5 + 0.020, KEYBOARD_WELL_Z + KEYBOARD_WELL_D * 0.5).applyMatrix4(rootGroup.matrixWorld).project(camera);
 
             const deckY = (-deckFrontVec.y * 0.5 + 0.5) * h;
             const kbBottomY = (-kbBottomVec.y * 0.5 + 0.5) * h;
             const fadeFrom = isMobile
                 ? Math.round(deckY + 6)
-                : Math.round(kbBottomY + 18);
+                : Math.round(kbBottomY + 10);
             const fadeSpan = isMobile
                 ? Math.max(56, Math.min(115, Math.round(h - fadeFrom - 12)))
-                : Math.max(82, Math.min(130, Math.round(deckY - fadeFrom + 56)));
+                : Math.max(14, Math.min(84, Math.round(deckY - fadeFrom + 8)));
 
             latestScreenMetrics = {
                 left,
                 top,
                 width: projW,
                 height: projH,
-                radius: Math.max(4, Math.round(projH * 0.028)),
+                radius: Math.max(4, Math.round(projH * 0.026)),
                 lidCenterX: ((lidEdgeL.x + lidEdgeR.x) * 0.25 + 0.5) * w,
                 lidTopY: (-lidTopVec.y * 0.5 + 0.5) * h,
                 lidWidth: Math.max(0, (lidEdgeR.x - lidEdgeL.x) * 0.5 * w),
@@ -998,31 +1044,34 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
                 dampedOpen: clampedOpen,
             };
         } else {
-            // Closing stage: open cleanly on arrival, folding neatly down beneath CTA copy toward footer
+            // Closing stage: open cleanly on arrival, sweeping smoothly down to a low-angle cracked closing pose above footer
             const clampedOpen = MathUtils.clamp(dampedOpen, 0, 1);
-            lidPivot.rotation.x = MathUtils.lerp(1.445, -0.05, clampedOpen);
+            const closingCamY = isMobile ? 1.18 : MathUtils.lerp(-0.82, 1.66, clampedOpen);
+            const closingLookY = isMobile ? 0.20 : MathUtils.lerp(-0.04, 0.22, clampedOpen);
+            const closingCamZ = isMobile ? 6.35 : MathUtils.lerp(6.95, 6.26, clampedOpen);
+            const openLidAngle = -Math.atan2(closingCamY - closingLookY, closingCamZ - (-0.20));
+            lidPivot.rotation.x = MathUtils.lerp(isMobile ? 1.430 : 1.425, openLidAngle, clampedOpen);
 
             const fitRatio = Math.min(w / 1440, h / 880);
-            const closingCamZ = isMobile ? 6.35 : MathUtils.lerp(6.28, 6.24, clampedOpen);
             const baseScale = Math.min(
                 isMobile ? 0.78 : MathUtils.clamp(fitRatio * 0.84, 0.56, 0.84),
                 maxScaleForWidth(w, h, closingCamZ, lastFov, isMobile ? 0.89 : 0.90),
             );
             rootGroup.scale.setScalar(baseScale);
-            rootGroup.position.set(0, isMobile ? -0.22 : MathUtils.lerp(-1.14, -0.70, clampedOpen), 0);
+            rootGroup.position.set(0, isMobile ? -0.22 : MathUtils.lerp(-1.84, -0.68, clampedOpen), 0);
 
-            camera.position.set(0, isMobile ? 1.18 : MathUtils.lerp(1.08, 1.26, clampedOpen), closingCamZ);
-            camera.lookAt(0, isMobile ? 0.22 : MathUtils.lerp(0.24, 0.24, clampedOpen), isMobile ? -0.15 : -0.20);
+            camera.position.set(0, closingCamY, closingCamZ);
+            camera.lookAt(0, closingLookY, isMobile ? -0.15 : -0.20);
 
             screenMat.emissiveIntensity = MathUtils.lerp(0.24, 0.95, MathUtils.smoothstep(clampedOpen, 0.1, 0.65));
             spillLight.intensity = currentTheme === 'light'
-                ? MathUtils.lerp(0.32, 0.55, clampedOpen)
-                : MathUtils.lerp(0.58, 1.15, clampedOpen);
+                ? MathUtils.lerp(0.18, 0.34, clampedOpen)
+                : MathUtils.lerp(0.45, 0.85, clampedOpen);
 
             scene.updateMatrixWorld(true);
             camera.updateMatrixWorld(true);
             deckFrontVec.set(0, DECK_H * 0.5, DECK_D * 0.5).applyMatrix4(rootGroup.matrixWorld).project(camera);
-            kbBottomVec.set(0, DECK_H * 0.5 + 0.024, KEYBOARD_WELL_Z + KEYBOARD_WELL_D * 0.5).applyMatrix4(rootGroup.matrixWorld).project(camera);
+            kbBottomVec.set(0, DECK_H * 0.5 + 0.020, KEYBOARD_WELL_Z + KEYBOARD_WELL_D * 0.5).applyMatrix4(rootGroup.matrixWorld).project(camera);
 
             const deckY = (-deckFrontVec.y * 0.5 + 0.5) * h;
             const fadeFrom = Math.round(deckY + 6);

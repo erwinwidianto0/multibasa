@@ -773,7 +773,7 @@ body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-locale-item.is-ac
 
 .hm-scroll-cue {
     position: absolute;
-    bottom: clamp(10.75rem, 20.5svh, 12.75rem);
+    bottom: clamp(7.2rem, 13.5svh, 8.6rem);
     left: 50%;
     transform: translate3d(-50%, calc((1 - var(--hint)) * 10px), 0);
     z-index: 14;
@@ -924,16 +924,16 @@ body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-locale-item.is-ac
 }
 
 :root[data-theme="light"] body:is(.arc-home-stage-page, .arc-storefront-stage-page) .hm-stage-watch-btn {
-    background: rgba(0, 0, 0, 0.80);
-    border-color: rgba(255, 255, 255, 0.08);
+    background: rgba(12, 16, 14, 0.86);
+    border-color: rgba(255, 255, 255, 0.12);
     color: #ffffff;
     box-shadow:
-        0 0 34px -10px color-mix(in oklab, var(--hm-stage-accent) 55%, transparent),
-        inset 0 0 20px -12px color-mix(in oklab, var(--hm-stage-accent) 65%, transparent);
+        0 0 34px -10px color-mix(in oklab, var(--hm-stage-accent) 62%, transparent),
+        inset 0 0 20px -12px color-mix(in oklab, var(--hm-stage-accent) 70%, transparent);
 }
 
 :root[data-theme="light"] body:is(.arc-home-stage-page, .arc-storefront-stage-page) .hm-stage-watch-btn:hover {
-    background: rgba(0, 0, 0, 0.90);
+    background: rgba(8, 11, 10, 0.94);
 }
 
 /* ---------- Seamless Middle Sheet (Zero Overlapping Margins or Rounded Cutouts) ---------- */
@@ -4216,7 +4216,7 @@ body.arc-storefront-stage-page .hm-tx-input.arc-input:focus {
     }
 
     .hm-scroll-cue {
-        bottom: 9.25rem;
+        bottom: 8.2rem;
     }
 
     .hm-stage-watch-bar {

@@ -441,16 +441,16 @@ function initHeroScrollStage(reducedMotion, onLaptopFrame) {
         const maxScroll = Math.max(1, rect.height - window.innerHeight);
         const rawP = clamp01(-rect.top / maxScroll);
 
-        // Reference scroll choreography (220svh): copy fades smoothly as it scrolls upward, laptop rises/opens, wordmark locks behind lid
-        const copyFade = 1 - smoothstep(clamp01((rawP - 0.05) / 0.21));
+        // Reference scroll choreography (220svh): exact smooth pacing for hero copy, cracked-to-open lid, wordmark, floor fade, and watch pill
+        const copyFade = 1 - smoothstep(clamp01((rawP - 0.08) / 0.25));
         const hintFade = 1 - clamp01(rawP / 0.045);
         const rise = smoothstep(clamp01(rawP / 0.72));
-        const open = smoothstep(clamp01((rawP - 0.01) / 0.69));
+        const open = smoothstep(clamp01((rawP - 0.02) / 0.62));
         const lidOpen = open >= 0.94;
-        const word = smoothstep(clamp01((rawP - 0.12) / 0.23));
+        const word = smoothstep(clamp01((rawP - 0.11) / 0.21));
         const wordSinkEm = 0.46 - 0.225 * clamp01(rawP / 0.72);
-        const fade = smoothstep(clamp01((rawP - 0.21) / 0.19));
-        const watch = smoothstep(clamp01((rawP - 0.62) / 0.20));
+        const fade = smoothstep(clamp01((rawP - 0.19) / 0.20));
+        const watch = smoothstep(clamp01((rawP - 0.56) / 0.19));
 
         stage.style.setProperty('--p', rawP.toFixed(4));
         stage.style.setProperty('--copy', copyFade.toFixed(4));
