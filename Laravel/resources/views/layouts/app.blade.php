@@ -590,49 +590,22 @@
         @yield('content')
     </main>
 
-    {{-- Arc UI Site Footer (@uiarc/site-footer) --}}
+    {{-- Reference-Matched Site Footer (4fr:8fr Grid, 4 Columns, Borderless Bottom Row & Cropped Watermark) --}}
     <footer class="arc-footer @yield('footer_variant', $isStorefrontStageRoute ? 'logo' : '') mt-auto" data-variant="columns" data-footer-from="@yield('footer_from', 'background')" aria-label="{{ __('footer.aria_label') }}">
         <div class="arc-footer-inner">
             <div class="arc-footer-top">
-                {{-- Intro & Newsletter --}}
+                {{-- Left: Brand Mark & Concise Product Positioning --}}
                 <div class="arc-footer-intro">
-                    <div class="arc-footer-brand-row">
-                        <img src="{{ asset('images/multibasa-logo.svg') }}" alt="" aria-hidden="true" class="arc-footer-brand-mark" width="26" height="26">
-                        <a href="{{ lroute('home') }}" class="arc-footer-brand">MultiBasa</a>
-                    </div>
+                    <a href="{{ lroute('home') }}" class="arc-footer-brand-row">
+                        <img src="{{ asset('images/multibasa-logo.svg') }}" alt="" aria-hidden="true" class="arc-footer-brand-mark" width="22" height="22">
+                        <span class="arc-footer-brand">MultiBasa</span>
+                    </a>
                     <p class="arc-footer-tagline">
                         {{ __('footer.tagline') }}
                     </p>
-
-                    {{-- In-Place Newsletter Signup (@uiarc/site-footer) --}}
-                    <form class="arc-footer-newsletter" id="footerNewsletterForm" novalidate aria-labelledby="footer-newsletter-title">
-                        <h2 id="footer-newsletter-title" class="arc-footer-newsletter-title">
-                            {{ __('footer.newsletter_title') }}
-                        </h2>
-                        <div class="arc-footer-newsletter-row">
-                            <label for="footer-email-input" class="sr-only">{{ __('footer.newsletter_email_label') }}</label>
-                            <input
-                                id="footer-email-input"
-                                class="arc-footer-newsletter-input"
-                                type="email"
-                                inputmode="email"
-                                autocomplete="email"
-                                placeholder="{{ __('footer.newsletter_placeholder') }}"
-                                aria-describedby="footer-newsletter-msg"
-                            >
-                            <button type="submit" class="arc-footer-newsletter-btn">
-                                <span>{{ __('footer.newsletter_btn') }}</span>
-                            </button>
-                        </div>
-                        <div class="arc-footer-message-slot" id="footer-newsletter-msg" aria-live="polite">
-                            <p class="arc-footer-message">
-                                {{ __('footer.newsletter_hint') }}
-                            </p>
-                        </div>
-                    </form>
                 </div>
 
-                {{-- 3-Column Navigation --}}
+                {{-- Right: 4-Column Editorial Navigation (2x2 on Mobile, 4 Columns >=640px) --}}
                 <nav class="arc-footer-columns" aria-label="{{ __('footer.nav_aria') }}">
                     <div class="arc-footer-column">
                         <h2>{{ __('footer.col_product') }}</h2>
@@ -652,7 +625,6 @@
                             <li><a href="{{ lroute('docs') }}#byok" class="arc-footer-link">{{ __('footer.byok_setup') }}</a></li>
                             <li><a href="{{ lroute('docs') }}#seo" class="arc-footer-link">{{ __('footer.seo_rtl') }}</a></li>
                             <li><a href="{{ lroute('docs') }}#gettext" class="arc-footer-link">{{ __('footer.gettext_compile') }}</a></li>
-                            <li><a href="{{ lroute('about') }}" class="arc-footer-link">{{ __('footer.about_us') }}</a></li>
                         </ul>
                     </div>
 
@@ -660,6 +632,7 @@
                         <h2>{{ __('footer.col_community') }}</h2>
                         <ul>
                             <li><a href="{{ lroute('login') }}" class="arc-footer-link">{{ __('footer.portal_login') }}</a></li>
+                            <li><a href="{{ lroute('about') }}" class="arc-footer-link">{{ __('footer.about_us') }}</a></li>
                             <li>
                                 <a href="https://wa.me/6281234567890" target="_blank" rel="noopener noreferrer" class="arc-footer-link">
                                     <span>{{ __('footer.wa_support') }}</span>
@@ -675,30 +648,51 @@
                             <li><a href="{{ lroute('contact') }}" class="arc-footer-link">{{ __('footer.tech_contact') }}</a></li>
                         </ul>
                     </div>
+
+                    <div class="arc-footer-column">
+                        <h2>{{ __('footer.col_legal') }}</h2>
+                        <ul>
+                            <li><a href="{{ lroute('docs') }}#security" class="arc-footer-link">{{ __('footer.privacy_security') }}</a></li>
+                            <li><a href="{{ lroute('pricing') }}" class="arc-footer-link">{{ __('footer.license_terms') }}</a></li>
+                            <li><a href="{{ lroute('about') }}" class="arc-footer-link">{{ __('footer.wp_compliance') }}</a></li>
+                            @if($seoSvc->isHtmlSitemapEnabled($seoSettings))
+                                <li><a href="{{ lroute('seo.html-sitemap') }}" class="arc-footer-link">{{ __('footer.html_sitemap') }}</a></li>
+                            @endif
+                        </ul>
+                    </div>
                 </nav>
             </div>
 
-            {{-- Bottom Legal Row --}}
+            {{-- Bottom Row: Copyright Left + Circular Ghost Action Icons & Quiet Locale Toggle Right --}}
             <div class="arc-footer-bottom">
-                <div class="arc-footer-bottom-start">
-                    <span class="arc-footer-copyright">
-                        &copy; {{ date('Y') }} MultiBasa. {{ __('footer.copyright') }}
-                    </span>
-                    <ul class="arc-footer-inline" aria-label="{{ __('footer.legal_aria') }}">
-                        <li><a href="{{ lroute('docs') }}#security" class="arc-footer-link">{{ __('footer.privacy_security') }}</a></li>
-                        <li><a href="{{ lroute('pricing') }}" class="arc-footer-link">{{ __('footer.license_terms') }}</a></li>
-                        <li><a href="{{ lroute('about') }}" class="arc-footer-link">{{ __('footer.wp_compliance') }}</a></li>
-                        @if($seoSvc->isHtmlSitemapEnabled($seoSettings))
-                            <li><a href="{{ lroute('seo.html-sitemap') }}" class="arc-footer-link">{{ __('footer.html_sitemap') }}</a></li>
-                        @endif
+                <p class="arc-footer-copyright">
+                    &copy; {{ date('Y') }} MultiBasa. {{ __('footer.copyright') }}
+                </p>
+
+                <div class="arc-footer-bottom-end">
+                    <ul class="arc-footer-socials" aria-label="{{ __('footer.col_community') }}">
                         <li>
-                            <span class="inline-flex items-center gap-1.5 text-xs text-slate-500">
-                                <a href="{{ $switchToIdUrl }}" hreflang="id" lang="id" class="hover:text-teal-700 dark:hover:text-teal-300 {{ ! $isEn ? 'font-semibold text-teal-800 dark:text-teal-300' : '' }}">ID</a>
-                                <span aria-hidden="true">/</span>
-                                <a href="{{ $switchToEnUrl }}" hreflang="en" lang="en" class="hover:text-teal-700 dark:hover:text-teal-300 {{ $isEn ? 'font-semibold text-teal-800 dark:text-teal-300' : '' }}">EN</a>
-                            </span>
+                            <a href="https://wordpress.org/plugins/" target="_blank" rel="noopener noreferrer" class="arc-footer-social-link" aria-label="{{ __('footer.wp_forum') }}" title="{{ __('footer.wp_forum') }}">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10A10.011 10.011 0 0 0 12 2Zm-8.5 10c0-1.23.26-2.4.73-3.46l4.02 11.02A8.504 8.504 0 0 1 3.5 12Zm8.5 8.5a8.47 8.47 0 0 1-2.4-.35l2.55-7.4 2.61 7.15c.02.04.04.08.06.11a8.457 8.457 0 0 1-2.82.49Zm1.17-12.48c.51-.03.97-.08.97-.08.46-.05.4-.73-.06-.7-.01 0-1.39.11-2.29.11-.84 0-2.25-.11-2.25-.11-.46-.03-.52.67-.06.7 0 0 .44.05.9.08l1.33 3.65-1.87 5.61L6.76 8.02c.51-.03.97-.08.97-.08.46-.05.4-.73-.06-.7-.01 0-1.39.11-2.29.11-.16 0-.35 0-.55-.01a8.49 8.49 0 0 1 12.9-1.91c-.05 0-.1-.01-.15-.01-.84 0-1.44.73-1.44 1.52 0 .7.4 1.3.83 2 .32.57.7 1.3.7 2.35 0 .73-.28 1.57-.65 2.75l-.85 2.85-3.11-9.25Zm5.51.72a8.467 8.467 0 0 1-3.17 10.97l2.57-7.43c.48-1.2.64-2.16.64-3.01 0-.18-.01-.36-.04-.53Z"/></svg>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="https://wa.me/6281234567890" target="_blank" rel="noopener noreferrer" class="arc-footer-social-link" aria-label="{{ __('footer.wa_support') }}" title="{{ __('footer.wa_support') }}">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.87 9.87 0 0 0 4.74 1.21h.01c5.46 0 9.9-4.45 9.9-9.91A9.85 9.85 0 0 0 12.04 2Zm5.82 14.08c-.24.68-1.41 1.3-1.95 1.38-.52.08-1.18.11-1.91-.12-.44-.14-1-.33-1.72-.64-3.02-1.3-4.99-4.35-5.14-4.55-.15-.2-1.23-1.64-1.23-3.12 0-1.49.78-2.22 1.06-2.52.27-.3.6-.38.8-.38h.58c.19 0 .44-.07.68.52.25.6.85 2.08.92 2.23.08.15.13.33.03.53-.1.2-.15.33-.3.5-.15.18-.32.4-.45.54-.15.15-.31.32-.13.62.18.3.78 1.29 1.68 2.09 1.15 1.03 2.12 1.35 2.43 1.5.3.15.48.13.66-.08.18-.2.76-.88.96-1.18.2-.3.4-.25.68-.15.28.1 1.77.84 2.07.99.3.15.5.22.58.35.07.12.07.72-.17 1.4Z"/></svg>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{{ lroute('contact') }}" class="arc-footer-social-link" aria-label="{{ __('footer.tech_contact') }}" title="{{ __('footer.tech_contact') }}">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+                            </a>
                         </li>
                     </ul>
+
+                    <span class="arc-footer-lang" aria-label="{{ __('nav.language_switcher') }}">
+                        <a href="{{ $switchToIdUrl }}" hreflang="id" lang="id" class="arc-footer-lang-item {{ ! $isEn ? 'is-active' : '' }}">ID</a>
+                        <span aria-hidden="true" class="arc-footer-lang-sep">/</span>
+                        <a href="{{ $switchToEnUrl }}" hreflang="en" lang="en" class="arc-footer-lang-item {{ $isEn ? 'is-active' : '' }}">EN</a>
+                    </span>
                 </div>
             </div>
         </div>

@@ -2599,22 +2599,24 @@ html.dark .hm-marquee-item img[src*="elementor.svg"] {
     color: rgba(11, 12, 12, 0.62);
 }
 
-/* Giant Watermark Rounded-Sheet Footer scoped across Storefront Pages */
+/* Reference-Matched Oversized Watermark Storefront Footer (0px overlap over #get-started) */
 body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer {
     position: relative;
     z-index: 12;
     margin-top: 0;
     border-radius: 0;
+    padding-top: clamp(5rem, 6.5vw, 6.5rem);
+    padding-bottom: 0 !important;
     background: #030605 !important;
     color: #f2f4f3;
     --foreground: #f2f4f3;
     --text-secondary: #9da3a0;
-    --text-muted: #78807c;
+    --text-muted: #9da3a0;
     --border: rgba(242, 244, 243, 0.09);
     --border-subtle: rgba(242, 244, 243, 0.07);
     --border-strong: rgba(242, 244, 243, 0.16);
     --surface: #0c110f;
-    --surface-muted: #111614;
+    --surface-muted: #0f1211;
     --accent: #52e5ab;
     --accent-strong: #7eedc2;
     box-shadow: none !important;
@@ -2624,35 +2626,34 @@ body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer::before {
     display: none;
 }
 
-body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer .arc-footer-newsletter-btn {
-    border-radius: 9999px;
-    background: #52e5ab;
-    color: #07120e;
-}
-
-body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer .arc-footer-newsletter-btn:hover {
-    background: #7eedc2;
-}
-
-body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer .arc-footer-newsletter-row {
-    border-radius: 9999px;
-    background: #0c110f;
-    border-color: rgba(242, 244, 243, 0.12);
-}
-
-body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer .arc-footer-newsletter-input {
+body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer .arc-footer-column h2 {
     color: #f2f4f3;
+    font-weight: 500;
 }
 
 body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer .arc-footer-link {
     color: #9da3a0;
+    font-size: 15px;
 }
 
 body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer .arc-footer-link:hover {
-    color: #bdf3df;
+    color: #f2f4f3;
 }
 
-/* Light Mode Rounded-Top #F1F7F6 Footer Sheet matching Reference */
+body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer .arc-footer-social-link {
+    color: #9da3a0;
+}
+
+body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer .arc-footer-social-link:hover {
+    background: #0f1211;
+    color: #f2f4f3;
+}
+
+body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer .arc-footer-lang-item.is-active {
+    color: #52e5ab;
+}
+
+/* Light Mode #F1F7F6 Reference Footer Palette */
 :root[data-theme="light"] body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer {
     background: #F1F7F6 !important;
     color: #0b0c0c;
@@ -2663,27 +2664,13 @@ body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer .arc-foote
     --border-subtle: rgba(11, 12, 12, 0.065);
     --border-strong: rgba(11, 12, 12, 0.15);
     --surface: #ffffff;
-    --surface-muted: #e5efed;
+    --surface-muted: #e3ecea;
     --accent: #0e9f72;
     --accent-strong: #0a6e4f;
     box-shadow: none !important;
 }
 
-:root[data-theme="light"] body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer .arc-footer-newsletter-btn {
-    background: #0b0c0c;
-    color: #ffffff;
-}
-
-:root[data-theme="light"] body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer .arc-footer-newsletter-btn:hover {
-    background: #1f2724;
-}
-
-:root[data-theme="light"] body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer .arc-footer-newsletter-row {
-    background: #ffffff;
-    border-color: rgba(11, 12, 12, 0.12);
-}
-
-:root[data-theme="light"] body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer .arc-footer-newsletter-input {
+:root[data-theme="light"] body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer .arc-footer-column h2 {
     color: #0b0c0c;
 }
 
@@ -2692,32 +2679,50 @@ body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer .arc-foote
 }
 
 :root[data-theme="light"] body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer .arc-footer-link:hover {
+    color: #0b0c0c;
+}
+
+:root[data-theme="light"] body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer .arc-footer-social-link {
+    color: #5f615b;
+}
+
+:root[data-theme="light"] body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer .arc-footer-social-link:hover {
+    background: #e3ecea;
+    color: #0b0c0c;
+}
+
+:root[data-theme="light"] body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer .arc-footer-lang-item.is-active {
     color: #0a6e4f;
 }
 
 .hm-footer-watermark {
     position: relative;
-    margin-top: 2.5rem;
-    overflow: hidden;
+    margin: clamp(2.5rem, 4.5vw, 3.5rem) 0 -0.20em;
+    overflow: visible;
     text-align: center;
-    line-height: 0.82;
+    line-height: 0.8;
+    font-size: clamp(4.25rem, 19.8vw, 20.5rem);
     pointer-events: none;
     user-select: none;
-    -webkit-mask-image: linear-gradient(to bottom, #000 18%, transparent 94%);
-    mask-image: linear-gradient(to bottom, #000 18%, transparent 94%);
 }
 
 .hm-footer-watermark span {
     display: inline-block;
-    font-size: clamp(4.75rem, 19.5vw, 17.5rem);
+    font-size: 1em;
     font-weight: 500;
-    letter-spacing: -0.055em;
-    color: rgba(242, 244, 243, 0.08);
-    transform: translateY(14%);
+    letter-spacing: -0.06em;
+    white-space: nowrap;
+    background: linear-gradient(180deg, rgba(242, 244, 243, 0.13) 0%, rgba(242, 244, 243, 0) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
 }
 
 :root[data-theme="light"] body:is(.arc-home-stage-page, .arc-storefront-stage-page) .hm-footer-watermark span {
-    color: rgba(11, 28, 22, 0.075);
+    background: linear-gradient(180deg, rgba(11, 12, 12, 0.13) 0%, rgba(11, 12, 12, 0) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
 }
 
 /* ==========================================================================
