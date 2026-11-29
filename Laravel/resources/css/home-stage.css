@@ -3049,12 +3049,7 @@ body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-she
 body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-hairline-group,
 body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-faq-contact,
 body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-blog-card,
-body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-blog-featured,
-body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-adjacent-card,
-body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-blog-share-card,
-body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-blog-feedback,
-body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-toc-box,
-body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-toc-cta {
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-blog-featured {
     border-radius: 26px;
     border-color: var(--hm-border);
     background: var(--hm-card);
@@ -3062,7 +3057,7 @@ body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-she
     box-shadow: none !important;
 }
 
-body.arc-storefront-stage-page :is(.hm-docs-sheet, .hm-docs-lower-sheet) :is(.arc-blog-card, .arc-blog-featured, .arc-adjacent-card):hover {
+body.arc-storefront-stage-page :is(.hm-docs-sheet, .hm-docs-lower-sheet) :is(.arc-blog-card, .arc-blog-featured):hover {
     border-color: color-mix(in oklab, var(--hm-accent) 42%, var(--hm-border));
     box-shadow: none !important;
 }
@@ -3362,11 +3357,210 @@ body.arc-storefront-stage-page .hm-docs-sheet {
     box-shadow: none !important;
 }
 
+/* Editorial Unboxed Single Guide Reader (Open Surface + Hairline Sections, Zero Card-in-Card Boxes) */
 body.arc-storefront-stage-page .arc-blog-reader-main {
-    background: var(--hm-card);
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    box-shadow: none !important;
+    gap: 28px;
+}
+
+body.arc-storefront-stage-page .arc-blog-reader-image {
+    border-radius: 22px;
     border: 1px solid var(--hm-border);
-    border-radius: 28px;
-    padding: clamp(1.25rem, 3vw, 2.5rem);
+    background: var(--hm-card);
+    box-shadow: none !important;
+}
+
+body.arc-storefront-stage-page .arc-blog-reader-body :is(h2, h3, h4) {
+    font-weight: 400;
+    letter-spacing: -0.028em;
+    color: var(--hm-fg);
+}
+
+body.arc-storefront-stage-page .arc-blog-reader-body p,
+body.arc-storefront-stage-page .arc-blog-reader-body :is(ul, ol) {
+    color: var(--hm-fg-sec);
+}
+
+body.arc-storefront-stage-page .arc-blog-reader-body .arc-blog-lead {
+    color: var(--hm-fg);
+}
+
+body.arc-storefront-stage-page .arc-blog-reader-body .arc-blog-reader-callout {
+    border-radius: 16px;
+    background: color-mix(in oklab, var(--hm-accent-soft) 55%, var(--hm-sheet-bg));
+    border: 1px solid color-mix(in oklab, var(--hm-accent) 26%, transparent);
+    color: var(--hm-fg);
+}
+
+body.arc-storefront-stage-page .arc-blog-reader-body a[class*="arc-btn"] {
+    border-radius: 9999px;
+    box-shadow: none !important;
+}
+
+@media (min-width: 1080px) {
+    body.arc-storefront-stage-page .arc-blog-reader.has-toc .arc-blog-reader-layout {
+        grid-template-columns: minmax(0, 1fr) 268px;
+        gap: clamp(2.5rem, 5vw, 4.25rem);
+    }
+
+    body.arc-storefront-stage-page .arc-blog-reader .arc-toc-box {
+        background: transparent !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+    }
+}
+
+@media (max-width: 1079px) {
+    body.arc-storefront-stage-page .arc-blog-reader .arc-toc-box {
+        background: transparent !important;
+        border: 0 !important;
+        border-top: 1px solid var(--hm-border-strong) !important;
+        border-bottom: 1px solid var(--hm-border) !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+    }
+
+    body.arc-storefront-stage-page .arc-blog-reader .arc-toc-toggle {
+        padding: 14px 0;
+    }
+
+    body.arc-storefront-stage-page .arc-blog-reader .arc-toc-nav {
+        padding: 10px 0 16px;
+        border-top-color: var(--hm-border);
+    }
+}
+
+body.arc-storefront-stage-page .arc-blog-reader .arc-toc-cta {
+    background: transparent !important;
+    border: 0 !important;
+    border-top: 1px solid var(--hm-border-strong) !important;
+    border-radius: 0 !important;
+    padding: 20px 0 0 !important;
+    margin-top: 24px;
+    box-shadow: none !important;
+}
+
+body.arc-storefront-stage-page .arc-blog-reader .arc-toc-cta-title {
+    color: var(--hm-fg);
+}
+
+body.arc-storefront-stage-page .arc-blog-reader .arc-toc-cta-desc {
+    color: var(--hm-fg-muted);
+}
+
+body.arc-storefront-stage-page .arc-blog-reader .arc-blog-feedback {
+    background: transparent !important;
+    border: 0 !important;
+    border-top: 1px solid var(--hm-border-strong) !important;
+    border-radius: 0 !important;
+    padding: 22px 0 0 !important;
+    margin-top: 12px;
+    box-shadow: none !important;
+}
+
+body.arc-storefront-stage-page .arc-blog-reader .arc-feedback-btn {
+    background: var(--hm-card);
+    border-color: var(--hm-border-strong);
+    color: var(--hm-fg-sec);
+}
+
+body.arc-storefront-stage-page .arc-blog-reader .arc-blog-share-card {
+    background: transparent !important;
+    border: 0 !important;
+    border-top: 1px solid var(--hm-border) !important;
+    border-radius: 0 !important;
+    padding: 20px 0 4px !important;
+    box-shadow: none !important;
+}
+
+body.arc-storefront-stage-page .arc-blog-reader .arc-share-btn {
+    background: var(--hm-card);
+    border-color: var(--hm-border);
+    color: var(--hm-fg-sec);
+}
+
+body.arc-storefront-stage-page .arc-blog-reader .arc-blog-adjacent-nav {
+    border-top: 1px solid var(--hm-border-strong);
+    border-bottom: 1px solid var(--hm-border);
+    padding: 22px 0;
+    gap: 24px;
+}
+
+body.arc-storefront-stage-page .arc-blog-reader .arc-adjacent-card {
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    padding: 4px 0 !important;
+    box-shadow: none !important;
+}
+
+body.arc-storefront-stage-page .arc-blog-reader .arc-adjacent-direction,
+body.arc-storefront-stage-page .arc-blog-reader .arc-adjacent-meta {
+    color: var(--hm-fg-muted);
+}
+
+body.arc-storefront-stage-page .arc-blog-reader .arc-adjacent-title {
+    color: var(--hm-fg);
+}
+
+body.arc-storefront-stage-page .arc-blog-reader .arc-adjacent-card:hover:not(.arc-adjacent-disabled) {
+    background: transparent !important;
+    transform: none;
+}
+
+body.arc-storefront-stage-page .arc-blog-reader .arc-adjacent-card:hover:not(.arc-adjacent-disabled) .arc-adjacent-title {
+    color: var(--hm-accent-ink);
+}
+
+body.arc-storefront-stage-page .arc-blog-reader .arc-blog-reader-foot {
+    border-top: 0;
+    padding-top: 0;
+}
+
+body.arc-storefront-stage-page .arc-blog-reader .arc-blog-back-bottom {
+    background: var(--hm-card);
+    border-color: var(--hm-border-strong);
+    color: var(--hm-fg);
+}
+
+body.arc-storefront-stage-page .hm-docs-lower-sheet #related-guides {
+    padding-top: 0 !important;
+}
+
+body.arc-storefront-stage-page .hm-docs-lower-sheet #related-guides > .hm-container {
+    padding-top: clamp(2.5rem, 4.5vw, 3.5rem);
+    border-top: 1px solid var(--hm-border-strong);
+}
+
+body.arc-storefront-stage-page .hm-docs-lower-sheet #related-guides .arc-blog-card {
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+}
+
+body.arc-storefront-stage-page .hm-docs-lower-sheet #related-guides .arc-blog-card:hover {
+    transform: translateY(-2px);
+}
+
+body.arc-storefront-stage-page .hm-docs-lower-sheet #related-guides .arc-blog-image-frame {
+    border-radius: 20px;
+    border: 1px solid var(--hm-border);
+    background: var(--hm-card);
+}
+
+body.arc-storefront-stage-page .hm-docs-lower-sheet #related-guides .arc-blog-card:hover .arc-blog-image-frame {
+    border-color: color-mix(in oklab, var(--hm-accent) 42%, var(--hm-border));
+}
+
+body.arc-storefront-stage-page .hm-docs-lower-sheet #related-guides .arc-blog-card:hover .arc-blog-card-title {
+    color: var(--hm-accent-ink);
 }
 
 body.arc-storefront-stage-page .hm-docs-lower-sheet {
