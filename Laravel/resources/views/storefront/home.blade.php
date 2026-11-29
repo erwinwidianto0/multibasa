@@ -2,17 +2,27 @@
 
 @section('title', __('home.page_title'))
 
-@section('content')
 @php
-    $videoFileVer = static function (string $relPath): string {
-        $full = public_path($relPath);
-        $ver = is_file($full) ? (string) @filemtime($full) : '1';
-        return asset($relPath) . '?v=' . $ver;
-    };
-    $heroVideoMp4 = $videoFileVer('videos/multibasa-demo.mp4');
-    $heroVideoWebm = $videoFileVer('videos/multibasa-demo.webm');
-    $heroVideoPoster = $videoFileVer('images/multibasa-demo-poster.png');
+    $heroVideo = app(\App\Services\Seo\SeoSettingsService::class)->heroVideoMetadata(current_locale(), $siteSettings ?? []);
+    $heroOrigin = rtrim(request()->getSchemeAndHttpHost(), '/');
+    $heroEmbedSrc = $heroVideo['embed_url']
+        . '?autoplay=1&mute=1&controls=0&disablekb=1&fs=0&iv_load_policy=3'
+        . '&loop=1&playlist=' . $heroVideo['id']
+        . '&modestbranding=1&playsinline=1&rel=0&cc_load_policy=0&enablejsapi=1'
+        . '&origin=' . rawurlencode($heroOrigin);
 @endphp
+
+@push('head')
+    <link rel="preload" as="image" href="{{ $heroVideo['poster_src'] }}">
+    <meta property="og:video" content="{{ $heroVideo['embed_url'] }}">
+    <meta property="og:video:url" content="{{ $heroVideo['embed_url'] }}">
+    <meta property="og:video:secure_url" content="{{ $heroVideo['embed_url'] }}">
+    <meta property="og:video:type" content="text/html">
+    <meta property="og:video:width" content="{{ $heroVideo['width'] }}">
+    <meta property="og:video:height" content="{{ $heroVideo['height'] }}">
+@endpush
+
+@section('content')
 {{-- Hero Section (@uiarc/hero-section Lumen Architecture) --}}
 <section class="arc-hero">
     {{-- Ambient Drifting Mesh --}}
@@ -63,26 +73,36 @@
         </div>
     </div>
 
-    {{-- Studio Demo Video Stage (@uiarc/hero-lumen Architecture, Pure Rounded Video Without Extra Wrapper Box) --}}
+    {{-- Studio Demo Video Stage (@uiarc/hero-lumen Architecture, Pure Rounded Chromeless YouTube 16:8 Showcase) --}}
     <div class="arc-hero-stage">
         <div class="arc-hero-perspective">
             <div class="arc-hero-tilt" id="mlbs-studio-root">
-                <video
-                    id="hero-demo-video"
-                    class="arc-hero-video"
-                    poster="{{ $heroVideoPoster }}"
-                    width="1920"
-                    height="960"
-                    autoplay
-                    muted
-                    loop
-                    playsinline
-                    preload="metadata"
-                    aria-label="{{ __('home.video_aria') }}"
-                >
-                    <source src="{{ $heroVideoMp4 }}" type="video/mp4">
-                    <source src="{{ $heroVideoWebm }}" type="video/webm">
-                </video>
+                <div class="arc-hero-video" data-hero-video-stage data-playing="false" role="region" aria-label="{{ __('home.video_aria') }}">
+                    <div class="arc-hero-video-frame" aria-hidden="true">
+                        <iframe
+                            id="hero-demo-video"
+                            src="{{ $heroEmbedSrc }}"
+                            title="{{ $heroVideo['title'] }}"
+                            width="{{ $heroVideo['width'] }}"
+                            height="{{ $heroVideo['height'] }}"
+                            tabindex="-1"
+                            loading="eager"
+                            allow="autoplay; encrypted-media; picture-in-picture"
+                            referrerpolicy="strict-origin-when-cross-origin"
+                            data-youtube-id="{{ $heroVideo['id'] }}"
+                        ></iframe>
+                    </div>
+                    <img
+                        src="{{ $heroVideo['poster_src'] }}"
+                        alt="{{ __('home.video_aria') }}"
+                        width="{{ $heroVideo['width'] }}"
+                        height="{{ $heroVideo['height'] }}"
+                        fetchpriority="high"
+                        decoding="async"
+                        class="arc-hero-video-poster"
+                        draggable="false"
+                    >
+                </div>
             </div>
         </div>
     </div>
@@ -1507,32 +1527,4 @@
         </ul>
     </div>
 </section>
-
-{{-- Hero Promo Video Controller (Reduced Motion + Viewport Auto-Pause) --}}
-<script>
-(function () {
-    const video = document.getElementById('hero-demo-video');
-    if (!video) return;
-
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reducedMotion) {
-        video.removeAttribute('autoplay');
-        video.pause();
-        return;
-    }
-
-    if ('IntersectionObserver' in window) {
-        const io = new IntersectionObserver((entries) => {
-            entries.forEach((entry) => {
-                if (entry.isIntersecting) {
-                    if (video.paused) video.play().catch(() => {});
-                } else if (!video.paused) {
-                    video.pause();
-                }
-            });
-        }, { threshold: 0.1 });
-        io.observe(video);
-    }
-})();
-</script>
 @endsection

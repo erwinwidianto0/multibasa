@@ -39,11 +39,24 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee('Plugin WordPress Multibahasa Gratis dengan Semua Fitur Premium', false)
             ->assertSee('Download gratis')
             ->assertSee('id="hero-demo-video"', false)
-            ->assertSee('multibasa-demo.mp4', false)
-            ->assertSee('multibasa-demo.webm', false)
+            ->assertSee('https://www.youtube.com/embed/5wClgjI6qvo', false)
+            ->assertSee('multibasa-demo-poster.png', false)
+            ->assertSee('"@type":"VideoObject"', false)
+            ->assertSee('property="og:video"', false)
+            ->assertDontSee('multibasa-demo.mp4', false)
+            ->assertDontSee('multibasa-demo.webm', false)
             ->assertDontSee('bg-rose-400', false)
             ->assertDontSee('avatar-1.svg', false)
             ->assertDontSee('1. Tombol ganti bahasa');
+
+        // Default Video Sitemap & Sitemap Index expose embedded YouTube video for search indexing
+        $this->get(route('seo.sitemap-index'))
+            ->assertOk()
+            ->assertSee('/video-sitemap.xml', false);
+        $this->get(route('seo.video-sitemap'))
+            ->assertOk()
+            ->assertSee('https://www.youtube.com/embed/5wClgjI6qvo', false)
+            ->assertSee('<video:duration>52</video:duration>', false);
 
         // 2. Features Page
         $this->get(route('features'))

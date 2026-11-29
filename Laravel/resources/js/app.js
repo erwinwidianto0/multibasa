@@ -1736,11 +1736,8 @@ function initArcHeroVideoScroll() {
         const startScale = isMobile ? 0.92 : 0.88;
         const scale = startScale + (1 - startScale) * p;
         const ty = (isMobile ? 6 : 10) * (1 - p);
-        const rx = isMobile ? 0 : 3 * (1 - p);
 
-        tilt.style.transform = isMobile
-            ? `translate3d(0, ${ty.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`
-            : `translate3d(0, ${ty.toFixed(2)}px, 0) rotateX(${rx.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+        tilt.style.transform = `translate3d(0, ${ty.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
     };
 
     const requestTick = () => {
@@ -1762,10 +1759,181 @@ function initArcHeroVideoScroll() {
     window.addEventListener('resize', onResize, { passive: true });
 }
 
+/**
+ * Chromeless Hero YouTube Player Controller:
+ * Keeps first-frame light-studio poster visible until YouTube video actively advances past frame 0,
+ * seamlessly loops before end-screen suggestions appear, and pauses cleanly behind poster when offscreen.
+ */
+function initArcHeroVideoPlayer() {
+    const iframe = document.getElementById('hero-demo-video');
+    if (!iframe) return;
+
+    const stage = iframe.closest('[data-hero-video-stage]');
+    if (!stage) return;
+
+    const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reducedMotion) {
+        stage.setAttribute('data-playing', 'false');
+        return;
+    }
+
+    let player = null;
+    let playerReady = false;
+    let isInView = true;
+    let pauseTimer = null;
+    let revealTimer = null;
+    let loopRaf = null;
+
+    const showPoster = () => {
+        if (revealTimer) {
+            clearTimeout(revealTimer);
+            revealTimer = null;
+        }
+        stage.setAttribute('data-playing', 'false');
+    };
+
+    const scheduleRevealVideo = () => {
+        if (revealTimer) return;
+        let attempts = 0;
+        const waitForMotion = () => {
+            attempts += 1;
+            if (!player || !isInView) {
+                revealTimer = null;
+                return;
+            }
+            let current = 0;
+            try {
+                current = typeof player.getCurrentTime === 'function' ? Number(player.getCurrentTime()) : 0;
+            } catch (e) {}
+
+            if (current > 2.6 || attempts >= 28) {
+                stage.setAttribute('data-playing', 'true');
+                revealTimer = null;
+            } else {
+                revealTimer = window.setTimeout(waitForMotion, 180);
+            }
+        };
+        revealTimer = window.setTimeout(waitForMotion, 180);
+    };
+
+    const stopLoopMonitor = () => {
+        if (loopRaf) {
+            clearInterval(loopRaf);
+            loopRaf = null;
+        }
+    };
+
+    const startLoopMonitor = () => {
+        stopLoopMonitor();
+        loopRaf = window.setInterval(() => {
+            if (!player || !isInView || typeof player.getCurrentTime !== 'function') return;
+            try {
+                const dur = Number(player.getDuration ? player.getDuration() : 0);
+                const cur = Number(player.getCurrentTime());
+                if (dur > 2 && cur >= dur - 0.35) {
+                    player.seekTo(0, true);
+                    player.playVideo();
+                }
+            } catch (e) {}
+        }, 250);
+    };
+
+    const attachPlayer = () => {
+        if (!window.YT || typeof window.YT.Player !== 'function') return;
+        player = new window.YT.Player(iframe, {
+            events: {
+                onReady: (event) => {
+                    playerReady = true;
+                    try {
+                        event.target.mute();
+                        if (isInView) {
+                            event.target.playVideo();
+                        }
+                    } catch (e) {}
+                },
+                onStateChange: (event) => {
+                    if (!window.YT || !window.YT.PlayerState) return;
+                    const state = event.data;
+                    if (state === window.YT.PlayerState.PLAYING) {
+                        if (pauseTimer) {
+                            clearTimeout(pauseTimer);
+                            pauseTimer = null;
+                        }
+                        if (isInView) {
+                            scheduleRevealVideo();
+                            startLoopMonitor();
+                        }
+                    } else if (state === window.YT.PlayerState.ENDED) {
+                        stopLoopMonitor();
+                        try {
+                            event.target.seekTo(0, true);
+                            event.target.playVideo();
+                        } catch (e) {}
+                    } else if (state === window.YT.PlayerState.PAUSED) {
+                        stopLoopMonitor();
+                        showPoster();
+                    }
+                },
+            },
+        });
+    };
+
+    if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver((entries) => {
+            entries.forEach((entry) => {
+                isInView = entry.isIntersecting;
+                if (!playerReady || !player) return;
+
+                if (isInView) {
+                    if (pauseTimer) {
+                        clearTimeout(pauseTimer);
+                        pauseTimer = null;
+                    }
+                    try {
+                        player.mute();
+                        player.playVideo();
+                    } catch (e) {}
+                } else {
+                    showPoster();
+                    stopLoopMonitor();
+                    if (!pauseTimer) {
+                        pauseTimer = window.setTimeout(() => {
+                            pauseTimer = null;
+                            if (!isInView && player && typeof player.pauseVideo === 'function') {
+                                try {
+                                    player.pauseVideo();
+                                } catch (e) {}
+                            }
+                        }, 220);
+                    }
+                }
+            });
+        }, { threshold: 0.12 });
+        io.observe(stage);
+    }
+
+    if (window.YT && typeof window.YT.Player === 'function') {
+        attachPlayer();
+    } else {
+        const prevReady = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = () => {
+            if (typeof prevReady === 'function') prevReady();
+            attachPlayer();
+        };
+        if (!document.querySelector('script[src*="youtube.com/iframe_api"]')) {
+            const tag = document.createElement('script');
+            tag.src = 'https://www.youtube.com/iframe_api';
+            tag.async = true;
+            document.head.appendChild(tag);
+        }
+    }
+}
+
 function initAllArcFeatures() {
     initArcThemeToggle();
     initArcSiteHeader();
     initArcHeroVideoScroll();
+    initArcHeroVideoPlayer();
     initArcLocaleMenus();
     initArcResizablePanels();
     initArcProductTour();

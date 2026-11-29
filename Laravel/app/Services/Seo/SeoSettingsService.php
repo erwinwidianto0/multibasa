@@ -20,6 +20,51 @@ class SeoSettingsService
 
     public const DEFAULT_ROBOTS_ADVANCED = 'max-snippet:-1, max-image-preview:large, max-video-preview:-1';
 
+    public const HERO_YOUTUBE_ID = '5wClgjI6qvo';
+
+    public const HERO_VIDEO_UPLOAD_DATE = '2026-11-28T16:06:46-08:00';
+
+    public const HERO_VIDEO_DURATION_SECONDS = 52;
+
+    /**
+     * Canonical metadata and Google Search Central VideoObject details for the Homepage YouTube demo.
+     *
+     * @param  array<string, string|null>|null  $settings
+     * @return array<string, mixed>
+     */
+    public function heroVideoMetadata(string $locale = 'id', ?array $settings = null): array
+    {
+        $all = $settings ?? $this->allSettings();
+        $base = $this->canonicalBase($all);
+        $isEn = $locale === 'en';
+        $videoId = self::HERO_YOUTUBE_ID;
+        $posterFile = public_path('images/multibasa-demo-poster.png');
+        $posterVer = is_file($posterFile) ? (string) @filemtime($posterFile) : '1';
+        $localPosterUrl = $this->normalizeCanonicalUrlScheme($base.'/images/multibasa-demo-poster.png');
+
+        return [
+            'id' => $videoId,
+            'embed_url' => 'https://www.youtube.com/embed/'.$videoId,
+            'watch_url' => 'https://www.youtube.com/watch?v='.$videoId,
+            'thumbnail_urls' => [
+                $localPosterUrl,
+                'https://i.ytimg.com/vi/'.$videoId.'/maxresdefault.jpg',
+            ],
+            'poster_src' => asset('images/multibasa-demo-poster.png').'?v='.$posterVer,
+            'upload_date' => self::HERO_VIDEO_UPLOAD_DATE,
+            'duration_seconds' => self::HERO_VIDEO_DURATION_SECONDS,
+            'duration_iso' => 'PT'.self::HERO_VIDEO_DURATION_SECONDS.'S',
+            'width' => 1920,
+            'height' => 960,
+            'title' => $isEn
+                ? 'Free WordPress Multilingual Plugin with All Premium Features Demo'
+                : 'Plugin WordPress Multibahasa Gratis dengan Semua Fitur Premium',
+            'description' => $isEn
+                ? 'Interactive demonstration of MultiBasa for WordPress: 5-step Setup Wizard, Bring-Your-Own-Key (BYOK) AI architecture, clean UTF-8 localized slugs, RTL Arabic support, and Google-indexable SEO.'
+                : 'Video demonstrasi MultiBasa untuk WordPress: Setup Wizard 5 langkah, arsitektur API AI sendiri (BYOK), terjemahan slug UTF-8, dukungan Arab RTL, serta SEO multibahasa yang siap diindeks Google.',
+        ];
+    }
+
     /**
      * All Rank Math-parity modular SEO switches grouped by category.
      *
@@ -120,7 +165,7 @@ class SeoSettingsService
             ],
             'seo_mod_video_sitemap' => [
                 'key' => 'seo_mod_video_sitemap',
-                'default' => false,
+                'default' => true,
                 'group' => 'schema_sitemap',
                 'label' => __('seo_svc.mod_video_sitemap_label'),
                 'description' => __('seo_svc.mod_video_sitemap_desc'),
@@ -1060,6 +1105,31 @@ class SeoSettingsService
             ];
         }
 
+        if ($baseRoute === 'home') {
+            $heroVideo = $this->heroVideoMetadata($targetLocale, $settings);
+            $schemas[] = [
+                '@context' => 'https://schema.org',
+                '@type' => 'VideoObject',
+                '@id' => ($isEn ? $base.'/en' : $base).'/#demo-video',
+                'name' => $heroVideo['title'],
+                'description' => $heroVideo['description'],
+                'thumbnailUrl' => $heroVideo['thumbnail_urls'],
+                'uploadDate' => $heroVideo['upload_date'],
+                'duration' => $heroVideo['duration_iso'],
+                'embedUrl' => $heroVideo['embed_url'],
+                'contentUrl' => $heroVideo['watch_url'],
+                'inLanguage' => $inLanguage,
+                'isFamilyFriendly' => true,
+                'publisher' => [
+                    '@id' => $base.'/#organization',
+                ],
+                'potentialAction' => [
+                    '@type' => 'WatchAction',
+                    'target' => $heroVideo['watch_url'],
+                ],
+            ];
+        }
+
         // Custom Multiple Schemas (PRO)
         $templates = $this->decodeJsonArray((string) ($settings['seo_schema_custom_templates_json'] ?? ''));
         foreach ($templates as $tpl) {
@@ -1935,11 +2005,16 @@ XSL;
             $entries[] = ['loc' => $base.'/category-sitemap.xml', 'lastmod' => $maxAtom([$catMax])];
         }
         if ($this->isModuleEnabled('seo_mod_video_sitemap', $all) && $this->countVideoGuides($all) > 0) {
+            $homeViewMtime = @filemtime(resource_path('views/storefront/home.blade.php')) ?: null;
+            $videoDates = $homeViewMtime ? [\Illuminate\Support\Carbon::createFromTimestamp($homeViewMtime)] : [];
             $videoMax = $this->indexablePublishedGuides($excluded)
                 ->get(['content_html', 'updated_at', 'published_at'])
                 ->filter(static fn (Guide $g): bool => preg_match('/<iframe[^>]+src=["\'][^"\']*(youtube\.com|youtu\.be|youtube-nocookie\.com|vimeo\.com)/i', (string) ($g->content_html ?? '')) === 1)
                 ->max('updated_at');
-            $entries[] = ['loc' => $base.'/video-sitemap.xml', 'lastmod' => $maxAtom([$videoMax])];
+            if ($videoMax) {
+                $videoDates[] = $videoMax;
+            }
+            $entries[] = ['loc' => $base.'/video-sitemap.xml', 'lastmod' => $maxAtom($videoDates)];
         }
         if ($this->isModuleEnabled('seo_mod_news_sitemap', $all)) {
             $newsMax = $this->indexablePublishedGuides($excluded)
@@ -2164,6 +2239,31 @@ XSL;
         $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
         $xml .= "<?xml-stylesheet type=\"text/css\" href=\"/sitemap.css?v=5\"?>\n";
         $xml .= "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:video=\"http://www.google.com/schemas/sitemap-video/1.1\">\n";
+
+        $homeViewMtime = @filemtime(resource_path('views/storefront/home.blade.php'));
+        $homeLastMod = ($homeViewMtime ? \Illuminate\Support\Carbon::createFromTimestamp($homeViewMtime) : now())->toAtomString();
+        foreach (['id' => $base, 'en' => $base.'/en'] as $locCode => $pageUrl) {
+            $hv = $this->heroVideoMetadata($locCode, $all);
+            $loc = htmlspecialchars($pageUrl, ENT_XML1 | ENT_COMPAT, 'UTF-8');
+            $title = htmlspecialchars((string) $hv['title'], ENT_XML1 | ENT_COMPAT, 'UTF-8');
+            $desc = htmlspecialchars(substr((string) $hv['description'], 0, 2048), ENT_XML1 | ENT_COMPAT, 'UTF-8');
+            $thumb = htmlspecialchars((string) ($hv['thumbnail_urls'][0] ?? ''), ENT_XML1 | ENT_COMPAT, 'UTF-8');
+            $player = htmlspecialchars((string) $hv['embed_url'], ENT_XML1 | ENT_COMPAT, 'UTF-8');
+            $pub = htmlspecialchars((string) $hv['upload_date'], ENT_XML1 | ENT_COMPAT, 'UTF-8');
+            $dur = (int) $hv['duration_seconds'];
+
+            $xml .= "  <url>\n    <loc>{$loc}</loc>\n    <lastmod>{$homeLastMod}</lastmod>\n";
+            $xml .= "    <video:video>\n";
+            $xml .= "      <video:thumbnail_loc>{$thumb}</video:thumbnail_loc>\n";
+            $xml .= "      <video:title>{$title}</video:title>\n";
+            $xml .= "      <video:description>{$desc}</video:description>\n";
+            $xml .= "      <video:player_loc>{$player}</video:player_loc>\n";
+            $xml .= "      <video:duration>{$dur}</video:duration>\n";
+            $xml .= "      <video:publication_date>{$pub}</video:publication_date>\n";
+            $xml .= "      <video:family_friendly>yes</video:family_friendly>\n";
+            $xml .= "      <video:live>no</video:live>\n";
+            $xml .= "    </video:video>\n  </url>\n";
+        }
 
         foreach ($guides as $guide) {
             preg_match_all('/<iframe[^>]+src=["\']([^"\']+)["\'][^>]*>/i', (string) $guide->content_html, $matches);
@@ -2590,7 +2690,7 @@ XSL;
     {
         $all = $settings ?? $this->allSettings();
         $excluded = $this->excludedSlugs($all);
-        $count = 0;
+        $count = 1; // Homepage interactive YouTube showcase video (/)
 
         foreach ($this->indexablePublishedGuides($excluded)->get(['content_html']) as $guide) {
             if (preg_match('/<iframe[^>]+src=["\'][^"\']*(youtube\.com|youtu\.be|youtube-nocookie\.com|vimeo\.com)/i', (string) ($guide->content_html ?? '')) === 1) {
