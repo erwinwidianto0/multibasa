@@ -55,7 +55,7 @@
         <nav aria-label="Breadcrumb" class="hm-subpage-breadcrumb !mb-2">
             <a href="{{ lroute('home') }}">{{ __('nav.home') }}</a>
             <span aria-hidden="true">&rsaquo;</span>
-            <span class="text-[#f5fbf8] font-medium">{{ __('sitemap.heading') }}</span>
+            <span class="hm-subpage-crumb-current font-medium">{{ __('sitemap.heading') }}</span>
         </nav>
 
         <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
@@ -76,13 +76,13 @@
 
         {{-- Summary Pills --}}
         <div class="flex flex-wrap items-center gap-2.5 pt-1 text-xs hm-hero-enter-d2">
-            <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 text-[#bdf3df] border border-[#9aeccd]/25 font-medium tabular-nums">
+            <span class="hm-hero-chip hm-hero-chip-accent tabular-nums">
                 {{ __('sitemap.count_total', ['count' => $counts['total']]) }}
             </span>
-            <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/5 text-[#f5fbf8]/85 border border-white/15 tabular-nums">
+            <span class="hm-hero-chip tabular-nums">
                 {{ __('sitemap.count_pages', ['count' => $counts['pages']]) }}
             </span>
-            <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/5 text-[#f5fbf8]/85 border border-white/15 tabular-nums">
+            <span class="hm-hero-chip tabular-nums">
                 {{ __('sitemap.count_guides', ['count' => $counts['guides']]) }}
             </span>
         </div>

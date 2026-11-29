@@ -1,6 +1,6 @@
 {
   "resources/css/app.css": {
-    "file": "assets/app-BGc0yZLL.css",
+    "file": "assets/app-n4azmvCw.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -27,7 +27,7 @@
     ]
   },
   "resources/css/home-stage.css": {
-    "file": "assets/home-stage-HYpFMRDu.css",
+    "file": "assets/home-stage-DOXsiFYi.css",
     "src": "resources/css/home-stage.css",
     "isEntry": true,
     "name": "home-stage",
@@ -45,7 +45,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-BEaVumRS.js",
+    "file": "assets/app-CmnoMmii.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -68,11 +68,23 @@
     "src": "resources/js/modules/blog-grid.js",
     "isDynamicEntry": true
   },
+  "resources/js/modules/home-laptop-3d.js": {
+    "file": "assets/home-laptop-3d-BLTlWxaN.js",
+    "name": "home-laptop-3d",
+    "src": "resources/js/modules/home-laptop-3d.js",
+    "isDynamicEntry": true
+  },
   "resources/js/modules/home-stage.js": {
-    "file": "assets/home-stage-BA2X6t28.js",
+    "file": "assets/home-stage-C186pDoD.js",
     "name": "home-stage",
     "src": "resources/js/modules/home-stage.js",
-    "isDynamicEntry": true
+    "isDynamicEntry": true,
+    "imports": [
+      "resources/js/app.js"
+    ],
+    "dynamicImports": [
+      "resources/js/modules/home-laptop-3d.js"
+    ]
   },
   "resources/js/modules/shell-auth.js": {
     "file": "assets/shell-auth-DZqexPpt.js",

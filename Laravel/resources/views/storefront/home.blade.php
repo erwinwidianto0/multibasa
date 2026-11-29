@@ -56,20 +56,7 @@
          ===================================================================== --}}
     <section id="stage" class="hm-hero-stage hm-aurora-stage" aria-label="{{ __('home.video_aria') }}">
         <div class="hm-hero-sticky">
-            <div class="hm-aurora-bg" aria-hidden="true">
-                <div class="hm-aurora-silk"></div>
-                <svg class="hm-stage-contours" viewBox="0 0 1440 900" fill="none" preserveAspectRatio="none">
-                    <path d="M-120 740C280 510 560 440 880 500C1140 550 1320 420 1560 210" stroke="url(#hmContourGrad)" stroke-width="1" />
-                    <path d="M-80 310C220 470 590 480 910 310C1160 175 1340 120 1520 160" stroke="url(#hmContourGrad)" stroke-width="1" />
-                    <defs>
-                        <linearGradient id="hmContourGrad" x1="0" y1="0" x2="1440" y2="900" gradientUnits="userSpaceOnUse">
-                            <stop offset="0%" stop-color="#9aeccd" stop-opacity="0" />
-                            <stop offset="50%" stop-color="#9aeccd" stop-opacity="0.55" />
-                            <stop offset="100%" stop-color="#52e5ab" stop-opacity="0" />
-                        </linearGradient>
-                    </defs>
-                </svg>
-            </div>
+            @include('storefront.partials.aurora-backdrop')
 
             <canvas class="hm-streak-canvas" aria-hidden="true"></canvas>
 
@@ -81,7 +68,7 @@
                     <span class="hm-announcement-dot" aria-hidden="true"></span>
                     <span>MultiBasa v{{ $latestRelease?->version ?? '1.0' }}<span class="hidden sm:inline"> {{ __('home.hero_release_stable') }}</span></span>
                     <span class="opacity-45" aria-hidden="true">&middot;</span>
-                    <span class="font-medium text-[#bdf3df]"><span class="sm:hidden">{{ __('home.hero_release_cta_short') }}</span><span class="hidden sm:inline">{{ __('home.hero_release_cta') }}</span></span>
+                    <span class="hm-announcement-cta"><span class="sm:hidden">{{ __('home.hero_release_cta_short') }}</span><span class="hidden sm:inline">{{ __('home.hero_release_cta') }}</span></span>
                     <svg class="w-3.5 h-3.5 opacity-80" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
                     </svg>
@@ -115,80 +102,71 @@
                 <span>{{ __('home.stage_scroll_open') }}</span>
             </button>
 
-            {{-- 3D Opening Laptop Stage with Chromeless YouTube Demo Video --}}
-            <div class="hm-laptop-rig">
-                <div class="hm-laptop-3d">
-                    <div class="hm-laptop-lid" id="mlbs-studio-root" data-hm-stage-managed="1">
-                        <div class="hm-laptop-lid-face">
-                            <div class="arc-hero-video" data-hero-video-stage data-playing="false" role="region" aria-label="{{ __('home.video_aria') }}">
-                                <div class="arc-hero-video-frame" aria-hidden="true">
-                                    <iframe
-                                        id="hero-demo-video"
-                                        src="{{ $heroEmbedSrc }}"
-                                        title="{{ $heroVideo['title'] }}"
-                                        width="{{ $heroVideo['width'] }}"
-                                        height="{{ $heroVideo['height'] }}"
-                                        tabindex="-1"
-                                        loading="eager"
-                                        allow="autoplay; encrypted-media; picture-in-picture"
-                                        referrerpolicy="strict-origin-when-cross-origin"
-                                        data-youtube-id="{{ $heroVideo['id'] }}"
-                                    ></iframe>
-                                </div>
-                                <img
-                                    src="{{ $heroVideo['poster_src'] }}"
-                                    alt="{{ __('home.video_aria') }}"
-                                    width="{{ $heroVideo['width'] }}"
-                                    height="{{ $heroVideo['height'] }}"
-                                    fetchpriority="high"
-                                    decoding="async"
-                                    class="arc-hero-video-poster"
-                                    draggable="false"
-                                >
-                                <div class="arc-hero-video-curtain" aria-hidden="true">
-                                    <div class="arc-hero-intro-inner">
-                                        <span class="arc-hero-intro-eyebrow">MULTIBASA FOR WORDPRESS</span>
-                                        <span class="arc-hero-intro-title">
-                                            <span>Turn one WordPress site</span>
-                                            <span class="arc-hero-intro-accent">into any language you need.</span>
-                                        </span>
-                                        <span class="arc-hero-intro-sub">No theme rebuilds, no duplicate sites, and no monthly per-word fees.</span>
-                                        <div class="arc-hero-intro-pills">
-                                            <span class="arc-hero-intro-pill" style="--pill-delay: 240ms"><span class="arc-hero-intro-code">EN</span><span>English</span></span>
-                                            <span class="arc-hero-intro-pill" style="--pill-delay: 420ms"><span class="arc-hero-intro-code">KO</span><span>한국어</span></span>
-                                            <span class="arc-hero-intro-pill" style="--pill-delay: 600ms"><span class="arc-hero-intro-code">AR</span><span>العربية RTL</span></span>
-                                            <span class="arc-hero-intro-pill" style="--pill-delay: 780ms"><span class="arc-hero-intro-code">JA</span><span>日本語</span></span>
-                                            <span class="arc-hero-intro-pill" style="--pill-delay: 960ms"><span class="arc-hero-intro-code">ES</span><span>Español</span></span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="hm-laptop-lid-back" aria-hidden="true"></div>
-                    </div>
-
-                    <div class="hm-laptop-deck-3d" aria-hidden="true">
-                        <div class="hm-kb-hinge"></div>
-                        <div class="hm-kb-well">
-                            <div class="hm-kb-row hm-kb-r1">@for($k = 0; $k < 13; $k++)<span></span>@endfor</div>
-                            <div class="hm-kb-row hm-kb-r2">@for($k = 0; $k < 13; $k++)<span></span>@endfor</div>
-                            <div class="hm-kb-row hm-kb-r3">@for($k = 0; $k < 12; $k++)<span></span>@endfor</div>
-                            <div class="hm-kb-row hm-kb-r4">@for($k = 0; $k < 11; $k++)<span></span>@endfor</div>
-                            <div class="hm-kb-row hm-kb-r5"><span></span><span></span><span class="hm-kb-space"></span><span></span><span></span></div>
-                        </div>
-                        <div class="hm-kb-trackpad"></div>
-                        <div class="hm-kb-lip"></div>
-                    </div>
-                </div>
+            {{-- Three.js 3D MacBook Hardware Stage --}}
+            <div class="hm-laptop-stage" aria-hidden="true">
+                <canvas class="hm-laptop-canvas" data-hm-laptop-canvas="hero"></canvas>
             </div>
+            <div class="hm-stage-floor-fade" aria-hidden="true"></div>
 
             <div class="hm-stage-watch-bar">
-                <a href="#fitur-utama" class="hm-stage-watch-btn">
+                <button type="button" class="hm-stage-watch-btn" data-hm-demo-open>
+                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="M8 5.14v14l11-7-11-7z" />
+                    </svg>
+                    <span>{{ __('home.stage_watch_demo') }}</span>
+                </button>
+                <a href="#fitur-utama" class="hm-stage-watch-btn hm-stage-watch-btn-ghost">
                     <span>{{ __('home.stage_watch_cta') }}</span>
                 </a>
             </div>
         </div>
     </section>
+
+    {{-- Chromeless YouTube Demo Lightbox Modal (Mounted off-stage so OOPIF never glitches over header or 3D bezel) --}}
+    <div class="hm-video-modal" id="mlbs-studio-root" data-hm-stage-managed="1" data-open="false" data-video-active="false" role="dialog" aria-modal="true" aria-label="{{ __('home.video_aria') }}">
+        <div class="hm-video-modal-backdrop" data-hm-demo-close></div>
+        <div class="hm-video-modal-panel">
+            <button type="button" class="hm-video-modal-close" data-hm-demo-close aria-label="Close">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+            <div class="arc-hero-video" data-hero-video-stage data-playing="false" role="region" aria-label="{{ __('home.video_aria') }}">
+                <div class="arc-hero-video-frame" aria-hidden="true">
+                    <iframe
+                        id="hero-demo-video"
+                        src="{{ $heroEmbedSrc }}"
+                        title="{{ $heroVideo['title'] }}"
+                        width="{{ $heroVideo['width'] }}"
+                        height="{{ $heroVideo['height'] }}"
+                        tabindex="-1"
+                        loading="lazy"
+                        allow="autoplay; encrypted-media; picture-in-picture"
+                        referrerpolicy="strict-origin-when-cross-origin"
+                        data-youtube-id="{{ $heroVideo['id'] }}"
+                    ></iframe>
+                </div>
+                <img
+                    src="{{ $heroVideo['poster_src'] }}"
+                    alt="{{ __('home.video_aria') }}"
+                    width="{{ $heroVideo['width'] }}"
+                    height="{{ $heroVideo['height'] }}"
+                    decoding="async"
+                    class="arc-hero-video-poster"
+                    draggable="false"
+                >
+                <div class="arc-hero-video-curtain" aria-hidden="true"></div>
+                <div class="hm-video-modal-play-wrap">
+                    <button type="button" class="hm-video-modal-play-btn" data-hm-video-trigger>
+                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                            <path d="M8 5.14v14l11-7-11-7z" />
+                        </svg>
+                        <span>{{ __('home.stage_watch_demo') }}</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
 
     {{-- =====================================================================
          Middle Overlapping Rounded Sheet (#030605 Dark / #F1F7F6 Light)
@@ -812,12 +790,7 @@
          ===================================================================== --}}
     <section id="get-started" class="hm-closing-stage hm-aurora-stage" aria-labelledby="cta-title">
         <div class="hm-closing-sticky">
-            <div class="hm-aurora-bg" aria-hidden="true">
-                <div class="hm-aurora-silk"></div>
-                <svg class="hm-stage-contours" viewBox="0 0 1440 600" fill="none" preserveAspectRatio="none">
-                    <path d="M-80 420C280 220 660 220 960 320C1220 400 1380 280 1520 120" stroke="#9aeccd" stroke-opacity="0.32" stroke-width="1" />
-                </svg>
-            </div>
+            @include('storefront.partials.aurora-backdrop')
 
             <div class="hm-closing-wordmark" aria-hidden="true">MultiBasa</div>
 
@@ -839,41 +812,16 @@
                         <span>{{ __('home.cta_read_docs') }}</span>
                     </a>
                 </div>
-                <p class="mt-6 text-xs text-[#bdf3df]/75">
+                <p class="hm-closing-note">
                     {{ __('home.cta_note') }}
                 </p>
             </div>
 
-            {{-- Closing 3D MacBook Hardware Stage --}}
-            <div class="hm-closing-laptop-rig" aria-hidden="true">
-                <div class="hm-laptop-3d hm-closing-laptop-3d">
-                    <div class="hm-closing-lid">
-                        <div class="hm-closing-lid-face">
-                            <img
-                                src="{{ $heroVideo['poster_src'] }}"
-                                alt=""
-                                loading="lazy"
-                                decoding="async"
-                                draggable="false"
-                            >
-                        </div>
-                        <div class="hm-laptop-lid-back"></div>
-                    </div>
-
-                    <div class="hm-laptop-deck-3d">
-                        <div class="hm-kb-hinge"></div>
-                        <div class="hm-kb-well">
-                            <div class="hm-kb-row hm-kb-r1">@for($k = 0; $k < 13; $k++)<span></span>@endfor</div>
-                            <div class="hm-kb-row hm-kb-r2">@for($k = 0; $k < 13; $k++)<span></span>@endfor</div>
-                            <div class="hm-kb-row hm-kb-r3">@for($k = 0; $k < 12; $k++)<span></span>@endfor</div>
-                            <div class="hm-kb-row hm-kb-r4">@for($k = 0; $k < 11; $k++)<span></span>@endfor</div>
-                            <div class="hm-kb-row hm-kb-r5"><span></span><span></span><span class="hm-kb-space"></span><span></span><span></span></div>
-                        </div>
-                        <div class="hm-kb-trackpad"></div>
-                        <div class="hm-kb-lip"></div>
-                    </div>
-                </div>
+            {{-- Closing 3D MacBook Hardware Stage (Three.js Space Black / Apple Silver) --}}
+            <div class="hm-closing-laptop-stage" aria-hidden="true">
+                <canvas class="hm-laptop-canvas" data-hm-laptop-canvas="closing"></canvas>
             </div>
+            <div class="hm-stage-floor-fade hm-stage-floor-fade-closing" aria-hidden="true"></div>
         </div>
     </section>
 </div>

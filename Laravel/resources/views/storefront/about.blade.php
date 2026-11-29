@@ -389,7 +389,7 @@
                 <span>{{ __('about.cta_pricing_btn') }}</span>
             </a>
         </div>
-        <p class="mt-6 text-xs text-[#bdf3df]/75">
+        <p class="hm-closing-note">
             {{ __('about.cta_note') }}
         </p>
     </div>

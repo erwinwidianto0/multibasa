@@ -13,8 +13,31 @@ export function initHomeStage() {
         window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
     );
 
-    initHeroScrollStage(reducedMotion);
-    initClosingScrollStage(reducedMotion);
+    let laptopStages = null;
+
+    const syncHeroLaptopVisual = (open, rise) => {
+        if (!laptopStages) return;
+        laptopStages.updateHero(open, rise);
+    };
+
+    const syncClosingLaptopVisual = (open) => {
+        if (!laptopStages) return;
+        laptopStages.updateClosing(open);
+    };
+
+    const hasLaptopCanvas = Boolean(document.querySelector('[data-hm-laptop-canvas]'));
+    if (hasLaptopCanvas) {
+        import('./home-laptop-3d.js')
+            .then(({ mountLaptopStages }) => {
+                laptopStages = mountLaptopStages();
+                window.dispatchEvent(new CustomEvent('mlbs:laptop-ready'));
+            })
+            .catch(() => {});
+    }
+
+    initDemoVideoModal();
+    initHeroScrollStage(reducedMotion, syncHeroLaptopVisual);
+    initClosingScrollStage(reducedMotion, syncClosingLaptopVisual);
     initStackShowcase(reducedMotion);
     initIsometricLayers(reducedMotion);
     initTiltCards(reducedMotion);
@@ -32,7 +55,7 @@ function easeOutCubic(t) {
 }
 
 /* ---------- 1. Scroll-Driven Aurora Hero + Radial Streaks + Scroll Cue ---------- */
-function initHeroScrollStage(reducedMotion) {
+function initHeroScrollStage(reducedMotion, onLaptopFrame) {
     const stage = document.getElementById('stage');
     if (!stage) return;
 
@@ -89,6 +112,7 @@ function initHeroScrollStage(reducedMotion) {
         const visibility = clamp01((openAmount - 0.18) / 0.55);
         if (visibility <= 0.01) return;
 
+        const isLight = document.documentElement.getAttribute('data-theme') === 'light';
         const cx = w * 0.5;
         const cy = h * 0.52;
         const maxR = Math.hypot(w, h) * 0.55;
@@ -103,9 +127,15 @@ function initHeroScrollStage(reducedMotion) {
             const y2 = y1 + Math.sin(s.angle) * s.len * dpr * 0.72 * visibility;
 
             const grad = ctx.createLinearGradient(x1, y1, x2, y2);
-            grad.addColorStop(0, 'rgba(111, 240, 194, 0)');
-            grad.addColorStop(0.75, `rgba(189, 243, 223, ${(s.alpha * visibility).toFixed(3)})`);
-            grad.addColorStop(1, `rgba(255, 255, 255, ${(s.alpha * 1.15 * visibility).toFixed(3)})`);
+            if (isLight) {
+                grad.addColorStop(0, 'rgba(14, 159, 114, 0)');
+                grad.addColorStop(0.75, `rgba(14, 159, 114, ${(s.alpha * 0.85 * visibility).toFixed(3)})`);
+                grad.addColorStop(1, `rgba(10, 110, 79, ${(s.alpha * 1.15 * visibility).toFixed(3)})`);
+            } else {
+                grad.addColorStop(0, 'rgba(111, 240, 194, 0)');
+                grad.addColorStop(0.75, `rgba(189, 243, 223, ${(s.alpha * visibility).toFixed(3)})`);
+                grad.addColorStop(1, `rgba(255, 255, 255, ${(s.alpha * 1.15 * visibility).toFixed(3)})`);
+            }
 
             ctx.strokeStyle = grad;
             ctx.lineWidth = s.width * dpr;
@@ -131,6 +161,7 @@ function initHeroScrollStage(reducedMotion) {
             stage.style.setProperty('--watch', '1');
             stage.style.setProperty('--hint', '0');
             stage.setAttribute('data-lid-open', 'true');
+            if (onLaptopFrame) onLaptopFrame(1, 1, true);
             return;
         }
 
@@ -158,13 +189,11 @@ function initHeroScrollStage(reducedMotion) {
 
         const prevLidOpen = stage.getAttribute('data-lid-open') === 'true';
         stage.setAttribute('data-lid-open', lidOpen ? 'true' : 'false');
-        if (lidOpen && !prevLidOpen) {
-            window.dispatchEvent(new CustomEvent('mlbs:hero-lid-open'));
-        }
         stage.setAttribute('data-copy-hidden', copyFade < 0.2 ? 'true' : 'false');
         stage.setAttribute('data-watch-visible', watch > 0.35 ? 'true' : 'false');
 
         drawStreaks(open);
+        if (onLaptopFrame) onLaptopFrame(open, rise);
     };
 
     const scheduleUpdate = () => {
@@ -185,14 +214,89 @@ function initHeroScrollStage(reducedMotion) {
     resizeCanvas();
     update();
     window.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('arc-theme-changed', scheduleUpdate);
+    window.addEventListener('mlbs:laptop-ready', scheduleUpdate);
     window.addEventListener('resize', () => {
         resizeCanvas();
         scheduleUpdate();
     }, { passive: true });
 }
 
+/* ---------- 1b. Chromeless YouTube Demo Lightbox Modal ---------- */
+function initDemoVideoModal() {
+    const modal = document.getElementById('mlbs-studio-root');
+    if (!modal || !modal.classList.contains('hm-video-modal')) return;
+
+    const openBtns = Array.from(document.querySelectorAll('[data-hm-demo-open]'));
+    const closeBtns = Array.from(modal.querySelectorAll('[data-hm-demo-close]'));
+    const playTrigger = modal.querySelector('[data-hm-video-trigger]');
+    const iframe = document.getElementById('hero-demo-video');
+    const videoStage = modal.querySelector('[data-hero-video-stage]');
+    const embedSrc = iframe ? (iframe.getAttribute('src') || iframe.dataset.src || '') : '';
+
+    // Prevent YouTube iframe from initializing in a hidden/OOPIF state before user starts playback
+    if (iframe && embedSrc) {
+        iframe.dataset.src = embedSrc;
+        iframe.removeAttribute('src');
+    }
+
+    const startPlayback = () => {
+        modal.setAttribute('data-video-active', 'true');
+        if (videoStage) {
+            videoStage.setAttribute('data-playing', 'true');
+        }
+        if (iframe && iframe.dataset.src && !iframe.getAttribute('src')) {
+            iframe.setAttribute('src', iframe.dataset.src);
+        }
+        window.dispatchEvent(new CustomEvent('mlbs:hero-lid-open'));
+    };
+
+    const setOpen = (isOpen) => {
+        modal.setAttribute('data-open', isOpen ? 'true' : 'false');
+        modal.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
+        document.documentElement.classList.toggle('hm-modal-open', isOpen);
+        if (!isOpen) {
+            modal.setAttribute('data-video-active', 'false');
+            if (videoStage) {
+                videoStage.setAttribute('data-playing', 'false');
+            }
+            if (iframe && iframe.dataset.src) {
+                iframe.removeAttribute('src');
+            }
+            window.dispatchEvent(new CustomEvent('mlbs:hero-modal-close'));
+        }
+    };
+
+    openBtns.forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            setOpen(true);
+        });
+    });
+
+    if (playTrigger) {
+        playTrigger.addEventListener('click', (e) => {
+            e.preventDefault();
+            startPlayback();
+        });
+    }
+
+    closeBtns.forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            setOpen(false);
+        });
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && modal.getAttribute('data-open') === 'true') {
+            setOpen(false);
+        }
+    });
+}
+
 /* ---------- 2. Closing Aurora Stage (3D Closing Laptop) ---------- */
-function initClosingScrollStage(reducedMotion) {
+function initClosingScrollStage(reducedMotion, onClosingFrame) {
     const closing = document.getElementById('get-started');
     if (!closing) return;
 
@@ -201,6 +305,7 @@ function initClosingScrollStage(reducedMotion) {
         closing.style.setProperty('--copy', '1');
         closing.style.setProperty('--word', '0.4');
         closing.setAttribute('data-copy-hidden', 'false');
+        if (onClosingFrame) onClosingFrame(0.18);
         return;
     }
 
@@ -208,10 +313,11 @@ function initClosingScrollStage(reducedMotion) {
     const update = () => {
         rafId = null;
         if (window.innerWidth < 768) {
-            closing.style.setProperty('--open', '0.72');
+            closing.style.setProperty('--open', '0.26');
             closing.style.setProperty('--copy', '1');
-            closing.style.setProperty('--word', '0.5');
+            closing.style.setProperty('--word', '0.42');
             closing.setAttribute('data-copy-hidden', 'false');
+            if (onClosingFrame) onClosingFrame(0.26);
             return;
         }
 
@@ -219,15 +325,16 @@ function initClosingScrollStage(reducedMotion) {
         const range = Math.max(1, rect.height - window.innerHeight);
         const rawP = clamp01(-rect.top / range);
 
-        // Laptop starts wide open upon arriving, swings cleanly shut over the first 72% of travel
-        const open = Math.max(0, 1 - easeOutCubic(clamp01(rawP / 0.72)));
-        const copy = easeOutCubic(clamp01((rawP - 0.14) / 0.46));
+        // Laptop starts open upon arriving, folds cleanly down over the first 68% while CTA copy emerges above it
+        const open = Math.max(0.06, 1 - easeOutCubic(clamp01(rawP / 0.68)));
+        const copy = easeOutCubic(clamp01((rawP - 0.10) / 0.44));
         const word = clamp01(0.86 - rawP * 0.72);
 
         closing.style.setProperty('--open', open.toFixed(4));
         closing.style.setProperty('--copy', copy.toFixed(4));
         closing.style.setProperty('--word', word.toFixed(4));
         closing.setAttribute('data-copy-hidden', copy < 0.2 ? 'true' : 'false');
+        if (onClosingFrame) onClosingFrame(open);
     };
 
     const schedule = () => {
@@ -237,6 +344,8 @@ function initClosingScrollStage(reducedMotion) {
 
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule, { passive: true });
+    window.addEventListener('mlbs:laptop-ready', schedule);
+    window.addEventListener('arc-theme-changed', schedule);
     update();
 }
 

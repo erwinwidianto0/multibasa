@@ -1835,8 +1835,8 @@ function initArcHeroVideoPlayer() {
 
     const attachPlayer = () => {
         if (player || !window.YT || typeof window.YT.Player !== 'function') return;
-        const heroStage = document.getElementById('stage');
-        if (heroStage && heroStage.getAttribute('data-lid-open') !== 'true') {
+        const modal = document.getElementById('mlbs-studio-root');
+        if (modal && modal.classList.contains('hm-video-modal') && modal.getAttribute('data-open') !== 'true') {
             return;
         }
         player = new window.YT.Player(iframe, {
@@ -1945,6 +1945,17 @@ function initArcHeroVideoPlayer() {
     window.addEventListener('pointerdown', unlockAutoplayOnce, { once: true, passive: true });
     window.addEventListener('keydown', unlockAutoplayOnce, { once: true, passive: true });
     window.addEventListener('mlbs:hero-lid-open', unlockAutoplayOnce, { passive: true });
+    window.addEventListener('mlbs:hero-modal-close', () => {
+        stopRevealMonitor();
+        stopLoopMonitor();
+        playSessionStartMs = null;
+        showPoster();
+        if (playerReady && player && typeof player.pauseVideo === 'function') {
+            try {
+                player.pauseVideo();
+            } catch (e) {}
+        }
+    }, { passive: true });
 
     if (window.YT && typeof window.YT.Player === 'function') {
         attachPlayer();

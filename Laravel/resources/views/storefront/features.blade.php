@@ -21,19 +21,19 @@
         <dl class="hm-subpage-metrics hm-hero-enter-d2">
             <div>
                 <dd class="hm-subpage-metric-val">{{ __('features.fact1_val') }}</dd>
-                <dt class="hm-subpage-metric-label font-normal !text-xs text-[#bdf3df]/80">{{ __('features.fact1_desc') }}</dt>
+                <dt class="hm-subpage-metric-desc font-normal !mt-1">{{ __('features.fact1_desc') }}</dt>
             </div>
             <div>
                 <dd class="hm-subpage-metric-val">{{ __('features.fact2_val') }}</dd>
-                <dt class="hm-subpage-metric-label font-normal !text-xs text-[#bdf3df]/80">{{ __('features.fact2_desc') }}</dt>
+                <dt class="hm-subpage-metric-desc font-normal !mt-1">{{ __('features.fact2_desc') }}</dt>
             </div>
             <div>
                 <dd class="hm-subpage-metric-val">{{ __('features.fact3_val') }}</dd>
-                <dt class="hm-subpage-metric-label font-normal !text-xs text-[#bdf3df]/80">{{ __('features.fact3_desc') }}</dt>
+                <dt class="hm-subpage-metric-desc font-normal !mt-1">{{ __('features.fact3_desc') }}</dt>
             </div>
             <div>
                 <dd class="hm-subpage-metric-val">{{ __('features.fact4_val') }}</dd>
-                <dt class="hm-subpage-metric-label font-normal !text-xs text-[#bdf3df]/80">{{ __('features.fact4_desc') }}</dt>
+                <dt class="hm-subpage-metric-desc font-normal !mt-1">{{ __('features.fact4_desc') }}</dt>
             </div>
         </dl>
     </div>
@@ -372,7 +372,7 @@
                 <span>{{ __('features.cta_pricing_btn') }}</span>
             </a>
         </div>
-        <p class="mt-6 text-xs text-[#bdf3df]/75">
+        <p class="hm-closing-note">
             {{ __('features.cta_note') }}
         </p>
     </div>
