@@ -1786,9 +1786,10 @@ function initArcHeroVideoPlayer() {
     let loopTimer = null;
     let playSessionStartMs = null;
     let playSessionStartTime = 0;
+    let hasRevealedOnce = false;
 
-    // Wait long enough after every PLAYING transition so YouTube's ~3.8s HUD fades completely.
-    const HUD_CLEAR_MS = 4500;
+    // Wait just past YouTube's ~3.8s initial/resume HUD auto-hide without inflating startup wait.
+    const HUD_CLEAR_MS = 3850;
     const HUD_CLEAR_VIDEO_ADVANCE_S = 3.8;
 
     const stopRevealMonitor = () => {
@@ -1804,8 +1805,12 @@ function initArcHeroVideoPlayer() {
     };
 
     const resetHudClock = (baseVideoTime = 0) => {
-        playSessionStartMs = performance.now();
-        playSessionStartTime = Number.isFinite(baseVideoTime) ? baseVideoTime : 0;
+        const clampedBase = Number.isFinite(baseVideoTime) ? Math.max(0, baseVideoTime) : 0;
+        playSessionStartTime = clampedBase;
+        // Credit prior autoplay progress on first boot so YT.Player attach latency does not double-wait HUD
+        playSessionStartMs = !hasRevealedOnce && clampedBase > 0 && clampedBase < 6
+            ? performance.now() - clampedBase * 1000
+            : performance.now();
     };
 
     const scheduleRevealVideo = () => {
@@ -1829,26 +1834,29 @@ function initArcHeroVideoPlayer() {
             }
 
             if (dur > 4 && cur >= dur - 1.2) {
-                revealTimer = window.setTimeout(pollUntilClean, 220);
+                revealTimer = window.setTimeout(pollUntilClean, 180);
                 return;
             }
 
             if (playSessionStartMs === null) {
-                resetHudClock(cur);
+                resetHudClock(!hasRevealedOnce ? 0 : cur);
             }
 
             const elapsedMs = performance.now() - playSessionStartMs;
-            const advancedS = Math.max(0, cur - playSessionStartTime);
+            const effectiveBase = !hasRevealedOnce ? 0 : playSessionStartTime;
+            const advancedS = Math.max(0, cur - effectiveBase);
 
             if (elapsedMs >= HUD_CLEAR_MS && advancedS >= HUD_CLEAR_VIDEO_ADVANCE_S) {
+                hasRevealedOnce = true;
+                stage.setAttribute('data-intro-done', 'true');
                 stage.setAttribute('data-playing', 'true');
                 return;
             }
 
-            revealTimer = window.setTimeout(pollUntilClean, 200);
+            revealTimer = window.setTimeout(pollUntilClean, 140);
         };
 
-        revealTimer = window.setTimeout(pollUntilClean, 200);
+        pollUntilClean();
     };
 
     const stopLoopMonitor = () => {
@@ -1868,6 +1876,7 @@ function initArcHeroVideoPlayer() {
                 if (dur > 4 && cur >= dur - 0.55) {
                     showPoster();
                     playSessionStartMs = null;
+                    playSessionStartTime = 0;
                     player.seekTo(0, true);
                     player.mute();
                     player.playVideo();
@@ -1922,6 +1931,7 @@ function initArcHeroVideoPlayer() {
                         showPoster();
                         stopLoopMonitor();
                         playSessionStartMs = null;
+                        playSessionStartTime = 0;
                         try {
                             event.target.seekTo(0, true);
                             event.target.mute();
@@ -1929,14 +1939,13 @@ function initArcHeroVideoPlayer() {
                         } catch (e) {}
                     } else if (
                         state === window.YT.PlayerState.PAUSED ||
-                        state === window.YT.PlayerState.BUFFERING ||
                         state === window.YT.PlayerState.UNSTARTED ||
                         state === window.YT.PlayerState.CUED
                     ) {
                         playSessionStartMs = null;
-                        if (state !== window.YT.PlayerState.BUFFERING) {
-                            stopLoopMonitor();
-                        }
+                        stopLoopMonitor();
+                        showPoster();
+                    } else if (state === window.YT.PlayerState.BUFFERING && stage.getAttribute('data-playing') !== 'true') {
                         showPoster();
                     }
                 },

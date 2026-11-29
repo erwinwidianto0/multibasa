@@ -13,7 +13,13 @@
 @endphp
 
 @push('head')
-    <link rel="preload" as="image" href="{{ $heroVideo['poster_src'] }}">
+    <link rel="preload" as="image" href="{{ $heroVideo['poster_src'] }}" fetchpriority="high">
+    <link rel="preconnect" href="https://www.youtube.com" crossorigin>
+    <link rel="preconnect" href="https://i.ytimg.com" crossorigin>
+    <link rel="preconnect" href="https://www.google.com" crossorigin>
+    <link rel="dns-prefetch" href="https://googlevideo.com">
+    <link rel="dns-prefetch" href="https://fonts.gstatic.com">
+    <script async src="https://www.youtube.com/iframe_api"></script>
     <meta property="og:video" content="{{ $heroVideo['embed_url'] }}">
     <meta property="og:video:url" content="{{ $heroVideo['embed_url'] }}">
     <meta property="og:video:secure_url" content="{{ $heroVideo['embed_url'] }}">
@@ -102,7 +108,23 @@
                         class="arc-hero-video-poster"
                         draggable="false"
                     >
-                    <div class="arc-hero-video-curtain" aria-hidden="true"></div>
+                    <div class="arc-hero-video-curtain" aria-hidden="true">
+                        <div class="arc-hero-intro-inner">
+                            <span class="arc-hero-intro-eyebrow">MULTIBASA FOR WORDPRESS</span>
+                            <span class="arc-hero-intro-title">
+                                <span>Turn one WordPress site</span>
+                                <span class="arc-hero-intro-accent">into any language you need.</span>
+                            </span>
+                            <span class="arc-hero-intro-sub">No theme rebuilds, no duplicate sites, and no monthly per-word fees.</span>
+                            <div class="arc-hero-intro-pills">
+                                <span class="arc-hero-intro-pill" style="--pill-delay: 240ms"><span class="arc-hero-intro-code">EN</span><span>English</span></span>
+                                <span class="arc-hero-intro-pill" style="--pill-delay: 420ms"><span class="arc-hero-intro-code">KO</span><span>한국어</span></span>
+                                <span class="arc-hero-intro-pill" style="--pill-delay: 600ms"><span class="arc-hero-intro-code">AR</span><span>العربية RTL</span></span>
+                                <span class="arc-hero-intro-pill" style="--pill-delay: 780ms"><span class="arc-hero-intro-code">JA</span><span>日本語</span></span>
+                                <span class="arc-hero-intro-pill" style="--pill-delay: 960ms"><span class="arc-hero-intro-code">ES</span><span>Español</span></span>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
