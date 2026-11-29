@@ -20,7 +20,7 @@ function initArcUserMenus() {
                 return stored;
             }
         } catch (e) {}
-        return 'system';
+        return 'dark';
     };
 
     const syncAllThemeSegments = () => {

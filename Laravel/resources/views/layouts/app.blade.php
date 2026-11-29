@@ -274,9 +274,10 @@
                     localStorage.setItem('theme', qTheme);
                 }
                 const theme = localStorage.getItem('theme');
-                const isHomeDarkDefault = {{ $isStorefrontStageRoute ? 'true' : 'false' }};
-                document.documentElement.dataset.homeDefaultDark = isHomeDarkDefault ? '1' : '0';
-                const isDark = theme === 'dark' || ((!theme || theme === 'system') && (isHomeDarkDefault || window.matchMedia('(prefers-color-scheme: dark)').matches));
+                document.documentElement.dataset.homeDefaultDark = '1';
+                const isDark = !theme
+                    || theme === 'dark'
+                    || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
                 document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
                 document.documentElement.classList.toggle('dark', isDark);
                 document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
@@ -499,7 +500,7 @@
                     <div class="arc-sheet-pref-row">
                         <span class="arc-sheet-pref-label">{{ $isEn ? 'Theme' : 'Tema' }}</span>
                         <div class="arc-um-segments" data-arc-theme-segments role="radiogroup" aria-label="{{ __('components.theme') }}">
-                            <span class="arc-um-thumb" aria-hidden="true" style="--index: 0"></span>
+                            <span class="arc-um-thumb" aria-hidden="true" style="--index: 1"></span>
                             <button type="button" class="arc-um-segment" role="radio" data-theme-value="light" aria-checked="false" aria-label="{{ __('components.theme_light') }}" title="{{ __('components.theme_light') }}">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>
                             </button>

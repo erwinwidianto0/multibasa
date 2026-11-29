@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ current_locale() }}" class="h-full overflow-clip">
+<html lang="{{ current_locale() }}" data-theme="dark" class="h-full overflow-clip dark" style="color-scheme: dark;">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -145,8 +145,16 @@
     <script>
         (function() {
             try {
+                const urlParams = new URLSearchParams(window.location.search);
+                const qTheme = urlParams.get('theme');
+                if (qTheme === 'dark' || qTheme === 'light' || qTheme === 'system') {
+                    localStorage.setItem('theme', qTheme);
+                }
                 const theme = localStorage.getItem('theme');
-                const isDark = theme === 'dark' || ((!theme || theme === 'system') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                document.documentElement.dataset.homeDefaultDark = '1';
+                const isDark = !theme
+                    || theme === 'dark'
+                    || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
                 document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
                 document.documentElement.classList.toggle('dark', isDark);
                 document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';

@@ -1386,9 +1386,9 @@ function initArcFaqSection() {
 }
 
 function applyArcTheme(theme, persist = true) {
-    const valid = theme === 'light' || theme === 'dark' || theme === 'system' ? theme : 'system';
-    const isHomeDarkDefault = document.documentElement.dataset.homeDefaultDark === '1';
-    const isDark = valid === 'dark' || (valid === 'system' && (isHomeDarkDefault || window.matchMedia('(prefers-color-scheme: dark)').matches));
+    const valid = theme === 'light' || theme === 'dark' || theme === 'system' ? theme : 'dark';
+    const isDark = valid === 'dark'
+        || (valid === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
     document.documentElement.classList.toggle('dark', isDark);
     document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
@@ -1404,7 +1404,7 @@ function applyArcTheme(theme, persist = true) {
 
 function syncArcThemeControls() {
     const themeOrder = ['light', 'dark', 'system'];
-    let stored = 'system';
+    let stored = 'dark';
     try {
         const val = localStorage.getItem('theme');
         if (val === 'light' || val === 'dark' || val === 'system') stored = val;
@@ -1483,7 +1483,7 @@ function initArcThemeToggle() {
     try {
         window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
             const stored = localStorage.getItem('theme');
-            if (!stored || stored === 'system') {
+            if (stored === 'system') {
                 applyArcTheme('system', false);
             }
         });
@@ -1493,7 +1493,7 @@ function initArcThemeToggle() {
 
     window.addEventListener('storage', (e) => {
         if (e.key === 'theme') {
-            applyArcTheme(e.newValue || 'system', false);
+            applyArcTheme(e.newValue || 'dark', false);
         }
     });
 }

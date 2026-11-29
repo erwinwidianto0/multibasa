@@ -552,4 +552,24 @@ class StorefrontNavigationTest extends TestCase
             $this->assertStringContainsString($expectedMarker, $body, "Missing expected auth UI marker on {$url}");
         }
     }
+
+    public function test_all_layouts_default_to_dark_mode_default_across_routes(): void
+    {
+        $customer = \App\Models\User::factory()->create(['is_admin' => false]);
+        $admin = \App\Models\User::factory()->create(['is_admin' => true]);
+
+        foreach ([route('home'), route('login'), route('register'), route('checkout.show', ['plan' => 'personal'])] as $publicUrl) {
+            $html = $this->get($publicUrl)->assertOk()->getContent();
+            $this->assertStringContainsString("document.documentElement.dataset.homeDefaultDark = '1'", $html, "Missing homeDefaultDark=1 on {$publicUrl}");
+            $this->assertStringContainsString('const isDark = !theme', $html, "Expected !theme dark fallback on {$publicUrl}");
+        }
+
+        $portalHtml = $this->actingAs($customer)->get(route('dashboard'))->assertOk()->getContent();
+        $this->assertStringContainsString('data-theme="dark"', $portalHtml);
+        $this->assertStringContainsString('const isDark = !theme', $portalHtml);
+
+        $adminHtml = $this->actingAs($admin)->get(route('admin.index'))->assertOk()->getContent();
+        $this->assertStringContainsString('data-theme="dark"', $adminHtml);
+        $this->assertStringContainsString('const isDark = !theme', $adminHtml);
+    }
 }
