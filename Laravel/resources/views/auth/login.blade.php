@@ -60,8 +60,6 @@
                     <a href="{{ lroute('pricing') }}" class="hm-auth-link hover:underline">{{ __('auth.buy_new_license') }}</a>
                 </div>
             </div>
-
-            @include('auth.partials.aside')
         </div>
     </div>
 </section>

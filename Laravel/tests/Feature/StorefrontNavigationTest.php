@@ -549,6 +549,7 @@ class StorefrontNavigationTest extends TestCase
             $this->assertStringContainsString('arc-storefront-stage-page', $body, "Missing storefront stage class on {$url}");
             $this->assertStringContainsString('hm-auth-stage', $body, "Missing hm-auth-stage on {$url}");
             $this->assertStringContainsString('hm-footer-watermark', $body, "Missing reference watermark footer on {$url}");
+            $this->assertStringNotContainsString('hm-auth-aside', $body, "Right aside panel should stay removed on {$url}");
             $this->assertStringContainsString($expectedMarker, $body, "Missing expected auth UI marker on {$url}");
         }
     }

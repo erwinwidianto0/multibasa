@@ -59,8 +59,6 @@
                     <a href="{{ lroute('login') }}" class="hm-auth-link hover:underline">{{ __('auth.login_page_link') }}</a>
                 </div>
             </div>
-
-            @include('auth.partials.aside')
         </div>
     </div>
 </section>

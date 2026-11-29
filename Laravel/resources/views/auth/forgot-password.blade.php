@@ -35,8 +35,6 @@
                     <a href="{{ lroute('login') }}" class="hm-auth-link hover:underline">{{ __('auth.back_to_login') }}</a>
                 </div>
             </div>
-
-            @include('auth.partials.aside')
         </div>
     </div>
 </section>

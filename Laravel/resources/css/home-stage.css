@@ -3654,7 +3654,7 @@ body.arc-storefront-stage-page [data-hm-tilt]:hover {
 .hm-auth-card {
     position: relative;
     width: 100%;
-    max-width: 960px;
+    max-width: 480px;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     border-radius: 26px;
@@ -3686,12 +3686,6 @@ body.arc-storefront-stage-page [data-hm-tilt]:hover {
 
 :root[data-theme="light"] body.arc-storefront-stage-page .hm-auth-card::before {
     background: linear-gradient(90deg, transparent, rgba(14, 159, 114, 0.45), transparent);
-}
-
-@media (min-width: 860px) {
-    .hm-auth-card {
-        grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
-    }
 }
 
 .hm-auth-form-pane {
@@ -3931,115 +3925,6 @@ html.dark body.arc-storefront-stage-page .hm-auth-form-pane .arc-input:focus {
     font-size: 0.8rem;
     line-height: 1.55;
     color: var(--hm-fg-muted);
-}
-
-.hm-auth-aside {
-    display: none;
-    padding: clamp(2rem, 3.5vw, 2.75rem);
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 2rem;
-    color: #f5fbf8;
-    border-left: 1px solid rgba(82, 229, 171, 0.18);
-    background:
-        radial-gradient(110% 80% at 86% 14%, rgba(82, 229, 171, 0.28) 0%, transparent 56%),
-        radial-gradient(95% 85% at 14% 86%, rgba(13, 103, 78, 0.68) 0%, transparent 62%),
-        linear-gradient(158deg, #094533 0%, #05251b 52%, #030907 100%);
-}
-
-@media (min-width: 860px) {
-    .hm-auth-aside {
-        display: flex;
-    }
-}
-
-.hm-auth-aside-badge {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.35rem 0.85rem;
-    border-radius: 9999px;
-    font-size: 0.72rem;
-    font-weight: 500;
-    letter-spacing: 0.01em;
-    background: rgba(82, 229, 171, 0.14);
-    border: 1px solid rgba(189, 243, 223, 0.24);
-    color: #bdf3df;
-}
-
-.hm-auth-aside-title {
-    font-size: 1.32rem;
-    font-weight: 400;
-    letter-spacing: -0.025em;
-    line-height: 1.3;
-    color: #ffffff;
-    margin: 0;
-}
-
-.hm-auth-aside-desc {
-    font-size: 0.82rem;
-    line-height: 1.6;
-    color: rgba(223, 245, 236, 0.80);
-    margin: 0;
-}
-
-.hm-auth-aside-list {
-    display: grid;
-    gap: 1.1rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.hm-auth-aside-item {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.75rem;
-}
-
-.hm-auth-aside-icon {
-    flex: none;
-    width: 32px;
-    height: 32px;
-    border-radius: 10px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(82, 229, 171, 0.12);
-    border: 1px solid rgba(82, 229, 171, 0.22);
-    color: #7eedc2;
-    margin-top: 1px;
-}
-
-.hm-auth-aside-item-title {
-    font-size: 0.82rem;
-    font-weight: 500;
-    color: #ffffff;
-}
-
-.hm-auth-aside-item-desc {
-    font-size: 0.76rem;
-    line-height: 1.55;
-    color: rgba(223, 245, 236, 0.74);
-    margin: 0.15rem 0 0;
-}
-
-.hm-auth-aside-foot {
-    padding-top: 1.15rem;
-    border-top: 1px solid rgba(255, 255, 255, 0.12);
-    font-size: 0.76rem;
-    line-height: 1.55;
-    color: rgba(223, 245, 236, 0.72);
-}
-
-.hm-auth-aside-link {
-    color: #7eedc2;
-    font-weight: 500;
-    text-decoration: none;
-    margin-left: 0.2rem;
-}
-
-.hm-auth-aside-link:hover {
-    text-decoration: underline;
 }
 
 @media (max-width: 767px) {
