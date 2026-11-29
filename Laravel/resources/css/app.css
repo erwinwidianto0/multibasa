@@ -7110,8 +7110,6 @@ html.dark .arc-mobile-plan-tab[aria-selected="true"],
 
 .arc-footer {
     --footer-pad: var(--space-6);
-    --footer-from: var(--background);
-    --footer-seam: clamp(3.5rem, 6vw, 5.5rem);
     position: relative;
     container: site-footer / inline-size;
     overflow: hidden;
@@ -7120,11 +7118,6 @@ html.dark .arc-mobile-plan-tab[aria-selected="true"],
     padding-left: 0;
     padding-right: 0;
     background-color: var(--surface);
-    background-image: linear-gradient(
-        to bottom,
-        var(--footer-from) 0%,
-        var(--surface) var(--footer-seam)
-    );
     color: var(--foreground);
     font-family: var(--font-body);
     letter-spacing: var(--tracking-body);
@@ -7132,13 +7125,7 @@ html.dark .arc-mobile-plan-tab[aria-selected="true"],
 }
 
 .arc-footer[data-footer-from="surface"] {
-    --footer-from: var(--surface);
     background-color: color-mix(in oklab, var(--surface-muted) 42%, var(--surface));
-    background-image: linear-gradient(
-        to bottom,
-        var(--surface) 0%,
-        color-mix(in oklab, var(--surface-muted) 42%, var(--surface)) var(--footer-seam)
-    );
 }
 
 .arc-footer::before {
@@ -7146,15 +7133,17 @@ html.dark .arc-mobile-plan-tab[aria-selected="true"],
     position: absolute;
     top: 0;
     inset-inline: 0;
-    height: clamp(1.5rem, 2.5vw, 2.5rem);
+    height: 1px;
     pointer-events: none;
     background: linear-gradient(
-        to bottom,
-        color-mix(in oklab, var(--accent) 4%, transparent) 0%,
+        90deg,
+        transparent 0%,
+        color-mix(in oklab, var(--success) 38%, transparent) 18%,
+        color-mix(in oklab, var(--accent) 68%, transparent) 42%,
+        color-mix(in oklab, var(--info) 62%, transparent) 60%,
+        color-mix(in oklab, var(--accent) 36%, transparent) 82%,
         transparent 100%
     );
-    mask-image: linear-gradient(90deg, transparent 0%, #000 22%, #000 78%, transparent 100%);
-    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 22%, #000 78%, transparent 100%);
 }
 
 .arc-footer-inner {
@@ -8515,72 +8504,60 @@ html.dark .arc-footer-newsletter-input::placeholder,
 }
 
 /* ==========================================================================
-   Seamless Vertical Gradient Band Transitions (Applied Sitewide)
-   Dissolves section edges smoothly instead of hard razor horizontal lines.
+   Color-Gradient 1px Section Dividers (Applied Sitewide, Zero Shadows)
+   Crisp multi-stop emerald -> teal -> sky gradient hairlines across seams.
    ========================================================================== */
 
 .arc-band {
     position: relative;
     --band-bg: var(--background);
-    --band-from: var(--background);
-    --band-seam: clamp(3.75rem, 6.5vw, 5.75rem);
     background-color: var(--band-bg);
-    background-image: linear-gradient(
-        to bottom,
-        var(--band-from) 0%,
-        var(--band-bg) var(--band-seam)
-    );
 }
 
 .arc-band-surface {
     --band-bg: var(--surface);
-    --band-from: var(--background);
 }
 
-.arc-band-base {
-    --band-bg: var(--background);
-    --band-from: var(--surface);
-}
-
+.arc-band-base,
 .arc-band-same {
     --band-bg: var(--background);
-    --band-from: var(--background);
 }
 
 .arc-band-same-surface {
     --band-bg: var(--surface);
-    --band-from: var(--surface);
 }
 
-/* Soft centered mist feather along transition seam (fades transparently to edges) */
 .arc-band::before {
     content: "";
     position: absolute;
     top: 0;
     inset-inline: 0;
-    height: clamp(1.5rem, 2.6vw, 2.5rem);
-    pointer-events: none;
-    background: linear-gradient(
-        to bottom,
-        color-mix(in oklab, var(--accent) 4%, transparent) 0%,
-        transparent 100%
-    );
-    mask-image: linear-gradient(90deg, transparent 0%, #000 22%, #000 78%, transparent 100%);
-    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 22%, #000 78%, transparent 100%);
-}
-
-.arc-band-same::before,
-.arc-band-same-surface::before {
     height: 1px;
+    pointer-events: none;
     background: linear-gradient(
         90deg,
         transparent 0%,
-        color-mix(in oklab, var(--border) 60%, transparent) 22%,
-        color-mix(in oklab, var(--border) 60%, transparent) 78%,
+        color-mix(in oklab, var(--success) 38%, transparent) 18%,
+        color-mix(in oklab, var(--accent) 68%, transparent) 42%,
+        color-mix(in oklab, var(--info) 62%, transparent) 60%,
+        color-mix(in oklab, var(--accent) 36%, transparent) 82%,
         transparent 100%
     );
-    mask-image: none;
-    -webkit-mask-image: none;
+}
+
+:root[data-theme="dark"] .arc-band::before,
+html.dark .arc-band::before,
+:root[data-theme="dark"] .arc-footer::before,
+html.dark .arc-footer::before {
+    background: linear-gradient(
+        90deg,
+        transparent 0%,
+        color-mix(in oklab, var(--success) 30%, transparent) 18%,
+        color-mix(in oklab, var(--accent) 52%, transparent) 42%,
+        color-mix(in oklab, var(--info) 48%, transparent) 60%,
+        color-mix(in oklab, var(--accent) 28%, transparent) 82%,
+        transparent 100%
+    );
 }
 
 /* ==========================================================================
