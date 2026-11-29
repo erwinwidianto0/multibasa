@@ -802,26 +802,46 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
         const h = Math.max(1, lastH);
         const isMobile = w < 640;
 
+        // Keep widest front deck corners inside the perspective frustum on narrow viewports
+        const maxScaleForWidth = (vpW, vpH, zDist, fovDeg, fill = 0.89) => {
+            const halfTan = Math.tan(MathUtils.degToRad(fovDeg * 0.5));
+            const aspect = vpW / Math.max(1, vpH);
+            const horizWorldAtOrigin = 2 * zDist * halfTan * aspect;
+            return (fill * horizWorldAtOrigin) / (DECK_W + fill * DECK_D * halfTan * aspect);
+        };
+
         if (role === 'hero') {
             const clampedOpen = MathUtils.clamp(currentOpen, 0, 1);
 
+            const closedCamZ = isMobile ? 7.35 : 6.38;
+            const openCamZ = isMobile ? 6.75 : 6.72;
+            const closedFov = isMobile ? 33 : 32.5;
+            const openFov = isMobile ? 33 : 30.5;
+            const widthFill = isMobile ? 0.89 : 0.90;
+
             const fitRatio = Math.min(w / 1440, h / 880);
-            const closedScale = isMobile
-                ? Math.min(0.66, (w / Math.max(540, h)) * 1.15)
-                : MathUtils.clamp(fitRatio * 0.82, 0.54, 0.84);
-            const openScale = isMobile
-                ? Math.min(0.68, (w / Math.max(540, h)) * 1.18)
-                : MathUtils.clamp(fitRatio * 0.88, 0.56, 0.88);
+            const closedScale = Math.min(
+                isMobile
+                    ? Math.min(0.66, (w / Math.max(540, h)) * 1.15)
+                    : MathUtils.clamp(fitRatio * 0.82, 0.54, 0.84),
+                maxScaleForWidth(w, h, closedCamZ, closedFov, widthFill),
+            );
+            const openScale = Math.min(
+                isMobile
+                    ? Math.min(0.68, (w / Math.max(540, h)) * 1.18)
+                    : MathUtils.clamp(fitRatio * 0.88, 0.56, 0.88),
+                maxScaleForWidth(w, h, openCamZ, openFov, widthFill),
+            );
             const activeScale = MathUtils.lerp(closedScale, openScale, currentRise);
             rootGroup.scale.setScalar(activeScale);
 
             const closedPosY = isMobile ? -1.84 : -1.70;
-            const openPosY = isMobile ? -0.32 : -0.54;
+            const openPosY = isMobile ? -0.22 : -0.54;
             rootGroup.position.set(0, MathUtils.lerp(closedPosY, openPosY, currentRise), 0);
 
-            const camY = MathUtils.lerp(isMobile ? 1.00 : 1.00, isMobile ? 1.12 : 1.24, currentRise);
-            const camZ = MathUtils.lerp(isMobile ? 7.35 : 6.38, isMobile ? 6.75 : 6.72, currentRise);
-            const lookY = MathUtils.lerp(isMobile ? 0.22 : 0.20, isMobile ? 0.28 : 0.28, currentRise);
+            const camY = MathUtils.lerp(isMobile ? 1.00 : 1.00, isMobile ? 1.08 : 1.24, currentRise);
+            const camZ = MathUtils.lerp(closedCamZ, openCamZ, currentRise);
+            const lookY = MathUtils.lerp(isMobile ? 0.22 : 0.20, isMobile ? 0.24 : 0.28, currentRise);
             const targetFov = isMobile ? 33 : MathUtils.lerp(32.5, 30.5, currentRise);
 
             if (Math.abs(targetFov - lastFov) > 0.01) {
@@ -890,11 +910,15 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
             lidPivot.rotation.x = MathUtils.lerp(1.445, -0.05, clampedOpen);
 
             const fitRatio = Math.min(w / 1440, h / 880);
-            const baseScale = isMobile ? 0.78 : MathUtils.clamp(fitRatio * 0.84, 0.56, 0.84);
+            const closingCamZ = isMobile ? 6.35 : MathUtils.lerp(6.28, 6.24, clampedOpen);
+            const baseScale = Math.min(
+                isMobile ? 0.78 : MathUtils.clamp(fitRatio * 0.84, 0.56, 0.84),
+                maxScaleForWidth(w, h, closingCamZ, lastFov, isMobile ? 0.89 : 0.90),
+            );
             rootGroup.scale.setScalar(baseScale);
-            rootGroup.position.set(0, isMobile ? -0.24 : MathUtils.lerp(-1.14, -0.70, clampedOpen), 0);
+            rootGroup.position.set(0, isMobile ? -0.22 : MathUtils.lerp(-1.14, -0.70, clampedOpen), 0);
 
-            camera.position.set(0, isMobile ? 1.24 : MathUtils.lerp(1.08, 1.26, clampedOpen), isMobile ? 5.55 : MathUtils.lerp(6.28, 6.24, clampedOpen));
+            camera.position.set(0, isMobile ? 1.18 : MathUtils.lerp(1.08, 1.26, clampedOpen), closingCamZ);
             camera.lookAt(0, isMobile ? 0.22 : MathUtils.lerp(0.24, 0.24, clampedOpen), isMobile ? -0.15 : -0.20);
 
             screenMat.emissiveIntensity = MathUtils.lerp(0.24, 0.95, MathUtils.smoothstep(clampedOpen, 0.1, 0.65));
