@@ -20,7 +20,10 @@ export function initHomeStage() {
         if (!laptopStages) return;
         const screenMetrics = laptopStages.updateHero(open, rise);
         if (screenVideoCtrl) {
-            screenVideoCtrl.sync({ open, rise, screen: screenMetrics, stageRect });
+            const effectiveOpen = (screenMetrics && typeof screenMetrics.dampedOpen === 'number')
+                ? screenMetrics.dampedOpen
+                : open;
+            screenVideoCtrl.sync({ open: effectiveOpen, rise, screen: screenMetrics, stageRect });
         }
     };
 
@@ -33,7 +36,19 @@ export function initHomeStage() {
     if (hasLaptopCanvas) {
         import('./home-laptop-3d.js')
             .then(({ mountLaptopStages }) => {
-                laptopStages = mountLaptopStages();
+                const heroStageEl = document.getElementById('stage');
+                laptopStages = mountLaptopStages({
+                    onHeroFrame: ({ open, rise, screen }) => {
+                        if (screenVideoCtrl && heroStageEl) {
+                            screenVideoCtrl.sync({
+                                open,
+                                rise,
+                                screen,
+                                stageRect: heroStageEl.getBoundingClientRect(),
+                            });
+                        }
+                    },
+                });
                 window.dispatchEvent(new CustomEvent('mlbs:laptop-ready'));
             })
             .catch(() => {});
@@ -113,83 +128,237 @@ function initHeaderNightTracker() {
     window.addEventListener('arc-theme-changed', schedule);
 }
 
-/* ---------- 0b. Living Fluid Silk Aurora Canvas ---------- */
+/* ---------- 0b. Living Fluid Silk Aurora Canvas (WebGL GLSL Satin Drapery + 2D Fallback) ---------- */
 function initAuroraSilkCanvas(reducedMotion) {
     const canvases = Array.from(document.querySelectorAll('.hm-aurora-canvas'));
     if (!canvases.length) return;
 
+    const VERT_SRC = `
+        attribute vec2 a_pos;
+        varying vec2 v_uv;
+        void main() {
+            v_uv = a_pos * 0.5 + 0.5;
+            gl_Position = vec4(a_pos, 0.0, 1.0);
+        }
+    `;
+
+    const FRAG_SRC = `
+        precision highp float;
+        varying vec2 v_uv;
+        uniform vec2 u_res;
+        uniform float u_time;
+        uniform float u_light;
+
+        float hash21(vec2 p) {
+            p = fract(p * vec2(123.34, 456.21));
+            p += dot(p, p + 45.32);
+            return fract(p.x * p.y);
+        }
+
+        float noise2(vec2 p) {
+            vec2 i = floor(p);
+            vec2 f = fract(p);
+            f = f * f * (3.0 - 2.0 * f);
+            float a = hash21(i);
+            float b = hash21(i + vec2(1.0, 0.0));
+            float c = hash21(i + vec2(0.0, 1.0));
+            float d = hash21(i + vec2(1.0, 1.0));
+            return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+        }
+
+        float fbm(vec2 p) {
+            float v = 0.0;
+            float a = 0.5;
+            mat2 rot = mat2(0.84, 0.54, -0.54, 0.84);
+            for (int i = 0; i < 4; i++) {
+                v += a * noise2(p);
+                p = rot * p * 1.92;
+                a *= 0.5;
+            }
+            return v;
+        }
+
+        void main() {
+            vec2 uv = v_uv;
+            float aspect = u_res.x / max(u_res.y, 1.0);
+            vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
+            float t = u_time * 0.09;
+
+            // Domain-warped fluid silk folds
+            vec2 q = vec2(
+                fbm(p * 1.15 + vec2(t * 0.34, -t * 0.24)),
+                fbm(p * 1.15 + vec2(-t * 0.26 + 3.2, t * 0.29 + 1.5))
+            );
+            float r = fbm(p * 1.48 + 1.75 * q + vec2(t * 0.18, -t * 0.14));
+
+            float diag = (p.x * 1.85 - p.y * 1.25) + r * 4.1 + q.x * 2.2 + t * 0.55;
+            float counter = (p.x * 1.35 + p.y * 1.45) + q.y * 3.1 - t * 0.42;
+
+            float ridgeA = pow(clamp(0.5 + 0.5 * sin(diag), 0.0, 1.0), 1.85);
+            float ridgeB = pow(clamp(0.5 + 0.5 * sin(counter + r * 2.1), 0.0, 1.0), 2.35);
+            float silk = clamp(ridgeA * 0.64 + ridgeB * 0.36, 0.0, 1.0);
+
+            // Soft center-stage atmospheric spotlight + vignette
+            float centerDist = length((uv - vec2(0.52, 0.38)) * vec2(1.15, 1.0));
+            float curtainGlow = smoothstep(0.95, 0.12, centerDist);
+            float crest = smoothstep(0.58, 0.96, silk) * (0.55 + 0.45 * curtainGlow);
+            float bottomFade = smoothstep(0.0, 0.32, uv.y);
+
+            // Dark Obsidian + Jade Aurora palette
+            vec3 dBase = vec3(0.012, 0.024, 0.020);
+            vec3 dMid  = vec3(0.027, 0.208, 0.149);
+            vec3 dGlow = vec3(0.055, 0.420, 0.314);
+            vec3 dHaze = vec3(0.520, 0.900, 0.760);
+
+            vec3 darkCol = mix(dBase, dMid, smoothstep(0.18, 0.72, silk * (0.45 + 0.65 * curtainGlow)));
+            darkCol = mix(darkCol, dGlow, smoothstep(0.46, 0.88, silk * curtainGlow + r * 0.22));
+            darkCol += dHaze * crest * 0.20 * curtainGlow;
+            darkCol = mix(vec3(0.012, 0.024, 0.020), darkCol, 0.35 + 0.65 * bottomFade);
+
+            // Light Mist + Mint Jade palette
+            vec3 lBase = vec3(0.949, 0.961, 0.949);
+            vec3 lMid  = vec3(0.776, 0.918, 0.851);
+            vec3 lGlow = vec3(0.518, 0.839, 0.714);
+            vec3 lHaze = vec3(0.153, 0.749, 0.541);
+
+            float lightWave = smoothstep(0.24, 0.88, silk * (0.42 + 0.68 * curtainGlow));
+            vec3 lightCol = mix(lBase, lMid, lightWave * 0.86);
+            lightCol = mix(lightCol, lGlow, smoothstep(0.52, 0.92, silk * (0.55 + 0.45 * q.x)) * 0.72);
+            lightCol = mix(lightCol, lHaze, crest * 0.32 * smoothstep(0.15, 0.95, uv.x));
+            lightCol = mix(vec3(0.945, 0.969, 0.965), lightCol, 0.42 + 0.58 * bottomFade);
+
+            vec3 finalCol = mix(darkCol, lightCol, u_light);
+            gl_FragColor = vec4(clamp(finalCol, 0.0, 1.0), 1.0);
+        }
+    `;
+
+    const compileShader = (gl, type, src) => {
+        const shader = gl.createShader(type);
+        if (!shader) return null;
+        gl.shaderSource(shader, src);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+            gl.deleteShader(shader);
+            return null;
+        }
+        return shader;
+    };
+
+    const createRenderer = (canvas) => {
+        let gl = null;
+        try {
+            gl = canvas.getContext('webgl', {
+                alpha: false,
+                antialias: false,
+                depth: false,
+                stencil: false,
+                powerPreference: 'low-power',
+            });
+        } catch {
+            gl = null;
+        }
+
+        if (gl) {
+            const vs = compileShader(gl, gl.VERTEX_SHADER, VERT_SRC);
+            const fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAG_SRC);
+            if (vs && fs) {
+                const prog = gl.createProgram();
+                gl.attachShader(prog, vs);
+                gl.attachShader(prog, fs);
+                gl.linkProgram(prog);
+                if (gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+                    const buf = gl.createBuffer();
+                    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+                    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+                    const aPos = gl.getAttribLocation(prog, 'a_pos');
+                    const uRes = gl.getUniformLocation(prog, 'u_res');
+                    const uTime = gl.getUniformLocation(prog, 'u_time');
+                    const uLight = gl.getUniformLocation(prog, 'u_light');
+
+                    return {
+                        draw(tSec, isLight) {
+                            const cw = Math.max(320, Math.min(960, Math.round((canvas.clientWidth || 720) * 0.72)));
+                            const ch = Math.max(200, Math.min(640, Math.round((canvas.clientHeight || 480) * 0.72)));
+                            if (canvas.width !== cw || canvas.height !== ch) {
+                                canvas.width = cw;
+                                canvas.height = ch;
+                            }
+                            gl.viewport(0, 0, cw, ch);
+                            gl.useProgram(prog);
+                            gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+                            gl.enableVertexAttribArray(aPos);
+                            gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+                            gl.uniform2f(uRes, cw, ch);
+                            gl.uniform1f(uTime, tSec);
+                            gl.uniform1f(uLight, isLight ? 1.0 : 0.0);
+                            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+                        },
+                    };
+                }
+            }
+        }
+
+        // Smooth curvilinear 2D wave fallback if WebGL is unavailable
+        return {
+            draw(tSec, isLight) {
+                const w = 480;
+                const h = 300;
+                if (canvas.width !== w || canvas.height !== h) {
+                    canvas.width = w;
+                    canvas.height = h;
+                }
+                const ctx = canvas.getContext('2d');
+                if (!ctx) return;
+
+                const bgGrad = ctx.createLinearGradient(0, 0, w * 0.55, h);
+                if (isLight) {
+                    bgGrad.addColorStop(0, '#c6ead9');
+                    bgGrad.addColorStop(0.5, '#e8f4ef');
+                    bgGrad.addColorStop(1, '#F1F7F6');
+                } else {
+                    bgGrad.addColorStop(0, '#073526');
+                    bgGrad.addColorStop(0.5, '#041912');
+                    bgGrad.addColorStop(1, '#030605');
+                }
+                ctx.fillStyle = bgGrad;
+                ctx.fillRect(0, 0, w, h);
+
+                const bands = isLight
+                    ? ['rgba(132,214,182,0.42)', 'rgba(39,191,138,0.22)', 'rgba(198,234,217,0.48)']
+                    : ['rgba(13,103,78,0.48)', 'rgba(82,229,171,0.14)', 'rgba(7,53,38,0.52)'];
+                for (let b = 0; b < bands.length; b++) {
+                    ctx.fillStyle = bands[b];
+                    ctx.beginPath();
+                    ctx.moveTo(0, h);
+                    for (let x = 0; x <= w; x += 24) {
+                        const y = h * (0.28 + b * 0.14) + Math.sin(x * 0.011 + tSec * 0.32 + b * 1.7) * 38;
+                        ctx.lineTo(x, y);
+                    }
+                    ctx.lineTo(w, h);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+            },
+        };
+    };
+
+    const renderers = new WeakMap();
     const visibleSet = new Set();
     let animId = null;
-    let startTime = performance.now();
+    const startTime = performance.now();
 
     const drawCanvas = (canvas, tSec) => {
-        const w = 360;
-        const h = 220;
-        if (canvas.width !== w || canvas.height !== h) {
-            canvas.width = w;
-            canvas.height = h;
+        let renderer = renderers.get(canvas);
+        if (!renderer) {
+            renderer = createRenderer(canvas);
+            renderers.set(canvas, renderer);
         }
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-
         const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-        ctx.clearRect(0, 0, w, h);
-
-        // Deep silky ambient sweep
-        const bgGrad = ctx.createLinearGradient(0, 0, w * 0.45, h);
-        if (isLight) {
-            bgGrad.addColorStop(0, '#c6ecda');
-            bgGrad.addColorStop(0.45, '#e6f7ef');
-            bgGrad.addColorStop(1, '#F1F7F6');
-        } else {
-            bgGrad.addColorStop(0, '#073c2a');
-            bgGrad.addColorStop(0.48, '#052218');
-            bgGrad.addColorStop(1, '#030605');
-        }
-        ctx.fillStyle = bgGrad;
-        ctx.fillRect(0, 0, w, h);
-
-        // Animated billowing aurora curtains
-        const ribbons = isLight
-            ? [
-                  { cx: 0.68, cy: 0.22, rx: 0.52, ry: 0.34, rot: -0.35, color: 'rgba(54, 206, 152, 0.42)', ph: 0.0 },
-                  { cx: 0.30, cy: 0.44, rx: 0.48, ry: 0.30, rot: 0.25, color: 'rgba(132, 224, 189, 0.56)', ph: 1.9 },
-                  { cx: 0.78, cy: 0.52, rx: 0.42, ry: 0.28, rot: -0.22, color: 'rgba(190, 240, 220, 0.52)', ph: 3.4 },
-                  { cx: 0.48, cy: 0.14, rx: 0.55, ry: 0.24, rot: 0.12, color: 'rgba(255, 255, 255, 0.36)', ph: 4.8 },
-              ]
-            : [
-                  { cx: 0.64, cy: 0.24, rx: 0.54, ry: 0.36, rot: -0.32, color: 'rgba(14, 126, 92, 0.64)', ph: 0.0 },
-                  { cx: 0.28, cy: 0.40, rx: 0.46, ry: 0.32, rot: 0.28, color: 'rgba(9, 88, 64, 0.58)', ph: 1.7 },
-                  { cx: 0.72, cy: 0.48, rx: 0.44, ry: 0.28, rot: -0.18, color: 'rgba(52, 209, 148, 0.24)', ph: 3.1 },
-                  { cx: 0.44, cy: 0.16, rx: 0.50, ry: 0.24, rot: 0.14, color: 'rgba(2, 10, 8, 0.58)', ph: 4.5 },
-              ];
-
-        for (let i = 0; i < ribbons.length; i++) {
-            const rb = ribbons[i];
-            const dx = Math.sin(tSec * 0.38 + rb.ph) * 0.075;
-            const dy = Math.cos(tSec * 0.29 + rb.ph * 1.3) * 0.055;
-            const x = (rb.cx + dx) * w;
-            const y = (rb.cy + dy) * h;
-            const r = Math.max(w * rb.rx, h * rb.ry);
-
-            ctx.save();
-            ctx.translate(x, y);
-            ctx.rotate(rb.rot + Math.sin(tSec * 0.22 + rb.ph) * 0.08);
-            ctx.scale(1, (rb.ry / rb.rx) * 1.15);
-            const g = ctx.createRadialGradient(0, 0, r * 0.04, 0, 0, r);
-            g.addColorStop(0, rb.color);
-            g.addColorStop(0.55, rb.color.replace(/[\d.]+\)$/, (m) => `${(parseFloat(m) * 0.45).toFixed(2)})`));
-            g.addColorStop(1, 'rgba(0, 0, 0, 0)');
-            ctx.fillStyle = g;
-            ctx.beginPath();
-            ctx.arc(0, 0, r, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
-        }
+        renderer.draw(tSec, isLight);
     };
 
     const renderVisible = () => {
-        const tSec = reducedMotion ? 1.2 : (performance.now() - startTime) * 0.001;
+        const tSec = reducedMotion ? 1.8 : (performance.now() - startTime) * 0.001;
         visibleSet.forEach((c) => drawCanvas(c, tSec));
     };
 
@@ -228,21 +397,17 @@ function initAuroraSilkCanvas(reducedMotion) {
     });
 }
 
-/* ---------- 1. Scroll-Driven Aurora Hero + Tapered Comet Streaks + Scroll Cue ---------- */
+/* ---------- 1. Scroll-Driven Aurora Hero + Scroll Cue (Streaks rendered inside Three.js) ---------- */
 function initHeroScrollStage(reducedMotion, onLaptopFrame) {
     const stage = document.getElementById('stage');
     if (!stage) return;
 
-    const canvas = stage.querySelector('.hm-streak-canvas');
     const cueBtn = stage.querySelector('[data-hm-scroll-open]');
-    let ctx = null;
-    let streaks = [];
-    let isStageVisible = true;
 
     if (cueBtn) {
         cueBtn.addEventListener('click', () => {
             const top = stage.getBoundingClientRect().top + window.scrollY;
-            const targetY = top + Math.max(420, (stage.offsetHeight - window.innerHeight) * 0.72);
+            const targetY = top + Math.max(420, (stage.offsetHeight - window.innerHeight) * 0.85);
             window.scrollTo({
                 top: targetY,
                 behavior: reducedMotion ? 'auto' : 'smooth',
@@ -250,93 +415,18 @@ function initHeroScrollStage(reducedMotion, onLaptopFrame) {
         });
     }
 
-    if (canvas && !reducedMotion) {
-        ctx = canvas.getContext('2d');
-        const count = 34;
-        for (let i = 0; i < count; i++) {
-            const angle = ((i / count) * Math.PI * 2) + ((i % 4) * 0.11);
-            streaks.push({
-                angle,
-                dist: 0.22 + ((i * 41) % 100) / 138,
-                len: 75 + ((i * 61) % 105),
-                alpha: 0.26 + ((i * 23) % 52) / 100,
-                width: (i % 5 === 0) ? 2.4 : 1.5,
-            });
-        }
-    }
-
-    const resizeCanvas = () => {
-        if (!canvas) return;
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const w = stage.clientWidth;
-        const h = window.innerHeight;
-        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-            canvas.width = Math.round(w * dpr);
-            canvas.height = Math.round(h * dpr);
-        }
-    };
-
-    const drawStreaks = (openAmount) => {
-        if (!ctx || !canvas || !isStageVisible) return;
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const w = canvas.width;
-        const h = canvas.height;
-        ctx.clearRect(0, 0, w, h);
-
-        const visibility = smoothstep(clamp01((openAmount - 0.16) / 0.56));
-        if (visibility <= 0.01) return;
-
-        const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-        const cx = w * 0.5;
-        const cy = h * 0.48;
-        const maxR = Math.hypot(w, h) * 0.56;
-
-        ctx.save();
-        for (let i = 0; i < streaks.length; i++) {
-            const s = streaks[i];
-            const travel = (s.dist + visibility * 0.34) * maxR;
-            const len = s.len * dpr * (0.45 + visibility * 0.75);
-            const x1 = cx + Math.cos(s.angle) * travel;
-            const y1 = cy + Math.sin(s.angle) * travel * 0.74;
-            const x2 = x1 + Math.cos(s.angle) * len;
-            const y2 = y1 + Math.sin(s.angle) * len * 0.74;
-            const nx = -Math.sin(s.angle);
-            const ny = Math.cos(s.angle);
-            const headR = s.width * dpr * visibility;
-
-            const grad = ctx.createLinearGradient(x1, y1, x2, y2);
-            if (isLight) {
-                grad.addColorStop(0, 'rgba(14, 159, 114, 0)');
-                grad.addColorStop(0.7, `rgba(14, 159, 114, ${(s.alpha * 0.75 * visibility).toFixed(3)})`);
-                grad.addColorStop(1, `rgba(8, 115, 80, ${(Math.min(0.95, s.alpha * 1.15) * visibility).toFixed(3)})`);
-            } else {
-                grad.addColorStop(0, 'rgba(111, 240, 194, 0)');
-                grad.addColorStop(0.7, `rgba(189, 243, 223, ${(s.alpha * 0.85 * visibility).toFixed(3)})`);
-                grad.addColorStop(1, `rgba(255, 255, 255, ${(Math.min(0.96, s.alpha * 1.2) * visibility).toFixed(3)})`);
-            }
-
-            ctx.fillStyle = grad;
-            ctx.beginPath();
-            ctx.moveTo(x1, y1);
-            ctx.lineTo(x2 + nx * headR, y2 + ny * headR);
-            ctx.lineTo(x2 - nx * headR, y2 - ny * headR);
-            ctx.closePath();
-            ctx.fill();
-        }
-        ctx.restore();
-    };
-
     let rafId = null;
 
     const update = () => {
         rafId = null;
         if (reducedMotion) {
             const rect = stage.getBoundingClientRect();
-            stage.style.setProperty('--p', '0.7');
+            stage.style.setProperty('--p', '0.85');
             stage.style.setProperty('--copy', '0');
             stage.style.setProperty('--rise', '1');
             stage.style.setProperty('--open', '1');
-            stage.style.setProperty('--word', '0.85');
+            stage.style.setProperty('--word', '1');
+            stage.style.setProperty('--word-sink', '0.2350em');
             stage.style.setProperty('--fade', '1');
             stage.style.setProperty('--watch', '1');
             stage.style.setProperty('--hint', '0');
@@ -351,16 +441,16 @@ function initHeroScrollStage(reducedMotion, onLaptopFrame) {
         const maxScroll = Math.max(1, rect.height - window.innerHeight);
         const rawP = clamp01(-rect.top / maxScroll);
 
-        // Calm smooth weighted S-curve pacing matching reference (copy clears completely before laptop reaches mid-open)
-        const copyFade = 1 - smoothstep(clamp01((rawP - 0.015) / 0.18));
-        const hintFade = 1 - clamp01(rawP / 0.06);
-        const rise = smoothstep(clamp01(rawP / 0.65));
-        const open = smoothstep(clamp01((rawP - 0.04) / 0.64));
+        // Reference scroll choreography (220svh): copy fades smoothly as it scrolls upward, laptop rises/opens, wordmark locks behind lid
+        const copyFade = 1 - smoothstep(clamp01((rawP - 0.05) / 0.21));
+        const hintFade = 1 - clamp01(rawP / 0.045);
+        const rise = smoothstep(clamp01(rawP / 0.72));
+        const open = smoothstep(clamp01((rawP - 0.01) / 0.69));
         const lidOpen = open >= 0.94;
-        const word = smoothstep(clamp01((rawP - 0.16) / 0.28));
-        const wordSink = clamp01((rawP - 0.64) / 0.36);
-        const fade = smoothstep(clamp01((rawP - 0.16) / 0.36));
-        const watch = smoothstep(clamp01((rawP - 0.56) / 0.24));
+        const word = smoothstep(clamp01((rawP - 0.12) / 0.23));
+        const wordSinkEm = 0.46 - 0.225 * clamp01(rawP / 0.72);
+        const fade = smoothstep(clamp01((rawP - 0.21) / 0.19));
+        const watch = smoothstep(clamp01((rawP - 0.62) / 0.20));
 
         stage.style.setProperty('--p', rawP.toFixed(4));
         stage.style.setProperty('--copy', copyFade.toFixed(4));
@@ -368,7 +458,7 @@ function initHeroScrollStage(reducedMotion, onLaptopFrame) {
         stage.style.setProperty('--rise', rise.toFixed(4));
         stage.style.setProperty('--open', open.toFixed(4));
         stage.style.setProperty('--word', word.toFixed(4));
-        stage.style.setProperty('--word-sink', wordSink.toFixed(4));
+        stage.style.setProperty('--word-sink', `${wordSinkEm.toFixed(4)}em`);
         stage.style.setProperty('--fade', fade.toFixed(4));
         stage.style.setProperty('--watch', watch.toFixed(4));
 
@@ -376,7 +466,6 @@ function initHeroScrollStage(reducedMotion, onLaptopFrame) {
         stage.setAttribute('data-copy-hidden', copyFade <= 0.02 ? 'true' : 'false');
         stage.setAttribute('data-watch-visible', watch > 0.35 ? 'true' : 'false');
 
-        drawStreaks(open);
         if (onLaptopFrame) onLaptopFrame(open, rise, rect);
     };
 
@@ -388,22 +477,17 @@ function initHeroScrollStage(reducedMotion, onLaptopFrame) {
     if ('IntersectionObserver' in window) {
         const io = new IntersectionObserver((entries) => {
             entries.forEach((entry) => {
-                isStageVisible = entry.isIntersecting;
-                if (isStageVisible) scheduleUpdate();
+                if (entry.isIntersecting) scheduleUpdate();
             });
         });
         io.observe(stage);
     }
 
-    resizeCanvas();
     update();
     window.addEventListener('scroll', scheduleUpdate, { passive: true });
     window.addEventListener('arc-theme-changed', scheduleUpdate);
     window.addEventListener('mlbs:laptop-ready', scheduleUpdate);
-    window.addEventListener('resize', () => {
-        resizeCanvas();
-        scheduleUpdate();
-    }, { passive: true });
+    window.addEventListener('resize', scheduleUpdate, { passive: true });
 }
 
 /* ---------- 1b. In-Screen 3D-Projected Multilingual Preview GIF Portal ---------- */
@@ -422,6 +506,7 @@ function initScreenVideoStage() {
             portal.style.height = `${screen.height.toFixed(2)}px`;
             portal.style.setProperty('--hm-screen-radius', `${screen.radius}px`);
             if (stage && typeof screen.lidTopY === 'number') {
+                stage.style.setProperty('--lid-x', `${(screen.lidCenterX ?? (window.innerWidth * 0.5)).toFixed(1)}px`);
                 stage.style.setProperty('--lid-y', `${screen.lidTopY.toFixed(1)}px`);
                 stage.style.setProperty('--lid-w', `${screen.lidWidth.toFixed(1)}px`);
                 stage.style.setProperty('--deck-y', `${screen.deckY.toFixed(1)}px`);

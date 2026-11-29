@@ -38,29 +38,7 @@
         <div class="hm-hero-sticky">
             @include('storefront.partials.aurora-backdrop')
 
-            <canvas class="hm-streak-canvas" aria-hidden="true"></canvas>
-
             <div class="hm-hero-wordmark" aria-hidden="true">MultiBasa</div>
-
-            {{-- Centered Atmospheric Headline & Action Pill --}}
-            <div class="hm-hero-copy">
-                <h1 class="hm-hero-title">
-                    {{ __('home.hero_title') }}
-                </h1>
-
-                <p class="hm-hero-sub">
-                    {{ __('home.hero_subtitle') }}
-                </p>
-
-                <div class="hm-hero-actions">
-                    <a href="{{ route('download.free') }}" class="hm-pill-white">
-                        <span>{{ __('home.hero_btn_free') }}{{ $latestRelease ? ' · v'.$latestRelease->version : '' }}</span>
-                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                        </svg>
-                    </a>
-                </div>
-            </div>
 
             <button type="button" class="hm-scroll-cue" data-hm-scroll-open>
                 <span>{{ __('home.stage_scroll_open') }}</span>
@@ -94,6 +72,26 @@
             <div class="hm-stage-watch-bar">
                 <a href="#fitur-utama" class="hm-stage-watch-btn">
                     <span>{{ __('home.stage_watch_cta') }}</span>
+                </a>
+            </div>
+        </div>
+
+        {{-- Centered Atmospheric Headline & Action Pill (scrolls naturally upward with document) --}}
+        <div class="hm-hero-copy">
+            <h1 class="hm-hero-title">
+                {{ __('home.hero_title') }}
+            </h1>
+
+            <p class="hm-hero-sub">
+                {{ __('home.hero_subtitle') }}
+            </p>
+
+            <div class="hm-hero-actions">
+                <a href="{{ route('download.free') }}" class="hm-pill-white">
+                    <span>{{ __('home.hero_btn_free') }}{{ $latestRelease ? ' · v'.$latestRelease->version : '' }}</span>
+                    <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
                 </a>
             </div>
         </div>
