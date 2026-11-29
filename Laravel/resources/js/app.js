@@ -1992,7 +1992,7 @@ function initAllArcFeatures() {
         import('./guide-cms').then((mod) => mod.initArcGuideCms());
     }
 
-    if (document.querySelector('[data-home-stage-root]')) {
+    if (document.querySelector('[data-home-stage-root], [data-storefront-stage-root]')) {
         import('./modules/home-stage').then((mod) => mod.initHomeStage());
     }
 }

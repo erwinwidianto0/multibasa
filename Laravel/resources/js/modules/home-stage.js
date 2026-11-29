@@ -5,7 +5,7 @@
  */
 
 export function initHomeStage() {
-    const root = document.querySelector('[data-home-stage-root]');
+    const root = document.querySelector('[data-home-stage-root], [data-storefront-stage-root]');
     if (!root || root.dataset.hmInitialized === '1') return;
     root.dataset.hmInitialized = '1';
 
@@ -20,6 +20,7 @@ export function initHomeStage() {
     initTiltCards(reducedMotion);
     initVoiceShowcase(reducedMotion);
     initFaqTypewriter(reducedMotion);
+    initSubpageStageReveals(reducedMotion);
 }
 
 function clamp01(val) {
@@ -586,4 +587,47 @@ function initFaqTypewriter(reducedMotion) {
 
     // Show first answer fully on initial load so LCP / SEO text is immediately readable
     showItem(buttons[0], false);
+}
+
+/* ---------- 8. Non-Blocking GPU Scroll Reveals for Subpage Storefront Cards/Bands ---------- */
+function initSubpageStageReveals(reducedMotion) {
+    const items = Array.from(document.querySelectorAll('[data-hm-reveal]'));
+    if (!items.length) return;
+
+    if (reducedMotion || !('IntersectionObserver' in window)) {
+        items.forEach((el) => el.setAttribute('data-hm-visible', 'true'));
+        return;
+    }
+
+    const foldY = window.innerHeight * 0.96;
+    const maxAnimatedHeight = window.innerHeight * 1.15;
+    const pending = [];
+
+    items.forEach((el) => {
+        const rect = el.getBoundingClientRect();
+        // Never hide tall tables/sections at opacity 0 during fast scroll or hash jumps.
+        if (rect.top <= foldY || rect.height > maxAnimatedHeight) {
+            el.setAttribute('data-hm-visible', 'true');
+        } else {
+            el.classList.add('hm-reveal-armed');
+            pending.push(el);
+        }
+    });
+
+    if (!pending.length) return;
+
+    const io = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            const target = entry.target;
+            target.setAttribute('data-hm-visible', 'true');
+            target.classList.remove('hm-reveal-armed');
+            io.unobserve(target);
+        });
+    }, {
+        rootMargin: '120px 0px 140px 0px',
+        threshold: 0,
+    });
+
+    pending.forEach((el) => io.observe(el));
 }

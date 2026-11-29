@@ -49,10 +49,6 @@
     <meta property="og:video:height" content="{{ $heroVideo['height'] }}">
 @endpush
 
-@push('styles')
-    @vite(['resources/css/home-stage.css'])
-@endpush
-
 @section('content')
 <div data-home-stage-root>
     {{-- =====================================================================

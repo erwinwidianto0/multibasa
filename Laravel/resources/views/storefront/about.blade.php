@@ -137,56 +137,55 @@
     ];
 @endphp
 
-{{-- Band 1: Subpage Hero + Ruled @uiarc/stats-band --}}
-<section class="arc-page-hero bg-[var(--background)]" aria-labelledby="about-hero-title">
-    <div class="arc-hero-mesh" aria-hidden="true"></div>
+<div data-storefront-stage-root>
+{{-- Band 1: Aurora Jade Subpage Hero + Integrated Metric Strip --}}
+<section class="hm-subpage-hero hm-aurora-stage" data-align="center" aria-labelledby="about-hero-title">
+    @include('storefront.partials.aurora-backdrop')
 
-    <div class="arc-hero-copy">
-        <h1 id="about-hero-title" class="arc-hero-title">
+    <div class="hm-subpage-hero-inner">
+        <h1 id="about-hero-title" class="hm-subpage-title hm-hero-enter">
             {{ __('about.hero_title') }}
         </h1>
-        <p class="arc-hero-description">
+        <p class="hm-subpage-sub hm-hero-enter-d1">
             {{ __('about.hero_subtitle') }}
         </p>
-    </div>
 
-    <div class="arc-stats-band" role="region" aria-label="{{ __('about.stats_aria') }}" data-arc-stats-band>
-        <dl class="arc-stats-grid">
-            @foreach($stats as $stat)
-                <div class="arc-stat-item" tabindex="0">
-                    <dd class="arc-stat-value-dd">
-                        <span class="sr-only">{{ $stat['prefix'] }}{{ $stat['prefix_spaced'] ? ' ' : '' }}{{ $stat['value'] }}{{ $stat['suffix_spaced'] ? ' ' : '' }}{{ $stat['suffix'] }}</span>
-                        <span class="arc-stat-reserve" aria-hidden="true">
-                            @if($stat['prefix'] !== '')<span class="arc-stat-prefix" @if($stat['prefix_spaced']) data-spaced="true" @endif>{{ $stat['prefix'] }}</span>@endif<span>{{ $stat['value'] }}</span>@if($stat['suffix'] !== '')<span class="arc-stat-unit" @if($stat['suffix_spaced']) data-spaced="true" @endif>{{ $stat['suffix'] }}</span>@endif
-                        </span>
-                        <span class="arc-stat-live" aria-hidden="true">
-                            @if($stat['prefix'] !== '')<span class="arc-stat-prefix" @if($stat['prefix_spaced']) data-spaced="true" @endif>{{ $stat['prefix'] }}</span>@endif<span data-stat-count="{{ $stat['value'] }}">{{ $stat['value'] }}</span>@if($stat['suffix'] !== '')<span class="arc-stat-unit" @if($stat['suffix_spaced']) data-spaced="true" @endif>{{ $stat['suffix'] }}</span>@endif
-                        </span>
-                    </dd>
-                    <dt class="arc-stat-label">{{ $stat['label'] }}</dt>
-                    <dd class="arc-stat-notes">
-                        <span class="arc-stat-detail">{{ $stat['detail'] }}</span>
-                        <span class="arc-stat-context">{{ $stat['context'] }}</span>
-                    </dd>
-                </div>
-            @endforeach
-        </dl>
+        <div class="w-full hm-hero-enter-d2" role="region" aria-label="{{ __('about.stats_aria') }}" data-arc-stats-band>
+            <dl class="hm-subpage-metrics text-left">
+                @foreach($stats as $stat)
+                    <div>
+                        <dd class="hm-subpage-metric-val">
+                            <span class="sr-only">{{ $stat['prefix'] }}{{ $stat['prefix_spaced'] ? ' ' : '' }}{{ $stat['value'] }}{{ $stat['suffix_spaced'] ? ' ' : '' }}{{ $stat['suffix'] }}</span>
+                            <span aria-hidden="true">
+                                @if($stat['prefix'] !== '')<span>{{ $stat['prefix'] }}{{ $stat['prefix_spaced'] ? ' ' : '' }}</span>@endif<span data-stat-count="{{ $stat['value'] }}">{{ $stat['value'] }}</span>@if($stat['suffix'] !== '')<span>{{ $stat['suffix_spaced'] ? ' ' : '' }}{{ $stat['suffix'] }}</span>@endif
+                            </span>
+                        </dd>
+                        <dt class="hm-subpage-metric-label">{{ $stat['label'] }}</dt>
+                        <dd class="hm-subpage-metric-desc">
+                            <span>{{ $stat['detail'] }}</span>
+                            <span class="opacity-80"> · {{ $stat['context'] }}</span>
+                        </dd>
+                    </div>
+                @endforeach
+            </dl>
+        </div>
     </div>
 </section>
 
+<div class="hm-sheet">
 {{-- Band 2: Editorial Split with Open Numbered Index (Zero Enclosed Icon Cards) --}}
-<section class="arc-band arc-band-surface py-16 lg:py-24" aria-labelledby="about-use-title">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
+<section class="arc-band hm-first-band py-16 lg:py-24" aria-labelledby="about-use-title" data-hm-reveal>
+    <div class="hm-container">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-start">
             <div class="lg:col-span-5 lg:sticky lg:top-28">
-                <h2 id="about-use-title" class="arc-section-title">
+                <h2 id="about-use-title" class="hm-section-title arc-section-title">
                     {{ __('about.use_title') }}
                 </h2>
-                <p class="arc-section-lead mt-4">
+                <p class="hm-section-lead arc-section-lead mt-4">
                     {{ __('about.use_subtitle') }}
                 </p>
                 <div class="mt-6">
-                    <a href="{{ lroute('features') }}" class="arc-section-link">
+                    <a href="{{ lroute('features') }}" class="hm-quiet-link !mt-0 arc-section-link">
                         <span>{{ __('about.use_link_features') }}</span>
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -217,21 +216,21 @@
     </div>
 </section>
 
-{{-- Band 3: Architecture Ownership Schematic + Key Principles (Distinct Visual Pattern) --}}
-<section class="arc-band arc-band-base py-16 lg:py-24" aria-labelledby="about-edge-title">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
+{{-- Band 3: Architecture Ownership Schematic + Key Principles --}}
+<section class="arc-band py-16 lg:py-24" aria-labelledby="about-edge-title" data-hm-reveal>
+    <div class="hm-container">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
             <div class="lg:col-span-5 space-y-6 min-w-0">
                 <div>
-                    <h2 id="about-edge-title" class="arc-section-title">
+                    <h2 id="about-edge-title" class="hm-section-title arc-section-title">
                         {{ __('about.edge_title') }}
                     </h2>
-                    <p class="arc-section-lead mt-4">
+                    <p class="hm-section-lead arc-section-lead mt-4">
                         {{ __('about.edge_subtitle') }}
                     </p>
                 </div>
 
-                <div class="arc-arch-schematic" aria-hidden="true">
+                <div class="arc-arch-schematic hm-card !p-5" data-hm-tilt aria-hidden="true">
                     <div class="arc-arch-node">
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-sm font-medium text-[var(--foreground)]">{{ $isEnAbout ? 'Your WordPress Hosting' : 'WordPress Hosting Anda' }}</span>
@@ -282,15 +281,15 @@
 </section>
 
 {{-- Band 4: Integrated Workflow Profiles (@uiarc/tabs) --}}
-<section class="arc-band arc-band-surface py-16 lg:py-24" aria-labelledby="about-fit-title">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
+<section class="arc-band py-16 lg:py-24" aria-labelledby="about-fit-title" data-hm-reveal>
+    <div class="hm-container">
         <div class="arc-tabs-shell" data-arc-tabs data-js-ready="false">
             <div class="arc-tabs-head">
                 <div class="max-w-2xl">
-                    <h2 id="about-fit-title" class="arc-section-title">
+                    <h2 id="about-fit-title" class="hm-section-title arc-section-title">
                         {{ __('about.fit_title') }}
                     </h2>
-                    <p class="arc-section-lead mt-3">
+                    <p class="hm-section-lead arc-section-lead mt-3">
                         {{ __('about.fit_subtitle') }}
                     </p>
                 </div>
@@ -338,7 +337,7 @@
                                 {{ $profile['edition'] }}
                             </p>
                             <div class="pt-2">
-                                <a href="{{ $profile['cta_url'] }}" class="arc-section-link text-sm">
+                                <a href="{{ $profile['cta_url'] }}" class="hm-quiet-link !mt-0 text-sm arc-section-link">
                                     <span>{{ $profile['cta_label'] }}</span>
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                         <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -364,35 +363,38 @@
         </div>
     </div>
 </section>
+</div>
 
-{{-- Band 5: Official Arc Centered Closing Call to Action (@uiarc/cta-section) --}}
-<section class="arc-cta arc-band arc-band-base py-16 lg:py-20" data-variant="centered" aria-labelledby="about-cta-title">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
-        <div class="arc-cta-centered">
-            <h2 id="about-cta-title" class="arc-cta-title">
-                {{ __('about.cta_title') }}
-            </h2>
-            <p class="arc-cta-description">
-                {{ __('about.cta_subtitle') }}
-            </p>
-            <div class="arc-cta-actions">
-                <a href="{{ route('download.free') }}" class="arc-cta-link" data-variant="primary">
-                    <span>{{ __('about.cta_download_btn') }}{{ isset($latestRelease) && $latestRelease ? ' · v' . $latestRelease->version : '' }}</span>
-                    <svg class="arc-cta-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <line x1="5" y1="12" x2="19" y2="12"></line>
-                        <polyline points="12 5 19 12 12 19"></polyline>
-                    </svg>
-                </a>
-                <a href="{{ lroute('pricing') }}" class="arc-cta-link" data-variant="secondary">
-                    <span>{{ __('about.cta_pricing_btn') }}</span>
-                </a>
-            </div>
-            <p class="arc-cta-note">
-                <span>{{ __('about.cta_note') }}</span>
-            </p>
+{{-- Band 5: Aurora Jade Closing CTA --}}
+<section class="hm-subpage-closing hm-aurora-stage" aria-labelledby="about-cta-title">
+    @include('storefront.partials.aurora-backdrop')
+    <div class="hm-closing-wordmark" aria-hidden="true">MultiBasa</div>
+
+    <div class="hm-closing-inner">
+        <h2 id="about-cta-title" class="hm-closing-title">
+            {{ __('about.cta_title') }}
+        </h2>
+        <p class="hm-closing-sub">
+            {{ __('about.cta_subtitle') }}
+        </p>
+        <div class="hm-hero-actions">
+            <a href="{{ route('download.free') }}" class="hm-pill-white">
+                <span>{{ __('about.cta_download_btn') }}{{ isset($latestRelease) && $latestRelease ? ' · v' . $latestRelease->version : '' }}</span>
+                <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                    <polyline points="12 5 19 12 12 19"></polyline>
+                </svg>
+            </a>
+            <a href="{{ lroute('pricing') }}" class="hm-pill-ghost">
+                <span>{{ __('about.cta_pricing_btn') }}</span>
+            </a>
         </div>
+        <p class="mt-6 text-xs text-[#bdf3df]/75">
+            {{ __('about.cta_note') }}
+        </p>
     </div>
 </section>
+</div>
 
 <script>
 (function () {

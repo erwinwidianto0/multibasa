@@ -1,30 +1,32 @@
 @extends('layouts.app')
 
 @section('title', __('contact.page_title'))
-@section('footer_from', 'surface')
+@section('footer_from', 'background')
 
 @section('content')
-{{-- Hero Header --}}
-<section class="arc-page-hero bg-[var(--background)]">
-    <div class="arc-hero-mesh" aria-hidden="true"></div>
-    <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6">
+<div data-storefront-stage-root>
+{{-- Aurora Jade Hero Header --}}
+<section class="hm-subpage-hero hm-aurora-stage">
+    @include('storefront.partials.aurora-backdrop')
+    <div class="hm-subpage-hero-inner">
         <div class="max-w-3xl space-y-3">
-            <h1 class="arc-hero-title text-left">
+            <h1 class="hm-subpage-title hm-hero-enter">
                 {{ __('contact.hero_title') }}
             </h1>
-            <p class="arc-hero-description text-left mx-0">
+            <p class="hm-subpage-sub hm-hero-enter-d1">
                 {{ __('contact.hero_subtitle') }}
             </p>
         </div>
     </div>
 </section>
 
+<div class="hm-sheet hm-sheet-standalone">
 {{-- Band 2: Interactive Contact Form + Unified Support Channels --}}
-<section id="contact-form-section" class="arc-band arc-band-surface py-14 lg:py-20">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
+<section id="contact-form-section" class="arc-band hm-first-band py-14 lg:py-20" data-hm-reveal>
+    <div class="hm-container">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {{-- Left Column (7 cols): Interactive Contact Form --}}
-            <div class="lg:col-span-7 rounded-[var(--radius-surface)] border border-[var(--border)] bg-[var(--background)] p-6 sm:p-8 space-y-6">
+            <div class="lg:col-span-7 hm-card p-6 sm:p-8 space-y-6">
                 <div class="space-y-1.5 border-b border-[var(--border-subtle)] pb-4">
                     <h2 class="text-xl font-medium tracking-tight text-[var(--foreground)]">
                         {{ __('contact.form_heading') }}
@@ -207,30 +209,30 @@
     </div>
 </section>
 
-{{-- Band 3: Flat Hairline SLA Spec Group (Zero Nested Cards) --}}
-<section class="arc-band arc-band-base py-16 lg:py-20" aria-labelledby="contact-sla-title">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
+{{-- Band 3: Rounded Tilt SLA Spec Cards --}}
+<section class="arc-band py-16 lg:py-20" aria-labelledby="contact-sla-title" data-hm-reveal>
+    <div class="hm-container">
         <div class="max-w-2xl mb-8 space-y-2">
-            <h2 id="contact-sla-title" class="arc-section-title">{{ __('contact.sla_title') }}</h2>
-            <p class="arc-section-lead">
+            <h2 id="contact-sla-title" class="hm-section-title arc-section-title">{{ __('contact.sla_title') }}</h2>
+            <p class="hm-section-lead arc-section-lead">
                 {{ __('contact.sla_subtitle') }}
             </p>
         </div>
 
-        <div class="arc-hairline-group cols-3">
-            <div class="arc-hairline-cell" data-surface="muted">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div class="hm-card p-6 sm:p-7 space-y-2" data-hm-tilt>
                 <div class="text-xs font-medium text-[var(--text-muted)]">{{ __('contact.sla_hours_label') }}</div>
-                <div class="text-lg font-medium text-[var(--foreground)] tabular-nums">{{ __('contact.sla_hours_value') }}</div>
+                <div class="text-xl font-medium text-[var(--foreground)] tabular-nums">{{ __('contact.sla_hours_value') }}</div>
                 <p class="text-sm text-[var(--text-secondary)] font-normal leading-relaxed">{{ __('contact.sla_hours_desc') }}</p>
             </div>
-            <div class="arc-hairline-cell" data-surface="muted">
+            <div class="hm-card p-6 sm:p-7 space-y-2" data-hm-tilt>
                 <div class="text-xs font-medium text-[var(--text-muted)]">{{ __('contact.sla_avg_label') }}</div>
-                <div class="text-lg font-medium text-[var(--foreground)] tabular-nums">{{ __('contact.sla_avg_value') }}</div>
+                <div class="text-xl font-medium text-[var(--foreground)] tabular-nums">{{ __('contact.sla_avg_value') }}</div>
                 <p class="text-sm text-[var(--text-secondary)] font-normal leading-relaxed">{{ __('contact.sla_avg_desc') }}</p>
             </div>
-            <div class="arc-hairline-cell" data-surface="muted">
+            <div class="hm-card p-6 sm:p-7 space-y-2" data-hm-tilt>
                 <div class="text-xs font-medium text-[var(--text-muted)]">{{ __('contact.sla_max_label') }}</div>
-                <div class="text-lg font-medium text-[var(--foreground)] tabular-nums">{{ __('contact.sla_max_value') }}</div>
+                <div class="text-xl font-medium text-[var(--foreground)] tabular-nums">{{ __('contact.sla_max_value') }}</div>
                 <p class="text-sm text-[var(--text-secondary)] font-normal leading-relaxed">{{ __('contact.sla_max_desc') }}</p>
             </div>
         </div>
@@ -238,7 +240,7 @@
 </section>
 
 {{-- Band 4: Support FAQ (@uiarc/faq-section) --}}
-<section class="arc-faq arc-band arc-band-surface py-16 lg:py-20" data-arc-faq data-variant="accordion" aria-labelledby="contact-faq-title">
+<section class="arc-faq arc-band py-16 lg:py-20" data-arc-faq data-variant="accordion" aria-labelledby="contact-faq-title" data-hm-reveal>
     <div class="arc-faq-stack">
         <div class="arc-faq-intro">
             <h2 id="contact-faq-title" class="arc-faq-title">{{ __('contact.faq_title') }}</h2>
@@ -299,4 +301,6 @@
         </ul>
     </div>
 </section>
+</div>
+</div>
 @endsection

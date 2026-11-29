@@ -1,7 +1,18 @@
 <!DOCTYPE html>
 @php
     $rootRouteName = (string) (\Illuminate\Support\Facades\Route::currentRouteName() ?? '');
-    $isHomeRoute = in_array($rootRouteName, ['home', 'en.home'], true);
+    $rootBaseRoute = str_starts_with($rootRouteName, 'en.') ? substr($rootRouteName, 3) : $rootRouteName;
+    $isHomeRoute = $rootBaseRoute === 'home';
+    $isStorefrontStageRoute = in_array($rootBaseRoute, [
+        'home',
+        'about',
+        'features',
+        'pricing',
+        'docs',
+        'docs.show',
+        'contact',
+        'seo.html-sitemap',
+    ], true);
 @endphp
 <html lang="{{ current_locale() }}" dir="{{ locale_manager()->meta()['dir'] ?? 'ltr' }}">
 <head>
@@ -259,7 +270,7 @@
                     localStorage.setItem('theme', qTheme);
                 }
                 const theme = localStorage.getItem('theme');
-                const isHomeDarkDefault = {{ $isHomeRoute ? 'true' : 'false' }};
+                const isHomeDarkDefault = {{ $isStorefrontStageRoute ? 'true' : 'false' }};
                 document.documentElement.dataset.homeDefaultDark = isHomeDarkDefault ? '1' : '0';
                 const isDark = theme === 'dark' || ((!theme || theme === 'system') && (isHomeDarkDefault || window.matchMedia('(prefers-color-scheme: dark)').matches));
                 document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
@@ -269,16 +280,19 @@
         })();
     </script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @if($isStorefrontStageRoute)
+        @vite(['resources/css/home-stage.css'])
+    @endif
     @stack('styles')
 </head>
-<body class="min-h-screen flex flex-col arc-grid-canvas text-slate-900 {{ $isHomeRoute ? 'arc-home-stage-page' : '' }}">
+<body class="min-h-screen flex flex-col arc-grid-canvas text-slate-900 {{ $isHomeRoute ? 'arc-home-stage-page' : '' }} {{ $isStorefrontStageRoute ? 'arc-storefront-stage-page' : '' }}">
     {{-- Custom Body Open Code Injection (e.g. GTM noscript iframe) --}}
     @if(($scriptsEnabled ?? true) && !empty($seoSettings['custom_body_open_code'] ?? $siteSettings['custom_body_open_code'] ?? ''))
         {!! $seoSettings['custom_body_open_code'] ?? $siteSettings['custom_body_open_code'] !!}
     @endif
 
     @php
-        $hasHeroOverlay = in_array($baseRouteName, ['home', 'features', 'pricing', 'about', 'docs', 'docs.show', 'contact', 'sitemap'], true)
+        $hasHeroOverlay = in_array($baseRouteName, ['home', 'features', 'pricing', 'about', 'docs', 'docs.show', 'contact', 'sitemap', 'seo.html-sitemap'], true)
             && empty($suggestedBannerLocale);
     @endphp
     {{-- Arc Site Header (@uiarc/site-header transparent-to-sticky capsule) --}}
@@ -523,7 +537,7 @@
     </main>
 
     {{-- Arc UI Site Footer (@uiarc/site-footer) --}}
-    <footer class="arc-footer @yield('footer_variant') mt-auto" data-variant="columns" data-footer-from="@yield('footer_from', 'background')" aria-label="{{ __('footer.aria_label') }}">
+    <footer class="arc-footer @yield('footer_variant', $isStorefrontStageRoute ? 'logo' : '') mt-auto" data-variant="columns" data-footer-from="@yield('footer_from', 'background')" aria-label="{{ __('footer.aria_label') }}">
         <div class="arc-footer-inner">
             <div class="arc-footer-top">
                 {{-- Intro & Newsletter --}}
@@ -634,7 +648,11 @@
                 </div>
             </div>
         </div>
-        @yield('footer_watermark')
+        @hasSection('footer_watermark')
+            @yield('footer_watermark')
+        @elseif($isStorefrontStageRoute)
+            <div class="hm-footer-watermark" aria-hidden="true"><span>MultiBasa</span></div>
+        @endif
     </footer>
 
     {{-- Custom Footer Code Injection (e.g. Live Chat widget, Tracking Pixels, Custom JS) --}}

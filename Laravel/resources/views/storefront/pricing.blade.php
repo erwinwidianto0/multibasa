@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', __('pricing.page_title'))
-@section('footer_from', 'surface')
+@section('footer_from', 'background')
 
 @section('content')
 @php
@@ -14,25 +14,36 @@
     $priceBusiness = $pBusiness ? $pBusiness->formattedPrice() : (is_english() ? '$49' : 'Rp 499.000');
     $priceAgency = $pAgency ? $pAgency->formattedPrice() : (is_english() ? '$99' : 'Rp 999.000');
 @endphp
-{{-- Hero Header --}}
-<section class="arc-page-hero bg-[var(--background)]">
-    <div class="arc-hero-mesh" aria-hidden="true"></div>
-    <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 text-center space-y-4">
-        <h1 class="arc-hero-title">
+<div data-storefront-stage-root>
+{{-- Aurora Jade Hero Header --}}
+<section class="hm-subpage-hero hm-aurora-stage" data-align="center">
+    @include('storefront.partials.aurora-backdrop')
+    <div class="hm-subpage-hero-inner">
+        <h1 class="hm-subpage-title hm-hero-enter">
             {{ __('pricing.hero_title') }}
         </h1>
-        <p class="arc-hero-description">
+        <p class="hm-subpage-sub hm-hero-enter-d1">
             {{ __('pricing.hero_subtitle') }}
         </p>
+        <div class="hm-subpage-actions hm-hero-enter-d2">
+            <a href="{{ route('download.free') }}" class="hm-pill-white">
+                <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+                <span>{{ __('pricing.btn_download_free') }}</span>
+            </a>
+            <a href="#komparasi-lengkap" data-scroll-compare class="hm-pill-ghost">
+                <span>{{ __('pricing.learn_more') }} &darr;</span>
+            </a>
+        </div>
     </div>
 </section>
 
+<div class="hm-sheet hm-sheet-standalone">
 {{-- Band 2: Plan Cards Grid --}}
-<section class="arc-band arc-band-surface py-16 lg:py-20">
-<div class="max-w-7xl mx-auto px-4 sm:px-6">
+<section class="arc-band hm-first-band py-16 lg:py-20" data-hm-reveal>
+<div class="hm-container">
     <div class="arc-pricing-cards-grid">
         {{-- Card 0: Free Edition --}}
-        <div class="arc-card arc-pricing-card p-6 sm:p-7">
+        <div class="hm-card arc-pricing-card p-6 sm:p-7" data-hm-tilt>
             <div class="arc-pricing-card-head">
                 <div class="flex items-center justify-between gap-2">
                     <h2 class="text-lg font-medium text-[var(--foreground)]">Free Edition</h2>
@@ -98,24 +109,24 @@
                     ? __('pricing.agency_short_tagline')
                     : $locTagline;
             @endphp
-            <div class="{{ $plan->isLifetime() ? 'arc-card-premium' : 'arc-card' }} arc-pricing-card p-6 sm:p-7" @if($plan->slug === 'agency') id="agency" @endif>
+            <div class="hm-card {{ $plan->isLifetime() ? 'arc-card-premium' : '' }} arc-pricing-card p-6 sm:p-7" @if($plan->slug === 'agency') id="agency" @endif @if($plan->is_featured) data-popular="true" @endif data-hm-tilt>
                 <div class="arc-pricing-card-head">
                     <div class="flex items-center justify-between gap-2">
                         <h2 class="text-lg font-medium text-[var(--foreground)]">{{ $locName }}</h2>
                         @if($plan->is_featured)
-                            <span class="arc-badge arc-badge-accent">{{ __('pricing.most_popular') }}</span>
+                            <span class="hm-price-badge">{{ __('pricing.most_popular') }}</span>
                         @elseif($plan->isLifetime())
                             <span class="arc-badge arc-badge-ok">{{ __('pricing.unlimited_lifetime_badge') }}</span>
                         @endif
                     </div>
-                    <p class="text-xs sm:text-sm text-[var(--text-secondary)] mt-1.5 font-normal">{{ $cardTagline }}</p>
+                    <p class="hm-pricing-sub text-xs sm:text-sm text-[var(--text-secondary)] mt-1.5 font-normal">{{ $cardTagline }}</p>
                 </div>
 
                 <div class="arc-pricing-card-price mt-5 pb-5 border-b border-[var(--border-subtle)]">
-                    <div class="text-3xl sm:text-4xl font-medium tracking-tight text-[var(--foreground)] tabular-nums">
+                    <div class="hm-pricing-num text-3xl sm:text-4xl font-medium tracking-tight text-[var(--foreground)] tabular-nums">
                         {{ $plan->formattedPrice() }}
                     </div>
-                    <div class="text-xs text-[var(--text-muted)] mt-1.5 font-normal">
+                    <div class="hm-pricing-sub text-xs text-[var(--text-muted)] mt-1.5 font-normal">
                         @php
                             $domainsPhrase = $plan->isUnlimited()
                                 ? __('pricing.unlimited_domains_phrase')
@@ -207,8 +218,8 @@
 </section>
 
 {{-- Band 3: Semantic Hairline Savings Calculator (Zero Traffic-Light AI Boxes) --}}
-<section class="arc-band arc-band-base py-16 lg:py-20">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
+<section class="arc-band py-16 lg:py-20" data-hm-reveal>
+    <div class="hm-container">
         <div class="arc-calc-surface">
             <div class="arc-calc-head">
                 <div>
@@ -257,14 +268,14 @@
 </section>
 
 {{-- Band 4: Full Arc UI Plan Comparison Table (@uiarc/comparison-table) --}}
-<section class="arc-band arc-band-surface py-16 lg:py-24" id="komparasi-lengkap">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
+<section class="arc-band py-16 lg:py-24" id="komparasi-lengkap">
+    <div class="hm-container">
     <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
         <div class="max-w-2xl">
-            <h2 class="arc-section-title">
+            <h2 class="hm-section-title arc-section-title">
                 {{ __('pricing.compare_title') }}
             </h2>
-            <p class="arc-section-lead mt-2">
+            <p class="hm-section-lead arc-section-lead mt-2">
                 {{ __('pricing.compare_subtitle') }}
             </p>
         </div>
@@ -409,7 +420,7 @@
                                 <span class="arc-plan-val-text">{{ __('pricing.domain_5') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
-                                <span class="arc-plan-val-text text-teal-800 font-medium">{{ __('pricing.domain_unlimited') }}</span>
+                                <span class="arc-plan-val-text text-[var(--accent-strong)] font-medium">{{ __('pricing.domain_unlimited') }}</span>
                             </div>
                         </div>
 
@@ -429,7 +440,7 @@
                                 <span class="arc-plan-val-text">{{ __('pricing.cycle_yearly') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
-                                <span class="arc-plan-val-text text-teal-800 font-medium">{{ __('pricing.cycle_lifetime') }}</span>
+                                <span class="arc-plan-val-text text-[var(--accent-strong)] font-medium">{{ __('pricing.cycle_lifetime') }}</span>
                             </div>
                         </div>
 
@@ -449,7 +460,7 @@
                                 <span class="arc-plan-val-text">{{ __('pricing.renew_per_yr', ['price' => $priceBusiness]) }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
-                                <span class="arc-plan-val-text text-teal-800 font-medium">{{ __('pricing.renew_once', ['price' => $priceFree]) }}</span>
+                                <span class="arc-plan-val-text text-[var(--accent-strong)] font-medium">{{ __('pricing.renew_once', ['price' => $priceFree]) }}</span>
                             </div>
                         </div>
 
@@ -469,7 +480,7 @@
                                 <span class="arc-plan-val-text">{{ __('pricing.active_forever') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
-                                <span class="arc-plan-val-text text-teal-800 font-medium">{{ __('pricing.active_forever') }}</span>
+                                <span class="arc-plan-val-text text-[var(--accent-strong)] font-medium">{{ __('pricing.active_forever') }}</span>
                             </div>
                         </div>
 
@@ -529,7 +540,7 @@
                                 <span class="arc-plan-val-text">{{ __('pricing.unlimited') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
-                                <span class="arc-plan-val-text text-teal-800 font-medium">{{ __('pricing.unlimited') }}</span>
+                                <span class="arc-plan-val-text text-[var(--accent-strong)] font-medium">{{ __('pricing.unlimited') }}</span>
                             </div>
                         </div>
 
@@ -868,7 +879,7 @@
                                 </span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
-                                <span class="arc-plan-val-text text-teal-800 font-medium">{{ __('pricing.full_active') }}</span>
+                                <span class="arc-plan-val-text text-[var(--accent-strong)] font-medium">{{ __('pricing.full_active') }}</span>
                             </div>
                         </div>
 
@@ -897,7 +908,7 @@
                                 </span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
-                                <span class="arc-plan-val-text text-teal-800 font-medium">{{ __('pricing.full_active') }}</span>
+                                <span class="arc-plan-val-text text-[var(--accent-strong)] font-medium">{{ __('pricing.full_active') }}</span>
                             </div>
                         </div>
 
@@ -998,18 +1009,18 @@
     </div>
 </section>
 
-{{-- Band 5: Payment Methods Hairline Split --}}
-<section class="arc-band arc-band-base py-16">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
-        <div class="arc-hairline-group cols-2">
-            <div class="arc-hairline-cell" data-surface="muted">
+{{-- Band 5: Payment Methods Rounded Tilt Cards --}}
+<section class="arc-band py-16" data-hm-reveal>
+    <div class="hm-container">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div class="hm-card p-6 sm:p-7 space-y-2" data-hm-tilt>
                 <h3 class="text-base font-medium text-[var(--foreground)]">{{ __('pricing.pay_midtrans_title') }}</h3>
                 <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed font-normal">
                     {{ __('pricing.pay_midtrans_desc') }}
                 </p>
             </div>
 
-            <div class="arc-hairline-cell" data-surface="muted">
+            <div class="hm-card p-6 sm:p-7 space-y-2" data-hm-tilt>
                 <h3 class="text-base font-medium text-[var(--foreground)]">{{ __('pricing.pay_manual_title') }}</h3>
                 <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed font-normal">
                     {{ __('pricing.pay_manual_desc') }}
@@ -1020,7 +1031,7 @@
 </section>
 
 {{-- Band 6: Arc UI FAQ Section (@uiarc/faq-section) --}}
-<section class="arc-faq arc-band arc-band-surface py-16 lg:py-20" data-arc-faq data-variant="search" aria-labelledby="faq-title">
+<section class="arc-faq arc-band py-16 lg:py-20" data-arc-faq data-variant="search" aria-labelledby="faq-title">
     <div class="arc-faq-stack">
         <div class="arc-faq-intro">
             <h2 id="faq-title" class="arc-faq-title">{{ __('pricing.faq_title') }}</h2>
@@ -1180,6 +1191,8 @@
         </a>
     </div>
 </section>
+</div>
+</div>
 
 {{-- Interactive Savings Calculator Script --}}
 @php

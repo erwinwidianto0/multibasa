@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('footer_from', ($activeGuide ?? null) ? 'surface' : 'background')
+@section('footer_from', 'background')
 
 @push('head')
     @vite(['resources/css/docs.css'])
@@ -120,9 +120,10 @@
 @endif
 
 @section('content')
+<div data-storefront-stage-root>
 @if(!empty($isPreview) && !empty($activeGuide))
-    <div class="border-b border-amber-200 dark:border-amber-800/70 bg-amber-50/90 dark:bg-amber-950/40 text-amber-950 dark:text-amber-200">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+    <div class="border-b border-amber-500/40 bg-amber-950/90 text-amber-100 relative z-20">
+        <div class="hm-container py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div class="flex items-center gap-2">
                 <span class="arc-badge arc-badge-warn">{{ __('docs.preview_badge') }}</span>
                 <span>{{ __('docs.preview_notice') }}</span>
@@ -134,7 +135,7 @@
     </div>
 @endif
 
-{{-- Arc UI Blog Grid Specification (@uiarc/blog-grid) --}}
+{{-- Arc UI Blog Grid Specification (@uiarc/blog-grid) harmonized with Aurora Jade Stage --}}
 <section class="arc-blog-root relative overflow-x-clip"
          aria-label="{{ __('docs.section_aria') }}"
          data-active-slug="{{ $activeSlug }}"
@@ -145,108 +146,120 @@
          data-index-canonical="{{ $docsIndexCanonical }}"
          data-index-alt-id="{{ $docsIndexAltId }}"
          data-index-alt-en="{{ $docsIndexAltEn }}">
-    <div class="pointer-events-none absolute inset-x-0 top-0 overflow-hidden" style="height: 460px;" aria-hidden="true">
-        <div class="arc-hero-mesh" style="height: 460px;"></div>
+    <div class="hm-docs-aurora-cap hm-aurora-stage" aria-hidden="true">
+        @include('storefront.partials.aurora-backdrop')
     </div>
     <div class="arc-blog-inner relative z-10">
         {{-- Index View: Header, Category Filters, Featured Post, Card Grid, & Pagination --}}
         <div class="arc-blog-index" style="{{ !empty($activeGuide) ? 'display: none;' : '' }}">
-            <header class="arc-blog-header">
-                <span class="arc-badge arc-badge-accent inline-block w-fit">{{ __('docs.hero_badge') }}</span>
-                @if(empty($activeGuide))
-                    <h1 class="arc-blog-title">{{ __('docs.hero_title') }}</h1>
-                @else
-                    <p class="arc-blog-title" aria-hidden="true">{{ __('docs.hero_title') }}</p>
-                @endif
-                <p class="arc-blog-description">
-                    {{ __('docs.hero_subtitle') }}
-                </p>
-            </header>
-
-            {{-- Category Filter Pills (@uiarc/blog-grid — Dynamic from Database) --}}
-            <div class="arc-blog-filters" role="group" aria-label="{{ __('docs.filters_aria') }}">
-                <button type="button" class="arc-blog-filter" data-category="{{ __('docs.filter_all') }}" aria-pressed="true">
-                    {{ __('docs.filter_all') }}
-                </button>
-                @foreach(($categories ?? collect()) as $cat)
-                    @php $catLabel = $cat->localizedName($docLocale); @endphp
-                    <button type="button" class="arc-blog-filter" data-category="{{ $catLabel }}" aria-pressed="false">
-                        {{ $catLabel }}
-                    </button>
-                @endforeach
+            <div class="hm-docs-hero-wrap">
+                <div class="hm-container">
+                    <header class="arc-blog-header">
+                        <span class="arc-badge arc-badge-accent inline-block w-fit hm-hero-enter">{{ __('docs.hero_badge') }}</span>
+                        @if(empty($activeGuide))
+                            <h1 class="arc-blog-title hm-hero-enter-d1">{{ __('docs.hero_title') }}</h1>
+                        @else
+                            <p class="arc-blog-title hm-hero-enter-d1" aria-hidden="true">{{ __('docs.hero_title') }}</p>
+                        @endif
+                        <p class="arc-blog-description hm-hero-enter-d2">
+                            {{ __('docs.hero_subtitle') }}
+                        </p>
+                    </header>
+                </div>
             </div>
 
-            {{-- Post Stack: Featured + Grid + Pagination --}}
-            <div class="arc-blog-stack">
-                <div class="arc-blog-page">
-                    {{-- Featured Slot (Only on Page 1) --}}
-                    <div class="arc-blog-featured-slot"></div>
+            <div class="hm-docs-sheet">
+                <div class="hm-container space-y-8">
+                    {{-- Category Filter Pills (@uiarc/blog-grid — Dynamic from Database) --}}
+                    <div class="arc-blog-filters" role="group" aria-label="{{ __('docs.filters_aria') }}">
+                        <button type="button" class="arc-blog-filter" data-category="{{ __('docs.filter_all') }}" aria-pressed="true">
+                            {{ __('docs.filter_all') }}
+                        </button>
+                        @foreach(($categories ?? collect()) as $cat)
+                            @php $catLabel = $cat->localizedName($docLocale); @endphp
+                            <button type="button" class="arc-blog-filter" data-category="{{ $catLabel }}" aria-pressed="false">
+                                {{ $catLabel }}
+                            </button>
+                        @endforeach
+                    </div>
 
-                    {{-- 3-Column Card Grid --}}
-                    <div class="arc-blog-grid"></div>
+                    {{-- Post Stack: Featured + Grid + Pagination --}}
+                    <div class="arc-blog-stack">
+                        <div class="arc-blog-page">
+                            {{-- Featured Slot (Only on Page 1) --}}
+                            <div class="arc-blog-featured-slot"></div>
 
-                    {{-- Empty State --}}
-                    <p class="arc-blog-empty" style="display: none;">{{ __('docs.empty_category') }}</p>
+                            {{-- 3-Column Card Grid --}}
+                            <div class="arc-blog-grid"></div>
+
+                            {{-- Empty State --}}
+                            <p class="arc-blog-empty" style="display: none;">{{ __('docs.empty_category') }}</p>
+                        </div>
+
+                        {{-- Pagination Nav --}}
+                        <nav class="arc-blog-pagination" aria-label="{{ __('docs.pagination_aria') }}" style="display: none;">
+                            <button type="button" class="arc-blog-page-step" data-step="prev" aria-label="{{ __('docs.prev_page_aria') }}">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                                <span>{{ __('docs.prev_label') }}</span>
+                            </button>
+                            <div class="arc-blog-page-numbers"></div>
+                            <button type="button" class="arc-blog-page-step" data-step="next" aria-label="{{ __('docs.next_page_aria') }}">
+                                <span>{{ __('docs.next_label') }}</span>
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                            </button>
+                        </nav>
+                    </div>
                 </div>
-
-                {{-- Pagination Nav --}}
-                <nav class="arc-blog-pagination" aria-label="{{ __('docs.pagination_aria') }}" style="display: none;">
-                    <button type="button" class="arc-blog-page-step" data-step="prev" aria-label="{{ __('docs.prev_page_aria') }}">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
-                        <span>{{ __('docs.prev_label') }}</span>
-                    </button>
-                    <div class="arc-blog-page-numbers"></div>
-                    <button type="button" class="arc-blog-page-step" data-step="next" aria-label="{{ __('docs.next_page_aria') }}">
-                        <span>{{ __('docs.next_label') }}</span>
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                    </button>
-                </nav>
             </div>
         </div>
 
         {{-- In-Place Article Reader (@uiarc/blog-grid) --}}
         <article class="arc-blog-reader {{ !empty($activeToc) ? 'has-toc' : '' }}" style="{{ !empty($activeGuide) ? 'display: grid;' : 'display: none;' }}" aria-label="{{ __('docs.reader_aria') }}">
-            <div class="arc-blog-reader-topbar">
-                <button type="button" class="arc-blog-back">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
-                    <span>{{ __('docs.all_guides_btn') }}</span>
-                </button>
+            <div class="hm-container hm-docs-reader-hero">
+                <div class="arc-blog-reader-topbar">
+                    <button type="button" class="arc-blog-back">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                        <span>{{ __('docs.all_guides_btn') }}</span>
+                    </button>
 
-                @if($breadcrumbCfg['enabled'] ?? true)
-                <nav class="arc-blog-breadcrumb" aria-label="Breadcrumb">
-                    <ol class="arc-blog-breadcrumb-list">
-                        <li><a href="{{ lroute('home') }}">{{ $breadcrumbCfg['home_label'] ?? __('nav.home') }}</a></li>
-                        <li aria-hidden="true" class="arc-blog-breadcrumb-sep">{{ $breadcrumbCfg['separator'] ?? '›' }}</li>
-                        <li><a href="{{ lroute('docs') }}">{{ __('nav.docs') }}</a></li>
-                        <li aria-hidden="true" class="arc-blog-breadcrumb-sep">{{ $breadcrumbCfg['separator'] ?? '›' }}</li>
-                        <li class="arc-breadcrumb-category" aria-current="page">{{ $activeGuide?->category?->localizedName($docLocale) ?? __('docs.general_category') }}</li>
-                    </ol>
-                </nav>
-                @endif
+                    @if($breadcrumbCfg['enabled'] ?? true)
+                    <nav class="arc-blog-breadcrumb" aria-label="Breadcrumb">
+                        <ol class="arc-blog-breadcrumb-list">
+                            <li><a href="{{ lroute('home') }}">{{ $breadcrumbCfg['home_label'] ?? __('nav.home') }}</a></li>
+                            <li aria-hidden="true" class="arc-blog-breadcrumb-sep">{{ $breadcrumbCfg['separator'] ?? '›' }}</li>
+                            <li><a href="{{ lroute('docs') }}">{{ __('nav.docs') }}</a></li>
+                            <li aria-hidden="true" class="arc-blog-breadcrumb-sep">{{ $breadcrumbCfg['separator'] ?? '›' }}</li>
+                            <li class="arc-breadcrumb-category" aria-current="page">{{ $activeGuide?->category?->localizedName($docLocale) ?? __('docs.general_category') }}</li>
+                        </ol>
+                    </nav>
+                    @endif
+                </div>
+
+                <header class="arc-blog-reader-head">
+                    <div class="arc-blog-meta">
+                        @php $updatedLabel = $activeGuide?->formattedUpdatedDate($docLocale); @endphp
+                        <span class="arc-blog-meta-category {{ $activeGuide ? 'arc-category-' . ($activeGuide->category?->color ?? 'teal') : '' }}">{{ $activeGuide ? ($activeGuide->category?->localizedName($docLocale) ?? __('docs.general_category')) : '' }}</span>
+                        <span aria-hidden="true">·</span>
+                        <time class="arc-blog-meta-date" datetime="{{ $activeGuide ? ($activeGuide->published_at?->format('Y-m-d') ?? now()->format('Y-m-d')) : '' }}">{{ $activeGuide ? $activeGuide->formattedDate($docLocale) : '' }}</time>
+                        <span class="arc-blog-meta-updated-sep" aria-hidden="true" style="{{ $updatedLabel ? '' : 'display: none;' }}">·</span>
+                        <span class="arc-blog-meta-updated" style="{{ $updatedLabel ? '' : 'display: none;' }}">{{ $updatedLabel ? __('docs.updated_prefix') . ' ' . $updatedLabel : '' }}</span>
+                    </div>
+                    @if(!empty($activeGuide))
+                        <h1 class="arc-blog-reader-title">{{ $activeTitle }}</h1>
+                    @else
+                        <h2 class="arc-blog-reader-title"></h2>
+                    @endif
+                    <div class="arc-blog-byline">
+                        <img class="arc-blog-avatar" @if($activeGuide && $activeGuide->resolveAvatarUrl()) src="{{ $activeGuide->resolveAvatarUrl() }}" @endif alt="{{ $activeGuide ? $activeGuide->localizedAuthorName($docLocale) : '' }}" width="26" height="26" loading="lazy">
+                        <span class="arc-blog-author-name">{{ $activeGuide ? trim($activeGuide->localizedAuthorName($docLocale) . ($activeGuide->localizedAuthorRole($docLocale) ? ' · ' . $activeGuide->localizedAuthorRole($docLocale) : '')) : '' }}</span>
+                        <span class="arc-blog-read-time">{{ $activeGuide ? ($activeGuide->read_time . ' ' . __('docs.min_read')) : '' }}</span>
+                    </div>
+                </header>
             </div>
 
-            <header class="arc-blog-reader-head">
-                <div class="arc-blog-meta">
-                    @php $updatedLabel = $activeGuide?->formattedUpdatedDate($docLocale); @endphp
-                    <span class="arc-blog-meta-category {{ $activeGuide ? 'arc-category-' . ($activeGuide->category?->color ?? 'teal') : '' }}">{{ $activeGuide ? ($activeGuide->category?->localizedName($docLocale) ?? __('docs.general_category')) : '' }}</span>
-                    <span aria-hidden="true">·</span>
-                    <time class="arc-blog-meta-date" datetime="{{ $activeGuide ? ($activeGuide->published_at?->format('Y-m-d') ?? now()->format('Y-m-d')) : '' }}">{{ $activeGuide ? $activeGuide->formattedDate($docLocale) : '' }}</time>
-                    <span class="arc-blog-meta-updated-sep" aria-hidden="true" style="{{ $updatedLabel ? '' : 'display: none;' }}">·</span>
-                    <span class="arc-blog-meta-updated" style="{{ $updatedLabel ? '' : 'display: none;' }}">{{ $updatedLabel ? __('docs.updated_prefix') . ' ' . $updatedLabel : '' }}</span>
-                </div>
-                @if(!empty($activeGuide))
-                    <h1 class="arc-blog-reader-title">{{ $activeTitle }}</h1>
-                @else
-                    <h2 class="arc-blog-reader-title"></h2>
-                @endif
-                <div class="arc-blog-byline">
-                    <img class="arc-blog-avatar" @if($activeGuide && $activeGuide->resolveAvatarUrl()) src="{{ $activeGuide->resolveAvatarUrl() }}" @endif alt="{{ $activeGuide ? $activeGuide->localizedAuthorName($docLocale) : '' }}" width="26" height="26" loading="lazy">
-                    <span class="arc-blog-author-name">{{ $activeGuide ? trim($activeGuide->localizedAuthorName($docLocale) . ($activeGuide->localizedAuthorRole($docLocale) ? ' · ' . $activeGuide->localizedAuthorRole($docLocale) : '')) : '' }}</span>
-                    <span class="arc-blog-read-time">{{ $activeGuide ? ($activeGuide->read_time . ' ' . __('docs.min_read')) : '' }}</span>
-                </div>
-            </header>
-
-            <div class="arc-blog-reader-layout">
+            <div class="hm-docs-sheet">
+                <div class="hm-container">
+                    <div class="arc-blog-reader-layout">
                 <div class="arc-blog-reader-main">
                     <div class="arc-blog-reader-image" style="{{ $activeGuide && $activeGuide->resolveImageUrl() ? '' : 'display: none;' }}">
                         <img class="arc-blog-image" @if($activeGuide && $activeGuide->resolveImageUrl()) src="{{ $activeGuide->resolveImageUrl() }}" @endif alt="{{ $activeGuide ? $activeGuide->localizedImageAlt($docLocale) : '' }}" fetchpriority="high">
@@ -418,22 +431,25 @@
                     </div>
                 </aside>
             </div>{{-- /.arc-blog-reader-layout --}}
+                </div>{{-- /.hm-container --}}
+            </div>{{-- /.hm-docs-sheet --}}
         </article>
     </div>
 </section>
 
+<div class="hm-docs-lower-sheet">
 {{-- Related Guides Section (Replacing Server Specs) --}}
-<section id="related-guides" class="arc-blog-related-section arc-band arc-band-surface py-16" style="{{ $activeGuide ? '' : 'display: none;' }}" aria-label="{{ __('docs.related_heading') }}">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
+<section id="related-guides" class="arc-blog-related-section arc-band py-16" style="{{ $activeGuide ? '' : 'display: none;' }}" aria-label="{{ __('docs.related_heading') }}">
+    <div class="hm-container">
         <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
             <div class="max-w-2xl">
                 <span class="arc-badge arc-badge-accent inline-block w-fit mb-2 arc-related-badge">{{ __('docs.related_badge') }}</span>
-                <h2 class="text-2xl font-medium tracking-tight text-slate-900 dark:text-white arc-related-heading">{{ __('docs.related_heading') }}</h2>
-                <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1 font-normal arc-related-description">
+                <h2 class="text-2xl sm:text-3xl font-normal tracking-tight text-[var(--foreground)] arc-related-heading">{{ __('docs.related_heading') }}</h2>
+                <p class="text-xs sm:text-sm text-[var(--text-secondary)] mt-1 font-normal arc-related-description">
                     {{ __('docs.related_subheading') }}
                 </p>
             </div>
-            <a href="{{ lroute('docs') }}" class="arc-btn-secondary !py-2 !px-3.5 !text-xs shrink-0 inline-flex items-center gap-1.5 w-fit">
+            <a href="{{ lroute('docs') }}" class="arc-btn-secondary !py-2 !px-4 !text-xs shrink-0 inline-flex items-center gap-1.5 w-fit">
                 <span>{{ __('docs.related_all_link') }}</span>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
             </a>
@@ -465,7 +481,7 @@
                     </div>
                 </a>
             @empty
-                <p class="text-sm text-slate-500 col-span-3">{{ __('docs.no_related_guides') }}</p>
+                <p class="text-sm text-[var(--text-muted)] col-span-3">{{ __('docs.no_related_guides') }}</p>
             @endforelse
         </div>
     </div>
@@ -474,48 +490,49 @@
 {{-- Troubleshooting Accordion Section (Visible on catalog index, hidden on single post reader) --}}
 <section id="troubleshooting-section" class="max-w-4xl mx-auto px-4 sm:px-6 py-16" style="{{ $activeGuide ? 'display: none;' : '' }}" aria-label="{{ __('docs.troubleshoot_aria') }}">
     <div class="space-y-2 mb-8 text-center sm:text-left">
-        <h2 class="text-2xl font-medium tracking-tight text-slate-900 dark:text-white">{{ __('docs.troubleshoot_title') }}</h2>
-        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-normal">{{ __('docs.troubleshoot_subtitle') }}</p>
+        <h2 class="text-2xl sm:text-3xl font-normal tracking-tight text-[var(--foreground)]">{{ __('docs.troubleshoot_title') }}</h2>
+        <p class="text-xs sm:text-sm text-[var(--text-secondary)] font-normal">{{ __('docs.troubleshoot_subtitle') }}</p>
     </div>
 
     <div class="space-y-3">
-        <details class="arc-card p-5 arc-accordion group">
-            <summary class="flex items-center justify-between gap-3 text-sm font-medium text-slate-900 dark:text-white select-none cursor-pointer">
+        <details class="hm-card p-5 arc-accordion group">
+            <summary class="flex items-center justify-between gap-3 text-sm font-medium text-[var(--foreground)] select-none cursor-pointer">
                 <span>{{ __('docs.ts_1_q') }}</span>
-                <svg class="w-4 h-4 text-slate-400 arc-chevron shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <svg class="w-4 h-4 text-[var(--text-muted)] arc-chevron shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
                 </svg>
             </summary>
-            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-normal leading-relaxed pt-3 border-t border-slate-100 dark:border-slate-800 mt-3">
+            <p class="text-xs sm:text-sm text-[var(--text-secondary)] font-normal leading-relaxed pt-3 border-t border-[var(--border-subtle)] mt-3">
                 {!! __('docs.ts_1_a') !!}
             </p>
         </details>
 
-        <details class="arc-card p-5 arc-accordion group">
-            <summary class="flex items-center justify-between gap-3 text-sm font-medium text-slate-900 dark:text-white select-none cursor-pointer">
+        <details class="hm-card p-5 arc-accordion group">
+            <summary class="flex items-center justify-between gap-3 text-sm font-medium text-[var(--foreground)] select-none cursor-pointer">
                 <span>{{ __('docs.ts_2_q') }}</span>
-                <svg class="w-4 h-4 text-slate-400 arc-chevron shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <svg class="w-4 h-4 text-[var(--text-muted)] arc-chevron shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
                 </svg>
             </summary>
-            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-normal leading-relaxed pt-3 border-t border-slate-100 dark:border-slate-800 mt-3">
+            <p class="text-xs sm:text-sm text-[var(--text-secondary)] font-normal leading-relaxed pt-3 border-t border-[var(--border-subtle)] mt-3">
                 {{ __('docs.ts_2_a') }}
             </p>
         </details>
 
-        <details class="arc-card p-5 arc-accordion group">
-            <summary class="flex items-center justify-between gap-3 text-sm font-medium text-slate-900 dark:text-white select-none cursor-pointer">
+        <details class="hm-card p-5 arc-accordion group">
+            <summary class="flex items-center justify-between gap-3 text-sm font-medium text-[var(--foreground)] select-none cursor-pointer">
                 <span>{{ __('docs.ts_3_q') }}</span>
-                <svg class="w-4 h-4 text-slate-400 arc-chevron shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <svg class="w-4 h-4 text-[var(--text-muted)] arc-chevron shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
                 </svg>
             </summary>
-            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-normal leading-relaxed pt-3 border-t border-slate-100 dark:border-slate-800 mt-3">
+            <p class="text-xs sm:text-sm text-[var(--text-secondary)] font-normal leading-relaxed pt-3 border-t border-[var(--border-subtle)] mt-3">
                 {!! __('docs.ts_3_a') !!}
             </p>
         </details>
     </div>
 </section>
+</div>
 
 {{-- Accessible Image Lightbox Preview --}}
 <div id="arcImageLightbox" class="arc-lightbox" role="dialog" aria-modal="true" aria-label="{{ __('docs.lightbox_aria') }}" hidden>
@@ -530,4 +547,5 @@
 
 {{-- Dynamic Blog Posts Data Payload from Database (Safely Hex-Encoded against </script> Breakout) --}}
 <script type="application/json" id="arcBlogPostsData">@json($guidesPayload ?? [], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE)</script>
+</div>
 @endsection
