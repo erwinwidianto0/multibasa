@@ -126,11 +126,13 @@
 @endif
 
 {{-- Arc UI Blog Grid Specification (@uiarc/blog-grid) --}}
-<section class="arc-blog-root relative overflow-hidden"
+<section class="arc-blog-root relative overflow-x-clip"
          aria-label="{{ __('docs.section_aria') }}"
          data-active-slug="{{ $activeSlug }}"
          data-docs-base-url="{{ lroute('docs') }}">
-    <div class="arc-hero-mesh" aria-hidden="true" style="height: 460px;"></div>
+    <div class="pointer-events-none absolute inset-x-0 top-0 overflow-hidden" style="height: 460px;" aria-hidden="true">
+        <div class="arc-hero-mesh" style="height: 460px;"></div>
+    </div>
     <div class="arc-blog-inner relative z-10">
         {{-- Index View: Header, Category Filters, Featured Post, Card Grid, & Pagination --}}
         <div class="arc-blog-index" style="{{ !empty($activeGuide) ? 'display: none;' : '' }}">
@@ -374,6 +376,7 @@
                                 <svg class="arc-toc-svg" width="38" height="0" viewBox="0 0 38 0" fill="none" aria-hidden="true">
                                     <path class="arc-toc-track" d="" />
                                     <path class="arc-toc-fill" d="" />
+                                    <circle class="arc-toc-marker-halo" cx="6" cy="0" r="6.5" />
                                     <circle class="arc-toc-marker" cx="6" cy="0" r="3.5" />
                                 </svg>
                                 <ol class="arc-toc-list">

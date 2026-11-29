@@ -62,8 +62,10 @@ export function initArcBlogGrid() {
     const tocTrack = tocAside ? tocAside.querySelector('.arc-toc-track') : null;
     const tocFill = tocAside ? tocAside.querySelector('.arc-toc-fill') : null;
     const tocMarker = tocAside ? tocAside.querySelector('.arc-toc-marker') : null;
+    const tocMarkerHalo = tocAside ? tocAside.querySelector('.arc-toc-marker-halo') : null;
 
     let tocRafId = null;
+    let tocTickTimeout = null;
     let tocScrollHandler = null;
     let tocResizeHandler = null;
     let tocResizeObserver = null;
@@ -534,6 +536,10 @@ export function initArcBlogGrid() {
             cancelAnimationFrame(tocRafId);
             tocRafId = null;
         }
+        if (tocTickTimeout !== null) {
+            clearTimeout(tocTickTimeout);
+            tocTickTimeout = null;
+        }
         if (tocResizeObserver) {
             tocResizeObserver.disconnect();
             tocResizeObserver = null;
@@ -582,8 +588,8 @@ export function initArcBlogGrid() {
         if (!rowSpecs.length) return '';
         const first = rowSpecs[0];
         const last = rowSpecs[rowSpecs.length - 1];
-        const yStart = first.top + 8;
-        const yEnd = Math.max(yStart + 12, last.bottom - 8);
+        const yStart = first.anchorY;
+        const yEnd = Math.max(yStart + 12, last.anchorY);
         let d = `M ${first.x} ${yStart.toFixed(1)}`;
 
         for (let i = 0; i < rowSpecs.length - 1; i++) {
@@ -591,7 +597,8 @@ export function initArcBlogGrid() {
             const nxt = rowSpecs[i + 1];
             if (cur.x !== nxt.x) {
                 const seamY = (cur.bottom + nxt.top) * 0.5;
-                const halfSpan = Math.min(7, Math.max(4, (nxt.bottom - cur.top) * 0.16));
+                const maxRoom = Math.max(3, Math.min(seamY - cur.anchorY, nxt.anchorY - seamY) - 1);
+                const halfSpan = Math.min(8, maxRoom);
                 const bendStart = seamY - halfSpan;
                 const bendEnd = seamY + halfSpan;
                 d += ` L ${cur.x} ${bendStart.toFixed(1)}`;
@@ -629,14 +636,29 @@ export function initArcBlogGrid() {
             const minsLeft = Math.max(1, Math.ceil(tocState.readMinutes * (1 - overallPct)));
             const key = finished ? 'finished' : `${minsLeft} ${tocI18n.minLeftSuffix || 'mnt tersisa'}`;
             if (key === tocState.lastTimeText) return;
+            const hadPrev = tocState.lastTimeText !== '';
             tocState.lastTimeText = key;
 
-            if (finished) {
-                tocTimeLeft.setAttribute('data-state', 'finished');
-                tocTimeLeft.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg><span>${escapeHtml(tocI18n.doneLabel || 'Selesai')}</span>`;
+            const applyText = () => {
+                if (finished) {
+                    tocTimeLeft.setAttribute('data-state', 'finished');
+                    tocTimeLeft.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg><span>${escapeHtml(tocI18n.doneLabel || 'Selesai')}</span>`;
+                } else {
+                    tocTimeLeft.setAttribute('data-state', 'reading');
+                    tocTimeLeft.textContent = key;
+                }
+            };
+
+            if (hadPrev && !prefersReduced) {
+                if (tocTickTimeout !== null) clearTimeout(tocTickTimeout);
+                tocTimeLeft.classList.add('is-ticking');
+                tocTickTimeout = setTimeout(() => {
+                    applyText();
+                    requestAnimationFrame(() => tocTimeLeft.classList.remove('is-ticking'));
+                }, 110);
             } else {
-                tocTimeLeft.setAttribute('data-state', 'reading');
-                tocTimeLeft.textContent = key;
+                tocTimeLeft.classList.remove('is-ticking');
+                applyText();
             }
         };
 
@@ -659,7 +681,7 @@ export function initArcBlogGrid() {
                 return {
                     top: li.offsetTop,
                     bottom: li.offsetTop + li.offsetHeight,
-                    midY: li.offsetTop + li.offsetHeight * 0.5,
+                    anchorY: li.offsetTop + Math.min(li.offsetHeight * 0.5, 14.5),
                     x: laneX(depth),
                 };
             });
@@ -685,14 +707,16 @@ export function initArcBlogGrid() {
             tocState.totalPathLen = totalLen;
             tocFill.style.strokeDasharray = `${totalLen} ${totalLen}`;
 
-            // Map each heading row's midY to exact path length via monotonic binary search
-            tocState.anchorLengths = rowSpecs.map((row) => {
+            // Map each heading row's first-line anchorY to exact path length via monotonic binary search
+            tocState.anchorLengths = rowSpecs.map((row, idx) => {
+                if (idx === 0) return 0;
+                if (idx === rowSpecs.length - 1) return totalLen;
                 let lo = 0;
                 let hi = totalLen;
                 for (let step = 0; step < 14; step++) {
                     const mid = (lo + hi) * 0.5;
                     const pt = tocFill.getPointAtLength(mid);
-                    if (pt.y < row.midY) {
+                    if (pt.y < row.anchorY) {
                         lo = mid;
                     } else {
                         hi = mid;
@@ -708,9 +732,16 @@ export function initArcBlogGrid() {
             tocFill.style.strokeDashoffset = String(Math.max(0, tocState.totalPathLen - clamped));
             try {
                 const pt = tocFill.getPointAtLength(clamped);
-                tocMarker.setAttribute('cx', pt.x.toFixed(1));
-                tocMarker.setAttribute('cy', pt.y.toFixed(1));
+                const cx = pt.x.toFixed(1);
+                const cy = pt.y.toFixed(1);
+                tocMarker.setAttribute('cx', cx);
+                tocMarker.setAttribute('cy', cy);
                 tocMarker.style.opacity = '1';
+                if (tocMarkerHalo) {
+                    tocMarkerHalo.setAttribute('cx', cx);
+                    tocMarkerHalo.setAttribute('cy', cy);
+                    tocMarkerHalo.style.opacity = '1';
+                }
             } catch {
                 // Ignore SVG point lookup issues in detached DOM states
             }
@@ -724,7 +755,7 @@ export function initArcBlogGrid() {
                 tocRafId = null;
                 return;
             }
-            tocState.renderedLen += diff * 0.24;
+            tocState.renderedLen += diff * 0.20;
             renderSvgFrame(tocState.renderedLen);
             tocRafId = requestAnimationFrame(runDampedRaf);
         };
@@ -812,7 +843,12 @@ export function initArcBlogGrid() {
                 computeScrollReadingState();
             });
             tocResizeObserver.observe(readerBody);
+            const readerMain = readerEl.querySelector('.arc-blog-reader-main');
+            if (readerMain) tocResizeObserver.observe(readerMain);
             if (tocList) tocResizeObserver.observe(tocList);
+        }
+        if (readerImg && !readerImg.complete) {
+            readerImg.addEventListener('load', () => tocState.snapToCurrent(), { once: true });
         }
     }
 
@@ -845,6 +881,7 @@ export function initArcBlogGrid() {
             if (tocToggle) tocToggle.setAttribute('aria-expanded', 'false');
             tocList.innerHTML = '';
             if (tocMarker) tocMarker.style.opacity = '0';
+            if (tocMarkerHalo) tocMarkerHalo.style.opacity = '0';
             if (tocTrack) tocTrack.setAttribute('d', '');
             if (tocFill) tocFill.setAttribute('d', '');
             return;
@@ -883,6 +920,7 @@ export function initArcBlogGrid() {
             if (tocToggle) tocToggle.setAttribute('aria-expanded', 'false');
         }
         if (tocMarker) tocMarker.style.opacity = '0';
+        if (tocMarkerHalo) tocMarkerHalo.style.opacity = '0';
 
         readerEl.style.display = 'none';
         indexEl.style.display = 'grid';

@@ -163,6 +163,7 @@ class MultilingualContentSeeder extends Seeder
 </ol>
 
 <h2 id="setup-wizard">Step 2: Complete the 5-Minute Setup Wizard</h2>
+<h3 id="wizard-sections">Five Quick Setup Sections</h3>
 <p>Click <strong>MultiBasa</strong> in your WordPress sidebar to launch the guided setup. Complete five quick items:</p>
 <ol>
   <li><strong>Choose Edition:</strong> Continue immediately with the Free Edition (1 target language with all core features active) or paste your Pro license key for unlimited languages.</li>
@@ -174,6 +175,8 @@ class MultilingualContentSeeder extends Seeder
 
 <h2 id="translate-one-click">Step 3: Translate Your Site in One Click</h2>
 <p>Click <strong>Start Translation</strong>. MultiBasa translates your content in small batches in the background so your hosting stays responsive. You can safely close the browser tab while the queue completes.</p>
+<h3 id="review-manual-edits">Review Translations &amp; Lock Manual Tweaks</h3>
+<p>Once finished, each translated page is immediately accessible under its language folder and can be refined anytime inside the manual editor to keep your custom phrasing locked.</p>
 <blockquote>Tip: Once finished, visit your live website, switch to your new language folder (for example <code>/en/</code> or <code>/ja/</code>), and review key pages. Any sentence you polish manually in MultiBasa locks automatically so future AI runs never overwrite your wording.</blockquote>
 HTML,
             ],
@@ -200,6 +203,7 @@ HTML,
 </ol>
 
 <h2 id="compare-providers">Quick Comparison of Supported AI Providers</h2>
+<h3 id="choose-provider-fit">Pick the Engine That Matches Your Site Budget</h3>
 <p>You can switch AI providers at any time inside MultiBasa without losing a single existing translation:</p>
 <ul>
   <li><strong>Google Gemini (Recommended for most sites):</strong> Offers a free official quota. On paid usage for very large stores, costs average around $0.07 to $0.10 per 1 million characters.</li>
@@ -227,6 +231,7 @@ HTML,
 <p>Translating your pages is only half the win. The real goal is bringing overseas buyers straight from Google Search to your products and articles. Many browser-based translation widgets only swap words using JavaScript after load, which means Google still sees only your original language.</p>
 
 <h2 id="localized-urls">1. Clean, Separate URLs for Every Language</h2>
+<h3 id="language-url-structure">Folder Structure &amp; Localized Slugs</h3>
 <p>Google recommends giving every language its own permanent URL. MultiBasa organizes your site into clean language folders and automatically translates URL slugs into each target language:</p>
 <ul>
   <li>Indonesian: <code>yoursite.com/produk/kopi-gayo/</code></li>
@@ -236,10 +241,13 @@ HTML,
 </ul>
 
 <h2 id="hreflang-canonical">2. Automatic Google Language Signals (hreflang) &amp; Canonicals</h2>
-<p>To prevent Google from treating translated versions as duplicate content, MultiBasa automatically inserts reciprocal <code>hreflang</code> and self-referencing <code>canonical</code> tags on every indexable page. There is zero manual code to maintain, and everything works smoothly alongside Yoast SEO, Rank Math, and All in One SEO.</p>
+<p>To prevent Google from treating translated versions as duplicate content, MultiBasa automatically inserts reciprocal <code>hreflang</code> and self-referencing <code>canonical</code> tags on every indexable page.</p>
+<h3 id="seo-plugin-compatibility">Yoast SEO, Rank Math &amp; AIOSEO Compatibility</h3>
+<p>There is zero manual code to maintain, and everything works smoothly alongside Yoast SEO, Rank Math, and All in One SEO including localized SEO titles and meta descriptions.</p>
 
 <h2 id="submit-sitemaps">3. Submit Your Multilingual Sitemap to Google Search Console</h2>
-<p>Each active language receives its own child XML sitemap inside <code>/wp-sitemap.xml</code> (such as <code>/wp-sitemap-multibasa-en-1.xml</code>). To help Google discover your new pages faster:</p>
+<p>Each active language receives its own child XML sitemap inside <code>/wp-sitemap.xml</code> (such as <code>/wp-sitemap-multibasa-en-1.xml</code>).</p>
+<h3 id="search-console-steps">Submit Sitemaps in Google Search Console</h3>
 <ol>
   <li>Open <strong>Google Search Console</strong> for your website domain.</li>
   <li>Click <strong>Sitemaps</strong> in the left sidebar.</li>
@@ -265,6 +273,7 @@ HTML,
 <p>MultiBasa never clones your products. You continue managing a single product catalog and a single inventory count inside WooCommerce. MultiBasa stores only the translated text for titles, short and long descriptions, product categories, tags, and variation attributes like <em>Color</em> and <em>Size</em>.</p>
 
 <h2 id="smooth-checkout">Shop, Cart, Checkout &amp; My Account Without 404 Errors</h2>
+<h3 id="hpos-checkout-support">Modern WooCommerce Checkout (HPOS) Support</h3>
 <p>Shoppers abandon carts immediately if checkout pages break or show 404 errors after switching languages. MultiBasa keeps every shopping screen seamless:</p>
 <ul>
   <li><strong>Shop Catalog:</strong> Keeps product grids, category filters, and pagination working properly even on localized URLs such as <code>/en/shop/</code> or <code>/id/toko/</code>.</li>
@@ -297,9 +306,11 @@ HTML,
 
 <h2 id="why-layouts-stay-safe">Why Elementor Designs Stay 100% Intact in MultiBasa</h2>
 <p>MultiBasa separates your visible wording from your Elementor layout settings. When you translate a page built with Elementor Classic v3 or the latest Elementor v4, MultiBasa extracts only human-readable text such as headings, paragraphs, button labels, icon lists, and tab titles.</p>
+<h3 id="text-only-overlay">Copy Translates Without Touching CSS</h3>
 <p>Your colors, typography, spacing, responsive breakpoints, animations, and custom CSS are never modified or duplicated. Whenever you update a design section in Elementor later, that updated layout automatically reflects across every language at once.</p>
 
 <h2 id="elementor-switcher">Add the Language Switcher Directly Inside Elementor Headers</h2>
+<h3 id="elementor-style-controls">Customize Switcher Styles Under the Native Style Tab</h3>
 <p>You do not need shortcodes or custom CSS to place a language selector inside your Elementor header:</p>
 <ol>
   <li>Open your Header template or page inside the <strong>Elementor</strong> editor.</li>
@@ -327,6 +338,7 @@ HTML,
 <p>There is no reason to spend AI credits translating standard phrases from WordPress, WooCommerce, Elementor, Astra, or Blocksy. Open <strong>MultiBasa &rarr; Themes &amp; Plugins</strong> and click <strong>Install Official Language Packs</strong>. MultiBasa automatically downloads official community translations from WordPress.org for every active language on your site.</p>
 
 <h2 id="custom-theme-scan">Step 2: Scan &amp; Translate Custom Theme or Plugin Text</h2>
+<h3 id="scan-without-pot">Automatic String Scanning Without .pot Files</h3>
 <p>For custom agency themes or niche plugins that do not include an official translation pack:</p>
 <ol>
   <li>Pick the theme or plugin from the list inside <strong>MultiBasa &rarr; Themes &amp; Plugins</strong>.</li>
@@ -353,6 +365,7 @@ HTML,
 
 <h2 id="local-speed">Why MultiBasa Keeps Page Loads Fast</h2>
 <p>Many cloud or widget-based translators load external JavaScript that swaps text in the browser after the page renders. Visitors briefly see the original language flicker before switching, which hurts Core Web Vitals and makes the site feel sluggish.</p>
+<h3 id="zero-repeat-ai-calls">Local Storage Without Repeated AI Calls</h3>
 <p>MultiBasa calls your AI provider <strong>only once</strong> when you trigger translation inside WP Admin. The finished translation is saved locally inside your WordPress database. Whenever visitors open <code>/en/</code> or <code>/ja/</code>, your server delivers the translated page immediately with zero external AI calls.</p>
 
 <h2 id="protect-shortcodes-brands">Automatic Protection for Shortcodes, Links &amp; Brand Terms</h2>

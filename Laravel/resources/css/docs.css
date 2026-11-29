@@ -390,11 +390,9 @@
 @keyframes arc-blog-fade-in {
     from {
         opacity: 0;
-        transform: translateY(8px);
     }
     to {
         opacity: 1;
-        transform: translateY(0);
     }
 }
 
@@ -597,7 +595,13 @@
     font-weight: 400;
     color: var(--text-muted);
     font-variant-numeric: tabular-nums;
-    transition: color 240ms var(--ease-standard), opacity 180ms var(--ease-standard);
+    transition: color 240ms var(--ease-standard), opacity 220ms var(--ease-spring), transform 260ms var(--ease-spring), filter 220ms var(--ease-spring);
+}
+
+.arc-toc-time-left.is-ticking {
+    opacity: 0.45;
+    transform: translateY(-2px);
+    filter: blur(1px);
 }
 
 .arc-toc-time-left[data-state="finished"] {
@@ -640,7 +644,7 @@
 }
 
 .arc-toc-track {
-    stroke: var(--border);
+    stroke: color-mix(in oklab, var(--foreground) 16%, transparent);
     stroke-width: 1.5;
     stroke-linecap: round;
     stroke-linejoin: round;
@@ -649,10 +653,16 @@
 
 .arc-toc-fill {
     stroke: var(--accent);
-    stroke-width: 2;
+    stroke-width: 2.25;
     stroke-linecap: round;
     stroke-linejoin: round;
     fill: none;
+}
+
+.arc-toc-marker-halo {
+    fill: color-mix(in oklab, var(--accent) 22%, transparent);
+    opacity: 0;
+    transition: opacity 180ms var(--ease-standard);
 }
 
 .arc-toc-marker {
@@ -726,8 +736,13 @@
 @media (prefers-reduced-motion: reduce) {
     .arc-toc-link,
     .arc-toc-time-left,
-    .arc-toc-marker {
+    .arc-toc-marker,
+    .arc-toc-marker-halo {
         transition: none;
+    }
+    .arc-toc-time-left.is-ticking {
+        transform: none;
+        filter: none;
     }
 }
 
@@ -752,8 +767,10 @@
     .arc-blog-reader.has-toc .arc-blog-toc {
         order: 0;
         position: sticky;
-        top: calc(var(--header-height, 60px) + 28px);
-        max-height: calc(100vh - 116px);
+        top: calc(var(--header-height, 68px) + 24px);
+        max-height: calc(100vh - 112px);
+        padding: 2px;
+        margin: -2px;
         overflow-y: auto;
         scrollbar-width: none;
     }
@@ -799,7 +816,7 @@
 .arc-toc-cta-title {
     margin: 0 0 6px;
     font-size: 0.8125rem;
-    font-weight: 600;
+    font-weight: 500;
     color: var(--foreground);
 }
 
@@ -1484,7 +1501,7 @@ html.dark .arc-share-x:hover,
 
 @container blog (max-width: 680px) {
     .arc-blog-inner {
-        padding: var(--space-8) var(--space-4) var(--space-16);
+        padding: calc(61px + clamp(2rem, 5vh, 3rem)) var(--space-4) var(--space-16);
     }
     .arc-blog-filters {
         margin: 0 calc(var(--space-4) * -1);
@@ -1532,7 +1549,7 @@ html.dark .arc-share-x:hover,
 
 @media (max-width: 640px) {
     .arc-blog-inner {
-        padding: var(--space-6) var(--space-4) var(--space-12) !important;
+        padding: calc(61px + clamp(1.75rem, 4.5vh, 2.75rem)) var(--space-4) var(--space-12);
     }
 
     .arc-blog-reader {
