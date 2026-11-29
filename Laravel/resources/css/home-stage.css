@@ -560,6 +560,28 @@ body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-locale-item.is-ac
     background: var(--hm-stage-floor);
 }
 
+:is(.hm-subpage-hero, .hm-docs-aurora-cap, .hm-subpage-closing, .hm-closing-stage) .hm-aurora-bg::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: clamp(72px, 16%, 132px);
+    z-index: 4;
+    pointer-events: none;
+    background: linear-gradient(to bottom, transparent 0%, var(--hm-stage-floor) 100%);
+}
+
+:is(.hm-subpage-closing, .hm-closing-stage) .hm-aurora-bg::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: clamp(72px, 16%, 124px);
+    z-index: 4;
+    pointer-events: none;
+    background: linear-gradient(to bottom, var(--hm-stage-floor) 0%, transparent 100%);
+}
+
 .hm-aurora-canvas {
     position: absolute;
     inset: 0;
@@ -855,7 +877,7 @@ body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-locale-item.is-ac
 
 .hm-stage-watch-bar {
     position: absolute;
-    top: var(--deck-y, 86%);
+    top: min(calc(100% - 38px), calc(var(--deck-y, 78%) + 42px));
     bottom: auto;
     left: 50%;
     transform: translate3d(-50%, calc(-50% + (1 - var(--watch)) * 12px), 0);
@@ -911,20 +933,20 @@ body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-locale-item.is-ac
     background: #0b0c0c;
 }
 
-/* ---------- Overlapping Middle Sheet (Shadowless Reference Boundaries) ---------- */
+/* ---------- Seamless Middle Sheet (Zero Overlapping Margins or Rounded Cutouts) ---------- */
 .hm-sheet {
     position: relative;
     z-index: 10;
-    margin-top: -2.5rem;
+    margin-top: 0;
     background-color: var(--hm-sheet-bg);
     color: var(--hm-fg);
-    border-radius: 40px;
+    border-radius: 0;
     box-shadow: none !important;
     padding-bottom: 1px;
 }
 
 #stage ~ .hm-sheet {
-    border-radius: 0 0 40px 40px;
+    border-radius: 0;
 }
 
 :root[data-theme="light"] body:is(.arc-home-stage-page, .arc-storefront-stage-page) .hm-sheet {
@@ -1012,13 +1034,13 @@ body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-locale-item.is-ac
 
 /* ---------- Band 2: Marquee ---------- */
 .hm-marquee-section {
-    padding: 4rem 0 5.25rem;
+    padding: 2.25rem 0 5.25rem;
     text-align: center;
 }
 
 @media (min-width: 768px) {
     .hm-marquee-section {
-        padding: 5rem 0 7.25rem;
+        padding: 2.75rem 0 7.25rem;
     }
 }
 
@@ -2458,7 +2480,7 @@ html.dark .hm-marquee-item img[src*="elementor.svg"] {
     --word: 0.45;
     position: relative;
     z-index: 1;
-    margin-top: -2.5rem;
+    margin-top: 0;
     min-height: 200svh;
     background: var(--hm-stage-floor);
     color: var(--hm-stage-ink);
@@ -2576,8 +2598,8 @@ html.dark .hm-marquee-item img[src*="elementor.svg"] {
 body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer {
     position: relative;
     z-index: 12;
-    margin-top: -2.5rem;
-    border-radius: 40px 40px 0 0;
+    margin-top: 0;
+    border-radius: 0;
     background: #030605 !important;
     color: #f2f4f3;
     --foreground: #f2f4f3;
@@ -2698,7 +2720,8 @@ body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer .arc-foote
    ========================================================================== */
 
 .hm-sheet-standalone {
-    margin-bottom: clamp(2.5rem, 5vw, 4rem);
+    margin-bottom: 0;
+    padding-bottom: 1.5rem;
 }
 
 .hm-subpage-hero {
@@ -2957,7 +2980,7 @@ body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer .arc-foote
 .hm-subpage-closing {
     position: relative;
     z-index: 1;
-    margin-top: -2.5rem;
+    margin-top: 0;
     padding: clamp(6rem, 9vw, 8.25rem) 1.25rem clamp(6.25rem, 9vw, 8.25rem);
     overflow: hidden;
     background: var(--hm-stage-floor);
@@ -3284,9 +3307,9 @@ body.arc-storefront-stage-page .arc-blog-reader-head .arc-blog-meta-category {
 body.arc-storefront-stage-page .hm-docs-sheet {
     position: relative;
     z-index: 10;
-    margin-top: -2.5rem;
+    margin-top: 0;
     padding: clamp(2.25rem, 4.5vw, 3.5rem) 0 1.5rem;
-    border-radius: 40px 40px 0 0;
+    border-radius: 0;
     background-color: var(--hm-sheet-bg);
     color: var(--hm-fg);
     box-shadow: none !important;
@@ -3305,8 +3328,8 @@ body.arc-storefront-stage-page .arc-blog-reader-main {
 
 body.arc-storefront-stage-page .hm-docs-lower-sheet {
     width: 100%;
-    margin: 0 0 clamp(2.5rem, 5vw, 4rem);
-    border-radius: 0 0 40px 40px;
+    margin: 0;
+    border-radius: 0;
     background: var(--hm-sheet-bg);
     color: var(--hm-fg);
     padding-bottom: 1.5rem;
@@ -3390,19 +3413,19 @@ body.arc-storefront-stage-page [data-hm-tilt]:hover {
 
     .hm-sheet,
     .hm-sheet-standalone {
-        border-radius: 28px;
+        border-radius: 0;
     }
 
     body.arc-storefront-stage-page .hm-docs-sheet {
-        border-radius: 28px 28px 0 0;
+        border-radius: 0;
     }
 
     body.arc-storefront-stage-page .hm-docs-lower-sheet {
-        border-radius: 0 0 28px 28px;
+        border-radius: 0;
     }
 
     body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer {
-        border-radius: 28px 28px 0 0;
+        border-radius: 0;
     }
 
     .hm-subpage-closing {

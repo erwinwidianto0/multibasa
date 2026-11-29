@@ -805,22 +805,23 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
         if (role === 'hero') {
             const clampedOpen = MathUtils.clamp(currentOpen, 0, 1);
 
+            const fitRatio = Math.min(w / 1440, h / 880);
             const closedScale = isMobile
                 ? Math.min(0.66, (w / Math.max(540, h)) * 1.15)
-                : Math.min(0.84, Math.max(0.68, (w / 1440) * 0.84));
+                : MathUtils.clamp(fitRatio * 0.82, 0.54, 0.84);
             const openScale = isMobile
                 ? Math.min(0.68, (w / Math.max(540, h)) * 1.18)
-                : Math.min(0.90, Math.max(0.72, (w / 1440) * 0.90));
+                : MathUtils.clamp(fitRatio * 0.88, 0.56, 0.88);
             const activeScale = MathUtils.lerp(closedScale, openScale, currentRise);
             rootGroup.scale.setScalar(activeScale);
 
             const closedPosY = isMobile ? -1.84 : -1.70;
-            const openPosY = isMobile ? -0.44 : -0.74;
+            const openPosY = isMobile ? -0.32 : -0.54;
             rootGroup.position.set(0, MathUtils.lerp(closedPosY, openPosY, currentRise), 0);
 
-            const camY = MathUtils.lerp(isMobile ? 1.00 : 1.00, isMobile ? 1.12 : 1.26, currentRise);
-            const camZ = MathUtils.lerp(isMobile ? 7.35 : 6.38, isMobile ? 6.75 : 6.68, currentRise);
-            const lookY = MathUtils.lerp(isMobile ? 0.22 : 0.20, isMobile ? 0.28 : 0.24, currentRise);
+            const camY = MathUtils.lerp(isMobile ? 1.00 : 1.00, isMobile ? 1.12 : 1.24, currentRise);
+            const camZ = MathUtils.lerp(isMobile ? 7.35 : 6.38, isMobile ? 6.75 : 6.72, currentRise);
+            const lookY = MathUtils.lerp(isMobile ? 0.22 : 0.20, isMobile ? 0.28 : 0.28, currentRise);
             const targetFov = isMobile ? 33 : MathUtils.lerp(32.5, 30.5, currentRise);
 
             if (Math.abs(targetFov - lastFov) > 0.01) {
@@ -868,9 +869,8 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
             kbBottomVec.set(0, DECK_H * 0.5 + 0.024, KEYBOARD_WELL_Z + KEYBOARD_WELL_D * 0.5).applyMatrix4(rootGroup.matrixWorld).project(camera);
 
             const deckY = (-deckFrontVec.y * 0.5 + 0.5) * h;
-            const kbBottomY = (-kbBottomVec.y * 0.5 + 0.5) * h;
-            const fadeFrom = Math.round(kbBottomY + 6);
-            const fadeSpan = Math.max(46, Math.round(deckY - fadeFrom));
+            const fadeFrom = Math.round(deckY + 6);
+            const fadeSpan = Math.max(56, Math.min(115, Math.round(h - fadeFrom - 12)));
 
             latestScreenMetrics = {
                 left,
@@ -889,9 +889,10 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
             const clampedOpen = MathUtils.clamp(currentOpen, 0, 1);
             lidPivot.rotation.x = MathUtils.lerp(1.445, -0.05, clampedOpen);
 
-            const baseScale = isMobile ? 0.78 : Math.min(0.84, Math.max(0.70, (w / 1440) * 0.84));
+            const fitRatio = Math.min(w / 1440, h / 880);
+            const baseScale = isMobile ? 0.78 : MathUtils.clamp(fitRatio * 0.84, 0.56, 0.84);
             rootGroup.scale.setScalar(baseScale);
-            rootGroup.position.set(0, isMobile ? -0.34 : MathUtils.lerp(-1.38, -0.84, clampedOpen), 0);
+            rootGroup.position.set(0, isMobile ? -0.24 : MathUtils.lerp(-1.14, -0.70, clampedOpen), 0);
 
             camera.position.set(0, isMobile ? 1.24 : MathUtils.lerp(1.08, 1.26, clampedOpen), isMobile ? 5.55 : MathUtils.lerp(6.28, 6.24, clampedOpen));
             camera.lookAt(0, isMobile ? 0.22 : MathUtils.lerp(0.24, 0.24, clampedOpen), isMobile ? -0.15 : -0.20);
@@ -907,9 +908,8 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
             kbBottomVec.set(0, DECK_H * 0.5 + 0.024, KEYBOARD_WELL_Z + KEYBOARD_WELL_D * 0.5).applyMatrix4(rootGroup.matrixWorld).project(camera);
 
             const deckY = (-deckFrontVec.y * 0.5 + 0.5) * h;
-            const kbBottomY = (-kbBottomVec.y * 0.5 + 0.5) * h;
-            const fadeFrom = Math.round(kbBottomY + 6);
-            const fadeSpan = Math.max(46, Math.round(deckY - fadeFrom));
+            const fadeFrom = Math.round(deckY + 6);
+            const fadeSpan = Math.max(56, Math.min(115, Math.round(h - fadeFrom - 12)));
 
             latestScreenMetrics = {
                 deckY,
