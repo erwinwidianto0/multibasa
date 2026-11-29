@@ -230,6 +230,10 @@ class StorefrontNavigationTest extends TestCase
         $this->get('/about')->assertRedirect('/tentang');
         $this->get('/docs')->assertRedirect('/panduan');
         $this->get('/contact')->assertRedirect('/kontak');
+        $this->get('/daftar')->assertRedirect('/register');
+        $this->get('/masuk')->assertRedirect('/login');
+        $this->get('/en/daftar')->assertRedirect('/en/register');
+        $this->get('/en/masuk')->assertRedirect('/en/login');
     }
 
     public function test_active_route_is_highlighted_in_navigation(): void
@@ -523,5 +527,29 @@ class StorefrontNavigationTest extends TestCase
         $htaccess = (string) file_get_contents(public_path('.htaccess'));
         $this->assertStringContainsString('max-age=31536000, immutable', $htaccess);
         $this->assertStringContainsString('ExpiresByType application/javascript', $htaccess);
+    }
+
+    public function test_auth_pages_use_aurora_jade_stage_and_preserve_noindex(): void
+    {
+        $routes = [
+            route('login') => 'hm-auth-mode-tabs',
+            route('register') => 'hm-auth-mode-tabs',
+            route('password.request') => 'hm-auth-stage',
+            route('password.reset', ['token' => 'sample-token']) => 'hm-auth-stage',
+            route('en.login') => 'Sign In',
+            route('en.register') => 'Create Account',
+        ];
+
+        foreach ($routes as $url => $expectedMarker) {
+            $resp = $this->get($url)
+                ->assertOk()
+                ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+
+            $body = $resp->getContent();
+            $this->assertStringContainsString('arc-storefront-stage-page', $body, "Missing storefront stage class on {$url}");
+            $this->assertStringContainsString('hm-auth-stage', $body, "Missing hm-auth-stage on {$url}");
+            $this->assertStringContainsString('hm-footer-watermark', $body, "Missing reference watermark footer on {$url}");
+            $this->assertStringContainsString($expectedMarker, $body, "Missing expected auth UI marker on {$url}");
+        }
     }
 }

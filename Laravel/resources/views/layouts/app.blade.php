@@ -12,6 +12,10 @@
         'docs.show',
         'contact',
         'seo.html-sitemap',
+        'login',
+        'register',
+        'password.request',
+        'password.reset',
     ], true);
 @endphp
 <html lang="{{ current_locale() }}" dir="{{ locale_manager()->meta()['dir'] ?? 'ltr' }}">
@@ -292,8 +296,10 @@
     @endif
 
     @php
-        $hasHeroOverlay = in_array($baseRouteName, ['home', 'features', 'pricing', 'about', 'docs', 'docs.show', 'contact', 'sitemap', 'seo.html-sitemap'], true)
-            && empty($suggestedBannerLocale);
+        $hasHeroOverlay = in_array($baseRouteName, [
+            'home', 'features', 'pricing', 'about', 'docs', 'docs.show', 'contact', 'sitemap', 'seo.html-sitemap',
+            'login', 'register', 'password.request', 'password.reset',
+        ], true) && empty($suggestedBannerLocale);
     @endphp
     {{-- Arc Site Header (@uiarc/site-header transparent-to-sticky capsule) --}}
     <header class="arc-site-header sticky" data-variant="centered" data-hero-overlay="{{ $hasHeroOverlay ? 'true' : 'false' }}" id="siteHeader">
@@ -458,7 +464,9 @@
                             </li>
                         @else
                             <li>
-                                <a href="{{ lroute('login') }}" class="sheetRow hm-ref-menu-row">
+                                <a href="{{ lroute('login') }}"
+                                   class="sheetRow hm-ref-menu-row"
+                                   {!! in_array($baseRouteName, ['login', 'register', 'password.request', 'password.reset'], true) ? 'data-current="true" aria-current="page"' : '' !!}>
                                     <span>{{ __('nav.login') }}</span>
                                     <svg class="hm-ref-menu-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
                                 </a>
@@ -566,8 +574,11 @@
         </div>
     @endif
 
+    @php
+        $suppressLayoutAlerts = in_array($rootBaseRoute, ['login', 'register', 'password.request', 'password.reset'], true);
+    @endphp
     <main class="flex-1">
-        @if(session('status'))
+        @if(! $suppressLayoutAlerts && session('status'))
             <div class="max-w-7xl mx-auto px-4 sm:px-6 pt-5">
                 <div class="rounded-lg border border-teal-200 bg-teal-50/90 text-teal-950 px-4 py-3 text-sm font-normal">
                     {{ session('status') }}
@@ -575,7 +586,7 @@
             </div>
         @endif
 
-        @if($errors->any())
+        @if(! $suppressLayoutAlerts && $errors->any())
             <div class="max-w-7xl mx-auto px-4 sm:px-6 pt-5">
                 <div class="rounded-lg border border-red-200 bg-red-50/90 text-red-900 px-4 py-3 text-sm font-normal">
                     <ul class="list-disc pl-5 space-y-1">

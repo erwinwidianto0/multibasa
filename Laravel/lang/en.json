@@ -1634,6 +1634,8 @@
     "auth.reset_submit": "Save New Password",
     "auth.reset_subtitle": "Choose a new password with at least 8 characters to secure your MultiBasa license account.",
     "auth.reset_success": "Your password has been updated. You are now signed in.",
+    "auth.tab_login": "Sign In",
+    "auth.tab_register": "Create Account",
     "auth.toggle_password_aria": "Show or hide password",
     "auth.user_not_found": "No user account was found for that email address.",
     "auth.verify_already": "Your email address is already verified.",

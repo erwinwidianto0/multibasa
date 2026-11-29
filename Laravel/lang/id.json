@@ -1634,6 +1634,8 @@
     "auth.reset_submit": "Simpan Kata Sandi Baru",
     "auth.reset_subtitle": "Masukkan kata sandi baru minimal 8 karakter untuk mengamankan akun lisensi MultiBasa Anda.",
     "auth.reset_success": "Kata sandi berhasil diperbarui. Anda sekarang telah masuk ke portal.",
+    "auth.tab_login": "Masuk",
+    "auth.tab_register": "Daftar Akun",
     "auth.toggle_password_aria": "Tampilkan atau sembunyikan kata sandi",
     "auth.user_not_found": "Akun pengguna untuk email tersebut tidak ditemukan.",
     "auth.verify_already": "Alamat email akun Anda sudah terverifikasi.",

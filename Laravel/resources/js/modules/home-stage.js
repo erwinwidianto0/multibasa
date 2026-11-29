@@ -70,7 +70,7 @@ function initHeaderNightTracker() {
     if (!header || !document.body.classList.contains('arc-storefront-stage-page')) return;
 
     const auroraZones = Array.from(
-        document.querySelectorAll('#stage, #get-started, .hm-subpage-hero, .hm-subpage-closing, .hm-docs-aurora-cap')
+        document.querySelectorAll('#stage, #get-started, .hm-subpage-hero, .hm-subpage-closing, .hm-docs-aurora-cap, .hm-auth-stage')
     );
 
     const sheets = Array.from(document.querySelectorAll('.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet'));

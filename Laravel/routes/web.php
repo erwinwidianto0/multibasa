@@ -59,12 +59,16 @@ Route::withoutMiddleware([
         ->name('seo.og-image');
 });
 
-// Canonical English URL aliases (legacy non-prefixed)
+// Canonical English & Indonesian URL aliases
 Route::redirect('/features', '/fitur');
 Route::redirect('/pricing', '/harga');
 Route::redirect('/about', '/tentang');
 Route::redirect('/docs', '/panduan');
 Route::redirect('/contact', '/kontak');
+Route::redirect('/daftar', '/register', 301);
+Route::redirect('/masuk', '/login', 301);
+Route::redirect('/en/daftar', '/en/register', 301);
+Route::redirect('/en/masuk', '/en/login', 301);
 
 // Language Switcher (sets explicit visitor preference cookie)
 Route::get('/lang/{locale}', \App\Http\Controllers\LocaleSwitchController::class)
