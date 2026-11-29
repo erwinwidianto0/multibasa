@@ -727,6 +727,7 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
     const projVecs = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
     const lidTopVec = new Vector3();
     const deckFrontVec = new Vector3();
+    const kbBottomVec = new Vector3();
     const lidEdgeL = new Vector3();
     const lidEdgeR = new Vector3();
 
@@ -814,11 +815,11 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
             rootGroup.scale.setScalar(activeScale);
 
             const closedPosY = isMobile ? -1.84 : -1.70;
-            const openPosY = isMobile ? -0.48 : -0.82;
+            const openPosY = isMobile ? -0.44 : -0.74;
             rootGroup.position.set(0, MathUtils.lerp(closedPosY, openPosY, currentRise), 0);
 
-            const camY = MathUtils.lerp(isMobile ? 1.00 : 1.00, isMobile ? 1.12 : 1.24, currentRise);
-            const camZ = MathUtils.lerp(isMobile ? 7.35 : 6.38, isMobile ? 6.75 : 6.70, currentRise);
+            const camY = MathUtils.lerp(isMobile ? 1.00 : 1.00, isMobile ? 1.12 : 1.26, currentRise);
+            const camZ = MathUtils.lerp(isMobile ? 7.35 : 6.38, isMobile ? 6.75 : 6.68, currentRise);
             const lookY = MathUtils.lerp(isMobile ? 0.22 : 0.20, isMobile ? 0.28 : 0.24, currentRise);
             const targetFov = isMobile ? 33 : MathUtils.lerp(32.5, 30.5, currentRise);
 
@@ -864,6 +865,12 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
             lidEdgeL.set(-LID_W * 0.5, LID_CENTER_Y, 0).applyMatrix4(lidPivot.matrixWorld).project(camera);
             lidEdgeR.set(LID_W * 0.5, LID_CENTER_Y, 0).applyMatrix4(lidPivot.matrixWorld).project(camera);
             deckFrontVec.set(0, DECK_H * 0.5, DECK_D * 0.5).applyMatrix4(rootGroup.matrixWorld).project(camera);
+            kbBottomVec.set(0, DECK_H * 0.5 + 0.024, KEYBOARD_WELL_Z + KEYBOARD_WELL_D * 0.5).applyMatrix4(rootGroup.matrixWorld).project(camera);
+
+            const deckY = (-deckFrontVec.y * 0.5 + 0.5) * h;
+            const kbBottomY = (-kbBottomVec.y * 0.5 + 0.5) * h;
+            const fadeFrom = Math.round(kbBottomY + 6);
+            const fadeSpan = Math.max(46, Math.round(deckY - fadeFrom));
 
             latestScreenMetrics = {
                 left,
@@ -873,24 +880,42 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
                 radius: Math.max(4, Math.round(projH * 0.028)),
                 lidTopY: (-lidTopVec.y * 0.5 + 0.5) * h,
                 lidWidth: Math.max(0, (lidEdgeR.x - lidEdgeL.x) * 0.5 * w),
-                deckY: (-deckFrontVec.y * 0.5 + 0.5) * h,
+                deckY,
+                fadeFrom,
+                fadeSpan,
             };
         } else {
             // Closing stage: open cleanly on arrival, folding neatly down beneath CTA copy toward footer
-            const clampedOpen = MathUtils.clamp(currentOpen, 0.05, 1);
-            lidPivot.rotation.x = MathUtils.lerp(1.44, -0.05, clampedOpen);
+            const clampedOpen = MathUtils.clamp(currentOpen, 0, 1);
+            lidPivot.rotation.x = MathUtils.lerp(1.445, -0.05, clampedOpen);
 
-            const baseScale = isMobile ? 0.80 : Math.min(0.84, Math.max(0.70, (w / 1440) * 0.84));
+            const baseScale = isMobile ? 0.78 : Math.min(0.84, Math.max(0.70, (w / 1440) * 0.84));
             rootGroup.scale.setScalar(baseScale);
-            rootGroup.position.set(0, isMobile ? -0.36 : MathUtils.lerp(-1.66, -1.10, clampedOpen), 0);
+            rootGroup.position.set(0, isMobile ? -0.34 : MathUtils.lerp(-1.38, -0.84, clampedOpen), 0);
 
-            camera.position.set(0, isMobile ? 1.28 : 1.24, isMobile ? 5.45 : 6.08);
-            camera.lookAt(0, isMobile ? 0.22 : MathUtils.lerp(0.32, 0.24, clampedOpen), isMobile ? -0.15 : -0.20);
+            camera.position.set(0, isMobile ? 1.24 : MathUtils.lerp(1.08, 1.26, clampedOpen), isMobile ? 5.55 : MathUtils.lerp(6.28, 6.24, clampedOpen));
+            camera.lookAt(0, isMobile ? 0.22 : MathUtils.lerp(0.24, 0.24, clampedOpen), isMobile ? -0.15 : -0.20);
 
-            screenMat.emissiveIntensity = MathUtils.lerp(0.28, 0.95, MathUtils.smoothstep(clampedOpen, 0.1, 0.65));
+            screenMat.emissiveIntensity = MathUtils.lerp(0.24, 0.95, MathUtils.smoothstep(clampedOpen, 0.1, 0.65));
             spillLight.intensity = currentTheme === 'light'
-                ? MathUtils.lerp(0.25, 0.55, clampedOpen)
-                : MathUtils.lerp(0.45, 1.15, clampedOpen);
+                ? MathUtils.lerp(0.32, 0.55, clampedOpen)
+                : MathUtils.lerp(0.58, 1.15, clampedOpen);
+
+            scene.updateMatrixWorld(true);
+            camera.updateMatrixWorld(true);
+            deckFrontVec.set(0, DECK_H * 0.5, DECK_D * 0.5).applyMatrix4(rootGroup.matrixWorld).project(camera);
+            kbBottomVec.set(0, DECK_H * 0.5 + 0.024, KEYBOARD_WELL_Z + KEYBOARD_WELL_D * 0.5).applyMatrix4(rootGroup.matrixWorld).project(camera);
+
+            const deckY = (-deckFrontVec.y * 0.5 + 0.5) * h;
+            const kbBottomY = (-kbBottomVec.y * 0.5 + 0.5) * h;
+            const fadeFrom = Math.round(kbBottomY + 6);
+            const fadeSpan = Math.max(46, Math.round(deckY - fadeFrom));
+
+            latestScreenMetrics = {
+                deckY,
+                fadeFrom,
+                fadeSpan,
+            };
         }
 
         renderer.render(scene, camera);
@@ -973,8 +998,9 @@ export function mountLaptopStages() {
         },
         updateClosing(open) {
             const closing = instances.get('closing');
-            if (!closing) return;
+            if (!closing) return null;
             closing.setState({ open, rise: open });
+            return closing.getScreenMetrics();
         },
         resizeAll() {
             instances.forEach((eng) => eng.resize());

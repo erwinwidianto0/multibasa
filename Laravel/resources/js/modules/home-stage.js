@@ -25,8 +25,8 @@ export function initHomeStage() {
     };
 
     const syncClosingLaptopVisual = (open) => {
-        if (!laptopStages) return;
-        laptopStages.updateClosing(open);
+        if (!laptopStages) return null;
+        return laptopStages.updateClosing(open);
     };
 
     const hasLaptopCanvas = Boolean(document.querySelector('[data-hm-laptop-canvas]'));
@@ -357,7 +357,7 @@ function initHeroScrollStage(reducedMotion, onLaptopFrame) {
         const lidOpen = open >= 0.94;
         const word = smoothstep(clamp01((rawP - 0.16) / 0.28));
         const wordSink = clamp01((rawP - 0.64) / 0.36);
-        const fade = smoothstep(clamp01((rawP - 0.08) / 0.28));
+        const fade = smoothstep(clamp01((rawP - 0.16) / 0.36));
         const watch = smoothstep(clamp01((rawP - 0.56) / 0.24));
 
         stage.style.setProperty('--p', rawP.toFixed(4));
@@ -423,6 +423,8 @@ function initScreenVideoStage() {
                 stage.style.setProperty('--lid-y', `${screen.lidTopY.toFixed(1)}px`);
                 stage.style.setProperty('--lid-w', `${screen.lidWidth.toFixed(1)}px`);
                 stage.style.setProperty('--deck-y', `${screen.deckY.toFixed(1)}px`);
+                stage.style.setProperty('--fade-from', `${screen.fadeFrom}px`);
+                stage.style.setProperty('--fade-span', `${screen.fadeSpan}px`);
             }
         }
 
@@ -470,6 +472,7 @@ function initClosingScrollStage(reducedMotion, onClosingFrame) {
             closing.style.setProperty('--open', '0.18');
             closing.style.setProperty('--copy', '1');
             closing.style.setProperty('--word', '0.4');
+            closing.style.setProperty('--fade', '0');
             closing.setAttribute('data-copy-hidden', 'false');
             if (onClosingFrame) onClosingFrame(0.18);
             return;
@@ -479,16 +482,24 @@ function initClosingScrollStage(reducedMotion, onClosingFrame) {
         const range = Math.max(1, rect.height - window.innerHeight);
         const rawP = clamp01(-rect.top / range);
 
-        // Laptop gently closes across p: 0.04..0.78 before CTA heading reveals cleanly above resting glow
+        // Laptop gently closes across p: 0.04..0.78 before CTA heading reveals cleanly above resting glow; bottom fade vanishes to 0 when closed
         const open = Math.max(0, 1 - smoothstep(clamp01((rawP - 0.04) / 0.74)));
         const copy = smoothstep(clamp01((rawP - 0.34) / 0.38));
         const word = clamp01(1 - rawP * 1.15);
+        const fade = smoothstep(clamp01((open - 0.12) / 0.55));
 
         closing.style.setProperty('--open', open.toFixed(4));
         closing.style.setProperty('--copy', copy.toFixed(4));
         closing.style.setProperty('--word', word.toFixed(4));
+        closing.style.setProperty('--fade', fade.toFixed(4));
         closing.setAttribute('data-copy-hidden', copy < 0.16 ? 'true' : 'false');
-        if (onClosingFrame) onClosingFrame(open);
+        if (onClosingFrame) {
+            const m = onClosingFrame(open);
+            if (m && typeof m.fadeFrom === 'number') {
+                closing.style.setProperty('--fade-from', `${m.fadeFrom}px`);
+                closing.style.setProperty('--fade-span', `${m.fadeSpan}px`);
+            }
+        }
     };
 
     const schedule = () => {
