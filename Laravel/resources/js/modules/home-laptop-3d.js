@@ -6,6 +6,7 @@
  */
 
 import {
+    ACESFilmicToneMapping,
     AmbientLight,
     BoxGeometry,
     CanvasTexture,
@@ -22,105 +23,110 @@ import {
     MeshStandardMaterial,
     Object3D,
     PlaneGeometry,
+    PMREMGenerator,
     PointLight,
     Scene,
     Shape,
     SRGBColorSpace,
+    Vector3,
     WebGLRenderer,
     PerspectiveCamera,
 } from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 const DECK_W = 3.56;
 const DECK_D = 2.38;
-const DECK_H = 0.088;
-const DECK_R = 0.14;
+const DECK_H = 0.080;
+const DECK_R = 0.135;
 
 const LID_W = 3.56;
 const LID_H = 2.22;
-const LID_THICK = 0.044;
-const LID_R = 0.135;
+const LID_THICK = 0.038;
+const LID_R = 0.125;
 
-const BEZEL_W = 3.44;
-const BEZEL_H = 2.11;
-const SCREEN_W = 3.30;
-const SCREEN_H = 1.96;
+const BEZEL_W = 3.49;
+const BEZEL_H = 2.15;
+const SCREEN_W = 3.41;
+const SCREEN_H = 2.02;
 
-const KEYBOARD_WELL_W = 2.50;
+const KEYBOARD_WELL_W = 2.52;
 const KEYBOARD_WELL_D = 1.06;
 const KEYBOARD_WELL_Z = -0.32;
 
-const HINGE_Y = DECK_H * 0.5 + 0.008;
+const HINGE_Y = DECK_H * 0.5 + 0.006;
 const HINGE_Z = -DECK_D * 0.5 + 0.042;
-const LID_CENTER_Y = LID_H * 0.5 + 0.036;
-const LID_FRONT_SURFACE_Z = LID_THICK * 0.5 + 0.012;
-const SCREEN_Z_FRONT = LID_FRONT_SURFACE_Z + 0.0052;
+const LID_CENTER_Y = LID_H * 0.5 + 0.032;
+const LID_FRONT_SURFACE_Z = LID_THICK * 0.5 + 0.011;
+const SCREEN_Z_FRONT = LID_FRONT_SURFACE_Z + 0.0046;
 
 const PALETTES = {
     dark: {
-        metalBody: 0x181f1c,
-        metalRim: 0x2c3833,
-        rimMetalness: 0.72,
-        rimRoughness: 0.30,
-        metalness: 0.76,
-        roughness: 0.34,
-        bezel: 0x050706,
+        metalBody: 0x161c1a,
+        metalRim: 0x35433e,
+        rimMetalness: 0.84,
+        rimRoughness: 0.24,
+        metalness: 0.82,
+        roughness: 0.28,
+        bezel: 0x050606,
         hinge: 0x090c0b,
-        keyWell: 0x090c0b,
-        keyCap: 0x141917,
-        keyCapBorder: '#080b09',
+        keyWell: 0x080b0a,
+        keyCap: 0x121715,
+        keyCapBorder: '#060807',
         keyLegend: 'rgba(182, 212, 198, 0.72)',
-        deckTopBg: '#161c1a',
-        deckHighlight: 'rgba(189, 243, 223, 0.16)',
+        deckTopBg: '#141a18',
+        deckHighlight: 'rgba(189, 243, 223, 0.22)',
         speakerWell: '#0a0e0c',
-        speakerDot: 'rgba(142, 174, 160, 0.28)',
-        trackpadFill: '#121715',
-        trackpadRim: 'rgba(189, 243, 223, 0.14)',
-        lipShadow: 'rgba(0, 0, 0, 0.55)',
-        hemiSky: 0xd8f5ea,
-        hemiGround: 0x05140e,
-        hemiInt: 0.65,
+        speakerDot: 'rgba(142, 174, 160, 0.24)',
+        trackpadFill: '#101513',
+        trackpadRim: 'rgba(189, 243, 223, 0.16)',
+        lipShadow: 'rgba(0, 0, 0, 0.62)',
+        hemiSky: 0xdcf7ec,
+        hemiGround: 0x04120c,
+        hemiInt: 0.72,
         ambient: 0xa6e0cb,
-        ambientInt: 0.72,
+        ambientInt: 0.68,
         keyLight: 0xe6fbf2,
-        keyInt: 2.35,
+        keyInt: 2.25,
         rimLight: 0x52e5ab,
-        rimInt: 2.65,
-        fillLight: 0x1e5c48,
-        fillInt: 1.05,
-        shadowAlpha: 0.78,
+        rimInt: 2.75,
+        fillLight: 0x206850,
+        fillInt: 1.0,
+        envInt: 0.72,
+        shadowAlpha: 0.82,
     },
     light: {
-        metalBody: 0xd4dad7,
-        metalRim: 0xe5ebe8,
-        rimMetalness: 0.34,
-        rimRoughness: 0.32,
-        metalness: 0.42,
-        roughness: 0.30,
-        bezel: 0x0b0e0d,
-        hinge: 0x4b5551,
-        keyWell: 0xb7bfbc,
-        keyCap: 0xf6f8f7,
-        keyCapBorder: '#aeb6b2',
+        metalBody: 0xd9dfdc,
+        metalRim: 0xecf1ef,
+        rimMetalness: 0.86,
+        rimRoughness: 0.22,
+        metalness: 0.74,
+        roughness: 0.24,
+        bezel: 0x090b0a,
+        hinge: 0x535e5a,
+        keyWell: 0xc2cac7,
+        keyCap: 0xf7f9f8,
+        keyCapBorder: '#b2bab6',
         keyLegend: 'rgba(42, 50, 47, 0.86)',
-        deckTopBg: '#d4dad7',
-        deckHighlight: 'rgba(255, 255, 255, 0.88)',
-        speakerWell: '#b7bfbc',
-        speakerDot: 'rgba(40, 48, 44, 0.42)',
-        trackpadFill: '#c9d0cd',
+        deckTopBg: '#d8dfdc',
+        deckHighlight: 'rgba(255, 255, 255, 0.92)',
+        speakerWell: '#c2cac7',
+        speakerDot: 'rgba(40, 48, 44, 0.34)',
+        trackpadFill: '#cdd4d1',
         trackpadRim: 'rgba(65, 76, 71, 0.28)',
-        lipShadow: 'rgba(58, 72, 66, 0.34)',
+        lipShadow: 'rgba(46, 58, 53, 0.34)',
         hemiSky: 0xffffff,
         hemiGround: 0xc2e6d6,
-        hemiInt: 1.15,
+        hemiInt: 1.12,
         ambient: 0xffffff,
-        ambientInt: 1.25,
+        ambientInt: 1.08,
         keyLight: 0xffffff,
-        keyInt: 2.15,
+        keyInt: 1.95,
         rimLight: 0x98e6c8,
-        rimInt: 1.25,
-        fillLight: 0xe4f6ee,
-        fillInt: 1.25,
-        shadowAlpha: 0.26,
+        rimInt: 1.35,
+        fillLight: 0xe8f7f0,
+        fillInt: 1.05,
+        envInt: 0.86,
+        shadowAlpha: 0.30,
     },
 };
 
@@ -258,26 +264,26 @@ function createDeckSurfaceTexture(palette, maxAniso) {
     drawRoundedRectPath(ctx, wellX, wellY, wellW, wellH, 16);
     ctx.fill();
 
-    // Left & Right perforated speaker grilles flanking keyboard well
-    const spkW = wellX * 0.56;
-    const spkPadX = (wellX - spkW) * 0.52;
+    // Left & Right slim perforated speaker grilles flanking keyboard well
+    const spkW = wellX * 0.44;
+    const spkPadX = (wellX - spkW) * 0.56;
     [spkPadX, W - spkPadX - spkW].forEach((sx) => {
         ctx.fillStyle = palette.speakerWell;
-        drawRoundedRectPath(ctx, sx, wellY + 8, spkW, wellH - 16, 12);
+        drawRoundedRectPath(ctx, sx, wellY + 12, spkW, wellH - 24, 10);
         ctx.fill();
 
         ctx.fillStyle = palette.speakerDot;
-        const cols = 12;
-        const rows = 34;
-        const stepX = (spkW - 18) / cols;
-        const stepY = (wellH - 34) / rows;
+        const cols = 10;
+        const rows = 32;
+        const stepX = (spkW - 16) / cols;
+        const stepY = (wellH - 38) / rows;
         for (let r = 0; r < rows; r++) {
             for (let col = 0; col < cols; col++) {
                 ctx.beginPath();
                 ctx.arc(
-                    sx + 10 + col * stepX,
-                    wellY + 18 + r * stepY,
-                    1.45,
+                    sx + 9 + col * stepX,
+                    wellY + 20 + r * stepY,
+                    1.25,
                     0,
                     Math.PI * 2
                 );
@@ -368,208 +374,19 @@ function createKeyLegendsTexture(palette, maxAniso) {
     return tex;
 }
 
-function createScreenCanvasTexture(role, maxAniso) {
-    const W = 1600;
-    const H = 950;
+const PREVIEW_GIF_URL = '/images/multibasa-preview.gif';
+const PREVIEW_POSTER_URL = '/images/multibasa-preview-poster.png';
+
+function createGifScreenController(maxAniso) {
+    const W = 1280;
+    const H = 760;
     const c = document.createElement('canvas');
     c.width = W;
     c.height = H;
     const ctx = c.getContext('2d');
 
-    // Deep atmospheric jade-dusk wallpaper with warm terracotta horizon curves
-    const sky = ctx.createLinearGradient(0, 0, W * 0.3, H);
-    sky.addColorStop(0, '#071b14');
-    sky.addColorStop(0.45, '#134232');
-    sky.addColorStop(0.85, '#1e352d');
-    sky.addColorStop(1, '#09110e');
-    ctx.fillStyle = sky;
+    ctx.fillStyle = '#faf8f4';
     ctx.fillRect(0, 0, W, H);
-
-    // Subtle atmospheric radial emerald bloom
-    const bloom = ctx.createRadialGradient(W * 0.56, H * 0.24, 30, W * 0.56, H * 0.24, W * 0.55);
-    bloom.addColorStop(0, 'rgba(82, 229, 171, 0.26)');
-    bloom.addColorStop(1, 'rgba(13, 103, 78, 0)');
-    ctx.fillStyle = bloom;
-    ctx.fillRect(0, 0, W, H);
-
-    // Sculpted sunset/dunes waves along lower wallpaper
-    const wave1 = ctx.createLinearGradient(0, H * 0.58, 0, H);
-    wave1.addColorStop(0, '#8d6456');
-    wave1.addColorStop(1, '#3b2c27');
-    ctx.fillStyle = wave1;
-    ctx.beginPath();
-    ctx.moveTo(0, H * 0.72);
-    ctx.bezierCurveTo(W * 0.24, H * 0.54, W * 0.44, H * 0.78, W * 0.68, H * 0.62);
-    ctx.bezierCurveTo(W * 0.84, H * 0.51, W * 0.94, H * 0.63, W, H * 0.58);
-    ctx.lineTo(W, H);
-    ctx.lineTo(0, H);
-    ctx.closePath();
-    ctx.fill();
-
-    const wave2 = ctx.createLinearGradient(0, H * 0.74, 0, H);
-    wave2.addColorStop(0, '#b5806f');
-    wave2.addColorStop(1, '#583f37');
-    ctx.fillStyle = wave2;
-    ctx.beginPath();
-    ctx.moveTo(0, H * 0.85);
-    ctx.bezierCurveTo(W * 0.30, H * 0.76, W * 0.56, H * 0.90, W * 0.82, H * 0.72);
-    ctx.bezierCurveTo(W * 0.92, H * 0.66, W * 0.97, H * 0.71, W, H * 0.74);
-    ctx.lineTo(W, H);
-    ctx.lineTo(0, H);
-    ctx.closePath();
-    ctx.fill();
-
-    // Minimal top menu bar
-    ctx.fillStyle = 'rgba(240, 250, 245, 0.76)';
-    ctx.font = '500 18px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('MultiBasa', 34, 28);
-    ctx.fillStyle = 'rgba(240, 250, 245, 0.55)';
-    ctx.font = '400 16px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
-    ctx.fillText('Studio', 140, 28);
-    ctx.fillText('Languages', 215, 28);
-    ctx.fillText('SEO Index', 320, 28);
-    ctx.textAlign = 'right';
-    ctx.fillText('All Plugins Compatible · 0ms Bloat', W - 34, 28);
-    ctx.textAlign = 'left';
-
-    // Centered glossy dark MultiBasa desktop window (reference aesthetic)
-    const winW = 1040;
-    const winH = 590;
-    const winX = (W - winW) * 0.5;
-    const winY = 140;
-
-    ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
-    ctx.shadowBlur = 46;
-    ctx.shadowOffsetY = 24;
-    ctx.fillStyle = 'rgba(13, 18, 16, 0.90)';
-    drawRoundedRectPath(ctx, winX, winY, winW, winH, 24);
-    ctx.fill();
-    ctx.restore();
-
-    ctx.strokeStyle = 'rgba(189, 243, 223, 0.2)';
-    ctx.lineWidth = 2;
-    drawRoundedRectPath(ctx, winX, winY, winW, winH, 24);
-    ctx.stroke();
-
-    // Window dots + title
-    [0, 22, 44].forEach((dx) => {
-        ctx.fillStyle = 'rgba(245, 251, 248, 0.25)';
-        ctx.beginPath();
-        ctx.arc(winX + 34 + dx, winY + 34, 6.5, 0, Math.PI * 2);
-        ctx.fill();
-    });
-
-    const isClosing = role === 'closing';
-    ctx.fillStyle = '#f5fbf8';
-    ctx.font = '500 34px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
-    ctx.fillText(
-        isClosing ? 'MultiBasa Setup Wizard' : 'MultiBasa Live Studio',
-        winX + 46,
-        winY + 104
-    );
-
-    ctx.fillStyle = '#52e5ab';
-    ctx.font = '500 20px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
-    ctx.fillText(
-        isClosing
-            ? 'WordPress Multilingual · Ready on Your Own Server'
-            : 'BYOK Gemini 4 · WordPress Core · WooCommerce · Elementor v4',
-        winX + 46,
-        winY + 144
-    );
-
-    // 4 interactive translation studio rows
-    const rows = isClosing
-        ? [
-              ['Free Edition Active', 'All Features Unlocked · Rp 0 / kata', '100% Free'],
-              ['Dedicated Language URLs', '/en/ · /ja/ · /ar/ RTL UTF-8 Slugs', 'Indexable'],
-              ['Theme & Builder Safe', 'Elementor v3/v4 · WooCommerce HPOS', '0% Shift'],
-              ['Search & Sitemaps Ready', 'Auto hreflang + XML Sitemaps per lang', 'Verified'],
-          ]
-        : [
-              ['Posts, Pages & Custom Post Types', 'Zero Theme Duplication · Clean Native Folders', 'Active'],
-              ['WooCommerce HPOS & Checkout', 'Synced Inventory · Clean Product Permalinks', 'Active'],
-              ['Elementor v3 / v4 Atomic Builder', 'Overlay Strings Map · Zero CSS Breakage', 'Protected'],
-              ['Google SEO & Local Dicts (.mo)', 'hreflang · Canonical · Yoast/RankMath Sync', '100% SEO'],
-          ];
-
-    rows.forEach((item, idx) => {
-        const ry = winY + 190 + idx * 78;
-        ctx.fillStyle = idx === 1 ? 'rgba(82, 229, 171, 0.11)' : 'rgba(255, 255, 255, 0.04)';
-        drawRoundedRectPath(ctx, winX + 44, ry, winW - 350, 64, 14);
-        ctx.fill();
-        ctx.strokeStyle = idx === 1 ? 'rgba(82, 229, 171, 0.35)' : 'rgba(255, 255, 255, 0.08)';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-
-        ctx.fillStyle = '#f5fbf8';
-        ctx.font = '500 20px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
-        ctx.fillText(item[0], winX + 66, ry + 24);
-        ctx.fillStyle = 'rgba(223, 245, 236, 0.65)';
-        ctx.font = '400 15px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
-        ctx.fillText(item[1], winX + 66, ry + 48);
-
-        // Status pill
-        ctx.fillStyle = 'rgba(82, 229, 171, 0.16)';
-        drawRoundedRectPath(ctx, winX + winW - 435, ry + 17, 108, 28, 14);
-        ctx.fill();
-        ctx.fillStyle = '#7eedc2';
-        ctx.font = '500 14px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(item[2], winX + winW - 381, ry + 32);
-        ctx.textAlign = 'left';
-    });
-
-    // Right KPI tiles inside laptop window
-    const metrics = [
-        ['5+ langs', 'EN · KO · AR · JA · ES'],
-        ['Rp 0', 'Zero Per-Word Markup'],
-        ['< 5 KB', 'Vanilla Frontend Switcher'],
-    ];
-    metrics.forEach((m, i) => {
-        const mx = winX + winW - 280;
-        const my = winY + 190 + i * 106;
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
-        drawRoundedRectPath(ctx, mx, my, 236, 90, 14);
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-        ctx.stroke();
-
-        ctx.fillStyle = '#52e5ab';
-        ctx.font = '500 30px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
-        ctx.fillText(m[0], mx + 20, my + 34);
-        ctx.fillStyle = 'rgba(245, 251, 248, 0.68)';
-        ctx.font = '400 14px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
-        ctx.fillText(m[1], mx + 20, my + 66);
-    });
-
-    // Prompt bar at bottom of window
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.055)';
-    drawRoundedRectPath(ctx, winX + 44, winY + winH - 70, winW - 88, 44, 22);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(223, 245, 236, 0.68)';
-    ctx.font = '400 16px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
-    ctx.fillText('Gemini 4 Hydrogen Ready · Encrypted API Key (AES-256-GCM)', winX + 68, winY + winH - 47);
-
-    // Floating dock bottom center
-    const dockW = 290;
-    const dockH = 54;
-    const dockX = (W - dockW) * 0.5;
-    const dockY = H - 78;
-    ctx.fillStyle = 'rgba(13, 18, 16, 0.72)';
-    drawRoundedRectPath(ctx, dockX, dockY, dockW, dockH, 18);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
-    ctx.stroke();
-
-    for (let i = 0; i < 5; i++) {
-        const ix = dockX + 26 + i * 52;
-        ctx.fillStyle = i === 2 ? '#52e5ab' : 'rgba(255, 255, 255, 0.16)';
-        drawRoundedRectPath(ctx, ix, dockY + 11, 32, 32, 9);
-        ctx.fill();
-    }
 
     const tex = new CanvasTexture(c);
     tex.colorSpace = SRGBColorSpace;
@@ -577,7 +394,85 @@ function createScreenCanvasTexture(role, maxAniso) {
     tex.minFilter = LinearFilter;
     tex.magFilter = LinearFilter;
     tex.needsUpdate = true;
-    return tex;
+
+    const listeners = new Set();
+    let timerId = null;
+    let decoder = null;
+    let frameCount = 0;
+    let frameIdx = 0;
+    let destroyed = false;
+
+    const notify = () => {
+        tex.needsUpdate = true;
+        listeners.forEach((fn) => fn());
+    };
+
+    // Draw crisp Frame 0 PNG immediately before animated GIF frames finish decoding
+    const posterImg = new Image();
+    posterImg.decoding = 'async';
+    posterImg.onload = () => {
+        if (destroyed || decoder) return;
+        ctx.drawImage(posterImg, 0, 0, W, H);
+        notify();
+    };
+    posterImg.src = PREVIEW_POSTER_URL;
+
+    // Decode and stream real GIF frames cleanly onto WebGL CanvasTexture when supported
+    if (typeof window !== 'undefined' && 'ImageDecoder' in window && typeof window.fetch === 'function') {
+        const tickFrame = async () => {
+            if (destroyed || !decoder || frameCount <= 1) return;
+            if (document.hidden || listeners.size === 0) {
+                timerId = window.setTimeout(tickFrame, 180);
+                return;
+            }
+            try {
+                const res = await decoder.decode({ frameIndex: frameIdx });
+                const vf = res.image;
+                const durUs = typeof vf.duration === 'number' && vf.duration > 0 ? vf.duration : 67000;
+                ctx.drawImage(vf, 0, 0, W, H);
+                vf.close();
+                notify();
+                frameIdx = (frameIdx + 1) % frameCount;
+                const waitMs = Math.max(48, Math.min(250, Math.round(durUs / 1000)));
+                timerId = window.setTimeout(tickFrame, waitMs);
+            } catch (err) {
+                frameIdx = 0;
+                timerId = window.setTimeout(tickFrame, 120);
+            }
+        };
+
+        window
+            .fetch(PREVIEW_GIF_URL)
+            .then((r) => (r.ok ? r.arrayBuffer() : null))
+            .then(async (buf) => {
+                if (!buf || destroyed) return;
+                decoder = new window.ImageDecoder({ data: buf, type: 'image/gif' });
+                await decoder.tracks.ready;
+                frameCount = decoder.tracks.selectedTrack?.frameCount || 0;
+                if (frameCount > 0) {
+                    tickFrame();
+                }
+            })
+            .catch(() => {});
+    }
+
+    return {
+        texture: tex,
+        subscribe(fn) {
+            listeners.add(fn);
+            return () => listeners.delete(fn);
+        },
+        dispose() {
+            destroyed = true;
+            if (timerId) window.clearTimeout(timerId);
+            if (decoder && typeof decoder.close === 'function') {
+                try {
+                    decoder.close();
+                } catch (e) {}
+            }
+            tex.dispose();
+        },
+    };
 }
 
 function buildKeycapInstances(keyMat) {
@@ -621,7 +516,7 @@ function buildKeycapInstances(keyMat) {
     return inst;
 }
 
-function createLaptopEngine(canvas, role) {
+function createLaptopEngine(canvas, role, sharedScreenCtrl) {
     let renderer = null;
     try {
         renderer = new WebGLRenderer({
@@ -635,16 +530,24 @@ function createLaptopEngine(canvas, role) {
     }
 
     renderer.outputColorSpace = SRGBColorSpace;
+    renderer.toneMapping = ACESFilmicToneMapping;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     const maxAniso = renderer.capabilities ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4;
 
     const scene = new Scene();
-    const camera = new PerspectiveCamera(33, 16 / 9, 0.1, 40);
+    const camera = new PerspectiveCamera(32.5, 16 / 9, 0.1, 40);
 
     let currentTheme = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
     let palette = PALETTES[currentTheme];
+    renderer.toneMappingExposure = currentTheme === 'light' ? 1.06 : 1.02;
 
-    // Lighting rig matching studio aluminum rim reflections
+    const pmremGen = new PMREMGenerator(renderer);
+    const envRT = pmremGen.fromScene(new RoomEnvironment(), 0.04);
+    scene.environment = envRT.texture;
+    scene.environmentIntensity = palette.envInt;
+    pmremGen.dispose();
+
+    // Lighting rig + under-lid screen spill matching reference hardware realism
     const hemiLight = new HemisphereLight(palette.hemiSky, palette.hemiGround, palette.hemiInt);
     const ambientLight = new AmbientLight(palette.ambient, palette.ambientInt);
     const keyLight = new DirectionalLight(palette.keyLight, palette.keyInt);
@@ -653,9 +556,12 @@ function createLaptopEngine(canvas, role) {
     rimLight.position.set(-2.6, 3.2, -3.5);
     const fillLight = new PointLight(palette.fillLight, palette.fillInt, 14);
     fillLight.position.set(0, 1.4, 3.2);
+    const spillLight = new PointLight(0xd9f5e6, 0.0, 4.4);
+    spillLight.position.set(0, 0.24, 0.16);
     scene.add(hemiLight, ambientLight, keyLight, rimLight, fillLight);
 
     const rootGroup = new Group();
+    rootGroup.add(spillLight);
     scene.add(rootGroup);
 
     // Materials (mutated smoothly when theme changes)
@@ -706,14 +612,15 @@ function createLaptopEngine(canvas, role) {
         depthWrite: false,
     });
 
-    const screenTex = createScreenCanvasTexture(role, maxAniso);
+    const screenCtrl = sharedScreenCtrl;
+    const screenTex = screenCtrl.texture;
     const screenMat = new MeshStandardMaterial({
         map: screenTex,
         emissive: 0xffffff,
         emissiveMap: screenTex,
         emissiveIntensity: 0.92,
-        roughness: 0.12,
-        metalness: 0.06,
+        roughness: 0.14,
+        metalness: 0.04,
     });
 
     // Contact shadow plane beneath MacBook
@@ -797,28 +704,40 @@ function createLaptopEngine(canvas, role) {
     bezelMesh.position.set(0, LID_CENTER_Y, LID_FRONT_SURFACE_Z);
     lidPivot.add(bezelMesh);
 
-    // Active screen surface (CanvasTexture while swinging/closing)
-    const screenPlane = new Mesh(createRoundedScreenPlane(SCREEN_W, SCREEN_H, 0.055), screenMat);
-    screenPlane.position.set(0, LID_CENTER_Y - 0.005, SCREEN_Z_FRONT);
+    // Active screen surface (live GIF frames while swinging/closing)
+    const screenPlane = new Mesh(createRoundedScreenPlane(SCREEN_W, SCREEN_H, 0.052), screenMat);
+    screenPlane.position.set(0, LID_CENTER_Y - 0.002, SCREEN_Z_FRONT);
     lidPivot.add(screenPlane);
 
-    // Top camera notch housing + tiny emerald webcam indicator
-    const notchMesh = new Mesh(new BoxGeometry(0.42, 0.064, 0.006), bezelMat);
-    notchMesh.position.set(0, LID_CENTER_Y + SCREEN_H * 0.5 - 0.032, SCREEN_Z_FRONT + 0.003);
-    lidPivot.add(notchMesh);
+    // Subtle integrated camera pinhole dot inside thin top bezel
+    const camDotMesh = new Mesh(new CylinderGeometry(0.011, 0.011, 0.004, 14), bezelMat);
+    camDotMesh.rotation.x = Math.PI * 0.5;
+    camDotMesh.position.set(0, LID_CENTER_Y + BEZEL_H * 0.5 - 0.026, SCREEN_Z_FRONT + 0.001);
+    lidPivot.add(camDotMesh);
 
     let lastW = 0;
     let lastH = 0;
     let lastDpr = 0;
-    let currentOpen = role === 'closing' ? 0.92 : 0.055;
+    let lastFov = 32.5;
+    let currentOpen = role === 'closing' ? 0.92 : 0;
     let currentRise = 0;
+    let latestScreenMetrics = null;
     let destroyed = false;
+
+    const projVecs = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+    const lidTopVec = new Vector3();
+    const deckFrontVec = new Vector3();
+    const lidEdgeL = new Vector3();
+    const lidEdgeR = new Vector3();
 
     const applyThemePalette = (theme) => {
         const nextKey = theme === 'light' ? 'light' : 'dark';
         if (nextKey === currentTheme) return;
         currentTheme = nextKey;
         palette = PALETTES[currentTheme];
+
+        renderer.toneMappingExposure = currentTheme === 'light' ? 1.06 : 1.02;
+        scene.environmentIntensity = palette.envInt;
 
         metalMat.color.setHex(palette.metalBody);
         metalMat.metalness = palette.metalness;
@@ -883,33 +802,85 @@ function createLaptopEngine(canvas, role) {
         const isMobile = w < 640;
 
         if (role === 'hero') {
-            // Map open [0..1] to lid rotation: folded forward (+1.485 rad) -> upright ergonomic (-0.075 rad)
             const clampedOpen = MathUtils.clamp(currentOpen, 0, 1);
-            const effOpen = 0.045 + clampedOpen * 0.955;
-            lidPivot.rotation.x = MathUtils.lerp(1.485, -0.075, effOpen);
 
-            // Reference-calibrated framing: low subtle sliver at y=0, full showcase below wordmark when open
-            const baseScale = isMobile
+            const closedScale = isMobile
                 ? Math.min(0.66, (w / Math.max(540, h)) * 1.15)
-                : Math.min(0.84, Math.max(0.70, (w / 1440) * 0.84));
-            rootGroup.scale.setScalar(baseScale);
+                : Math.min(0.84, Math.max(0.68, (w / 1440) * 0.84));
+            const openScale = isMobile
+                ? Math.min(0.68, (w / Math.max(540, h)) * 1.18)
+                : Math.min(0.90, Math.max(0.72, (w / 1440) * 0.90));
+            const activeScale = MathUtils.lerp(closedScale, openScale, currentRise);
+            rootGroup.scale.setScalar(activeScale);
 
-            const closedPosY = isMobile ? -1.86 : -1.78;
-            const openPosY = isMobile ? -0.44 : -0.84;
+            const closedPosY = isMobile ? -1.84 : -1.70;
+            const openPosY = isMobile ? -0.48 : -0.82;
             rootGroup.position.set(0, MathUtils.lerp(closedPosY, openPosY, currentRise), 0);
 
-            const camY = MathUtils.lerp(isMobile ? 1.02 : 1.06, isMobile ? 1.12 : 1.18, currentRise);
-            const camZ = MathUtils.lerp(isMobile ? 7.35 : 6.25, isMobile ? 6.85 : 5.95, currentRise);
-            camera.position.set(0, camY, camZ);
-            camera.lookAt(0, MathUtils.lerp(isMobile ? 0.24 : 0.26, isMobile ? 0.30 : 0.34, currentRise), -0.25);
+            const camY = MathUtils.lerp(isMobile ? 1.00 : 1.00, isMobile ? 1.12 : 1.24, currentRise);
+            const camZ = MathUtils.lerp(isMobile ? 7.35 : 6.38, isMobile ? 6.75 : 6.70, currentRise);
+            const lookY = MathUtils.lerp(isMobile ? 0.22 : 0.20, isMobile ? 0.28 : 0.24, currentRise);
+            const targetFov = isMobile ? 33 : MathUtils.lerp(32.5, 30.5, currentRise);
 
-            screenMat.emissiveIntensity = MathUtils.lerp(0.18, 0.98, MathUtils.smoothstep(clampedOpen, 0.08, 0.55));
+            if (Math.abs(targetFov - lastFov) > 0.01) {
+                lastFov = targetFov;
+                camera.fov = targetFov;
+                camera.updateProjectionMatrix();
+            }
+
+            // Resting cracked ~6 deg at y=0, opening perpendicular to camera pitch so projected portal has 0px keystone distortion
+            const openLidAngle = -Math.atan2(camY - lookY, camZ - (-0.25));
+            lidPivot.rotation.x = MathUtils.lerp(1.455, openLidAngle, clampedOpen);
+
+            camera.position.set(0, camY, camZ);
+            camera.lookAt(0, lookY, -0.25);
+
+            screenMat.emissiveIntensity = MathUtils.lerp(0.26, 0.98, MathUtils.smoothstep(clampedOpen, 0.08, 0.55));
+            spillLight.intensity = currentTheme === 'light'
+                ? MathUtils.lerp(0.55, 0.35, clampedOpen)
+                : MathUtils.lerp(1.25, 0.65, clampedOpen);
+
+            scene.updateMatrixWorld(true);
+            camera.updateMatrixWorld(true);
+
+            const halfW = SCREEN_W * 0.5;
+            const halfH = SCREEN_H * 0.5;
+            const cy = LID_CENTER_Y - 0.002;
+            const cz = SCREEN_Z_FRONT + 0.001;
+
+            projVecs[0].set(-halfW, cy + halfH, cz).applyMatrix4(lidPivot.matrixWorld).project(camera);
+            projVecs[1].set(halfW, cy + halfH, cz).applyMatrix4(lidPivot.matrixWorld).project(camera);
+            projVecs[2].set(-halfW, cy - halfH, cz).applyMatrix4(lidPivot.matrixWorld).project(camera);
+            projVecs[3].set(halfW, cy - halfH, cz).applyMatrix4(lidPivot.matrixWorld).project(camera);
+
+            const left = Math.max((projVecs[0].x * 0.5 + 0.5) * w, (projVecs[2].x * 0.5 + 0.5) * w);
+            const right = Math.min((projVecs[1].x * 0.5 + 0.5) * w, (projVecs[3].x * 0.5 + 0.5) * w);
+            const top = Math.max((-projVecs[0].y * 0.5 + 0.5) * h, (-projVecs[1].y * 0.5 + 0.5) * h);
+            const bottom = Math.min((-projVecs[2].y * 0.5 + 0.5) * h, (-projVecs[3].y * 0.5 + 0.5) * h);
+            const projW = Math.max(0, right - left);
+            const projH = Math.max(0, bottom - top);
+
+            lidTopVec.set(0, 0.018 + LID_H, 0).applyMatrix4(lidPivot.matrixWorld).project(camera);
+            lidEdgeL.set(-LID_W * 0.5, LID_CENTER_Y, 0).applyMatrix4(lidPivot.matrixWorld).project(camera);
+            lidEdgeR.set(LID_W * 0.5, LID_CENTER_Y, 0).applyMatrix4(lidPivot.matrixWorld).project(camera);
+            deckFrontVec.set(0, DECK_H * 0.5, DECK_D * 0.5).applyMatrix4(rootGroup.matrixWorld).project(camera);
+
+            latestScreenMetrics = {
+                left,
+                top,
+                width: projW,
+                height: projH,
+                radius: Math.max(4, Math.round(projH * 0.028)),
+                lidTopY: (-lidTopVec.y * 0.5 + 0.5) * h,
+                lidWidth: Math.max(0, (lidEdgeR.x - lidEdgeL.x) * 0.5 * w),
+                deckY: (-deckFrontVec.y * 0.5 + 0.5) * h,
+            };
         } else {
             // Closing stage: open cleanly on arrival, folding neatly down beneath CTA copy toward footer
-            const clampedOpen = MathUtils.clamp(currentOpen, 0.06, 1);
-            lidPivot.rotation.x = MathUtils.lerp(1.47, -0.05, clampedOpen);
+            const clampedOpen = MathUtils.clamp(currentOpen, 0.05, 1);
+            lidPivot.rotation.x = MathUtils.lerp(1.44, -0.05, clampedOpen);
 
-            const baseScale = isMobile ? 0.82 : Math.min(0.84, Math.max(0.70, (w / 1440) * 0.84));
+            const baseScale = isMobile ? 0.80 : Math.min(0.84, Math.max(0.70, (w / 1440) * 0.84));
             rootGroup.scale.setScalar(baseScale);
             rootGroup.position.set(0, isMobile ? -0.36 : MathUtils.lerp(-1.66, -1.10, clampedOpen), 0);
 
@@ -917,10 +888,26 @@ function createLaptopEngine(canvas, role) {
             camera.lookAt(0, isMobile ? 0.22 : MathUtils.lerp(0.32, 0.24, clampedOpen), isMobile ? -0.15 : -0.20);
 
             screenMat.emissiveIntensity = MathUtils.lerp(0.28, 0.95, MathUtils.smoothstep(clampedOpen, 0.1, 0.65));
+            spillLight.intensity = currentTheme === 'light'
+                ? MathUtils.lerp(0.25, 0.55, clampedOpen)
+                : MathUtils.lerp(0.45, 1.15, clampedOpen);
         }
 
         renderer.render(scene, camera);
     };
+
+    let inViewport = true;
+    let io = null;
+    if ('IntersectionObserver' in window) {
+        io = new IntersectionObserver((entries) => {
+            inViewport = entries.some((entry) => entry.isIntersecting);
+        });
+        io.observe(canvas);
+    }
+
+    const unsubScreen = screenCtrl.subscribe(() => {
+        if (!destroyed && inViewport) renderFrame();
+    });
 
     const setState = ({ open, rise }) => {
         if (typeof open === 'number') currentOpen = open;
@@ -930,9 +917,11 @@ function createLaptopEngine(canvas, role) {
 
     const destroy = () => {
         destroyed = true;
+        unsubScreen();
+        if (io) io.disconnect();
         if (deckTex) deckTex.dispose();
         if (legendsTex) legendsTex.dispose();
-        screenTex.dispose();
+        envRT.dispose();
         shadowTex.dispose();
         renderer.dispose();
     };
@@ -944,16 +933,18 @@ function createLaptopEngine(canvas, role) {
         setState,
         applyThemePalette,
         resize,
+        getScreenMetrics: () => latestScreenMetrics,
         destroy,
     };
 }
 
 export function mountLaptopStages() {
     const instances = new Map();
+    const sharedScreenCtrl = createGifScreenController(4);
 
     document.querySelectorAll('[data-hm-laptop-canvas]').forEach((canvas) => {
         const role = canvas.getAttribute('data-hm-laptop-canvas') || 'hero';
-        const eng = createLaptopEngine(canvas, role);
+        const eng = createLaptopEngine(canvas, role, sharedScreenCtrl);
         if (eng) {
             instances.set(role, eng);
             const stageEl = canvas.closest('.hm-hero-stage, .hm-closing-stage');
@@ -972,8 +963,13 @@ export function mountLaptopStages() {
     return {
         updateHero(open, rise) {
             const hero = instances.get('hero');
-            if (!hero) return;
+            if (!hero) return null;
             hero.setState({ open, rise });
+            return hero.getScreenMetrics();
+        },
+        getHeroScreenMetrics() {
+            const hero = instances.get('hero');
+            return hero ? hero.getScreenMetrics() : null;
         },
         updateClosing(open) {
             const closing = instances.get('closing');
@@ -987,6 +983,7 @@ export function mountLaptopStages() {
             window.removeEventListener('arc-theme-changed', onTheme);
             instances.forEach((eng) => eng.destroy());
             instances.clear();
+            sharedScreenCtrl.dispose();
         },
     };
 }

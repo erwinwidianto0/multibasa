@@ -124,7 +124,11 @@ function initArcSiteHeader() {
         });
 
         window.addEventListener('resize', () => {
-            if (window.innerWidth >= 1024 && sheet.dataset.open === 'true') {
+            if (
+                window.innerWidth >= 1024 &&
+                sheet.dataset.open === 'true' &&
+                !document.body.classList.contains('arc-storefront-stage-page')
+            ) {
                 toggleSheet(false);
             }
         }, { passive: true });
@@ -1735,16 +1739,25 @@ function initArcHeroVideoPlayer() {
     let playSessionStartMs = null;
     let playSessionStartTime = 0;
     let hasRevealedOnce = false;
+    let wantSoundPending = false;
 
-    // Wait just past YouTube's ~3.8s initial/resume HUD auto-hide without inflating startup wait.
-    const HUD_CLEAR_MS = 3850;
-    const HUD_CLEAR_VIDEO_ADVANCE_S = 3.8;
+    // Wait briefly past YouTube's initial player HUD without inflating startup wait.
+    const HUD_CLEAR_MS = 1200;
+    const HUD_CLEAR_VIDEO_ADVANCE_S = 1.05;
 
     const stopRevealMonitor = () => {
         if (revealTimer) {
             clearTimeout(revealTimer);
             revealTimer = null;
         }
+    };
+
+    const isStageActiveInView = () => {
+        const portal = document.getElementById('mlbs-studio-root');
+        if (portal && portal.classList.contains('hm-screen-portal')) {
+            return portal.getAttribute('data-open') === 'true';
+        }
+        return isInView;
     };
 
     const showPoster = () => {
@@ -1766,7 +1779,7 @@ function initArcHeroVideoPlayer() {
 
         const pollUntilClean = () => {
             revealTimer = null;
-            if (!player || !isInView) return;
+            if (!player || !isStageActiveInView()) return;
 
             let pState = -1;
             let cur = 0;
@@ -1835,15 +1848,31 @@ function initArcHeroVideoPlayer() {
 
     const attachPlayer = () => {
         if (player || !window.YT || typeof window.YT.Player !== 'function') return;
-        const modal = document.getElementById('mlbs-studio-root');
-        if (modal && modal.classList.contains('hm-video-modal') && modal.getAttribute('data-open') !== 'true') {
+        const portal = document.getElementById('mlbs-studio-root');
+        if (
+            portal &&
+            (portal.classList.contains('hm-video-modal') || portal.classList.contains('hm-screen-portal')) &&
+            portal.getAttribute('data-open') !== 'true'
+        ) {
             return;
         }
+        if (!iframe.getAttribute('src') || iframe.dataset.frameLoaded === '0') return;
         player = new window.YT.Player(iframe, {
             events: {
                 onReady: (event) => {
                     playerReady = true;
                     try {
+                        if (wantSoundPending) {
+                            hasRevealedOnce = true;
+                            stopRevealMonitor();
+                            stage.setAttribute('data-intro-done', 'true');
+                            stage.setAttribute('data-playing', 'true');
+                            if (typeof event.target.unMute === 'function') event.target.unMute();
+                            if (typeof event.target.setVolume === 'function') event.target.setVolume(85);
+                            event.target.playVideo();
+                            startLoopMonitor();
+                            return;
+                        }
                         event.target.mute();
                         const st = typeof event.target.getPlayerState === 'function'
                             ? Number(event.target.getPlayerState())
@@ -1853,7 +1882,7 @@ function initArcHeroVideoPlayer() {
                             : 0;
                         if (window.YT && window.YT.PlayerState && st === window.YT.PlayerState.PLAYING) {
                             resetHudClock(cur);
-                            if (isInView) {
+                            if (isStageActiveInView()) {
                                 scheduleRevealVideo();
                             }
                             startLoopMonitor();
@@ -1875,7 +1904,7 @@ function initArcHeroVideoPlayer() {
                         if (playSessionStartMs === null) {
                             resetHudClock(cur);
                         }
-                        if (isInView) {
+                        if (isStageActiveInView()) {
                             scheduleRevealVideo();
                         }
                         startLoopMonitor();
@@ -1945,13 +1974,34 @@ function initArcHeroVideoPlayer() {
     window.addEventListener('pointerdown', unlockAutoplayOnce, { once: true, passive: true });
     window.addEventListener('keydown', unlockAutoplayOnce, { once: true, passive: true });
     window.addEventListener('mlbs:hero-lid-open', unlockAutoplayOnce, { passive: true });
+    window.addEventListener('mlbs:hero-toggle-sound', (e) => {
+        const wantSound = Boolean(e?.detail?.soundOn);
+        wantSoundPending = wantSound;
+        attachPlayer();
+        if (!playerReady || !player) return;
+        try {
+            if (wantSound) {
+                hasRevealedOnce = true;
+                stopRevealMonitor();
+                stage.setAttribute('data-intro-done', 'true');
+                stage.setAttribute('data-playing', 'true');
+                if (typeof player.unMute === 'function') player.unMute();
+                if (typeof player.setVolume === 'function') player.setVolume(85);
+                if (typeof player.playVideo === 'function') player.playVideo();
+            } else if (typeof player.mute === 'function') {
+                player.mute();
+            }
+        } catch (err) {}
+    }, { passive: true });
     window.addEventListener('mlbs:hero-modal-close', () => {
+        wantSoundPending = false;
         stopRevealMonitor();
         stopLoopMonitor();
         playSessionStartMs = null;
         showPoster();
         if (playerReady && player && typeof player.pauseVideo === 'function') {
             try {
+                player.mute();
                 player.pauseVideo();
             } catch (e) {}
         }

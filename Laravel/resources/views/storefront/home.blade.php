@@ -5,14 +5,6 @@
 @section('footer_from', 'background')
 
 @php
-    $heroVideo = app(\App\Services\Seo\SeoSettingsService::class)->heroVideoMetadata(current_locale(), $siteSettings ?? []);
-    $heroOrigin = rtrim(request()->getSchemeAndHttpHost(), '/');
-    $heroEmbedSrc = $heroVideo['embed_url']
-        . '?autoplay=1&mute=1&controls=0&disablekb=1&fs=0&iv_load_policy=3'
-        . '&loop=1&playlist=' . $heroVideo['id']
-        . '&modestbranding=1&playsinline=1&rel=0&cc_load_policy=0&enablejsapi=1'
-        . '&origin=' . rawurlencode($heroOrigin);
-
     $homeLocale = current_locale();
     $homePlansBySlug = ($plans ?? collect())->keyBy('slug');
     $hpFree = $homePlansBySlug->get('free');
@@ -34,19 +26,7 @@
 @endphp
 
 @push('head')
-    <link rel="preload" as="image" href="{{ $heroVideo['poster_src'] }}" fetchpriority="high">
-    <link rel="preconnect" href="https://www.youtube.com" crossorigin>
-    <link rel="preconnect" href="https://i.ytimg.com" crossorigin>
-    <link rel="preconnect" href="https://www.google.com" crossorigin>
-    <link rel="dns-prefetch" href="https://googlevideo.com">
-    <link rel="dns-prefetch" href="https://fonts.gstatic.com">
-    <script async src="https://www.youtube.com/iframe_api"></script>
-    <meta property="og:video" content="{{ $heroVideo['embed_url'] }}">
-    <meta property="og:video:url" content="{{ $heroVideo['embed_url'] }}">
-    <meta property="og:video:secure_url" content="{{ $heroVideo['embed_url'] }}">
-    <meta property="og:video:type" content="text/html">
-    <meta property="og:video:width" content="{{ $heroVideo['width'] }}">
-    <meta property="og:video:height" content="{{ $heroVideo['height'] }}">
+    <link rel="preload" as="image" href="{{ asset('images/multibasa-preview-poster.png') }}" fetchpriority="high">
 @endpush
 
 @section('content')
@@ -62,18 +42,8 @@
 
             <div class="hm-hero-wordmark" aria-hidden="true">MultiBasa</div>
 
-            {{-- Centered Atmospheric Headline & Action Pills --}}
+            {{-- Centered Atmospheric Headline & Action Pill --}}
             <div class="hm-hero-copy">
-                <a href="{{ lroute('features') }}" class="hm-announcement">
-                    <span class="hm-announcement-dot" aria-hidden="true"></span>
-                    <span>MultiBasa v{{ $latestRelease?->version ?? '1.0' }}<span class="hidden sm:inline"> {{ __('home.hero_release_stable') }}</span></span>
-                    <span class="opacity-45" aria-hidden="true">&middot;</span>
-                    <span class="hm-announcement-cta"><span class="sm:hidden">{{ __('home.hero_release_cta_short') }}</span><span class="hidden sm:inline">{{ __('home.hero_release_cta') }}</span></span>
-                    <svg class="w-3.5 h-3.5 opacity-80" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-                    </svg>
-                </a>
-
                 <h1 class="hm-hero-title">
                     {{ __('home.hero_title') }}
                 </h1>
@@ -84,15 +54,9 @@
 
                 <div class="hm-hero-actions">
                     <a href="{{ route('download.free') }}" class="hm-pill-white">
+                        <span>{{ __('home.hero_btn_free') }}{{ $latestRelease ? ' · v'.$latestRelease->version : '' }}</span>
                         <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                        </svg>
-                        <span>{{ __('home.hero_btn_free') }}{{ $latestRelease ? ' · v'.$latestRelease->version : '' }}</span>
-                    </a>
-                    <a href="{{ lroute('pricing') }}" class="hm-pill-ghost">
-                        <span>{{ __('home.hero_btn_pro') }}</span>
-                        <svg class="w-4 h-4 opacity-80" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
                         </svg>
                     </a>
                 </div>
@@ -106,67 +70,34 @@
             <div class="hm-laptop-stage" aria-hidden="true">
                 <canvas class="hm-laptop-canvas" data-hm-laptop-canvas="hero"></canvas>
             </div>
+
+            {{-- Pixel-Aligned Multilingual WordPress GIF Projected Edge-to-Edge Inside the 3D MacBook Pro Screen --}}
+            <div
+                class="hm-screen-portal"
+                id="mlbs-studio-root"
+                data-hm-stage-managed="1"
+                data-open="false"
+            >
+                <img
+                    id="hero-demo-preview"
+                    src="{{ asset('images/multibasa-preview.gif') }}"
+                    alt="{{ __('home.video_aria') }}"
+                    width="1280"
+                    height="760"
+                    decoding="async"
+                    class="hm-screen-gif"
+                    draggable="false"
+                >
+            </div>
             <div class="hm-stage-floor-fade" aria-hidden="true"></div>
 
             <div class="hm-stage-watch-bar">
-                <button type="button" class="hm-stage-watch-btn" data-hm-demo-open>
-                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                        <path d="M8 5.14v14l11-7-11-7z" />
-                    </svg>
-                    <span>{{ __('home.stage_watch_demo') }}</span>
-                </button>
-                <a href="#fitur-utama" class="hm-stage-watch-btn hm-stage-watch-btn-ghost">
+                <a href="#fitur-utama" class="hm-stage-watch-btn">
                     <span>{{ __('home.stage_watch_cta') }}</span>
                 </a>
             </div>
         </div>
     </section>
-
-    {{-- Chromeless YouTube Demo Lightbox Modal (Mounted off-stage so OOPIF never glitches over header or 3D bezel) --}}
-    <div class="hm-video-modal" id="mlbs-studio-root" data-hm-stage-managed="1" data-open="false" data-video-active="false" role="dialog" aria-modal="true" aria-label="{{ __('home.video_aria') }}">
-        <div class="hm-video-modal-backdrop" data-hm-demo-close></div>
-        <div class="hm-video-modal-panel">
-            <button type="button" class="hm-video-modal-close" data-hm-demo-close aria-label="Close">
-                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-            </button>
-            <div class="arc-hero-video" data-hero-video-stage data-playing="false" role="region" aria-label="{{ __('home.video_aria') }}">
-                <div class="arc-hero-video-frame" aria-hidden="true">
-                    <iframe
-                        id="hero-demo-video"
-                        src="{{ $heroEmbedSrc }}"
-                        title="{{ $heroVideo['title'] }}"
-                        width="{{ $heroVideo['width'] }}"
-                        height="{{ $heroVideo['height'] }}"
-                        tabindex="-1"
-                        loading="lazy"
-                        allow="autoplay; encrypted-media; picture-in-picture"
-                        referrerpolicy="strict-origin-when-cross-origin"
-                        data-youtube-id="{{ $heroVideo['id'] }}"
-                    ></iframe>
-                </div>
-                <img
-                    src="{{ $heroVideo['poster_src'] }}"
-                    alt="{{ __('home.video_aria') }}"
-                    width="{{ $heroVideo['width'] }}"
-                    height="{{ $heroVideo['height'] }}"
-                    decoding="async"
-                    class="arc-hero-video-poster"
-                    draggable="false"
-                >
-                <div class="arc-hero-video-curtain" aria-hidden="true"></div>
-                <div class="hm-video-modal-play-wrap">
-                    <button type="button" class="hm-video-modal-play-btn" data-hm-video-trigger>
-                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                            <path d="M8 5.14v14l11-7-11-7z" />
-                        </svg>
-                        <span>{{ __('home.stage_watch_demo') }}</span>
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
 
     {{-- =====================================================================
          Middle Overlapping Rounded Sheet (#030605 Dark / #F1F7F6 Light)

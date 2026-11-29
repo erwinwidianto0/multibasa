@@ -304,6 +304,9 @@
                     <a href="{{ lroute('home') }}" class="arc-site-header-brand group">
                         <img src="{{ asset('images/multibasa-logo.svg') }}" alt="" aria-hidden="true" class="arc-site-header-brand-mark shrink-0 transition-transform group-hover:scale-105" width="36" height="36">
                         <span class="arc-site-header-brand-text text-slate-900 dark:text-white">MultiBasa</span>
+                        @if($isStorefrontStageRoute)
+                            <span class="hm-brand-tagline">{{ __('nav.brand_tagline') }}</span>
+                        @endif
                     </a>
                 </div>
 
@@ -359,11 +362,15 @@
                         <a href="{{ lroute('pricing') }}" class="arc-site-header-action primary arc-site-header-wide-only">{{ __('nav.buy_license') }}</a>
                     @endauth
 
-                    {{-- Mobile Hamburger Menu Button --}}
+                    {{-- Menu Drawer Button --}}
                     <button type="button" class="arc-site-header-menu-button" id="siteHeaderMenuBtn" aria-label="{{ __('nav.menu_aria') }}" aria-expanded="false" aria-controls="siteHeaderSheet">
-                        <svg class="w-5 h-5 menu-open-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
-                        </svg>
+                        @if($isStorefrontStageRoute)
+                            <span class="hm-menu-two-bar menu-open-icon" aria-hidden="true"><span></span><span></span></span>
+                        @else
+                            <svg class="w-5 h-5 menu-open-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+                            </svg>
+                        @endif
                         <svg class="w-5 h-5 menu-close-icon hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                         </svg>

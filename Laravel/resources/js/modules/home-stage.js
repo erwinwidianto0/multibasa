@@ -14,10 +14,14 @@ export function initHomeStage() {
     );
 
     let laptopStages = null;
+    const screenVideoCtrl = initScreenVideoStage();
 
-    const syncHeroLaptopVisual = (open, rise) => {
+    const syncHeroLaptopVisual = (open, rise, stageRect) => {
         if (!laptopStages) return;
-        laptopStages.updateHero(open, rise);
+        const screenMetrics = laptopStages.updateHero(open, rise);
+        if (screenVideoCtrl) {
+            screenVideoCtrl.sync({ open, rise, screen: screenMetrics, stageRect });
+        }
     };
 
     const syncClosingLaptopVisual = (open) => {
@@ -35,7 +39,8 @@ export function initHomeStage() {
             .catch(() => {});
     }
 
-    initDemoVideoModal();
+    initAuroraSilkCanvas(reducedMotion);
+    initHeaderNightTracker();
     initHeroScrollStage(reducedMotion, syncHeroLaptopVisual);
     initClosingScrollStage(reducedMotion, syncClosingLaptopVisual);
     initStackShowcase(reducedMotion);
@@ -54,7 +59,174 @@ function easeOutCubic(t) {
     return 1 - Math.pow(1 - t, 3);
 }
 
-/* ---------- 1. Scroll-Driven Aurora Hero + Radial Streaks + Scroll Cue ---------- */
+function smoothstep(t) {
+    const x = clamp01(t);
+    return x * x * (3 - 2 * x);
+}
+
+/* ---------- 0a. Floating Pill Header Contrast Tracker (Aurora Glass vs Sheet Obsidian) ---------- */
+function initHeaderNightTracker() {
+    const header = document.getElementById('siteHeader');
+    if (!header || !document.body.classList.contains('arc-storefront-stage-page')) return;
+
+    const auroraZones = Array.from(
+        document.querySelectorAll('#stage, #get-started, .hm-subpage-hero, .hm-subpage-closing, .hm-docs-aurora-cap')
+    );
+
+    let ticking = false;
+    const evaluate = () => {
+        ticking = false;
+        const sampleY = 38;
+        let inAurora = false;
+        for (let i = 0; i < auroraZones.length; i++) {
+            const r = auroraZones[i].getBoundingClientRect();
+            if (r.top <= sampleY && r.bottom >= sampleY + 14) {
+                inAurora = true;
+                break;
+            }
+        }
+        const sheet = document.querySelector('.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet');
+        if (sheet) {
+            const sr = sheet.getBoundingClientRect();
+            if (sr.top <= sampleY && sr.bottom >= sampleY) {
+                inAurora = false;
+            }
+        }
+        const footer = document.querySelector('footer.arc-footer');
+        if (footer && footer.getBoundingClientRect().top <= sampleY) {
+            inAurora = false;
+        }
+        header.setAttribute('data-header-night', inAurora ? 'false' : 'true');
+    };
+
+    const schedule = () => {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(evaluate);
+    };
+
+    evaluate();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
+    window.addEventListener('arc-theme-changed', schedule);
+}
+
+/* ---------- 0b. Living Fluid Silk Aurora Canvas ---------- */
+function initAuroraSilkCanvas(reducedMotion) {
+    const canvases = Array.from(document.querySelectorAll('.hm-aurora-canvas'));
+    if (!canvases.length) return;
+
+    const visibleSet = new Set();
+    let animId = null;
+    let startTime = performance.now();
+
+    const drawCanvas = (canvas, tSec) => {
+        const w = 360;
+        const h = 220;
+        if (canvas.width !== w || canvas.height !== h) {
+            canvas.width = w;
+            canvas.height = h;
+        }
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+        ctx.clearRect(0, 0, w, h);
+
+        // Deep silky ambient sweep
+        const bgGrad = ctx.createLinearGradient(0, 0, w * 0.45, h);
+        if (isLight) {
+            bgGrad.addColorStop(0, '#c6ecda');
+            bgGrad.addColorStop(0.45, '#e6f7ef');
+            bgGrad.addColorStop(1, '#F1F7F6');
+        } else {
+            bgGrad.addColorStop(0, '#073c2a');
+            bgGrad.addColorStop(0.48, '#052218');
+            bgGrad.addColorStop(1, '#030605');
+        }
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Animated billowing aurora curtains
+        const ribbons = isLight
+            ? [
+                  { cx: 0.68, cy: 0.22, rx: 0.52, ry: 0.34, rot: -0.35, color: 'rgba(54, 206, 152, 0.42)', ph: 0.0 },
+                  { cx: 0.30, cy: 0.44, rx: 0.48, ry: 0.30, rot: 0.25, color: 'rgba(132, 224, 189, 0.56)', ph: 1.9 },
+                  { cx: 0.78, cy: 0.52, rx: 0.42, ry: 0.28, rot: -0.22, color: 'rgba(190, 240, 220, 0.52)', ph: 3.4 },
+                  { cx: 0.48, cy: 0.14, rx: 0.55, ry: 0.24, rot: 0.12, color: 'rgba(255, 255, 255, 0.36)', ph: 4.8 },
+              ]
+            : [
+                  { cx: 0.64, cy: 0.24, rx: 0.54, ry: 0.36, rot: -0.32, color: 'rgba(14, 126, 92, 0.64)', ph: 0.0 },
+                  { cx: 0.28, cy: 0.40, rx: 0.46, ry: 0.32, rot: 0.28, color: 'rgba(9, 88, 64, 0.58)', ph: 1.7 },
+                  { cx: 0.72, cy: 0.48, rx: 0.44, ry: 0.28, rot: -0.18, color: 'rgba(52, 209, 148, 0.24)', ph: 3.1 },
+                  { cx: 0.44, cy: 0.16, rx: 0.50, ry: 0.24, rot: 0.14, color: 'rgba(2, 10, 8, 0.58)', ph: 4.5 },
+              ];
+
+        for (let i = 0; i < ribbons.length; i++) {
+            const rb = ribbons[i];
+            const dx = Math.sin(tSec * 0.38 + rb.ph) * 0.075;
+            const dy = Math.cos(tSec * 0.29 + rb.ph * 1.3) * 0.055;
+            const x = (rb.cx + dx) * w;
+            const y = (rb.cy + dy) * h;
+            const r = Math.max(w * rb.rx, h * rb.ry);
+
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(rb.rot + Math.sin(tSec * 0.22 + rb.ph) * 0.08);
+            ctx.scale(1, (rb.ry / rb.rx) * 1.15);
+            const g = ctx.createRadialGradient(0, 0, r * 0.04, 0, 0, r);
+            g.addColorStop(0, rb.color);
+            g.addColorStop(0.55, rb.color.replace(/[\d.]+\)$/, (m) => `${(parseFloat(m) * 0.45).toFixed(2)})`));
+            g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(0, 0, r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+    };
+
+    const renderVisible = () => {
+        const tSec = reducedMotion ? 1.2 : (performance.now() - startTime) * 0.001;
+        visibleSet.forEach((c) => drawCanvas(c, tSec));
+    };
+
+    const tick = () => {
+        animId = null;
+        if (visibleSet.size === 0 || document.hidden || reducedMotion) return;
+        renderVisible();
+        animId = requestAnimationFrame(tick);
+    };
+
+    const ensureLoop = () => {
+        if (!reducedMotion && visibleSet.size > 0 && animId === null) {
+            animId = requestAnimationFrame(tick);
+        }
+    };
+
+    if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver((entries) => {
+            entries.forEach((entry) => {
+                if (entry.isIntersecting) visibleSet.add(entry.target);
+                else visibleSet.delete(entry.target);
+            });
+            renderVisible();
+            ensureLoop();
+        }, { rootMargin: '120px 0px' });
+        canvases.forEach((c) => io.observe(c));
+    } else {
+        canvases.forEach((c) => visibleSet.add(c));
+        renderVisible();
+        ensureLoop();
+    }
+
+    window.addEventListener('arc-theme-changed', renderVisible);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) ensureLoop();
+    });
+}
+
+/* ---------- 1. Scroll-Driven Aurora Hero + Tapered Comet Streaks + Scroll Cue ---------- */
 function initHeroScrollStage(reducedMotion, onLaptopFrame) {
     const stage = document.getElementById('stage');
     if (!stage) return;
@@ -68,7 +240,7 @@ function initHeroScrollStage(reducedMotion, onLaptopFrame) {
     if (cueBtn) {
         cueBtn.addEventListener('click', () => {
             const top = stage.getBoundingClientRect().top + window.scrollY;
-            const targetY = top + Math.max(260, stage.offsetHeight * 0.44);
+            const targetY = top + Math.max(420, (stage.offsetHeight - window.innerHeight) * 0.72);
             window.scrollTo({
                 top: targetY,
                 behavior: reducedMotion ? 'auto' : 'smooth',
@@ -78,15 +250,15 @@ function initHeroScrollStage(reducedMotion, onLaptopFrame) {
 
     if (canvas && !reducedMotion) {
         ctx = canvas.getContext('2d');
-        const count = 26;
+        const count = 34;
         for (let i = 0; i < count; i++) {
-            const angle = ((i / count) * Math.PI * 2) + ((i % 3) * 0.14);
+            const angle = ((i / count) * Math.PI * 2) + ((i % 4) * 0.11);
             streaks.push({
                 angle,
-                dist: 0.24 + ((i * 37) % 100) / 145,
-                len: 60 + ((i * 53) % 90),
-                alpha: 0.18 + ((i * 19) % 45) / 100,
-                width: (i % 4 === 0) ? 1.8 : 1.1,
+                dist: 0.22 + ((i * 41) % 100) / 138,
+                len: 75 + ((i * 61) % 105),
+                alpha: 0.26 + ((i * 23) % 52) / 100,
+                width: (i % 5 === 0) ? 2.4 : 1.5,
             });
         }
     }
@@ -109,41 +281,45 @@ function initHeroScrollStage(reducedMotion, onLaptopFrame) {
         const h = canvas.height;
         ctx.clearRect(0, 0, w, h);
 
-        const visibility = clamp01((openAmount - 0.18) / 0.55);
+        const visibility = smoothstep(clamp01((openAmount - 0.16) / 0.56));
         if (visibility <= 0.01) return;
 
         const isLight = document.documentElement.getAttribute('data-theme') === 'light';
         const cx = w * 0.5;
-        const cy = h * 0.52;
-        const maxR = Math.hypot(w, h) * 0.55;
+        const cy = h * 0.48;
+        const maxR = Math.hypot(w, h) * 0.56;
 
         ctx.save();
         for (let i = 0; i < streaks.length; i++) {
             const s = streaks[i];
-            const travel = (s.dist + visibility * 0.28) * maxR;
+            const travel = (s.dist + visibility * 0.34) * maxR;
+            const len = s.len * dpr * (0.45 + visibility * 0.75);
             const x1 = cx + Math.cos(s.angle) * travel;
-            const y1 = cy + Math.sin(s.angle) * travel * 0.72;
-            const x2 = x1 + Math.cos(s.angle) * s.len * dpr * visibility;
-            const y2 = y1 + Math.sin(s.angle) * s.len * dpr * 0.72 * visibility;
+            const y1 = cy + Math.sin(s.angle) * travel * 0.74;
+            const x2 = x1 + Math.cos(s.angle) * len;
+            const y2 = y1 + Math.sin(s.angle) * len * 0.74;
+            const nx = -Math.sin(s.angle);
+            const ny = Math.cos(s.angle);
+            const headR = s.width * dpr * visibility;
 
             const grad = ctx.createLinearGradient(x1, y1, x2, y2);
             if (isLight) {
                 grad.addColorStop(0, 'rgba(14, 159, 114, 0)');
-                grad.addColorStop(0.75, `rgba(14, 159, 114, ${(s.alpha * 0.85 * visibility).toFixed(3)})`);
-                grad.addColorStop(1, `rgba(10, 110, 79, ${(s.alpha * 1.15 * visibility).toFixed(3)})`);
+                grad.addColorStop(0.7, `rgba(14, 159, 114, ${(s.alpha * 0.75 * visibility).toFixed(3)})`);
+                grad.addColorStop(1, `rgba(8, 115, 80, ${(Math.min(0.95, s.alpha * 1.15) * visibility).toFixed(3)})`);
             } else {
                 grad.addColorStop(0, 'rgba(111, 240, 194, 0)');
-                grad.addColorStop(0.75, `rgba(189, 243, 223, ${(s.alpha * visibility).toFixed(3)})`);
-                grad.addColorStop(1, `rgba(255, 255, 255, ${(s.alpha * 1.15 * visibility).toFixed(3)})`);
+                grad.addColorStop(0.7, `rgba(189, 243, 223, ${(s.alpha * 0.85 * visibility).toFixed(3)})`);
+                grad.addColorStop(1, `rgba(255, 255, 255, ${(Math.min(0.96, s.alpha * 1.2) * visibility).toFixed(3)})`);
             }
 
-            ctx.strokeStyle = grad;
-            ctx.lineWidth = s.width * dpr;
-            ctx.lineCap = 'round';
+            ctx.fillStyle = grad;
             ctx.beginPath();
             ctx.moveTo(x1, y1);
-            ctx.lineTo(x2, y2);
-            ctx.stroke();
+            ctx.lineTo(x2 + nx * headR, y2 + ny * headR);
+            ctx.lineTo(x2 - nx * headR, y2 - ny * headR);
+            ctx.closePath();
+            ctx.fill();
         }
         ctx.restore();
     };
@@ -153,15 +329,19 @@ function initHeroScrollStage(reducedMotion, onLaptopFrame) {
     const update = () => {
         rafId = null;
         if (reducedMotion) {
-            stage.style.setProperty('--p', '0.5');
-            stage.style.setProperty('--copy', '1');
+            const rect = stage.getBoundingClientRect();
+            stage.style.setProperty('--p', '0.7');
+            stage.style.setProperty('--copy', '0');
             stage.style.setProperty('--rise', '1');
             stage.style.setProperty('--open', '1');
-            stage.style.setProperty('--word', '0.6');
+            stage.style.setProperty('--word', '0.85');
+            stage.style.setProperty('--fade', '1');
             stage.style.setProperty('--watch', '1');
             stage.style.setProperty('--hint', '0');
             stage.setAttribute('data-lid-open', 'true');
-            if (onLaptopFrame) onLaptopFrame(1, 1, true);
+            stage.setAttribute('data-copy-hidden', 'true');
+            stage.setAttribute('data-watch-visible', 'true');
+            if (onLaptopFrame) onLaptopFrame(1, 1, rect);
             return;
         }
 
@@ -169,14 +349,16 @@ function initHeroScrollStage(reducedMotion, onLaptopFrame) {
         const maxScroll = Math.max(1, rect.height - window.innerHeight);
         const rawP = clamp01(-rect.top / maxScroll);
 
-        const copyFade = 1 - clamp01(rawP / 0.20);
-        const hintFade = 1 - clamp01(rawP / 0.12);
-        const rise = easeOutCubic(clamp01(rawP / 0.50));
-        const open = clamp01(easeOutCubic(clamp01((rawP - 0.03) / 0.48)));
-        const lidOpen = open >= 0.96;
-        const word = easeOutCubic(clamp01((rawP - 0.18) / 0.44));
-        const wordSink = clamp01((rawP - 0.65) / 0.35);
-        const watch = easeOutCubic(clamp01((rawP - 0.46) / 0.3));
+        // Calm smooth weighted S-curve pacing matching reference (copy clears completely before laptop reaches mid-open)
+        const copyFade = 1 - smoothstep(clamp01((rawP - 0.015) / 0.18));
+        const hintFade = 1 - clamp01(rawP / 0.06);
+        const rise = smoothstep(clamp01(rawP / 0.65));
+        const open = smoothstep(clamp01((rawP - 0.04) / 0.64));
+        const lidOpen = open >= 0.94;
+        const word = smoothstep(clamp01((rawP - 0.16) / 0.28));
+        const wordSink = clamp01((rawP - 0.64) / 0.36);
+        const fade = smoothstep(clamp01((rawP - 0.18) / 0.38));
+        const watch = smoothstep(clamp01((rawP - 0.60) / 0.26));
 
         stage.style.setProperty('--p', rawP.toFixed(4));
         stage.style.setProperty('--copy', copyFade.toFixed(4));
@@ -185,15 +367,15 @@ function initHeroScrollStage(reducedMotion, onLaptopFrame) {
         stage.style.setProperty('--open', open.toFixed(4));
         stage.style.setProperty('--word', word.toFixed(4));
         stage.style.setProperty('--word-sink', wordSink.toFixed(4));
+        stage.style.setProperty('--fade', fade.toFixed(4));
         stage.style.setProperty('--watch', watch.toFixed(4));
 
-        const prevLidOpen = stage.getAttribute('data-lid-open') === 'true';
         stage.setAttribute('data-lid-open', lidOpen ? 'true' : 'false');
-        stage.setAttribute('data-copy-hidden', copyFade < 0.2 ? 'true' : 'false');
+        stage.setAttribute('data-copy-hidden', copyFade <= 0.02 ? 'true' : 'false');
         stage.setAttribute('data-watch-visible', watch > 0.35 ? 'true' : 'false');
 
         drawStreaks(open);
-        if (onLaptopFrame) onLaptopFrame(open, rise);
+        if (onLaptopFrame) onLaptopFrame(open, rise, rect);
     };
 
     const scheduleUpdate = () => {
@@ -222,77 +404,49 @@ function initHeroScrollStage(reducedMotion, onLaptopFrame) {
     }, { passive: true });
 }
 
-/* ---------- 1b. Chromeless YouTube Demo Lightbox Modal ---------- */
-function initDemoVideoModal() {
-    const modal = document.getElementById('mlbs-studio-root');
-    if (!modal || !modal.classList.contains('hm-video-modal')) return;
+/* ---------- 1b. In-Screen 3D-Projected Multilingual Preview GIF Portal ---------- */
+function initScreenVideoStage() {
+    const portal = document.getElementById('mlbs-studio-root');
+    const stage = document.getElementById('stage');
+    if (!portal || !portal.classList.contains('hm-screen-portal')) return null;
 
-    const openBtns = Array.from(document.querySelectorAll('[data-hm-demo-open]'));
-    const closeBtns = Array.from(modal.querySelectorAll('[data-hm-demo-close]'));
-    const playTrigger = modal.querySelector('[data-hm-video-trigger]');
-    const iframe = document.getElementById('hero-demo-video');
-    const videoStage = modal.querySelector('[data-hero-video-stage]');
-    const embedSrc = iframe ? (iframe.getAttribute('src') || iframe.dataset.src || '') : '';
+    let isPortalOpen = false;
 
-    // Prevent YouTube iframe from initializing in a hidden/OOPIF state before user starts playback
-    if (iframe && embedSrc) {
-        iframe.dataset.src = embedSrc;
-        iframe.removeAttribute('src');
-    }
-
-    const startPlayback = () => {
-        modal.setAttribute('data-video-active', 'true');
-        if (videoStage) {
-            videoStage.setAttribute('data-playing', 'true');
+    const setPortalActive = (active, screen) => {
+        if (screen && screen.width > 0 && screen.height > 0) {
+            portal.style.left = `${screen.left.toFixed(2)}px`;
+            portal.style.top = `${screen.top.toFixed(2)}px`;
+            portal.style.width = `${screen.width.toFixed(2)}px`;
+            portal.style.height = `${screen.height.toFixed(2)}px`;
+            portal.style.setProperty('--hm-screen-radius', `${screen.radius}px`);
+            if (stage && typeof screen.lidTopY === 'number') {
+                stage.style.setProperty('--lid-y', `${screen.lidTopY.toFixed(1)}px`);
+                stage.style.setProperty('--lid-w', `${screen.lidWidth.toFixed(1)}px`);
+                stage.style.setProperty('--deck-y', `${screen.deckY.toFixed(1)}px`);
+            }
         }
-        if (iframe && iframe.dataset.src && !iframe.getAttribute('src')) {
-            iframe.setAttribute('src', iframe.dataset.src);
-        }
-        window.dispatchEvent(new CustomEvent('mlbs:hero-lid-open'));
+
+        if (active === isPortalOpen) return;
+        isPortalOpen = active;
+        portal.setAttribute('data-open', active ? 'true' : 'false');
     };
 
-    const setOpen = (isOpen) => {
-        modal.setAttribute('data-open', isOpen ? 'true' : 'false');
-        modal.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
-        document.documentElement.classList.toggle('hm-modal-open', isOpen);
-        if (!isOpen) {
-            modal.setAttribute('data-video-active', 'false');
-            if (videoStage) {
-                videoStage.setAttribute('data-playing', 'false');
+    return {
+        sync({ open, screen, stageRect }) {
+            const rectValid = Boolean(screen && screen.width > 120 && screen.height > 70);
+            let inViewBand = true;
+            if (stageRect && screen) {
+                const stickyShiftY = Math.min(0, stageRect.bottom - window.innerHeight);
+                const screenViewportTop = screen.top + stickyShiftY;
+                inViewBand =
+                    stageRect.bottom >= window.innerHeight - 80 &&
+                    screenViewportTop >= 68 &&
+                    screenViewportTop + screen.height <= window.innerHeight + 48;
             }
-            if (iframe && iframe.dataset.src) {
-                iframe.removeAttribute('src');
-            }
-            window.dispatchEvent(new CustomEvent('mlbs:hero-modal-close'));
-        }
+            const shouldShow = Boolean(rectValid && open >= 0.88 && inViewBand);
+            setPortalActive(shouldShow, screen);
+        },
     };
-
-    openBtns.forEach((btn) => {
-        btn.addEventListener('click', (e) => {
-            e.preventDefault();
-            setOpen(true);
-        });
-    });
-
-    if (playTrigger) {
-        playTrigger.addEventListener('click', (e) => {
-            e.preventDefault();
-            startPlayback();
-        });
-    }
-
-    closeBtns.forEach((btn) => {
-        btn.addEventListener('click', (e) => {
-            e.preventDefault();
-            setOpen(false);
-        });
-    });
-
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && modal.getAttribute('data-open') === 'true') {
-            setOpen(false);
-        }
-    });
 }
 
 /* ---------- 2. Closing Aurora Stage (3D Closing Laptop) ---------- */
@@ -305,7 +459,7 @@ function initClosingScrollStage(reducedMotion, onClosingFrame) {
         closing.style.setProperty('--copy', '1');
         closing.style.setProperty('--word', '0.4');
         closing.setAttribute('data-copy-hidden', 'false');
-        if (onClosingFrame) onClosingFrame(0.18);
+        if (onClosingFrame) onClosingFrame(0.0);
         return;
     }
 
@@ -313,11 +467,11 @@ function initClosingScrollStage(reducedMotion, onClosingFrame) {
     const update = () => {
         rafId = null;
         if (window.innerWidth < 768) {
-            closing.style.setProperty('--open', '0.26');
+            closing.style.setProperty('--open', '0.18');
             closing.style.setProperty('--copy', '1');
-            closing.style.setProperty('--word', '0.42');
+            closing.style.setProperty('--word', '0.4');
             closing.setAttribute('data-copy-hidden', 'false');
-            if (onClosingFrame) onClosingFrame(0.26);
+            if (onClosingFrame) onClosingFrame(0.18);
             return;
         }
 
@@ -325,15 +479,15 @@ function initClosingScrollStage(reducedMotion, onClosingFrame) {
         const range = Math.max(1, rect.height - window.innerHeight);
         const rawP = clamp01(-rect.top / range);
 
-        // Laptop starts open upon arriving, folds cleanly down over the first 68% while CTA copy emerges above it
-        const open = Math.max(0.06, 1 - easeOutCubic(clamp01(rawP / 0.68)));
-        const copy = easeOutCubic(clamp01((rawP - 0.10) / 0.44));
-        const word = clamp01(0.86 - rawP * 0.72);
+        // Laptop gently closes across p: 0.04..0.78 before CTA heading reveals cleanly above resting glow
+        const open = Math.max(0, 1 - smoothstep(clamp01((rawP - 0.04) / 0.74)));
+        const copy = smoothstep(clamp01((rawP - 0.34) / 0.38));
+        const word = clamp01(1 - rawP * 1.15);
 
         closing.style.setProperty('--open', open.toFixed(4));
         closing.style.setProperty('--copy', copy.toFixed(4));
         closing.style.setProperty('--word', word.toFixed(4));
-        closing.setAttribute('data-copy-hidden', copy < 0.2 ? 'true' : 'false');
+        closing.setAttribute('data-copy-hidden', copy < 0.16 ? 'true' : 'false');
         if (onClosingFrame) onClosingFrame(open);
     };
 

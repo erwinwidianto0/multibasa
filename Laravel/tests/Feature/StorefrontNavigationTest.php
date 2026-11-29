@@ -38,26 +38,24 @@ class StorefrontNavigationTest extends TestCase
             ->assertOk()
             ->assertSee('Plugin WordPress Multibahasa Gratis dengan Semua Fitur Premium', false)
             ->assertSee('Download gratis')
-            ->assertSee('id="hero-demo-video"', false)
-            ->assertSee('https://www.youtube.com/embed/5wClgjI6qvo', false)
-            ->assertSee('multibasa-demo-poster.png', false)
-            ->assertSee('arc-hero-video-curtain', false)
-            ->assertSee('"@type":"VideoObject"', false)
-            ->assertSee('property="og:video"', false)
+            ->assertSee('id="hero-demo-preview"', false)
+            ->assertSee('multibasa-preview.gif', false)
+            ->assertSee('multibasa-preview-poster.png', false)
+            ->assertDontSee('youtube.com/embed/5wClgjI6qvo', false)
+            ->assertDontSee('hm-video-modal', false)
             ->assertDontSee('multibasa-demo.mp4', false)
             ->assertDontSee('multibasa-demo.webm', false)
             ->assertDontSee('bg-rose-400', false)
             ->assertDontSee('avatar-1.svg', false)
             ->assertDontSee('1. Tombol ganti bahasa');
 
-        // Default Video Sitemap & Sitemap Index expose embedded YouTube video for search indexing
+        // Default Video Sitemap & Sitemap Index remain valid XML endpoints
         $this->get(route('seo.sitemap-index'))
             ->assertOk()
             ->assertSee('/video-sitemap.xml', false);
         $this->get(route('seo.video-sitemap'))
             ->assertOk()
-            ->assertSee('https://www.youtube.com/embed/5wClgjI6qvo', false)
-            ->assertSee('<video:duration>52</video:duration>', false);
+            ->assertSee('<urlset', false);
 
         // 2. Features Page
         $this->get(route('features'))
@@ -508,10 +506,10 @@ class StorefrontNavigationTest extends TestCase
         $this->assertStringContainsString("frame-ancestors 'self'", (string) $homeResp->headers->get('Content-Security-Policy'));
 
         $html = $homeResp->getContent();
-        // ARIA tablist/table fixes verified: zero intermediate <li class="arc-tour-li">, clean hero demo video without bottom controls
+        // ARIA tablist/table fixes verified: zero intermediate <li class="arc-tour-li">, clean in-laptop GIF preview without modal controls
         $this->assertStringNotContainsString('class="arc-tour-li"', $html);
         $this->assertStringContainsString('<div class="arc-tour-list" role="tablist"', $html);
-        $this->assertStringContainsString('id="hero-demo-video"', $html);
+        $this->assertStringContainsString('id="hero-demo-preview"', $html);
         $this->assertStringNotContainsString('id="hero-video-toggle"', $html);
         $this->assertStringNotContainsString('arc-hero-video-progress', $html);
 

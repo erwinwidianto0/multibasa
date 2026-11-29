@@ -1105,31 +1105,6 @@ class SeoSettingsService
             ];
         }
 
-        if ($baseRoute === 'home') {
-            $heroVideo = $this->heroVideoMetadata($targetLocale, $settings);
-            $schemas[] = [
-                '@context' => 'https://schema.org',
-                '@type' => 'VideoObject',
-                '@id' => ($isEn ? $base.'/en' : $base).'/#demo-video',
-                'name' => $heroVideo['title'],
-                'description' => $heroVideo['description'],
-                'thumbnailUrl' => $heroVideo['thumbnail_urls'],
-                'uploadDate' => $heroVideo['upload_date'],
-                'duration' => $heroVideo['duration_iso'],
-                'embedUrl' => $heroVideo['embed_url'],
-                'contentUrl' => $heroVideo['watch_url'],
-                'inLanguage' => $inLanguage,
-                'isFamilyFriendly' => true,
-                'publisher' => [
-                    '@id' => $base.'/#organization',
-                ],
-                'potentialAction' => [
-                    '@type' => 'WatchAction',
-                    'target' => $heroVideo['watch_url'],
-                ],
-            ];
-        }
-
         // Custom Multiple Schemas (PRO)
         $templates = $this->decodeJsonArray((string) ($settings['seo_schema_custom_templates_json'] ?? ''));
         foreach ($templates as $tpl) {
