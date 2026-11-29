@@ -39,6 +39,7 @@ export function initHomeStage() {
     const auroraCtrl = initAuroraSilkCanvas(reducedMotion);
     let latestRawP = 0;
     let latestO = 0;
+    let latestClosingP = 0;
 
     const applyHeroVisualFrame = ({ targetP, targetO, dampedP, openS, screen, stageRect }) => {
         const heroStageEl = document.getElementById('stage');
@@ -114,9 +115,66 @@ export function initHomeStage() {
         }
     };
 
-    const syncClosingLaptopVisual = (open) => {
-        if (!laptopStages) return null;
-        return laptopStages.updateClosing(open);
+    const applyClosingVisualFrame = ({ targetP, dampedP, openS, screen }) => {
+        const closing = document.getElementById('get-started');
+        if (!closing) return;
+
+        const rawP = typeof targetP === 'number' ? clamp01(targetP) : latestClosingP;
+        const D = reducedMotion ? 1 : (typeof dampedP === 'number' ? clamp01(dampedP) : rawP);
+        const s = reducedMotion
+            ? 0
+            : (typeof openS === 'number' ? clamp01(openS) : Math.max(0, 1 - smoothstep(clamp01((D - 0.06) / 0.74))));
+
+        const fade = reducedMotion ? 0 : smoothstep(clamp01((s - 0.18) / 0.44));
+        const word = reducedMotion ? 0 : smoothstep(clamp01((s - 0.06) / 0.46));
+        const wordSink = reducedMotion ? 0.46 : 0.46 - 0.225 * s;
+        const copy = reducedMotion ? 1 : smoothstep(clamp01((D - 0.56) / 0.30));
+
+        closing.style.setProperty('--p', D.toFixed(4));
+        closing.style.setProperty('--open', s.toFixed(4));
+        closing.style.setProperty('--fade', fade.toFixed(4));
+        closing.style.setProperty('--word', word.toFixed(4));
+        closing.style.setProperty('--word-sink', wordSink.toFixed(4));
+        closing.style.setProperty('--copy', copy.toFixed(4));
+        closing.setAttribute('data-copy-hidden', !reducedMotion && D <= 0.50 ? 'true' : 'false');
+
+        if (screen && typeof screen.lidTopY === 'number') {
+            const vw = Math.max(1, window.innerWidth);
+            const vh = Math.max(1, window.innerHeight);
+            const oxPx = screen.lidCenterX ?? vw * 0.5;
+            const oyPx = screen.auroraOriginY ?? vh * 0.55;
+            closing.style.setProperty('--lid-x', `${(screen.lidCenterX ?? vw * 0.5).toFixed(1)}px`);
+            closing.style.setProperty('--lid-y', `${screen.lidTopY.toFixed(1)}px`);
+            closing.style.setProperty('--lid-w', `${screen.lidWidth.toFixed(1)}px`);
+            closing.style.setProperty('--deck-y', `${screen.deckY.toFixed(1)}px`);
+            closing.style.setProperty('--fade-from', `${screen.fadeFrom}px`);
+            closing.style.setProperty('--fade-span', `${screen.fadeSpan}px`);
+            if (auroraCtrl && typeof auroraCtrl.setClosingAurora === 'function') {
+                auroraCtrl.setClosingAurora(oxPx, oyPx, s);
+            }
+        }
+    };
+
+    const syncClosingLaptopVisual = (rawP) => {
+        latestClosingP = clamp01(rawP);
+        if (!laptopStages) {
+            applyClosingVisualFrame({
+                targetP: latestClosingP,
+                dampedP: latestClosingP,
+                openS: 1 - smoothstep(clamp01((latestClosingP - 0.06) / 0.74)),
+                screen: null,
+            });
+            return;
+        }
+        const frame = laptopStages.updateClosing(latestClosingP);
+        if (frame) {
+            applyClosingVisualFrame({
+                targetP: latestClosingP,
+                dampedP: frame.dampedP,
+                openS: frame.openS,
+                screen: frame.screen,
+            });
+        }
     };
 
     const hasLaptopCanvas = Boolean(document.querySelector('[data-hm-laptop-canvas]'));
@@ -134,6 +192,15 @@ export function initHomeStage() {
                             openS: frame.openS,
                             screen: frame.screen,
                             stageRect: heroStageEl.getBoundingClientRect(),
+                        });
+                    },
+                    onClosingFrame: (frame) => {
+                        if (!frame) return;
+                        applyClosingVisualFrame({
+                            targetP: latestClosingP,
+                            dampedP: frame.dampedP,
+                            openS: frame.openS,
+                            screen: frame.screen,
                         });
                     },
                 });
@@ -251,6 +318,8 @@ function initAuroraSilkCanvas(reducedMotion) {
 
     let heroOriginPx = null;
     let heroProgress = 0.0;
+    let closingOriginPx = null;
+    let closingProgress = 1.0;
 
     const VERT_SRC = `
         attribute vec2 a_pos;
@@ -376,6 +445,7 @@ function initAuroraSilkCanvas(reducedMotion) {
 
     const createRenderer = (canvas) => {
         const isHeroCanvas = Boolean(canvas.closest('#stage'));
+        const isClosingCanvas = Boolean(canvas.closest('#get-started'));
         let gl = null;
         try {
             gl = canvas.getContext('webgl', {
@@ -426,10 +496,10 @@ function initAuroraSilkCanvas(reducedMotion) {
                             }
                             const ox = isHeroCanvas
                                 ? (heroOriginPx ? heroOriginPx.x : cssW * 0.5)
-                                : cssW * 0.5;
+                                : (isClosingCanvas ? (closingOriginPx ? closingOriginPx.x : cssW * 0.5) : cssW * 0.5);
                             const oy = isHeroCanvas
                                 ? (heroOriginPx ? heroOriginPx.y : cssH * 0.93)
-                                : cssH * 0.55;
+                                : (isClosingCanvas ? (closingOriginPx ? closingOriginPx.y : cssH * 0.55) : cssH * 0.55);
 
                             gl.viewport(0, 0, cw, ch);
                             gl.useProgram(prog);
@@ -440,7 +510,10 @@ function initAuroraSilkCanvas(reducedMotion) {
                             gl.uniform2f(uCss, cssW, cssH);
                             gl.uniform2f(uOrigin, ox, oy);
                             gl.uniform1f(uTime, tSec * 0.7);
-                            gl.uniform1f(uProgress, isHeroCanvas ? heroProgress : 0.45);
+                            gl.uniform1f(
+                                uProgress,
+                                isHeroCanvas ? heroProgress : (isClosingCanvas ? closingProgress : 0.45)
+                            );
                             gl.uniform3fv(uFloor, colors.floor);
                             gl.uniform3fv(uBase, colors.base);
                             gl.uniform3fv(uMid, colors.mid);
@@ -562,6 +635,10 @@ function initAuroraSilkCanvas(reducedMotion) {
             heroOriginPx = { x: oxPx, y: oyPx };
             heroProgress = clamp01(openProgress);
         },
+        setClosingAurora(oxPx, oyPx, openProgress) {
+            closingOriginPx = { x: oxPx, y: oyPx };
+            closingProgress = clamp01(openProgress);
+        },
     };
 }
 
@@ -570,12 +647,14 @@ function initHeroScrollStage(reducedMotion, onHeroScroll, lenis) {
     const stage = document.getElementById('stage');
     if (!stage) return;
 
+    const stickyEl = stage.querySelector('.hm-hero-sticky');
     const cueBtn = stage.querySelector('[data-hm-scroll-open]');
 
     if (cueBtn) {
         cueBtn.addEventListener('click', () => {
             const top = stage.getBoundingClientRect().top + window.scrollY;
-            const targetY = top + Math.max(420, (stage.offsetHeight - window.innerHeight) * 0.88);
+            const L = stickyEl ? Math.max(1, stickyEl.offsetHeight) : Math.max(1, window.innerHeight);
+            const targetY = top + Math.max(240, (stage.offsetHeight - L) * 0.88);
             if (lenis && !reducedMotion) {
                 lenis.scrollTo(targetY, { duration: 1.6 });
             } else {
@@ -592,7 +671,7 @@ function initHeroScrollStage(reducedMotion, onHeroScroll, lenis) {
     const update = () => {
         rafId = null;
         const rect = stage.getBoundingClientRect();
-        const L = Math.max(1, window.innerHeight);
+        const L = stickyEl ? Math.max(1, stickyEl.offsetHeight) : Math.max(1, window.innerHeight);
         const H = Math.max(1, rect.height - L);
         const scrolled = Math.max(0, Math.min(H, -rect.top));
         const rawP = reducedMotion ? 0.88 : clamp01(scrolled / H);
@@ -603,6 +682,11 @@ function initHeroScrollStage(reducedMotion, onHeroScroll, lenis) {
     const scheduleUpdate = () => {
         if (rafId !== null) return;
         rafId = requestAnimationFrame(update);
+    };
+
+    const scheduleRotate = () => {
+        scheduleUpdate();
+        setTimeout(scheduleUpdate, 90);
     };
 
     if ('IntersectionObserver' in window) {
@@ -619,6 +703,7 @@ function initHeroScrollStage(reducedMotion, onHeroScroll, lenis) {
     window.addEventListener('arc-theme-changed', scheduleUpdate);
     window.addEventListener('mlbs:laptop-ready', scheduleUpdate);
     window.addEventListener('resize', scheduleUpdate, { passive: true });
+    window.addEventListener('orientationchange', scheduleRotate, { passive: true });
 }
 
 /* ---------- 1b. In-Screen 3D-Projected Multilingual Preview GIF Portal (matrix3d homography) ---------- */
@@ -717,14 +802,14 @@ function initScreenVideoStage() {
 
     return {
         sync({ s, screen, stageRect }) {
-            const rectValid = Boolean(screen && screen.width > 120 && screen.height > 70);
+            const rectValid = Boolean(screen && screen.width > 90 && screen.height > 55);
             let inViewBand = true;
             if (stageRect && screen) {
                 const stickyShiftY = Math.min(0, stageRect.bottom - window.innerHeight);
                 const screenViewportTop = screen.top + stickyShiftY;
                 inViewBand =
                     stageRect.bottom >= window.innerHeight - 80 &&
-                    screenViewportTop >= 60 &&
+                    screenViewportTop >= 8 &&
                     screenViewportTop + screen.height <= window.innerHeight + 60;
             }
             const shouldShow = Boolean(rectValid && s >= 0.90 && inViewBand);
@@ -734,54 +819,26 @@ function initScreenVideoStage() {
 }
 
 /* ---------- 2. Closing Aurora Stage (3D Closing Laptop) ---------- */
-function initClosingScrollStage(reducedMotion, onClosingFrame) {
+function initClosingScrollStage(reducedMotion, syncClosing) {
     const closing = document.getElementById('get-started');
     if (!closing) return;
 
+    const stickyEl = closing.querySelector('.hm-closing-sticky');
+
     if (reducedMotion) {
-        closing.style.setProperty('--open', '0');
-        closing.style.setProperty('--copy', '1');
-        closing.style.setProperty('--word', '0.4');
-        closing.setAttribute('data-copy-hidden', 'false');
-        if (onClosingFrame) onClosingFrame(0.0);
+        if (syncClosing) syncClosing(1);
         return;
     }
 
     let rafId = null;
     const update = () => {
         rafId = null;
-        if (window.innerWidth < 768) {
-            closing.style.setProperty('--open', '0.18');
-            closing.style.setProperty('--copy', '1');
-            closing.style.setProperty('--word', '0.4');
-            closing.style.setProperty('--fade', '0');
-            closing.setAttribute('data-copy-hidden', 'false');
-            if (onClosingFrame) onClosingFrame(0.18);
-            return;
-        }
-
         const rect = closing.getBoundingClientRect();
-        const range = Math.max(1, rect.height - window.innerHeight);
-        const rawP = clamp01(-rect.top / range);
-
-        // Laptop gently closes across p: 0.04..0.78 before CTA heading reveals cleanly above resting glow; bottom fade vanishes to 0 when closed
-        const open = Math.max(0, 1 - smoothstep(clamp01((rawP - 0.04) / 0.74)));
-        const copy = smoothstep(clamp01((rawP - 0.34) / 0.38));
-        const word = clamp01(1 - rawP * 1.15);
-        const fade = smoothstep(clamp01((open - 0.12) / 0.55));
-
-        closing.style.setProperty('--open', open.toFixed(4));
-        closing.style.setProperty('--copy', copy.toFixed(4));
-        closing.style.setProperty('--word', word.toFixed(4));
-        closing.style.setProperty('--fade', fade.toFixed(4));
-        closing.setAttribute('data-copy-hidden', copy < 0.16 ? 'true' : 'false');
-        if (onClosingFrame) {
-            const m = onClosingFrame(open);
-            if (m && typeof m.fadeFrom === 'number') {
-                closing.style.setProperty('--fade-from', `${m.fadeFrom}px`);
-                closing.style.setProperty('--fade-span', `${m.fadeSpan}px`);
-            }
-        }
+        const L = stickyEl ? Math.max(1, stickyEl.offsetHeight) : Math.max(1, window.innerHeight);
+        const H = Math.max(1, rect.height - L);
+        const scrolled = Math.max(0, Math.min(H, -rect.top));
+        const rawP = clamp01(scrolled / H);
+        if (syncClosing) syncClosing(rawP);
     };
 
     const schedule = () => {
@@ -789,8 +846,14 @@ function initClosingScrollStage(reducedMotion, onClosingFrame) {
         rafId = requestAnimationFrame(update);
     };
 
+    const scheduleRotate = () => {
+        schedule();
+        setTimeout(schedule, 90);
+    };
+
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule, { passive: true });
+    window.addEventListener('orientationchange', scheduleRotate, { passive: true });
     window.addEventListener('mlbs:laptop-ready', schedule);
     window.addEventListener('arc-theme-changed', schedule);
     update();

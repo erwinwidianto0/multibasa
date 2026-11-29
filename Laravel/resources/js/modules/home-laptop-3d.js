@@ -748,10 +748,8 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
     scene.environment = envRT.texture;
     scene.environmentIntensity = palette.envInt;
 
-    const streaks = role === 'hero' ? buildWarpStreaks(palette) : null;
-    if (streaks) {
-        scene.add(streaks.mesh);
-    }
+    const streaks = buildWarpStreaks(palette);
+    scene.add(streaks.mesh);
 
     const hemiLight = new HemisphereLight(palette.hemiSky, palette.hemiGround, palette.hemiInt);
     const ambientLight = new AmbientLight(0xffffff, palette.ambientInt);
@@ -948,9 +946,9 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
     let lastW = 0;
     let lastH = 0;
     let lastDpr = 0;
-    let targetP = role === 'closing' ? 0.90 : 0.0;
-    let dampedP = targetP;
-    let prevActiveS = role === 'closing' ? 0.90 : 0.0;
+    let targetP = 0.0;
+    let dampedP = 0.0;
+    let prevActiveS = role === 'closing' ? 1.0 : 0.0;
     let velocityZ = 0;
     let streakTravel = 0;
     let latestScreenMetrics = null;
@@ -1053,29 +1051,25 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
         if (role === 'hero') {
             activeS = MathUtils.smoothstep(dampedP, 0.0, 0.68);
         } else {
-            activeS = MathUtils.clamp(dampedP, 0, 1);
+            activeS = 1 - MathUtils.smoothstep(dampedP, 0.06, 0.80);
         }
 
-        // Exact reference viewport solver (at 1440x900: r=0.437 -> N=8.060, I=0.7393 -> --lid-w~652.6px, --lid-y~238.8px)
-        const baseI = MathUtils.lerp(0.76, 0.437, MathUtils.clamp((w - 480) / 800, 0, 1));
+        // Exact reference viewport solver (at 1440x900: r=0.437 -> N=8.060, I=0.7393; mobile up to 0.88)
+        const baseI = MathUtils.lerp(0.88, 0.437, MathUtils.clamp((w - 480) / 800, 0, 1));
         const r = Math.min(baseI, (0.53 * h) / (N_RATIO * w));
         const N = DECK_W / (2 * r * HALF_TAN * aspect);
         const I = 0.51 + (0.5 * r * w * N_RATIO) / h;
 
-        const openDeg = MathUtils.lerp(isMobile && role === 'closing' ? 22.0 : 5.4, 93.0, activeS);
+        const openDeg = MathUtils.lerp(5.4, 93.0, activeS);
         lidPivot.rotation.x = MathUtils.degToRad(90.0 - openDeg);
 
-        const elevRad = MathUtils.degToRad(
-            role === 'closing' && isMobile ? 14.0 : MathUtils.lerp(4.3, 17.5, activeS)
-        );
-        const camDist = N * MathUtils.lerp(isMobile ? 1.10 : 1.25, 1.0, activeS);
+        const elevRad = MathUtils.degToRad(MathUtils.lerp(4.3, 17.5, activeS));
+        const camDist = N * MathUtils.lerp(isMobile ? 1.15 : 1.25, 1.0, activeS);
 
         const T = new Vector3(0, DECK_TOP_Y, -DECK_D * 0.5);
         camera.position.set(0, T.y + Math.sin(elevRad) * camDist, T.z + Math.cos(elevRad) * camDist);
 
-        const framingTarget = role === 'closing' && isMobile
-            ? 0.62
-            : MathUtils.lerp(0.935, I, activeS);
+        const framingTarget = MathUtils.lerp(0.935, I, activeS);
         const pitch = Math.atan((framingTarget - 0.5) * 2 * HALF_TAN);
         camera.rotation.set(pitch - elevRad, 0, 0);
 
@@ -1127,12 +1121,8 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
         const fadeFromRaw = (-fadeFromVec.y * 0.5 + 0.5) * h;
         const fadeToRaw = (-fadeToVec.y * 0.5 + 0.5) * h;
 
-        const fadeFrom = role === 'closing'
-            ? Math.round(deckY + 6)
-            : Math.round(isMobile ? deckY + 6 : fadeFromRaw);
-        const fadeSpan = role === 'closing'
-            ? Math.max(56, Math.min(115, Math.round(h - fadeFrom - 12)))
-            : Math.max(14, Math.min(96, Math.round(isMobile ? (h - fadeFrom - 12) : Math.max(14, fadeToRaw - fadeFromRaw))));
+        const fadeFrom = Math.round(fadeFromRaw);
+        const fadeSpan = Math.max(14, Math.min(96, Math.round(Math.max(14, fadeToRaw - fadeFromRaw))));
 
         const auroraOriginY = MathUtils.lerp(hingeY, lidTopY, 0.5);
 
@@ -1209,12 +1199,14 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
             dampedP = targetP;
         }
 
-        const activeS = role === 'hero' ? MathUtils.smoothstep(dampedP, 0.0, 0.68) : dampedP;
+        const activeS = role === 'hero'
+            ? MathUtils.smoothstep(dampedP, 0.0, 0.68)
+            : (1 - MathUtils.smoothstep(dampedP, 0.06, 0.80));
         const streaksActive = Boolean(streaks && activeS > 0.16 && !document.hidden);
         if (!isDamping && !streaksActive) return;
 
         renderFrame(nowMs, dtSec);
-        if (role === 'hero' && isDamping && typeof onMotionFrame === 'function') {
+        if (isDamping && typeof onMotionFrame === 'function') {
             onMotionFrame({
                 dampedP,
                 openS: activeS,
@@ -1228,7 +1220,9 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
     const ensureMotionLoop = () => {
         if (destroyed || !inViewport || motionRafId !== null) return;
         const needsDamp = Math.abs(targetP - dampedP) > 0.0004;
-        const activeS = role === 'hero' ? MathUtils.smoothstep(dampedP, 0.0, 0.68) : dampedP;
+        const activeS = role === 'hero'
+            ? MathUtils.smoothstep(dampedP, 0.0, 0.68)
+            : (1 - MathUtils.smoothstep(dampedP, 0.06, 0.80));
         const needsStreaks = Boolean(streaks && activeS > 0.16 && !document.hidden);
         if (needsDamp || needsStreaks) {
             lastFrameTime = performance.now();
@@ -1259,26 +1253,52 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
         };
     };
 
-    const setClosingOpen = (openVal, immediate = false) => {
-        targetP = MathUtils.clamp(openVal, 0, 1);
+    const setClosingProgress = (rawP, immediate = false) => {
+        targetP = MathUtils.clamp(rawP, 0, 1);
         if (!hasReceivedState || immediate) {
             hasReceivedState = true;
             dampedP = targetP;
-            prevActiveS = dampedP;
-            renderFrame(performance.now(), 0.016);
-        } else {
+            prevActiveS = 1 - MathUtils.smoothstep(dampedP, 0.06, 0.80);
+            velocityZ = 0;
             renderFrame(performance.now(), 0.016);
             ensureMotionLoop();
+        } else {
+            ensureMotionLoop();
         }
-        return latestScreenMetrics;
+        return {
+            dampedP,
+            openS: 1 - MathUtils.smoothstep(dampedP, 0.06, 0.80),
+            screen: latestScreenMetrics,
+        };
     };
 
     const setMotionCallback = (cb) => {
         onMotionFrame = cb;
     };
 
+    const handleViewportResize = () => {
+        if (destroyed) return;
+        resize();
+        renderFrame(performance.now(), 0.016);
+        const activeS = role === 'hero'
+            ? MathUtils.smoothstep(dampedP, 0.0, 0.68)
+            : (1 - MathUtils.smoothstep(dampedP, 0.06, 0.80));
+        if (typeof onMotionFrame === 'function') {
+            onMotionFrame({
+                dampedP,
+                openS: activeS,
+                screen: latestScreenMetrics,
+            });
+        }
+    };
+
+    window.addEventListener('resize', handleViewportResize, { passive: true });
+    window.addEventListener('orientationchange', handleViewportResize, { passive: true });
+
     const destroy = () => {
         destroyed = true;
+        window.removeEventListener('resize', handleViewportResize);
+        window.removeEventListener('orientationchange', handleViewportResize);
         if (motionRafId !== null) {
             cancelAnimationFrame(motionRafId);
             motionRafId = null;
@@ -1303,7 +1323,7 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
 
     return {
         setHeroProgress,
-        setClosingOpen,
+        setClosingProgress,
         setMotionCallback,
         applyThemePalette,
         resize,
@@ -1322,6 +1342,8 @@ export function mountLaptopStages(options = {}) {
         if (eng) {
             if (role === 'hero' && typeof options.onHeroFrame === 'function') {
                 eng.setMotionCallback(options.onHeroFrame);
+            } else if (role === 'closing' && typeof options.onClosingFrame === 'function') {
+                eng.setMotionCallback(options.onClosingFrame);
             }
             instances.set(role, eng);
             const stageEl = canvas.closest('.hm-hero-stage, .hm-closing-stage');
@@ -1347,10 +1369,10 @@ export function mountLaptopStages(options = {}) {
             const hero = instances.get('hero');
             return hero ? hero.getScreenMetrics() : null;
         },
-        updateClosing(open) {
+        updateClosing(rawP) {
             const closing = instances.get('closing');
             if (!closing) return null;
-            return closing.setClosingOpen(open);
+            return closing.setClosingProgress(rawP);
         },
         resizeAll() {
             instances.forEach((eng) => eng.resize());

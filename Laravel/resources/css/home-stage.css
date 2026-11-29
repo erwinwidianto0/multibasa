@@ -640,7 +640,7 @@ body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-locale-item.is-ac
     position: sticky;
     top: 0;
     height: 100svh;
-    min-height: 560px;
+    min-height: min(560px, 100svh);
     overflow: hidden;
 }
 
@@ -688,7 +688,7 @@ html.lenis body {
     inset-inline: 0;
     top: 0;
     height: 100svh;
-    min-height: 560px;
+    min-height: min(560px, 100svh);
     z-index: 12;
     padding: 0 1.25rem;
     text-align: center;
@@ -2920,12 +2920,20 @@ html.dark .hm-marquee-item img[src*="elementor.svg"] {
 
 /* ---------- Band 10: #get-started Closing Aurora Stage & Closing 3D Laptop ---------- */
 .hm-closing-stage {
-    --open: 0.85;
-    --copy: 1;
-    --word: 0.45;
+    --p: 0;
+    --open: 1;
+    --copy: 0;
+    --word: 1;
+    --word-sink: 0.235;
+    --fade: 1;
+    --lid-x: 50vw;
+    --lid-y: 238px;
+    --lid-w: 660px;
+    --deck-y: 780px;
     position: relative;
     z-index: 1;
     margin-top: 0;
+    height: 200svh;
     min-height: 200svh;
     background: var(--hm-stage-floor);
     color: var(--hm-stage-ink);
@@ -2935,13 +2943,10 @@ html.dark .hm-marquee-item img[src*="elementor.svg"] {
     position: sticky;
     top: 0;
     height: 100svh;
-    min-height: 680px;
+    min-height: min(560px, 100svh);
     overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    padding: clamp(5.5rem, 11vh, 8.25rem) 1.25rem 2.5rem;
+    display: block;
+    padding: 0;
 }
 
 .hm-closing-stage .hm-aurora-bg {
@@ -2960,35 +2965,46 @@ html.dark .hm-marquee-item img[src*="elementor.svg"] {
 
 .hm-closing-wordmark {
     position: absolute;
-    left: 50%;
-    top: 8%;
+    top: 0;
+    left: 0;
     z-index: 3;
-    font-size: clamp(5.25rem, 16.5vw, 15rem);
+    font-size: calc(var(--lid-w, 653px) * 0.255);
     font-weight: 500;
-    letter-spacing: -0.055em;
-    line-height: 0.88;
+    letter-spacing: -0.045em;
+    line-height: 1;
     white-space: nowrap;
     pointer-events: none;
     user-select: none;
-    opacity: calc(var(--word) * 0.72);
-    transform: translate3d(-50%, calc((1 - var(--word)) * 54px), 0);
+    opacity: calc(var(--word, 0) * 0.90);
+    transform: translate3d(
+        calc(var(--lid-x, 50vw) - 50%),
+        calc(var(--lid-y, 238px) - 100% + var(--word-sink, 0.46) * 1em),
+        0
+    );
 }
 
 .hm-closing-inner {
-    position: relative;
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 100svh;
+    min-height: min(560px, 100svh);
     z-index: 12;
     max-width: 820px;
-    margin: 0 auto clamp(2rem, 4vh, 3.5rem);
-    padding: 0 1.25rem;
+    margin: 0 auto;
+    padding: 0 1.25rem 4.5rem;
     text-align: center;
     display: flex;
     flex-direction: column;
     align-items: center;
-    opacity: var(--copy);
-    transform: translate3d(0, calc((1 - var(--copy)) * 28px), 0);
+    justify-content: center;
+    opacity: var(--copy, 0);
+    transform: translate3d(0, calc((1 - var(--copy, 0)) * 20px), 0);
+    will-change: opacity, transform;
 }
 
 .hm-closing-stage[data-copy-hidden="true"] .hm-closing-inner {
+    visibility: hidden;
     pointer-events: none;
 }
 
@@ -4627,12 +4643,12 @@ body.arc-storefront-stage-page .hm-tx-input.arc-input:focus {
 
 @media (max-width: 767px) {
     .hm-hero-stage {
-        height: 195svh;
+        height: 220svh;
     }
 
     .hm-hero-sticky,
     .hm-hero-copy {
-        min-height: 560px;
+        min-height: min(560px, 100svh);
     }
 
     .hm-hero-copy {
@@ -4662,38 +4678,16 @@ body.arc-storefront-stage-page .hm-tx-input.arc-input:focus {
     }
 
     .hm-closing-stage {
-        min-height: auto;
-        padding: 4.5rem 0 0;
+        height: 200svh;
+        min-height: 200svh;
     }
 
-    .hm-closing-sticky {
-        position: relative;
-        height: auto;
-        min-height: 0;
-        justify-content: flex-start;
-        gap: 0.75rem;
-        padding: 1rem 1.25rem 2.25rem;
+    .hm-closing-title {
+        font-size: clamp(1.9rem, 7.6vw, 2.75rem);
     }
 
-    .hm-closing-wordmark {
-        top: 0.75rem;
-        font-size: clamp(3.75rem, 19vw, 6.25rem);
-        opacity: 0.24;
-        transform: translate3d(-50%, 0, 0);
-    }
-
-    .hm-closing-inner {
-        margin-bottom: 0.5rem;
-        opacity: 1 !important;
-        transform: none !important;
-    }
-
-    .hm-closing-laptop-stage {
-        position: relative;
-        inset: auto;
-        width: 100%;
-        height: 270px;
-        z-index: 6;
+    .hm-closing-sub {
+        font-size: 0.9375rem;
     }
 
     .hm-subpage-hero {
@@ -4723,8 +4717,87 @@ body.arc-storefront-stage-page .hm-tx-input.arc-input:focus {
     }
 }
 
+/* Rotated Mobile Landscape (e.g. 844x390) Stage Comfort */
+@media (max-height: 500px) {
+    .hm-hero-sticky,
+    .hm-hero-copy,
+    .hm-closing-sticky,
+    .hm-closing-inner {
+        height: 100svh;
+        min-height: 100svh;
+    }
+
+    .hm-hero-copy {
+        padding: 4.15rem 1.5rem 4.35rem;
+    }
+
+    .hm-closing-inner {
+        padding: 4.15rem 1.5rem 2.9rem;
+    }
+
+    .hm-hero-title,
+    .hm-closing-title {
+        font-size: clamp(1.35rem, 3.1vw, 1.8rem);
+        line-height: 1.14;
+        max-width: 28ch;
+    }
+
+    .hm-hero-sub,
+    .hm-closing-sub {
+        margin-top: 0.5rem;
+        max-width: 44rem;
+        font-size: 0.8125rem;
+        line-height: 1.45;
+    }
+
+    .hm-hero-actions {
+        margin-top: 0.85rem;
+    }
+
+    .hm-pill-white,
+    .hm-pill-ghost {
+        height: 38px;
+        font-size: 0.84375rem;
+    }
+
+    .hm-closing-note {
+        margin-top: 0.5rem;
+    }
+
+    .hm-scroll-cue {
+        bottom: 2.35rem;
+        font-size: 0.75rem;
+        padding: 0.2rem 0.6rem;
+    }
+
+    .hm-stage-watch-bar {
+        top: min(calc(100% - 28px), calc(var(--deck-y, 80%) + 26px));
+    }
+
+    .hm-stage-watch-btn {
+        height: 38px;
+        padding: 0 1.15rem;
+        font-size: 0.8125rem;
+    }
+}
+
 /* Reduced Motion Accessibility */
 @media (prefers-reduced-motion: reduce) {
+    .hm-closing-stage {
+        height: 100svh !important;
+        min-height: min(560px, 100svh) !important;
+    }
+
+    .hm-closing-sticky {
+        position: relative !important;
+    }
+
+    .hm-closing-inner {
+        opacity: 1 !important;
+        visibility: visible !important;
+        transform: none !important;
+    }
+
     .hm-marquee-track,
     .hm-hub-line-beam,
     .hm-hub-tile::after,
