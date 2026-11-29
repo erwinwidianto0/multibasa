@@ -41,6 +41,7 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee('id="hero-demo-video"', false)
             ->assertSee('https://www.youtube.com/embed/5wClgjI6qvo', false)
             ->assertSee('multibasa-demo-poster.png', false)
+            ->assertSee('arc-hero-video-curtain', false)
             ->assertSee('"@type":"VideoObject"', false)
             ->assertSee('property="og:video"', false)
             ->assertDontSee('multibasa-demo.mp4', false)

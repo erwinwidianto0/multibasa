@@ -1762,7 +1762,9 @@ function initArcHeroVideoScroll() {
 /**
  * Chromeless Hero YouTube Player Controller:
  * Keeps first-frame light-studio poster visible until YouTube video actively advances past frame 0,
- * seamlessly loops before end-screen suggestions appear, and pauses cleanly behind poster when offscreen.
+ * Chromeless YouTube Stage controller: hides YouTube's initial chrome behind the opening
+ * studio transition until active playback clears the HUD window, shields loop wraps cleanly,
+ * and never triggers pause/resume overlays on vertical scroll.
  */
 function initArcHeroVideoPlayer() {
     const iframe = document.getElementById('hero-demo-video');
@@ -1780,58 +1782,94 @@ function initArcHeroVideoPlayer() {
     let player = null;
     let playerReady = false;
     let isInView = true;
-    let pauseTimer = null;
     let revealTimer = null;
-    let loopRaf = null;
+    let loopTimer = null;
+    let playSessionStartMs = null;
+    let playSessionStartTime = 0;
 
-    const showPoster = () => {
+    // Wait long enough after every PLAYING transition so YouTube's ~3.8s HUD fades completely.
+    const HUD_CLEAR_MS = 4500;
+    const HUD_CLEAR_VIDEO_ADVANCE_S = 3.8;
+
+    const stopRevealMonitor = () => {
         if (revealTimer) {
             clearTimeout(revealTimer);
             revealTimer = null;
         }
+    };
+
+    const showPoster = () => {
+        stopRevealMonitor();
         stage.setAttribute('data-playing', 'false');
     };
 
+    const resetHudClock = (baseVideoTime = 0) => {
+        playSessionStartMs = performance.now();
+        playSessionStartTime = Number.isFinite(baseVideoTime) ? baseVideoTime : 0;
+    };
+
     const scheduleRevealVideo = () => {
-        if (revealTimer) return;
-        let attempts = 0;
-        const waitForMotion = () => {
-            attempts += 1;
-            if (!player || !isInView) {
-                revealTimer = null;
-                return;
-            }
-            let current = 0;
+        if (revealTimer || stage.getAttribute('data-playing') === 'true') return;
+
+        const pollUntilClean = () => {
+            revealTimer = null;
+            if (!player || !isInView) return;
+
+            let pState = -1;
+            let cur = 0;
+            let dur = 0;
             try {
-                current = typeof player.getCurrentTime === 'function' ? Number(player.getCurrentTime()) : 0;
+                pState = typeof player.getPlayerState === 'function' ? Number(player.getPlayerState()) : -1;
+                cur = typeof player.getCurrentTime === 'function' ? Number(player.getCurrentTime()) : 0;
+                dur = typeof player.getDuration === 'function' ? Number(player.getDuration()) : 0;
             } catch (e) {}
 
-            if (current > 2.6 || attempts >= 28) {
-                stage.setAttribute('data-playing', 'true');
-                revealTimer = null;
-            } else {
-                revealTimer = window.setTimeout(waitForMotion, 180);
+            if (!window.YT || !window.YT.PlayerState || pState !== window.YT.PlayerState.PLAYING) {
+                return;
             }
+
+            if (dur > 4 && cur >= dur - 1.2) {
+                revealTimer = window.setTimeout(pollUntilClean, 220);
+                return;
+            }
+
+            if (playSessionStartMs === null) {
+                resetHudClock(cur);
+            }
+
+            const elapsedMs = performance.now() - playSessionStartMs;
+            const advancedS = Math.max(0, cur - playSessionStartTime);
+
+            if (elapsedMs >= HUD_CLEAR_MS && advancedS >= HUD_CLEAR_VIDEO_ADVANCE_S) {
+                stage.setAttribute('data-playing', 'true');
+                return;
+            }
+
+            revealTimer = window.setTimeout(pollUntilClean, 200);
         };
-        revealTimer = window.setTimeout(waitForMotion, 180);
+
+        revealTimer = window.setTimeout(pollUntilClean, 200);
     };
 
     const stopLoopMonitor = () => {
-        if (loopRaf) {
-            clearInterval(loopRaf);
-            loopRaf = null;
+        if (loopTimer) {
+            clearInterval(loopTimer);
+            loopTimer = null;
         }
     };
 
     const startLoopMonitor = () => {
         stopLoopMonitor();
-        loopRaf = window.setInterval(() => {
-            if (!player || !isInView || typeof player.getCurrentTime !== 'function') return;
+        loopTimer = window.setInterval(() => {
+            if (!player || typeof player.getCurrentTime !== 'function') return;
             try {
                 const dur = Number(player.getDuration ? player.getDuration() : 0);
                 const cur = Number(player.getCurrentTime());
-                if (dur > 2 && cur >= dur - 0.35) {
+                if (dur > 4 && cur >= dur - 0.55) {
+                    showPoster();
+                    playSessionStartMs = null;
                     player.seekTo(0, true);
+                    player.mute();
                     player.playVideo();
                 }
             } catch (e) {}
@@ -1846,7 +1884,19 @@ function initArcHeroVideoPlayer() {
                     playerReady = true;
                     try {
                         event.target.mute();
-                        if (isInView) {
+                        const st = typeof event.target.getPlayerState === 'function'
+                            ? Number(event.target.getPlayerState())
+                            : -1;
+                        const cur = typeof event.target.getCurrentTime === 'function'
+                            ? Number(event.target.getCurrentTime())
+                            : 0;
+                        if (window.YT && window.YT.PlayerState && st === window.YT.PlayerState.PLAYING) {
+                            resetHudClock(cur);
+                            if (isInView) {
+                                scheduleRevealVideo();
+                            }
+                            startLoopMonitor();
+                        } else if (st !== 3) {
                             event.target.playVideo();
                         }
                     } catch (e) {}
@@ -1855,22 +1905,38 @@ function initArcHeroVideoPlayer() {
                     if (!window.YT || !window.YT.PlayerState) return;
                     const state = event.data;
                     if (state === window.YT.PlayerState.PLAYING) {
-                        if (pauseTimer) {
-                            clearTimeout(pauseTimer);
-                            pauseTimer = null;
+                        let cur = 0;
+                        try {
+                            cur = typeof event.target.getCurrentTime === 'function'
+                                ? Number(event.target.getCurrentTime())
+                                : 0;
+                        } catch (e) {}
+                        if (playSessionStartMs === null) {
+                            resetHudClock(cur);
                         }
                         if (isInView) {
                             scheduleRevealVideo();
-                            startLoopMonitor();
                         }
+                        startLoopMonitor();
                     } else if (state === window.YT.PlayerState.ENDED) {
+                        showPoster();
                         stopLoopMonitor();
+                        playSessionStartMs = null;
                         try {
                             event.target.seekTo(0, true);
+                            event.target.mute();
                             event.target.playVideo();
                         } catch (e) {}
-                    } else if (state === window.YT.PlayerState.PAUSED) {
-                        stopLoopMonitor();
+                    } else if (
+                        state === window.YT.PlayerState.PAUSED ||
+                        state === window.YT.PlayerState.BUFFERING ||
+                        state === window.YT.PlayerState.UNSTARTED ||
+                        state === window.YT.PlayerState.CUED
+                    ) {
+                        playSessionStartMs = null;
+                        if (state !== window.YT.PlayerState.BUFFERING) {
+                            stopLoopMonitor();
+                        }
                         showPoster();
                     }
                 },
@@ -1885,32 +1951,37 @@ function initArcHeroVideoPlayer() {
                 if (!playerReady || !player) return;
 
                 if (isInView) {
-                    if (pauseTimer) {
-                        clearTimeout(pauseTimer);
-                        pauseTimer = null;
-                    }
                     try {
                         player.mute();
-                        player.playVideo();
-                    } catch (e) {}
-                } else {
-                    showPoster();
-                    stopLoopMonitor();
-                    if (!pauseTimer) {
-                        pauseTimer = window.setTimeout(() => {
-                            pauseTimer = null;
-                            if (!isInView && player && typeof player.pauseVideo === 'function') {
-                                try {
-                                    player.pauseVideo();
-                                } catch (e) {}
+                        const st = typeof player.getPlayerState === 'function'
+                            ? Number(player.getPlayerState())
+                            : -1;
+                        if (window.YT && window.YT.PlayerState) {
+                            if (st === window.YT.PlayerState.PLAYING) {
+                                scheduleRevealVideo();
+                            } else if (st !== window.YT.PlayerState.BUFFERING) {
+                                player.playVideo();
                             }
-                        }, 220);
-                    }
+                        }
+                    } catch (e) {}
                 }
             });
-        }, { threshold: 0.12 });
+        }, { threshold: 0.08 });
         io.observe(stage);
     }
+
+    const unlockAutoplayOnce = () => {
+        if (!playerReady || !player || !window.YT || !window.YT.PlayerState) return;
+        try {
+            const st = Number(player.getPlayerState());
+            if (st !== window.YT.PlayerState.PLAYING && st !== window.YT.PlayerState.BUFFERING) {
+                player.mute();
+                player.playVideo();
+            }
+        } catch (e) {}
+    };
+    window.addEventListener('pointerdown', unlockAutoplayOnce, { once: true, passive: true });
+    window.addEventListener('keydown', unlockAutoplayOnce, { once: true, passive: true });
 
     if (window.YT && typeof window.YT.Player === 'function') {
         attachPlayer();

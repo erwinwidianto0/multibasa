@@ -102,6 +102,7 @@
                         class="arc-hero-video-poster"
                         draggable="false"
                     >
+                    <div class="arc-hero-video-curtain" aria-hidden="true"></div>
                 </div>
             </div>
         </div>
