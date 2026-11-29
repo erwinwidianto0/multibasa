@@ -573,4 +573,61 @@ class StorefrontNavigationTest extends TestCase
         $this->assertStringContainsString('data-theme="dark"', $adminHtml);
         $this->assertStringContainsString('const isDark = !theme', $adminHtml);
     }
+
+    public function test_checkout_and_order_pages_use_aurora_jade_stage(): void
+    {
+        $checkoutRoutes = [
+            route('checkout.show', ['plan' => 'personal']),
+            route('en.checkout.show', ['plan' => 'personal']),
+        ];
+
+        foreach ($checkoutRoutes as $url) {
+            $html = $this->get($url)->assertOk()->getContent();
+            $this->assertStringContainsString('arc-storefront-stage-page', $html, "Missing stage class on {$url}");
+            $this->assertStringContainsString('data-hero-overlay="true"', $html, "Missing hero overlay header on {$url}");
+            $this->assertStringContainsString('hm-subpage-hero', $html, "Missing aurora hero on {$url}");
+            $this->assertStringContainsString('hm-sheet-standalone', $html, "Missing seamless sheet on {$url}");
+            $this->assertStringContainsString('hm-tx-card', $html, "Missing checkout card on {$url}");
+            $this->assertStringContainsString('hm-pay-option', $html, "Missing payment option card on {$url}");
+            $this->assertStringContainsString('hm-footer-watermark', $html, "Missing watermark footer on {$url}");
+        }
+
+        $plan = \App\Models\Plan::query()->where('slug', 'personal')->firstOrFail();
+        $bank = \App\Models\BankAccount::query()->where('is_active', true)->first();
+        if (! $bank) {
+            $bank = \App\Models\BankAccount::create([
+                'bank_name' => 'BCA',
+                'account_number' => '1234567890',
+                'account_holder' => 'PT MultiBasa Test',
+                'is_active' => true,
+                'sort_order' => 1,
+            ]);
+        }
+
+        $order = \App\Models\Order::create([
+            'order_number' => 'MB-AURORA-TEST01',
+            'plan_id' => $plan->id,
+            'customer_name' => 'Aurora Buyer',
+            'customer_email' => 'aurora-buyer@example.com',
+            'gateway' => 'manual_bank',
+            'bank_account_id' => $bank->id,
+            'amount_idr' => (int) $plan->price_idr,
+            'discount_idr' => 0,
+            'unique_code' => 123,
+            'payable_amount_idr' => (int) $plan->price_idr + 123,
+            'status' => \App\Models\Order::STATUS_PENDING,
+        ]);
+
+        foreach ([
+            route('orders.show', ['orderNumber' => $order->order_number]),
+            route('en.orders.show', ['orderNumber' => $order->order_number]),
+        ] as $orderUrl) {
+            $orderHtml = $this->get($orderUrl)->assertOk()->getContent();
+            $this->assertStringContainsString('arc-storefront-stage-page', $orderHtml);
+            $this->assertStringContainsString('hm-subpage-hero', $orderHtml);
+            $this->assertStringContainsString('hm-tx-transfer-box', $orderHtml);
+            $this->assertStringContainsString('hm-tx-unique-code', $orderHtml);
+            $this->assertStringContainsString('hm-footer-watermark', $orderHtml);
+        }
+    }
 }

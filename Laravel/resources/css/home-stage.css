@@ -2740,8 +2740,16 @@ body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer .arc-foote
     padding: calc(68px + clamp(2.85rem, 6vh, 5rem)) 0 clamp(4.75rem, 8vh, 6.5rem);
 }
 
+.hm-subpage-hero.hm-subpage-hero-compact {
+    padding: calc(68px + clamp(1.65rem, 3.6vh, 2.5rem)) 0 clamp(2.6rem, 4.4vh, 3.5rem);
+}
+
 .arc-site-header[data-hero-overlay="false"] ~ main .hm-subpage-hero {
     padding-top: clamp(2.85rem, 5.5vh, 4.5rem);
+}
+
+.arc-site-header[data-hero-overlay="false"] ~ main .hm-subpage-hero.hm-subpage-hero-compact {
+    padding-top: clamp(1.85rem, 4vh, 2.75rem);
 }
 
 .hm-subpage-hero-inner {
@@ -3923,6 +3931,260 @@ html.dark body.arc-storefront-stage-page .hm-auth-form-pane .arc-input:focus {
     font-size: 0.8rem;
     line-height: 1.55;
     color: var(--hm-fg-muted);
+}
+
+/* ==========================================================================
+   Checkout & Order Status Pages (/checkout/*, /orders/*, Portal Renew/Upgrade)
+   ========================================================================== */
+.hm-tx-card {
+    box-shadow: none !important;
+}
+
+.hm-tx-card-head {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--hm-border-strong);
+}
+
+.hm-tx-step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    flex-shrink: 0;
+    background: color-mix(in oklab, var(--hm-accent) 16%, transparent);
+    border: 1px solid color-mix(in oklab, var(--hm-accent) 36%, transparent);
+    color: var(--hm-accent-ink);
+}
+
+.hm-tx-card-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    color: var(--hm-fg);
+}
+
+body.arc-storefront-stage-page .hm-tx-input.arc-input,
+:root[data-theme="dark"] body.arc-storefront-stage-page .hm-tx-input.arc-input,
+html.dark body.arc-storefront-stage-page .hm-tx-input.arc-input {
+    height: 44px;
+    border-radius: 12px;
+    padding: 0 14px;
+    font-size: 0.875rem;
+    background-color: #080d0b;
+    border-color: rgba(242, 244, 243, 0.14);
+    color: #f5fbf8;
+    transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+
+body.arc-storefront-stage-page .hm-tx-input.arc-input[readonly] {
+    background-color: rgba(242, 244, 243, 0.04);
+    color: var(--hm-fg-sec);
+    cursor: default;
+}
+
+body.arc-storefront-stage-page .hm-tx-input.arc-input::placeholder {
+    color: rgba(157, 163, 160, 0.65);
+}
+
+body.arc-storefront-stage-page .hm-tx-input.arc-input:focus {
+    background-color: #0b120f;
+    border-color: #52e5ab;
+    box-shadow: 0 0 0 3px rgba(82, 229, 171, 0.16);
+}
+
+:root[data-theme="light"] body.arc-storefront-stage-page .hm-tx-input.arc-input {
+    background-color: #f6faf9;
+    border-color: rgba(11, 12, 12, 0.12);
+    color: #0b0c0c;
+}
+
+:root[data-theme="light"] body.arc-storefront-stage-page .hm-tx-input.arc-input[readonly] {
+    background-color: #edf3f1;
+    color: var(--hm-fg-sec);
+}
+
+:root[data-theme="light"] body.arc-storefront-stage-page .hm-tx-input.arc-input::placeholder {
+    color: rgba(69, 74, 71, 0.62);
+}
+
+:root[data-theme="light"] body.arc-storefront-stage-page .hm-tx-input.arc-input:focus {
+    background-color: #ffffff;
+    border-color: #0e9f72;
+    box-shadow: 0 0 0 3px rgba(14, 159, 114, 0.14);
+}
+
+.hm-pay-option {
+    display: block;
+    padding: 1.05rem 1.15rem;
+    border-radius: 16px;
+    border: 1px solid var(--hm-border-strong);
+    background: var(--hm-card-muted);
+    cursor: pointer;
+    transition: border-color 180ms ease, background-color 180ms ease;
+}
+
+.hm-pay-option:hover {
+    border-color: color-mix(in oklab, var(--hm-accent) 45%, var(--hm-border-strong));
+}
+
+.hm-pay-option[data-selected="true"] {
+    border-color: color-mix(in oklab, var(--hm-accent) 62%, transparent);
+    background: color-mix(in oklab, var(--hm-accent) 8%, var(--hm-card));
+}
+
+.hm-pay-option input[type="radio"] {
+    accent-color: var(--hm-accent);
+}
+
+.hm-bank-option {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 0.75rem;
+    padding: 0.68rem 0.85rem;
+    border-radius: 12px;
+    border: 1px solid var(--hm-border-strong);
+    background: var(--hm-card);
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.hm-bank-option:hover,
+.hm-bank-option:has(input:checked) {
+    border-color: color-mix(in oklab, var(--hm-accent) 55%, transparent);
+    background: color-mix(in oklab, var(--hm-accent) 7%, var(--hm-card));
+}
+
+.hm-bank-option input[type="radio"] {
+    accent-color: var(--hm-accent);
+}
+
+.hm-tx-callout-ok {
+    border-radius: 14px;
+    padding: 0.8rem 0.95rem;
+    font-size: 0.78rem;
+    line-height: 1.55;
+    background: rgba(82, 229, 171, 0.10);
+    border: 1px solid rgba(82, 229, 171, 0.26);
+    color: #bdf3df;
+}
+
+:root[data-theme="light"] body.arc-storefront-stage-page .hm-tx-callout-ok {
+    background: rgba(14, 159, 114, 0.08);
+    border-color: rgba(14, 159, 114, 0.24);
+    color: #0a6e4f;
+}
+
+.hm-tx-callout-warn {
+    border-radius: 14px;
+    padding: 0.95rem 1.05rem;
+    font-size: 0.84rem;
+    line-height: 1.58;
+    background: rgba(245, 158, 11, 0.12);
+    border: 1px solid rgba(251, 191, 36, 0.28);
+    color: #fde68a;
+}
+
+:root[data-theme="light"] body.arc-storefront-stage-page .hm-tx-callout-warn {
+    background: #fffbeb;
+    border-color: #fde68a;
+    color: #92400e;
+}
+
+.hm-tx-callout-muted {
+    border-radius: 14px;
+    padding: 0.85rem 0.95rem;
+    font-size: 0.78rem;
+    line-height: 1.55;
+    background: var(--hm-card-muted);
+    border: 1px solid var(--hm-border-strong);
+    color: var(--hm-fg-sec);
+}
+
+.hm-tx-transfer-box,
+.hm-tx-upload-form,
+.hm-tx-license-box {
+    border-radius: 18px;
+    padding: 1.25rem;
+    border: 1px solid var(--hm-border-strong);
+}
+
+.hm-tx-transfer-box {
+    background: var(--hm-card-muted);
+}
+
+.hm-tx-upload-form {
+    background: var(--hm-card);
+}
+
+.hm-tx-license-box {
+    background: rgba(82, 229, 171, 0.08);
+    border-color: rgba(82, 229, 171, 0.28);
+}
+
+:root[data-theme="light"] body.arc-storefront-stage-page .hm-tx-license-box {
+    background: rgba(14, 159, 114, 0.07);
+    border-color: rgba(14, 159, 114, 0.24);
+}
+
+.hm-tx-unique-code {
+    display: inline-block;
+    padding: 0.05rem 0.42rem;
+    margin-left: 0.1rem;
+    border-radius: 8px;
+    background: rgba(82, 229, 171, 0.18);
+    color: #7eedc2;
+}
+
+:root[data-theme="light"] body.arc-storefront-stage-page .hm-tx-unique-code {
+    background: #d1fae5;
+    color: #065f46;
+}
+
+.hm-tx-file-input {
+    display: block;
+    width: 100%;
+    border-radius: 12px;
+    padding: 0.55rem 0.75rem;
+    font-size: 0.8125rem;
+    border: 1px dashed var(--hm-border-strong);
+    background: var(--hm-card-muted);
+    color: var(--hm-fg-sec);
+    cursor: pointer;
+}
+
+.hm-tx-file-input::file-selector-button {
+    margin-right: 0.85rem;
+    padding: 0.4rem 0.9rem;
+    border-radius: 9999px;
+    border: 1px solid var(--hm-border-strong);
+    background: var(--hm-card);
+    color: var(--hm-fg);
+    font-size: 0.78rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.hm-tx-file-input::file-selector-button:hover {
+    border-color: var(--hm-accent);
+}
+
+.hm-tx-submit {
+    width: 100%;
+    height: 46px !important;
+    font-size: 0.875rem !important;
 }
 
 @media (max-width: 767px) {

@@ -12,6 +12,10 @@
         'docs.show',
         'contact',
         'seo.html-sitemap',
+        'checkout.show',
+        'orders.show',
+        'portal.licenses.renew',
+        'portal.licenses.upgrade',
         'login',
         'register',
         'password.request',
@@ -299,6 +303,7 @@
     @php
         $hasHeroOverlay = in_array($baseRouteName, [
             'home', 'features', 'pricing', 'about', 'docs', 'docs.show', 'contact', 'sitemap', 'seo.html-sitemap',
+            'checkout.show', 'orders.show', 'portal.licenses.renew', 'portal.licenses.upgrade',
             'login', 'register', 'password.request', 'password.reset',
         ], true) && empty($suggestedBannerLocale);
     @endphp
@@ -576,7 +581,10 @@
     @endif
 
     @php
-        $suppressLayoutAlerts = in_array($rootBaseRoute, ['login', 'register', 'password.request', 'password.reset'], true);
+        $suppressLayoutAlerts = in_array($rootBaseRoute, [
+            'checkout.show', 'orders.show', 'portal.licenses.renew', 'portal.licenses.upgrade',
+            'login', 'register', 'password.request', 'password.reset',
+        ], true);
     @endphp
     <main class="flex-1">
         @if(! $suppressLayoutAlerts && session('status'))
