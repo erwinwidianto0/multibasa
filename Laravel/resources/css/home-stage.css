@@ -560,7 +560,7 @@ body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-locale-item.is-ac
     background: var(--hm-stage-floor);
 }
 
-:is(.hm-subpage-hero, .hm-docs-aurora-cap, .hm-subpage-closing, .hm-closing-stage, .hm-auth-stage) .hm-aurora-bg::after {
+:is(.hm-subpage-hero, .hm-docs-aurora-cap, .hm-closing-stage, .hm-auth-stage) .hm-aurora-bg::after {
     content: "";
     position: absolute;
     inset-inline: 0;
@@ -576,7 +576,7 @@ body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-locale-item.is-ac
     );
 }
 
-:is(.hm-subpage-closing, .hm-closing-stage) .hm-aurora-bg::before {
+.hm-closing-stage .hm-aurora-bg::before {
     content: "";
     position: absolute;
     inset-inline: 0;
@@ -3446,34 +3446,6 @@ body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer .arc-foote
         transform 340ms var(--hm-ease-spring);
 }
 
-/* Shared Aurora Closing Band for Subpages */
-.hm-subpage-closing {
-    position: relative;
-    z-index: 1;
-    margin-top: 0;
-    padding: clamp(6rem, 9vw, 8.25rem) 1.25rem clamp(6.25rem, 9vw, 8.25rem);
-    overflow: hidden;
-    background: var(--hm-stage-floor);
-    color: var(--hm-stage-ink);
-}
-
-.hm-subpage-closing .hm-closing-wordmark {
-    top: 10%;
-    opacity: 0.34;
-    transform: translate3d(-50%, 0, 0);
-}
-
-.hm-subpage-closing .hm-closing-inner {
-    margin: 0 auto;
-    opacity: 1 !important;
-    transform: none !important;
-}
-
-.hm-subpage-closing .hm-closing-title {
-    max-width: 22ch;
-    font-size: clamp(1.95rem, 3.6vw, 3.35rem);
-}
-
 /* Harmonized Card & Tilt Primitives on Subpage .hm-sheet / .hm-docs-sheet / .hm-docs-lower-sheet */
 body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-band,
 body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-band-surface,
@@ -4710,10 +4682,6 @@ body.arc-storefront-stage-page .hm-tx-input.arc-input:focus {
 
     body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer {
         border-radius: 0;
-    }
-
-    .hm-subpage-closing {
-        padding-top: 5.25rem;
     }
 }
 

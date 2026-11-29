@@ -65,7 +65,8 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee('Semua page builder &amp; tema tetap rapi 100%', false)
             ->assertSee('Support semua plugin WordPress &amp; toko online', false)
             ->assertDontSee('SourceStringExtractor :: token_get_all()', false)
-            ->assertDontSee('Zero middleman proxy', false);
+            ->assertDontSee('Zero middleman proxy', false)
+            ->assertDontSee('hm-subpage-closing', false);
 
         // 3. Pricing Page
         $this->get(route('pricing'))
@@ -92,7 +93,7 @@ class StorefrontNavigationTest extends TestCase
             ->assertDontSee('Kenapa kami membuat MultiBasa')
             ->assertDontSee('Jaminan 01')
             ->assertDontSee('avatar-1.svg', false)
-            ->assertSee('Siap menjalankan situs WordPress multibahasa dari server Anda sendiri');
+            ->assertDontSee('hm-subpage-closing', false);
 
         $this->get('/en/about')
             ->assertOk()
@@ -100,7 +101,7 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee('What MultiBasa does on your site')
             ->assertSee('Why its architecture stands out')
             ->assertSee('Built for different WordPress workflows')
-            ->assertSee('Ready to run a multilingual WordPress site on your own server');
+            ->assertDontSee('hm-subpage-closing', false);
 
         // 5. Docs Page
         $this->get(route('docs'))
@@ -110,7 +111,8 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee('Cara mendapatkan API key gratis')
             ->assertSee('Panduan Terkait')
             ->assertSee('id="troubleshooting-section"', false)
-            ->assertSee('id="troubleshooting-section" class="max-w-4xl mx-auto px-4 sm:px-6 py-16" style=""', false);
+            ->assertSee('id="troubleshooting-section" class="max-w-4xl mx-auto px-4 sm:px-6 py-16" style=""', false)
+            ->assertDontSee('hm-subpage-closing', false);
 
         // 6. Contact Page
         $this->get(route('contact'))

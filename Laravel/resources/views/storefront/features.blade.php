@@ -350,32 +350,5 @@
     </div>
 </section>
 </div>
-
-{{-- Band 6: Aurora Jade Closing CTA --}}
-<section class="hm-subpage-closing hm-aurora-stage" aria-labelledby="features-cta-title">
-    @include('storefront.partials.aurora-backdrop')
-    <div class="hm-closing-wordmark" aria-hidden="true">MultiBasa</div>
-
-    <div class="hm-closing-inner">
-        <h2 id="features-cta-title" class="hm-closing-title">
-            {{ __('features.cta_title') }}
-        </h2>
-        <p class="hm-closing-sub">
-            {{ __('features.cta_subtitle') }}
-        </p>
-        <div class="hm-hero-actions">
-            <a href="{{ route('download.free') }}" class="hm-pill-white">
-                <span>{{ __('footer.download_free') }}</span>
-                <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
-            </a>
-            <a href="{{ lroute('pricing') }}" class="hm-pill-ghost">
-                <span>{{ __('features.cta_pricing_btn') }}</span>
-            </a>
-        </div>
-        <p class="hm-closing-note">
-            {{ __('features.cta_note') }}
-        </p>
-    </div>
-</section>
 </div>
 @endsection

@@ -535,36 +535,6 @@
 </section>
 </div>
 
-{{-- Shared Aurora Jade Closing CTA matching Storefront Subpages --}}
-<section class="hm-subpage-closing hm-aurora-stage" aria-labelledby="docs-cta-title">
-    @include('storefront.partials.aurora-backdrop')
-    <div class="hm-closing-wordmark" aria-hidden="true">MultiBasa</div>
-
-    <div class="hm-closing-inner">
-        <h2 id="docs-cta-title" class="hm-closing-title">
-            {{ __('about.cta_title') }}
-        </h2>
-        <p class="hm-closing-sub">
-            {{ __('about.cta_subtitle') }}
-        </p>
-        <div class="hm-hero-actions">
-            <a href="{{ route('download.free') }}" class="hm-pill-white">
-                <span>{{ __('about.cta_download_btn') }}{{ isset($latestRelease) && $latestRelease ? ' · v' . $latestRelease->version : '' }}</span>
-                <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                    <line x1="5" y1="12" x2="19" y2="12"></line>
-                    <polyline points="12 5 19 12 12 19"></polyline>
-                </svg>
-            </a>
-            <a href="{{ lroute('pricing') }}" class="hm-pill-ghost">
-                <span>{{ __('about.cta_pricing_btn') }}</span>
-            </a>
-        </div>
-        <p class="hm-closing-note">
-            {{ __('about.cta_note') }}
-        </p>
-    </div>
-</section>
-
 {{-- Accessible Image Lightbox Preview --}}
 <div id="arcImageLightbox" class="arc-lightbox" role="dialog" aria-modal="true" aria-label="{{ __('docs.lightbox_aria') }}" hidden>
     <button type="button" class="arc-lightbox-close" aria-label="{{ __('docs.lightbox_close_aria') }}">
