@@ -92,8 +92,11 @@ function initArcSiteHeader() {
             if (isOpen) {
                 window.dispatchEvent(new CustomEvent('arc-close-user-menus'));
                 window.dispatchEvent(new CustomEvent('arc-close-locale-menus'));
+                const lockOverflow = !document.body.classList.contains('arc-storefront-stage-page');
                 previousOverflow = document.documentElement.style.overflow;
-                document.documentElement.style.overflow = 'hidden';
+                if (lockOverflow) {
+                    document.documentElement.style.overflow = 'hidden';
+                }
                 sheet.dataset.open = 'true';
                 if (scrim) scrim.dataset.open = 'true';
                 menuBtn.setAttribute('aria-expanded', 'true');
@@ -102,7 +105,9 @@ function initArcSiteHeader() {
             } else {
                 delete sheet.dataset.open;
                 if (scrim) delete scrim.dataset.open;
-                document.documentElement.style.overflow = previousOverflow;
+                if (!document.body.classList.contains('arc-storefront-stage-page')) {
+                    document.documentElement.style.overflow = previousOverflow;
+                }
                 menuBtn.setAttribute('aria-expanded', 'false');
                 if (openIcon) openIcon.classList.remove('hidden');
                 if (closeIcon) closeIcon.classList.add('hidden');

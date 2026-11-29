@@ -357,8 +357,8 @@ function initHeroScrollStage(reducedMotion, onLaptopFrame) {
         const lidOpen = open >= 0.94;
         const word = smoothstep(clamp01((rawP - 0.16) / 0.28));
         const wordSink = clamp01((rawP - 0.64) / 0.36);
-        const fade = smoothstep(clamp01((rawP - 0.18) / 0.38));
-        const watch = smoothstep(clamp01((rawP - 0.60) / 0.26));
+        const fade = smoothstep(clamp01((rawP - 0.08) / 0.28));
+        const watch = smoothstep(clamp01((rawP - 0.56) / 0.24));
 
         stage.style.setProperty('--p', rawP.toFixed(4));
         stage.style.setProperty('--copy', copyFade.toFixed(4));

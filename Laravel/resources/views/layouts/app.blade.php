@@ -365,15 +365,15 @@
                     {{-- Menu Drawer Button --}}
                     <button type="button" class="arc-site-header-menu-button" id="siteHeaderMenuBtn" aria-label="{{ __('nav.menu_aria') }}" aria-expanded="false" aria-controls="siteHeaderSheet">
                         @if($isStorefrontStageRoute)
-                            <span class="hm-menu-two-bar menu-open-icon" aria-hidden="true"><span></span><span></span></span>
+                            <span class="hm-menu-two-bar" aria-hidden="true"><span></span><span></span></span>
                         @else
                             <svg class="w-5 h-5 menu-open-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
                             </svg>
+                            <svg class="w-5 h-5 menu-close-icon hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
                         @endif
-                        <svg class="w-5 h-5 menu-close-icon hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                        </svg>
                     </button>
                 </div>
             </div>
@@ -382,7 +382,7 @@
         {{-- Mobile Scrim --}}
         <div class="arc-site-header-scrim" id="siteHeaderScrim"></div>
 
-        {{-- Floating Arc Mobile Sheet --}}
+        {{-- Floating Arc Sheet / Reference Dropdown Menu --}}
         <div class="arc-site-header-sheet" id="siteHeaderSheet">
             <div class="arc-site-header-sheet-inner">
                 @php
@@ -420,6 +420,52 @@
                         ],
                     ];
                 @endphp
+                @if($isStorefrontStageRoute)
+                    <ul class="hm-ref-menu-list">
+                        @foreach($sheetLinks as $item)
+                            <li>
+                                <a href="{{ $item['href'] }}"
+                                   class="sheetRow hm-ref-menu-row"
+                                   {!! $item['current'] ? 'data-current="true" aria-current="page"' : '' !!}>
+                                    <span>{{ $item['label'] }}</span>
+                                    <svg class="hm-ref-menu-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+                                </a>
+                            </li>
+                        @endforeach
+                        @auth
+                            @if($authUser->is_admin)
+                                <li>
+                                    <a href="{{ lroute('admin.index') }}" class="sheetRow hm-ref-menu-row">
+                                        <span>{{ __('components.admin_panel') }}</span>
+                                        <svg class="hm-ref-menu-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+                                    </a>
+                                </li>
+                            @endif
+                            <li>
+                                <a href="{{ lroute('dashboard') }}" class="sheetRow hm-ref-menu-row">
+                                    <span>{{ __('components.customer_portal') }}</span>
+                                    <svg class="hm-ref-menu-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+                                </a>
+                            </li>
+                            <li>
+                                <form method="POST" action="{{ lroute('logout') }}">
+                                    @csrf
+                                    <button type="submit" class="sheetRow hm-ref-menu-row w-full text-left">
+                                        <span>{{ __('components.sign_out') }}</span>
+                                        <svg class="hm-ref-menu-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+                                    </button>
+                                </form>
+                            </li>
+                        @else
+                            <li>
+                                <a href="{{ lroute('login') }}" class="sheetRow hm-ref-menu-row">
+                                    <span>{{ __('nav.login') }}</span>
+                                    <svg class="hm-ref-menu-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+                                </a>
+                            </li>
+                        @endauth
+                    </ul>
+                @else
                 <ul class="sheetList">
                     @foreach($sheetLinks as $item)
                         <li class="sheetItem">
@@ -490,6 +536,7 @@
                         <a href="{{ lroute('pricing') }}" class="arc-site-header-action primary w-full">{{ __('nav.buy_license') }}</a>
                     @endauth
                 </div>
+                @endif
             </div>
         </div>
     </header>
