@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('footer_from', ($activeGuide ?? null) ? 'surface' : 'background')
+
 @push('head')
     @vite(['resources/css/docs.css'])
 @endpush
@@ -403,7 +405,7 @@
 </section>
 
 {{-- Related Guides Section (Replacing Server Specs) --}}
-<section id="related-guides" class="arc-blog-related-section border-t border-slate-200/80 dark:border-slate-800/80 py-16" style="{{ $activeGuide ? '' : 'display: none;' }}" aria-label="{{ __('docs.related_heading') }}">
+<section id="related-guides" class="arc-blog-related-section arc-band arc-band-surface py-16" style="{{ $activeGuide ? '' : 'display: none;' }}" aria-label="{{ __('docs.related_heading') }}">
     <div class="max-w-7xl mx-auto px-4 sm:px-6">
         <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
             <div class="max-w-2xl">

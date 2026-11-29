@@ -514,7 +514,7 @@
     </main>
 
     {{-- Arc UI Site Footer (@uiarc/site-footer) --}}
-    <footer class="arc-footer mt-auto" data-variant="columns" aria-label="{{ __('footer.aria_label') }}">
+    <footer class="arc-footer mt-auto" data-variant="columns" data-footer-from="@yield('footer_from', 'background')" aria-label="{{ __('footer.aria_label') }}">
         <div class="arc-footer-inner">
             <div class="arc-footer-top">
                 {{-- Intro & Newsletter --}}

@@ -428,8 +428,7 @@ html.dark .arc-site-header-action.danger:hover {
 /* Dark Mode Footer */
 :root[data-theme="dark"] .arc-footer,
 html.dark .arc-footer {
-    background: var(--surface);
-    border-color: var(--border);
+    background-color: var(--surface);
 }
 
 :root[data-theme="dark"] .arc-footer-link,
@@ -1085,16 +1084,9 @@ html.dark section[class*="bg-white/"],
 :root[data-theme="dark"] section[class*="bg-white/"] {
     background-color: transparent !important;
     background-image: none !important;
-    border-bottom-color: var(--border-subtle) !important;
 }
 
-/* Call to Action Section in Dark Mode */
-html.dark .arc-cta,
-:root[data-theme="dark"] .arc-cta {
-    background-color: transparent !important;
-    background-image: none !important;
-}
-
+/* Call to Action Inner Stage in Dark Mode */
 html.dark .arc-cta-centered,
 :root[data-theme="dark"] .arc-cta-centered,
 html.dark .arc-cta-editorial,
@@ -3051,13 +3043,12 @@ html.dark .arc-um-thumb {
     padding-bottom: clamp(3rem, 5vw, 4.5rem);
 }
 
-/* Shared Subpage Hero Container & Spacing (Matches .arc-hero transparent header rhythm 1:1) */
+/* Shared Subpage Hero Container & Spacing (Seamless dissolve into first content band) */
 .arc-page-hero {
     position: relative;
     overflow: clip;
     padding-top: calc(68px + clamp(64px, 8.5vh, 96px));
     padding-bottom: clamp(3rem, 5vw, 4.25rem);
-    border-bottom: 1px solid var(--border);
 }
 
 .arc-site-header[data-hero-overlay="false"] ~ main .arc-hero,
@@ -7119,19 +7110,51 @@ html.dark .arc-mobile-plan-tab[aria-selected="true"],
 
 .arc-footer {
     --footer-pad: var(--space-6);
+    --footer-from: var(--background);
+    --footer-seam: clamp(3.5rem, 6vw, 5.5rem);
     position: relative;
     container: site-footer / inline-size;
     overflow: hidden;
-    border-top: 1px solid var(--border);
-    padding-top: clamp(3.5rem, 3rem + 2vw, 5rem);
+    padding-top: clamp(4rem, 3.2rem + 2.2vw, 5.5rem);
     padding-bottom: clamp(2.5rem, 2rem + 1vw, 3.5rem);
     padding-left: 0;
     padding-right: 0;
-    background: var(--surface);
+    background-color: var(--surface);
+    background-image: linear-gradient(
+        to bottom,
+        var(--footer-from) 0%,
+        var(--surface) var(--footer-seam)
+    );
     color: var(--foreground);
     font-family: var(--font-body);
     letter-spacing: var(--tracking-body);
     width: 100%;
+}
+
+.arc-footer[data-footer-from="surface"] {
+    --footer-from: var(--surface);
+    background-color: color-mix(in oklab, var(--surface-muted) 42%, var(--surface));
+    background-image: linear-gradient(
+        to bottom,
+        var(--surface) 0%,
+        color-mix(in oklab, var(--surface-muted) 42%, var(--surface)) var(--footer-seam)
+    );
+}
+
+.arc-footer::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    inset-inline: 0;
+    height: clamp(1.5rem, 2.5vw, 2.5rem);
+    pointer-events: none;
+    background: linear-gradient(
+        to bottom,
+        color-mix(in oklab, var(--accent) 4%, transparent) 0%,
+        transparent 100%
+    );
+    mask-image: linear-gradient(90deg, transparent 0%, #000 22%, #000 78%, transparent 100%);
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 22%, #000 78%, transparent 100%);
 }
 
 .arc-footer-inner {
@@ -7679,7 +7702,7 @@ html.dark .arc-footer-newsletter-input::placeholder,
    ========================================================================== */
 .arc-faq {
     container: faq / inline-size;
-    background: var(--background);
+    background-color: var(--background);
     color: var(--foreground);
     font-family: var(--font-body);
     letter-spacing: var(--tracking-body);
@@ -8351,14 +8374,14 @@ html.dark .arc-footer-newsletter-input::placeholder,
     }
 }
 
+/* Ruled top/bottom hairline strip per @uiarc/stats-band divided layout (no boxed card frame) */
 .arc-stats-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 1px;
-    background: var(--border);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-surface);
-    overflow: hidden;
+    background: color-mix(in oklab, var(--border-subtle) 85%, transparent);
+    border-top: 1px solid color-mix(in oklab, var(--border) 75%, transparent);
+    border-bottom: 1px solid color-mix(in oklab, var(--border) 75%, transparent);
     margin: 0;
 }
 
@@ -8379,8 +8402,8 @@ html.dark .arc-footer-newsletter-input::placeholder,
     flex-direction: column;
     gap: 0.45rem;
     min-width: 0;
-    padding: clamp(1.25rem, 2.4vw, 1.75rem);
-    background: var(--surface);
+    padding: clamp(1.25rem, 2.2vw, 1.65rem) clamp(1rem, 2vw, 1.5rem);
+    background: var(--background);
     transition: background-color var(--duration-standard) var(--ease-standard);
 }
 
@@ -8391,7 +8414,7 @@ html.dark .arc-footer-newsletter-input::placeholder,
 
 @media (hover: hover) and (pointer: fine) {
     .arc-stat-item:hover {
-        background: var(--surface-raised);
+        background: color-mix(in oklab, var(--surface) 70%, var(--background));
     }
 }
 
@@ -8491,98 +8514,193 @@ html.dark .arc-footer-newsletter-input::placeholder,
     }
 }
 
-/* Capabilities Single Bordered Hairline Group */
-.arc-about-list {
+/* ==========================================================================
+   Seamless Vertical Gradient Band Transitions (Applied Sitewide)
+   Dissolves section edges smoothly instead of hard razor horizontal lines.
+   ========================================================================== */
+
+.arc-band {
+    position: relative;
+    --band-bg: var(--background);
+    --band-from: var(--background);
+    --band-seam: clamp(3.75rem, 6.5vw, 5.75rem);
+    background-color: var(--band-bg);
+    background-image: linear-gradient(
+        to bottom,
+        var(--band-from) 0%,
+        var(--band-bg) var(--band-seam)
+    );
+}
+
+.arc-band-surface {
+    --band-bg: var(--surface);
+    --band-from: var(--background);
+}
+
+.arc-band-base {
+    --band-bg: var(--background);
+    --band-from: var(--surface);
+}
+
+.arc-band-same {
+    --band-bg: var(--background);
+    --band-from: var(--background);
+}
+
+.arc-band-same-surface {
+    --band-bg: var(--surface);
+    --band-from: var(--surface);
+}
+
+/* Soft centered mist feather along transition seam (fades transparently to edges) */
+.arc-band::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    inset-inline: 0;
+    height: clamp(1.5rem, 2.6vw, 2.5rem);
+    pointer-events: none;
+    background: linear-gradient(
+        to bottom,
+        color-mix(in oklab, var(--accent) 4%, transparent) 0%,
+        transparent 100%
+    );
+    mask-image: linear-gradient(90deg, transparent 0%, #000 22%, #000 78%, transparent 100%);
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 22%, #000 78%, transparent 100%);
+}
+
+.arc-band-same::before,
+.arc-band-same-surface::before {
+    height: 1px;
+    background: linear-gradient(
+        90deg,
+        transparent 0%,
+        color-mix(in oklab, var(--border) 60%, transparent) 22%,
+        color-mix(in oklab, var(--border) 60%, transparent) 78%,
+        transparent 100%
+    );
+    mask-image: none;
+    -webkit-mask-image: none;
+}
+
+/* ==========================================================================
+   About & Subpages — Un-boxed Editorial Lists, BYOK Schematic & @uiarc/tabs
+   Built strictly on semantic Arc CSS tokens (Light & Dark parity).
+   ========================================================================== */
+
+/* Open numbered editorial list (no outer boxy rectangle, no decorative icon spam) */
+.arc-editorial-index {
     margin: 0;
     padding: 0;
     list-style: none;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-surface);
-    background: var(--background);
-    overflow: hidden;
+    border-top: 1px solid color-mix(in oklab, var(--border) 75%, transparent);
 }
 
-.arc-about-row {
-    display: flex;
-    align-items: flex-start;
-    gap: 1rem;
-    padding: clamp(1.25rem, 2.5vw, 1.625rem);
-    min-width: 0;
-}
-
-.arc-about-row + .arc-about-row {
-    border-top: 1px solid var(--border-subtle);
-}
-
-.arc-about-row-icon {
-    flex: none;
-    margin-top: 0.15rem;
-    color: var(--accent-strong);
-}
-
-/* Architectural Advantages 2x2 Joined Hairline Grid */
-.arc-advantage-grid {
+.arc-editorial-index-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1px;
-    background: var(--border-subtle);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-surface);
-    overflow: hidden;
+    grid-template-columns: 2.25rem minmax(0, 1fr);
+    align-items: start;
+    gap: 0.75rem 1.25rem;
+    padding-block: clamp(1.375rem, 2.4vw, 1.75rem);
+    border-bottom: 1px solid var(--border-subtle);
 }
 
-@media (min-width: 768px) {
-    .arc-advantage-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-.arc-advantage-cell {
-    display: flex;
-    flex-direction: column;
-    gap: 0.65rem;
-    min-width: 0;
-    padding: clamp(1.375rem, 3vw, 2rem);
-    background: var(--surface);
-}
-
-.arc-advantage-head {
-    display: flex;
-    align-items: center;
-    gap: 0.65rem;
-    min-width: 0;
-}
-
-.arc-advantage-icon {
-    flex: none;
-    color: var(--accent-strong);
-}
-
-.arc-advantage-meta {
-    margin-top: auto;
-    padding-top: 0.5rem;
+.arc-editorial-index-num {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: var(--text-xs);
     font-weight: 500;
     color: var(--text-muted);
-    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+    padding-top: 0.22rem;
 }
 
-/* Arc Tabs (@uiarc/tabs) */
+/* Architectural ownership schematic (Hosting vs Direct AI API) */
+.arc-arch-schematic {
+    min-width: 0;
+    max-width: 100%;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-surface);
+    background: var(--surface);
+    padding: clamp(1.375rem, 2.8vw, 2rem);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+}
+
+.arc-arch-node {
+    min-width: 0;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius-surface) - 8px);
+    background: var(--background);
+    padding: 1rem 1.125rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.35rem;
+}
+
+.arc-arch-node[data-role="direct"] {
+    border-color: color-mix(in oklab, var(--accent) 32%, var(--border));
+}
+
+.arc-arch-connector {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding-inline: 0.5rem;
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+}
+
+.arc-arch-connector-line {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, var(--border), color-mix(in oklab, var(--accent) 45%, var(--border)));
+}
+
+.arc-arch-rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--border-subtle);
+}
+
+.arc-arch-row {
+    padding-block: 1.125rem;
+    border-bottom: 1px solid var(--border-subtle);
+    display: grid;
+    gap: 0.35rem;
+}
+
+/* Integrated @uiarc/tabs (Left-aligned header pairing + tight concentric spec sheet) */
 .arc-tabs-shell {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    gap: 1.75rem;
+}
+
+.arc-tabs-head {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    max-width: 100%;
     gap: 1.5rem;
+    align-items: flex-start;
+}
+
+@media (min-width: 1024px) {
+    .arc-tabs-head {
+        flex-direction: row;
+        align-items: flex-end;
+        justify-content: space-between;
+    }
 }
 
 .arc-tabs-bar-wrap {
     display: flex;
     justify-content: flex-start;
     min-width: 0;
-}
-
-@media (min-width: 768px) {
-    .arc-tabs-bar-wrap {
-        justify-content: center;
-    }
+    max-width: 100%;
 }
 
 .arc-tabs-list {
@@ -8592,7 +8710,7 @@ html.dark .arc-footer-newsletter-input::placeholder,
     gap: 2px;
     max-width: 100%;
     padding: 4px;
-    background: var(--surface-muted);
+    background: color-mix(in oklab, var(--surface-muted) 88%, var(--background));
     border: 1px solid var(--border);
     border-radius: var(--radius-panel);
     overflow-x: auto;
@@ -8610,7 +8728,7 @@ html.dark .arc-footer-newsletter-input::placeholder,
     left: 0;
     bottom: 4px;
     border-radius: calc(var(--radius-panel) - 4px);
-    background: var(--surface);
+    background: var(--background);
     border: 1px solid var(--border);
     box-shadow: var(--shadow-resting);
     pointer-events: none;
@@ -8626,7 +8744,7 @@ html.dark .arc-footer-newsletter-input::placeholder,
     align-items: center;
     justify-content: center;
     min-height: 44px;
-    padding: 0 1.125rem;
+    padding: 0 1rem;
     border: 0;
     border-radius: calc(var(--radius-panel) - 4px);
     background: transparent;
@@ -8642,18 +8760,25 @@ html.dark .arc-footer-newsletter-input::placeholder,
 
 @media (max-width: 479px) {
     .arc-tabs-list {
+        display: flex;
         width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
     }
     .arc-tabs-trigger {
-        flex: 1 0 auto;
-        padding-inline: 0.5rem;
+        flex: 1 1 0;
+        min-width: 0;
+        padding: 0.45rem 0.4rem;
         font-size: 0.72rem;
+        line-height: 1.2;
+        white-space: normal;
+        text-align: center;
     }
 }
 
 @media (min-width: 768px) {
     .arc-tabs-trigger {
-        min-height: 38px;
+        min-height: 36px;
     }
 }
 
@@ -8666,7 +8791,7 @@ html.dark .arc-footer-newsletter-input::placeholder,
 }
 
 .arc-tabs-shell[data-js-ready="false"] .arc-tabs-trigger[aria-selected="true"] {
-    background: var(--surface);
+    background: var(--background);
     box-shadow: var(--shadow-resting);
 }
 
@@ -8676,38 +8801,202 @@ html.dark .arc-footer-newsletter-input::placeholder,
 }
 
 .arc-tabs-panel {
+    min-width: 0;
+    max-width: 100%;
     border: 1px solid var(--border);
     border-radius: var(--radius-surface);
     background: var(--background);
-    padding: clamp(1.375rem, 3.2vw, 2.25rem);
+    padding: clamp(1.25rem, 2.8vw, 2rem);
 }
 
 .arc-tabs-panel[hidden] {
     display: none;
 }
 
-.arc-tabs-points {
+.arc-tabs-specs {
+    border: 1px solid var(--border-subtle);
+    border-radius: calc(var(--radius-surface) - 8px);
+    background: color-mix(in oklab, var(--surface) 60%, var(--background));
     margin: 0;
     padding: 0;
     list-style: none;
-    border-top: 1px solid var(--border-subtle);
 }
 
-.arc-tabs-point {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.75rem;
-    padding-block: 0.875rem;
-    border-bottom: 1px solid var(--border-subtle);
+.arc-tabs-spec-row {
+    padding: 0.9rem 1.1rem;
     font-size: var(--text-sm);
     line-height: 1.5;
     color: var(--foreground);
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
 }
 
-.arc-tabs-point svg {
+.arc-tabs-spec-row + .arc-tabs-spec-row {
+    border-top: 1px solid var(--border-subtle);
+}
+
+.arc-tabs-spec-num {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    padding-top: 0.15rem;
     flex: none;
-    margin-top: 0.15rem;
-    color: var(--accent-strong);
+}
+
+/* Shared Subpage Hairline Groups (Features, Pricing Calculator, Contact Channels & SLA) */
+.arc-hairline-group {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-surface);
+    background: var(--border-subtle);
+    overflow: hidden;
+    display: grid;
+    gap: 1px;
+}
+
+.arc-hairline-group.cols-2 {
+    grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 768px) {
+    .arc-hairline-group.cols-2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.arc-hairline-group.cols-3 {
+    grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 768px) {
+    .arc-hairline-group.cols-3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+.arc-hairline-group.cols-4 {
+    grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 640px) {
+    .arc-hairline-group.cols-4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (min-width: 1024px) {
+    .arc-hairline-group.cols-4 {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+.arc-hairline-cell {
+    background: var(--background);
+    padding: clamp(1.25rem, 2.5vw, 1.875rem);
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
+.arc-hairline-cell[data-surface="muted"] {
+    background: var(--surface);
+}
+
+.arc-hairline-cell[data-featured="true"] {
+    background: color-mix(in oklab, var(--accent) 4.5%, var(--background));
+}
+
+.arc-calc-surface {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-surface);
+    background: var(--background);
+    overflow: hidden;
+}
+
+.arc-calc-head {
+    padding: clamp(1.25rem, 2.5vw, 1.75rem);
+    border-bottom: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+@media (min-width: 768px) {
+    .arc-calc-head {
+        flex-direction: row;
+        align-items: flex-end;
+        justify-content: space-between;
+    }
+}
+
+.arc-calc-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1px;
+    background: var(--border-subtle);
+}
+
+@media (min-width: 768px) {
+    .arc-calc-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+.arc-calc-cell {
+    background: var(--background);
+    padding: clamp(1.25rem, 2.5vw, 1.75rem);
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    min-width: 0;
+}
+
+.arc-calc-cell[data-tone="highlight"] {
+    background: color-mix(in oklab, var(--accent) 5.5%, var(--background));
+}
+
+.arc-calc-seg {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px;
+    border-radius: var(--radius-control);
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+    gap: 2px;
+}
+
+.arc-calc-seg-btn {
+    border: 0;
+    border-radius: calc(var(--radius-control) - 3px);
+    padding: 0.4rem 0.75rem;
+    font-size: var(--text-xs);
+    font-weight: 500;
+    color: var(--text-secondary);
+    background: transparent;
+    cursor: pointer;
+    transition: color var(--duration-fast) var(--ease-standard),
+                background-color var(--duration-fast) var(--ease-standard);
+}
+
+.arc-calc-seg-btn[aria-pressed="true"] {
+    background: var(--background);
+    color: var(--foreground);
+    box-shadow: var(--shadow-resting);
+}
+
+.arc-channel-group {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-surface);
+    background: var(--background);
+    overflow: hidden;
+}
+
+.arc-channel-row {
+    padding: clamp(1.25rem, 2.4vw, 1.625rem);
+    display: grid;
+    gap: 0.65rem;
+}
+
+.arc-channel-row + .arc-channel-row {
+    border-top: 1px solid var(--border-subtle);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -8715,7 +9004,8 @@ html.dark .arc-footer-newsletter-input::placeholder,
     .arc-stat-detail,
     .arc-stat-context,
     .arc-tabs-indicator,
-    .arc-tabs-trigger {
+    .arc-tabs-trigger,
+    .arc-calc-seg-btn {
         transition: none;
     }
 }

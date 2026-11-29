@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', __('pricing.page_title'))
+@section('footer_from', 'surface')
 
 @section('content')
 @php
@@ -14,66 +15,67 @@
     $priceAgency = $pAgency ? $pAgency->formattedPrice() : (is_english() ? '$99' : 'Rp 999.000');
 @endphp
 {{-- Hero Header --}}
-<section class="arc-page-hero">
+<section class="arc-page-hero bg-[var(--background)]">
     <div class="arc-hero-mesh" aria-hidden="true"></div>
     <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 text-center space-y-4">
-        <h1 class="text-3xl sm:text-4xl lg:text-[44px] font-medium tracking-tight text-slate-900 dark:text-white leading-[1.15]">
+        <h1 class="arc-hero-title">
             {{ __('pricing.hero_title') }}
         </h1>
-        <p class="text-base text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl mx-auto font-normal">
+        <p class="arc-hero-description">
             {{ __('pricing.hero_subtitle') }}
         </p>
     </div>
 </section>
 
-{{-- Plan Cards Grid --}}
-<section class="max-w-7xl mx-auto px-4 sm:px-6 py-16">
+{{-- Band 2: Plan Cards Grid --}}
+<section class="arc-band arc-band-surface py-16 lg:py-20">
+<div class="max-w-7xl mx-auto px-4 sm:px-6">
     <div class="arc-pricing-cards-grid">
         {{-- Card 0: Free Edition --}}
         <div class="arc-card arc-pricing-card p-6 sm:p-7">
             <div class="arc-pricing-card-head">
                 <div class="flex items-center justify-between gap-2">
-                    <h2 class="text-lg font-medium text-slate-900">Free Edition</h2>
+                    <h2 class="text-lg font-medium text-[var(--foreground)]">Free Edition</h2>
                     <span class="arc-badge arc-badge-neutral">{{ __('pricing.free_badge') }}</span>
                 </div>
-                <p class="text-xs sm:text-sm text-slate-600 mt-1.5 font-normal">{{ __('pricing.free_tagline') }}</p>
+                <p class="text-xs sm:text-sm text-[var(--text-secondary)] mt-1.5 font-normal">{{ __('pricing.free_tagline') }}</p>
             </div>
 
-            <div class="arc-pricing-card-price mt-5 pb-5 border-b border-slate-200/80 dark:border-slate-800">
-                <div class="text-3xl sm:text-4xl font-medium tracking-tight text-slate-900 tabular-nums">
+            <div class="arc-pricing-card-price mt-5 pb-5 border-b border-[var(--border-subtle)]">
+                <div class="text-3xl sm:text-4xl font-medium tracking-tight text-[var(--foreground)] tabular-nums">
                     {{ $priceFree }}
                 </div>
-                <div class="text-xs text-slate-500 mt-1.5 font-normal">
+                <div class="text-xs text-[var(--text-muted)] mt-1.5 font-normal">
                     {{ __('pricing.free_price_sub') }}
                 </div>
             </div>
 
-            <ul class="arc-pricing-card-features mt-5 space-y-2.5 text-xs sm:text-sm text-slate-700 font-normal">
+            <ul class="arc-pricing-card-features mt-5 space-y-2.5 text-xs sm:text-sm text-[var(--text-secondary)] font-normal">
                 <li class="flex items-start gap-2">
-                    <span class="text-teal-700 dark:text-teal-400 shrink-0">&#10003;</span>
+                    <span class="text-[var(--accent-strong)] shrink-0">&#10003;</span>
                     <span>{{ __('pricing.free_feat_1') }}</span>
                 </li>
                 <li class="flex items-start gap-2">
-                    <span class="text-teal-700 dark:text-teal-400 shrink-0">&#10003;</span>
+                    <span class="text-[var(--accent-strong)] shrink-0">&#10003;</span>
                     <span>{{ __('pricing.free_feat_2') }}</span>
                 </li>
                 <li class="flex items-start gap-2">
-                    <span class="text-teal-700 dark:text-teal-400 shrink-0">&#10003;</span>
+                    <span class="text-[var(--accent-strong)] shrink-0">&#10003;</span>
                     <span>{{ __('pricing.shared_feat_woo') }}</span>
                 </li>
                 <li class="flex items-start gap-2">
-                    <span class="text-teal-700 dark:text-teal-400 shrink-0">&#10003;</span>
+                    <span class="text-[var(--accent-strong)] shrink-0">&#10003;</span>
                     <span>{{ __('pricing.shared_feat_seo') }}</span>
                 </li>
                 <li class="flex items-start gap-2">
-                    <span class="text-teal-700 dark:text-teal-400 shrink-0">&#10003;</span>
+                    <span class="text-[var(--accent-strong)] shrink-0">&#10003;</span>
                     <span>{{ __('pricing.shared_feat_gettext') }}</span>
                 </li>
-                <li class="flex items-start gap-2 text-slate-400 dark:text-slate-500">
+                <li class="flex items-start gap-2 text-[var(--text-muted)]">
                     <span class="shrink-0">&minus;</span>
                     <span>{{ __('pricing.free_limit_update') }}</span>
                 </li>
-                <li class="flex items-start gap-2 text-slate-400 dark:text-slate-500">
+                <li class="flex items-start gap-2 text-[var(--text-muted)]">
                     <span class="shrink-0">&minus;</span>
                     <span>{{ __('pricing.shared_limit_whitelabel') }}</span>
                 </li>
@@ -99,21 +101,21 @@
             <div class="{{ $plan->isLifetime() ? 'arc-card-premium' : 'arc-card' }} arc-pricing-card p-6 sm:p-7" @if($plan->slug === 'agency') id="agency" @endif>
                 <div class="arc-pricing-card-head">
                     <div class="flex items-center justify-between gap-2">
-                        <h2 class="text-lg font-medium text-slate-900">{{ $locName }}</h2>
+                        <h2 class="text-lg font-medium text-[var(--foreground)]">{{ $locName }}</h2>
                         @if($plan->is_featured)
                             <span class="arc-badge arc-badge-accent">{{ __('pricing.most_popular') }}</span>
                         @elseif($plan->isLifetime())
                             <span class="arc-badge arc-badge-ok">{{ __('pricing.unlimited_lifetime_badge') }}</span>
                         @endif
                     </div>
-                    <p class="text-xs sm:text-sm text-slate-600 mt-1.5 font-normal">{{ $cardTagline }}</p>
+                    <p class="text-xs sm:text-sm text-[var(--text-secondary)] mt-1.5 font-normal">{{ $cardTagline }}</p>
                 </div>
 
-                <div class="arc-pricing-card-price mt-5 pb-5 border-b border-slate-200/80 dark:border-slate-800">
-                    <div class="text-3xl sm:text-4xl font-medium tracking-tight text-slate-900 tabular-nums">
+                <div class="arc-pricing-card-price mt-5 pb-5 border-b border-[var(--border-subtle)]">
+                    <div class="text-3xl sm:text-4xl font-medium tracking-tight text-[var(--foreground)] tabular-nums">
                         {{ $plan->formattedPrice() }}
                     </div>
-                    <div class="text-xs text-slate-500 mt-1.5 font-normal">
+                    <div class="text-xs text-[var(--text-muted)] mt-1.5 font-normal">
                         @php
                             $domainsPhrase = $plan->isUnlimited()
                                 ? __('pricing.unlimited_domains_phrase')
@@ -129,45 +131,45 @@
                     </div>
                 </div>
 
-                <ul class="arc-pricing-card-features mt-5 space-y-2.5 text-xs sm:text-sm text-slate-700 font-normal">
+                <ul class="arc-pricing-card-features mt-5 space-y-2.5 text-xs sm:text-sm text-[var(--text-secondary)] font-normal">
                     <li class="flex items-start gap-2">
-                        <span class="text-teal-700 dark:text-teal-400 shrink-0">&#10003;</span>
+                        <span class="text-[var(--accent-strong)] shrink-0">&#10003;</span>
                         <span>{{ __('pricing.pro_feat_langs') }}</span>
                     </li>
                     @if($plan->isLifetime())
-                        <li class="flex items-start gap-2 font-medium text-teal-800 dark:text-teal-300">
-                            <span class="shrink-0">&#10003;</span>
+                        <li class="flex items-start gap-2 font-medium text-[var(--foreground)]">
+                            <span class="text-[var(--accent-strong)] shrink-0">&#10003;</span>
                             <span>{{ __('pricing.agency_feat_domains') }}</span>
                         </li>
                     @else
                         <li class="flex items-start gap-2">
-                            <span class="text-teal-700 dark:text-teal-400 shrink-0">&#10003;</span>
+                            <span class="text-[var(--accent-strong)] shrink-0">&#10003;</span>
                             <span>{{ $plan->max_activations === 1 ? __('pricing.pro_feat_domain_single') : __('pricing.pro_feat_domains', ['count' => $plan->max_activations]) }}</span>
                         </li>
                     @endif
                     <li class="flex items-start gap-2">
-                        <span class="text-teal-700 dark:text-teal-400 shrink-0">&#10003;</span>
+                        <span class="text-[var(--accent-strong)] shrink-0">&#10003;</span>
                         <span>{{ __('pricing.shared_feat_woo') }}</span>
                     </li>
                     <li class="flex items-start gap-2">
-                        <span class="text-teal-700 dark:text-teal-400 shrink-0">&#10003;</span>
+                        <span class="text-[var(--accent-strong)] shrink-0">&#10003;</span>
                         <span>{{ __('pricing.shared_feat_seo') }}</span>
                     </li>
                     <li class="flex items-start gap-2">
-                        <span class="text-teal-700 dark:text-teal-400 shrink-0">&#10003;</span>
+                        <span class="text-[var(--accent-strong)] shrink-0">&#10003;</span>
                         <span>{{ __('pricing.shared_feat_gettext') }}</span>
                     </li>
                     <li class="flex items-start gap-2">
-                        <span class="text-teal-700 dark:text-teal-400 shrink-0">&#10003;</span>
+                        <span class="text-[var(--accent-strong)] shrink-0">&#10003;</span>
                         <span>{{ __('pricing.pro_feat_autoupdate') }}</span>
                     </li>
                     @if($plan->isLifetime())
-                        <li class="flex items-start gap-2 font-medium text-teal-800 dark:text-teal-300">
-                            <span class="shrink-0">&#10003;</span>
+                        <li class="flex items-start gap-2 font-medium text-[var(--foreground)]">
+                            <span class="text-[var(--accent-strong)] shrink-0">&#10003;</span>
                             <span>{{ __('pricing.agency_feat_whitelabel') }}</span>
                         </li>
                     @else
-                        <li class="flex items-start gap-2 text-slate-400 dark:text-slate-500">
+                        <li class="flex items-start gap-2 text-[var(--text-muted)]">
                             <span class="shrink-0">&minus;</span>
                             <span>{{ __('pricing.shared_limit_whitelabel') }}</span>
                         </li>
@@ -192,78 +194,77 @@
         @endforeach
     </div>
 
-    <div class="mt-8 text-center flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+    <div class="mt-8 text-center flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm text-[var(--text-secondary)]">
         <span>{{ __('pricing.see_full_compare_note') }}</span>
         <a href="#komparasi-lengkap"
            data-scroll-compare
-           class="text-teal-800 dark:text-teal-400 hover:text-teal-900 dark:hover:text-teal-300 font-medium inline-flex items-center gap-1 underline underline-offset-4">
+           class="text-[var(--accent-strong)] hover:text-[var(--foreground)] font-medium inline-flex items-center gap-1 underline underline-offset-4">
             <span>{{ __('pricing.learn_more') }}</span>
             <span aria-hidden="true">&darr;</span>
         </a>
     </div>
+</div>
 </section>
 
-{{-- Interactive Real-Time Savings Calculator --}}
-<section class="max-w-7xl mx-auto px-4 sm:px-6 pb-16">
-    <div class="arc-card p-6 sm:p-8 bg-white border-slate-200/90 shadow-2xs space-y-6">
-        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-100 pb-5">
-            <div>
-                <h2 class="text-xl sm:text-2xl font-medium tracking-tight text-slate-900">
-                    {{ __('pricing.calc_title') }}
-                </h2>
-                <p class="text-xs sm:text-sm text-slate-600 mt-1 font-normal">
-                    {{ __('pricing.calc_subtitle') }}
-                </p>
-            </div>
-
-            {{-- Preset Buttons --}}
-            <div class="flex items-center gap-1.5" role="group" aria-label="{{ __('pricing.calc_tablist_aria') }}">
-                <button type="button" data-calc-words="50000" aria-pressed="true" class="px-3 py-1.5 rounded-md text-xs font-medium bg-teal-800 text-white shadow-2xs">{{ __('pricing.calc_btn_50k') }}</button>
-                <button type="button" data-calc-words="200000" aria-pressed="false" class="px-3 py-1.5 rounded-md text-xs font-normal text-slate-600 hover:text-slate-900 bg-slate-100">{{ __('pricing.calc_btn_200k') }}</button>
-                <button type="button" data-calc-words="1000000" aria-pressed="false" class="px-3 py-1.5 rounded-md text-xs font-normal text-slate-600 hover:text-slate-900 bg-slate-100">{{ __('pricing.calc_btn_1m') }}</button>
-            </div>
-        </div>
-
-        {{-- Interactive Comparison Grid --}}
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
-            {{-- Box 1: SaaS Cost --}}
-            <div class="bg-rose-50/50 border border-rose-200/60 rounded-xl p-5 space-y-2">
-                <div class="text-xs font-medium text-rose-800">{{ __('pricing.calc_box1_label') }}</div>
-                <div class="text-2xl sm:text-3xl font-medium text-rose-950 tabular-nums" id="calc-saas-price">
-                    {{ __('pricing.calc_50k_saas') }}
+{{-- Band 3: Semantic Hairline Savings Calculator (Zero Traffic-Light AI Boxes) --}}
+<section class="arc-band arc-band-base py-16 lg:py-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6">
+        <div class="arc-calc-surface">
+            <div class="arc-calc-head">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-medium tracking-tight text-[var(--foreground)]">
+                        {{ __('pricing.calc_title') }}
+                    </h2>
+                    <p class="text-xs sm:text-sm text-[var(--text-secondary)] mt-1 font-normal">
+                        {{ __('pricing.calc_subtitle') }}
+                    </p>
                 </div>
-                <div class="text-xs text-rose-700/80 font-normal">{{ __('pricing.calc_box1_sub') }}</div>
+
+                <div class="arc-calc-seg" role="group" aria-label="{{ __('pricing.calc_tablist_aria') }}">
+                    <button type="button" data-calc-words="50000" aria-pressed="true" class="arc-calc-seg-btn">{{ __('pricing.calc_btn_50k') }}</button>
+                    <button type="button" data-calc-words="200000" aria-pressed="false" class="arc-calc-seg-btn">{{ __('pricing.calc_btn_200k') }}</button>
+                    <button type="button" data-calc-words="1000000" aria-pressed="false" class="arc-calc-seg-btn">{{ __('pricing.calc_btn_1m') }}</button>
+                </div>
             </div>
 
-            {{-- Box 2: MultiBasa BYOK Cost --}}
-            <div class="bg-teal-50/50 border border-teal-200/60 rounded-xl p-5 space-y-2">
-                <div class="text-xs font-medium text-teal-800">{{ __('pricing.calc_box2_label') }}</div>
-                <div class="text-2xl sm:text-3xl font-medium text-teal-950 tabular-nums" id="calc-byok-price">
-                    {{ __('pricing.calc_50k_byok') }}
+            <div class="arc-calc-grid">
+                <div class="arc-calc-cell">
+                    <div class="text-xs font-medium text-[var(--text-muted)]">{{ __('pricing.calc_box1_label') }}</div>
+                    <div class="text-2xl sm:text-3xl font-medium text-[var(--foreground)] tabular-nums" id="calc-saas-price">
+                        {{ __('pricing.calc_50k_saas') }}
+                    </div>
+                    <div class="text-xs text-[var(--text-secondary)] font-normal">{{ __('pricing.calc_box1_sub') }}</div>
                 </div>
-                <div class="text-xs text-teal-700/80 font-normal" id="calc-byok-note">{{ __('pricing.calc_50k_note') }}</div>
-            </div>
 
-            {{-- Box 3: Total Savings --}}
-            <div class="bg-slate-900 text-white rounded-xl p-5 space-y-2 shadow-xs">
-                <div class="text-xs font-medium text-teal-300">{{ __('pricing.calc_box3_label') }}</div>
-                <div class="text-2xl sm:text-3xl font-medium text-white tabular-nums" id="calc-savings-price">
-                    {{ __('pricing.calc_50k_savings') }}
+                <div class="arc-calc-cell">
+                    <div class="text-xs font-medium text-[var(--text-muted)]">{{ __('pricing.calc_box2_label') }}</div>
+                    <div class="text-2xl sm:text-3xl font-medium text-[var(--foreground)] tabular-nums" id="calc-byok-price">
+                        {{ __('pricing.calc_50k_byok') }}
+                    </div>
+                    <div class="text-xs text-[var(--text-secondary)] font-normal" id="calc-byok-note">{{ __('pricing.calc_50k_note') }}</div>
                 </div>
-                <div class="text-xs text-slate-300 font-normal" id="calc-savings-detail">{{ __('pricing.calc_50k_detail') }}</div>
+
+                <div class="arc-calc-cell" data-tone="highlight">
+                    <div class="text-xs font-medium text-[var(--accent-strong)]">{{ __('pricing.calc_box3_label') }}</div>
+                    <div class="text-2xl sm:text-3xl font-medium text-[var(--accent-strong)] tabular-nums" id="calc-savings-price">
+                        {{ __('pricing.calc_50k_savings') }}
+                    </div>
+                    <div class="text-xs text-[var(--text-secondary)] font-normal" id="calc-savings-detail">{{ __('pricing.calc_50k_detail') }}</div>
+                </div>
             </div>
         </div>
     </div>
 </section>
 
-{{-- Comparison: Full Arc UI Plan Comparison Table (@uiarc/comparison-table) --}}
-<section class="max-w-7xl mx-auto px-4 sm:px-6 pb-20" id="komparasi-lengkap">
+{{-- Band 4: Full Arc UI Plan Comparison Table (@uiarc/comparison-table) --}}
+<section class="arc-band arc-band-surface py-16 lg:py-24" id="komparasi-lengkap">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6">
     <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
         <div class="max-w-2xl">
-            <h2 class="text-2xl sm:text-3xl font-medium tracking-tight text-slate-900">
+            <h2 class="arc-section-title">
                 {{ __('pricing.compare_title') }}
             </h2>
-            <p class="text-sm text-slate-600 mt-2 font-normal leading-relaxed">
+            <p class="arc-section-lead mt-2">
                 {{ __('pricing.compare_subtitle') }}
             </p>
         </div>
@@ -298,20 +299,20 @@
                 <div class="arc-plan-head" role="rowgroup">
                     <div class="arc-plan-head-row" role="row">
                         <div class="arc-plan-head-feature" role="columnheader">
-                            <span class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ __('pricing.col_features') }}</span>
+                            <span class="text-xs font-medium text-[var(--text-muted)]">{{ __('pricing.col_features') }}</span>
                         </div>
 
                         {{-- Column 0: Free --}}
                         <div class="arc-plan-head-cell" role="columnheader" data-col="free">
                             <div>
                                 <div class="flex flex-wrap items-center justify-between gap-1.5">
-                                    <h3 class="text-lg font-medium text-slate-900">Free</h3>
+                                    <h3 class="text-lg font-medium text-[var(--foreground)]">Free</h3>
                                     <span class="arc-badge arc-badge-neutral whitespace-nowrap">{{ __('pricing.free_badge') }}</span>
                                 </div>
-                                <p class="text-xs text-slate-500 mt-1 font-normal">{{ __('pricing.free_tagline') }}</p>
+                                <p class="text-xs text-[var(--text-secondary)] mt-1 font-normal">{{ __('pricing.free_tagline') }}</p>
                                 <div class="mt-4">
-                                    <div class="text-2xl sm:text-3xl font-medium tracking-tight text-slate-900 tabular-nums">{{ $priceFree }}</div>
-                                    <div class="text-xs text-slate-500 mt-1 font-normal">{{ __('pricing.free_head_sub') }}</div>
+                                    <div class="text-2xl sm:text-3xl font-medium tracking-tight text-[var(--foreground)] tabular-nums">{{ $priceFree }}</div>
+                                    <div class="text-xs text-[var(--text-muted)] mt-1 font-normal">{{ __('pricing.free_head_sub') }}</div>
                                 </div>
                             </div>
                             <div class="mt-5">
@@ -324,11 +325,11 @@
                         {{-- Column 1: Personal --}}
                         <div class="arc-plan-head-cell" role="columnheader" data-col="personal">
                             <div>
-                                <h3 class="text-lg font-medium text-slate-900">Personal</h3>
-                                <p class="text-xs text-slate-500 mt-1 font-normal">{{ __('pricing.personal_head_desc') }}</p>
+                                <h3 class="text-lg font-medium text-[var(--foreground)]">Personal</h3>
+                                <p class="text-xs text-[var(--text-secondary)] mt-1 font-normal">{{ __('pricing.personal_head_desc') }}</p>
                                 <div class="mt-4">
-                                    <div class="text-2xl sm:text-3xl font-medium tracking-tight text-slate-900 tabular-nums">{{ $pricePersonal }}</div>
-                                    <div class="text-xs text-slate-500 mt-1 font-normal">{{ __('pricing.personal_head_sub') }}</div>
+                                    <div class="text-2xl sm:text-3xl font-medium tracking-tight text-[var(--foreground)] tabular-nums">{{ $pricePersonal }}</div>
+                                    <div class="text-xs text-[var(--text-muted)] mt-1 font-normal">{{ __('pricing.personal_head_sub') }}</div>
                                 </div>
                             </div>
                             <div class="mt-5">
@@ -342,13 +343,13 @@
                         <div class="arc-plan-head-cell" role="columnheader" data-col="business">
                             <div>
                                 <div class="flex flex-wrap items-center justify-between gap-1.5">
-                                    <h3 class="text-lg font-medium text-slate-900">Business</h3>
+                                    <h3 class="text-lg font-medium text-[var(--foreground)]">Business</h3>
                                     <span class="arc-badge arc-badge-accent whitespace-nowrap">{{ __('pricing.most_popular') }}</span>
                                 </div>
-                                <p class="text-xs text-slate-500 mt-1 font-normal">{{ __('pricing.business_head_desc') }}</p>
+                                <p class="text-xs text-[var(--text-secondary)] mt-1 font-normal">{{ __('pricing.business_head_desc') }}</p>
                                 <div class="mt-4">
-                                    <div class="text-2xl sm:text-3xl font-medium tracking-tight text-slate-900 tabular-nums">{{ $priceBusiness }}</div>
-                                    <div class="text-xs text-slate-500 mt-1 font-normal">{{ __('pricing.business_head_sub') }}</div>
+                                    <div class="text-2xl sm:text-3xl font-medium tracking-tight text-[var(--foreground)] tabular-nums">{{ $priceBusiness }}</div>
+                                    <div class="text-xs text-[var(--text-muted)] mt-1 font-normal">{{ __('pricing.business_head_sub') }}</div>
                                 </div>
                             </div>
                             <div class="mt-5">
@@ -362,13 +363,13 @@
                         <div class="arc-plan-head-cell" role="columnheader" data-col="agency" data-own="true">
                             <div>
                                 <div class="flex flex-wrap items-center justify-between gap-1.5">
-                                    <h3 class="text-lg font-medium text-teal-950">Agency</h3>
+                                    <h3 class="text-lg font-medium text-[var(--foreground)]">Agency</h3>
                                     <span class="arc-badge arc-badge-ok !text-[10px] !px-1.5 !py-0.5 whitespace-nowrap">{{ __('pricing.unlimited_lifetime_badge') }}</span>
                                 </div>
-                                <p class="text-xs text-teal-800/80 mt-1 font-normal">{{ __('pricing.agency_head_desc') }}</p>
+                                <p class="text-xs text-[var(--text-secondary)] mt-1 font-normal">{{ __('pricing.agency_head_desc') }}</p>
                                 <div class="mt-4">
-                                    <div class="text-2xl sm:text-3xl font-medium tracking-tight text-teal-950 tabular-nums">{{ $priceAgency }}</div>
-                                    <div class="text-xs text-teal-700 mt-1 font-normal">{{ __('pricing.agency_head_sub') }}</div>
+                                    <div class="text-2xl sm:text-3xl font-medium tracking-tight text-[var(--foreground)] tabular-nums">{{ $priceAgency }}</div>
+                                    <div class="text-xs text-[var(--accent-strong)] mt-1 font-normal">{{ __('pricing.agency_head_sub') }}</div>
                                 </div>
                             </div>
                             <div class="mt-5">
@@ -479,7 +480,7 @@
                                 <span class="arc-plan-hint">{{ __('pricing.r5_hint') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="free">
-                                <span class="arc-plan-val-text text-xs text-slate-500 font-normal">{{ __('pricing.manual_free') }}</span>
+                                <span class="arc-plan-val-text text-xs text-[var(--text-muted)] font-normal">{{ __('pricing.manual_free') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="personal">
                                 <span class="arc-plan-mark-wrap">
@@ -519,7 +520,7 @@
                                 <span class="arc-plan-hint">{{ __('pricing.r6_hint') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="free">
-                                <span class="arc-plan-val-text font-medium text-slate-700">{{ __('pricing.one_target_lang') }}</span>
+                                <span class="arc-plan-val-text font-medium text-[var(--foreground)]">{{ __('pricing.one_target_lang') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="personal">
                                 <span class="arc-plan-val-text">{{ __('pricing.unlimited') }}</span>
@@ -907,7 +908,7 @@
                                 <span class="arc-plan-hint">{{ __('pricing.r18_hint') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="free">
-                                <span class="arc-plan-val-text text-xs text-slate-400 font-normal">Manual (.zip)</span>
+                                <span class="arc-plan-val-text text-xs text-[var(--text-muted)] font-normal">Manual (.zip)</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="personal">
                                 <span class="arc-plan-mark-wrap">
@@ -936,16 +937,16 @@
                                 <span class="arc-plan-hint">{{ __('pricing.r19_hint') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="free">
-                                <span class="arc-plan-val-text text-xs text-slate-500 font-normal">{{ __('pricing.supp_wporg') }}</span>
+                                <span class="arc-plan-val-text text-xs text-[var(--text-muted)] font-normal">{{ __('pricing.supp_wporg') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="personal">
                                 <span class="arc-plan-val-text">{{ __('pricing.supp_standard') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="business">
-                                <span class="arc-plan-val-text font-medium text-slate-800">{{ __('pricing.supp_fast') }}</span>
+                                <span class="arc-plan-val-text font-medium text-[var(--foreground)]">{{ __('pricing.supp_fast') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
-                                <span class="arc-plan-val-text font-medium text-teal-800">{{ __('pricing.supp_vip') }}</span>
+                                <span class="arc-plan-val-text font-medium text-[var(--accent-strong)]">{{ __('pricing.supp_vip') }}</span>
                             </div>
                         </div>
                     </div>
@@ -994,29 +995,32 @@
         </div>
         <p id="planDiffLive" class="sr-only" aria-live="polite">{{ __('pricing.diff_live_all') }}</p>
     </div>
+    </div>
 </section>
 
-{{-- Payment Methods Bento --}}
-<section class="max-w-7xl mx-auto px-4 sm:px-6 pb-16">
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div class="arc-bento-card p-6 sm:p-7 space-y-2.5">
-            <h3 class="text-base font-medium text-slate-900">{{ __('pricing.pay_midtrans_title') }}</h3>
-            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal">
-                {{ __('pricing.pay_midtrans_desc') }}
-            </p>
-        </div>
+{{-- Band 5: Payment Methods Hairline Split --}}
+<section class="arc-band arc-band-base py-16">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6">
+        <div class="arc-hairline-group cols-2">
+            <div class="arc-hairline-cell" data-surface="muted">
+                <h3 class="text-base font-medium text-[var(--foreground)]">{{ __('pricing.pay_midtrans_title') }}</h3>
+                <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed font-normal">
+                    {{ __('pricing.pay_midtrans_desc') }}
+                </p>
+            </div>
 
-        <div class="arc-bento-card p-6 sm:p-7 space-y-2.5">
-            <h3 class="text-base font-medium text-slate-900">{{ __('pricing.pay_manual_title') }}</h3>
-            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal">
-                {{ __('pricing.pay_manual_desc') }}
-            </p>
+            <div class="arc-hairline-cell" data-surface="muted">
+                <h3 class="text-base font-medium text-[var(--foreground)]">{{ __('pricing.pay_manual_title') }}</h3>
+                <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed font-normal">
+                    {{ __('pricing.pay_manual_desc') }}
+                </p>
+            </div>
         </div>
     </div>
 </section>
 
-{{-- Arc UI FAQ Section (@uiarc/faq-section) --}}
-<section class="arc-faq py-16 lg:py-20 border-t border-[var(--border)]" data-arc-faq data-variant="search" aria-labelledby="faq-title">
+{{-- Band 6: Arc UI FAQ Section (@uiarc/faq-section) --}}
+<section class="arc-faq arc-band arc-band-surface py-16 lg:py-20" data-arc-faq data-variant="search" aria-labelledby="faq-title">
     <div class="arc-faq-stack">
         <div class="arc-faq-intro">
             <h2 id="faq-title" class="arc-faq-title">{{ __('pricing.faq_title') }}</h2>
@@ -1227,11 +1231,7 @@
             if (savingsDetail) savingsDetail.textContent = d.detail;
 
             calcButtons.forEach(b => {
-                const active = b === btn;
-                b.setAttribute('aria-pressed', active ? 'true' : 'false');
-                b.className = active
-                    ? 'px-3 py-1.5 rounded-md text-xs font-medium bg-teal-800 text-white shadow-2xs'
-                    : 'px-3 py-1.5 rounded-md text-xs font-normal text-slate-600 hover:text-slate-900 bg-slate-100';
+                b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
             });
         });
     });

@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', __('home.page_title'))
+@section('footer_from', 'surface')
 
 @php
     $heroVideo = app(\App\Services\Seo\SeoSettingsService::class)->heroVideoMetadata(current_locale(), $siteSettings ?? []);
@@ -132,7 +133,7 @@
 </section>
 
 {{-- Band 2: Ecosystem Logo Marquee (@uiarc/logo-marquee — GitHub Reference Style) --}}
-<section class="bg-[var(--background)] pt-6 pb-20">
+<section class="arc-band arc-band-same pt-10 pb-20">
     <div class="max-w-7xl mx-auto px-4 sm:px-6">
         <div class="arc-logo-marquee-card">
             <div class="arc-marquee-intro">
@@ -188,7 +189,7 @@
 </section>
 
 {{-- Band 3: GitHub-Style Sticky Scroll Accordion Tour (Auto-Scroll Synced, Zero Popup) --}}
-<section class="bg-[var(--surface)] border-t border-[var(--border)] arc-tour-section" id="kapabilitas">
+<section class="arc-band arc-band-surface arc-tour-section" id="kapabilitas">
     <div class="arc-tour-scroll-track" data-tour-track>
         <div class="arc-tour-sticky" data-tour-sticky>
             <div class="max-w-7xl mx-auto px-4 sm:px-6 w-full">
@@ -410,7 +411,7 @@
 </section>
 
 {{-- Band 4: Arc UI Comparison Table (@uiarc/comparison-table) --}}
-<section class="bg-[var(--background)] border-t border-[var(--border)] py-20 lg:py-24" id="perbandingan">
+<section class="arc-band arc-band-base py-20 lg:py-24" id="perbandingan">
     <div class="max-w-7xl mx-auto px-4 sm:px-6">
         {{-- Section Editorial Header --}}
         <div class="max-w-2xl mb-10 lg:mb-12">
@@ -707,7 +708,7 @@
 
     $pricingAnchorUrl = lroute('pricing') . '#komparasi-lengkap';
 @endphp
-<section class="bg-[var(--surface)] border-t border-[var(--border)] py-20 lg:py-24" id="harga">
+<section class="arc-band arc-band-surface py-20 lg:py-24" id="harga">
     <div class="max-w-7xl mx-auto px-4 sm:px-6">
         {{-- Section Editorial Header & Full Comparison Link --}}
         <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10 lg:mb-12">
@@ -1388,7 +1389,7 @@
 </section>
 
 {{-- Band 6: Official Arc Centered Closing Call to Action (@uiarc/cta-section) --}}
-<section class="arc-cta bg-[var(--background)] border-t border-[var(--border)] py-16 lg:py-20" data-variant="centered" aria-labelledby="cta-title">
+<section class="arc-cta arc-band arc-band-base py-16 lg:py-20" data-variant="centered" aria-labelledby="cta-title">
     <div class="max-w-7xl mx-auto px-4 sm:px-6">
         <div class="arc-cta-centered">
             <h2 id="cta-title" class="arc-cta-title">
@@ -1414,7 +1415,7 @@
 </section>
 
 {{-- Band 7: Editorial 2-Column Frequently Asked Questions (Zero Redundant Search Box) --}}
-<section class="arc-faq py-16 lg:py-20 bg-[var(--surface)] border-t border-[var(--border)]" id="faq" data-arc-faq data-variant="accordion" aria-labelledby="home-faq-title">
+<section class="arc-faq arc-band arc-band-surface py-16 lg:py-20" id="faq" data-arc-faq data-variant="accordion" aria-labelledby="home-faq-title">
     <div class="arc-faq-editorial">
         <div class="arc-faq-editorial-aside">
             <h2 id="home-faq-title" class="arc-section-title">{{ __('home.faq_heading') }}</h2>

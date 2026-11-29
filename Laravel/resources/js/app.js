@@ -264,64 +264,11 @@ function initArcScrollReveal() {
     const main = document.querySelector('main');
     if (!main) return;
 
-    // Collect all section headers, showcase cards, marquee, and grid items outside .arc-hero
+    // Collect explicitly marked data-arc-reveal / .arc-reveal elements cleanly without hiding general subpage grids
     const candidates = new Set();
 
-    // 1. Explicit data-arc-reveal elements
     document.querySelectorAll('[data-arc-reveal], .arc-reveal, .arc-reveal-stage').forEach((el) => {
         candidates.add(el);
-    });
-
-    // 2. Auto-discover sections, headers, marquee, and cards across all pages (skipping hero & scroll-pinned tour)
-    main.querySelectorAll('section').forEach((section) => {
-        if (section.classList.contains('arc-hero') || section.closest('.arc-hero') || section.id === 'kapabilitas' || section.id === 'related-guides' || section.id === 'troubleshooting-section') return;
-
-        // Reveal section headings / intro blocks (leaf header blocks only, never outer wrappers)
-        section.querySelectorAll(':scope > div > div:first-child, :scope > div:first-child').forEach((header) => {
-            if (
-                header.querySelector('h1, h2') &&
-                !header.classList.contains('arc-tour') &&
-                !header.classList.contains('arc-logo-marquee-card') &&
-                !header.classList.contains('arc-card') &&
-                !header.classList.contains('arc-pillar-card') &&
-                !header.querySelector('.grid, .arc-card, .arc-pillar-card, .arc-logo-marquee-card, .arc-card-premium, .arc-tour-stage')
-            ) {
-                header.classList.add('arc-reveal');
-                header.style.setProperty('--arc-reveal-delay', '0ms');
-                candidates.add(header);
-            }
-        });
-
-        // Reveal logo marquee & major standalone cards with stage rise
-        section.querySelectorAll('.arc-logo-marquee-card').forEach((el) => {
-            el.classList.add('arc-reveal-stage');
-            el.style.setProperty('--arc-reveal-delay', '60ms');
-            candidates.add(el);
-        });
-
-        // Reveal cards & grid children with staggered delays
-        section.querySelectorAll('.grid').forEach((grid) => {
-            if (grid.closest('.arc-hero') || grid.closest('.arc-resizable-group')) return;
-            const children = Array.from(grid.children).filter((child) =>
-                child.matches('.arc-card, .arc-card-premium, .arc-pillar-card, .arc-bento-card, article, div')
-            );
-            children.forEach((child, idx) => {
-                if (child.closest('.arc-resizable-group') || child.closest('.arc-studio-window')) return;
-                if (!child.classList.contains('arc-reveal') && !child.classList.contains('arc-reveal-stage')) {
-                    child.classList.add('arc-reveal');
-                    child.style.setProperty('--arc-reveal-delay', `${Math.min(idx, 5) * 90}ms`);
-                }
-                candidates.add(child);
-            });
-        });
-
-        // Reveal standalone full-width cards (e.g. AST workbench, Bottom CTA)
-        section.querySelectorAll('.arc-pillar-card, .arc-card, .arc-card-premium').forEach((card) => {
-            if (card.closest('.arc-hero') || card.closest('.grid')) return;
-            card.classList.add('arc-reveal-stage');
-            card.style.setProperty('--arc-reveal-delay', '80ms');
-            candidates.add(card);
-        });
     });
 
     const targets = Array.from(candidates);

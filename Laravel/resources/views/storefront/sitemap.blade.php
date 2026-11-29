@@ -2,6 +2,7 @@
 
 @section('title', __('sitemap.page_title'))
 @section('meta_description', __('sitemap.meta_description'))
+@section('footer_from', 'surface')
 
 @push('head')
 @php
@@ -87,7 +88,8 @@
     </div>
 </section>
 
-<div class="max-w-5xl mx-auto px-4 sm:px-6 py-10 lg:py-14 space-y-12">
+<div class="arc-band arc-band-surface">
+<div class="max-w-5xl mx-auto px-4 sm:px-6 py-12 lg:py-16 space-y-12">
     {{-- Section 1: Storefront Pages --}}
     @if(!empty($pages))
         <section aria-labelledby="sitemap-pages-heading" class="space-y-4">
@@ -196,5 +198,6 @@
             </div>
         </section>
     @endif
+</div>
 </div>
 @endsection
