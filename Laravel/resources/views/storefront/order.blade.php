@@ -105,7 +105,7 @@
                     </div>
                 @endif
 
-                <div class="p-5 rounded-xl bg-slate-50/70 border border-slate-200 space-y-3">
+                <div class="p-5 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] space-y-3">
                     <div class="text-xs font-medium text-slate-500">{{ __('order.transfer_instructions') }}</div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm font-normal">
                         <div>

@@ -78,10 +78,10 @@
             <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border border-teal-200/70 dark:border-teal-800/70 font-medium tabular-nums">
                 {{ __('sitemap.count_total', ['count' => $counts['total']]) }}
             </span>
-            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 tabular-nums">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--surface-muted)] dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border border-[var(--border)] dark:border-slate-700 tabular-nums">
                 {{ __('sitemap.count_pages', ['count' => $counts['pages']]) }}
             </span>
-            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 tabular-nums">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--surface-muted)] dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border border-[var(--border)] dark:border-slate-700 tabular-nums">
                 {{ __('sitemap.count_guides', ['count' => $counts['guides']]) }}
             </span>
         </div>
@@ -110,7 +110,7 @@
                                     <span class="text-sm font-medium text-slate-900 dark:text-white group-hover:text-teal-700 dark:group-hover:text-teal-400 transition-colors">
                                         {{ $page['label'] }}
                                     </span>
-                                    <code class="text-[11px] font-mono-clean px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">{{ $page['path'] }}</code>
+                                    <code class="text-[11px] font-mono-clean px-1.5 py-0.5 rounded bg-[var(--surface-muted)] dark:bg-slate-800 text-slate-600 dark:text-slate-400">{{ $page['path'] }}</code>
                                 </div>
                                 <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed line-clamp-2">
                                     {{ $page['description'] }}
@@ -141,7 +141,7 @@
             <div class="space-y-6">
                 @foreach($guidesByCategory as $group)
                     <div class="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-[#121620] overflow-hidden">
-                        <div class="px-5 py-3.5 bg-slate-50/90 dark:bg-slate-900/50 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3">
+                        <div class="px-5 py-3.5 bg-[var(--surface-muted)] dark:bg-slate-900/50 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3">
                             <h3 class="text-xs font-medium text-slate-700 dark:text-slate-300">
                                 {{ $group['name'] }}
                             </h3>

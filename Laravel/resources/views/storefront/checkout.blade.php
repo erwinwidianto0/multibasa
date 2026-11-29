@@ -172,7 +172,7 @@
 
                 <button type="submit" class="arc-btn-primary w-full">{{ __('checkout.submit_btn') }}</button>
 
-                <div class="text-xs text-slate-500 bg-slate-50/70 border border-slate-200 rounded-lg p-3 font-normal">
+                <div class="text-xs text-slate-500 bg-[var(--surface-muted)] border border-[var(--border)] rounded-lg p-3 font-normal">
                     {!! __('checkout.instant_delivery_hint') !!}
                 </div>
             </div>

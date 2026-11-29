@@ -30,18 +30,18 @@
     --neutral-11: oklch(15% 0 0);
 
     /* Arc Semantic Surfaces & Typography (Crisp Editorial Light Mode) */
-    --background: oklch(97.5% 0.003 248);
-    --surface: oklch(100% 0 0);
-    --surface-raised: oklch(100% 0 0);
-    --surface-muted: oklch(95.2% 0.004 248);
+    --background: #F1F7F6;
+    --surface: #FFFFFF;
+    --surface-raised: #FFFFFF;
+    --surface-muted: #F1F7F6;
     --foreground: oklch(17% 0.018 258);
     --text-secondary: oklch(37% 0.02 256);
     --text-muted: oklch(45% 0.018 256);
 
     /* Arc Borders */
-    --border: oklch(89.5% 0.006 248);
-    --border-subtle: oklch(93.8% 0.004 248);
-    --border-strong: oklch(82% 0.01 248);
+    --border: oklch(89% 0.009 176);
+    --border-subtle: oklch(93% 0.006 176);
+    --border-strong: oklch(81% 0.012 176);
 
     /* Arc Tone Accent (Deep Editorial Teal) */
     --tone-teal: oklch(47% .105 182);
@@ -3068,7 +3068,7 @@ html.dark .arc-um-thumb {
     --mesh-1: #7dd3fc;
     --mesh-2: #5eead4;
     --mesh-3: #99f6e4;
-    --mesh-4: #f1f5f9;
+    --mesh-4: #F1F7F6;
     background-image:
         radial-gradient(ellipse 72% 48% at 50% -10%, rgba(13, 148, 136, 0.13), transparent 70%),
         radial-gradient(circle 420px at 14% 16%, rgba(45, 212, 191, 0.14), transparent 70%),
@@ -5584,7 +5584,7 @@ html.dark .arc-tour-curl-flap {
 .arc-compare-table tfoot td {
     padding: 1.25rem 1.5rem;
     border-top: 1px solid var(--border);
-    background: color-mix(in oklab, var(--foreground) 1.5%, var(--surface));
+    background: var(--surface-muted);
     vertical-align: middle;
 }
 
@@ -6023,7 +6023,7 @@ html.dark .arc-tour-curl-flap {
     align-items: center;
     gap: 6px;
     padding: 0.75rem 1rem;
-    background: color-mix(in oklab, var(--foreground) 2%, var(--surface));
+    background: var(--surface-muted);
     border-bottom: 1px solid var(--border-subtle);
     overflow-x: auto;
     scrollbar-width: none;
@@ -6079,7 +6079,7 @@ html.dark .arc-tour-curl-flap {
 }
 
 .arc-plan-table {
-    --band: color-mix(in oklab, var(--accent) 5.5%, var(--surface));
+    --band: color-mix(in oklab, var(--accent) 6.5%, var(--surface));
     --grid: minmax(210px, 0.98fr) repeat(4, minmax(0, 1fr));
     display: grid;
     min-width: 960px;
@@ -6142,7 +6142,7 @@ html.dark .arc-tour-curl-flap {
     font-size: var(--text-xs);
     font-weight: 500;
     letter-spacing: var(--tracking-body);
-    background: color-mix(in oklab, var(--foreground) 2%, var(--surface));
+    background: var(--surface-muted);
 }
 
 .arc-plan-section-band[data-own="true"] {
@@ -6151,7 +6151,7 @@ html.dark .arc-tour-curl-flap {
 }
 
 .arc-plan-section-band:not([data-own="true"]) {
-    background: color-mix(in oklab, var(--foreground) 1.5%, var(--surface));
+    background: var(--surface-muted);
     border-left: 1px solid var(--border-subtle);
 }
 
@@ -6259,7 +6259,7 @@ html.dark .arc-tour-curl-flap {
 }
 
 .arc-plan-foot-row {
-    background: color-mix(in oklab, var(--foreground) 1.5%, var(--surface));
+    background: var(--surface-muted);
     border-top: 1px solid var(--border);
 }
 
@@ -6336,7 +6336,7 @@ html.dark .arc-tour-curl-flap {
     }
     .arc-plan-section-title,
     .arc-plan-legend {
-        background: color-mix(in oklab, var(--foreground) 2.5%, var(--surface));
+        background: var(--surface-muted);
     }
     html.dark .arc-plan-section-title,
     html.dark .arc-plan-legend,
@@ -7125,7 +7125,7 @@ html.dark .arc-mobile-plan-tab[aria-selected="true"],
 }
 
 .arc-footer[data-footer-from="surface"] {
-    background-color: color-mix(in oklab, var(--surface-muted) 42%, var(--surface));
+    background-color: var(--surface-muted);
 }
 
 .arc-footer::before {
@@ -8687,7 +8687,7 @@ html.dark .arc-footer::before {
     gap: 2px;
     max-width: 100%;
     padding: 4px;
-    background: color-mix(in oklab, var(--surface-muted) 88%, var(--background));
+    background: var(--surface-muted);
     border: 1px solid var(--border);
     border-radius: var(--radius-panel);
     overflow-x: auto;
@@ -8705,7 +8705,7 @@ html.dark .arc-footer::before {
     left: 0;
     bottom: 4px;
     border-radius: calc(var(--radius-panel) - 4px);
-    background: var(--background);
+    background: var(--surface);
     border: 1px solid var(--border);
     box-shadow: var(--shadow-resting);
     pointer-events: none;
@@ -8768,7 +8768,7 @@ html.dark .arc-footer::before {
 }
 
 .arc-tabs-shell[data-js-ready="false"] .arc-tabs-trigger[aria-selected="true"] {
-    background: var(--background);
+    background: var(--surface);
     box-shadow: var(--shadow-resting);
 }
 
@@ -8782,7 +8782,7 @@ html.dark .arc-footer::before {
     max-width: 100%;
     border: 1px solid var(--border);
     border-radius: var(--radius-surface);
-    background: var(--background);
+    background: var(--surface-muted);
     padding: clamp(1.25rem, 2.8vw, 2rem);
 }
 
@@ -8793,7 +8793,7 @@ html.dark .arc-footer::before {
 .arc-tabs-specs {
     border: 1px solid var(--border-subtle);
     border-radius: calc(var(--radius-surface) - 8px);
-    background: color-mix(in oklab, var(--surface) 60%, var(--background));
+    background: var(--surface);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -8884,7 +8884,7 @@ html.dark .arc-footer::before {
 .arc-calc-surface {
     border: 1px solid var(--border);
     border-radius: var(--radius-surface);
-    background: var(--background);
+    background: var(--surface);
     overflow: hidden;
 }
 
@@ -8918,7 +8918,7 @@ html.dark .arc-footer::before {
 }
 
 .arc-calc-cell {
-    background: var(--background);
+    background: var(--surface);
     padding: clamp(1.25rem, 2.5vw, 1.75rem);
     display: flex;
     flex-direction: column;
@@ -8927,7 +8927,7 @@ html.dark .arc-footer::before {
 }
 
 .arc-calc-cell[data-tone="highlight"] {
-    background: color-mix(in oklab, var(--accent) 5.5%, var(--background));
+    background: color-mix(in oklab, var(--accent) 6.5%, var(--surface));
 }
 
 .arc-calc-seg {
@@ -8954,7 +8954,7 @@ html.dark .arc-footer::before {
 }
 
 .arc-calc-seg-btn[aria-pressed="true"] {
-    background: var(--background);
+    background: var(--surface);
     color: var(--foreground);
     box-shadow: var(--shadow-resting);
 }
