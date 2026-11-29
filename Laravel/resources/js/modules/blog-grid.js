@@ -107,6 +107,27 @@ export function initArcBlogGrid() {
 
     const initialActiveSlug = (root.getAttribute('data-active-slug') || '').trim();
     const docsBaseUrl = (root.getAttribute('data-docs-base-url') || window.location.pathname).replace(/\/+$/, '');
+    const rawDocsBasePath = (root.getAttribute('data-docs-base-path') || '').trim();
+    const docsBasePath = (rawDocsBasePath || (() => {
+        try {
+            return new URL(docsBaseUrl, window.location.origin).pathname;
+        } catch {
+            return '/panduan';
+        }
+    })()).replace(/\/+$/, '') || '/panduan';
+
+    const indexMeta = {
+        canonicalUrl: (root.getAttribute('data-index-canonical') || '').trim(),
+        switchUrls: {
+            id: (root.getAttribute('data-index-switch-id') || '').trim(),
+            en: (root.getAttribute('data-index-switch-en') || '').trim(),
+        },
+        alternateUrls: {
+            id: (root.getAttribute('data-index-alt-id') || '').trim(),
+            en: (root.getAttribute('data-index-alt-en') || '').trim(),
+            'x-default': (root.getAttribute('data-index-alt-id') || '').trim(),
+        },
+    };
 
     const escapeHtml = (val) => String(val ?? '')
         .replace(/&/g, '&amp;')
@@ -213,6 +234,9 @@ export function initArcBlogGrid() {
         // Re-attach card click listeners in index view
         indexEl.querySelectorAll('[data-post-id]').forEach(card => {
             card.addEventListener('click', (e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+                    return;
+                }
                 e.preventDefault();
                 const postId = card.getAttribute('data-post-id');
                 openReader(postId);
@@ -220,13 +244,82 @@ export function initArcBlogGrid() {
         });
     }
 
+    function resolveAbsUrl(urlOrPath) {
+        if (!urlOrPath) return window.location.href;
+        if (/^https?:\/\//i.test(urlOrPath)) {
+            return urlOrPath;
+        }
+        return window.location.origin + (urlOrPath.startsWith('/') ? urlOrPath : '/' + urlOrPath);
+    }
+
     function resolvePostUrl(post) {
         if (!post) return window.location.href;
-        if (post.url && /^https?:\/\//i.test(post.url)) {
-            return post.url;
+        return resolveAbsUrl(post.url || post.path || `${docsBasePath}/${encodeURIComponent(post.id)}`);
+    }
+
+    function setAlternateLink(hreflang, href) {
+        let link = document.head.querySelector(`link[rel="alternate"][hreflang="${hreflang}"]`);
+        if (!href) {
+            if (link) link.remove();
+            return;
         }
-        const rel = post.url || `${docsBaseUrl}/${encodeURIComponent(post.id)}`;
-        return window.location.origin + (rel.startsWith('/') ? rel : '/' + rel);
+        if (!link) {
+            link = document.createElement('link');
+            link.setAttribute('rel', 'alternate');
+            link.setAttribute('hreflang', hreflang);
+            document.head.appendChild(link);
+        }
+        link.setAttribute('href', href);
+    }
+
+    function syncLocaleTargets(switchId, switchEn) {
+        if (switchId) {
+            document.querySelectorAll('a[hreflang="id"], a[data-mlbs-locale-link="id"]').forEach((anchor) => {
+                anchor.setAttribute('href', switchId);
+            });
+        }
+        if (switchEn) {
+            document.querySelectorAll('a[hreflang="en"], a[data-mlbs-locale-link="en"]').forEach((anchor) => {
+                anchor.setAttribute('href', switchEn);
+            });
+        }
+    }
+
+    function syncRouteLocalization(post) {
+        const meta = post || indexMeta;
+        const canonicalHref = post
+            ? (post.canonicalUrl || resolvePostUrl(post))
+            : (meta.canonicalUrl || resolveAbsUrl(docsBasePath));
+
+        const canonicalEl = document.head.querySelector('link[rel="canonical"]');
+        if (canonicalEl && canonicalHref) {
+            canonicalEl.setAttribute('href', canonicalHref);
+        }
+
+        const ogUrlEl = document.head.querySelector('meta[property="og:url"]');
+        if (ogUrlEl && canonicalHref) {
+            ogUrlEl.setAttribute('content', canonicalHref);
+        }
+
+        const twUrlEl = document.head.querySelector('meta[name="twitter:url"]');
+        if (twUrlEl && canonicalHref) {
+            twUrlEl.setAttribute('content', canonicalHref);
+        }
+
+        const alts = meta.alternateUrls || {};
+        setAlternateLink('id', alts.id || '');
+        setAlternateLink('en', alts.en || '');
+        setAlternateLink('x-default', alts['x-default'] || alts.id || '');
+
+        const sw = meta.switchUrls || {};
+        syncLocaleTargets(sw.id || '', sw.en || '');
+
+        const footerEl = document.querySelector('footer.arc-footer');
+        if (footerEl) {
+            footerEl.setAttribute('data-footer-from', post ? 'surface' : 'background');
+        }
+
+        root.setAttribute('data-active-slug', post ? (post.id || '') : '');
     }
 
     function openReader(postId, { pushUrl = true, scroll = true, focusBack = true } = {}) {
@@ -297,16 +390,15 @@ export function initArcBlogGrid() {
         }
 
         document.title = `${post.title}: MultiBasa`;
-        const canonicalEl = document.querySelector('link[rel="canonical"]');
-        if (canonicalEl) {
-            canonicalEl.setAttribute('href', resolvePostUrl(post));
-        }
+        syncRouteLocalization(post);
 
         if (pushUrl) {
-            const targetUrl = post.url || `${docsBaseUrl}/${encodeURIComponent(postId)}`;
-            if (window.location.href !== targetUrl) {
+            const targetPath = post.path || `${docsBasePath}/${encodeURIComponent(postId)}`;
+            const currentNorm = window.location.pathname.replace(/\/+$/, '');
+            const targetNorm = targetPath.replace(/\/+$/, '');
+            if (currentNorm !== targetNorm) {
                 try {
-                    history.pushState({ guideSlug: postId }, '', targetUrl);
+                    history.pushState({ guideSlug: postId }, '', targetPath);
                 } catch {
                     window.location.hash = `#${postId}`;
                 }
@@ -932,19 +1024,13 @@ export function initArcBlogGrid() {
         }
 
         document.title = defaultDocsTitle;
-        const canonicalEl = document.querySelector('link[rel="canonical"]');
-        if (canonicalEl) {
-            const absDocs = /^https?:\/\//i.test(docsBaseUrl)
-                ? docsBaseUrl
-                : window.location.origin + (docsBaseUrl.startsWith('/') ? docsBaseUrl : '/' + docsBaseUrl);
-            canonicalEl.setAttribute('href', absDocs);
-        }
+        syncRouteLocalization(null);
 
         updateRelatedPosts(null);
 
         if (pushUrl) {
             try {
-                history.pushState({ guideSlug: null }, '', docsBaseUrl);
+                history.pushState({ guideSlug: null }, '', docsBasePath);
             } catch {
                 if (window.location.hash) {
                     history.pushState(null, '', window.location.pathname + window.location.search);
@@ -954,6 +1040,7 @@ export function initArcBlogGrid() {
 
         if (lastOpenedPostId) {
             const card = root.querySelector(`[data-post-id="${CSS.escape(lastOpenedPostId)}"]`);
+            lastOpenedPostId = null;
             if (card) {
                 card.focus({ preventScroll: true });
                 card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -1118,6 +1205,9 @@ export function initArcBlogGrid() {
     [adjacentPrev, adjacentNext].forEach((card) => {
         if (!card) return;
         card.addEventListener('click', (e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+                return;
+            }
             e.preventDefault();
             e.stopPropagation();
             if (card.classList.contains('arc-adjacent-disabled')) {
@@ -1132,6 +1222,9 @@ export function initArcBlogGrid() {
     // Delegated click handler on Related Posts cards
     if (relatedGrid) {
         relatedGrid.addEventListener('click', (e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+                return;
+            }
             const card = e.target.closest('[data-post-id]');
             if (!card || !relatedGrid.contains(card)) return;
             e.preventDefault();
@@ -1212,9 +1305,17 @@ export function initArcBlogGrid() {
         });
     }
 
-    // Handle initial path/hash routing & popstate (supporting #section-anchor deep links)
+    // Handle initial path/hash routing & popstate (supporting #section-anchor deep links across ID & EN)
     function resolveCurrentSlugFromUrl() {
-        const match = window.location.pathname.match(/\/panduan\/([a-z0-9-]+)\/?$/i);
+        const cleanPath = window.location.pathname.replace(/\/+$/, '');
+        if (docsBasePath && cleanPath.toLowerCase().startsWith(docsBasePath.toLowerCase() + '/')) {
+            const remainder = cleanPath.slice(docsBasePath.length + 1);
+            if (/^[a-z0-9-]+$/i.test(remainder)) {
+                return remainder;
+            }
+        }
+
+        const match = cleanPath.match(/\/(?:panduan|en\/docs|docs)\/([a-z0-9-]+)$/i);
         if (match && match[1]) return match[1];
 
         const hash = window.location.hash.replace(/^#/, '').trim();

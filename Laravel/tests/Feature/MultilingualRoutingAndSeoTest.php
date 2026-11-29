@@ -290,4 +290,68 @@ class MultilingualRoutingAndSeoTest extends TestCase
             ->assertSee('Complete English guide content.')
             ->assertSee('Performance Optimization');
     }
+
+    public function test_single_guide_language_switching_and_blog_payload_stay_on_equivalent_article(): void
+    {
+        // 1. Both ID and EN collection pages embed complete switchUrls per article for SPA card navigation
+        foreach (['/panduan' => 'seo-hreflang-sitemaps', '/en/docs' => 'international-seo-hreflang-sitemaps'] as $indexUri => $expectedId) {
+            $resp = $this->get($indexUri)->assertOk();
+            $html = (string) $resp->getContent();
+
+            $this->assertMatchesRegularExpression('/data-docs-base-path="\/(?:panduan|en\/docs)"/', $html);
+            $this->assertStringContainsString('data-index-switch-id="/lang/id?redirect=%2Fpanduan"', $html);
+            $this->assertStringContainsString('data-index-switch-en="/lang/en?redirect=%2Fen%2Fdocs"', $html);
+
+            preg_match('/<script type="application\/json" id="arcBlogPostsData">(.*?)<\/script>/s', $html, $m);
+            $this->assertNotEmpty($m[1] ?? '', "Missing arcBlogPostsData JSON on {$indexUri}");
+            $posts = json_decode((string) $m[1], true, 512, JSON_THROW_ON_ERROR);
+            $targetPost = collect($posts)->firstWhere('id', $expectedId);
+            $this->assertNotNull($targetPost, "Expected guide [{$expectedId}] missing in payload on {$indexUri}");
+            $this->assertSame('/lang/id?redirect=%2Fpanduan%2Fseo-hreflang-sitemaps', $targetPost['switchUrls']['id'] ?? null);
+            $this->assertSame('/lang/en?redirect=%2Fen%2Fdocs%2Finternational-seo-hreflang-sitemaps', $targetPost['switchUrls']['en'] ?? null);
+            $this->assertSame('https://multibasa.com/panduan/seo-hreflang-sitemaps', $targetPost['alternateUrls']['id'] ?? null);
+            $this->assertSame('https://multibasa.com/en/docs/international-seo-hreflang-sitemaps', $targetPost['alternateUrls']['en'] ?? null);
+        }
+
+        // 2. Switching ID -> EN from a single post stays on the equivalent English single post (never bounces to /en/docs)
+        $idSingle = $this->get('/panduan/seo-hreflang-sitemaps')->assertOk();
+        $idSingle->assertSee('href="/lang/en?redirect=%2Fen%2Fdocs%2Finternational-seo-hreflang-sitemaps"', false);
+
+        $switchToEn = $this->get('/lang/en?redirect=%2Fen%2Fdocs%2Finternational-seo-hreflang-sitemaps');
+        $switchToEn->assertRedirect('/en/docs/international-seo-hreflang-sitemaps');
+        $switchToEn->assertCookie('mlbs_web_lang', 'en');
+
+        // 3. Switching EN -> ID from an English single post stays on the Indonesian single post (never bounces to /panduan)
+        $enSingle = $this->withCookie('mlbs_web_lang', 'en')->get('/en/docs/international-seo-hreflang-sitemaps')->assertOk();
+        $enSingle->assertSee('href="/lang/id?redirect=%2Fpanduan%2Fseo-hreflang-sitemaps"', false);
+
+        $switchToId = $this->withCookie('mlbs_web_lang', 'en')->get('/lang/id?redirect=%2Fpanduan%2Fseo-hreflang-sitemaps');
+        $switchToId->assertRedirect('/panduan/seo-hreflang-sitemaps');
+        $switchToId->assertCookie('mlbs_web_lang', 'id');
+
+        // 4. Following ID single post even with an EN cookie stays on the Indonesian single post cleanly
+        $this->withCookie('mlbs_web_lang', 'en')
+            ->get('/panduan/seo-hreflang-sitemaps')
+            ->assertOk()
+            ->assertSee('<html lang="id" dir="ltr">', false);
+
+        // 5. Untranslated Indonesian-only guide safely directs EN switchUrl to /en/docs instead of a 404 slug
+        $idOnlyGuide = Guide::query()->create([
+            'title' => 'Panduan Khusus Switcher',
+            'slug' => 'panduan-khusus-switcher',
+            'excerpt' => 'Ringkasan khusus ID.',
+            'content_html' => '<p>Konten khusus ID.</p>',
+            'status' => Guide::STATUS_PUBLISHED,
+            'read_time' => 2,
+            'published_at' => now()->subMinute(),
+        ]);
+
+        $idIndexHtml = (string) $this->get('/panduan')->assertOk()->getContent();
+        preg_match('/<script type="application\/json" id="arcBlogPostsData">(.*?)<\/script>/s', $idIndexHtml, $m2);
+        $posts2 = json_decode((string) ($m2[1] ?? '[]'), true, 512, JSON_THROW_ON_ERROR);
+        $idOnlyPayload = collect($posts2)->firstWhere('id', $idOnlyGuide->slug);
+        $this->assertNotNull($idOnlyPayload);
+        $this->assertSame('/lang/id?redirect=%2Fpanduan%2Fpanduan-khusus-switcher', $idOnlyPayload['switchUrls']['id'] ?? null);
+        $this->assertSame('/lang/en?redirect=%2Fen%2Fdocs', $idOnlyPayload['switchUrls']['en'] ?? null);
+    }
 }

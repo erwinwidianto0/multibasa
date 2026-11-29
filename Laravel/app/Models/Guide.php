@@ -545,14 +545,47 @@ class Guide extends Model
             // Fall back safely if site_settings is unavailable.
         }
 
-        $url = $target === 'en' && $this->hasCompleteTranslation('en')
+        $localeMgr = locale_manager();
+        $req = request();
+        $hasEn = $this->hasCompleteTranslation('en');
+        $idPath = route('docs.show', ['slug' => $this->slug], false);
+        $enDocPath = $hasEn
+            ? $localeMgr->route('docs.show', ['slug' => $this->localizedSlug('en')], 'en', false)
+            : null;
+        $enSwitchPath = $enDocPath ?? $localeMgr->route('docs', [], 'en', false);
+
+        $seoBase = $localeMgr->resolveCanonicalBase();
+        $alternateUrls = [
+            'id' => $seoBase . $idPath,
+            'x-default' => $seoBase . $idPath,
+        ];
+        if ($enDocPath !== null) {
+            $alternateUrls['en'] = $seoBase . $enDocPath;
+        }
+
+        $canonicalUrl = trim((string) ($this->canonical_url ?? ''));
+        if ($canonicalUrl === '') {
+            $canonicalUrl = ($target === 'en' && $enDocPath !== null)
+                ? ($seoBase . $enDocPath)
+                : ($seoBase . $idPath);
+        }
+
+        $url = $target === 'en' && $hasEn
             ? lroute('docs.show', ['slug' => $slug], 'en')
             : route('docs.show', ['slug' => $this->slug]);
+        $path = $target === 'en' && $enDocPath !== null ? $enDocPath : $idPath;
 
         return [
             'id' => $slug,
             'slug' => $slug,
+            'path' => $path,
             'url' => $url,
+            'canonicalUrl' => $canonicalUrl,
+            'alternateUrls' => $alternateUrls,
+            'switchUrls' => [
+                'id' => $localeMgr->switchUrlForRelativePath($req, 'id', $idPath),
+                'en' => $localeMgr->switchUrlForRelativePath($req, 'en', $enSwitchPath),
+            ],
             'title' => $title,
             'excerpt' => $this->localizedExcerpt($target),
             'category' => $this->category?->localizedName($target) ?? ($target === 'en' ? 'General' : 'Umum'),

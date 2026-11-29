@@ -9,8 +9,17 @@
 @php
     $docSeoSvc = app(\App\Services\Seo\SeoSettingsService::class);
     $docLocale = current_locale();
+    $docLocaleMgr = locale_manager();
     $docSiteSettings = $docSeoSvc->allSettings();
     $docCanonicalBase = $docSeoSvc->canonicalBase($docSiteSettings);
+    $docsIndexIdPath = route('docs', [], false);
+    $docsIndexEnPath = $docLocaleMgr->route('docs', [], 'en', false);
+    $docsIndexPath = $docLocale === 'en' ? $docsIndexEnPath : $docsIndexIdPath;
+    $docsIndexSwitchId = $docLocaleMgr->switchUrlForRelativePath(request(), 'id', $docsIndexIdPath);
+    $docsIndexSwitchEn = $docLocaleMgr->switchUrlForRelativePath(request(), 'en', $docsIndexEnPath);
+    $docsIndexAltId = $docCanonicalBase . $docsIndexIdPath;
+    $docsIndexAltEn = $docCanonicalBase . $docsIndexEnPath;
+    $docsIndexCanonical = $docCanonicalBase . $docsIndexPath;
 @endphp
 
 @if(!empty($activeGuide))
@@ -129,7 +138,13 @@
 <section class="arc-blog-root relative overflow-x-clip"
          aria-label="{{ __('docs.section_aria') }}"
          data-active-slug="{{ $activeSlug }}"
-         data-docs-base-url="{{ lroute('docs') }}">
+         data-docs-base-url="{{ lroute('docs') }}"
+         data-docs-base-path="{{ $docsIndexPath }}"
+         data-index-switch-id="{{ $docsIndexSwitchId }}"
+         data-index-switch-en="{{ $docsIndexSwitchEn }}"
+         data-index-canonical="{{ $docsIndexCanonical }}"
+         data-index-alt-id="{{ $docsIndexAltId }}"
+         data-index-alt-en="{{ $docsIndexAltEn }}">
     <div class="pointer-events-none absolute inset-x-0 top-0 overflow-hidden" style="height: 460px;" aria-hidden="true">
         <div class="arc-hero-mesh" style="height: 460px;"></div>
     </div>

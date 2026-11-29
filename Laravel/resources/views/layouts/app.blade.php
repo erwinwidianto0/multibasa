@@ -477,10 +477,12 @@
                 </p>
                 <div class="flex items-center gap-2 shrink-0">
                     <a href="{{ $suggestedBannerLocale === 'en' ? $switchToEnUrl : $switchToIdUrl }}"
+                       data-mlbs-locale-link="{{ $suggestedBannerLocale }}"
                        class="inline-flex items-center px-3 py-1 rounded-md bg-teal-500 hover:bg-teal-400 text-slate-950 font-semibold transition-colors">
                         {{ $suggestedBannerLocale === 'en' ? __('nav.banner_switch_en') : __('nav.banner_switch_id') }}
                     </a>
                     <a href="{{ $currentLocale === 'en' ? $switchToEnUrl : $switchToIdUrl }}"
+                       data-mlbs-locale-link="{{ $currentLocale }}"
                        class="inline-flex items-center px-2.5 py-1 rounded-md text-teal-200 hover:text-white border border-teal-700/80 transition-colors">
                         {{ $currentLocale === 'en' ? __('nav.banner_stay_en') : __('nav.banner_stay_id') }}
                     </a>
