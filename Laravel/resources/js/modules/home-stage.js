@@ -1,0 +1,486 @@
+/**
+ * MultiBasa Homepage Stage & Interactive Animations
+ * Mirrors scroll-driven 3D stage reveal, radial light streaks, interactive 3D card stack,
+ * isometric layer highlight, pointer-tilt cards, word-by-word quote glow, and FAQ typewriter.
+ */
+
+export function initHomeStage() {
+    const root = document.querySelector('[data-home-stage-root]');
+    if (!root || root.dataset.hmInitialized === '1') return;
+    root.dataset.hmInitialized = '1';
+
+    const reducedMotion = Boolean(
+        window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+
+    initHeroScrollStage(reducedMotion);
+    initClosingScrollStage(reducedMotion);
+    initStackShowcase(reducedMotion);
+    initIsometricLayers(reducedMotion);
+    initTiltCards(reducedMotion);
+    initVoiceShowcase(reducedMotion);
+    initFaqTypewriter(reducedMotion);
+}
+
+function clamp01(val) {
+    return Math.max(0, Math.min(1, val));
+}
+
+function easeOutCubic(t) {
+    return 1 - Math.pow(1 - t, 3);
+}
+
+/* ---------- 1. Scroll-Driven Aurora Hero + Radial Streaks + Scroll Cue ---------- */
+function initHeroScrollStage(reducedMotion) {
+    const stage = document.getElementById('stage');
+    if (!stage) return;
+
+    const canvas = stage.querySelector('.hm-streak-canvas');
+    const cueBtn = stage.querySelector('[data-hm-scroll-open]');
+    let ctx = null;
+    let streaks = [];
+    let isStageVisible = true;
+
+    if (cueBtn) {
+        cueBtn.addEventListener('click', () => {
+            const top = stage.getBoundingClientRect().top + window.scrollY;
+            const targetY = top + Math.max(260, stage.offsetHeight * 0.44);
+            window.scrollTo({
+                top: targetY,
+                behavior: reducedMotion ? 'auto' : 'smooth',
+            });
+        });
+    }
+
+    if (canvas && !reducedMotion) {
+        ctx = canvas.getContext('2d');
+        const count = 26;
+        for (let i = 0; i < count; i++) {
+            const angle = ((i / count) * Math.PI * 2) + ((i % 3) * 0.14);
+            streaks.push({
+                angle,
+                dist: 0.24 + ((i * 37) % 100) / 145,
+                len: 60 + ((i * 53) % 90),
+                alpha: 0.18 + ((i * 19) % 45) / 100,
+                width: (i % 4 === 0) ? 1.8 : 1.1,
+            });
+        }
+    }
+
+    const resizeCanvas = () => {
+        if (!canvas) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = stage.clientWidth;
+        const h = window.innerHeight;
+        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+            canvas.width = Math.round(w * dpr);
+            canvas.height = Math.round(h * dpr);
+        }
+    };
+
+    const drawStreaks = (openAmount) => {
+        if (!ctx || !canvas || !isStageVisible) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        const visibility = clamp01((openAmount - 0.18) / 0.55);
+        if (visibility <= 0.01) return;
+
+        const cx = w * 0.5;
+        const cy = h * 0.52;
+        const maxR = Math.hypot(w, h) * 0.55;
+
+        ctx.save();
+        for (let i = 0; i < streaks.length; i++) {
+            const s = streaks[i];
+            const travel = (s.dist + visibility * 0.28) * maxR;
+            const x1 = cx + Math.cos(s.angle) * travel;
+            const y1 = cy + Math.sin(s.angle) * travel * 0.72;
+            const x2 = x1 + Math.cos(s.angle) * s.len * dpr * visibility;
+            const y2 = y1 + Math.sin(s.angle) * s.len * dpr * 0.72 * visibility;
+
+            const grad = ctx.createLinearGradient(x1, y1, x2, y2);
+            grad.addColorStop(0, 'rgba(111, 240, 194, 0)');
+            grad.addColorStop(0.75, `rgba(189, 243, 223, ${(s.alpha * visibility).toFixed(3)})`);
+            grad.addColorStop(1, `rgba(255, 255, 255, ${(s.alpha * 1.15 * visibility).toFixed(3)})`);
+
+            ctx.strokeStyle = grad;
+            ctx.lineWidth = s.width * dpr;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+        }
+        ctx.restore();
+    };
+
+    let rafId = null;
+
+    const update = () => {
+        rafId = null;
+        if (reducedMotion) {
+            stage.style.setProperty('--p', '0.5');
+            stage.style.setProperty('--copy', '1');
+            stage.style.setProperty('--rise', '0.35');
+            stage.style.setProperty('--open', '1');
+            stage.style.setProperty('--word', '0.6');
+            stage.style.setProperty('--watch', '1');
+            stage.style.setProperty('--hint', '0');
+            return;
+        }
+
+        const rect = stage.getBoundingClientRect();
+        const maxScroll = Math.max(1, rect.height - window.innerHeight);
+        const rawP = clamp01(-rect.top / maxScroll);
+
+        const copyFade = 1 - clamp01(rawP / 0.28);
+        const hintFade = 1 - clamp01(rawP / 0.14);
+        const rise = easeOutCubic(clamp01(rawP / 0.56));
+        const open = 0.08 + 0.92 * easeOutCubic(clamp01((rawP - 0.06) / 0.52));
+        const word = easeOutCubic(clamp01((rawP - 0.18) / 0.44));
+        const wordSink = clamp01((rawP - 0.65) / 0.35);
+        const watch = easeOutCubic(clamp01((rawP - 0.46) / 0.3));
+
+        stage.style.setProperty('--p', rawP.toFixed(4));
+        stage.style.setProperty('--copy', copyFade.toFixed(4));
+        stage.style.setProperty('--hint', hintFade.toFixed(4));
+        stage.style.setProperty('--rise', rise.toFixed(4));
+        stage.style.setProperty('--open', open.toFixed(4));
+        stage.style.setProperty('--word', word.toFixed(4));
+        stage.style.setProperty('--word-sink', wordSink.toFixed(4));
+        stage.style.setProperty('--watch', watch.toFixed(4));
+
+        stage.setAttribute('data-copy-hidden', copyFade < 0.2 ? 'true' : 'false');
+        stage.setAttribute('data-watch-visible', watch > 0.35 ? 'true' : 'false');
+
+        drawStreaks(open);
+    };
+
+    const scheduleUpdate = () => {
+        if (rafId !== null) return;
+        rafId = requestAnimationFrame(update);
+    };
+
+    if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver((entries) => {
+            entries.forEach((entry) => {
+                isStageVisible = entry.isIntersecting;
+                if (isStageVisible) scheduleUpdate();
+            });
+        });
+        io.observe(stage);
+    }
+
+    resizeCanvas();
+    update();
+    window.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('resize', () => {
+        resizeCanvas();
+        scheduleUpdate();
+    }, { passive: true });
+}
+
+/* ---------- 2. Closing Aurora Stage ---------- */
+function initClosingScrollStage(reducedMotion) {
+    const closing = document.getElementById('get-started');
+    if (!closing || reducedMotion) return;
+
+    let rafId = null;
+    const update = () => {
+        rafId = null;
+        const rect = closing.getBoundingClientRect();
+        const prog = clamp01((window.innerHeight - rect.top) / (window.innerHeight * 0.85));
+        const open = Math.max(0.02, 1 - easeOutCubic(prog));
+        closing.style.setProperty('--open', open.toFixed(3));
+    };
+
+    const schedule = () => {
+        if (rafId !== null) return;
+        rafId = requestAnimationFrame(update);
+    };
+
+    window.addEventListener('scroll', schedule, { passive: true });
+    update();
+}
+
+/* ---------- 3. Interactive 3D Perspective Card Stack ---------- */
+function initStackShowcase() {
+    const section = document.querySelector('[data-hm-stack]');
+    if (!section) return;
+
+    const tabs = Array.from(section.querySelectorAll('[data-stack-tab]'));
+    const cards = Array.from(section.querySelectorAll('[data-stack-card]'));
+    if (!tabs.length || !cards.length) return;
+
+    let currentIdx = 0;
+
+    const activate = (nextIdx) => {
+        const idx = ((nextIdx % tabs.length) + tabs.length) % tabs.length;
+        currentIdx = idx;
+
+        tabs.forEach((tab, i) => {
+            const active = i === idx;
+            tab.setAttribute('data-active', active ? 'true' : 'false');
+            tab.setAttribute('aria-selected', active ? 'true' : 'false');
+            tab.setAttribute('aria-expanded', active ? 'true' : 'false');
+            tab.setAttribute('tabindex', active ? '0' : '-1');
+        });
+
+        cards.forEach((card, i) => {
+            card.setAttribute('data-active', i === idx ? 'true' : 'false');
+            card.setAttribute('aria-hidden', i === idx ? 'false' : 'true');
+            if (i === idx) {
+                card.setAttribute('data-pos', 'active');
+            } else if (i === idx - 1) {
+                card.setAttribute('data-pos', 'before');
+            } else if (i === idx + 1) {
+                card.setAttribute('data-pos', 'after');
+            } else {
+                card.setAttribute('data-pos', i < idx ? 'before' : 'far');
+            }
+        });
+    };
+
+    tabs.forEach((tab, idx) => {
+        tab.addEventListener('click', () => activate(idx));
+        tab.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+                e.preventDefault();
+                const n = (idx + 1) % tabs.length;
+                tabs[n].focus();
+                activate(n);
+            } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+                e.preventDefault();
+                const n = (idx - 1 + tabs.length) % tabs.length;
+                tabs[n].focus();
+                activate(n);
+            }
+        });
+    });
+
+    cards.forEach((card, idx) => {
+        card.addEventListener('click', (e) => {
+            if (e.target.closest('button, a')) return;
+            if (idx !== currentIdx) activate(idx);
+        });
+    });
+
+    // Interactive locale tone/language switch inside Card 1
+    const langBtns = Array.from(section.querySelectorAll('[data-stack-lang]'));
+    const subjectEl = section.querySelector('[data-stack-subject]');
+    const bodyEl = section.querySelector('[data-stack-body]');
+    const surfaceEl = section.querySelector('[data-stack-surface]');
+    langBtns.forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const subj = btn.getAttribute('data-subject') || '';
+            const body = btn.getAttribute('data-body') || '';
+            const dir = btn.getAttribute('data-dir') || 'ltr';
+            langBtns.forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+            if (subjectEl) subjectEl.textContent = subj;
+            if (bodyEl) bodyEl.textContent = body;
+            if (surfaceEl) surfaceEl.setAttribute('dir', dir);
+        });
+    });
+
+    activate(0);
+}
+
+/* ---------- 4. Scroll-Driven 3D Isometric Glass Layers ---------- */
+function initIsometricLayers(reducedMotion) {
+    const section = document.querySelector('[data-hm-layers]');
+    if (!section) return;
+
+    const steps = Array.from(section.querySelectorAll('[data-layer-step]'));
+    let activeStep = 0;
+
+    const setStep = (idx) => {
+        activeStep = Math.max(0, Math.min(steps.length - 1, idx));
+        steps.forEach((step, i) => {
+            step.setAttribute('data-active', i === activeStep ? 'true' : 'false');
+        });
+    };
+
+    steps.forEach((step, idx) => {
+        step.addEventListener('click', () => setStep(idx));
+    });
+
+    if (reducedMotion || window.innerWidth < 1024) {
+        setStep(1);
+        return;
+    }
+
+    let rafId = null;
+    const update = () => {
+        rafId = null;
+        const rect = section.getBoundingClientRect();
+        const range = Math.max(1, rect.height - window.innerHeight);
+        const progress = clamp01(-rect.top / range);
+
+        const lift = easeOutCubic(clamp01(progress * 1.25));
+        const turn = (progress - 0.5) * 1.1;
+
+        section.style.setProperty('--lift', lift.toFixed(3));
+        section.style.setProperty('--turn', turn.toFixed(3));
+
+        if (progress < 0.34) {
+            setStep(0);
+        } else if (progress < 0.72) {
+            setStep(1);
+        } else {
+            setStep(2);
+        }
+    };
+
+    const schedule = () => {
+        if (rafId !== null) return;
+        rafId = requestAnimationFrame(update);
+    };
+
+    window.addEventListener('scroll', schedule, { passive: true });
+    update();
+}
+
+/* ---------- 5. Pointer-Driven 3D Tilt Cards ---------- */
+function initTiltCards(reducedMotion) {
+    if (reducedMotion) return;
+    if (window.matchMedia && !window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+        return;
+    }
+
+    document.querySelectorAll('[data-hm-tilt]').forEach((card) => {
+        card.addEventListener('pointermove', (e) => {
+            const r = card.getBoundingClientRect();
+            const px = (e.clientX - r.left) / r.width - 0.5;
+            const py = (e.clientY - r.top) / r.height - 0.5;
+            card.style.setProperty('--tilt-x', `${(-py * 6).toFixed(2)}deg`);
+            card.style.setProperty('--tilt-y', `${(px * 6).toFixed(2)}deg`);
+        });
+        card.addEventListener('pointerleave', () => {
+            card.style.setProperty('--tilt-x', '0deg');
+            card.style.setProperty('--tilt-y', '0deg');
+        });
+    });
+}
+
+/* ---------- 6. Word-by-Word Lighting Showcase & Ring Timer ---------- */
+function initVoiceShowcase(reducedMotion) {
+    const root = document.querySelector('[data-hm-voices]');
+    if (!root) return;
+
+    const quoteEl = root.querySelector('[data-voice-quote]');
+    const pills = Array.from(root.querySelectorAll('[data-voice-pill]'));
+    if (!quoteEl || !pills.length) return;
+
+    let currentIdx = 0;
+    let timerId = null;
+
+    const renderQuoteWords = (text) => {
+        const clean = String(text || '').trim();
+        const words = clean.split(/\s+/);
+        quoteEl.innerHTML = '';
+
+        const frag = document.createDocumentFragment();
+        words.forEach((word, idx) => {
+            const span = document.createElement('span');
+            span.className = 'hm-quote-word';
+            span.style.setProperty('--w-delay', `${Math.min(idx * 28, 720)}ms`);
+            span.textContent = idx === 0 ? `“${word}` : (idx === words.length - 1 ? `${word}”` : word);
+            frag.appendChild(span);
+            if (idx < words.length - 1) {
+                frag.appendChild(document.createTextNode(' '));
+            }
+        });
+        quoteEl.appendChild(frag);
+    };
+
+    const selectVoice = (idx, restartTimer = true) => {
+        currentIdx = ((idx % pills.length) + pills.length) % pills.length;
+        pills.forEach((pill, i) => {
+            const isActive = i === currentIdx;
+            pill.setAttribute('data-active', isActive ? 'true' : 'false');
+            pill.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+
+            // Reset SVG progress ring animation cleanly on re-activation
+            const circle = pill.querySelector('circle');
+            if (circle && isActive && !reducedMotion) {
+                circle.style.animation = 'none';
+                void circle.getBoundingClientRect();
+                circle.style.animation = '';
+            }
+        });
+
+        const quote = pills[currentIdx].getAttribute('data-quote') || '';
+        renderQuoteWords(quote);
+
+        if (restartTimer && !reducedMotion) {
+            if (timerId) clearTimeout(timerId);
+            timerId = setTimeout(() => selectVoice(currentIdx + 1, true), 6500);
+        }
+    };
+
+    pills.forEach((pill, idx) => {
+        pill.addEventListener('click', () => selectVoice(idx, true));
+    });
+
+    selectVoice(0, true);
+}
+
+/* ---------- 7. FAQ Interactive Typewriter Help Chat ---------- */
+function initFaqTypewriter(reducedMotion) {
+    const root = document.querySelector('[data-hm-faq]');
+    if (!root) return;
+
+    const buttons = Array.from(root.querySelectorAll('[data-hm-faq-q]'));
+    const bubbleEl = root.querySelector('[data-hm-faq-bubble]');
+    const answerEl = root.querySelector('[data-hm-faq-answer]');
+    if (!buttons.length || !bubbleEl || !answerEl) return;
+
+    let typeTimer = null;
+
+    const showItem = (btn, animate = true) => {
+        if (typeTimer) {
+            clearInterval(typeTimer);
+            typeTimer = null;
+        }
+
+        buttons.forEach((b) => {
+            b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+        });
+
+        const question = btn.getAttribute('data-question') || '';
+        const answer = btn.getAttribute('data-answer') || '';
+
+        bubbleEl.textContent = question;
+
+        if (reducedMotion || !animate) {
+            answerEl.textContent = answer;
+            return;
+        }
+
+        answerEl.innerHTML = '<span class="hm-typed"></span><span class="hm-caret" aria-hidden="true"></span>';
+        const typedEl = answerEl.querySelector('.hm-typed');
+        let pos = 0;
+
+        typeTimer = setInterval(() => {
+            pos += 3;
+            if (pos >= answer.length) {
+                if (typedEl) typedEl.textContent = answer;
+                clearInterval(typeTimer);
+                typeTimer = null;
+                return;
+            }
+            if (typedEl) typedEl.textContent = answer.slice(0, pos);
+        }, 14);
+    };
+
+    buttons.forEach((btn) => {
+        btn.addEventListener('click', () => showItem(btn, true));
+    });
+
+    // Show first answer fully on initial load so LCP / SEO text is immediately readable
+    showItem(buttons[0], false);
+}

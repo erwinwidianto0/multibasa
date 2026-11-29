@@ -7,6 +7,7 @@ export default defineConfig({
         laravel({
             input: [
                 'resources/css/app.css',
+                'resources/css/home-stage.css',
                 'resources/css/shell.css',
                 'resources/css/docs.css',
                 'resources/css/guide-cms.css',

@@ -1,6 +1,6 @@
 {
   "resources/css/app.css": {
-    "file": "assets/app-wNbuzyGI.css",
+    "file": "assets/app-Cvfpr6Fi.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -26,6 +26,15 @@
       "guide-cms.css"
     ]
   },
+  "resources/css/home-stage.css": {
+    "file": "assets/home-stage-NhETSpet.css",
+    "src": "resources/css/home-stage.css",
+    "isEntry": true,
+    "name": "home-stage",
+    "names": [
+      "home-stage.css"
+    ]
+  },
   "resources/css/shell.css": {
     "file": "assets/shell-DpurAmCG.css",
     "src": "resources/css/shell.css",
@@ -36,14 +45,15 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-WrE9FW2o.js",
+    "file": "assets/app-BcHIGX8j.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
     "dynamicImports": [
       "resources/js/modules/shell-auth.js",
       "resources/js/modules/blog-grid.js",
-      "resources/js/guide-cms.js"
+      "resources/js/guide-cms.js",
+      "resources/js/modules/home-stage.js"
     ]
   },
   "resources/js/guide-cms.js": {
@@ -56,6 +66,12 @@
     "file": "assets/blog-grid-C7keucxW.js",
     "name": "blog-grid",
     "src": "resources/js/modules/blog-grid.js",
+    "isDynamicEntry": true
+  },
+  "resources/js/modules/home-stage.js": {
+    "file": "assets/home-stage-DcDYCLog.js",
+    "name": "home-stage",
+    "src": "resources/js/modules/home-stage.js",
     "isDynamicEntry": true
   },
   "resources/js/modules/shell-auth.js": {

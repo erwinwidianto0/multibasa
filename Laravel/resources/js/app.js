@@ -1378,7 +1378,8 @@ function initArcFaqSection() {
 
 function applyArcTheme(theme, persist = true) {
     const valid = theme === 'light' || theme === 'dark' || theme === 'system' ? theme : 'system';
-    const isDark = valid === 'dark' || (valid === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    const isHomeDarkDefault = document.documentElement.dataset.homeDefaultDark === '1';
+    const isDark = valid === 'dark' || (valid === 'system' && (isHomeDarkDefault || window.matchMedia('(prefers-color-scheme: dark)').matches));
     document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
     document.documentElement.classList.toggle('dark', isDark);
     document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
@@ -1659,7 +1660,7 @@ function initPasswordToggles() {
  */
 function initArcHeroVideoScroll() {
     const tilt = document.getElementById('mlbs-studio-root');
-    if (!tilt) return;
+    if (!tilt || tilt.dataset.hmStageManaged === '1') return;
 
     const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduced) {
@@ -1983,6 +1984,10 @@ function initAllArcFeatures() {
 
     if (document.querySelector('[data-confirm-morph], [data-arc-switch], [data-arc-guide-list], [data-arc-guide-editor], [data-arc-cover-picker], [data-quick-category-box]')) {
         import('./guide-cms').then((mod) => mod.initArcGuideCms());
+    }
+
+    if (document.querySelector('[data-home-stage-root]')) {
+        import('./modules/home-stage').then((mod) => mod.initHomeStage());
     }
 }
 

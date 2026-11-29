@@ -1,4 +1,8 @@
 <!DOCTYPE html>
+@php
+    $rootRouteName = (string) (\Illuminate\Support\Facades\Route::currentRouteName() ?? '');
+    $isHomeRoute = in_array($rootRouteName, ['home', 'en.home'], true);
+@endphp
 <html lang="{{ current_locale() }}" dir="{{ locale_manager()->meta()['dir'] ?? 'ltr' }}">
 <head>
     <meta charset="utf-8">
@@ -255,7 +259,9 @@
                     localStorage.setItem('theme', qTheme);
                 }
                 const theme = localStorage.getItem('theme');
-                const isDark = theme === 'dark' || ((!theme || theme === 'system') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                const isHomeDarkDefault = {{ $isHomeRoute ? 'true' : 'false' }};
+                document.documentElement.dataset.homeDefaultDark = isHomeDarkDefault ? '1' : '0';
+                const isDark = theme === 'dark' || ((!theme || theme === 'system') && (isHomeDarkDefault || window.matchMedia('(prefers-color-scheme: dark)').matches));
                 document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
                 document.documentElement.classList.toggle('dark', isDark);
                 document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
@@ -263,8 +269,9 @@
         })();
     </script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @stack('styles')
 </head>
-<body class="min-h-screen flex flex-col arc-grid-canvas text-slate-900">
+<body class="min-h-screen flex flex-col arc-grid-canvas text-slate-900 {{ $isHomeRoute ? 'arc-home-stage-page' : '' }}">
     {{-- Custom Body Open Code Injection (e.g. GTM noscript iframe) --}}
     @if(($scriptsEnabled ?? true) && !empty($seoSettings['custom_body_open_code'] ?? $siteSettings['custom_body_open_code'] ?? ''))
         {!! $seoSettings['custom_body_open_code'] ?? $siteSettings['custom_body_open_code'] !!}
@@ -516,7 +523,7 @@
     </main>
 
     {{-- Arc UI Site Footer (@uiarc/site-footer) --}}
-    <footer class="arc-footer mt-auto" data-variant="columns" data-footer-from="@yield('footer_from', 'background')" aria-label="{{ __('footer.aria_label') }}">
+    <footer class="arc-footer @yield('footer_variant') mt-auto" data-variant="columns" data-footer-from="@yield('footer_from', 'background')" aria-label="{{ __('footer.aria_label') }}">
         <div class="arc-footer-inner">
             <div class="arc-footer-top">
                 {{-- Intro & Newsletter --}}
@@ -627,6 +634,7 @@
                 </div>
             </div>
         </div>
+        @yield('footer_watermark')
     </footer>
 
     {{-- Custom Footer Code Injection (e.g. Live Chat widget, Tracking Pixels, Custom JS) --}}
