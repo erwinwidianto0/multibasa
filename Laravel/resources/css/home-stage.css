@@ -59,7 +59,7 @@ body.arc-storefront-stage-page {
     background-color: var(--hm-stage-floor) !important;
 }
 
-:root[data-theme="light"] body.arc-storefront-stage-page .hm-sheet,
+:root[data-theme="light"] body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet),
 :root[data-theme="light"] body.arc-home-stage-page .hm-sheet {
     --background: #F1F7F6;
     --surface: #ffffff;
@@ -565,10 +565,15 @@ body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-locale-item.is-ac
     position: absolute;
     inset-inline: 0;
     bottom: 0;
-    height: clamp(72px, 16%, 132px);
+    height: clamp(88px, 24%, 148px);
     z-index: 4;
     pointer-events: none;
-    background: linear-gradient(to bottom, transparent 0%, var(--hm-stage-floor) 100%);
+    background: linear-gradient(
+        to bottom,
+        transparent 0%,
+        color-mix(in oklab, var(--hm-stage-floor) 48%, transparent) 52%,
+        var(--hm-stage-floor) 100%
+    );
 }
 
 :is(.hm-subpage-closing, .hm-closing-stage) .hm-aurora-bg::before {
@@ -3004,84 +3009,93 @@ body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer .arc-foote
     font-size: clamp(1.95rem, 3.6vw, 3.35rem);
 }
 
-/* Harmonized Card & Tilt Primitives on Subpage .hm-sheet */
-body.arc-storefront-stage-page .hm-sheet .arc-band,
-body.arc-storefront-stage-page .hm-sheet .arc-band-surface,
-body.arc-storefront-stage-page .hm-sheet .arc-band-base,
-body.arc-storefront-stage-page .hm-sheet .arc-band-same,
-body.arc-storefront-stage-page .hm-sheet .arc-band-same-surface {
+/* Harmonized Card & Tilt Primitives on Subpage .hm-sheet / .hm-docs-sheet / .hm-docs-lower-sheet */
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-band,
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-band-surface,
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-band-base,
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-band-same,
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-band-same-surface {
     --band-bg: transparent;
     background-color: transparent;
 }
 
-body.arc-storefront-stage-page .hm-sheet .arc-band::before,
-body.arc-storefront-stage-page .hm-docs-lower-sheet .arc-band::before {
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-band::before,
+body.arc-storefront-stage-page :is(.hm-docs-sheet, .hm-docs-lower-sheet) .arc-blog-pagination::before {
     display: none !important;
     content: none !important;
 }
 
-body.arc-storefront-stage-page .hm-sheet .arc-section-title,
-body.arc-storefront-stage-page .hm-sheet .arc-faq-title,
-body.arc-storefront-stage-page .hm-sheet .arc-cta-title {
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-section-title,
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-faq-title,
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-cta-title {
     font-weight: 400;
     letter-spacing: -0.035em;
     color: var(--hm-fg);
 }
 
-body.arc-storefront-stage-page .hm-sheet .arc-section-lead,
-body.arc-storefront-stage-page .hm-sheet .arc-faq-description {
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-section-lead,
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-faq-description {
     color: var(--hm-fg-muted);
 }
 
-body.arc-storefront-stage-page .hm-sheet .arc-card,
-body.arc-storefront-stage-page .hm-sheet .arc-card-premium,
-body.arc-storefront-stage-page .hm-sheet .arc-arch-schematic,
-body.arc-storefront-stage-page .hm-sheet .arc-tabs-panel,
-body.arc-storefront-stage-page .hm-sheet .arc-calc-surface,
-body.arc-storefront-stage-page .hm-sheet .arc-plan-table-card,
-body.arc-storefront-stage-page .hm-sheet .arc-mobile-plan-card,
-body.arc-storefront-stage-page .hm-sheet .arc-channel-group,
-body.arc-storefront-stage-page .hm-sheet .arc-hairline-group,
-body.arc-storefront-stage-page .hm-sheet .arc-faq-contact,
-body.arc-storefront-stage-page .hm-sheet .arc-blog-card,
-body.arc-storefront-stage-page .hm-sheet .arc-blog-featured,
-body.arc-storefront-stage-page .hm-sheet .arc-adjacent-card,
-body.arc-storefront-stage-page .hm-sheet .arc-blog-share-card,
-body.arc-storefront-stage-page .hm-sheet .arc-blog-feedback,
-body.arc-storefront-stage-page .hm-sheet .arc-toc-cta {
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-card,
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-card-premium,
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-arch-schematic,
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-tabs-panel,
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-calc-surface,
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-plan-table-card,
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-mobile-plan-card,
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-channel-group,
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-hairline-group,
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-faq-contact,
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-blog-card,
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-blog-featured,
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-adjacent-card,
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-blog-share-card,
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-blog-feedback,
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-toc-box,
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-toc-cta {
     border-radius: 26px;
     border-color: var(--hm-border);
     background: var(--hm-card);
     color: var(--hm-fg);
+    box-shadow: none !important;
 }
 
-body.arc-storefront-stage-page .hm-sheet .arc-faq-contact {
+body.arc-storefront-stage-page :is(.hm-docs-sheet, .hm-docs-lower-sheet) :is(.arc-blog-card, .arc-blog-featured, .arc-adjacent-card):hover {
+    border-color: color-mix(in oklab, var(--hm-accent) 42%, var(--hm-border));
+    box-shadow: none !important;
+}
+
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-faq-contact {
     box-shadow: none;
 }
 
-body.arc-storefront-stage-page .hm-sheet .arc-btn-primary,
-body.arc-storefront-stage-page .hm-sheet .arc-btn-secondary {
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-btn-primary,
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-btn-secondary,
+body.arc-storefront-stage-page :is(.hm-docs-sheet, .hm-docs-lower-sheet) .arc-blog-back {
     border-radius: 9999px;
+    box-shadow: none !important;
 }
 
-body.arc-storefront-stage-page .hm-sheet .arc-btn-primary {
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-btn-primary {
     background: var(--hm-accent);
     border-color: var(--hm-accent);
     color: var(--hm-accent-fg);
 }
 
-body.arc-storefront-stage-page .hm-sheet .arc-btn-primary:hover {
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-btn-primary:hover {
     background: var(--hm-accent-strong);
     border-color: var(--hm-accent-strong);
 }
 
-body.arc-storefront-stage-page .hm-sheet .arc-btn-secondary {
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-btn-secondary {
     background: var(--hm-card);
     border-color: var(--hm-border-strong);
     color: var(--hm-fg);
 }
 
-body.arc-storefront-stage-page .hm-sheet .arc-btn-secondary:hover {
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-btn-secondary:hover {
     border-color: var(--hm-accent);
     background: color-mix(in oklab, var(--hm-accent-soft) 55%, var(--hm-card));
 }
@@ -3140,11 +3154,12 @@ body.arc-storefront-stage-page .hm-sheet .arc-pricing-card[data-popular="true"] 
 body.arc-storefront-stage-page .arc-blog-inner {
     max-width: none !important;
     padding: 0 !important;
+    width: 100%;
+    min-width: 0;
 }
 
 body.arc-storefront-stage-page .hm-docs-hero-wrap {
-    padding-top: calc(68px + clamp(2.5rem, 5vh, 4rem));
-    padding-bottom: clamp(4.25rem, 7vh, 5.5rem);
+    padding: calc(68px + clamp(2.5rem, 5vh, 4rem)) 0 clamp(3.75rem, 6.5vh, 5rem);
 }
 
 body.arc-storefront-stage-page .arc-site-header[data-hero-overlay="false"] ~ main .hm-docs-hero-wrap {
@@ -3152,7 +3167,35 @@ body.arc-storefront-stage-page .arc-site-header[data-hero-overlay="false"] ~ mai
 }
 
 body.arc-storefront-stage-page .arc-blog-index {
-    gap: 0;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 0 !important;
+    width: 100%;
+    min-width: 0;
+}
+
+body.arc-storefront-stage-page :is(.hm-docs-hero-wrap, .hm-docs-reader-hero, .hm-docs-sheet, .hm-docs-lower-sheet) {
+    width: 100%;
+    min-width: 0;
+}
+
+body.arc-storefront-stage-page :is(.hm-docs-sheet, .hm-docs-lower-sheet, .hm-docs-hero-wrap, .hm-docs-reader-hero) > .hm-container {
+    min-width: 0;
+}
+
+body.arc-storefront-stage-page .hm-docs-sheet :is(.arc-blog-stack, .arc-blog-page, .arc-blog-grid, .arc-blog-featured, .arc-blog-card) {
+    min-width: 0;
+}
+
+body.arc-storefront-stage-page .hm-docs-sheet .arc-blog-filters {
+    max-width: 100%;
+    min-width: 0;
+}
+
+@media (max-width: 767px) {
+    body.arc-storefront-stage-page .hm-docs-sheet .arc-blog-filters {
+        margin-inline: 0;
+        padding-inline: 0;
+    }
 }
 
 body.arc-storefront-stage-page .arc-blog-index .arc-blog-header {
@@ -3198,19 +3241,19 @@ body.arc-storefront-stage-page .arc-blog-index .arc-blog-header .arc-blog-descri
 }
 
 body.arc-storefront-stage-page .arc-blog-reader {
+    grid-template-columns: minmax(0, 1fr) !important;
+    width: 100% !important;
+    min-width: 0 !important;
     max-width: none !important;
     margin: 0 !important;
     gap: 0 !important;
-    scroll-margin-top: 0;
+    scroll-margin-top: 0 !important;
 }
 
 body.arc-storefront-stage-page .hm-docs-reader-hero {
     position: relative;
     z-index: 4;
-    display: grid;
-    gap: 1.5rem;
-    padding-top: calc(68px + clamp(2.25rem, 4.5vh, 3.5rem));
-    padding-bottom: clamp(4.25rem, 7vh, 5.5rem);
+    padding: calc(68px + clamp(2.25rem, 4.5vh, 3.5rem)) 0 clamp(3.75rem, 6.5vh, 5rem);
 }
 
 body.arc-storefront-stage-page .arc-site-header[data-hero-overlay="false"] ~ main .hm-docs-reader-hero {

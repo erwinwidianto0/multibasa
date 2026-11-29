@@ -73,6 +73,8 @@ function initHeaderNightTracker() {
         document.querySelectorAll('#stage, #get-started, .hm-subpage-hero, .hm-subpage-closing, .hm-docs-aurora-cap')
     );
 
+    const sheets = Array.from(document.querySelectorAll('.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet'));
+
     let ticking = false;
     const evaluate = () => {
         ticking = false;
@@ -80,16 +82,16 @@ function initHeaderNightTracker() {
         let inAurora = false;
         for (let i = 0; i < auroraZones.length; i++) {
             const r = auroraZones[i].getBoundingClientRect();
-            if (r.top <= sampleY && r.bottom >= sampleY + 14) {
+            if (r.height > 0 && r.top <= sampleY && r.bottom >= sampleY + 14) {
                 inAurora = true;
                 break;
             }
         }
-        const sheet = document.querySelector('.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet');
-        if (sheet) {
-            const sr = sheet.getBoundingClientRect();
-            if (sr.top <= sampleY && sr.bottom >= sampleY) {
+        for (let i = 0; i < sheets.length; i++) {
+            const sr = sheets[i].getBoundingClientRect();
+            if (sr.height > 0 && sr.top <= sampleY && sr.bottom >= sampleY) {
                 inAurora = false;
+                break;
             }
         }
         const footer = document.querySelector('footer.arc-footer');

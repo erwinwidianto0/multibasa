@@ -146,14 +146,12 @@
          data-index-canonical="{{ $docsIndexCanonical }}"
          data-index-alt-id="{{ $docsIndexAltId }}"
          data-index-alt-en="{{ $docsIndexAltEn }}">
-    <div class="hm-docs-aurora-cap hm-aurora-stage" aria-hidden="true">
-        @include('storefront.partials.aurora-backdrop')
-    </div>
     <div class="arc-blog-inner relative z-10">
-        {{-- Index View: Header, Category Filters, Featured Post, Card Grid, & Pagination --}}
+        {{-- Index View: Aurora Hero, Category Filters, Featured Post, Card Grid, & Pagination --}}
         <div class="arc-blog-index" style="{{ !empty($activeGuide) ? 'display: none;' : '' }}">
-            <div class="hm-docs-hero-wrap">
-                <div class="hm-container">
+            <div class="hm-docs-hero-wrap hm-subpage-hero hm-aurora-stage">
+                @include('storefront.partials.aurora-backdrop')
+                <div class="hm-container relative z-[6]">
                     <header class="arc-blog-header">
                         <span class="arc-badge arc-badge-accent inline-block w-fit hm-hero-enter">{{ __('docs.hero_badge') }}</span>
                         @if(empty($activeGuide))
@@ -215,8 +213,10 @@
 
         {{-- In-Place Article Reader (@uiarc/blog-grid) --}}
         <article class="arc-blog-reader {{ !empty($activeToc) ? 'has-toc' : '' }}" style="{{ !empty($activeGuide) ? 'display: grid;' : 'display: none;' }}" aria-label="{{ __('docs.reader_aria') }}">
-            <div class="hm-container hm-docs-reader-hero">
-                <div class="arc-blog-reader-topbar">
+            <div class="hm-docs-reader-hero hm-subpage-hero hm-aurora-stage">
+                @include('storefront.partials.aurora-backdrop')
+                <div class="hm-container relative z-[6] grid gap-6">
+                    <div class="arc-blog-reader-topbar">
                     <button type="button" class="arc-blog-back">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
                         <span>{{ __('docs.all_guides_btn') }}</span>
@@ -255,6 +255,7 @@
                         <span class="arc-blog-read-time">{{ $activeGuide ? ($activeGuide->read_time . ' ' . __('docs.min_read')) : '' }}</span>
                     </div>
                 </header>
+                </div>{{-- /.hm-container --}}
             </div>
 
             <div class="hm-docs-sheet">
@@ -490,8 +491,8 @@
 {{-- Troubleshooting Accordion Section (Visible on catalog index, hidden on single post reader) --}}
 <section id="troubleshooting-section" class="max-w-4xl mx-auto px-4 sm:px-6 py-16" style="{{ $activeGuide ? 'display: none;' : '' }}" aria-label="{{ __('docs.troubleshoot_aria') }}">
     <div class="space-y-2 mb-8 text-center sm:text-left">
-        <h2 class="text-2xl sm:text-3xl font-normal tracking-tight text-[var(--foreground)]">{{ __('docs.troubleshoot_title') }}</h2>
-        <p class="text-xs sm:text-sm text-[var(--text-secondary)] font-normal">{{ __('docs.troubleshoot_subtitle') }}</p>
+        <h2 class="hm-section-title arc-section-title text-2xl sm:text-3xl font-normal tracking-tight text-[var(--foreground)]">{{ __('docs.troubleshoot_title') }}</h2>
+        <p class="hm-section-lead arc-section-lead text-xs sm:text-sm text-[var(--text-secondary)] font-normal">{{ __('docs.troubleshoot_subtitle') }}</p>
     </div>
 
     <div class="space-y-3">
@@ -533,6 +534,36 @@
     </div>
 </section>
 </div>
+
+{{-- Shared Aurora Jade Closing CTA matching Storefront Subpages --}}
+<section class="hm-subpage-closing hm-aurora-stage" aria-labelledby="docs-cta-title">
+    @include('storefront.partials.aurora-backdrop')
+    <div class="hm-closing-wordmark" aria-hidden="true">MultiBasa</div>
+
+    <div class="hm-closing-inner">
+        <h2 id="docs-cta-title" class="hm-closing-title">
+            {{ __('about.cta_title') }}
+        </h2>
+        <p class="hm-closing-sub">
+            {{ __('about.cta_subtitle') }}
+        </p>
+        <div class="hm-hero-actions">
+            <a href="{{ route('download.free') }}" class="hm-pill-white">
+                <span>{{ __('about.cta_download_btn') }}{{ isset($latestRelease) && $latestRelease ? ' · v' . $latestRelease->version : '' }}</span>
+                <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                    <polyline points="12 5 19 12 12 19"></polyline>
+                </svg>
+            </a>
+            <a href="{{ lroute('pricing') }}" class="hm-pill-ghost">
+                <span>{{ __('about.cta_pricing_btn') }}</span>
+            </a>
+        </div>
+        <p class="hm-closing-note">
+            {{ __('about.cta_note') }}
+        </p>
+    </div>
+</section>
 
 {{-- Accessible Image Lightbox Preview --}}
 <div id="arcImageLightbox" class="arc-lightbox" role="dialog" aria-modal="true" aria-label="{{ __('docs.lightbox_aria') }}" hidden>

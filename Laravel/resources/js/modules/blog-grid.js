@@ -406,7 +406,7 @@ export function initArcBlogGrid() {
         }
 
         if (focusBack) {
-            backBtn.focus({ preventScroll: !scroll });
+            backBtn.focus({ preventScroll: true });
         }
         if (scroll) {
             readerEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
