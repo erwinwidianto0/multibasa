@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\TranslateMissingGuideLocalesJob;
 use App\Models\Guide;
 use App\Models\GuideCategory;
 use App\Models\GuideCategoryTranslation;
@@ -217,6 +218,7 @@ class GuideController extends Controller
         SiteSetting::set(Guide::SEED_FLAG_KEY, '1');
 
         if ($status === Guide::STATUS_PUBLISHED) {
+            $this->dispatchMissingTranslationsIfEnabled($guide);
             try {
                 app(\App\Services\Seo\SeoSettingsService::class)->autoPingGuideIfEnabled($guide);
             } catch (\Throwable) {
@@ -350,6 +352,7 @@ class GuideController extends Controller
         }
 
         if ($status === Guide::STATUS_PUBLISHED) {
+            $this->dispatchMissingTranslationsIfEnabled($guide);
             try {
                 app(\App\Services\Seo\SeoSettingsService::class)->autoPingGuideIfEnabled($guide);
             } catch (\Throwable) {
@@ -368,11 +371,15 @@ class GuideController extends Controller
 
     public function autoTranslate(Request $request, AiTranslatorService $ai): JsonResponse
     {
+        // Long guides are translated in several AI requests; never let PHP's default 30s limit kill the JSON response.
+        @set_time_limit(300);
+
         $allowedLocales = locale_manager()->prefixedLocales();
 
         $data = $request->validate([
             'target_locale' => ['required', 'string', Rule::in($allowedLocales)],
             'guide_id' => ['nullable', 'integer', 'min:1'],
+            'persist' => ['nullable', 'boolean'],
             'title' => ['required', 'string', 'max:255'],
             'slug' => ['nullable', 'string', 'max:255'],
             'excerpt' => ['nullable', 'string', 'max:1000'],
@@ -382,6 +389,8 @@ class GuideController extends Controller
             'focus_keywords' => ['nullable', 'string', 'max:255'],
             'image_alt' => ['nullable', 'string', 'max:255'],
             'author_role' => ['nullable', 'string', 'max:150'],
+        ], [
+            'title.required' => __('admin_guides.trans_err_no_source'),
         ]);
 
         $targetLocale = (string) $data['target_locale'];
@@ -402,25 +411,110 @@ class GuideController extends Controller
 
             $translation = $res['translation'];
             $slugCandidate = trim((string) ($translation['slug'] ?? ''));
-            if ($slugCandidate !== '') {
-                $translation['slug'] = Guide::generateUniqueTranslationSlug($slugCandidate, $targetLocale, $guideId);
+            if ($slugCandidate === '' || Str::slug($slugCandidate) === '') {
+                $slugCandidate = Str::slug((string) (($data['slug'] ?? '') ?: $data['title'])) . '-' . $targetLocale;
+            }
+            $translation['slug'] = Guide::generateUniqueTranslationSlug($slugCandidate, $targetLocale, $guideId);
+
+            // Edit mode: persist immediately so every finished language is live (hreflang + sitemap)
+            // even if a later language fails or the editor tab is closed mid-batch.
+            $saved = false;
+            if ($guideId !== null && $request->boolean('persist') && Guide::hasTranslationsTable()) {
+                $guide = Guide::query()->find($guideId);
+                if ($guide instanceof Guide) {
+                    $saved = $this->persistTranslation($guide, $targetLocale, $translation);
+                }
             }
 
             return response()->json([
                 'ok' => true,
                 'locale' => $targetLocale,
                 'translation' => $translation,
+                'saved' => $saved,
                 'provider' => $res['provider'],
                 'model' => $res['model'],
                 'latency_ms' => $res['latency_ms'],
             ]);
         } catch (\Throwable $e) {
+            report($e);
+
             return response()->json([
                 'ok' => false,
                 'locale' => $targetLocale,
-                'message' => $e->getMessage(),
+                'message' => Str::limit($e->getMessage(), 400),
             ], 422);
         }
+    }
+
+    private function dispatchMissingTranslationsIfEnabled(Guide $guide): void
+    {
+        try {
+            $ai = app(AiTranslatorService::class);
+            if (! $ai->isAutoBackgroundEnabled() || ! $ai->isConfigured()) {
+                return;
+            }
+
+            $missing = false;
+            foreach (locale_manager()->prefixedLocales() as $loc) {
+                if (! $guide->hasCompleteTranslation($loc)) {
+                    $missing = true;
+                    break;
+                }
+            }
+
+            if (! $missing) {
+                return;
+            }
+
+            if (config('queue.default') === 'sync' && ! app()->runningUnitTests()) {
+                TranslateMissingGuideLocalesJob::dispatchAfterResponse($guide->id, 9, false);
+            } else {
+                TranslateMissingGuideLocalesJob::dispatch($guide->id, 9, false);
+            }
+        } catch (\Throwable) {
+            // Non-blocking background dispatch must never abort guide save.
+        }
+    }
+
+    /**
+     * @param  array<string, string>  $t
+     */
+    private function persistTranslation(Guide $guide, string $locale, array $t): bool
+    {
+        $title = trim((string) ($t['title'] ?? ''));
+        $html = trim((string) ($t['content_html'] ?? ''));
+        if ($title === '' || trim(strip_tags($html)) === '') {
+            return false;
+        }
+
+        $html = $this->sanitizer->sanitize($html);
+        $excerpt = trim((string) ($t['excerpt'] ?? ''));
+        if ($excerpt === '') {
+            $excerpt = Str::limit(trim(strip_tags($html)), 240);
+        }
+
+        $nullable = static fn (string $key, int $max) => trim((string) ($t[$key] ?? '')) !== ''
+            ? Str::limit(trim((string) $t[$key]), $max, '')
+            : null;
+
+        GuideTranslation::query()->updateOrCreate(
+            ['guide_id' => $guide->id, 'locale' => $locale],
+            [
+                'title' => Str::limit($title, 200, ''),
+                'slug' => (string) $t['slug'],
+                'excerpt' => Str::limit($excerpt, 600, ''),
+                'content_html' => $html,
+                'author_role' => $nullable('author_role', 120),
+                'image_alt' => $nullable('image_alt', 200) ?? Str::limit($title, 200, ''),
+                'meta_title' => $nullable('meta_title', 200),
+                'meta_description' => $nullable('meta_description', 320),
+                'focus_keywords' => $nullable('focus_keywords', 255),
+            ]
+        );
+
+        $guide->touch();
+
+        return true;
     }
 
     public function uploadImage(Request $request): JsonResponse

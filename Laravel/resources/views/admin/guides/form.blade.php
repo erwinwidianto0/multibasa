@@ -891,6 +891,7 @@
                  data-ai-sidebar-box
                  data-ai-endpoint="{{ lroute('admin.guides.auto-translate') }}"
                  data-ai-configured="{{ $aiCfg['is_configured'] ? '1' : '0' }}"
+                 data-ai-concurrency="{{ ($aiCfg['provider'] ?? '') === 'gemini' ? 1 : 2 }}"
                  data-guide-id="{{ $guide->exists ? $guide->id : '' }}">
                 <div class="flex items-start justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
                     <div class="min-w-0">
@@ -1293,11 +1294,16 @@
     var endpoint = sidebar.getAttribute('data-ai-endpoint') || '';
     var isConfigured = sidebar.getAttribute('data-ai-configured') === '1';
     var guideId = sidebar.getAttribute('data-guide-id') || '';
-    var csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
+    var isEdit = guideId !== '';
+    var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    var csrf = csrfMeta ? csrfMeta.getAttribute('content') : '';
 
     var tabs = Array.from(card.querySelectorAll('[data-trans-tab]'));
     var panels = Array.from(card.querySelectorAll('[data-trans-panel]'));
     var allLocales = tabs.map(function(t) { return t.getAttribute('data-trans-tab'); }).filter(Boolean);
+    var FIELDS = ['title', 'slug', 'excerpt', 'content_html', 'meta_title', 'meta_description', 'focus_keywords', 'image_alt', 'author_role'];
+    // Gemini free tier has tight per-minute quotas: translate one language at a time.
+    var CONCURRENCY = Math.max(1, parseInt(sidebar.getAttribute('data-ai-concurrency') || '2', 10) || 2);
 
     var summaryBadge = card.querySelector('[data-trans-summary-badge]');
     var sidebarCount = sidebar.querySelector('[data-trans-sidebar-count]');
@@ -1317,85 +1323,110 @@
         failed: @json(__('admin_guides.trans_status_failed')),
         countTpl: @json(__('admin_guides.trans_count_badge')),
         errNoSource: @json(__('admin_guides.trans_err_no_source')),
+        errNoContent: @json(__('admin_guides.trans_err_no_content')),
         okOneTpl: @json(__('admin_guides.trans_ok_one')),
+        savedOneTpl: @json(__('admin_guides.trans_saved_one')),
         okAllTpl: @json(__('admin_guides.trans_ok_all')),
+        okAllSavedTpl: @json(__('admin_guides.trans_ok_all_saved')),
+        failedListTpl: @json(__('admin_guides.trans_failed_list')),
         nothingToDo: @json(__('admin_guides.trans_nothing_to_do')),
         progressTpl: @json(__('admin_guides.trans_progress_tpl')),
         cancelled: @json(__('admin_guides.trans_cancelled')),
-        clearedTpl: @json(__('admin_guides.trans_cleared_tpl'))
+        clearedTpl: @json(__('admin_guides.trans_cleared_tpl')),
+        errSession: @json(__('admin_guides.trans_err_session')),
+        errServer: @json(__('admin_guides.trans_err_server')),
+        retrying: @json(__('admin_guides.trans_retrying')),
+        savingDraft: @json(__('admin_guides.trans_saving_draft'))
     };
 
-    var activeAbort = null;
+    var controllers = new Set();
+    var workingLocales = new Set();
+    var failedLocales = new Set();
     var batchCancelled = false;
+    var busy = false;
+
+    function fmt(tpl, map) {
+        var out = String(tpl || '');
+        Object.keys(map).forEach(function(k) { out = out.split(':' + k).join(String(map[k])); });
+        return out;
+    }
 
     function getField(loc, name) {
         return card.querySelector('[data-trans-field="' + loc + '.' + name + '"]');
     }
 
+    function stripHtml(html) {
+        var d = document.createElement('div');
+        d.innerHTML = html || '';
+        return (d.textContent || '').replace(/\s+/g, ' ').trim();
+    }
+
     function isLocaleReady(loc) {
         var t = getField(loc, 'title');
         var c = getField(loc, 'content_html');
-        var titleVal = (t && t.value || '').trim();
-        var contentVal = (c && c.value || '').replace(/<[^>]*>/g, '').trim();
-        return titleVal !== '' && contentVal !== '';
+        return ((t && t.value) || '').trim() !== '' && stripHtml((c && c.value) || '') !== '';
     }
+
+    var DOT_BASE = 'w-1.5 h-1.5 rounded-full ';
+    var DOT = {
+        ready: 'bg-teal-500',
+        working: 'bg-amber-500 animate-pulse',
+        failed: 'bg-rose-500',
+        empty: 'bg-slate-300 dark:bg-slate-600'
+    };
+    var BADGE_BASE = 'text-[10px] font-medium px-1.5 py-0.5 rounded ';
+    var BADGE = {
+        ready: 'bg-teal-100/80 text-teal-800 dark:bg-teal-950/70 dark:text-teal-300',
+        working: 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300',
+        failed: 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300',
+        empty: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+    };
 
     function setRowState(loc, state) {
         var dot = sidebar.querySelector('[data-ai-row-dot="' + loc + '"]');
         var tabDot = card.querySelector('[data-trans-tab-dot="' + loc + '"]');
         var badge = sidebar.querySelector('[data-ai-row-badge="' + loc + '"]');
-        var ready = state === 'ready';
-        if (dot) {
-            dot.className = 'w-1.5 h-1.5 rounded-full shrink-0 ' + (ready ? 'bg-teal-500' : (state === 'working' ? 'bg-amber-500 animate-pulse' : (state === 'failed' ? 'bg-rose-500' : 'bg-slate-300 dark:bg-slate-600')));
-        }
-        if (tabDot) {
-            tabDot.className = 'w-1.5 h-1.5 rounded-full ' + (ready ? 'bg-teal-500' : (state === 'working' ? 'bg-amber-500 animate-pulse' : (state === 'failed' ? 'bg-rose-500' : 'bg-slate-300 dark:bg-slate-600')));
-        }
+        if (dot) dot.className = DOT_BASE + 'shrink-0 ' + DOT[state];
+        if (tabDot) tabDot.className = DOT_BASE + DOT[state];
         if (badge) {
-            if (state === 'ready') {
-                badge.textContent = i18n.ready;
-                badge.className = 'text-[10px] font-medium px-1.5 py-0.5 rounded bg-teal-100/80 text-teal-800 dark:bg-teal-950/70 dark:text-teal-300';
-            } else if (state === 'working') {
-                badge.textContent = i18n.working;
-                badge.className = 'text-[10px] font-medium px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300';
-            } else if (state === 'failed') {
-                badge.textContent = i18n.failed;
-                badge.className = 'text-[10px] font-medium px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300';
-            } else {
-                badge.textContent = i18n.empty;
-                badge.className = 'text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400';
-            }
+            badge.textContent = i18n[state];
+            badge.className = BADGE_BASE + BADGE[state];
         }
+    }
+
+    function stateFor(loc) {
+        if (workingLocales.has(loc)) return 'working';
+        if (failedLocales.has(loc)) return 'failed';
+        return isLocaleReady(loc) ? 'ready' : 'empty';
     }
 
     function refreshAllCounts() {
         var ready = 0;
         allLocales.forEach(function(loc) {
-            var ok = isLocaleReady(loc);
-            if (ok) ready++;
-            setRowState(loc, ok ? 'ready' : 'empty');
+            if (isLocaleReady(loc)) ready++;
+            setRowState(loc, stateFor(loc));
         });
+        var cls = ready > 0 ? 'arc-badge-ok' : 'arc-badge-accent';
         if (sidebarCount) {
             sidebarCount.textContent = ready + '/' + allLocales.length;
-            sidebarCount.className = 'arc-badge shrink-0 tabular-nums !text-[10px] ' + (ready > 0 ? 'arc-badge-ok' : 'arc-badge-accent');
+            sidebarCount.className = 'arc-badge shrink-0 tabular-nums !text-[10px] ' + cls;
         }
         if (summaryBadge) {
-            summaryBadge.textContent = i18n.countTpl.replace(':ready', String(ready)).replace(':total', String(allLocales.length));
-            summaryBadge.className = 'arc-badge shrink-0 tabular-nums ' + (ready > 0 ? 'arc-badge-ok' : 'arc-badge-accent');
+            summaryBadge.textContent = fmt(i18n.countTpl, { ready: ready, total: allLocales.length });
+            summaryBadge.className = 'arc-badge shrink-0 tabular-nums ' + cls;
         }
     }
+
+    var FEEDBACK = {
+        error: 'border border-rose-200 dark:border-rose-800/70 bg-rose-50/90 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200',
+        info: 'border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300',
+        success: 'border border-teal-200 dark:border-teal-800/70 bg-teal-50/90 dark:bg-teal-950/40 text-teal-900 dark:text-teal-200'
+    };
 
     function showFeedback(message, type) {
         if (!feedbackBox) return;
         feedbackBox.textContent = message;
-        feedbackBox.classList.remove('hidden');
-        if (type === 'error') {
-            feedbackBox.className = 'rounded-lg px-2.5 py-2 text-[11px] leading-snug border border-rose-200 dark:border-rose-800/70 bg-rose-50/90 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200';
-        } else if (type === 'info') {
-            feedbackBox.className = 'rounded-lg px-2.5 py-2 text-[11px] leading-snug border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300';
-        } else {
-            feedbackBox.className = 'rounded-lg px-2.5 py-2 text-[11px] leading-snug border border-teal-200 dark:border-teal-800/70 bg-teal-50/90 dark:bg-teal-950/40 text-teal-900 dark:text-teal-200';
-        }
+        feedbackBox.className = 'rounded-lg px-2.5 py-2 text-[11px] leading-snug break-words ' + (FEEDBACK[type] || FEEDBACK.success);
     }
 
     function selectTab(loc, shouldScroll) {
@@ -1410,34 +1441,52 @@
         panels.forEach(function(p) {
             p.classList.toggle('hidden', p.getAttribute('data-trans-panel') !== loc);
         });
-        if (shouldScroll) {
-            card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (shouldScroll) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function val(name) {
+        var el = form.querySelector('[name="' + name + '"]');
+        return el ? String(el.value || '').trim() : '';
+    }
+
+    // Always use the editor's clean serialized HTML (same HTML the form submits), never raw contentEditable DOM.
+    function getSourceHtml() {
+        var ta = form.querySelector('[data-rte-source]') || form.querySelector('[name="content_html"]');
+        if (!ta) return '';
+        if (typeof ta.mlbsGetHtml === 'function') {
+            try { return ta.mlbsGetHtml(); } catch (e) { /* fall through */ }
         }
+        return ta.value || '';
     }
 
     function collectSourcePayload() {
-        var rte = form.querySelector('.arc-rte-surface');
-        var contentTa = form.querySelector('[name="content_html"]');
-        var contentHtml = (rte && rte.innerHTML.trim()) ? rte.innerHTML : ((contentTa && contentTa.value) || '');
         return {
-            guide_id: guideId ? parseInt(guideId, 10) : null,
-            title: ((form.querySelector('[name="title"]') || {}).value || '').trim(),
-            slug: ((form.querySelector('[name="slug"]') || {}).value || '').trim(),
-            excerpt: ((form.querySelector('[name="excerpt"]') || {}).value || '').trim(),
-            content_html: contentHtml,
-            meta_title: ((form.querySelector('[name="meta_title"]') || {}).value || '').trim(),
-            meta_description: ((form.querySelector('[name="meta_description"]') || {}).value || '').trim(),
-            focus_keywords: ((form.querySelector('[name="focus_keywords"]') || {}).value || '').trim(),
-            image_alt: ((form.querySelector('[name="image_alt"]') || {}).value || '').trim(),
-            author_role: ((form.querySelector('[name="author_role"]') || {}).value || '').trim()
+            guide_id: isEdit ? parseInt(guideId, 10) : null,
+            persist: isEdit ? 1 : 0,
+            title: val('title'),
+            slug: val('slug'),
+            excerpt: val('excerpt'),
+            content_html: getSourceHtml(),
+            meta_title: val('meta_title'),
+            meta_description: val('meta_description'),
+            focus_keywords: val('focus_keywords'),
+            image_alt: val('image_alt'),
+            author_role: val('author_role')
         };
     }
 
-    function applyTranslation(loc, tr) {
-        ['title', 'slug', 'excerpt', 'content_html', 'meta_title', 'meta_description', 'focus_keywords', 'image_alt', 'author_role'].forEach(function(k) {
+    function validateSource(src) {
+        if (!src.title) return i18n.errNoSource;
+        if (stripHtml(src.content_html) === '' && !/<(img|pre|table|iframe)\b/i.test(src.content_html || '')) return i18n.errNoContent;
+        return '';
+    }
+
+    function applyTranslation(loc, tr, markDirty) {
+        FIELDS.forEach(function(k) {
             var el = getField(loc, k);
             if (el && typeof tr[k] === 'string') {
                 el.value = tr[k];
+                if (markDirty) el.dispatchEvent(new Event('input', { bubbles: true }));
             }
         });
         var delEl = getField(loc, 'delete');
@@ -1446,93 +1495,137 @@
         if (slugPreview && tr.slug) slugPreview.textContent = tr.slug;
     }
 
-    function setBusyButtons(busy) {
-        if (btnAll) btnAll.disabled = busy || !isConfigured;
+    function setBusy(state) {
+        busy = state;
+        if (btnAll) btnAll.disabled = state || !isConfigured;
         document.querySelectorAll('[data-ai-translate-one]').forEach(function(b) {
-            b.disabled = busy || !isConfigured;
+            b.disabled = state || !isConfigured;
         });
+        if (btnCancel) {
+            btnCancel.hidden = !state;
+            btnCancel.classList.toggle('!hidden', !state);
+        }
     }
 
-    async function translateOne(loc, options) {
-        options = options || {};
-        if (!isConfigured || !endpoint) return { ok: false, message: 'AI not configured' };
+    function wait(ms) {
+        return new Promise(function(resolve) { setTimeout(resolve, ms); });
+    }
 
-        var src = collectSourcePayload();
-        if (!src.title) {
-            showFeedback(i18n.errNoSource, 'error');
-            return { ok: false, message: i18n.errNoSource };
-        }
-
-        if (!options.batch) {
-            setBusyButtons(true);
-        }
-        setRowState(loc, 'working');
-
+    async function requestTranslation(loc, src) {
+        var ctrl = new AbortController();
+        controllers.add(ctrl);
         try {
-            activeAbort = new AbortController();
             var resp = await fetch(endpoint, {
                 method: 'POST',
+                credentials: 'same-origin',
                 headers: {
                     'Content-Type': 'application/json',
                     'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
                     'X-CSRF-TOKEN': csrf
                 },
                 body: JSON.stringify(Object.assign({ target_locale: loc }, src)),
-                signal: activeAbort.signal
+                signal: ctrl.signal
             });
-            var data = await resp.json().catch(function() { return {}; });
-            if (!resp.ok || !data.ok) {
-                throw new Error(data.message || ('HTTP ' + resp.status));
-            }
+            var raw = await resp.text();
+            var data = null;
+            try { data = raw ? JSON.parse(raw) : null; } catch (e) { data = null; }
 
-            applyTranslation(loc, data.translation || {});
-            refreshAllCounts();
-            selectTab(loc, !options.batch);
-
-            if (!options.batch) {
-                showFeedback(
-                    i18n.okOneTpl
-                        .replace(':lang', loc.toUpperCase())
-                        .replace(':provider', data.provider || '')
-                        .replace(':ms', String(data.latency_ms || 0)),
-                    'success'
-                );
+            if (!resp.ok || !data || data.ok !== true) {
+                var msg = '';
+                if (data && data.errors) {
+                    var firstKey = Object.keys(data.errors)[0];
+                    msg = firstKey ? String(data.errors[firstKey][0] || '') : '';
+                }
+                if (!msg && data && data.message) msg = String(data.message);
+                if (!msg) msg = resp.status === 419 ? i18n.errSession : fmt(i18n.errServer, { status: resp.status });
+                var err = new Error(msg);
+                err.status = resp.status;
+                err.fatal = resp.status === 419 || resp.status === 401 || resp.status === 403 || !!(data && data.errors);
+                throw err;
             }
-            return { ok: true, data: data };
-        } catch (err) {
-            if (err && err.name === 'AbortError') {
-                setRowState(loc, isLocaleReady(loc) ? 'ready' : 'empty');
-                return { ok: false, aborted: true };
-            }
-            setRowState(loc, 'failed');
-            if (!options.batch) {
-                showFeedback(loc.toUpperCase() + ': ' + (err && err.message ? err.message : 'Failed'), 'error');
-            }
-            return { ok: false, message: err && err.message ? err.message : 'Failed' };
+            return data;
         } finally {
-            activeAbort = null;
-            if (!options.batch) {
-                setBusyButtons(false);
-            }
+            controllers.delete(ctrl);
         }
     }
 
+    async function translateLocale(loc, src) {
+        workingLocales.add(loc);
+        failedLocales.delete(loc);
+        setRowState(loc, 'working');
+        try {
+            for (var attempt = 1; attempt <= 2; attempt++) {
+                try {
+                    var data = await requestTranslation(loc, src);
+                    applyTranslation(loc, data.translation || {}, !data.saved);
+                    return { ok: true, data: data };
+                } catch (err) {
+                    if (err && err.name === 'AbortError') return { ok: false, aborted: true };
+                    if (err.fatal || attempt === 2 || batchCancelled) {
+                        failedLocales.add(loc);
+                        return { ok: false, message: err.message || 'Failed', fatal: !!err.fatal };
+                    }
+                    showFeedback(fmt(i18n.retrying, { lang: loc.toUpperCase() }), 'info');
+                    await wait(2500);
+                }
+            }
+            return { ok: false, message: 'Failed' };
+        } finally {
+            workingLocales.delete(loc);
+            refreshAllCounts();
+        }
+    }
+
+    function autoSaveDraft() {
+        var draftBtn = form.querySelector('button[name="submit_action"][value="save_draft"]');
+        showFeedback(i18n.savingDraft, 'info');
+        window.__arcGuideBypassUnload = true;
+        if (typeof form.requestSubmit === 'function') {
+            form.requestSubmit(draftBtn || undefined);
+        } else if (draftBtn) {
+            draftBtn.click();
+        } else {
+            form.submit();
+        }
+    }
+
+    // ---- Events ----
     tabs.forEach(function(tab) {
-        tab.addEventListener('click', function() {
-            selectTab(tab.getAttribute('data-trans-tab'), false);
-        });
+        tab.addEventListener('click', function() { selectTab(tab.getAttribute('data-trans-tab'), false); });
     });
 
     sidebar.querySelectorAll('[data-trans-jump]').forEach(function(btn) {
-        btn.addEventListener('click', function() {
-            selectTab(btn.getAttribute('data-trans-jump'), true);
-        });
+        btn.addEventListener('click', function() { selectTab(btn.getAttribute('data-trans-jump'), true); });
     });
 
     document.querySelectorAll('[data-ai-translate-one]').forEach(function(btn) {
-        btn.addEventListener('click', function() {
+        btn.addEventListener('click', async function() {
             var loc = btn.getAttribute('data-ai-translate-one');
-            if (loc) translateOne(loc, { batch: false });
+            if (!loc || busy || !isConfigured) return;
+            var src = collectSourcePayload();
+            var problem = validateSource(src);
+            if (problem) { showFeedback(problem, 'error'); return; }
+
+            batchCancelled = false;
+            setBusy(true);
+            showFeedback(fmt(i18n.progressTpl, { lang: loc.toUpperCase(), current: 1, total: 1 }), 'info');
+            var res = await translateLocale(loc, src);
+            setBusy(false);
+
+            if (res.ok) {
+                selectTab(loc, true);
+                var okMsg = fmt(i18n.okOneTpl, {
+                    lang: loc.toUpperCase(),
+                    provider: res.data.provider || '',
+                    ms: res.data.latency_ms || 0
+                });
+                showFeedback(res.data.saved ? fmt(i18n.savedOneTpl, { lang: loc.toUpperCase(), ms: res.data.latency_ms || 0 }) : okMsg, 'success');
+            } else if (res.aborted) {
+                showFeedback(i18n.cancelled, 'info');
+            } else {
+                showFeedback(loc.toUpperCase() + ': ' + res.message, 'error');
+            }
         });
     });
 
@@ -1540,27 +1633,29 @@
         btn.addEventListener('click', function() {
             var loc = btn.getAttribute('data-trans-clear');
             if (!loc) return;
-            ['title', 'slug', 'excerpt', 'content_html', 'meta_title', 'meta_description', 'focus_keywords', 'image_alt', 'author_role'].forEach(function(k) {
+            FIELDS.forEach(function(k) {
                 var el = getField(loc, k);
-                if (el) el.value = '';
+                if (el) {
+                    el.value = '';
+                    el.dispatchEvent(new Event('input', { bubbles: true }));
+                }
             });
             var delEl = getField(loc, 'delete');
             if (delEl) delEl.value = '1';
+            failedLocales.delete(loc);
             refreshAllCounts();
-            showFeedback(i18n.clearedTpl.replace(':lang', loc.toUpperCase()), 'info');
+            showFeedback(fmt(i18n.clearedTpl, { lang: loc.toUpperCase() }), 'info');
         });
     });
 
     card.querySelectorAll('[data-trans-field]').forEach(function(el) {
         el.addEventListener('input', function() {
-            var key = el.getAttribute('data-trans-field') || '';
-            var parts = key.split('.');
+            var parts = (el.getAttribute('data-trans-field') || '').split('.');
             var loc = parts[0];
-            var field = parts[1];
-            if (!loc) return;
+            if (!loc || parts[1] === 'delete') return;
             var delEl = getField(loc, 'delete');
             if (delEl && el.value.trim() !== '') delEl.value = '0';
-            if (field === 'slug') {
+            if (parts[1] === 'slug') {
                 var prev = card.querySelector('[data-trans-slug-preview="' + loc + '"]');
                 if (prev) prev.textContent = el.value.trim() || 'slug';
             }
@@ -1571,81 +1666,96 @@
     if (btnCancel) {
         btnCancel.addEventListener('click', function() {
             batchCancelled = true;
-            if (activeAbort) activeAbort.abort();
+            controllers.forEach(function(c) { c.abort(); });
         });
     }
 
     if (btnAll) {
         btnAll.addEventListener('click', async function() {
-            if (!isConfigured) return;
+            if (!isConfigured || busy) return;
             var src = collectSourcePayload();
-            if (!src.title) {
-                showFeedback(i18n.errNoSource, 'error');
-                return;
-            }
+            var problem = validateSource(src);
+            if (problem) { showFeedback(problem, 'error'); return; }
+
             var skipFilled = skipFilledChk ? skipFilledChk.checked : true;
-            var queue = allLocales.filter(function(loc) {
-                return !skipFilled || !isLocaleReady(loc);
-            });
-            if (queue.length === 0) {
-                showFeedback(i18n.nothingToDo, 'info');
-                return;
-            }
+            var queue = allLocales.filter(function(loc) { return !skipFilled || !isLocaleReady(loc); });
+            if (queue.length === 0) { showFeedback(i18n.nothingToDo, 'info'); return; }
 
             batchCancelled = false;
-            setBusyButtons(true);
-            if (btnCancel) {
-                btnCancel.hidden = false;
-                btnCancel.classList.remove('!hidden');
-            }
+            setBusy(true);
+            card.open = true;
             if (progWrap) progWrap.classList.remove('hidden');
+            if (progPct) progPct.textContent = '0%';
+            if (progBar) progBar.style.width = '0%';
 
+            var total = queue.length;
             var done = 0;
             var okCount = 0;
+            var savedCount = 0;
             var failList = [];
+            var cursor = 0;
+            var fatalMessage = '';
 
-            for (var i = 0; i < queue.length; i++) {
-                if (batchCancelled) break;
-                var loc = queue[i];
-                if (progLabel) {
-                    progLabel.textContent = i18n.progressTpl
-                        .replace(':lang', loc.toUpperCase())
-                        .replace(':current', String(i + 1))
-                        .replace(':total', String(queue.length));
-                }
-                var res = await translateOne(loc, { batch: true });
-                if (res.aborted) break;
-                done++;
-                if (res.ok) okCount++;
-                else failList.push(loc.toUpperCase() + ' (' + (res.message || 'err') + ')');
-
-                var pct = Math.round((done / queue.length) * 100);
+            function updateProgress() {
+                var pct = Math.round((done / total) * 100);
                 if (progPct) progPct.textContent = pct + '%';
                 if (progBar) progBar.style.width = pct + '%';
+                var running = Array.from(workingLocales).map(function(l) { return l.toUpperCase(); }).join(', ');
+                if (progLabel) {
+                    progLabel.textContent = fmt(i18n.progressTpl, {
+                        lang: running || '-',
+                        current: Math.min(done + 1, total),
+                        total: total
+                    });
+                }
             }
 
-            if (btnCancel) {
-                btnCancel.hidden = true;
-                btnCancel.classList.add('!hidden');
+            async function worker() {
+                while (cursor < queue.length && !batchCancelled && !fatalMessage) {
+                    var loc = queue[cursor++];
+                    updateProgress();
+                    var res = await translateLocale(loc, src);
+                    if (res.aborted) break;
+                    done++;
+                    if (res.ok) {
+                        okCount++;
+                        if (res.data && res.data.saved) savedCount++;
+                    } else {
+                        failList.push(loc.toUpperCase() + ' (' + res.message + ')');
+                        if (res.fatal) fatalMessage = res.message;
+                    }
+                    updateProgress();
+                }
             }
-            setBusyButtons(false);
+
+            updateProgress();
+            var workers = [];
+            for (var w = 0; w < Math.min(CONCURRENCY, total); w++) workers.push(worker());
+            await Promise.all(workers);
+
+            setBusy(false);
             refreshAllCounts();
 
             if (batchCancelled) {
                 showFeedback(i18n.cancelled, 'info');
-            } else if (failList.length > 0) {
-                showFeedback(
-                    i18n.okAllTpl.replace(':ok', String(okCount)).replace(':total', String(queue.length)) + ' · ' + failList.join(', '),
-                    okCount > 0 ? 'info' : 'error'
-                );
+                return;
+            }
+
+            var summary = fmt(isEdit && savedCount > 0 ? i18n.okAllSavedTpl : i18n.okAllTpl, { ok: okCount, total: total });
+            if (failList.length > 0) {
+                showFeedback(summary + ' ' + fmt(i18n.failedListTpl, { list: failList.join('; ') }), okCount > 0 ? 'info' : 'error');
             } else {
-                showFeedback(
-                    i18n.okAllTpl.replace(':ok', String(okCount)).replace(':total', String(queue.length)),
-                    'success'
-                );
+                showFeedback(summary, 'success');
+            }
+
+            // Create mode: one click = translate all + save. Persist as Draft so nothing is lost and the guide is never auto-published.
+            if (!isEdit && okCount > 0) {
+                setTimeout(autoSaveDraft, 600);
             }
         });
     }
+
+    refreshAllCounts();
 })();
 </script>
 @endsection

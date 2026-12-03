@@ -19,6 +19,47 @@ class AiTranslatorService
     public const SETTING_TONE = 'ai_translator_tone';
     public const SETTING_AUTO_SLUG = 'ai_translator_auto_slug';
     public const SETTING_GLOSSARY = 'ai_translator_glossary';
+    public const SETTING_AUTO_BG_ENABLED = 'ai_translator_auto_bg_enabled';
+    public const SETTING_AUTO_BG_LAST_RUN = 'ai_translator_auto_bg_last_run';
+    public const SETTING_FAILOVER_ENABLED = 'ai_translator_failover_enabled';
+    public const SETTING_PROVIDER_PROFILES = 'ai_translator_provider_profiles';
+
+    /** Max characters of HTML sent per AI request (fewer, larger requests = fewer free-tier RPM hits). */
+    public const CONTENT_CHUNK_CHARS = 12000;
+
+    /** Longest wait we do inline for Google's retryDelay before failing over to another model. */
+    public const MAX_INLINE_WAIT_SECONDS = 20;
+
+    /**
+     * Free-tier Gemini text models (official pricing page: "Free of charge"), in fallback order.
+     * Quotas are per model, so failing over usually finds remaining free capacity.
+     */
+    public const GEMINI_FREE_FALLBACK_CHAIN = [
+        'gemini-4-hydrogen',
+        'gemini-3.8-flash',
+        'gemini-3.5-flash-lite',
+        'gemini-3.1-flash-lite',
+    ];
+
+    /** Official pricing page: "not available on the Free tier". */
+    public const GEMINI_PAID_ONLY_MODELS = [
+        'gemini-4-neon',
+        'gemini-4-carbon',
+        'gemini-4-argon',
+        'gemini-pro-latest',
+        'gemini-3.1-pro-preview',
+    ];
+
+    /** Model that actually answered the last Gemini request (may differ from the configured one after failover). */
+    private ?string $lastUsedModel = null;
+
+    /** Provider slug & label that actually answered the last request (may differ after cross-provider failover). */
+    private ?string $lastUsedProvider = null;
+
+    private ?string $lastUsedProviderLabel = null;
+
+    /** @var array{status: int, message: string, model: string, retry_after: ?int}|null */
+    private ?array $lastGeminiFailure = null;
 
     /**
      * Supported BYOK AI providers & official model presets (aligned with MultiBasa WP plugin).
@@ -32,18 +73,16 @@ class AiTranslatorService
                 'label' => 'Google Gemini (AI Studio)',
                 'default_model' => 'gemini-4-hydrogen',
                 'models' => [
-                    'gemini-4-hydrogen' => 'Gemini 4 Hydrogen (Fast & Recommended)',
-                    'gemini-3.5-flash-lite' => 'Gemini 3.5 Flash-Lite (Ultra-Fast / Low Cost)',
-                    'gemini-3.1-flash-lite' => 'Gemini 3.1 Flash-Lite',
-                    'gemini-4-argon' => 'Gemini 4 Argon (Balanced)',
-                    'gemini-4-neon' => 'Gemini 4 Neon',
-                    'gemini-4-carbon' => 'Gemini 4 Carbon (High Reasoning)',
-                    'gemini-3.8-flash' => 'Gemini 3.8 Flash',
-                    'gemini-flash-latest' => 'Gemini Flash Latest (Auto Alias)',
-                    'gemini-flash-lite-latest' => 'Gemini Flash-Lite Latest (Auto Alias)',
-                    'gemini-pro-latest' => 'Gemini Pro Latest (Auto Alias)',
-                    'gemma-4-31b-it' => 'Gemma 4 31B IT (Open Model)',
-                    'gemma-4-26b-a4b-it' => 'Gemma 4 26B A4B MoE (Open Model)',
+                    'gemini-4-hydrogen' => 'Gemini 4 Hydrogen · Free tier ✓ (Recommended)',
+                    'gemini-3.8-flash' => 'Gemini 3.8 Flash · Free tier ✓',
+                    'gemini-3.6-flash' => 'Gemini 3.6 Flash · Free tier ✓',
+                    'gemini-3.5-flash-lite' => 'Gemini 3.5 Flash-Lite · Free tier ✓ (Fastest)',
+                    'gemini-3.1-flash-lite' => 'Gemini 3.1 Flash-Lite · Free tier ✓',
+                    'gemini-flash-latest' => 'Gemini Flash Latest (Auto Alias) · Free tier ✓',
+                    'gemini-flash-lite-latest' => 'Gemini Flash-Lite Latest (Auto Alias) · Free tier ✓',
+                    'gemini-4-neon' => 'Gemini 4 Neon · Paid tier only',
+                    'gemini-4-carbon' => 'Gemini 4 Carbon · Paid tier only',
+                    'gemini-pro-latest' => 'Gemini Pro Latest (Auto Alias) · Paid tier only',
                 ],
                 'requires_key' => true,
                 'supports_endpoint' => false,
@@ -142,33 +181,108 @@ class AiTranslatorService
         }
 
         $autoSlug = (string) SiteSetting::get(self::SETTING_AUTO_SLUG, '1') !== '0';
+        $autoBgEnabled = (string) SiteSetting::get(self::SETTING_AUTO_BG_ENABLED, '0') === '1';
+        $failoverEnabled = (string) SiteSetting::get(self::SETTING_FAILOVER_ENABLED, '1') !== '0';
+        $lastRunRaw = (string) SiteSetting::get(self::SETTING_AUTO_BG_LAST_RUN, '');
+        $lastRun = $lastRunRaw !== '' ? json_decode($lastRunRaw, true) : null;
         $glossary = (string) SiteSetting::get(
             self::SETTING_GLOSSARY,
             "MultiBasa\nWordPress\nWooCommerce\nElementor\nBYOK\nHPOS\nJSON-LD\nhreflang"
         );
 
-        $rawKey = $this->getDecryptedApiKey();
+        $rawKey = $this->getDecryptedApiKey($provider);
         $hasKey = $rawKey !== '';
         $requiresKey = (bool) ($providers[$provider]['requires_key'] ?? true);
-        $isConfigured = $requiresKey ? $hasKey : ($endpoint !== '');
+        $primaryConfigured = $requiresKey ? $hasKey : ($endpoint !== '');
 
-        return [
+        $publicProfiles = $this->getPublicProfiles($provider, $model, $endpoint, $rawKey);
+        $anyProfileConfigured = false;
+        foreach ($publicProfiles as $prof) {
+            if (! empty($prof['enabled']) && ! empty($prof['is_configured'])) {
+                $anyProfileConfigured = true;
+                break;
+            }
+        }
+
+        $baseCfg = [
             'provider' => $provider,
             'provider_label' => $providers[$provider]['label'],
             'model' => $model,
             'endpoint' => $endpoint,
             'tone' => $tone,
             'auto_slug' => $autoSlug,
+            'auto_bg_enabled' => $autoBgEnabled,
+            'failover_enabled' => $failoverEnabled,
+            'auto_bg_last_run' => is_array($lastRun) ? $lastRun : null,
             'glossary' => $glossary,
             'has_api_key' => $hasKey,
             'masked_api_key' => $this->maskKey($rawKey),
-            'is_configured' => $isConfigured,
+            'is_configured' => $primaryConfigured || ($failoverEnabled && $anyProfileConfigured),
+            'profiles' => $publicProfiles,
         ];
+
+        $chain = $this->getFailoverChain($baseCfg);
+        $baseCfg['failover_chain'] = array_map(static fn (array $item): array => [
+            'provider' => $item['provider'],
+            'provider_label' => $item['provider_label'],
+            'model' => $item['model'],
+        ], $chain);
+
+        return $baseCfg;
     }
 
     public function isConfigured(): bool
     {
         return (bool) ($this->getPublicSettings()['is_configured'] ?? false);
+    }
+
+    public function isAutoBackgroundEnabled(): bool
+    {
+        return (string) SiteSetting::get(self::SETTING_AUTO_BG_ENABLED, '0') === '1';
+    }
+
+    /**
+     * Count published guides and how many target-locale translations are still missing or incomplete.
+     *
+     * @return array{guides_total: int, total_pairs: int, completed_pairs: int, missing_pairs: int}
+     */
+    public function getMissingTranslationsStats(): array
+    {
+        $locales = locale_manager()->prefixedLocales();
+        $perGuide = count($locales);
+        if ($perGuide === 0 || ! \App\Models\Guide::hasTranslationsTable()) {
+            return ['guides_total' => 0, 'total_pairs' => 0, 'completed_pairs' => 0, 'missing_pairs' => 0];
+        }
+
+        $guides = \App\Models\Guide::published()->with('translations')->get();
+        $totalPairs = $guides->count() * $perGuide;
+        $completed = 0;
+
+        foreach ($guides as $guide) {
+            foreach ($locales as $loc) {
+                if ($guide->hasCompleteTranslation($loc)) {
+                    $completed++;
+                }
+            }
+        }
+
+        return [
+            'guides_total' => $guides->count(),
+            'total_pairs' => $totalPairs,
+            'completed_pairs' => $completed,
+            'missing_pairs' => max(0, $totalPairs - $completed),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $summary
+     */
+    public function recordBackgroundRunSummary(array $summary): void
+    {
+        SiteSetting::set(
+            self::SETTING_AUTO_BG_LAST_RUN,
+            (string) json_encode($summary, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+        );
     }
 
     /**
@@ -200,6 +314,12 @@ class AiTranslatorService
         }
 
         $autoSlug = ! empty($input['auto_slug']) ? '1' : '0';
+        $autoBgEnabled = array_key_exists('auto_bg_enabled', $input)
+            ? (! empty($input['auto_bg_enabled']) ? '1' : '0')
+            : (string) SiteSetting::get(self::SETTING_AUTO_BG_ENABLED, '0');
+        $failoverEnabled = array_key_exists('failover_enabled', $input)
+            ? (! empty($input['failover_enabled']) ? '1' : '0')
+            : (string) SiteSetting::get(self::SETTING_FAILOVER_ENABLED, '1');
         $glossary = trim((string) ($input['glossary'] ?? ''));
 
         SiteSetting::set(self::SETTING_PROVIDER, $provider);
@@ -207,6 +327,8 @@ class AiTranslatorService
         SiteSetting::set(self::SETTING_ENDPOINT, $endpoint !== '' ? $endpoint : null);
         SiteSetting::set(self::SETTING_TONE, $tone);
         SiteSetting::set(self::SETTING_AUTO_SLUG, $autoSlug);
+        SiteSetting::set(self::SETTING_AUTO_BG_ENABLED, $autoBgEnabled);
+        SiteSetting::set(self::SETTING_FAILOVER_ENABLED, $failoverEnabled);
         SiteSetting::set(self::SETTING_GLOSSARY, $glossary !== '' ? $glossary : null);
 
         if (! empty($input['clear_api_key'])) {
@@ -217,6 +339,71 @@ class AiTranslatorService
                 SiteSetting::set(self::SETTING_API_KEY, Crypt::encryptString($newKey));
             }
         }
+
+        // Sync primary provider + any submitted multi-provider failover profiles.
+        $storedProfiles = $this->getStoredProfilesRaw();
+        $submittedProfiles = is_array($input['profiles'] ?? null) ? $input['profiles'] : [];
+        $defaultPriority = 1;
+
+        foreach ($providers as $pKey => $pMeta) {
+            $existing = is_array($storedProfiles[$pKey] ?? null) ? $storedProfiles[$pKey] : [];
+            $sub = is_array($submittedProfiles[$pKey] ?? null) ? $submittedProfiles[$pKey] : [];
+
+            $pModel = trim((string) ($sub['model'] ?? ($existing['model'] ?? $pMeta['default_model'])));
+            if ($pModel === '') {
+                $pModel = $pMeta['default_model'];
+            }
+
+            $pEndpoint = trim((string) ($sub['endpoint'] ?? ($existing['endpoint'] ?? '')));
+            if ($pEndpoint !== '') {
+                $this->assertSafeEndpointUrl($pEndpoint);
+            }
+
+            $pEnabled = array_key_exists('enabled', $sub)
+                ? ! empty($sub['enabled'])
+                : (bool) ($existing['enabled'] ?? true);
+
+            $pPriority = isset($sub['priority']) && is_numeric($sub['priority'])
+                ? max(1, min(99, (int) $sub['priority']))
+                : (int) ($existing['priority'] ?? $defaultPriority);
+
+            $pEncKey = (string) ($existing['api_key_enc'] ?? '');
+            if (! empty($sub['clear_api_key'])) {
+                $pEncKey = '';
+            } else {
+                $subNewKey = trim((string) ($sub['api_key'] ?? ''));
+                if ($subNewKey !== '') {
+                    $pEncKey = Crypt::encryptString($subNewKey);
+                }
+            }
+
+            // Keep primary provider profile synchronized with top-level primary fields.
+            if ($pKey === $provider) {
+                $pModel = $model;
+                $pEndpoint = $endpoint;
+                if (! empty($input['clear_api_key'])) {
+                    $pEncKey = '';
+                } elseif (trim((string) ($input['api_key'] ?? '')) !== '') {
+                    $pEncKey = (string) SiteSetting::get(self::SETTING_API_KEY, '');
+                } elseif ($pEncKey === '' && (string) SiteSetting::get(self::SETTING_API_KEY, '') !== '') {
+                    $pEncKey = (string) SiteSetting::get(self::SETTING_API_KEY, '');
+                }
+            }
+
+            $storedProfiles[$pKey] = [
+                'model' => $pModel,
+                'endpoint' => $pEndpoint,
+                'api_key_enc' => $pEncKey,
+                'enabled' => $pEnabled,
+                'priority' => $pPriority,
+            ];
+            $defaultPriority++;
+        }
+
+        SiteSetting::set(
+            self::SETTING_PROVIDER_PROFILES,
+            (string) json_encode($storedProfiles, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+        );
     }
 
     /**
@@ -241,11 +428,15 @@ class AiTranslatorService
         }
 
         try {
-            $translated = $this->translateStructuredFields(
+            $this->lastUsedModel = null;
+            $this->lastUsedProvider = null;
+            $this->lastUsedProviderLabel = null;
+            $translated = $this->translateWithRetry(
                 ['ping' => 'Halo, koneksi AI MultiBasa berhasil.'],
                 'en',
                 'id',
-                $cfg
+                $cfg,
+                []
             );
             $latency = (int) round((microtime(true) - $started) * 1000);
             $sample = trim((string) ($translated['ping'] ?? ''));
@@ -253,10 +444,18 @@ class AiTranslatorService
                 throw new \RuntimeException('Empty translation response from AI provider.');
             }
 
+            $usedProvider = $this->lastUsedProvider ?? $cfg['provider'];
+            $usedProviderLabel = $this->lastUsedProviderLabel ?? $cfg['provider_label'];
+            $usedModel = $this->lastUsedModel ?? $cfg['model'];
+
             return [
                 'ok' => true,
-                'provider' => $cfg['provider_label'],
-                'model' => $cfg['model'],
+                'provider' => $usedProviderLabel,
+                'provider_key' => $usedProvider,
+                'configured_provider' => $cfg['provider'],
+                'model' => $usedModel,
+                'configured_model' => $cfg['model'],
+                'fallback_used' => ($usedProvider !== $cfg['provider']) || ($usedModel !== $cfg['model']),
                 'sample' => $sample,
                 'latency_ms' => $latency,
             ];
@@ -291,33 +490,50 @@ class AiTranslatorService
         }
 
         $started = microtime(true);
+        $this->lastUsedModel = null;
+        $this->lastUsedProvider = null;
+        $this->lastUsedProviderLabel = null;
         $rawHtml = (string) ($sourceFields['content_html'] ?? '');
         [$shieldedHtml, $codeTokens] = $this->shieldCodeBlocks($rawHtml);
 
-        $fieldsToTranslate = [];
+        $metaFields = [];
         foreach (['title', 'excerpt', 'meta_title', 'meta_description', 'focus_keywords', 'image_alt', 'author_role'] as $key) {
             $val = trim((string) ($sourceFields[$key] ?? ''));
             if ($val !== '') {
-                $fieldsToTranslate[$key] = $val;
+                $metaFields[$key] = $val;
             }
         }
-        if (trim(strip_tags($rawHtml)) !== '') {
-            $fieldsToTranslate['content_html'] = $shieldedHtml;
-        }
-        if ($cfg['auto_slug'] && ! empty($fieldsToTranslate['title'])) {
-            $fieldsToTranslate['slug_hint'] = (string) ($sourceFields['slug'] ?: $fieldsToTranslate['title']);
+        if ($cfg['auto_slug'] && ! empty($metaFields['title'])) {
+            $metaFields['slug_hint'] = (string) (($sourceFields['slug'] ?? '') ?: $metaFields['title']);
         }
 
-        if ($fieldsToTranslate === []) {
+        $hasContent = trim(strip_tags($rawHtml)) !== '' || $codeTokens !== [];
+        $contentChunks = $hasContent ? $this->splitHtmlIntoChunks($shieldedHtml, self::CONTENT_CHUNK_CHARS) : [];
+
+        if ($metaFields === [] && $contentChunks === []) {
             throw new \RuntimeException((string) __('admin_ai.err_empty_source'));
         }
 
-        $translated = $this->translateStructuredFields($fieldsToTranslate, $target, $sourceLocale, $cfg);
+        // Short guides: translate metadata + content in ONE request. Long guides: metadata first, then content chunks.
+        $translated = [];
+        $translatedChunks = [];
+        if (count($contentChunks) === 1 && mb_strlen($contentChunks[0]) <= self::CONTENT_CHUNK_CHARS) {
+            $payload = $metaFields + ['content_html' => $contentChunks[0]];
+            $translated = $this->translateWithRetry($payload, $target, $sourceLocale, $cfg, $codeTokens);
+            $translatedChunks[] = (string) ($translated['content_html'] ?? '');
+        } else {
+            if ($metaFields !== []) {
+                $translated = $this->translateWithRetry($metaFields, $target, $sourceLocale, $cfg, []);
+            }
+            foreach ($contentChunks as $chunk) {
+                $out = $this->translateWithRetry(['content_html' => $chunk], $target, $sourceLocale, $cfg, $codeTokens);
+                $translatedChunks[] = (string) ($out['content_html'] ?? '');
+            }
+        }
 
-        $restoredHtml = isset($translated['content_html'])
-            ? $this->restoreCodeBlocks((string) $translated['content_html'], $codeTokens)
-            : '';
-        if ($restoredHtml !== '') {
+        $restoredHtml = '';
+        if ($translatedChunks !== []) {
+            $restoredHtml = $this->restoreCodeBlocks(implode("\n", $translatedChunks), $codeTokens);
             $restoredHtml = app(GuideHtmlSanitizer::class)->sanitize($restoredHtml);
         }
 
@@ -347,12 +563,76 @@ class AiTranslatorService
             'author_role' => Str::limit(trim((string) ($translated['author_role'] ?? '')), 120, ''),
         ];
 
+        $result = $this->assertSeoAndTranslationQuality($sourceFields, $result, $target);
+
         return [
             'translation' => $result,
-            'provider' => $cfg['provider_label'],
-            'model' => $cfg['model'],
+            'provider' => $this->lastUsedProviderLabel ?? $cfg['provider_label'],
+            'model' => $this->lastUsedModel ?? $cfg['model'],
             'latency_ms' => (int) round((microtime(true) - $started) * 1000),
         ];
+    }
+
+    /**
+     * Guarantee SEO completeness and reject untranslated or wrong-script AI output before saving.
+     *
+     * @param  array<string, string>  $sourceFields
+     * @param  array<string, string>  $result
+     * @return array<string, string>
+     */
+    public function assertSeoAndTranslationQuality(array $sourceFields, array $result, string $targetLocale): array
+    {
+        $outTitle = trim((string) ($result['title'] ?? ''));
+        $srcTitle = trim((string) ($sourceFields['title'] ?? ''));
+        $outPlain = trim(preg_replace('/\s+/', ' ', strip_tags((string) ($result['content_html'] ?? ''))) ?? '');
+        $srcPlain = trim(preg_replace('/\s+/', ' ', strip_tags((string) ($sourceFields['content_html'] ?? ''))) ?? '');
+
+        if ($outTitle === '' || trim((string) ($result['slug'] ?? '')) === '') {
+            throw new \RuntimeException('AI returned an empty title or slug for ' . strtoupper($targetLocale) . '.');
+        }
+
+        if ($srcPlain !== '' && $outPlain === '' && trim((string) ($result['content_html'] ?? '')) === '') {
+            throw new \RuntimeException('AI returned empty content HTML for ' . strtoupper($targetLocale) . '.');
+        }
+
+        // Reject verbatim untranslated echo when source has >= 3 words.
+        $srcWords = preg_split('/\s+/', $srcTitle) ?: [];
+        if (count($srcWords) >= 3 && mb_strtolower($outTitle) === mb_strtolower($srcTitle)) {
+            throw new \RuntimeException('AI returned untranslated source title for ' . strtoupper($targetLocale) . '.');
+        }
+        if (mb_strlen($srcPlain) >= 120 && mb_strtolower($outPlain) === mb_strtolower($srcPlain)) {
+            throw new \RuntimeException('AI returned untranslated source content for ' . strtoupper($targetLocale) . '.');
+        }
+
+        // Non-Latin script verification: ensure ja/ar/zh/ko actually contains target script characters.
+        $scriptPatterns = [
+            'ja' => '/[\p{Hiragana}\p{Katakana}\p{Han}]/u',
+            'ar' => '/\p{Arabic}/u',
+            'zh' => '/\p{Han}/u',
+            'ko' => '/\p{Hangul}/u',
+        ];
+        if (isset($scriptPatterns[$targetLocale])) {
+            $combined = $outTitle . ' ' . $outPlain;
+            if (preg_match($scriptPatterns[$targetLocale], $combined) !== 1) {
+                throw new \RuntimeException(
+                    'AI output for ' . strtoupper($targetLocale) . ' did not contain expected native script characters.'
+                );
+            }
+        }
+
+        // Guarantee SEO fields are always populated and within search-engine best-practice limits.
+        if (trim((string) ($result['meta_title'] ?? '')) === '') {
+            $result['meta_title'] = Str::limit($outTitle, 65, '');
+        }
+        if (trim((string) ($result['meta_description'] ?? '')) === '') {
+            $descBase = trim((string) ($result['excerpt'] ?? '')) !== '' ? $result['excerpt'] : $outPlain;
+            $result['meta_description'] = Str::limit($descBase !== '' ? $descBase : $outTitle, 160, '');
+        }
+        if (trim((string) ($result['image_alt'] ?? '')) === '') {
+            $result['image_alt'] = Str::limit($outTitle, 125, '');
+        }
+
+        return $result;
     }
 
     /**
@@ -382,6 +662,7 @@ class AiTranslatorService
 
     /**
      * Restore protected <pre> and <code> blocks verbatim after AI translation.
+     * Tolerates whitespace the AI may inject inside the token brackets (e.g. "[[ MLBS_CODE_0 ]]").
      *
      * @param  array<string, string>  $tokens
      */
@@ -391,7 +672,117 @@ class AiTranslatorService
             return $html;
         }
 
-        return strtr($html, $tokens);
+        return (string) preg_replace_callback(
+            '/\[\[\s*MLBS_CODE_(\d+)\s*\]\]/i',
+            static fn (array $m): string => $tokens['[[MLBS_CODE_' . $m[1] . ']]'] ?? $m[0],
+            $html
+        );
+    }
+
+    /**
+     * Split an HTML fragment into top-level-block chunks no longer than $maxChars (a single oversized
+     * block is kept whole), so long guides never exceed provider output limits or HTTP timeouts.
+     *
+     * @return list<string>
+     */
+    public function splitHtmlIntoChunks(string $html, int $maxChars): array
+    {
+        $html = trim($html);
+        if ($html === '') {
+            return [];
+        }
+        if (mb_strlen($html) <= $maxChars) {
+            return [$html];
+        }
+
+        $previous = libxml_use_internal_errors(true);
+        $dom = new \DOMDocument('1.0', 'UTF-8');
+        $dom->loadHTML('<?xml encoding="utf-8" ?><div id="mlbs-chunk-root">' . $html . '</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+
+        $root = $dom->getElementById('mlbs-chunk-root');
+        if (! $root instanceof \DOMElement) {
+            return [$html];
+        }
+
+        $chunks = [];
+        $buffer = '';
+        foreach ($root->childNodes as $node) {
+            $piece = (string) $dom->saveHTML($node);
+            if (trim($piece) === '') {
+                continue;
+            }
+            if ($buffer !== '' && mb_strlen($buffer) + mb_strlen($piece) > $maxChars) {
+                $chunks[] = $buffer;
+                $buffer = '';
+            }
+            $buffer .= $piece;
+        }
+        if (trim($buffer) !== '') {
+            $chunks[] = $buffer;
+        }
+
+        return $chunks !== [] ? $chunks : [$html];
+    }
+
+    /**
+     * Translate fields with automatic retry on transient provider errors (HTTP 429/5xx, timeouts,
+     * malformed JSON) and on dropped code-block placeholder tokens.
+     *
+     * @param  array<string, string>  $fields
+     * @param  array<string, mixed>  $cfg
+     * @param  array<string, string>  $codeTokens
+     * @return array<string, string>
+     */
+    private function translateWithRetry(array $fields, string $target, string $sourceLocale, array $cfg, array $codeTokens): array
+    {
+        $maxAttempts = 3;
+        $lastError = null;
+
+        for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
+            try {
+                $out = $this->translateStructuredFields($fields, $target, $sourceLocale, $cfg);
+
+                if (isset($fields['content_html']) && $codeTokens !== []) {
+                    preg_match_all('/\[\[MLBS_CODE_(\d+)\]\]/', $fields['content_html'], $expected);
+                    $translatedContent = (string) ($out['content_html'] ?? '');
+                    foreach ($expected[1] as $idx) {
+                        if (preg_match('/\[\[\s*MLBS_CODE_' . $idx . '\s*\]\]/i', $translatedContent) !== 1) {
+                            throw new \RuntimeException('AI output dropped a protected code block placeholder.');
+                        }
+                    }
+                }
+
+                return $out;
+            } catch (\Throwable $e) {
+                $lastError = $e;
+                $msg = $e->getMessage();
+                // Provider already retried / failed over internally: re-sending would only burn quota.
+                if ($e instanceof AiProviderException && ! $e->retryable) {
+                    break;
+                }
+                $transient = $e instanceof \Illuminate\Http\Client\ConnectionException
+                    || preg_match('/HTTP (408|409|425|429|500|502|503|504)\b/', $msg) === 1
+                    || str_contains($msg, 'non-JSON')
+                    || str_contains($msg, 'placeholder')
+                    || str_contains(strtolower($msg), 'timed out');
+
+                if (! $transient || $attempt >= $maxAttempts) {
+                    break;
+                }
+                if (! app()->runningUnitTests()) {
+                    usleep($attempt * 1_500_000);
+                }
+            }
+        }
+
+        $message = $lastError ? $lastError->getMessage() : 'Unknown AI translation error.';
+        if (str_contains($message, 'HTTP 503') && ! $lastError instanceof AiProviderException) {
+            $message .= ' ' . __('admin_ai.err_overloaded_hint');
+        }
+
+        throw new \RuntimeException($message, 0, $lastError);
     }
 
     /**
@@ -422,9 +813,19 @@ class AiTranslatorService
         }
     }
 
-    public function getDecryptedApiKey(): string
+    public function getDecryptedApiKey(?string $provider = null): string
     {
-        $enc = (string) SiteSetting::get(self::SETTING_API_KEY, '');
+        $enc = '';
+        if ($provider !== null && $provider !== '') {
+            $profiles = $this->getStoredProfilesRaw();
+            $enc = (string) ($profiles[$provider]['api_key_enc'] ?? '');
+        }
+        if ($enc === '') {
+            $primary = (string) SiteSetting::get(self::SETTING_PROVIDER, 'gemini');
+            if ($provider === null || $provider === '' || $provider === $primary) {
+                $enc = (string) SiteSetting::get(self::SETTING_API_KEY, '');
+            }
+        }
         if ($enc === '') {
             return '';
         }
@@ -434,6 +835,130 @@ class AiTranslatorService
         } catch (\Throwable) {
             return '';
         }
+    }
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    private function getStoredProfilesRaw(): array
+    {
+        $raw = (string) SiteSetting::get(self::SETTING_PROVIDER_PROFILES, '');
+        if ($raw === '') {
+            return [];
+        }
+        $decoded = json_decode($raw, true);
+
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    /**
+     * @return array<string, array{provider: string, label: string, model: string, endpoint: string, enabled: bool, priority: int, has_api_key: bool, masked_api_key: string, is_configured: bool, requires_key: bool, supports_endpoint: bool}>
+     */
+    private function getPublicProfiles(string $primaryProvider, string $primaryModel, string $primaryEndpoint, string $primaryRawKey): array
+    {
+        $providers = self::providers();
+        $stored = $this->getStoredProfilesRaw();
+        $out = [];
+        $idx = 1;
+
+        foreach ($providers as $pKey => $pMeta) {
+            $row = is_array($stored[$pKey] ?? null) ? $stored[$pKey] : [];
+            $model = trim((string) ($row['model'] ?? $pMeta['default_model']));
+            if ($model === '') {
+                $model = $pMeta['default_model'];
+            }
+            $endpoint = trim((string) ($row['endpoint'] ?? ''));
+            $enabled = array_key_exists('enabled', $row) ? (bool) $row['enabled'] : true;
+            $priority = isset($row['priority']) && is_numeric($row['priority']) ? (int) $row['priority'] : $idx;
+
+            $rawKey = $this->getDecryptedApiKey($pKey);
+            if ($pKey === $primaryProvider) {
+                $model = $primaryModel;
+                $endpoint = $primaryEndpoint;
+                if ($rawKey === '' && $primaryRawKey !== '') {
+                    $rawKey = $primaryRawKey;
+                }
+            }
+
+            $requiresKey = (bool) ($pMeta['requires_key'] ?? true);
+            $hasKey = $rawKey !== '';
+            $isConfigured = $requiresKey ? $hasKey : ($endpoint !== '');
+
+            $out[$pKey] = [
+                'provider' => $pKey,
+                'label' => $pMeta['label'],
+                'model' => $model,
+                'endpoint' => $endpoint,
+                'enabled' => $enabled,
+                'priority' => $priority,
+                'has_api_key' => $hasKey,
+                'masked_api_key' => $this->maskKey($rawKey),
+                'is_configured' => $isConfigured,
+                'requires_key' => $requiresKey,
+                'supports_endpoint' => (bool) ($pMeta['supports_endpoint'] ?? false),
+            ];
+            $idx++;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Build the ordered list of configured, enabled providers (primary first, then failover backups by priority).
+     *
+     * @param  array<string, mixed>  $cfg
+     * @return list<array<string, mixed>>
+     */
+    public function getFailoverChain(array $cfg): array
+    {
+        $providers = self::providers();
+        $primary = (string) ($cfg['provider'] ?? 'gemini');
+        $profiles = is_array($cfg['profiles'] ?? null) ? $cfg['profiles'] : [];
+        $failoverEnabled = (bool) ($cfg['failover_enabled'] ?? true);
+
+        $chain = [];
+        $primaryProfile = is_array($profiles[$primary] ?? null) ? $profiles[$primary] : null;
+        $primaryKey = $this->getDecryptedApiKey($primary);
+        $primaryReqKey = (bool) ($providers[$primary]['requires_key'] ?? true);
+        $primaryReady = $primaryReqKey ? ($primaryKey !== '') : (trim((string) ($cfg['endpoint'] ?? '')) !== '');
+
+        if ($primaryReady) {
+            $chain[] = array_merge($cfg, [
+                'provider' => $primary,
+                'provider_label' => $providers[$primary]['label'] ?? $primary,
+                'api_key' => $primaryKey,
+            ]);
+        }
+
+        if (! $failoverEnabled) {
+            return $chain;
+        }
+
+        $backups = [];
+        foreach ($profiles as $pKey => $prof) {
+            if ($pKey === $primary || ! isset($providers[$pKey])) {
+                continue;
+            }
+            if (empty($prof['enabled']) || empty($prof['is_configured'])) {
+                continue;
+            }
+            $backups[] = $prof;
+        }
+
+        usort($backups, static fn (array $a, array $b): int => ((int) ($a['priority'] ?? 99)) <=> ((int) ($b['priority'] ?? 99)));
+
+        foreach ($backups as $prof) {
+            $pKey = (string) $prof['provider'];
+            $chain[] = array_merge($cfg, [
+                'provider' => $pKey,
+                'provider_label' => (string) $prof['label'],
+                'model' => (string) $prof['model'],
+                'endpoint' => (string) ($prof['endpoint'] ?? ''),
+                'api_key' => $this->getDecryptedApiKey($pKey),
+            ]);
+        }
+
+        return $chain;
     }
 
     public function maskKey(string $key): string
@@ -450,7 +975,8 @@ class AiTranslatorService
     }
 
     /**
-     * Dispatch translation request to configured provider.
+     * Dispatch translation request across the ordered provider failover chain.
+     * If Provider A runs out of quota/tokens or errors, automatically switches to Provider B, C, etc.
      *
      * @param  array<string, string>  $fields
      * @param  array<string, mixed>  $cfg
@@ -458,19 +984,65 @@ class AiTranslatorService
      */
     private function translateStructuredFields(array $fields, string $targetLocale, string $sourceLocale, array $cfg): array
     {
-        $provider = (string) $cfg['provider'];
-        $apiKey = $this->getDecryptedApiKey();
+        $chain = $this->getFailoverChain($cfg);
+        if ($chain === []) {
+            throw new AiProviderException((string) __('admin_ai.err_not_configured'), 401, false);
+        }
 
-        return match ($provider) {
-            'gemini' => $this->callGeminiInteractions($fields, $targetLocale, $sourceLocale, $apiKey, $cfg),
-            'deepl' => $this->callDeepL($fields, $targetLocale, $sourceLocale, $apiKey),
-            'libretranslate' => $this->callLibreTranslate($fields, $targetLocale, $sourceLocale, $apiKey, $cfg),
-            default => $this->callOpenAiCompatible($fields, $targetLocale, $sourceLocale, $apiKey, $cfg),
-        };
+        $failures = [];
+        $lastStatus = 0;
+
+        foreach ($chain as $candidate) {
+            $provider = (string) $candidate['provider'];
+            $apiKey = (string) ($candidate['api_key'] ?? '');
+
+            try {
+                $this->lastUsedModel = null;
+                $out = match ($provider) {
+                    'gemini' => $this->callGeminiInteractions($fields, $targetLocale, $sourceLocale, $apiKey, $candidate),
+                    'deepl' => $this->callDeepL($fields, $targetLocale, $sourceLocale, $apiKey),
+                    'libretranslate' => $this->callLibreTranslate($fields, $targetLocale, $sourceLocale, $apiKey, $candidate),
+                    default => $this->callOpenAiCompatible($fields, $targetLocale, $sourceLocale, $apiKey, $candidate),
+                };
+
+                $this->lastUsedProvider = $provider;
+                $this->lastUsedProviderLabel = (string) ($candidate['provider_label'] ?? $provider);
+                if ($this->lastUsedModel === null) {
+                    $this->lastUsedModel = (string) ($candidate['model'] ?? '');
+                }
+
+                if ($failures !== []) {
+                    \Illuminate\Support\Facades\Log::info('AI Translator failed over to backup provider', [
+                        'succeeded_provider' => $provider,
+                        'succeeded_model' => $this->lastUsedModel,
+                        'prior_failures' => $failures,
+                    ]);
+                }
+
+                return $out;
+            } catch (\Throwable $e) {
+                $lastStatus = $e instanceof AiProviderException ? $e->httpStatus : 0;
+                $failures[] = ($candidate['provider_label'] ?? $provider) . ': ' . Str::limit($e->getMessage(), 180);
+            }
+        }
+
+        if (count($failures) === 1) {
+            throw new AiProviderException($failures[0], $lastStatus, false);
+        }
+
+        throw new AiProviderException(
+            __('admin_ai.err_all_providers_failed', ['details' => implode(' | ', $failures)]),
+            $lastStatus,
+            false
+        );
     }
 
     /**
      * Google AI Studio Interactions API v1 (same official endpoint & headers as MultiBasa WP plugin).
+     *
+     * Free-tier aware: honours Google's `retryDelay` on 429, retries 5xx with backoff, and automatically
+     * fails over to free-tier models when the selected model is paid-only, overloaded or rate-limited
+     * (Gemini quotas are per model, so another free model usually still has capacity).
      *
      * @param  array<string, string>  $fields
      * @param  array<string, mixed>  $cfg
@@ -478,14 +1050,72 @@ class AiTranslatorService
      */
     private function callGeminiInteractions(array $fields, string $targetLocale, string $sourceLocale, string $apiKey, array $cfg): array
     {
-        $model = (string) $cfg['model'];
         $prompt = $this->buildJsonTranslationPrompt($fields, $targetLocale, $sourceLocale, $cfg);
+        $failures = [];
 
+        foreach ($this->geminiModelChain((string) $cfg['model']) as $model) {
+            for ($attempt = 1; $attempt <= 2; $attempt++) {
+                try {
+                    $resp = $this->sendGeminiRequest($model, $prompt, array_keys($fields), $apiKey);
+                } catch (\Illuminate\Http\Client\ConnectionException $e) {
+                    $failures[] = $model . ': ' . Str::limit($e->getMessage(), 120);
+                    if ($attempt < 2) {
+                        $this->pause(2);
+                        continue;
+                    }
+                    break;
+                }
+
+                if ($resp->successful()) {
+                    $json = $resp->json();
+                    $rawText = $this->extractGeminiText(is_array($json) ? $json : []);
+                    $decoded = $this->decodeTranslatedJson($rawText, array_keys($fields));
+                    $this->lastUsedModel = $model;
+
+                    return $decoded;
+                }
+
+                $status = $resp->status();
+                $googleMsg = (string) ($resp->json('error.message') ?? Str::limit($resp->body(), 300));
+                $kind = $this->classifyGeminiError($status, $googleMsg, (string) $resp->body());
+
+                // Project/key-level problems: switching models will never help.
+                if ($kind === 'fatal') {
+                    throw new AiProviderException($this->friendlyGeminiError($status, $googleMsg, $model), $status, false);
+                }
+
+                $retryAfter = $this->parseRetryDelaySeconds($resp);
+                if ($kind === 'transient' && $attempt < 2 && ($retryAfter === null || $retryAfter <= self::MAX_INLINE_WAIT_SECONDS)) {
+                    $this->pause($retryAfter ?? 3);
+                    continue;
+                }
+
+                $failures[] = $model . ' (HTTP ' . $status . '): ' . Str::limit($googleMsg, 160);
+                $this->lastGeminiFailure = ['status' => $status, 'message' => $googleMsg, 'model' => $model, 'retry_after' => $retryAfter];
+                break; // try next model in the free-tier chain
+            }
+        }
+
+        $last = $this->lastGeminiFailure;
+        $friendly = $last
+            ? $this->friendlyGeminiError((int) $last['status'], (string) $last['message'], (string) $last['model'], $last['retry_after'])
+            : 'Gemini API request failed.';
+
+        throw new AiProviderException(
+            $friendly . ' [' . implode(' | ', array_slice($failures, 0, 4)) . ']',
+            (int) ($last['status'] ?? 0),
+            false
+        );
+    }
+
+    /**
+     * @param  list<string>  $keys
+     */
+    private function sendGeminiRequest(string $model, string $prompt, array $keys, string $apiKey): \Illuminate\Http\Client\Response
+    {
         $properties = [];
-        $required = [];
-        foreach (array_keys($fields) as $k) {
+        foreach ($keys as $k) {
             $properties[$k] = ['type' => 'string'];
-            $required[] = $k;
         }
 
         $body = [
@@ -498,54 +1128,123 @@ class AiTranslatorService
                 'schema' => [
                     'type' => 'object',
                     'properties' => $properties,
-                    'required' => $required,
+                    'required' => array_values($keys),
                 ],
             ],
         ];
 
+        // Gemini 4 defaults to `high` thinking; `low` keeps translation fast & cheap on quota.
         if (str_starts_with(strtolower($model), 'gemini-4-')) {
             $body['generation_config'] = ['thinking_level' => 'low'];
         }
 
-        $maxAttempts = 3;
-        $resp = null;
-        for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
-            $resp = Http::timeout(60)
-                ->withHeaders([
-                    'x-goog-api-key' => $apiKey,
-                    'Api-Revision' => '2026-05-20',
-                    'Accept' => 'application/json',
-                ])
-                ->post('https://generativelanguage.googleapis.com/v1/interactions', $body);
+        return Http::timeout(90)
+            ->connectTimeout(15)
+            ->withHeaders([
+                'x-goog-api-key' => $apiKey,
+                'Api-Revision' => '2026-05-20',
+                'Accept' => 'application/json',
+            ])
+            ->post('https://generativelanguage.googleapis.com/v1/interactions', $body);
+    }
 
-            if ($resp->successful()) {
-                break;
-            }
+    /**
+     * Selected model first, then free-tier fallbacks (deduplicated).
+     *
+     * @return list<string>
+     */
+    public function geminiModelChain(string $selected): array
+    {
+        $selected = trim($selected) !== '' ? trim($selected) : 'gemini-4-hydrogen';
 
-            // Retry transient overload / rate-limit errors (503, 429, 502, 504) with short backoff.
-            if (in_array($resp->status(), [429, 502, 503, 504], true) && $attempt < $maxAttempts) {
-                if (! app()->runningUnitTests()) {
-                    usleep($attempt * 900_000);
+        return array_values(array_unique(array_merge([$selected], self::GEMINI_FREE_FALLBACK_CHAIN)));
+    }
+
+    /**
+     * 'fatal'     = key/project problem (invalid key, verification, billing) -> stop immediately.
+     * 'transient' = overload / rate limit / timeout -> wait & retry, then fail over.
+     * 'model'     = this model can't be used by this key (paid-only, not found, unsupported) -> fail over.
+     */
+    private function classifyGeminiError(int $status, string $message, string $rawBody): string
+    {
+        $m = strtolower($message . ' ' . $rawBody);
+
+        if ($status === 401 || str_contains($m, 'api key not valid') || str_contains($m, 'api_key_invalid')
+            || str_contains($m, 'free_tier_verification_required') || str_contains($m, 'leaked')
+            || str_contains($m, 'project has been denied') || str_contains($m, 'outstanding balance')
+            || str_contains($m, 'billing account') && $status === 403) {
+            return 'fatal';
+        }
+
+        // A free key calling a paid-only model typically returns 429 with "limit: 0" or 403/400 "not available".
+        if (str_contains($m, 'limit: 0') || str_contains($m, 'free tier') || str_contains($m, 'not available')
+            || str_contains($m, 'not found') || str_contains($m, 'not supported') || str_contains($m, 'is not supported')
+            || in_array($status, [400, 403, 404], true)) {
+            return 'model';
+        }
+
+        if (in_array($status, [408, 409, 425, 429, 500, 502, 503, 504], true)) {
+            return 'transient';
+        }
+
+        return 'model';
+    }
+
+    private function friendlyGeminiError(int $status, string $googleMsg, string $model, ?int $retryAfter = null): string
+    {
+        $m = strtolower($googleMsg);
+
+        $key = match (true) {
+            $status === 401 || str_contains($m, 'api key not valid') || str_contains($m, 'api_key_invalid') => 'admin_ai.err_gemini_invalid_key',
+            str_contains($m, 'free_tier_verification_required') || str_contains($m, 'verification') => 'admin_ai.err_gemini_verification',
+            str_contains($m, 'leaked') => 'admin_ai.err_gemini_leaked',
+            str_contains($m, 'limit: 0') || in_array($model, self::GEMINI_PAID_ONLY_MODELS, true) => 'admin_ai.err_gemini_paid_model',
+            $status === 429 => 'admin_ai.err_gemini_rate_limited',
+            $status === 404 || str_contains($m, 'not found') => 'admin_ai.err_gemini_model_not_found',
+            $status >= 500 => 'admin_ai.err_gemini_overloaded',
+            default => null,
+        };
+
+        $prefix = 'Gemini API HTTP ' . $status;
+        if ($key === null) {
+            return $prefix . ': ' . Str::limit($googleMsg, 220);
+        }
+
+        return $prefix . ': ' . __($key, ['model' => $model, 'seconds' => (string) max(1, (int) ($retryAfter ?? 60))]);
+    }
+
+    /**
+     * Parse Google's `RetryInfo.retryDelay` (e.g. "37s" / "1.5s") or the Retry-After header.
+     */
+    private function parseRetryDelaySeconds(\Illuminate\Http\Client\Response $resp): ?int
+    {
+        $header = trim((string) $resp->header('Retry-After'));
+        if ($header !== '' && ctype_digit($header)) {
+            return max(1, (int) $header);
+        }
+
+        $details = $resp->json('error.details');
+        if (is_array($details)) {
+            foreach ($details as $d) {
+                if (is_array($d) && isset($d['retryDelay']) && preg_match('/^([\d.]+)s$/', (string) $d['retryDelay'], $mm) === 1) {
+                    return max(1, (int) ceil((float) $mm[1]));
                 }
-                continue;
             }
-
-            break;
         }
 
-        if ($resp === null || ! $resp->successful()) {
-            $status = $resp ? $resp->status() : 503;
-            $errMsg = $resp ? (string) ($resp->json('error.message') ?? $resp->body()) : 'No response from Gemini API.';
-            $hint = $status === 503
-                ? ' (Server Google AI Studio sedang padat untuk model ini. Coba ganti model ke gemini-4-hydrogen / gemini-flash-latest atau ulangi beberapa saat lagi.)'
-                : '';
-            throw new \RuntimeException('Gemini API HTTP ' . $status . ': ' . Str::limit($errMsg, 220) . $hint);
+        if (preg_match('/retry in ([\d.]+)\s*s/i', (string) $resp->json('error.message'), $mm) === 1) {
+            return max(1, (int) ceil((float) $mm[1]));
         }
 
-        $json = $resp->json();
-        $rawText = $this->extractGeminiText(is_array($json) ? $json : []);
+        return null;
+    }
 
-        return $this->decodeTranslatedJson($rawText, array_keys($fields));
+    private function pause(float $seconds): void
+    {
+        if (app()->runningUnitTests()) {
+            return;
+        }
+        usleep((int) round(min($seconds, self::MAX_INLINE_WAIT_SECONDS) * 1_000_000));
     }
 
     /**
@@ -582,7 +1281,7 @@ class AiTranslatorService
             $headers['X-Title'] = 'MultiBasa CMS';
         }
 
-        $resp = Http::timeout(60)
+        $resp = Http::timeout(90)->connectTimeout(15)
             ->withHeaders($headers)
             ->post($endpoint, [
                 'model' => (string) $cfg['model'],
@@ -641,7 +1340,7 @@ class AiTranslatorService
         $keys = array_keys($fields);
         $texts = array_values($fields);
 
-        $resp = Http::timeout(60)
+        $resp = Http::timeout(90)->connectTimeout(15)
             ->withHeaders([
                 'Authorization' => 'DeepL-Auth-Key ' . $apiKey,
                 'Accept' => 'application/json',

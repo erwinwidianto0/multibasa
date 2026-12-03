@@ -134,6 +134,9 @@ $registerAdminRoutes = static function (): void {
     Route::post('/settings/ai-translator/test', [AiTranslatorController::class, 'testConnection'])
         ->middleware('throttle:20,1')
         ->name('ai-translator.test');
+    Route::post('/settings/ai-translator/run-missing', [AiTranslatorController::class, 'runMissing'])
+        ->middleware('throttle:10,1')
+        ->name('ai-translator.run-missing');
 
     Route::get('/settings/cache', [AdminPanelController::class, 'cacheSettings'])->name('cache');
     Route::post('/settings/cache/clear', [AdminPanelController::class, 'clearCache'])->name('cache.clear');

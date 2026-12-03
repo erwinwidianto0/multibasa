@@ -49,3 +49,7 @@ Schedule::command('multibasa:housekeeping')
 Schedule::command('multibasa:seo-report')
     ->weeklyOn(1, '08:00')
     ->withoutOverlapping();
+
+Schedule::command('multibasa:auto-translate-guides')
+    ->everyFifteenMinutes()
+    ->withoutOverlapping();

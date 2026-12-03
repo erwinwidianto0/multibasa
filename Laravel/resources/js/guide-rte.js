@@ -2286,6 +2286,13 @@ export function initArcRichTextEditor() {
     loadIntoSurface(source.value);
     syncFromSurface();
 
+    // Public accessor for AI Auto-Translate: always returns the clean, serialized HTML that the form would submit
+    // (strips caret markers, image/table toolbars & zero-width chars; respects edits made in the "Kode HTML" tab).
+    source.mlbsGetHtml = () => {
+        if (currentMode !== 'html') syncFromSurface();
+        return source.value;
+    };
+
     // Sticky toolbar: flag the stuck state for the grounding shadow
     const head = root.querySelector('.arc-rte-head');
     const scroller = root.closest('main') || null;
