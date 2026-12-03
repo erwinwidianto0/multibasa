@@ -168,6 +168,7 @@ final class Schema {
 
 		$all_exist = true;
 		foreach ( array( $t_trans, $t_glossary, $t_jobs, $t_logs, $t_analytics ) as $tbl ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Activation table-existence verification after dbDelta().
 			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $tbl ) ) !== $tbl ) {
 				$all_exist = false;
 				break;
