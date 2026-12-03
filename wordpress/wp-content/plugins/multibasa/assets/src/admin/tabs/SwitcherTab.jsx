@@ -3,6 +3,7 @@ import { Check, Copy, Download, Trash2, Upload } from 'lucide-react';
 import { api } from '../api/client';
 import { pickText } from '../i18n/ui';
 import SwitcherPreview from '../components/SwitcherPreview';
+import { resolveLocaleCode } from '../utils/localeCatalog';
 import { Button } from '../components/arc/button/button';
 import { ConfirmMorph } from '../components/arc/confirm-morph/confirm-morph';
 import SegmentedControl from '../components/arc/segmented-control/segmented-control';
@@ -261,15 +262,16 @@ export default function SwitcherTab({ settings, catalog, flagsUrl, uiLang = 'id'
 				<div className={cls}>
 					<ul className="mlbs-switcher-inline">
 						{sample.map((loc, idx) => {
-							const meta = catalog?.[loc] || { flag: idx === 0 ? 'id' : 'en', code: loc.slice(0, 2), native: loc };
+							const locCode = resolveLocaleCode(loc, catalog);
+							const meta = catalog?.[loc] || { flag: idx === 0 ? 'id' : 'us', code: locCode, native: loc };
 							const lbl =
 								tplValue === 'flags'
 									? ''
 									: tplValue === 'compact_code' || tplValue === 'slash_links'
-										? String(meta.code || loc.slice(0, 2)).toUpperCase()
+										? locCode.toUpperCase()
 										: form.switcher_show_native
 											? meta.native
-											: String(meta.code || loc.slice(0, 2)).toUpperCase();
+											: locCode.toUpperCase();
 							return (
 								<li key={loc}>
 									<a href="#thumb" tabIndex={-1} className={`mlbs-switcher-link${idx === 0 ? ' is-active' : ''}`}>

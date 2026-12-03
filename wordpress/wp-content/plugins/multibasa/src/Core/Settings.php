@@ -145,104 +145,12 @@ final class Settings {
 	}
 
 	/**
-	 * Built-in catalog of supported locales (Indonesia, Regional, and Global including RTL).
+	 * Built-in catalog of supported official international & national locales (Google ISO 639-1 / BCP-47 compliant).
 	 *
-	 * @return array<string, array{code: string, name: string, native: string, dir: string, flag: string}>
+	 * @return array<string, array{code: string, hreflang: string, og_locale: string, name: string, name_id: string, native: string, dir: string, flag: string, region: string}>
 	 */
 	public static function locale_catalog(): array {
-		return array(
-			'id_ID' => array(
-				'code'   => 'id',
-				'name'   => 'Indonesian',
-				'native' => 'Bahasa Indonesia',
-				'dir'    => 'ltr',
-				'flag'   => 'id',
-			),
-			'en_US' => array(
-				'code'   => 'en',
-				'name'   => 'English',
-				'native' => 'English',
-				'dir'    => 'ltr',
-				'flag'   => 'en',
-			),
-			'ms_MY' => array(
-				'code'   => 'ms',
-				'name'   => 'Malay',
-				'native' => 'Bahasa Melayu',
-				'dir'    => 'ltr',
-				'flag'   => 'ms',
-			),
-			'ar'    => array(
-				'code'   => 'ar',
-				'name'   => 'Arabic',
-				'native' => 'العربية',
-				'dir'    => 'rtl',
-				'flag'   => 'ar',
-			),
-			'ja'    => array(
-				'code'   => 'ja',
-				'name'   => 'Japanese',
-				'native' => '日本語',
-				'dir'    => 'ltr',
-				'flag'   => 'ja',
-			),
-			'ko_KR' => array(
-				'code'   => 'ko',
-				'name'   => 'Korean',
-				'native' => '한국어',
-				'dir'    => 'ltr',
-				'flag'   => 'ko',
-			),
-			'zh_CN' => array(
-				'code'   => 'zh',
-				'name'   => 'Chinese (Simplified)',
-				'native' => '简体中文',
-				'dir'    => 'ltr',
-				'flag'   => 'zh',
-			),
-			'fr_FR' => array(
-				'code'   => 'fr',
-				'name'   => 'French',
-				'native' => 'Français',
-				'dir'    => 'ltr',
-				'flag'   => 'fr',
-			),
-			'de_DE' => array(
-				'code'   => 'de',
-				'name'   => 'German',
-				'native' => 'Deutsch',
-				'dir'    => 'ltr',
-				'flag'   => 'de',
-			),
-			'es_ES' => array(
-				'code'   => 'es',
-				'name'   => 'Spanish',
-				'native' => 'Español',
-				'dir'    => 'ltr',
-				'flag'   => 'es',
-			),
-			'nl_NL' => array(
-				'code'   => 'nl',
-				'name'   => 'Dutch',
-				'native' => 'Nederlands',
-				'dir'    => 'ltr',
-				'flag'   => 'nl',
-			),
-			'jv_ID' => array(
-				'code'   => 'jv',
-				'name'   => 'Javanese',
-				'native' => 'Basa Jawa',
-				'dir'    => 'ltr',
-				'flag'   => 'id',
-			),
-			'su_ID' => array(
-				'code'   => 'su',
-				'name'   => 'Sundanese',
-				'native' => 'Basa Sunda',
-				'dir'    => 'ltr',
-				'flag'   => 'id',
-			),
-		);
+		return LocaleCatalog::all();
 	}
 
 	/**
@@ -250,7 +158,7 @@ final class Settings {
 	 *
 	 * Example:
 	 * - Active `en_US`: `id_ID` -> "Indonesian", `ja` -> "Japanese", `en_US` -> "English".
-	 * - Active `id_ID`: `en_US` -> "Bahasa Inggris", `ja` -> "Bahasa Jepang", `id_ID` -> "Bahasa Indonesia".
+	 * - Active `id_ID`: `en_US` -> "Inggris", `ja` -> "Jepang", `id_ID` -> "Indonesia".
 	 * - Active `ja`:    `en_US` -> "英語", `id_ID` -> "インドネシア語", `ja` -> "日本語".
 	 *
 	 * @param string $target_locale  Locale being listed in the switcher.
@@ -264,11 +172,19 @@ final class Settings {
 		}
 
 		// Match by 2-letter language prefix when regional variant differs (e.g. en_GB -> en_US).
-		$display_lang = strtolower( substr( $display_locale, 0, 2 ) );
+		$display_lang = strtolower( explode( '_', str_replace( '-', '_', $display_locale ) )[0] );
 		foreach ( $matrix as $disp_key => $map ) {
-			if ( strtolower( substr( $disp_key, 0, 2 ) ) === $display_lang && isset( $map[ $target_locale ] ) ) {
+			if ( strtolower( explode( '_', str_replace( '-', '_', $disp_key ) )[0] ) === $display_lang && isset( $map[ $target_locale ] ) ) {
 				return $map[ $target_locale ];
 			}
+		}
+
+		$catalog = self::locale_catalog();
+		if ( in_array( $display_lang, array( 'id', 'ms' ), true ) && ! empty( $catalog[ $target_locale ]['name_id'] ) ) {
+			return (string) $catalog[ $target_locale ]['name_id'];
+		}
+		if ( 'en' === $display_lang && ! empty( $catalog[ $target_locale ]['name'] ) ) {
+			return (string) $catalog[ $target_locale ]['name'];
 		}
 
 		// Dynamic fallback via PHP intl extension if installed.
@@ -282,7 +198,6 @@ final class Settings {
 			}
 		}
 
-		$catalog = self::locale_catalog();
 		return (string) ( $catalog[ $target_locale ]['native'] ?? $catalog[ $target_locale ]['name'] ?? $target_locale );
 	}
 
@@ -301,12 +216,15 @@ final class Settings {
 				'ja'    => 'Japanese',
 				'ko_KR' => 'Korean',
 				'zh_CN' => 'Chinese (Simplified)',
+				'zh_TW' => 'Chinese (Traditional)',
 				'fr_FR' => 'French',
 				'de_DE' => 'German',
 				'es_ES' => 'Spanish',
 				'nl_NL' => 'Dutch',
-				'jv_ID' => 'Javanese',
-				'su_ID' => 'Sundanese',
+				'pt_BR' => 'Portuguese (Brazil)',
+				'pt_PT' => 'Portuguese (Portugal)',
+				'it_IT' => 'Italian',
+				'ru_RU' => 'Russian',
 			),
 			'id_ID' => array(
 				'id_ID' => 'Indonesia',
@@ -316,12 +234,15 @@ final class Settings {
 				'ja'    => 'Jepang',
 				'ko_KR' => 'Korea',
 				'zh_CN' => 'Mandarin',
+				'zh_TW' => 'Mandarin (Tradisional)',
 				'fr_FR' => 'Prancis',
 				'de_DE' => 'Jerman',
 				'es_ES' => 'Spanyol',
 				'nl_NL' => 'Belanda',
-				'jv_ID' => 'Jawa',
-				'su_ID' => 'Sunda',
+				'pt_BR' => 'Portugis (Brasil)',
+				'pt_PT' => 'Portugis (Portugal)',
+				'it_IT' => 'Italia',
+				'ru_RU' => 'Rusia',
 			),
 			'ms_MY' => array(
 				'id_ID' => 'Indonesia',
@@ -335,8 +256,6 @@ final class Settings {
 				'de_DE' => 'Jerman',
 				'es_ES' => 'Sepanyol',
 				'nl_NL' => 'Belanda',
-				'jv_ID' => 'Jawa',
-				'su_ID' => 'Sunda',
 			),
 			'ar'    => array(
 				'id_ID' => 'الإندونيسية',
@@ -350,8 +269,6 @@ final class Settings {
 				'de_DE' => 'الألمانية',
 				'es_ES' => 'الإسبانية',
 				'nl_NL' => 'الهولندية',
-				'jv_ID' => 'الجاوية',
-				'su_ID' => 'السوندانية',
 			),
 			'ja'    => array(
 				'id_ID' => 'インドネシア語',
@@ -365,8 +282,6 @@ final class Settings {
 				'de_DE' => 'ドイツ語',
 				'es_ES' => 'スペイン語',
 				'nl_NL' => 'オランダ語',
-				'jv_ID' => 'ジャワ語',
-				'su_ID' => 'スンダ語',
 			),
 			'ko_KR' => array(
 				'id_ID' => '인도네시아어',
@@ -380,8 +295,6 @@ final class Settings {
 				'de_DE' => '독일어',
 				'es_ES' => '스페인어',
 				'nl_NL' => '네덜란드어',
-				'jv_ID' => '자바어',
-				'su_ID' => '순다어',
 			),
 			'zh_CN' => array(
 				'id_ID' => '印度尼西亚语',
@@ -395,8 +308,6 @@ final class Settings {
 				'de_DE' => '德语',
 				'es_ES' => '西班牙语',
 				'nl_NL' => '荷兰语',
-				'jv_ID' => '爪哇语',
-				'su_ID' => '巽他语',
 			),
 			'fr_FR' => array(
 				'id_ID' => 'Indonésien',
@@ -410,8 +321,6 @@ final class Settings {
 				'de_DE' => 'Allemand',
 				'es_ES' => 'Espagnol',
 				'nl_NL' => 'Néerlandais',
-				'jv_ID' => 'Javanais',
-				'su_ID' => 'Soundanais',
 			),
 			'de_DE' => array(
 				'id_ID' => 'Indonesisch',
@@ -425,8 +334,6 @@ final class Settings {
 				'de_DE' => 'Deutsch',
 				'es_ES' => 'Spanisch',
 				'nl_NL' => 'Niederländisch',
-				'jv_ID' => 'Javanisch',
-				'su_ID' => 'Sundanesisch',
 			),
 			'es_ES' => array(
 				'id_ID' => 'Indonesio',
@@ -440,8 +347,6 @@ final class Settings {
 				'de_DE' => 'Alemán',
 				'es_ES' => 'Español',
 				'nl_NL' => 'Neerlandés',
-				'jv_ID' => 'Javanés',
-				'su_ID' => 'Sundanés',
 			),
 			'nl_NL' => array(
 				'id_ID' => 'Indonesisch',
@@ -455,38 +360,6 @@ final class Settings {
 				'de_DE' => 'Duits',
 				'es_ES' => 'Spaans',
 				'nl_NL' => 'Nederlands',
-				'jv_ID' => 'Javaans',
-				'su_ID' => 'Soendanees',
-			),
-			'jv_ID' => array(
-				'id_ID' => 'Indonesia',
-				'en_US' => 'Inggris',
-				'ms_MY' => 'Melayu',
-				'ar'    => 'Arab',
-				'ja'    => 'Jepang',
-				'ko_KR' => 'Korea',
-				'zh_CN' => 'Mandarin',
-				'fr_FR' => 'Prancis',
-				'de_DE' => 'Jerman',
-				'es_ES' => 'Spanyol',
-				'nl_NL' => 'Walanda',
-				'jv_ID' => 'Jawa',
-				'su_ID' => 'Sunda',
-			),
-			'su_ID' => array(
-				'id_ID' => 'Indonésia',
-				'en_US' => 'Inggris',
-				'ms_MY' => 'Malayu',
-				'ar'    => 'Arab',
-				'ja'    => 'Jepang',
-				'ko_KR' => 'Koréa',
-				'zh_CN' => 'Mandarin',
-				'fr_FR' => 'Perancis',
-				'de_DE' => 'Jérman',
-				'es_ES' => 'Spanyol',
-				'nl_NL' => 'Walanda',
-				'jv_ID' => 'Jawa',
-				'su_ID' => 'Sunda',
 			),
 		);
 	}
@@ -734,7 +607,7 @@ final class Settings {
 	 */
 	private function clean_locale( string $locale ): string {
 		$clean = preg_replace( '/[^a-zA-Z0-9_-]/', '', trim( $locale ) );
-		return is_string( $clean ) ? substr( $clean, 0, 16 ) : '';
+		return is_string( $clean ) ? substr( $clean, 0, 24 ) : '';
 	}
 
 	/**
@@ -747,7 +620,7 @@ final class Settings {
 		if ( function_exists( 'sanitize_text_field' ) ) {
 			return sanitize_text_field( $value );
 		}
-		return trim( preg_replace( '/[\r\n\t]+/', ' ', strip_tags( $value ) ) ?? '' );
+		return trim( preg_replace( '/[\r\n\t]+/', ' ', wp_strip_all_tags( $value ) ) ?? '' );
 	}
 
 	/**
@@ -760,7 +633,7 @@ final class Settings {
 		if ( function_exists( 'sanitize_textarea_field' ) ) {
 			return sanitize_textarea_field( $value );
 		}
-		return trim( strip_tags( $value ) );
+		return trim( wp_strip_all_tags( $value ) );
 	}
 
 	/**

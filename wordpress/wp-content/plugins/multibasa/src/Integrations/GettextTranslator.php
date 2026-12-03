@@ -382,13 +382,13 @@ final class GettextTranslator {
 				wp_mkdir_p( $target_dir );
 			}
 			// Fall back cleanly to MultiBasa's own safe languages dir if WP_LANG_DIR/{plugins,themes} is not writable (e.g. CLI or strict host).
-			if ( ! is_dir( $target_dir ) || ! is_writable( $target_dir ) ) {
+			if ( ! is_dir( $target_dir ) || ! wp_is_writable( $target_dir ) ) {
 				$target_dir = $this->get_override_dir();
 				if ( ! is_dir( $target_dir ) ) {
 					wp_mkdir_p( $target_dir );
 				}
 			}
-			if ( ! is_dir( $target_dir ) || ! is_writable( $target_dir ) ) {
+			if ( ! is_dir( $target_dir ) || ! wp_is_writable( $target_dir ) ) {
 				continue;
 			}
 
@@ -475,7 +475,7 @@ final class GettextTranslator {
 							}
 							$stream = $zip->getFromIndex( $i );
 							$dest   = $real_target . DIRECTORY_SEPARATOR . $base_name;
-							if ( is_string( $stream ) && is_writable( $real_target ) && ( ! file_exists( $dest ) || is_writable( $dest ) ) ) {
+							if ( is_string( $stream ) && wp_is_writable( $real_target ) && ( ! file_exists( $dest ) || wp_is_writable( $dest ) ) ) {
 								if ( $use_fs ) {
 									$wp_filesystem->put_contents( $dest, $stream, $fs_mode );
 								} else {
@@ -484,7 +484,7 @@ final class GettextTranslator {
 								}
 							}
 						}
-						if ( $is_fallback_dir && is_writable( $real_target ) ) {
+						if ( $is_fallback_dir && wp_is_writable( $real_target ) ) {
 							$marker = $real_target . DIRECTORY_SEPARATOR . '.' . $slug . '-' . $lang . '.official';
 							if ( $use_fs ) {
 								$wp_filesystem->put_contents( $marker, gmdate( 'c' ), $fs_mode );

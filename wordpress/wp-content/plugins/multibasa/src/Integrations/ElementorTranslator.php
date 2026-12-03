@@ -507,7 +507,7 @@ final class ElementorTranslator {
 		if ( in_array( $key_str, self::REPEATER_KEYS, true ) ) {
 			return true;
 		}
-		if ( empty( $val ) || ! array_is_list( $val ) ) {
+		if ( empty( $val ) || array_keys( $val ) !== range( 0, count( $val ) - 1 ) ) {
 			return false;
 		}
 		$first = $val[0] ?? null;

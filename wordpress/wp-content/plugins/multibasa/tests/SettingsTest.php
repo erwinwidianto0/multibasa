@@ -42,15 +42,50 @@ final class SettingsTest {
 		}
 	}
 
-	public function test_locale_catalog_includes_indonesian_english_rtl_and_regional(): void {
+	public function test_locale_catalog_includes_complete_international_languages_and_no_regional_dialects(): void {
 		$catalog = Settings::locale_catalog();
-		foreach ( array( 'id_ID', 'en_US', 'ar', 'ja', 'jv_ID', 'su_ID' ) as $loc ) {
-			if ( ! isset( $catalog[ $loc ] ) ) {
-				throw new \RuntimeException( "Missing locale in catalog: {$loc}" );
+		if ( count( $catalog ) < 100 ) {
+			throw new \RuntimeException( 'Expected >= 100 international languages in catalog, got: ' . count( $catalog ) );
+		}
+
+		// Sub-national regional dialects must NOT appear in the international catalog.
+		foreach ( array( 'jv_ID', 'su_ID', 'ban', 'min', 'ace' ) as $regional ) {
+			if ( isset( $catalog[ $regional ] ) ) {
+				throw new \RuntimeException( "Regional dialect should not be in international catalog: {$regional}" );
 			}
 		}
-		if ( 'rtl' !== $catalog['ar']['dir'] ) {
-			throw new \RuntimeException( 'Arabic locale must be marked RTL.' );
+
+		// Major international & RTL languages must all be present.
+		foreach ( array( 'id_ID', 'en_US', 'en_GB', 'ar', 'he_IL', 'fa_IR', 'ur', 'ps', 'dv', 'ja', 'ko_KR', 'zh_CN', 'zh_TW', 'pt_BR', 'pt_PT', 'fil', 'vi', 'th', 'hi_IN', 'tr_TR', 'ru_RU', 'it_IT' ) as $loc ) {
+			if ( ! isset( $catalog[ $loc ] ) ) {
+				throw new \RuntimeException( "Missing international locale in catalog: {$loc}" );
+			}
+		}
+		foreach ( array( 'ar', 'he_IL', 'fa_IR', 'ur', 'ps', 'dv' ) as $rtl_loc ) {
+			if ( 'rtl' !== ( $catalog[ $rtl_loc ]['dir'] ?? '' ) ) {
+				throw new \RuntimeException( "RTL locale must be marked rtl: {$rtl_loc}" );
+			}
+		}
+
+		// Every catalog entry must have a unique URL code, valid fields, and an existing local SVG flag.
+		$seen_codes = array();
+		$flags_dir  = dirname( __DIR__ ) . '/assets/flags/';
+		foreach ( $catalog as $loc => $meta ) {
+			foreach ( array( 'code', 'hreflang', 'og_locale', 'name', 'name_id', 'native', 'dir', 'flag', 'region' ) as $key ) {
+				if ( '' === trim( (string) ( $meta[ $key ] ?? '' ) ) ) {
+					throw new \RuntimeException( "Missing metadata key '{$key}' for locale {$loc}" );
+				}
+			}
+			$code = (string) $meta['code'];
+			if ( isset( $seen_codes[ $code ] ) ) {
+				throw new \RuntimeException( "Duplicate URL code '{$code}' on {$loc} and {$seen_codes[ $code ]}" );
+			}
+			$seen_codes[ $code ] = $loc;
+
+			$svg = $flags_dir . $meta['flag'] . '.svg';
+			if ( ! file_exists( $svg ) ) {
+				throw new \RuntimeException( "Missing bundled SVG flag for {$loc}: {$svg}" );
+			}
 		}
 	}
 

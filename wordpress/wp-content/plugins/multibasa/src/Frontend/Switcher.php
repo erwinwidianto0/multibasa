@@ -499,9 +499,13 @@ final class Switcher {
 	 * Render bundled local SVG flag `<img>` tag (zero external CDN requests).
 	 */
 	private function flag_img( string $flag_code ): string {
-		$safe = preg_replace( '/[^a-z]/', '', strtolower( $flag_code ) ) ?? 'id';
+		$safe = preg_replace( '/[^a-z-]/', '', strtolower( $flag_code ) ) ?? 'id';
+		$safe = trim( $safe, '-' );
 		if ( '' === $safe ) {
 			$safe = 'id';
+		}
+		if ( defined( 'MLBS_DIR' ) && ! file_exists( MLBS_DIR . 'assets/flags/' . $safe . '.svg' ) ) {
+			$safe = file_exists( MLBS_DIR . 'assets/flags/un.svg' ) ? 'un' : 'id';
 		}
 		$base = defined( 'MLBS_URL' ) ? MLBS_URL : '';
 		return sprintf(

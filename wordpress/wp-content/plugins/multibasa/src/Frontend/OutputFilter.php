@@ -1193,7 +1193,7 @@ final class OutputFilter {
 				}
 				$link_open  = (string) $lm[3][0];
 				$raw_inner  = (string) $lm[6][0];
-				$link_text  = trim( function_exists( 'wp_strip_all_tags' ) ? wp_strip_all_tags( $raw_inner ) : strip_tags( $raw_inner ) );
+				$link_text  = trim( wp_strip_all_tags( $raw_inner ) );
 				$wrap_tag   = strtolower( (string) ( $lm[2][0] ?? '' ) );
 				$src_offset = (int) $lm[0][1];
 				$target_pos = (int) round( ( $src_offset / $total_src_len ) * strlen( $out ) );

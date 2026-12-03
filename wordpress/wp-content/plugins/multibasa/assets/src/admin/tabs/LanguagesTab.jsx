@@ -1,7 +1,9 @@
-import { useId, useState } from '@wordpress/element';
+import { useId, useMemo, useState } from '@wordpress/element';
 import { ArrowRight, Check } from 'lucide-react';
 import { api } from '../api/client';
 import { pickText } from '../i18n/ui';
+import LanguagePicker from '../components/LanguagePicker';
+import { groupCatalogByRegion } from '../utils/localeCatalog';
 import { Badge } from '../components/arc/badge/badge';
 import { Button } from '../components/arc/button/button';
 import SegmentedControl from '../components/arc/segmented-control/segmented-control';
@@ -76,7 +78,8 @@ export default function LanguagesTab({
 			.finally(() => setSaving(false));
 	};
 
-	const entries = Object.entries(catalog || {});
+	const entries = useMemo(() => Object.entries(catalog || {}), [catalog]);
+	const groupedSourceEntries = useMemo(() => groupCatalogByRegion(entries, uiLang), [entries, uiLang]);
 	const urlModeOptions = [
 		{ value: 'subdirectory', label: t('Subdirectory (/en/page/)', 'Subdirectory (/en/page/)') },
 		{ value: 'query', label: t('Query (?lang=en)', 'Query (?lang=en)') },
@@ -128,10 +131,14 @@ export default function LanguagesTab({
 									}));
 								}}
 							>
-								{entries.map(([loc, meta]) => (
-									<option key={loc} value={loc}>
-										{meta.native} ({loc})
-									</option>
+								{groupedSourceEntries.map((grp) => (
+									<optgroup key={grp.region} label={grp.label}>
+										{grp.entries.map(([loc, meta]) => (
+											<option key={loc} value={loc}>
+												{meta.native} — {uiLang === 'en' ? meta.name : meta.name_id || meta.name} ({loc})
+											</option>
+										))}
+									</optgroup>
 								))}
 							</select>
 						</div>
@@ -143,64 +150,53 @@ export default function LanguagesTab({
 							<p className={ui.settingHint}>
 								{limit > 0
 									? t(
-											`Terpilih ${form.target_locales.length} dari ${limit} bahasa target (Mode Free: 1 utama + 1 switch). Bahasa Arab otomatis mengaktifkan tata letak RTL.`,
-											`Selected ${form.target_locales.length} of ${limit} target language (Free Edition: 1 default + 1 switcher). Arabic enables RTL automatically.`
+											`Terpilih ${form.target_locales.length} dari ${limit} bahasa target (Mode Free: 1 utama + 1 switch). Bahasa RTL seperti Arab, Ibrani, Persia, dan Urdu otomatis mengaktifkan tata letak RTL.`,
+											`Selected ${form.target_locales.length} of ${limit} target language (Free Edition: 1 default + 1 switcher). RTL languages like Arabic, Hebrew, Persian, and Urdu enable RTL automatically.`
 										)
 									: t(
-											`Terpilih ${form.target_locales.length} bahasa target (Pro tanpa batas). Bahasa Arab otomatis mengaktifkan tata letak RTL.`,
-											`Selected ${form.target_locales.length} target languages (Pro unlimited). Arabic enables RTL automatically.`
+											`Terpilih ${form.target_locales.length} bahasa target (Pro tanpa batas). Bahasa RTL seperti Arab, Ibrani, Persia, dan Urdu otomatis mengaktifkan tata letak RTL.`,
+											`Selected ${form.target_locales.length} target languages (Pro unlimited). RTL languages like Arabic, Hebrew, Persian, and Urdu enable RTL automatically.`
 										)}
 							</p>
-							{limit > 0 && hasProModule && onNavigate && (
+							{limit > 0 && (
 								<div>
-									<Button variant="ghost" size="sm" onClick={() => onNavigate('license')}>
-										{t('Aktifkan Lisensi Pro', 'Activate Pro License')}
-										<ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
-									</Button>
+									{hasProModule && onNavigate ? (
+										<Button variant="ghost" size="sm" onClick={() => onNavigate('license')}>
+											{t('Aktifkan Lisensi Pro', 'Activate Pro License')}
+											<ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
+										</Button>
+									) : (
+										<a
+											href="https://multibasa.com"
+											target="_blank"
+											rel="noopener noreferrer"
+											style={{
+												display: 'inline-flex',
+												alignItems: 'center',
+												gap: '6px',
+												fontSize: '13px',
+												fontWeight: 600,
+												textDecoration: 'none',
+											}}
+										>
+											{t('Upgrade ke Pro', 'Upgrade to Pro')}
+											<ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
+										</a>
+									)}
 								</div>
 							)}
 						</div>
 						<div className={ui.settingControl} style={{ width: '100%' }}>
-							<div className={ui.langGrid}>
-								{entries
-									.filter(([loc]) => loc !== form.source_locale)
-									.map(([loc, meta]) => {
-										const checked = form.target_locales.includes(loc);
-										const atLimit = !checked && limit > 0 && form.target_locales.length >= limit;
-										return (
-											<label
-												key={loc}
-												className={[
-													ui.langTile,
-													checked ? ui.langTileSelected : '',
-													atLimit ? ui.langTileDisabled : '',
-												]
-													.filter(Boolean)
-													.join(' ')}
-											>
-												<input
-													type="checkbox"
-													checked={checked}
-													onChange={() => toggleTarget(loc)}
-												/>
-												{flagsUrl && (
-													<img
-														className={ui.flag}
-														src={`${flagsUrl}${meta.flag}.svg`}
-														alt=""
-														aria-hidden="true"
-													/>
-												)}
-												<span className={ui.langTileCopy}>
-													<span className={ui.langTileName}>{meta.native}</span>
-													<span className={ui.langTileCode}>
-														/{meta.code}/{meta.dir === 'rtl' ? ' RTL' : ''}
-													</span>
-												</span>
-											</label>
-										);
-									})}
-							</div>
+							<LanguagePicker
+								catalog={catalog}
+								sourceLocale={form.source_locale}
+								targetLocales={form.target_locales}
+								limit={limit}
+								flagsUrl={flagsUrl}
+								uiLang={uiLang}
+								variant="arc"
+								onToggleTarget={toggleTarget}
+							/>
 						</div>
 					</div>
 

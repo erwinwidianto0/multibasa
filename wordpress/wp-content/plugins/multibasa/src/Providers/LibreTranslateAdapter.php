@@ -32,6 +32,18 @@ final class LibreTranslateAdapter implements ProviderInterface {
 	}
 
 	/**
+	 * Resolve a WordPress locale into a LibreTranslate language code.
+	 */
+	public static function resolve_lang_code( string $locale ): string {
+		return match ( $locale ) {
+			'zh_TW', 'zh_HK' => 'zt',
+			'fil'            => 'tl',
+			'nb_NO'          => 'nb',
+			default          => strtolower( explode( '_', str_replace( '-', '_', $locale ) )[0] ),
+		};
+	}
+
+	/**
 	 * {@inheritDoc}
 	 */
 	public function translate_batch(
@@ -49,8 +61,8 @@ final class LibreTranslateAdapter implements ProviderInterface {
 			throw new ProviderException( 'LibreTranslate URL is empty or failed SSRF validation.', 400 );
 		}
 
-		$src_code = strtolower( substr( $source_locale, 0, 2 ) );
-		$tgt_code = strtolower( substr( $target_locale, 0, 2 ) );
+		$src_code = self::resolve_lang_code( $source_locale );
+		$tgt_code = self::resolve_lang_code( $target_locale );
 		$keys     = array_keys( $items );
 		$values   = array_values( $items );
 
@@ -76,13 +88,13 @@ final class LibreTranslateAdapter implements ProviderInterface {
 		);
 
 		if ( is_wp_error( $response ) ) {
-			throw new ProviderException( 'LibreTranslate network error: ' . $response->get_error_message(), 503 );
+			throw new ProviderException( 'LibreTranslate network error: ' . esc_html( $response->get_error_message() ), 503 );
 		}
 
 		$code = (int) wp_remote_retrieve_response_code( $response );
 		$body = (string) wp_remote_retrieve_body( $response );
 		if ( $code < 200 || $code >= 300 ) {
-			throw new ProviderException( "LibreTranslate returned HTTP {$code}.", $code );
+			throw new ProviderException( 'LibreTranslate returned HTTP ' . absint( $code ) . '.', absint( $code ) );
 		}
 
 		$decoded = json_decode( $body, true );

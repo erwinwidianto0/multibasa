@@ -201,7 +201,8 @@ final class Router {
 			if ( '' === $loc_str ) {
 				continue;
 			}
-			$code         = (string) ( $catalog[ $loc_str ]['code'] ?? strtolower( substr( $loc_str, 0, 2 ) ) );
+			$fallback     = strtolower( explode( '_', str_replace( '-', '_', $loc_str ) )[0] );
+			$code         = (string) ( $catalog[ $loc_str ]['code'] ?? $fallback );
 			$map[ $code ] = $loc_str;
 		}
 		return $map;
@@ -359,7 +360,8 @@ final class Router {
 		$mode     = (string) $this->settings->get( 'url_mode', 'subdirectory' );
 		$prefix_d = ! empty( $this->settings->get( 'prefix_default_locale', false ) );
 		$catalog  = Settings::locale_catalog();
-		$code     = (string) ( $catalog[ $target_locale ]['code'] ?? strtolower( substr( $target_locale, 0, 2 ) ) );
+		$fallback = strtolower( explode( '_', str_replace( '-', '_', $target_locale ) )[0] );
+		$code     = (string) ( $catalog[ $target_locale ]['code'] ?? $fallback );
 		$all_code = array_keys( $this->get_active_language_map() );
 
 		$parsed_url  = wp_parse_url( $url );
@@ -383,8 +385,8 @@ final class Router {
 		}
 		$rel_path = '/' . ltrim( $rel_path, '/' );
 
-		// Strip any existing language prefix segment (/en/, /id/, etc.).
-		if ( preg_match( '#^/([a-z]{2})(?:/(.*))?$#', $rel_path, $m ) && in_array( $m[1], $all_code, true ) ) {
+		// Strip any existing language prefix segment (/en/, /id/, /en-gb/, /pt-br/, /fil/).
+		if ( preg_match( '#^/([a-z]{2,3}(?:-[a-z0-9]{2,4})?)(?:/(.*))?$#', $rel_path, $m ) && in_array( $m[1], $all_code, true ) ) {
 			$rel_path = '/' . ltrim( (string) ( $m[2] ?? '' ), '/' );
 		}
 
@@ -677,7 +679,7 @@ final class Router {
 		$rel = '/' . ltrim( $rel, '/' );
 
 		$all_codes = array_keys( $this->get_active_language_map() );
-		if ( preg_match( '#^/([a-z]{2})(?:/(.*))?$#', $rel, $m ) && in_array( $m[1], $all_codes, true ) ) {
+		if ( preg_match( '#^/([a-z]{2,3}(?:-[a-z0-9]{2,4})?)(?:/(.*))?$#', $rel, $m ) && in_array( $m[1], $all_codes, true ) ) {
 			$rel = '/' . ltrim( (string) ( $m[2] ?? '' ), '/' );
 		}
 
@@ -735,18 +737,22 @@ final class Router {
 	}
 
 	/**
-	 * Format WP locale to BCP 47 hreflang code (e.g., id_ID -> id, en_US -> en, ja -> ja, zh_CN -> zh-Hans).
+	 * Format WP locale to BCP 47 hreflang code (e.g., id_ID -> id, en_US -> en, en_GB -> en-GB, zh_CN -> zh-Hans).
 	 *
-	 * Strictly follows ISO 639-1 / BCP 47 language codes (e.g., Japanese = `ja`, NOT country code `jp`).
+	 * Strictly follows Google Search Central ISO 639-1 / BCP 47 language codes (e.g., Japanese = `ja`, NOT `jp`).
 	 *
 	 * @param string $locale WP locale.
 	 * @return string
 	 */
 	public static function locale_to_hreflang( string $locale ): string {
+		$catalog = Settings::locale_catalog();
+		if ( ! empty( $catalog[ $locale ]['hreflang'] ) ) {
+			return (string) $catalog[ $locale ]['hreflang'];
+		}
 		return match ( $locale ) {
 			'zh_CN' => 'zh-Hans',
 			'zh_TW' => 'zh-Hant',
-			default => strtolower( substr( $locale, 0, 2 ) ),
+			default => strtolower( explode( '_', str_replace( '-', '_', $locale ) )[0] ),
 		};
 	}
 
@@ -757,10 +763,15 @@ final class Router {
 	 * @return string
 	 */
 	public static function locale_to_og_locale( string $locale ): string {
+		$catalog = Settings::locale_catalog();
+		if ( ! empty( $catalog[ $locale ]['og_locale'] ) ) {
+			return (string) $catalog[ $locale ]['og_locale'];
+		}
 		if ( str_contains( $locale, '_' ) ) {
 			return $locale;
 		}
-		return match ( strtolower( $locale ) ) {
+		$lower = strtolower( $locale );
+		return match ( $lower ) {
 			'ja'    => 'ja_JP',
 			'ar'    => 'ar_AR',
 			'ko'    => 'ko_KR',
@@ -772,7 +783,7 @@ final class Router {
 			'de'    => 'de_DE',
 			'es'    => 'es_ES',
 			'nl'    => 'nl_NL',
-			default => strtolower( substr( $locale, 0, 2 ) ) . '_' . strtoupper( substr( $locale, 0, 2 ) ),
+			default => $lower . '_' . strtoupper( substr( $lower, 0, 2 ) ),
 		};
 	}
 
@@ -833,7 +844,8 @@ final class Router {
 		if ( isset( $catalog[ $locale ]['dir'] ) ) {
 			return 'rtl' === $catalog[ $locale ]['dir'];
 		}
-		return in_array( strtolower( substr( $locale, 0, 2 ) ), array( 'ar', 'he', 'fa', 'ur' ), true );
+		$base = strtolower( explode( '_', str_replace( '-', '_', $locale ) )[0] );
+		return in_array( $base, array( 'ar', 'dv', 'fa', 'he', 'ps', 'ur' ), true );
 	}
 
 	/**
@@ -888,7 +900,7 @@ final class Router {
 	 * @return void
 	 */
 	public function register_rewrite_tags(): void {
-		add_rewrite_tag( '%mlbs_lang%', '([a-z]{2})' );
+		add_rewrite_tag( '%mlbs_lang%', '([a-z]{2,3}(?:-[a-z0-9]{2,4})?)' );
 	}
 
 	/**
@@ -1011,7 +1023,7 @@ final class Router {
 			}
 			$req_path  = '/' . ltrim( $req_path, '/' );
 			$all_codes = array_keys( $this->get_active_language_map() );
-			if ( preg_match( '#^/([a-z]{2})(?:/(.*))?$#', $req_path, $m ) && in_array( $m[1], $all_codes, true ) ) {
+			if ( preg_match( '#^/([a-z]{2,3}(?:-[a-z0-9]{2,4})?)(?:/(.*))?$#', $req_path, $m ) && in_array( $m[1], $all_codes, true ) ) {
 				$req_path = (string) ( $m[2] ?? '' );
 			}
 			$rel_path = trim( $req_path, '/' );
@@ -1313,7 +1325,7 @@ final class Router {
 		}
 		$rel_path = '/' . ltrim( $rel_path, '/' );
 
-		if ( preg_match( '#^/([a-z]{2})(?:/|$)#', $rel_path, $m ) && isset( $lang_map[ $m[1] ] ) ) {
+		if ( preg_match( '#^/([a-z]{2,3}(?:-[a-z0-9]{2,4})?)(?:/|$)#', $rel_path, $m ) && isset( $lang_map[ $m[1] ] ) ) {
 			$this->current_locale = $lang_map[ $m[1] ];
 			$this->is_secondary   = ( $this->current_locale !== $this->default_locale );
 		}
@@ -1334,7 +1346,7 @@ final class Router {
 		}
 		$rel      = '/' . ltrim( $rel, '/' );
 		$lang_map = $this->get_active_language_map();
-		if ( preg_match( '#^/([a-z]{2})(/.*)?$#', $rel, $m ) && isset( $lang_map[ $m[1] ] ) ) {
+		if ( preg_match( '#^/([a-z]{2,3}(?:-[a-z0-9]{2,4})?)(/.*)?$#', $rel, $m ) && isset( $lang_map[ $m[1] ] ) ) {
 			$rel = ! empty( $m[2] ) ? (string) $m[2] : '/';
 		}
 		return '/' . ltrim( rawurldecode( $rel ), '/' );

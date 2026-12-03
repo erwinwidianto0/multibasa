@@ -17,6 +17,17 @@ if ( ! defined( 'ABSPATH' ) ) {
 	define( 'ABSPATH', dirname( __DIR__ ) . '/' );
 }
 
+if ( ! function_exists( 'wp_strip_all_tags' ) ) {
+	function wp_strip_all_tags( string $text, bool $remove_breaks = false ): string {
+		$text = preg_replace( '@<(script|style)[^>]*?>.*?</\1>@si', '', $text ) ?? '';
+		$text = strip_tags( $text );
+		if ( $remove_breaks ) {
+			$text = preg_replace( '/[\r\n\t ]+/', ' ', $text ) ?? '';
+		}
+		return trim( $text );
+	}
+}
+
 // Convert every Warning, Notice, and E_DEPRECATED into an exception.
 set_error_handler(
 	static function ( int $severity, string $message, string $file, int $line ): bool {

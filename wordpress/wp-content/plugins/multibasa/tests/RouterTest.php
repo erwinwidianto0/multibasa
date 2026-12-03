@@ -223,33 +223,51 @@ final class RouterTest {
 	}
 
 	public function test_international_seo_codes_og_locale_tracking_strip_and_slug_length_cap(): void {
-		// Verify all 13 catalog locales emit strict ISO 639-1 / BCP 47 URL codes & hreflang (e.g., Japanese = `ja`, NOT `jp`).
+		// Verify Google Search Central ISO 639-1 / BCP 47 URL codes, hreflang & og:locale across international & regional variants.
 		$expected_hreflang = array(
 			'id_ID' => array( 'code' => 'id', 'hreflang' => 'id', 'og' => 'id_ID' ),
 			'en_US' => array( 'code' => 'en', 'hreflang' => 'en', 'og' => 'en_US' ),
+			'en_GB' => array( 'code' => 'en-gb', 'hreflang' => 'en-GB', 'og' => 'en_GB' ),
 			'ms_MY' => array( 'code' => 'ms', 'hreflang' => 'ms', 'og' => 'ms_MY' ),
 			'ar'    => array( 'code' => 'ar', 'hreflang' => 'ar', 'og' => 'ar_AR' ),
+			'he_IL' => array( 'code' => 'he', 'hreflang' => 'he', 'og' => 'he_IL' ),
+			'fa_IR' => array( 'code' => 'fa', 'hreflang' => 'fa', 'og' => 'fa_IR' ),
+			'ur'    => array( 'code' => 'ur', 'hreflang' => 'ur', 'og' => 'ur_PK' ),
 			'ja'    => array( 'code' => 'ja', 'hreflang' => 'ja', 'og' => 'ja_JP' ),
 			'ko_KR' => array( 'code' => 'ko', 'hreflang' => 'ko', 'og' => 'ko_KR' ),
 			'zh_CN' => array( 'code' => 'zh', 'hreflang' => 'zh-Hans', 'og' => 'zh_CN' ),
+			'zh_TW' => array( 'code' => 'zh-tw', 'hreflang' => 'zh-Hant', 'og' => 'zh_TW' ),
+			'zh_HK' => array( 'code' => 'zh-hk', 'hreflang' => 'zh-Hant-HK', 'og' => 'zh_HK' ),
+			'pt_BR' => array( 'code' => 'pt-br', 'hreflang' => 'pt-BR', 'og' => 'pt_BR' ),
+			'pt_PT' => array( 'code' => 'pt-pt', 'hreflang' => 'pt-PT', 'og' => 'pt_PT' ),
+			'fil'   => array( 'code' => 'fil', 'hreflang' => 'fil', 'og' => 'tl_PH' ),
+			'vi'    => array( 'code' => 'vi', 'hreflang' => 'vi', 'og' => 'vi_VN' ),
+			'th'    => array( 'code' => 'th', 'hreflang' => 'th', 'og' => 'th_TH' ),
 			'fr_FR' => array( 'code' => 'fr', 'hreflang' => 'fr', 'og' => 'fr_FR' ),
 			'de_DE' => array( 'code' => 'de', 'hreflang' => 'de', 'og' => 'de_DE' ),
 			'es_ES' => array( 'code' => 'es', 'hreflang' => 'es', 'og' => 'es_ES' ),
 			'nl_NL' => array( 'code' => 'nl', 'hreflang' => 'nl', 'og' => 'nl_NL' ),
-			'jv_ID' => array( 'code' => 'jv', 'hreflang' => 'jv', 'og' => 'jv_ID' ),
-			'su_ID' => array( 'code' => 'su', 'hreflang' => 'su', 'og' => 'su_ID' ),
+			'ru_RU' => array( 'code' => 'ru', 'hreflang' => 'ru', 'og' => 'ru_RU' ),
+			'it_IT' => array( 'code' => 'it', 'hreflang' => 'it', 'og' => 'it_IT' ),
+			'tr_TR' => array( 'code' => 'tr', 'hreflang' => 'tr', 'og' => 'tr_TR' ),
 		);
 
 		$catalog = Settings::locale_catalog();
 		foreach ( $expected_hreflang as $locale => $exp ) {
 			if ( ( $catalog[ $locale ]['code'] ?? '' ) !== $exp['code'] ) {
-				throw new \RuntimeException( "ISO 639-1 URL code mismatch for {$locale}" );
+				throw new \RuntimeException( "ISO 639-1 / BCP 47 URL code mismatch for {$locale}" );
 			}
 			if ( Router::locale_to_hreflang( $locale ) !== $exp['hreflang'] ) {
 				throw new \RuntimeException( "BCP 47 hreflang mismatch for {$locale}" );
 			}
 			if ( Router::locale_to_og_locale( $locale ) !== $exp['og'] ) {
 				throw new \RuntimeException( "OpenGraph og:locale mismatch for {$locale}: got " . Router::locale_to_og_locale( $locale ) );
+			}
+		}
+
+		foreach ( array( 'ar', 'he_IL', 'fa_IR', 'ur', 'ps', 'dv' ) as $rtl_loc ) {
+			if ( ! Router::is_rtl_locale( $rtl_loc ) ) {
+				throw new \RuntimeException( "Expected RTL locale: {$rtl_loc}" );
 			}
 		}
 
@@ -317,6 +335,35 @@ final class RouterTest {
 		}
 		if ( 'id_ID' !== $router->resolve_frontend_context_locale( '/wp-json/contact-form-7/v1/contact-forms/5/feedback', 'https://evil.example.com/en/contact/' ) ) {
 			throw new \RuntimeException( 'Cross-origin referer must be rejected.' );
+		}
+	}
+
+	public function test_regional_subtags_and_three_letter_codes_route_and_strip_cleanly(): void {
+		$settings = new Settings();
+		$settings->update(
+			array(
+				'source_locale'  => 'en_US',
+				'target_locales' => array( 'pt_BR', 'zh_TW', 'en_GB', 'fil' ),
+				'url_mode'       => 'subdirectory',
+			)
+		);
+		$router = new Router( $settings, new TranslationRepo() );
+		$home   = 'https://example.com';
+
+		$pt_url = $router->get_url_for_locale( 'https://example.com/pricing/', 'pt_BR', $home );
+		if ( 'https://example.com/pt-br/pricing/' !== $pt_url ) {
+			throw new \RuntimeException( 'pt_BR URL build failed: ' . $pt_url );
+		}
+		$switched = $router->get_url_for_locale( $pt_url, 'fil', $home );
+		if ( 'https://example.com/fil/pricing/' !== $switched ) {
+			throw new \RuntimeException( 'Switching from /pt-br/ to /fil/ failed: ' . $switched );
+		}
+		$back_default = $router->get_url_for_locale( $switched, 'en_US', $home );
+		if ( 'https://example.com/pricing/' !== $back_default ) {
+			throw new \RuntimeException( 'Stripping 3-letter /fil/ prefix back to default failed: ' . $back_default );
+		}
+		if ( '/pricing/' !== $router->get_canonical_relative_path( 'https://example.com/zh-tw/pricing/' ) ) {
+			throw new \RuntimeException( 'Canonical relative path failed for /zh-tw/.' );
 		}
 	}
 }

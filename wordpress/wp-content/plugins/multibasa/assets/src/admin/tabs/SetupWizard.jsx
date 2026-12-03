@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { api } from '../api/client';
 import { pickText } from '../i18n/ui';
+import LanguagePicker from '../components/LanguagePicker';
 import SwitcherPreview from '../components/SwitcherPreview';
+import { groupCatalogByRegion, resolveLocaleCode } from '../utils/localeCatalog';
 
 const STEPS = [
 	{ id: 1, num: '01', title: 'Paket & Aktivasi', sub: 'Pilih edisi & lisensi' },
@@ -188,13 +190,14 @@ export default function SetupWizard({
 	}, [isProBuild]);
 
 	const catalogEntries = useMemo(() => Object.entries(catalog || {}), [catalog]);
+	const groupedSourceEntries = useMemo(() => groupCatalogByRegion(catalogEntries, 'id'), [catalogEntries]);
 	const currentKeyInfo = (keys && keys[form.provider]) || { has_key: false, masked: '' };
 	const licState = licenseData?.state || {};
 	const licActive = licenseData !== null ? Boolean(licenseData?.is_active) : Boolean(isProActive);
 	const targetLimit = licActive ? 0 : Math.max(1, Number(maxTargetLocales || 1));
 
 	const previewLocale = form.target_locales[0] || (form.source_locale === 'en_US' ? 'id_ID' : 'en_US');
-	const previewCode = catalog?.[previewLocale]?.code || 'en';
+	const previewCode = resolveLocaleCode(previewLocale, catalog) || 'en';
 	const previewUrl =
 		form.url_mode === 'query'
 			? `${window.location.origin}/halaman-contoh/?lang=${previewCode}`
@@ -986,9 +989,9 @@ export default function SetupWizard({
 		const list = [form.source_locale, ...form.target_locales.slice(0, 3)];
 		return Array.from(new Set(list)).map((loc) => ({
 			loc,
-			code: catalog?.[loc]?.code || loc.slice(0, 2),
+			code: resolveLocaleCode(loc, catalog),
 			native: catalog?.[loc]?.native || loc,
-			flag: catalog?.[loc]?.flag || 'en',
+			flag: catalog?.[loc]?.flag || 'us',
 		}));
 	}, [form.source_locale, form.target_locales, catalog]);
 
@@ -1108,7 +1111,7 @@ export default function SetupWizard({
 						</div>
 						<div className="mlbs-wiz-lang-status-grid">
 							{form.target_locales.map((loc) => {
-								const meta = catalog?.[loc] || { native: loc, code: loc.slice(0, 2), flag: 'en' };
+								const meta = catalog?.[loc] || { native: loc, code: resolveLocaleCode(loc, catalog), flag: 'us' };
 								const st = langProgress[loc] || { status: 'queued', label: 'Menunggu' };
 								return (
 									<div key={loc} className={`mlbs-wiz-lang-status is-${st.status}`}>
@@ -1450,10 +1453,14 @@ export default function SetupWizard({
 														}));
 													}}
 												>
-													{catalogEntries.map(([loc, meta]) => (
-														<option key={loc} value={loc}>
-															{meta.native} ({loc})
-														</option>
+													{groupedSourceEntries.map((grp) => (
+														<optgroup key={grp.region} label={grp.label}>
+															{grp.entries.map(([loc, meta]) => (
+																<option key={loc} value={loc}>
+																	{meta.native} — {meta.name_id || meta.name} ({loc})
+																</option>
+															))}
+														</optgroup>
 													))}
 												</select>
 											</div>
@@ -1474,30 +1481,16 @@ export default function SetupWizard({
 												{targetLimit > 0 ? ` / ${targetLimit} (Mode Free)` : ' bahasa (Pro Unlimited)'}
 											</span>
 										</div>
-										<div className="mlbs-lang-grid">
-											{catalogEntries
-												.filter(([loc]) => loc !== form.source_locale)
-												.map(([loc, meta]) => {
-													const checked = form.target_locales.includes(loc);
-													const atLimit = !checked && targetLimit > 0 && form.target_locales.length >= targetLimit;
-													return (
-														<label
-															key={loc}
-															className={`mlbs-lang-item ${checked ? 'is-selected' : ''}`}
-															style={atLimit ? { opacity: 0.55 } : undefined}
-														>
-															<input type="checkbox" checked={checked} onChange={() => toggleTargetLocale(loc)} />
-															<img className="mlbs-flag-sm" src={`${flagsUrl}${meta.flag}.svg`} alt="" aria-hidden="true" />
-															<span>
-																<strong>{meta.native}</strong>
-																<span style={{ display: 'block', fontSize: '11px', color: 'var(--ui-ink-muted)' }}>
-																	/{meta.code}/ {meta.dir === 'rtl' ? '· RTL' : ''}
-																</span>
-															</span>
-														</label>
-													);
-												})}
-										</div>
+										<LanguagePicker
+											catalog={catalog}
+											sourceLocale={form.source_locale}
+											targetLocales={form.target_locales}
+											limit={targetLimit}
+											flagsUrl={flagsUrl}
+											uiLang="id"
+											variant="wizard"
+											onToggleTarget={toggleTargetLocale}
+										/>
 									</div>
 
 									<div className="mlbs-wiz-field-group">

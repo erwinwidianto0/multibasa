@@ -230,7 +230,7 @@ final class GeminiAdapter implements ProviderInterface {
 		);
 
 		if ( is_wp_error( $response ) ) {
-			throw new ProviderException( 'Gemini network error: ' . $response->get_error_message(), 503 );
+			throw new ProviderException( 'Gemini network error: ' . esc_html( $response->get_error_message() ), 503 );
 		}
 
 		$code = (int) wp_remote_retrieve_response_code( $response );
@@ -246,7 +246,7 @@ final class GeminiAdapter implements ProviderInterface {
 				$body,
 				$msg
 			);
-			throw new ProviderException( $msg, $code, $retry_after );
+			throw new ProviderException( esc_html( $msg ), absint( $code ), absint( $retry_after ) );
 		}
 
 		$data = json_decode( $body, true );

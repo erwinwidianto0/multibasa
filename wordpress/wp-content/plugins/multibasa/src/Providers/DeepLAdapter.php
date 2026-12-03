@@ -18,7 +18,7 @@ final class DeepLAdapter implements ProviderInterface {
 	private string $api_key;
 
 	/**
-	 * WordPress locale to DeepL language code mapping.
+	 * WordPress locale to DeepL target_lang code mapping.
 	 *
 	 * @var array<string, string>
 	 */
@@ -26,24 +26,108 @@ final class DeepLAdapter implements ProviderInterface {
 		'id_ID' => 'ID',
 		'en_US' => 'EN-US',
 		'en_GB' => 'EN-GB',
+		'en_AU' => 'EN-GB',
+		'en_CA' => 'EN-US',
+		'en_NZ' => 'EN-GB',
+		'en_ZA' => 'EN-GB',
 		'ms_MY' => 'MS',
 		'ja'    => 'JA',
 		'ko_KR' => 'KO',
 		'zh_CN' => 'ZH-HANS',
 		'zh_TW' => 'ZH-HANT',
-		'fr_FR' => 'FR',
-		'de_DE' => 'DE',
-		'es_ES' => 'ES',
-		'nl_NL' => 'NL',
-		'ar'    => 'AR',
-		'pt_BR' => 'PT-BR',
-		'pt_PT' => 'PT-PT',
-		'ru_RU' => 'RU',
-		'tr_TR' => 'TR',
+		'zh_HK' => 'ZH-HANT',
 		'vi'    => 'VI',
 		'th'    => 'TH',
+		'fil'   => 'TL',
+		'fr_FR' => 'FR',
+		'fr_CA' => 'FR',
+		'fr_BE' => 'FR',
+		'de_DE' => 'DE',
+		'de_AT' => 'DE',
+		'de_CH' => 'DE',
+		'es_ES' => 'ES',
+		'es_MX' => 'ES-419',
+		'es_AR' => 'ES-419',
+		'es_CO' => 'ES-419',
+		'pt_BR' => 'PT-BR',
+		'pt_PT' => 'PT-PT',
+		'it_IT' => 'IT',
+		'nl_NL' => 'NL',
+		'nl_BE' => 'NL',
+		'ar'    => 'AR',
 		'he_IL' => 'HE',
+		'fa_IR' => 'FA',
+		'ur'    => 'UR',
+		'ru_RU' => 'RU',
+		'uk'    => 'UK',
+		'pl_PL' => 'PL',
+		'ro_RO' => 'RO',
+		'el'    => 'EL',
+		'cs_CZ' => 'CS',
+		'sk_SK' => 'SK',
+		'hu_HU' => 'HU',
+		'bg_BG' => 'BG',
+		'hr'    => 'HR',
+		'sr_RS' => 'SR',
+		'bs_BA' => 'BS',
+		'sl_SI' => 'SL',
+		'mk_MK' => 'MK',
+		'sq'    => 'SQ',
+		'sv_SE' => 'SV',
+		'da_DK' => 'DA',
+		'nb_NO' => 'NB',
+		'fi'    => 'FI',
+		'is_IS' => 'IS',
+		'et'    => 'ET',
+		'lv'    => 'LV',
+		'lt_LT' => 'LT',
+		'be'    => 'BE',
+		'ga'    => 'GA',
+		'mt'    => 'MT',
+		'tr_TR' => 'TR',
+		'az'    => 'AZ',
+		'ka_GE' => 'KA',
+		'hy'    => 'HY',
+		'kk'    => 'KK',
+		'uz_UZ' => 'UZ',
+		'hi_IN' => 'HI',
+		'bn_BD' => 'BN',
+		'ta_IN' => 'TA',
+		'ne_NP' => 'NE',
+		'af'    => 'AF',
+		'sw'    => 'SW',
 	);
+
+	/**
+	 * Resolve a WordPress locale into a valid DeepL `target_lang` code.
+	 */
+	public static function resolve_target_lang( string $locale ): string {
+		if ( isset( self::TARGET_MAP[ $locale ] ) ) {
+			return self::TARGET_MAP[ $locale ];
+		}
+		$base = strtoupper( explode( '_', str_replace( '-', '_', $locale ) )[0] );
+		return $base;
+	}
+
+	/**
+	 * Resolve a WordPress locale into a valid DeepL `source_lang` base code (empty if auto-detect required).
+	 */
+	public static function resolve_source_lang( string $locale ): string {
+		$target = self::resolve_target_lang( $locale );
+		if ( str_starts_with( $target, 'EN-' ) ) {
+			return 'EN';
+		}
+		if ( str_starts_with( $target, 'PT-' ) ) {
+			return 'PT';
+		}
+		if ( str_starts_with( $target, 'ZH-' ) ) {
+			return 'ZH';
+		}
+		if ( str_starts_with( $target, 'ES-' ) ) {
+			return 'ES';
+		}
+		return 2 === strlen( $target ) ? $target : '';
+	}
 
 	public function __construct( string $api_key ) {
 		$this->api_key = trim( $api_key );
@@ -82,8 +166,8 @@ final class DeepLAdapter implements ProviderInterface {
 			throw new ProviderException( 'DeepL API key is not configured.', 401 );
 		}
 
-		$target_lang = self::TARGET_MAP[ $target_locale ] ?? strtoupper( substr( $target_locale, 0, 2 ) );
-		$source_lang = strtoupper( substr( $source_locale, 0, 2 ) );
+		$target_lang = self::resolve_target_lang( $target_locale );
+		$source_lang = self::resolve_source_lang( $source_locale );
 		$keys        = array_keys( $items );
 		$texts       = array_values( $items );
 
@@ -119,7 +203,7 @@ final class DeepLAdapter implements ProviderInterface {
 		);
 
 		if ( is_wp_error( $response ) ) {
-			throw new ProviderException( 'DeepL network error: ' . $response->get_error_message(), 503 );
+			throw new ProviderException( 'DeepL network error: ' . esc_html( $response->get_error_message() ), 503 );
 		}
 
 		$code = (int) wp_remote_retrieve_response_code( $response );
@@ -135,7 +219,7 @@ final class DeepLAdapter implements ProviderInterface {
 				$body,
 				$msg
 			);
-			throw new ProviderException( $msg, $code, $retry_after );
+			throw new ProviderException( esc_html( $msg ), absint( $code ), absint( $retry_after ) );
 		}
 
 		$decoded = json_decode( $body, true );

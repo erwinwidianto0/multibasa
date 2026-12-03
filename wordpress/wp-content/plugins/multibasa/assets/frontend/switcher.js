@@ -52,17 +52,28 @@
 			var hit = null;
 
 			for (var i = 0; i < prefs.length && !hit; i++) {
-				var code = (prefs[i] || '').split('-')[0].toLowerCase();
-				if (!code) {
+				var rawPref = (prefs[i] || '').toLowerCase();
+				if (!rawPref) {
 					continue;
 				}
-				if (code === cur) {
+				var baseCode = rawPref.split('-')[0];
+				if (rawPref === cur || baseCode === cur) {
 					break;
 				}
 				for (var j = 0; j < langs.length; j++) {
-					if ((langs[j].code || '').toLowerCase() === code) {
+					var langCode = (langs[j].code || '').toLowerCase();
+					if (langCode === rawPref) {
 						hit = langs[j];
 						break;
+					}
+				}
+				if (!hit) {
+					for (var k = 0; k < langs.length; k++) {
+						var kCode = (langs[k].code || '').toLowerCase();
+						if (kCode === baseCode) {
+							hit = langs[k];
+							break;
+						}
 					}
 				}
 			}

@@ -188,5 +188,33 @@ final class SwitcherTest {
 		if ( count( array_unique( $child_urls ) ) !== 3 ) {
 			throw new \RuntimeException( 'Switcher nav menu child URLs were overwritten to the same URL: ' . implode( ', ', $child_urls ) );
 		}
+
+		// Verify regional BCP-47 languages render distinct local SVG flags & valid hreflang attributes.
+		$settings->update(
+			array(
+				'source_locale'  => 'en_US',
+				'target_locales' => array( 'pt_BR', 'zh_TW' ),
+				'url_mode'       => 'subdirectory',
+			)
+		);
+		$reg_router   = new Router( $settings, new TranslationRepo() );
+		$reg_switcher = new Switcher( $settings, $reg_router );
+		$reg_html     = $reg_switcher->render(
+			array(
+				'style'       => 'dropdown',
+				'show_flags'  => true,
+				'show_native' => true,
+				'current_url' => 'https://example.com/',
+			)
+		);
+		if (
+			! str_contains( $reg_html, 'hreflang="pt-BR"' ) ||
+			! str_contains( $reg_html, 'hreflang="zh-Hant"' ) ||
+			! str_contains( $reg_html, 'assets/flags/us.svg' ) ||
+			! str_contains( $reg_html, 'assets/flags/br.svg' ) ||
+			! str_contains( $reg_html, 'assets/flags/tw.svg' )
+		) {
+			throw new \RuntimeException( 'Switcher missing regional hreflang or SVG flags: ' . $reg_html );
+		}
 	}
 }

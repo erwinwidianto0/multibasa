@@ -211,14 +211,14 @@ final class MetaBox {
 
 		printf(
 			'<div class="mlbs-col-langs" data-post-id="%d" data-post-title="%s" data-post-type="%s">',
-			$post_id,
+			absint( $post_id ),
 			esc_attr( (string) $post->post_title ),
 			esc_attr( (string) $post->post_type )
 		);
 
 		foreach ( $targets as $loc ) {
 			$locale = (string) $loc;
-			$code   = strtoupper( (string) ( $catalog[ $locale ]['code'] ?? substr( $locale, 0, 2 ) ) );
+			$code   = strtoupper( (string) ( $catalog[ $locale ]['code'] ?? explode( '_', str_replace( '-', '_', $locale ) )[0] ) );
 			$native = (string) ( $catalog[ $locale ]['native'] ?? $locale );
 			$st     = (string) ( $statuses[ $locale ]['status'] ?? 'untranslated' );
 			$cls    = in_array( $st, array( 'translated', 'manual' ), true )

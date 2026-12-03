@@ -645,10 +645,11 @@ final class RestController {
 		$language_coverage = array();
 		foreach ( $targets as $tloc ) {
 			$loc_str    = (string) $tloc;
+			$fallback_c = strtolower( explode( '_', str_replace( '-', '_', $loc_str ) )[0] );
 			$meta       = $catalog[ $loc_str ] ?? array(
-				'code'   => strtolower( substr( $loc_str, 0, 2 ) ),
+				'code'   => $fallback_c,
 				'native' => $loc_str,
-				'flag'   => 'en',
+				'flag'   => 'un',
 			);
 			$loc_url    = $this->plugin->router()->get_url_for_locale( trailingslashit( $home_raw ), $loc_str );
 			$tr_posts   = (int) ( $per_loc_counts[ $loc_str ]['translated'] ?? 0 );
@@ -657,7 +658,7 @@ final class RestController {
 
 			$language_coverage[] = array(
 				'locale'           => $loc_str,
-				'code'             => (string) ( $meta['code'] ?? substr( $loc_str, 0, 2 ) ),
+				'code'             => (string) ( $meta['code'] ?? $fallback_c ),
 				'native'           => (string) ( $meta['native'] ?? $loc_str ),
 				'flag'             => (string) ( $meta['flag'] ?? 'en' ),
 				'url'              => esc_url_raw( $loc_url ),
@@ -1567,7 +1568,7 @@ final class RestController {
 		);
 
 		$catalog   = Settings::locale_catalog();
-		$lang_code = (string) ( $catalog[ $locale ]['code'] ?? substr( $locale, 0, 2 ) );
+		$lang_code = (string) ( $catalog[ $locale ]['code'] ?? strtolower( explode( '_', str_replace( '-', '_', $locale ) )[0] ) );
 		$items     = array();
 
 		foreach ( $query->posts as $post ) {

@@ -143,7 +143,7 @@ final class TelemetryClient {
 	 * Compute anonymized deterministic SHA-256 site identifier.
 	 */
 	public function site_hash(): string {
-		$home = function_exists( 'home_url' ) ? (string) home_url() : 'http://localhost';
+		$home = (string) home_url();
 		$home = function_exists( 'untrailingslashit' ) ? untrailingslashit( $home ) : rtrim( $home, '/' );
 
 		return hash( 'sha256', strtolower( $home ) );
@@ -154,9 +154,7 @@ final class TelemetryClient {
 	 */
 	public function normalize_domain( string $url ): string {
 		$lower = strtolower( trim( $url ) );
-		$host  = function_exists( 'wp_parse_url' )
-			? wp_parse_url( $lower, PHP_URL_HOST )
-			: parse_url( $lower, PHP_URL_HOST );
+		$host  = wp_parse_url( $lower, PHP_URL_HOST );
 
 		if ( ! is_string( $host ) || '' === $host ) {
 			return '';
@@ -177,7 +175,7 @@ final class TelemetryClient {
 	public function build_payload( string $status = 'active' ): array {
 		global $wp_version;
 
-		$home           = function_exists( 'home_url' ) ? (string) home_url() : 'http://localhost';
+		$home           = (string) home_url();
 		$domain         = $this->normalize_domain( $home );
 		$target_locales = $this->settings->get( 'target_locales', array() );
 		$target_count   = is_array( $target_locales ) ? count( $target_locales ) : 0;
@@ -243,9 +241,7 @@ final class TelemetryClient {
 	 */
 	private function post_json( string $path, array $body, bool $blocking = true, int $timeout = 4 ): bool {
 		$url          = $this->api_base_url . $path;
-		$is_local_dev = str_starts_with( $url, 'http://localhost/' )
-			|| str_starts_with( $url, 'http://localhost:' )
-			|| str_starts_with( $url, 'http://127.0.0.1' );
+		$is_local_dev = function_exists( 'wp_get_environment_type' ) && 'local' === wp_get_environment_type();
 
 		$valid_url = $is_local_dev
 			? ( false !== filter_var( $url, FILTER_VALIDATE_URL ) )

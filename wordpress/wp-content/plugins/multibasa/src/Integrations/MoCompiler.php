@@ -256,7 +256,7 @@ final class MoCompiler {
 		}
 
 		if ( ! is_dir( $base_dir ) ) {
-			$made = function_exists( 'wp_mkdir_p' ) ? wp_mkdir_p( $base_dir ) : mkdir( $base_dir, 0755, true );
+			$made = wp_mkdir_p( $base_dir );
 			if ( ! $made ) {
 				return false;
 			}

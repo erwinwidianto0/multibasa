@@ -10,6 +10,7 @@ declare(strict_types=1);
 use MultiBasa\Engine\PromptBuilder;
 use MultiBasa\Providers\DeepLAdapter;
 use MultiBasa\Providers\GeminiAdapter;
+use MultiBasa\Providers\LibreTranslateAdapter;
 use MultiBasa\Providers\ProviderException;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -59,6 +60,24 @@ final class ProvidersAndPromptTest {
 		}
 		if ( 'https://api.deepl.com/v2' !== $pro->resolve_base_url() ) {
 			throw new \RuntimeException( 'DeepL Pro endpoint not detected.' );
+		}
+		if (
+			'PT-BR' !== DeepLAdapter::resolve_target_lang( 'pt_BR' ) ||
+			'EN-GB' !== DeepLAdapter::resolve_target_lang( 'en_GB' ) ||
+			'ZH-HANT' !== DeepLAdapter::resolve_target_lang( 'zh_TW' ) ||
+			'ES-419' !== DeepLAdapter::resolve_target_lang( 'es_MX' ) ||
+			'EN' !== DeepLAdapter::resolve_source_lang( 'en_GB' ) ||
+			'PT' !== DeepLAdapter::resolve_source_lang( 'pt_BR' ) ||
+			'ZH' !== DeepLAdapter::resolve_source_lang( 'zh_TW' )
+		) {
+			throw new \RuntimeException( 'DeepL regional target/source code resolution failed.' );
+		}
+		if (
+			'zt' !== LibreTranslateAdapter::resolve_lang_code( 'zh_TW' ) ||
+			'tl' !== LibreTranslateAdapter::resolve_lang_code( 'fil' ) ||
+			'nb' !== LibreTranslateAdapter::resolve_lang_code( 'nb_NO' )
+		) {
+			throw new \RuntimeException( 'LibreTranslate regional/3-letter language code resolution failed.' );
 		}
 	}
 

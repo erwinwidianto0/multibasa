@@ -1,94 +1,6 @@
 import { useEffect, useState } from '@wordpress/element';
 import { pickText } from '../i18n/ui';
-
-/**
- * Mirrors Settings::get_localized_language_name() in PHP 1:1 so the Admin preview
- * renders the exact same dynamic localized labels as the live frontend Switcher.
- */
-const LOCALIZED_NAMES = {
-	id_ID: {
-		id_ID: 'Indonesia',
-		en_US: 'Inggris',
-		ms_MY: 'Melayu',
-		ar: 'Arab',
-		ja: 'Jepang',
-		ko_KR: 'Korea',
-		zh_CN: 'Mandarin',
-		fr_FR: 'Prancis',
-		de_DE: 'Jerman',
-		es_ES: 'Spanyol',
-		nl_NL: 'Belanda',
-		jv_ID: 'Jawa',
-		su_ID: 'Sunda',
-	},
-	en_US: {
-		id_ID: 'Indonesian',
-		en_US: 'English',
-		ms_MY: 'Malay',
-		ar: 'Arabic',
-		ja: 'Japanese',
-		ko_KR: 'Korean',
-		zh_CN: 'Chinese',
-		fr_FR: 'French',
-		de_DE: 'German',
-		es_ES: 'Spanish',
-		nl_NL: 'Dutch',
-		jv_ID: 'Javanese',
-		su_ID: 'Sundanese',
-	},
-	ja: {
-		id_ID: 'インドネシア語',
-		en_US: '英語',
-		ms_MY: 'マレー語',
-		ar: 'アラビア語',
-		ja: '日本語',
-		ko_KR: '韓国語',
-		zh_CN: '中国語',
-		fr_FR: 'フランス語',
-		de_DE: 'ドイツ語',
-		es_ES: 'スペイン語',
-		nl_NL: 'オランダ語',
-		jv_ID: 'ジャワ語',
-		su_ID: 'スンダ語',
-	},
-	ko_KR: {
-		id_ID: '인도네시아어',
-		en_US: '영어',
-		ms_MY: '말레이어',
-		ar: '아랍어',
-		ja: '일본어',
-		ko_KR: '한국어',
-		zh_CN: '중국어',
-		fr_FR: '프랑스어',
-		de_DE: '독일어',
-		es_ES: '스페인어',
-		nl_NL: '네덜란드어',
-		jv_ID: '자바어',
-		su_ID: '순다어',
-	},
-	ar: {
-		id_ID: 'الإندونيسية',
-		en_US: 'الإنجليزية',
-		ms_MY: 'الماليزية',
-		ar: 'العربية',
-		ja: 'اليابانية',
-		ko_KR: 'الكورية',
-		zh_CN: 'الصينية',
-		fr_FR: 'الفرنسية',
-		de_DE: 'الألمانية',
-		es_ES: 'الإسبانية',
-		nl_NL: 'الهولندية',
-		jv_ID: 'الجاوية',
-		su_ID: 'السوندانية',
-	},
-};
-
-function getLocalizedLabel(targetLocale, displayLocale, catalog) {
-	if (LOCALIZED_NAMES[displayLocale]?.[targetLocale]) {
-		return LOCALIZED_NAMES[displayLocale][targetLocale];
-	}
-	return catalog?.[targetLocale]?.native || targetLocale;
-}
+import { getLocalizedLanguageLabel, resolveLocaleCode } from '../utils/localeCatalog';
 
 /**
  * Exact 1:1 Interactive Preview of the live Frontend Language Switcher.
@@ -121,10 +33,11 @@ export default function SwitcherPreview({
 		}
 	}, [items.join(',')]);
 
-	const activeMeta = catalog?.[activeLoc] || { flag: 'id', code: activeLoc.slice(0, 2), native: activeLoc };
+	const activeMeta = catalog?.[activeLoc] || { flag: 'id', code: resolveLocaleCode(activeLoc, catalog), native: activeLoc };
+	const activeCode = resolveLocaleCode(activeLoc, catalog);
 	const activeLabel = showNative
-		? getLocalizedLabel(activeLoc, activeLoc, catalog)
-		: String(activeMeta.code || activeLoc.slice(0, 2)).toUpperCase();
+		? getLocalizedLanguageLabel(activeLoc, activeLoc, catalog)
+		: activeCode.toUpperCase();
 
 	const alignStart = floating && floatingPos === 'bottom-start';
 	const isInlineVariant = ['inline', 'segmented', 'underline_tabs', 'pill_chips', 'compact_code', 'slash_links', 'flags'].includes(style);
@@ -223,17 +136,18 @@ export default function SwitcherPreview({
 					<nav className={variantCls} aria-label={t('Pratinjau Switcher', 'Switcher Preview')}>
 						<ul className="mlbs-switcher-inline">
 							{items.map((loc) => {
-								const meta = catalog?.[loc] || { flag: 'id', code: loc.slice(0, 2), native: loc };
+								const meta = catalog?.[loc] || { flag: 'id', code: resolveLocaleCode(loc, catalog), native: loc };
+								const locCode = resolveLocaleCode(loc, catalog);
 								const isActive = loc === activeLoc;
-								const locName = getLocalizedLabel(loc, activeLoc, catalog);
+								const locName = getLocalizedLanguageLabel(loc, activeLoc, catalog);
 								const label =
 									style === 'flags'
 										? ''
 										: style === 'compact_code' || style === 'slash_links'
-											? String(meta.code || loc.slice(0, 2)).toUpperCase()
+											? locCode.toUpperCase()
 											: showNative
 												? locName
-												: String(meta.code || loc.slice(0, 2)).toUpperCase();
+												: locCode.toUpperCase();
 								return (
 									<li key={loc}>
 										<a
@@ -270,7 +184,7 @@ export default function SwitcherPreview({
 								<img className="mlbs-flag" src={`${flagsUrl}${activeMeta.flag}.svg`} alt="" width="18" height="12" />
 							)}
 							{style === 'dropdown_card' && (
-								<span className="mlbs-code-badge">{String(activeMeta.code || activeLoc.slice(0, 2)).toUpperCase()}</span>
+								<span className="mlbs-code-badge">{activeCode.toUpperCase()}</span>
 							)}
 							<span>{activeLabel}</span>
 							<svg className="mlbs-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -285,10 +199,10 @@ export default function SwitcherPreview({
 						</button>
 						<ul className="mlbs-switcher-menu">
 							{items.map((loc) => {
-								const meta = catalog?.[loc] || { flag: 'id', code: loc.slice(0, 2), native: loc };
+								const meta = catalog?.[loc] || { flag: 'id', code: resolveLocaleCode(loc, catalog), native: loc };
 								const isActive = loc === activeLoc;
-								const locName = getLocalizedLabel(loc, activeLoc, catalog);
-								const label = showNative ? locName : String(meta.code || loc.slice(0, 2)).toUpperCase();
+								const locName = getLocalizedLanguageLabel(loc, activeLoc, catalog);
+								const label = showNative ? locName : resolveLocaleCode(loc, catalog).toUpperCase();
 								return (
 									<li key={loc}>
 										<a
