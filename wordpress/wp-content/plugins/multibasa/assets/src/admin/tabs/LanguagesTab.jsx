@@ -17,6 +17,7 @@ export default function LanguagesTab({
 	uiLang = 'id',
 	supportsMultipleLanguages = false,
 	onUpdated,
+	onNavigate,
 	onNotify,
 }) {
 	const id = useId();
@@ -199,7 +200,8 @@ export default function LanguagesTab({
 									onToggleTarget={toggleTarget}
 								/>
 							) : (
-								<select
+								<>
+									<select
 									id={`${id}-target-single`}
 									className={ui.select}
 									value={form.target_locales[0] || ''}
@@ -224,6 +226,27 @@ export default function LanguagesTab({
 										</optgroup>
 									))}
 								</select>
+								{onNavigate && (
+									<p className={ui.settingHint} style={{ marginTop: '8px' }}>
+										{t('Butuh lebih dari 2 bahasa sekaligus?', 'Need more than 2 languages at once?')}{' '}
+										<button
+											type="button"
+											onClick={() => onNavigate('upgrade')}
+											style={{
+												background: 'none',
+												border: 'none',
+												padding: 0,
+												color: '#0f766e',
+												fontWeight: 600,
+												cursor: 'pointer',
+												textDecoration: 'underline',
+											}}
+										>
+											{t('Pelajari add-on MultiBasa Pro', 'Learn about MultiBasa Pro')}
+										</button>
+									</p>
+								)}
+								</>
 							)}
 						</div>
 					</div>

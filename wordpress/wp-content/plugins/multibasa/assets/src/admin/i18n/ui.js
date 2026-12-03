@@ -21,6 +21,7 @@ export const NAV_LABELS = {
 		gettext: 'Tema & Plugin',
 		glossary: 'Glosarium',
 		switcher: 'Switcher & Sistem',
+		upgrade: 'MultiBasa Pro',
 		license: 'Lisensi & Pro',
 	},
 	en: {
@@ -33,6 +34,7 @@ export const NAV_LABELS = {
 		gettext: 'Theme & Plugins',
 		glossary: 'Glossary',
 		switcher: 'Switcher & Settings',
+		upgrade: 'Go Pro',
 		license: 'License & Pro',
 	},
 };

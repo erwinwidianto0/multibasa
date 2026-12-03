@@ -46,6 +46,7 @@ final class AdminMenu {
 		'gettext'   => 'multibasa-gettext',
 		'glossary'  => 'multibasa-glossary',
 		'switcher'  => 'multibasa-switcher',
+		'upgrade'   => 'multibasa-upgrade',
 	);
 
 	public function __construct( Plugin $plugin ) {
@@ -56,6 +57,31 @@ final class AdminMenu {
 		add_action( 'admin_menu', array( $this, 'register_menu' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 		add_filter( 'all_plugins', array( $this, 'filter_plugin_list_name' ), 20, 1 );
+		if ( defined( 'MLBS_BASENAME' ) ) {
+			add_filter( 'plugin_action_links_' . MLBS_BASENAME, array( $this, 'filter_plugin_action_links' ) );
+		}
+	}
+
+	/**
+	 * Add clean Settings and optional Get Pro links on WP Admin -> Plugins.
+	 *
+	 * @param mixed $links Existing plugin action links.
+	 * @return array<int|string, string>
+	 */
+	public function filter_plugin_action_links( mixed $links ): array {
+		$out   = is_array( $links ) ? $links : array();
+		$label = 'en' === $this->plugin->settings()->resolve_admin_language() ? 'Settings' : 'Pengaturan';
+		array_unshift(
+			$out,
+			'<a href="' . esc_url( admin_url( 'admin.php?page=' . self::TAB_SLUGS['dashboard'] ) ) . '">' . esc_html( $label ) . '</a>'
+		);
+		if ( (bool) apply_filters( 'multibasa_show_upgrade_menu', true ) ) {
+			$pro_url = 'en' === $this->plugin->settings()->resolve_admin_language()
+				? 'https://multibasa.com/en/pricing'
+				: 'https://multibasa.com/harga';
+			$out[]   = '<a href="' . esc_url( $pro_url ) . '" target="_blank" rel="noopener noreferrer" style="color:#0f766e;font-weight:600;">' . esc_html__( 'Get Pro', 'multibasa' ) . '</a>';
+		}
+		return $out;
 	}
 
 	/**
@@ -116,6 +142,9 @@ final class AdminMenu {
 				'glossary'  => 'Glosarium',
 				'switcher'  => 'Switcher & Sistem',
 			);
+		if ( (bool) apply_filters( 'multibasa_show_upgrade_menu', true ) ) {
+			$submenus['upgrade'] = 'en' === $admin_lang ? 'Go Pro' : 'MultiBasa Pro';
+		}
 		$submenus = (array) apply_filters( 'multibasa_admin_submenus', $submenus, $admin_lang );
 		$tab_slugs = (array) apply_filters( 'multibasa_admin_tab_slugs', self::TAB_SLUGS );
 
@@ -234,6 +263,7 @@ final class AdminMenu {
 					'adminLang'                 => $this->plugin->settings()->resolve_admin_language(),
 					'version'                   => MLBS_VERSION,
 					'supportsMultipleLanguages' => $this->plugin->supports_multiple_languages(),
+					'showUpgradeMenu'           => (bool) apply_filters( 'multibasa_show_upgrade_menu', true ),
 					'canManageSettings'         => $can_manage,
 					'canTranslate'              => Roles::can_translate(),
 					'brandName'                 => $brand_label,
@@ -245,18 +275,7 @@ final class AdminMenu {
 	}
 
 	private function resolve_brand_label(): string {
-		$wl = $this->plugin->settings()->get( 'white_label', array() );
-		if (
-			is_array( $wl ) &&
-			! empty( $wl['enabled'] ) &&
-			class_exists( '\MultiBasa\Pro\Bootstrap' ) &&
-			\MultiBasa\Pro\Bootstrap::instance( $this->plugin )->license()->is_active( 'white_label' )
-		) {
-			$custom = trim( (string) ( $wl['menu_label'] ?? '' ) );
-			if ( '' !== $custom ) {
-				return $custom;
-			}
-		}
-		return 'MultiBasa';
+		$label = (string) apply_filters( 'multibasa_admin_brand_label', 'MultiBasa' );
+		return '' !== trim( $label ) ? $label : 'MultiBasa';
 	}
 }

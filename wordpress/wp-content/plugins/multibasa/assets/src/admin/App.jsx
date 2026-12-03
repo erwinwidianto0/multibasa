@@ -10,6 +10,7 @@ import {
 	LayoutGrid,
 	ShieldCheck,
 	SlidersHorizontal,
+	Sparkles,
 } from 'lucide-react';
 import { api } from './api/client';
 import { NAV_LABELS, pickText, resolveAdminLang, syncWpSubmenuLabels } from './i18n/ui';
@@ -26,6 +27,7 @@ import BulkTranslateTab from './tabs/BulkTranslateTab';
 import GettextTab from './tabs/GettextTab';
 import GlossaryTab from './tabs/GlossaryTab';
 import SwitcherTab from './tabs/SwitcherTab';
+import UpgradeTab from './tabs/UpgradeTab';
 
 const NAV_ICONS = {
 	dashboard: LayoutGrid,
@@ -37,6 +39,7 @@ const NAV_ICONS = {
 	gettext: Languages,
 	glossary: BookOpen,
 	switcher: SlidersHorizontal,
+	upgrade: Sparkles,
 	license: ShieldCheck,
 };
 
@@ -55,6 +58,7 @@ const DEFAULT_TAB_SLUGS = {
 	gettext: 'multibasa-gettext',
 	glossary: 'multibasa-glossary',
 	switcher: 'multibasa-switcher',
+	upgrade: 'multibasa-upgrade',
 	license: 'multibasa-license',
 };
 
@@ -358,6 +362,7 @@ export default function App({ config }) {
 				{ id: 'gettext', label: navLabels.gettext },
 				{ id: 'glossary', label: navLabels.glossary },
 				{ id: 'switcher', label: navLabels.switcher },
+				...(config.showUpgradeMenu && !hasProModule ? [{ id: 'upgrade', label: navLabels.upgrade }] : []),
 				...(hasProModule ? [{ id: 'license', label: navLabels.license }] : []),
 			]
 		: [
@@ -570,6 +575,9 @@ export default function App({ config }) {
 										onRolesUpdated={setAssignableRoles}
 										onNotify={notify}
 									/>
+								)}
+								{canManage && tab === 'upgrade' && config.showUpgradeMenu && !hasProModule && (
+									<UpgradeTab uiLang={uiLang} />
 								)}
 								{canManage && tab === 'license' && hasProModule && ProLicenseTab && (
 									<ProLicenseTab

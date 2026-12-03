@@ -64,6 +64,7 @@ final class Bootstrap {
 		);
 
 		// Feature hooks into MultiBasa (Free).
+		add_filter( 'multibasa_show_upgrade_menu', '__return_false' );
 		add_filter( 'multibasa_supports_multiple_languages', array( $this, 'filter_supports_multiple_languages' ) );
 		add_filter( 'multibasa_admin_brand_label', array( $this, 'filter_admin_brand_label' ) );
 		add_filter( 'multibasa_plugin_list_entry', array( $this, 'filter_plugin_list_entry' ) );

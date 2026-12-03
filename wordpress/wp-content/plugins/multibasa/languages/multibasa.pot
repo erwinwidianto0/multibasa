@@ -3,7 +3,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: multibasa\n"
-"POT-Creation-Date: 2026-12-03 19:03+0000\n"
+"POT-Creation-Date: 2026-12-03 19:11+0000\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -161,11 +161,15 @@ msgstr ""
 msgid "Buka Visual Editor"
 msgstr ""
 
-#: src/Admin/AdminMenu.php:144
+#: src/Admin/AdminMenu.php:82
+msgid "Get Pro"
+msgstr ""
+
+#: src/Admin/AdminMenu.php:173
 msgid "Anda tidak memiliki izin mengakses halaman ini."
 msgstr ""
 
-#: src/Admin/AdminMenu.php:152
+#: src/Admin/AdminMenu.php:181
 msgid "Hanya Administrator yang dapat mengakses pengaturan ini."
 msgstr ""
 
