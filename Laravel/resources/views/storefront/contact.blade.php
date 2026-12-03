@@ -177,11 +177,11 @@
                         {{ __('contact.ch_wa_desc') }}
                     </p>
                     <div>
-                        <a href="https://wa.me/6281234567890?text={{ rawurlencode(__('contact.wa_prefill')) }}"
+                        <a href="https://wa.me/{{ config('services.multibasa.whatsapp_support', '6285314934782') }}?text={{ rawurlencode(__('contact.wa_prefill')) }}"
                            target="_blank"
                            rel="noopener noreferrer"
                            class="arc-section-link text-sm">
-                            <span>{{ __('contact.ch_wa_cta') }}</span>
+                            <span>{{ __('contact.ch_wa_cta') }} (+62 853-1493-4782)</span>
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <line x1="5" y1="12" x2="19" y2="12"></line>
                                 <polyline points="12 5 19 12 12 19"></polyline>
@@ -196,8 +196,8 @@
                         {{ __('contact.ch_email_desc') }}
                     </p>
                     <div>
-                        <a href="mailto:support@multibasa.com" class="arc-section-link text-sm">
-                            <span>{{ __('contact.ch_email_cta') }}</span>
+                        <a href="mailto:{{ config('services.multibasa.admin_email', 'info@multibasa.com') }}" class="arc-section-link text-sm">
+                            <span>{{ __('contact.ch_email_cta') }} ({{ config('services.multibasa.admin_email', 'info@multibasa.com') }})</span>
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <line x1="5" y1="12" x2="19" y2="12"></line>
                                 <polyline points="12 5 19 12 12 19"></polyline>

@@ -149,10 +149,10 @@
                         </label>
                         <input id="contact_recipient_email" name="contact_recipient_email" type="email"
                                value="{{ old('contact_recipient_email', $settings['contact_recipient_email'] ?? '') }}"
-                               placeholder="support@multibasa.com"
+                               placeholder="info@multibasa.com"
                                class="arc-input font-mono !text-xs">
                         <p class="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
-                            {{ __('admin_smtp.contact_recipient_help', ['resolved' => $resolvedContactRecipient ?? 'support@multibasa.com']) }}
+                            {{ __('admin_smtp.contact_recipient_help', ['resolved' => $resolvedContactRecipient ?? 'info@multibasa.com']) }}
                         </p>
                     </div>
                 </div>

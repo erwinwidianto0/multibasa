@@ -75,11 +75,11 @@ class MailConfigService
             return $fromAddr;
         }
 
-        $configFallback = strtolower(trim((string) config('mail.from.address', 'support@multibasa.com')));
+        $configFallback = strtolower(trim((string) config('mail.from.address', 'info@multibasa.com')));
 
         return filter_var($configFallback, FILTER_VALIDATE_EMAIL) !== false
             ? $configFallback
-            : 'support@multibasa.com';
+            : 'info@multibasa.com';
     }
 
     /**

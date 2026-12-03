@@ -142,7 +142,7 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee('Ada pertanyaan sebelum memilih paket? Tim kami siap membantu')
             ->assertSee('Portal pelanggan MultiBasa')
             ->assertSee('WhatsApp Resmi MultiBasa')
-            ->assertSee('support@multibasa.com')
+            ->assertSee('info@multibasa.com')
             ->assertDontSee('github.com', false)
             ->assertDontSee('Repositori GitHub');
 
