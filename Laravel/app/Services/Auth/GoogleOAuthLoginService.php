@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Services\Auth;
 
 use App\Models\SiteSetting;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Public Google Sign-In (OAuth 2.0 / OpenID Connect) service for /login and /register.
@@ -47,6 +49,39 @@ class GoogleOAuthLoginService
     public function isReady(): bool
     {
         return $this->getPublicConfig()['is_ready'];
+    }
+
+    /**
+     * Auto-heal missing google_id / google_email columns on `users` when code is deployed
+     * before `php artisan migrate --force` is run on shared/cPanel hosting.
+     */
+    public function ensureUsersColumnsReady(): bool
+    {
+        try {
+            if (! Schema::hasTable('users')) {
+                return false;
+            }
+
+            $hasGoogleId = Schema::hasColumn('users', 'google_id');
+            $hasGoogleEmail = Schema::hasColumn('users', 'google_email');
+
+            if ($hasGoogleId && $hasGoogleEmail) {
+                return true;
+            }
+
+            Schema::table('users', function (Blueprint $table) use ($hasGoogleId, $hasGoogleEmail): void {
+                if (! $hasGoogleId) {
+                    $table->string('google_id', 64)->nullable()->index()->after('email');
+                }
+                if (! $hasGoogleEmail) {
+                    $table->string('google_email', 255)->nullable()->index()->after('google_id');
+                }
+            });
+
+            return Schema::hasColumn('users', 'google_id') && Schema::hasColumn('users', 'google_email');
+        } catch (\Throwable) {
+            return Schema::hasColumn('users', 'google_id');
+        }
     }
 
     /**

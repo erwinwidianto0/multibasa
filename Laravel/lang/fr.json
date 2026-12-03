@@ -3040,6 +3040,7 @@
     "portal.google_disconnected_success": "Compte Google deconnecte. Vous pouvez toujours vous connecter avec votre e-mail et mot de passe.",
     "portal.google_link_sub": "Associez votre compte Gmail pour vous connecter avec votre ancien e-mail ou en 1 clic via Google.",
     "portal.google_link_title": "Connecter un compte Google / Gmail",
+    "portal.google_schema_missing": "Les colonnes Google manquent en base de donnees. Veuillez executer les migrations (php artisan migrate --force) d'abord.",
     "portal.install_guide": "Guide d'installation",
     "portal.inv_billed_to": "Facturé à",
     "portal.inv_col_amount": "Montant",

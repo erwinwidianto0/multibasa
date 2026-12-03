@@ -373,6 +373,8 @@ class AuthController extends Controller
             ]);
         }
 
+        $googleAuth->ensureUsersColumnsReady();
+
         $email = strtolower(trim((string) $profile['email']));
         $googleId = trim((string) $profile['sub']);
         $name = (string) $profile['name'];
@@ -380,6 +382,12 @@ class AuthController extends Controller
         $hasGoogleEmailColumn = Schema::hasColumn('users', 'google_email');
 
         if ($isLinkMode) {
+            if (! $hasGoogleColumn) {
+                return redirect()->to($failureRoute)->withErrors([
+                    'google' => __('portal.google_schema_missing', [], $targetLocale),
+                ]);
+            }
+
             /** @var User $currentUser */
             $currentUser = $request->user();
 

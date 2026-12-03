@@ -3040,6 +3040,7 @@
     "portal.google_disconnected_success": "Google account disconnected. You can still sign in with your email and password.",
     "portal.google_link_sub": "Link your Gmail account so you can sign in with your existing email or 1-click Google Sign-In.",
     "portal.google_link_title": "Connect Google / Gmail Account",
+    "portal.google_schema_missing": "Google database columns are missing. Please run database migrations (php artisan migrate --force) first.",
     "portal.install_guide": "Setup Guide",
     "portal.inv_billed_to": "Billed To",
     "portal.inv_col_amount": "Amount",

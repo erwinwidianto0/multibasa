@@ -328,4 +328,68 @@ class GoogleOAuthLoginTest extends TestCase
             ->assertSee('Lanjutkan dengan Google')
             ->assertSee('/auth/google');
     }
+
+    public function test_missing_google_columns_are_auto_healed_on_oauth_login_and_profile(): void
+    {
+        $this->actingAs($this->admin)
+            ->post('/admin/users/google-login-config', [
+                'enabled' => '1',
+                'client_id' => '999999-login.apps.googleusercontent.com',
+                'client_secret' => 'GOCSPX-login-secret-xyz',
+            ]);
+        auth()->logout();
+
+        $existingUser = User::factory()->create([
+            'name' => 'Website Garut',
+            'email' => 'websitegarut@gmail.com',
+        ]);
+
+        \Illuminate\Support\Facades\Schema::table('users', function (\Illuminate\Database\Schema\Blueprint $table): void {
+            if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'google_email')) {
+                $table->dropIndex(['google_email']);
+                $table->dropColumn('google_email');
+            }
+            if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'google_id')) {
+                $table->dropIndex(['google_id']);
+                $table->dropColumn('google_id');
+            }
+        });
+
+        $this->assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('users', 'google_id'));
+
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response([
+                'access_token' => 'ya29.autoheal-token',
+                'expires_in' => 3600,
+            ], 200),
+            'https://openidconnect.googleapis.com/v1/userinfo' => Http::response([
+                'sub' => 'google-sub-websitegarut',
+                'email' => 'websitegarut@gmail.com',
+                'email_verified' => true,
+                'name' => 'Website Garut',
+            ], 200),
+        ]);
+
+        $this->withSession([
+            'auth_google_oauth_state' => 'autoheal-state',
+            'auth_google_locale' => 'id',
+            'auth_google_mode' => 'login',
+        ])
+            ->get('/auth/google/callback?state=autoheal-state&code=autoheal-code')
+            ->assertRedirect('/dashboard');
+
+        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasColumn('users', 'google_id'));
+        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasColumn('users', 'google_email'));
+
+        $existingUser->refresh();
+        $this->assertSame('google-sub-websitegarut', $existingUser->google_id);
+        $this->assertSame('websitegarut@gmail.com', $existingUser->google_email);
+
+        $this->actingAs($existingUser)
+            ->get('/dashboard/profile')
+            ->assertOk()
+            ->assertSee('Terhubung')
+            ->assertDontSee('Belum Terhubung')
+            ->assertSee('Putuskan Koneksi');
+    }
 }

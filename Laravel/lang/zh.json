@@ -3040,6 +3040,7 @@
     "portal.google_disconnected_success": "已解除 Google 账号绑定。您仍可使用邮箱和密码登录。",
     "portal.google_link_sub": "绑定 Gmail 后，您可以使用原邮箱密码登录，也可以一键通过 Google 登录。",
     "portal.google_link_title": "绑定 Google / Gmail 账号",
+    "portal.google_schema_missing": "数据库中缺少 Google 字段。请先运行数据库迁移 (php artisan migrate --force)。",
     "portal.install_guide": "安装指南",
     "portal.inv_billed_to": "付款方",
     "portal.inv_col_amount": "金额",

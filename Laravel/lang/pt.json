@@ -3040,6 +3040,7 @@
     "portal.google_disconnected_success": "Conta Google desconectada. Voce ainda pode entrar com seu e-mail e senha.",
     "portal.google_link_sub": "Vincule sua conta Gmail para entrar usando seu e-mail antigo ou com 1 clique pelo Google.",
     "portal.google_link_title": "Conectar conta Google / Gmail",
+    "portal.google_schema_missing": "As colunas do Google nao existem no banco de dados. Execute as migracoes (php artisan migrate --force) primeiro.",
     "portal.install_guide": "Guia de instalação",
     "portal.inv_billed_to": "Faturado para",
     "portal.inv_col_amount": "Valor",

@@ -3040,6 +3040,7 @@
     "portal.google_disconnected_success": "تم فصل حساب Google بنجاح. لا يزال بإمكانك تسجيل الدخول بالبريد وكلمة المرور.",
     "portal.google_link_sub": "اربط حساب Gmail لتتمكن من تسجيل الدخول ببريدك القديم أو عبر Google بنقرة واحدة.",
     "portal.google_link_title": "ربط حساب Google / Gmail",
+    "portal.google_schema_missing": "أعمدة قاعدة بيانات Google غير موجودة بعد. يرجى تشغيل ترحيلات قاعدة البيانات (php artisan migrate --force) أولا.",
     "portal.install_guide": "دليل الإعداد",
     "portal.inv_billed_to": "مفوتر إلى",
     "portal.inv_col_amount": "المبلغ",

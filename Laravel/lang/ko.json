@@ -3040,6 +3040,7 @@
     "portal.google_disconnected_success": "Google 계정 연결이 해제되었습니다. 기존 이메일과 비밀번호로 계속 로그인할 수 있습니다.",
     "portal.google_link_sub": "Gmail 계정을 연결하면 기존 이메일과 1클릭 Google 로그인을 모두 사용할 수 있습니다.",
     "portal.google_link_title": "Google / Gmail 계정 연결",
+    "portal.google_schema_missing": "데이터베이스에 Google 컬럼이 없습니다. 먼저 마이그레이션(php artisan migrate --force)을 실행해 주세요.",
     "portal.install_guide": "설치 가이드",
     "portal.inv_billed_to": "청구 대상",
     "portal.inv_col_amount": "금액",

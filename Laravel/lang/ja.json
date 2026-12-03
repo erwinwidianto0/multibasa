@@ -3040,6 +3040,7 @@
     "portal.google_disconnected_success": "Google連携を解除しました。メールアドレスとパスワードで引き続きログインできます。",
     "portal.google_link_sub": "Gmailアカウントを連携すると、従来のメールアドレスと1クリックGoogleログインの両方を利用できます。",
     "portal.google_link_title": "Google / Gmailアカウント連携",
+    "portal.google_schema_missing": "Google連携用のデータベース列が不足しています。先にマイグレーション (php artisan migrate --force) を実行してください。",
     "portal.install_guide": "導入ガイド",
     "portal.inv_billed_to": "請求先",
     "portal.inv_col_amount": "金額",

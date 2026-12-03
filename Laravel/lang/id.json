@@ -3040,6 +3040,7 @@
     "portal.google_disconnected_success": "Koneksi akun Google telah diputuskan. Anda tetap dapat login dengan email dan kata sandi.",
     "portal.google_link_sub": "Hubungkan akun Gmail Anda agar bisa login menggunakan email lama maupun 1-klik Google Sign-In.",
     "portal.google_link_title": "Hubungkan Akun Google / Gmail",
+    "portal.google_schema_missing": "Kolom database Google belum tersedia. Harap jalankan migrasi database (php artisan migrate --force) terlebih dahulu.",
     "portal.install_guide": "Panduan Instalasi",
     "portal.inv_billed_to": "Diterbitkan Untuk",
     "portal.inv_col_amount": "Nominal",

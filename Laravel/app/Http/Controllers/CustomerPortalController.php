@@ -171,10 +171,11 @@ class CustomerPortalController extends Controller
         $user = $request->user();
         abort_if($user === null, 403);
 
+        $googleAuth->ensureUsersColumnsReady();
         $waSupport = preg_replace('/\D+/', '', (string) config('services.multibasa.whatsapp_support', '')) ?? '';
 
         return view('portal.security', [
-            'user' => $user,
+            'user' => $user->fresh() ?? $user,
             'whatsappSupport' => $waSupport,
             'googleLoginReady' => $googleAuth->isReady(),
         ]);
@@ -184,6 +185,8 @@ class CustomerPortalController extends Controller
     {
         $user = $request->user();
         abort_if($user === null, 403);
+
+        $googleAuth->ensureUsersColumnsReady();
 
         if (! $googleAuth->isReady()) {
             return redirect()->to(lroute('portal.profile'))->withErrors([
@@ -208,10 +211,12 @@ class CustomerPortalController extends Controller
         }
     }
 
-    public function disconnectGoogle(Request $request): RedirectResponse
+    public function disconnectGoogle(Request $request, GoogleOAuthLoginService $googleAuth): RedirectResponse
     {
         $user = $request->user();
         abort_if($user === null, 403);
+
+        $googleAuth->ensureUsersColumnsReady();
 
         $hasGoogleId = Schema::hasColumn('users', 'google_id');
         $hasGoogleEmail = Schema::hasColumn('users', 'google_email');
