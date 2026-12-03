@@ -224,10 +224,19 @@ $registerAdminRoutes = static function (): void {
     Route::get('/users', [AdminPanelController::class, 'users'])->name('users');
     Route::post('/users/google-login-config', [AdminPanelController::class, 'saveGoogleLoginConfig'])->name('users.google-config');
     Route::post('/users/google-login-import-seo', [AdminPanelController::class, 'importSeoGoogleCredentials'])->name('users.google-import-seo');
+    Route::get('/users/my-google/connect', [AdminPanelController::class, 'connectMyGoogle'])
+        ->middleware('throttle:login')
+        ->name('users.my-google.connect');
+    Route::post('/users/my-google/disconnect', [AdminPanelController::class, 'disconnectMyGoogle'])
+        ->middleware('throttle:login')
+        ->name('users.my-google.disconnect');
     Route::get('/users/create', [AdminPanelController::class, 'createUser'])->name('users.create');
     Route::post('/users', [AdminPanelController::class, 'storeUser'])->name('users.store');
     Route::get('/users/{user}/edit', [AdminPanelController::class, 'editUser'])->name('users.edit');
     Route::post('/users/{user}', [AdminPanelController::class, 'updateUser'])->name('users.update');
+    Route::post('/users/{user}/google/disconnect', [AdminPanelController::class, 'disconnectUserGoogle'])
+        ->middleware('throttle:login')
+        ->name('users.google.disconnect');
     Route::post('/users/{user}/verify', [AdminPanelController::class, 'verifyUserEmail'])->name('users.verify');
     Route::post('/users/{user}/send-verification', [AdminPanelController::class, 'sendUserVerification'])->name('users.send-verification');
     Route::delete('/users/{user}', [AdminPanelController::class, 'deleteUser'])->name('users.delete');

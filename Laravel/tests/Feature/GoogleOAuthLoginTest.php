@@ -392,4 +392,106 @@ class GoogleOAuthLoginTest extends TestCase
             ->assertDontSee('Belum Terhubung')
             ->assertSee('Putuskan Koneksi');
     }
+
+    public function test_super_admin_can_connect_gmail_from_admin_users_and_login_to_admin_via_gmail(): void
+    {
+        $this->admin->forceFill([
+            'email' => 'superadmin@multibasa.com',
+            'password' => bcrypt('AdminSecret99!'),
+        ])->save();
+
+        $this->actingAs($this->admin)
+            ->post('/admin/users/google-login-config', [
+                'enabled' => '1',
+                'client_id' => '999999-login.apps.googleusercontent.com',
+                'client_secret' => 'GOCSPX-login-secret-xyz',
+            ]);
+
+        // 1. Non-admin customer gets 403 on admin connect/disconnect routes
+        $customer = User::factory()->create(['is_admin' => false]);
+        $this->actingAs($customer)
+            ->get('/admin/users/my-google/connect')
+            ->assertForbidden();
+        $this->actingAs($customer)
+            ->post('/admin/users/my-google/disconnect')
+            ->assertForbidden();
+
+        // 2. Super Admin visits /admin/users and sees Connect Super Admin Gmail button
+        $this->actingAs($this->admin)
+            ->get('/admin/users')
+            ->assertOk()
+            ->assertSee('Hubungkan Gmail Super Admin')
+            ->assertSee('/admin/users/my-google/connect');
+
+        $connectResp = $this->actingAs($this->admin)->get('/admin/users/my-google/connect');
+        $connectResp->assertRedirect();
+        $connectResp->assertSessionHas('auth_google_mode', 'admin_link');
+        $connectResp->assertSessionHas('auth_google_link_user_id', $this->admin->id);
+        $state = (string) session('auth_google_oauth_state');
+
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response([
+                'access_token' => 'ya29.admin-link-token',
+                'expires_in' => 3600,
+            ], 200),
+            'https://openidconnect.googleapis.com/v1/userinfo' => Http::response([
+                'sub' => 'google-sub-superadmin',
+                'email' => 'owner.multibasa@gmail.com',
+                'email_verified' => true,
+                'name' => 'Erwin Owner',
+            ], 200),
+        ]);
+
+        // 3. Callback links Gmail to Super Admin and redirects back to /admin/users
+        $this->actingAs($this->admin)
+            ->withSession([
+                'auth_google_oauth_state' => $state,
+                'auth_google_locale' => 'id',
+                'auth_google_mode' => 'admin_link',
+                'auth_google_link_user_id' => $this->admin->id,
+            ])
+            ->get('/auth/google/callback?state=' . $state . '&code=admin-code-1')
+            ->assertRedirect('/admin/users')
+            ->assertSessionHas('status');
+
+        $this->admin->refresh();
+        $this->assertSame('superadmin@multibasa.com', $this->admin->email);
+        $this->assertSame('google-sub-superadmin', $this->admin->google_id);
+        $this->assertSame('owner.multibasa@gmail.com', $this->admin->google_email);
+
+        $this->actingAs($this->admin)
+            ->get('/admin/users')
+            ->assertOk()
+            ->assertSee('owner.multibasa@gmail.com')
+            ->assertSee('Putuskan Koneksi');
+
+        // 4. Super Admin logs out and signs in with linked Gmail -> goes directly to /admin
+        auth()->logout();
+        $this->withSession([
+            'auth_google_oauth_state' => 'admin-login-state',
+            'auth_google_locale' => 'id',
+            'auth_google_mode' => 'login',
+        ])
+            ->get('/auth/google/callback?state=admin-login-state&code=admin-login-code')
+            ->assertRedirect('/admin');
+        $this->assertAuthenticatedAs($this->admin);
+
+        // 5. Super Admin can also still sign in with old corporate email & password
+        auth()->logout();
+        $this->post('/login', [
+            'email' => 'superadmin@multibasa.com',
+            'password' => 'AdminSecret99!',
+        ])->assertRedirect('/admin');
+        $this->assertAuthenticatedAs($this->admin);
+
+        // 6. Super Admin can disconnect from /admin/users or /admin/users/{user}/edit
+        $this->actingAs($this->admin)
+            ->post('/admin/users/' . $this->admin->id . '/google/disconnect')
+            ->assertRedirect('/admin/users/' . $this->admin->id . '/edit')
+            ->assertSessionHas('status');
+
+        $this->admin->refresh();
+        $this->assertNull($this->admin->google_id);
+        $this->assertNull($this->admin->google_email);
+    }
 }

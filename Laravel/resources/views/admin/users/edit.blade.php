@@ -187,6 +187,47 @@
                 @endif
             </div>
 
+            {{-- Google Sign-In Status Card --}}
+            <div class="arc-bento-card p-5 bg-white dark:bg-[#121620] space-y-3">
+                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <h3 class="text-xs font-medium text-slate-900 dark:text-white">{{ __('admin_users.edit_google_heading') }}</h3>
+                    @if(! empty($user->google_id))
+                        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono-clean font-medium text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/60">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                            {{ __('portal.google_connected_badge') }}
+                        </span>
+                    @else
+                        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono-clean font-medium text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700">
+                            {{ __('portal.google_disconnected_badge') }}
+                        </span>
+                    @endif
+                </div>
+
+                @if(! empty($user->google_id))
+                    <div class="text-xs font-mono-clean text-slate-800 dark:text-slate-200 break-all">
+                        {{ $user->google_email ?: $user->email }}
+                    </div>
+                    <form method="POST" action="{{ lroute('admin.users.google.disconnect', $user) }}" class="pt-1">
+                        @csrf
+                        <button type="submit" class="w-full arc-btn-secondary !py-2 !text-xs text-red-600 dark:text-red-400 border-red-200/80 dark:border-red-900/60 hover:bg-red-50 dark:hover:bg-red-950/30">
+                            {{ __('portal.google_disconnect_btn') }}
+                        </button>
+                    </form>
+                @elseif($user->id === auth()->id() && ! empty($googleLoginReady))
+                    <p class="text-xs text-slate-500 dark:text-slate-400 font-normal">
+                        {{ __('admin_users.my_google_connect_note', ['primary' => $user->email]) }}
+                    </p>
+                    <a href="{{ lroute('admin.users.my-google.connect') }}"
+                       class="w-full arc-btn-secondary !py-2 !text-xs inline-flex items-center justify-center gap-2">
+                        <span>{{ __('admin_users.my_google_connect_btn') }}</span>
+                    </a>
+                @else
+                    <p class="text-xs text-slate-400 dark:text-slate-500 font-normal">
+                        {{ __('admin_users.edit_google_none') }}
+                    </p>
+                @endif
+            </div>
+
             {{-- User Licenses Card --}}
             <div class="arc-bento-card p-5 bg-white dark:bg-[#121620] space-y-3">
                 <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">

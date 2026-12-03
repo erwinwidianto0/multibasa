@@ -114,6 +114,78 @@
                     <button type="submit" class="arc-btn-primary !py-2 !px-4 !text-xs">{{ __('admin_users.google_save_btn') }}</button>
                 </div>
             </form>
+
+            {{-- Super Admin Self Gmail Connection Sub-Panel --}}
+            @if(! empty($currentAdminUser))
+                <div class="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-medium text-slate-900 dark:text-white">{{ __('admin_users.my_google_heading') }}</h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 font-normal">{{ __('admin_users.my_google_sub', ['email' => $currentAdminUser->email]) }}</p>
+                        </div>
+                        @if(! empty($currentAdminUser->google_id))
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono-clean font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/60">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                {{ __('portal.google_connected_badge') }}
+                            </span>
+                        @else
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono-clean font-medium text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700">
+                                {{ __('portal.google_disconnected_badge') }}
+                            </span>
+                        @endif
+                    </div>
+
+                    @if(! empty($currentAdminUser->google_id))
+                        <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0f131c] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="flex items-start gap-3 min-w-0">
+                                <span class="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center shrink-0">
+                                    <svg class="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+                                        <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.09.73-2.49 1.16-4.22 1.16-3.24 0-5.98-2.19-6.96-5.13H1.04v3.14C3.05 21.14 7.21 24 12 24Z"/>
+                                        <path fill="#FBBC05" d="M5.04 14.02A7.18 7.18 0 0 1 4.66 12c0-.7.13-1.38.38-2.02V6.84H1.04A11.98 11.98 0 0 0 0 12c0 1.93.46 3.76 1.04 5.16l4-3.14Z"/>
+                                        <path fill="#EA4335" d="M12 4.75c1.8 0 3.41.62 4.68 1.83l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.86 1.04 6.84l4 3.14C6.02 6.94 8.76 4.75 12 4.75Z"/>
+                                    </svg>
+                                </span>
+                                <div class="min-w-0 space-y-0.5">
+                                    <div class="text-xs font-medium text-slate-900 dark:text-white truncate font-mono-clean">
+                                        {{ $currentAdminUser->google_email ?: $currentAdminUser->email }}
+                                    </div>
+                                    <p class="text-[11px] text-slate-500 dark:text-slate-400 font-normal">
+                                        {{ __('admin_users.my_google_connected_note', ['primary' => $currentAdminUser->email]) }}
+                                    </p>
+                                </div>
+                            </div>
+
+                            <form method="POST" action="{{ lroute('admin.users.my-google.disconnect') }}" class="shrink-0">
+                                @csrf
+                                <button type="submit" class="arc-btn-secondary !py-2 !px-3.5 !text-xs text-red-600 dark:text-red-400 border-red-200/80 dark:border-red-900/60 hover:bg-red-50 dark:hover:bg-red-950/30">
+                                    {{ __('portal.google_disconnect_btn') }}
+                                </button>
+                            </form>
+                        </div>
+                    @elseif(! empty($googleLogin['is_ready']))
+                        <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0f131c] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <p class="text-xs text-slate-600 dark:text-slate-400 font-normal">
+                                {{ __('admin_users.my_google_connect_note', ['primary' => $currentAdminUser->email]) }}
+                            </p>
+                            <a href="{{ lroute('admin.users.my-google.connect') }}"
+                               class="shrink-0 inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 px-3.5 py-2 text-xs font-medium text-slate-800 dark:text-slate-100 shadow-2xs transition-colors">
+                                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+                                    <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.09.73-2.49 1.16-4.22 1.16-3.24 0-5.98-2.19-6.96-5.13H1.04v3.14C3.05 21.14 7.21 24 12 24Z"/>
+                                    <path fill="#FBBC05" d="M5.04 14.02A7.18 7.18 0 0 1 4.66 12c0-.7.13-1.38.38-2.02V6.84H1.04A11.98 11.98 0 0 0 0 12c0 1.93.46 3.76 1.04 5.16l4-3.14Z"/>
+                                    <path fill="#EA4335" d="M12 4.75c1.8 0 3.41.62 4.68 1.83l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.86 1.04 6.84l4 3.14C6.02 6.94 8.76 4.75 12 4.75Z"/>
+                                </svg>
+                                <span>{{ __('admin_users.my_google_connect_btn') }}</span>
+                            </a>
+                        </div>
+                    @else
+                        <p class="text-[11px] text-slate-400 dark:text-slate-500 font-normal">
+                            {{ __('admin_users.my_google_need_enable') }}
+                        </p>
+                    @endif
+                </div>
+            @endif
         </div>
     @endif
 

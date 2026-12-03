@@ -21,6 +21,7 @@ use App\Models\PluginRelease;
 use App\Models\SiteSetting;
 use App\Models\User;
 use App\Models\WebhookLog;
+use App\Services\Auth\GoogleOAuthLoginService;
 use App\Services\Licensing\LicenseKeyGenerator;
 use App\Services\MailConfigService;
 use App\Services\NotificationService;
@@ -907,7 +908,9 @@ class AdminPanelController extends Controller
             'new_this_month' => User::where('created_at', '>=', now()->startOfMonth())->count(),
         ];
 
-        $googleAuth = app(\App\Services\Auth\GoogleOAuthLoginService::class);
+        $googleAuth = app(GoogleOAuthLoginService::class);
+        $googleAuth->ensureUsersColumnsReady();
+        $currentAdmin = auth()->user();
 
         return view('admin.users.index', [
             'users' => $users,
@@ -917,6 +920,7 @@ class AdminPanelController extends Controller
             'googleLogin' => $googleAuth->getPublicConfig(),
             'hasSeoGoogleCreds' => $googleAuth->hasSeoCredentials(),
             'googleRedirectUri' => route('auth.google.callback'),
+            'currentAdminUser' => $currentAdmin !== null ? ($currentAdmin->fresh() ?? $currentAdmin) : null,
         ]);
     }
 
@@ -929,7 +933,7 @@ class AdminPanelController extends Controller
             'clear_client_secret' => ['nullable', 'boolean'],
         ]);
 
-        app(\App\Services\Auth\GoogleOAuthLoginService::class)->saveConfig([
+        app(GoogleOAuthLoginService::class)->saveConfig([
             'enabled' => $request->boolean('enabled'),
             'client_id' => $data['client_id'] ?? '',
             'client_secret' => $data['client_secret'] ?? '',
@@ -941,7 +945,7 @@ class AdminPanelController extends Controller
 
     public function importSeoGoogleCredentials(): RedirectResponse
     {
-        $ok = app(\App\Services\Auth\GoogleOAuthLoginService::class)->importFromSeoSettings();
+        $ok = app(GoogleOAuthLoginService::class)->importFromSeoSettings();
         if (! $ok) {
             return redirect()
                 ->to(lroute('admin.users'))
@@ -951,6 +955,83 @@ class AdminPanelController extends Controller
         return redirect()
             ->to(lroute('admin.users'))
             ->with('status', __('admin_users.google_import_seo_done'));
+    }
+
+    public function connectMyGoogle(Request $request, GoogleOAuthLoginService $googleAuth): RedirectResponse
+    {
+        $user = $request->user();
+        abort_if($user === null || ! $user->is_admin, 403);
+
+        $googleAuth->ensureUsersColumnsReady();
+
+        if (! $googleAuth->isReady()) {
+            return redirect()->to(lroute('admin.users'))->withErrors([
+                'google' => __('auth.google_not_configured'),
+            ]);
+        }
+
+        try {
+            $state = bin2hex(random_bytes(24));
+            $request->session()->put('auth_google_oauth_state', $state);
+            $request->session()->put('auth_google_locale', current_locale());
+            $request->session()->put('auth_google_mode', 'admin_link');
+            $request->session()->put('auth_google_link_user_id', (int) $user->id);
+
+            $url = $googleAuth->buildAuthorizationUrl(route('auth.google.callback'), $state);
+
+            return redirect()->away($url);
+        } catch (\Throwable $e) {
+            return redirect()->to(lroute('admin.users'))->withErrors([
+                'google' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    public function disconnectMyGoogle(Request $request, GoogleOAuthLoginService $googleAuth): RedirectResponse
+    {
+        $user = $request->user();
+        abort_if($user === null || ! $user->is_admin, 403);
+
+        $googleAuth->ensureUsersColumnsReady();
+
+        $hasGoogleId = Schema::hasColumn('users', 'google_id');
+        $hasGoogleEmail = Schema::hasColumn('users', 'google_email');
+
+        if ($hasGoogleId) {
+            $user->google_id = null;
+        }
+        if ($hasGoogleEmail) {
+            $user->google_email = null;
+        }
+        if ($hasGoogleId || $hasGoogleEmail) {
+            $user->save();
+        }
+
+        return redirect()->to(lroute('admin.users'))->with('status', __('admin_users.my_google_disconnected'));
+    }
+
+    public function disconnectUserGoogle(Request $request, User $user, GoogleOAuthLoginService $googleAuth): RedirectResponse
+    {
+        $admin = $request->user();
+        abort_if($admin === null || ! $admin->is_admin, 403);
+
+        $googleAuth->ensureUsersColumnsReady();
+
+        $hasGoogleId = Schema::hasColumn('users', 'google_id');
+        $hasGoogleEmail = Schema::hasColumn('users', 'google_email');
+
+        if ($hasGoogleId) {
+            $user->google_id = null;
+        }
+        if ($hasGoogleEmail) {
+            $user->google_email = null;
+        }
+        if ($hasGoogleId || $hasGoogleEmail) {
+            $user->save();
+        }
+
+        return redirect()->to(lroute('admin.users.edit', $user))
+            ->with('status', __('admin_users.user_google_disconnected', ['name' => $user->name]));
     }
 
     public function createUser(): View
@@ -983,12 +1064,14 @@ class AdminPanelController extends Controller
         return redirect()->to(lroute('admin.users'))->with('status', __('admin_flash.user_created', ['name' => $user->name]));
     }
 
-    public function editUser(User $user): View
+    public function editUser(User $user, GoogleOAuthLoginService $googleAuth): View
     {
+        $googleAuth->ensureUsersColumnsReady();
         $user->load(['licenses.plan', 'orders.plan']);
 
         return view('admin.users.edit', [
-            'user' => $user,
+            'user' => $user->fresh() ?? $user,
+            'googleLoginReady' => $googleAuth->isReady(),
         ]);
     }
 

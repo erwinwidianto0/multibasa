@@ -330,10 +330,13 @@ class AuthController extends Controller
 
         $mode = (string) $request->session()->pull('auth_google_mode', 'login');
         $linkUserId = (int) $request->session()->pull('auth_google_link_user_id', 0);
-        $isLinkMode = $mode === 'link';
-        $failureRoute = $isLinkMode
-            ? lroute('portal.profile', [], $targetLocale)
-            : lroute('login', [], $targetLocale);
+        $isAdminLinkMode = $mode === 'admin_link';
+        $isLinkMode = $mode === 'link' || $isAdminLinkMode;
+        $failureRoute = match ($mode) {
+            'admin_link' => lroute('admin.users', [], $targetLocale),
+            'link' => lroute('portal.profile', [], $targetLocale),
+            default => lroute('login', [], $targetLocale),
+        };
         $errorKey = $isLinkMode ? 'google' : 'email';
 
         $expectedState = (string) $request->session()->pull('auth_google_oauth_state', '');
@@ -346,7 +349,7 @@ class AuthController extends Controller
 
         if ($isLinkMode) {
             $currentUser = $request->user();
-            if ($currentUser === null || (int) $currentUser->id !== $linkUserId) {
+            if ($currentUser === null || (int) $currentUser->id !== $linkUserId || ($isAdminLinkMode && ! $currentUser->is_admin)) {
                 return redirect()->to(lroute('login', [], $targetLocale))->withErrors([
                     'email' => __('auth.google_link_session_expired', [], $targetLocale),
                 ]);
@@ -418,6 +421,11 @@ class AuthController extends Controller
             }
             if ($hasGoogleColumn || $hasGoogleEmailColumn) {
                 $currentUser->save();
+            }
+
+            if ($isAdminLinkMode) {
+                return redirect()->to(lroute('admin.users', [], $targetLocale))
+                    ->with('status', __('admin_users.my_google_connected_success', ['email' => $email], $targetLocale));
             }
 
             return redirect()->to(lroute('portal.profile', [], $targetLocale))
