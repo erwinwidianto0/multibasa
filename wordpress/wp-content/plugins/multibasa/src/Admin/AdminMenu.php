@@ -59,11 +59,12 @@ final class AdminMenu {
 		add_filter( 'all_plugins', array( $this, 'filter_plugin_list_name' ), 20, 1 );
 		if ( defined( 'MLBS_BASENAME' ) ) {
 			add_filter( 'plugin_action_links_' . MLBS_BASENAME, array( $this, 'filter_plugin_action_links' ) );
+			add_filter( 'plugin_row_meta', array( $this, 'filter_plugin_row_meta' ), 10, 2 );
 		}
 	}
 
 	/**
-	 * Add clean Settings and optional Get Pro links on WP Admin -> Plugins.
+	 * Add clean Settings and optional Get MultiBasa Pro links on WP Admin -> Plugins.
 	 *
 	 * @param mixed $links Existing plugin action links.
 	 * @return array<int|string, string>
@@ -79,8 +80,27 @@ final class AdminMenu {
 			$pro_url = 'en' === $this->plugin->settings()->resolve_admin_language()
 				? 'https://multibasa.com/en/pricing'
 				: 'https://multibasa.com/harga';
-			$out[]   = '<a href="' . esc_url( $pro_url ) . '" target="_blank" rel="noopener noreferrer" style="color:#0f766e;font-weight:600;">' . esc_html__( 'Get Pro', 'multibasa' ) . '</a>';
+			$out[]   = '<a href="' . esc_url( $pro_url ) . '" target="_blank" rel="noopener noreferrer" style="color:#93003f;font-weight:600;">' . esc_html__( 'Get MultiBasa Pro', 'multibasa' ) . '</a>';
 		}
+		return $out;
+	}
+
+	/**
+	 * Add Docs & FAQs link to the plugin row meta on WP Admin -> Plugins.
+	 *
+	 * @param mixed  $links Existing row meta links.
+	 * @param string $file  Plugin basename.
+	 * @return array<int|string, string>
+	 */
+	public function filter_plugin_row_meta( mixed $links, string $file ): array {
+		$out = is_array( $links ) ? $links : array();
+		if ( ! defined( 'MLBS_BASENAME' ) || $file !== MLBS_BASENAME ) {
+			return $out;
+		}
+		$docs_url = 'en' === $this->plugin->settings()->resolve_admin_language()
+			? 'https://multibasa.com/en/docs'
+			: 'https://multibasa.com/panduan';
+		$out[]    = '<a href="' . esc_url( $docs_url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Docs & FAQs', 'multibasa' ) . '</a>';
 		return $out;
 	}
 
