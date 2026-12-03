@@ -53,7 +53,12 @@ export function syncWpSubmenuLabels(lang, tabSlugs) {
 		if (!match) return;
 		const tabId = slugToTab[match[1]];
 		if (tabId && labels[tabId]) {
-			link.textContent = labels[tabId];
+			const styledSpan = link.querySelector('.mlbs-wp-upgrade-label');
+			if (styledSpan) {
+				styledSpan.textContent = labels[tabId];
+			} else {
+				link.textContent = labels[tabId];
+			}
 		}
 	});
 }

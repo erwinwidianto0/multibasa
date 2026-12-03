@@ -5,7 +5,7 @@ import ui from '../styles/ArcPage.module.css';
 
 export default function UpgradeTab({ uiLang = 'id' }) {
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
-	const pricingUrl = uiLang === 'en' ? 'https://multibasa.com/en/pricing' : 'https://multibasa.com/harga';
+	const pricingUrl = 'https://multibasa.com/en/pricing';
 
 	const highlights = [
 		{

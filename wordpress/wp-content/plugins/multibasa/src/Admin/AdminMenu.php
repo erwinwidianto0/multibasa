@@ -77,10 +77,7 @@ final class AdminMenu {
 			'<a href="' . esc_url( admin_url( 'admin.php?page=' . self::TAB_SLUGS['dashboard'] ) ) . '">' . esc_html( $label ) . '</a>'
 		);
 		if ( (bool) apply_filters( 'multibasa_show_upgrade_menu', true ) ) {
-			$pro_url = 'en' === $this->plugin->settings()->resolve_admin_language()
-				? 'https://multibasa.com/en/pricing'
-				: 'https://multibasa.com/harga';
-			$out[]   = '<a href="' . esc_url( $pro_url ) . '" target="_blank" rel="noopener noreferrer" style="color:#93003f;font-weight:600;">' . esc_html__( 'Get MultiBasa Pro', 'multibasa' ) . '</a>';
+			$out[] = '<a href="' . esc_url( 'https://multibasa.com/en/pricing' ) . '" target="_blank" rel="noopener noreferrer" style="color:#0f766e;font-weight:600;">' . esc_html__( 'Get MultiBasa Pro', 'multibasa' ) . '</a>';
 		}
 		return $out;
 	}
@@ -97,10 +94,7 @@ final class AdminMenu {
 		if ( ! defined( 'MLBS_BASENAME' ) || $file !== MLBS_BASENAME ) {
 			return $out;
 		}
-		$docs_url = 'en' === $this->plugin->settings()->resolve_admin_language()
-			? 'https://multibasa.com/en/docs'
-			: 'https://multibasa.com/panduan';
-		$out[]    = '<a href="' . esc_url( $docs_url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Docs & FAQs', 'multibasa' ) . '</a>';
+		$out[] = '<a href="' . esc_url( 'https://multibasa.com/en/docs' ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Docs & FAQs', 'multibasa' ) . '</a>';
 		return $out;
 	}
 
@@ -172,12 +166,15 @@ final class AdminMenu {
 			if ( ! isset( $tab_slugs[ $tab_id ] ) ) {
 				continue;
 			}
-			$slug = $tab_slugs[ $tab_id ];
-			$cap  = in_array( $tab_id, $translator_set, true ) ? $translate_cap : 'manage_options';
-			$hook = (string) add_submenu_page(
+			$slug       = $tab_slugs[ $tab_id ];
+			$cap        = in_array( $tab_id, $translator_set, true ) ? $translate_cap : 'manage_options';
+			$menu_label = 'upgrade' === $tab_id
+				? '<span class="mlbs-wp-upgrade-label" style="color:#2dd4bf;font-weight:600;">' . esc_html( $label ) . '</span>'
+				: $label;
+			$hook       = (string) add_submenu_page(
 				self::TAB_SLUGS['dashboard'],
 				$label . ' — ' . $brand,
-				$label,
+				$menu_label,
 				$cap,
 				$slug,
 				array( $this, 'render_page' )

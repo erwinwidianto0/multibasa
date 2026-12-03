@@ -453,6 +453,7 @@ export default function App({ config }) {
 								key={item.id}
 								href={getTabUrl(item.id)}
 								className={`mlbs-nav-btn ${tab === item.id ? 'is-active' : ''}`}
+								style={item.id === 'upgrade' ? { color: '#0f766e', fontWeight: 600 } : undefined}
 								aria-current={tab === item.id ? 'page' : undefined}
 								onClick={(e) => {
 									if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
