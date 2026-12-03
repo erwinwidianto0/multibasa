@@ -103,16 +103,24 @@
                         <label for="gscSiteUrl" class="block text-xs font-medium text-slate-700 dark:text-slate-300">{{ __('admin_seo.gsc_site_url_label') }}</label>
                         <input id="gscSiteUrl" type="text" name="site_url" value="{{ old('site_url', $gsc['site_url']) }}" placeholder="https://multibasa.com/ or sc-domain:multibasa.com" class="arc-input !text-xs font-mono-clean">
                         @if(! empty($gsc['verified_sites']))
-                            <div class="flex flex-wrap items-center gap-1.5 pt-1">
-                                <span class="text-[11px] text-slate-500 dark:text-slate-400">{{ __('admin_seo.gsc_detected_sites') }}</span>
-                                @foreach($gsc['verified_sites'] as $vs)
-                                    <button type="button"
-                                            onclick="document.getElementById('gscSiteUrl').value = @js($vs['site_url']);"
-                                            class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono-clean bg-teal-50 text-teal-700 border border-teal-200 hover:bg-teal-100 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800">
+                            @php
+                                $appHost = strtolower((string) parse_url((string) config('app.url', 'https://multibasa.com'), PHP_URL_HOST));
+                                $appHost = str_starts_with($appHost, 'www.') ? substr($appHost, 4) : $appHost;
+                                $sortedSites = collect($gsc['verified_sites'])->sortByDesc(function (array $vs) use ($appHost): int {
+                                    $u = strtolower((string) ($vs['site_url'] ?? ''));
+                                    return ($appHost !== '' && str_contains($u, $appHost)) ? 1 : 0;
+                                })->values();
+                            @endphp
+                            <select aria-label="{{ __('admin_seo.gsc_detected_sites') }}"
+                                    onchange="if(this.value){document.getElementById('gscSiteUrl').value=this.value;}"
+                                    class="arc-input !py-1.5 !text-[11px] font-mono-clean text-slate-600 dark:text-slate-300">
+                                <option value="">{{ __('admin_seo.gsc_detected_sites') }} ({{ $sortedSites->count() }})</option>
+                                @foreach($sortedSites as $vs)
+                                    <option value="{{ $vs['site_url'] }}" @selected(($gsc['site_url'] ?? '') === ($vs['site_url'] ?? ''))>
                                         {{ $vs['site_url'] }}
-                                    </button>
+                                    </option>
                                 @endforeach
-                            </div>
+                            </select>
                         @elseif(! empty($gsc['is_connected']))
                             <p class="text-[11px] text-amber-600 dark:text-amber-400 pt-1">{{ __('admin_seo.gsc_no_sites_detected') }}</p>
                         @endif
