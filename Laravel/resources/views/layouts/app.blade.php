@@ -510,7 +510,7 @@
                 {{-- Mobile Appearance Preference (Language switcher lives on the top header bar) --}}
                 <div class="arc-sheet-preferences">
                     <div class="arc-sheet-pref-row">
-                        <span class="arc-sheet-pref-label">{{ $isEn ? 'Theme' : 'Tema' }}</span>
+                        <span class="arc-sheet-pref-label">{{ __('components.theme') }}</span>
                         <div class="arc-um-segments" data-arc-theme-segments role="radiogroup" aria-label="{{ __('components.theme') }}">
                             <span class="arc-um-thumb" aria-hidden="true" style="--index: 1"></span>
                             <button type="button" class="arc-um-segment" role="radio" data-theme-value="light" aria-checked="false" aria-label="{{ __('components.theme_light') }}" title="{{ __('components.theme_light') }}">

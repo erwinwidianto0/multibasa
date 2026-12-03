@@ -462,10 +462,10 @@ class MultilingualZeroMissTest extends TestCase
         $seoRes->assertSessionHas('status', 'Meta Tags, Per-Page Overrides, Breadcrumbs & X-Robots-Tag settings saved.');
     }
 
-    public function test_all_ten_global_languages_have_exact_key_parity_rtl_and_live_routes(): void
+    public function test_all_fifteen_global_languages_have_exact_key_parity_rtl_and_live_routes(): void
     {
         $supported = locale_manager()->supportedLocales();
-        $this->assertSame(['id', 'en', 'ja', 'ar', 'es', 'zh', 'de', 'fr', 'pt', 'ko'], $supported);
+        $this->assertSame(['id', 'en', 'ja', 'ar', 'es', 'zh', 'de', 'fr', 'pt', 'ko', 'hi', 'ru', 'it', 'tr', 'th'], $supported);
 
         $enMap = json_decode((string) file_get_contents(lang_path('en.json')), true, 512, JSON_THROW_ON_ERROR);
         $enKeys = array_keys($enMap);
@@ -491,7 +491,7 @@ class MultilingualZeroMissTest extends TestCase
 
         $rawKeyRegex = '/(?<!data-sidebar-badge=")\b(?:(?:nav|home|features|pricing|about|docs|contact|footer|checkout|order|auth|components|mail|faq|js)\.[a-z0-9_]+)\b/';
 
-        foreach (['ja', 'ar', 'es', 'zh', 'de', 'fr', 'pt', 'ko'] as $code) {
+        foreach (['ja', 'ar', 'es', 'zh', 'de', 'fr', 'pt', 'ko', 'hi', 'ru', 'it', 'tr', 'th'] as $code) {
             $expectedDir = $code === 'ar' ? 'rtl' : 'ltr';
             $homeResp = $this->get('/' . $code)->assertOk();
             $homeHtml = $homeResp->getContent();
@@ -499,6 +499,8 @@ class MultilingualZeroMissTest extends TestCase
             $this->assertStringContainsString('hreflang="zh-Hans"', $homeHtml);
             $this->assertStringContainsString('hreflang="ar"', $homeHtml);
             $this->assertStringContainsString('hreflang="ja"', $homeHtml);
+            $this->assertStringContainsString('hreflang="hi"', $homeHtml);
+            $this->assertStringContainsString('hreflang="th"', $homeHtml);
             $this->assertStringNotContainsString('lang="ar"' . "\n" . '                   dir="rtl"', $homeHtml);
             $this->assertDoesNotMatchRegularExpression($rawKeyRegex, $homeHtml, "Raw translation key leaked on /{$code}");
 
@@ -527,7 +529,7 @@ class MultilingualZeroMissTest extends TestCase
         }
     }
 
-    public function test_admin_and_portal_support_all_ten_languages_rtl_and_cookie_auto_sync(): void
+    public function test_admin_and_portal_support_all_fifteen_languages_rtl_and_cookie_auto_sync(): void
     {
         $admin = User::factory()->create([
             'is_admin' => true,
@@ -541,12 +543,12 @@ class MultilingualZeroMissTest extends TestCase
         $this->assertSame(
             locale_manager()->supportedLocales(),
             locale_manager()->adminLocales(),
-            'Admin panel must support all 10 storefront languages'
+            'Admin panel must support all 15 storefront languages'
         );
 
         $enMap = json_decode((string) file_get_contents(lang_path('en.json')), true, 512, JSON_THROW_ON_ERROR);
 
-        foreach (['ja', 'ar', 'es', 'zh', 'de', 'fr', 'pt', 'ko'] as $code) {
+        foreach (['ja', 'ar', 'es', 'zh', 'de', 'fr', 'pt', 'ko', 'hi', 'ru', 'it', 'tr', 'th'] as $code) {
             $expectedDir = $code === 'ar' ? 'rtl' : 'ltr';
             $locMap = json_decode((string) file_get_contents(lang_path($code . '.json')), true, 512, JSON_THROW_ON_ERROR);
 
@@ -562,23 +564,23 @@ class MultilingualZeroMissTest extends TestCase
                 "Admin key [admin_dash.heading] must be natively translated in {$code}.json"
             );
 
-            // Customer Portal renders in all 10 languages with correct dir and 10-language switcher
+            // Customer Portal renders in all 15 languages with correct dir and 15-language switcher
             $portalResp = $this->actingAs($customer)
                 ->get('/' . $code . '/dashboard')
                 ->assertOk();
             $portalHtml = $portalResp->getContent();
             $this->assertStringContainsString('<html lang="' . $code . '" dir="' . $expectedDir . '"', $portalHtml);
             $this->assertStringContainsString('data-mlbs-locale-link="ja"', $portalHtml);
-            $this->assertStringContainsString('data-mlbs-locale-link="ar"', $portalHtml);
+            $this->assertStringContainsString('data-mlbs-locale-link="hi"', $portalHtml);
 
-            // Admin Panel renders in all 10 languages with correct dir, native copy, and 10-language switcher
+            // Admin Panel renders in all 15 languages with correct dir, native copy, and 15-language switcher
             $adminResp = $this->actingAs($admin)
                 ->get('/' . $code . '/admin')
                 ->assertOk();
             $adminHtml = $adminResp->getContent();
             $this->assertStringContainsString('<html lang="' . $code . '" dir="' . $expectedDir . '"', $adminHtml);
             $this->assertStringContainsString('data-mlbs-locale-link="ja"', $adminHtml);
-            $this->assertStringContainsString('data-mlbs-locale-link="ar"', $adminHtml);
+            $this->assertStringContainsString('data-mlbs-locale-link="hi"', $adminHtml);
             $this->assertStringContainsString('/' . $code . '/admin/orders', $adminHtml);
             $this->assertStringContainsString(e($locMap['admin.nav_orders']), $adminHtml);
 

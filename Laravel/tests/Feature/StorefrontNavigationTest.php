@@ -190,7 +190,8 @@ class StorefrontNavigationTest extends TestCase
     {
         $publicPrefixes = ['nav.', 'home.', 'about.', 'features.', 'pricing.', 'contact.', 'footer.', 'faq.', 'docs.', 'checkout.', 'order.', 'sitemap.', 'portal.'];
 
-        foreach (['id.json', 'en.json'] as $file) {
+        foreach (config('locales.supported', ['id', 'en']) as $code) {
+            $file = $code . '.json';
             $map = json_decode((string) file_get_contents(lang_path($file)), true, 512, JSON_THROW_ON_ERROR);
             foreach ($map as $key => $value) {
                 foreach ($publicPrefixes as $prefix) {

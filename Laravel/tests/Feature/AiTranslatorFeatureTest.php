@@ -396,6 +396,9 @@ class AiTranslatorFeatureTest extends TestCase
                     'ar' => 'العربية ',
                     'zh' => '中文 ',
                     'ko' => '한국어 ',
+                    'hi' => 'हिन्दी ',
+                    'ru' => 'Русский ',
+                    'th' => 'ไทย ',
                     default => '[' . strtoupper($loc) . '] ',
                 };
                 $json = json_decode(trim((string) substr($prompt, (int) strpos($prompt, 'Input JSON:') + 11)), true) ?: [];
@@ -811,7 +814,10 @@ class AiTranslatorFeatureTest extends TestCase
 
         $this->fakeEchoGemini();
 
-        $this->artisan('multibasa:auto-translate-guides', ['--guide' => $guide->id, '--limit' => 9])
+        $this->artisan('multibasa:auto-translate-guides', [
+            '--guide' => $guide->id,
+            '--limit' => count(locale_manager()->prefixedLocales()),
+        ])
             ->assertExitCode(0);
 
         $guide->load('translations');
@@ -988,7 +994,9 @@ class AiTranslatorFeatureTest extends TestCase
             'name' => 'API & Webhook Integration',
         ]);
 
-        // 2. All-locales auto-translate (skips already-translated EN, translates remaining 8 locales)
+        $totalTargets = count(locale_manager()->prefixedLocales());
+
+        // 2. All-locales auto-translate (skips already-translated EN, translates remaining target locales)
         $this->actingAs($this->admin)
             ->postJson('/admin/guides/categories/' . $category->id . '/auto-translate', [
                 'target_locale' => 'all',
@@ -996,9 +1004,9 @@ class AiTranslatorFeatureTest extends TestCase
             ])
             ->assertOk()
             ->assertJsonPath('ok', true)
-            ->assertJsonPath('translated_count', 8)
-            ->assertJsonPath('coverage_done', 9)
-            ->assertJsonPath('coverage_total', 9)
+            ->assertJsonPath('translated_count', $totalTargets - 1)
+            ->assertJsonPath('coverage_done', $totalTargets)
+            ->assertJsonPath('coverage_total', $totalTargets)
             ->assertJsonPath('translated.ja.name', 'APIとWebhook連携');
 
         $this->assertDatabaseHas('guide_category_translations', [
@@ -1007,11 +1015,11 @@ class AiTranslatorFeatureTest extends TestCase
             'name' => 'APIとWebhook連携',
         ]);
 
-        // 3. Categories admin page renders 200 with AI Auto-Translate button and 9/9 badge
+        // 3. Categories admin page renders 200 with AI Auto-Translate button and full coverage badge
         $this->actingAs($this->admin)
             ->get('/admin/guides/categories')
             ->assertOk()
             ->assertSee('btnTranslateAllCategories')
-            ->assertSee('9/9');
+            ->assertSee($totalTargets . '/' . $totalTargets);
     }
 }

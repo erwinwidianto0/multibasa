@@ -283,7 +283,7 @@ $registerAdminRoutes = static function (): void {
     });
 };
 
-// Multilingual Prefixed Subdirectory Routes (/en/*, /ja/*, /ar/*, /es/*, /zh/*, /de/*, /fr/*, /pt/*, /ko/*)
+// Multilingual Prefixed Subdirectory Routes (/en/*, /ja/*, /ar/*, /es/*, /zh/*, /de/*, /fr/*, /pt/*, /ko/*, /hi/*, /ru/*, /it/*, /tr/*, /th/*)
 $prefixedLocales = array_values(array_diff(
     (array) config('locales.supported', ['id', 'en']),
     [(string) config('locales.default', 'id')]

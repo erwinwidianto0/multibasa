@@ -209,6 +209,11 @@ class Plan extends Model
             'fr' => $this->isLifetime() ? 'paiement unique (Lifetime)' : 'par an',
             'pt' => $this->isLifetime() ? 'pagamento unico (Lifetime)' : 'por ano',
             'ko' => $this->isLifetime() ? '일회성 결제 (Lifetime)' : '연간',
+            'hi' => $this->isLifetime() ? 'एकमुश्त भुगतान (Lifetime)' : 'प्रति वर्ष',
+            'ru' => $this->isLifetime() ? 'единоразово (Lifetime)' : 'в год',
+            'it' => $this->isLifetime() ? 'pagamento unico (Lifetime)' : 'all\'anno',
+            'tr' => $this->isLifetime() ? 'tek seferlik (Lifetime)' : 'yıllık',
+            'th' => $this->isLifetime() ? 'จ่ายครั้งเดียว (Lifetime)' : 'ต่อปี',
             default => $this->isLifetime() ? 'one-time (Lifetime)' : 'per year',
         };
     }

@@ -674,12 +674,15 @@ class AiTranslatorService
             throw new \RuntimeException('AI returned untranslated source content for ' . strtoupper($targetLocale) . '.');
         }
 
-        // Non-Latin script verification: ensure ja/ar/zh/ko actually contains target script characters.
+        // Non-Latin script verification: ensure ja/ar/zh/ko/hi/ru/th actually contains target script characters.
         $scriptPatterns = [
             'ja' => '/[\p{Hiragana}\p{Katakana}\p{Han}]/u',
             'ar' => '/\p{Arabic}/u',
             'zh' => '/\p{Han}/u',
             'ko' => '/\p{Hangul}/u',
+            'hi' => '/\p{Devanagari}/u',
+            'ru' => '/\p{Cyrillic}/u',
+            'th' => '/\p{Thai}/u',
         ];
         if (isset($scriptPatterns[$targetLocale])) {
             $combined = $outTitle . ' ' . $outPlain;
@@ -1403,6 +1406,10 @@ class AiTranslatorService
             'fr' => 'FR',
             'pt' => 'PT-BR',
             'ko' => 'KO',
+            'ru' => 'RU',
+            'it' => 'IT',
+            'tr' => 'TR',
+            'th' => 'TH',
         ];
         $targetCode = $deeplMap[$targetLocale] ?? strtoupper($targetLocale);
         $sourceCode = strtoupper(explode('-', $sourceLocale, 2)[0]);
@@ -1497,7 +1504,7 @@ class AiTranslatorService
             : '';
 
         $slugRule = isset($fields['slug_hint'])
-            ? '- For key "slug_hint": return a concise, SEO-friendly lowercase ASCII URL slug (only a-z, 0-9, and hyphens; romanize or translate to English-ASCII keywords for non-Latin scripts like Japanese/Arabic/Chinese/Korean).'
+            ? '- For key "slug_hint": return a concise, SEO-friendly lowercase ASCII URL slug (only a-z, 0-9, and hyphens; romanize or translate to English-ASCII keywords for non-Latin scripts like Japanese/Arabic/Chinese/Korean/Hindi/Russian/Thai).'
             : '';
 
         $inputJson = (string) json_encode($fields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
