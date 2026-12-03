@@ -223,6 +223,7 @@ $registerAdminRoutes = static function (): void {
 
     Route::get('/users', [AdminPanelController::class, 'users'])->name('users');
     Route::post('/users/google-login-config', [AdminPanelController::class, 'saveGoogleLoginConfig'])->name('users.google-config');
+    Route::post('/users/google-login-import-seo', [AdminPanelController::class, 'importSeoGoogleCredentials'])->name('users.google-import-seo');
     Route::get('/users/create', [AdminPanelController::class, 'createUser'])->name('users.create');
     Route::post('/users', [AdminPanelController::class, 'storeUser'])->name('users.store');
     Route::get('/users/{user}/edit', [AdminPanelController::class, 'editUser'])->name('users.edit');

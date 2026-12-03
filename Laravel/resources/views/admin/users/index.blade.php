@@ -72,6 +72,20 @@
                 <div class="font-mono-clean text-[11px] text-teal-700 dark:text-teal-300 break-all select-all">{{ $googleRedirectUri ?? route('auth.google.callback') }}</div>
             </div>
 
+            @if(empty($googleLogin['is_ready']) && ! empty($hasSeoGoogleCreds))
+                <div class="rounded-xl border border-teal-200/80 dark:border-teal-800/60 bg-teal-50/70 dark:bg-teal-950/30 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <p class="text-xs text-teal-900 dark:text-teal-200 font-normal">
+                        {{ __('admin_users.google_import_seo_note') }}
+                    </p>
+                    <form method="POST" action="{{ lroute('admin.users.google-import-seo') }}" class="shrink-0">
+                        @csrf
+                        <button type="submit" class="arc-btn-primary !py-2 !px-3.5 !text-xs">
+                            {{ __('admin_users.google_import_seo_btn') }}
+                        </button>
+                    </form>
+                </div>
+            @endif
+
             <form method="POST" action="{{ lroute('admin.users.google-config') }}" class="space-y-4">
                 @csrf
                 <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer">

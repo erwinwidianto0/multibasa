@@ -69,6 +69,48 @@ class GoogleOAuthLoginService
         }
     }
 
+    public function hasSeoCredentials(): bool
+    {
+        $seoClientId = trim((string) SiteSetting::get('seo_gsc_client_id', ''));
+        $seoRawSecret = trim((string) SiteSetting::get('seo_gsc_client_secret', ''));
+
+        if ($seoClientId === '' || $seoRawSecret === '') {
+            return false;
+        }
+
+        try {
+            return trim(Crypt::decryptString($seoRawSecret)) !== '';
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    public function importFromSeoSettings(): bool
+    {
+        $seoClientId = trim((string) SiteSetting::get('seo_gsc_client_id', ''));
+        $seoRawSecret = trim((string) SiteSetting::get('seo_gsc_client_secret', ''));
+
+        if ($seoClientId === '' || $seoRawSecret === '') {
+            return false;
+        }
+
+        try {
+            $plainSecret = trim(Crypt::decryptString($seoRawSecret));
+        } catch (\Throwable) {
+            return false;
+        }
+
+        if ($plainSecret === '') {
+            return false;
+        }
+
+        SiteSetting::set('auth_google_enabled', '1');
+        SiteSetting::set('auth_google_client_id', $seoClientId);
+        SiteSetting::set('auth_google_client_secret', Crypt::encryptString($plainSecret));
+
+        return true;
+    }
+
     public function buildAuthorizationUrl(string $redirectUri, string $state): string
     {
         $cfg = $this->getPublicConfig();

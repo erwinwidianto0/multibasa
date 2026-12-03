@@ -299,4 +299,33 @@ class GoogleOAuthLoginTest extends TestCase
         $this->assertNull($secondUser->google_id);
         $this->assertNull($secondUser->google_email);
     }
+
+    public function test_admin_can_import_seo_google_credentials_in_one_click_to_enable_login(): void
+    {
+        SiteSetting::set('seo_gsc_client_id', 'seo-shared-client.apps.googleusercontent.com');
+        SiteSetting::set('seo_gsc_client_secret', \Illuminate\Support\Facades\Crypt::encryptString('GOCSPX-seo-shared'));
+
+        $this->actingAs($this->admin)
+            ->get('/admin/users')
+            ->assertOk()
+            ->assertSee('Pakai Kredensial SEO')
+            ->assertSee('/admin/users/google-login-import-seo');
+
+        $this->actingAs($this->admin)
+            ->post('/admin/users/google-login-import-seo')
+            ->assertRedirect('/admin/users')
+            ->assertSessionHas('status');
+
+        auth()->logout();
+
+        $this->get('/login')
+            ->assertOk()
+            ->assertSee('Lanjutkan dengan Google')
+            ->assertSee('/auth/google');
+
+        $this->get('/register')
+            ->assertOk()
+            ->assertSee('Lanjutkan dengan Google')
+            ->assertSee('/auth/google');
+    }
 }

@@ -907,12 +907,15 @@ class AdminPanelController extends Controller
             'new_this_month' => User::where('created_at', '>=', now()->startOfMonth())->count(),
         ];
 
+        $googleAuth = app(\App\Services\Auth\GoogleOAuthLoginService::class);
+
         return view('admin.users.index', [
             'users' => $users,
             'stats' => $stats,
             'search' => $search,
             'role' => $role,
-            'googleLogin' => app(\App\Services\Auth\GoogleOAuthLoginService::class)->getPublicConfig(),
+            'googleLogin' => $googleAuth->getPublicConfig(),
+            'hasSeoGoogleCreds' => $googleAuth->hasSeoCredentials(),
             'googleRedirectUri' => route('auth.google.callback'),
         ]);
     }
@@ -934,6 +937,20 @@ class AdminPanelController extends Controller
         ]);
 
         return redirect()->to(lroute('admin.users'))->with('status', __('admin_users.google_flash_saved'));
+    }
+
+    public function importSeoGoogleCredentials(): RedirectResponse
+    {
+        $ok = app(\App\Services\Auth\GoogleOAuthLoginService::class)->importFromSeoSettings();
+        if (! $ok) {
+            return redirect()
+                ->to(lroute('admin.users'))
+                ->withErrors(['google' => __('admin_users.google_import_seo_missing')]);
+        }
+
+        return redirect()
+            ->to(lroute('admin.users'))
+            ->with('status', __('admin_users.google_import_seo_done'));
     }
 
     public function createUser(): View
