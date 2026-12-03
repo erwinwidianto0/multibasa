@@ -150,24 +150,39 @@ class AiTranslatorFeatureTest extends TestCase
                 $this->assertSame(false, $body['store'] ?? null);
                 $this->assertSame('gemini-4-hydrogen', $body['model'] ?? null);
                 $this->assertSame('low', $body['generation_config']['thinking_level'] ?? null);
+                $this->assertSame('text', $body['response_format']['type'] ?? null);
+                $this->assertSame('application/json', $body['response_format']['mime_type'] ?? null);
+                $this->assertSame('object', $body['response_format']['schema']['type'] ?? null);
 
                 // Extract input JSON to detect testConnection vs guide translation
                 $inputText = (string) ($body['input'] ?? '');
                 if (str_contains($inputText, 'koneksi AI MultiBasa berhasil')) {
                     $jsonOut = json_encode(['ping' => 'Hello, MultiBasa AI connection succeeded.'], JSON_UNESCAPED_UNICODE);
-                } else {
-                    $jsonOut = json_encode([
-                        'title' => 'MultiBasa WP-CLI Setup Guide',
-                        'slug_hint' => 'multibasa-wp-cli-setup-guide',
-                        'excerpt' => 'Install MultiBasa rapidly using WP-CLI commands.',
-                        'content_html' => '<h2 id="install">Installation</h2><p>Run this command:</p>[[MLBS_CODE_0]]<p>Verify with [[MLBS_CODE_1]].</p>',
-                        'meta_title' => 'MultiBasa WP-CLI Setup Guide',
-                        'meta_description' => 'Step-by-step guide to install MultiBasa via WP-CLI.',
-                        'focus_keywords' => 'multibasa, wp-cli',
-                        'image_alt' => 'MultiBasa CLI terminal preview',
-                        'author_role' => 'Core Plugin Architect',
-                    ], JSON_UNESCAPED_UNICODE);
+
+                    return Http::response([
+                        'id' => 'int_test_steps_123',
+                        'steps' => [
+                            [
+                                'type' => 'model_output',
+                                'content' => [
+                                    ['type' => 'text', 'text' => $jsonOut],
+                                ],
+                            ],
+                        ],
+                    ], 200);
                 }
+
+                $jsonOut = json_encode([
+                    'title' => 'MultiBasa WP-CLI Setup Guide',
+                    'slug_hint' => 'multibasa-wp-cli-setup-guide',
+                    'excerpt' => 'Install MultiBasa rapidly using WP-CLI commands.',
+                    'content_html' => '<h2 id="install">Installation</h2><p>Run this command:</p>[[MLBS_CODE_0]]<p>Verify with [[MLBS_CODE_1]].</p>',
+                    'meta_title' => 'MultiBasa WP-CLI Setup Guide',
+                    'meta_description' => 'Step-by-step guide to install MultiBasa via WP-CLI.',
+                    'focus_keywords' => 'multibasa, wp-cli',
+                    'image_alt' => 'MultiBasa CLI terminal preview',
+                    'author_role' => 'Core Plugin Architect',
+                ], JSON_UNESCAPED_UNICODE);
 
                 return Http::response([
                     'id' => 'int_test_123',
@@ -332,5 +347,37 @@ class AiTranslatorFeatureTest extends TestCase
         $this->assertDatabaseHas('guide_translations', ['guide_id' => $guide->id, 'locale' => 'en']);
         $this->assertDatabaseHas('guide_translations', ['guide_id' => $guide->id, 'locale' => 'ja']);
         $this->assertDatabaseMissing('guide_translations', ['guide_id' => $guide->id, 'locale' => 'ar']);
+    }
+
+    public function test_gemini_auto_retries_on_transient_503_high_demand(): void
+    {
+        $service = app(AiTranslatorService::class);
+        $service->saveSettings([
+            'provider' => 'gemini',
+            'model' => 'gemini-3.1-flash-lite',
+            'api_key' => 'AIzaSyRetryTestKey123456',
+            'tone' => 'professional',
+            'auto_slug' => true,
+        ]);
+
+        Http::fake([
+            'https://generativelanguage.googleapis.com/v1/interactions' => Http::sequence()
+                ->push(['error' => ['message' => 'gemini-3.1-flash-lite is currently experiencing high demand']], 503)
+                ->push([
+                    'id' => 'int_retry_ok',
+                    'steps' => [
+                        [
+                            'type' => 'model_output',
+                            'content' => [
+                                ['type' => 'text', 'text' => json_encode(['ping' => 'Hello, MultiBasa AI connected after retry.'])],
+                            ],
+                        ],
+                    ],
+                ], 200),
+        ]);
+
+        $res = $service->testConnection();
+        $this->assertTrue($res['ok']);
+        $this->assertSame('Hello, MultiBasa AI connected after retry.', $res['sample']);
     }
 }

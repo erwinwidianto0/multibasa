@@ -39,6 +39,11 @@ class AiTranslatorService
                     'gemini-4-neon' => 'Gemini 4 Neon',
                     'gemini-4-carbon' => 'Gemini 4 Carbon (High Reasoning)',
                     'gemini-3.8-flash' => 'Gemini 3.8 Flash',
+                    'gemini-flash-latest' => 'Gemini Flash Latest (Auto Alias)',
+                    'gemini-flash-lite-latest' => 'Gemini Flash-Lite Latest (Auto Alias)',
+                    'gemini-pro-latest' => 'Gemini Pro Latest (Auto Alias)',
+                    'gemma-4-31b-it' => 'Gemma 4 31B IT (Open Model)',
+                    'gemma-4-26b-a4b-it' => 'Gemma 4 26B A4B MoE (Open Model)',
                 ],
                 'requires_key' => true,
                 'supports_endpoint' => false,
@@ -488,30 +493,53 @@ class AiTranslatorService
             'input' => $prompt,
             'store' => false,
             'response_format' => [
-                'type' => 'object',
-                'properties' => $properties,
-                'required' => $required,
-                'additionalProperties' => false,
+                'type' => 'text',
+                'mime_type' => 'application/json',
+                'schema' => [
+                    'type' => 'object',
+                    'properties' => $properties,
+                    'required' => $required,
+                ],
             ],
         ];
 
-        if (str_starts_with(strtolower($model), 'gemini-4')) {
+        if (str_starts_with(strtolower($model), 'gemini-4-')) {
             $body['generation_config'] = ['thinking_level' => 'low'];
-        } else {
-            $body['generation_config'] = ['temperature' => 0.2];
         }
 
-        $resp = Http::timeout(60)
-            ->withHeaders([
-                'x-goog-api-key' => $apiKey,
-                'Api-Revision' => '2026-05-20',
-                'Accept' => 'application/json',
-            ])
-            ->post('https://generativelanguage.googleapis.com/v1/interactions', $body);
+        $maxAttempts = 3;
+        $resp = null;
+        for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
+            $resp = Http::timeout(60)
+                ->withHeaders([
+                    'x-goog-api-key' => $apiKey,
+                    'Api-Revision' => '2026-05-20',
+                    'Accept' => 'application/json',
+                ])
+                ->post('https://generativelanguage.googleapis.com/v1/interactions', $body);
 
-        if (! $resp->successful()) {
-            $errMsg = (string) ($resp->json('error.message') ?? $resp->body());
-            throw new \RuntimeException('Gemini API HTTP ' . $resp->status() . ': ' . Str::limit($errMsg, 220));
+            if ($resp->successful()) {
+                break;
+            }
+
+            // Retry transient overload / rate-limit errors (503, 429, 502, 504) with short backoff.
+            if (in_array($resp->status(), [429, 502, 503, 504], true) && $attempt < $maxAttempts) {
+                if (! app()->runningUnitTests()) {
+                    usleep($attempt * 900_000);
+                }
+                continue;
+            }
+
+            break;
+        }
+
+        if ($resp === null || ! $resp->successful()) {
+            $status = $resp ? $resp->status() : 503;
+            $errMsg = $resp ? (string) ($resp->json('error.message') ?? $resp->body()) : 'No response from Gemini API.';
+            $hint = $status === 503
+                ? ' (Server Google AI Studio sedang padat untuk model ini. Coba ganti model ke gemini-4-hydrogen / gemini-flash-latest atau ulangi beberapa saat lagi.)'
+                : '';
+            throw new \RuntimeException('Gemini API HTTP ' . $status . ': ' . Str::limit($errMsg, 220) . $hint);
         }
 
         $json = $resp->json();
@@ -730,6 +758,35 @@ PROMPT;
      */
     private function extractGeminiText(array $json): string
     {
+        // Primary Interactions API v1 schema (`Api-Revision: 2026-05-20`): trailing `model_output` steps.
+        if (isset($json['steps']) && is_array($json['steps'])) {
+            $chunks = [];
+            for ($i = count($json['steps']) - 1; $i >= 0; $i--) {
+                $step = $json['steps'][$i];
+                if (! is_array($step)) {
+                    continue;
+                }
+                if (($step['type'] ?? '') === 'model_output') {
+                    $stepText = '';
+                    foreach ((array) ($step['content'] ?? []) as $part) {
+                        if (is_array($part) && ($part['type'] ?? '') === 'text' && is_string($part['text'] ?? null)) {
+                            $stepText .= $part['text'];
+                        }
+                    }
+                    if ($stepText !== '') {
+                        array_unshift($chunks, $stepText);
+                    }
+                } elseif ($chunks !== []) {
+                    break;
+                }
+            }
+            $joined = trim(implode('', $chunks));
+            if ($joined !== '') {
+                return $joined;
+            }
+        }
+
+        // Secondary fallback: pre-revision `outputs[]` schema.
         if (isset($json['outputs']) && is_array($json['outputs'])) {
             foreach (array_reverse($json['outputs']) as $output) {
                 if (! is_array($output)) {
