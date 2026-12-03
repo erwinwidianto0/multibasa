@@ -380,6 +380,12 @@ foreach ($prefixedLocales as $localePrefix) {
             Route::get('/dashboard/profile', [CustomerPortalController::class, 'security'])->name('portal.profile');
             Route::get('/dashboard/security', [CustomerPortalController::class, 'security'])->name('portal.security');
             Route::post('/dashboard/profile', [CustomerPortalController::class, 'updateProfile'])->name('portal.profile.update');
+            Route::get('/dashboard/profile/google/connect', [CustomerPortalController::class, 'connectGoogle'])
+                ->middleware('throttle:login')
+                ->name('portal.profile.google.connect');
+            Route::post('/dashboard/profile/google/disconnect', [CustomerPortalController::class, 'disconnectGoogle'])
+                ->middleware('throttle:login')
+                ->name('portal.profile.google.disconnect');
             Route::post('/dashboard/password', [CustomerPortalController::class, 'updatePassword'])
                 ->middleware('throttle:login')
                 ->name('portal.password.update');
@@ -420,9 +426,6 @@ Route::middleware('guest')->group(function (): void {
     Route::get('/auth/google', [AuthController::class, 'redirectGoogle'])
         ->middleware('throttle:login')
         ->name('auth.google.redirect');
-    Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback'])
-        ->middleware('throttle:login')
-        ->name('auth.google.callback');
 
     Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('password.request');
     Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])
@@ -433,6 +436,11 @@ Route::middleware('guest')->group(function (): void {
         ->middleware('throttle:login')
         ->name('password.update');
 });
+
+// Shared OAuth 2.0 callback for both guest Login/Register and authenticated Google account linking
+Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback'])
+    ->middleware('throttle:login')
+    ->name('auth.google.callback');
 
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
@@ -453,6 +461,12 @@ Route::middleware('auth')->prefix('dashboard')->group(function (): void {
     Route::get('/security', [CustomerPortalController::class, 'security'])->name('portal.security');
     Route::get('/profile', [CustomerPortalController::class, 'security'])->name('portal.profile');
     Route::post('/profile', [CustomerPortalController::class, 'updateProfile'])->name('portal.profile.update');
+    Route::get('/profile/google/connect', [CustomerPortalController::class, 'connectGoogle'])
+        ->middleware('throttle:login')
+        ->name('portal.profile.google.connect');
+    Route::post('/profile/google/disconnect', [CustomerPortalController::class, 'disconnectGoogle'])
+        ->middleware('throttle:login')
+        ->name('portal.profile.google.disconnect');
 
     Route::post('/password', [CustomerPortalController::class, 'updatePassword'])
         ->middleware('throttle:login')

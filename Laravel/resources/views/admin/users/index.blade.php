@@ -189,6 +189,11 @@
                                         </span>
                                     @endif
                                 </div>
+                                @if(!empty($user->google_id))
+                                    <div class="text-[11px] text-emerald-700 dark:text-emerald-400 mt-0.5 font-mono-clean">
+                                        Google: {{ $user->google_email ?: $user->email }}
+                                    </div>
+                                @endif
                                 @if(!empty($user->whatsapp))
                                     <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1">
                                         <span>WA:</span>

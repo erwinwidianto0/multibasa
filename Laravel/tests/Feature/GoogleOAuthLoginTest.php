@@ -147,4 +147,156 @@ class GoogleOAuthLoginTest extends TestCase
         $this->assertSame(1, User::query()->where('email', 'budisantoso@gmail.com')->count());
         $this->assertAuthenticatedAs($newUser);
     }
+
+    public function test_existing_email_user_can_link_and_disconnect_gmail_and_login_both_ways(): void
+    {
+        $this->actingAs($this->admin)
+            ->post('/admin/users/google-login-config', [
+                'enabled' => '1',
+                'client_id' => '999999-login.apps.googleusercontent.com',
+                'client_secret' => 'GOCSPX-login-secret-xyz',
+            ]);
+        auth()->logout();
+
+        $customer = User::factory()->create([
+            'name' => 'Andi Wijaya',
+            'email' => 'andi@perusahaan.com',
+            'password' => bcrypt('OldPassword123!'),
+        ]);
+
+        // 1. Account Settings shows Connect Google button when not linked
+        $this->actingAs($customer)
+            ->get('/dashboard/profile')
+            ->assertOk()
+            ->assertSee('Hubungkan Akun Google')
+            ->assertSee('/dashboard/profile/google/connect');
+
+        // 2. Starting connect sets link-mode session and targets shared Google callback URI
+        $connectResp = $this->actingAs($customer)->get('/en/dashboard/profile/google/connect');
+        $connectResp->assertRedirect();
+        $connectResp->assertSessionHas('auth_google_mode', 'link');
+        $connectResp->assertSessionHas('auth_google_link_user_id', $customer->id);
+        $state = (string) session('auth_google_oauth_state');
+        $this->assertNotSame('', $state);
+
+        // 3. Google callback links Gmail while keeping primary corporate email intact
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response([
+                'access_token' => 'ya29.link-token-ok',
+                'expires_in' => 3600,
+            ], 200),
+            'https://openidconnect.googleapis.com/v1/userinfo' => Http::response([
+                'sub' => 'google-sub-andi-999',
+                'email' => 'Andi.Gmail@gmail.com',
+                'email_verified' => true,
+                'name' => 'Andi Wijaya',
+            ], 200),
+        ]);
+
+        $this->actingAs($customer)
+            ->withSession([
+                'auth_google_oauth_state' => $state,
+                'auth_google_locale' => 'en',
+                'auth_google_mode' => 'link',
+                'auth_google_link_user_id' => $customer->id,
+            ])
+            ->get('/auth/google/callback?state=' . $state . '&code=link-code-1')
+            ->assertRedirect('/en/dashboard/profile')
+            ->assertSessionHas('status');
+
+        $customer->refresh();
+        $this->assertSame('andi@perusahaan.com', $customer->email);
+        $this->assertSame('google-sub-andi-999', $customer->google_id);
+        $this->assertSame('andi.gmail@gmail.com', $customer->google_email);
+
+        // 4. Profile page & Admin users table show linked Google email
+        $this->actingAs($customer)
+            ->get('/dashboard/profile')
+            ->assertOk()
+            ->assertSee('andi.gmail@gmail.com')
+            ->assertSee('Putuskan Koneksi');
+
+        $this->actingAs($this->admin)
+            ->get('/admin/users')
+            ->assertOk()
+            ->assertSee('Google: andi.gmail@gmail.com');
+
+        // 5. User logs out and can log in via EITHER old email+password OR linked Gmail
+        auth()->logout();
+        $this->post('/login', [
+            'email' => 'andi@perusahaan.com',
+            'password' => 'OldPassword123!',
+        ])->assertRedirect('/dashboard');
+        $this->assertAuthenticatedAs($customer);
+
+        auth()->logout();
+        $this->withSession([
+            'auth_google_oauth_state' => 'login-after-link',
+            'auth_google_locale' => 'id',
+            'auth_google_mode' => 'login',
+        ])
+            ->get('/auth/google/callback?state=login-after-link&code=login-code-2')
+            ->assertRedirect('/dashboard');
+        $this->assertAuthenticatedAs($customer);
+        $this->assertDatabaseMissing('users', ['email' => 'andi.gmail@gmail.com']);
+
+        // 6. User can disconnect Google link cleanly
+        $this->actingAs($customer)
+            ->post('/dashboard/profile/google/disconnect')
+            ->assertRedirect('/dashboard/profile')
+            ->assertSessionHas('status');
+
+        $customer->refresh();
+        $this->assertNull($customer->google_id);
+        $this->assertNull($customer->google_email);
+    }
+
+    public function test_linking_gmail_already_used_by_another_account_is_rejected(): void
+    {
+        $this->actingAs($this->admin)
+            ->post('/admin/users/google-login-config', [
+                'enabled' => '1',
+                'client_id' => '999999-login.apps.googleusercontent.com',
+                'client_secret' => 'GOCSPX-login-secret-xyz',
+            ]);
+        auth()->logout();
+
+        User::factory()->create([
+            'email' => 'existing-owner@gmail.com',
+            'google_id' => 'google-sub-existing-owner',
+            'google_email' => 'existing-owner@gmail.com',
+        ]);
+
+        $secondUser = User::factory()->create([
+            'email' => 'second@company.com',
+        ]);
+
+        Http::fake([
+            'https://oauth2.googleapis.com/token' => Http::response([
+                'access_token' => 'ya29.conflict-token',
+                'expires_in' => 3600,
+            ], 200),
+            'https://openidconnect.googleapis.com/v1/userinfo' => Http::response([
+                'sub' => 'google-sub-existing-owner',
+                'email' => 'existing-owner@gmail.com',
+                'email_verified' => true,
+                'name' => 'Existing Owner',
+            ], 200),
+        ]);
+
+        $this->actingAs($secondUser)
+            ->withSession([
+                'auth_google_oauth_state' => 'conflict-state',
+                'auth_google_locale' => 'id',
+                'auth_google_mode' => 'link',
+                'auth_google_link_user_id' => $secondUser->id,
+            ])
+            ->get('/auth/google/callback?state=conflict-state&code=conflict-code')
+            ->assertRedirect('/dashboard/profile')
+            ->assertSessionHasErrors('google');
+
+        $secondUser->refresh();
+        $this->assertNull($secondUser->google_id);
+        $this->assertNull($secondUser->google_email);
+    }
 }

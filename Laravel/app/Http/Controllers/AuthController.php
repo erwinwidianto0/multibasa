@@ -310,6 +310,8 @@ class AuthController extends Controller
             $state = bin2hex(random_bytes(24));
             $request->session()->put('auth_google_oauth_state', $state);
             $request->session()->put('auth_google_locale', current_locale());
+            $request->session()->put('auth_google_mode', 'login');
+            $request->session()->forget('auth_google_link_user_id');
 
             $url = $googleAuth->buildAuthorizationUrl(route('auth.google.callback'), $state);
 
@@ -326,36 +328,102 @@ class AuthController extends Controller
             $targetLocale = 'id';
         }
 
+        $mode = (string) $request->session()->pull('auth_google_mode', 'login');
+        $linkUserId = (int) $request->session()->pull('auth_google_link_user_id', 0);
+        $isLinkMode = $mode === 'link';
+        $failureRoute = $isLinkMode
+            ? lroute('portal.profile', [], $targetLocale)
+            : lroute('login', [], $targetLocale);
+        $errorKey = $isLinkMode ? 'google' : 'email';
+
         $expectedState = (string) $request->session()->pull('auth_google_oauth_state', '');
         $givenState = (string) $request->query('state', '');
         if ($expectedState === '' || ! hash_equals($expectedState, $givenState)) {
-            return redirect()->to(lroute('login', [], $targetLocale))->withErrors(['email' => __('auth.google_invalid_state', [], $targetLocale)]);
+            return redirect()->to($failureRoute)->withErrors([
+                $errorKey => __('auth.google_invalid_state', [], $targetLocale),
+            ]);
+        }
+
+        if ($isLinkMode) {
+            $currentUser = $request->user();
+            if ($currentUser === null || (int) $currentUser->id !== $linkUserId) {
+                return redirect()->to(lroute('login', [], $targetLocale))->withErrors([
+                    'email' => __('auth.google_link_session_expired', [], $targetLocale),
+                ]);
+            }
         }
 
         if ($request->filled('error')) {
-            return redirect()->to(lroute('login', [], $targetLocale))->withErrors(['email' => __('auth.google_cancelled', [], $targetLocale)]);
+            return redirect()->to($failureRoute)->withErrors([
+                $errorKey => __('auth.google_cancelled', [], $targetLocale),
+            ]);
         }
 
         $code = trim((string) $request->query('code', ''));
         if ($code === '') {
-            return redirect()->to(lroute('login', [], $targetLocale))->withErrors(['email' => __('auth.google_failed', [], $targetLocale)]);
+            return redirect()->to($failureRoute)->withErrors([
+                $errorKey => __('auth.google_failed', [], $targetLocale),
+            ]);
         }
 
         $profile = $googleAuth->authenticateFromCode($code, route('auth.google.callback'));
         if (! $profile['ok']) {
-            return redirect()->to(lroute('login', [], $targetLocale))->withErrors([
-                'email' => (string) ($profile['message'] ?? __('auth.google_failed', [], $targetLocale)),
+            return redirect()->to($failureRoute)->withErrors([
+                $errorKey => (string) ($profile['message'] ?? __('auth.google_failed', [], $targetLocale)),
             ]);
         }
 
-        $email = (string) $profile['email'];
-        $googleId = (string) $profile['sub'];
+        $email = strtolower(trim((string) $profile['email']));
+        $googleId = trim((string) $profile['sub']);
         $name = (string) $profile['name'];
         $hasGoogleColumn = Schema::hasColumn('users', 'google_id');
+        $hasGoogleEmailColumn = Schema::hasColumn('users', 'google_email');
+
+        if ($isLinkMode) {
+            /** @var User $currentUser */
+            $currentUser = $request->user();
+
+            $conflict = User::query()
+                ->where('id', '!=', $currentUser->id)
+                ->where(function ($q) use ($googleId, $email, $hasGoogleColumn, $hasGoogleEmailColumn): void {
+                    $q->where('email', $email);
+                    if ($hasGoogleColumn) {
+                        $q->orWhere('google_id', $googleId);
+                    }
+                    if ($hasGoogleEmailColumn) {
+                        $q->orWhere('google_email', $email);
+                    }
+                })
+                ->exists();
+
+            if ($conflict) {
+                return redirect()->to($failureRoute)->withErrors([
+                    'google' => __('portal.google_already_used_other', [], $targetLocale),
+                ]);
+            }
+
+            if ($hasGoogleColumn) {
+                $currentUser->google_id = $googleId;
+            }
+            if ($hasGoogleEmailColumn) {
+                $currentUser->google_email = $email;
+            }
+            if ($hasGoogleColumn || $hasGoogleEmailColumn) {
+                $currentUser->save();
+            }
+
+            return redirect()->to(lroute('portal.profile', [], $targetLocale))
+                ->with('status', __('portal.google_connected_success', ['email' => $email], $targetLocale));
+        }
 
         $user = null;
+        $matchedByGoogleId = false;
         if ($hasGoogleColumn) {
             $user = User::query()->where('google_id', $googleId)->first();
+            $matchedByGoogleId = $user !== null;
+        }
+        if ($user === null && $hasGoogleEmailColumn) {
+            $user = User::query()->where('google_email', $email)->first();
         }
         if ($user === null) {
             $user = User::query()->where('email', $email)->first();
@@ -371,6 +439,9 @@ class AuthController extends Controller
             ];
             if ($hasGoogleColumn) {
                 $attrs['google_id'] = $googleId;
+            }
+            if ($hasGoogleEmailColumn) {
+                $attrs['google_email'] = $email;
             }
             $user = User::query()->create($attrs);
             $user->forceFill(['email_verified_at' => now()])->save();
@@ -399,7 +470,11 @@ class AuthController extends Controller
                 $user->google_id = $googleId;
                 $dirty = true;
             }
-            if ($user->email_verified_at === null) {
+            if ($hasGoogleEmailColumn && ((string) ($user->google_email ?? '') === '' || ($matchedByGoogleId && strtolower((string) $user->google_email) !== $email))) {
+                $user->google_email = $email;
+                $dirty = true;
+            }
+            if ($user->email_verified_at === null && strtolower((string) $user->email) === $email) {
                 $user->email_verified_at = now();
                 $dirty = true;
             }

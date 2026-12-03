@@ -11,6 +11,7 @@ use App\Models\LicenseActivation;
 use App\Models\Order;
 use App\Models\Plan;
 use App\Models\PluginRelease;
+use App\Services\Auth\GoogleOAuthLoginService;
 use App\Services\NotificationService;
 use App\Services\Payments\ManualBankTransferService;
 use App\Services\Payments\MidtransService;
@@ -19,6 +20,7 @@ use App\Services\Releases\ReleaseSyncService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -164,7 +166,7 @@ class CustomerPortalController extends Controller
         ]);
     }
 
-    public function security(Request $request): View
+    public function security(Request $request, GoogleOAuthLoginService $googleAuth): View
     {
         $user = $request->user();
         abort_if($user === null, 403);
@@ -174,7 +176,57 @@ class CustomerPortalController extends Controller
         return view('portal.security', [
             'user' => $user,
             'whatsappSupport' => $waSupport,
+            'googleLoginReady' => $googleAuth->isReady(),
         ]);
+    }
+
+    public function connectGoogle(Request $request, GoogleOAuthLoginService $googleAuth): RedirectResponse
+    {
+        $user = $request->user();
+        abort_if($user === null, 403);
+
+        if (! $googleAuth->isReady()) {
+            return redirect()->to(lroute('portal.profile'))->withErrors([
+                'google' => __('auth.google_not_configured'),
+            ]);
+        }
+
+        try {
+            $state = bin2hex(random_bytes(24));
+            $request->session()->put('auth_google_oauth_state', $state);
+            $request->session()->put('auth_google_locale', current_locale());
+            $request->session()->put('auth_google_mode', 'link');
+            $request->session()->put('auth_google_link_user_id', (int) $user->id);
+
+            $url = $googleAuth->buildAuthorizationUrl(route('auth.google.callback'), $state);
+
+            return redirect()->away($url);
+        } catch (\Throwable $e) {
+            return redirect()->to(lroute('portal.profile'))->withErrors([
+                'google' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    public function disconnectGoogle(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        abort_if($user === null, 403);
+
+        $hasGoogleId = Schema::hasColumn('users', 'google_id');
+        $hasGoogleEmail = Schema::hasColumn('users', 'google_email');
+
+        if ($hasGoogleId) {
+            $user->google_id = null;
+        }
+        if ($hasGoogleEmail) {
+            $user->google_email = null;
+        }
+        if ($hasGoogleId || $hasGoogleEmail) {
+            $user->save();
+        }
+
+        return redirect()->to(lroute('portal.profile'))->with('status', __('portal.google_disconnected_success'));
     }
 
     public function updateProfile(Request $request): RedirectResponse
