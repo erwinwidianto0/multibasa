@@ -52,6 +52,57 @@
         </div>
     </div>
 
+    {{-- Google Sign-In (Gmail OAuth 2.0) Settings Bento Card --}}
+    @if(isset($googleLogin))
+        <div class="arc-bento-card p-5 sm:p-6 bg-white dark:bg-[#121620] space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div>
+                    <h2 class="text-base font-medium text-slate-900 dark:text-white">{{ __('admin_users.google_title') }}</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{{ __('admin_users.google_sub') }}</p>
+                </div>
+                @if(! empty($googleLogin['is_ready']))
+                    <span class="arc-badge arc-badge-ok">{{ __('admin_users.google_status_active') }}</span>
+                @else
+                    <span class="arc-badge bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">{{ __('admin_users.google_status_inactive') }}</span>
+                @endif
+            </div>
+
+            <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0f131c] p-3 text-xs space-y-1">
+                <span class="font-medium text-slate-700 dark:text-slate-300">{{ __('admin_users.google_redirect_label') }}</span>
+                <div class="font-mono-clean text-[11px] text-teal-700 dark:text-teal-300 break-all select-all">{{ $googleRedirectUri ?? route('auth.google.callback') }}</div>
+            </div>
+
+            <form method="POST" action="{{ lroute('admin.users.google-config') }}" class="space-y-4">
+                @csrf
+                <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
+                    <input type="checkbox" name="enabled" value="1" class="rounded border-slate-300 text-teal-600 focus:ring-teal-500" @checked(! empty($googleLogin['enabled']))>
+                    <span>{{ __('admin_users.google_enable_label') }}</span>
+                </label>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="space-y-1.5">
+                        <label for="authGoogleClientId" class="block text-xs font-medium text-slate-700 dark:text-slate-300">{{ __('admin_users.google_client_id_label') }}</label>
+                        <input id="authGoogleClientId" type="text" name="client_id" value="{{ old('client_id', $googleLogin['client_id'] ?? '') }}" placeholder="xxxx.apps.googleusercontent.com" class="arc-input !text-xs font-mono-clean">
+                    </div>
+                    <div class="space-y-1.5">
+                        <label for="authGoogleClientSecret" class="block text-xs font-medium text-slate-700 dark:text-slate-300">{{ __('admin_users.google_client_secret_label') }}</label>
+                        <input id="authGoogleClientSecret" type="password" name="client_secret" value="" autocomplete="new-password" placeholder="{{ ! empty($googleLogin['has_client_secret']) ? '•••••••••••••••• (Encrypted)' : 'GOCSPX-...' }}" class="arc-input !text-xs font-mono-clean">
+                        @if(! empty($googleLogin['has_client_secret']))
+                            <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-500 mt-1">
+                                <input type="checkbox" name="clear_client_secret" value="1" class="rounded border-slate-300">
+                                <span>{{ __('admin_users.google_clear_secret') }}</span>
+                            </label>
+                        @endif
+                    </div>
+                </div>
+
+                <div>
+                    <button type="submit" class="arc-btn-primary !py-2 !px-4 !text-xs">{{ __('admin_users.google_save_btn') }}</button>
+                </div>
+            </form>
+        </div>
+    @endif
+
     {{-- Filter, Search & Table Bento Card --}}
     <div class="arc-bento-card p-6 bg-white dark:bg-[#121620] space-y-4">
         {{-- Toolbar --}}

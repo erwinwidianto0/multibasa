@@ -222,6 +222,7 @@ $registerAdminRoutes = static function (): void {
     });
 
     Route::get('/users', [AdminPanelController::class, 'users'])->name('users');
+    Route::post('/users/google-login-config', [AdminPanelController::class, 'saveGoogleLoginConfig'])->name('users.google-config');
     Route::get('/users/create', [AdminPanelController::class, 'createUser'])->name('users.create');
     Route::post('/users', [AdminPanelController::class, 'storeUser'])->name('users.store');
     Route::get('/users/{user}/edit', [AdminPanelController::class, 'editUser'])->name('users.edit');
@@ -348,6 +349,9 @@ foreach ($prefixedLocales as $localePrefix) {
             Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login')->name('login.submit');
             Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
             Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:register')->name('register.submit');
+            Route::get('/auth/google', [AuthController::class, 'redirectGoogle'])
+                ->middleware('throttle:login')
+                ->name('auth.google.redirect');
             Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('password.request');
             Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])->middleware('throttle:login')->name('password.email');
             Route::get('/reset-password/{token}', [AuthController::class, 'showResetPassword'])->name('password.reset');
@@ -412,6 +416,13 @@ Route::middleware('guest')->group(function (): void {
     Route::post('/register', [AuthController::class, 'register'])
         ->middleware('throttle:register')
         ->name('register.submit');
+
+    Route::get('/auth/google', [AuthController::class, 'redirectGoogle'])
+        ->middleware('throttle:login')
+        ->name('auth.google.redirect');
+    Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback'])
+        ->middleware('throttle:login')
+        ->name('auth.google.callback');
 
     Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('password.request');
     Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])

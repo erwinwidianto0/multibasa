@@ -912,7 +912,28 @@ class AdminPanelController extends Controller
             'stats' => $stats,
             'search' => $search,
             'role' => $role,
+            'googleLogin' => app(\App\Services\Auth\GoogleOAuthLoginService::class)->getPublicConfig(),
+            'googleRedirectUri' => route('auth.google.callback'),
         ]);
+    }
+
+    public function saveGoogleLoginConfig(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'enabled' => ['nullable', 'boolean'],
+            'client_id' => ['nullable', 'string', 'max:255'],
+            'client_secret' => ['nullable', 'string', 'max:255'],
+            'clear_client_secret' => ['nullable', 'boolean'],
+        ]);
+
+        app(\App\Services\Auth\GoogleOAuthLoginService::class)->saveConfig([
+            'enabled' => $request->boolean('enabled'),
+            'client_id' => $data['client_id'] ?? '',
+            'client_secret' => $data['client_secret'] ?? '',
+            'clear_client_secret' => $request->boolean('clear_client_secret'),
+        ]);
+
+        return redirect()->to(lroute('admin.users'))->with('status', __('admin_users.google_flash_saved'));
     }
 
     public function createUser(): View

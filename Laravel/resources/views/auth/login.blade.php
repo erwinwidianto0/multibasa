@@ -53,6 +53,8 @@
                     <button type="submit" class="hm-auth-submit">{{ __('auth.login_submit') }}</button>
                 </form>
 
+                @include('auth.partials.google-button')
+
                 <div class="hm-auth-foot">
                     {{ __('auth.no_license_prompt') }}
                     <a href="{{ lroute('register') }}" class="hm-auth-link hover:underline">{{ __('auth.register_link') }}</a>

@@ -40,6 +40,7 @@ class ApplySeoHeaders
             in_array($baseRoute, ['login', 'register', 'dashboard'], true)
             || str_starts_with($baseRoute, 'login.')
             || str_starts_with($baseRoute, 'register.')
+            || str_starts_with($baseRoute, 'auth.')
             || str_starts_with($baseRoute, 'password.')
             || str_starts_with($baseRoute, 'verification.')
             || str_starts_with($baseRoute, 'checkout.')

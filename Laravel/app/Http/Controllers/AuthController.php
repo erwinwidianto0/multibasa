@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Mail\PasswordResetLinkMail;
 use App\Mail\VerifyEmailAddressMail;
 use App\Models\User;
+use App\Services\Auth\GoogleOAuthLoginService;
 use App\Services\MailConfigService;
 use App\Services\NotificationService;
 use Illuminate\Http\RedirectResponse;
@@ -17,6 +18,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -27,9 +29,11 @@ class AuthController extends Controller
         private readonly NotificationService $notifications,
     ) {}
 
-    public function showLogin(): View
+    public function showLogin(GoogleOAuthLoginService $googleAuth): View
     {
-        return view('auth.login');
+        return view('auth.login', [
+            'googleLoginReady' => $googleAuth->isReady(),
+        ]);
     }
 
     public function login(Request $request): RedirectResponse
@@ -58,9 +62,11 @@ class AuthController extends Controller
         return redirect()->intended(lroute('dashboard'));
     }
 
-    public function showRegister(): View
+    public function showRegister(GoogleOAuthLoginService $googleAuth): View
     {
-        return view('auth.register');
+        return view('auth.register', [
+            'googleLoginReady' => $googleAuth->isReady(),
+        ]);
     }
 
     public function register(Request $request): RedirectResponse
@@ -292,5 +298,128 @@ class AuthController extends Controller
 
             return back()->withErrors(['verification' => __('auth.verify_send_failed', ['error' => $e->getMessage()])]);
         }
+    }
+
+    public function redirectGoogle(Request $request, GoogleOAuthLoginService $googleAuth): RedirectResponse
+    {
+        if (! $googleAuth->isReady()) {
+            return redirect()->to(lroute('login'))->withErrors(['email' => __('auth.google_not_configured')]);
+        }
+
+        try {
+            $state = bin2hex(random_bytes(24));
+            $request->session()->put('auth_google_oauth_state', $state);
+            $request->session()->put('auth_google_locale', current_locale());
+
+            $url = $googleAuth->buildAuthorizationUrl(route('auth.google.callback'), $state);
+
+            return redirect()->away($url);
+        } catch (\Throwable $e) {
+            return redirect()->to(lroute('login'))->withErrors(['email' => $e->getMessage()]);
+        }
+    }
+
+    public function handleGoogleCallback(Request $request, GoogleOAuthLoginService $googleAuth): RedirectResponse
+    {
+        $targetLocale = (string) $request->session()->pull('auth_google_locale', 'id');
+        if (! in_array($targetLocale, config('locales.supported', ['id', 'en']), true)) {
+            $targetLocale = 'id';
+        }
+
+        $expectedState = (string) $request->session()->pull('auth_google_oauth_state', '');
+        $givenState = (string) $request->query('state', '');
+        if ($expectedState === '' || ! hash_equals($expectedState, $givenState)) {
+            return redirect()->to(lroute('login', [], $targetLocale))->withErrors(['email' => __('auth.google_invalid_state', [], $targetLocale)]);
+        }
+
+        if ($request->filled('error')) {
+            return redirect()->to(lroute('login', [], $targetLocale))->withErrors(['email' => __('auth.google_cancelled', [], $targetLocale)]);
+        }
+
+        $code = trim((string) $request->query('code', ''));
+        if ($code === '') {
+            return redirect()->to(lroute('login', [], $targetLocale))->withErrors(['email' => __('auth.google_failed', [], $targetLocale)]);
+        }
+
+        $profile = $googleAuth->authenticateFromCode($code, route('auth.google.callback'));
+        if (! $profile['ok']) {
+            return redirect()->to(lroute('login', [], $targetLocale))->withErrors([
+                'email' => (string) ($profile['message'] ?? __('auth.google_failed', [], $targetLocale)),
+            ]);
+        }
+
+        $email = (string) $profile['email'];
+        $googleId = (string) $profile['sub'];
+        $name = (string) $profile['name'];
+        $hasGoogleColumn = Schema::hasColumn('users', 'google_id');
+
+        $user = null;
+        if ($hasGoogleColumn) {
+            $user = User::query()->where('google_id', $googleId)->first();
+        }
+        if ($user === null) {
+            $user = User::query()->where('email', $email)->first();
+        }
+
+        $isNewUser = false;
+        if ($user === null) {
+            $isNewUser = true;
+            $attrs = [
+                'name' => $name,
+                'email' => $email,
+                'password' => Hash::make(Str::random(40)),
+            ];
+            if ($hasGoogleColumn) {
+                $attrs['google_id'] = $googleId;
+            }
+            $user = User::query()->create($attrs);
+            $user->forceFill(['email_verified_at' => now()])->save();
+
+            $this->notifications->notifyAdmins(
+                'user',
+                'info',
+                __('notifications.admin_new_user_title'),
+                __('notifications.admin_new_user_desc', ['name' => $user->name, 'email' => $user->email]),
+                lroute('admin.users'),
+                __('notifications.admin_new_user_action'),
+                [
+                    'user_id' => $user->id,
+                    'i18n' => [
+                        'title_key' => 'notifications.admin_new_user_title',
+                        'desc_key' => 'notifications.admin_new_user_desc',
+                        'desc_params' => ['name' => $user->name, 'email' => $user->email],
+                        'action_key' => 'notifications.admin_new_user_action',
+                        'route_name' => 'admin.users',
+                    ],
+                ]
+            );
+        } else {
+            $dirty = false;
+            if ($hasGoogleColumn && (string) ($user->google_id ?? '') === '') {
+                $user->google_id = $googleId;
+                $dirty = true;
+            }
+            if ($user->email_verified_at === null) {
+                $user->email_verified_at = now();
+                $dirty = true;
+            }
+            if ($dirty) {
+                $user->save();
+            }
+        }
+
+        Auth::login($user, true);
+        $request->session()->regenerate();
+
+        if ($user->is_admin) {
+            return redirect()->intended(lroute('admin.index', [], $targetLocale));
+        }
+
+        if ($isNewUser) {
+            return redirect()->to(lroute('dashboard', [], $targetLocale))
+                ->with('status', __('auth.google_register_success', [], $targetLocale));
+        }
+
+        return redirect()->intended(lroute('dashboard', [], $targetLocale));
     }
 }
