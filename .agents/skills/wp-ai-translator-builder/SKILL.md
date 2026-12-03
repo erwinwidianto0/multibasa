@@ -110,3 +110,4 @@ Load **`wp-plugin-qa-and-testing`** and **`wp-plugin-release-and-monetize`**, th
 2. Run all PHPUnit / pure-PHP unit tests under `E_ALL` (confirming zero warnings and zero PHP 8.2/8.4 deprecations).
 3. Test activation, translation, caching, frontend routing, and clean uninstallation on a local WordPress instance.
 4. Build the clean distribution `.zip` using `wp-plugin-release-and-monetize/scripts/build-release.sh`.
+5. **Mandatory Storefront / Landing Page Sync (`AGENTS.md` Rule 0.6):** Whenever ANY plugin feature is added, changed, moved, or renamed, **automatically synchronize the Laravel Storefront landing pages** (`Laravel/resources/views/storefront/{home,features,pricing,about}.blade.php`, `Laravel/lang/id.json`, `Laravel/lang/en.json`, and `StorefrontNavigationTest.php`) in both ID & EN and verify `php artisan test` + `verify-laravel.sh` before closing the task — never wait for the user to ask manually.

@@ -39,8 +39,11 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee('Plugin WordPress Multibahasa Gratis dengan Semua Fitur Premium', false)
             ->assertSee('Download gratis')
             ->assertSee('id="hero-demo-preview"', false)
+            ->assertSee('multibasa-preview.mp4', false)
+            ->assertSee('multibasa-preview.webm', false)
             ->assertSee('multibasa-preview.gif', false)
             ->assertSee('multibasa-preview-poster.png', false)
+            ->assertSee('preload="none"', false)
             ->assertDontSee('youtube.com/embed/5wClgjI6qvo', false)
             ->assertDontSee('hm-video-modal', false)
             ->assertDontSee('multibasa-demo.mp4', false)
@@ -57,16 +60,29 @@ class StorefrontNavigationTest extends TestCase
             ->assertOk()
             ->assertSee('<urlset', false);
 
-        // 2. Features Page
+        // 2. Features Page (ID & EN)
         $this->get(route('features'))
             ->assertOk()
             ->assertSee('Semua fitur plugin multibahasa aktif sejak versi gratis')
             ->assertSee('Bebas pilih AI sendiri &amp; kunci API aman', false)
             ->assertSee('Semua page builder &amp; tema tetap rapi 100%', false)
             ->assertSee('Support semua plugin WordPress &amp; toko online', false)
+            ->assertSee('10 modul fitur lengkap yang langsung aktif gratis untuk website Anda')
+            ->assertSee('Analytics Pengunjung &amp; Realtime Lokal (Tanpa Cookie)', false)
+            ->assertSee('Otomatisasi Publish, Pencarian Multibahasa &amp; Konten Kondisional', false)
+            ->assertSee('Failover AI Otomatis, Model Kustom &amp; Ekspor/Impor XLIFF 1.2', false)
+            ->assertSee('Akses Tim Penerjemah (RBAC), Site Health &amp; WP-CLI', false)
             ->assertDontSee('SourceStringExtractor :: token_get_all()', false)
             ->assertDontSee('Zero middleman proxy', false)
             ->assertDontSee('hm-subpage-closing', false);
+
+        $this->get('/en/features')
+            ->assertOk()
+            ->assertSee('10 complete feature modules unlocked free on every site')
+            ->assertSee('Cookieless Local &amp; Realtime Visitor Analytics', false)
+            ->assertSee('Auto-Translate on Publish, Multilingual Search &amp; Conditional Content', false)
+            ->assertSee('Automatic AI Failover, Custom Models &amp; XLIFF 1.2 Export/Import', false)
+            ->assertSee('Translator Team Roles (RBAC), Site Health &amp; WP-CLI', false);
 
         // 3. Pricing Page
         $this->get(route('pricing'))
@@ -78,7 +94,9 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee(route('download.free'), false)
             ->assertSee('/checkout/personal', false)
             ->assertSee('#komparasi-lengkap')
-            ->assertSee('Perbandingan lengkap 19 fitur: Free vs Pro')
+            ->assertSee('Perbandingan lengkap 23 fitur: Free vs Pro')
+            ->assertSee('Analytics Pengunjung &amp; Realtime Lokal (Tanpa Cookie)', false)
+            ->assertSee('Peran Tim Penerjemah (RBAC), WordPress Site Health &amp; WP-CLI', false)
             ->assertSee('Hitung sendiri penghematan Anda dibanding plugin sewa bulanan')
             ->assertDontSee('Kedaulatan Data')
             ->assertDontSee('Domain hidup');
@@ -90,6 +108,8 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee('Apa kegunaan MultiBasa untuk situs Anda')
             ->assertSee('Keunggulan arsitektur MultiBasa')
             ->assertSee('Cocok untuk berbagai skala situs WordPress')
+            ->assertSee('Agency (Unlimited situs · Lifetime + White-Label)')
+            ->assertDontSee('25 situs')
             ->assertDontSee('Kenapa kami membuat MultiBasa')
             ->assertDontSee('Jaminan 01')
             ->assertDontSee('avatar-1.svg', false)
@@ -101,6 +121,8 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee('What MultiBasa does on your site')
             ->assertSee('Why its architecture stands out')
             ->assertSee('Built for different WordPress workflows')
+            ->assertSee('Agency (Unlimited sites · Lifetime + White-Label)')
+            ->assertDontSee('25 sites')
             ->assertDontSee('hm-subpage-closing', false);
 
         // 5. Docs Page
@@ -147,7 +169,10 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee('Download Free (.zip)')
             ->assertSee('Get Personal')
             ->assertSee('/en/checkout/personal', false)
-            ->assertSee('Compare all 19 features');
+            ->assertSee('Compare all 23 features')
+            ->assertSee('Full 23-feature comparison: Free vs Pro')
+            ->assertSee('Cookieless Local &amp; Realtime Visitor Analytics', false)
+            ->assertSee('Translator Team Roles (RBAC), WordPress Site Health &amp; WP-CLI', false);
 
         // Landing Page Footer must not promote public GitHub links
         $this->get('/')

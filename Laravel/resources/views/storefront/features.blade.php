@@ -118,7 +118,7 @@
     </div>
 </section>
 
-{{-- Band 3: 6 Core Modules (Joined 2x3 Hairline Matrix, Zero Eyebrow Kickers) --}}
+{{-- Band 3: 10 Complete Modules (Balanced 2x5 Matrix, Zero Eyebrow Kickers) --}}
 @php
     $featureModules = [
         [
@@ -150,6 +150,26 @@
             'title' => __('features.mod6_title'),
             'desc' => __('features.mod6_desc'),
             'points' => [__('features.mod6_pt1'), __('features.mod6_pt2'), __('features.mod6_pt3')],
+        ],
+        [
+            'title' => __('features.mod7_title'),
+            'desc' => __('features.mod7_desc'),
+            'points' => [__('features.mod7_pt1'), __('features.mod7_pt2'), __('features.mod7_pt3')],
+        ],
+        [
+            'title' => __('features.mod8_title'),
+            'desc' => __('features.mod8_desc'),
+            'points' => [__('features.mod8_pt1'), __('features.mod8_pt2'), __('features.mod8_pt3')],
+        ],
+        [
+            'title' => __('features.mod9_title'),
+            'desc' => __('features.mod9_desc'),
+            'points' => [__('features.mod9_pt1'), __('features.mod9_pt2'), __('features.mod9_pt3')],
+        ],
+        [
+            'title' => __('features.mod10_title'),
+            'desc' => __('features.mod10_desc'),
+            'points' => [__('features.mod10_pt1'), __('features.mod10_pt2'), __('features.mod10_pt3')],
         ],
     ];
 @endphp

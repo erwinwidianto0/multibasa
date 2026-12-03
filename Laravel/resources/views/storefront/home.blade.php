@@ -49,23 +49,31 @@
                 <canvas class="hm-laptop-canvas" data-hm-laptop-canvas="hero"></canvas>
             </div>
 
-            {{-- Pixel-Aligned Multilingual WordPress GIF Projected Edge-to-Edge Inside the 3D MacBook Pro Screen --}}
+            {{-- Pixel-Aligned Multilingual WordPress Preview Video Projected Edge-to-Edge Inside the 3D MacBook Pro Screen --}}
             <div
                 class="hm-screen-portal"
                 id="mlbs-studio-root"
                 data-hm-stage-managed="1"
                 data-open="false"
             >
-                <img
+                <video
                     id="hero-demo-preview"
-                    src="{{ asset('images/multibasa-preview.gif') }}?v=1610"
-                    alt="{{ __('home.video_aria') }}"
+                    class="hm-screen-gif"
                     width="1240"
                     height="800"
-                    decoding="async"
-                    class="hm-screen-gif"
+                    poster="{{ asset('images/multibasa-preview-poster.png') }}?v=1610"
+                    data-fallback-gif="{{ asset('images/multibasa-preview.gif') }}?v=1610"
+                    aria-label="{{ __('home.video_aria') }}"
+                    loop
+                    muted
+                    playsinline
+                    disablepictureinpicture
+                    preload="none"
                     draggable="false"
                 >
+                    <source src="{{ asset('images/multibasa-preview.mp4') }}?v=1610" type="video/mp4">
+                    <source src="{{ asset('images/multibasa-preview.webm') }}?v=1610" type="video/webm">
+                </video>
             </div>
             <div class="hm-stage-floor-fade" aria-hidden="true"></div>
 

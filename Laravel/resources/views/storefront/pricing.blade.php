@@ -703,6 +703,70 @@
                                 </span>
                             </div>
                         </div>
+
+                        {{-- Row 20: Analytics Pengunjung & Realtime Lokal --}}
+                        <div class="arc-plan-row" role="row" data-differs="false">
+                            <div class="arc-plan-feature" role="rowheader">
+                                <span>{{ __('pricing.r20_title') }}</span>
+                                <span class="arc-plan-hint">{{ __('pricing.r20_hint') }}</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="free">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">{{ __('pricing.included') }}</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="personal">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">{{ __('pricing.included') }}</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="business">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">{{ __('pricing.included') }}</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">{{ __('pricing.included') }}</span>
+                                </span>
+                            </div>
+                        </div>
+
+                        {{-- Row 21: Auto-Translate Publish/Update, Pencarian Multibahasa & Konten Kondisional --}}
+                        <div class="arc-plan-row" role="row" data-differs="false">
+                            <div class="arc-plan-feature" role="rowheader">
+                                <span>{{ __('pricing.r21_title') }}</span>
+                                <span class="arc-plan-hint">{{ __('pricing.r21_hint') }}</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="free">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">{{ __('pricing.included') }}</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="personal">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">{{ __('pricing.included') }}</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="business">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">{{ __('pricing.included') }}</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">{{ __('pricing.included') }}</span>
+                                </span>
+                            </div>
+                        </div>
                     </div>
 
                     {{-- SECTION 3: Penyedia AI (BYOK) & Kedaulatan Data --}}
@@ -816,6 +880,70 @@
                             <div class="arc-plan-feature" role="rowheader">
                                 <span>{{ __('pricing.r15_title') }}</span>
                                 <span class="arc-plan-hint">{{ __('pricing.r15_hint') }}</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="free">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">{{ __('pricing.included') }}</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="personal">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">{{ __('pricing.included') }}</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="business">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">{{ __('pricing.included') }}</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">{{ __('pricing.included') }}</span>
+                                </span>
+                            </div>
+                        </div>
+
+                        {{-- Row 22: Failover AI Otomatis, Model Kustom & Ekspor/Impor --}}
+                        <div class="arc-plan-row" role="row" data-differs="false">
+                            <div class="arc-plan-feature" role="rowheader">
+                                <span>{{ __('pricing.r22_title') }}</span>
+                                <span class="arc-plan-hint">{{ __('pricing.r22_hint') }}</span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="free">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">{{ __('pricing.included') }}</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="personal">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">{{ __('pricing.included') }}</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="business">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">{{ __('pricing.included') }}</span>
+                                </span>
+                            </div>
+                            <div class="arc-plan-cell" role="cell" data-col="agency" data-own="true">
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">{{ __('pricing.included') }}</span>
+                                </span>
+                            </div>
+                        </div>
+
+                        {{-- Row 23: Peran Tim Penerjemah (RBAC), Site Health & WP-CLI --}}
+                        <div class="arc-plan-row" role="row" data-differs="false">
+                            <div class="arc-plan-feature" role="rowheader">
+                                <span>{{ __('pricing.r23_title') }}</span>
+                                <span class="arc-plan-hint">{{ __('pricing.r23_hint') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="free">
                                 <span class="arc-plan-mark-wrap">

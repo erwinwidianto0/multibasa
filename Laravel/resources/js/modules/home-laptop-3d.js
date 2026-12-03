@@ -21,6 +21,7 @@ import {
     InstancedBufferAttribute,
     InstancedBufferGeometry,
     LinearFilter,
+    LinearMipmapLinearFilter,
     MathUtils,
     Mesh,
     MeshBasicMaterial,
@@ -35,9 +36,42 @@ import {
     ShaderMaterial,
     Shape,
     SRGBColorSpace,
+    Texture,
     Vector3,
     WebGLRenderer,
 } from 'three';
+
+export function detectLaptopPerfProfile() {
+    const w = typeof window !== 'undefined' ? (window.innerWidth || 1280) : 1280;
+    const coarse = Boolean(
+        typeof window !== 'undefined' &&
+        window.matchMedia &&
+        window.matchMedia('(pointer: coarse)').matches
+    );
+    const mem = typeof navigator !== 'undefined' && typeof navigator.deviceMemory === 'number'
+        ? navigator.deviceMemory
+        : null;
+    const cores = typeof navigator !== 'undefined' && typeof navigator.hardwareConcurrency === 'number'
+        ? navigator.hardwareConcurrency
+        : null;
+    const conn = typeof navigator !== 'undefined' ? navigator.connection : null;
+    const saveData = Boolean(conn && conn.saveData);
+    const slowNet = Boolean(conn && /^(slow-2g|2g|3g)$/.test(String(conn.effectiveType || '')));
+    const isMobileViewport = w < 768 || coarse;
+    const isUltraLite = Boolean(
+        saveData ||
+        slowNet ||
+        (mem !== null && mem <= 3) ||
+        (cores !== null && cores <= 4 && isMobileViewport)
+    );
+    const isLite = Boolean(
+        isUltraLite ||
+        isMobileViewport ||
+        (mem !== null && mem <= 4) ||
+        (cores !== null && cores <= 4)
+    );
+    return { isLite, isUltraLite, isMobileViewport, coarse };
+}
 
 const DECK_W = 3.126;
 const DECK_D = 2.062;
@@ -260,10 +294,12 @@ function computeKeyLayoutBoxes(totalW, totalD, rowGap, colGap) {
     return boxes;
 }
 
-function buildMergedKeycapsGeometry() {
+function buildMergedKeycapsGeometry(isLite = false) {
     const boxes = computeKeyLayoutBoxes(KB_W - KB_INSET * 2, KB_D - KB_INSET * 2, 0.017, 0.017);
     const parts = [];
     let totalVerts = 0;
+    const bevelSegments = isLite ? 1 : 2;
+    const curveSegments = isLite ? 2 : 3;
 
     for (let i = 0; i < boxes.length; i++) {
         const { cx, cz, kw, kd } = boxes[i];
@@ -278,8 +314,8 @@ function buildMergedKeycapsGeometry() {
             bevelEnabled: true,
             bevelThickness: 0.0022,
             bevelSize: 0.0020,
-            bevelSegments: 2,
-            curveSegments: 3,
+            bevelSegments,
+            curveSegments,
         });
         geo.rotateX(-Math.PI * 0.5);
         geo.translate(cx, 0, cz);
@@ -311,24 +347,25 @@ function buildMergedKeycapsGeometry() {
 
 function createContactShadowTexture() {
     const c = document.createElement('canvas');
-    c.width = 512;
-    c.height = 512;
+    c.width = 256;
+    c.height = 256;
     const ctx = c.getContext('2d');
-    const grad = ctx.createRadialGradient(256, 256, 48, 256, 256, 248);
+    const grad = ctx.createRadialGradient(128, 128, 24, 128, 128, 124);
     grad.addColorStop(0, 'rgba(0, 0, 0, 0.88)');
     grad.addColorStop(0.54, 'rgba(0, 0, 0, 0.34)');
     grad.addColorStop(0.84, 'rgba(0, 0, 0, 0.08)');
     grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 512, 512);
+    ctx.fillRect(0, 0, 256, 256);
     const tex = new CanvasTexture(c);
     tex.needsUpdate = true;
     return tex;
 }
 
-function createDeckSurfaceTexture(palette, maxAniso) {
-    const W = 2048;
-    const H = 1350;
+function createDeckSurfaceTexture(palette, maxAniso, isLite = false) {
+    const W = isLite ? 1024 : 2048;
+    const H = isLite ? 675 : 1350;
+    const s = W / 2048;
     const c = document.createElement('canvas');
     c.width = W;
     c.height = H;
@@ -351,18 +388,18 @@ function createDeckSurfaceTexture(palette, maxAniso) {
     const wellY = ((DECK_D * 0.5 + KB_Z_CENTER) / DECK_D) * H - wellH * 0.5;
 
     ctx.fillStyle = palette.deckLipShadow;
-    drawRoundedRectPath(ctx, wellX - 4, wellY - 4, wellW + 8, wellH + 8, 28);
+    drawRoundedRectPath(ctx, wellX - 4 * s, wellY - 4 * s, wellW + 8 * s, wellH + 8 * s, 28 * s);
     ctx.fill();
 
     ctx.fillStyle = palette.deckWellFill;
-    drawRoundedRectPath(ctx, wellX, wellY, wellW, wellH, 24);
+    drawRoundedRectPath(ctx, wellX, wellY, wellW, wellH, 24 * s);
     ctx.fill();
 
     // Dark rear clutch channel behind rear deck lip
-    const hingeCutW = (HINGE_LEN / DECK_W) * W + 18;
+    const hingeCutW = (HINGE_LEN / DECK_W) * W + 18 * s;
     const hingeCutX = (W - hingeCutW) * 0.5;
     ctx.fillStyle = palette.deckLipShadow;
-    drawRoundedRectPath(ctx, hingeCutX, 0, hingeCutW, 38, 12);
+    drawRoundedRectPath(ctx, hingeCutX, 0, hingeCutW, 38 * s, 12 * s);
     ctx.fill();
 
     // Recessed Force Touch Glass Trackpad
@@ -372,32 +409,34 @@ function createDeckSurfaceTexture(palette, maxAniso) {
     const tpY = ((DECK_D * 0.5 + TP_Z_CENTER) / DECK_D) * H - tpH * 0.5;
 
     ctx.fillStyle = palette.trackpadFill;
-    drawRoundedRectPath(ctx, tpX, tpY, tpW, tpH, 28);
+    drawRoundedRectPath(ctx, tpX, tpY, tpW, tpH, 28 * s);
     ctx.fill();
     ctx.strokeStyle = palette.trackpadRim;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = Math.max(1.5, 3 * s);
     ctx.stroke();
 
     // Subtle front lid-lift thumb scoop
-    const scoopW = 240;
+    const scoopW = 240 * s;
     const scoopX = (W - scoopW) * 0.5;
-    const scoopY = H - 24;
+    const scoopY = H - 24 * s;
     ctx.fillStyle = palette.deckLipShadow;
-    drawRoundedRectPath(ctx, scoopX, scoopY, scoopW, 24, 12);
+    drawRoundedRectPath(ctx, scoopX, scoopY, scoopW, 24 * s, 12 * s);
     ctx.fill();
 
     const tex = new CanvasTexture(c);
     tex.colorSpace = SRGBColorSpace;
-    tex.anisotropy = maxAniso;
-    tex.minFilter = LinearFilter;
+    tex.anisotropy = Math.min(maxAniso, isLite ? 2 : 4);
+    tex.generateMipmaps = true;
+    tex.minFilter = LinearMipmapLinearFilter;
     tex.magFilter = LinearFilter;
     tex.needsUpdate = true;
     return tex;
 }
 
-function createKeyLegendsTexture(palette, maxAniso) {
-    const W = 2048;
-    const H = 854;
+function createKeyLegendsTexture(palette, maxAniso, isLite = false) {
+    const W = isLite ? 1024 : 2048;
+    const H = isLite ? 427 : 854;
+    const s = W / 2048;
     const c = document.createElement('canvas');
     c.width = W;
     c.height = H;
@@ -423,116 +462,189 @@ function createKeyLegendsTexture(palette, maxAniso) {
         const ph = b.kd * scaleY;
         const isSingleChar = b.label.length === 1;
         const fontPx = isSingleChar
-            ? Math.round(Math.min(ph * 0.34, 34))
-            : Math.round(Math.min(ph * 0.21, 18));
-        ctx.font = `500 ${fontPx}px -apple-system, BlinkMacSystemFont, "Inter", sans-serif`;
+            ? Math.round(Math.min(ph * 0.34, 34 * s))
+            : Math.round(Math.min(ph * 0.21, 18 * s));
+        ctx.font = `500 ${Math.max(7, fontPx)}px -apple-system, BlinkMacSystemFont, "Inter", sans-serif`;
         ctx.fillText(b.label, px, py + 1);
     }
 
     const tex = new CanvasTexture(c);
     tex.colorSpace = SRGBColorSpace;
-    tex.anisotropy = maxAniso;
-    tex.minFilter = LinearFilter;
+    tex.anisotropy = Math.min(maxAniso, isLite ? 2 : 4);
+    tex.generateMipmaps = true;
+    tex.minFilter = LinearMipmapLinearFilter;
     tex.magFilter = LinearFilter;
     tex.needsUpdate = true;
     return tex;
 }
 
-const PREVIEW_GIF_URL = '/images/multibasa-preview.gif?v=1610';
 const PREVIEW_POSTER_URL = '/images/multibasa-preview-poster.png?v=1610';
 
-function createGifScreenController(maxAniso) {
-    const W = 1240;
-    const H = 800;
+/**
+ * Single-source hardware-decoded screen controller:
+ * - Shows crisp preloaded poster immediately with 0 video download/decode at y=0 (lid closed).
+ * - Binds directly to #hero-demo-preview <video> (MP4/WebM MediaCodec GPU surface) once lid opens.
+ * - Never decodes the 981 KB GIF twice in JS or uploads 4MB frames via setTimeout.
+ * - Automatically pauses video playback when all laptop stages leave the viewport or close.
+ */
+function createHardwareScreenController() {
+    const W = 620;
+    const H = 400;
     const c = document.createElement('canvas');
     c.width = W;
     c.height = H;
     const ctx = c.getContext('2d');
-
     ctx.fillStyle = '#faf8f4';
     ctx.fillRect(0, 0, W, H);
 
-    const tex = new CanvasTexture(c);
-    tex.colorSpace = SRGBColorSpace;
-    tex.anisotropy = maxAniso;
-    tex.minFilter = LinearFilter;
-    tex.magFilter = LinearFilter;
-    tex.needsUpdate = true;
+    const posterTex = new CanvasTexture(c);
+    posterTex.colorSpace = SRGBColorSpace;
+    posterTex.minFilter = LinearFilter;
+    posterTex.magFilter = LinearFilter;
+    posterTex.generateMipmaps = false;
+    posterTex.needsUpdate = true;
 
     const listeners = new Set();
-    let timerId = null;
-    let decoder = null;
-    let frameCount = 0;
-    let frameIdx = 0;
+    const activeDemand = new Set();
     let destroyed = false;
+    let videoReady = false;
+    let fallbackActivated = false;
+    let idlePrimeTimer = null;
+
+    const previewEl = typeof document !== 'undefined' ? document.getElementById('hero-demo-preview') : null;
+    const videoEl = previewEl && previewEl.tagName === 'VIDEO' ? previewEl : null;
+
+    let videoTex = null;
+    if (videoEl) {
+        videoEl.muted = true;
+        videoEl.playsInline = true;
+        videoEl.loop = true;
+
+        videoTex = new Texture(videoEl);
+        videoTex.colorSpace = SRGBColorSpace;
+        videoTex.minFilter = LinearFilter;
+        videoTex.magFilter = LinearFilter;
+        videoTex.generateMipmaps = false;
+    }
 
     const notify = () => {
-        tex.needsUpdate = true;
+        if (destroyed) return;
         listeners.forEach((fn) => fn());
     };
 
+    const posterUrl = (videoEl && videoEl.getAttribute('poster')) || PREVIEW_POSTER_URL;
     const posterImg = new Image();
     posterImg.decoding = 'async';
     posterImg.onload = () => {
-        if (destroyed || decoder) return;
+        if (destroyed) return;
         ctx.drawImage(posterImg, 0, 0, W, H);
+        posterTex.needsUpdate = true;
         notify();
     };
-    posterImg.src = PREVIEW_POSTER_URL;
+    posterImg.src = posterUrl;
 
-    if (typeof window !== 'undefined' && 'ImageDecoder' in window && typeof window.fetch === 'function') {
-        const tickFrame = async () => {
-            if (destroyed || !decoder || frameCount <= 1) return;
-            if (document.hidden || listeners.size === 0) {
-                timerId = window.setTimeout(tickFrame, 180);
-                return;
-            }
-            try {
-                const res = await decoder.decode({ frameIndex: frameIdx });
-                const vf = res.image;
-                const durUs = typeof vf.duration === 'number' && vf.duration > 0 ? vf.duration : 67000;
-                ctx.drawImage(vf, 0, 0, W, H);
-                vf.close();
-                notify();
-                frameIdx = (frameIdx + 1) % frameCount;
-                const waitMs = Math.max(48, Math.min(250, Math.round(durUs / 1000)));
-                timerId = window.setTimeout(tickFrame, waitMs);
-            } catch {
-                frameIdx = 0;
-                timerId = window.setTimeout(tickFrame, 120);
-            }
-        };
+    const activateGifFallback = () => {
+        if (fallbackActivated || destroyed || !videoEl) return;
+        const gifUrl = videoEl.getAttribute('data-fallback-gif');
+        if (!gifUrl || !videoEl.parentNode) return;
+        fallbackActivated = true;
+        const img = document.createElement('img');
+        img.id = 'hero-demo-preview';
+        img.src = gifUrl;
+        img.alt = videoEl.getAttribute('aria-label') || '';
+        img.width = 1240;
+        img.height = 800;
+        img.decoding = 'async';
+        img.className = 'hm-screen-gif';
+        img.draggable = false;
+        videoEl.parentNode.replaceChild(img, videoEl);
+    };
 
-        window
-            .fetch(PREVIEW_GIF_URL)
-            .then((r) => (r.ok ? r.arrayBuffer() : null))
-            .then(async (buf) => {
-                if (!buf || destroyed) return;
-                decoder = new window.ImageDecoder({ data: buf, type: 'image/gif' });
-                await decoder.tracks.ready;
-                frameCount = decoder.tracks.selectedTrack?.frameCount || 0;
-                if (frameCount > 0) {
-                    tickFrame();
-                }
-            })
-            .catch(() => {});
+    const onVideoLoadedData = () => {
+        if (destroyed || !videoEl || !videoTex) return;
+        videoReady = videoEl.readyState >= 2;
+        if (videoReady) {
+            videoTex.needsUpdate = true;
+            notify();
+        }
+    };
+
+    const onVideoError = () => {
+        activateGifFallback();
+    };
+
+    if (videoEl) {
+        videoEl.addEventListener('loadeddata', onVideoLoadedData);
+        videoEl.addEventListener('canplay', onVideoLoadedData);
+        videoEl.addEventListener('error', onVideoError);
+        if (videoEl.readyState >= 2) {
+            onVideoLoadedData();
+        }
     }
 
+    const syncPlayback = () => {
+        if (!videoEl || destroyed || fallbackActivated) return;
+        if (document.hidden || activeDemand.size === 0) {
+            if (!videoEl.paused) {
+                try {
+                    videoEl.pause();
+                } catch {}
+            }
+            return;
+        }
+        if (videoEl.preload === 'none') {
+            videoEl.preload = 'metadata';
+        }
+        if (videoEl.paused) {
+            const p = videoEl.play();
+            if (p && typeof p.catch === 'function') {
+                p.catch(() => {});
+            }
+        }
+    };
+
+    const onVisibility = () => syncPlayback();
+    document.addEventListener('visibilitychange', onVisibility);
+
     return {
-        texture: tex,
+        getTexture() {
+            return (videoReady && videoTex && !fallbackActivated) ? videoTex : posterTex;
+        },
+        isVideoReady() {
+            return Boolean(videoReady && videoTex && videoEl && !fallbackActivated);
+        },
+        getVideoElement() {
+            return videoEl;
+        },
+        setDemand(role, wantsPlay) {
+            if (destroyed) return;
+            const had = activeDemand.has(role);
+            if (wantsPlay && !had) {
+                activeDemand.add(role);
+                syncPlayback();
+            } else if (!wantsPlay && had) {
+                activeDemand.delete(role);
+                syncPlayback();
+            }
+        },
         subscribe(fn) {
             listeners.add(fn);
             return () => listeners.delete(fn);
         },
         dispose() {
             destroyed = true;
-            if (timerId) window.clearTimeout(timerId);
-            if (decoder && typeof decoder.close === 'function') {
+            if (idlePrimeTimer) clearTimeout(idlePrimeTimer);
+            document.removeEventListener('visibilitychange', onVisibility);
+            if (videoEl) {
+                videoEl.removeEventListener('loadeddata', onVideoLoadedData);
+                videoEl.removeEventListener('canplay', onVideoLoadedData);
+                videoEl.removeEventListener('error', onVideoError);
                 try {
-                    decoder.close();
+                    videoEl.pause();
                 } catch {}
             }
-            tex.dispose();
+            if (videoTex) videoTex.dispose();
+            posterTex.dispose();
         },
     };
 }
@@ -719,14 +831,93 @@ function buildWarpStreaks(initialPalette) {
     };
 }
 
-function createLaptopEngine(canvas, role, sharedScreenCtrl) {
+function createSharedLaptopGeometries(isLite = false) {
+    const deckShape = createRoundedRectShape(DECK_W, DECK_D, CORNER_R, false);
+    const deckGeo = new ExtrudeGeometry(deckShape, {
+        depth: BASE_H - 0.024,
+        bevelEnabled: true,
+        bevelThickness: 0.012,
+        bevelSize: 0.012,
+        bevelSegments: isLite ? 2 : 4,
+        curveSegments: isLite ? 4 : 6,
+    });
+    deckGeo.rotateX(Math.PI * 0.5);
+    deckGeo.computeBoundingBox();
+    deckGeo.translate(0, -deckGeo.boundingBox.min.y, 0);
+    deckGeo.computeBoundingBox();
+    const deckTopY = deckGeo.boundingBox.max.y;
+
+    const deckTopGeo = createRoundedScreenPlane(DECK_W - 0.016, DECK_D - 0.016, CORNER_R - 0.008);
+    const keyTrayGeo = new PlaneGeometry(KB_W - 0.015, KB_D - 0.015);
+    const mergedKeysGeo = buildMergedKeycapsGeometry(isLite);
+    const keycapTopY = mergedKeysGeo.boundingBox ? mergedKeysGeo.boundingBox.max.y : 0.0122;
+    const legendsGeo = new PlaneGeometry(KB_W, KB_D);
+
+    const hingePocketGeo = new BoxGeometry(HINGE_LEN + 0.05, 0.020, 0.088);
+    const hingeGeo = new CylinderGeometry(HINGE_R, HINGE_R, HINGE_LEN, isLite ? 18 : 28);
+    hingeGeo.rotateZ(Math.PI * 0.5);
+
+    const lidShape = createRoundedRectShape(DECK_W, DECK_D, CORNER_R, true);
+    const lidGeo = new ExtrudeGeometry(lidShape, {
+        depth: LID_THICK - 0.010,
+        bevelEnabled: true,
+        bevelThickness: 0.005,
+        bevelSize: 0.005,
+        bevelSegments: isLite ? 2 : 3,
+        curveSegments: isLite ? 4 : 6,
+    });
+
+    const bezelShape = createRoundedRectShape(GLASS_W, GLASS_H, CORNER_R - GLASS_INSET, false);
+    const bezelGeo = new ExtrudeGeometry(bezelShape, {
+        depth: 0.0025,
+        bevelEnabled: false,
+        curveSegments: isLite ? 4 : 6,
+    });
+
+    const screenGeo = createRoundedScreenPlane(SCREEN_W, SCREEN_H, 0.044);
+    const camDotGeo = new CylinderGeometry(0.009, 0.009, 0.002, isLite ? 10 : 14);
+    const shadowGeo = new PlaneGeometry(DECK_W * 1.48, DECK_D * 1.48);
+
+    return {
+        deckTopY,
+        keycapTopY,
+        deckGeo,
+        deckTopGeo,
+        keyTrayGeo,
+        mergedKeysGeo,
+        legendsGeo,
+        hingePocketGeo,
+        hingeGeo,
+        lidGeo,
+        bezelGeo,
+        screenGeo,
+        camDotGeo,
+        shadowGeo,
+        dispose() {
+            deckGeo.dispose();
+            deckTopGeo.dispose();
+            keyTrayGeo.dispose();
+            mergedKeysGeo.dispose();
+            legendsGeo.dispose();
+            hingePocketGeo.dispose();
+            hingeGeo.dispose();
+            lidGeo.dispose();
+            bezelGeo.dispose();
+            screenGeo.dispose();
+            camDotGeo.dispose();
+            shadowGeo.dispose();
+        },
+    };
+}
+
+function createLaptopEngine(canvas, role, sharedScreenCtrl, perf, sharedGeos) {
     let renderer = null;
     try {
         renderer = new WebGLRenderer({
             canvas,
             alpha: true,
             antialias: true,
-            powerPreference: 'high-performance',
+            powerPreference: perf.isLite ? 'default' : 'high-performance',
         });
     } catch {
         return null;
@@ -735,8 +926,7 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
     renderer.outputColorSpace = SRGBColorSpace;
     renderer.toneMapping = ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    const maxAniso = renderer.capabilities ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4;
+    const maxAniso = renderer.capabilities ? Math.min(perf.isLite ? 2 : 8, renderer.capabilities.getMaxAnisotropy()) : 2;
 
     const scene = new Scene();
     const camera = new PerspectiveCamera(31, 16 / 9, 0.1, 240);
@@ -765,13 +955,19 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
     rootGroup.add(spillLight);
     scene.add(rootGroup);
 
-    const metalMat = new MeshPhysicalMaterial({
-        color: palette.metalBody,
-        metalness: palette.metalness,
-        roughness: palette.roughness,
-        clearcoat: 0.14,
-        clearcoatRoughness: 0.36,
-    });
+    const metalMat = perf.isUltraLite
+        ? new MeshStandardMaterial({
+            color: palette.metalBody,
+            metalness: palette.metalness,
+            roughness: palette.roughness,
+        })
+        : new MeshPhysicalMaterial({
+            color: palette.metalBody,
+            metalness: palette.metalness,
+            roughness: palette.roughness,
+            clearcoat: 0.14,
+            clearcoatRoughness: 0.36,
+        });
     const lidRimMat = new MeshStandardMaterial({
         color: palette.lidRim,
         metalness: palette.rimMetalness,
@@ -792,28 +988,35 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
         metalness: 0.18,
         roughness: 0.68,
     });
-    const bezelMat = new MeshPhysicalMaterial({
-        color: palette.bezel,
-        metalness: 0.02,
-        roughness: 0.20,
-        clearcoat: 0.24,
-        clearcoatRoughness: 0.20,
-        envMapIntensity: 0.08,
-    });
+    const bezelMat = perf.isUltraLite
+        ? new MeshStandardMaterial({
+            color: palette.bezel,
+            metalness: 0.04,
+            roughness: 0.22,
+            envMapIntensity: 0.08,
+        })
+        : new MeshPhysicalMaterial({
+            color: palette.bezel,
+            metalness: 0.02,
+            roughness: 0.20,
+            clearcoat: 0.24,
+            clearcoatRoughness: 0.20,
+            envMapIntensity: 0.08,
+        });
     const keyMat = new MeshStandardMaterial({
         color: palette.keyCap,
         metalness: 0.10,
         roughness: 0.52,
     });
 
-    let deckTex = createDeckSurfaceTexture(palette, maxAniso);
+    let deckTex = createDeckSurfaceTexture(palette, maxAniso, perf.isLite);
     const deckTopMat = new MeshStandardMaterial({
         map: deckTex,
         metalness: palette.metalness * 0.42,
         roughness: Math.min(0.75, palette.roughness + 0.18),
     });
 
-    let legendsTex = createKeyLegendsTexture(palette, maxAniso);
+    let legendsTex = createKeyLegendsTexture(palette, maxAniso, perf.isLite);
     const legendsMat = new MeshStandardMaterial({
         map: legendsTex,
         transparent: true,
@@ -824,15 +1027,25 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
     });
 
     const screenCtrl = sharedScreenCtrl;
-    const screenTex = screenCtrl.texture;
+    let activeScreenTex = screenCtrl.getTexture();
     const screenMat = new MeshStandardMaterial({
-        map: screenTex,
+        map: activeScreenTex,
         emissive: 0xffffff,
-        emissiveMap: screenTex,
+        emissiveMap: activeScreenTex,
         emissiveIntensity: 1.0,
         roughness: 0.14,
         metalness: 0.02,
     });
+
+    const syncScreenTextureBinding = () => {
+        const nextTex = screenCtrl.getTexture();
+        if (nextTex && nextTex !== activeScreenTex) {
+            activeScreenTex = nextTex;
+            screenMat.map = activeScreenTex;
+            screenMat.emissiveMap = activeScreenTex;
+            screenMat.needsUpdate = true;
+        }
+    };
 
     // Soft wide studio shadow beneath MacBook base
     const shadowTex = createContactShadowTexture();
@@ -842,32 +1055,18 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
         opacity: palette.shadowAlpha,
         depthWrite: false,
     });
-    const shadowMesh = new Mesh(new PlaneGeometry(DECK_W * 1.48, DECK_D * 1.48), shadowMat);
+    const shadowMesh = new Mesh(sharedGeos.shadowGeo, shadowMat);
     shadowMesh.rotation.x = -Math.PI * 0.5;
     shadowMesh.position.set(0, -0.008, 0.06);
     rootGroup.add(shadowMesh);
 
     // 1. Extruded unibody deck grounded cleanly at y = 0..deckTopY (~0.108)
-    const deckShape = createRoundedRectShape(DECK_W, DECK_D, CORNER_R, false);
-    const deckGeo = new ExtrudeGeometry(deckShape, {
-        depth: BASE_H - 0.024,
-        bevelEnabled: true,
-        bevelThickness: 0.012,
-        bevelSize: 0.012,
-        bevelSegments: 4,
-        curveSegments: 6,
-    });
-    deckGeo.rotateX(Math.PI * 0.5);
-    deckGeo.computeBoundingBox();
-    deckGeo.translate(0, -deckGeo.boundingBox.min.y, 0);
-    deckGeo.computeBoundingBox();
-    const DECK_TOP_Y = deckGeo.boundingBox.max.y;
-
-    const deckMesh = new Mesh(deckGeo, metalMat);
+    const DECK_TOP_Y = sharedGeos.deckTopY;
+    const deckMesh = new Mesh(sharedGeos.deckGeo, metalMat);
     rootGroup.add(deckMesh);
 
     // Top deck detail plane (subtle well AO, glass trackpad chamfer, thumb scoop)
-    const deckTopMesh = new Mesh(createRoundedScreenPlane(DECK_W - 0.016, DECK_D - 0.016, CORNER_R - 0.008), deckTopMat);
+    const deckTopMesh = new Mesh(sharedGeos.deckTopGeo, deckTopMat);
     deckTopMesh.rotation.x = -Math.PI * 0.5;
     deckTopMesh.position.set(0, DECK_TOP_Y + 0.0008, 0);
     rootGroup.add(deckTopMesh);
@@ -876,30 +1075,27 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
     const kbGroup = new Group();
     kbGroup.position.set(0, DECK_TOP_Y + 0.0012, KB_Z_CENTER);
 
-    const keyTrayMesh = new Mesh(new PlaneGeometry(KB_W - 0.015, KB_D - 0.015), keyTrayMat);
+    const keyTrayMesh = new Mesh(sharedGeos.keyTrayGeo, keyTrayMat);
     keyTrayMesh.rotation.x = -Math.PI * 0.5;
     keyTrayMesh.position.set(0, 0.0006, 0);
     kbGroup.add(keyTrayMesh);
 
-    const mergedKeysGeo = buildMergedKeycapsGeometry();
-    const keycapTopY = mergedKeysGeo.boundingBox ? mergedKeysGeo.boundingBox.max.y : 0.0122;
-    const keysMesh = new Mesh(mergedKeysGeo, keyMat);
+    const keycapTopY = sharedGeos.keycapTopY;
+    const keysMesh = new Mesh(sharedGeos.mergedKeysGeo, keyMat);
     kbGroup.add(keysMesh);
 
-    const legendsPlane = new Mesh(new PlaneGeometry(KB_W, KB_D), legendsMat);
+    const legendsPlane = new Mesh(sharedGeos.legendsGeo, legendsMat);
     legendsPlane.rotation.x = -Math.PI * 0.5;
     legendsPlane.position.set(0, keycapTopY + 0.0012, 0);
     kbGroup.add(legendsPlane);
     rootGroup.add(kbGroup);
 
     // Recessed clutch hinge trough + exposed horizontal cylindrical clutch barrel
-    const hingePocketMesh = new Mesh(new BoxGeometry(HINGE_LEN + 0.05, 0.020, 0.088), hingePocketMat);
+    const hingePocketMesh = new Mesh(sharedGeos.hingePocketGeo, hingePocketMat);
     hingePocketMesh.position.set(0, DECK_TOP_Y - 0.004, HINGE_Z + 0.010);
     rootGroup.add(hingePocketMesh);
 
-    const hingeGeo = new CylinderGeometry(HINGE_R, HINGE_R, HINGE_LEN, 28);
-    hingeGeo.rotateZ(Math.PI * 0.5);
-    const hingeMesh = new Mesh(hingeGeo, hingeMat);
+    const hingeMesh = new Mesh(sharedGeos.hingeGeo, hingeMat);
     hingeMesh.position.set(0, DECK_TOP_Y + HINGE_Y_OFFSET, HINGE_Z);
     rootGroup.add(hingeMesh);
 
@@ -908,44 +1104,32 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
     lidPivot.position.set(0, DECK_TOP_Y + HINGE_Y_OFFSET + 0.002, LID_PIVOT_Z);
     rootGroup.add(lidPivot);
 
-    const lidShape = createRoundedRectShape(DECK_W, DECK_D, CORNER_R, true);
-    const lidGeo = new ExtrudeGeometry(lidShape, {
-        depth: LID_THICK - 0.010,
-        bevelEnabled: true,
-        bevelThickness: 0.005,
-        bevelSize: 0.005,
-        bevelSegments: 3,
-        curveSegments: 6,
-    });
-    const lidShell = new Mesh(lidGeo, lidRimMat);
+    const lidShell = new Mesh(sharedGeos.lidGeo, lidRimMat);
     lidShell.position.set(0, LID_CLEARANCE, -(LID_THICK - 0.010) * 0.5);
     lidPivot.add(lidShell);
 
     const GLASS_CENTER_Y = LID_CLEARANCE + GLASS_INSET + GLASS_H * 0.5;
     const BEZEL_FRONT_Z = (LID_THICK - 0.010) * 0.5 + 0.0052;
-    const bezelShape = createRoundedRectShape(GLASS_W, GLASS_H, CORNER_R - GLASS_INSET, false);
-    const bezelGeo = new ExtrudeGeometry(bezelShape, {
-        depth: 0.0025,
-        bevelEnabled: false,
-        curveSegments: 6,
-    });
-    const bezelMesh = new Mesh(bezelGeo, bezelMat);
+    const bezelMesh = new Mesh(sharedGeos.bezelGeo, bezelMat);
     bezelMesh.position.set(0, GLASS_CENTER_Y, BEZEL_FRONT_Z);
     lidPivot.add(bezelMesh);
 
     const SCREEN_Z = BEZEL_FRONT_Z + 0.0030;
-    const screenPlane = new Mesh(createRoundedScreenPlane(SCREEN_W, SCREEN_H, 0.044), screenMat);
+    const screenPlane = new Mesh(sharedGeos.screenGeo, screenMat);
     screenPlane.position.set(0, GLASS_CENTER_Y, SCREEN_Z);
     lidPivot.add(screenPlane);
 
-    const camDotMesh = new Mesh(new CylinderGeometry(0.009, 0.009, 0.002, 14), bezelMat);
+    const camDotMesh = new Mesh(sharedGeos.camDotGeo, bezelMat);
     camDotMesh.rotation.x = Math.PI * 0.5;
     camDotMesh.position.set(0, GLASS_CENTER_Y + GLASS_H * 0.5 - BEZEL * 0.5, SCREEN_Z + 0.0012);
     lidPivot.add(camDotMesh);
 
+    let cachedCssW = 0;
+    let cachedCssH = 0;
     let lastW = 0;
     let lastH = 0;
     let lastDpr = 0;
+    let dprCeilingOverride = null;
     let targetP = 0.0;
     let dampedP = 0.0;
     let prevActiveS = role === 'closing' ? 1.0 : 0.0;
@@ -955,9 +1139,22 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
     let destroyed = false;
     let motionRafId = null;
     let lastFrameTime = performance.now();
+    let lastUploadedVideoTime = -1;
+    let emaFrameMs = 16.7;
+    let frameSamples = 0;
+    let governorSteppedDown = false;
     const engineStartMs = lastFrameTime;
 
+    // Pre-allocated scratch vectors & corner array (zero per-frame GC allocations)
     const projVecs = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+    const cornersBuf = [
+        { x: 0, y: 0 },
+        { x: 0, y: 0 },
+        { x: 0, y: 0 },
+        { x: 0, y: 0 },
+    ];
+    const hingeAnchorY = DECK_TOP_Y;
+    const hingeAnchorZ = -DECK_D * 0.5;
     const lidTopVec = new Vector3();
     const deckFrontVec = new Vector3();
     const fadeFromVec = new Vector3();
@@ -965,6 +1162,68 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
     const lidEdgeL = new Vector3();
     const lidEdgeR = new Vector3();
     const hingeWorldVec = new Vector3();
+
+    const FOV_DEG = 31;
+    const HALF_TAN = Math.tan(MathUtils.degToRad(FOV_DEG * 0.5));
+    const HINGE_INSET = 0.012;
+    const LID_SPAN = DECK_D - HINGE_INSET;
+    const N_RATIO = LID_SPAN / DECK_W;
+
+    const computeTargetDpr = (w, h) => {
+        const nativeDpr = window.devicePixelRatio || 1;
+        if (dprCeilingOverride !== null) {
+            return Math.min(nativeDpr, dprCeilingOverride);
+        }
+        if (perf.isUltraLite) {
+            return Math.min(nativeDpr, 1.0);
+        }
+        if (perf.isLite) {
+            const budget = 1.6e6;
+            return MathUtils.clamp(Math.sqrt(budget / Math.max(1, w * h)), 1, Math.min(nativeDpr, 1.25));
+        }
+        return MathUtils.clamp(Math.sqrt(6e6 / Math.max(1, w * h)), 1, Math.min(nativeDpr, 2));
+    };
+
+    const applyRendererSize = () => {
+        if (destroyed || cachedCssW <= 0 || cachedCssH <= 0) return;
+        const w = cachedCssW;
+        const h = cachedCssH;
+        const dpr = computeTargetDpr(w, h);
+        if (w !== lastW || h !== lastH || dpr !== lastDpr) {
+            lastW = w;
+            lastH = h;
+            lastDpr = dpr;
+            renderer.setPixelRatio(dpr);
+            renderer.setSize(w, h, false);
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+        }
+    };
+
+    const measureCanvasSize = () => {
+        if (destroyed) return;
+        const rect = canvas.getBoundingClientRect();
+        cachedCssW = Math.max(1, Math.round(rect.width));
+        cachedCssH = Math.max(1, Math.round(rect.height));
+        applyRendererSize();
+    };
+
+    let ro = null;
+    if ('ResizeObserver' in window) {
+        ro = new ResizeObserver((entries) => {
+            if (destroyed) return;
+            for (let i = 0; i < entries.length; i++) {
+                const cr = entries[i].contentRect;
+                if (cr && cr.width > 0 && cr.height > 0) {
+                    cachedCssW = Math.max(1, Math.round(cr.width));
+                    cachedCssH = Math.max(1, Math.round(cr.height));
+                    applyRendererSize();
+                    if (inViewport) renderFrame(performance.now(), 0.016);
+                }
+            }
+        });
+        ro.observe(canvas);
+    }
 
     const applyThemePalette = (theme) => {
         const nextKey = theme === 'light' ? 'light' : 'dark';
@@ -999,59 +1258,62 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
         }
 
         if (deckTex) deckTex.dispose();
-        deckTex = createDeckSurfaceTexture(palette, maxAniso);
+        deckTex = createDeckSurfaceTexture(palette, maxAniso, perf.isLite);
         deckTopMat.map = deckTex;
         deckTopMat.metalness = palette.metalness * 0.42;
         deckTopMat.roughness = Math.min(0.75, palette.roughness + 0.18);
         deckTopMat.needsUpdate = true;
 
         if (legendsTex) legendsTex.dispose();
-        legendsTex = createKeyLegendsTexture(palette, maxAniso);
+        legendsTex = createKeyLegendsTexture(palette, maxAniso, perf.isLite);
         legendsMat.map = legendsTex;
         legendsMat.needsUpdate = true;
 
-        renderFrame(performance.now(), 0.016);
+        if (inViewport) renderFrame(performance.now(), 0.016);
     };
 
     const resize = () => {
-        if (destroyed) return;
-        const rect = canvas.getBoundingClientRect();
-        const w = Math.max(1, Math.round(rect.width));
-        const h = Math.max(1, Math.round(rect.height));
-        const dpr = MathUtils.clamp(Math.sqrt(6e6 / Math.max(1, w * h)), 1, Math.min(window.devicePixelRatio || 1, 2));
-
-        if (w !== lastW || h !== lastH || dpr !== lastDpr) {
-            lastW = w;
-            lastH = h;
-            lastDpr = dpr;
-            renderer.setPixelRatio(dpr);
-            renderer.setSize(w, h, false);
-            camera.aspect = w / h;
-            camera.updateProjectionMatrix();
-        }
+        measureCanvasSize();
     };
 
     let hasReceivedState = false;
+    let inViewport = role === 'hero';
 
     const renderFrame = (nowMs = performance.now(), dtSec = 0.016) => {
         if (destroyed) return;
-        resize();
-        const w = Math.max(1, lastW);
-        const h = Math.max(1, lastH);
+        if (cachedCssW <= 0 || cachedCssH <= 0) {
+            measureCanvasSize();
+        }
+        const w = Math.max(1, lastW || cachedCssW);
+        const h = Math.max(1, lastH || cachedCssH);
         const aspect = w / Math.max(1, h);
         const dpr = lastDpr || 1;
         const isMobile = w < 640;
-        const FOV_DEG = 31;
-        const HALF_TAN = Math.tan(MathUtils.degToRad(FOV_DEG * 0.5));
-        const HINGE_INSET = 0.012;
-        const LID_SPAN = DECK_D - HINGE_INSET;
-        const N_RATIO = LID_SPAN / DECK_W;
 
         let activeS = 0;
         if (role === 'hero') {
             activeS = MathUtils.smoothstep(dampedP, 0.0, 0.68);
         } else {
             activeS = 1 - MathUtils.smoothstep(dampedP, 0.06, 0.80);
+        }
+
+        // Smart hardware video demand & texture upload gating:
+        // - Hero closed (s <= 0.03): static poster, 0 video decode/upload.
+        // - Hero opening (0.03 < s < 0.92): upload hardware GPU video surface only when video time advances.
+        // - Hero fully open (s >= 0.92): pixel-aligned DOM <video> portal covers 3D screen -> 0 redundant GPU uploads.
+        // - Closing stage visible with lid open (s > 0.03): upload hardware video surface when time advances.
+        const wantsPlayback = inViewport && activeS > 0.03;
+        screenCtrl.setDemand(role, wantsPlayback);
+        if (wantsPlayback) {
+            syncScreenTextureBinding();
+            const videoEl = screenCtrl.getVideoElement();
+            const needs3DScreenUpload = role === 'closing' ? activeS > 0.03 : (activeS > 0.03 && activeS < 0.92);
+            if (needs3DScreenUpload && screenCtrl.isVideoReady() && videoEl && !videoEl.paused) {
+                if (videoEl.currentTime !== lastUploadedVideoTime) {
+                    lastUploadedVideoTime = videoEl.currentTime;
+                    activeScreenTex.needsUpdate = true;
+                }
+            }
         }
 
         // Exact reference viewport solver (at 1440x900: r=0.437 -> N=8.060, I=0.7393; mobile up to 0.88)
@@ -1066,8 +1328,7 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
         const elevRad = MathUtils.degToRad(MathUtils.lerp(4.3, 17.5, activeS));
         const camDist = N * MathUtils.lerp(isMobile ? 1.15 : 1.25, 1.0, activeS);
 
-        const T = new Vector3(0, DECK_TOP_Y, -DECK_D * 0.5);
-        camera.position.set(0, T.y + Math.sin(elevRad) * camDist, T.z + Math.cos(elevRad) * camDist);
+        camera.position.set(0, hingeAnchorY + Math.sin(elevRad) * camDist, hingeAnchorZ + Math.cos(elevRad) * camDist);
 
         const framingTarget = MathUtils.lerp(0.935, I, activeS);
         const pitch = Math.atan((framingTarget - 0.5) * 2 * HALF_TAN);
@@ -1081,7 +1342,7 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
         scene.updateMatrixWorld(true);
         camera.updateMatrixWorld(true);
 
-        // Project display corners (TL, TR, BL, BR) & architectural anchor points
+        // Project display corners (TL, TR, BL, BR) & architectural anchor points (zero allocations)
         const halfW = SCREEN_W * 0.5;
         const halfH = SCREEN_H * 0.5;
         const cy = GLASS_CENTER_Y;
@@ -1092,15 +1353,15 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
         projVecs[2].set(-halfW, cy - halfH, cz).applyMatrix4(lidPivot.matrixWorld).project(camera);
         projVecs[3].set(halfW, cy - halfH, cz).applyMatrix4(lidPivot.matrixWorld).project(camera);
 
-        const corners = projVecs.map((v) => ({
-            x: (v.x * 0.5 + 0.5) * w,
-            y: (-v.y * 0.5 + 0.5) * h,
-        }));
+        for (let i = 0; i < 4; i++) {
+            cornersBuf[i].x = (projVecs[i].x * 0.5 + 0.5) * w;
+            cornersBuf[i].y = (-projVecs[i].y * 0.5 + 0.5) * h;
+        }
 
-        const left = Math.min(corners[0].x, corners[2].x);
-        const right = Math.max(corners[1].x, corners[3].x);
-        const top = Math.min(corners[0].y, corners[1].y);
-        const bottom = Math.max(corners[2].y, corners[3].y);
+        const left = Math.min(cornersBuf[0].x, cornersBuf[2].x);
+        const right = Math.max(cornersBuf[1].x, cornersBuf[3].x);
+        const top = Math.min(cornersBuf[0].y, cornersBuf[1].y);
+        const bottom = Math.max(cornersBuf[2].y, cornersBuf[3].y);
         const projW = Math.max(0, right - left);
         const projH = Math.max(0, bottom - top);
 
@@ -1151,7 +1412,7 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
         }
 
         latestScreenMetrics = {
-            corners,
+            corners: cornersBuf,
             left,
             top,
             width: projW,
@@ -1169,13 +1430,21 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
         renderer.render(scene, camera);
     };
 
-    let inViewport = true;
     let io = null;
     if ('IntersectionObserver' in window) {
         io = new IntersectionObserver((entries) => {
             inViewport = entries.some((entry) => entry.isIntersecting);
-            if (inViewport) ensureMotionLoop();
-        });
+            if (!inViewport) {
+                screenCtrl.setDemand(role, false);
+                if (motionRafId !== null) {
+                    cancelAnimationFrame(motionRafId);
+                    motionRafId = null;
+                }
+            } else {
+                renderFrame(performance.now(), 0.016);
+                ensureMotionLoop();
+            }
+        }, { rootMargin: '120px 0px' });
         io.observe(canvas);
     }
 
@@ -1183,11 +1452,27 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
 
     const tickMotionLoop = (nowMs) => {
         motionRafId = null;
-        if (destroyed || !inViewport) return;
+        if (destroyed || !inViewport || document.hidden) return;
 
-        const dtMs = Math.min(50, Math.max(1, nowMs - lastFrameTime));
+        const rawDelta = Math.max(1, nowMs - lastFrameTime);
+        const dtMs = Math.min(50, rawDelta);
         const dtSec = dtMs * 0.001;
         lastFrameTime = nowMs;
+
+        // Real-time frame-time self-governor: catches weak GPUs even on 8-core budget phones
+        if (!governorSteppedDown && rawDelta < 120) {
+            emaFrameMs = emaFrameMs * 0.86 + rawDelta * 0.14;
+            frameSamples++;
+            if (frameSamples >= 14 && emaFrameMs > 28) {
+                governorSteppedDown = true;
+                dprCeilingOverride = 1.0;
+                applyRendererSize();
+                try {
+                    document.documentElement.setAttribute('data-hm-perf', 'lite');
+                    window.dispatchEvent(new CustomEvent('mlbs:perf-lite'));
+                } catch {}
+            }
+        }
 
         const diff = Math.abs(targetP - dampedP);
         const isDamping = diff > 0.0004;
@@ -1203,7 +1488,12 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
             ? MathUtils.smoothstep(dampedP, 0.0, 0.68)
             : (1 - MathUtils.smoothstep(dampedP, 0.06, 0.80));
         const streaksActive = Boolean(streaks && activeS > 0.16 && !document.hidden);
-        if (!isDamping && !streaksActive) return;
+        const videoAnimating3D = Boolean(
+            screenCtrl.isVideoReady() &&
+            !document.hidden &&
+            (role === 'closing' ? activeS > 0.03 : (activeS > 0.03 && activeS < 0.92))
+        );
+        if (!isDamping && !streaksActive && !videoAnimating3D) return;
 
         renderFrame(nowMs, dtSec);
         if (isDamping && typeof onMotionFrame === 'function') {
@@ -1218,21 +1508,42 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
     };
 
     const ensureMotionLoop = () => {
-        if (destroyed || !inViewport || motionRafId !== null) return;
+        if (destroyed || !inViewport || document.hidden || motionRafId !== null) return;
         const needsDamp = Math.abs(targetP - dampedP) > 0.0004;
         const activeS = role === 'hero'
             ? MathUtils.smoothstep(dampedP, 0.0, 0.68)
             : (1 - MathUtils.smoothstep(dampedP, 0.06, 0.80));
-        const needsStreaks = Boolean(streaks && activeS > 0.16 && !document.hidden);
-        if (needsDamp || needsStreaks) {
+        const needsStreaks = Boolean(streaks && activeS > 0.16);
+        const needs3DVideo = Boolean(
+            screenCtrl.isVideoReady() &&
+            (role === 'closing' ? activeS > 0.03 : (activeS > 0.03 && activeS < 0.92))
+        );
+        if (needsDamp || needsStreaks || needs3DVideo) {
             lastFrameTime = performance.now();
             motionRafId = requestAnimationFrame(tickMotionLoop);
         }
     };
 
     const unsubScreen = screenCtrl.subscribe(() => {
-        if (!destroyed && inViewport) renderFrame(performance.now(), 0.016);
+        if (destroyed) return;
+        syncScreenTextureBinding();
+        if (inViewport) {
+            renderFrame(performance.now(), 0.016);
+            ensureMotionLoop();
+        }
     });
+
+    const onVisibilityChange = () => {
+        if (document.hidden) {
+            if (motionRafId !== null) {
+                cancelAnimationFrame(motionRafId);
+                motionRafId = null;
+            }
+        } else if (inViewport) {
+            ensureMotionLoop();
+        }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     const setHeroProgress = (rawP, immediate = false) => {
         targetP = MathUtils.clamp(rawP, 0, 1);
@@ -1278,7 +1589,8 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
 
     const handleViewportResize = () => {
         if (destroyed) return;
-        resize();
+        measureCanvasSize();
+        if (!inViewport) return;
         renderFrame(performance.now(), 0.016);
         const activeS = role === 'hero'
             ? MathUtils.smoothstep(dampedP, 0.0, 0.68)
@@ -1297,6 +1609,8 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
 
     const destroy = () => {
         destroyed = true;
+        screenCtrl.setDemand(role, false);
+        document.removeEventListener('visibilitychange', onVisibilityChange);
         window.removeEventListener('resize', handleViewportResize);
         window.removeEventListener('orientationchange', handleViewportResize);
         if (motionRafId !== null) {
@@ -1305,20 +1619,27 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
         }
         unsubScreen();
         if (io) io.disconnect();
+        if (ro) ro.disconnect();
         if (deckTex) deckTex.dispose();
         if (legendsTex) legendsTex.dispose();
         if (streaks) streaks.dispose();
-        mergedKeysGeo.dispose();
-        deckGeo.dispose();
-        hingeGeo.dispose();
-        lidGeo.dispose();
-        bezelGeo.dispose();
         envRT.dispose();
         shadowTex.dispose();
+        metalMat.dispose();
+        lidRimMat.dispose();
+        hingeMat.dispose();
+        hingePocketMat.dispose();
+        keyTrayMat.dispose();
+        bezelMat.dispose();
+        keyMat.dispose();
+        deckTopMat.dispose();
+        legendsMat.dispose();
+        screenMat.dispose();
+        shadowMat.dispose();
         renderer.dispose();
     };
 
-    resize();
+    measureCanvasSize();
     renderFrame(performance.now(), 0.016);
 
     return {
@@ -1333,12 +1654,18 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl) {
 }
 
 export function mountLaptopStages(options = {}) {
+    const perf = detectLaptopPerfProfile();
     const instances = new Map();
-    const sharedScreenCtrl = createGifScreenController(4);
+    const sharedScreenCtrl = createHardwareScreenController();
+    const sharedGeos = createSharedLaptopGeometries(perf.isLite);
 
-    document.querySelectorAll('[data-hm-laptop-canvas]').forEach((canvas) => {
-        const role = canvas.getAttribute('data-hm-laptop-canvas') || 'hero';
-        const eng = createLaptopEngine(canvas, role, sharedScreenCtrl);
+    let closingCanvas = null;
+    let closingLazyIo = null;
+    let pendingClosingP = 0;
+
+    const mountRole = (canvas, role) => {
+        if (!canvas || instances.has(role)) return instances.get(role) || null;
+        const eng = createLaptopEngine(canvas, role, sharedScreenCtrl, perf, sharedGeos);
         if (eng) {
             if (role === 'hero' && typeof options.onHeroFrame === 'function') {
                 eng.setMotionCallback(options.onHeroFrame);
@@ -1348,7 +1675,46 @@ export function mountLaptopStages(options = {}) {
             instances.set(role, eng);
             const stageEl = canvas.closest('.hm-hero-stage, .hm-closing-stage');
             if (stageEl) stageEl.setAttribute('data-webgl-ready', 'true');
+            if (role === 'closing') {
+                const initFrame = eng.setClosingProgress(pendingClosingP, true);
+                if (typeof options.onClosingFrame === 'function' && initFrame) {
+                    options.onClosingFrame(initFrame);
+                }
+            }
         }
+        return eng;
+    };
+
+    const ensureClosingMounted = () => {
+        if (instances.has('closing') || !closingCanvas) {
+            return instances.get('closing') || null;
+        }
+        if (closingLazyIo) {
+            closingLazyIo.disconnect();
+            closingLazyIo = null;
+        }
+        return mountRole(closingCanvas, 'closing');
+    };
+
+    document.querySelectorAll('[data-hm-laptop-canvas]').forEach((canvas) => {
+        const role = canvas.getAttribute('data-hm-laptop-canvas') || 'hero';
+        if (role === 'closing') {
+            closingCanvas = canvas;
+            const stageEl = canvas.closest('.hm-closing-stage') || canvas;
+            // Lazy-mount closing WebGL context only when user approaches #get-started (saves 50% startup VRAM & CPU)
+            if ('IntersectionObserver' in window) {
+                closingLazyIo = new IntersectionObserver((entries) => {
+                    if (entries.some((e) => e.isIntersecting)) {
+                        ensureClosingMounted();
+                    }
+                }, { rootMargin: '900px 0px' });
+                closingLazyIo.observe(stageEl);
+            } else {
+                mountRole(canvas, 'closing');
+            }
+            return;
+        }
+        mountRole(canvas, role);
     });
 
     const onTheme = (e) => {
@@ -1369,18 +1735,27 @@ export function mountLaptopStages(options = {}) {
             const hero = instances.get('hero');
             return hero ? hero.getScreenMetrics() : null;
         },
-        updateClosing(rawP) {
-            const closing = instances.get('closing');
+        updateClosing(rawP, nearViewport = false) {
+            pendingClosingP = MathUtils.clamp(rawP, 0, 1);
+            let closing = instances.get('closing');
+            if (!closing && (nearViewport || pendingClosingP > 0.001)) {
+                closing = ensureClosingMounted();
+            }
             if (!closing) return null;
-            return closing.setClosingProgress(rawP);
+            return closing.setClosingProgress(pendingClosingP);
         },
         resizeAll() {
             instances.forEach((eng) => eng.resize());
         },
         dispose() {
             window.removeEventListener('arc-theme-changed', onTheme);
+            if (closingLazyIo) {
+                closingLazyIo.disconnect();
+                closingLazyIo = null;
+            }
             instances.forEach((eng) => eng.destroy());
             instances.clear();
+            sharedGeos.dispose();
             sharedScreenCtrl.dispose();
         },
     };

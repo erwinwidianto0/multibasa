@@ -92,3 +92,4 @@ Mandatory test coverage:
 - Tampered or expired signed download URL returns `403 Forbidden`.
 - Duplicate payment webhook delivery is 100% idempotent (never creates duplicate licenses).
 - Invalid payment webhook signature returns `403 Forbidden`.
+- **Mandatory Plugin-to-Storefront Parity (`AGENTS.md` Rule 0.6):** Whenever features change inside `wordpress/wp-content/plugins/multibasa/`, keep `resources/views/storefront/{home,features,pricing,about}.blade.php`, `lang/id.json`, `lang/en.json`, `PlanSeeder`/`MultilingualContentSeeder`, and `StorefrontNavigationTest` 100% in sync (zero stale counts/limits, zero em-dashes in public keys, exact ID/EN key parity) and verify `MultilingualZeroMissTest`.

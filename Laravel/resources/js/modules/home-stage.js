@@ -6,6 +6,43 @@
 
 import Lenis from 'lenis';
 
+function detectStagePerfProfile() {
+    const w = typeof window !== 'undefined' ? (window.innerWidth || 1280) : 1280;
+    const coarse = Boolean(
+        typeof window !== 'undefined' &&
+        window.matchMedia &&
+        window.matchMedia('(pointer: coarse)').matches
+    );
+    const touchOnly = Boolean(
+        coarse &&
+        window.matchMedia &&
+        window.matchMedia('(hover: none)').matches
+    );
+    const mem = typeof navigator !== 'undefined' && typeof navigator.deviceMemory === 'number'
+        ? navigator.deviceMemory
+        : null;
+    const cores = typeof navigator !== 'undefined' && typeof navigator.hardwareConcurrency === 'number'
+        ? navigator.hardwareConcurrency
+        : null;
+    const conn = typeof navigator !== 'undefined' ? navigator.connection : null;
+    const saveData = Boolean(conn && conn.saveData);
+    const slowNet = Boolean(conn && /^(slow-2g|2g|3g)$/.test(String(conn.effectiveType || '')));
+    const isMobileViewport = w < 768 || coarse;
+    const isUltraLite = Boolean(
+        saveData ||
+        slowNet ||
+        (mem !== null && mem <= 3) ||
+        (cores !== null && cores <= 4 && isMobileViewport)
+    );
+    const isLite = Boolean(
+        isUltraLite ||
+        isMobileViewport ||
+        (mem !== null && mem <= 4) ||
+        (cores !== null && cores <= 4)
+    );
+    return { isLite, isUltraLite, isMobileViewport, coarse, touchOnly };
+}
+
 export function initHomeStage() {
     const root = document.querySelector('[data-home-stage-root], [data-storefront-stage-root]');
     if (!root || root.dataset.hmInitialized === '1') return;
@@ -14,9 +51,17 @@ export function initHomeStage() {
     const reducedMotion = Boolean(
         window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
     );
+    const perf = detectStagePerfProfile();
+    if (perf.isLite) {
+        document.documentElement.setAttribute('data-hm-perf', 'lite');
+    }
 
+    // Smart Lenis:
+    // - Touch-only phones already have GPU compositor-threaded native momentum scroll (Lenis doesn't
+    //   smooth touch by default, so skipping its permanent 60fps RAF loop saves constant mobile CPU).
+    // - Desktop keeps exact Lenis smooth scrolling with self-sleeping RAF (0% idle CPU when still).
     let lenis = null;
-    if (!reducedMotion && document.getElementById('stage')) {
+    if (!reducedMotion && !perf.touchOnly && document.getElementById('stage')) {
         lenis = new Lenis({
             duration: 1.6,
             easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
@@ -24,28 +69,103 @@ export function initHomeStage() {
         });
         let prevTime = performance.now();
         let elapsedMs = 0;
+        let lenisRafId = null;
+        let idleFrames = 0;
+
         const rafLenis = (now) => {
+            lenisRafId = null;
+            if (document.hidden) return;
             const dt = Math.max(0, Math.min(now - prevTime, 50));
             prevTime = now;
             elapsedMs += dt;
             lenis.raf(elapsedMs);
-            requestAnimationFrame(rafLenis);
+
+            const moving = Boolean(lenis.isScrolling) || Math.abs(lenis.velocity || 0) > 0.001;
+            if (moving) {
+                idleFrames = 0;
+                lenisRafId = requestAnimationFrame(rafLenis);
+            } else {
+                idleFrames++;
+                if (idleFrames < 10) {
+                    lenisRafId = requestAnimationFrame(rafLenis);
+                }
+            }
         };
-        requestAnimationFrame(rafLenis);
+
+        const wakeLenis = () => {
+            if (document.hidden) return;
+            idleFrames = 0;
+            if (lenisRafId === null) {
+                prevTime = performance.now();
+                lenisRafId = requestAnimationFrame(rafLenis);
+            }
+        };
+
+        const origScrollTo = lenis.scrollTo.bind(lenis);
+        lenis.scrollTo = (...args) => {
+            wakeLenis();
+            return origScrollTo(...args);
+        };
+
+        window.addEventListener('wheel', wakeLenis, { passive: true });
+        window.addEventListener('scroll', wakeLenis, { passive: true });
+        window.addEventListener('keydown', wakeLenis, { passive: true });
+        document.addEventListener('click', (e) => {
+            if (e.target && e.target.closest && e.target.closest('a[href^="#"]')) {
+                wakeLenis();
+            }
+        }, { passive: true });
+        wakeLenis();
     }
+
+    const heroStageEl = document.getElementById('stage');
+    const closingStageEl = document.getElementById('get-started');
+
+    // Cached document metrics for Hero stage (eliminates getBoundingClientRect() inside 60fps loops)
+    let heroDocTop = 0;
+    let heroDocHeight = 0;
+    const measureHeroMetrics = () => {
+        if (!heroStageEl) return;
+        const r = heroStageEl.getBoundingClientRect();
+        heroDocTop = r.top + (window.scrollY || 0);
+        heroDocHeight = r.height;
+    };
+    measureHeroMetrics();
+    if (heroStageEl && 'ResizeObserver' in window) {
+        new ResizeObserver(measureHeroMetrics).observe(heroStageEl);
+    }
+    window.addEventListener('resize', measureHeroMetrics, { passive: true });
+    window.addEventListener('orientationchange', measureHeroMetrics, { passive: true });
 
     let laptopStages = null;
     const screenVideoCtrl = initScreenVideoStage();
-    const auroraCtrl = initAuroraSilkCanvas(reducedMotion);
+    const auroraCtrl = initAuroraSilkCanvas(reducedMotion, perf);
     let latestRawP = 0;
     let latestO = 0;
     let latestClosingP = 0;
 
+    // Diff-guard caches to skip redundant DOM style/attribute mutations on unchanged frames
+    const heroCache = {};
+    const setCssVarDiff = (el, cache, prop, val) => {
+        if (cache[prop] === val) return;
+        cache[prop] = val;
+        el.style.setProperty(prop, val);
+    };
+    const setAttrDiff = (el, cache, attr, val) => {
+        if (cache[attr] === val) return;
+        cache[attr] = val;
+        el.setAttribute(attr, val);
+    };
+
     const applyHeroVisualFrame = ({ targetP, targetO, dampedP, openS, screen, stageRect }) => {
-        const heroStageEl = document.getElementById('stage');
         if (!heroStageEl) return;
 
-        const rect = stageRect || heroStageEl.getBoundingClientRect();
+        const scrollY = window.scrollY || 0;
+        const rect = stageRect || {
+            top: heroDocTop - scrollY,
+            bottom: heroDocTop + heroDocHeight - scrollY,
+            height: heroDocHeight,
+        };
         const rawP = typeof targetP === 'number' ? clamp01(targetP) : latestRawP;
         const rawO = typeof targetO === 'number' ? targetO : latestO;
         const D = typeof dampedP === 'number' ? clamp01(dampedP) : rawP;
@@ -59,19 +179,19 @@ export function initHomeStage() {
         const watch = reducedMotion ? 1 : smoothstep(clamp01((D - 0.66) / 0.14));
         const lidOpen = reducedMotion || D >= 0.66;
 
-        heroStageEl.style.setProperty('--p', D.toFixed(4));
-        heroStageEl.style.setProperty('--open', s.toFixed(4));
-        heroStageEl.style.setProperty('--rise', s.toFixed(4));
-        heroStageEl.style.setProperty('--copy', copyFade.toFixed(4));
-        heroStageEl.style.setProperty('--hint', hintFade.toFixed(4));
-        heroStageEl.style.setProperty('--word', word.toFixed(4));
-        heroStageEl.style.setProperty('--word-sink', wordSink.toFixed(4));
-        heroStageEl.style.setProperty('--fade', fade.toFixed(4));
-        heroStageEl.style.setProperty('--watch', watch.toFixed(4));
+        setCssVarDiff(heroStageEl, heroCache, '--p', D.toFixed(4));
+        setCssVarDiff(heroStageEl, heroCache, '--open', s.toFixed(4));
+        setCssVarDiff(heroStageEl, heroCache, '--rise', s.toFixed(4));
+        setCssVarDiff(heroStageEl, heroCache, '--copy', copyFade.toFixed(4));
+        setCssVarDiff(heroStageEl, heroCache, '--hint', hintFade.toFixed(4));
+        setCssVarDiff(heroStageEl, heroCache, '--word', word.toFixed(4));
+        setCssVarDiff(heroStageEl, heroCache, '--word-sink', wordSink.toFixed(4));
+        setCssVarDiff(heroStageEl, heroCache, '--fade', fade.toFixed(4));
+        setCssVarDiff(heroStageEl, heroCache, '--watch', watch.toFixed(4));
 
-        heroStageEl.setAttribute('data-lid-open', lidOpen ? 'true' : 'false');
-        heroStageEl.setAttribute('data-copy-hidden', copyFade <= 0.02 ? 'true' : 'false');
-        heroStageEl.setAttribute('data-watch-visible', watch > 0.35 ? 'true' : 'false');
+        setAttrDiff(heroStageEl, heroCache, 'data-lid-open', lidOpen ? 'true' : 'false');
+        setAttrDiff(heroStageEl, heroCache, 'data-copy-hidden', copyFade <= 0.02 ? 'true' : 'false');
+        setAttrDiff(heroStageEl, heroCache, 'data-watch-visible', watch > 0.35 ? 'true' : 'false');
 
         if (screen && typeof screen.lidTopY === 'number') {
             const vw = Math.max(1, window.innerWidth);
@@ -115,9 +235,9 @@ export function initHomeStage() {
         }
     };
 
+    const closingCache = {};
     const applyClosingVisualFrame = ({ targetP, dampedP, openS, screen }) => {
-        const closing = document.getElementById('get-started');
-        if (!closing) return;
+        if (!closingStageEl) return;
 
         const rawP = typeof targetP === 'number' ? clamp01(targetP) : latestClosingP;
         const D = reducedMotion ? 1 : (typeof dampedP === 'number' ? clamp01(dampedP) : rawP);
@@ -130,32 +250,32 @@ export function initHomeStage() {
         const wordSink = reducedMotion ? 0.46 : 0.46 - 0.225 * s;
         const copy = reducedMotion ? 1 : smoothstep(clamp01((D - 0.56) / 0.30));
 
-        closing.style.setProperty('--p', D.toFixed(4));
-        closing.style.setProperty('--open', s.toFixed(4));
-        closing.style.setProperty('--fade', fade.toFixed(4));
-        closing.style.setProperty('--word', word.toFixed(4));
-        closing.style.setProperty('--word-sink', wordSink.toFixed(4));
-        closing.style.setProperty('--copy', copy.toFixed(4));
-        closing.setAttribute('data-copy-hidden', !reducedMotion && D <= 0.50 ? 'true' : 'false');
+        setCssVarDiff(closingStageEl, closingCache, '--p', D.toFixed(4));
+        setCssVarDiff(closingStageEl, closingCache, '--open', s.toFixed(4));
+        setCssVarDiff(closingStageEl, closingCache, '--fade', fade.toFixed(4));
+        setCssVarDiff(closingStageEl, closingCache, '--word', word.toFixed(4));
+        setCssVarDiff(closingStageEl, closingCache, '--word-sink', wordSink.toFixed(4));
+        setCssVarDiff(closingStageEl, closingCache, '--copy', copy.toFixed(4));
+        setAttrDiff(closingStageEl, closingCache, 'data-copy-hidden', !reducedMotion && D <= 0.50 ? 'true' : 'false');
 
         if (screen && typeof screen.lidTopY === 'number') {
             const vw = Math.max(1, window.innerWidth);
             const vh = Math.max(1, window.innerHeight);
             const oxPx = screen.lidCenterX ?? vw * 0.5;
             const oyPx = screen.auroraOriginY ?? vh * 0.55;
-            closing.style.setProperty('--lid-x', `${(screen.lidCenterX ?? vw * 0.5).toFixed(1)}px`);
-            closing.style.setProperty('--lid-y', `${screen.lidTopY.toFixed(1)}px`);
-            closing.style.setProperty('--lid-w', `${screen.lidWidth.toFixed(1)}px`);
-            closing.style.setProperty('--deck-y', `${screen.deckY.toFixed(1)}px`);
-            closing.style.setProperty('--fade-from', `${screen.fadeFrom}px`);
-            closing.style.setProperty('--fade-span', `${screen.fadeSpan}px`);
+            setCssVarDiff(closingStageEl, closingCache, '--lid-x', `${(screen.lidCenterX ?? vw * 0.5).toFixed(1)}px`);
+            setCssVarDiff(closingStageEl, closingCache, '--lid-y', `${screen.lidTopY.toFixed(1)}px`);
+            setCssVarDiff(closingStageEl, closingCache, '--lid-w', `${screen.lidWidth.toFixed(1)}px`);
+            setCssVarDiff(closingStageEl, closingCache, '--deck-y', `${screen.deckY.toFixed(1)}px`);
+            setCssVarDiff(closingStageEl, closingCache, '--fade-from', `${screen.fadeFrom}px`);
+            setCssVarDiff(closingStageEl, closingCache, '--fade-span', `${screen.fadeSpan}px`);
             if (auroraCtrl && typeof auroraCtrl.setClosingAurora === 'function') {
                 auroraCtrl.setClosingAurora(oxPx, oyPx, s);
             }
         }
     };
 
-    const syncClosingLaptopVisual = (rawP) => {
+    const syncClosingLaptopVisual = (rawP, nearViewport = false) => {
         latestClosingP = clamp01(rawP);
         if (!laptopStages) {
             applyClosingVisualFrame({
@@ -166,7 +286,7 @@ export function initHomeStage() {
             });
             return;
         }
-        const frame = laptopStages.updateClosing(latestClosingP);
+        const frame = laptopStages.updateClosing(latestClosingP, nearViewport);
         if (frame) {
             applyClosingVisualFrame({
                 targetP: latestClosingP,
@@ -181,7 +301,6 @@ export function initHomeStage() {
     if (hasLaptopCanvas) {
         import('./home-laptop-3d.js')
             .then(({ mountLaptopStages }) => {
-                const heroStageEl = document.getElementById('stage');
                 laptopStages = mountLaptopStages({
                     onHeroFrame: (frame) => {
                         if (!heroStageEl || !frame) return;
@@ -191,7 +310,6 @@ export function initHomeStage() {
                             dampedP: frame.dampedP,
                             openS: frame.openS,
                             screen: frame.screen,
-                            stageRect: heroStageEl.getBoundingClientRect(),
                         });
                     },
                     onClosingFrame: (frame) => {
@@ -218,6 +336,7 @@ export function initHomeStage() {
     initVoiceShowcase(reducedMotion);
     initFaqTypewriter(reducedMotion);
     initSubpageStageReveals(reducedMotion);
+    initOffscreenAnimationCulling();
 }
 
 function clamp01(val) {
@@ -233,7 +352,7 @@ function smoothstep(t) {
     return x * x * (3 - 2 * x);
 }
 
-/* ---------- 0a. Floating Pill Header Contrast Tracker (Aurora Glass vs Sheet Obsidian) ---------- */
+/* ---------- 0a. Floating Pill Header Contrast Tracker (Aurora Glass vs Sheet Obsidian, Zero-Reflow Cached) ---------- */
 function initHeaderNightTracker() {
     const header = document.getElementById('siteHeader');
     if (!header || !document.body.classList.contains('arc-storefront-stage-page')) return;
@@ -241,33 +360,56 @@ function initHeaderNightTracker() {
     const auroraZones = Array.from(
         document.querySelectorAll('#stage, #get-started, .hm-subpage-hero, .hm-docs-aurora-cap, .hm-auth-stage')
     );
-
     const sheets = Array.from(document.querySelectorAll('.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet'));
+    const footer = document.querySelector('footer.arc-footer');
+
+    let auroraBounds = [];
+    let sheetBounds = [];
+    let footerDocTop = Infinity;
+    let lastNightVal = '';
+
+    const measureBounds = () => {
+        const sy = window.scrollY || 0;
+        auroraBounds = auroraZones.map((el) => {
+            const r = el.getBoundingClientRect();
+            return { top: r.top + sy, bottom: r.bottom + sy, height: r.height };
+        });
+        sheetBounds = sheets.map((el) => {
+            const r = el.getBoundingClientRect();
+            return { top: r.top + sy, bottom: r.bottom + sy, height: r.height };
+        });
+        footerDocTop = footer ? (footer.getBoundingClientRect().top + sy) : Infinity;
+    };
 
     let ticking = false;
     const evaluate = () => {
         ticking = false;
-        const sampleY = 38;
+        const sampleDocY = (window.scrollY || 0) + 38;
         let inAurora = false;
-        for (let i = 0; i < auroraZones.length; i++) {
-            const r = auroraZones[i].getBoundingClientRect();
-            if (r.height > 0 && r.top <= sampleY && r.bottom >= sampleY + 14) {
+        for (let i = 0; i < auroraBounds.length; i++) {
+            const b = auroraBounds[i];
+            if (b.height > 0 && b.top <= sampleDocY && b.bottom >= sampleDocY + 14) {
                 inAurora = true;
                 break;
             }
         }
-        for (let i = 0; i < sheets.length; i++) {
-            const sr = sheets[i].getBoundingClientRect();
-            if (sr.height > 0 && sr.top <= sampleY && sr.bottom >= sampleY) {
-                inAurora = false;
-                break;
+        if (inAurora) {
+            for (let i = 0; i < sheetBounds.length; i++) {
+                const sb = sheetBounds[i];
+                if (sb.height > 0 && sb.top <= sampleDocY && sb.bottom >= sampleDocY) {
+                    inAurora = false;
+                    break;
+                }
             }
         }
-        const footer = document.querySelector('footer.arc-footer');
-        if (footer && footer.getBoundingClientRect().top <= sampleY) {
+        if (inAurora && footerDocTop <= sampleDocY) {
             inAurora = false;
         }
-        header.setAttribute('data-header-night', inAurora ? 'false' : 'true');
+        const nextVal = inAurora ? 'false' : 'true';
+        if (nextVal !== lastNightVal) {
+            lastNightVal = nextVal;
+            header.setAttribute('data-header-night', nextVal);
+        }
     };
 
     const schedule = () => {
@@ -276,18 +418,34 @@ function initHeaderNightTracker() {
         requestAnimationFrame(evaluate);
     };
 
-    evaluate();
+    const remeasureAndEval = () => {
+        measureBounds();
+        evaluate();
+    };
+
+    if ('ResizeObserver' in window) {
+        const ro = new ResizeObserver(remeasureAndEval);
+        auroraZones.forEach((el) => ro.observe(el));
+        sheets.forEach((el) => ro.observe(el));
+        if (footer) ro.observe(footer);
+    }
+
+    remeasureAndEval();
     window.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', schedule, { passive: true });
+    window.addEventListener('resize', remeasureAndEval, { passive: true });
+    window.addEventListener('orientationchange', remeasureAndEval, { passive: true });
     window.addEventListener('arc-theme-changed', schedule);
 }
 
-/* ---------- 0b. Exact Reference Living Silk Aurora Shader + Theme-Lerped Jade Palette ---------- */
-function initAuroraSilkCanvas(reducedMotion) {
+/* ---------- 0b. Exact Reference Living Silk Aurora Shader (GPU-Optimized Trig-Free + Adaptive Scale) ---------- */
+function initAuroraSilkCanvas(reducedMotion, perf = {}) {
     const canvases = Array.from(document.querySelectorAll('.hm-aurora-canvas'));
     if (!canvases.length) {
-        return { setHeroAurora() {} };
+        return { setHeroAurora() {}, setClosingAurora() {} };
     }
+
+    let isLiteMode = Boolean(perf.isLite);
+    let isUltraLite = Boolean(perf.isUltraLite);
 
     const AURORA_THEMES = {
         dark: {
@@ -315,6 +473,7 @@ function initAuroraSilkCanvas(reducedMotion) {
         haze: [...AURORA_THEMES[initialTheme].haze],
     };
     let lastColorUpdateMs = performance.now();
+    let themeSettled = true;
 
     let heroOriginPx = null;
     let heroProgress = 0.0;
@@ -328,13 +487,16 @@ function initAuroraSilkCanvas(reducedMotion) {
         }
     `;
 
+    // Hybrid precision (mediump for noise/color FP16 2x mobile GPU speed, highp for coordinates/arcs)
+    // + trig-free polynomial gradient hash (eliminates 28 sin/cos ops per pixel, identical fluid silk noise)
     const FRAG_SRC = `
-        precision highp float;
-        uniform vec2 uRes;
-        uniform vec2 uCss;
-        uniform vec2 uOrigin;
-        uniform float uTime;
+        precision mediump float;
+        uniform highp vec2 uRes;
+        uniform highp vec2 uCss;
+        uniform highp vec2 uOrigin;
+        uniform highp float uTime;
         uniform float uProgress;
+        uniform float uArcWidth;
         uniform vec3 uFloor;
         uniform vec3 uBase;
         uniform vec3 uMid;
@@ -342,8 +504,10 @@ function initAuroraSilkCanvas(reducedMotion) {
         uniform vec3 uHaze;
 
         vec2 grad2(vec2 p) {
-            float a = fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123) * 6.2831853;
-            return vec2(cos(a), sin(a));
+            vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+            p3 += dot(p3, p3.yzx + 33.33);
+            vec2 g = fract((p3.xx + p3.yz) * p3.zy) * 2.0 - 1.0;
+            return normalize(g + vec2(0.0001));
         }
 
         float noise(vec2 p) {
@@ -363,18 +527,18 @@ function initAuroraSilkCanvas(reducedMotion) {
             return vec2(a, b) * 1.45;
         }
 
-        float arc(vec2 px, vec2 pivot, float rad) {
-            float d = abs(length(px - pivot) - rad);
-            return smoothstep(1.3, 0.0, d);
+        float arc(highp vec2 px, highp vec2 pivot, highp float rad, float width) {
+            highp float d = abs(length(px - pivot) - rad);
+            return smoothstep(width, 0.0, float(d));
         }
 
         void main() {
-            vec2 px = gl_FragCoord.xy * (uCss / max(uRes, vec2(1.0)));
-            vec2 uv = px / max(uCss, vec2(1.0));
-            float unit = max(uCss.y, 1.0);
-            vec2 origin = vec2(uOrigin.x, uCss.y - uOrigin.y);
-            vec2 p = (px - origin) / unit;
-            float t = uTime;
+            highp vec2 px = gl_FragCoord.xy * (uCss / max(uRes, vec2(1.0)));
+            vec2 uv = vec2(px / max(uCss, vec2(1.0)));
+            highp float unit = max(uCss.y, 1.0);
+            highp vec2 origin = vec2(uOrigin.x, uCss.y - uOrigin.y);
+            vec2 p = vec2((px - origin) / unit);
+            float t = float(uTime);
             float open = uProgress;
 
             float anchor = smoothstep(0.0, 0.55, length(p));
@@ -387,15 +551,18 @@ function initAuroraSilkCanvas(reducedMotion) {
             float angle = atan(q.x, q.y);
 
             // Radial bloom
-            float crown = 1.0 - open * 0.62 * exp(-pow(angle / 0.6, 2.0));
-            float cone = mix(1.0, exp(-pow(angle / mix(0.74, 1.1, open), 2.0)), smoothstep(0.0, 0.34, r));
+            float a0 = angle / 0.6;
+            float crown = 1.0 - open * 0.62 * exp(-(a0 * a0));
+            float a1 = angle / mix(0.74, 1.1, open);
+            float cone = mix(1.0, exp(-(a1 * a1)), smoothstep(0.0, 0.34, r));
             float reach = mix(0.58, 0.42, open);
             float bloom = exp(-pow(r / reach, 1.6)) * mix(0.25, 1.0, cone) * mix(0.8, 0.3, open);
 
             // Traveling wave veil
             float phase = r * 2.3 - t * 0.3 - open * 1.3 + noise(q * 1.2 + vec2(0.0, -t * 0.1)) * 1.6;
             float band = 0.5 + 0.5 * sin(phase * 3.14159265);
-            float veil = pow(band, 3.6) * exp(-r * 1.2) * up * crown * smoothstep(0.1, 0.46, r);
+            float b2 = band * band;
+            float veil = b2 * b2 * exp(-r * 1.2) * up * crown * smoothstep(0.1, 0.46, r);
 
             // Top ceiling sheen
             float sway = noise(vec2(uv.x * 2.2 + t * 0.08, t * 0.06 + 1.7));
@@ -418,11 +585,11 @@ function initAuroraSilkCanvas(reducedMotion) {
             color = mix(color, uHaze, smoothstep(0.68, 1.00, light) * 0.62);
             color = mix(uFloor, color, smoothstep(0.0, 0.20, uv.y));
 
-            // 3 subtle concentric 1.3px arcs
-            vec2 pivot = vec2(uCss.x * 1.08, uCss.y * 1.32);
-            float lines = arc(px, pivot, unit * 0.62) * 0.5
-                        + arc(px, pivot, unit * 0.86) * 0.75
-                        + arc(px, vec2(uCss.x * -0.1, uCss.y * 1.6), unit * 0.98) * 0.4;
+            // 3 subtle concentric 1.3px arcs (anti-aliased cleanly across adaptive render scales)
+            highp vec2 pivot = vec2(uCss.x * 1.08, uCss.y * 1.32);
+            float lines = arc(px, pivot, unit * 0.62, uArcWidth) * 0.5
+                        + arc(px, pivot, unit * 0.86, uArcWidth) * 0.75
+                        + arc(px, vec2(uCss.x * -0.1, uCss.y * 1.6), unit * 0.98, uArcWidth) * 0.4;
             color = mix(color, uHaze, lines * 0.1 * smoothstep(0.35, 1.0, uv.y));
 
             float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
@@ -446,6 +613,21 @@ function initAuroraSilkCanvas(reducedMotion) {
     const createRenderer = (canvas) => {
         const isHeroCanvas = Boolean(canvas.closest('#stage'));
         const isClosingCanvas = Boolean(canvas.closest('#get-started'));
+        let cachedCssW = Math.max(1, canvas.clientWidth || window.innerWidth || 720);
+        let cachedCssH = Math.max(1, canvas.clientHeight || window.innerHeight || 480);
+
+        if ('ResizeObserver' in window) {
+            new ResizeObserver((entries) => {
+                for (let i = 0; i < entries.length; i++) {
+                    const cr = entries[i].contentRect;
+                    if (cr && cr.width > 0 && cr.height > 0) {
+                        cachedCssW = Math.max(1, Math.round(cr.width));
+                        cachedCssH = Math.max(1, Math.round(cr.height));
+                    }
+                }
+            }).observe(canvas);
+        }
+
         let gl = null;
         try {
             gl = canvas.getContext('webgl', {
@@ -477,22 +659,32 @@ function initAuroraSilkCanvas(reducedMotion) {
                     const uOrigin = gl.getUniformLocation(prog, 'uOrigin');
                     const uTime = gl.getUniformLocation(prog, 'uTime');
                     const uProgress = gl.getUniformLocation(prog, 'uProgress');
+                    const uArcWidth = gl.getUniformLocation(prog, 'uArcWidth');
                     const uFloor = gl.getUniformLocation(prog, 'uFloor');
                     const uBase = gl.getUniformLocation(prog, 'uBase');
                     const uMid = gl.getUniformLocation(prog, 'uMid');
                     const uGlow = gl.getUniformLocation(prog, 'uGlow');
                     const uHaze = gl.getUniformLocation(prog, 'uHaze');
 
+                    // Bind program & static fullscreen quad ONCE at init (zero redundant GL state calls per frame)
+                    gl.useProgram(prog);
+                    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+                    gl.enableVertexAttribArray(aPos);
+                    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
                     return {
                         draw(tSec, colors) {
-                            const cssW = Math.max(1, canvas.clientWidth || window.innerWidth || 720);
-                            const cssH = Math.max(1, canvas.clientHeight || window.innerHeight || 480);
-                            const dprCap = Math.min(window.devicePixelRatio || 1, 1.25);
-                            const cw = Math.max(360, Math.round(cssW * dprCap));
-                            const ch = Math.max(220, Math.round(cssH * dprCap));
+                            const cssW = cachedCssW;
+                            const cssH = cachedCssH;
+                            const renderScale = isUltraLite
+                                ? 0.45
+                                : (isLiteMode ? 0.55 : Math.min(window.devicePixelRatio || 1, 1.0));
+                            const cw = Math.max(220, Math.round(cssW * renderScale));
+                            const ch = Math.max(140, Math.round(cssH * renderScale));
                             if (canvas.width !== cw || canvas.height !== ch) {
                                 canvas.width = cw;
                                 canvas.height = ch;
+                                gl.viewport(0, 0, cw, ch);
                             }
                             const ox = isHeroCanvas
                                 ? (heroOriginPx ? heroOriginPx.x : cssW * 0.5)
@@ -501,19 +693,16 @@ function initAuroraSilkCanvas(reducedMotion) {
                                 ? (heroOriginPx ? heroOriginPx.y : cssH * 0.93)
                                 : (isClosingCanvas ? (closingOriginPx ? closingOriginPx.y : cssH * 0.55) : cssH * 0.55);
 
-                            gl.viewport(0, 0, cw, ch);
-                            gl.useProgram(prog);
-                            gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-                            gl.enableVertexAttribArray(aPos);
-                            gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+                            const arcWidth = Math.max(1.3, (cssH / Math.max(1, ch)) * 1.12);
                             gl.uniform2f(uRes, cw, ch);
                             gl.uniform2f(uCss, cssW, cssH);
                             gl.uniform2f(uOrigin, ox, oy);
-                            gl.uniform1f(uTime, tSec * 0.7);
+                            gl.uniform1f(uTime, (tSec * 0.7) % 628.3185);
                             gl.uniform1f(
                                 uProgress,
                                 isHeroCanvas ? heroProgress : (isClosingCanvas ? closingProgress : 0.45)
                             );
+                            gl.uniform1f(uArcWidth, arcWidth);
                             gl.uniform3fv(uFloor, colors.floor);
                             gl.uniform3fv(uBase, colors.base);
                             gl.uniform3fv(uMid, colors.mid);
@@ -556,15 +745,29 @@ function initAuroraSilkCanvas(reducedMotion) {
     const renderers = new WeakMap();
     const visibleSet = new Set();
     let animId = null;
+    let lastDrawMs = 0;
     const startTime = performance.now();
 
     const stepThemeColors = (dtMs, isLight) => {
+        if (themeSettled) return;
         const target = AURORA_THEMES[isLight ? 'light' : 'dark'];
         const factor = 1 - Math.pow(0.9, Math.min(60, Math.max(1, dtMs)) / 16.6667);
+        let maxDiff = 0;
         for (const key of ['floor', 'base', 'mid', 'glow', 'haze']) {
             for (let c = 0; c < 3; c++) {
-                curColors[key][c] += (target[key][c] - curColors[key][c]) * factor;
+                const diff = target[key][c] - curColors[key][c];
+                curColors[key][c] += diff * factor;
+                const absDiff = Math.abs(diff);
+                if (absDiff > maxDiff) maxDiff = absDiff;
             }
+        }
+        if (maxDiff < 0.0015) {
+            for (const key of ['floor', 'base', 'mid', 'glow', 'haze']) {
+                curColors[key][0] = target[key][0];
+                curColors[key][1] = target[key][1];
+                curColors[key][2] = target[key][2];
+            }
+            themeSettled = true;
         }
     };
 
@@ -577,20 +780,24 @@ function initAuroraSilkCanvas(reducedMotion) {
         renderer.draw(tSec, curColors, isLight);
     };
 
-    const renderVisible = () => {
-        const now = performance.now();
+    const renderVisible = (now = performance.now()) => {
         const dtMs = now - lastColorUpdateMs;
         lastColorUpdateMs = now;
+        lastDrawMs = now;
         const isLight = document.documentElement.getAttribute('data-theme') === 'light';
         stepThemeColors(dtMs, isLight);
         const tSec = reducedMotion ? 6.0 : (now - startTime) * 0.001 + 2.0;
         visibleSet.forEach((c) => drawCanvas(c, tSec, isLight));
     };
 
-    const tick = () => {
+    const tick = (now) => {
         animId = null;
         if (visibleSet.size === 0 || document.hidden || reducedMotion) return;
-        renderVisible();
+        // On lite/budget phones, gently pace slow ambient aurora mist at 30fps (60fps burst during theme toggle)
+        const minIntervalMs = (isLiteMode && themeSettled) ? 32 : 0;
+        if (minIntervalMs === 0 || (now - lastDrawMs) >= minIntervalMs) {
+            renderVisible(now);
+        }
         animId = requestAnimationFrame(tick);
     };
 
@@ -606,8 +813,13 @@ function initAuroraSilkCanvas(reducedMotion) {
                 if (entry.isIntersecting) visibleSet.add(entry.target);
                 else visibleSet.delete(entry.target);
             });
-            renderVisible();
-            ensureLoop();
+            if (visibleSet.size > 0) {
+                renderVisible();
+                ensureLoop();
+            } else if (animId !== null) {
+                cancelAnimationFrame(animId);
+                animId = null;
+            }
         }, { rootMargin: '120px 0px' });
         canvases.forEach((c) => io.observe(c));
     } else {
@@ -623,8 +835,15 @@ function initAuroraSilkCanvas(reducedMotion) {
             for (const key of ['floor', 'base', 'mid', 'glow', 'haze']) {
                 curColors[key] = [...target[key]];
             }
+            themeSettled = true;
+        } else {
+            themeSettled = false;
         }
         renderVisible();
+    });
+    window.addEventListener('mlbs:perf-lite', () => {
+        isLiteMode = true;
+        isUltraLite = true;
     });
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden) ensureLoop();
@@ -667,13 +886,25 @@ function initHeroScrollStage(reducedMotion, onHeroScroll, lenis) {
     }
 
     let rafId = null;
+    let cachedDocTop = 0;
+    let cachedHeight = 1;
+    let cachedStickyH = Math.max(1, window.innerHeight);
+
+    const measure = () => {
+        const r = stage.getBoundingClientRect();
+        cachedDocTop = r.top + (window.scrollY || 0);
+        cachedHeight = Math.max(1, r.height);
+        cachedStickyH = stickyEl ? Math.max(1, stickyEl.offsetHeight) : Math.max(1, window.innerHeight);
+    };
 
     const update = () => {
         rafId = null;
-        const rect = stage.getBoundingClientRect();
-        const L = stickyEl ? Math.max(1, stickyEl.offsetHeight) : Math.max(1, window.innerHeight);
-        const H = Math.max(1, rect.height - L);
-        const scrolled = Math.max(0, Math.min(H, -rect.top));
+        const sy = window.scrollY || 0;
+        const top = cachedDocTop - sy;
+        const rect = { top, bottom: top + cachedHeight, height: cachedHeight };
+        const L = cachedStickyH;
+        const H = Math.max(1, cachedHeight - L);
+        const scrolled = Math.max(0, Math.min(H, -top));
         const rawP = reducedMotion ? 0.88 : clamp01(scrolled / H);
         const rawO = reducedMotion ? 1.5 : scrolled / L;
         if (onHeroScroll) onHeroScroll(rawP, rawO, rect);
@@ -684,10 +915,21 @@ function initHeroScrollStage(reducedMotion, onHeroScroll, lenis) {
         rafId = requestAnimationFrame(update);
     };
 
-    const scheduleRotate = () => {
+    const remeasureAndUpdate = () => {
+        measure();
         scheduleUpdate();
-        setTimeout(scheduleUpdate, 90);
     };
+
+    const scheduleRotate = () => {
+        remeasureAndUpdate();
+        setTimeout(remeasureAndUpdate, 90);
+    };
+
+    if ('ResizeObserver' in window) {
+        const ro = new ResizeObserver(remeasureAndUpdate);
+        ro.observe(stage);
+        if (stickyEl) ro.observe(stickyEl);
+    }
 
     if ('IntersectionObserver' in window) {
         const io = new IntersectionObserver((entries) => {
@@ -698,11 +940,12 @@ function initHeroScrollStage(reducedMotion, onHeroScroll, lenis) {
         io.observe(stage);
     }
 
+    measure();
     update();
     window.addEventListener('scroll', scheduleUpdate, { passive: true });
     window.addEventListener('arc-theme-changed', scheduleUpdate);
     window.addEventListener('mlbs:laptop-ready', scheduleUpdate);
-    window.addEventListener('resize', scheduleUpdate, { passive: true });
+    window.addEventListener('resize', remeasureAndUpdate, { passive: true });
     window.addEventListener('orientationchange', scheduleRotate, { passive: true });
 }
 
@@ -764,34 +1007,54 @@ function initScreenVideoStage() {
 
     const PORTAL_W = 1240;
     const PORTAL_H = 800;
+    const STATIC_RADIUS = `${Math.max(10, Math.round(PORTAL_H * 0.021))}px`;
     let isPortalOpen = false;
+    let portalM3dInitialized = false;
+    let lastM3d = '';
+    const stageVarCache = {};
+
+    const setStageVar = (prop, val) => {
+        if (!stage || stageVarCache[prop] === val) return;
+        stageVarCache[prop] = val;
+        stage.style.setProperty(prop, val);
+    };
 
     const setPortalActive = (active, screen) => {
         if (screen && screen.width > 0 && screen.height > 0) {
-            const m3d = screen.corners ? computeMatrix3d(PORTAL_W, PORTAL_H, screen.corners) : null;
-            if (m3d) {
-                portal.style.left = '0px';
-                portal.style.top = '0px';
-                portal.style.width = `${PORTAL_W}px`;
-                portal.style.height = `${PORTAL_H}px`;
-                portal.style.transform = m3d;
-                portal.style.setProperty('--hm-screen-radius', `${Math.max(10, Math.round(PORTAL_H * 0.021))}px`);
-            } else {
-                portal.style.transform = '';
-                portal.style.left = `${screen.left.toFixed(2)}px`;
-                portal.style.top = `${screen.top.toFixed(2)}px`;
-                portal.style.width = `${screen.width.toFixed(2)}px`;
-                portal.style.height = `${screen.height.toFixed(2)}px`;
-                portal.style.setProperty('--hm-screen-radius', `${screen.radius}px`);
+            if (active || isPortalOpen) {
+                const m3d = screen.corners ? computeMatrix3d(PORTAL_W, PORTAL_H, screen.corners) : null;
+                if (m3d) {
+                    if (!portalM3dInitialized) {
+                        portalM3dInitialized = true;
+                        portal.style.left = '0px';
+                        portal.style.top = '0px';
+                        portal.style.width = `${PORTAL_W}px`;
+                        portal.style.height = `${PORTAL_H}px`;
+                        portal.style.setProperty('--hm-screen-radius', STATIC_RADIUS);
+                    }
+                    if (m3d !== lastM3d) {
+                        lastM3d = m3d;
+                        portal.style.transform = m3d;
+                    }
+                } else {
+                    portalM3dInitialized = false;
+                    lastM3d = '';
+                    portal.style.transform = '';
+                    portal.style.left = `${screen.left.toFixed(2)}px`;
+                    portal.style.top = `${screen.top.toFixed(2)}px`;
+                    portal.style.width = `${screen.width.toFixed(2)}px`;
+                    portal.style.height = `${screen.height.toFixed(2)}px`;
+                    portal.style.setProperty('--hm-screen-radius', `${screen.radius}px`);
+                }
             }
 
             if (stage && typeof screen.lidTopY === 'number') {
-                stage.style.setProperty('--lid-x', `${(screen.lidCenterX ?? (window.innerWidth * 0.5)).toFixed(1)}px`);
-                stage.style.setProperty('--lid-y', `${screen.lidTopY.toFixed(1)}px`);
-                stage.style.setProperty('--lid-w', `${screen.lidWidth.toFixed(1)}px`);
-                stage.style.setProperty('--deck-y', `${screen.deckY.toFixed(1)}px`);
-                stage.style.setProperty('--fade-from', `${screen.fadeFrom}px`);
-                stage.style.setProperty('--fade-span', `${screen.fadeSpan}px`);
+                setStageVar('--lid-x', `${(screen.lidCenterX ?? (window.innerWidth * 0.5)).toFixed(1)}px`);
+                setStageVar('--lid-y', `${screen.lidTopY.toFixed(1)}px`);
+                setStageVar('--lid-w', `${screen.lidWidth.toFixed(1)}px`);
+                setStageVar('--deck-y', `${screen.deckY.toFixed(1)}px`);
+                setStageVar('--fade-from', `${screen.fadeFrom}px`);
+                setStageVar('--fade-span', `${screen.fadeSpan}px`);
             }
         }
 
@@ -818,7 +1081,7 @@ function initScreenVideoStage() {
     };
 }
 
-/* ---------- 2. Closing Aurora Stage (3D Closing Laptop) ---------- */
+/* ---------- 2. Closing Aurora Stage (3D Closing Laptop, Zero-Reflow + Lazy Trigger) ---------- */
 function initClosingScrollStage(reducedMotion, syncClosing) {
     const closing = document.getElementById('get-started');
     if (!closing) return;
@@ -826,19 +1089,34 @@ function initClosingScrollStage(reducedMotion, syncClosing) {
     const stickyEl = closing.querySelector('.hm-closing-sticky');
 
     if (reducedMotion) {
-        if (syncClosing) syncClosing(1);
+        if (syncClosing) syncClosing(1, true);
         return;
     }
 
     let rafId = null;
+    let cachedDocTop = 0;
+    let cachedHeight = 1;
+    let cachedStickyH = Math.max(1, window.innerHeight);
+
+    const measure = () => {
+        const r = closing.getBoundingClientRect();
+        cachedDocTop = r.top + (window.scrollY || 0);
+        cachedHeight = Math.max(1, r.height);
+        cachedStickyH = stickyEl ? Math.max(1, stickyEl.offsetHeight) : Math.max(1, window.innerHeight);
+    };
+
     const update = () => {
         rafId = null;
-        const rect = closing.getBoundingClientRect();
-        const L = stickyEl ? Math.max(1, stickyEl.offsetHeight) : Math.max(1, window.innerHeight);
-        const H = Math.max(1, rect.height - L);
-        const scrolled = Math.max(0, Math.min(H, -rect.top));
+        const sy = window.scrollY || 0;
+        const top = cachedDocTop - sy;
+        const vh = Math.max(1, window.innerHeight);
+        const nearViewport = top <= vh + 900 && (top + cachedHeight) >= -400;
+        if (!nearViewport) return;
+        const L = cachedStickyH;
+        const H = Math.max(1, cachedHeight - L);
+        const scrolled = Math.max(0, Math.min(H, -top));
         const rawP = clamp01(scrolled / H);
-        if (syncClosing) syncClosing(rawP);
+        if (syncClosing) syncClosing(rawP, true);
     };
 
     const schedule = () => {
@@ -846,16 +1124,28 @@ function initClosingScrollStage(reducedMotion, syncClosing) {
         rafId = requestAnimationFrame(update);
     };
 
-    const scheduleRotate = () => {
+    const remeasureAndSchedule = () => {
+        measure();
         schedule();
-        setTimeout(schedule, 90);
     };
 
+    const scheduleRotate = () => {
+        remeasureAndSchedule();
+        setTimeout(remeasureAndSchedule, 90);
+    };
+
+    if ('ResizeObserver' in window) {
+        const ro = new ResizeObserver(remeasureAndSchedule);
+        ro.observe(closing);
+        if (stickyEl) ro.observe(stickyEl);
+    }
+
     window.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', schedule, { passive: true });
+    window.addEventListener('resize', remeasureAndSchedule, { passive: true });
     window.addEventListener('orientationchange', scheduleRotate, { passive: true });
-    window.addEventListener('mlbs:laptop-ready', schedule);
+    window.addEventListener('mlbs:laptop-ready', remeasureAndSchedule);
     window.addEventListener('arc-theme-changed', schedule);
+    measure();
     update();
 }
 
@@ -1258,6 +1548,7 @@ function initVoiceShowcase(reducedMotion) {
 
     let currentIdx = 0;
     let timerId = null;
+    let inView = false;
 
     const renderQuoteWords = (text) => {
         const clean = String(text || '').trim();
@@ -1278,6 +1569,20 @@ function initVoiceShowcase(reducedMotion) {
         quoteEl.appendChild(frag);
     };
 
+    const clearTimer = () => {
+        if (timerId) {
+            clearTimeout(timerId);
+            timerId = null;
+        }
+    };
+
+    const scheduleNext = () => {
+        clearTimer();
+        if (!reducedMotion && inView && !document.hidden) {
+            timerId = setTimeout(() => selectVoice(currentIdx + 1, true), 6500);
+        }
+    };
+
     const selectVoice = (idx, restartTimer = true) => {
         currentIdx = ((idx % pills.length) + pills.length) % pills.length;
         pills.forEach((pill, i) => {
@@ -1285,9 +1590,9 @@ function initVoiceShowcase(reducedMotion) {
             pill.setAttribute('data-active', isActive ? 'true' : 'false');
             pill.setAttribute('aria-pressed', isActive ? 'true' : 'false');
 
-            // Reset SVG progress ring animation cleanly on re-activation
+            // Reset SVG progress ring animation cleanly on re-activation (only when visible)
             const circle = pill.querySelector('circle');
-            if (circle && isActive && !reducedMotion) {
+            if (circle && isActive && !reducedMotion && inView) {
                 circle.style.animation = 'none';
                 void circle.getBoundingClientRect();
                 circle.style.animation = '';
@@ -1297,17 +1602,40 @@ function initVoiceShowcase(reducedMotion) {
         const quote = pills[currentIdx].getAttribute('data-quote') || '';
         renderQuoteWords(quote);
 
-        if (restartTimer && !reducedMotion) {
-            if (timerId) clearTimeout(timerId);
-            timerId = setTimeout(() => selectVoice(currentIdx + 1, true), 6500);
+        if (restartTimer) {
+            scheduleNext();
         }
     };
 
     pills.forEach((pill, idx) => {
-        pill.addEventListener('click', () => selectVoice(idx, true));
+        pill.addEventListener('click', () => {
+            inView = true;
+            selectVoice(idx, true);
+        });
     });
 
-    selectVoice(0, true);
+    if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver((entries) => {
+            const nextInView = entries.some((e) => e.isIntersecting);
+            if (nextInView === inView) return;
+            inView = nextInView;
+            if (inView) {
+                selectVoice(currentIdx, true);
+            } else {
+                clearTimer();
+            }
+        }, { rootMargin: '120px 0px' });
+        io.observe(root);
+    } else {
+        inView = true;
+    }
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) clearTimer();
+        else if (inView) scheduleNext();
+    });
+
+    selectVoice(0, false);
 }
 
 /* ---------- 7. FAQ Interactive Typewriter Help Chat ---------- */
@@ -1407,4 +1735,22 @@ function initSubpageStageReveals(reducedMotion) {
     });
 
     pending.forEach((el) => io.observe(el));
+}
+
+/* ---------- 9. Pause Offscreen Infinite CSS Animations (Zero Visual Change, Zero Offscreen GPU) ---------- */
+function initOffscreenAnimationCulling() {
+    if (!('IntersectionObserver' in window)) return;
+    const targets = Array.from(
+        document.querySelectorAll('.hm-marquee-section, .hm-hub-section, #fitur-utama')
+    );
+    if (!targets.length) return;
+
+    const io = new IntersectionObserver((entries) => {
+        for (let i = 0; i < entries.length; i++) {
+            const entry = entries[i];
+            entry.target.setAttribute('data-hm-inview', entry.isIntersecting ? 'true' : 'false');
+        }
+    }, { rootMargin: '180px 0px' });
+
+    targets.forEach((el) => io.observe(el));
 }

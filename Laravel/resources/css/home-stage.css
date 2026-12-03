@@ -612,8 +612,8 @@ body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-locale-item.is-ac
     inset: 0;
     pointer-events: none;
     opacity: 0.045;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128' viewBox='0 0 128 128'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='128' height='128' filter='url(%23g)' opacity='0.9'/%3E%3C/svg%3E");
-    background-size: 128px 128px;
+    background-image: url("data:image/png;base64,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");
+    background-size: 48px 48px;
 }
 
 /* ---------- Band 1: Scroll-Driven Hero Stage (#stage) ---------- */
@@ -2392,7 +2392,12 @@ html.dark .hm-marquee-item img[src*="elementor.svg"] {
     box-shadow: inset 0 1px 0 color-mix(in oklab, var(--hm-accent) 32%, transparent);
     transform: perspective(900px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
     transition: transform 240ms var(--hm-ease-spring), border-color 220ms ease;
-    will-change: transform;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .hm-tilt-card {
+        will-change: transform;
+    }
 }
 
 .hm-tilt-card:hover {
@@ -4747,6 +4752,33 @@ body.arc-storefront-stage-page .hm-tx-input.arc-input:focus {
         padding: 0 1.15rem;
         font-size: 0.8125rem;
     }
+}
+
+/* Zero-Visual-Change Performance Culling: Pause Offscreen Infinite CSS Animations & Skip Offscreen Layout/Paint */
+[data-hm-inview="false"] .hm-marquee-track,
+[data-hm-inview="false"] .hm-hub-line-beam,
+[data-hm-inview="false"] .hm-hub-tile::after,
+[data-hm-inview="false"] .hm-hub-ripple,
+[data-hm-inview="false"] .hm-stack-caret {
+    animation-play-state: paused !important;
+}
+
+.hm-trust-section,
+.hm-voices-section,
+.hm-pricing-section,
+.hm-faq-section {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 640px;
+}
+
+/* Lite/Mobile GPU Compositor Tuning (identical frosted-glass appearance with 4x cheaper Gaussian blur taps) */
+html[data-hm-perf="lite"] body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-site-header-brand,
+html[data-hm-perf="lite"] body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-header-utilities,
+html[data-hm-perf="lite"] body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-site-header-actions > .arc-site-header-action.primary,
+html[data-hm-perf="lite"] body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-site-header-menu-button,
+html[data-hm-perf="lite"] .hm-stage-watch-btn {
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
 }
 
 /* Reduced Motion Accessibility */
