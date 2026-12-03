@@ -1252,6 +1252,15 @@ class SeoController extends Controller
     {
         \App\Models\SeoTrackedKeyword::ensureTableExists();
         $gsc = app(\App\Services\Seo\GoogleSearchConsoleService::class);
+        $publicCfg = $gsc->getPublicConfig();
+        if (! empty($publicCfg['is_connected']) && empty($publicCfg['verified_sites'])) {
+            try {
+                $gsc->fetchVerifiedSites();
+                $publicCfg = $gsc->getPublicConfig();
+            } catch (\Throwable) {
+                // Non-fatal on page render.
+            }
+        }
         $keywords = \App\Models\SeoTrackedKeyword::query()
             ->orderByRaw('position IS NULL ASC')
             ->orderBy('position')
@@ -1260,7 +1269,7 @@ class SeoController extends Controller
 
         return view('admin.seo.analytics', [
             'activeSubmenu' => 'analytics',
-            'gsc' => $gsc->getPublicConfig(),
+            'gsc' => $publicCfg,
             'keywords' => $keywords,
             'redirectUri' => route('admin.seo.analytics.oauth.callback'),
             'supportedLocales' => config('locales.supported', ['id', 'en']),

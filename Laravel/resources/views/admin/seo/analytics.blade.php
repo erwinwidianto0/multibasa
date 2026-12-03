@@ -101,7 +101,21 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div class="space-y-1.5">
                         <label for="gscSiteUrl" class="block text-xs font-medium text-slate-700 dark:text-slate-300">{{ __('admin_seo.gsc_site_url_label') }}</label>
-                        <input id="gscSiteUrl" type="text" name="site_url" value="{{ old('site_url', $gsc['site_url']) }}" placeholder="sc-domain:multibasa.com" class="arc-input !text-xs font-mono-clean">
+                        <input id="gscSiteUrl" type="text" name="site_url" value="{{ old('site_url', $gsc['site_url']) }}" placeholder="https://multibasa.com/ or sc-domain:multibasa.com" class="arc-input !text-xs font-mono-clean">
+                        @if(! empty($gsc['verified_sites']))
+                            <div class="flex flex-wrap items-center gap-1.5 pt-1">
+                                <span class="text-[11px] text-slate-500 dark:text-slate-400">{{ __('admin_seo.gsc_detected_sites') }}</span>
+                                @foreach($gsc['verified_sites'] as $vs)
+                                    <button type="button"
+                                            onclick="document.getElementById('gscSiteUrl').value = @js($vs['site_url']);"
+                                            class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono-clean bg-teal-50 text-teal-700 border border-teal-200 hover:bg-teal-100 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800">
+                                        {{ $vs['site_url'] }}
+                                    </button>
+                                @endforeach
+                            </div>
+                        @elseif(! empty($gsc['is_connected']))
+                            <p class="text-[11px] text-amber-600 dark:text-amber-400 pt-1">{{ __('admin_seo.gsc_no_sites_detected') }}</p>
+                        @endif
                     </div>
                     <div class="space-y-1.5">
                         <label for="ga4PropertyId" class="block text-xs font-medium text-slate-700 dark:text-slate-300">{{ __('admin_seo.gsc_ga4_label') }}</label>

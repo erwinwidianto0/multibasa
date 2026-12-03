@@ -77,7 +77,18 @@ class SeoSuiteWaveThreeTest extends TestCase
                 'refresh_token' => '1//test-refresh-token',
                 'expires_in' => 3600,
             ], 200),
+            'https://www.googleapis.com/webmasters/v3/sites' => Http::response([
+                'siteEntry' => [
+                    ['siteUrl' => 'https://multibasa.com/', 'permissionLevel' => 'siteOwner'],
+                ],
+            ], 200),
             'https://www.googleapis.com/webmasters/v3/sites/*/searchAnalytics/query' => function ($request) {
+                // Simulate 403 on sc-domain: property, forcing automatic fallback to https://multibasa.com/
+                if (str_contains($request->url(), rawurlencode('sc-domain:multibasa.com'))) {
+                    return Http::response([
+                        'error' => ['message' => 'User does not have sufficient permission for site \'sc-domain:multibasa.com\'.'],
+                    ], 403);
+                }
                 $dims = $request->data()['dimensions'] ?? [];
                 if ($dims === ['query']) {
                     return Http::response([
@@ -136,11 +147,14 @@ class SeoSuiteWaveThreeTest extends TestCase
 
         $kw = SeoTrackedKeyword::query()->where('keyword', 'plugin translate wordpress ai')->firstOrFail();
 
-        // 6. Sync Search Console + GA4 + tracked keywords
+        // 6. Sync Search Console + GA4 + tracked keywords (even if user had typed sc-domain:, 403 auto-recovers to https://multibasa.com/)
+        SiteSetting::set('seo_gsc_site_url', 'sc-domain:multibasa.com');
         $this->actingAs($this->admin)
             ->post('/admin/seo/analytics/sync', ['days' => 28])
             ->assertRedirect('/admin/seo/analytics')
             ->assertSessionHas('status');
+
+        $this->assertSame('https://multibasa.com/', (string) SiteSetting::get('seo_gsc_site_url', ''));
 
         $kw->refresh();
         $this->assertSame(142, $kw->clicks);

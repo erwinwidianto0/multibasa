@@ -58,6 +58,12 @@ class GoogleSearchConsoleService
             $inspections = [];
         }
 
+        $sitesRaw = (string) SiteSetting::get('seo_gsc_cached_sites', '');
+        $verifiedSites = json_decode($sitesRaw, true);
+        if (! is_array($verifiedSites)) {
+            $verifiedSites = [];
+        }
+
         return [
             'client_id' => $clientId,
             'has_client_secret' => $hasSecret,
@@ -68,6 +74,7 @@ class GoogleSearchConsoleService
             'last_sync_at' => $lastSyncAt !== '' ? $lastSyncAt : null,
             'summary' => $summary,
             'inspections' => $inspections,
+            'verified_sites' => $verifiedSites,
         ];
     }
 
@@ -164,7 +171,62 @@ class GoogleSearchConsoleService
             SiteSetting::set('seo_gsc_refresh_token', Crypt::encryptString($refreshToken));
         }
 
+        // Best-effort discovery of verified Search Console properties for this Google account.
+        try {
+            $sites = $this->fetchVerifiedSites($accessToken);
+            if ($sites !== []) {
+                $currentSite = trim((string) SiteSetting::get('seo_gsc_site_url', ''));
+                $currentMatched = collect($sites)->contains(static fn (array $s): bool => ($s['site_url'] ?? '') === $currentSite);
+                if (! $currentMatched) {
+                    $matched = $this->pickBestMatchingSite($sites, $currentSite);
+                    if ($matched !== null) {
+                        SiteSetting::set('seo_gsc_site_url', $matched);
+                    }
+                }
+            }
+        } catch (\Throwable) {
+            // Non-fatal during OAuth callback.
+        }
+
         return ['ok' => true];
+    }
+
+    /**
+     * Fetch verified Search Console properties accessible by the connected Google account.
+     *
+     * @return list<array{site_url: string, permission: string}>
+     */
+    public function fetchVerifiedSites(?string $accessToken = null): array
+    {
+        $token = $accessToken ?? $this->getValidAccessToken();
+        if ($token === null) {
+            return [];
+        }
+
+        $resp = Http::withToken($token)->timeout(15)->get(self::GSC_API_BASE . '/sites');
+        if (! $resp->successful()) {
+            return [];
+        }
+
+        $entries = (array) ($resp->json('siteEntry') ?? []);
+        $verified = [];
+        foreach ($entries as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $siteUrl = trim((string) ($row['siteUrl'] ?? ''));
+            $perm = trim((string) ($row['permissionLevel'] ?? ''));
+            if ($siteUrl !== '' && $perm !== 'siteUnverifiedUser') {
+                $verified[] = [
+                    'site_url' => $siteUrl,
+                    'permission' => $perm,
+                ];
+            }
+        }
+
+        SiteSetting::set('seo_gsc_cached_sites', json_encode($verified, JSON_UNESCAPED_UNICODE) ?: '[]');
+
+        return $verified;
     }
 
     public function disconnect(): void
@@ -202,12 +264,34 @@ class GoogleSearchConsoleService
         $startDate = now()->subDays($days + 2)->format('Y-m-d');
         $endpoint = self::GSC_API_BASE . '/sites/' . rawurlencode($siteUrl) . '/searchAnalytics/query';
 
-        // 1. Site totals
+        // 1. Site totals (if 403 permission error, auto-discover matching verified property such as https:// vs sc-domain:)
         $totalsResp = Http::withToken($token)->timeout(20)->post($endpoint, [
             'startDate' => $startDate,
             'endDate' => $endDate,
             'rowLimit' => 1,
         ]);
+
+        if ($totalsResp->status() === 403) {
+            $sites = $this->fetchVerifiedSites($token);
+            $matched = $this->pickBestMatchingSite($sites, $siteUrl);
+            if ($matched !== null && $matched !== $siteUrl) {
+                $siteUrl = $matched;
+                SiteSetting::set('seo_gsc_site_url', $siteUrl);
+                $endpoint = self::GSC_API_BASE . '/sites/' . rawurlencode($siteUrl) . '/searchAnalytics/query';
+                $totalsResp = Http::withToken($token)->timeout(20)->post($endpoint, [
+                    'startDate' => $startDate,
+                    'endDate' => $endDate,
+                    'rowLimit' => 1,
+                ]);
+            } elseif (! $totalsResp->successful()) {
+                $avail = array_map(static fn (array $s): string => (string) ($s['site_url'] ?? ''), $sites);
+                $hint = $avail !== []
+                    ? ' Properti terverifikasi di akun Google ini: ' . implode(', ', $avail) . '.'
+                    : ' Akun Google yang terhubung belum memiliki properti Search Console terverifikasi untuk domain ini (pastikan login dengan akun Google pemilik GSC).';
+                $err = (string) ($totalsResp->json('error.message') ?? ('HTTP ' . $totalsResp->status()));
+                throw new \RuntimeException('Google Search Console API: ' . $err . $hint);
+            }
+        }
 
         if (! $totalsResp->successful()) {
             $err = (string) ($totalsResp->json('error.message') ?? ('HTTP ' . $totalsResp->status()));
@@ -446,6 +530,51 @@ class GoogleSearchConsoleService
         SiteSetting::set('seo_gsc_access_token', '');
         SiteSetting::set('seo_gsc_refresh_token', '');
         SiteSetting::set('seo_gsc_token_expires_at', '0');
+        SiteSetting::set('seo_gsc_cached_sites', '[]');
+    }
+
+    /**
+     * Pick the verified Search Console property matching the configured host or app URL.
+     *
+     * @param  list<array{site_url: string, permission: string}>  $sites
+     */
+    private function pickBestMatchingSite(array $sites, string $preferredSiteUrl): ?string
+    {
+        if ($sites === []) {
+            return null;
+        }
+
+        $targetHost = $this->extractHost($preferredSiteUrl);
+        if ($targetHost === '') {
+            $targetHost = $this->extractHost((string) config('app.url', 'https://multibasa.com'));
+        }
+
+        foreach ($sites as $site) {
+            $url = (string) ($site['site_url'] ?? '');
+            if ($targetHost !== '' && $this->extractHost($url) === $targetHost) {
+                return $url;
+            }
+        }
+
+        return count($sites) === 1 ? (string) ($sites[0]['site_url'] ?? '') : null;
+    }
+
+    private function extractHost(string $siteUrl): string
+    {
+        $trimmed = strtolower(trim($siteUrl));
+        if ($trimmed === '') {
+            return '';
+        }
+        if (str_starts_with($trimmed, 'sc-domain:')) {
+            $host = substr($trimmed, strlen('sc-domain:'));
+        } else {
+            $host = (string) (parse_url($trimmed, PHP_URL_HOST) ?: $trimmed);
+        }
+        if (str_starts_with($host, 'www.')) {
+            $host = substr($host, 4);
+        }
+
+        return rtrim($host, '/');
     }
 
     private function decryptSetting(string $key): string
