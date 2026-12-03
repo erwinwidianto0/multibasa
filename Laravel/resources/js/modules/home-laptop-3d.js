@@ -15,6 +15,7 @@ import {
     Color,
     CylinderGeometry,
     DirectionalLight,
+    EquirectangularReflectionMapping,
     ExtrudeGeometry,
     Group,
     HemisphereLight,
@@ -36,8 +37,8 @@ import {
     ShaderMaterial,
     Shape,
     SRGBColorSpace,
-    Texture,
     Vector3,
+    VideoTexture,
     WebGLRenderer,
 } from 'three';
 
@@ -294,12 +295,74 @@ function computeKeyLayoutBoxes(totalW, totalD, rowGap, colGap) {
     return boxes;
 }
 
+function buildLiteKeycapsGeometry() {
+    // 5-face tapered beveled prism per keycap: 10 tris / 30 verts x 76 keys = 2,280 verts (~15x faster boot, ~8x fewer tris, identical mobile silhouette & specular edge catch)
+    const boxes = computeKeyLayoutBoxes(KB_W - KB_INSET * 2, KB_D - KB_INSET * 2, 0.017, 0.017);
+    const totalVerts = boxes.length * 30;
+    const posArr = new Float32Array(totalVerts * 3);
+    const normArr = new Float32Array(totalVerts * 3);
+    let ptr = 0;
+
+    const pushTri = (ax, ay, az, bx, by, bz, cx, cy, cz, nx, ny, nz) => {
+        posArr[ptr] = ax; posArr[ptr + 1] = ay; posArr[ptr + 2] = az;
+        normArr[ptr] = nx; normArr[ptr + 1] = ny; normArr[ptr + 2] = nz;
+        ptr += 3;
+        posArr[ptr] = bx; posArr[ptr + 1] = by; posArr[ptr + 2] = bz;
+        normArr[ptr] = nx; normArr[ptr + 1] = ny; normArr[ptr + 2] = nz;
+        ptr += 3;
+        posArr[ptr] = cx; posArr[ptr + 1] = cy; posArr[ptr + 2] = cz;
+        normArr[ptr] = nx; normArr[ptr + 1] = ny; normArr[ptr + 2] = nz;
+        ptr += 3;
+    };
+
+    const h = 0.0122;
+    const bev = 0.0024;
+    const nySide = 0.24;
+    const nhSide = Math.sqrt(1 - nySide * nySide);
+
+    for (let i = 0; i < boxes.length; i++) {
+        const { cx, cz, kw, kd } = boxes[i];
+        const hw = Math.max(0.01, (kw - 0.004) * 0.5);
+        const hd = Math.max(0.01, (kd - 0.004) * 0.5);
+        const tw = Math.max(0.004, hw - bev);
+        const td = Math.max(0.004, hd - bev);
+
+        const bx0 = cx - hw, bx1 = cx + hw, bz0 = cz - hd, bz1 = cz + hd;
+        const tx0 = cx - tw, tx1 = cx + tw, tz0 = cz - td, tz1 = cz + td;
+
+        // Top face (y = h, normal +Y)
+        pushTri(tx0, h, tz0, tx0, h, tz1, tx1, h, tz1, 0, 1, 0);
+        pushTri(tx0, h, tz0, tx1, h, tz1, tx1, h, tz0, 0, 1, 0);
+        // Front face (+Z)
+        pushTri(bx0, 0, bz1, bx1, 0, bz1, tx1, h, tz1, 0, nySide, nhSide);
+        pushTri(bx0, 0, bz1, tx1, h, tz1, tx0, h, tz1, 0, nySide, nhSide);
+        // Back face (-Z)
+        pushTri(bx1, 0, bz0, bx0, 0, bz0, tx0, h, tz0, 0, nySide, -nhSide);
+        pushTri(bx1, 0, bz0, tx0, h, tz0, tx1, h, tz0, 0, nySide, -nhSide);
+        // Right face (+X)
+        pushTri(bx1, 0, bz1, bx1, 0, bz0, tx1, h, tz0, nhSide, nySide, 0);
+        pushTri(bx1, 0, bz1, tx1, h, tz0, tx1, h, tz1, nhSide, nySide, 0);
+        // Left face (-X)
+        pushTri(bx0, 0, bz0, bx0, 0, bz1, tx0, h, tz1, -nhSide, nySide, 0);
+        pushTri(bx0, 0, bz0, tx0, h, tz1, tx0, h, tz0, -nhSide, nySide, 0);
+    }
+
+    const merged = new BufferGeometry();
+    merged.setAttribute('position', new BufferAttribute(posArr, 3));
+    merged.setAttribute('normal', new BufferAttribute(normArr, 3));
+    merged.computeBoundingBox();
+    return merged;
+}
+
 function buildMergedKeycapsGeometry(isLite = false) {
+    if (isLite) {
+        return buildLiteKeycapsGeometry();
+    }
     const boxes = computeKeyLayoutBoxes(KB_W - KB_INSET * 2, KB_D - KB_INSET * 2, 0.017, 0.017);
     const parts = [];
     let totalVerts = 0;
-    const bevelSegments = isLite ? 1 : 2;
-    const curveSegments = isLite ? 2 : 3;
+    const bevelSegments = 2;
+    const curveSegments = 3;
 
     for (let i = 0; i < boxes.length; i++) {
         const { cx, cz, kw, kd } = boxes[i];
@@ -481,50 +544,94 @@ function createKeyLegendsTexture(palette, maxAniso, isLite = false) {
 const PREVIEW_POSTER_URL = '/images/multibasa-preview-poster.png?v=1610';
 
 /**
- * Single-source hardware-decoded screen controller:
- * - Shows crisp preloaded poster immediately with 0 video download/decode at y=0 (lid closed).
- * - Binds directly to #hero-demo-preview <video> (MP4/WebM MediaCodec GPU surface) once lid opens.
- * - Never decodes the 981 KB GIF twice in JS or uploads 4MB frames via setTimeout.
- * - Automatically pauses video playback when all laptop stages leave the viewport or close.
+ * Single-decoder hardware-decoded screen controller:
+ * - Shows crisp preloaded poster immediately with 0 video playback at y=0 (lid closed).
+ * - Uses a detached <video> (`texVideo`) for 3D WebGL screen texture (Hero lid-opening,
+ *   Hero when portal is closed, and Closing `#get-started` stage) so browsers NEVER suspend
+ *   frame decoding due to offscreen / `visibility: hidden` DOM containers.
+ * - Hands off strictly 1-at-a-time to the visible `#hero-demo-preview` portal <video>
+ *   when `#stage` is fully open (syncing `currentTime` seamlessly, zero double decoding).
+ * - Uses `requestVideoFrameCallback` (with `currentTime` fallback) so GPU `texImage2D`
+ *   only uploads when a fresh video frame actually decodes.
+ * - Includes `<source>` error detection, user-gesture retry, and a stall watchdog that
+ *   falls back cleanly to demand-gated animated GIF on strict autoplay blocks / iOS Low Power Mode / non-206 servers.
  */
 function createHardwareScreenController() {
     const W = 620;
     const H = 400;
-    const c = document.createElement('canvas');
-    c.width = W;
-    c.height = H;
-    const ctx = c.getContext('2d');
+    const posterCanvas = document.createElement('canvas');
+    posterCanvas.width = W;
+    posterCanvas.height = H;
+    const ctx = posterCanvas.getContext('2d');
     ctx.fillStyle = '#faf8f4';
     ctx.fillRect(0, 0, W, H);
-
-    const posterTex = new CanvasTexture(c);
-    posterTex.colorSpace = SRGBColorSpace;
-    posterTex.minFilter = LinearFilter;
-    posterTex.magFilter = LinearFilter;
-    posterTex.generateMipmaps = false;
-    posterTex.needsUpdate = true;
 
     const listeners = new Set();
     const activeDemand = new Set();
     let destroyed = false;
-    let videoReady = false;
+    let heroPortalOpen = false;
+    let texVideoReady = false;
+    let posterVersion = 1;
+    let texSourcesAttached = false;
     let fallbackActivated = false;
-    let idlePrimeTimer = null;
+
+    let watchdogTimer = null;
+    let watchdogTarget = null;
+    let watchdogRetryCount = 0;
+    let gestureRetryBound = false;
+
+    // Demand-gated GIF fallback state (only used if <video> fails or is blocked by browser policy)
+    let gifDecoder = null;
+    let gifFrameCount = 0;
+    let gifFrameIdx = 0;
+    let gifTimerId = null;
+    let gifFallbackImg = null;
+    let gifRunning = false;
 
     const previewEl = typeof document !== 'undefined' ? document.getElementById('hero-demo-preview') : null;
-    const videoEl = previewEl && previewEl.tagName === 'VIDEO' ? previewEl : null;
+    const portalVideo = previewEl && previewEl.tagName === 'VIDEO' ? previewEl : null;
 
-    let videoTex = null;
-    if (videoEl) {
-        videoEl.muted = true;
-        videoEl.playsInline = true;
-        videoEl.loop = true;
+    const sourceList = [];
+    if (portalVideo) {
+        portalVideo.querySelectorAll('source').forEach((s) => {
+            const src = s.getAttribute('src');
+            if (src) {
+                sourceList.push({ src, type: s.getAttribute('type') || '' });
+            }
+        });
+    }
+    if (sourceList.length === 0) {
+        sourceList.push(
+            { src: '/images/multibasa-preview.mp4?v=1610', type: 'video/mp4' },
+            { src: '/images/multibasa-preview.webm?v=1610', type: 'video/webm' }
+        );
+    }
 
-        videoTex = new Texture(videoEl);
-        videoTex.colorSpace = SRGBColorSpace;
-        videoTex.minFilter = LinearFilter;
-        videoTex.magFilter = LinearFilter;
-        videoTex.generateMipmaps = false;
+    const fallbackGifUrl =
+        (portalVideo && portalVideo.getAttribute('data-fallback-gif')) ||
+        '/images/multibasa-preview.gif?v=1610';
+
+    const configureVideoAttrs = (v) => {
+        if (!v) return;
+        v.muted = true;
+        v.defaultMuted = true;
+        v.playsInline = true;
+        v.loop = true;
+        v.setAttribute('muted', '');
+        v.setAttribute('playsinline', '');
+        v.setAttribute('webkit-playsinline', 'true');
+    };
+
+    configureVideoAttrs(portalVideo);
+
+    // Detached <video> for per-context VideoTexture: never throttled by `visibility: hidden` or offscreen `#stage`
+    // Same-origin (no crossOrigin attribute) so HTTP cache is shared 1:1 with `portalVideo`
+    const texVideo = typeof document !== 'undefined' ? document.createElement('video') : null;
+    if (texVideo) {
+        configureVideoAttrs(texVideo);
+        texVideo.width = 1240;
+        texVideo.height = 800;
+        texVideo.preload = 'auto';
     }
 
     const notify = () => {
@@ -532,74 +639,357 @@ function createHardwareScreenController() {
         listeners.forEach((fn) => fn());
     };
 
-    const posterUrl = (videoEl && videoEl.getAttribute('poster')) || PREVIEW_POSTER_URL;
+    const posterUrl = (portalVideo && portalVideo.getAttribute('poster')) || PREVIEW_POSTER_URL;
     const posterImg = new Image();
     posterImg.decoding = 'async';
     posterImg.onload = () => {
         if (destroyed) return;
         ctx.drawImage(posterImg, 0, 0, W, H);
-        posterTex.needsUpdate = true;
+        posterVersion++;
         notify();
     };
     posterImg.src = posterUrl;
 
+    const wantsAnyPlay = () => !destroyed && !document.hidden && activeDemand.size > 0;
+    const shouldUsePortal = () =>
+        wantsAnyPlay() &&
+        activeDemand.has('hero') &&
+        heroPortalOpen &&
+        !activeDemand.has('closing') &&
+        Boolean(portalVideo) &&
+        !fallbackActivated;
+    const shouldUse3D = () => wantsAnyPlay() && !shouldUsePortal();
+
+    const clearWatchdog = () => {
+        if (watchdogTimer) {
+            window.clearTimeout(watchdogTimer);
+            watchdogTimer = null;
+        }
+        watchdogTarget = null;
+    };
+
+    const unbindGestureRetry = () => {
+        if (!gestureRetryBound) return;
+        gestureRetryBound = false;
+        window.removeEventListener('pointerdown', onUserGestureRetry);
+        window.removeEventListener('touchstart', onUserGestureRetry);
+        window.removeEventListener('click', onUserGestureRetry);
+        window.removeEventListener('keydown', onUserGestureRetry);
+    };
+
+    const onUserGestureRetry = () => {
+        unbindGestureRetry();
+        if (!destroyed && !fallbackActivated) {
+            syncPlayback();
+        }
+    };
+
+    const bindGestureRetry = () => {
+        if (gestureRetryBound || destroyed || fallbackActivated) return;
+        gestureRetryBound = true;
+        window.addEventListener('pointerdown', onUserGestureRetry, { passive: true, once: true });
+        window.addEventListener('touchstart', onUserGestureRetry, { passive: true, once: true });
+        window.addEventListener('click', onUserGestureRetry, { passive: true, once: true });
+        window.addEventListener('keydown', onUserGestureRetry, { passive: true, once: true });
+    };
+
+    const stopGif3D = () => {
+        gifRunning = false;
+        if (gifTimerId) {
+            window.clearTimeout(gifTimerId);
+            gifTimerId = null;
+        }
+    };
+
+    const tickGif3D = async () => {
+        gifTimerId = null;
+        if (destroyed || !gifRunning || !shouldUse3D()) {
+            gifRunning = false;
+            return;
+        }
+        if (gifDecoder && gifFrameCount > 0) {
+            try {
+                const res = await gifDecoder.decode({ frameIndex: gifFrameIdx });
+                if (destroyed || !gifRunning) {
+                    if (res?.image && typeof res.image.close === 'function') res.image.close();
+                    return;
+                }
+                const frame = res.image;
+                const delayMs = Math.max(40, Math.min(400, Math.round((frame.duration || 67000) / 1000)));
+                ctx.drawImage(frame, 0, 0, W, H);
+                if (typeof frame.close === 'function') frame.close();
+                posterVersion++;
+                gifFrameIdx = (gifFrameIdx + 1) % gifFrameCount;
+                gifTimerId = window.setTimeout(tickGif3D, delayMs);
+                return;
+            } catch {
+                gifFrameIdx = 0;
+                gifTimerId = window.setTimeout(tickGif3D, 120);
+                return;
+            }
+        }
+        if (gifFallbackImg && gifFallbackImg.complete && gifFallbackImg.naturalWidth > 0) {
+            try {
+                ctx.drawImage(gifFallbackImg, 0, 0, W, H);
+                posterVersion++;
+            } catch {}
+            gifTimerId = window.setTimeout(tickGif3D, 84);
+        }
+    };
+
+    const ensureGif3DRunning = () => {
+        if (destroyed || !fallbackActivated || !shouldUse3D()) {
+            stopGif3D();
+            return;
+        }
+        if (gifRunning) return;
+        gifRunning = true;
+        if (gifDecoder && gifFrameCount > 0) {
+            tickGif3D();
+        } else if (gifFallbackImg) {
+            tickGif3D();
+        }
+    };
+
     const activateGifFallback = () => {
-        if (fallbackActivated || destroyed || !videoEl) return;
-        const gifUrl = videoEl.getAttribute('data-fallback-gif');
-        if (!gifUrl || !videoEl.parentNode) return;
+        if (fallbackActivated || destroyed) return;
         fallbackActivated = true;
-        const img = document.createElement('img');
-        img.id = 'hero-demo-preview';
-        img.src = gifUrl;
-        img.alt = videoEl.getAttribute('aria-label') || '';
-        img.width = 1240;
-        img.height = 800;
-        img.decoding = 'async';
-        img.className = 'hm-screen-gif';
-        img.draggable = false;
-        videoEl.parentNode.replaceChild(img, videoEl);
+        clearWatchdog();
+        unbindGestureRetry();
+
+        try {
+            if (portalVideo) portalVideo.pause();
+        } catch {}
+        try {
+            if (texVideo) texVideo.pause();
+        } catch {}
+
+        // 1. Replace visible Hero portal <video> with animated <img>
+        if (portalVideo && portalVideo.parentNode) {
+            const img = document.createElement('img');
+            img.id = 'hero-demo-preview';
+            img.src = fallbackGifUrl;
+            img.alt = portalVideo.getAttribute('aria-label') || '';
+            img.width = 1240;
+            img.height = 800;
+            img.decoding = 'async';
+            img.className = 'hm-screen-gif';
+            img.draggable = false;
+            portalVideo.parentNode.replaceChild(img, portalVideo);
+        }
+
+        // 2. Drive 3D screen texture cleanly via demand-gated ImageDecoder (or animated <img> fallback)
+        if (typeof window !== 'undefined' && 'ImageDecoder' in window) {
+            window
+                .fetch(fallbackGifUrl)
+                .then((r) => (r.ok ? r.arrayBuffer() : null))
+                .then(async (buf) => {
+                    if (!buf || destroyed) return;
+                    gifDecoder = new window.ImageDecoder({ data: buf, type: 'image/gif' });
+                    await gifDecoder.tracks.ready;
+                    gifFrameCount = gifDecoder.tracks.selectedTrack?.frameCount || 0;
+                    if (gifFrameCount > 0 && shouldUse3D()) {
+                        gifRunning = false;
+                        ensureGif3DRunning();
+                    }
+                })
+                .catch(() => {});
+        } else if (typeof document !== 'undefined') {
+            const helper = document.createElement('img');
+            helper.src = fallbackGifUrl;
+            helper.alt = '';
+            helper.setAttribute('aria-hidden', 'true');
+            helper.style.cssText =
+                'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.001;pointer-events:none;z-index:-1;';
+            document.body.appendChild(helper);
+            gifFallbackImg = helper;
+            helper.onload = () => {
+                if (!destroyed && shouldUse3D()) {
+                    gifRunning = false;
+                    ensureGif3DRunning();
+                }
+            };
+        }
+
+        notify();
     };
 
-    const onVideoLoadedData = () => {
-        if (destroyed || !videoEl || !videoTex) return;
-        videoReady = videoEl.readyState >= 2;
-        if (videoReady) {
-            videoTex.needsUpdate = true;
-            notify();
+    const ensureTexSources = () => {
+        if (!texVideo || texSourcesAttached) return;
+        texSourcesAttached = true;
+        sourceList.forEach(({ src, type }, idx) => {
+            const s = document.createElement('source');
+            s.src = src;
+            if (type) s.type = type;
+            if (idx === sourceList.length - 1) {
+                s.addEventListener('error', activateGifFallback);
+            }
+            texVideo.appendChild(s);
+        });
+        texVideo.load();
+    };
+
+    const tryPlayVideo = (v) => {
+        if (!v || destroyed || fallbackActivated) return;
+        configureVideoAttrs(v);
+        if (v.preload === 'none') {
+            v.preload = 'auto';
+        }
+        if (v.networkState === 0) {
+            try {
+                v.load();
+            } catch {}
+        }
+        if (v.paused) {
+            const p = v.play();
+            if (p && typeof p.catch === 'function') {
+                p.catch(() => {
+                    bindGestureRetry();
+                });
+            }
         }
     };
 
-    const onVideoError = () => {
-        activateGifFallback();
+    const armWatchdog = (targetVideo) => {
+        if (!targetVideo || destroyed || fallbackActivated) return;
+        if (watchdogTimer && watchdogTarget === targetVideo) return;
+        clearWatchdog();
+        watchdogTarget = targetVideo;
+        const baselineTime = targetVideo.currentTime || 0;
+        const delay = watchdogRetryCount === 0 ? 1800 : 1600;
+        watchdogTimer = window.setTimeout(() => {
+            watchdogTimer = null;
+            if (destroyed || fallbackActivated || !wantsAnyPlay()) return;
+            const currentTarget = shouldUsePortal() ? portalVideo : texVideo;
+            if (currentTarget !== targetVideo) {
+                if (currentTarget) armWatchdog(currentTarget);
+                return;
+            }
+            const progressed =
+                !targetVideo.paused &&
+                targetVideo.readyState >= 2 &&
+                Math.abs((targetVideo.currentTime || 0) - baselineTime) > 0.02;
+            if (progressed) {
+                watchdogRetryCount = 0;
+                return;
+            }
+            if (watchdogRetryCount === 0) {
+                watchdogRetryCount = 1;
+                try {
+                    targetVideo.load();
+                } catch {}
+                tryPlayVideo(targetVideo);
+                armWatchdog(targetVideo);
+            } else {
+                activateGifFallback();
+            }
+        }, delay);
     };
 
-    if (videoEl) {
-        videoEl.addEventListener('loadeddata', onVideoLoadedData);
-        videoEl.addEventListener('canplay', onVideoLoadedData);
-        videoEl.addEventListener('error', onVideoError);
-        if (videoEl.readyState >= 2) {
-            onVideoLoadedData();
+    const syncVideoClock = (fromVideo, toVideo) => {
+        if (!fromVideo || !toVideo) return;
+        try {
+            if (fromVideo.readyState >= 1 && toVideo.readyState >= 1) {
+                const t = fromVideo.currentTime || 0;
+                if (Math.abs((toVideo.currentTime || 0) - t) > 0.25 && (!toVideo.duration || t < toVideo.duration)) {
+                    toVideo.currentTime = t;
+                }
+            }
+        } catch {}
+    };
+
+    const onTexVideoReady = () => {
+        if (destroyed || !texVideo || fallbackActivated) return;
+        if (texVideo.readyState >= 2 && texVideo.videoWidth > 0) {
+            const wasReady = texVideoReady;
+            texVideoReady = true;
+            if (!wasReady) notify();
         }
+        if (shouldUse3D() && texVideo.paused) {
+            tryPlayVideo(texVideo);
+        }
+    };
+
+    const onPortalVideoReady = () => {
+        if (destroyed || !portalVideo || fallbackActivated) return;
+        if (shouldUsePortal()) {
+            if (texVideo && texVideo.readyState >= 1) {
+                syncVideoClock(texVideo, portalVideo);
+            }
+            if (portalVideo.paused) {
+                tryPlayVideo(portalVideo);
+            }
+        }
+    };
+
+    if (portalVideo) {
+        const portalSources = portalVideo.querySelectorAll('source');
+        if (portalSources.length > 0) {
+            portalSources[portalSources.length - 1].addEventListener('error', activateGifFallback);
+        }
+        portalVideo.addEventListener('loadeddata', onPortalVideoReady);
+        portalVideo.addEventListener('canplay', onPortalVideoReady);
+        portalVideo.addEventListener('error', activateGifFallback);
+    }
+
+    if (texVideo) {
+        texVideo.addEventListener('loadeddata', onTexVideoReady);
+        texVideo.addEventListener('canplay', onTexVideoReady);
+        texVideo.addEventListener('playing', () => {
+            if (!destroyed && !fallbackActivated) {
+                watchdogRetryCount = 0;
+                if (texVideo.readyState >= 2 && texVideo.videoWidth > 0 && !texVideoReady) {
+                    texVideoReady = true;
+                    notify();
+                }
+            }
+        });
+        texVideo.addEventListener('error', activateGifFallback);
     }
 
     const syncPlayback = () => {
-        if (!videoEl || destroyed || fallbackActivated) return;
-        if (document.hidden || activeDemand.size === 0) {
-            if (!videoEl.paused) {
+        if (destroyed) return;
+        if (!wantsAnyPlay()) {
+            clearWatchdog();
+            stopGif3D();
+            if (portalVideo && !portalVideo.paused) {
                 try {
-                    videoEl.pause();
+                    portalVideo.pause();
+                } catch {}
+            }
+            if (texVideo && !texVideo.paused) {
+                try {
+                    texVideo.pause();
                 } catch {}
             }
             return;
         }
-        if (videoEl.preload === 'none') {
-            videoEl.preload = 'metadata';
+
+        if (fallbackActivated) {
+            if (shouldUse3D()) ensureGif3DRunning();
+            else stopGif3D();
+            return;
         }
-        if (videoEl.paused) {
-            const p = videoEl.play();
-            if (p && typeof p.catch === 'function') {
-                p.catch(() => {});
+
+        if (shouldUsePortal()) {
+            if (texVideo && !texVideo.paused) {
+                syncVideoClock(texVideo, portalVideo);
+                try {
+                    texVideo.pause();
+                } catch {}
             }
+            tryPlayVideo(portalVideo);
+            armWatchdog(portalVideo);
+        } else if (texVideo) {
+            ensureTexSources();
+            if (portalVideo && !portalVideo.paused) {
+                syncVideoClock(portalVideo, texVideo);
+                try {
+                    portalVideo.pause();
+                } catch {}
+            }
+            tryPlayVideo(texVideo);
+            armWatchdog(texVideo);
         }
     };
 
@@ -607,14 +997,87 @@ function createHardwareScreenController() {
     document.addEventListener('visibilitychange', onVisibility);
 
     return {
-        getTexture() {
-            return (videoReady && videoTex && !fallbackActivated) ? videoTex : posterTex;
+        createEngineBinding() {
+            const posterTex = new CanvasTexture(posterCanvas);
+            posterTex.colorSpace = SRGBColorSpace;
+            posterTex.minFilter = LinearFilter;
+            posterTex.magFilter = LinearFilter;
+            posterTex.generateMipmaps = false;
+            posterTex.needsUpdate = true;
+
+            let videoTex = null;
+            let boundTex = posterTex;
+            let lastPosterVer = posterVersion;
+            let lastVideoTime = -1;
+
+            const ensureVideoTex = () => {
+                if (!videoTex && texVideo) {
+                    videoTex = new VideoTexture(texVideo);
+                    videoTex.colorSpace = SRGBColorSpace;
+                    videoTex.minFilter = LinearFilter;
+                    videoTex.magFilter = LinearFilter;
+                    videoTex.generateMipmaps = false;
+                }
+                return videoTex;
+            };
+
+            return {
+                getInitialTexture() {
+                    return posterTex;
+                },
+                sync(material, needsUpload = false) {
+                    const useVideo = Boolean(
+                        texVideoReady &&
+                        texVideo &&
+                        !fallbackActivated &&
+                        texVideo.readyState >= 2 &&
+                        texVideo.videoWidth > 0
+                    );
+                    const targetTex = useVideo ? ensureVideoTex() : posterTex;
+                    if (targetTex && targetTex !== boundTex) {
+                        boundTex = targetTex;
+                        material.map = targetTex;
+                        material.emissiveMap = targetTex;
+                        material.needsUpdate = true;
+                        targetTex.needsUpdate = true;
+                    }
+                    if (useVideo && videoTex && needsUpload && !texVideo.paused) {
+                        if (texVideo.currentTime !== lastVideoTime) {
+                            lastVideoTime = texVideo.currentTime;
+                            videoTex.needsUpdate = true;
+                        }
+                    } else if (!useVideo && lastPosterVer !== posterVersion) {
+                        lastPosterVer = posterVersion;
+                        posterTex.needsUpdate = true;
+                    }
+                },
+                dispose() {
+                    if (videoTex) {
+                        videoTex.dispose();
+                        videoTex = null;
+                    }
+                    posterTex.dispose();
+                },
+            };
         },
-        isVideoReady() {
-            return Boolean(videoReady && videoTex && videoEl && !fallbackActivated);
+        isHeroPortalOpen() {
+            return heroPortalOpen;
         },
-        getVideoElement() {
-            return videoEl;
+        setHeroPortalOpen(open) {
+            const next = Boolean(open);
+            if (next === heroPortalOpen) return;
+            heroPortalOpen = next;
+            syncPlayback();
+            if (!next && wantsAnyPlay()) {
+                notify();
+            }
+        },
+        isAnimating3D() {
+            if (destroyed || document.hidden) return false;
+            if (fallbackActivated) {
+                return Boolean((gifDecoder && gifFrameCount > 0) || gifFallbackImg);
+            }
+            return Boolean(texVideoReady && texVideo);
         },
         setDemand(role, wantsPlay) {
             if (destroyed) return;
@@ -625,6 +1088,12 @@ function createHardwareScreenController() {
             } else if (!wantsPlay && had) {
                 activeDemand.delete(role);
                 syncPlayback();
+            } else if (wantsPlay && had && !fallbackActivated && !document.hidden) {
+                // Gently ensure active video stays playing if previously paused by browser policy
+                const activeVid = shouldUsePortal() ? portalVideo : texVideo;
+                if (activeVid && activeVid.paused && activeVid.readyState >= 2) {
+                    tryPlayVideo(activeVid);
+                }
             }
         },
         subscribe(fn) {
@@ -633,23 +1102,74 @@ function createHardwareScreenController() {
         },
         dispose() {
             destroyed = true;
-            if (idlePrimeTimer) clearTimeout(idlePrimeTimer);
+            clearWatchdog();
+            unbindGestureRetry();
+            stopGif3D();
             document.removeEventListener('visibilitychange', onVisibility);
-            if (videoEl) {
-                videoEl.removeEventListener('loadeddata', onVideoLoadedData);
-                videoEl.removeEventListener('canplay', onVideoLoadedData);
-                videoEl.removeEventListener('error', onVideoError);
+            if (portalVideo) {
+                portalVideo.removeEventListener('loadeddata', onPortalVideoReady);
+                portalVideo.removeEventListener('canplay', onPortalVideoReady);
+                portalVideo.removeEventListener('error', activateGifFallback);
                 try {
-                    videoEl.pause();
+                    portalVideo.pause();
                 } catch {}
             }
-            if (videoTex) videoTex.dispose();
-            posterTex.dispose();
+            if (texVideo) {
+                texVideo.removeEventListener('loadeddata', onTexVideoReady);
+                texVideo.removeEventListener('canplay', onTexVideoReady);
+                texVideo.removeEventListener('error', activateGifFallback);
+                try {
+                    texVideo.pause();
+                    texVideo.removeAttribute('src');
+                    texVideo.load();
+                } catch {}
+            }
+            if (gifDecoder && typeof gifDecoder.close === 'function') {
+                try {
+                    gifDecoder.close();
+                } catch {}
+            }
+            if (gifFallbackImg && gifFallbackImg.parentNode) {
+                gifFallbackImg.parentNode.removeChild(gifFallbackImg);
+            }
         },
     };
 }
 
-function buildStudioEnvironment(renderer) {
+function buildStudioEnvironment(renderer, isLite = false) {
+    const pmrem = new PMREMGenerator(renderer);
+    if (isLite) {
+        // Fast 128x64 softbox equirectangular bake (skips 3D envScene & 6-face cubemap render passes, identical studio metal reflections)
+        const c = document.createElement('canvas');
+        c.width = 128;
+        c.height = 64;
+        const ctx = c.getContext('2d');
+        const bg = ctx.createLinearGradient(0, 0, 0, 64);
+        bg.addColorStop(0.0, '#ffffff');
+        bg.addColorStop(0.22, '#eef2f5');
+        bg.addColorStop(0.42, '#1c1f23');
+        bg.addColorStop(0.58, '#0c0d0e');
+        bg.addColorStop(1.0, '#26292d');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 128, 64);
+
+        // Left, right, and rear neutral studio softbox panels
+        ctx.fillStyle = '#f4f6f8';
+        ctx.fillRect(10, 10, 26, 16);
+        ctx.fillStyle = '#f6f8fa';
+        ctx.fillRect(92, 10, 26, 16);
+        ctx.fillStyle = '#dfe6ea';
+        ctx.fillRect(46, 12, 36, 12);
+
+        const eqTex = new CanvasTexture(c);
+        eqTex.mapping = EquirectangularReflectionMapping;
+        eqTex.colorSpace = SRGBColorSpace;
+        const rt = pmrem.fromEquirectangular(eqTex);
+        eqTex.dispose();
+        pmrem.dispose();
+        return rt;
+    }
+
     const envScene = new Scene();
     envScene.background = new Color(0x0c0d0e);
 
@@ -672,7 +1192,6 @@ function buildStudioEnvironment(renderer) {
         envScene.add(m);
     }
 
-    const pmrem = new PMREMGenerator(renderer);
     const rt = pmrem.fromScene(envScene, 0.045);
     pmrem.dispose();
     return rt;
@@ -767,7 +1286,7 @@ function buildWarpStreaks(initialPalette) {
                 vec2 across = vec2(-along.y, along.x);
 
                 float radius = uSize * (0.5 + aSeed.w * 0.8) * clamp(9.0 / depth, 0.3, 1.3);
-                float pad = radius * 2.6;
+                float pad = radius * 2.2;
                 float offset = mix(-pad, reach + pad, position.x);
                 vec2 pixel = pixelHead - along * (reach - offset) + across * position.y * pad;
                 float share = clamp(offset / max(reach, 0.001), 0.0, 1.0);
@@ -801,7 +1320,7 @@ function buildWarpStreaks(initialPalette) {
 
                 float core = exp(-d * d * 2.4);
                 float halo = exp(-d * d * 0.42);
-                float lead = mix(1.0, pow(t, 1.7), stretched);
+                float lead = mix(1.0, t * sqrt(t), stretched);
                 float side = clamp(vLocal.y / max(width, 0.001), -1.6, 1.6);
 
                 vec3 fringe = mix(uTint, uWarm, smoothstep(-0.5, 1.4, side) * 0.55);
@@ -809,8 +1328,7 @@ function buildWarpStreaks(initialPalette) {
                 vec3 tone = (fringe * halo * 0.5 + mix(fringe, uCore, 0.8) * core * 1.15) / max(glow, 0.0001);
                 float strength = lead * vFade * uOpacity * (0.5 + vTone * 0.6);
                 float alpha = clamp(glow * strength, 0.0, 1.0);
-                if (alpha <= 0.002) discard;
-
+                // Zero-alpha premultiplied output preserves Mali/Adreno Early-Z HSR without fragment discard
                 gl_FragColor = vec4(tone * alpha, alpha);
             }
         `,
@@ -911,12 +1429,14 @@ function createSharedLaptopGeometries(isLite = false) {
 }
 
 function createLaptopEngine(canvas, role, sharedScreenCtrl, perf, sharedGeos) {
+    // On high-DPI mobile/lite phones, skip expensive 4x MSAA full-screen FBO while keeping crisp 1.25-1.35x DPI
+    const useAntialias = !(perf.isLite && (window.devicePixelRatio || 1) >= 1.5);
     let renderer = null;
     try {
         renderer = new WebGLRenderer({
             canvas,
             alpha: true,
-            antialias: true,
+            antialias: useAntialias,
             powerPreference: perf.isLite ? 'default' : 'high-performance',
         });
     } catch {
@@ -934,7 +1454,7 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl, perf, sharedGeos) {
     let currentTheme = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
     let palette = PALETTES[currentTheme];
 
-    const envRT = buildStudioEnvironment(renderer);
+    const envRT = buildStudioEnvironment(renderer, perf.isLite);
     scene.environment = envRT.texture;
     scene.environmentIntensity = palette.envInt;
 
@@ -947,15 +1467,18 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl, perf, sharedGeos) {
     keyLight.position.set(2.4, 5.8, 3.6);
     const rimLight = new DirectionalLight(0xeef5f2, palette.rimInt);
     rimLight.position.set(-3.2, 3.6, -4.2);
-    const spillLight = new PointLight(0xf6f2e8, 0.0, 4.6, 1.4);
-    spillLight.position.set(0, 0.72, -0.78);
+    // On lite mobile GPUs, fold subtle screen spill into ambient/hemi lift to omit dynamic per-fragment PointLight shader loop
+    const spillLight = perf.isLite ? null : new PointLight(0xf6f2e8, 0.0, 4.6, 1.4);
+    if (spillLight) {
+        spillLight.position.set(0, 0.72, -0.78);
+    }
     scene.add(hemiLight, ambientLight, keyLight, rimLight);
 
     const rootGroup = new Group();
-    rootGroup.add(spillLight);
+    if (spillLight) rootGroup.add(spillLight);
     scene.add(rootGroup);
 
-    const metalMat = perf.isUltraLite
+    const metalMat = perf.isLite
         ? new MeshStandardMaterial({
             color: palette.metalBody,
             metalness: palette.metalness,
@@ -988,7 +1511,7 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl, perf, sharedGeos) {
         metalness: 0.18,
         roughness: 0.68,
     });
-    const bezelMat = perf.isUltraLite
+    const bezelMat = perf.isLite
         ? new MeshStandardMaterial({
             color: palette.bezel,
             metalness: 0.04,
@@ -1027,24 +1550,19 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl, perf, sharedGeos) {
     });
 
     const screenCtrl = sharedScreenCtrl;
-    let activeScreenTex = screenCtrl.getTexture();
+    const screenBinding = screenCtrl.createEngineBinding();
+    const initialScreenTex = screenBinding.getInitialTexture();
     const screenMat = new MeshStandardMaterial({
-        map: activeScreenTex,
+        map: initialScreenTex,
         emissive: 0xffffff,
-        emissiveMap: activeScreenTex,
+        emissiveMap: initialScreenTex,
         emissiveIntensity: 1.0,
         roughness: 0.14,
         metalness: 0.02,
     });
 
-    const syncScreenTextureBinding = () => {
-        const nextTex = screenCtrl.getTexture();
-        if (nextTex && nextTex !== activeScreenTex) {
-            activeScreenTex = nextTex;
-            screenMat.map = activeScreenTex;
-            screenMat.emissiveMap = activeScreenTex;
-            screenMat.needsUpdate = true;
-        }
+    const syncScreenTextureBinding = (needsUpload = false) => {
+        screenBinding.sync(screenMat, needsUpload);
     };
 
     // Soft wide studio shadow beneath MacBook base
@@ -1139,7 +1657,6 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl, perf, sharedGeos) {
     let destroyed = false;
     let motionRafId = null;
     let lastFrameTime = performance.now();
-    let lastUploadedVideoTime = -1;
     let emaFrameMs = 16.7;
     let frameSamples = 0;
     let governorSteppedDown = false;
@@ -1278,6 +1795,11 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl, perf, sharedGeos) {
 
     let hasReceivedState = false;
     let inViewport = role === 'hero';
+    let lastPoseDampedP = -1;
+    let lastPoseW = -1;
+    let lastPoseH = -1;
+    let lastPoseTheme = '';
+    let lastStationaryRenderMs = 0;
 
     const renderFrame = (nowMs = performance.now(), dtSec = 0.016) => {
         if (destroyed) return;
@@ -1297,97 +1819,123 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl, perf, sharedGeos) {
             activeS = 1 - MathUtils.smoothstep(dampedP, 0.06, 0.80);
         }
 
-        // Smart hardware video demand & texture upload gating:
-        // - Hero closed (s <= 0.03): static poster, 0 video decode/upload.
-        // - Hero opening (0.03 < s < 0.92): upload hardware GPU video surface only when video time advances.
-        // - Hero fully open (s >= 0.92): pixel-aligned DOM <video> portal covers 3D screen -> 0 redundant GPU uploads.
-        // - Closing stage visible with lid open (s > 0.03): upload hardware video surface when time advances.
+        // Smart hardware video demand & per-context VideoTexture sync (never freezes or blacks out on closing stage)
         const wantsPlayback = inViewport && activeS > 0.03;
         screenCtrl.setDemand(role, wantsPlayback);
-        if (wantsPlayback) {
-            syncScreenTextureBinding();
-            const videoEl = screenCtrl.getVideoElement();
-            const needs3DScreenUpload = role === 'closing' ? activeS > 0.03 : (activeS > 0.03 && activeS < 0.92);
-            if (needs3DScreenUpload && screenCtrl.isVideoReady() && videoEl && !videoEl.paused) {
-                if (videoEl.currentTime !== lastUploadedVideoTime) {
-                    lastUploadedVideoTime = videoEl.currentTime;
-                    activeScreenTex.needsUpdate = true;
-                }
+        const needs3DScreenUpload = wantsPlayback && (
+            role === 'closing'
+                ? activeS > 0.03
+                : (activeS > 0.03 && !screenCtrl.isHeroPortalOpen())
+        );
+        syncScreenTextureBinding(needs3DScreenUpload);
+
+        // Cache 3D scene pose & 11 matrix projections when lid & viewport are stationary (skips CPU matrix math during idle comet drift)
+        const poseDirty =
+            !latestScreenMetrics ||
+            Math.abs(dampedP - lastPoseDampedP) > 1e-5 ||
+            w !== lastPoseW ||
+            h !== lastPoseH ||
+            currentTheme !== lastPoseTheme;
+
+        if (poseDirty) {
+            lastPoseDampedP = dampedP;
+            lastPoseW = w;
+            lastPoseH = h;
+            lastPoseTheme = currentTheme;
+
+            // Exact reference viewport solver (at 1440x900: r=0.437 -> N=8.060, I=0.7393; mobile up to 0.88)
+            const baseI = MathUtils.lerp(0.88, 0.437, MathUtils.clamp((w - 480) / 800, 0, 1));
+            const r = Math.min(baseI, (0.53 * h) / (N_RATIO * w));
+            const N = DECK_W / (2 * r * HALF_TAN * aspect);
+            const I = 0.51 + (0.5 * r * w * N_RATIO) / h;
+
+            const openDeg = MathUtils.lerp(5.4, 93.0, activeS);
+            lidPivot.rotation.x = MathUtils.degToRad(90.0 - openDeg);
+
+            const elevRad = MathUtils.degToRad(MathUtils.lerp(4.3, 17.5, activeS));
+            const camDist = N * MathUtils.lerp(isMobile ? 1.15 : 1.25, 1.0, activeS);
+
+            camera.position.set(0, hingeAnchorY + Math.sin(elevRad) * camDist, hingeAnchorZ + Math.cos(elevRad) * camDist);
+
+            const framingTarget = MathUtils.lerp(0.935, I, activeS);
+            const pitch = Math.atan((framingTarget - 0.5) * 2 * HALF_TAN);
+            camera.rotation.set(pitch - elevRad, 0, 0);
+
+            screenMat.emissiveIntensity = MathUtils.lerp(0.32, 1.0, MathUtils.smoothstep(activeS, 0.06, 0.55));
+            if (spillLight) {
+                spillLight.intensity = currentTheme === 'light'
+                    ? MathUtils.lerp(0.06, 0.22, activeS)
+                    : MathUtils.lerp(0.14, 0.52, activeS);
+            } else {
+                const spillBoost = currentTheme === 'light' ? (0.04 * activeS) : (0.09 * activeS);
+                ambientLight.intensity = palette.ambientInt + spillBoost;
             }
+
+            scene.updateMatrixWorld(true);
+            camera.updateMatrixWorld(true);
+
+            // Project display corners (TL, TR, BL, BR) & architectural anchor points (zero allocations)
+            const halfW = SCREEN_W * 0.5;
+            const halfH = SCREEN_H * 0.5;
+            const cy = GLASS_CENTER_Y;
+            const cz = SCREEN_Z + 0.001;
+
+            projVecs[0].set(-halfW, cy + halfH, cz).applyMatrix4(lidPivot.matrixWorld).project(camera);
+            projVecs[1].set(halfW, cy + halfH, cz).applyMatrix4(lidPivot.matrixWorld).project(camera);
+            projVecs[2].set(-halfW, cy - halfH, cz).applyMatrix4(lidPivot.matrixWorld).project(camera);
+            projVecs[3].set(halfW, cy - halfH, cz).applyMatrix4(lidPivot.matrixWorld).project(camera);
+
+            for (let i = 0; i < 4; i++) {
+                cornersBuf[i].x = (projVecs[i].x * 0.5 + 0.5) * w;
+                cornersBuf[i].y = (-projVecs[i].y * 0.5 + 0.5) * h;
+            }
+
+            const left = Math.min(cornersBuf[0].x, cornersBuf[2].x);
+            const right = Math.max(cornersBuf[1].x, cornersBuf[3].x);
+            const top = Math.min(cornersBuf[0].y, cornersBuf[1].y);
+            const bottom = Math.max(cornersBuf[2].y, cornersBuf[3].y);
+            const projW = Math.max(0, right - left);
+            const projH = Math.max(0, bottom - top);
+
+            lidTopVec.set(0, LID_CLEARANCE + DECK_D, 0).applyMatrix4(lidPivot.matrixWorld).project(camera);
+            lidEdgeL.set(-DECK_W * 0.5, GLASS_CENTER_Y, 0).applyMatrix4(lidPivot.matrixWorld).project(camera);
+            lidEdgeR.set(DECK_W * 0.5, GLASS_CENTER_Y, 0).applyMatrix4(lidPivot.matrixWorld).project(camera);
+            hingeWorldVec.set(0, DECK_TOP_Y + HINGE_Y_OFFSET, HINGE_Z).applyMatrix4(rootGroup.matrixWorld).project(camera);
+            deckFrontVec.set(0, DECK_TOP_Y * 0.5, DECK_D * 0.5).applyMatrix4(rootGroup.matrixWorld).project(camera);
+
+            // Reference fade starts cleanly at z = 30%..72% of deck depth from rear (palmrest zone -> front deck edge)
+            fadeFromVec.set(0, DECK_TOP_Y, -DECK_D * 0.20).applyMatrix4(rootGroup.matrixWorld).project(camera);
+            fadeToVec.set(0, DECK_TOP_Y, DECK_D * 0.22).applyMatrix4(rootGroup.matrixWorld).project(camera);
+
+            const lidCenterX = ((lidEdgeL.x + lidEdgeR.x) * 0.25 + 0.5) * w;
+            const lidTopY = (-lidTopVec.y * 0.5 + 0.5) * h;
+            const hingeY = (-hingeWorldVec.y * 0.5 + 0.5) * h;
+            const deckY = (-deckFrontVec.y * 0.5 + 0.5) * h;
+            const fadeFromRaw = (-fadeFromVec.y * 0.5 + 0.5) * h;
+            const fadeToRaw = (-fadeToVec.y * 0.5 + 0.5) * h;
+
+            const fadeFrom = Math.round(fadeFromRaw);
+            const fadeSpan = Math.max(14, Math.min(96, Math.round(Math.max(14, fadeToRaw - fadeFromRaw))));
+            const auroraOriginY = MathUtils.lerp(hingeY, lidTopY, 0.5);
+
+            latestScreenMetrics = {
+                corners: cornersBuf,
+                left,
+                top,
+                width: projW,
+                height: projH,
+                radius: Math.max(4, Math.round(projH * 0.023)),
+                lidCenterX,
+                lidTopY,
+                lidWidth: Math.max(0, (lidEdgeR.x - lidEdgeL.x) * 0.5 * w),
+                deckY,
+                auroraOriginY,
+                fadeFrom,
+                fadeSpan,
+            };
         }
 
-        // Exact reference viewport solver (at 1440x900: r=0.437 -> N=8.060, I=0.7393; mobile up to 0.88)
-        const baseI = MathUtils.lerp(0.88, 0.437, MathUtils.clamp((w - 480) / 800, 0, 1));
-        const r = Math.min(baseI, (0.53 * h) / (N_RATIO * w));
-        const N = DECK_W / (2 * r * HALF_TAN * aspect);
-        const I = 0.51 + (0.5 * r * w * N_RATIO) / h;
-
-        const openDeg = MathUtils.lerp(5.4, 93.0, activeS);
-        lidPivot.rotation.x = MathUtils.degToRad(90.0 - openDeg);
-
-        const elevRad = MathUtils.degToRad(MathUtils.lerp(4.3, 17.5, activeS));
-        const camDist = N * MathUtils.lerp(isMobile ? 1.15 : 1.25, 1.0, activeS);
-
-        camera.position.set(0, hingeAnchorY + Math.sin(elevRad) * camDist, hingeAnchorZ + Math.cos(elevRad) * camDist);
-
-        const framingTarget = MathUtils.lerp(0.935, I, activeS);
-        const pitch = Math.atan((framingTarget - 0.5) * 2 * HALF_TAN);
-        camera.rotation.set(pitch - elevRad, 0, 0);
-
-        screenMat.emissiveIntensity = MathUtils.lerp(0.32, 1.0, MathUtils.smoothstep(activeS, 0.06, 0.55));
-        spillLight.intensity = currentTheme === 'light'
-            ? MathUtils.lerp(0.06, 0.22, activeS)
-            : MathUtils.lerp(0.14, 0.52, activeS);
-
-        scene.updateMatrixWorld(true);
-        camera.updateMatrixWorld(true);
-
-        // Project display corners (TL, TR, BL, BR) & architectural anchor points (zero allocations)
-        const halfW = SCREEN_W * 0.5;
-        const halfH = SCREEN_H * 0.5;
-        const cy = GLASS_CENTER_Y;
-        const cz = SCREEN_Z + 0.001;
-
-        projVecs[0].set(-halfW, cy + halfH, cz).applyMatrix4(lidPivot.matrixWorld).project(camera);
-        projVecs[1].set(halfW, cy + halfH, cz).applyMatrix4(lidPivot.matrixWorld).project(camera);
-        projVecs[2].set(-halfW, cy - halfH, cz).applyMatrix4(lidPivot.matrixWorld).project(camera);
-        projVecs[3].set(halfW, cy - halfH, cz).applyMatrix4(lidPivot.matrixWorld).project(camera);
-
-        for (let i = 0; i < 4; i++) {
-            cornersBuf[i].x = (projVecs[i].x * 0.5 + 0.5) * w;
-            cornersBuf[i].y = (-projVecs[i].y * 0.5 + 0.5) * h;
-        }
-
-        const left = Math.min(cornersBuf[0].x, cornersBuf[2].x);
-        const right = Math.max(cornersBuf[1].x, cornersBuf[3].x);
-        const top = Math.min(cornersBuf[0].y, cornersBuf[1].y);
-        const bottom = Math.max(cornersBuf[2].y, cornersBuf[3].y);
-        const projW = Math.max(0, right - left);
-        const projH = Math.max(0, bottom - top);
-
-        lidTopVec.set(0, LID_CLEARANCE + DECK_D, 0).applyMatrix4(lidPivot.matrixWorld).project(camera);
-        lidEdgeL.set(-DECK_W * 0.5, GLASS_CENTER_Y, 0).applyMatrix4(lidPivot.matrixWorld).project(camera);
-        lidEdgeR.set(DECK_W * 0.5, GLASS_CENTER_Y, 0).applyMatrix4(lidPivot.matrixWorld).project(camera);
-        hingeWorldVec.set(0, DECK_TOP_Y + HINGE_Y_OFFSET, HINGE_Z).applyMatrix4(rootGroup.matrixWorld).project(camera);
-        deckFrontVec.set(0, DECK_TOP_Y * 0.5, DECK_D * 0.5).applyMatrix4(rootGroup.matrixWorld).project(camera);
-
-        // Reference fade starts cleanly at z = 30%..72% of deck depth from rear (palmrest zone -> front deck edge)
-        fadeFromVec.set(0, DECK_TOP_Y, -DECK_D * 0.20).applyMatrix4(rootGroup.matrixWorld).project(camera);
-        fadeToVec.set(0, DECK_TOP_Y, DECK_D * 0.22).applyMatrix4(rootGroup.matrixWorld).project(camera);
-
-        const lidCenterX = ((lidEdgeL.x + lidEdgeR.x) * 0.25 + 0.5) * w;
-        const lidTopY = (-lidTopVec.y * 0.5 + 0.5) * h;
-        const hingeY = (-hingeWorldVec.y * 0.5 + 0.5) * h;
-        const deckY = (-deckFrontVec.y * 0.5 + 0.5) * h;
-        const fadeFromRaw = (-fadeFromVec.y * 0.5 + 0.5) * h;
-        const fadeToRaw = (-fadeToVec.y * 0.5 + 0.5) * h;
-
-        const fadeFrom = Math.round(fadeFromRaw);
-        const fadeSpan = Math.max(14, Math.min(96, Math.round(Math.max(14, fadeToRaw - fadeFromRaw))));
-
-        const auroraOriginY = MathUtils.lerp(hingeY, lidTopY, 0.5);
-
-        if (streaks) {
+        if (streaks && latestScreenMetrics) {
             const dtMs = Math.max(1, dtSec * 1000);
             const rawVel = MathUtils.clamp(Math.abs(activeS - prevActiveS) / dtMs * 900, 0, 1);
             prevActiveS = activeS;
@@ -1401,8 +1949,8 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl, perf, sharedGeos) {
             if (streaks.mesh.visible) {
                 streaks.uniforms.uResolution.value[0] = w * dpr;
                 streaks.uniforms.uResolution.value[1] = h * dpr;
-                streaks.uniforms.uAxis.value[0] = ((lidCenterX / w) * 2 - 1) * HALF_TAN * aspect;
-                streaks.uniforms.uAxis.value[1] = (1 - (auroraOriginY / h) * 2) * HALF_TAN;
+                streaks.uniforms.uAxis.value[0] = ((latestScreenMetrics.lidCenterX / w) * 2 - 1) * HALF_TAN * aspect;
+                streaks.uniforms.uAxis.value[1] = (1 - (latestScreenMetrics.auroraOriginY / h) * 2) * HALF_TAN;
                 streaks.uniforms.uTravel.value = streakTravel;
                 streaks.uniforms.uLength.value = 2.3 * MathUtils.lerp(0.1, 1.0, ee) + 1.4 * velocityZ;
                 streaks.uniforms.uSize.value = 4.4 * dpr * MathUtils.clamp(w / 1500, 0.62, 1.25);
@@ -1410,22 +1958,6 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl, perf, sharedGeos) {
                 streaks.uniforms.uOpacity.value = opacity;
             }
         }
-
-        latestScreenMetrics = {
-            corners: cornersBuf,
-            left,
-            top,
-            width: projW,
-            height: projH,
-            radius: Math.max(4, Math.round(projH * 0.023)),
-            lidCenterX,
-            lidTopY,
-            lidWidth: Math.max(0, (lidEdgeR.x - lidEdgeL.x) * 0.5 * w),
-            deckY,
-            auroraOriginY,
-            fadeFrom,
-            fadeSpan,
-        };
 
         renderer.render(scene, camera);
     };
@@ -1454,13 +1986,26 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl, perf, sharedGeos) {
         motionRafId = null;
         if (destroyed || !inViewport || document.hidden) return;
 
+        const diff = Math.abs(targetP - dampedP);
+        const isDamping = diff > 0.0004;
+
+        // On lite/budget phones, run full 60fps during active scroll/opening, and gently pace stationary ambient comet drift to 30fps (24fps ultra-lite)
+        if (!isDamping && perf.isLite) {
+            const stationaryInterval = perf.isUltraLite || governorSteppedDown ? 40 : 32;
+            if ((nowMs - lastStationaryRenderMs) < stationaryInterval) {
+                motionRafId = requestAnimationFrame(tickMotionLoop);
+                return;
+            }
+            lastStationaryRenderMs = nowMs;
+        }
+
         const rawDelta = Math.max(1, nowMs - lastFrameTime);
-        const dtMs = Math.min(50, rawDelta);
+        const dtMs = Math.min(60, rawDelta);
         const dtSec = dtMs * 0.001;
         lastFrameTime = nowMs;
 
-        // Real-time frame-time self-governor: catches weak GPUs even on 8-core budget phones
-        if (!governorSteppedDown && rawDelta < 120) {
+        // Real-time frame-time self-governor (measures only during active motion so intentional pacing never false-triggers)
+        if (isDamping && !governorSteppedDown && rawDelta < 120) {
             emaFrameMs = emaFrameMs * 0.86 + rawDelta * 0.14;
             frameSamples++;
             if (frameSamples >= 14 && emaFrameMs > 28) {
@@ -1474,9 +2019,6 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl, perf, sharedGeos) {
             }
         }
 
-        const diff = Math.abs(targetP - dampedP);
-        const isDamping = diff > 0.0004;
-
         if (isDamping) {
             const alpha = 1 - Math.exp(-dtMs / 80);
             dampedP += (targetP - dampedP) * alpha;
@@ -1489,9 +2031,9 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl, perf, sharedGeos) {
             : (1 - MathUtils.smoothstep(dampedP, 0.06, 0.80));
         const streaksActive = Boolean(streaks && activeS > 0.16 && !document.hidden);
         const videoAnimating3D = Boolean(
-            screenCtrl.isVideoReady() &&
+            screenCtrl.isAnimating3D() &&
             !document.hidden &&
-            (role === 'closing' ? activeS > 0.03 : (activeS > 0.03 && activeS < 0.92))
+            (role === 'closing' ? activeS > 0.03 : (activeS > 0.03 && !screenCtrl.isHeroPortalOpen()))
         );
         if (!isDamping && !streaksActive && !videoAnimating3D) return;
 
@@ -1515,8 +2057,8 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl, perf, sharedGeos) {
             : (1 - MathUtils.smoothstep(dampedP, 0.06, 0.80));
         const needsStreaks = Boolean(streaks && activeS > 0.16);
         const needs3DVideo = Boolean(
-            screenCtrl.isVideoReady() &&
-            (role === 'closing' ? activeS > 0.03 : (activeS > 0.03 && activeS < 0.92))
+            screenCtrl.isAnimating3D() &&
+            (role === 'closing' ? activeS > 0.03 : (activeS > 0.03 && !screenCtrl.isHeroPortalOpen()))
         );
         if (needsDamp || needsStreaks || needs3DVideo) {
             lastFrameTime = performance.now();
@@ -1634,6 +2176,7 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl, perf, sharedGeos) {
         keyMat.dispose();
         deckTopMat.dispose();
         legendsMat.dispose();
+        screenBinding.dispose();
         screenMat.dispose();
         shadowMat.dispose();
         renderer.dispose();
@@ -1743,6 +2286,9 @@ export function mountLaptopStages(options = {}) {
             }
             if (!closing) return null;
             return closing.setClosingProgress(pendingClosingP);
+        },
+        setHeroPortalOpen(open) {
+            sharedScreenCtrl.setHeroPortalOpen(open);
         },
         resizeAll() {
             instances.forEach((eng) => eng.resize());

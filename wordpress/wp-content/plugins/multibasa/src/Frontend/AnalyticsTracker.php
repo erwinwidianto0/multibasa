@@ -217,7 +217,8 @@ final class AnalyticsTracker {
 			return;
 		}
 
-		if ( self::is_privacy_opt_out_headers( $_SERVER ) ) {
+		$respect_dnt = ! empty( $this->settings->get( 'analytics_respect_dnt', false ) );
+		if ( $respect_dnt && self::is_privacy_opt_out_headers( $_SERVER ) ) {
 			return;
 		}
 
@@ -252,6 +253,7 @@ final class AnalyticsTracker {
 			'pagePath'      => AnalyticsRepo::sanitize_page_path( $req_uri, $home_path ),
 			'pageTitle'     => function_exists( 'mb_substr' ) ? mb_substr( $title, 0, 140, 'UTF-8' ) : substr( $title, 0, 140 ),
 			'heartbeatSec'  => 60,
+			'respectDnt'    => $respect_dnt,
 		);
 
 		wp_enqueue_script( 'mlbs-analytics', MLBS_URL . 'assets/frontend/analytics.js', array(), $ver, true );
@@ -275,13 +277,15 @@ final class AnalyticsTracker {
 			wp_send_json_error( array( 'message' => 'Method not allowed' ), 405 );
 		}
 
-		$origin  = isset( $_SERVER['HTTP_ORIGIN'] ) ? esc_url_raw( wp_unslash( $_SERVER['HTTP_ORIGIN'] ) ) : '';
-		$referer = isset( $_SERVER['HTTP_REFERER'] ) ? esc_url_raw( wp_unslash( $_SERVER['HTTP_REFERER'] ) ) : '';
-		if ( ! self::is_same_host_origin( $origin, $referer, function_exists( 'home_url' ) ? home_url( '/' ) : '' ) ) {
+		$origin         = isset( $_SERVER['HTTP_ORIGIN'] ) ? esc_url_raw( wp_unslash( $_SERVER['HTTP_ORIGIN'] ) ) : '';
+		$referer        = isset( $_SERVER['HTTP_REFERER'] ) ? esc_url_raw( wp_unslash( $_SERVER['HTTP_REFERER'] ) ) : '';
+		$sec_fetch_site = isset( $_SERVER['HTTP_SEC_FETCH_SITE'] ) ? strtolower( sanitize_text_field( wp_unslash( $_SERVER['HTTP_SEC_FETCH_SITE'] ) ) ) : '';
+		if ( ! self::is_same_host_origin( $origin, $referer, function_exists( 'home_url' ) ? home_url( '/' ) : '', $sec_fetch_site ) ) {
 			wp_send_json_error( array( 'message' => 'Forbidden' ), 403 );
 		}
 
-		if ( self::is_privacy_opt_out_headers( $_SERVER ) ) {
+		$has_privacy_opt_out = self::is_privacy_opt_out_headers( $_SERVER );
+		if ( ! empty( $this->settings->get( 'analytics_respect_dnt', false ) ) && $has_privacy_opt_out ) {
 			$this->send_no_content();
 		}
 
@@ -345,7 +349,8 @@ final class AnalyticsTracker {
 		$is_customer  = $is_logged_in && ! $is_admin && ! $is_editor && class_exists( '\WooCommerce' );
 
 		$visitor_role = self::determine_visitor_role( $is_logged_in, $is_admin, $is_editor, $is_customer );
-		$user_id      = ( $is_logged_in && ! empty( $this->settings->get( 'analytics_identify_users', false ) ) && function_exists( 'get_current_user_id' ) )
+		// Even when anonymous aggregate counting is allowed under DNT/GPC, never link a user_id when DNT/GPC is active.
+		$user_id      = ( $is_logged_in && ! $has_privacy_opt_out && ! empty( $this->settings->get( 'analytics_identify_users', false ) ) && function_exists( 'get_current_user_id' ) )
 			? absint( get_current_user_id() )
 			: 0;
 
@@ -507,14 +512,18 @@ final class AnalyticsTracker {
 	}
 
 	/**
-	 * Verify that Origin/Referer matches site host (prevents external cross-origin beacon spam).
+	 * Verify that Origin/Referer (or browser Sec-Fetch-Site) matches site host (prevents external cross-origin beacon spam).
 	 */
-	public static function is_same_host_origin( string $origin, string $referer, string $home_url ): bool {
+	public static function is_same_host_origin( string $origin, string $referer, string $home_url, string $sec_fetch_site = '' ): bool {
 		$home_host = strtolower( (string) ( ( function_exists( 'wp_parse_url' ) ? wp_parse_url( $home_url, PHP_URL_HOST ) : parse_url( $home_url, PHP_URL_HOST ) ) ?? '' ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url
 		$home_bare = str_starts_with( $home_host, 'www.' ) ? substr( $home_host, 4 ) : $home_host;
 
 		$candidate = '' !== trim( $origin ) ? $origin : $referer;
 		if ( '' === trim( $candidate ) ) {
+			// Modern private browsing modes may strip Referer while keeping Sec-Fetch-Site: same-origin.
+			if ( 'same-origin' === strtolower( trim( $sec_fetch_site ) ) ) {
+				return true;
+			}
 			// Require Referer or Origin when site host is known.
 			return '' === $home_bare;
 		}

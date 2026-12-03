@@ -27,7 +27,8 @@
 
 .arc-shell-sidebar {
     position: fixed;
-    inset: 0 auto 0 0;
+    inset-block: 0;
+    inset-inline-start: 0;
     z-index: 50;
     display: flex;
     flex-direction: column;
@@ -35,7 +36,7 @@
     height: 100%;
     flex-shrink: 0;
     background: var(--surface);
-    border-right: 1px solid var(--border);
+    border-inline-end: 1px solid var(--border);
     user-select: none;
     overflow: hidden;
     transform: translateX(-100%);
@@ -44,7 +45,12 @@
     scrollbar-color: color-mix(in oklab, var(--foreground) 18%, transparent) transparent;
 }
 
-.arc-shell-sidebar[data-mobile-open="true"] {
+html[dir="rtl"] .arc-shell-sidebar {
+    transform: translateX(100%);
+}
+
+.arc-shell-sidebar[data-mobile-open="true"],
+html[dir="rtl"] .arc-shell-sidebar[data-mobile-open="true"] {
     transform: translateX(0);
     box-shadow: var(--shadow-floating);
 }
@@ -58,7 +64,8 @@ html[data-sidebar-boot="true"] .arc-shell-sidebar {
         display: none;
     }
 
-    .arc-shell-sidebar {
+    .arc-shell-sidebar,
+    html[dir="rtl"] .arc-shell-sidebar {
         position: static;
         width: 248px;
         transform: none;

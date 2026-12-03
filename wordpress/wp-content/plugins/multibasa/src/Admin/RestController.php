@@ -1280,6 +1280,7 @@ final class RestController {
 		$import_data['enable_analytics']         = ! empty( $this->plugin->settings()->get( 'enable_analytics', false ) );
 		$import_data['translator_roles']         = (array) $this->plugin->settings()->get( 'translator_roles', array() );
 		$import_data['analytics_identify_users'] = ! empty( $this->plugin->settings()->get( 'analytics_identify_users', false ) );
+		$import_data['analytics_respect_dnt']    = ! empty( $this->plugin->settings()->get( 'analytics_respect_dnt', false ) );
 
 		$saved = $this->plugin->settings()->update( $import_data, $this->plugin->max_target_locales() );
 		return rest_ensure_response(

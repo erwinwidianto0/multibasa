@@ -71,7 +71,7 @@
                 <div>
                     <div class="text-xs text-[var(--hm-fg-muted)]">{{ __('order.amount_label') }}</div>
                     <div class="font-medium text-[var(--hm-accent-ink)] tabular-nums text-lg mt-0.5">{{ $order->formattedPayableIdr() }}</div>
-                    @if(is_english())
+                    @if(current_locale() !== 'id')
                         <div class="text-[11px] text-[var(--hm-fg-muted)]">{{ __('order.idr_settlement_tag') }}</div>
                     @endif
                 </div>

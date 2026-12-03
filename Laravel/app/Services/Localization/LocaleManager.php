@@ -27,6 +27,62 @@ class LocaleManager
         return array_values(array_filter(array_map('strval', $supported)));
     }
 
+    /**
+     * Return list of non-default prefixed locale codes.
+     *
+     * @return list<string>
+     */
+    public function prefixedLocales(): array
+    {
+        $default = $this->defaultLocale();
+
+        return array_values(array_filter(
+            $this->supportedLocales(),
+            static fn (string $code): bool => $code !== $default
+        ));
+    }
+
+    /**
+     * Return list of locale codes supported by the internal Admin panel.
+     *
+     * @return list<string>
+     */
+    public function adminLocales(): array
+    {
+        /** @var array<int, string> $locales */
+        $locales = config('locales.admin_locales', ['id', 'en']);
+
+        return array_values(array_filter(array_map('strval', $locales)));
+    }
+
+    /**
+     * Return all locale metadata keyed by locale code.
+     *
+     * @return array<string, array<string, string>>
+     */
+    public function allMeta(?array $onlyCodes = null): array
+    {
+        $codes = $onlyCodes ?? $this->supportedLocales();
+        $result = [];
+        foreach ($codes as $code) {
+            if ($this->isSupported($code)) {
+                $result[$code] = $this->meta($code);
+            }
+        }
+
+        return $result;
+    }
+
+    public function currency(?string $locale = null): string
+    {
+        return (string) ($this->meta($locale)['currency'] ?? 'IDR');
+    }
+
+    public function direction(?string $locale = null): string
+    {
+        return (string) ($this->meta($locale)['dir'] ?? 'ltr');
+    }
+
     public function defaultLocale(): string
     {
         return (string) config('locales.default', self::DEFAULT_LOCALE);
@@ -78,8 +134,8 @@ class LocaleManager
             ? $locales[$target]
             : [
                 'code' => 'id',
-                'name' => 'Bahasa Indonesia',
-                'native_name' => 'Bahasa Indonesia',
+                'name' => 'Indonesia',
+                'native_name' => 'Indonesia',
                 'short_label' => 'ID',
                 'hreflang' => 'id',
                 'og_locale' => 'id_ID',
@@ -213,7 +269,28 @@ class LocaleManager
         )));
 
         if ($country !== '' && strlen($country) === 2 && ! in_array($country, ['XX', 'T1'], true)) {
-            return $country === 'ID' ? 'id' : 'en';
+            /** @var array<string, string> $countryMap */
+            $countryMap = config('locales.country_map', ['ID' => 'id']);
+            if (isset($countryMap[$country]) && $this->isSupported($countryMap[$country])) {
+                return $countryMap[$country];
+            }
+
+            return 'en';
+        }
+
+        return $this->defaultLocale();
+    }
+
+    public function resolveRequestLocale(Request $request): string
+    {
+        $firstSegment = strtolower((string) ($request->segment(1) ?? ''));
+        if ($firstSegment !== '' && $firstSegment !== 'id' && $this->isSupported($firstSegment)) {
+            return $firstSegment;
+        }
+
+        $cookieLocale = $request->cookie($this->cookieName());
+        if (is_string($cookieLocale) && $this->isSupported($cookieLocale)) {
+            return $this->normalize($cookieLocale);
         }
 
         return $this->defaultLocale();
@@ -225,6 +302,16 @@ class LocaleManager
 
         if (preg_match('/\.(xml|xsl|txt|ico|png|jpg|jpeg|webp|svg|css|js|map|json|zip)$/i', $path) === 1) {
             return true;
+        }
+
+        if ($path === 'admin' || str_starts_with($path, 'admin/')) {
+            return true;
+        }
+
+        foreach ($this->prefixedLocales() as $code) {
+            if ($path === $code . '/admin' || str_starts_with($path, $code . '/admin/')) {
+                return true;
+            }
         }
 
         /** @var array<int, string> $prefixes */
@@ -246,8 +333,11 @@ class LocaleManager
             return '';
         }
 
-        if (str_starts_with($name, 'en.')) {
-            return substr($name, 3);
+        foreach ($this->prefixedLocales() as $prefix) {
+            $dotPrefix = $prefix . '.';
+            if (str_starts_with($name, $dotPrefix)) {
+                return substr($name, strlen($dotPrefix));
+            }
         }
 
         return $name;
@@ -262,8 +352,16 @@ class LocaleManager
             return '';
         }
 
-        if ($target === 'en' && Route::has('en.' . $base)) {
-            return 'en.' . $base;
+        if ($target === $this->defaultLocale()) {
+            return $base;
+        }
+
+        if (str_starts_with($base, 'admin.') && ! in_array($target, $this->adminLocales(), true)) {
+            $target = 'en';
+        }
+
+        if (Route::has($target . '.' . $base)) {
+            return $target . '.' . $base;
         }
 
         return $base;
@@ -285,10 +383,14 @@ class LocaleManager
             $guide = $parameters['guide'];
             unset($parameters['guide']);
 
-            if ($target === 'en' && ! $guide->hasCompleteTranslation('en')) {
-                $targetRoute = Route::has('en.docs') ? 'en.docs' : 'docs';
+            $hasLocalized = $target === 'id'
+                || $guide->hasCompleteTranslation($target)
+                || ($target !== 'en' && $guide->hasCompleteTranslation('en'));
 
-                return route($targetRoute, [], $absolute);
+            if (! $hasLocalized) {
+                $targetRoute = $this->localizedRouteName('docs', $target);
+
+                return route(Route::has($targetRoute) ? $targetRoute : 'docs', [], $absolute);
             }
 
             $parameters['slug'] = $guide->localizedSlug($target);
@@ -339,8 +441,12 @@ class LocaleManager
             }
 
             if ($guide instanceof Guide) {
-                if ($target === 'en' && ! $guide->hasCompleteTranslation('en')) {
-                    return $this->route('docs', [], 'en', false);
+                $hasLocalized = $target === 'id'
+                    || $guide->hasCompleteTranslation($target)
+                    || ($target !== 'en' && $guide->hasCompleteTranslation('en'));
+
+                if (! $hasLocalized) {
+                    return $this->route('docs', [], $target, false);
                 }
 
                 return $this->route('docs.show', ['slug' => $guide->localizedSlug($target)], $target, false);
@@ -445,9 +551,15 @@ class LocaleManager
                 'id' => $idUrl,
             ];
 
-            if ($resolvedGuide->hasCompleteTranslation('en')) {
-                $enPath = $this->route('docs.show', ['slug' => $resolvedGuide->localizedSlug('en')], 'en', false);
-                $urls['en'] = $seoBase . $enPath;
+            // Google Search Central rule: emit hreflang ONLY for locales with genuine native translations
+            // (never advertise English fallback duplicates under foreign hreflang tags).
+            foreach ($this->prefixedLocales() as $code) {
+                if (! $resolvedGuide->hasCompleteTranslation($code)) {
+                    continue;
+                }
+                $locPath = $this->route('docs.show', ['slug' => $resolvedGuide->localizedSlug($code)], $code, false);
+                $hreflang = (string) ($this->meta($code)['hreflang'] ?? $code);
+                $urls[$hreflang] = $seoBase . $locPath;
             }
 
             $urls['x-default'] = $idUrl;
@@ -456,16 +568,21 @@ class LocaleManager
         }
 
         $idPath = route($base, [], false);
-        $enRoute = $this->localizedRouteName($base, 'en');
-        $enPath = Route::has($enRoute) ? route($enRoute, [], false) : '';
-
         $idUrl = $seoBase . ($idPath === '/' ? '/' : $idPath);
         $urls = [
             'id' => $idUrl,
         ];
 
-        if ($enPath !== '') {
-            $urls['en'] = $seoBase . $enPath;
+        foreach ($this->prefixedLocales() as $code) {
+            $locRoute = $this->localizedRouteName($base, $code);
+            if ($locRoute === $base || ! Route::has($locRoute)) {
+                continue;
+            }
+            $locPath = route($locRoute, [], false);
+            if ($locPath !== '') {
+                $hreflang = (string) ($this->meta($code)['hreflang'] ?? $code);
+                $urls[$hreflang] = $seoBase . $locPath;
+            }
         }
 
         $urls['x-default'] = $idUrl;
@@ -477,9 +594,21 @@ class LocaleManager
     {
         $alternates = $this->alternateUrlsForRequest($request, $guide);
         $current = $this->current();
+        $hreflang = (string) ($this->meta($current)['hreflang'] ?? $current);
+
+        if (isset($alternates[$hreflang])) {
+            return $alternates[$hreflang];
+        }
 
         if (isset($alternates[$current])) {
             return $alternates[$current];
+        }
+
+        // For guides served as an English fallback on a non-translated locale (e.g. /ja/ガイド/{en-slug}),
+        // point rel="canonical" to the genuine English canonical to prevent duplicate-content penalties.
+        $base = $this->baseRouteName($request->route()?->getName());
+        if ($base === 'docs.show' && $current !== 'id' && isset($alternates['en'])) {
+            return $alternates['en'];
         }
 
         $seoBase = $this->resolveCanonicalBase();

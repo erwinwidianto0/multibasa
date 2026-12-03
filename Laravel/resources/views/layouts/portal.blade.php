@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ current_locale() }}" data-theme="dark" class="h-full overflow-clip dark" style="color-scheme: dark;">
+<html lang="{{ current_locale() }}" dir="{{ locale_manager()->direction() }}" data-theme="dark" class="h-full overflow-clip dark" style="color-scheme: dark;">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -96,6 +96,7 @@
         <nav class="arc-sidebar-nav" data-arc-sidebar-nav aria-label="{{ __('portal.nav_aria') }}">
             <span class="arc-sidebar-highlight" aria-hidden="true"></span>
             @php
+                $basePortalRoute = locale_manager()->baseRouteName(request()->route()?->getName());
                 $navGroups = [
                     [
                         'label' => __('portal.nav_overview'),
@@ -103,7 +104,7 @@
                             [
                                 'route' => 'dashboard',
                                 'label' => __('portal.nav_summary'),
-                                'active' => request()->routeIs('dashboard', 'en.dashboard'),
+                                'active' => $basePortalRoute === 'dashboard',
                                 'icon' => '<svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>'
                             ]
                         ]
@@ -114,13 +115,13 @@
                             [
                                 'route' => 'portal.licenses',
                                 'label' => __('portal.nav_licenses'),
-                                'active' => request()->routeIs('portal.licenses*', 'en.portal.licenses*'),
+                                'active' => str_starts_with($basePortalRoute, 'portal.licenses'),
                                 'icon' => '<svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" /></svg>'
                             ],
                             [
                                 'route' => 'portal.domains',
                                 'label' => __('portal.nav_domains'),
-                                'active' => request()->routeIs('portal.domains*', 'en.portal.domains*'),
+                                'active' => str_starts_with($basePortalRoute, 'portal.domains'),
                                 'icon' => '<svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" /></svg>'
                             ]
                         ]
@@ -131,7 +132,7 @@
                             [
                                 'route' => 'portal.orders',
                                 'label' => __('portal.nav_orders'),
-                                'active' => request()->routeIs('portal.orders*', 'en.portal.orders*'),
+                                'active' => str_starts_with($basePortalRoute, 'portal.orders'),
                                 'icon' => '<svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>'
                             ]
                         ]
@@ -142,7 +143,7 @@
                             [
                                 'route' => 'portal.security',
                                 'label' => __('portal.nav_security'),
-                                'active' => request()->routeIs('portal.security*', 'portal.profile*', 'en.portal.security*', 'en.portal.profile*'),
+                                'active' => str_starts_with($basePortalRoute, 'portal.security') || str_starts_with($basePortalRoute, 'portal.profile'),
                                 'icon' => '<svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" /></svg>'
                             ]
                         ]

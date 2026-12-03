@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ current_locale() }}" data-theme="dark" class="h-full overflow-clip dark" style="color-scheme: dark;">
+<html lang="{{ current_locale() }}" dir="{{ locale_manager()->direction() }}" data-theme="dark" class="h-full overflow-clip dark" style="color-scheme: dark;">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -340,15 +340,13 @@
                     </div>
                     @foreach($group['items'] as $item)
                         @php
+                            $baseAdminRoute = locale_manager()->baseRouteName(request()->route()?->getName());
                             $patterns = $item['match'] ?? [$item['route']];
-                            $localePatterns = array_merge(
-                                $patterns,
-                                array_map(static fn (string $pattern): string => 'en.' . $pattern, $patterns)
-                            );
-                            $active = request()->routeIs(...$localePatterns);
+                            $active = \Illuminate\Support\Str::is($patterns, $baseAdminRoute);
+                            $adminPrefix = current_locale() === 'id' ? '/admin/' : '/' . current_locale() . '/admin/';
                             $href = \Illuminate\Support\Facades\Route::has($item['route'])
                                 ? lroute($item['route'])
-                                : url((current_locale() === 'en' ? '/en/admin/' : '/admin/') . ltrim(str_replace('admin.', '', $item['route']), '/'));
+                                : url($adminPrefix . ltrim(str_replace('admin.', '', $item['route']), '/'));
                             $badgeInfo = $navBadges[$item['route']] ?? ['count' => 0, 'tone' => 'neutral'];
                             $badgeCount = (int) ($badgeInfo['count'] ?? 0);
                             $badgeTone = (string) ($badgeInfo['tone'] ?? 'neutral');
@@ -377,7 +375,7 @@
                                 <div class="arc-sidebar-submenu" data-arc-submenu-panel @if(!$active) hidden @endif>
                                     @foreach($item['children'] as $child)
                                         @php
-                                            $childActive = request()->routeIs($child['route'], 'en.' . $child['route']);
+                                            $childActive = \Illuminate\Support\Str::is($child['route'], $baseAdminRoute);
                                             $childHref = \Illuminate\Support\Facades\Route::has($child['route'])
                                                 ? lroute($child['route'])
                                                 : lroute('admin.seo');
@@ -492,7 +490,7 @@
 
             {{-- Right: Calm 3-Item Utility Cluster (Locale Switcher, Notification Center & Arc User Menu) --}}
             <div class="flex items-center gap-1.5 shrink-0">
-                <x-arc-locale-menu variant="portal" trigger-id="adminLocaleMenuBtn" menu-id="adminLocaleMenuPanel" :compact-mobile="true" />
+                <x-arc-locale-menu variant="admin" trigger-id="adminLocaleMenuBtn" menu-id="adminLocaleMenuPanel" :compact-mobile="true" />
 
                 {{-- Arc UI Notification Center (@uiarc/notification-center) --}}
                 <x-arc-notification-center audience="admin" trigger-id="adminNotificationBtn" panel-id="adminNotificationPanel" :feed="$notificationFeed ?? []" />

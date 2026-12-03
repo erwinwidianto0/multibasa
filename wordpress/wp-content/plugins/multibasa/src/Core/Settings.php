@@ -80,6 +80,7 @@ final class Settings {
 			'enable_analytics'         => false,
 			'analytics_exclude_admins' => true,
 			'analytics_identify_users' => false,
+			'analytics_respect_dnt'    => false,
 			'analytics_retention_days' => 90,
 			'delete_data_on_uninstall' => false,
 			'white_label'              => array(
@@ -595,6 +596,7 @@ final class Settings {
 			'enable_analytics'           => ! empty( $raw['enable_analytics'] ),
 			'analytics_exclude_admins'   => ! array_key_exists( 'analytics_exclude_admins', $raw ) || ! empty( $raw['analytics_exclude_admins'] ),
 			'analytics_identify_users'   => ! empty( $raw['analytics_identify_users'] ),
+			'analytics_respect_dnt'      => ! empty( $raw['analytics_respect_dnt'] ),
 			'analytics_retention_days'   => $retention_days,
 			'delete_data_on_uninstall'   => ! empty( $raw['delete_data_on_uninstall'] ),
 			'white_label'                => $wl_out,

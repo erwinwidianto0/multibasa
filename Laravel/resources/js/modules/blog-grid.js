@@ -116,12 +116,23 @@ export function initArcBlogGrid() {
         }
     })()).replace(/\/+$/, '') || '/panduan';
 
+    let parsedIndexSwitchMap = {
+        id: (root.getAttribute('data-index-switch-id') || '').trim(),
+        en: (root.getAttribute('data-index-switch-en') || '').trim(),
+    };
+    const rawSwitchMap = root.getAttribute('data-index-switch-map');
+    if (rawSwitchMap) {
+        try {
+            const m = JSON.parse(rawSwitchMap);
+            if (m && typeof m === 'object') {
+                parsedIndexSwitchMap = { ...parsedIndexSwitchMap, ...m };
+            }
+        } catch {}
+    }
+
     const indexMeta = {
         canonicalUrl: (root.getAttribute('data-index-canonical') || '').trim(),
-        switchUrls: {
-            id: (root.getAttribute('data-index-switch-id') || '').trim(),
-            en: (root.getAttribute('data-index-switch-en') || '').trim(),
-        },
+        switchUrls: parsedIndexSwitchMap,
         alternateUrls: {
             id: (root.getAttribute('data-index-alt-id') || '').trim(),
             en: (root.getAttribute('data-index-alt-en') || '').trim(),
@@ -272,17 +283,16 @@ export function initArcBlogGrid() {
         link.setAttribute('href', href);
     }
 
-    function syncLocaleTargets(switchId, switchEn) {
-        if (switchId) {
-            document.querySelectorAll('a[hreflang="id"], a[data-mlbs-locale-link="id"]').forEach((anchor) => {
-                anchor.setAttribute('href', switchId);
-            });
-        }
-        if (switchEn) {
-            document.querySelectorAll('a[hreflang="en"], a[data-mlbs-locale-link="en"]').forEach((anchor) => {
-                anchor.setAttribute('href', switchEn);
-            });
-        }
+    function syncLocaleTargets(switchMap) {
+        if (!switchMap || typeof switchMap !== 'object') return;
+        Object.entries(switchMap).forEach(([code, href]) => {
+            if (!href) return;
+            document
+                .querySelectorAll(`a[data-mlbs-locale-link="${code}"], a[hreflang="${code}"]`)
+                .forEach((anchor) => {
+                    anchor.setAttribute('href', href);
+                });
+        });
     }
 
     function syncRouteLocalization(post) {
@@ -307,12 +317,12 @@ export function initArcBlogGrid() {
         }
 
         const alts = meta.alternateUrls || {};
-        setAlternateLink('id', alts.id || '');
-        setAlternateLink('en', alts.en || '');
-        setAlternateLink('x-default', alts['x-default'] || alts.id || '');
+        Object.entries(alts).forEach(([hl, href]) => {
+            setAlternateLink(hl, href || '');
+        });
 
         const sw = meta.switchUrls || {};
-        syncLocaleTargets(sw.id || '', sw.en || '');
+        syncLocaleTargets(sw);
 
         const footerEl = document.querySelector('footer.arc-footer');
         if (footerEl) {

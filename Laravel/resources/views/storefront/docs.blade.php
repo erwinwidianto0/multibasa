@@ -14,9 +14,14 @@
     $docCanonicalBase = $docSeoSvc->canonicalBase($docSiteSettings);
     $docsIndexIdPath = route('docs', [], false);
     $docsIndexEnPath = $docLocaleMgr->route('docs', [], 'en', false);
-    $docsIndexPath = $docLocale === 'en' ? $docsIndexEnPath : $docsIndexIdPath;
+    $docsIndexPath = $docLocaleMgr->route('docs', [], $docLocale, false);
     $docsIndexSwitchId = $docLocaleMgr->switchUrlForRelativePath(request(), 'id', $docsIndexIdPath);
     $docsIndexSwitchEn = $docLocaleMgr->switchUrlForRelativePath(request(), 'en', $docsIndexEnPath);
+    $docsIndexSwitchMap = [];
+    foreach ($docLocaleMgr->supportedLocales() as $locCode) {
+        $locIdxPath = $docLocaleMgr->route('docs', [], $locCode, false);
+        $docsIndexSwitchMap[$locCode] = $docLocaleMgr->switchUrlForRelativePath(request(), $locCode, $locIdxPath);
+    }
     $docsIndexAltId = $docCanonicalBase . $docsIndexIdPath;
     $docsIndexAltEn = $docCanonicalBase . $docsIndexEnPath;
     $docsIndexCanonical = $docCanonicalBase . $docsIndexPath;
@@ -31,6 +36,7 @@
         $activeExcerpt = $activeGuide->localizedExcerpt($docLocale);
         $activeSlug = $activeGuide->localizedSlug($docLocale);
         $transformedActiveHtml = app(\App\Services\Seo\ContentSeoTransformer::class)->transformHtml($renderedActive['html'], $activeTitle);
+        $isGuideFallbackLocale = $docLocale !== 'id' && ! $activeGuide->hasCompleteTranslation($docLocale);
         $guideCanonicalUrl = trim((string) ($activeGuide->canonical_url ?? '')) ?: locale_manager()->canonicalUrlForRequest(request(), $activeGuide);
         $docsCanonicalUrl = lroute('docs');
         $guideSeoTitle = $docSeoSvc->formatGuideTitle($activeGuide, $docSiteSettings, $docLocale);
@@ -60,6 +66,8 @@
     @section('article_section', $guideCategoryName)
     @if(!empty($isPreview))
         @section('robots', 'noindex, nofollow')
+    @elseif(!empty($isGuideFallbackLocale))
+        @section('robots', 'noindex, follow')
     @elseif(!empty($activeGuide->seo_robots))
         @section('robots', $activeGuide->seo_robots)
     @endif
@@ -117,6 +125,7 @@
         $activeSlug = '';
     @endphp
     @section('title', __('docs.index_page_title'))
+    @section('meta_description', __('docs.hero_subtitle'))
 @endif
 
 @section('content')
@@ -143,6 +152,7 @@
          data-docs-base-path="{{ $docsIndexPath }}"
          data-index-switch-id="{{ $docsIndexSwitchId }}"
          data-index-switch-en="{{ $docsIndexSwitchEn }}"
+         data-index-switch-map='@json($docsIndexSwitchMap)'
          data-index-canonical="{{ $docsIndexCanonical }}"
          data-index-alt-id="{{ $docsIndexAltId }}"
          data-index-alt-en="{{ $docsIndexAltEn }}">

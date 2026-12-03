@@ -32,109 +32,505 @@ class MultilingualContentSeeder extends Seeder
 
     private function seedPlans(): void
     {
-        $translations = [
-            'personal' => [
-                'name' => 'Personal',
-                'tagline' => 'Ideal for 1 business website, company profile, or personal blog.',
-                'features' => [
-                    '1 active WordPress website',
-                    'Unlimited target languages',
-                    'Zero per-word monthly fees',
-                    'Compatible with all WordPress themes & plugins',
-                    'Automatic theme & plugin interface translation',
-                    'Indexable localized URLs, hreflang & sitemaps',
-                    '1 year of official Pro updates & support',
+        $translationsByLocale = [
+            'en' => [
+                'personal' => [
+                    'name' => 'Personal',
+                    'tagline' => 'Ideal for 1 business website, company profile, or personal blog.',
+                    'features' => [
+                        '1 active WordPress website',
+                        'Unlimited target languages',
+                        'Zero per-word monthly fees',
+                        'Compatible with all WordPress themes & plugins',
+                        'Automatic theme & plugin interface translation',
+                        'Indexable localized URLs, hreflang & sitemaps',
+                        '1 year of official Pro updates & support',
+                    ],
+                ],
+                'business' => [
+                    'name' => 'Business',
+                    'tagline' => 'Built for growing stores, businesses, and up to 5 active websites.',
+                    'features' => [
+                        '5 active WordPress websites',
+                        'Unlimited target languages',
+                        'Zero per-word monthly fees',
+                        'Works across builders, stores & custom plugins',
+                        'Brand glossary & manual edit lock',
+                        'Google-compliant indexable SEO & XML sitemaps',
+                        '1 year of priority updates & fast support',
+                    ],
+                ],
+                'agency' => [
+                    'name' => 'Agency',
+                    'tagline' => 'One-time Lifetime license with unlimited client sites and White-Label.',
+                    'features' => [
+                        'Unlimited client websites',
+                        'Lifetime license with one-time payment',
+                        'Unlimited target languages on every site',
+                        'Full Agency White-Label rebranding',
+                        'Priority Pro updates forever',
+                        'All WordPress themes, plugins & SEO unlocked',
+                        'VIP agency priority support',
+                    ],
                 ],
             ],
-            'business' => [
-                'name' => 'Business',
-                'tagline' => 'Built for growing stores, businesses, and up to 5 active websites.',
-                'features' => [
-                    '5 active WordPress websites',
-                    'Unlimited target languages',
-                    'Zero per-word monthly fees',
-                    'Works across builders, stores & custom plugins',
-                    'Brand glossary & manual edit lock',
-                    'Google-compliant indexable SEO & XML sitemaps',
-                    '1 year of priority updates & fast support',
+            'ja' => [
+                'personal' => [
+                    'name' => 'Personal',
+                    'tagline' => '1つの企業サイト、ビジネスサイト、個人ブログに最適です。',
+                    'features' => [
+                        'WordPressサイト1件で利用可能',
+                        'ターゲット言語数無制限',
+                        '文字数ごとの月額課金なし',
+                        'すべてのWordPressテーマ・プラグインに対応',
+                        'テーマ・プラグインUIの自動翻訳',
+                        '検索インデックス対応URL・hreflang・サイトマップ',
+                        '1年間の公式Proアップデートとサポート',
+                    ],
+                ],
+                'business' => [
+                    'name' => 'Business',
+                    'tagline' => '成長中のECストアや最大5サイトを運営するビジネス向け。',
+                    'features' => [
+                        'WordPressサイト最大5件で利用可能',
+                        'ターゲット言語数無制限',
+                        '文字数ごとの月額課金なし',
+                        'ページビルダー・EC・カスタムプラグイン対応',
+                        'ブランド用語集と手動編集ロック',
+                        'Google準拠の多言語SEOとXMLサイトマップ',
+                        '1年間の優先アップデートと迅速サポート',
+                    ],
+                ],
+                'agency' => [
+                    'name' => 'Agency',
+                    'tagline' => 'サイト数無制限・White-Label対応の買い切りLifetimeライセンス。',
+                    'features' => [
+                        'クライアントサイト数無制限',
+                        '買い切り1回払いのLifetimeライセンス',
+                        '全サイトでターゲット言語数無制限',
+                        '完全なAgency White-Labelリブランド',
+                        '永続的な優先Proアップデート',
+                        '全テーマ・プラグイン・SEO機能を解放',
+                        'VIPエージェンシー優先サポート',
+                    ],
                 ],
             ],
-            'agency' => [
-                'name' => 'Agency',
-                'tagline' => 'One-time Lifetime license with unlimited client sites and White-Label.',
-                'features' => [
-                    'Unlimited client websites',
-                    'Lifetime license with one-time payment',
-                    'Unlimited target languages on every site',
-                    'Full Agency White-Label rebranding',
-                    'Priority Pro updates forever',
-                    'All WordPress themes, plugins & SEO unlocked',
-                    'VIP agency priority support',
+            'ar' => [
+                'personal' => [
+                    'name' => 'Personal',
+                    'tagline' => 'مثالية لموقع أعمال واحد أو ملف تعريفي للشركة أو مدونة شخصية.',
+                    'features' => [
+                        'موقع WordPress نشط واحد',
+                        'لغات مستهدفة غير محدودة',
+                        'بدون رسوم شهرية لكل كلمة',
+                        'متوافق مع جميع قوالب وإضافات WordPress',
+                        'ترجمة تلقائية لواجهة القوالب والإضافات',
+                        'روابط قابلة للفهرسة ووسوم hreflang وخرائط مواقع',
+                        'سنة واحدة من تحديثات Pro الرسمية والدعم الفني',
+                    ],
+                ],
+                'business' => [
+                    'name' => 'Business',
+                    'tagline' => 'مصممة للمتاجر النامية والشركات حتى 5 مواقع نشطة.',
+                    'features' => [
+                        '5 مواقع WordPress نشطة',
+                        'لغات مستهدفة غير محدودة',
+                        'بدون رسوم شهرية لكل كلمة',
+                        'يعمل مع بناة الصفحات والمتاجر والإضافات المخصصة',
+                        'مسرد مصطلحات العلامة التجارية وقفل التعديل اليدوي',
+                        'SEO قابل للفهرسة متوافق مع Google وخرائط XML',
+                        'سنة واحدة من التحديثات ذات الأولوية والدعم السريع',
+                    ],
+                ],
+                'agency' => [
+                    'name' => 'Agency',
+                    'tagline' => 'ترخيص Lifetime بدفعة واحدة لمواقع عملاء غير محدودة مع White-Label.',
+                    'features' => [
+                        'مواقع عملاء غير محدودة',
+                        'ترخيص Lifetime بدفعة واحدة فقط',
+                        'لغات مستهدفة غير محدودة في كل موقع',
+                        'تخصيص العلامة التجارية الكامل White-Label للوكالات',
+                        'تحديثات Pro ذات أولوية مدى الحياة',
+                        'تفعيل جميع قوالب وإضافات WordPress وSEO',
+                        'دعم VIP ذو أولوية للوكالات',
+                    ],
+                ],
+            ],
+            'es' => [
+                'personal' => [
+                    'name' => 'Personal',
+                    'tagline' => 'Ideal para 1 sitio web comercial, perfil de empresa o blog personal.',
+                    'features' => [
+                        '1 sitio web WordPress activo',
+                        'Idiomas de destino ilimitados',
+                        'Sin tarifas mensuales por palabra',
+                        'Compatible con todos los temas y plugins de WordPress',
+                        'Traduccion automatica de interfaz de temas y plugins',
+                        'URLs indexables, hreflang y sitemaps XML',
+                        '1 ano de actualizaciones Pro oficiales y soporte',
+                    ],
+                ],
+                'business' => [
+                    'name' => 'Business',
+                    'tagline' => 'Disenado para tiendas en crecimiento y hasta 5 sitios web activos.',
+                    'features' => [
+                        '5 sitios web WordPress activos',
+                        'Idiomas de destino ilimitados',
+                        'Sin tarifas mensuales por palabra',
+                        'Funciona con constructores, tiendas y plugins propios',
+                        'Glosario de marca y bloqueo de ediciones manuales',
+                        'SEO indexable compatible con Google y sitemaps XML',
+                        '1 ano de actualizaciones prioritarias y soporte rapido',
+                    ],
+                ],
+                'agency' => [
+                    'name' => 'Agency',
+                    'tagline' => 'Licencia Lifetime de pago unico con sitios de clientes ilimitados y White-Label.',
+                    'features' => [
+                        'Sitios web de clientes ilimitados',
+                        'Licencia Lifetime con pago unico',
+                        'Idiomas de destino ilimitados en cada sitio',
+                        'White-Label completo para agencias',
+                        'Actualizaciones Pro prioritarias de por vida',
+                        'Todos los temas, plugins y SEO de WordPress incluidos',
+                        'Soporte prioritario VIP para agencias',
+                    ],
+                ],
+            ],
+            'zh' => [
+                'personal' => [
+                    'name' => 'Personal',
+                    'tagline' => '适合 1 个商业网站、企业官网或个人博客。',
+                    'features' => [
+                        '支持 1 个活跃 WordPress 网站',
+                        '不限目标语言数量',
+                        '零按字数月费',
+                        '兼容所有 WordPress 主题与插件',
+                        '自动翻译主题与插件界面文本',
+                        '可索引多语言 URL、hreflang 与站点地图',
+                        '1 年官方 Pro 更新与技术支持',
+                    ],
+                ],
+                'business' => [
+                    'name' => 'Business',
+                    'tagline' => '专为成长型网店、企业与最多 5 个活跃网站打造。',
+                    'features' => [
+                        '支持 5 个活跃 WordPress 网站',
+                        '不限目标语言数量',
+                        '零按字数月费',
+                        '兼容页面构建器、网店与自定义插件',
+                        '品牌术语表与手动编辑锁定',
+                        '符合 Google 标准的 SEO 与 XML 站点地图',
+                        '1 年优先更新与快速技术支持',
+                    ],
+                ],
+                'agency' => [
+                    'name' => 'Agency',
+                    'tagline' => '一次性买断 Lifetime 授权，不限客户网站数量并支持 White-Label。',
+                    'features' => [
+                        '不限客户网站数量',
+                        '一次性付费 Lifetime 终身授权',
+                        '每个网站均不限目标语言数量',
+                        '完整代理商 White-Label 品牌定制',
+                        '终身优先获取 Pro 版本更新',
+                        '解锁全部 WordPress 主题、插件与 SEO 功能',
+                        '代理商 VIP 优先技术支持',
+                    ],
+                ],
+            ],
+            'de' => [
+                'personal' => [
+                    'name' => 'Personal',
+                    'tagline' => 'Ideal fuer 1 Unternehmenswebsite, Firmenprofil oder persoenlichen Blog.',
+                    'features' => [
+                        '1 aktive WordPress-Website',
+                        'Unbegrenzte Zielsprachen',
+                        'Keine monatlichen Kosten pro Wort',
+                        'Kompatibel mit allen WordPress-Themes und Plugins',
+                        'Automatische Theme- und Plugin-Oberflaechenuebersetzung',
+                        'Indexierbare URLs, hreflang und XML-Sitemaps',
+                        '1 Jahr offizielle Pro-Updates und Support',
+                    ],
+                ],
+                'business' => [
+                    'name' => 'Business',
+                    'tagline' => 'Entwickelt fuer wachsende Shops, Unternehmen und bis zu 5 aktive Websites.',
+                    'features' => [
+                        '5 aktive WordPress-Websites',
+                        'Unbegrenzte Zielsprachen',
+                        'Keine monatlichen Kosten pro Wort',
+                        'Funktioniert mit Page-Buildern, Shops und eigenen Plugins',
+                        'Markenglossar und Schutz manueller Bearbeitungen',
+                        'Google-konformes indexierbares SEO und XML-Sitemaps',
+                        '1 Jahr Prioritaets-Updates und schneller Support',
+                    ],
+                ],
+                'agency' => [
+                    'name' => 'Agency',
+                    'tagline' => 'Einmalige Lifetime-Lizenz mit unbegrenzten Kundenwebsites und White-Label.',
+                    'features' => [
+                        'Unbegrenzte Kundenwebsites',
+                        'Lifetime-Lizenz mit Einmalzahlung',
+                        'Unbegrenzte Zielsprachen auf jeder Website',
+                        'Vollstaendiges Agentur White-Label-Rebranding',
+                        'Prioritaere Pro-Updates dauerhaft inklusive',
+                        'Alle WordPress-Themes, Plugins und SEO freigeschaltet',
+                        'VIP-Prioritaetssupport fuer Agenturen',
+                    ],
+                ],
+            ],
+            'fr' => [
+                'personal' => [
+                    'name' => 'Personal',
+                    'tagline' => 'Ideal pour 1 site professionnel, site vitrine ou blog personnel.',
+                    'features' => [
+                        '1 site WordPress actif',
+                        'Langues cibles illimitees',
+                        'Aucun frais mensuel au mot',
+                        'Compatible avec tous les themes et extensions WordPress',
+                        'Traduction automatique de l interface des themes et extensions',
+                        'URLs indexables, hreflang et sitemaps XML',
+                        '1 an de mises a jour Pro officielles et de support',
+                    ],
+                ],
+                'business' => [
+                    'name' => 'Business',
+                    'tagline' => 'Concu pour les boutiques en croissance et jusqu a 5 sites actifs.',
+                    'features' => [
+                        '5 sites WordPress actifs',
+                        'Langues cibles illimitees',
+                        'Aucun frais mensuel au mot',
+                        'Compatible avec les constructeurs, boutiques et extensions sur mesure',
+                        'Glossaire de marque et verrouillage des editions manuelles',
+                        'SEO indexable conforme a Google et sitemaps XML',
+                        '1 an de mises a jour prioritaires et support rapide',
+                    ],
+                ],
+                'agency' => [
+                    'name' => 'Agency',
+                    'tagline' => 'Licence Lifetime a paiement unique avec sites clients illimites et White-Label.',
+                    'features' => [
+                        'Sites clients illimites',
+                        'Licence Lifetime en un seul paiement',
+                        'Langues cibles illimitees sur chaque site',
+                        'White-Label complet pour agences',
+                        'Mises a jour Pro prioritaires a vie',
+                        'Tous les themes, extensions et outils SEO WordPress inclus',
+                        'Support prioritaire VIP pour agences',
+                    ],
+                ],
+            ],
+            'pt' => [
+                'personal' => [
+                    'name' => 'Personal',
+                    'tagline' => 'Ideal para 1 site comercial, site institucional ou blog pessoal.',
+                    'features' => [
+                        '1 site WordPress ativo',
+                        'Idiomas de destino ilimitados',
+                        'Zero taxas mensais por palavra',
+                        'Compativel com todos os temas e plugins WordPress',
+                        'Traducao automatica da interface de temas e plugins',
+                        'URLs indexaveis, hreflang e sitemaps XML',
+                        '1 ano de atualizacoes Pro oficiais e suporte',
+                    ],
+                ],
+                'business' => [
+                    'name' => 'Business',
+                    'tagline' => 'Feito para lojas em crescimento, empresas e ate 5 sites ativos.',
+                    'features' => [
+                        '5 sites WordPress ativos',
+                        'Idiomas de destino ilimitados',
+                        'Zero taxas mensais por palavra',
+                        'Funciona com construtores, lojas e plugins personalizados',
+                        'Glossario de marca e bloqueio de edicoes manuais',
+                        'SEO indexavel compativel com o Google e sitemaps XML',
+                        '1 ano de atualizacoes prioritarias e suporte rapido',
+                    ],
+                ],
+                'agency' => [
+                    'name' => 'Agency',
+                    'tagline' => 'Licenca Lifetime de pagamento unico com sites de clientes ilimitados e White-Label.',
+                    'features' => [
+                        'Sites de clientes ilimitados',
+                        'Licenca Lifetime com pagamento unico',
+                        'Idiomas de destino ilimitados em cada site',
+                        'White-Label completo para agencias',
+                        'Atualizacoes Pro prioritarias para sempre',
+                        'Todos os temas, plugins e SEO do WordPress liberados',
+                        'Suporte VIP prioritario para agencias',
+                    ],
+                ],
+            ],
+            'ko' => [
+                'personal' => [
+                    'name' => 'Personal',
+                    'tagline' => '비즈니스 웹사이트 1개, 기업 소개 사이트 또는 개인 블로그에 적합합니다.',
+                    'features' => [
+                        'WordPress 웹사이트 1개 활성화',
+                        '대상 언어 수 무제한',
+                        '단어당 월간 요금 없음',
+                        '모든 WordPress 테마 및 플러그인 호환',
+                        '테마 및 플러그인 인터페이스 자동 번역',
+                        '색인 가능한 다국어 URL, hreflang 및 사이트맵',
+                        '1년간 공식 Pro 업데이트 및 지원',
+                    ],
+                ],
+                'business' => [
+                    'name' => 'Business',
+                    'tagline' => '성장하는 쇼핑몰, 기업 및 최대 5개 활성 사이트를 위한 플랜입니다.',
+                    'features' => [
+                        'WordPress 웹사이트 최대 5개 활성화',
+                        '대상 언어 수 무제한',
+                        '단어당 월간 요금 없음',
+                        '페이지 빌더, 쇼핑몰 및 커스텀 플러그인 지원',
+                        '브랜드 용어집 및 수동 편집 잠금',
+                        'Google 표준 색인 SEO 및 XML 사이트맵',
+                        '1년간 우선 업데이트 및 빠른 지원',
+                    ],
+                ],
+                'agency' => [
+                    'name' => 'Agency',
+                    'tagline' => '무제한 클라이언트 사이트와 White-Label이 포함된 일회성 Lifetime 라이선스입니다.',
+                    'features' => [
+                        '클라이언트 웹사이트 무제한',
+                        '일회성 결제의 Lifetime 평생 라이선스',
+                        '모든 사이트에서 대상 언어 무제한',
+                        '에이전시 전용 완전 White-Label 브랜딩',
+                        '평생 우선 Pro 업데이트 제공',
+                        '모든 WordPress 테마, 플러그인 및 SEO 기능 포함',
+                        'VIP 에이전시 우선 기술 지원',
+                    ],
                 ],
             ],
         ];
 
-        foreach ($translations as $slug => $data) {
-            $plan = Plan::query()->where('slug', $slug)->first();
-            if (! $plan) {
-                continue;
-            }
+        $plansBySlug = Plan::query()->get()->keyBy('slug');
 
-            PlanTranslation::query()->updateOrCreate(
-                ['plan_id' => $plan->id, 'locale' => 'en'],
-                [
-                    'name' => $data['name'],
-                    'tagline' => $data['tagline'],
-                    'features' => $data['features'],
-                ]
-            );
+        foreach ($translationsByLocale as $locale => $plans) {
+            foreach ($plans as $slug => $data) {
+                $plan = $plansBySlug->get($slug);
+                if (! $plan) {
+                    continue;
+                }
+
+                PlanTranslation::query()->updateOrCreate(
+                    ['plan_id' => $plan->id, 'locale' => $locale],
+                    [
+                        'name' => $data['name'],
+                        'tagline' => $data['tagline'],
+                        'features' => $data['features'],
+                    ]
+                );
+            }
         }
     }
 
     private function seedGuideCategories(): void
     {
-        $categories = [
-            'memulai' => [
-                'name' => 'Getting Started',
-                'slug' => 'getting-started',
-                'description' => 'Quick steps to install MultiBasa, add your first language, and activate your license.',
+        $categoriesByLocale = [
+            'en' => [
+                'memulai' => [
+                    'name' => 'Getting Started',
+                    'slug' => 'getting-started',
+                    'description' => 'Quick steps to install MultiBasa, add your first language, and activate your license.',
+                ],
+                'konfigurasi-ai' => [
+                    'name' => 'AI Setup & Billing',
+                    'slug' => 'ai-providers-byok',
+                    'description' => 'How to claim a free AI API key (Gemini, DeepL, OpenAI) and keep translation costs ultra-low.',
+                ],
+                'seo-url' => [
+                    'name' => 'International SEO',
+                    'slug' => 'international-seo-urls',
+                    'description' => 'Help your translated pages rank on global Google searches with clean URLs, hreflang, and sitemaps.',
+                ],
+                'woocommerce-elementor' => [
+                    'name' => 'WooCommerce & Elementor',
+                    'slug' => 'woocommerce-elementor',
+                    'description' => 'Translate WooCommerce product catalogs and Elementor pages cleanly without breaking layouts.',
+                ],
+                'gettext-tema' => [
+                    'name' => 'Themes & Plugins',
+                    'slug' => 'themes-plugins-gettext',
+                    'description' => 'Translate theme buttons, navigation labels, and WooCommerce interface text inside WordPress.',
+                ],
             ],
-            'konfigurasi-ai' => [
-                'name' => 'AI Setup & Billing',
-                'slug' => 'ai-providers-byok',
-                'description' => 'How to claim a free AI API key (Gemini, DeepL, OpenAI) and keep translation costs ultra-low.',
+            'ja' => [
+                'memulai' => ['name' => 'はじめに', 'slug' => 'getting-started-ja', 'description' => 'MultiBasaのインストール、言語追加、ライセンス有効化の最短手順。'],
+                'konfigurasi-ai' => ['name' => 'AI設定とBYOK', 'slug' => 'ai-providers-byok-ja', 'description' => '無料AI APIキーの取得方法と翻訳コストを最小化する設定ガイド。'],
+                'seo-url' => ['name' => '多言語SEO', 'slug' => 'international-seo-ja', 'description' => 'クリーンURL、hreflang、XMLサイトマップでGoogle検索に最適化。'],
+                'woocommerce-elementor' => ['name' => 'WooCommerceとElementor', 'slug' => 'woocommerce-elementor-ja', 'description' => 'レイアウトを崩さずに商品カタログとElementorページを翻訳。'],
+                'gettext-tema' => ['name' => 'テーマとプラグイン', 'slug' => 'themes-plugins-ja', 'description' => 'テーマのボタンやWooCommerce UIテキストをWordPress内で翻訳。'],
             ],
-            'seo-url' => [
-                'name' => 'International SEO',
-                'slug' => 'international-seo-urls',
-                'description' => 'Help your translated pages rank on global Google searches with clean URLs, hreflang, and sitemaps.',
+            'ar' => [
+                'memulai' => ['name' => 'البدء السريع', 'slug' => 'getting-started-ar', 'description' => 'خطوات سريعة لتثبيت MultiBasa واضافة لغتك الاولى وتفعيل الترخيص.'],
+                'konfigurasi-ai' => ['name' => 'اعداد الذكاء الاصطناعي', 'slug' => 'ai-providers-byok-ar', 'description' => 'كيفية الحصول على مفتاح AI API مجاني وتقليل تكاليف الترجمة.'],
+                'seo-url' => ['name' => 'تحسين SEO الدولي', 'slug' => 'international-seo-ar', 'description' => 'ساعد صفحاتك المترجمة على التصدر في Google عبر روابط نظيفة وhreflang.'],
+                'woocommerce-elementor' => ['name' => 'WooCommerce و Elementor', 'slug' => 'woocommerce-elementor-ar', 'description' => 'ترجم منتجات WooCommerce وصفحات Elementor دون كسر التصميم.'],
+                'gettext-tema' => ['name' => 'القوالب والاضافات', 'slug' => 'themes-plugins-ar', 'description' => 'ترجم ازرار القالب ونصوص واجهة WooCommerce داخل WordPress.'],
             ],
-            'woocommerce-elementor' => [
-                'name' => 'WooCommerce & Elementor',
-                'slug' => 'woocommerce-elementor',
-                'description' => 'Translate WooCommerce product catalogs and Elementor pages cleanly without breaking layouts.',
+            'es' => [
+                'memulai' => ['name' => 'Primeros Pasos', 'slug' => 'getting-started-es', 'description' => 'Pasos rapidos para instalar MultiBasa, agregar tu primer idioma y activar tu licencia.'],
+                'konfigurasi-ai' => ['name' => 'Configuracion IA y BYOK', 'slug' => 'ai-providers-byok-es', 'description' => 'Como obtener una clave API de IA gratuita y mantener los costos al minimo.'],
+                'seo-url' => ['name' => 'SEO Internacional', 'slug' => 'international-seo-es', 'description' => 'Posiciona tus paginas traducidas en Google con URLs limpias, hreflang y sitemaps.'],
+                'woocommerce-elementor' => ['name' => 'WooCommerce y Elementor', 'slug' => 'woocommerce-elementor-es', 'description' => 'Traduce catalogos de WooCommerce y paginas de Elementor sin romper el diseno.'],
+                'gettext-tema' => ['name' => 'Temas y Plugins', 'slug' => 'themes-plugins-es', 'description' => 'Traduce botones del tema, menus y textos de interfaz dentro de WordPress.'],
             ],
-            'gettext-tema' => [
-                'name' => 'Themes & Plugins',
-                'slug' => 'themes-plugins-gettext',
-                'description' => 'Translate theme buttons, navigation labels, and WooCommerce interface text inside WordPress.',
+            'zh' => [
+                'memulai' => ['name' => '快速入门', 'slug' => 'getting-started-zh', 'description' => '快速安装 MultiBasa、添加第一种目标语言并激活许可证。'],
+                'konfigurasi-ai' => ['name' => 'AI 配置与 BYOK', 'slug' => 'ai-providers-byok-zh', 'description' => '获取免费 AI API 密钥并将翻译成本保持在极低水平。'],
+                'seo-url' => ['name' => '国际多语言 SEO', 'slug' => 'international-seo-zh', 'description' => '通过规范 URL、hreflang 与站点地图助力多语言页面获得 Google 排名。'],
+                'woocommerce-elementor' => ['name' => 'WooCommerce 与 Elementor', 'slug' => 'woocommerce-elementor-zh', 'description' => '无损翻译 WooCommerce 商品目录与 Elementor 页面，不破坏排版。'],
+                'gettext-tema' => ['name' => '主题与插件', 'slug' => 'themes-plugins-zh', 'description' => '直接在 WordPress 中翻译主题按钮、导航标签与 WooCommerce 界面文案。'],
+            ],
+            'de' => [
+                'memulai' => ['name' => 'Erste Schritte', 'slug' => 'getting-started-de', 'description' => 'Schnelle Schritte zum Installieren von MultiBasa, Hinzufuegen einer Sprache und Aktivieren der Lizenz.'],
+                'konfigurasi-ai' => ['name' => 'KI-Setup & BYOK', 'slug' => 'ai-providers-byok-de', 'description' => 'So erhalten Sie einen kostenlosen KI-API-Schluessel und halten Uebersetzungskosten minimal.'],
+                'seo-url' => ['name' => 'Internationales SEO', 'slug' => 'international-seo-de', 'description' => 'Ranken Sie uebersetzte Seiten bei Google mit sauberen URLs, hreflang und Sitemaps.'],
+                'woocommerce-elementor' => ['name' => 'WooCommerce & Elementor', 'slug' => 'woocommerce-elementor-de', 'description' => 'Uebersetzen Sie WooCommerce-Produkte und Elementor-Seiten ohne Layout-Fehler.'],
+                'gettext-tema' => ['name' => 'Themes & Plugins', 'slug' => 'themes-plugins-de', 'description' => 'Uebersetzen Sie Theme-Schaltflaechen, Menues und WooCommerce-Oberflaechentexte.'],
+            ],
+            'fr' => [
+                'memulai' => ['name' => 'Demarrage Rapide', 'slug' => 'getting-started-fr', 'description' => 'Etapes rapides pour installer MultiBasa, ajouter votre premiere langue et activer la licence.'],
+                'konfigurasi-ai' => ['name' => 'Configuration IA & BYOK', 'slug' => 'ai-providers-byok-fr', 'description' => 'Comment obtenir une cle API IA gratuite et garder des couts de traduction tres bas.'],
+                'seo-url' => ['name' => 'SEO International', 'slug' => 'international-seo-fr', 'description' => 'Referencez vos pages traduites sur Google avec des URL propres, hreflang et sitemaps.'],
+                'woocommerce-elementor' => ['name' => 'WooCommerce & Elementor', 'slug' => 'woocommerce-elementor-fr', 'description' => 'Traduisez vos catalogues WooCommerce et pages Elementor sans casser la mise en page.'],
+                'gettext-tema' => ['name' => 'Themes & Extensions', 'slug' => 'themes-plugins-fr', 'description' => 'Traduisez les boutons du theme, menus et textes d interface dans WordPress.'],
+            ],
+            'pt' => [
+                'memulai' => ['name' => 'Primeiros Passos', 'slug' => 'getting-started-pt', 'description' => 'Passos rapidos para instalar o MultiBasa, adicionar seu primeiro idioma e ativar sua licenca.'],
+                'konfigurasi-ai' => ['name' => 'Configuracao de IA e BYOK', 'slug' => 'ai-providers-byok-pt', 'description' => 'Como obter uma chave de API de IA gratuita e manter custos minimos de traducao.'],
+                'seo-url' => ['name' => 'SEO Internacional', 'slug' => 'international-seo-pt', 'description' => 'Ranqueie suas paginas traduzidas no Google com URLs limpas, hreflang e sitemaps.'],
+                'woocommerce-elementor' => ['name' => 'WooCommerce e Elementor', 'slug' => 'woocommerce-elementor-pt', 'description' => 'Traduza catalogos WooCommerce e paginas Elementor sem quebrar o layout.'],
+                'gettext-tema' => ['name' => 'Temas e Plugins', 'slug' => 'themes-plugins-pt', 'description' => 'Traduza botoes do tema, menus e textos de interface diretamente no WordPress.'],
+            ],
+            'ko' => [
+                'memulai' => ['name' => '시작하기', 'slug' => 'getting-started-ko', 'description' => 'MultiBasa 설치, 첫 번째 언어 추가 및 라이선스 활성화 빠른 안내.'],
+                'konfigurasi-ai' => ['name' => 'AI 설정 및 BYOK', 'slug' => 'ai-providers-byok-ko', 'description' => '무료 AI API 키 발급 및 번역 비용을 최소화하는 설정 방법.'],
+                'seo-url' => ['name' => '글로벌 SEO', 'slug' => 'international-seo-ko', 'description' => '깔끔한 URL, hreflang 및 사이트맵으로 Google 글로벌 검색 노출을 높입니다.'],
+                'woocommerce-elementor' => ['name' => 'WooCommerce 및 Elementor', 'slug' => 'woocommerce-elementor-ko', 'description' => '레이아웃 깨짐 없이 WooCommerce 상품과 Elementor 페이지를 번역합니다.'],
+                'gettext-tema' => ['name' => '테마 및 플러그인', 'slug' => 'themes-plugins-ko', 'description' => 'WordPress 내에서 테마 버튼, 메뉴 및 WooCommerce UI 텍스트를 번역합니다.'],
             ],
         ];
 
-        foreach ($categories as $idSlug => $data) {
-            $category = GuideCategory::query()->where('slug', $idSlug)->first();
-            if (! $category) {
-                continue;
-            }
+        $categoriesBySlug = GuideCategory::query()->get()->keyBy('slug');
 
-            GuideCategoryTranslation::query()->updateOrCreate(
-                ['guide_category_id' => $category->id, 'locale' => 'en'],
-                [
-                    'name' => $data['name'],
-                    'slug' => $data['slug'],
-                    'description' => $data['description'],
-                ]
-            );
+        foreach ($categoriesByLocale as $locale => $categories) {
+            foreach ($categories as $idSlug => $data) {
+                $category = $categoriesBySlug->get($idSlug);
+                if (! $category) {
+                    continue;
+                }
+
+                GuideCategoryTranslation::query()->updateOrCreate(
+                    ['guide_category_id' => $category->id, 'locale' => $locale],
+                    [
+                        'name' => $data['name'],
+                        'slug' => $data['slug'],
+                        'description' => $data['description'],
+                    ]
+                );
+            }
         }
     }
 

@@ -113,10 +113,16 @@ class GuideCategory extends Model
         }
 
         if ($this->relationLoaded('translations')) {
-            return $this->translations->firstWhere('locale', $target);
+            return $this->translations->firstWhere('locale', $target)
+                ?? ($target !== 'en' ? $this->translations->firstWhere('locale', 'en') : null);
         }
 
-        return $this->translations()->where('locale', $target)->first();
+        $exact = $this->translations()->where('locale', $target)->first();
+        if ($exact !== null || $target === 'en') {
+            return $exact;
+        }
+
+        return $this->translations()->where('locale', 'en')->first();
     }
 
     public function localizedName(?string $locale = null): string

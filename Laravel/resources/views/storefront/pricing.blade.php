@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', __('pricing.page_title'))
+@section('meta_description', __('pricing.hero_subtitle'))
 @section('footer_from', 'background')
 
 @section('content')
@@ -9,10 +10,11 @@
     $pPersonal = $planMap->get('personal');
     $pBusiness = $planMap->get('business');
     $pAgency = $planMap->get('agency');
-    $priceFree = is_english() ? '$0' : 'Rp 0';
-    $pricePersonal = $pPersonal ? $pPersonal->formattedPrice() : (is_english() ? '$19' : 'Rp 199.000');
-    $priceBusiness = $pBusiness ? $pBusiness->formattedPrice() : (is_english() ? '$49' : 'Rp 499.000');
-    $priceAgency = $pAgency ? $pAgency->formattedPrice() : (is_english() ? '$99' : 'Rp 999.000');
+    $isIntl = current_locale() !== 'id';
+    $priceFree = $isIntl ? '$0' : 'Rp 0';
+    $pricePersonal = $pPersonal ? $pPersonal->formattedPrice() : ($isIntl ? '$19' : 'Rp 199.000');
+    $priceBusiness = $pBusiness ? $pBusiness->formattedPrice() : ($isIntl ? '$49' : 'Rp 499.000');
+    $priceAgency = $pAgency ? $pAgency->formattedPrice() : ($isIntl ? '$99' : 'Rp 999.000');
 @endphp
 <div data-storefront-stage-root>
 {{-- Aurora Jade Hero Header --}}

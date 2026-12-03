@@ -21,6 +21,12 @@ class ApplySeoHeaders
 
         $this->applySecurityHeaders($request, $response);
 
+        // Emit RFC Content-Language header matching active locale on HTML pages
+        $contentType = strtolower((string) $response->headers->get('Content-Type', ''));
+        if (! $response->headers->has('Content-Language') && ($contentType === '' || str_contains($contentType, 'text/html'))) {
+            $response->headers->set('Content-Language', locale_manager()->bcp47());
+        }
+
         if ($response->headers->has('X-Robots-Tag')) {
             return $response;
         }
@@ -29,30 +35,18 @@ class ApplySeoHeaders
             return $response;
         }
 
-        $isPrivateRoute = $request->routeIs(
-            'login',
-            'login.*',
-            'register',
-            'register.*',
-            'password.*',
-            'verification.*',
-            'checkout.*',
-            'orders.*',
-            'dashboard',
-            'portal.*',
-            'admin.*',
-            'notifications.*',
-            'en.login',
-            'en.login.*',
-            'en.register',
-            'en.register.*',
-            'en.password.*',
-            'en.verification.*',
-            'en.checkout.*',
-            'en.orders.*',
-            'en.dashboard',
-            'en.portal.*',
-            'en.admin.*'
+        $baseRoute = locale_manager()->baseRouteName($request->route()?->getName());
+        $isPrivateRoute = $baseRoute !== '' && (
+            in_array($baseRoute, ['login', 'register', 'dashboard'], true)
+            || str_starts_with($baseRoute, 'login.')
+            || str_starts_with($baseRoute, 'register.')
+            || str_starts_with($baseRoute, 'password.')
+            || str_starts_with($baseRoute, 'verification.')
+            || str_starts_with($baseRoute, 'checkout.')
+            || str_starts_with($baseRoute, 'orders.')
+            || str_starts_with($baseRoute, 'portal.')
+            || str_starts_with($baseRoute, 'admin.')
+            || str_starts_with($baseRoute, 'notifications.')
         );
 
         $isDraftPreview = $request->query('preview') === '1';
@@ -83,7 +77,8 @@ class ApplySeoHeaders
         }
 
         if (! $response->headers->has('Cross-Origin-Opener-Policy')) {
-            $needsPopups = $request->routeIs('checkout.*', 'orders.*', 'en.checkout.*', 'en.orders.*');
+            $baseRoute = locale_manager()->baseRouteName($request->route()?->getName());
+            $needsPopups = str_starts_with($baseRoute, 'checkout.') || str_starts_with($baseRoute, 'orders.');
             $response->headers->set(
                 'Cross-Origin-Opener-Policy',
                 $needsPopups ? 'same-origin-allow-popups' : 'same-origin'

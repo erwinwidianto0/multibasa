@@ -146,7 +146,7 @@
                 </div>
             </div>
             <div class="text-[11px] text-slate-500 dark:text-slate-400">
-                {{ __('admin_seo.meta_bc_preview') }} <span id="bcPreview" class="font-medium text-slate-800 dark:text-slate-200">{{ __('admin_seo.meta_bc_preview_tpl', ['home' => current_locale() === 'en' ? 'Home' : 'Beranda', 'sep' => '›']) }}</span>
+                {{ __('admin_seo.meta_bc_preview') }} <span id="bcPreview" class="font-medium text-slate-800 dark:text-slate-200">{{ __('admin_seo.meta_bc_preview_tpl', ['home' => __('nav.home'), 'sep' => '›']) }}</span>
             </div>
         </div>
 
@@ -319,11 +319,11 @@
     var guideTitlePreview = document.getElementById('guideTitlePreview');
     var bcPreview = document.getElementById('bcPreview');
     var serpCard = document.getElementById('serpCard');
-    var defaultTplFallback = @json(current_locale() === 'en' ? '%title% %sep% MultiBasa Docs' : '%title% %sep% Panduan MultiBasa');
+    var defaultTplFallback = @json(current_locale() !== 'id' ? '%title% %sep% MultiBasa Docs' : '%title% %sep% Panduan MultiBasa');
     var sampleGuideTitle = @json(__('admin_seo.meta_guide_preview_tpl'));
     var sampleGuideCat = @json(__('admin_seo.meta_guide_preview_cat'));
-    var sampleHomeLabel = @json(current_locale() === 'en' ? 'Home' : 'Beranda');
-    var sampleDocsCrumb = @json(current_locale() === 'en' ? 'Guides' : 'Panduan');
+    var sampleHomeLabel = @json(__('nav.home'));
+    var sampleDocsCrumb = @json(__('nav.docs'));
 
     function setBar(bar, countEl, len, minOk, maxOk) {
         if (!bar || !countEl) return;

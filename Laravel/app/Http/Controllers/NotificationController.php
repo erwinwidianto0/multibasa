@@ -93,18 +93,20 @@ class NotificationController extends Controller
 
     private function applyRequestLocale(Request $request): void
     {
+        $localeMgr = locale_manager();
         $requested = strtolower(trim((string) ($request->input('locale') ?: $request->header('X-Locale', ''))));
-        if (in_array($requested, ['id', 'en'], true)) {
-            app()->setLocale($requested);
+        if ($localeMgr->isSupported($requested)) {
+            app()->setLocale($localeMgr->normalize($requested));
 
             return;
         }
 
         $referer = (string) $request->headers->get('referer', '');
         if ($referer !== '') {
-            $path = (string) parse_url($referer, PHP_URL_PATH);
-            if ($path === '/en' || str_starts_with($path, '/en/')) {
-                app()->setLocale('en');
+            $path = trim((string) parse_url($referer, PHP_URL_PATH), '/');
+            $firstSegment = $path !== '' ? strtolower(explode('/', $path, 2)[0]) : '';
+            if ($firstSegment !== '' && $firstSegment !== 'id' && $localeMgr->isSupported($firstSegment)) {
+                app()->setLocale($localeMgr->normalize($firstSegment));
 
                 return;
             }
@@ -115,9 +117,9 @@ class NotificationController extends Controller
             }
         }
 
-        $cookieLocale = (string) $request->cookie((string) config('locales.cookie_name', 'mlbs_locale'), '');
-        if (in_array($cookieLocale, ['id', 'en'], true)) {
-            app()->setLocale($cookieLocale);
+        $cookieLocale = (string) $request->cookie($localeMgr->cookieName(), '');
+        if ($localeMgr->isSupported($cookieLocale)) {
+            app()->setLocale($localeMgr->normalize($cookieLocale));
         }
     }
 

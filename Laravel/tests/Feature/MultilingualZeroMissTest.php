@@ -460,4 +460,277 @@ class MultilingualZeroMissTest extends TestCase
         $seoRes->assertRedirect(route('en.admin.seo.meta'));
         $seoRes->assertSessionHas('status', 'Meta Tags, Per-Page Overrides, Breadcrumbs & X-Robots-Tag settings saved.');
     }
+
+    public function test_all_ten_global_languages_have_exact_key_parity_rtl_and_live_routes(): void
+    {
+        $supported = locale_manager()->supportedLocales();
+        $this->assertSame(['id', 'en', 'ja', 'ar', 'es', 'zh', 'de', 'fr', 'pt', 'ko'], $supported);
+
+        $enMap = json_decode((string) file_get_contents(lang_path('en.json')), true, 512, JSON_THROW_ON_ERROR);
+        $enKeys = array_keys($enMap);
+
+        foreach ($supported as $code) {
+            $path = lang_path($code . '.json');
+            $this->assertFileExists($path, "Missing language catalog lang/{$code}.json");
+            $map = json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+            $this->assertIsArray($map);
+            $this->assertSame([], array_diff($enKeys, array_keys($map)), "Keys missing in {$code}.json");
+            $this->assertSame([], array_diff(array_keys($map), $enKeys), "Extra unknown keys in {$code}.json");
+
+            foreach ($enMap as $key => $enVal) {
+                preg_match_all('/:[a-z_]+/', (string) $enVal, $ep);
+                preg_match_all('/:[a-z_]+/', (string) $map[$key], $tp);
+                $a = $ep[0];
+                $b = $tp[0];
+                sort($a);
+                sort($b);
+                $this->assertSame($a, $b, "Placeholder mismatch in {$code}.json on key [{$key}]");
+            }
+        }
+
+        $rawKeyRegex = '/(?<!data-sidebar-badge=")\b(?:(?:nav|home|features|pricing|about|docs|contact|footer|checkout|order|auth|components|mail|faq|js)\.[a-z0-9_]+)\b/';
+
+        foreach (['ja', 'ar', 'es', 'zh', 'de', 'fr', 'pt', 'ko'] as $code) {
+            $expectedDir = $code === 'ar' ? 'rtl' : 'ltr';
+            $homeResp = $this->get('/' . $code)->assertOk();
+            $homeHtml = $homeResp->getContent();
+            $this->assertStringContainsString('<html lang="' . $code . '" dir="' . $expectedDir . '">', $homeHtml);
+            $this->assertStringContainsString('hreflang="zh-Hans"', $homeHtml);
+            $this->assertStringContainsString('hreflang="ar"', $homeHtml);
+            $this->assertStringContainsString('hreflang="ja"', $homeHtml);
+            $this->assertStringNotContainsString('lang="ar"' . "\n" . '                   dir="rtl"', $homeHtml);
+            $this->assertDoesNotMatchRegularExpression($rawKeyRegex, $homeHtml, "Raw translation key leaked on /{$code}");
+
+            $featuresPath = locale_manager()->route('features', [], $code, false);
+            $pricingPath = locale_manager()->route('pricing', [], $code, false);
+            $aboutPath = locale_manager()->route('about', [], $code, false);
+            $docsPath = locale_manager()->route('docs', [], $code, false);
+            $contactPath = locale_manager()->route('contact', [], $code, false);
+
+            // Confirm permalink is genuinely translated (not left as English slug)
+            $this->assertNotSame('/' . $code . '/features', $featuresPath, "Features permalink not translated for {$code}");
+            $this->assertNotSame('/' . $code . '/pricing', $pricingPath, "Pricing permalink not translated for {$code}");
+
+            $this->get($featuresPath)->assertOk();
+            $this->get($pricingPath)->assertOk()->assertSee('$0', false)->assertSee('$19', false);
+            $this->get($aboutPath)->assertOk();
+            $this->get($docsPath)->assertOk();
+            $this->get($contactPath)->assertOk();
+
+            // Confirm 301 redirect from English fallback slug -> localized permalink
+            $this->get('/' . $code . '/features')->assertRedirect($featuresPath);
+            $this->get('/' . $code . '/pricing')->assertRedirect($pricingPath);
+
+            $switch = $this->get('/lang/' . $code . '?redirect=' . rawurlencode($pricingPath));
+            $switch->assertRedirect($pricingPath);
+        }
+    }
+
+    public function test_admin_and_portal_support_all_ten_languages_rtl_and_cookie_auto_sync(): void
+    {
+        $admin = User::factory()->create([
+            'is_admin' => true,
+            'email_verified_at' => now(),
+        ]);
+        $customer = User::factory()->create([
+            'is_admin' => false,
+            'email_verified_at' => now(),
+        ]);
+
+        $this->assertSame(
+            locale_manager()->supportedLocales(),
+            locale_manager()->adminLocales(),
+            'Admin panel must support all 10 storefront languages'
+        );
+
+        $enMap = json_decode((string) file_get_contents(lang_path('en.json')), true, 512, JSON_THROW_ON_ERROR);
+
+        foreach (['ja', 'ar', 'es', 'zh', 'de', 'fr', 'pt', 'ko'] as $code) {
+            $expectedDir = $code === 'ar' ? 'rtl' : 'ltr';
+            $locMap = json_decode((string) file_get_contents(lang_path($code . '.json')), true, 512, JSON_THROW_ON_ERROR);
+
+            // Admin translations must be natively translated (not left as English fallback)
+            $this->assertNotSame(
+                $enMap['admin.nav_orders'],
+                $locMap['admin.nav_orders'],
+                "Admin key [admin.nav_orders] must be natively translated in {$code}.json"
+            );
+            $this->assertNotSame(
+                $enMap['admin_dash.heading'],
+                $locMap['admin_dash.heading'],
+                "Admin key [admin_dash.heading] must be natively translated in {$code}.json"
+            );
+
+            // Customer Portal renders in all 10 languages with correct dir and 10-language switcher
+            $portalResp = $this->actingAs($customer)
+                ->get('/' . $code . '/dashboard')
+                ->assertOk();
+            $portalHtml = $portalResp->getContent();
+            $this->assertStringContainsString('<html lang="' . $code . '" dir="' . $expectedDir . '"', $portalHtml);
+            $this->assertStringContainsString('data-mlbs-locale-link="ja"', $portalHtml);
+            $this->assertStringContainsString('data-mlbs-locale-link="ar"', $portalHtml);
+
+            // Admin Panel renders in all 10 languages with correct dir, native copy, and 10-language switcher
+            $adminResp = $this->actingAs($admin)
+                ->get('/' . $code . '/admin')
+                ->assertOk();
+            $adminHtml = $adminResp->getContent();
+            $this->assertStringContainsString('<html lang="' . $code . '" dir="' . $expectedDir . '"', $adminHtml);
+            $this->assertStringContainsString('data-mlbs-locale-link="ja"', $adminHtml);
+            $this->assertStringContainsString('data-mlbs-locale-link="ar"', $adminHtml);
+            $this->assertStringContainsString('/' . $code . '/admin/orders', $adminHtml);
+            $this->assertStringContainsString(e($locMap['admin.nav_orders']), $adminHtml);
+
+            // Cookie auto-sync: visiting unprefixed /dashboard or /admin with saved mlbs_web_lang cookie auto-redirects
+            $browserHeaders = ['User-Agent' => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36'];
+            $this->actingAs($customer)
+                ->withCookie('mlbs_web_lang', $code)
+                ->get('/dashboard/licenses', $browserHeaders)
+                ->assertRedirect('/' . $code . '/dashboard/licenses');
+
+            $this->actingAs($admin)
+                ->withCookie('mlbs_web_lang', $code)
+                ->get('/admin/orders?status=pending', $browserHeaders)
+                ->assertRedirect('/' . $code . '/admin/orders?status=pending');
+        }
+
+        // Explicit 'id' cookie stays on unprefixed Indonesian routes cleanly
+        $browserHeaders = ['User-Agent' => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36'];
+        $this->actingAs($admin)
+            ->withCookie('mlbs_web_lang', 'id')
+            ->get('/admin', $browserHeaders)
+            ->assertOk();
+        $this->actingAs($customer)
+            ->withCookie('mlbs_web_lang', 'id')
+            ->get('/dashboard', $browserHeaders)
+            ->assertOk();
+    }
+
+    public function test_international_seo_compliance_canonical_hreflang_schema_sitemaps_and_duplicate_shield(): void
+    {
+        // 1. Googlebot never gets auto-redirected on root '/' even with Japanese Accept-Language
+        $this->get('/', [
+            'User-Agent' => 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
+            'Accept-Language' => 'ja,en;q=0.8',
+        ])->assertOk()
+            ->assertHeader('Content-Language', 'id-ID')
+            ->assertSee('hreflang="ja"', false)
+            ->assertSee('hreflang="zh-Hans"', false)
+            ->assertSee('hreflang="x-default"', false);
+
+        // 2. Japanese homepage & subpages have unique meta descriptions, localized JSON-LD Schema, and Content-Language
+        $jaHome = $this->get('/ja')->assertOk()->assertHeader('Content-Language', 'ja-JP');
+        $jaHomeHtml = $jaHome->getContent();
+        $this->assertStringContainsString('"inLanguage":"ja-JP"', $jaHomeHtml);
+        $this->assertStringContainsString('"priceCurrency":"USD"', $jaHomeHtml);
+        $this->assertStringNotContainsString('"inLanguage":"id-ID"', $jaHomeHtml);
+        $this->assertStringNotContainsString('<meta name="keywords"', $jaHomeHtml);
+
+        $jaPricingPath = locale_manager()->route('pricing', [], 'ja', false);
+        $jaFeaturesPath = locale_manager()->route('features', [], 'ja', false);
+        $jaHomeDesc = preg_match('/<meta name="description" content="([^"]+)"/', $jaHomeHtml, $m1) ? $m1[1] : '';
+        $jaPricingHtml = $this->get($jaPricingPath)->assertOk()->getContent();
+        $jaFeaturesHtml = $this->get($jaFeaturesPath)->assertOk()->getContent();
+        $jaPricingDesc = preg_match('/<meta name="description" content="([^"]+)"/', $jaPricingHtml, $m2) ? $m2[1] : '';
+        $jaFeaturesDesc = preg_match('/<meta name="description" content="([^"]+)"/', $jaFeaturesHtml, $m3) ? $m3[1] : '';
+        $this->assertNotSame('', $jaHomeDesc);
+        $this->assertNotSame($jaHomeDesc, $jaPricingDesc, 'Japanese pricing must have a unique meta description');
+        $this->assertNotSame($jaHomeDesc, $jaFeaturesDesc, 'Japanese features must have a unique meta description');
+        $this->assertNotSame($jaPricingDesc, $jaFeaturesDesc);
+
+        // 3. Duplicate-content shield on untranslated English-fallback guide (/ja/ガイド/installation-quickstart)
+        $jaFallbackGuidePath = locale_manager()->route('docs.show', ['slug' => 'installation-quickstart'], 'ja', false);
+        $jaGuideHtml = $this->get($jaFallbackGuidePath)->assertOk()->getContent();
+        $this->assertStringContainsString('<meta name="robots" content="noindex, follow">', $jaGuideHtml);
+        $this->assertStringContainsString('<link rel="canonical" href="', $jaGuideHtml);
+        $this->assertStringContainsString('/en/docs/installation-quickstart">', $jaGuideHtml);
+        $this->assertStringNotContainsString('<link rel="alternate" hreflang="ja"', $jaGuideHtml, 'Fallback English guide must not emit fake <link rel="alternate" hreflang="ja">');
+
+        // 4. XML Sitemaps, Video Sitemap, RSS Feed, and HTML Sitemap reflect 10-language localized permalinks & reciprocity
+        $pageSitemap = $this->get('/page-sitemap.xml')->assertOk()->getContent();
+        $this->assertStringContainsString('hreflang="ja" href="', $pageSitemap);
+        $this->assertStringContainsString($jaPricingPath, $pageSitemap);
+        $this->assertStringContainsString('hreflang="zh-Hans"', $pageSitemap);
+
+        $videoSitemap = $this->get('/video-sitemap.xml')->assertOk()->getContent();
+        $this->assertStringContainsString('/ja</loc>', $videoSitemap);
+        $this->assertStringContainsString('/ar</loc>', $videoSitemap);
+
+        $jaFeed = $this->get('/ja/feed.xml')->assertOk()->getContent();
+        $this->assertStringContainsString('<language>ja-JP</language>', $jaFeed);
+
+        $jaHtmlSitemapPath = locale_manager()->route('seo.html-sitemap', [], 'ja', false);
+        $jaHtmlSitemap = $this->get($jaHtmlSitemapPath)->assertOk()->getContent();
+        $this->assertStringContainsString($jaPricingPath, $jaHtmlSitemap);
+        $this->assertStringContainsString($jaFeaturesPath, $jaHtmlSitemap);
+
+        // 5. Arabic RTL Content-Language & localized schema
+        $arHome = $this->get('/ar')->assertOk()->assertHeader('Content-Language', 'ar-SA');
+        $this->assertStringContainsString('"inLanguage":"ar-SA"', $arHome->getContent());
+    }
+
+    public function test_xml_and_html_sitemaps_auto_update_on_guide_create_update_translation_draft_and_delete(): void
+    {
+        // 1. Create a newly published Guide with a native Japanese translation
+        $guide = Guide::query()->create([
+            'title' => 'Panduan Auto Sitemap Baru',
+            'slug' => 'panduan-auto-sitemap-baru',
+            'excerpt' => 'Ringkasan uji auto sitemap XML dan HTML.',
+            'content_html' => '<p>Konten panduan uji auto sitemap secara real-time.</p>',
+            'status' => Guide::STATUS_PUBLISHED,
+            'published_at' => now(),
+        ]);
+
+        \App\Models\GuideTranslation::query()->create([
+            'guide_id' => $guide->id,
+            'locale' => 'ja',
+            'title' => '自動サイトマップ更新ガイド',
+            'slug' => 'auto-sitemap-guide-ja',
+            'excerpt' => 'XMLおよびHTMLサイトマップの自動更新テスト。',
+            'content_html' => '<p>新しいガイドを公開すると自動的にサイトマップに追加されます。</p>',
+        ]);
+
+        $jaGuidePath = locale_manager()->route('docs.show', ['slug' => 'auto-sitemap-guide-ja'], 'ja', false);
+        $jaHtmlSitemapPath = locale_manager()->route('seo.html-sitemap', [], 'ja', false);
+
+        // Immediately visible in XML Sitemap (/guide-sitemap.xml) with reciprocal hreflang
+        $xml = $this->get('/guide-sitemap.xml')->assertOk()->getContent();
+        $this->assertStringContainsString('/panduan/panduan-auto-sitemap-baru</loc>', $xml);
+        $this->assertStringContainsString($jaGuidePath . '</loc>', $xml);
+        $this->assertStringContainsString('hreflang="ja" href="', $xml);
+
+        // Immediately visible in HTML Sitemap (both /sitemap and /ja/サイトマップ)
+        $this->get('/sitemap')->assertOk()
+            ->assertSee('Panduan Auto Sitemap Baru', false)
+            ->assertSee('/panduan/panduan-auto-sitemap-baru', false);
+        $this->get($jaHtmlSitemapPath)->assertOk()
+            ->assertSee('自動サイトマップ更新ガイド', false)
+            ->assertSee(rawurldecode($jaGuidePath), false);
+
+        // 2. Updating guide title & slug immediately reflects across XML and HTML sitemaps
+        $guide->update([
+            'title' => 'Panduan Auto Sitemap Diperbarui',
+            'slug' => 'panduan-auto-sitemap-diperbarui',
+        ]);
+
+        $xmlAfterUpdate = $this->get('/guide-sitemap.xml')->assertOk()->getContent();
+        $this->assertStringContainsString('/panduan/panduan-auto-sitemap-diperbarui</loc>', $xmlAfterUpdate);
+        $this->assertStringNotContainsString('/panduan/panduan-auto-sitemap-baru</loc>', $xmlAfterUpdate);
+        $this->get('/sitemap')->assertOk()
+            ->assertSee('Panduan Auto Sitemap Diperbarui', false)
+            ->assertDontSee('Panduan Auto Sitemap Baru', false);
+
+        // 3. Switching to Draft immediately removes it from both XML and HTML sitemaps
+        $guide->update(['status' => Guide::STATUS_DRAFT]);
+        $this->assertStringNotContainsString('/panduan/panduan-auto-sitemap-diperbarui</loc>', $this->get('/guide-sitemap.xml')->assertOk()->getContent());
+        $this->get('/sitemap')->assertOk()->assertDontSee('Panduan Auto Sitemap Diperbarui', false);
+
+        // 4. Publishing again and soft-deleting (Trash) removes it cleanly
+        $guide->update(['status' => Guide::STATUS_PUBLISHED]);
+        $this->assertStringContainsString('/panduan/panduan-auto-sitemap-diperbarui</loc>', $this->get('/guide-sitemap.xml')->assertOk()->getContent());
+
+        $guide->delete();
+        $this->assertStringNotContainsString('/panduan/panduan-auto-sitemap-diperbarui</loc>', $this->get('/guide-sitemap.xml')->assertOk()->getContent());
+        $this->get('/sitemap')->assertOk()->assertDontSee('Panduan Auto Sitemap Diperbarui', false);
+    }
 }

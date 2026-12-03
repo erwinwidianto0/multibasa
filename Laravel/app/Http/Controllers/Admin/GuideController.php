@@ -399,6 +399,14 @@ class GuideController extends Controller
         }
         $guide->save();
 
+        if ($nextStatus === Guide::STATUS_PUBLISHED) {
+            try {
+                app(SeoSettingsService::class)->autoPingGuideIfEnabled($guide);
+            } catch (\Throwable) {
+                // Non-blocking IndexNow notification failure must never abort status toggle.
+            }
+        }
+
         $label = $nextStatus === Guide::STATUS_PUBLISHED ? __('admin_guides.status_published') : __('admin_guides.status_draft');
 
         if ($request->expectsJson()) {
@@ -453,6 +461,14 @@ class GuideController extends Controller
     {
         $guide = Guide::onlyTrashed()->findOrFail($id);
         $guide->restore();
+
+        if ($guide->status === Guide::STATUS_PUBLISHED) {
+            try {
+                app(SeoSettingsService::class)->autoPingGuideIfEnabled($guide);
+            } catch (\Throwable) {
+                // Non-blocking IndexNow ping.
+            }
+        }
 
         return redirect()
             ->to(lroute('admin.guides.index', ['status' => 'trashed']))

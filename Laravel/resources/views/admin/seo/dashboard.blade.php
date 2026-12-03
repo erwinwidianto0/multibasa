@@ -27,7 +27,7 @@
     ];
     $endpoints = [
         ['label' => 'Sitemap Index (GSC)', 'path' => '/sitemap_index.xml', 'route' => 'seo.sitemap-index', 'localized' => false, 'on' => (bool) ($modMap['seo_mod_sitemap']['enabled'] ?? true)],
-        ['label' => 'HTML Sitemap', 'path' => current_locale() === 'en' ? '/en/sitemap' : '/sitemap', 'route' => 'seo.html-sitemap', 'localized' => true, 'on' => (bool) ($htmlSitemapEnabled ?? true)],
+        ['label' => 'HTML Sitemap', 'path' => rawurldecode(locale_manager()->route('seo.html-sitemap', [], current_locale(), false)), 'route' => 'seo.html-sitemap', 'localized' => true, 'on' => (bool) ($htmlSitemapEnabled ?? true)],
         ['label' => 'Robots.txt', 'path' => '/robots.txt', 'route' => 'seo.robots-txt', 'localized' => false, 'on' => (bool) ($modMap['seo_mod_robots']['enabled'] ?? true)],
         ['label' => 'llms.txt (AI SEO)', 'path' => '/llms.txt', 'route' => 'seo.llms-txt', 'localized' => false, 'on' => (bool) ($modMap['seo_mod_llms']['enabled'] ?? true)],
         ['label' => 'RSS 2.0 Feed', 'path' => '/feed.xml', 'route' => 'seo.feed', 'localized' => false, 'on' => (bool) ($modMap['seo_mod_rss']['enabled'] ?? true)],

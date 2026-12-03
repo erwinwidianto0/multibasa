@@ -12,15 +12,16 @@
 @php
     $localeMgr = locale_manager();
     $resolvedLocale = $currentLocale ?: current_locale();
-    $isEn = $resolvedLocale === 'en';
-    $resolvedIdUrl = $idUrl ?: $localeMgr->switchUrl(request(), 'id');
-    $resolvedEnUrl = $enUrl ?: $localeMgr->switchUrl(request(), 'en');
-    $shortCode = $isEn ? __('nav.language_short_en') : __('nav.language_short_id');
+    $currentMeta = $localeMgr->meta($resolvedLocale);
+    $shortCode = (string) ($currentMeta['short_label'] ?? strtoupper($resolvedLocale));
+    $onlyCodes = $variant === 'admin' ? $localeMgr->adminLocales() : $localeMgr->supportedLocales();
+    $localeEntries = $localeMgr->allMeta($onlyCodes);
+    $isMultiCol = count($localeEntries) > 4;
 @endphp
 
 <span class="arc-locale-root {{ $class }}" data-arc-locale-menu data-variant="{{ $variant }}">
     <button type="button"
-            class="arc-locale-trigger {{ $variant === 'portal' ? 'is-portal' : '' }} {{ $compactMobile ? 'is-compact-mobile' : '' }}"
+            class="arc-locale-trigger {{ $variant === 'portal' || $variant === 'admin' ? 'is-portal' : '' }} {{ $variant === 'footer' ? 'is-footer' : '' }} {{ $compactMobile ? 'is-compact-mobile' : '' }}"
             id="{{ $triggerId }}"
             data-state="closed"
             aria-haspopup="menu"
@@ -39,44 +40,48 @@
         </svg>
     </button>
 
-    <div class="arc-locale-panel"
+    <div class="arc-locale-panel {{ $isMultiCol ? 'is-multi-col' : '' }}"
          id="{{ $menuId }}"
+         dir="ltr"
+         data-lenis-prevent
+         data-lenis-prevent-wheel
+         data-lenis-prevent-touch
          role="menu"
          aria-labelledby="{{ $triggerId }}"
          tabindex="-1"
          hidden>
-        <div class="arc-locale-list" role="none">
-            <a href="{{ $resolvedIdUrl }}"
-               hreflang="id"
-               lang="id"
-               class="arc-locale-item {{ ! $isEn ? 'is-active' : '' }}"
-               role="menuitemradio"
-               aria-checked="{{ ! $isEn ? 'true' : 'false' }}"
-               tabindex="-1">
-                <span class="arc-locale-badge" aria-hidden="true">{{ __('nav.language_short_id') }}</span>
-                <span class="arc-locale-name">{{ __('nav.language_name_id') }}</span>
-                @if(! $isEn)
-                    <svg class="arc-locale-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <polyline points="20 6 9 17 4 12"></polyline>
-                    </svg>
-                @endif
-            </a>
-
-            <a href="{{ $resolvedEnUrl }}"
-               hreflang="en"
-               lang="en"
-               class="arc-locale-item {{ $isEn ? 'is-active' : '' }}"
-               role="menuitemradio"
-               aria-checked="{{ $isEn ? 'true' : 'false' }}"
-               tabindex="-1">
-                <span class="arc-locale-badge" aria-hidden="true">{{ __('nav.language_short_en') }}</span>
-                <span class="arc-locale-name">{{ __('nav.language_name_en') }}</span>
-                @if($isEn)
-                    <svg class="arc-locale-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <polyline points="20 6 9 17 4 12"></polyline>
-                    </svg>
-                @endif
-            </a>
+        <div class="arc-locale-list {{ $isMultiCol ? 'is-multi-col' : '' }}" role="none">
+            @foreach($localeEntries as $code => $meta)
+                @php
+                    $isActive = $resolvedLocale === $code;
+                    if ($code === 'id' && $idUrl) {
+                        $switchHref = $idUrl;
+                    } elseif ($code === 'en' && $enUrl) {
+                        $switchHref = $enUrl;
+                    } else {
+                        $switchHref = $localeMgr->switchUrl(request(), $code);
+                    }
+                    $itemHreflang = (string) ($meta['hreflang'] ?? $code);
+                    $itemShort = (string) ($meta['short_label'] ?? strtoupper($code));
+                    $itemName = (string) ($meta['native_name'] ?? $meta['name'] ?? strtoupper($code));
+                @endphp
+                <a href="{{ $switchHref }}"
+                   hreflang="{{ $itemHreflang }}"
+                   lang="{{ $code }}"
+                   data-mlbs-locale-link="{{ $code }}"
+                   class="arc-locale-item {{ $isActive ? 'is-active' : '' }}"
+                   role="menuitemradio"
+                   aria-checked="{{ $isActive ? 'true' : 'false' }}"
+                   tabindex="-1">
+                    <span class="arc-locale-badge" aria-hidden="true">{{ $itemShort }}</span>
+                    <span class="arc-locale-name">{{ $itemName }}</span>
+                    @if($isActive)
+                        <svg class="arc-locale-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                    @endif
+                </a>
+            @endforeach
         </div>
     </div>
 </span>

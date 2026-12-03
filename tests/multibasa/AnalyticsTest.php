@@ -22,8 +22,8 @@ final class AnalyticsTest {
 		$settings = new Settings();
 		$defaults = $settings->defaults();
 
-		if ( false !== $defaults['enable_analytics'] || false !== $defaults['analytics_identify_users'] ) {
-			throw new \RuntimeException( 'Analytics and logged-in user identification must default to opt-in (false) for WP.org compliance.' );
+		if ( false !== $defaults['enable_analytics'] || false !== $defaults['analytics_identify_users'] || false !== $defaults['analytics_respect_dnt'] ) {
+			throw new \RuntimeException( 'Analytics, logged-in user identification, and optional DNT drop must default to false.' );
 		}
 		if ( true !== $defaults['analytics_exclude_admins'] || 90 !== $defaults['analytics_retention_days'] ) {
 			throw new \RuntimeException( 'Analytics exclude-admins and 90-day retention defaults mismatch.' );
@@ -110,6 +110,9 @@ final class AnalyticsTest {
 
 		if ( ! AnalyticsTracker::is_same_host_origin( 'https://www.shop.test', '', 'https://shop.test/wp/' ) ) {
 			throw new \RuntimeException( 'Same-host Origin (www normalization) should pass.' );
+		}
+		if ( ! AnalyticsTracker::is_same_host_origin( '', '', 'https://shop.test/', 'same-origin' ) ) {
+			throw new \RuntimeException( 'Private browsing stripped Referer with Sec-Fetch-Site: same-origin should pass.' );
 		}
 		if ( AnalyticsTracker::is_same_host_origin( 'https://evil.example', '', 'https://shop.test/' ) ) {
 			throw new \RuntimeException( 'Cross-origin POST must be rejected.' );

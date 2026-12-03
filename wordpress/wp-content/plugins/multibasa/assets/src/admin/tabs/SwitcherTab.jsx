@@ -43,6 +43,7 @@ export default function SwitcherTab({
 		analytics_exclude_admins:
 			settings.analytics_exclude_admins !== undefined ? Boolean(settings.analytics_exclude_admins) : true,
 		analytics_identify_users: Boolean(settings.analytics_identify_users),
+		analytics_respect_dnt: Boolean(settings.analytics_respect_dnt),
 		analytics_retention_days: Number(settings.analytics_retention_days || 90),
 		telemetry_opt_in: Boolean(settings.telemetry_opt_in),
 		delete_data_on_uninstall: Boolean(settings.delete_data_on_uninstall),
@@ -129,6 +130,7 @@ export default function SwitcherTab({
 		delete safeExport.translator_roles;
 		delete safeExport.enable_analytics;
 		delete safeExport.analytics_identify_users;
+		delete safeExport.analytics_respect_dnt;
 		const blob = new Blob([JSON.stringify(safeExport, null, 2)], { type: 'application/json' });
 		const url = URL.createObjectURL(blob);
 		const a = document.createElement('a');
@@ -772,6 +774,26 @@ export default function SwitcherTab({
 							aria-describedby={`${id}-analytics-users-hint`}
 							checked={form.analytics_identify_users}
 							onCheckedChange={(analytics_identify_users) => patchForm({ analytics_identify_users })}
+						/>
+					</div>
+
+					<div className={ui.settingRowCompact}>
+						<div className={ui.settingCopy}>
+							<span id={`${id}-analytics-dnt`} className={ui.settingTitle}>
+								{t('Abaikan pengunjung DNT / GPC (Opsional)', 'Skip DNT / GPC browsers (Optional)')}
+							</span>
+							<p id={`${id}-analytics-dnt-hint`} className={ui.settingHint}>
+								{t(
+									'Nonaktif = pengunjung Mode Penyamaran / Firefox / Brave tetap dihitung secara anonim tanpa cookie. Aktif = abaikan semua kunjungan dengan header Do Not Track / GPC.',
+									'Off = Private Window / Firefox / Brave visits still count anonymously without cookies. On = drop all visits sending DNT / GPC headers.'
+								)}
+							</p>
+						</div>
+						<Switch
+							aria-labelledby={`${id}-analytics-dnt`}
+							aria-describedby={`${id}-analytics-dnt-hint`}
+							checked={form.analytics_respect_dnt}
+							onCheckedChange={(analytics_respect_dnt) => patchForm({ analytics_respect_dnt })}
 						/>
 					</div>
 

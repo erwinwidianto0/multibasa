@@ -101,7 +101,7 @@
                             </td>
                             <td class="font-mono-clean text-xs">v{{ $act->plugin_version }}</td>
                             <td class="text-slate-500 dark:text-slate-400 tabular-nums font-normal text-xs">
-                                {{ $act->last_seen_at?->format(is_english() ? 'M j, Y H:i' : 'd M Y H:i') ?? '-' }}
+                                {{ $act->last_seen_at?->format((current_locale() !== 'id') ? 'M j, Y H:i' : 'd M Y H:i') ?? '-' }}
                             </td>
                             <td class="text-right">
                                 <form method="POST" action="{{ lroute('portal.activations.revoke', ['activation' => $act->id]) }}" class="inline" onsubmit="return confirm(this.dataset.confirm);" data-confirm="{{ __('portal.confirm_revoke_domain_slot', ['domain' => $act->domain]) }}">

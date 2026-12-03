@@ -118,8 +118,12 @@ class StorefrontController extends Controller
             ->orderByDesc('id')
             ->get();
 
-        if ($locale === 'en') {
-            $guides = $guides->filter(fn (Guide $g): bool => $g->hasCompleteTranslation('en'))->values();
+        if ($locale !== 'id') {
+            $guides = $guides->filter(
+                fn (Guide $g): bool => $locale === 'en'
+                    ? $g->hasCompleteTranslation('en')
+                    : ($g->hasCompleteTranslation($locale) || $g->hasCompleteTranslation('en'))
+            )->values();
         }
 
         $relatedGuides = $guides->take(3);
@@ -166,13 +170,16 @@ class StorefrontController extends Controller
             $isPreview = true;
         }
 
-        if ($locale === 'en') {
-            if (! $guide->hasCompleteTranslation('en') && ! $isPreview) {
+        if ($locale !== 'id') {
+            $hasLocalized = $locale === 'en'
+                ? $guide->hasCompleteTranslation('en')
+                : ($guide->hasCompleteTranslation($locale) || $guide->hasCompleteTranslation('en'));
+            if (! $hasLocalized && ! $isPreview) {
                 abort(404);
             }
-            $enSlug = $guide->localizedSlug('en');
-            if (! $isPreview && $enSlug !== '' && $slug !== $enSlug) {
-                return redirect()->to(lroute('docs.show', ['slug' => $enSlug], 'en'), 301);
+            $locSlug = $guide->localizedSlug($locale);
+            if (! $isPreview && $locSlug !== '' && $slug !== $locSlug) {
+                return redirect()->to(lroute('docs.show', ['slug' => $locSlug], $locale), 301);
             }
         } elseif (! $isPreview && $slug !== $guide->slug) {
             if ($guide->hasCompleteTranslation('en')) {
@@ -197,8 +204,12 @@ class StorefrontController extends Controller
             ->orderByDesc('id')
             ->get();
 
-        if ($locale === 'en') {
-            $guides = $guides->filter(fn (Guide $g): bool => $g->hasCompleteTranslation('en'))->values();
+        if ($locale !== 'id') {
+            $guides = $guides->filter(
+                fn (Guide $g): bool => $locale === 'en'
+                    ? $g->hasCompleteTranslation('en')
+                    : ($g->hasCompleteTranslation($locale) || $g->hasCompleteTranslation('en'))
+            )->values();
         }
 
         if ($isPreview && ! $guides->contains('id', $guide->id)) {

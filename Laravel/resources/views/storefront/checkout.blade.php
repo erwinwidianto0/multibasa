@@ -169,11 +169,12 @@
                                 {{ $plan->isUnlimited() ? __('checkout.unlimited_domains') : __('checkout.active_domains_count', ['count' => $plan->max_activations]) }} · {{ $plan->isLifetime() ? __('checkout.lifetime_license') : __('checkout.yearly_license') }}
                             </div>
                         </div>
+                        @php $isIntl = current_locale() !== 'id'; @endphp
                         <div class="text-right shrink-0">
                             <div class="font-medium tabular-nums text-[var(--hm-fg)]">
-                                {{ is_english() ? $plan->formattedPrice('en') : $plan->formattedPriceIdr() }}
+                                {{ $isIntl ? $plan->formattedPrice() : $plan->formattedPriceIdr() }}
                             </div>
-                            @if(is_english() && (int) $plan->price_idr > 0)
+                            @if($isIntl && (int) $plan->price_idr > 0)
                                 <div class="text-[11px] tabular-nums text-[var(--hm-fg-muted)] mt-0.5">{{ $plan->formattedPriceIdr() }}</div>
                             @endif
                         </div>
@@ -190,13 +191,13 @@
                         <span class="text-sm font-medium text-[var(--hm-fg)]">{{ __('checkout.total_due') }}</span>
                         <div class="text-right">
                             <span class="text-2xl font-medium tabular-nums text-[var(--hm-accent-ink)]">{{ $formattedEffectivePrice }}</span>
-                            @if(is_english())
+                            @if($isIntl)
                                 <div class="text-[11px] text-[var(--hm-fg-muted)] tabular-nums mt-0.5">{{ __('checkout.settled_in_idr_ref', ['usd' => $plan->formattedPriceUsd()]) }}</div>
                             @endif
                         </div>
                     </div>
 
-                    @if(is_english())
+                    @if($isIntl)
                         <div class="hm-tx-callout-ok font-normal">
                             {{ __('checkout.idr_settlement_notice') }}
                         </div>

@@ -12,10 +12,10 @@
     $hpBusiness = $homePlansBySlug->get('business');
     $hpAgency = $homePlansBySlug->get('agency');
 
-    $freePriceLabel = $hpFree ? $hpFree->formattedPrice($homeLocale) : ($homeLocale === 'en' ? '$0' : 'Rp 0');
-    $personalPriceLabel = $hpPersonal ? $hpPersonal->formattedPrice($homeLocale) : ($homeLocale === 'en' ? '$19' : 'Rp 199.000');
-    $businessPriceLabel = $hpBusiness ? $hpBusiness->formattedPrice($homeLocale) : ($homeLocale === 'en' ? '$49' : 'Rp 499.000');
-    $agencyPriceLabel = $hpAgency ? $hpAgency->formattedPrice($homeLocale) : ($homeLocale === 'en' ? '$99' : 'Rp 999.000');
+    $freePriceLabel = $hpFree ? $hpFree->formattedPrice($homeLocale) : ($homeLocale !== 'id' ? '$0' : 'Rp 0');
+    $personalPriceLabel = $hpPersonal ? $hpPersonal->formattedPrice($homeLocale) : ($homeLocale !== 'id' ? '$19' : 'Rp 199.000');
+    $businessPriceLabel = $hpBusiness ? $hpBusiness->formattedPrice($homeLocale) : ($homeLocale !== 'id' ? '$49' : 'Rp 499.000');
+    $agencyPriceLabel = $hpAgency ? $hpAgency->formattedPrice($homeLocale) : ($homeLocale !== 'id' ? '$99' : 'Rp 999.000');
 
     $freePlanName = $hpFree ? $hpFree->localizedName($homeLocale) : 'Free';
     $personalPlanName = $hpPersonal ? $hpPersonal->localizedName($homeLocale) : 'Personal';
@@ -26,7 +26,7 @@
 @endphp
 
 @push('head')
-    <link rel="preload" as="image" href="{{ asset('images/multibasa-preview-poster.png') }}" fetchpriority="high">
+    <link rel="preload" as="image" href="{{ asset('images/multibasa-preview-poster.png') }}?v=1610" fetchpriority="high">
 @endpush
 
 @section('content')
@@ -67,6 +67,7 @@
                     loop
                     muted
                     playsinline
+                    webkit-playsinline="true"
                     disablepictureinpicture
                     preload="none"
                     draggable="false"

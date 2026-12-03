@@ -151,10 +151,16 @@ class Guide extends Model
         }
 
         if ($this->relationLoaded('translations')) {
-            return $this->translations->firstWhere('locale', $target);
+            return $this->translations->firstWhere('locale', $target)
+                ?? ($target !== 'en' ? $this->translations->firstWhere('locale', 'en') : null);
         }
 
-        return $this->translations()->where('locale', $target)->first();
+        $exact = $this->translations()->where('locale', $target)->first();
+        if ($exact !== null || $target === 'en') {
+            return $exact;
+        }
+
+        return $this->translations()->where('locale', 'en')->first();
     }
 
     public function hasCompleteTranslation(string $locale = 'en'): bool
@@ -165,7 +171,13 @@ class Guide extends Model
                 && trim(strip_tags((string) $this->content_html)) !== '';
         }
 
-        $trans = $this->translation($locale);
+        if (! self::hasTranslationsTable()) {
+            return false;
+        }
+
+        $trans = $this->relationLoaded('translations')
+            ? $this->translations->firstWhere('locale', $locale)
+            : $this->translations()->where('locale', $locale)->first();
         if (! $trans) {
             return false;
         }
@@ -222,7 +234,7 @@ class Guide extends Model
         $name = trim((string) ($this->author_name ?? ''));
 
         if ($name === '' || strcasecmp($name, 'Tim MultiBasa') === 0 || strcasecmp($name, 'MultiBasa Team') === 0) {
-            return $target === 'en' ? 'MultiBasa Team' : 'Tim MultiBasa';
+            return $target !== 'id' ? 'MultiBasa Team' : 'Tim MultiBasa';
         }
 
         return $name;
@@ -238,14 +250,14 @@ class Guide extends Model
 
         $role = trim((string) ($this->author_role ?? ''));
         if ($role !== '') {
-            if ($target === 'en' && $role === 'Tim Teknis MultiBasa') {
+            if ($target !== 'id' && $role === 'Tim Teknis MultiBasa') {
                 return 'MultiBasa Engineering Team';
             }
 
             return $role;
         }
 
-        return $target === 'en' ? 'MultiBasa Engineering Team' : 'Tim Teknis MultiBasa';
+        return $target !== 'id' ? 'MultiBasa Engineering Team' : 'Tim Teknis MultiBasa';
     }
 
     public function localizedImageAlt(?string $locale = null): string
@@ -470,7 +482,7 @@ class Guide extends Model
     {
         $date = $this->published_at ?? $this->created_at ?? now();
 
-        return ($locale ?? current_locale()) === 'en'
+        return ($locale ?? current_locale()) !== 'id'
             ? self::formatEnglishDate($date)
             : self::formatIndonesianDate($date);
     }
@@ -486,7 +498,7 @@ class Guide extends Model
             return null;
         }
 
-        return ($locale ?? current_locale()) === 'en'
+        return ($locale ?? current_locale()) !== 'id'
             ? self::formatEnglishDate($this->updated_at)
             : self::formatIndonesianDate($this->updated_at);
     }
@@ -549,31 +561,54 @@ class Guide extends Model
         $req = request();
         $hasEn = $this->hasCompleteTranslation('en');
         $idPath = route('docs.show', ['slug' => $this->slug], false);
-        $enDocPath = $hasEn
-            ? $localeMgr->route('docs.show', ['slug' => $this->localizedSlug('en')], 'en', false)
-            : null;
-        $enSwitchPath = $enDocPath ?? $localeMgr->route('docs', [], 'en', false);
-
         $seoBase = $localeMgr->resolveCanonicalBase();
+
         $alternateUrls = [
             'id' => $seoBase . $idPath,
-            'x-default' => $seoBase . $idPath,
         ];
-        if ($enDocPath !== null) {
-            $alternateUrls['en'] = $seoBase . $enDocPath;
+        $switchUrls = [
+            'id' => $localeMgr->switchUrlForRelativePath($req, 'id', $idPath),
+        ];
+
+        $targetPath = $idPath;
+        $targetHasDoc = $target === 'id';
+
+        foreach ($localeMgr->prefixedLocales() as $code) {
+            $hasNativeCode = $this->hasCompleteTranslation($code);
+            $hasCodeDoc = $code === 'en' ? $hasEn : ($hasNativeCode || $hasEn);
+            $codeDocPath = $hasCodeDoc
+                ? $localeMgr->route('docs.show', ['slug' => $this->localizedSlug($code)], $code, false)
+                : null;
+            $codeSwitchPath = $codeDocPath ?? $localeMgr->route('docs', [], $code, false);
+
+            $switchUrls[$code] = $localeMgr->switchUrlForRelativePath($req, $code, $codeSwitchPath);
+            if ($hasNativeCode && $codeDocPath !== null) {
+                $hreflang = (string) ($localeMgr->meta($code)['hreflang'] ?? $code);
+                $alternateUrls[$hreflang] = $seoBase . $codeDocPath;
+            }
+            if ($code === $target && $codeDocPath !== null) {
+                $targetPath = $codeDocPath;
+                $targetHasDoc = true;
+            }
         }
+        $alternateUrls['x-default'] = $seoBase . $idPath;
 
         $canonicalUrl = trim((string) ($this->canonical_url ?? ''));
         if ($canonicalUrl === '') {
-            $canonicalUrl = ($target === 'en' && $enDocPath !== null)
-                ? ($seoBase . $enDocPath)
-                : ($seoBase . $idPath);
+            $targetHreflang = (string) ($localeMgr->meta($target)['hreflang'] ?? $target);
+            if (isset($alternateUrls[$targetHreflang])) {
+                $canonicalUrl = $alternateUrls[$targetHreflang];
+            } elseif ($target !== 'id' && isset($alternateUrls['en'])) {
+                $canonicalUrl = $alternateUrls['en'];
+            } else {
+                $canonicalUrl = $seoBase . $targetPath;
+            }
         }
 
-        $url = $target === 'en' && $hasEn
-            ? lroute('docs.show', ['slug' => $slug], 'en')
+        $url = ($target !== 'id' && $targetHasDoc)
+            ? lroute('docs.show', ['slug' => $slug], $target)
             : route('docs.show', ['slug' => $this->slug]);
-        $path = $target === 'en' && $enDocPath !== null ? $enDocPath : $idPath;
+        $path = $targetPath;
 
         return [
             'id' => $slug,
@@ -582,13 +617,10 @@ class Guide extends Model
             'url' => $url,
             'canonicalUrl' => $canonicalUrl,
             'alternateUrls' => $alternateUrls,
-            'switchUrls' => [
-                'id' => $localeMgr->switchUrlForRelativePath($req, 'id', $idPath),
-                'en' => $localeMgr->switchUrlForRelativePath($req, 'en', $enSwitchPath),
-            ],
+            'switchUrls' => $switchUrls,
             'title' => $title,
             'excerpt' => $this->localizedExcerpt($target),
-            'category' => $this->category?->localizedName($target) ?? ($target === 'en' ? 'General' : 'Umum'),
+            'category' => $this->category?->localizedName($target) ?? __('js.default_cat_general'),
             'categoryColor' => $this->category?->color ?? 'teal',
             'date' => $date->format('Y-m-d'),
             'formattedDate' => $this->formattedDate($target),

@@ -514,6 +514,69 @@ body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-locale-panel {
     box-shadow: 0 24px 64px -16px rgba(0, 0, 0, 0.45);
 }
 
+body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-locale-panel.is-multi-col {
+    width: 24.5rem;
+    max-width: calc(100vw - 24px);
+    max-height: min(72dvh, 380px);
+    padding: 10px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
+}
+
+body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-locale-list.is-multi-col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+}
+
+@media (max-width: 480px) {
+    body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-locale-panel.is-multi-col {
+        width: 15.5rem;
+    }
+
+    body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-locale-list.is-multi-col {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer .arc-locale-trigger.is-footer {
+    border-color: var(--hm-border);
+    color: var(--hm-ink-2);
+}
+
+body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer .arc-locale-trigger.is-footer:hover,
+body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-footer .arc-locale-trigger.is-footer[data-state="open"] {
+    border-color: var(--hm-border-strong);
+    color: var(--hm-ink);
+    background: color-mix(in srgb, var(--hm-ink) 7%, transparent);
+}
+
+/* RTL Layout Harmony for Arabic (/ar/*) */
+html[dir="rtl"] .hm-brand-tagline {
+    margin-left: 0;
+    margin-right: 14px;
+}
+
+html[dir="rtl"] .arc-site-header-brand-text {
+    margin-left: 0;
+    margin-right: 8px;
+}
+
+html[dir="rtl"] .hm-ref-menu-arrow,
+html[dir="rtl"] .arc-footer-external {
+    transform: scaleX(-1);
+}
+
+html[dir="rtl"] .hm-ref-menu-row:hover .hm-ref-menu-arrow,
+html[dir="rtl"] .hm-ref-menu-row:focus-visible .hm-ref-menu-arrow {
+    transform: scaleX(-1) translate(2.5px, -2.5px);
+}
+
 body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-locale-item {
     height: 40px;
     padding: 0 12px;
@@ -658,19 +721,21 @@ html.lenis body {
     top: 0;
     left: 0;
     z-index: 3;
-    font-size: calc(var(--lid-w, 653px) * 0.255);
+    font-size: 168px;
     font-weight: 500;
     letter-spacing: -0.045em;
     line-height: 1;
     white-space: nowrap;
     pointer-events: none;
     user-select: none;
+    transform-origin: 50% 100%;
     opacity: calc(var(--word, 0) * 0.90);
     transform: translate3d(
         calc(var(--lid-x, 50vw) - 50%),
-        calc(var(--lid-y, 238px) - 100% + var(--word-sink, 0.46) * 1em),
+        calc(var(--lid-y, 238px) - 100% + var(--word-sink, 0.46) * 168px),
         0
-    );
+    ) scale(var(--word-scale, 0.99));
+    will-change: transform, opacity;
 }
 
 .hm-hero-wordmark-text,
@@ -869,15 +934,17 @@ html.lenis body {
     -webkit-user-select: none;
 }
 
-/* Dynamic Keyboard-Bound Floor Fade (starts strictly below bottom key row, zero clipping when closed) */
+/* Dynamic Keyboard-Bound Floor Fade (100% GPU compositor-only transform, zero layout/repaint per frame) */
 .hm-stage-floor-fade {
     position: absolute;
     inset-inline: 0;
-    top: var(--fade-from, 82%);
-    bottom: 0;
+    top: 0;
+    height: 100%;
     z-index: 9;
     pointer-events: none;
     opacity: var(--fade, 0);
+    transform: translate3d(0, var(--fade-from, 82%), 0);
+    will-change: transform, opacity;
     background: linear-gradient(
         to bottom,
         transparent 0%,
@@ -893,10 +960,10 @@ html.lenis body {
 
 .hm-stage-watch-bar {
     position: absolute;
-    top: min(calc(var(--fade-from, 78%) + var(--fade-span, 70px) * 1.15), calc(100% - 56px));
+    top: 0;
     bottom: auto;
     left: 50%;
-    transform: translate3d(-50%, calc(-50% + (1 - var(--watch)) * 10px), 0);
+    transform: translate3d(-50%, calc(var(--watch-y, 82vh) - 50% + (1 - var(--watch, 0)) * 10px), 0);
     z-index: 15;
     display: flex;
     flex-wrap: wrap;
@@ -906,6 +973,7 @@ html.lenis body {
     max-width: calc(100vw - 2rem);
     opacity: var(--watch);
     pointer-events: none;
+    will-change: transform, opacity;
 }
 
 .hm-hero-stage[data-watch-visible="true"] .hm-stage-watch-bar {
@@ -2973,19 +3041,21 @@ html.dark .hm-marquee-item img[src*="elementor.svg"] {
     top: 0;
     left: 0;
     z-index: 3;
-    font-size: calc(var(--lid-w, 653px) * 0.255);
+    font-size: 168px;
     font-weight: 500;
     letter-spacing: -0.045em;
     line-height: 1;
     white-space: nowrap;
     pointer-events: none;
     user-select: none;
+    transform-origin: 50% 100%;
     opacity: calc(var(--word, 0) * 0.90);
     transform: translate3d(
         calc(var(--lid-x, 50vw) - 50%),
-        calc(var(--lid-y, 238px) - 100% + var(--word-sink, 0.46) * 1em),
+        calc(var(--lid-y, 238px) - 100% + var(--word-sink, 0.46) * 168px),
         0
-    );
+    ) scale(var(--word-scale, 0.99));
+    will-change: transform, opacity;
 }
 
 .hm-closing-inner {
@@ -4650,10 +4720,6 @@ body.arc-storefront-stage-page .hm-tx-input.arc-input:focus {
         bottom: 8.2rem;
     }
 
-    .hm-stage-watch-bar {
-        top: min(calc(100% - 52px), calc(var(--deck-y, 76%) + 42px));
-    }
-
     .hm-closing-stage {
         height: 200svh;
         min-height: 200svh;
@@ -4743,10 +4809,6 @@ body.arc-storefront-stage-page .hm-tx-input.arc-input:focus {
         padding: 0.2rem 0.6rem;
     }
 
-    .hm-stage-watch-bar {
-        top: min(calc(var(--fade-from, 78%) + var(--fade-span, 40px) * 1.15), calc(100% - 40px));
-    }
-
     .hm-stage-watch-btn {
         height: 38px;
         padding: 0 1.15rem;
@@ -4771,10 +4833,17 @@ body.arc-storefront-stage-page .hm-tx-input.arc-input:focus {
     contain-intrinsic-size: auto 640px;
 }
 
+.hm-price-card,
+.hm-faq-window,
+.hm-trust-grid .hm-card {
+    contain: layout style;
+}
+
 /* Lite/Mobile GPU Compositor Tuning (identical frosted-glass appearance with 4x cheaper Gaussian blur taps) */
 html[data-hm-perf="lite"] body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-site-header-brand,
 html[data-hm-perf="lite"] body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-header-utilities,
 html[data-hm-perf="lite"] body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-site-header-actions > .arc-site-header-action.primary,
+html[data-hm-perf="lite"] body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-site-header-actions .arc-um-trigger,
 html[data-hm-perf="lite"] body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-site-header-menu-button,
 html[data-hm-perf="lite"] .hm-stage-watch-btn {
     backdrop-filter: blur(12px);

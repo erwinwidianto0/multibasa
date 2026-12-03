@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 @php
     $rootRouteName = (string) (\Illuminate\Support\Facades\Route::currentRouteName() ?? '');
-    $rootBaseRoute = str_starts_with($rootRouteName, 'en.') ? substr($rootRouteName, 3) : $rootRouteName;
+    $rootBaseRoute = locale_manager()->baseRouteName($rootRouteName);
     $isHomeRoute = $rootBaseRoute === 'home';
     $isStorefrontStageRoute = in_array($rootBaseRoute, [
         'home',
@@ -31,6 +31,7 @@
         $localeMgr = locale_manager();
         $currentLocale = current_locale();
         $isEn = $currentLocale === 'en';
+        $isNonId = $currentLocale !== 'id';
         $seoSettings = $siteSettings ?? [];
         $currentRouteName = (string) (\Illuminate\Support\Facades\Route::currentRouteName() ?? '');
         $baseRouteName = $localeMgr->baseRouteName($currentRouteName);
@@ -44,10 +45,10 @@
 
         $siteTitle = $isEn
             ? (trim((string) ($seoSettings['seo_meta_title_en'] ?? '')) ?: 'MultiBasa | Free WordPress Multilingual Plugin & Indexable SEO')
-            : ($seoSettings['meta_title'] ?? \App\Services\Seo\SeoSettingsService::DEFAULT_SITE_TITLE);
+            : ($isNonId ? __('home.page_title') : ($seoSettings['meta_title'] ?? \App\Services\Seo\SeoSettingsService::DEFAULT_SITE_TITLE));
         $siteDesc = $isEn
             ? (trim((string) ($seoSettings['seo_meta_description_en'] ?? '')) ?: 'Free WordPress Multilingual Plugin with All Premium Features for 1 website and 1 extra language. Compatible with all themes and plugins, Google-indexable SEO, and your own AI key.')
-            : ($seoSettings['meta_description'] ?? \App\Services\Seo\SeoSettingsService::DEFAULT_SITE_DESCRIPTION);
+            : ($isNonId ? __('home.hero_subtitle') : ($seoSettings['meta_description'] ?? \App\Services\Seo\SeoSettingsService::DEFAULT_SITE_DESCRIPTION));
         $siteKeywords = $seoSettings['meta_keywords'] ?? 'plugin wordpress multibahasa gratis, free wordpress multilingual plugin, seo multibahasa google, indexable wordpress translation, hreflang wordpress, multibasa';
 
         $canonicalUrl = $localeMgr->canonicalUrlForRequest(request(), $activeGuide);
@@ -71,7 +72,9 @@
         $effectiveOgDesc = $yieldedOgDesc !== '' ? $yieldedOgDesc : $effectiveDesc;
 
         $ogSiteName = trim((string) ($seoSettings['seo_og_site_name'] ?? 'MultiBasa')) ?: 'MultiBasa';
-        $ogLocale = $isEn ? 'en_US' : (trim((string) ($seoSettings['seo_og_locale'] ?? 'id_ID')) ?: 'id_ID');
+        $ogLocale = $currentLocale === 'id'
+            ? (trim((string) ($seoSettings['seo_og_locale'] ?? 'id_ID')) ?: 'id_ID')
+            : $localeMgr->ogLocale($currentLocale);
         $alternateOgLocales = $localeMgr->alternateOgLocales($currentLocale);
         $twitterCard = in_array((string) ($seoSettings['seo_twitter_card'] ?? ''), ['summary_large_image', 'summary'], true)
             ? (string) $seoSettings['seo_twitter_card']
@@ -91,10 +94,12 @@
         $suggestedBannerLocale = $localeMgr->shouldSuggestOrRedirectBanner(request());
         $switchToIdUrl = $localeMgr->switchUrl(request(), 'id');
         $switchToEnUrl = $localeMgr->switchUrl(request(), 'en');
+        $switchToSuggestedUrl = $suggestedBannerLocale ? $localeMgr->switchUrl(request(), $suggestedBannerLocale) : $switchToEnUrl;
+        $stayCurrentUrl = $localeMgr->switchUrl(request(), $currentLocale);
 
         $mlbsJsI18n = [
             'locale' => $currentLocale,
-            'currency' => $isEn ? 'USD' : 'IDR',
+            'currency' => $localeMgr->currency($currentLocale),
             'copiedToast' => __('js.copied_toast'),
             'copyText' => __('js.copy_text'),
             'copyTextDone' => __('js.copy_text_done'),
@@ -168,7 +173,9 @@
     @endphp
     <title>{{ $effectiveTitle }}</title>
     <meta name="description" content="{{ $effectiveDesc }}">
-    <meta name="keywords" content="{{ $siteKeywords }}">
+    @if($currentLocale === 'id' && $siteKeywords !== '')
+        <meta name="keywords" content="{{ $siteKeywords }}">
+    @endif
     <meta name="robots" content="{{ $effectiveRobots }}">
     <link rel="canonical" href="@yield('canonical_url', $canonicalUrl)">
     @foreach($alternateUrls as $hrefLang => $hrefUrl)
@@ -557,23 +564,27 @@
     <script>(function(){var h=document.getElementById('siteHeader');if(!h)return;var t=parseInt(h.dataset.scrollThreshold||'1',10);var u=function(){if((window.scrollY||document.documentElement.scrollTop||0)>t)h.dataset.scrolled='true';else delete h.dataset.scrolled;};u();window.addEventListener('scroll',u,{passive:true});window.addEventListener('scrollend',u,{passive:true});})();</script>
 
     @if($suggestedBannerLocale)
+        @php
+            $suggestedMeta = $localeMgr->meta($suggestedBannerLocale);
+            $suggestedNative = (string) ($suggestedMeta['native_name'] ?? strtoupper($suggestedBannerLocale));
+        @endphp
         <div class="bg-teal-950 text-white border-b border-teal-800/70" role="region" aria-label="{{ __('nav.language_banner_aria') }}">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
                 <p class="text-teal-50">
-                    {{ $suggestedBannerLocale === 'en'
-                        ? __('nav.banner_suggest_en')
-                        : __('nav.banner_suggest_id') }}
+                    {{ $suggestedBannerLocale === 'id'
+                        ? __('nav.banner_suggest_id')
+                        : ($suggestedBannerLocale === 'en' ? __('nav.banner_suggest_en') : __('nav.banner_suggest_en') . ' (' . $suggestedNative . ')') }}
                 </p>
                 <div class="flex items-center gap-2 shrink-0">
-                    <a href="{{ $suggestedBannerLocale === 'en' ? $switchToEnUrl : $switchToIdUrl }}"
+                    <a href="{{ $switchToSuggestedUrl }}"
                        data-mlbs-locale-link="{{ $suggestedBannerLocale }}"
                        class="inline-flex items-center px-3 py-1 rounded-md bg-teal-500 hover:bg-teal-400 text-slate-950 font-semibold transition-colors">
-                        {{ $suggestedBannerLocale === 'en' ? __('nav.banner_switch_en') : __('nav.banner_switch_id') }}
+                        {{ $suggestedBannerLocale === 'id' ? __('nav.banner_switch_id') : ($suggestedBannerLocale === 'en' ? __('nav.banner_switch_en') : $suggestedNative) }}
                     </a>
-                    <a href="{{ $currentLocale === 'en' ? $switchToEnUrl : $switchToIdUrl }}"
+                    <a href="{{ $stayCurrentUrl }}"
                        data-mlbs-locale-link="{{ $currentLocale }}"
                        class="inline-flex items-center px-2.5 py-1 rounded-md text-teal-200 hover:text-white border border-teal-700/80 transition-colors">
-                        {{ $currentLocale === 'en' ? __('nav.banner_stay_en') : __('nav.banner_stay_id') }}
+                        {{ $currentLocale === 'id' ? __('nav.banner_stay_id') : __('nav.banner_stay_en') }}
                     </a>
                 </div>
             </div>
@@ -708,11 +719,14 @@
                         </li>
                     </ul>
 
-                    <span class="arc-footer-lang" aria-label="{{ __('nav.language_switcher') }}">
-                        <a href="{{ $switchToIdUrl }}" hreflang="id" lang="id" class="arc-footer-lang-item {{ ! $isEn ? 'is-active' : '' }}">ID</a>
-                        <span aria-hidden="true" class="arc-footer-lang-sep">/</span>
-                        <a href="{{ $switchToEnUrl }}" hreflang="en" lang="en" class="arc-footer-lang-item {{ $isEn ? 'is-active' : '' }}">EN</a>
-                    </span>
+                    <x-arc-locale-menu
+                        variant="footer"
+                        :id-url="$switchToIdUrl"
+                        :en-url="$switchToEnUrl"
+                        :current-locale="$currentLocale"
+                        trigger-id="footerLocaleMenuBtn"
+                        menu-id="footerLocaleMenuPanel"
+                    />
                 </div>
             </div>
         </div>

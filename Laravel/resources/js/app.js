@@ -58,9 +58,12 @@ function initArcSiteHeader() {
     if (!header) return;
 
     const threshold = parseInt(header.dataset.scrollThreshold || '1', 10);
+    let lastScrolled = null;
     const onScroll = () => {
         const y = window.scrollY || document.documentElement.scrollTop || 0;
         const scrolled = y > threshold;
+        if (scrolled === lastScrolled) return;
+        lastScrolled = scrolled;
         if (scrolled) {
             header.dataset.scrolled = 'true';
         } else {
@@ -1528,16 +1531,27 @@ function initArcLocaleMenus() {
         const positionPanel = () => {
             panel.style.left = '0px';
             panel.style.top = '0px';
+            panel.style.maxHeight = '';
             panel.hidden = false;
-            const panelRect = panel.getBoundingClientRect();
             const trRect = trigger.getBoundingClientRect();
             const margin = 12;
-            const left = Math.max(margin, Math.min(window.innerWidth - panelRect.width - margin, trRect.right - panelRect.width));
+            const spaceBelow = Math.max(160, window.innerHeight - trRect.bottom - 8 - margin);
+            const spaceAbove = Math.max(160, trRect.top - 8 - margin);
+            const openBelow = spaceBelow >= 220 || spaceBelow >= spaceAbove;
+            const maxAvail = Math.max(160, Math.min(380, openBelow ? spaceBelow : spaceAbove));
+            if (panel.classList.contains('is-multi-col')) {
+                panel.style.maxHeight = `${Math.round(maxAvail)}px`;
+            }
+
+            const panelRect = panel.getBoundingClientRect();
+            const isRtl = document.documentElement.dir === 'rtl';
+            const preferredLeft = isRtl ? trRect.left : trRect.right - panelRect.width;
+            const left = Math.max(margin, Math.min(window.innerWidth - panelRect.width - margin, preferredLeft));
             const below = trRect.bottom + 8;
             const above = trRect.top - panelRect.height - 8;
-            const top = below + panelRect.height <= window.innerHeight - margin
-                ? below
-                : (above >= margin ? above : Math.max(margin, window.innerHeight - panelRect.height - margin));
+            const top = openBelow
+                ? Math.min(below, Math.max(margin, window.innerHeight - panelRect.height - margin))
+                : Math.max(margin, above);
 
             panel.style.left = `${Math.round(left)}px`;
             panel.style.top = `${Math.round(top)}px`;
@@ -1629,6 +1643,22 @@ function initArcLocaleMenus() {
                 close(false);
             }
         });
+
+        panel.addEventListener('wheel', (e) => {
+            if (!isOpen) return;
+            const maxScroll = panel.scrollHeight - panel.clientHeight;
+            if (maxScroll <= 1) {
+                e.preventDefault();
+                e.stopPropagation();
+                return;
+            }
+            const atTop = panel.scrollTop <= 0 && e.deltaY < 0;
+            const atBottom = panel.scrollTop >= maxScroll - 1 && e.deltaY > 0;
+            if (atTop || atBottom) {
+                e.preventDefault();
+            }
+            e.stopPropagation();
+        }, { passive: false });
 
         window.addEventListener('resize', () => {
             if (isOpen) positionPanel();

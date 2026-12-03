@@ -46,7 +46,7 @@
             <div class="text-right">
                 <div class="text-xs text-slate-500 font-medium">{{ __('portal.inv_heading') }}</div>
                 <div class="font-mono-clean font-medium text-slate-900 text-sm mt-0.5">{{ $order->order_number }}</div>
-                <div class="text-xs text-slate-500 tabular-nums mt-0.5 font-normal">{{ ($order->paid_at ?? $order->created_at)?->format(is_english() ? 'M j, Y H:i' : 'd M Y H:i') }} {{ is_english() ? 'WIB (UTC+7)' : 'WIB' }}</div>
+                <div class="text-xs text-slate-500 tabular-nums mt-0.5 font-normal">{{ ($order->paid_at ?? $order->created_at)?->format((current_locale() !== 'id') ? 'M j, Y H:i' : 'd M Y H:i') }} {{ (current_locale() !== 'id') ? 'WIB (UTC+7)' : 'WIB' }}</div>
             </div>
         </div>
 
@@ -132,7 +132,7 @@
                 </div>
                 <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200/60 text-slate-500">
                     <span>{{ __('portal.inv_key_status') }} <strong class="font-medium text-slate-900">{{ $invLic->isRevoked() ? __('portal.status_revoked') : ($invLic->isExpired() ? __('portal.status_expired') : __('portal.status_active')) }}</strong></span>
-                    <span>{{ __('portal.validity_label') }} <strong class="font-medium text-slate-900">{{ $invLic->expires_at ? $invLic->expires_at->format(is_english() ? 'M j, Y' : 'd M Y') : __('portal.lifetime_valid') }}</strong></span>
+                    <span>{{ __('portal.validity_label') }} <strong class="font-medium text-slate-900">{{ $invLic->expires_at ? $invLic->expires_at->format((current_locale() !== 'id') ? 'M j, Y' : 'd M Y') : __('portal.lifetime_valid') }}</strong></span>
                 </div>
             </div>
         @endif

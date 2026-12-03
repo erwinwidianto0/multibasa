@@ -32,8 +32,8 @@ return Application::configure(basePath: dirname(__DIR__))
             \Illuminate\Auth\Middleware\Authenticate::class,
             \App\Http\Middleware\SetSiteLocale::class,
         );
-        $middleware->redirectGuestsTo(fn (\Illuminate\Http\Request $request) => function_exists('lroute') ? lroute('login', [], ($request->is('en', 'en/*') ? 'en' : 'id')) : route('login'));
-        $middleware->redirectUsersTo(fn (\Illuminate\Http\Request $request) => function_exists('lroute') ? lroute('dashboard', [], ($request->is('en', 'en/*') ? 'en' : 'id')) : route('dashboard'));
+        $middleware->redirectGuestsTo(fn (\Illuminate\Http\Request $request) => function_exists('lroute') ? lroute('login', [], locale_manager()->resolveRequestLocale($request)) : route('login'));
+        $middleware->redirectUsersTo(fn (\Illuminate\Http\Request $request) => function_exists('lroute') ? lroute('dashboard', [], locale_manager()->resolveRequestLocale($request)) : route('dashboard'));
         $middleware->alias([
             'admin' => EnsureAdmin::class,
         ]);
@@ -44,7 +44,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 return response()->json(['message' => 'CSRF token mismatch or session expired.'], 419);
             }
 
-            $loc = $request->is('en', 'en/*') ? 'en' : 'id';
+            $loc = function_exists('locale_manager') ? locale_manager()->resolveRequestLocale($request) : 'id';
 
             return redirect()->to(lroute('login', [], $loc))
                 ->withInput($request->except('password', 'password_confirmation', '_token'))
@@ -57,7 +57,7 @@ return Application::configure(basePath: dirname(__DIR__))
                     return response()->json(['message' => 'CSRF token mismatch or session expired.'], 419);
                 }
 
-                $loc = $request->is('en', 'en/*') ? 'en' : 'id';
+                $loc = function_exists('locale_manager') ? locale_manager()->resolveRequestLocale($request) : 'id';
 
                 return redirect()->to(lroute('login', [], $loc))
                     ->withInput($request->except('password', 'password_confirmation', '_token'))

@@ -188,7 +188,7 @@
                         <div class="text-xs text-slate-600 dark:text-slate-400 md:text-right">
                             {{ __('portal.validity_label') }}
                             <strong class="font-medium text-slate-900 dark:text-white tabular-nums">
-                                {{ $license->expires_at ? $license->expires_at->format(is_english() ? 'M j, Y' : 'd M Y') : __('portal.lifetime_valid') }}
+                                {{ $license->expires_at ? $license->expires_at->format((current_locale() !== 'id') ? 'M j, Y' : 'd M Y') : __('portal.lifetime_valid') }}
                             </strong>
                         </div>
                     </div>
@@ -223,7 +223,7 @@
                                                     </span>
                                                 </td>
                                                 <td class="font-mono-clean text-xs">v{{ $act->plugin_version }}</td>
-                                                <td class="text-slate-500 dark:text-slate-400 tabular-nums font-normal text-xs">{{ $act->last_seen_at?->format(is_english() ? 'M j, Y H:i' : 'd M Y H:i') ?? '-' }}</td>
+                                                <td class="text-slate-500 dark:text-slate-400 tabular-nums font-normal text-xs">{{ $act->last_seen_at?->format((current_locale() !== 'id') ? 'M j, Y H:i' : 'd M Y H:i') ?? '-' }}</td>
                                                 <td class="text-right">
                                                     <form method="POST" action="{{ lroute('portal.activations.revoke', ['activation' => $act->id]) }}" class="inline" onsubmit="return confirm(this.dataset.confirm);" data-confirm="{{ __('portal.confirm_revoke_domain', ['domain' => $act->domain]) }}">
                                                         @csrf

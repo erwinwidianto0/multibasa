@@ -1366,6 +1366,51 @@ html.dark .arc-studio-lang-btn[aria-pressed="false"]:hover,
     gap: 2px;
 }
 
+.arc-locale-panel.is-multi-col {
+    width: 24.5rem;
+    max-width: calc(100vw - 24px);
+    max-height: min(72dvh, 380px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    scrollbar-width: thin;
+}
+
+.arc-locale-list.is-multi-col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px;
+}
+
+@media (max-width: 480px) {
+    .arc-locale-panel.is-multi-col {
+        width: 15rem;
+    }
+
+    .arc-locale-list.is-multi-col {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.arc-locale-trigger.is-footer {
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 9999px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--foreground-muted);
+    font-size: 13px;
+}
+
+.arc-locale-trigger.is-footer:hover,
+.arc-locale-trigger.is-footer[data-state="open"] {
+    color: var(--foreground);
+    border-color: var(--border-strong);
+    background: color-mix(in oklch, var(--foreground) 6%, transparent);
+}
+
 .arc-locale-item {
     display: flex;
     align-items: center;

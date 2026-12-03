@@ -77,7 +77,7 @@ class Plan extends Model
     {
         $target = $locale ?? current_locale();
 
-        if ($target === 'en' && (int) $this->price_usd > 0) {
+        if ($target !== 'id' && ((int) $this->price_usd > 0 || (int) $this->price_idr === 0)) {
             return $this->formattedPriceUsd();
         }
 
@@ -141,10 +141,16 @@ class Plan extends Model
         }
 
         if ($this->relationLoaded('translations')) {
-            return $this->translations->firstWhere('locale', $target);
+            return $this->translations->firstWhere('locale', $target)
+                ?? ($target !== 'en' ? $this->translations->firstWhere('locale', 'en') : null);
         }
 
-        return $this->translations()->where('locale', $target)->first();
+        $exact = $this->translations()->where('locale', $target)->first();
+        if ($exact !== null || $target === 'en') {
+            return $exact;
+        }
+
+        return $this->translations()->where('locale', 'en')->first();
     }
 
     public function localizedName(?string $locale = null): string
@@ -192,10 +198,18 @@ class Plan extends Model
     public function billingLabel(?string $locale = null): string
     {
         $target = $locale ?? current_locale();
-        if ($target === 'en') {
-            return $this->isLifetime() ? 'one-time (Lifetime)' : 'per year';
-        }
 
-        return $this->isLifetime() ? 'sekali bayar (Lifetime)' : 'per tahun';
+        return match ($target) {
+            'id' => $this->isLifetime() ? 'sekali bayar (Lifetime)' : 'per tahun',
+            'ja' => $this->isLifetime() ? '買い切り (Lifetime)' : '年額',
+            'ar' => $this->isLifetime() ? 'دفعة واحدة (Lifetime)' : 'سنويا',
+            'es' => $this->isLifetime() ? 'pago unico (Lifetime)' : 'por ano',
+            'zh' => $this->isLifetime() ? '一次性买断 (Lifetime)' : '每年',
+            'de' => $this->isLifetime() ? 'einmalig (Lifetime)' : 'pro Jahr',
+            'fr' => $this->isLifetime() ? 'paiement unique (Lifetime)' : 'par an',
+            'pt' => $this->isLifetime() ? 'pagamento unico (Lifetime)' : 'por ano',
+            'ko' => $this->isLifetime() ? '일회성 결제 (Lifetime)' : '연간',
+            default => $this->isLifetime() ? 'one-time (Lifetime)' : 'per year',
+        };
     }
 }

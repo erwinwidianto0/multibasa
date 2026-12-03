@@ -58,14 +58,23 @@ export function initHomeStage() {
 
     // Smart Lenis:
     // - Touch-only phones already have GPU compositor-threaded native momentum scroll (Lenis doesn't
-    //   smooth touch by default, so skipping its permanent 60fps RAF loop saves constant mobile CPU).
-    // - Desktop keeps exact Lenis smooth scrolling with self-sleeping RAF (0% idle CPU when still).
+    //   smooth touch by default, so skipping its RAF loop saves constant mobile CPU).
+    // - Auth & transactional checkout/order pages keep instant native scroll for forms & payment modals.
+    // - Desktop public storefront pages share consistent self-sleeping Lenis (0% idle CPU when still):
+    //   cinematic 1.6s on Homepage (#stage) and crisp 1.0s on subpages (/fitur, /harga, /tentang, /panduan, /kontak).
+    const isHomeStage = Boolean(document.getElementById('stage'));
+    const isFormOrAuthPage = Boolean(document.querySelector('.hm-auth-stage, .hm-tx-card'));
+    const isBlogDocsPage = Boolean(document.querySelector('.arc-blog-root'));
     let lenis = null;
-    if (!reducedMotion && !perf.touchOnly && document.getElementById('stage')) {
+    if (!reducedMotion && !perf.touchOnly && !isFormOrAuthPage) {
         lenis = new Lenis({
-            duration: 1.6,
+            duration: isHomeStage ? 1.6 : 1.0,
             easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-            anchors: true,
+            anchors: !isBlogDocsPage,
+            prevent: (node) => Boolean(
+                node && typeof node.closest === 'function'
+                && node.closest('[data-lenis-prevent], .arc-locale-panel, .arc-um-panel, .arc-notif-panel')
+            ),
         });
         let prevTime = performance.now();
         let elapsedMs = 0;
@@ -121,6 +130,17 @@ export function initHomeStage() {
     const heroStageEl = document.getElementById('stage');
     const closingStageEl = document.getElementById('get-started');
 
+    // Direct leaf-element references for 100% GPU compositor-only updates (zero inherited CSS var subtree recalc)
+    const heroWordmarkEl = heroStageEl ? heroStageEl.querySelector('.hm-hero-wordmark') : null;
+    const heroCopyEl = heroStageEl ? heroStageEl.querySelector('.hm-hero-copy') : null;
+    const heroCueEl = heroStageEl ? heroStageEl.querySelector('.hm-scroll-cue') : null;
+    const heroFloorFadeEl = heroStageEl ? heroStageEl.querySelector('.hm-stage-floor-fade') : null;
+    const heroWatchBarEl = heroStageEl ? heroStageEl.querySelector('.hm-stage-watch-bar') : null;
+
+    const closingWordmarkEl = closingStageEl ? closingStageEl.querySelector('.hm-closing-wordmark') : null;
+    const closingFloorFadeEl = closingStageEl ? closingStageEl.querySelector('.hm-stage-floor-fade-closing') : null;
+    const closingInnerEl = closingStageEl ? closingStageEl.querySelector('.hm-closing-inner') : null;
+
     // Cached document metrics for Hero stage (eliminates getBoundingClientRect() inside 60fps loops)
     let heroDocTop = 0;
     let heroDocHeight = 0;
@@ -138,7 +158,11 @@ export function initHomeStage() {
     window.addEventListener('orientationchange', measureHeroMetrics, { passive: true });
 
     let laptopStages = null;
-    const screenVideoCtrl = initScreenVideoStage();
+    const screenVideoCtrl = initScreenVideoStage((isOpen) => {
+        if (laptopStages && typeof laptopStages.setHeroPortalOpen === 'function') {
+            laptopStages.setHeroPortalOpen(isOpen);
+        }
+    });
     const auroraCtrl = initAuroraSilkCanvas(reducedMotion, perf);
     let latestRawP = 0;
     let latestO = 0;
@@ -146,13 +170,18 @@ export function initHomeStage() {
 
     // Diff-guard caches to skip redundant DOM style/attribute mutations on unchanged frames
     const heroCache = {};
+    const setStyleDiff = (el, cache, key, prop, val) => {
+        if (!el || cache[key] === val) return;
+        cache[key] = val;
+        el.style[prop] = val;
+    };
     const setCssVarDiff = (el, cache, prop, val) => {
-        if (cache[prop] === val) return;
+        if (!el || cache[prop] === val) return;
         cache[prop] = val;
         el.style.setProperty(prop, val);
     };
     const setAttrDiff = (el, cache, attr, val) => {
-        if (cache[attr] === val) return;
+        if (!el || cache[attr] === val) return;
         cache[attr] = val;
         el.setAttribute(attr, val);
     };
@@ -179,15 +208,13 @@ export function initHomeStage() {
         const watch = reducedMotion ? 1 : smoothstep(clamp01((D - 0.66) / 0.14));
         const lidOpen = reducedMotion || D >= 0.66;
 
-        setCssVarDiff(heroStageEl, heroCache, '--p', D.toFixed(4));
-        setCssVarDiff(heroStageEl, heroCache, '--open', s.toFixed(4));
-        setCssVarDiff(heroStageEl, heroCache, '--rise', s.toFixed(4));
-        setCssVarDiff(heroStageEl, heroCache, '--copy', copyFade.toFixed(4));
-        setCssVarDiff(heroStageEl, heroCache, '--hint', hintFade.toFixed(4));
-        setCssVarDiff(heroStageEl, heroCache, '--word', word.toFixed(4));
-        setCssVarDiff(heroStageEl, heroCache, '--word-sink', wordSink.toFixed(4));
-        setCssVarDiff(heroStageEl, heroCache, '--fade', fade.toFixed(4));
-        setCssVarDiff(heroStageEl, heroCache, '--watch', watch.toFixed(4));
+        // Direct leaf GPU compositor updates (0 inherited CSS vars, 0 font-size layout, 0 top reflow)
+        setStyleDiff(heroCopyEl, heroCache, 'copyOp', 'opacity', copyFade.toFixed(4));
+        setStyleDiff(heroCueEl, heroCache, 'cueOp', 'opacity', hintFade.toFixed(4));
+        setStyleDiff(heroCueEl, heroCache, 'cueTf', 'transform', `translate3d(-50%, ${((1 - hintFade) * 10).toFixed(1)}px, 0)`);
+        setStyleDiff(heroWordmarkEl, heroCache, 'wmOp', 'opacity', (word * 0.90).toFixed(4));
+        setStyleDiff(heroFloorFadeEl, heroCache, 'ffOp', 'opacity', fade.toFixed(4));
+        setStyleDiff(heroWatchBarEl, heroCache, 'wbOp', 'opacity', watch.toFixed(4));
 
         setAttrDiff(heroStageEl, heroCache, 'data-lid-open', lidOpen ? 'true' : 'false');
         setAttrDiff(heroStageEl, heroCache, 'data-copy-hidden', copyFade <= 0.02 ? 'true' : 'false');
@@ -198,6 +225,35 @@ export function initHomeStage() {
             const vh = Math.max(1, window.innerHeight);
             const oxPx = screen.lidCenterX ?? vw * 0.5;
             const oyPx = screen.auroraOriginY ?? vh * 0.93;
+
+            const wordFontPx = (screen.lidWidth || 653) * 0.255;
+            const wordScale = Math.max(0.05, wordFontPx / 168);
+            const wordY = screen.lidTopY + wordSink * wordFontPx;
+            setStyleDiff(
+                heroWordmarkEl,
+                heroCache,
+                'wmTf',
+                'transform',
+                `translate3d(${oxPx.toFixed(1)}px, ${wordY.toFixed(1)}px, 0) translate(-50%, -100%) scale(${wordScale.toFixed(4)})`
+            );
+
+            setStyleDiff(heroFloorFadeEl, heroCache, 'ffTf', 'transform', `translate3d(0, ${screen.fadeFrom}px, 0)`);
+            setCssVarDiff(heroFloorFadeEl, heroCache, '--fade-span', `${screen.fadeSpan}px`);
+
+            const watchBaseY = vh <= 500
+                ? Math.min(screen.fadeFrom + screen.fadeSpan * 1.15, vh - 40)
+                : (vw <= 640
+                    ? Math.min(vh - 52, screen.deckY + 42)
+                    : Math.min(screen.fadeFrom + screen.fadeSpan * 1.15, vh - 56));
+            const watchY = watchBaseY + (1 - watch) * 10;
+            setStyleDiff(
+                heroWatchBarEl,
+                heroCache,
+                'wbTf',
+                'transform',
+                `translate3d(-50%, calc(${watchY.toFixed(1)}px - 50%), 0)`
+            );
+
             if (auroraCtrl) {
                 auroraCtrl.setHeroAurora(oxPx, oyPx, s);
             }
@@ -250,12 +306,10 @@ export function initHomeStage() {
         const wordSink = reducedMotion ? 0.46 : 0.46 - 0.225 * s;
         const copy = reducedMotion ? 1 : smoothstep(clamp01((D - 0.56) / 0.30));
 
-        setCssVarDiff(closingStageEl, closingCache, '--p', D.toFixed(4));
-        setCssVarDiff(closingStageEl, closingCache, '--open', s.toFixed(4));
-        setCssVarDiff(closingStageEl, closingCache, '--fade', fade.toFixed(4));
-        setCssVarDiff(closingStageEl, closingCache, '--word', word.toFixed(4));
-        setCssVarDiff(closingStageEl, closingCache, '--word-sink', wordSink.toFixed(4));
-        setCssVarDiff(closingStageEl, closingCache, '--copy', copy.toFixed(4));
+        setStyleDiff(closingFloorFadeEl, closingCache, 'ffOp', 'opacity', fade.toFixed(4));
+        setStyleDiff(closingWordmarkEl, closingCache, 'wmOp', 'opacity', (word * 0.90).toFixed(4));
+        setStyleDiff(closingInnerEl, closingCache, 'inOp', 'opacity', copy.toFixed(4));
+        setStyleDiff(closingInnerEl, closingCache, 'inTf', 'transform', `translate3d(0, ${((1 - copy) * 20).toFixed(1)}px, 0)`);
         setAttrDiff(closingStageEl, closingCache, 'data-copy-hidden', !reducedMotion && D <= 0.50 ? 'true' : 'false');
 
         if (screen && typeof screen.lidTopY === 'number') {
@@ -263,12 +317,20 @@ export function initHomeStage() {
             const vh = Math.max(1, window.innerHeight);
             const oxPx = screen.lidCenterX ?? vw * 0.5;
             const oyPx = screen.auroraOriginY ?? vh * 0.55;
-            setCssVarDiff(closingStageEl, closingCache, '--lid-x', `${(screen.lidCenterX ?? vw * 0.5).toFixed(1)}px`);
-            setCssVarDiff(closingStageEl, closingCache, '--lid-y', `${screen.lidTopY.toFixed(1)}px`);
-            setCssVarDiff(closingStageEl, closingCache, '--lid-w', `${screen.lidWidth.toFixed(1)}px`);
-            setCssVarDiff(closingStageEl, closingCache, '--deck-y', `${screen.deckY.toFixed(1)}px`);
-            setCssVarDiff(closingStageEl, closingCache, '--fade-from', `${screen.fadeFrom}px`);
-            setCssVarDiff(closingStageEl, closingCache, '--fade-span', `${screen.fadeSpan}px`);
+
+            const wordFontPx = (screen.lidWidth || 653) * 0.255;
+            const wordScale = Math.max(0.05, wordFontPx / 168);
+            const wordY = screen.lidTopY + wordSink * wordFontPx;
+            setStyleDiff(
+                closingWordmarkEl,
+                closingCache,
+                'wmTf',
+                'transform',
+                `translate3d(${oxPx.toFixed(1)}px, ${wordY.toFixed(1)}px, 0) translate(-50%, -100%) scale(${wordScale.toFixed(4)})`
+            );
+            setStyleDiff(closingFloorFadeEl, closingCache, 'ffTf', 'transform', `translate3d(0, ${screen.fadeFrom}px, 0)`);
+            setCssVarDiff(closingFloorFadeEl, closingCache, '--fade-span', `${screen.fadeSpan}px`);
+
             if (auroraCtrl && typeof auroraCtrl.setClosingAurora === 'function') {
                 auroraCtrl.setClosingAurora(oxPx, oyPx, s);
             }
@@ -299,32 +361,43 @@ export function initHomeStage() {
 
     const hasLaptopCanvas = Boolean(document.querySelector('[data-hm-laptop-canvas]'));
     if (hasLaptopCanvas) {
-        import('./home-laptop-3d.js')
-            .then(({ mountLaptopStages }) => {
-                laptopStages = mountLaptopStages({
-                    onHeroFrame: (frame) => {
-                        if (!heroStageEl || !frame) return;
-                        applyHeroVisualFrame({
-                            targetP: latestRawP,
-                            targetO: latestO,
-                            dampedP: frame.dampedP,
-                            openS: frame.openS,
-                            screen: frame.screen,
-                        });
-                    },
-                    onClosingFrame: (frame) => {
-                        if (!frame) return;
-                        applyClosingVisualFrame({
-                            targetP: latestClosingP,
-                            dampedP: frame.dampedP,
-                            openS: frame.openS,
-                            screen: frame.screen,
-                        });
-                    },
-                });
-                window.dispatchEvent(new CustomEvent('mlbs:laptop-ready'));
-            })
-            .catch(() => {});
+        // Yield 1 animation frame so Hero headline, CTA, and Aurora complete First Paint before Three.js boots
+        const bootLaptop3D = () => {
+            import('./home-laptop-3d.js')
+                .then(({ mountLaptopStages }) => {
+                    laptopStages = mountLaptopStages({
+                        onHeroFrame: (frame) => {
+                            if (!heroStageEl || !frame) return;
+                            applyHeroVisualFrame({
+                                targetP: latestRawP,
+                                targetO: latestO,
+                                dampedP: frame.dampedP,
+                                openS: frame.openS,
+                                screen: frame.screen,
+                            });
+                        },
+                        onClosingFrame: (frame) => {
+                            if (!frame) return;
+                            applyClosingVisualFrame({
+                                targetP: latestClosingP,
+                                dampedP: frame.dampedP,
+                                openS: frame.openS,
+                                screen: frame.screen,
+                            });
+                        },
+                    });
+                    if (screenVideoCtrl && typeof screenVideoCtrl.isOpen === 'function' && laptopStages) {
+                        laptopStages.setHeroPortalOpen(screenVideoCtrl.isOpen());
+                    }
+                    window.dispatchEvent(new CustomEvent('mlbs:laptop-ready'));
+                })
+                .catch(() => {});
+        };
+        if (perf.isLite) {
+            requestAnimationFrame(() => setTimeout(bootLaptop3D, 0));
+        } else {
+            requestAnimationFrame(bootLaptop3D);
+        }
     }
 
     initHeaderNightTracker();
@@ -550,13 +623,14 @@ function initAuroraSilkCanvas(reducedMotion, perf = {}) {
             float up = smoothstep(-0.7, 0.5, lift);
             float angle = atan(q.x, q.y);
 
-            // Radial bloom
+            // Radial bloom (algebraic r*sqrt(r) replaces slow pow() transcendental on mobile GPUs)
             float a0 = angle / 0.6;
             float crown = 1.0 - open * 0.62 * exp(-(a0 * a0));
             float a1 = angle / mix(0.74, 1.1, open);
             float cone = mix(1.0, exp(-(a1 * a1)), smoothstep(0.0, 0.34, r));
             float reach = mix(0.58, 0.42, open);
-            float bloom = exp(-pow(r / reach, 1.6)) * mix(0.25, 1.0, cone) * mix(0.8, 0.3, open);
+            float rr = r / reach;
+            float bloom = exp(-(rr * sqrt(rr))) * mix(0.25, 1.0, cone) * mix(0.8, 0.3, open);
 
             // Traveling wave veil
             float phase = r * 2.3 - t * 0.3 - open * 1.3 + noise(q * 1.2 + vec2(0.0, -t * 0.1)) * 1.6;
@@ -568,9 +642,10 @@ function initAuroraSilkCanvas(reducedMotion, perf = {}) {
             float sway = noise(vec2(uv.x * 2.2 + t * 0.08, t * 0.06 + 1.7));
             float ceiling = smoothstep(0.7, 1.14, uv.y + sway * 0.16 + abs(uv.x - 0.5) * 0.14 + (uv.x - 0.5) * 0.1) * 0.9;
 
-            // Rays
+            // Rays (algebraic ry*ry*sqrt(ry) replaces pow(ry, 2.4))
             float ray = noise(vec2(angle * 6.5, t * 0.2));
-            ray = pow(clamp(ray * 1.5 + 0.3, 0.0, 1.0), 2.4) * exp(-r * 1.5) * smoothstep(0.05, 0.32, r) * up * 0.3;
+            float ry = clamp(ray * 1.5 + 0.3, 0.0, 1.0);
+            ray = (ry * ry * sqrt(ry)) * exp(-r * 1.5) * smoothstep(0.05, 0.32, r) * up * 0.3;
 
             // Screen-blend luminance combine + corner vignette
             float light = 1.0 - (1.0 - min(bloom, 0.95)) * (1.0 - min(veil * 0.95, 0.95)) * (1.0 - ceiling) * (1.0 - ray);
@@ -793,8 +868,8 @@ function initAuroraSilkCanvas(reducedMotion, perf = {}) {
     const tick = (now) => {
         animId = null;
         if (visibleSet.size === 0 || document.hidden || reducedMotion) return;
-        // On lite/budget phones, gently pace slow ambient aurora mist at 30fps (60fps burst during theme toggle)
-        const minIntervalMs = (isLiteMode && themeSettled) ? 32 : 0;
+        // On lite/budget phones, gently pace slow ambient aurora mist at ~24fps (60fps burst during theme toggle)
+        const minIntervalMs = (isLiteMode && themeSettled) ? 42 : 0;
         if (minIntervalMs === 0 || (now - lastDrawMs) >= minIntervalMs) {
             renderVisible(now);
         }
@@ -1000,7 +1075,7 @@ function computeMatrix3d(srcW, srcH, c) {
     return `matrix3d(${h[0].toFixed(6)},${h[3].toFixed(6)},0,${h[6].toFixed(7)},${h[1].toFixed(6)},${h[4].toFixed(6)},0,${h[7].toFixed(7)},0,0,1,0,${h[2].toFixed(3)},${h[5].toFixed(3)},0,1)`;
 }
 
-function initScreenVideoStage() {
+function initScreenVideoStage(onPortalChange) {
     const portal = document.getElementById('mlbs-studio-root');
     const stage = document.getElementById('stage');
     if (!portal || !portal.classList.contains('hm-screen-portal')) return null;
@@ -1011,59 +1086,47 @@ function initScreenVideoStage() {
     let isPortalOpen = false;
     let portalM3dInitialized = false;
     let lastM3d = '';
-    const stageVarCache = {};
-
-    const setStageVar = (prop, val) => {
-        if (!stage || stageVarCache[prop] === val) return;
-        stageVarCache[prop] = val;
-        stage.style.setProperty(prop, val);
-    };
 
     const setPortalActive = (active, screen) => {
-        if (screen && screen.width > 0 && screen.height > 0) {
-            if (active || isPortalOpen) {
-                const m3d = screen.corners ? computeMatrix3d(PORTAL_W, PORTAL_H, screen.corners) : null;
-                if (m3d) {
-                    if (!portalM3dInitialized) {
-                        portalM3dInitialized = true;
-                        portal.style.left = '0px';
-                        portal.style.top = '0px';
-                        portal.style.width = `${PORTAL_W}px`;
-                        portal.style.height = `${PORTAL_H}px`;
-                        portal.style.setProperty('--hm-screen-radius', STATIC_RADIUS);
-                    }
-                    if (m3d !== lastM3d) {
-                        lastM3d = m3d;
-                        portal.style.transform = m3d;
-                    }
-                } else {
-                    portalM3dInitialized = false;
-                    lastM3d = '';
-                    portal.style.transform = '';
-                    portal.style.left = `${screen.left.toFixed(2)}px`;
-                    portal.style.top = `${screen.top.toFixed(2)}px`;
-                    portal.style.width = `${screen.width.toFixed(2)}px`;
-                    portal.style.height = `${screen.height.toFixed(2)}px`;
-                    portal.style.setProperty('--hm-screen-radius', `${screen.radius}px`);
+        if (screen && screen.width > 0 && screen.height > 0 && (active || isPortalOpen)) {
+            const m3d = screen.corners ? computeMatrix3d(PORTAL_W, PORTAL_H, screen.corners) : null;
+            if (m3d) {
+                if (!portalM3dInitialized) {
+                    portalM3dInitialized = true;
+                    portal.style.left = '0px';
+                    portal.style.top = '0px';
+                    portal.style.width = `${PORTAL_W}px`;
+                    portal.style.height = `${PORTAL_H}px`;
+                    portal.style.setProperty('--hm-screen-radius', STATIC_RADIUS);
                 }
-            }
-
-            if (stage && typeof screen.lidTopY === 'number') {
-                setStageVar('--lid-x', `${(screen.lidCenterX ?? (window.innerWidth * 0.5)).toFixed(1)}px`);
-                setStageVar('--lid-y', `${screen.lidTopY.toFixed(1)}px`);
-                setStageVar('--lid-w', `${screen.lidWidth.toFixed(1)}px`);
-                setStageVar('--deck-y', `${screen.deckY.toFixed(1)}px`);
-                setStageVar('--fade-from', `${screen.fadeFrom}px`);
-                setStageVar('--fade-span', `${screen.fadeSpan}px`);
+                if (m3d !== lastM3d) {
+                    lastM3d = m3d;
+                    portal.style.transform = m3d;
+                }
+            } else {
+                portalM3dInitialized = false;
+                lastM3d = '';
+                portal.style.transform = '';
+                portal.style.left = `${screen.left.toFixed(2)}px`;
+                portal.style.top = `${screen.top.toFixed(2)}px`;
+                portal.style.width = `${screen.width.toFixed(2)}px`;
+                portal.style.height = `${screen.height.toFixed(2)}px`;
+                portal.style.setProperty('--hm-screen-radius', `${screen.radius}px`);
             }
         }
 
         if (active === isPortalOpen) return;
         isPortalOpen = active;
         portal.setAttribute('data-open', active ? 'true' : 'false');
+        if (typeof onPortalChange === 'function') {
+            onPortalChange(active);
+        }
     };
 
     return {
+        isOpen() {
+            return isPortalOpen;
+        },
         sync({ s, screen, stageRect }) {
             const rectValid = Boolean(screen && screen.width > 90 && screen.height > 55);
             let inViewBand = true;
@@ -1397,16 +1460,32 @@ function initStackShowcase(reducedMotion, lenis) {
         });
     });
 
+    let mobileSettled = false;
+    let cachedDocTop = 0;
+    let cachedHeight = 1;
+    const measureStack = () => {
+        const r = section.getBoundingClientRect();
+        cachedDocTop = r.top + (window.scrollY || 0);
+        cachedHeight = Math.max(1, r.height);
+    };
+
     const syncCubeToScroll = () => {
         scrollRaf = null;
         if (!isDesktop3D()) {
-            clearCylinderStyles();
-            activateState(activeIdx, false);
+            if (!mobileSettled) {
+                mobileSettled = true;
+                clearCylinderStyles();
+                activateState(activeIdx, false);
+            }
             return;
         }
-        const rect = section.getBoundingClientRect();
-        const maxScroll = Math.max(1, rect.height - window.innerHeight);
-        const rawP = clamp01(-rect.top / maxScroll);
+        mobileSettled = false;
+        const sy = window.scrollY || 0;
+        const vh = Math.max(1, window.innerHeight);
+        const top = cachedDocTop - sy;
+        if (top > vh + 240 || (top + cachedHeight) < -240) return;
+        const maxScroll = Math.max(1, cachedHeight - vh);
+        const rawP = clamp01(-top / maxScroll);
         targetPos = scrollToPos(rawP);
         lastScrollTs = performance.now();
         ensureAnimating();
@@ -1417,18 +1496,29 @@ function initStackShowcase(reducedMotion, lenis) {
         scrollRaf = requestAnimationFrame(syncCubeToScroll);
     };
 
-    window.addEventListener('scroll', scheduleCube, { passive: true });
-    window.addEventListener('resize', scheduleCube, { passive: true });
+    const onStackResize = () => {
+        measureStack();
+        mobileSettled = false;
+        scheduleCube();
+    };
 
+    if ('ResizeObserver' in window) {
+        new ResizeObserver(onStackResize).observe(section);
+    }
+
+    window.addEventListener('scroll', scheduleCube, { passive: true });
+    window.addEventListener('resize', onStackResize, { passive: true });
+
+    measureStack();
     if (isDesktop3D()) {
-        const rect = section.getBoundingClientRect();
-        const maxScroll = Math.max(1, rect.height - window.innerHeight);
-        const rawP = clamp01(-rect.top / maxScroll);
+        const maxScroll = Math.max(1, cachedHeight - window.innerHeight);
+        const rawP = clamp01(-(cachedDocTop - (window.scrollY || 0)) / maxScroll);
         targetPos = scrollToPos(rawP);
         currentPos = targetPos;
         renderCylinder(currentPos);
         activateState(Math.round(currentPos), true);
     } else {
+        mobileSettled = true;
         clearCylinderStyles();
         activateState(0, false);
     }
@@ -1451,7 +1541,8 @@ function initIsometricLayers(reducedMotion, lenis) {
 
     const setActive = (idx, highlightAll = false) => {
         if (highlightAll) {
-            activeStep = -1;
+            if (activeStep === -2) return;
+            activeStep = -2;
             planes.forEach((p) => p.setAttribute('data-active', 'true'));
             steps.forEach((s) => s.setAttribute('data-active', 'true'));
             return;
@@ -1484,22 +1575,49 @@ function initIsometricLayers(reducedMotion, lenis) {
     });
 
     let rafId = null;
+    let mobileSettled = false;
+    let cachedDocTop = 0;
+    let cachedHeight = 1;
+    let lastLift = '';
+    let lastTurn = '';
+
+    const measureLayers = () => {
+        const r = section.getBoundingClientRect();
+        cachedDocTop = r.top + (window.scrollY || 0);
+        cachedHeight = Math.max(1, r.height);
+    };
+
     const update = () => {
         rafId = null;
         if (!isDesktop3D()) {
-            section.style.setProperty('--lift', '1');
-            section.style.setProperty('--turn', '0.5');
-            setActive(0, true);
+            if (!mobileSettled) {
+                mobileSettled = true;
+                section.style.setProperty('--lift', '1');
+                section.style.setProperty('--turn', '0.5');
+                setActive(0, true);
+            }
             return;
         }
+        mobileSettled = false;
 
-        const rect = section.getBoundingClientRect();
-        const range = Math.max(1, rect.height - window.innerHeight);
-        const progress = clamp01(-rect.top / range);
+        const sy = window.scrollY || 0;
+        const vh = Math.max(1, window.innerHeight);
+        const top = cachedDocTop - sy;
+        if (top > vh + 240 || (top + cachedHeight) < -240) return;
 
-        const lift = smoothstep(clamp01(progress / 0.55));
-        section.style.setProperty('--lift', lift.toFixed(4));
-        section.style.setProperty('--turn', progress.toFixed(4));
+        const range = Math.max(1, cachedHeight - vh);
+        const progress = clamp01(-top / range);
+
+        const liftStr = smoothstep(clamp01(progress / 0.55)).toFixed(4);
+        const turnStr = progress.toFixed(4);
+        if (liftStr !== lastLift) {
+            lastLift = liftStr;
+            section.style.setProperty('--lift', liftStr);
+        }
+        if (turnStr !== lastTurn) {
+            lastTurn = turnStr;
+            section.style.setProperty('--turn', turnStr);
+        }
 
         const nextIdx = Math.min(2, Math.floor(3.1 * progress));
         setActive(nextIdx, false);
@@ -1510,8 +1628,19 @@ function initIsometricLayers(reducedMotion, lenis) {
         rafId = requestAnimationFrame(update);
     };
 
+    const onResize = () => {
+        measureLayers();
+        mobileSettled = false;
+        schedule();
+    };
+
+    if ('ResizeObserver' in window) {
+        new ResizeObserver(onResize).observe(section);
+    }
+
     window.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', schedule, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
+    measureLayers();
     update();
 }
 

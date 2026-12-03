@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', __('features.page_title'))
+@section('meta_description', __('features.hero_subtitle'))
 @section('footer_from', 'background')
 
 @section('content')

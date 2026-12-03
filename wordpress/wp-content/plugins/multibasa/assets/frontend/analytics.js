@@ -14,12 +14,15 @@
 		return;
 	}
 
-	// Respect Do Not Track (DNT), Global Privacy Control (GPC), and automated headless bots.
+	// Block automated headless bots; honor DNT/GPC strictly when administrator opts in to analytics_respect_dnt.
+	if (navigator.webdriver === true) {
+		return;
+	}
 	if (
-		navigator.doNotTrack === '1' ||
-		window.doNotTrack === '1' ||
-		navigator.globalPrivacyControl === true ||
-		navigator.webdriver === true
+		cfg.respectDnt === true &&
+		(navigator.doNotTrack === '1' ||
+			window.doNotTrack === '1' ||
+			navigator.globalPrivacyControl === true)
 	) {
 		return;
 	}
@@ -44,8 +47,7 @@
 			params.set('browser_lang', (navigator.language || '').slice(0, 16));
 			params.set('referrer', document.referrer || '');
 
-			if (typeof navigator.sendBeacon === 'function') {
-				navigator.sendBeacon(cfg.ajaxUrl, params);
+			if (typeof navigator.sendBeacon === 'function' && navigator.sendBeacon(cfg.ajaxUrl, params)) {
 				return;
 			}
 			if (typeof window.fetch === 'function') {

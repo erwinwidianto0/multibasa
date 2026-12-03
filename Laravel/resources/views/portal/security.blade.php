@@ -74,7 +74,7 @@
             </div>
 
             <div class="text-[11px] text-slate-400 dark:text-slate-500 font-normal">
-                {{ __('portal.registered_since') }} <span class="tabular-nums text-slate-700 dark:text-slate-300">{{ $user->created_at->format(is_english() ? 'M j, Y' : 'd M Y') }}</span>
+                {{ __('portal.registered_since') }} <span class="tabular-nums text-slate-700 dark:text-slate-300">{{ $user->created_at->format((current_locale() !== 'id') ? 'M j, Y' : 'd M Y') }}</span>
             </div>
 
             <div class="pt-1">

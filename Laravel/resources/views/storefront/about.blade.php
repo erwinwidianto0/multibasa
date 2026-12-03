@@ -5,7 +5,6 @@
 
 @section('content')
 @php
-    $isEnAbout = is_english();
     $stats = [
         [
             'value' => 100,
@@ -98,7 +97,7 @@
             'heading' => __('about.fit_tab1_heading'),
             'desc' => __('about.fit_tab1_desc'),
             'edition' => __('about.fit_tab1_edition'),
-            'cta_label' => $isEnAbout ? 'Compare Free & Business plans' : 'Bandingkan paket Free & Business',
+            'cta_label' => __('about.fit_tab1_cta'),
             'cta_url' => lroute('pricing') . '#komparasi-lengkap',
             'points' => [
                 __('about.fit_tab1_point1'),
@@ -112,7 +111,7 @@
             'heading' => __('about.fit_tab2_heading'),
             'desc' => __('about.fit_tab2_desc'),
             'edition' => __('about.fit_tab2_edition'),
-            'cta_label' => $isEnAbout ? 'View Personal plan' : 'Lihat paket Personal',
+            'cta_label' => __('about.fit_tab2_cta'),
             'cta_url' => lroute('pricing'),
             'points' => [
                 __('about.fit_tab2_point1'),
@@ -126,7 +125,7 @@
             'heading' => __('about.fit_tab3_heading'),
             'desc' => __('about.fit_tab3_desc'),
             'edition' => __('about.fit_tab3_edition'),
-            'cta_label' => $isEnAbout ? 'View Agency Lifetime' : 'Lihat paket Agency Lifetime',
+            'cta_label' => __('about.fit_tab3_cta'),
             'cta_url' => lroute('pricing') . '#agency',
             'points' => [
                 __('about.fit_tab3_point1'),
@@ -233,17 +232,17 @@
                 <div class="arc-arch-schematic hm-card !p-5" data-hm-tilt aria-hidden="true">
                     <div class="arc-arch-node">
                         <div class="flex items-center justify-between gap-2">
-                            <span class="text-sm font-medium text-[var(--foreground)]">{{ $isEnAbout ? 'Your WordPress Hosting' : 'WordPress Hosting Anda' }}</span>
+                            <span class="text-sm font-medium text-[var(--foreground)]">{{ __('about.arch_wp_title') }}</span>
                             <span class="font-mono text-[11px] text-[var(--text-muted)]">MySQL + .l10n.php</span>
                         </div>
                         <p class="text-xs text-[var(--text-secondary)] leading-relaxed font-normal">
-                            {{ $isEnAbout ? 'Encrypted API keys and all translated pages stay inside your own server database.' : 'Kunci API terenkripsi dan seluruh hasil terjemahan menetap di database server Anda.' }}
+                            {{ __('about.arch_wp_desc') }}
                         </p>
                     </div>
 
                     <div class="arc-arch-connector">
                         <span class="arc-arch-connector-line"></span>
-                        <span class="font-mono whitespace-nowrap">{{ $isEnAbout ? 'Direct HTTPS · No proxy' : 'HTTPS langsung · Tanpa proxy' }}</span>
+                        <span class="font-mono whitespace-nowrap">{{ __('about.arch_connector') }}</span>
                         <span class="arc-arch-connector-line"></span>
                     </div>
 
@@ -253,7 +252,7 @@
                             <span class="font-mono text-[11px] text-[var(--accent-strong)]">BYOK</span>
                         </div>
                         <p class="text-xs text-[var(--text-secondary)] leading-relaxed font-normal">
-                            {{ $isEnAbout ? 'Billed directly at official API provider rates with zero per-word middleware markup.' : 'Tagihan langsung ke penyedia API resmi tanpa biaya perantara maupun kuota bulanan.' }}
+                            {{ __('about.arch_provider_desc') }}
                         </p>
                     </div>
                 </div>

@@ -72,7 +72,7 @@ Route::redirect('/en/masuk', '/en/login', 301);
 
 // Language Switcher (sets explicit visitor preference cookie)
 Route::get('/lang/{locale}', \App\Http\Controllers\LocaleSwitchController::class)
-    ->whereIn('locale', ['id', 'en'])
+    ->whereIn('locale', config('locales.supported', ['id', 'en']))
     ->name('lang.switch');
 
 // Admin route definition shared cleanly across root (/admin/*) and English mirror (/en/admin/*)
@@ -232,79 +232,129 @@ $registerAdminRoutes = static function (): void {
     });
 };
 
-// Bilingual English Subdirectory Routes (/en/*)
-Route::prefix('en')->name('en.')->group(function () use ($registerAdminRoutes): void {
-    // Public Storefront
-    Route::get('/', [StorefrontController::class, 'home'])->name('home');
-    Route::get('/features', [StorefrontController::class, 'features'])->name('features');
-    Route::get('/pricing', [StorefrontController::class, 'pricing'])->name('pricing');
-    Route::get('/about', [StorefrontController::class, 'about'])->name('about');
-    Route::get('/docs', [StorefrontController::class, 'docs'])->name('docs');
-    Route::get('/docs/{slug}', [StorefrontController::class, 'showDoc'])
-        ->where('slug', '[a-z0-9-]+')
-        ->name('docs.show');
-    Route::get('/contact', [StorefrontController::class, 'contact'])->name('contact');
-    Route::post('/contact', [StorefrontController::class, 'submitContact'])
-        ->middleware('throttle:contact-form')
-        ->name('contact.submit');
-    Route::get('/sitemap', [SeoPublicController::class, 'htmlSitemap'])->name('seo.html-sitemap');
-    Route::get('/feed.xml', [SeoPublicController::class, 'rssFeed'])->name('seo.feed');
-    Route::get('/llms.txt', [SeoPublicController::class, 'llmsTxt'])->name('seo.llms-txt');
+// Multilingual Prefixed Subdirectory Routes (/en/*, /ja/*, /ar/*, /es/*, /zh/*, /de/*, /fr/*, /pt/*, /ko/*)
+$prefixedLocales = array_values(array_diff(
+    (array) config('locales.supported', ['id', 'en']),
+    [(string) config('locales.default', 'id')]
+));
+$adminLocales = (array) config('locales.admin_locales', ['id', 'en']);
 
-    // Checkout & Orders
-    Route::get('/checkout/{plan:slug}', [StorefrontController::class, 'checkout'])->name('checkout.show');
-    Route::post('/checkout/{plan:slug}', [StorefrontController::class, 'placeOrder'])
-        ->middleware('throttle:checkout')
-        ->name('checkout.store');
-    Route::get('/orders/{orderNumber}', [StorefrontController::class, 'showOrder'])
-        ->middleware('throttle:orders')
-        ->name('orders.show');
-    Route::post('/orders/{orderNumber}/proof', [StorefrontController::class, 'uploadProof'])
-        ->middleware('throttle:proof-upload')
-        ->name('orders.upload-proof');
+foreach ($prefixedLocales as $localePrefix) {
+    /** @var array<string, string> $locSlugs */
+    $locSlugs = (array) config("locales.locales.{$localePrefix}.slugs", []);
+    $slugFeatures = trim((string) ($locSlugs['features'] ?? 'features'), '/');
+    $slugPricing = trim((string) ($locSlugs['pricing'] ?? 'pricing'), '/');
+    $slugAbout = trim((string) ($locSlugs['about'] ?? 'about'), '/');
+    $slugDocs = trim((string) ($locSlugs['docs'] ?? 'docs'), '/');
+    $slugContact = trim((string) ($locSlugs['contact'] ?? 'contact'), '/');
+    $slugSitemap = trim((string) ($locSlugs['sitemap'] ?? 'sitemap'), '/');
 
-    // Auth (Guest)
-    Route::middleware('guest')->group(function (): void {
-        Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-        Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login')->name('login.submit');
-        Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
-        Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:register')->name('register.submit');
-        Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('password.request');
-        Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])->middleware('throttle:login')->name('password.email');
-        Route::get('/reset-password/{token}', [AuthController::class, 'showResetPassword'])->name('password.reset');
-        Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:login')->name('password.update');
-    });
+    Route::prefix($localePrefix)->name($localePrefix . '.')->group(function () use (
+        $registerAdminRoutes,
+        $localePrefix,
+        $adminLocales,
+        $slugFeatures,
+        $slugPricing,
+        $slugAbout,
+        $slugDocs,
+        $slugContact,
+        $slugSitemap
+    ): void {
+        // Public Storefront with Native Localized Permalinks
+        Route::get('/', [StorefrontController::class, 'home'])->name('home');
+        Route::get('/' . $slugFeatures, [StorefrontController::class, 'features'])->name('features');
+        Route::get('/' . $slugPricing, [StorefrontController::class, 'pricing'])->name('pricing');
+        Route::get('/' . $slugAbout, [StorefrontController::class, 'about'])->name('about');
+        Route::get('/' . $slugDocs, [StorefrontController::class, 'docs'])->name('docs');
+        Route::get('/' . $slugDocs . '/{slug}', [StorefrontController::class, 'showDoc'])
+            ->where('slug', '[a-z0-9-]+')
+            ->name('docs.show');
+        Route::get('/' . $slugContact, [StorefrontController::class, 'contact'])->name('contact');
+        Route::post('/' . $slugContact, [StorefrontController::class, 'submitContact'])
+            ->middleware('throttle:contact-form')
+            ->name('contact.submit');
+        Route::get('/' . $slugSitemap, [SeoPublicController::class, 'htmlSitemap'])->name('seo.html-sitemap');
+        Route::get('/feed.xml', [SeoPublicController::class, 'rssFeed'])->name('seo.feed');
+        Route::get('/llms.txt', [SeoPublicController::class, 'llmsTxt'])->name('seo.llms-txt');
 
-    // Customer Portal & Authenticated Actions
-    Route::middleware('auth')->group(function (): void {
-        Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
-        Route::post('/email/verification-notification', [AuthController::class, 'resendVerificationNotification'])
-            ->middleware('throttle:6,1')
-            ->name('verification.send');
+        // 301 Fallback Redirects from English Slugs -> Localized Permalinks (zero 404s)
+        foreach ([
+            'features' => $slugFeatures,
+            'pricing' => $slugPricing,
+            'about' => $slugAbout,
+            'docs' => $slugDocs,
+            'contact' => $slugContact,
+            'sitemap' => $slugSitemap,
+        ] as $enFallback => $localizedSlug) {
+            if ($localizedSlug !== $enFallback) {
+                $encodedTarget = '/' . $localePrefix . '/' . rawurlencode($localizedSlug);
+                Route::redirect('/' . $enFallback, $encodedTarget, 301);
+            }
+        }
+        if ($slugDocs !== 'docs') {
+            Route::get('/docs/{slug}', static fn (string $slug) => redirect()->to(
+                '/' . $localePrefix . '/' . rawurlencode($slugDocs) . '/' . rawurlencode($slug),
+                301
+            ))->where('slug', '[a-z0-9-]+');
+        }
 
-        Route::get('/dashboard', [CustomerPortalController::class, 'dashboard'])->name('dashboard');
-        Route::get('/dashboard/licenses', [CustomerPortalController::class, 'licenses'])->name('portal.licenses');
-        Route::get('/dashboard/licenses/{license}/download', [CustomerPortalController::class, 'downloadRelease'])->name('portal.licenses.download');
-        Route::get('/dashboard/licenses/{license}/renew', [CustomerPortalController::class, 'showRenewLicense'])->name('portal.licenses.renew');
-        Route::get('/dashboard/licenses/{license}/upgrade/{plan:slug}', [CustomerPortalController::class, 'showUpgradeLicense'])->name('portal.licenses.upgrade');
-        Route::post('/dashboard/licenses/{license}/checkout', [CustomerPortalController::class, 'placeLicenseActionOrder'])
+        // Checkout & Orders
+        Route::get('/checkout/{plan:slug}', [StorefrontController::class, 'checkout'])->name('checkout.show');
+        Route::post('/checkout/{plan:slug}', [StorefrontController::class, 'placeOrder'])
             ->middleware('throttle:checkout')
-            ->name('portal.licenses.checkout');
-        Route::get('/dashboard/domains', [CustomerPortalController::class, 'domains'])->name('portal.domains');
-        Route::post('/dashboard/activations/{activation}/revoke', [CustomerPortalController::class, 'revokeActivation'])->name('portal.activations.revoke');
-        Route::get('/dashboard/orders', [CustomerPortalController::class, 'orders'])->name('portal.orders');
-        Route::get('/dashboard/orders/{order}/invoice', [CustomerPortalController::class, 'invoice'])->name('portal.orders.invoice');
-        Route::get('/dashboard/profile', [CustomerPortalController::class, 'security'])->name('portal.profile');
-        Route::get('/dashboard/security', [CustomerPortalController::class, 'security'])->name('portal.security');
-        Route::post('/dashboard/profile', [CustomerPortalController::class, 'updateProfile'])->name('portal.profile.update');
-        Route::post('/dashboard/password', [CustomerPortalController::class, 'updatePassword'])
-            ->middleware('throttle:login')
-            ->name('portal.password.update');
-    });
+            ->name('checkout.store');
+        Route::get('/orders/{orderNumber}', [StorefrontController::class, 'showOrder'])
+            ->middleware('throttle:orders')
+            ->name('orders.show');
+        Route::post('/orders/{orderNumber}/proof', [StorefrontController::class, 'uploadProof'])
+            ->middleware('throttle:proof-upload')
+            ->name('orders.upload-proof');
 
-    // Bilingual English Admin Panel (/en/admin/*)
-    Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group($registerAdminRoutes);
-});
+        // Auth (Guest)
+        Route::middleware('guest')->group(function (): void {
+            Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+            Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login')->name('login.submit');
+            Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
+            Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:register')->name('register.submit');
+            Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('password.request');
+            Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])->middleware('throttle:login')->name('password.email');
+            Route::get('/reset-password/{token}', [AuthController::class, 'showResetPassword'])->name('password.reset');
+            Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:login')->name('password.update');
+        });
+
+        // Customer Portal & Authenticated Actions
+        Route::middleware('auth')->group(function (): void {
+            Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+            Route::post('/email/verification-notification', [AuthController::class, 'resendVerificationNotification'])
+                ->middleware('throttle:6,1')
+                ->name('verification.send');
+
+            Route::get('/dashboard', [CustomerPortalController::class, 'dashboard'])->name('dashboard');
+            Route::get('/dashboard/licenses', [CustomerPortalController::class, 'licenses'])->name('portal.licenses');
+            Route::get('/dashboard/licenses/{license}/download', [CustomerPortalController::class, 'downloadRelease'])->name('portal.licenses.download');
+            Route::get('/dashboard/licenses/{license}/renew', [CustomerPortalController::class, 'showRenewLicense'])->name('portal.licenses.renew');
+            Route::get('/dashboard/licenses/{license}/upgrade/{plan:slug}', [CustomerPortalController::class, 'showUpgradeLicense'])->name('portal.licenses.upgrade');
+            Route::post('/dashboard/licenses/{license}/checkout', [CustomerPortalController::class, 'placeLicenseActionOrder'])
+                ->middleware('throttle:checkout')
+                ->name('portal.licenses.checkout');
+            Route::get('/dashboard/domains', [CustomerPortalController::class, 'domains'])->name('portal.domains');
+            Route::post('/dashboard/activations/{activation}/revoke', [CustomerPortalController::class, 'revokeActivation'])->name('portal.activations.revoke');
+            Route::get('/dashboard/orders', [CustomerPortalController::class, 'orders'])->name('portal.orders');
+            Route::get('/dashboard/orders/{order}/invoice', [CustomerPortalController::class, 'invoice'])->name('portal.orders.invoice');
+            Route::get('/dashboard/profile', [CustomerPortalController::class, 'security'])->name('portal.profile');
+            Route::get('/dashboard/security', [CustomerPortalController::class, 'security'])->name('portal.security');
+            Route::post('/dashboard/profile', [CustomerPortalController::class, 'updateProfile'])->name('portal.profile.update');
+            Route::post('/dashboard/password', [CustomerPortalController::class, 'updatePassword'])
+                ->middleware('throttle:login')
+                ->name('portal.password.update');
+        });
+
+        // Bilingual Admin Panel (/en/admin/*)
+        if (in_array($localePrefix, $adminLocales, true)) {
+            Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group($registerAdminRoutes);
+        }
+    });
+}
 
 Route::get('/download', [StorefrontController::class, 'downloadFree'])
     ->middleware('throttle:orders')

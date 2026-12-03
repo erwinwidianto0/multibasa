@@ -59,7 +59,7 @@
             $subCards = [
                 [
                     'title' => __('admin_seo.sm_card_html_title'),
-                    'path' => current_locale() === 'en' ? '/en/sitemap' : '/sitemap',
+                    'path' => rawurldecode(locale_manager()->route('seo.html-sitemap', [], current_locale(), false)),
                     'route' => 'seo.html-sitemap',
                     'localized' => true,
                     'active' => $sitemapEnabled && $htmlEnabled,

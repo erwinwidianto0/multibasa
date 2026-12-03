@@ -77,7 +77,7 @@
                                 </span>
                             </td>
                             <td class="text-slate-500 dark:text-slate-400 tabular-nums font-normal text-xs">
-                                {{ $ord->created_at->format(is_english() ? 'M j, Y H:i' : 'd M Y H:i') }}
+                                {{ $ord->created_at->format((current_locale() !== 'id') ? 'M j, Y H:i' : 'd M Y H:i') }}
                             </td>
                             <td class="text-right space-x-2 text-xs">
                                 <a href="{{ lroute('orders.show', ['orderNumber' => $ord->order_number]) }}" class="text-teal-700 dark:text-teal-400 font-medium hover:underline">

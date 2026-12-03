@@ -282,10 +282,11 @@
                         @foreach($guides as $guide)
                             @php
                                 $catColor = $guide->category?->color ?? 'neutral';
-                                $dispTitle = current_locale() === 'en' && $guide->hasCompleteTranslation('en')
-                                    ? $guide->localizedTitle('en')
+                                $dispTitle = current_locale() !== 'id' && $guide->hasCompleteTranslation('en')
+                                    ? $guide->localizedTitle(current_locale())
                                     : $guide->title;
                                 $dispSlug = $guide->localizedSlug(current_locale());
+                                $docsBasePath = rtrim(rawurldecode(locale_manager()->route('docs', [], current_locale(), false)), '/') . '/';
                             @endphp
                             <tr class="group align-top">
                                 <td class="w-10">
@@ -318,7 +319,7 @@
                                             </div>
 
                                             <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono-clean text-slate-400 dark:text-slate-500 truncate">
-                                                <span>{{ current_locale() === 'en' ? '/en/docs/' : '/panduan/' }}{{ $dispSlug }}</span>
+                                                <span>{{ $docsBasePath }}{{ $dispSlug }}</span>
                                                 @if($guide->hasCompleteTranslation('en'))
                                                     <span class="arc-badge arc-badge-ok !py-0 !px-1.5 !text-[10px]">{{ __('admin_guides.badge_id_en') }}</span>
                                                 @else
