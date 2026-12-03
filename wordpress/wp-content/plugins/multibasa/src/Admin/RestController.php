@@ -64,6 +64,16 @@ final class RestController {
 
 		register_rest_route(
 			self::NAMESPACE,
+			'/analytics/realtime',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'get_analytics_realtime' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
 			'/analytics/export-csv',
 			array(
 				'methods'             => 'GET',
@@ -1119,12 +1129,26 @@ final class RestController {
 			);
 		}
 
+		$report['realtime']         = $this->plugin->analytics()->get_realtime_snapshot( $catalog, $default_locale );
 		$report['languages']        = $languages;
 		$report['default_locale']   = $default_locale;
 		$report['enable_analytics'] = ! empty( $settings['enable_analytics'] );
+		$report['exclude_admins']   = ! array_key_exists( 'analytics_exclude_admins', $settings ) || ! empty( $settings['analytics_exclude_admins'] );
 		$report['home_url']         = esc_url_raw( home_url( '/' ) );
 
 		return rest_ensure_response( $report );
+	}
+
+	public function get_analytics_realtime(): \WP_REST_Response {
+		$settings       = $this->plugin->settings()->all();
+		$catalog        = Settings::locale_catalog();
+		$default_locale = (string) ( $settings['source_locale'] ?? 'id_ID' );
+		$snapshot       = $this->plugin->analytics()->get_realtime_snapshot( $catalog, $default_locale );
+
+		$snapshot['enable_analytics'] = ! empty( $settings['enable_analytics'] );
+		$snapshot['exclude_admins']   = ! array_key_exists( 'analytics_exclude_admins', $settings ) || ! empty( $settings['analytics_exclude_admins'] );
+
+		return rest_ensure_response( $snapshot );
 	}
 
 	public function export_analytics_csv( \WP_REST_Request $request ): \WP_REST_Response {

@@ -8,6 +8,7 @@ export const api = {
 		const qs = new URLSearchParams(params).toString();
 		return apiFetch({ path: `${BASE}/analytics${qs ? `?${qs}` : ''}` });
 	},
+	getAnalyticsRealtime: () => apiFetch({ path: `${BASE}/analytics/realtime` }),
 	exportAnalyticsCsv: (params = {}) => {
 		const qs = new URLSearchParams(params).toString();
 		return apiFetch({ path: `${BASE}/analytics/export-csv${qs ? `?${qs}` : ''}` });

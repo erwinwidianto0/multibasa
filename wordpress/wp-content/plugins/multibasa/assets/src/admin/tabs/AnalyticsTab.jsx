@@ -1,11 +1,14 @@
-import { useEffect, useMemo, useState } from '@wordpress/element';
+import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import {
+	Activity,
 	ArrowRight,
 	BarChart3,
 	Download,
 	ExternalLink,
 	Globe,
 	Monitor,
+	Pause,
+	Play,
 	RefreshCw,
 	Settings2,
 	Smartphone,
@@ -17,6 +20,7 @@ import {
 import { api } from '../api/client';
 import { pickText } from '../i18n/ui';
 import { Alert } from '../components/arc/alert/alert';
+import { AnimatedCounter } from '../components/arc/animated-counter/animated-counter';
 import { Badge } from '../components/arc/badge/badge';
 import { Button } from '../components/arc/button/button';
 import { ConfirmMorph } from '../components/arc/confirm-morph/confirm-morph';
@@ -27,7 +31,6 @@ import { SearchField } from '../components/arc/search-field/search-field';
 import SegmentedControl from '../components/arc/segmented-control/segmented-control';
 import { Skeleton } from '../components/arc/skeleton/skeleton';
 import { SortableDataTable } from '../components/arc/sortable-data-table/sortable-data-table';
-import { Switch } from '../components/arc/switch/switch';
 import styles from './AnalyticsTab.module.css';
 
 const SOURCE_LABELS = {
@@ -76,9 +79,311 @@ function DeviceIcon({ type }) {
 	return <Monitor size={13} strokeWidth={1.75} aria-hidden="true" />;
 }
 
-function DailyTrendChart({ series, uiLang }) {
+function formatRelativeAgo(seconds, uiLang) {
+	const sec = Math.max(0, Number(seconds || 0));
+	if (sec < 10) return pickText(uiLang, 'Baru saja', 'Just now');
+	if (sec < 60) return pickText(uiLang, `${sec} dtk`, `${sec}s ago`);
+	const mins = Math.floor(sec / 60);
+	if (mins < 60) return pickText(uiLang, `${mins} mnt`, `${mins}m ago`);
+	const hrs = Math.floor(mins / 60);
+	return pickText(uiLang, `${hrs} jam`, `${hrs}h ago`);
+}
+
+function RealtimePanel({
+	realtime,
+	paused,
+	onTogglePause,
+	excludeAdmins,
+	flagsUrl,
+	uiLang,
+	roleMap,
+	sourceMap,
+	onSelectVisitor,
+	onOpenSettings,
+}) {
+	const t = (idText, enText) => pickText(uiLang, idText, enText);
+	const [hoverMin, setHoverMin] = useState(null);
+
+	const perMinute = Array.isArray(realtime?.per_minute) ? realtime.per_minute : [];
+	const activeLangs = Array.isArray(realtime?.active_languages) ? realtime.active_languages : [];
+	const activePages = Array.isArray(realtime?.active_pages) ? realtime.active_pages : [];
+	const liveFeed = Array.isArray(realtime?.live_feed) ? realtime.live_feed : [];
+	const activeVisitors = Number(realtime?.active_visitors || 0);
+	const views5m = Number(realtime?.views_5m || 0);
+	const switches5m = Number(realtime?.switches_5m || 0);
+	const views30m = Number(realtime?.views_30m || 0);
+	const windowMin = Number(realtime?.window_minutes || 5);
+	const flagSrc = (code) => (flagsUrl ? `${flagsUrl}${code || 'un'}.svg` : '');
+
+	const maxMinVal = useMemo(() => {
+		let maxV = 1;
+		perMinute.forEach((slot) => {
+			const total = Number(slot.views || 0) + Number(slot.switches || 0);
+			if (total > maxV) maxV = total;
+		});
+		return maxV;
+	}, [perMinute]);
+
+	const activeSlot = hoverMin !== null && perMinute[hoverMin] ? perMinute[hoverMin] : null;
+	const svgW = 300;
+	const svgH = 74;
+	const padTop = 8;
+	const padBottom = 16;
+	const plotH = svgH - padTop - padBottom;
+	const count = Math.max(1, perMinute.length);
+	const step = svgW / count;
+	const barW = Math.max(8, Math.min(14, step * 0.62));
+
+	return (
+		<section className={styles.realtimeCard} aria-label={t('Analytics Realtime', 'Realtime Analytics')}>
+			<div className={styles.realtimeHead}>
+				<div className={styles.realtimeTitleRow}>
+					<span className={`${styles.livePill} ${paused ? styles.livePillPaused : ''}`}>
+						<span className={`${styles.liveDot} ${paused ? styles.liveDotPaused : ''}`} aria-hidden="true" />
+						{paused ? t('Dijeda', 'Paused') : 'Live'}
+					</span>
+					<h3 className={styles.surfaceTitle}>{t('Pengunjung Realtime', 'Realtime Visitors')}</h3>
+					<span className={styles.surfaceMeta}>
+						{t(`${windowMin} menit terakhir`, `Last ${windowMin} min`)}
+						{realtime?.server_time_local ? ` · ${realtime.server_time_local}` : ''}
+					</span>
+				</div>
+
+				<div className={styles.realtimeTools}>
+					{excludeAdmins && onOpenSettings && (
+						<button
+							type="button"
+							className={styles.adminNoteBtn}
+							onClick={onOpenSettings}
+							title={t(
+								'Kunjungan Administrator WP sedang diabaikan. Klik untuk mengubah di Switcher & Sistem.',
+								'WP Administrator visits are excluded. Click to change in Switcher & System.'
+							)}
+						>
+							<span>{t('Admin diabaikan', 'Admins excluded')}</span>
+							<Settings2 size={12} strokeWidth={1.75} aria-hidden="true" />
+						</button>
+					)}
+					<Button variant="ghost" size="sm" onClick={onTogglePause}>
+						{paused ? (
+							<>
+								<Play size={13} strokeWidth={1.75} aria-hidden="true" />
+								{t('Lanjutkan', 'Resume')}
+							</>
+						) : (
+							<>
+								<Pause size={13} strokeWidth={1.75} aria-hidden="true" />
+								{t('Jeda', 'Pause')}
+							</>
+						)}
+					</Button>
+				</div>
+			</div>
+
+			<div className={styles.realtimeGrid}>
+				{/* Column 1: Active visitors counter + 15-min sparkline */}
+				<div className={styles.rtCol}>
+					<div className={styles.rtHero}>
+						<div className={styles.rtHeroCount}>
+							<AnimatedCounter value={activeVisitors} />
+						</div>
+						<div className={styles.rtHeroMeta}>
+							<span className={styles.rtHeroLabel}>{t('Aktif sekarang', 'Active right now')}</span>
+							<div className={styles.rtMiniStats}>
+								<span>
+									<strong>{views5m}</strong> {t('buka', 'views')} (5m)
+								</span>
+								<span>·</span>
+								<span>
+									<strong>{switches5m}</strong> switch (5m)
+								</span>
+								<span>·</span>
+								<span>
+									<strong>{views30m}</strong> (30m)
+								</span>
+							</div>
+						</div>
+					</div>
+
+					<div className={styles.rtSparkWrap}>
+						<div className={styles.rtSparkHead}>
+							<span className={styles.rtSubLabel}>{t('Aktivitas per menit (15m)', 'Per-minute activity (15m)')}</span>
+							{activeSlot && (
+								<span className={styles.monoSub}>
+									{activeSlot.label} · {activeSlot.views}v / {activeSlot.switches}sw
+								</span>
+							)}
+						</div>
+						<svg
+							viewBox={`0 0 ${svgW} ${svgH}`}
+							className={styles.rtSparkSvg}
+							role="img"
+							aria-label={t('Grafik aktivitas per menit 15 menit terakhir', '15-minute realtime activity sparkline')}
+							onMouseLeave={() => setHoverMin(null)}
+						>
+							<line
+								x1="0"
+								y1={padTop + plotH}
+								x2={svgW}
+								y2={padTop + plotH}
+								stroke="#e2e8f0"
+								strokeWidth="1"
+							/>
+							{perMinute.map((slot, idx) => {
+								const v = Number(slot.views || 0);
+								const sw = Number(slot.switches || 0);
+								const total = v + sw;
+								const xCenter = idx * step + step / 2;
+								const x = xCenter - barW / 2;
+								const h = total > 0 ? Math.max(4, (total / maxMinVal) * plotH) : 2;
+								const y = padTop + plotH - h;
+								const showLabel = idx === 0 || idx === 7 || idx === count - 1;
+								return (
+									<g key={slot.key || idx} onMouseEnter={() => setHoverMin(idx)}>
+										<rect
+											x={idx * step}
+											y="0"
+											width={step}
+											height={svgH}
+											fill={hoverMin === idx ? 'rgba(15, 118, 110, 0.06)' : 'transparent'}
+										/>
+										<rect
+											x={x}
+											y={y}
+											width={barW}
+											height={h}
+											rx="2"
+											fill={total > 0 ? '#0f766e' : '#e2e8f0'}
+										/>
+										{sw > 0 && (
+											<circle cx={xCenter} cy={Math.max(4, y - 4)} r="2.6" fill="#d97706" />
+										)}
+										{showLabel && (
+											<text
+												x={xCenter}
+												y={svgH - 2}
+												textAnchor="middle"
+												fontSize="9"
+												fill="#64748b"
+											>
+												{slot.label}
+											</text>
+										)}
+									</g>
+								);
+							})}
+						</svg>
+					</div>
+				</div>
+
+				{/* Column 2: Active languages & pages right now */}
+				<div className={styles.rtCol}>
+					<div className={styles.rtSection}>
+						<span className={styles.rtSubLabel}>{t('Bahasa aktif saat ini', 'Active languages now')}</span>
+						{activeLangs.length === 0 ? (
+							<p className={styles.rtEmptyNote}>
+								{t('Belum ada pengunjung aktif dalam 5 menit terakhir.', 'No active visitors in the last 5 minutes.')}
+							</p>
+						) : (
+							<div className={styles.rtChipList}>
+								{activeLangs.slice(0, 6).map((lang) => (
+									<span key={lang.locale} className={styles.rtLangChip}>
+										<img src={flagSrc(lang.flag)} alt="" className={styles.flagSm} width="16" height="11" />
+										<span>{lang.native}</span>
+										<strong>{lang.visitors}</strong>
+									</span>
+								))}
+							</div>
+						)}
+					</div>
+
+					<div className={styles.rtSection}>
+						<span className={styles.rtSubLabel}>{t('Halaman sedang dibuka', 'Active pages now')}</span>
+						{activePages.length === 0 ? (
+							<p className={styles.rtEmptyNote}>{t('Menunggu halaman dibuka...', 'Awaiting active page views...')}</p>
+						) : (
+							<div className={styles.rtMiniList}>
+								{activePages.slice(0, 4).map((pg) => (
+									<div key={pg.page_path} className={styles.rtMiniRow}>
+										<span className={styles.rtPageIdentity}>
+											{pg.locale_flag && (
+												<img src={flagSrc(pg.locale_flag)} alt="" className={styles.flagSm} width="14" height="10" />
+											)}
+											<span className={styles.pathMono}>{pg.page_path}</span>
+										</span>
+										<Badge tone="neutral" size="sm">
+											{pg.visitors}
+										</Badge>
+									</div>
+								))}
+							</div>
+						)}
+					</div>
+				</div>
+
+				{/* Column 3: Compact Live Activity Feed */}
+				<div className={styles.rtCol}>
+					<div className={styles.rtSparkHead}>
+						<span className={styles.rtSubLabel}>
+							<Activity size={12} strokeWidth={1.75} aria-hidden="true" />
+							{t('Aktivitas live (30m)', 'Live feed (30m)')}
+						</span>
+						<span className={styles.monoSub}>{liveFeed.length}</span>
+					</div>
+					{liveFeed.length === 0 ? (
+						<p className={styles.rtEmptyNote}>
+							{t('Belum ada peristiwa dalam 30 menit terakhir.', 'No events recorded in the last 30 minutes.')}
+						</p>
+					) : (
+						<div className={styles.rtFeedList}>
+							{liveFeed.slice(0, 8).map((ev) => {
+								const roleLabel = roleMap[ev.visitor_role] || ev.visitor_role || 'Guest';
+								const actor = ev.user_id > 0 ? ev.visitor_label : `${roleLabel} ${ev.visitor_short}`;
+								return (
+									<button
+										key={ev.id}
+										type="button"
+										className={styles.rtFeedRow}
+										onClick={() => onSelectVisitor(ev.visitor_hash)}
+										title={t('Klik untuk lihat jejak pengunjung ini', 'Click to inspect visitor journey')}
+									>
+										<div className={styles.rtFeedMain}>
+											{ev.event_type === 'switch' ? (
+												<span className={styles.rtFeedAction}>
+													<Badge tone="info" size="sm">
+														Switch
+													</Badge>
+													<span>
+														{(ev.from_code || '').toUpperCase()}→{(ev.locale_code || ev.locale).toUpperCase()}
+													</span>
+													<span className={styles.monoSub}>{sourceMap[ev.switch_source] || ev.switch_source}</span>
+												</span>
+											) : (
+												<span className={styles.rtFeedAction}>
+													<img src={flagSrc(ev.locale_flag)} alt="" className={styles.flagSm} width="14" height="10" />
+													<span className={styles.pathMono}>{ev.page_path}</span>
+												</span>
+											)}
+											<span className={styles.rtFeedSub}>
+												{actor} · {ev.browser_name}
+											</span>
+										</div>
+										<span className={styles.rtFeedAgo}>{formatRelativeAgo(ev.seconds_ago, uiLang)}</span>
+									</button>
+								);
+							})}
+						</div>
+					)}
+				</div>
+			</div>
+		</section>
+	);
+}
+
+function DailyTrendChart({ series, days, uiLang }) {
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
 	const [hoverIdx, setHoverIdx] = useState(null);
+	const isHourly = String(days) === '1';
 
 	const maxTotal = useMemo(() => {
 		let maxVal = 1;
@@ -104,15 +409,17 @@ function DailyTrendChart({ series, uiLang }) {
 	const count = Math.max(1, series.length);
 	const step = svgWidth / count;
 	const barW = Math.max(4, Math.min(24, step * 0.58));
-
-	// Display sparse readable axis labels (max ~7 labels).
 	const labelStride = count <= 8 ? 1 : Math.ceil(count / 7);
 
 	return (
 		<section className={styles.surfaceCard} aria-label={t('Tren kunjungan dan switch', 'Visits and switch trend')}>
 			<div className={styles.surfaceHead}>
 				<div className={styles.surfaceTitleGroup}>
-					<h3 className={styles.surfaceTitle}>{t('Tren Bahasa Harian', 'Language Traffic Trend')}</h3>
+					<h3 className={styles.surfaceTitle}>
+						{isHourly
+							? t('Tren Bahasa 24 Jam', '24-Hour Language Trend')
+							: t('Tren Bahasa Harian', 'Daily Language Trend')}
+					</h3>
 					<p className={styles.surfaceMeta}>
 						{t('Perbandingan halaman bahasa asli vs terjemahan', 'Default vs translated language page views')}
 					</p>
@@ -121,9 +428,13 @@ function DailyTrendChart({ series, uiLang }) {
 					<div className={styles.hoverReadout}>
 						<strong>{activePoint.label}</strong>
 						<span>·</span>
-						<span>{t('Terjemahan', 'Translated')}: {activePoint.secondary_views}</span>
+						<span>
+							{t('Terjemahan', 'Translated')}: {activePoint.secondary_views}
+						</span>
 						<span>·</span>
-						<span>{t('Asli', 'Default')}: {activePoint.default_views}</span>
+						<span>
+							{t('Asli', 'Default')}: {activePoint.default_views}
+						</span>
 						<span>·</span>
 						<span>Switch: {activePoint.switches}</span>
 					</div>
@@ -135,7 +446,7 @@ function DailyTrendChart({ series, uiLang }) {
 					viewBox={`0 0 ${svgWidth} ${svgHeight}`}
 					className={styles.chartSvg}
 					role="img"
-					aria-label={t('Grafik batang kunjungan harian per bahasa', 'Daily language traffic bar chart')}
+					aria-label={t('Grafik batang kunjungan per bahasa', 'Language traffic bar chart')}
 					onMouseLeave={() => setHoverIdx(null)}
 				>
 					{[0.25, 0.5, 0.75, 1].map((ratio) => {
@@ -163,9 +474,12 @@ function DailyTrendChart({ series, uiLang }) {
 						const xCenter = idx * step + step / 2;
 						const x = xCenter - barW / 2;
 
-						const secH = total > 0 ? Math.max(secViews > 0 ? 3 : 0, (secViews / maxTotal) * plotHeight) : 0;
-						const defH = total > 0 ? Math.max(defViews > 0 ? 3 : 0, (defViews / maxTotal) * plotHeight) : 0;
+						const secH =
+							total > 0 ? Math.min(plotHeight, Math.max(secViews > 0 ? 3 : 0, (secViews / maxTotal) * plotHeight)) : 0;
 						const ySec = padTop + plotHeight - secH;
+						const maxDefH = Math.max(0, ySec - padTop);
+						const defH =
+							total > 0 ? Math.min(maxDefH, Math.max(defViews > 0 ? 3 : 0, (defViews / maxTotal) * plotHeight)) : 0;
 						const yDef = ySec - defH;
 						const isHovered = hoverIdx === idx;
 						const showLabel = idx % labelStride === 0 || idx === count - 1;
@@ -179,42 +493,13 @@ function DailyTrendChart({ series, uiLang }) {
 									height={svgHeight}
 									fill={isHovered ? 'rgba(15, 118, 110, 0.05)' : 'transparent'}
 								/>
-								{defH > 0 && (
-									<rect
-										x={x}
-										y={yDef}
-										width={barW}
-										height={defH}
-										rx="2"
-										fill="#cbd5e1"
-									/>
-								)}
-								{secH > 0 && (
-									<rect
-										x={x}
-										y={ySec}
-										width={barW}
-										height={secH}
-										rx="2"
-										fill="#0f766e"
-									/>
-								)}
+								{defH > 0 && <rect x={x} y={yDef} width={barW} height={defH} rx="2" fill="#cbd5e1" />}
+								{secH > 0 && <rect x={x} y={ySec} width={barW} height={secH} rx="2" fill="#0f766e" />}
 								{switches > 0 && (
-									<circle
-										cx={xCenter}
-										cy={Math.max(8, Math.min(yDef, ySec) - 6)}
-										r="3.2"
-										fill="#d97706"
-									/>
+									<circle cx={xCenter} cy={Math.max(8, Math.min(yDef, ySec) - 6)} r="3.2" fill="#d97706" />
 								)}
 								{showLabel && (
-									<text
-										x={xCenter}
-										y={svgHeight - 6}
-										textAnchor="middle"
-										fontSize="10"
-										fill="#64748b"
-									>
+									<text x={xCenter} y={svgHeight - 6} textAnchor="middle" fontSize="10" fill="#64748b">
 										{pt.label}
 									</text>
 								)}
@@ -242,7 +527,7 @@ function DailyTrendChart({ series, uiLang }) {
 	);
 }
 
-export default function AnalyticsTab({ settings, flagsUrl = '', uiLang = 'id', onUpdated, onNotify }) {
+export default function AnalyticsTab({ settings, flagsUrl = '', uiLang = 'id', onNavigate, onNotify }) {
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
 	const numLocale = uiLang === 'en' ? 'en-US' : 'id-ID';
 	const sourceMap = SOURCE_LABELS[uiLang] || SOURCE_LABELS.id;
@@ -258,12 +543,17 @@ export default function AnalyticsTab({ settings, flagsUrl = '', uiLang = 'id', o
 	const [page, setPage] = useState(1);
 
 	const [report, setReport] = useState(null);
+	const [realtime, setRealtime] = useState(null);
+	const [rtPaused, setRtPaused] = useState(false);
 	const [loading, setLoading] = useState(true);
 	const [refreshing, setRefreshing] = useState(false);
 	const [loadError, setLoadError] = useState('');
-	const [showSettings, setShowSettings] = useState(false);
-	const [savingOpt, setSavingOpt] = useState(false);
 	const [exportingCsv, setExportingCsv] = useState(false);
+
+	const lastEventIdRef = useRef(0);
+	const analyticsEnabled = Boolean(settings?.enable_analytics);
+	const excludeAdmins =
+		settings?.analytics_exclude_admins !== undefined ? Boolean(settings.analytics_exclude_admins) : true;
 
 	// Debounce text search smoothly.
 	useEffect(() => {
@@ -294,7 +584,13 @@ export default function AnalyticsTab({ settings, flagsUrl = '', uiLang = 'id', o
 		if (searchQuery) params.search = searchQuery;
 
 		api.getAnalytics(params)
-			.then((res) => setReport(res))
+			.then((res) => {
+				setReport(res);
+				if (res?.realtime) {
+					setRealtime(res.realtime);
+					lastEventIdRef.current = Number(res.realtime.latest_event_id || 0);
+				}
+			})
 			.catch((err) => {
 				const msg = err?.message || t('Gagal memuat analytics.', 'Failed to load analytics.');
 				setLoadError(msg);
@@ -308,24 +604,52 @@ export default function AnalyticsTab({ settings, flagsUrl = '', uiLang = 'id', o
 
 	useEffect(() => {
 		fetchReport(Boolean(report));
-	}, [days, eventFilter, localeFilter, sourceFilter, visitorFilter, searchQuery, page, settings?.enable_analytics]);
+	}, [days, eventFilter, localeFilter, sourceFilter, visitorFilter, searchQuery, page, analyticsEnabled]);
+
+	// Visibility-aware 5-second realtime polling (pauses automatically when hidden or paused).
+	useEffect(() => {
+		if (!analyticsEnabled || rtPaused) {
+			return undefined;
+		}
+		let active = true;
+
+		const pollRealtime = () => {
+			if (!active || document.visibilityState !== 'visible') {
+				return;
+			}
+			api.getAnalyticsRealtime()
+				.then((snap) => {
+					if (!active || !snap) {
+						return;
+					}
+					setRealtime(snap);
+					const nextId = Number(snap.latest_event_id || 0);
+					if (nextId > 0 && nextId !== lastEventIdRef.current) {
+						lastEventIdRef.current = nextId;
+						fetchReport(true);
+					}
+				})
+				.catch(() => {
+					// Silent retry on next poll tick so transient errors never spam toasts.
+				});
+		};
+
+		const intervalId = window.setInterval(pollRealtime, 5000);
+		const onVisible = () => {
+			if (document.visibilityState === 'visible') {
+				pollRealtime();
+			}
+		};
+		document.addEventListener('visibilitychange', onVisible);
+
+		return () => {
+			active = false;
+			window.clearInterval(intervalId);
+			document.removeEventListener('visibilitychange', onVisible);
+		};
+	}, [analyticsEnabled, rtPaused, days, eventFilter, localeFilter, sourceFilter, visitorFilter, searchQuery, page]);
 
 	const flagSrc = (code) => (flagsUrl ? `${flagsUrl}${code || 'un'}.svg` : '');
-
-	const updateAnalyticsSetting = (patch, message) => {
-		setSavingOpt(true);
-		api.saveSettings(patch)
-			.then((res) => {
-				if (res?.settings) {
-					onUpdated?.(res.settings);
-				}
-				if (message) {
-					onNotify(message);
-				}
-			})
-			.catch((err) => onNotify(err?.message || t('Gagal menyimpan pengaturan.', 'Failed to save setting.'), 'err'))
-			.finally(() => setSavingOpt(false));
-	};
 
 	const handleExportCsv = () => {
 		setExportingCsv(true);
@@ -358,7 +682,11 @@ export default function AnalyticsTab({ settings, flagsUrl = '', uiLang = 'id', o
 				`Cleared ${Number(res?.deleted || 0)} analytics entries.`
 			)
 		);
+		lastEventIdRef.current = 0;
 		setVisitorFilter('');
+		setSourceFilter('');
+		setLocaleFilter('');
+		setSearchInput('');
 		setPage(1);
 		fetchReport(true);
 	};
@@ -366,10 +694,10 @@ export default function AnalyticsTab({ settings, flagsUrl = '', uiLang = 'id', o
 	const logColumns = useMemo(
 		() => [
 			{
-				key: 'created_at_local',
+				key: 'created_at',
 				label: t('Waktu', 'Time'),
 				width: 126,
-				render: (val) => <span className={styles.monoSub}>{val}</span>,
+				render: (_val, row) => <span className={styles.monoSub}>{row.created_at_local}</span>,
 			},
 			{
 				key: 'visitor_label',
@@ -460,7 +788,11 @@ export default function AnalyticsTab({ settings, flagsUrl = '', uiLang = 'id', o
 				width: 170,
 				render: (_val, row) => (
 					<div className={styles.originCell}>
-						{row.country_code && <Badge tone="neutral" size="sm">{row.country_code}</Badge>}
+						{row.country_code && (
+							<Badge tone="neutral" size="sm">
+								{row.country_code}
+							</Badge>
+						)}
 						{row.browser_lang && <span className={styles.monoSub}>{row.browser_lang}</span>}
 						<span>
 							·{' '}
@@ -477,15 +809,15 @@ export default function AnalyticsTab({ settings, flagsUrl = '', uiLang = 'id', o
 		[uiLang, visitorFilter, flagsUrl]
 	);
 
-	const analyticsEnabled = Boolean(settings?.enable_analytics);
-
 	if (loading && !report) {
 		return (
 			<div className={styles.page} aria-busy="true">
 				<header className={styles.header}>
 					<div className={styles.headingGroup}>
 						<h2 className={styles.title}>Analytics</h2>
-						<p className={styles.subtitle}>{t('Memuat aktivitas pengunjung & bahasa...', 'Loading visitor & language analytics...')}</p>
+						<p className={styles.subtitle}>
+							{t('Memuat aktivitas pengunjung & bahasa...', 'Loading visitor & language analytics...')}
+						</p>
 					</div>
 				</header>
 				<section className={styles.kpis}>
@@ -503,7 +835,9 @@ export default function AnalyticsTab({ settings, flagsUrl = '', uiLang = 'id', o
 	}
 
 	const summary = report?.summary || {};
-	const topLocale = summary.top_locale || null;
+	const topTranslated = summary.top_translated_locale || null;
+	const topOverall = summary.top_locale || null;
+	const featuredLocale = topTranslated || topOverall;
 	const dailySeries = Array.isArray(report?.daily_series) ? report.daily_series : [];
 	const byLocale = Array.isArray(report?.by_locale) ? report.by_locale : [];
 	const switchFlows = Array.isArray(report?.switch_flows) ? report.switch_flows : [];
@@ -519,6 +853,7 @@ export default function AnalyticsTab({ settings, flagsUrl = '', uiLang = 'id', o
 
 	const totalViews = Number(summary.views || 0);
 	const totalSwitches = Number(summary.switches || 0);
+	const totalStored = Number(report?.total_stored ?? totalViews + totalSwitches);
 
 	return (
 		<div className={styles.page}>
@@ -527,8 +862,8 @@ export default function AnalyticsTab({ settings, flagsUrl = '', uiLang = 'id', o
 					<h2 className={styles.title}>Analytics</h2>
 					<p className={styles.subtitle}>
 						{t(
-							'Kunjungan bahasa & perpindahan switcher pengunjung (100% lokal, tanpa cookie)',
-							'Visitor language views & switcher activity (100% local, cookieless)'
+							'Monitoring realtime, kunjungan bahasa & perpindahan switcher (100% lokal, tanpa cookie)',
+							'Realtime monitoring, language views & switcher activity (100% local, cookieless)'
 						)}
 					</p>
 				</div>
@@ -548,14 +883,12 @@ export default function AnalyticsTab({ settings, flagsUrl = '', uiLang = 'id', o
 							{ value: '90', label: t('90H', '90D') },
 						]}
 					/>
-					<Button
-						variant={showSettings ? 'primary' : 'secondary'}
-						size="sm"
-						onClick={() => setShowSettings((prev) => !prev)}
-					>
-						<Settings2 size={14} strokeWidth={1.75} aria-hidden="true" />
-						{t('Pengaturan', 'Settings')}
-					</Button>
+					{onNavigate && (
+						<Button variant="secondary" size="sm" onClick={() => onNavigate('switcher')}>
+							<Settings2 size={14} strokeWidth={1.75} aria-hidden="true" />
+							{t('Pengaturan', 'Settings')}
+						</Button>
+					)}
 					<Button variant="secondary" size="sm" loading={exportingCsv} onClick={handleExportCsv}>
 						<Download size={14} strokeWidth={1.75} aria-hidden="true" />
 						CSV
@@ -563,7 +896,7 @@ export default function AnalyticsTab({ settings, flagsUrl = '', uiLang = 'id', o
 					<Button variant="ghost" size="sm" loading={refreshing} onClick={() => fetchReport(true)} aria-label="Refresh">
 						<RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />
 					</Button>
-					{totalViews + totalSwitches > 0 && (
+					{totalStored > 0 && (
 						<ConfirmMorph
 							label={t('Reset', 'Reset')}
 							icon={<Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />}
@@ -584,115 +917,43 @@ export default function AnalyticsTab({ settings, flagsUrl = '', uiLang = 'id', o
 				</Alert>
 			)}
 
-			{!analyticsEnabled && (
+			{!analyticsEnabled ? (
 				<section className={styles.surfaceCard}>
 					<div className={styles.emptyPad}>
 						<EmptyState
 							icon={<BarChart3 size={22} strokeWidth={1.75} />}
-							title={t('Aktifkan Analytics Pengunjung Lokal', 'Enable Local Visitor Analytics')}
+							title={t('Analytics Pengunjung Belum Aktif', 'Local Visitor Analytics Is Off')}
 							description={t(
-								'Opt-in privasi WordPress.org: catat halaman yang dibuka & bahasa yang dipilih tanpa cookie, tanpa IP mentah, dan 100% tersimpan di situs Anda.',
-								'WordPress.org privacy opt-in: track viewed pages & language switches locally with zero cookies and zero raw IP storage.'
+								'Aktifkan pencatatan kunjungan & realtime di menu Switcher & Sistem untuk mulai merekam aktivitas pengunjung secara lokal tanpa cookie.',
+								'Enable local visitor & realtime tracking in Switcher & System to record cookieless language analytics.'
 							)}
 							action={
-								<Button
-									loading={savingOpt}
-									onClick={() =>
-										updateAnalyticsSetting(
-											{ enable_analytics: true },
-											t('Analytics lokal diaktifkan.', 'Local analytics enabled.')
-										)
-									}
-								>
-									{t('Aktifkan Analytics Sekarang', 'Enable Analytics Now')}
-								</Button>
+								onNavigate ? (
+									<Button onClick={() => onNavigate('switcher')}>
+										<Settings2 size={14} strokeWidth={1.75} aria-hidden="true" />
+										{t('Atur di Switcher & Sistem', 'Configure in Switcher & System')}
+									</Button>
+								) : null
 							}
 						/>
 					</div>
 				</section>
-			)}
-
-			{showSettings && (
-				<section className={styles.settingsPanel} aria-label={t('Pengaturan Privasi Analytics', 'Analytics Privacy Settings')}>
-					<div className={styles.surfaceHead}>
-						<div className={styles.surfaceTitleGroup}>
-							<h3 className={styles.surfaceTitle}>{t('Pengaturan & Privasi Analytics', 'Analytics & Privacy Settings')}</h3>
-							<p className={styles.surfaceMeta}>
-								{t('Tanpa cookie · Tanpa IP mentah · Hormati DNT/GPC otomatis', 'Cookieless · Zero raw IP · Auto-honors DNT/GPC')}
-							</p>
-						</div>
-					</div>
-					<div className={styles.settingsGrid}>
-						<div className={styles.settingRow}>
-							<div className={styles.settingCopy}>
-								<span className={styles.settingTitle}>{t('Aktifkan pencatatan pengunjung', 'Enable visitor & switch tracking')}</span>
-								<p className={styles.settingHint}>
-									{t('Menjalankan beacon < 2 KB di halaman depan publik.', 'Runs a < 2 KB beacon on public frontend pages.')}
-								</p>
-							</div>
-							<Switch
-								label={t('Aktifkan', 'Enabled')}
-								checked={Boolean(settings?.enable_analytics)}
-								onCheckedChange={(checked) =>
-									updateAnalyticsSetting(
-										{ enable_analytics: checked },
-										checked ? t('Analytics aktif.', 'Analytics enabled.') : t('Analytics dimatikan.', 'Analytics disabled.')
-									)
-								}
-							/>
-						</div>
-						<div className={styles.settingRow}>
-							<div className={styles.settingCopy}>
-								<span className={styles.settingTitle}>{t('Abaikan Administrator WP', 'Exclude WP Administrators')}</span>
-								<p className={styles.settingHint}>
-									{t('Pratinjau admin & Live Editor tidak masuk laporan.', 'Admin previews & Live Editor do not pollute stats.')}
-								</p>
-							</div>
-							<Switch
-								label={t('Abaikan Admin', 'Exclude Admins')}
-								checked={Boolean(settings?.analytics_exclude_admins ?? true)}
-								onCheckedChange={(checked) =>
-									updateAnalyticsSetting({ analytics_exclude_admins: checked }, t('Tersimpan.', 'Saved.'))
-								}
-							/>
-						</div>
-						<div className={styles.settingRow}>
-							<div className={styles.settingCopy}>
-								<span className={styles.settingTitle}>{t('Tampilkan nama user login (Opsional GDPR)', 'Identify logged-in customers (Optional GDPR)')}</span>
-								<p className={styles.settingHint}>
-									{t('Nonaktif = semua tampil anonim. Terhubung ke alat Export/Hapus Privasi WP.', 'Off = full anonymity. Integrated with WP Privacy Exporter/Eraser.')}
-								</p>
-							</div>
-							<Switch
-								label={t('Identifikasi User', 'Identify Users')}
-								checked={Boolean(settings?.analytics_identify_users)}
-								onCheckedChange={(checked) =>
-									updateAnalyticsSetting({ analytics_identify_users: checked }, t('Tersimpan.', 'Saved.'))
-								}
-							/>
-						</div>
-						<div className={styles.settingRow}>
-							<div className={styles.settingCopy}>
-								<span className={styles.settingTitle}>{t('Retensi riwayat otomatis', 'Auto-prune retention')}</span>
-								<p className={styles.settingHint}>
-									{t('Data lama dihapus otomatis agar database tetap ringan.', 'Old records prune daily to keep DB lean.')}
-								</p>
-							</div>
-							<SegmentedControl
-								label={t('Retensi', 'Retention')}
-								value={String(settings?.analytics_retention_days || 90)}
-								onValueChange={(val) =>
-									updateAnalyticsSetting({ analytics_retention_days: Number(val) }, t('Retensi diperbarui.', 'Retention updated.'))
-								}
-								options={[
-									{ value: '30', label: t('30 Hari', '30 Days') },
-									{ value: '90', label: t('90 Hari', '90 Days') },
-									{ value: '180', label: t('180 Hari', '180 Days') },
-								]}
-							/>
-						</div>
-					</div>
-				</section>
+			) : (
+				<RealtimePanel
+					realtime={realtime}
+					paused={rtPaused}
+					onTogglePause={() => setRtPaused((prev) => !prev)}
+					excludeAdmins={excludeAdmins}
+					flagsUrl={flagsUrl}
+					uiLang={uiLang}
+					roleMap={roleMap}
+					sourceMap={sourceMap}
+					onSelectVisitor={(hash) => {
+						setVisitorFilter(hash);
+						setPage(1);
+					}}
+					onOpenSettings={onNavigate ? () => onNavigate('switcher') : null}
+				/>
 			)}
 
 			<section className={styles.kpis} aria-label={t('Ringkasan metrik pengunjung', 'Visitor KPIs')}>
@@ -714,30 +975,34 @@ export default function AnalyticsTab({ settings, flagsUrl = '', uiLang = 'id', o
 				<MetricCard
 					label={t('Switch Bahasa', 'Language Switches')}
 					value={totalSwitches}
-					change={
-						Number(summary.switch_rate_pct || 0) > 0
-							? `${summary.switch_rate_pct}%`
-							: undefined
-					}
+					change={Number(summary.switch_rate_pct || 0) > 0 ? `${summary.switch_rate_pct}%` : undefined}
 					context={t('Klik Switcher, Banner & Menu', 'Switcher, Banner & Menu clicks')}
 				/>
 				<MetricCard
-					label={t('Bahasa Teratas', 'Top Language')}
-					value={topLocale ? Number(topLocale.views || 0) + Number(topLocale.switches_to || 0) : 0}
-					change={topLocale ? String(topLocale.code || topLocale.locale).toUpperCase() : undefined}
-					context={topLocale ? `${topLocale.native} · ${topLocale.share_pct}%` : t('Menunggu kunjungan', 'Awaiting traffic')}
+					label={
+						topTranslated
+							? t('Bahasa Terjemahan Teratas', 'Top Translated Language')
+							: t('Bahasa Teratas', 'Top Language')
+					}
+					value={featuredLocale ? Number(featuredLocale.views || 0) : 0}
+					change={featuredLocale ? String(featuredLocale.code || featuredLocale.locale).toUpperCase() : undefined}
+					context={
+						featuredLocale
+							? `${featuredLocale.native} · ${featuredLocale.share_pct}%`
+							: t('Menunggu kunjungan', 'Awaiting traffic')
+					}
 				/>
 			</section>
 
 			<div className={styles.visualSplit}>
-				<DailyTrendChart series={dailySeries} uiLang={uiLang} />
+				<DailyTrendChart series={dailySeries} days={days} uiLang={uiLang} />
 
 				<section className={styles.surfaceCard} aria-label={t('Distribusi bahasa', 'Language distribution')}>
 					<div className={styles.surfaceHead}>
 						<div className={styles.surfaceTitleGroup}>
 							<h3 className={styles.surfaceTitle}>{t('Statistik per Bahasa', 'By Language')}</h3>
 							<p className={styles.surfaceMeta}>
-								{t('Kunjungan & jumlah switch masuk', 'Page views & incoming switches')}
+								{t('Porsi kunjungan & jumlah switch masuk', 'Page view share & incoming switches')}
 							</p>
 						</div>
 					</div>
@@ -761,6 +1026,7 @@ export default function AnalyticsTab({ settings, flagsUrl = '', uiLang = 'id', o
 													+{item.switches_to} switch
 												</Badge>
 											)}
+											<span className={styles.monoSub}>{item.share_pct}%</span>
 											<span className={styles.numPrimary}>{Number(item.views || 0).toLocaleString(numLocale)}</span>
 										</div>
 									</div>
@@ -801,21 +1067,29 @@ export default function AnalyticsTab({ settings, flagsUrl = '', uiLang = 'id', o
 							))}
 							{switchSources.length > 0 && (
 								<div className={styles.pillWrap}>
-									{switchSources.map((src) => (
-										<button
-											key={src.source}
-											type="button"
-											className={`${styles.sourceChip} ${sourceFilter === src.source ? styles.sourceChipActive : ''}`}
-											onClick={() => {
-												setSourceFilter((prev) => (prev === src.source ? '' : src.source));
-												setEventFilter('switch');
-												setPage(1);
-											}}
-										>
-											<span>{sourceMap[src.source] || src.source}</span>
-											<strong>{src.total}</strong>
-										</button>
-									))}
+									{switchSources.map((src) => {
+										const isActive = sourceFilter === src.source;
+										return (
+											<button
+												key={src.source}
+												type="button"
+												className={`${styles.sourceChip} ${isActive ? styles.sourceChipActive : ''}`}
+												onClick={() => {
+													if (isActive) {
+														setSourceFilter('');
+														setEventFilter('all');
+													} else {
+														setSourceFilter(src.source);
+														setEventFilter('switch');
+													}
+													setPage(1);
+												}}
+											>
+												<span>{sourceMap[src.source] || src.source}</span>
+												<strong>{src.total}</strong>
+											</button>
+										);
+									})}
 								</div>
 							)}
 						</div>
@@ -883,14 +1157,18 @@ export default function AnalyticsTab({ settings, flagsUrl = '', uiLang = 'id', o
 							{(browserLangs.length > 0 || referrers.length > 0) && (
 								<div className={styles.pillWrap}>
 									{browserLangs.map((bl) => (
-										<span key={`bl-${bl.lang}`} className={styles.sourceChip} title={t('Bahasa browser pengunjung', 'Visitor browser language')}>
+										<span
+											key={`bl-${bl.lang}`}
+											className={styles.sourceChipStatic}
+											title={t('Bahasa browser pengunjung', 'Visitor browser language')}
+										>
 											<Globe size={11} strokeWidth={1.75} aria-hidden="true" />
 											<span>{bl.lang}</span>
 											<strong>{bl.total}</strong>
 										</span>
 									))}
 									{referrers.map((rf) => (
-										<span key={`rf-${rf.referrer}`} className={styles.sourceChip}>
+										<span key={`rf-${rf.referrer}`} className={styles.sourceChipStatic}>
 											<span>{rf.referrer === 'direct' ? 'Direct' : rf.referrer}</span>
 											<strong>{rf.total}</strong>
 										</span>
@@ -915,11 +1193,28 @@ export default function AnalyticsTab({ settings, flagsUrl = '', uiLang = 'id', o
 					</div>
 
 					<div className={styles.logToolbar}>
+						{sourceFilter && (
+							<button
+								type="button"
+								className={`${styles.sourceChip} ${styles.sourceChipActive}`}
+								onClick={() => {
+									setSourceFilter('');
+									setEventFilter('all');
+									setPage(1);
+								}}
+							>
+								<span>{sourceMap[sourceFilter] || sourceFilter}</span>
+								<X size={12} strokeWidth={2} aria-hidden="true" />
+							</button>
+						)}
 						<SegmentedControl
 							label={t('Jenis aktivitas', 'Activity type')}
 							value={eventFilter}
 							onValueChange={(val) => {
 								setEventFilter(val);
+								if (val !== 'switch') {
+									setSourceFilter('');
+								}
 								setPage(1);
 							}}
 							options={[
@@ -963,7 +1258,9 @@ export default function AnalyticsTab({ settings, flagsUrl = '', uiLang = 'id', o
 								<strong>
 									{t('Jejak Pengunjung', 'Visitor Journey')} #{visitorFilter.slice(0, 6)}
 								</strong>
-								<span className={styles.monoSub}>({journey.length} {t('langkah', 'steps')})</span>
+								<span className={styles.monoSub}>
+									({journey.length} {t('langkah', 'steps')})
+								</span>
 							</span>
 							<Button
 								variant="ghost"
@@ -983,10 +1280,13 @@ export default function AnalyticsTab({ settings, flagsUrl = '', uiLang = 'id', o
 									key={step.id}
 									className={`${styles.journeyStep} ${step.event_type === 'switch' ? styles.journeySwitchStep : ''}`}
 								>
-									<span className={styles.monoSub}>{(step.created_at_local || '').split(' · ')[1] || step.created_at_local}</span>
+									<span className={styles.monoSub}>
+										{(step.created_at_local || '').split(' · ')[1] || step.created_at_local}
+									</span>
 									{step.event_type === 'switch' ? (
 										<span>
-											<strong>Switch</strong> {(step.from_code || '').toUpperCase()}→{(step.locale_code || '').toUpperCase()}
+											<strong>Switch</strong> {(step.from_code || '').toUpperCase()}→
+											{(step.locale_code || '').toUpperCase()}
 										</span>
 									) : (
 										<span className={styles.monoSub}>{step.page_path}</span>
@@ -1004,13 +1304,18 @@ export default function AnalyticsTab({ settings, flagsUrl = '', uiLang = 'id', o
 							title={t('Belum ada aktivitas pengunjung', 'No visitor activity yet')}
 							description={
 								analyticsEnabled
-									? t(
-											'Buka halaman depan situs Anda dan coba klik Language Switcher untuk melihat data tercatat real-time.',
-											'Visit your public site and click the Language Switcher to see real-time events appear here.'
-									  )
+									? excludeAdmins
+										? t(
+												'Buka halaman depan di jendela Incognito atau nonaktifkan "Abaikan Administrator WP" di Switcher & Sistem untuk mulai melihat data tercatat realtime.',
+												'Visit your site in an Incognito window or disable "Exclude WP Administrators" in Switcher & System to see realtime traffic.'
+										  )
+										: t(
+												'Buka halaman depan situs Anda dan coba klik Language Switcher untuk melihat data tercatat realtime.',
+												'Visit your public site and click the Language Switcher to see realtime events appear here.'
+										  )
 									: t(
-											'Aktifkan Analytics di atas untuk mulai merekam kunjungan halaman & switch bahasa.',
-											'Enable Analytics above to start recording page views and language switches.'
+											'Aktifkan Analytics di menu Switcher & Sistem untuk mulai merekam kunjungan halaman & switch bahasa.',
+											'Enable Analytics in Switcher & System to start recording page views and language switches.'
 									  )
 							}
 							action={

@@ -141,4 +141,46 @@ final class AnalyticsTest {
 			throw new \RuntimeException( 'Payload enum/length sanitization failed: ' . json_encode( $payload ) );
 		}
 	}
+
+	public function test_subdirectory_path_normalization_locale_resolution_and_realtime_bounds(): void {
+		// Subdirectory WordPress install prefix must strip cleanly.
+		if ( '/' !== AnalyticsRepo::sanitize_page_path( '/ide/wordpress/', '/ide/wordpress/' ) ) {
+			throw new \RuntimeException( 'Subdirectory homepage path should normalize to /.' );
+		}
+		if ( '/ko/produk/' !== AnalyticsRepo::sanitize_page_path( '/ide/wordpress/ko/produk/?utm_source=ig', '/ide/wordpress/' ) ) {
+			throw new \RuntimeException( 'Subdirectory localized path failed to strip base prefix and query params.' );
+		}
+
+		// Locale resolver supports full WP locales, short codes, and BCP-47 hreflang tags.
+		$catalog = Settings::locale_catalog();
+		if ( 'ko_KR' !== AnalyticsTracker::resolve_catalog_locale( 'ko_KR', $catalog ) ) {
+			throw new \RuntimeException( 'Direct WP locale ko_KR failed to resolve.' );
+		}
+		if ( 'ko_KR' !== AnalyticsTracker::resolve_catalog_locale( 'ko', $catalog, array( 'ko' => 'ko_KR' ) ) ) {
+			throw new \RuntimeException( 'Short code ko failed to resolve to ko_KR.' );
+		}
+		if ( 'zh_CN' !== AnalyticsTracker::resolve_catalog_locale( 'zh-Hans', $catalog ) ) {
+			throw new \RuntimeException( 'BCP-47 hreflang zh-Hans failed to resolve to zh_CN.' );
+		}
+		if ( '' !== AnalyticsTracker::resolve_catalog_locale( 'zz_INVALID', $catalog ) ) {
+			throw new \RuntimeException( 'Invalid locale code must return empty string.' );
+		}
+
+		// Time window bounds align hourly (24 buckets) & daily (7 buckets) cleanly.
+		$hourly = AnalyticsRepo::compute_window_bounds( 1, 1764752880 );
+		$weekly = AnalyticsRepo::compute_window_bounds( 7, 1764752880 );
+		if ( true !== $hourly['is_hourly'] || 24 !== $hourly['buckets'] ) {
+			throw new \RuntimeException( '24h window must align to 24 hourly buckets.' );
+		}
+		if ( false !== $weekly['is_hourly'] || 7 !== $weekly['buckets'] ) {
+			throw new \RuntimeException( '7d window must align to 7 daily buckets.' );
+		}
+
+		// Realtime snapshot returns 15 continuous per-minute buckets even without wpdb.
+		$repo = new AnalyticsRepo();
+		$snap = $repo->get_realtime_snapshot( $catalog, 'id_ID', 300 );
+		if ( 15 !== count( $snap['per_minute'] ) || 5 !== (int) $snap['window_minutes'] ) {
+			throw new \RuntimeException( 'Realtime snapshot must return 15 per-minute buckets and 5-minute active window.' );
+		}
+	}
 }

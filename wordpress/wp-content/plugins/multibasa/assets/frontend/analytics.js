@@ -25,10 +25,15 @@
 	}
 
 	var sentView = false;
+	var heartbeatTimer = null;
+	var heartbeatCount = 0;
+	var MAX_HEARTBEATS = 15;
+	var HEARTBEAT_MS = Math.max(30, Number(cfg.heartbeatSec || 60)) * 1000;
 
 	function sendEvent(payload) {
 		try {
 			var params = new URLSearchParams();
+			params.set('action', 'mlbs_track');
 			params.set('event_type', payload.event_type || 'view');
 			params.set('locale', payload.locale || cfg.activeLocale || '');
 			params.set('from_locale', payload.from_locale || '');
@@ -56,6 +61,37 @@
 		}
 	}
 
+	function sendPresencePing() {
+		if (!cfg.activeLocale || document.visibilityState !== 'visible') {
+			return;
+		}
+		if (heartbeatCount >= MAX_HEARTBEATS) {
+			stopHeartbeat();
+			return;
+		}
+		heartbeatCount += 1;
+		sendEvent({
+			event_type: 'ping',
+			locale: cfg.activeLocale,
+			switch_source: 'page_load',
+			page_path: window.location ? window.location.pathname : cfg.pagePath,
+		});
+	}
+
+	function startHeartbeat() {
+		if (heartbeatTimer || heartbeatCount >= MAX_HEARTBEATS) {
+			return;
+		}
+		heartbeatTimer = window.setInterval(sendPresencePing, HEARTBEAT_MS);
+	}
+
+	function stopHeartbeat() {
+		if (heartbeatTimer) {
+			window.clearInterval(heartbeatTimer);
+			heartbeatTimer = null;
+		}
+	}
+
 	function recordInitialView() {
 		if (sentView || !cfg.activeLocale) {
 			return;
@@ -66,6 +102,9 @@
 			locale: cfg.activeLocale,
 			switch_source: 'page_load',
 		});
+		if (document.visibilityState === 'visible') {
+			startHeartbeat();
+		}
 	}
 
 	if (document.readyState === 'loading') {
@@ -73,6 +112,30 @@
 	} else {
 		recordInitialView();
 	}
+
+	// Record view again if restored from browser back/forward cache (bfcache).
+	window.addEventListener('pageshow', function (event) {
+		if (event && event.persisted && cfg.activeLocale) {
+			sendEvent({
+				event_type: 'view',
+				locale: cfg.activeLocale,
+				switch_source: 'page_load',
+				page_path: window.location ? window.location.pathname : cfg.pagePath,
+			});
+			startHeartbeat();
+		}
+	});
+
+	// Pause lightweight presence heartbeat when tab is hidden, resume when visible.
+	document.addEventListener('visibilitychange', function () {
+		if (document.visibilityState === 'visible') {
+			startHeartbeat();
+		} else {
+			stopHeartbeat();
+		}
+	});
+
+	window.addEventListener('pagehide', stopHeartbeat);
 
 	// Track explicit user clicks across Switcher widgets, WP Nav Menu links, and Auto-Detect Banner.
 	document.addEventListener(

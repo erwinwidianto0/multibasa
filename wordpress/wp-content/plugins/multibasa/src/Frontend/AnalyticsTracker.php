@@ -236,19 +236,22 @@ final class AnalyticsTracker {
 
 		$ver       = defined( 'MLBS_VERSION' ) ? MLBS_VERSION : '1.0.0';
 		$req_uri   = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '/';
+		$home_path = self::resolve_home_path();
 		$object_id = function_exists( 'get_queried_object_id' ) ? absint( get_queried_object_id() ) : 0;
 		$title     = function_exists( 'wp_get_document_title' ) ? (string) wp_get_document_title() : '';
 		if ( '' === $title && $object_id > 0 && function_exists( 'get_the_title' ) ) {
 			$title = (string) get_the_title( $object_id );
 		}
+		$title = trim( sanitize_text_field( $title ), " \t\n\r\0\x0B-|–—" );
 
 		$config = array(
 			'ajaxUrl'       => admin_url( 'admin-ajax.php?action=mlbs_track' ),
 			'activeLocale'  => $this->router->get_current_locale(),
 			'defaultLocale' => $this->router->get_default_locale(),
 			'objectId'      => $object_id,
-			'pagePath'      => AnalyticsRepo::sanitize_page_path( $req_uri ),
-			'pageTitle'     => function_exists( 'mb_substr' ) ? mb_substr( sanitize_text_field( $title ), 0, 140, 'UTF-8' ) : substr( sanitize_text_field( $title ), 0, 140 ),
+			'pagePath'      => AnalyticsRepo::sanitize_page_path( $req_uri, $home_path ),
+			'pageTitle'     => function_exists( 'mb_substr' ) ? mb_substr( $title, 0, 140, 'UTF-8' ) : substr( $title, 0, 140 ),
+			'heartbeatSec'  => 60,
 		);
 
 		wp_enqueue_script( 'mlbs-analytics', MLBS_URL . 'assets/frontend/analytics.js', array(), $ver, true );
@@ -264,7 +267,7 @@ final class AnalyticsTracker {
 	 */
 	public function handle_ajax_track(): void {
 		if ( empty( $this->settings->get( 'enable_analytics', false ) ) ) {
-			wp_send_json_success( null, 204 );
+			$this->send_no_content();
 		}
 
 		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) : 'GET';
@@ -279,45 +282,50 @@ final class AnalyticsTracker {
 		}
 
 		if ( self::is_privacy_opt_out_headers( $_SERVER ) ) {
-			wp_send_json_success( null, 204 );
+			$this->send_no_content();
 		}
 
 		if ( function_exists( 'wp_has_consent' ) && ! wp_has_consent( 'statistics' ) ) {
-			wp_send_json_success( null, 204 );
+			$this->send_no_content();
 		}
 
 		if ( ! empty( $this->settings->get( 'analytics_exclude_admins', true ) ) && function_exists( 'current_user_can' ) && current_user_can( 'manage_options' ) ) {
-			wp_send_json_success( null, 204 );
+			$this->send_no_content();
 		}
 
 		$ua = isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ) : '';
 		if ( '' === $ua || Router::is_crawler( $ua ) ) {
-			wp_send_json_success( null, 204 );
+			$this->send_no_content();
 		}
 
 		// Public cookieless beacon intentionally omits short-lived nonces so static page caches work reliably;
 		// protected by same-host Origin/Referer check, crawler guard, enum allowlists, and per-visitor rate limit.
 		// phpcs:disable WordPress.Security.NonceVerification.Missing
 		$event_type    = isset( $_POST['event_type'] ) ? sanitize_key( wp_unslash( $_POST['event_type'] ) ) : 'view';
-		$locale        = isset( $_POST['locale'] ) ? sanitize_text_field( wp_unslash( $_POST['locale'] ) ) : '';
-		$from_locale   = isset( $_POST['from_locale'] ) ? sanitize_text_field( wp_unslash( $_POST['from_locale'] ) ) : '';
-		$page_path     = isset( $_POST['page_path'] ) ? sanitize_text_field( wp_unslash( $_POST['page_path'] ) ) : '/';
-		$page_title    = isset( $_POST['page_title'] ) ? sanitize_text_field( wp_unslash( $_POST['page_title'] ) ) : '';
+		$locale_raw    = isset( $_POST['locale'] ) ? sanitize_text_field( wp_unslash( $_POST['locale'] ) ) : '';
+		$from_raw      = isset( $_POST['from_locale'] ) ? sanitize_text_field( wp_unslash( $_POST['from_locale'] ) ) : '';
+		$page_path_raw = isset( $_POST['page_path'] ) ? sanitize_text_field( wp_unslash( $_POST['page_path'] ) ) : '/';
+		$page_title    = isset( $_POST['page_title'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['page_title'] ) ), " \t\n\r\0\x0B-|–—" ) : '';
 		$object_id     = isset( $_POST['object_id'] ) ? absint( wp_unslash( $_POST['object_id'] ) ) : 0;
 		$switch_source = isset( $_POST['switch_source'] ) ? sanitize_key( wp_unslash( $_POST['switch_source'] ) ) : 'page_load';
 		$browser_lang  = isset( $_POST['browser_lang'] ) ? sanitize_text_field( wp_unslash( $_POST['browser_lang'] ) ) : '';
 		$doc_referrer  = isset( $_POST['referrer'] ) ? esc_url_raw( wp_unslash( $_POST['referrer'] ) ) : '';
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 
-		$catalog = Settings::locale_catalog();
-		if ( '' === $locale || ! isset( $catalog[ $locale ] ) ) {
-			wp_send_json_success( null, 204 );
+		if ( ! in_array( $event_type, array( 'view', 'switch', 'ping' ), true ) ) {
+			$event_type = 'view';
 		}
-		if ( '' !== $from_locale && ! isset( $catalog[ $from_locale ] ) ) {
-			$from_locale = '';
+
+		$catalog     = Settings::locale_catalog();
+		$active_map  = $this->router->get_active_language_map();
+		$locale      = self::resolve_catalog_locale( $locale_raw, $catalog, $active_map );
+		$from_locale = '' !== $from_raw ? self::resolve_catalog_locale( $from_raw, $catalog, $active_map ) : '';
+
+		if ( '' === $locale ) {
+			$this->send_no_content();
 		}
 		if ( 'switch' === $event_type && '' !== $from_locale && $from_locale === $locale ) {
-			wp_send_json_success( null, 204 );
+			$this->send_no_content();
 		}
 
 		// Compute daily rotating HMAC visitor hash (zero raw IP storage).
@@ -328,7 +336,7 @@ final class AnalyticsTracker {
 
 		// Anti-spam rate limit: max 30 events per 60 seconds per visitor hash.
 		if ( $this->is_rate_limited( $v_hash ) ) {
-			wp_send_json_success( null, 204 );
+			$this->send_no_content();
 		}
 
 		$is_logged_in = function_exists( 'is_user_logged_in' ) && is_user_logged_in();
@@ -337,7 +345,7 @@ final class AnalyticsTracker {
 		$is_customer  = $is_logged_in && ! $is_admin && ! $is_editor && class_exists( '\WooCommerce' );
 
 		$visitor_role = self::determine_visitor_role( $is_logged_in, $is_admin, $is_editor, $is_customer );
-		$user_id      = ( $is_logged_in && ! $is_admin && ! empty( $this->settings->get( 'analytics_identify_users', false ) ) && function_exists( 'get_current_user_id' ) )
+		$user_id      = ( $is_logged_in && ! empty( $this->settings->get( 'analytics_identify_users', false ) ) && function_exists( 'get_current_user_id' ) )
 			? absint( get_current_user_id() )
 			: 0;
 
@@ -347,7 +355,26 @@ final class AnalyticsTracker {
 		}
 
 		$site_host = (string) ( wp_parse_url( function_exists( 'home_url' ) ? home_url( '/' ) : '', PHP_URL_HOST ) ?? '' );
+		$home_path = self::resolve_home_path();
+		$page_path = AnalyticsRepo::sanitize_page_path( $page_path_raw, $home_path );
 		$parsed_ua = AnalyticsRepo::parse_user_agent( $ua );
+
+		// Lightweight realtime presence heartbeat: refreshes active visitor presence without inflating DB pageview logs.
+		if ( 'ping' === $event_type ) {
+			$this->repo->touch_realtime_presence(
+				array(
+					'visitor_hash' => $v_hash,
+					'user_id'      => $user_id,
+					'visitor_role' => $visitor_role,
+					'locale'       => $locale,
+					'page_path'    => $page_path,
+					'page_title'   => $page_title,
+					'device_type'  => $parsed_ua['device_type'],
+					'browser_name' => $parsed_ua['browser_name'],
+				)
+			);
+			$this->send_no_content();
+		}
 
 		$this->repo->record_event(
 			array(
@@ -369,7 +396,82 @@ final class AnalyticsTracker {
 			)
 		);
 
-		wp_send_json_success( null, 204 );
+		$this->repo->touch_realtime_presence(
+			array(
+				'visitor_hash' => $v_hash,
+				'user_id'      => $user_id,
+				'visitor_role' => $visitor_role,
+				'locale'       => $locale,
+				'page_path'    => $page_path,
+				'page_title'   => $page_title,
+				'device_type'  => $parsed_ua['device_type'],
+				'browser_name' => $parsed_ua['browser_name'],
+			)
+		);
+
+		$this->send_no_content();
+	}
+
+	/**
+	 * Resolve a full WordPress locale or short URL/hreflang code into a valid catalog locale key.
+	 *
+	 * @param string                              $raw        Candidate locale or language code (e.g., 'ko_KR', 'ko', 'zh-Hans').
+	 * @param array<string, array<string, mixed>> $catalog    Supported locale catalog.
+	 * @param array<string, string>               $active_map Optional active short-code => locale map.
+	 */
+	public static function resolve_catalog_locale( string $raw, array $catalog, array $active_map = array() ): string {
+		$candidate = trim( $raw );
+		if ( '' === $candidate ) {
+			return '';
+		}
+		if ( isset( $catalog[ $candidate ] ) ) {
+			return $candidate;
+		}
+		$lower = strtolower( str_replace( '_', '-', $candidate ) );
+		if ( isset( $active_map[ $lower ] ) && isset( $catalog[ $active_map[ $lower ] ] ) ) {
+			return $active_map[ $lower ];
+		}
+		foreach ( $catalog as $loc_key => $meta ) {
+			if ( strtolower( str_replace( '_', '-', (string) $loc_key ) ) === $lower ) {
+				return (string) $loc_key;
+			}
+			$code     = strtolower( (string) ( $meta['code'] ?? '' ) );
+			$hreflang = strtolower( (string) ( $meta['hreflang'] ?? '' ) );
+			if ( '' !== $code && $code === $lower ) {
+				return (string) $loc_key;
+			}
+			if ( '' !== $hreflang && $hreflang === $lower ) {
+				return (string) $loc_key;
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Resolve WordPress installation base path (e.g., '/ide/wordpress/' on subdirectory installs, or '/').
+	 */
+	private static function resolve_home_path(): string {
+		if ( ! function_exists( 'home_url' ) ) {
+			return '/';
+		}
+		$home = (string) home_url( '/' );
+		$path = function_exists( 'wp_parse_url' )
+			? (string) ( wp_parse_url( $home, PHP_URL_PATH ) ?? '/' )
+			: (string) ( parse_url( $home, PHP_URL_PATH ) ?? '/' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url
+		return '' !== $path ? $path : '/';
+	}
+
+	/**
+	 * Emit a strict RFC-compliant HTTP 204 No Content response with zero body.
+	 */
+	private function send_no_content(): void {
+		if ( function_exists( 'status_header' ) ) {
+			status_header( 204 );
+		}
+		if ( function_exists( 'nocache_headers' ) ) {
+			nocache_headers();
+		}
+		exit;
 	}
 
 	/**

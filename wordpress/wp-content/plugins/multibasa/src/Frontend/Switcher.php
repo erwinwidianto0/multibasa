@@ -558,6 +558,7 @@ final class Switcher {
 							'style'       => (string) ( $attrs['style'] ?? 'dropdown' ),
 							'show_flags'  => ! isset( $attrs['showFlags'] ) || (bool) $attrs['showFlags'],
 							'show_native' => ! isset( $attrs['showNative'] ) || (bool) $attrs['showNative'],
+							'source'      => 'block',
 						)
 					);
 				},

@@ -20,6 +20,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class AnalyticsRepo {
 
 	/**
+	 * Lightweight non-autoloaded transient key for 5-minute active visitor presence.
+	 */
+	public const PRESENCE_TRANSIENT = 'mlbs_rt_presence';
+
+	/**
 	 * Valid visitor roles stored cleanly in DB.
 	 *
 	 * @var array<int, string>
@@ -138,9 +143,12 @@ final class AnalyticsRepo {
 	}
 
 	/**
-	 * Normalize page path for safe analytics storage (UTF-8 friendly, no query PII).
+	 * Normalize page path for safe analytics storage (UTF-8 friendly, strips subdirectory install base & query PII).
+	 *
+	 * @param string $raw_path  Raw URL or request path.
+	 * @param string $home_path Optional WordPress install base path (e.g., '/ide/wordpress/').
 	 */
-	public static function sanitize_page_path( string $raw_path ): string {
+	public static function sanitize_page_path( string $raw_path, string $home_path = '' ): string {
 		$path = rawurldecode( trim( $raw_path ) );
 		if ( '' === $path ) {
 			return '/';
@@ -163,6 +171,17 @@ final class AnalyticsRepo {
 
 		$clean = function_exists( 'wp_strip_all_tags' ) ? wp_strip_all_tags( $path ) : trim( strip_tags( $path ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
 		$clean = '/' . ltrim( trim( $clean ), '/' );
+
+		// Strip subdirectory WordPress install prefix (e.g., '/ide/wordpress/ko/' -> '/ko/').
+		$base = '/' . trim( $home_path, '/' );
+		if ( '/' !== $base ) {
+			if ( $clean === $base || $clean === $base . '/' ) {
+				$clean = '/';
+			} elseif ( str_starts_with( $clean, $base . '/' ) ) {
+				$clean = '/' . ltrim( substr( $clean, strlen( $base ) ), '/' );
+			}
+		}
+
 		if ( function_exists( 'mb_substr' ) ) {
 			return mb_substr( $clean, 0, 255, 'UTF-8' );
 		}
@@ -285,6 +304,296 @@ final class AnalyticsRepo {
 	}
 
 	/**
+	 * Refresh lightweight 5-minute active visitor presence in a non-autoloaded transient (zero DB bloat, zero cookies).
+	 *
+	 * @param array<string, mixed> $entry          Sanitized visitor presence data.
+	 * @param int                  $window_seconds Active window in seconds (default 300s = 5 min).
+	 */
+	public function touch_realtime_presence( array $entry, int $window_seconds = 300 ): void {
+		if ( ! function_exists( 'get_transient' ) || ! function_exists( 'set_transient' ) ) {
+			return;
+		}
+
+		$hash = strtolower( substr( preg_replace( '/[^a-f0-9]/i', '', (string) ( $entry['visitor_hash'] ?? '' ) ) ?? '', 0, 16 ) );
+		$loc  = substr( preg_replace( '/[^a-zA-Z0-9_-]/', '', trim( (string) ( $entry['locale'] ?? '' ) ) ) ?? '', 0, 16 );
+		if ( '' === $hash || '' === $loc ) {
+			return;
+		}
+
+		$now    = time();
+		$cutoff = $now - max( 60, min( 1800, $window_seconds ) );
+		$raw    = get_transient( self::PRESENCE_TRANSIENT );
+		$map    = is_array( $raw ) ? $raw : array();
+
+		// Prune stale visitors outside the active window.
+		foreach ( $map as $v_key => $item ) {
+			if ( ! is_array( $item ) || (int) ( $item['last_seen'] ?? 0 ) < $cutoff ) {
+				unset( $map[ $v_key ] );
+			}
+		}
+
+		$role = self::clean_key( (string) ( $entry['visitor_role'] ?? 'guest' ) );
+		if ( ! in_array( $role, self::ALLOWED_ROLES, true ) ) {
+			$role = 'guest';
+		}
+		$device = self::clean_key( (string) ( $entry['device_type'] ?? 'desktop' ) );
+		if ( ! in_array( $device, self::ALLOWED_DEVICES, true ) ) {
+			$device = 'desktop';
+		}
+
+		$title_raw = function_exists( 'sanitize_text_field' )
+			? sanitize_text_field( (string) ( $entry['page_title'] ?? '' ) )
+			: trim( wp_strip_all_tags( (string) ( $entry['page_title'] ?? '' ) ) );
+		$title     = function_exists( 'mb_substr' ) ? mb_substr( $title_raw, 0, 140, 'UTF-8' ) : substr( $title_raw, 0, 140 );
+
+		$map[ $hash ] = array(
+			'visitor_hash' => $hash,
+			'user_id'      => max( 0, (int) ( $entry['user_id'] ?? 0 ) ),
+			'visitor_role' => $role,
+			'locale'       => $loc,
+			'page_path'    => self::sanitize_page_path( (string) ( $entry['page_path'] ?? '/' ) ),
+			'page_title'   => $title,
+			'device_type'  => $device,
+			'browser_name' => substr( preg_replace( '/[^a-zA-Z0-9 ._-]/', '', (string) ( $entry['browser_name'] ?? 'Other' ) ) ?? 'Other', 0, 24 ),
+			'last_seen'    => $now,
+		);
+
+		// Hard cap at 500 newest active visitors to keep transient tiny on high-traffic sites.
+		if ( count( $map ) > 500 ) {
+			uasort(
+				$map,
+				static fn( array $a, array $b ): int => ( (int) ( $b['last_seen'] ?? 0 ) ) <=> ( (int) ( $a['last_seen'] ?? 0 ) )
+			);
+			$map = array_slice( $map, 0, 500, true );
+		}
+
+		set_transient( self::PRESENCE_TRANSIENT, $map, 600 );
+	}
+
+	/**
+	 * Build live realtime analytics snapshot (active visitors in last 5 min, 15-min sparkline, active languages/pages, live feed).
+	 *
+	 * @param array<string, array<string, mixed>> $catalog        Supported locale catalog.
+	 * @param string                              $default_locale Site default locale.
+	 * @param int                                 $window_seconds Active visitor window in seconds (default 300 = 5 min).
+	 * @return array<string, mixed>
+	 */
+	public function get_realtime_snapshot( array $catalog, string $default_locale, int $window_seconds = 300 ): array {
+		global $wpdb;
+
+		$window_sec  = max( 60, min( 1800, $window_seconds ) );
+		$now         = time();
+		$active_cut  = $now - $window_sec;
+		$cutoff_30m  = gmdate( 'Y-m-d H:i:s', $now - 1800 );
+		$tz          = self::resolve_site_timezone();
+		$now_dt      = ( new \DateTimeImmutable( '@' . $now ) )->setTimezone( $tz );
+		$cur_min_dt  = $now_dt->setTime( (int) $now_dt->format( 'H' ), (int) $now_dt->format( 'i' ), 0 );
+		$start_15m   = $cur_min_dt->modify( '-14 minutes' );
+
+		$rows = array();
+		if ( $wpdb instanceof \wpdb ) {
+			$table = Schema::analytics_table();
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$db_rows = $wpdb->get_results(
+				$wpdb->prepare(
+					'SELECT id, visitor_hash, user_id, visitor_role, event_type, locale, from_locale, page_path, page_title, object_id, switch_source, browser_lang, country_code, device_type, browser_name, referrer_host, created_at
+					FROM %i
+					WHERE created_at >= %s
+					ORDER BY id DESC
+					LIMIT 400',
+					$table,
+					$cutoff_30m
+				),
+				ARRAY_A
+			);
+			$rows    = is_array( $db_rows ) ? $db_rows : array();
+		}
+
+		$latest_event_id = ! empty( $rows ) ? (int) ( $rows[0]['id'] ?? 0 ) : 0;
+		$views_5m        = 0;
+		$switches_5m     = 0;
+		$views_30m       = 0;
+		$switches_30m    = 0;
+		$minute_counts   = array();
+		$active_map      = array();
+
+		foreach ( $rows as $r ) {
+			$ts = strtotime( (string) ( $r['created_at'] ?? '' ) . ' UTC' );
+			if ( false === $ts ) {
+				continue;
+			}
+			$evt = (string) ( $r['event_type'] ?? 'view' );
+			if ( 'switch' === $evt ) {
+				++$switches_30m;
+				if ( $ts >= $active_cut ) {
+					++$switches_5m;
+				}
+			} else {
+				++$views_30m;
+				if ( $ts >= $active_cut ) {
+					++$views_5m;
+				}
+			}
+
+			$min_key = ( new \DateTimeImmutable( '@' . $ts ) )->setTimezone( $tz )->format( 'Y-m-d H:i' );
+			if ( ! isset( $minute_counts[ $min_key ] ) ) {
+				$minute_counts[ $min_key ] = array(
+					'views'    => 0,
+					'switches' => 0,
+				);
+			}
+			if ( 'switch' === $evt ) {
+				++$minute_counts[ $min_key ]['switches'];
+			} else {
+				++$minute_counts[ $min_key ]['views'];
+			}
+
+			// Rows are ordered DESC, so first appearance per visitor_hash is their latest state.
+			if ( $ts >= $active_cut ) {
+				$vh = (string) ( $r['visitor_hash'] ?? '' );
+				if ( '' !== $vh && ! isset( $active_map[ $vh ] ) ) {
+					$active_map[ $vh ] = array(
+						'visitor_hash' => $vh,
+						'user_id'      => (int) ( $r['user_id'] ?? 0 ),
+						'visitor_role' => (string) ( $r['visitor_role'] ?? 'guest' ),
+						'locale'       => (string) ( $r['locale'] ?? '' ),
+						'page_path'    => (string) ( $r['page_path'] ?? '/' ),
+						'page_title'   => (string) ( $r['page_title'] ?? '' ),
+						'device_type'  => (string) ( $r['device_type'] ?? 'desktop' ),
+						'browser_name' => (string) ( $r['browser_name'] ?? 'Other' ),
+						'last_seen'    => $ts,
+					);
+				}
+			}
+		}
+
+		// Merge lightweight heartbeat presence entries (visitors still reading a page > 60s without new page load).
+		if ( function_exists( 'get_transient' ) ) {
+			$presence = get_transient( self::PRESENCE_TRANSIENT );
+			if ( is_array( $presence ) ) {
+				foreach ( $presence as $vh => $item ) {
+					if ( ! is_array( $item ) ) {
+						continue;
+					}
+					$seen = (int) ( $item['last_seen'] ?? 0 );
+					if ( $seen < $active_cut ) {
+						continue;
+					}
+					$hash_key = (string) $vh;
+					if ( ! isset( $active_map[ $hash_key ] ) || $seen > (int) ( $active_map[ $hash_key ]['last_seen'] ?? 0 ) ) {
+						$active_map[ $hash_key ] = array(
+							'visitor_hash' => $hash_key,
+							'user_id'      => (int) ( $item['user_id'] ?? 0 ),
+							'visitor_role' => (string) ( $item['visitor_role'] ?? 'guest' ),
+							'locale'       => (string) ( $item['locale'] ?? '' ),
+							'page_path'    => (string) ( $item['page_path'] ?? '/' ),
+							'page_title'   => (string) ( $item['page_title'] ?? '' ),
+							'device_type'  => (string) ( $item['device_type'] ?? 'desktop' ),
+							'browser_name' => (string) ( $item['browser_name'] ?? 'Other' ),
+							'last_seen'    => $seen,
+						);
+					}
+				}
+			}
+		}
+
+		$active_visitors = count( $active_map );
+
+		// Group live visitors by active language and active page.
+		$lang_buckets = array();
+		$page_buckets = array();
+		foreach ( $active_map as $v ) {
+			$loc = (string) ( $v['locale'] ?? '' );
+			if ( '' !== $loc ) {
+				$lang_buckets[ $loc ] = ( $lang_buckets[ $loc ] ?? 0 ) + 1;
+			}
+			$path = (string) ( $v['page_path'] ?? '/' );
+			if ( ! isset( $page_buckets[ $path ] ) ) {
+				$page_buckets[ $path ] = array(
+					'page_path'  => $path,
+					'page_title' => (string) ( $v['page_title'] ?? '' ),
+					'locale'     => $loc,
+					'visitors'   => 0,
+				);
+			}
+			++$page_buckets[ $path ]['visitors'];
+			if ( '' === $page_buckets[ $path ]['page_title'] && '' !== (string) ( $v['page_title'] ?? '' ) ) {
+				$page_buckets[ $path ]['page_title'] = (string) $v['page_title'];
+			}
+		}
+
+		arsort( $lang_buckets );
+		$active_languages = array();
+		foreach ( $lang_buckets as $loc => $cnt ) {
+			$meta               = $this->resolve_locale_meta( (string) $loc, $catalog );
+			$active_languages[] = array(
+				'locale'     => (string) $loc,
+				'code'       => $meta['code'],
+				'native'     => $meta['native'],
+				'flag'       => $meta['flag'],
+				'is_default' => ( (string) $loc === $default_locale ),
+				'visitors'   => (int) $cnt,
+				'share_pct'  => $active_visitors > 0 ? (int) round( ( $cnt / $active_visitors ) * 100 ) : 0,
+			);
+		}
+
+		usort(
+			$page_buckets,
+			static fn( array $a, array $b ): int => ( (int) $b['visitors'] ) <=> ( (int) $a['visitors'] )
+		);
+		$active_pages = array();
+		foreach ( array_slice( $page_buckets, 0, 5 ) as $pg ) {
+			$meta           = $this->resolve_locale_meta( (string) $pg['locale'], $catalog );
+			$active_pages[] = array(
+				'page_path'   => (string) $pg['page_path'],
+				'page_title'  => (string) $pg['page_title'],
+				'locale'      => (string) $pg['locale'],
+				'locale_code' => $meta['code'],
+				'locale_flag' => $meta['flag'],
+				'visitors'    => (int) $pg['visitors'],
+			);
+		}
+
+		// Continuous 15-minute per-minute activity bars.
+		$per_minute = array();
+		for ( $i = 0; $i < 15; ++$i ) {
+			$slot         = $start_15m->modify( "+{$i} minutes" );
+			$key          = $slot->format( 'Y-m-d H:i' );
+			$hit          = $minute_counts[ $key ] ?? array();
+			$per_minute[] = array(
+				'key'      => $key,
+				'label'    => $slot->format( 'H:i' ),
+				'views'    => (int) ( $hit['views'] ?? 0 ),
+				'switches' => (int) ( $hit['switches'] ?? 0 ),
+			);
+		}
+
+		// Compact live feed (latest 15 events in last 30 minutes with relative seconds_ago).
+		$formatted_feed = $this->format_event_rows( array_slice( $rows, 0, 15 ), $catalog );
+		foreach ( $formatted_feed as &$item ) {
+			$ts                  = strtotime( (string) ( $item['created_at'] ?? '' ) . ' UTC' );
+			$item['seconds_ago'] = false !== $ts ? max( 0, $now - $ts ) : 0;
+		}
+		unset( $item );
+
+		return array(
+			'window_minutes'    => (int) round( $window_sec / 60 ),
+			'active_visitors'   => $active_visitors,
+			'views_5m'          => $views_5m,
+			'switches_5m'       => $switches_5m,
+			'views_30m'         => $views_30m,
+			'switches_30m'      => $switches_30m,
+			'latest_event_id'   => $latest_event_id,
+			'per_minute'        => $per_minute,
+			'active_languages'  => $active_languages,
+			'active_pages'      => $active_pages,
+			'live_feed'         => $formatted_feed,
+			'server_time_local' => $now_dt->format( 'H:i:s' ),
+			'server_time_utc'   => gmdate( 'Y-m-d H:i:s', $now ),
+		);
+	}
+
+	/**
 	 * Build aggregated KPIs, trends, breakdowns, and paginated activity logs for the Analytics SPA screen.
 	 *
 	 * @param array<string, mixed>                $filters        Query filters.
@@ -297,7 +606,8 @@ final class AnalyticsRepo {
 
 		$days_raw = (int) ( $filters['days'] ?? 30 );
 		$days     = in_array( $days_raw, array( 1, 7, 30, 90 ), true ) ? $days_raw : 30;
-		$cutoff   = gmdate( 'Y-m-d H:i:s', time() - ( $days * DAY_IN_SECONDS ) );
+		$bounds   = self::compute_window_bounds( $days );
+		$cutoff   = $bounds['cutoff_utc'];
 
 		$event_filter = sanitize_key( (string) ( $filters['event_type'] ?? 'all' ) );
 		if ( ! in_array( $event_filter, array( 'all', 'view', 'switch' ), true ) ) {
@@ -315,7 +625,11 @@ final class AnalyticsRepo {
 
 		$table = Schema::analytics_table();
 
-		// 1. Summary KPIs across the selected time window (unfiltered by event tab so KPIs remain stable).
+		// Total stored rows across all time (so Reset button remains accessible even if 24h window is empty).
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$total_stored = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $table ) );
+
+		// 1. Summary KPIs across the selected time window (aligned 1:1 with chart buckets).
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$summary_row = $wpdb->get_row(
 			$wpdb->prepare(
@@ -340,7 +654,7 @@ final class AnalyticsRepo {
 		$secondary_pct   = $views > 0 ? (int) round( ( $secondary_views / $views ) * 100 ) : 0;
 		$switch_rate_pct = $views > 0 ? round( ( $switches / $views ) * 100, 1 ) : 0.0;
 
-		// 2. Per-locale breakdown (views, switches_to, unique_visitors).
+		// 2. Per-locale breakdown (views, switches_to, unique_visitors — share_pct computed cleanly without double-counting views+switches).
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$locale_rows = $wpdb->get_results(
 			$wpdb->prepare(
@@ -360,23 +674,22 @@ final class AnalyticsRepo {
 			ARRAY_A
 		);
 
-		$total_locale_events = 0;
-		if ( is_array( $locale_rows ) ) {
-			foreach ( $locale_rows as $lr ) {
-				$total_locale_events += (int) ( $lr['views'] ?? 0 ) + (int) ( $lr['switches_to'] ?? 0 );
-			}
-		}
-
-		$by_locale  = array();
-		$top_locale = null;
+		$by_locale             = array();
+		$top_locale            = null;
+		$top_translated_locale = null;
 		if ( is_array( $locale_rows ) ) {
 			foreach ( $locale_rows as $lr ) {
 				$loc        = (string) ( $lr['locale'] ?? '' );
 				$loc_views  = (int) ( $lr['views'] ?? 0 );
 				$loc_switch = (int) ( $lr['switches_to'] ?? 0 );
 				$meta       = $this->resolve_locale_meta( $loc, $catalog );
-				$activity   = $loc_views + $loc_switch;
-				$share      = $total_locale_events > 0 ? (int) round( ( $activity / $total_locale_events ) * 100 ) : 0;
+				if ( $views > 0 ) {
+					$share = (int) round( ( $loc_views / $views ) * 100 );
+				} elseif ( $switches > 0 ) {
+					$share = (int) round( ( $loc_switch / $switches ) * 100 );
+				} else {
+					$share = 0;
+				}
 
 				$item = array(
 					'locale'          => $loc,
@@ -391,17 +704,17 @@ final class AnalyticsRepo {
 				);
 				$by_locale[] = $item;
 
-				if ( null === $top_locale && ! $item['is_default'] ) {
+				if ( null === $top_locale ) {
 					$top_locale = $item;
 				}
-			}
-			if ( null === $top_locale && ! empty( $by_locale ) ) {
-				$top_locale = $by_locale[0];
+				if ( null === $top_translated_locale && ! $item['is_default'] ) {
+					$top_translated_locale = $item;
+				}
 			}
 		}
 
-		// 3. Time-series chart (hourly for 24h window, daily for 7/30/90 days).
-		$series = $this->build_time_series( $table, $days, $cutoff, $default_locale );
+		// 3. Time-series chart (hourly for 24h window, daily for 7/30/90 days — aligned 1:1 with $cutoff).
+		$series = $this->build_time_series( $table, $bounds, $default_locale );
 
 		// 4. Top switch flows (from_locale -> to_locale).
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
@@ -566,7 +879,7 @@ final class AnalyticsRepo {
 			$wpdb->prepare(
 				"SELECT CASE WHEN referrer_host = '' THEN 'direct' ELSE referrer_host END AS ref_name, COUNT(*) AS total
 				FROM %i
-				WHERE created_at >= %s AND referrer_host <> 'internal'
+				WHERE created_at >= %s AND event_type = 'view' AND referrer_host <> 'internal'
 				GROUP BY ref_name
 				ORDER BY total DESC
 				LIMIT 5",
@@ -587,7 +900,9 @@ final class AnalyticsRepo {
 		}
 
 		// 8. Detailed filtered activity log with pagination (100% static prepared SQL — zero interpolation).
-		$like = '' !== $search ? '%' . $wpdb->esc_like( $search ) . '%' : '';
+		$like        = '' !== $search ? '%' . $wpdb->esc_like( $search ) . '%' : '';
+		$hash_search = ltrim( $search, '#' );
+		$hash_like   = '' !== $hash_search ? '%' . $wpdb->esc_like( $hash_search ) . '%' : $like;
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$total_rows = (int) $wpdb->get_var(
@@ -614,7 +929,7 @@ final class AnalyticsRepo {
 				$search,
 				$like,
 				$like,
-				$like,
+				$hash_like,
 				$like,
 				$like,
 				$like
@@ -648,7 +963,7 @@ final class AnalyticsRepo {
 				$search,
 				$like,
 				$like,
-				$like,
+				$hash_like,
 				$like,
 				$like,
 				$like,
@@ -682,14 +997,16 @@ final class AnalyticsRepo {
 
 		return array(
 			'window_days'     => $days,
+			'total_stored'    => $total_stored,
 			'summary'         => array(
-				'views'            => $views,
-				'secondary_views'  => $secondary_views,
-				'secondary_pct'    => $secondary_pct,
-				'unique_visitors'  => $unique_visitors,
-				'switches'         => $switches,
-				'switch_rate_pct'  => $switch_rate_pct,
-				'top_locale'       => $top_locale,
+				'views'                 => $views,
+				'secondary_views'       => $secondary_views,
+				'secondary_pct'         => $secondary_pct,
+				'unique_visitors'       => $unique_visitors,
+				'switches'              => $switches,
+				'switch_rate_pct'       => $switch_rate_pct,
+				'top_locale'            => $top_locale,
+				'top_translated_locale' => $top_translated_locale,
 			),
 			'daily_series'    => $series,
 			'by_locale'       => $by_locale,
@@ -721,7 +1038,8 @@ final class AnalyticsRepo {
 
 		$days_raw = (int) ( $filters['days'] ?? 30 );
 		$days     = in_array( $days_raw, array( 1, 7, 30, 90 ), true ) ? $days_raw : 30;
-		$cutoff   = gmdate( 'Y-m-d H:i:s', time() - ( $days * DAY_IN_SECONDS ) );
+		$bounds   = self::compute_window_bounds( $days );
+		$cutoff   = $bounds['cutoff_utc'];
 
 		$event_filter   = sanitize_key( (string) ( $filters['event_type'] ?? 'all' ) );
 		if ( ! in_array( $event_filter, array( 'all', 'view', 'switch' ), true ) ) {
@@ -843,6 +1161,24 @@ final class AnalyticsRepo {
 			)
 		);
 
+		// Also strip user_id from active realtime presence transient if present.
+		if ( function_exists( 'get_transient' ) && function_exists( 'set_transient' ) ) {
+			$presence = get_transient( self::PRESENCE_TRANSIENT );
+			if ( is_array( $presence ) ) {
+				$dirty = false;
+				foreach ( $presence as $vh => $item ) {
+					if ( is_array( $item ) && (int) ( $item['user_id'] ?? 0 ) === $user_id ) {
+						$presence[ $vh ]['user_id']      = 0;
+						$presence[ $vh ]['visitor_role'] = 'guest';
+						$dirty                           = true;
+					}
+				}
+				if ( $dirty ) {
+					set_transient( self::PRESENCE_TRANSIENT, $presence, 600 );
+				}
+			}
+		}
+
 		return is_int( $updated ) ? $updated : 0;
 	}
 
@@ -875,6 +1211,10 @@ final class AnalyticsRepo {
 			return 0;
 		}
 
+		if ( function_exists( 'delete_transient' ) ) {
+			delete_transient( self::PRESENCE_TRANSIENT );
+		}
+
 		$table = Schema::analytics_table();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$deleted = $wpdb->query( $wpdb->prepare( 'DELETE FROM %i', $table ) );
@@ -883,12 +1223,62 @@ final class AnalyticsRepo {
 	}
 
 	/**
-	 * Build continuous time-series buckets (hourly for 24h, daily for 7/30/90 days).
+	 * Resolve WordPress site timezone safely (with UTC fallback for CLI tests).
+	 */
+	private static function resolve_site_timezone(): \DateTimeZone {
+		if ( function_exists( 'wp_timezone' ) ) {
+			return wp_timezone();
+		}
+		return new \DateTimeZone( 'UTC' );
+	}
+
+	/**
+	 * Compute exact site-timezone-aligned bucket start & UTC SQL cutoff so KPI totals match time-series sums 1:1.
 	 *
+	 * @param int $days Time window (1, 7, 30, or 90).
+	 * @return array{start: \DateTimeImmutable, tz: \DateTimeZone, cutoff_utc: string, is_hourly: bool, buckets: int}
+	 */
+	public static function compute_window_bounds( int $days, ?int $now_ts = null ): array {
+		$tz        = self::resolve_site_timezone();
+		$ts        = $now_ts ?? time();
+		$now_dt    = ( new \DateTimeImmutable( '@' . $ts ) )->setTimezone( $tz );
+		$is_hourly = ( 1 === $days );
+
+		if ( $is_hourly ) {
+			$end_hour = $now_dt->setTime( (int) $now_dt->format( 'H' ), 0, 0 );
+			$start    = $end_hour->modify( '-23 hours' );
+			$buckets  = 24;
+		} else {
+			$today   = $now_dt->setTime( 0, 0, 0 );
+			$start   = $today->modify( '-' . max( 0, $days - 1 ) . ' days' );
+			$buckets = $days;
+		}
+
+		return array(
+			'start'      => $start,
+			'tz'         => $tz,
+			'cutoff_utc' => $start->setTimezone( new \DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' ),
+			'is_hourly'  => $is_hourly,
+			'buckets'    => $buckets,
+		);
+	}
+
+	/**
+	 * Build continuous time-series buckets (hourly for 24h, daily for 7/30/90 days) aligned 1:1 with KPI cutoff.
+	 *
+	 * @param string                                                                                              $table          Analytics table name.
+	 * @param array{start: \DateTimeImmutable, tz: \DateTimeZone, cutoff_utc: string, is_hourly: bool, buckets: int} $bounds         Precomputed window bounds.
+	 * @param string                                                                                              $default_locale Site default locale.
 	 * @return array<int, array{key: string, label: string, default_views: int, secondary_views: int, switches: int}>
 	 */
-	private function build_time_series( string $table, int $days, string $cutoff, string $default_locale ): array {
+	private function build_time_series( string $table, array $bounds, string $default_locale ): array {
 		global $wpdb;
+
+		$cutoff    = $bounds['cutoff_utc'];
+		$is_hourly = $bounds['is_hourly'];
+		$tz        = $bounds['tz'];
+		$start_dt  = $bounds['start'];
+		$buckets   = $bounds['buckets'];
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
@@ -903,8 +1293,8 @@ final class AnalyticsRepo {
 			ARRAY_A
 		);
 
-		$is_hourly = ( 1 === $days );
-		$counts    = array();
+		$counts  = array();
+		$key_fmt = $is_hourly ? 'Y-m-d H' : 'Y-m-d';
 
 		if ( is_array( $rows ) ) {
 			foreach ( $rows as $r ) {
@@ -912,8 +1302,7 @@ final class AnalyticsRepo {
 				if ( false === $ts ) {
 					continue;
 				}
-				$key_fmt = $is_hourly ? 'Y-m-d H' : 'Y-m-d';
-				$bucket  = function_exists( 'wp_date' ) ? wp_date( $key_fmt, $ts ) : gmdate( $key_fmt, $ts );
+				$bucket = ( new \DateTimeImmutable( '@' . $ts ) )->setTimezone( $tz )->format( $key_fmt );
 				if ( ! isset( $counts[ $bucket ] ) ) {
 					$counts[ $bucket ] = array(
 						'default_views'   => 0,
@@ -934,31 +1323,15 @@ final class AnalyticsRepo {
 			}
 		}
 
-		$series = array();
-		$now    = time();
+		$series    = array();
+		$label_fmt = $is_hourly ? 'H:00' : 'd M';
+		$unit      = $is_hourly ? 'hours' : 'days';
 
-		if ( $is_hourly ) {
-			for ( $i = 23; $i >= 0; --$i ) {
-				$ts    = $now - ( $i * HOUR_IN_SECONDS );
-				$key   = function_exists( 'wp_date' ) ? wp_date( 'Y-m-d H', $ts ) : gmdate( 'Y-m-d H', $ts );
-				$label = function_exists( 'wp_date' ) ? wp_date( 'H:00', $ts ) : gmdate( 'H:00', $ts );
-				$hit   = $counts[ $key ] ?? array();
-				$series[] = array(
-					'key'             => $key,
-					'label'           => $label,
-					'default_views'   => (int) ( $hit['default_views'] ?? 0 ),
-					'secondary_views' => (int) ( $hit['secondary_views'] ?? 0 ),
-					'switches'        => (int) ( $hit['switches'] ?? 0 ),
-				);
-			}
-			return $series;
-		}
-
-		for ( $i = $days - 1; $i >= 0; --$i ) {
-			$ts    = $now - ( $i * DAY_IN_SECONDS );
-			$key   = function_exists( 'wp_date' ) ? wp_date( 'Y-m-d', $ts ) : gmdate( 'Y-m-d', $ts );
-			$label = function_exists( 'wp_date' ) ? wp_date( 'd M', $ts ) : gmdate( 'd M', $ts );
-			$hit   = $counts[ $key ] ?? array();
+		for ( $i = 0; $i < $buckets; ++$i ) {
+			$slot     = $start_dt->modify( "+{$i} {$unit}" );
+			$key      = $slot->format( $key_fmt );
+			$label    = $slot->format( $label_fmt );
+			$hit      = $counts[ $key ] ?? array();
 			$series[] = array(
 				'key'             => $key,
 				'label'           => $label,
@@ -967,6 +1340,7 @@ final class AnalyticsRepo {
 				'switches'        => (int) ( $hit['switches'] ?? 0 ),
 			);
 		}
+
 		return $series;
 	}
 

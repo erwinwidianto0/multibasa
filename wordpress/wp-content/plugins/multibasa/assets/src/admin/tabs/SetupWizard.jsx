@@ -83,6 +83,10 @@ export default function SetupWizard({
 	const [licenseData, setLicenseData] = useState(null);
 	const [licenseInput, setLicenseInput] = useState('');
 	const [activatingLic, setActivatingLic] = useState(false);
+	const [customGeminiMode, setCustomGeminiMode] = useState(() => {
+		const savedGemini = String(settings.provider_models?.gemini || '').trim();
+		return Boolean(savedGemini) && !GEMINI_MODELS.some((m) => m.id === savedGemini);
+	});
 
 	// Step 2–4 unified draft settings state
 	const [form, setForm] = useState({
@@ -1569,8 +1573,9 @@ export default function SetupWizard({
 
 										<div className="mlbs-wiz-split-2" style={{ marginTop: '14px' }}>
 											{form.provider === 'gemini' && (() => {
-												const curGemini = form.provider_models?.gemini || 'gemini-4-hydrogen';
+												const curGemini = String(form.provider_models?.gemini ?? '');
 												const isPreset = GEMINI_MODELS.some((m) => m.id === curGemini);
+												const selectValue = customGeminiMode ? '__custom__' : isPreset ? curGemini : 'gemini-4-hydrogen';
 												return (
 													<div>
 														<label className="mlbs-row-label" htmlFor="mlbs-wiz-model" style={{ display: 'block', marginBottom: '6px' }}>
@@ -1580,16 +1585,28 @@ export default function SetupWizard({
 															id="mlbs-wiz-model"
 															className="mlbs-select"
 															style={{ maxWidth: '100%' }}
-															value={isPreset ? curGemini : '__custom__'}
+															value={selectValue}
 															onChange={(e) => {
 																const val = e.target.value;
-																setForm({
-																	...form,
-																	provider_models: {
-																		...form.provider_models,
-																		gemini: val === '__custom__' ? (isPreset ? '' : curGemini) : val,
-																	},
-																});
+																if (val === '__custom__') {
+																	setCustomGeminiMode(true);
+																	setForm({
+																		...form,
+																		provider_models: {
+																			...form.provider_models,
+																			gemini: isPreset ? '' : curGemini,
+																		},
+																	});
+																} else {
+																	setCustomGeminiMode(false);
+																	setForm({
+																		...form,
+																		provider_models: {
+																			...form.provider_models,
+																			gemini: val,
+																		},
+																	});
+																}
 															}}
 														>
 															{GEMINI_MODELS.map((m) => (
@@ -1599,13 +1616,14 @@ export default function SetupWizard({
 															))}
 															<option value="__custom__">Model Kustom (ketik ID model)...</option>
 														</select>
-														{!isPreset && (
+														{customGeminiMode && (
 															<input
 																type="text"
 																className="mlbs-input mlbs-mono"
 																style={{ maxWidth: '100%', marginTop: '6px' }}
-																placeholder="gemini-4-hydrogen"
-																value={form.provider_models?.gemini || ''}
+																placeholder="Contoh: gemini-2.5-flash atau gemini-4-hydrogen"
+																autoFocus
+																value={curGemini}
 																onChange={(e) =>
 																	setForm({
 																		...form,

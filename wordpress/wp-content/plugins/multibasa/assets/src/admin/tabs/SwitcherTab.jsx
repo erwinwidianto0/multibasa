@@ -39,6 +39,11 @@ export default function SwitcherTab({
 		enable_seo: Boolean(settings.enable_seo),
 		enable_gettext: Boolean(settings.enable_gettext),
 		translator_roles: Array.isArray(settings.translator_roles) ? settings.translator_roles : [],
+		enable_analytics: Boolean(settings.enable_analytics),
+		analytics_exclude_admins:
+			settings.analytics_exclude_admins !== undefined ? Boolean(settings.analytics_exclude_admins) : true,
+		analytics_identify_users: Boolean(settings.analytics_identify_users),
+		analytics_retention_days: Number(settings.analytics_retention_days || 90),
 		telemetry_opt_in: Boolean(settings.telemetry_opt_in),
 		delete_data_on_uninstall: Boolean(settings.delete_data_on_uninstall),
 	});
@@ -122,6 +127,8 @@ export default function SwitcherTab({
 		const safeExport = { ...settings, ...form };
 		delete safeExport.telemetry_opt_in;
 		delete safeExport.translator_roles;
+		delete safeExport.enable_analytics;
+		delete safeExport.analytics_identify_users;
 		const blob = new Blob([JSON.stringify(safeExport, null, 2)], { type: 'application/json' });
 		const url = URL.createObjectURL(blob);
 		const a = document.createElement('a');
@@ -690,6 +697,115 @@ export default function SwitcherTab({
 							</div>
 						</div>
 					</div>
+				</div>
+			</section>
+
+			<section className={ui.surfaceCard} aria-labelledby={`${id}-analytics`}>
+				<div className={ui.surfaceHead}>
+					<div className={ui.surfaceTitleGroup}>
+						<h3 id={`${id}-analytics`} className={ui.surfaceTitle}>
+							{t('Analytics pengunjung dan privasi', 'Visitor analytics and privacy')}
+						</h3>
+						<p className={ui.surfaceMeta}>
+							{t(
+								'100% lokal tanpa cookie, tanpa IP mentah, dan menghormati DNT/GPC otomatis',
+								'100% local, cookieless, zero raw IP storage, and auto-honors DNT/GPC'
+							)}
+						</p>
+					</div>
+				</div>
+				<div className={ui.rowList}>
+					<div className={ui.settingRowCompact}>
+						<div className={ui.settingCopy}>
+							<span id={`${id}-analytics-enable`} className={ui.settingTitle}>
+								{t('Aktifkan analytics pengunjung lokal', 'Enable local visitor & realtime analytics')}
+							</span>
+							<p id={`${id}-analytics-enable-hint`} className={ui.settingHint}>
+								{t(
+									'Menjalankan beacon < 3 KB untuk mencatat kunjungan bahasa, klik switcher, dan pengunjung realtime.',
+									'Runs a < 3 KB beacon to track language views, switcher clicks, and realtime visitors.'
+								)}
+							</p>
+						</div>
+						<Switch
+							aria-labelledby={`${id}-analytics-enable`}
+							aria-describedby={`${id}-analytics-enable-hint`}
+							checked={form.enable_analytics}
+							onCheckedChange={(enable_analytics) => patchForm({ enable_analytics })}
+						/>
+					</div>
+
+					<div className={ui.settingRowCompact}>
+						<div className={ui.settingCopy}>
+							<span id={`${id}-analytics-admins`} className={ui.settingTitle}>
+								{t('Abaikan Administrator WP', 'Exclude WP Administrators')}
+							</span>
+							<p id={`${id}-analytics-admins-hint`} className={ui.settingHint}>
+								{t(
+									'Kunjungan admin saat login tidak masuk laporan. Matikan sementara bila ingin menguji tracking sebagai admin.',
+									'Logged-in admin visits are excluded. Temporarily disable if you want to test tracking while logged in.'
+								)}
+							</p>
+						</div>
+						<Switch
+							aria-labelledby={`${id}-analytics-admins`}
+							aria-describedby={`${id}-analytics-admins-hint`}
+							checked={form.analytics_exclude_admins}
+							onCheckedChange={(analytics_exclude_admins) => patchForm({ analytics_exclude_admins })}
+						/>
+					</div>
+
+					<div className={ui.settingRowCompact}>
+						<div className={ui.settingCopy}>
+							<span id={`${id}-analytics-users`} className={ui.settingTitle}>
+								{t('Identifikasi user login (Opsional GDPR)', 'Identify logged-in users (Optional GDPR)')}
+							</span>
+							<p id={`${id}-analytics-users-hint`} className={ui.settingHint}>
+								{t(
+									'Nonaktif = seluruh pengunjung anonim. Terhubung otomatis ke alat Export/Hapus Privasi WordPress.',
+									'Off = full anonymity. Integrated with WordPress Personal Data Exporter and Eraser.'
+								)}
+							</p>
+						</div>
+						<Switch
+							aria-labelledby={`${id}-analytics-users`}
+							aria-describedby={`${id}-analytics-users-hint`}
+							checked={form.analytics_identify_users}
+							onCheckedChange={(analytics_identify_users) => patchForm({ analytics_identify_users })}
+						/>
+					</div>
+
+					<div className={ui.settingRow}>
+						<div className={ui.settingCopy}>
+							<span className={ui.settingTitle}>{t('Retensi riwayat otomatis', 'Auto-prune retention')}</span>
+							<p className={ui.settingHint}>
+								{t(
+									'Data lebih lama dihapus otomatis setiap hari agar database tetap ringan.',
+									'Older records prune daily to keep your database lightweight.'
+								)}
+							</p>
+						</div>
+						<div className={ui.settingControl}>
+							<SegmentedControl
+								label={t('Retensi analytics', 'Analytics retention')}
+								value={String(form.analytics_retention_days || 90)}
+								onValueChange={(val) => patchForm({ analytics_retention_days: Number(val) })}
+								options={[
+									{ value: '30', label: t('30 Hari', '30 Days') },
+									{ value: '90', label: t('90 Hari', '90 Days') },
+									{ value: '180', label: t('180 Hari', '180 Days') },
+								]}
+							/>
+						</div>
+					</div>
+				</div>
+				<div className={`${ui.surfaceFooter} ${ui.surfaceFooterEnd}`}>
+					<Button loading={saving} onClick={save}>
+						{saved && <Check size={15} strokeWidth={1.75} aria-hidden="true" />}
+						{saved
+							? t('Tersimpan', 'Saved')
+							: t('Simpan pengaturan switcher dan sistem', 'Save switcher and system settings')}
+					</Button>
 				</div>
 			</section>
 

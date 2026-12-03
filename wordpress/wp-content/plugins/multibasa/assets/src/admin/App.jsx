@@ -507,7 +507,7 @@ export default function App({ config }) {
 										settings={settings}
 										flagsUrl={config.flagsUrl || ''}
 										uiLang={uiLang}
-										onUpdated={setSettings}
+										onNavigate={navigateTab}
 										onNotify={notify}
 									/>
 								)}

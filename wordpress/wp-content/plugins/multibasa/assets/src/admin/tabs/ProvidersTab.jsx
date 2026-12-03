@@ -19,6 +19,10 @@ export default function ProvidersTab({ settings, keys, uiLang = 'id', onUpdated,
 	const [provider, setProvider] = useState(settings.provider || 'gemini');
 	const [fallbackProvider, setFallbackProvider] = useState(settings.fallback_provider || '');
 	const [models, setModels] = useState(settings.provider_models || {});
+	const [customGeminiMode, setCustomGeminiMode] = useState(() => {
+		const savedGemini = String(settings.provider_models?.gemini || '').trim();
+		return Boolean(savedGemini) && !GEMINI_MODELS.some((m) => m.id === savedGemini);
+	});
 	const [openaiUrl, setOpenaiUrl] = useState(settings.openai_base_url || 'https://api.openai.com/v1');
 	const [libreUrl, setLibreUrl] = useState(settings.libretranslate_url || '');
 	const [brandVoice, setBrandVoice] = useState(settings.brand_voice || 'natural_professional');
@@ -31,11 +35,25 @@ export default function ProvidersTab({ settings, keys, uiLang = 'id', onUpdated,
 	const [saved, setSaved] = useState(false);
 
 	const saveConfig = () => {
+		const trimmedGemini = String(models.gemini || '').trim();
+		if (provider === 'gemini' && customGeminiMode && !trimmedGemini) {
+			onNotify(
+				t('Masukkan ID model Gemini kustom terlebih dahulu.', 'Please enter a custom Gemini model ID first.'),
+				'err'
+			);
+			return;
+		}
+
+		const nextModels = {
+			...models,
+			gemini: trimmedGemini || 'gemini-4-hydrogen',
+		};
+
 		setSaving(true);
 		api.saveSettings({
 			provider,
 			fallback_provider: fallbackProvider === provider ? '' : fallbackProvider,
-			provider_models: models,
+			provider_models: nextModels,
 			openai_base_url: openaiUrl,
 			libretranslate_url: libreUrl,
 			brand_voice: brandVoice,
@@ -43,6 +61,13 @@ export default function ProvidersTab({ settings, keys, uiLang = 'id', onUpdated,
 		})
 			.then((res) => {
 				onUpdated(res.settings);
+				if (res.settings?.provider_models) {
+					setModels(res.settings.provider_models);
+					const persistedGemini = String(res.settings.provider_models.gemini || '').trim();
+					setCustomGeminiMode(
+						Boolean(persistedGemini) && !GEMINI_MODELS.some((m) => m.id === persistedGemini)
+					);
+				}
 				if (res.settings && typeof res.settings.fallback_provider === 'string') {
 					setFallbackProvider(res.settings.fallback_provider);
 				}
@@ -193,8 +218,9 @@ export default function ProvidersTab({ settings, keys, uiLang = 'id', onUpdated,
 					</div>
 
 					{provider === 'gemini' && (() => {
-						const currentGemini = models.gemini || 'gemini-4-hydrogen';
+						const currentGemini = String(models.gemini ?? '');
 						const isPreset = GEMINI_MODELS.some((m) => m.id === currentGemini);
+						const selectValue = customGeminiMode ? '__custom__' : isPreset ? currentGemini : 'gemini-4-hydrogen';
 						return (
 							<div className={ui.settingRow}>
 								<div className={ui.settingCopy}>
@@ -212,14 +238,23 @@ export default function ProvidersTab({ settings, keys, uiLang = 'id', onUpdated,
 									<select
 										id={`${id}-gemini-model`}
 										className={ui.select}
-										value={isPreset ? currentGemini : '__custom__'}
+										value={selectValue}
 										onChange={(e) => {
 											const val = e.target.value;
 											setSaved(false);
-											setModels({
-												...models,
-												gemini: val === '__custom__' ? (isPreset ? '' : currentGemini) : val,
-											});
+											if (val === '__custom__') {
+												setCustomGeminiMode(true);
+												setModels({
+													...models,
+													gemini: isPreset ? '' : currentGemini,
+												});
+											} else {
+												setCustomGeminiMode(false);
+												setModels({
+													...models,
+													gemini: val,
+												});
+											}
 										}}
 									>
 										{GEMINI_MODELS.map((m) => (
@@ -231,12 +266,13 @@ export default function ProvidersTab({ settings, keys, uiLang = 'id', onUpdated,
 											{t('Model kustom (ketik ID model lain)...', 'Custom model (type another model ID)...')}
 										</option>
 									</select>
-									{!isPreset && (
+									{customGeminiMode && (
 										<div className={ui.fieldFull}>
 											<Input
 												label={t('ID model Gemini kustom', 'Custom Gemini model ID')}
-												placeholder={t('Contoh: gemini-4-hydrogen', 'Example: gemini-4-hydrogen')}
-												value={models.gemini || ''}
+												placeholder={t('Contoh: gemini-2.5-flash atau gemini-4-hydrogen', 'Example: gemini-2.5-flash or gemini-4-hydrogen')}
+												autoFocus
+												value={currentGemini}
 												onChange={(e) => {
 													setSaved(false);
 													setModels({ ...models, gemini: e.target.value });
