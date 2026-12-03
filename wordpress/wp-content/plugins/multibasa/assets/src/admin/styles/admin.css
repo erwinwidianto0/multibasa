@@ -687,20 +687,26 @@
 /* Language Picker Grid */
 .mlbs-lang-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
 	gap: 8px;
 }
 
 .mlbs-lang-item {
 	display: flex;
 	align-items: center;
-	gap: 9px;
-	padding: 9px 11px;
+	gap: 10px;
+	padding: 10px 12px;
 	border: 1px solid var(--ui-border);
 	border-radius: 8px;
 	background: var(--ui-surface);
 	cursor: pointer;
 	font-size: 13px;
+	min-width: 0;
+}
+
+.mlbs-lang-item input {
+	margin: 0;
+	flex: 0 0 auto;
 }
 
 .mlbs-lang-item.is-selected {

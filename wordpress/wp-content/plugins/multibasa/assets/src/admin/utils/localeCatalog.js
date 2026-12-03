@@ -4,7 +4,7 @@ export const REGION_ORDER = ['asia_pacific', 'middle_east_rtl', 'europe', 'afric
 
 const REGION_LABELS = {
 	asia_pacific: { id: 'Asia & Pasifik', en: 'Asia & Pacific' },
-	middle_east_rtl: { id: 'Timur Tengah, Asia Tengah & RTL', en: 'Middle East, Central Asia & RTL' },
+	middle_east_rtl: { id: 'Timur Tengah', en: 'Middle East' },
 	europe: { id: 'Eropa', en: 'Europe' },
 	africa_americas: { id: 'Afrika & Amerika', en: 'Africa & Americas' },
 };

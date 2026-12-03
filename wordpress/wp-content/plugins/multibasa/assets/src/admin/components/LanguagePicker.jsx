@@ -1,6 +1,7 @@
 import { useMemo, useState } from '@wordpress/element';
-import { Search, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { pickText } from '../i18n/ui';
+import { SearchField } from './arc/search-field/search-field';
 import {
 	filterCatalogEntries,
 	getRegionFilterTabs,
@@ -78,29 +79,16 @@ export default function LanguagePicker({
 			)}
 
 			<div className={ui.langFilterToolbar}>
-				<div className={ui.langSearchWrap}>
-					<Search size={14} strokeWidth={1.75} className={ui.langSearchIcon} aria-hidden="true" />
-					<input
-						type="search"
-						className={ui.langSearchInput}
-						value={query}
-						onChange={(e) => setQuery(e.target.value)}
+				<div className={ui.langSearchField}>
+					<SearchField
+						label={t('Cari bahasa target', 'Search target languages')}
 						placeholder={t(
 							'Cari bahasa (mis. Jepang, Arabic, pt-br, RTL)...',
 							'Search languages (e.g. Japanese, Arabic, pt-br, RTL)...'
 						)}
-						aria-label={t('Cari bahasa target', 'Search target languages')}
+						value={query}
+						onValueChange={setQuery}
 					/>
-					{query && (
-						<button
-							type="button"
-							className={ui.langSearchClear}
-							onClick={() => setQuery('')}
-							aria-label={t('Hapus pencarian', 'Clear search')}
-						>
-							<X size={13} strokeWidth={2} aria-hidden="true" />
-						</button>
-					)}
 				</div>
 
 				<div className={ui.regionTabs} role="tablist" aria-label={t('Filter wilayah bahasa', 'Filter languages by region')}>
@@ -151,10 +139,12 @@ export default function LanguagePicker({
 												aria-hidden="true"
 											/>
 										)}
-										<span>
-											<strong>{meta.native}</strong>
-											<span style={{ display: 'block', fontSize: '11px', color: 'var(--ui-ink-muted)' }}>
-												{secondaryName} · /{code}/{meta.dir === 'rtl' ? ' · RTL' : ''}
+										<span className={ui.langTileCopy}>
+											<strong className={ui.langTileName}>{meta.native}</strong>
+											<span className={ui.langTileMetaRow}>
+												<span className={ui.langTileSub}>{secondaryName}</span>
+												<span className={ui.langTileSlug}>/{code}/</span>
+												{meta.dir === 'rtl' && <span className={ui.langTileRtl}>RTL</span>}
 											</span>
 										</span>
 									</label>
@@ -187,8 +177,10 @@ export default function LanguagePicker({
 									)}
 									<span className={ui.langTileCopy}>
 										<span className={ui.langTileName}>{meta.native}</span>
-										<span className={ui.langTileCode}>
-											{secondaryName} · /{code}/{meta.dir === 'rtl' ? ' · RTL' : ''}
+										<span className={ui.langTileMetaRow}>
+											<span className={ui.langTileSub}>{secondaryName}</span>
+											<span className={ui.langTileSlug}>/{code}/</span>
+											{meta.dir === 'rtl' && <span className={ui.langTileRtl}>RTL</span>}
 										</span>
 									</span>
 								</label>
