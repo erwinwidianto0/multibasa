@@ -116,52 +116,6 @@ final class MoCompiler {
 	}
 
 	/**
-	 * Compile entries into WordPress 6.5+ Performant Translations (.l10n.php) format.
-	 *
-	 * @param array<int, array<string, mixed>> $entries Translation entries.
-	 * @param array<string, string>            $headers Metadata headers.
-	 * @return string Valid PHP file returning WP translation array.
-	 */
-	public function compile_l10n_php( array $entries, array $headers = array() ): string {
-		$messages = array();
-
-		foreach ( $entries as $entry ) {
-			if ( ! empty( $entry['fuzzy'] ) ) {
-				continue;
-			}
-			$original = (string) ( $entry['original'] ?? '' );
-			if ( '' === $original ) {
-				continue;
-			}
-
-			$context = isset( $entry['context'] ) && '' !== (string) $entry['context'] ? (string) $entry['context'] : null;
-			$plural  = isset( $entry['plural'] ) && '' !== (string) $entry['plural'] ? (string) $entry['plural'] : null;
-
-			$key = null !== $context ? $context . "\x04" . $original : $original;
-
-			if ( null !== $plural && ! empty( $entry['translations'] ) && is_array( $entry['translations'] ) ) {
-				$value = implode( "\x00", array_map( static fn( $v ): string => (string) ( $v ?? '' ), $entry['translations'] ) );
-			} else {
-				$value = (string) ( $entry['translation'] ?? '' );
-			}
-
-			if ( '' === trim( str_replace( "\x00", '', $value ) ) ) {
-				continue;
-			}
-
-			$messages[ $key ] = $value;
-		}
-
-		$export = array(
-			'x-generator' => 'MultiBasa',
-			'language'    => (string) ( $headers['Language'] ?? '' ),
-			'messages'    => $messages,
-		);
-
-		return "<?php\nif ( ! defined( 'ABSPATH' ) ) { exit; }\nreturn " . var_export( $export, true ) . ";\n"; // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_var_export
-	}
-
-	/**
 	 * Compile entries into WordPress Jed 1.x JSON format for Gutenberg / WooCommerce Blocks scripts.
 	 *
 	 * @param array<int, array<string, mixed>> $entries Translation entries.
@@ -307,9 +261,6 @@ final class MoCompiler {
 			if ( is_array( $uploads ) && ! empty( $uploads['basedir'] ) ) {
 				return rtrim( (string) $uploads['basedir'], '/\\' ) . '/multibasa-languages';
 			}
-		}
-		if ( defined( 'WP_CONTENT_DIR' ) && '' !== trim( (string) WP_CONTENT_DIR ) ) {
-			return rtrim( (string) WP_CONTENT_DIR, '/\\' ) . '/uploads/multibasa-languages';
 		}
 		return '';
 	}

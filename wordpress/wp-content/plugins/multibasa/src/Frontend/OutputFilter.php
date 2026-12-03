@@ -693,26 +693,22 @@ final class OutputFilter {
 		add_filter( 'ngettext', array( $this, 'filter_visual_ngettext' ), 999, 5 );
 		add_filter( 'ngettext_with_context', array( $this, 'filter_visual_ngettext_ctx' ), 999, 6 );
 
-		$this->ob_level = ob_get_level() + 1;
-		ob_start(
-			function ( string $buffer ) use ( $map, $excluded_selectors ): string {
-				if ( '' === trim( $buffer ) || ! str_contains( $buffer, '<' ) ) {
-					return $buffer;
-				}
-				return self::apply_visual_strings_to_html( $buffer, $map, $excluded_selectors );
+		// Apply visual HTML overrides via standard WordPress output filters (and WP 6.9+ template
+		// enhancement output buffer when available) without opening any unclosed ob_start() buffers.
+		$apply_visual = static function ( mixed $html ) use ( $map, $excluded_selectors ): mixed {
+			if ( ! is_string( $html ) || '' === trim( $html ) || ! str_contains( $html, '<' ) ) {
+				return $html;
 			}
-		);
-		add_action( 'shutdown', array( $this, 'flush_visual_string_buffer' ), 0 );
-	}
+			return self::apply_visual_strings_to_html( $html, $map, $excluded_selectors );
+		};
 
-	/**
-	 * Ensure the visual string output buffer is cleanly flushed on shutdown.
-	 */
-	public function flush_visual_string_buffer(): void {
-		if ( $this->ob_level > 0 && ob_get_level() >= $this->ob_level ) {
-			ob_end_flush();
-			$this->ob_level = 0;
-		}
+		add_filter( 'wp_template_enhancement_output_buffer', $apply_visual, 20 );
+		add_filter( 'the_content', $apply_visual, 999 );
+		add_filter( 'render_block', $apply_visual, 999 );
+		add_filter( 'elementor/frontend/the_content', $apply_visual, 999 );
+		add_filter( 'widget_text', $apply_visual, 999 );
+		add_filter( 'widget_block_content', $apply_visual, 999 );
+		add_filter( 'wp_nav_menu', $apply_visual, 999 );
 	}
 
 	/**

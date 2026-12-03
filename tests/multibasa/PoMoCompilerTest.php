@@ -86,8 +86,7 @@ PO;
 			throw new \RuntimeException( 'write_override_file failed for valid .mo.' );
 		}
 
-		$l10n_code = $compiler->compile_l10n_php( $parsed['entries'], $parsed['headers'] );
-		if ( $compiler->write_override_file( 'shop-id_ID.l10n.php', $l10n_code, $tmp_dir ) ) {
+		if ( $compiler->write_override_file( 'shop-id_ID.l10n.php', '<?php return array();', $tmp_dir ) ) {
 			$wp_filesystem = $prev_fs;
 			throw new \RuntimeException( 'write_override_file must reject .l10n.php executable PHP writes.' );
 		}

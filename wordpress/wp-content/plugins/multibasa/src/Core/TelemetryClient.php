@@ -167,7 +167,7 @@ final class TelemetryClient {
 		return array(
 			'site_hash'            => $this->site_hash(),
 			'domain'               => '' !== $domain ? $domain : 'localhost',
-			'edition'              => ( defined( 'MLBS_IS_PRO_BUILD' ) && MLBS_IS_PRO_BUILD ) ? 'pro' : 'free',
+			'edition'              => ( defined( 'MLBS_PRO_LOADED' ) && MLBS_PRO_LOADED ) ? 'pro' : 'free',
 			'plugin_version'       => defined( 'MLBS_VERSION' ) ? (string) MLBS_VERSION : '1.0.0',
 			'wp_version'           => isset( $wp_version ) ? (string) $wp_version : '',
 			'php_version'          => PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION,

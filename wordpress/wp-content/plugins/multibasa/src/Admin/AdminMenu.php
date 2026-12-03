@@ -255,13 +255,9 @@ final class AdminMenu {
 		}
 
 		$initial_tab    = $this->page_hooks[ $hook_suffix ];
-		$is_pro         = defined( 'MLBS_IS_PRO_BUILD' ) && MLBS_IS_PRO_BUILD;
 		$can_manage     = Roles::can_manage();
 		$translator_set = array( 'dashboard', 'bulk', 'gettext', 'glossary' );
-		$tab_slugs      = self::TAB_SLUGS;
-		if ( ! $is_pro ) {
-			unset( $tab_slugs['license'] );
-		}
+		$tab_slugs      = (array) apply_filters( 'multibasa_admin_tab_slugs', self::TAB_SLUGS );
 		if ( ! $can_manage ) {
 			$tab_slugs = array_intersect_key( $tab_slugs, array_flip( $translator_set ) );
 			if ( ! isset( $tab_slugs[ $initial_tab ] ) ) {

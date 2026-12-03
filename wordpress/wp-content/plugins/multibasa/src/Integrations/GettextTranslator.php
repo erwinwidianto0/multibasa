@@ -661,7 +661,7 @@ final class GettextTranslator {
 				return rtrim( (string) $uploads['basedir'], '/\\' ) . '/multibasa-languages';
 			}
 		}
-		return rtrim( (string) WP_CONTENT_DIR, '/\\' ) . '/uploads/multibasa-languages';
+		return rtrim( sys_get_temp_dir(), '/\\' ) . '/multibasa-languages';
 	}
 
 	/**
