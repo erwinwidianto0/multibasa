@@ -11,7 +11,7 @@ use App\Services\Mcp\McpGuideServerService;
 use App\Services\Mcp\McpSettingsService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
+use Illuminate\Http\Response;
 
 class McpController extends Controller
 {
@@ -20,7 +20,7 @@ class McpController extends Controller
         private readonly McpGuideServerService $server,
     ) {}
 
-    public function index(Request $request): View
+    public function index(Request $request): Response
     {
         McpAuditLog::ensureTableExists();
 
@@ -29,15 +29,21 @@ class McpController extends Controller
         $freshToken = is_string($freshTokenRaw) && trim($freshTokenRaw) !== '' ? trim($freshTokenRaw) : null;
         $endpointUrl = route('api.mcp');
 
-        return view('admin.settings.mcp', [
-            'mcpConfig' => $config,
-            'freshToken' => $freshToken,
-            'endpointUrl' => $endpointUrl,
-            'antigravitySnippet' => $this->settings->buildAntigravitySnippet($endpointUrl, $freshToken),
-            'admins' => User::query()->where('is_admin', true)->orderBy('name')->get(['id', 'name', 'email']),
-            'tools' => $this->server->getToolDefinitions(),
-            'logs' => McpAuditLog::query()->latest('id')->limit(25)->get(),
-        ]);
+        return response()
+            ->view('admin.settings.mcp', [
+                'mcpConfig' => $config,
+                'freshToken' => $freshToken,
+                'endpointUrl' => $endpointUrl,
+                'antigravitySnippet' => $this->settings->buildAntigravitySnippet($endpointUrl, $freshToken),
+                'admins' => User::query()->where('is_admin', true)->orderBy('name')->get(['id', 'name', 'email']),
+                'tools' => $this->server->getToolDefinitions(),
+                'logs' => McpAuditLog::query()->latest('id')->limit(25)->get(),
+            ])
+            ->withHeaders([
+                'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0, private',
+                'Pragma' => 'no-cache',
+                'X-Robots-Tag' => 'noindex, nofollow, noarchive',
+            ]);
     }
 
     public function update(Request $request): RedirectResponse

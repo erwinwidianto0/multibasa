@@ -65,12 +65,22 @@ class McpServerIntegrationTest extends TestCase
             ->assertSee('/api/mcp', false)
             ->assertDontSee('"type": "http"', false);
 
-        // Subsequent page loads mask token hash and never expose plaintext token again
-        $this->actingAs($this->admin)
+        // Subsequent page loads mask token hash, never expose plaintext token again, and emit private no-store + noindex headers
+        $adminView = $this->actingAs($this->admin)
             ->get('/admin/settings/mcp')
             ->assertOk()
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive')
             ->assertDontSee($freshToken, false)
             ->assertSee(substr($freshToken, 0, 12) . '....', false);
+
+        $adminCacheControl = strtolower((string) $adminView->headers->get('Cache-Control', ''));
+        $this->assertStringContainsString('no-store', $adminCacheControl);
+        $this->assertStringContainsString('private', $adminCacheControl);
+
+        // /robots.txt explicitly blocks crawlers from /api/ and /admin/
+        $robotsContent = (string) $this->get('/robots.txt')->assertOk()->getContent();
+        $this->assertStringContainsString('Disallow: /api/', $robotsContent);
+        $this->assertStringContainsString('Disallow: /admin/', $robotsContent);
 
         // Stored hash differs from plaintext
         $this->assertSame(hash('sha256', $freshToken), SiteSetting::get('mcp_token_hash'));
@@ -117,7 +127,8 @@ class McpServerIntegrationTest extends TestCase
         // Stateless GET returns 405 Method Not Allowed with Allow: POST per Streamable HTTP spec
         $this->getJson('/api/mcp')
             ->assertStatus(405)
-            ->assertHeader('Allow', 'POST');
+            ->assertHeader('Allow', 'POST')
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
 
         // Valid handshake + notification + ping
         $initResp = $this->withHeader('Authorization', 'Bearer ' . $token)
@@ -129,8 +140,13 @@ class McpServerIntegrationTest extends TestCase
             ]);
         $initResp->assertOk()
             ->assertHeader('Mcp-Session-Id')
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow, noarchive')
             ->assertJsonPath('result.protocolVersion', '2025-03-26')
             ->assertJsonPath('result.serverInfo.name', 'multibasa-guides-mcp');
+
+        $apiCacheControl = strtolower((string) $initResp->headers->get('Cache-Control', ''));
+        $this->assertStringContainsString('no-store', $apiCacheControl);
+        $this->assertStringContainsString('private', $apiCacheControl);
 
         $this->withHeader('Authorization', 'Bearer ' . $token)
             ->postJson('/api/mcp', [

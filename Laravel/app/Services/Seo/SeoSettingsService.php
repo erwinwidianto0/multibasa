@@ -775,11 +775,11 @@ class SeoSettingsService
         return [
             'default' => [
                 'label' => __('seo_svc.robots_preset_default'),
-                'content' => "User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /dashboard/\nDisallow: /checkout/\nDisallow: /orders/\nDisallow: /login\nDisallow: /register\nDisallow: /password/",
+                'content' => "User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin/\nDisallow: /dashboard/\nDisallow: /checkout/\nDisallow: /orders/\nDisallow: /login\nDisallow: /register\nDisallow: /password/",
             ],
             'block_ai' => [
                 'label' => __('seo_svc.robots_preset_block_ai'),
-                'content' => "User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /dashboard/\nDisallow: /checkout/\nDisallow: /orders/\nDisallow: /login\nDisallow: /register\nDisallow: /password/\n\nUser-agent: GPTBot\nDisallow: /\n\nUser-agent: CCBot\nDisallow: /\n\nUser-agent: Google-Extended\nDisallow: /",
+                'content' => "User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin/\nDisallow: /dashboard/\nDisallow: /checkout/\nDisallow: /orders/\nDisallow: /login\nDisallow: /register\nDisallow: /password/\n\nUser-agent: GPTBot\nDisallow: /\n\nUser-agent: CCBot\nDisallow: /\n\nUser-agent: Google-Extended\nDisallow: /",
             ],
             'staging' => [
                 'label' => __('seo_svc.robots_preset_staging'),

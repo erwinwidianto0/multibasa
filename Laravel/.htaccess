@@ -1,4 +1,4 @@
-<FilesMatch "^(\.env.*|composer\.(json|lock)|package(-lock)?\.json|artisan|phpunit\.xml.*)$">
+<FilesMatch "^(\.env.*|\.mcp.*\.json|mcp_config\.json|composer\.(json|lock)|package(-lock)?\.json|artisan|phpunit\.xml.*)$">
     <IfModule mod_authz_core.c>
         Require all denied
     </IfModule>

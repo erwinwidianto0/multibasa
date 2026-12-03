@@ -15,6 +15,18 @@ Thumbs.db
 wp-config.php
 wordpress/wp-config.php
 
+# MCP Client Configurations & AI Agent Local Credentials (NEVER commit tokens)
+mcp_config.json
+**/mcp_config.json
+.mcp.json
+**/.mcp.json
+.mcp.*.json
+**/.mcp.*.json
+.gemini/
+.cursor/mcp.json
+.claude/
+.vscode/mcp.json
+
 # Dependencies
 node_modules/
 vendor/
