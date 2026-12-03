@@ -46,7 +46,7 @@ final class LicenseClient {
 		$this->crypto          = $crypto;
 		$this->api_base_url    = rtrim( null !== $api_base_url ? $api_base_url : $default_url, '/' );
 		$this->plugin_slug     = $plugin_slug;
-		$this->current_version = $current_version ?? ( defined( 'MLBS_VERSION' ) ? (string) MLBS_VERSION : '1.0.0' );
+		$this->current_version = $current_version ?? ( defined( 'MLBS_PRO_VERSION' ) ? (string) MLBS_PRO_VERSION : '1.0.0' );
 	}
 
 	/**
