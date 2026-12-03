@@ -55,12 +55,54 @@ final class AdminMenu {
 
 	public function register_hooks(): void {
 		add_action( 'admin_menu', array( $this, 'register_menu' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_upgrade_menu_style' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 		add_filter( 'all_plugins', array( $this, 'filter_plugin_list_name' ), 20, 1 );
 		if ( defined( 'MLBS_BASENAME' ) ) {
 			add_filter( 'plugin_action_links_' . MLBS_BASENAME, array( $this, 'filter_plugin_action_links' ) );
 			add_filter( 'plugin_row_meta', array( $this, 'filter_plugin_row_meta' ), 10, 2 );
 		}
+	}
+
+	/**
+	 * Style only MultiBasa's own Upgrade submenu item as a clean pill button in the WP Admin sidebar.
+	 *
+	 * Scoped strictly to `#toplevel_page_multibasa` (WP.org Guideline #11 compliant).
+	 *
+	 * @return void
+	 */
+	public function enqueue_upgrade_menu_style(): void {
+		if ( ! (bool) apply_filters( 'multibasa_show_upgrade_menu', true ) ) {
+			return;
+		}
+
+		$css = '#toplevel_page_multibasa .wp-submenu li a[href="admin.php?page=multibasa-upgrade"]{'
+			. 'background:linear-gradient(135deg,#0d9488 0%,#059669 100%);'
+			. 'color:#ffffff !important;'
+			. 'font-weight:600;'
+			. 'margin:6px 10px 4px;'
+			. 'padding:6px 10px;'
+			. 'border-radius:5px;'
+			. 'text-align:center;'
+			. 'box-shadow:0 1px 2px rgba(0,0,0,0.25);'
+			. 'transition:filter 0.15s ease;'
+			. '}'
+			. '#toplevel_page_multibasa .wp-submenu li a[href="admin.php?page=multibasa-upgrade"]:hover,'
+			. '#toplevel_page_multibasa .wp-submenu li a[href="admin.php?page=multibasa-upgrade"]:focus,'
+			. '#toplevel_page_multibasa .wp-submenu li.current a[href="admin.php?page=multibasa-upgrade"]{'
+			. 'background:linear-gradient(135deg,#0f766e 0%,#047857 100%);'
+			. 'color:#ffffff !important;'
+			. 'box-shadow:0 2px 4px rgba(0,0,0,0.3);'
+			. '}'
+			. '#toplevel_page_multibasa .wp-submenu li a[href="admin.php?page=multibasa-upgrade"] .mlbs-wp-upgrade-label{'
+			. 'color:#ffffff !important;'
+			. 'display:inline-flex;'
+			. 'align-items:center;'
+			. 'justify-content:center;'
+			. 'gap:5px;'
+			. '}';
+
+		wp_add_inline_style( 'common', $css );
 	}
 
 	/**
@@ -169,7 +211,7 @@ final class AdminMenu {
 			$slug       = $tab_slugs[ $tab_id ];
 			$cap        = in_array( $tab_id, $translator_set, true ) ? $translate_cap : 'manage_options';
 			$menu_label = 'upgrade' === $tab_id
-				? '<span class="mlbs-wp-upgrade-label" style="color:#2dd4bf;font-weight:600;">' . esc_html( $label ) . '</span>'
+				? '<span class="mlbs-wp-upgrade-label">&#9733; ' . esc_html( $label ) . '</span>'
 				: $label;
 			$hook       = (string) add_submenu_page(
 				self::TAB_SLUGS['dashboard'],
