@@ -734,9 +734,15 @@ class GuideController extends Controller
             ->orderBy('name')
             ->get();
 
+        $ai = app(AiTranslatorService::class);
+        $targetLocales = locale_manager()->allMeta(locale_manager()->prefixedLocales());
+
         return view('admin.guides.categories', [
             'categories' => $categories,
             'colors' => GuideCategory::localizedColors(),
+            'targetLocales' => $targetLocales,
+            'aiConfigured' => $ai->isConfigured(),
+            'aiSettings' => $ai->getPublicSettings(),
         ]);
     }
 
@@ -753,6 +759,10 @@ class GuideController extends Controller
             'en_name' => ['nullable', 'string', 'max:120'],
             'en_slug' => ['nullable', 'string', 'max:120'],
             'en_description' => ['nullable', 'string', 'max:500'],
+            'translations' => ['nullable', 'array'],
+            'translations.*.name' => ['nullable', 'string', 'max:120'],
+            'translations.*.slug' => ['nullable', 'string', 'max:120'],
+            'translations.*.description' => ['nullable', 'string', 'max:500'],
         ], [
             'name.required' => __('admin_flash.cat_name_required'),
             'name.unique' => __('admin_flash.cat_name_unique'),
@@ -802,6 +812,10 @@ class GuideController extends Controller
             'en_name' => ['nullable', 'string', 'max:120'],
             'en_slug' => ['nullable', 'string', 'max:120'],
             'en_description' => ['nullable', 'string', 'max:500'],
+            'translations' => ['nullable', 'array'],
+            'translations.*.name' => ['nullable', 'string', 'max:120'],
+            'translations.*.slug' => ['nullable', 'string', 'max:120'],
+            'translations.*.description' => ['nullable', 'string', 'max:500'],
         ]);
 
         $slugInput = trim((string) ($data['slug'] ?? ''));
@@ -823,6 +837,115 @@ class GuideController extends Controller
         return redirect()
             ->to(lroute('admin.guides.categories'))
             ->with('status', __('admin_flash.cat_updated', ['name' => $category->name]));
+    }
+
+    public function autoTranslateCategory(Request $request, GuideCategory $category): JsonResponse
+    {
+        @set_time_limit(240);
+
+        $allowedTargets = array_merge(['all'], locale_manager()->prefixedLocales());
+        $data = $request->validate([
+            'target_locale' => ['required', 'string', Rule::in($allowedTargets)],
+            'force' => ['nullable', 'boolean'],
+            'source_name' => ['nullable', 'string', 'max:120'],
+            'source_slug' => ['nullable', 'string', 'max:120'],
+            'source_description' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $ai = app(AiTranslatorService::class);
+        if (! $ai->isConfigured()) {
+            return response()->json([
+                'ok' => false,
+                'message' => (string) __('admin_ai.err_not_configured'),
+            ], 422);
+        }
+
+        if (! Schema::hasTable('guide_category_translations')) {
+            Guide::ensureBootstrapped();
+            GuideCategory::resetSchemaCache();
+        }
+
+        $targetParam = (string) $data['target_locale'];
+        $targets = $targetParam === 'all' ? locale_manager()->prefixedLocales() : [$targetParam];
+        $force = $targetParam === 'all' ? $request->boolean('force', false) : true;
+
+        $sourceFields = [
+            'name' => trim((string) ($data['source_name'] ?? '')) !== '' ? trim((string) $data['source_name']) : (string) $category->name,
+            'slug' => trim((string) ($data['source_slug'] ?? '')) !== '' ? trim((string) $data['source_slug']) : (string) $category->slug,
+            'description' => array_key_exists('source_description', $data) && $data['source_description'] !== null
+                ? trim((string) $data['source_description'])
+                : (string) ($category->description ?? ''),
+        ];
+
+        $existingMap = $category->translations()->get()->keyBy('locale');
+        $translated = [];
+        $skipped = [];
+        $errors = [];
+        $lastProvider = null;
+        $lastModel = null;
+
+        foreach ($targets as $loc) {
+            $existing = $existingMap->get($loc);
+            if (! $force && $existing && trim((string) $existing->name) !== '') {
+                $skipped[] = $loc;
+                continue;
+            }
+
+            try {
+                $res = $ai->translateCategoryPayload($sourceFields, $loc, 'id');
+                $tr = $res['translation'];
+                $uniqueSlug = GuideCategory::generateUniqueTranslationSlug(
+                    $tr['slug'] !== '' ? $tr['slug'] : $tr['name'],
+                    $loc,
+                    $category->id
+                );
+
+                GuideCategoryTranslation::query()->updateOrCreate(
+                    ['guide_category_id' => $category->id, 'locale' => $loc],
+                    [
+                        'name' => $tr['name'],
+                        'slug' => $uniqueSlug,
+                        'description' => $tr['description'] !== '' ? $tr['description'] : null,
+                    ]
+                );
+
+                $translated[$loc] = [
+                    'name' => $tr['name'],
+                    'slug' => $uniqueSlug,
+                    'description' => $tr['description'],
+                ];
+                $lastProvider = $res['provider'];
+                $lastModel = $res['model'];
+            } catch (\Throwable $e) {
+                $errors[$loc] = $e->getMessage();
+            }
+        }
+
+        $totalLocales = count(locale_manager()->prefixedLocales());
+        $doneLocales = $category->translations()->where('name', '!=', '')->count();
+
+        if ($translated === [] && $errors !== []) {
+            $firstErr = (string) reset($errors);
+
+            return response()->json([
+                'ok' => false,
+                'message' => $firstErr,
+                'errors' => $errors,
+            ], 422);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'category_id' => $category->id,
+            'translated' => $translated,
+            'skipped' => $skipped,
+            'errors' => $errors,
+            'translated_count' => count($translated),
+            'coverage_done' => $doneLocales,
+            'coverage_total' => $totalLocales,
+            'provider' => $lastProvider,
+            'model' => $lastModel,
+        ]);
     }
 
     public function destroyCategory(GuideCategory $category): RedirectResponse
@@ -1116,21 +1239,39 @@ class GuideController extends Controller
             return;
         }
 
-        $enName = trim((string) ($data['en_name'] ?? ''));
-        if ($enName === '') {
-            return;
+        $prefixedLocales = locale_manager()->prefixedLocales();
+        $translationsInput = is_array($data['translations'] ?? null) ? $data['translations'] : [];
+
+        // Backward compatibility for legacy en_name / en_slug / en_description fields.
+        if (! isset($translationsInput['en']) && trim((string) ($data['en_name'] ?? '')) !== '') {
+            $translationsInput['en'] = [
+                'name' => $data['en_name'] ?? '',
+                'slug' => $data['en_slug'] ?? '',
+                'description' => $data['en_description'] ?? '',
+            ];
         }
 
-        $slugInput = trim((string) ($data['en_slug'] ?? ''));
-        $enSlug = GuideCategory::generateUniqueTranslationSlug($slugInput !== '' ? $slugInput : $enName, 'en', $category->id);
+        foreach ($prefixedLocales as $loc) {
+            if (! isset($translationsInput[$loc]) || ! is_array($translationsInput[$loc])) {
+                continue;
+            }
+            $row = $translationsInput[$loc];
+            $locName = trim((string) ($row['name'] ?? ''));
+            if ($locName === '') {
+                continue;
+            }
+            $slugInput = trim((string) ($row['slug'] ?? ''));
+            $locSlug = GuideCategory::generateUniqueTranslationSlug($slugInput !== '' ? $slugInput : $locName, $loc, $category->id);
+            $locDesc = trim((string) ($row['description'] ?? ''));
 
-        GuideCategoryTranslation::query()->updateOrCreate(
-            ['guide_category_id' => $category->id, 'locale' => 'en'],
-            [
-                'name' => $enName,
-                'slug' => $enSlug,
-                'description' => trim((string) ($data['en_description'] ?? '')) !== '' ? trim((string) $data['en_description']) : null,
-            ]
-        );
+            GuideCategoryTranslation::query()->updateOrCreate(
+                ['guide_category_id' => $category->id, 'locale' => $loc],
+                [
+                    'name' => $locName,
+                    'slug' => $locSlug,
+                    'description' => $locDesc !== '' ? $locDesc : null,
+                ]
+            );
+        }
     }
 }

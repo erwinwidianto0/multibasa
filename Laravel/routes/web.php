@@ -235,6 +235,9 @@ $registerAdminRoutes = static function (): void {
         Route::get('/categories', [GuideController::class, 'categories'])->name('categories');
         Route::post('/categories', [GuideController::class, 'storeCategory'])->name('categories.store');
         Route::put('/categories/{category}', [GuideController::class, 'updateCategory'])->name('categories.update');
+        Route::post('/categories/{category}/auto-translate', [GuideController::class, 'autoTranslateCategory'])
+            ->middleware('throttle:30,1')
+            ->name('categories.auto-translate');
         Route::delete('/categories/{category}', [GuideController::class, 'destroyCategory'])->name('categories.destroy');
 
         // Individual guide actions

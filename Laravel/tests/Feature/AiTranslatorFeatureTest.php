@@ -925,4 +925,93 @@ class AiTranslatorFeatureTest extends TestCase
             ->assertJsonPath('model', 'gpt-4o-mini')
             ->assertJsonPath('translation.title', 'Failover Translation Success');
     }
+
+    public function test_admin_can_auto_translate_guide_category_single_and_all_locales(): void
+    {
+        $service = app(AiTranslatorService::class);
+        $service->saveSettings([
+            'provider' => 'openai',
+            'model' => 'gpt-4o-mini',
+            'api_key' => 'sk-openai-cat-test-1234',
+            'tone' => 'professional',
+            'auto_slug' => true,
+        ]);
+
+        $category = \App\Models\GuideCategory::query()->create([
+            'name' => 'Integrasi API & Webhook',
+            'slug' => 'integrasi-api-webhook',
+            'color' => 'teal',
+            'description' => 'Panduan lengkap menghubungkan REST API dan webhook.',
+            'sort_order' => 10,
+        ]);
+
+        Http::fake([
+            'https://api.openai.com/v1/chat/completions' => function ($request) {
+                $body = (string) json_encode($request->data(), JSON_UNESCAPED_UNICODE);
+                $isJa = str_contains($body, '日本語');
+                $payload = $isJa
+                    ? [
+                        'name' => 'APIとWebhook連携',
+                        'slug_hint' => 'api-webhook-integration-ja',
+                        'description' => 'REST APIとWebhookの接続ガイド。',
+                    ]
+                    : [
+                        'name' => 'API & Webhook Integration',
+                        'slug_hint' => 'api-webhook-integration',
+                        'description' => 'Complete guide to connecting REST APIs and webhooks.',
+                    ];
+
+                return Http::response([
+                    'choices' => [[
+                        'message' => [
+                            'content' => json_encode($payload),
+                        ],
+                    ]],
+                ], 200);
+            },
+        ]);
+
+        // 1. Single-locale auto-translate (EN)
+        $this->actingAs($this->admin)
+            ->postJson('/admin/guides/categories/' . $category->id . '/auto-translate', [
+                'target_locale' => 'en',
+            ])
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('translated_count', 1)
+            ->assertJsonPath('translated.en.name', 'API & Webhook Integration')
+            ->assertJsonPath('translated.en.slug', 'api-webhook-integration');
+
+        $this->assertDatabaseHas('guide_category_translations', [
+            'guide_category_id' => $category->id,
+            'locale' => 'en',
+            'name' => 'API & Webhook Integration',
+        ]);
+
+        // 2. All-locales auto-translate (skips already-translated EN, translates remaining 8 locales)
+        $this->actingAs($this->admin)
+            ->postJson('/admin/guides/categories/' . $category->id . '/auto-translate', [
+                'target_locale' => 'all',
+                'force' => false,
+            ])
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('translated_count', 8)
+            ->assertJsonPath('coverage_done', 9)
+            ->assertJsonPath('coverage_total', 9)
+            ->assertJsonPath('translated.ja.name', 'APIとWebhook連携');
+
+        $this->assertDatabaseHas('guide_category_translations', [
+            'guide_category_id' => $category->id,
+            'locale' => 'ja',
+            'name' => 'APIとWebhook連携',
+        ]);
+
+        // 3. Categories admin page renders 200 with AI Auto-Translate button and 9/9 badge
+        $this->actingAs($this->admin)
+            ->get('/admin/guides/categories')
+            ->assertOk()
+            ->assertSee('btnTranslateAllCategories')
+            ->assertSee('9/9');
+    }
 }

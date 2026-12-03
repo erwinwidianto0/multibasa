@@ -574,6 +574,76 @@ class AiTranslatorService
     }
 
     /**
+     * Translate a Guide Category payload (name, slug, description) into one target locale.
+     *
+     * @param  array<string, string>  $sourceFields
+     * @return array{translation: array{name: string, slug: string, description: string}, provider: string, model: string, latency_ms: int}
+     */
+    public function translateCategoryPayload(array $sourceFields, string $targetLocale, string $sourceLocale = 'id'): array
+    {
+        $cfg = $this->getPublicSettings();
+        if (! $cfg['is_configured']) {
+            throw new \RuntimeException((string) __('admin_ai.err_not_configured'));
+        }
+
+        $target = locale_manager()->normalize($targetLocale);
+        if ($target === $sourceLocale) {
+            throw new \RuntimeException('Target language must differ from source language.');
+        }
+
+        $started = microtime(true);
+        $this->lastUsedModel = null;
+        $this->lastUsedProvider = null;
+        $this->lastUsedProviderLabel = null;
+
+        $sourceName = trim((string) ($sourceFields['name'] ?? ''));
+        $sourceDesc = trim((string) ($sourceFields['description'] ?? ''));
+        $sourceSlug = trim((string) ($sourceFields['slug'] ?? ''));
+
+        if ($sourceName === '') {
+            throw new \RuntimeException((string) __('admin_ai.err_empty_source'));
+        }
+
+        $payload = ['name' => $sourceName];
+        if ($sourceDesc !== '') {
+            $payload['description'] = $sourceDesc;
+        }
+        if ($cfg['auto_slug']) {
+            $payload['slug_hint'] = $sourceSlug !== '' ? $sourceSlug : $sourceName;
+        }
+
+        $translated = $this->translateWithRetry($payload, $target, $sourceLocale, $cfg, []);
+
+        $outName = Str::limit(trim((string) ($translated['name'] ?? $sourceName)), 120, '');
+        if ($outName === '') {
+            $outName = Str::limit($sourceName, 120, '');
+        }
+
+        $rawSlug = trim((string) ($translated['slug_hint'] ?? ''));
+        $slugCandidate = $rawSlug !== '' ? $rawSlug : ($outName !== '' ? $outName : $sourceSlug);
+        $asciiSlug = Str::slug($slugCandidate);
+        if ($asciiSlug === '') {
+            $baseFallback = Str::slug($sourceSlug !== '' ? $sourceSlug : $sourceName);
+            $asciiSlug = ($baseFallback !== '' ? $baseFallback : 'category') . '-' . $target;
+        }
+
+        $outDesc = $sourceDesc !== ''
+            ? Str::limit(trim((string) ($translated['description'] ?? '')), 500, '')
+            : '';
+
+        return [
+            'translation' => [
+                'name' => $outName,
+                'slug' => Str::limit($asciiSlug, 120, ''),
+                'description' => $outDesc,
+            ],
+            'provider' => $this->lastUsedProviderLabel ?? $cfg['provider_label'],
+            'model' => $this->lastUsedModel ?? $cfg['model'],
+            'latency_ms' => (int) round((microtime(true) - $started) * 1000),
+        ];
+    }
+
+    /**
      * Guarantee SEO completeness and reject untranslated or wrong-script AI output before saving.
      *
      * @param  array<string, string>  $sourceFields
