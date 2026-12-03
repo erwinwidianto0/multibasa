@@ -79,10 +79,15 @@ build_one() {
 
   # CRITICAL WordPress.org anti-overwrite protection:
   # Free uses <slug>/<slug>.php (WordPress.org updates)
-  # Pro uses <slug>-pro/<slug>-pro.php + Update URI header (prevents WP.org from overwriting Pro with Free!)
+  # Pro is a standalone Elementor-style companion add-on plugin (<slug>-pro/<slug>-pro.php) with Update URI header.
   local dist_slug="$PLUGIN_SLUG"
+  local src_dir="$PLUGIN_DIR"
   if [ "$ed" = "pro" ]; then
     dist_slug="${PLUGIN_SLUG}-pro"
+    local companion_dir="$(dirname "$PLUGIN_DIR")/${dist_slug}"
+    if [ -d "$companion_dir" ]; then
+      src_dir="$companion_dir"
+    fi
   fi
 
   local stage_plugin="${stage_root}/${dist_slug}"
@@ -90,7 +95,6 @@ build_one() {
 
   local extra_excludes=()
   if [ "$ed" = "free" ]; then
-    # WordPress.org Guideline #5 compliance: strip all Pro PHP & compiled Pro JS from Free .zip
     extra_excludes+=(--exclude='src/Pro' --exclude='assets/src/pro' --exclude='assets/build/pro')
   fi
 
@@ -112,7 +116,7 @@ build_one() {
     --exclude='*.log' \
     --exclude='.DS_Store' \
     ${extra_excludes[@]+"${extra_excludes[@]}"} \
-    "$PLUGIN_DIR/" "$stage_plugin/"
+    "$src_dir/" "$stage_plugin/"
 
   if [ "$ed" = "pro" ]; then
     local staged_main="${stage_plugin}/${MAIN_BASENAME}"
@@ -128,13 +132,6 @@ path, uri = sys.argv[1], sys.argv[2]
 txt = open(path, encoding="utf-8").read()
 if not re.search(r'^\s*\*\s*Update URI:', txt, re.M):
     txt = re.sub(r'(^\s*\*\s*Text Domain:.*$)', r'\1\n * Update URI:        ' + uri, txt, count=1, flags=re.M)
-txt = re.sub(
-    r'^\s*\*\s*Description:.*$',
-    ' * Description:       Production-grade Bring-Your-Own-Key (BYOK) AI translation plugin for WordPress, Gutenberg, Elementor, WooCommerce, SEO metadata, and .po/.mo/.l10n.php strings.',
-    txt,
-    count=1,
-    flags=re.M,
-)
 open(path, "w", encoding="utf-8").write(txt)
 PY
   fi

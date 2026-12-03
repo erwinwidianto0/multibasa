@@ -1,15 +1,25 @@
+import apiFetch from '@wordpress/api-fetch';
 import { useEffect, useId, useState } from '@wordpress/element';
 import { Check, KeyRound, RefreshCw, Unplug } from 'lucide-react';
-import { api } from '../admin/api/client';
-import { pickText } from '../admin/i18n/ui';
-import { Badge } from '../admin/components/arc/badge/badge';
-import { Button } from '../admin/components/arc/button/button';
-import { ConfirmMorph } from '../admin/components/arc/confirm-morph/confirm-morph';
-import { Input } from '../admin/components/arc/input/input';
-import { Progress } from '../admin/components/arc/progress/progress';
-import { Skeleton } from '../admin/components/arc/skeleton/skeleton';
-import { Switch } from '../admin/components/arc/switch/switch';
-import ui from '../admin/styles/ArcPage.module.css';
+import { pickText } from '../../../multibasa/assets/src/admin/i18n/ui';
+import { Badge } from '../../../multibasa/assets/src/admin/components/arc/badge/badge';
+import { Button } from '../../../multibasa/assets/src/admin/components/arc/button/button';
+import { ConfirmMorph } from '../../../multibasa/assets/src/admin/components/arc/confirm-morph/confirm-morph';
+import { Input } from '../../../multibasa/assets/src/admin/components/arc/input/input';
+import { Progress } from '../../../multibasa/assets/src/admin/components/arc/progress/progress';
+import { Skeleton } from '../../../multibasa/assets/src/admin/components/arc/skeleton/skeleton';
+import { Switch } from '../../../multibasa/assets/src/admin/components/arc/switch/switch';
+import ui from '../../../multibasa/assets/src/admin/styles/ArcPage.module.css';
+
+const BASE = '/multibasa/v1';
+const api = {
+	getLicense: () => apiFetch({ path: `${BASE}/license` }),
+	activateLicense: (license_key) =>
+		apiFetch({ path: `${BASE}/license/activate`, method: 'POST', data: { license_key } }),
+	deactivateLicense: () => apiFetch({ path: `${BASE}/license/deactivate`, method: 'POST' }),
+	validateLicense: () => apiFetch({ path: `${BASE}/license/validate`, method: 'POST' }),
+	saveSettings: (data) => apiFetch({ path: `${BASE}/settings`, method: 'POST', data }),
+};
 
 const PLAN_LABELS = {
 	personal: 'Personal',

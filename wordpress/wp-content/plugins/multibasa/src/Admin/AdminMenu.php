@@ -46,7 +46,6 @@ final class AdminMenu {
 		'gettext'   => 'multibasa-gettext',
 		'glossary'  => 'multibasa-glossary',
 		'switcher'  => 'multibasa-switcher',
-		'license'   => 'multibasa-license',
 	);
 
 	public function __construct( Plugin $plugin ) {
@@ -60,8 +59,7 @@ final class AdminMenu {
 	}
 
 	/**
-	 * Dynamically reflect active edition (or Agency White-Label name) on WP Admin -> Plugins screen.
-	 * Unlicensed installs always display cleanly without a "Pro" suffix.
+	 * Allow companion add-on plugins to filter plugin list metadata cleanly.
 	 *
 	 * @param mixed $plugins All installed plugins array.
 	 * @return mixed
@@ -71,37 +69,12 @@ final class AdminMenu {
 			return $plugins;
 		}
 
-		$wl = $this->plugin->settings()->get( 'white_label', array() );
-		if ( is_array( $wl ) && ! empty( $wl['enabled'] ) && $this->plugin->is_pro_licensed( 'white_label' ) ) {
-			$custom_name = trim( (string) ( $wl['plugin_name'] ?? '' ) );
-			if ( '' !== $custom_name ) {
-				$plugins[ MLBS_BASENAME ]['Name']  = $custom_name;
-				$plugins[ MLBS_BASENAME ]['Title'] = $custom_name;
-			}
-			if ( ! empty( $wl['hide_links'] ) ) {
-				$plugins[ MLBS_BASENAME ]['Author']    = $custom_name ?: 'Agency';
-				$plugins[ MLBS_BASENAME ]['AuthorURI'] = '';
-				$plugins[ MLBS_BASENAME ]['PluginURI'] = '';
-			}
-			return $plugins;
-		}
-
-		if ( $this->plugin->is_pro_licensed() ) {
-			$pro_title                         = 'MultiBasa Pro - AI Multilingual & Translation Studio (BYOK)';
-			$plugins[ MLBS_BASENAME ]['Name']  = $pro_title;
-			$plugins[ MLBS_BASENAME ]['Title'] = $pro_title;
-		} else {
-			$free_title                        = 'MultiBasa - AI Multilingual & Translation Studio (BYOK)';
-			$plugins[ MLBS_BASENAME ]['Name']  = $free_title;
-			$plugins[ MLBS_BASENAME ]['Title'] = $free_title;
-		}
-
+		$plugins[ MLBS_BASENAME ] = apply_filters( 'multibasa_plugin_list_entry', $plugins[ MLBS_BASENAME ] );
 		return $plugins;
 	}
 
 	public function register_menu(): void {
 		$brand          = $this->resolve_brand_label();
-		$is_pro         = defined( 'MLBS_IS_PRO_BUILD' ) && MLBS_IS_PRO_BUILD;
 		$can_manage     = Roles::can_manage();
 		$translate_cap  = $can_manage ? 'manage_options' : Roles::CAP_TRANSLATE;
 		$translator_set = array( 'dashboard', 'bulk', 'gettext', 'glossary' );
@@ -143,12 +116,14 @@ final class AdminMenu {
 				'glossary'  => 'Glosarium',
 				'switcher'  => 'Switcher & Sistem',
 			);
-		if ( $is_pro ) {
-			$submenus['license'] = 'en' === $admin_lang ? 'License & Pro' : 'Lisensi & Pro';
-		}
+		$submenus = (array) apply_filters( 'multibasa_admin_submenus', $submenus, $admin_lang );
+		$tab_slugs = (array) apply_filters( 'multibasa_admin_tab_slugs', self::TAB_SLUGS );
 
 		foreach ( $submenus as $tab_id => $label ) {
-			$slug = self::TAB_SLUGS[ $tab_id ];
+			if ( ! isset( $tab_slugs[ $tab_id ] ) ) {
+				continue;
+			}
+			$slug = $tab_slugs[ $tab_id ];
 			$cap  = in_array( $tab_id, $translator_set, true ) ? $translate_cap : 'manage_options';
 			$hook = (string) add_submenu_page(
 				self::TAB_SLUGS['dashboard'],
@@ -227,23 +202,12 @@ final class AdminMenu {
 			wp_enqueue_style( 'mlbs-switcher-preview', MLBS_URL . 'assets/frontend/switcher.css', array( 'mlbs-admin-spa' ), $ver );
 		}
 
-		// Enqueue isolated Pro UI bundle strictly on Pro builds (stripped from WP.org Free .zip).
-		if ( defined( 'MLBS_IS_PRO_BUILD' ) && MLBS_IS_PRO_BUILD && file_exists( MLBS_DIR . 'assets/build/pro/index.js' ) ) {
-			$pro_asset_path = MLBS_DIR . 'assets/build/pro/index.asset.php';
-			$pro_asset      = file_exists( $pro_asset_path )
-				? require $pro_asset_path
-				: array(
-					'dependencies' => array( 'wp-element', 'wp-api-fetch' ),
-					'version'      => MLBS_VERSION,
-				);
-			$pro_deps       = is_array( $pro_asset['dependencies'] ?? null ) ? $pro_asset['dependencies'] : array();
-			$pro_ver        = (string) ( $pro_asset['version'] ?? MLBS_VERSION );
-
-			if ( file_exists( MLBS_DIR . 'assets/build/pro/index.css' ) ) {
-				wp_enqueue_style( 'mlbs-pro-admin', MLBS_URL . 'assets/build/pro/index.css', array( 'mlbs-admin-spa' ), $pro_ver );
+		// Allow companion add-on plugins to enqueue their own admin tab scripts cleanly.
+		$addon_deps = (array) apply_filters( 'multibasa_enqueue_addon_assets', array(), $hook_suffix );
+		foreach ( $addon_deps as $dep_handle ) {
+			if ( is_string( $dep_handle ) && '' !== $dep_handle ) {
+				$deps[] = $dep_handle;
 			}
-			wp_enqueue_script( 'mlbs-pro-admin', MLBS_URL . 'assets/build/pro/index.js', $pro_deps, $pro_ver, true );
-			$deps[] = 'mlbs-pro-admin';
 		}
 
 		if ( file_exists( MLBS_DIR . 'assets/build/admin/index.js' ) ) {
@@ -251,34 +215,32 @@ final class AdminMenu {
 			wp_set_script_translations( 'mlbs-admin-spa', 'multibasa', MLBS_DIR . 'languages' );
 
 			// Pass ONLY non-sensitive boot config — NEVER pass BYOK API keys or license keys!
-			$is_pro_active = $this->plugin->is_pro_licensed();
-			$brand_label   = $this->resolve_brand_label();
-			wp_localize_script(
-				'mlbs-admin-spa',
-				'mlbsAdminConfig',
+			$brand_label = $this->resolve_brand_label();
+			$tab_slugs   = (array) apply_filters( 'multibasa_admin_tab_slugs', self::TAB_SLUGS );
+			$boot_config = (array) apply_filters(
+				'multibasa_admin_config',
 				array(
-					'restUrl'          => esc_url_raw( rest_url( RestController::NAMESPACE ) ),
-					'nonce'            => wp_create_nonce( 'wp_rest' ),
-					'flagsUrl'         => esc_url_raw( MLBS_URL . 'assets/flags/' ),
-					'logoUrl'          => esc_url_raw( MLBS_URL . 'assets/images/logo.svg' ),
-					'isWhiteLabel'     => 'MultiBasa' !== $brand_label,
-					'adminBaseUrl'     => esc_url_raw( admin_url( 'admin.php' ) ),
-					'profileUrl'        => esc_url_raw( admin_url( 'profile.php' ) ),
-					'initialTab'       => $initial_tab,
-					'tabSlugs'         => $tab_slugs,
-					'siteLocale'       => (string) get_locale(),
-					'wpAdminLocale'    => function_exists( 'determine_locale' ) ? (string) determine_locale() : (string) get_locale(),
-					'adminLang'        => $this->plugin->settings()->resolve_admin_language(),
-					'version'          => MLBS_VERSION,
-					'isProBuild'        => $is_pro,
-					'isProActive'       => $is_pro_active,
-					'canManageSettings' => $can_manage,
-					'canTranslate'      => Roles::can_translate(),
-					'maxTargetLocales'  => $this->plugin->max_target_locales(),
-					'brandName'         => $brand_label,
-					'catalog'           => Settings::locale_catalog(),
+					'restUrl'                   => esc_url_raw( rest_url( RestController::NAMESPACE ) ),
+					'nonce'                     => wp_create_nonce( 'wp_rest' ),
+					'flagsUrl'                  => esc_url_raw( MLBS_URL . 'assets/flags/' ),
+					'logoUrl'                   => esc_url_raw( MLBS_URL . 'assets/images/logo.svg' ),
+					'isWhiteLabel'              => 'MultiBasa' !== $brand_label,
+					'adminBaseUrl'              => esc_url_raw( admin_url( 'admin.php' ) ),
+					'profileUrl'                => esc_url_raw( admin_url( 'profile.php' ) ),
+					'initialTab'                => $initial_tab,
+					'tabSlugs'                  => $tab_slugs,
+					'siteLocale'                => (string) get_locale(),
+					'wpAdminLocale'             => function_exists( 'determine_locale' ) ? (string) determine_locale() : (string) get_locale(),
+					'adminLang'                 => $this->plugin->settings()->resolve_admin_language(),
+					'version'                   => MLBS_VERSION,
+					'supportsMultipleLanguages' => $this->plugin->supports_multiple_languages(),
+					'canManageSettings'         => $can_manage,
+					'canTranslate'              => Roles::can_translate(),
+					'brandName'                 => $brand_label,
+					'catalog'                   => Settings::locale_catalog(),
 				)
 			);
+			wp_localize_script( 'mlbs-admin-spa', 'mlbsAdminConfig', $boot_config );
 		}
 	}
 

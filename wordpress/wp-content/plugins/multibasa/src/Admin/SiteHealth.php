@@ -107,21 +107,22 @@ final class SiteHealth {
 	}
 
 	/**
-	 * Test 2: Verify `WP_LANG_DIR/multibasa` (or parent `WP_LANG_DIR`) is writable for `.mo` / `.l10n.php`.
+	 * Test 2: Verify `wp_upload_dir()/multibasa-languages` is writable for `.po`/`.mo`/`.json`.
 	 *
 	 * @return array<string, mixed>
 	 */
 	public function test_lang_directory(): array {
-		$lang_root = defined( 'WP_LANG_DIR' ) ? rtrim( (string) WP_LANG_DIR, '/\\' ) : '';
-		$mlbs_dir  = '' !== $lang_root ? $lang_root . '/multibasa' : '';
-		$target    = '' !== $mlbs_dir && is_dir( $mlbs_dir ) ? $mlbs_dir : $lang_root;
+		$uploads   = function_exists( 'wp_upload_dir' ) ? wp_upload_dir( null, false ) : array();
+		$base_root = is_array( $uploads ) && ! empty( $uploads['basedir'] ) ? rtrim( (string) $uploads['basedir'], '/\\' ) : '';
+		$mlbs_dir  = '' !== $base_root ? $base_root . '/multibasa-languages' : '';
+		$target    = '' !== $mlbs_dir && is_dir( $mlbs_dir ) ? $mlbs_dir : $base_root;
 		$writable  = '' !== $target && ( function_exists( 'wp_is_writable' ) ? wp_is_writable( $target ) : is_writable( $target ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- Fallback for non-WP CLI unit test context.
 
 		if ( $writable ) {
 			/* translators: %s: Absolute path to the MultiBasa language override directory. */
-			$desc = sprintf( __( 'Direktori %s siap menyimpan kompilasi override tema, plugin, dan WordPress Core secara aman.', 'multibasa' ), $mlbs_dir ?: 'wp-content/languages/multibasa' );
+			$desc = sprintf( __( 'Direktori %s siap menyimpan kompilasi override tema, plugin, dan WordPress Core secara aman.', 'multibasa' ), $mlbs_dir ?: 'wp-content/uploads/multibasa-languages' );
 			return array(
-				'label'       => __( 'Direktori bahasa MultiBasa (.mo / .l10n.php) dapat ditulis', 'multibasa' ),
+				'label'       => __( 'Direktori bahasa MultiBasa (.po / .mo) dapat ditulis', 'multibasa' ),
 				'status'      => 'good',
 				'badge'       => array(
 					'label' => 'MultiBasa',
@@ -134,13 +135,13 @@ final class SiteHealth {
 		}
 
 		return array(
-			'label'       => __( 'Direktori bahasa WordPress (WP_LANG_DIR) tidak dapat ditulis', 'multibasa' ),
+			'label'       => __( 'Direktori uploads WordPress tidak dapat ditulis', 'multibasa' ),
 			'status'      => 'critical',
 			'badge'       => array(
 				'label' => 'MultiBasa',
 				'color' => 'red',
 			),
-			'description' => '<p>' . esc_html__( 'MultiBasa tidak dapat menulis berkas .po, .mo, dan .l10n.php ke wp-content/languages/multibasa/. Periksa izin folder (chmod 755) di server hosting Anda.', 'multibasa' ) . '</p>',
+			'description' => '<p>' . esc_html__( 'MultiBasa tidak dapat menulis berkas .po, .mo, dan .json ke wp-content/uploads/multibasa-languages/. Periksa izin folder (chmod 755) di server hosting Anda.', 'multibasa' ) . '</p>',
 			'actions'     => '',
 			'test'        => 'multibasa_lang_dir',
 		);
@@ -283,8 +284,8 @@ final class SiteHealth {
 			'label'  => 'MultiBasa',
 			'fields' => array(
 				'edition'          => array(
-					'label' => __( 'Edisi & Versi', 'multibasa' ),
-					'value' => ( $this->plugin->is_pro_licensed() ? 'Pro Edition' : 'Free Edition' ) . ' v' . ( defined( 'MLBS_VERSION' ) ? MLBS_VERSION : '1.0.0' ),
+					'label' => __( 'Mode & Versi', 'multibasa' ),
+					'value' => ( $this->plugin->supports_multiple_languages() ? 'Multi-Language' : 'Bilingual' ) . ' v' . ( defined( 'MLBS_VERSION' ) ? MLBS_VERSION : '1.0.0' ),
 				),
 				'db_version'       => array(
 					'label' => __( 'Versi Skema DB', 'multibasa' ),
@@ -340,7 +341,9 @@ final class SiteHealth {
 				),
 				'lang_dir'         => array(
 					'label' => __( 'Direktori Override Bahasa', 'multibasa' ),
-					'value' => defined( 'WP_LANG_DIR' ) ? rtrim( (string) WP_LANG_DIR, '/\\' ) . '/multibasa' : MoCompiler::class,
+					'value' => ( function_exists( 'wp_upload_dir' ) && ! empty( ( $u = wp_upload_dir( null, false ) )['basedir'] ) )
+						? rtrim( (string) $u['basedir'], '/\\' ) . '/multibasa-languages'
+						: 'wp-content/uploads/multibasa-languages',
 				),
 			),
 		);

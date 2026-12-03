@@ -28,7 +28,6 @@ export default function SwitcherTab({
 		admin_language: settings.admin_language || 'auto',
 		switcher_style: settings.switcher_style || 'dropdown',
 		switcher_theme: settings.switcher_theme || 'clean_light',
-		switcher_custom_css: settings.switcher_custom_css || '',
 		switcher_show_flags: Boolean(settings.switcher_show_flags),
 		switcher_show_native: Boolean(settings.switcher_show_native),
 		switcher_floating: Boolean(settings.switcher_floating),
@@ -236,21 +235,6 @@ export default function SwitcherTab({
 		{ value: 'royal_indigo', label: t('Indigo Modern', 'Indigo Modern'), bg: '#eef2ff', border: '#c7d2fe', accent: '#4338ca' },
 	];
 
-	const cssPresets = [
-		{
-			label: t('Sudut Tajam (0px)', 'Sharp Corners (0px)'),
-			css: '.mlbs-switcher button.mlbs-switcher-btn,\n.mlbs-switcher ul.mlbs-switcher-inline a.mlbs-switcher-link {\n  border-radius: 0px;\n}',
-		},
-		{
-			label: t('Bayangan Glow', 'Soft Glow Shadow'),
-			css: '.mlbs-switcher button.mlbs-switcher-btn {\n  box-shadow: 0 6px 20px rgba(15, 118, 110, 0.25);\n}',
-		},
-		{
-			label: t('Font Tebal & Uppercase', 'Bold Uppercase'),
-			css: '.mlbs-switcher {\n  font-weight: 700;\n  letter-spacing: 0.05em;\n  text-transform: uppercase;\n}',
-		},
-	];
-
 	const renderTemplateThumb = (tplValue) => {
 		const isDark = form.switcher_theme === 'midnight_dark' || form.switcher_theme === 'obsidian_gold' || form.switcher_theme === 'glass_dark';
 		const cls = `mlbs-switcher mlbs-style-${tplValue} mlbs-theme-${form.switcher_theme}`;
@@ -392,7 +376,6 @@ export default function SwitcherTab({
 						flagsUrl={flagsUrl}
 						style={form.switcher_style}
 						theme={form.switcher_theme}
-						customCss={form.switcher_custom_css}
 						showFlags={form.switcher_show_flags}
 						showNative={form.switcher_show_native}
 						floating={form.switcher_floating}
@@ -518,58 +501,6 @@ export default function SwitcherTab({
 								);
 							})}
 						</div>
-					</div>
-
-					<div style={{ padding: '16px 20px', borderBottom: '1px solid var(--ui-border)' }}>
-						<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', marginBottom: '8px' }}>
-							<div>
-								<label htmlFor={`${id}-custom-css`} className={ui.settingTitle}>
-									{t('Custom CSS Switcher (Pratinjau Live 1:1)', 'Custom Switcher CSS (Live 1:1 Preview)')}
-								</label>
-								<p className={ui.settingHint}>
-									{t('Tulis CSS khusus untuk menyesuaikan ukuran, font, radius, bayangan, atau warna. Perubahan langsung terlihat di pratinjau atas.', 'Write custom CSS to adjust size, font, radius, shadow, or colors. Changes appear live in the preview above.')}
-								</p>
-							</div>
-							<div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-								{cssPresets.map((preset) => (
-									<Button
-										key={preset.label}
-										variant="secondary"
-										size="sm"
-										onClick={() =>
-											patchForm({
-												switcher_custom_css: form.switcher_custom_css
-													? `${form.switcher_custom_css}\n${preset.css}`
-													: preset.css,
-											})
-										}
-									>
-										+ {preset.label}
-									</Button>
-								))}
-								{form.switcher_custom_css && (
-									<Button variant="ghost" size="sm" onClick={() => patchForm({ switcher_custom_css: '' })}>
-										{t('Reset CSS', 'Reset CSS')}
-									</Button>
-								)}
-							</div>
-						</div>
-						<Textarea
-							id={`${id}-custom-css`}
-							rows={4}
-							value={form.switcher_custom_css}
-							onChange={(e) => patchForm({ switcher_custom_css: e.target.value })}
-							placeholder={`.mlbs-switcher button.mlbs-switcher-btn {\n  border-radius: 12px;\n  font-size: 14px;\n}`}
-							style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: '12.5px' }}
-						/>
-						<p className={ui.settingHint} style={{ marginTop: '6px' }}>
-							{t('Selector tersedia:', 'Available selectors:')}{' '}
-							<code className={ui.codeChip}>.mlbs-switcher</code>{' '}
-							<code className={ui.codeChip}>.mlbs-switcher-btn</code>{' '}
-							<code className={ui.codeChip}>.mlbs-switcher-menu</code>{' '}
-							<code className={ui.codeChip}>.mlbs-switcher-link</code>{' '}
-							<code className={ui.codeChip}>.is-active</code>
-						</p>
 					</div>
 
 					<div className={ui.settingRowCompact}>

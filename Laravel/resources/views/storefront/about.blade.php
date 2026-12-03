@@ -233,7 +233,7 @@
                     <div class="arc-arch-node">
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-sm font-medium text-[var(--foreground)]">{{ __('about.arch_wp_title') }}</span>
-                            <span class="font-mono text-[11px] text-[var(--text-muted)]">MySQL + .l10n.php</span>
+                            <span class="font-mono text-[11px] text-[var(--text-muted)]">MySQL + .po / .mo</span>
                         </div>
                         <p class="text-xs text-[var(--text-secondary)] leading-relaxed font-normal">
                             {{ __('about.arch_wp_desc') }}

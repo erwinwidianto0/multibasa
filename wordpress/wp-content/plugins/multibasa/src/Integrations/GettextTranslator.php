@@ -127,15 +127,8 @@ final class GettextTranslator {
 		}
 
 		$base = $this->get_override_dir();
-		$php  = $base . '/' . $safe_domain . '-' . $safe_locale . '.l10n.php';
 		$mo   = $base . '/' . $safe_domain . '-' . $safe_locale . '.mo';
 
-		if ( is_string( $file ) && str_ends_with( $file, '.l10n.php' ) && file_exists( $php ) ) {
-			return $php;
-		}
-		if ( file_exists( $php ) ) {
-			return $php;
-		}
 		if ( file_exists( $mo ) ) {
 			return $mo;
 		}
@@ -377,22 +370,21 @@ final class GettextTranslator {
 			}
 
 			$api_type   = 'theme' === $dom['type'] ? 'themes' : 'plugins';
-			$target_dir = WP_LANG_DIR . ( 'theme' === $dom['type'] ? '/themes' : '/plugins' );
+			$target_dir = $this->get_override_dir();
+			if ( '' === $target_dir ) {
+				continue;
+			}
 			if ( ! is_dir( $target_dir ) ) {
 				wp_mkdir_p( $target_dir );
-			}
-			// Fall back cleanly to MultiBasa's own safe languages dir if WP_LANG_DIR/{plugins,themes} is not writable (e.g. CLI or strict host).
-			if ( ! is_dir( $target_dir ) || ! wp_is_writable( $target_dir ) ) {
-				$target_dir = $this->get_override_dir();
-				if ( ! is_dir( $target_dir ) ) {
-					wp_mkdir_p( $target_dir );
-				}
 			}
 			if ( ! is_dir( $target_dir ) || ! wp_is_writable( $target_dir ) ) {
 				continue;
 			}
 
-			$is_fallback_dir = ( $target_dir === $this->get_override_dir() );
+			$installed_packs = get_option( 'mlbs_official_packs', array() );
+			if ( ! is_array( $installed_packs ) ) {
+				$installed_packs = array();
+			}
 
 			// Skip API call if every requested locale already has an installed official pack.
 			$missing_for_slug = array();
@@ -400,7 +392,7 @@ final class GettextTranslator {
 			foreach ( array_keys( $wanted_locales ) as $loc ) {
 				$has_std = file_exists( $std_dir . '/' . $slug . '-' . $loc . '.l10n.php' )
 					|| file_exists( $std_dir . '/' . $slug . '-' . $loc . '.mo' );
-				$has_mrk = file_exists( $this->get_override_dir() . '/.' . $slug . '-' . $loc . '.official' );
+				$has_mrk = ! empty( $installed_packs[ $slug . '-' . $loc ] );
 				if ( ! $has_std && ! $has_mrk ) {
 					$missing_for_slug[ $loc ] = true;
 				}
@@ -450,13 +442,14 @@ final class GettextTranslator {
 				}
 				$fs_mode = defined( 'FS_CHMOD_FILE' ) ? FS_CHMOD_FILE : 0644;
 				$use_fs  = is_object( $wp_filesystem ) && method_exists( $wp_filesystem, 'put_contents' );
-
-				if ( $use_fs ) {
-					$wp_filesystem->put_contents( $tmp_zip, $zip_body, $fs_mode );
-				} else {
-					// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-					file_put_contents( $tmp_zip, $zip_body );
+				if ( ! $use_fs ) {
+					if ( file_exists( $tmp_zip ) ) {
+						wp_delete_file( $tmp_zip );
+					}
+					continue;
 				}
+
+				$wp_filesystem->put_contents( $tmp_zip, $zip_body, $fs_mode );
 				$zip = new \ZipArchive();
 				if ( true === $zip->open( $tmp_zip ) ) {
 					$real_target = realpath( $target_dir );
@@ -467,32 +460,17 @@ final class GettextTranslator {
 							if ( '' === $base_name || str_contains( $entry_name, '..' ) || str_contains( $entry_name, '/' ) ) {
 								continue;
 							}
-							if ( $is_fallback_dir && str_ends_with( strtolower( $base_name ), '.json' ) ) {
-								continue;
-							}
-							if ( ! preg_match( '/\.(po|mo|l10n\.php|json)$/i', $base_name ) ) {
+							if ( ! preg_match( '/\.(po|mo)$/i', $base_name ) ) {
 								continue;
 							}
 							$stream = $zip->getFromIndex( $i );
 							$dest   = $real_target . DIRECTORY_SEPARATOR . $base_name;
 							if ( is_string( $stream ) && wp_is_writable( $real_target ) && ( ! file_exists( $dest ) || wp_is_writable( $dest ) ) ) {
-								if ( $use_fs ) {
-									$wp_filesystem->put_contents( $dest, $stream, $fs_mode );
-								} else {
-									// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-									file_put_contents( $dest, $stream );
-								}
+								$wp_filesystem->put_contents( $dest, $stream, $fs_mode );
 							}
 						}
-						if ( $is_fallback_dir && wp_is_writable( $real_target ) ) {
-							$marker = $real_target . DIRECTORY_SEPARATOR . '.' . $slug . '-' . $lang . '.official';
-							if ( $use_fs ) {
-								$wp_filesystem->put_contents( $marker, gmdate( 'c' ), $fs_mode );
-							} else {
-								// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-								file_put_contents( $marker, gmdate( 'c' ) );
-							}
-						}
+						$installed_packs[ $slug . '-' . $lang ] = gmdate( 'c' );
+						update_option( 'mlbs_official_packs', $installed_packs, false );
 						$counts[ $lang ] = ( $counts[ $lang ] ?? 0 ) + 1;
 					}
 					$zip->close();
@@ -660,27 +638,30 @@ final class GettextTranslator {
 		$prefix   = $safe_domain . '-' . $safe_locale;
 		$po_str   = $this->parser->serialize( $entries, $headers );
 		$mo_bin   = $this->compiler->compile_mo( $entries, $headers );
-		$l10n_php = $this->compiler->compile_l10n_php( $entries, $headers );
 		$jed_json = $this->compiler->compile_jed_json( $entries, $safe_domain, $safe_locale );
 
 		$ok_po   = $this->compiler->write_override_file( $prefix . '.po', $po_str );
 		$ok_mo   = $this->compiler->write_override_file( $prefix . '.mo', $mo_bin );
-		$ok_php  = $this->compiler->write_override_file( $prefix . '.l10n.php', $l10n_php );
 		$ok_json = $this->compiler->write_override_file( $prefix . '.json', $jed_json );
 
 		return array(
-			'ok'    => ( $ok_po && $ok_mo && $ok_php && $ok_json ),
+			'ok'    => ( $ok_po && $ok_mo && $ok_json ),
 			'files' => array(
 				$prefix . '.po',
 				$prefix . '.mo',
-				$prefix . '.l10n.php',
 				$prefix . '.json',
 			),
 		);
 	}
 
 	public function get_override_dir(): string {
-		return rtrim( (string) WP_CONTENT_DIR, '/\\' ) . '/languages/multibasa';
+		if ( function_exists( 'wp_upload_dir' ) ) {
+			$uploads = wp_upload_dir( null, false );
+			if ( is_array( $uploads ) && ! empty( $uploads['basedir'] ) ) {
+				return rtrim( (string) $uploads['basedir'], '/\\' ) . '/multibasa-languages';
+			}
+		}
+		return rtrim( (string) WP_CONTENT_DIR, '/\\' ) . '/uploads/multibasa-languages';
 	}
 
 	/**

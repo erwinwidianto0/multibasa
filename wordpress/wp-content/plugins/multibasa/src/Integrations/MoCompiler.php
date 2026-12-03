@@ -2,7 +2,7 @@
 /**
  * Pure-PHP GNU Gettext (.mo), WordPress 6.5+ (.l10n.php), and Jed (.json) Compiler.
  *
- * Security: All file writes are strictly confined to WP_CONTENT_DIR . '/languages/multibasa/'
+ * Security: All file writes are strictly confined to wp_upload_dir()['basedir'] . '/multibasa-languages/'
  * verified via realpath() to completely prevent path traversal.
  *
  * @package MultiBasa\Integrations
@@ -216,8 +216,8 @@ final class MoCompiler {
 	}
 
 	/**
-	 * Safely write a compiled file (.po, .mo, .l10n.php, or .json) strictly inside
-	 * WP_CONTENT_DIR . '/languages/multibasa/' with realpath() anti-traversal checks.
+	 * Safely write a compiled file (.po, .mo, or .json) strictly inside
+	 * wp_upload_dir()['basedir'] . '/multibasa-languages/' with realpath() anti-traversal checks.
 	 *
 	 * @param string  $filename File name like 'woocommerce-id_ID.mo'.
 	 * @param string  $contents Raw file contents.
@@ -236,7 +236,6 @@ final class MoCompiler {
 
 		$allowed_ext = str_ends_with( $filename, '.mo' )
 			|| str_ends_with( $filename, '.po' )
-			|| str_ends_with( $filename, '.l10n.php' )
 			|| str_ends_with( $filename, '.json' );
 		if ( ! $allowed_ext ) {
 			return false;
@@ -296,38 +295,22 @@ final class MoCompiler {
 			}
 		}
 
-		if ( null === $base_override ) {
-			return false;
-		}
-
-		return $this->write_temp_test_file( $target, $contents );
+		return false;
 	}
 
 	/**
-	 * Resolve override language output directory under WordPress's global languages root (`WP_LANG_DIR/multibasa`).
+	 * Resolve override language output directory inside `wp_upload_dir()['basedir'] . '/multibasa-languages'`.
 	 */
 	private function resolve_override_base_dir(): string {
-		if ( defined( 'WP_LANG_DIR' ) && '' !== trim( (string) WP_LANG_DIR ) ) {
-			return rtrim( (string) WP_LANG_DIR, '/\\' ) . '/multibasa';
+		if ( function_exists( 'wp_upload_dir' ) ) {
+			$uploads = wp_upload_dir( null, false );
+			if ( is_array( $uploads ) && ! empty( $uploads['basedir'] ) ) {
+				return rtrim( (string) $uploads['basedir'], '/\\' ) . '/multibasa-languages';
+			}
 		}
 		if ( defined( 'WP_CONTENT_DIR' ) && '' !== trim( (string) WP_CONTENT_DIR ) ) {
-			return rtrim( (string) WP_CONTENT_DIR, '/\\' ) . '/languages/multibasa';
+			return rtrim( (string) WP_CONTENT_DIR, '/\\' ) . '/uploads/multibasa-languages';
 		}
 		return '';
-	}
-
-	/**
-	 * Atomic write helper used strictly for explicit temporary unit-test directories outside WordPress runtime.
-	 */
-	private function write_temp_test_file( string $target, string $contents ): bool {
-		$rand     = bin2hex( random_bytes( 4 ) );
-		$tmp_file = $target . '.tmp.' . $rand;
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-		if ( false === file_put_contents( $tmp_file, $contents, LOCK_EX ) ) {
-			return false;
-		}
-
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rename, WordPress.WP.AlternativeFunctions.rename_rename
-		return rename( $tmp_file, $target );
 	}
 }

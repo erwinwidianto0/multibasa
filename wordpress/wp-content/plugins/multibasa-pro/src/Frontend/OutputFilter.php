@@ -1,0 +1,1418 @@
+<?php
+/**
+ * Frontend Output Filter applying cached translations cleanly on secondary languages.
+ *
+ * Adds zero overhead on the default language (hooks are registered ONLY when
+ * Router::is_secondary_language() is true).
+ *
+ * @package MultiBasa\Frontend
+ */
+
+declare(strict_types=1);
+
+namespace MultiBasa\Frontend;
+
+use MultiBasa\Database\TranslationRepo;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+final class OutputFilter {
+
+	private Router $router;
+	private TranslationRepo $translations;
+	private bool $filtering = false;
+	private int $ob_level   = 0;
+
+	/**
+	 * Active per-page visual string overrides (`source_text => translated_text`) for the current request.
+	 *
+	 * @var array<string, string>
+	 */
+	private array $active_visual_map = array();
+
+	public function __construct( Router $router, TranslationRepo $translations ) {
+		$this->router       = $router;
+		$this->translations = $translations;
+	}
+
+	/**
+	 * Register frontend content filters strictly on secondary-language requests.
+	 *
+	 * @return void
+	 */
+	public function register_hooks(): void {
+		if ( ! $this->router->is_secondary_language() || is_admin() ) {
+			return;
+		}
+
+		add_filter( 'the_title', array( $this, 'filter_post_title' ), 20, 2 );
+		add_filter( 'single_post_title', array( $this, 'filter_single_post_title' ), 20, 2 );
+		add_filter( 'document_title_parts', array( $this, 'filter_document_title_parts' ), 20, 1 );
+		add_filter( 'the_content', array( $this, 'filter_post_content' ), 5 );
+		add_filter( 'the_content', array( $this, 'rewrite_internal_links_in_html' ), 99 );
+		add_filter( 'get_the_excerpt', array( $this, 'filter_post_excerpt' ), 20, 2 );
+		add_filter( 'wp_nav_menu_objects', array( $this, 'filter_nav_menu_objects' ), 20, 1 );
+		add_filter( 'render_block_core/navigation-link', array( $this, 'filter_navigation_link_block' ), 20, 2 );
+		add_filter( 'render_block_core/navigation-submenu', array( $this, 'filter_navigation_link_block' ), 20, 2 );
+		add_filter( 'render_block', array( $this, 'filter_block_internal_links' ), 25, 2 );
+		add_filter( 'elementor/frontend/the_content', array( $this, 'rewrite_internal_links_in_html' ), 99 );
+		add_filter( 'get_term', array( $this, 'filter_term' ), 20, 1 );
+		add_filter( 'single_term_title', array( $this, 'filter_single_term_title' ), 20, 1 );
+		add_filter( 'single_cat_title', array( $this, 'filter_single_term_title' ), 20, 1 );
+		add_filter( 'single_tag_title', array( $this, 'filter_single_term_title' ), 20, 1 );
+		add_filter( 'term_description', array( $this, 'filter_term_description' ), 20, 2 );
+		add_filter( 'post_type_archive_title', array( $this, 'filter_post_type_archive_title' ), 20, 2 );
+		add_filter( 'get_the_archive_title', array( $this, 'filter_archive_title' ), 20, 1 );
+		add_filter( 'get_the_archive_description', array( $this, 'filter_archive_description' ), 20, 1 );
+		add_filter( 'comment_text', array( $this, 'filter_comment_text' ), 20, 2 );
+		add_filter( 'get_comment_text', array( $this, 'filter_comment_text' ), 20, 2 );
+		add_filter( 'get_the_author_description', array( $this, 'filter_author_description' ), 20, 2 );
+		add_filter( 'get_user_metadata', array( $this, 'filter_user_bio_meta' ), 20, 4 );
+		add_filter( 'option_blogname', array( $this, 'filter_blogname' ), 20, 1 );
+		add_filter( 'option_blogdescription', array( $this, 'filter_blogdescription' ), 20, 1 );
+		add_filter( 'wp_get_attachment_image_attributes', array( $this, 'filter_image_alt' ), 20, 2 );
+		add_filter( 'widget_title', array( $this, 'filter_widget_title' ), 20, 1 );
+		add_filter( 'widget_text', array( $this, 'filter_widget_content' ), 20, 1 );
+		add_filter( 'widget_text', array( $this, 'rewrite_internal_links_in_html' ), 99 );
+		add_filter( 'widget_block_content', array( $this, 'filter_widget_content' ), 20, 1 );
+		add_filter( 'widget_block_content', array( $this, 'rewrite_internal_links_in_html' ), 99 );
+		add_filter( 'get_post_metadata', array( $this, 'filter_custom_post_meta' ), 20, 4 );
+		add_action( 'template_redirect', array( $this, 'maybe_start_visual_string_buffer' ), 2 );
+		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_dynamic_dom_script' ), 99 );
+	}
+
+	public function filter_post_title( mixed $title, mixed $post_id = 0 ): string {
+		$title_str = (string) ( $title ?? '' );
+		$id        = is_numeric( $post_id ) ? (int) $post_id : 0;
+		if ( $this->filtering || $id <= 0 || '' === trim( $title_str ) ) {
+			return $title_str;
+		}
+
+		$row = $this->lookup_post_field( $id, 'post_title', $title_str );
+		return null !== $row ? wp_kses_post( $row ) : $title_str;
+	}
+
+	public function filter_single_post_title( mixed $title, mixed $post = null ): string {
+		$title_str = (string) ( $title ?? '' );
+		if ( $this->filtering || ! ( $post instanceof \WP_Post ) ) {
+			return $title_str;
+		}
+		$row = $this->lookup_post_field( (int) $post->ID, 'post_title', $title_str );
+		return null !== $row ? wp_kses_post( $row ) : $title_str;
+	}
+
+	/**
+	 * Translate HTML `<title>` document title parts (singular post/page title & term title).
+	 *
+	 * @param mixed $parts Document title parts array.
+	 * @return mixed
+	 */
+	public function filter_document_title_parts( mixed $parts ): mixed {
+		if ( $this->filtering || ! is_array( $parts ) ) {
+			return $parts;
+		}
+		$queried = function_exists( 'get_queried_object' ) ? get_queried_object() : null;
+		if ( $queried instanceof \WP_Post && isset( $parts['title'] ) ) {
+			$translated = $this->lookup_post_field( (int) $queried->ID, 'post_title', (string) $queried->post_title );
+			if ( null !== $translated ) {
+				$parts['title'] = $translated;
+			}
+		} elseif ( $queried instanceof \WP_Term && isset( $parts['title'] ) ) {
+			$rows = $this->translations->get_for_object( 'term', (int) $queried->term_id, $this->router->get_current_locale() );
+			if ( ! empty( $rows['name']['translated_text'] ) ) {
+				$parts['title'] = (string) $rows['name']['translated_text'];
+			}
+		}
+		return $parts;
+	}
+
+	/**
+	 * Translate Gutenberg FSE `core/navigation-link` & `core/navigation-submenu` labels and localize their href URLs.
+	 *
+	 * @param mixed $block_content Rendered block HTML.
+	 * @param mixed $block         Parsed block array.
+	 * @return string
+	 */
+	public function filter_navigation_link_block( mixed $block_content, mixed $block ): string {
+		$html = (string) ( $block_content ?? '' );
+		if ( '' === $html || ! is_array( $block ) ) {
+			return $html;
+		}
+		$attrs = is_array( $block['attrs'] ?? null ) ? $block['attrs'] : array();
+		$id    = isset( $attrs['id'] ) ? (int) $attrs['id'] : 0;
+		$kind  = (string) ( $attrs['kind'] ?? '' );
+		$label = (string) ( $attrs['label'] ?? '' );
+		$url   = (string) ( $attrs['url'] ?? '' );
+
+		if ( $id > 0 && 'post-type' === $kind ) {
+			$translated_title = $this->lookup_post_field( $id, 'post_title', $label );
+			if ( null !== $translated_title && '' !== $label && $translated_title !== $label ) {
+				$html = str_replace( '>' . esc_html( $label ) . '<', '>' . esc_html( $translated_title ) . '<', $html );
+			}
+			$localized_url = get_permalink( $id );
+			if ( is_string( $localized_url ) && '' !== $localized_url && '' !== $url ) {
+				$html = str_replace( 'href="' . esc_url( $url ) . '"', 'href="' . esc_url( $localized_url ) . '"', $html );
+			}
+		} elseif ( $id > 0 && 'taxonomy' === $kind ) {
+			$rows = $this->translations->get_for_object( 'term', $id, $this->router->get_current_locale() );
+			if ( ! empty( $rows['name']['translated_text'] ) && '' !== $label ) {
+				$html = str_replace( '>' . esc_html( $label ) . '<', '>' . esc_html( (string) $rows['name']['translated_text'] ) . '<', $html );
+			}
+			if ( '' !== $url ) {
+				$localized_url = $this->router->get_url_for_locale( $url, $this->router->get_current_locale() );
+				$html          = str_replace( 'href="' . esc_url( $url ) . '"', 'href="' . esc_url( $localized_url ) . '"', $html );
+			}
+		} elseif ( '' !== $url ) {
+			$localized_url = $this->router->localize_internal_url( $url, $this->router->get_current_locale() );
+			if ( $localized_url !== $url ) {
+				$html = str_replace( 'href="' . esc_url( $url ) . '"', 'href="' . esc_url( $localized_url ) . '"', $html );
+			}
+		}
+
+		return $html;
+	}
+
+	/**
+	 * Dynamically localize internal `<a href="...">` links inside Gutenberg blocks (skipping Language Switcher).
+	 *
+	 * @param mixed $block_content Rendered block HTML.
+	 * @param mixed $block         Parsed block array.
+	 * @return string
+	 */
+	public function filter_block_internal_links( mixed $block_content, mixed $block ): string {
+		$html = (string) ( $block_content ?? '' );
+		if ( '' === $html || ! str_contains( $html, 'href=' ) ) {
+			return $html;
+		}
+		if ( is_array( $block ) && 'multibasa/language-switcher' === (string) ( $block['blockName'] ?? '' ) ) {
+			return $html;
+		}
+		return $this->rewrite_internal_links_in_html( $html );
+	}
+
+	/**
+	 * Dynamically rewrite all internal `<a href="...">` links in rendered HTML to match the active language
+	 * (including translated post/page/CPT slugs), while preserving Language Switcher, external, and bypassed links.
+	 *
+	 * @param mixed $html Rendered HTML fragment.
+	 * @return string
+	 */
+	public function rewrite_internal_links_in_html( mixed $html ): string {
+		$html_str = (string) ( $html ?? '' );
+		if ( $this->filtering || '' === $html_str || ! str_contains( $html_str, 'href=' ) ) {
+			return $html_str;
+		}
+
+		$locale = $this->router->get_current_locale();
+		$result = preg_replace_callback(
+			'/<a\b[^>]*>/i',
+			function ( array $tag_match ) use ( $locale ): string {
+				$tag = $tag_match[0];
+				// Never touch MultiBasa Language Switcher links or explicit opt-out links.
+				if (
+					str_contains( $tag, 'mlbs-switcher-link' ) ||
+					str_contains( $tag, 'data-mlbs-no-rewrite' ) ||
+					1 === preg_match( '/\bhreflang\s*=/i', $tag )
+				) {
+					return $tag;
+				}
+
+				$rewritten = preg_replace_callback(
+					'/\bhref\s*=\s*(["\'])([^"\']+)\1/i',
+					function ( array $href_match ) use ( $locale ): string {
+						$quote   = $href_match[1];
+						$raw_url = html_entity_decode( $href_match[2], ENT_QUOTES, 'UTF-8' );
+						$new_url = $this->router->localize_internal_url( $raw_url, $locale );
+						if ( $new_url === $raw_url ) {
+							return $href_match[0];
+						}
+						$safe_url = function_exists( 'esc_url' ) ? esc_url( $new_url ) : htmlspecialchars( $new_url, ENT_QUOTES, 'UTF-8' );
+						return 'href=' . $quote . $safe_url . $quote;
+					},
+					$tag,
+					1
+				);
+
+				return is_string( $rewritten ) ? $rewritten : $tag;
+			},
+			$html_str
+		);
+
+		return is_string( $result ) ? $result : $html_str;
+	}
+
+	/**
+	 * Translate taxonomy archive titles (`single_term_title`, `single_cat_title`, `single_tag_title`).
+	 */
+	public function filter_single_term_title( mixed $title ): string {
+		$title_str = (string) ( $title ?? '' );
+		if ( $this->filtering || '' === trim( $title_str ) ) {
+			return $title_str;
+		}
+		$queried = function_exists( 'get_queried_object' ) ? get_queried_object() : null;
+		if ( $queried instanceof \WP_Term ) {
+			$rows = $this->translations->get_for_object( 'term', (int) $queried->term_id, $this->router->get_current_locale() );
+			if ( ! empty( $rows['name']['translated_text'] ) ) {
+				return (string) $rows['name']['translated_text'];
+			}
+		}
+		return $title_str;
+	}
+
+	public function filter_post_content( mixed $content ): string {
+		$content_str = (string) ( $content ?? '' );
+		if ( $this->filtering || '' === trim( $content_str ) ) {
+			return $content_str;
+		}
+		$post_id = (int) get_the_ID();
+		if ( $post_id <= 0 ) {
+			return $content_str;
+		}
+
+		$post = get_post( $post_id );
+		if ( ! ( $post instanceof \WP_Post ) ) {
+			return $content_str;
+		}
+
+		// Never replace `the_content` on singular Elementor-built documents; Elementor renders directly
+		// via `apply_builder_in_content()` and `ElementorTranslator::filter_builder_content_data()`.
+		// On archive cards / excerpt generation (`! is_singular()` or `doing_filter('get_the_excerpt')`),
+		// Elementor does NOT run its builder renderer, so allow translated content for excerpts/cards!
+		$is_elementor_doc = 'builder' === (string) get_post_meta( $post_id, '_elementor_edit_mode', true );
+		$is_excerpt_ctx   = ( function_exists( 'doing_filter' ) && ( doing_filter( 'get_the_excerpt' ) || doing_filter( 'the_excerpt' ) ) )
+			|| ( function_exists( 'is_singular' ) && ! is_singular() );
+		if ( $is_elementor_doc && ! $is_excerpt_ctx ) {
+			return $content_str;
+		}
+
+		$translated = $this->lookup_post_field( $post_id, 'post_content', (string) $post->post_content );
+		if ( null === $translated ) {
+			return $content_str;
+		}
+
+		return wp_kses_post( $translated );
+	}
+
+	public function filter_post_excerpt( mixed $excerpt, mixed $post = null ): string {
+		$excerpt_str = (string) ( $excerpt ?? '' );
+		if ( $this->filtering ) {
+			return $excerpt_str;
+		}
+		if ( ! ( $post instanceof \WP_Post ) && function_exists( 'get_post' ) ) {
+			$post = get_post();
+		}
+		if ( ! ( $post instanceof \WP_Post ) ) {
+			return $excerpt_str;
+		}
+
+		$post_id = (int) $post->ID;
+
+		// 1. Explicit manual/translated `post_excerpt` row takes highest priority.
+		$source = '' !== trim( (string) $post->post_excerpt ) ? (string) $post->post_excerpt : $excerpt_str;
+		if ( '' !== trim( $source ) ) {
+			$translated = $this->lookup_post_field( $post_id, 'post_excerpt', $source );
+			if ( null !== $translated ) {
+				return $translated;
+			}
+		}
+
+		// 2. When `post_excerpt` is empty (standard WP & Elementor posts), derive localized excerpt from
+		//    translated Elementor `strings_map` or translated `post_content` so archive cards never fall back to source language!
+		$plain_source = '';
+		$locale       = $this->router->get_current_locale();
+		if ( 'builder' === (string) get_post_meta( $post_id, '_elementor_edit_mode', true ) ) {
+			$el_rows = $this->translations->get_for_object( 'elementor', $post_id, $locale );
+			if ( ! empty( $el_rows['strings_map']['translated_text'] ) ) {
+				$decoded = json_decode( (string) $el_rows['strings_map']['translated_text'], true );
+				if ( is_array( $decoded ) && ! empty( $decoded ) ) {
+					$parts = array();
+					foreach ( $decoded as $val ) {
+						$spaced = (string) preg_replace( '/<\/?(?:p|div|h[1-6]|li|br|tr|td|blockquote|section)\b[^>]*>/i', ' ', (string) $val );
+						$clean  = trim( wp_strip_all_tags( strip_shortcodes( $spaced ) ) );
+						if ( '' !== $clean ) {
+							$parts[] = $clean;
+						}
+					}
+					$plain_source = implode( ' ', $parts );
+				}
+			}
+		}
+
+		if ( '' === $plain_source ) {
+			$tr_content = $this->lookup_post_field( $post_id, 'post_content', (string) $post->post_content );
+			if ( null !== $tr_content && '' !== trim( $tr_content ) ) {
+				$spaced       = (string) preg_replace( '/<\/?(?:p|div|h[1-6]|li|br|tr|td|blockquote|section)\b[^>]*>/i', ' ', $tr_content );
+				$plain_source = trim( wp_strip_all_tags( strip_shortcodes( $spaced ) ) );
+			}
+		}
+
+		if ( '' !== $plain_source ) {
+			$plain_source = preg_replace( '/\s+/u', ' ', str_replace( "\xC2\xA0", ' ', $plain_source ) ) ?? $plain_source;
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core WordPress filter.
+			$length = (int) apply_filters( 'excerpt_length', 55 );
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core WordPress filter.
+			$more = (string) apply_filters( 'excerpt_more', ' [&hellip;]' );
+			return wp_trim_words( trim( $plain_source ), max( 10, $length ), $more );
+		}
+
+		return $excerpt_str;
+	}
+
+	/**
+	 * Filter navigation menu item titles cleanly.
+	 *
+	 * @param mixed $items Nav menu item objects.
+	 * @return mixed
+	 */
+	public function filter_nav_menu_objects( mixed $items ): mixed {
+		if ( ! is_array( $items ) ) {
+			return $items;
+		}
+		$locale = $this->router->get_current_locale();
+		foreach ( $items as $item ) {
+			if ( ! is_object( $item ) ) {
+				continue;
+			}
+			// Never rewrite URLs or titles of MultiBasa Language Switcher menu items!
+			$classes = is_array( $item->classes ?? null ) ? $item->classes : array();
+			if (
+				in_array( 'mlbs-menu-switcher', $classes, true ) ||
+				in_array( 'mlbs-menu-lang-item', $classes, true ) ||
+				in_array( 'mlbs-menu-switcher-item', $classes, true ) ||
+				in_array( 'mlbs-menu-switcher-child', $classes, true )
+			) {
+				continue;
+			}
+			// Dynamically localize normal nav menu item URLs to match the active language.
+			if ( ! empty( $item->url ) && is_string( $item->url ) ) {
+				$item->url = $this->router->localize_internal_url( $item->url, $locale );
+			}
+			if ( empty( $item->title ) ) {
+				continue;
+			}
+			$item_id = (int) ( $item->ID ?? 0 );
+			$row     = $this->translations->find_by_source( (string) $item->title, $locale, 'post', $item_id, 'post_title' );
+			if ( null === $row && ! empty( $item->object_id ) && 'post_type' === ( $item->type ?? '' ) ) {
+				$row = $this->translations->find_by_source( (string) $item->title, $locale, 'post', (int) $item->object_id, 'post_title' );
+			}
+			if ( is_array( $row ) && '' !== (string) $row['translated_text'] ) {
+				$item->title = (string) $row['translated_text'];
+			}
+		}
+		return $items;
+	}
+
+	/**
+	 * Filter term name & description.
+	 *
+	 * @param mixed $term WP_Term object or error.
+	 * @return mixed
+	 */
+	public function filter_term( mixed $term ): mixed {
+		if ( $this->filtering || ! ( $term instanceof \WP_Term ) ) {
+			return $term;
+		}
+		$locale = $this->router->get_current_locale();
+		$rows   = $this->translations->get_for_object( 'term', (int) $term->term_id, $locale );
+
+		if ( isset( $rows['name']['translated_text'] ) && '' !== (string) $rows['name']['translated_text'] ) {
+			$term->name = (string) $rows['name']['translated_text'];
+		}
+		if ( isset( $rows['description']['translated_text'] ) && '' !== (string) $rows['description']['translated_text'] ) {
+			$term->description = (string) $rows['description']['translated_text'];
+		}
+
+		return $term;
+	}
+
+	public function filter_blogname( mixed $value ): mixed {
+		if ( ! is_string( $value ) || '' === trim( $value ) ) {
+			return $value;
+		}
+		$row = $this->translations->find_by_source( $value, $this->router->get_current_locale(), 'site', 0, 'blogname' );
+		return is_array( $row ) && '' !== (string) $row['translated_text'] ? (string) $row['translated_text'] : $value;
+	}
+
+	public function filter_blogdescription( mixed $value ): mixed {
+		if ( ! is_string( $value ) || '' === trim( $value ) ) {
+			return $value;
+		}
+		$row = $this->translations->find_by_source( $value, $this->router->get_current_locale(), 'site', 0, 'blogdescription' );
+		return is_array( $row ) && '' !== (string) $row['translated_text'] ? (string) $row['translated_text'] : $value;
+	}
+
+	/**
+	 * Filter rendered attachment image `alt` attribute (null/int-safe under PHP 8 strict_types).
+	 *
+	 * @param mixed $attr       Image HTML attributes.
+	 * @param mixed $attachment Attachment post object or ID.
+	 * @return mixed
+	 */
+	public function filter_image_alt( mixed $attr, mixed $attachment = null ): mixed {
+		if ( ! is_array( $attr ) ) {
+			return $attr;
+		}
+		$alt = (string) ( $attr['alt'] ?? '' );
+		if ( '' === trim( $alt ) ) {
+			return $attr;
+		}
+		$att_id = $attachment instanceof \WP_Post ? (int) $attachment->ID : ( is_numeric( $attachment ) ? (int) $attachment : 0 );
+		if ( $att_id <= 0 ) {
+			return $attr;
+		}
+		$row = $this->translations->find_by_source( $alt, $this->router->get_current_locale(), 'media', $att_id, 'alt' );
+		if ( is_array( $row ) && '' !== (string) $row['translated_text'] ) {
+			$attr['alt'] = (string) $row['translated_text'];
+		}
+		return $attr;
+	}
+
+	/**
+	 * Filter classic widget title on secondary languages.
+	 */
+	public function filter_widget_title( mixed $title ): mixed {
+		if ( ! is_string( $title ) || '' === trim( $title ) ) {
+			return $title;
+		}
+		$row = $this->translations->find_by_source( $title, $this->router->get_current_locale(), 'widget', 0, 'title' );
+		return is_array( $row ) && '' !== (string) $row['translated_text'] ? (string) $row['translated_text'] : $title;
+	}
+
+	/**
+	 * Filter classic text widget & block widget HTML content on secondary languages.
+	 */
+	public function filter_widget_content( mixed $content ): mixed {
+		if ( ! is_string( $content ) || '' === trim( $content ) ) {
+			return $content;
+		}
+		$row = $this->translations->find_by_source( $content, $this->router->get_current_locale(), 'widget', 0, 'content' );
+		return is_array( $row ) && '' !== (string) $row['translated_text'] ? (string) $row['translated_text'] : $content;
+	}
+
+	/**
+	 * Filter WordPress comments & WooCommerce product reviews on secondary languages.
+	 */
+	public function filter_comment_text( mixed $text, mixed $comment = null ): string {
+		$str = (string) ( $text ?? '' );
+		if ( $this->filtering || '' === trim( $str ) ) {
+			return $str;
+		}
+		$cid = 0;
+		if ( $comment instanceof \WP_Comment ) {
+			$cid = (int) $comment->comment_ID;
+		} elseif ( is_numeric( $comment ) ) {
+			$cid = (int) $comment;
+		} elseif ( function_exists( 'get_comment_ID' ) ) {
+			$cid = (int) get_comment_ID();
+		}
+		if ( $cid <= 0 ) {
+			return $str;
+		}
+		$rows = $this->translations->get_for_object( 'comment', $cid, $this->router->get_current_locale() );
+		if ( ! empty( $rows['comment_content']['translated_text'] ) ) {
+			return (string) $rows['comment_content']['translated_text'];
+		}
+		return $str;
+	}
+
+	/**
+	 * Filter Author biography (`get_the_author_description`).
+	 */
+	public function filter_author_description( mixed $desc, mixed $user_id = 0 ): string {
+		$str = (string) ( $desc ?? '' );
+		if ( $this->filtering || '' === trim( $str ) ) {
+			return $str;
+		}
+		$uid = is_numeric( $user_id ) && (int) $user_id > 0
+			? (int) $user_id
+			: ( function_exists( 'get_the_author_meta' ) ? (int) get_the_author_meta( 'ID' ) : 0 );
+		if ( $uid <= 0 ) {
+			return $str;
+		}
+		$rows = $this->translations->get_for_object( 'user', $uid, $this->router->get_current_locale() );
+		if ( ! empty( $rows['description']['translated_text'] ) ) {
+			return (string) $rows['description']['translated_text'];
+		}
+		return $str;
+	}
+
+	/**
+	 * Filter `get_user_meta( $user_id, 'description', true )` on secondary frontend pages.
+	 */
+	public function filter_user_bio_meta( mixed $value, mixed $object_id, mixed $meta_key, mixed $single ): mixed {
+		if ( $this->filtering || 'description' !== (string) ( $meta_key ?? '' ) || ! is_numeric( $object_id ) ) {
+			return $value;
+		}
+		$uid = (int) $object_id;
+		if ( $uid <= 0 ) {
+			return $value;
+		}
+		$rows = $this->translations->get_for_object( 'user', $uid, $this->router->get_current_locale() );
+		if ( ! empty( $rows['description']['translated_text'] ) ) {
+			$tr = (string) $rows['description']['translated_text'];
+			return $single ? $tr : array( $tr );
+		}
+		return $value;
+	}
+
+	/**
+	 * Filter taxonomy term descriptions (`term_description`).
+	 */
+	public function filter_term_description( mixed $desc, mixed $term_id = 0 ): string {
+		$str = (string) ( $desc ?? '' );
+		if ( $this->filtering || '' === trim( $str ) ) {
+			return $str;
+		}
+		$tid = $term_id instanceof \WP_Term ? (int) $term_id->term_id : ( is_numeric( $term_id ) ? (int) $term_id : 0 );
+		if ( $tid <= 0 && function_exists( 'get_queried_object' ) ) {
+			$q   = get_queried_object();
+			$tid = ( $q instanceof \WP_Term ) ? (int) $q->term_id : 0;
+		}
+		if ( $tid <= 0 ) {
+			return $str;
+		}
+		$rows = $this->translations->get_for_object( 'term', $tid, $this->router->get_current_locale() );
+		if ( ! empty( $rows['description']['translated_text'] ) ) {
+			return (string) $rows['description']['translated_text'];
+		}
+		return $str;
+	}
+
+	/**
+	 * Filter Post Type Archive title (`post_type_archive_title`).
+	 */
+	public function filter_post_type_archive_title( mixed $title, mixed $post_type = '' ): string {
+		$str  = (string) ( $title ?? '' );
+		$slug = sanitize_key( (string) ( $post_type ?? '' ) );
+		if ( $this->filtering || '' === $slug ) {
+			return $str;
+		}
+		$rows = $this->translations->get_for_object( 'archive', 0, $this->router->get_current_locale() );
+		$key  = $slug . ':label';
+		if ( ! empty( $rows[ $key ]['translated_text'] ) ) {
+			return (string) $rows[ $key ]['translated_text'];
+		}
+		return $str;
+	}
+
+	/**
+	 * Filter Archive page heading (`get_the_archive_title`) for Post Type Archives & Taxonomy Archives.
+	 */
+	public function filter_archive_title( mixed $title ): string {
+		$str = (string) ( $title ?? '' );
+		if ( $this->filtering ) {
+			return $str;
+		}
+		if ( function_exists( 'is_post_type_archive' ) && is_post_type_archive() ) {
+			$pt = get_query_var( 'post_type' );
+			if ( is_array( $pt ) ) {
+				$pt = reset( $pt );
+			}
+			$slug = sanitize_key( (string) $pt );
+			if ( '' !== $slug ) {
+				$rows = $this->translations->get_for_object( 'archive', 0, $this->router->get_current_locale() );
+				$key  = $slug . ':label';
+				if ( ! empty( $rows[ $key ]['translated_text'] ) ) {
+					return (string) $rows[ $key ]['translated_text'];
+				}
+			}
+		}
+		return $str;
+	}
+
+	/**
+	 * Filter Archive page description (`get_the_archive_description`) for Post Type, Taxonomy & Author archives.
+	 */
+	public function filter_archive_description( mixed $desc ): string {
+		$str = (string) ( $desc ?? '' );
+		if ( $this->filtering ) {
+			return $str;
+		}
+		$locale = $this->router->get_current_locale();
+		if ( function_exists( 'is_author' ) && is_author() ) {
+			$author_id = (int) get_queried_object_id();
+			if ( $author_id > 0 ) {
+				$rows = $this->translations->get_for_object( 'user', $author_id, $locale );
+				if ( ! empty( $rows['description']['translated_text'] ) ) {
+					return wpautop( (string) $rows['description']['translated_text'] );
+				}
+			}
+		} elseif ( function_exists( 'is_post_type_archive' ) && is_post_type_archive() ) {
+			$pt = get_query_var( 'post_type' );
+			if ( is_array( $pt ) ) {
+				$pt = reset( $pt );
+			}
+			$slug = sanitize_key( (string) $pt );
+			if ( '' !== $slug ) {
+				$rows = $this->translations->get_for_object( 'archive', 0, $locale );
+				$key  = $slug . ':description';
+				if ( ! empty( $rows[ $key ]['translated_text'] ) ) {
+					return wpautop( (string) $rows[ $key ]['translated_text'] );
+				}
+			}
+		}
+		return $str;
+	}
+
+	/**
+	 * Start a lightweight server-side HTML output buffer ONLY when the active secondary-language page
+	 * has at least one saved `visual_string` override (zero overhead otherwise; 100% SEO & Page-Cache safe).
+	 */
+	public function maybe_start_visual_string_buffer(): void {
+		// Never buffer inside the Live Editor shell itself (allow live_preview so admins see live server overrides).
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_GET['mlbs_live_editor'] ) && '1' === sanitize_text_field( wp_unslash( (string) $_GET['mlbs_live_editor'] ) ) ) {
+			return;
+		}
+		if (
+			$this->router->is_current_request_excluded() ||
+			( function_exists( 'is_feed' ) && is_feed() ) ||
+			( function_exists( 'is_robots' ) && is_robots() ) ||
+			( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() )
+		) {
+			return;
+		}
+
+		$page_key = $this->resolve_current_page_key();
+		$locale   = $this->router->get_current_locale();
+		$bundle   = $this->translations->get_visual_strings( $locale, $page_key );
+		if ( empty( $bundle['map'] ) ) {
+			return;
+		}
+
+		$map                     = $bundle['map'];
+		$excluded_selectors      = $this->router->get_excluded_selectors();
+		$this->active_visual_map = $map;
+
+		// Also override WP Core / WooCommerce / Theme `.mo` gettext calls on this exact page so manual
+		// per-page edits of gettext strings (e.g., "Showing the single result") always win cleanly!
+		add_filter( 'gettext', array( $this, 'filter_visual_gettext' ), 999, 3 );
+		add_filter( 'gettext_with_context', array( $this, 'filter_visual_gettext_ctx' ), 999, 4 );
+		add_filter( 'ngettext', array( $this, 'filter_visual_ngettext' ), 999, 5 );
+		add_filter( 'ngettext_with_context', array( $this, 'filter_visual_ngettext_ctx' ), 999, 6 );
+
+		$this->ob_level = ob_get_level() + 1;
+		ob_start(
+			function ( string $buffer ) use ( $map, $excluded_selectors ): string {
+				if ( '' === trim( $buffer ) || ! str_contains( $buffer, '<' ) ) {
+					return $buffer;
+				}
+				return self::apply_visual_strings_to_html( $buffer, $map, $excluded_selectors );
+			}
+		);
+		add_action( 'shutdown', array( $this, 'flush_visual_string_buffer' ), 0 );
+	}
+
+	/**
+	 * Ensure the visual string output buffer is cleanly flushed on shutdown.
+	 */
+	public function flush_visual_string_buffer(): void {
+		if ( $this->ob_level > 0 && ob_get_level() >= $this->ob_level ) {
+			ob_end_flush();
+			$this->ob_level = 0;
+		}
+	}
+
+	/**
+	 * Enqueue the lightweight (<2 KB) Dynamic DOM MutationObserver strictly on secondary-language
+	 * pages that have active visual string overrides (translates JS/AJAX-injected form & modal messages).
+	 */
+	public function enqueue_dynamic_dom_script(): void {
+		if ( empty( $this->active_visual_map ) || ! defined( 'MLBS_URL' ) || ! defined( 'MLBS_DIR' ) ) {
+			return;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_GET['mlbs_live_preview'] ) || isset( $_GET['mlbs_live_editor'] ) ) {
+			return;
+		}
+		if ( ! file_exists( MLBS_DIR . 'assets/frontend/dynamic-dom.js' ) ) {
+			return;
+		}
+		$settings = function_exists( 'get_option' ) ? get_option( 'mlbs_settings', array() ) : array();
+		if ( is_array( $settings ) && array_key_exists( 'enable_dynamic_dom', $settings ) && empty( $settings['enable_dynamic_dom'] ) ) {
+			return;
+		}
+
+		$plain_map = array();
+		foreach ( $this->active_visual_map as $src => $tr ) {
+			$src_s = trim( (string) $src );
+			$tr_s  = (string) $tr;
+			if ( '' !== $src_s && '' !== trim( $tr_s ) && $src_s !== trim( $tr_s ) && ! str_contains( $src_s, '<' ) ) {
+				$plain_map[ $src_s ] = $tr_s;
+			}
+		}
+		if ( empty( $plain_map ) ) {
+			return;
+		}
+
+		$ver = defined( 'MLBS_VERSION' ) ? MLBS_VERSION : '1.0.0';
+		wp_enqueue_script( 'mlbs-dynamic-dom', MLBS_URL . 'assets/frontend/dynamic-dom.js', array(), $ver, true );
+		wp_localize_script(
+			'mlbs-dynamic-dom',
+			'mlbsDynamicDomConfig',
+			array(
+				'map'               => $plain_map,
+				'excludedSelectors' => $this->router->get_excluded_selectors(),
+			)
+		);
+	}
+
+	/**
+	 * Overlay translated custom post meta / ACF text fields on secondary languages.
+	 *
+	 * @param mixed  $value     Null to let WP fetch normally, or non-null to short-circuit.
+	 * @param int    $object_id Post ID.
+	 * @param string $meta_key  Meta key.
+	 * @param bool   $single    Whether a single value was requested.
+	 * @return mixed
+	 */
+	public function filter_custom_post_meta( mixed $value, int $object_id, string $meta_key, bool $single ): mixed {
+		if ( $this->filtering || ! $single || $object_id <= 0 || '' === $meta_key || str_starts_with( $meta_key, '_' ) ) {
+			return $value;
+		}
+		$locale = $this->router->get_current_locale();
+		$rows   = $this->translations->get_for_object( 'post_meta', $object_id, $locale );
+		if ( isset( $rows[ $meta_key ]['translated_text'] ) && '' !== (string) $rows[ $meta_key ]['translated_text'] ) {
+			return (string) $rows[ $meta_key ]['translated_text'];
+		}
+		return $value;
+	}
+
+	public function filter_visual_gettext( mixed $translation, mixed $text, mixed $domain = 'default' ): string {
+		$tr  = (string) ( $translation ?? '' );
+		$src = trim( (string) ( $text ?? '' ) );
+		if ( '' !== $src && isset( $this->active_visual_map[ $src ] ) ) {
+			return $this->active_visual_map[ $src ];
+		}
+		$tr_trim = trim( $tr );
+		if ( '' !== $tr_trim && isset( $this->active_visual_map[ $tr_trim ] ) ) {
+			return $this->active_visual_map[ $tr_trim ];
+		}
+		return $tr;
+	}
+
+	public function filter_visual_gettext_ctx( mixed $translation, mixed $text, mixed $context = '', mixed $domain = 'default' ): string {
+		return $this->filter_visual_gettext( $translation, $text, $domain );
+	}
+
+	public function filter_visual_ngettext( mixed $translation, mixed $single, mixed $plural, mixed $number = 1, mixed $domain = 'default' ): string {
+		$orig = 1 === (int) $number ? $single : $plural;
+		return $this->filter_visual_gettext( $translation, $orig, $domain );
+	}
+
+	public function filter_visual_ngettext_ctx( mixed $translation, mixed $single, mixed $plural, mixed $number = 1, mixed $context = '', mixed $domain = 'default' ): string {
+		$orig = 1 === (int) $number ? $single : $plural;
+		return $this->filter_visual_gettext( $translation, $orig, $domain );
+	}
+
+	/**
+	 * Resolve deterministic language-agnostic `page_key` for the currently queried frontend request.
+	 */
+	public function resolve_current_page_key(): string {
+		$post_id = 0;
+		$term_id = 0;
+		if ( function_exists( 'is_singular' ) && is_singular() && function_exists( 'get_queried_object_id' ) ) {
+			$post_id = (int) get_queried_object_id();
+		} elseif ( function_exists( 'is_shop' ) && is_shop() && function_exists( 'wc_get_page_id' ) ) {
+			$post_id = max( 0, (int) wc_get_page_id( 'shop' ) );
+		} elseif ( function_exists( 'is_home' ) && is_home() && ! is_front_page() ) {
+			$post_id = max( 0, (int) get_option( 'page_for_posts', 0 ) );
+		} elseif ( function_exists( 'get_queried_object' ) ) {
+			$q = get_queried_object();
+			if ( $q instanceof \WP_Term ) {
+				$term_id = (int) $q->term_id;
+			} elseif ( $q instanceof \WP_Post ) {
+				$post_id = (int) $q->ID;
+			}
+		}
+
+		$req_uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '/';
+		$rel     = $this->router->get_canonical_relative_path( $req_uri );
+		return TranslationRepo::build_page_key( $rel, $post_id, $term_id );
+	}
+
+	/**
+	 * Safely apply per-page visual string translations across the entire rendered HTML document:
+	 * - `<head>` `<title>` and SEO `<meta name="description"|"twitter:*" / property="og:*">`
+	 * - All visible text nodes across `<header>`, `<nav>`, `<main>`, `<aside>`, `<footer>`, `<body>`
+	 * - Translatable HTML attributes (`alt`, `title`, `placeholder`, `aria-label`, submit/button `value`)
+	 *
+	 * Strictly skips `<script>`, `<style>`, `<code>`, `<pre>`, `<svg>`, `<textarea>`, `<noscript>`,
+	 * `#wpadminbar`, and `.mlbs-switcher` so Elementor, WooCommerce, and theme scripts stay 100% intact.
+	 *
+	 * @param string                $html               Full rendered HTML document.
+	 * @param array<string, string> $map                Exact source text => translated text map.
+	 * @param array<int, string>    $excluded_selectors Optional CSS selectors whose HTML blocks must stay untouched.
+	 * @return string Transformed HTML.
+	 */
+	public static function apply_visual_strings_to_html( string $html, array $map, array $excluded_selectors = array() ): string {
+		if ( '' === trim( $html ) || empty( $map ) ) {
+			return $html;
+		}
+
+		// Build normalized lookup table (trim + collapse internal spaces for resilient matching).
+		$exact_map = array();
+		$norm_map  = array();
+		foreach ( $map as $src => $tr ) {
+			$src_t = trim( (string) $src );
+			$tr_s  = (string) $tr;
+			if ( '' === $src_t || '' === trim( $tr_s ) || $src_t === trim( $tr_s ) ) {
+				continue;
+			}
+			$exact_map[ $src_t ]   = $tr_s;
+			$norm_key              = preg_replace( '/\s+/u', ' ', $src_t ) ?? $src_t;
+			$norm_map[ $norm_key ] = $tr_s;
+		}
+		if ( empty( $exact_map ) ) {
+			return $html;
+		}
+
+		$lookup = static function ( string $candidate ) use ( $exact_map, $norm_map ): ?string {
+			$trimmed = trim( $candidate );
+			if ( '' === $trimmed ) {
+				return null;
+			}
+			if ( isset( $exact_map[ $trimmed ] ) ) {
+				return $exact_map[ $trimmed ];
+			}
+			$norm = preg_replace( '/\s+/u', ' ', $trimmed ) ?? $trimmed;
+			return $norm_map[ $norm ] ?? null;
+		};
+
+		// 1. Protect raw blocks (scripts, styles, SVGs, code, pre, textarea, noscript, template, wpadminbar, mlbs-switcher)
+		//    in ONE combined regex to completely eliminate token nesting or HTML structure corruption.
+		$tokens           = array();
+		$token_idx        = 0;
+		$combined_pattern = '/(<script\b[^>]*>[\s\S]*?<\/script>|<style\b[^>]*>[\s\S]*?<\/style>|<svg\b[^>]*>[\s\S]*?<\/svg>|<code\b[^>]*>[\s\S]*?<\/code>|<pre\b[^>]*>[\s\S]*?<\/pre>|<textarea\b[^>]*>[\s\S]*?<\/textarea>|<noscript\b[^>]*>[\s\S]*?<\/noscript>|<template\b[^>]*>[\s\S]*?<\/template>|<div\b[^>]*id=[\"\']wpadminbar[\"\'][^>]*>[\s\S]*?<\/div>|<(?:nav|div)\b[^>]*class=[\"\'][^\"\']*mlbs-switcher[^\"\']*[\"\'][^>]*>[\s\S]*?<\/(?:nav|div)>)/i';
+
+		$html = preg_replace_callback(
+			$combined_pattern,
+			function ( array $m ) use ( &$tokens, &$token_idx ): string {
+				$placeholder           = '<!--__MLBS_PROT_' . ( $token_idx++ ) . '__-->';
+				$tokens[ $placeholder ] = $m[0];
+				return $placeholder;
+			},
+			$html
+		) ?? $html;
+
+		// 1.5. Losslessly shield elements matching built-in `.notranslate` / `[data-no-translation]` / `[translate="no"]`
+		//      and any user-configured CSS exclusion selectors (balanced tag scan, never mutates HTML5 structure).
+		$effective_selectors = array_values(
+			array_unique(
+				array_merge(
+					array( '.notranslate', '[data-no-translation]', '[translate="no"]' ),
+					array_filter( array_map( static fn( $s ): string => trim( (string) $s ), $excluded_selectors ) )
+				)
+			)
+		);
+		$html = self::shield_excluded_html_elements( $html, $effective_selectors, $tokens, $token_idx );
+
+		// 2. Translate `<head>` `<title>` (decode WP wptexturize / esc_html entities like &#8211; &amp; first).
+		$html = preg_replace_callback(
+			'/(<title\b[^>]*>)([\s\S]*?)(<\/title>)/i',
+			function ( array $m ) use ( $lookup ): string {
+				$hit = $lookup( html_entity_decode( (string) $m[2], ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+				return null !== $hit ? $m[1] . htmlspecialchars( $hit, ENT_NOQUOTES, 'UTF-8' ) . $m[3] : $m[0];
+			},
+			$html
+		) ?? $html;
+
+		// 3. Translate SEO `<meta>` tags (description, keywords, og:*, twitter:*).
+		$meta_regex = '/<meta\s+[^>]*\b(?:name|property)=[\"\'](description|keywords|og:title|og:description|og:site_name|twitter:title|twitter:description)[\"\'][^>]*>/i';
+		$html       = preg_replace_callback(
+			$meta_regex,
+			function ( array $m ) use ( $lookup ): string {
+				$tag = $m[0];
+				return preg_replace_callback(
+					'/\bcontent=([\"\'])([\s\S]*?)\1/i',
+					function ( array $cm ) use ( $lookup ): string {
+						$hit = $lookup( html_entity_decode( $cm[2], ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+						return null !== $hit ? 'content=' . $cm[1] . htmlspecialchars( $hit, ENT_QUOTES, 'UTF-8' ) . $cm[1] : $cm[0];
+					},
+					$tag
+				) ?? $tag;
+			},
+			$html
+		) ?? $html;
+
+		// 3.5. Translate merged inline HTML blocks (<p>, <li>, <h1>-<h6>, <blockquote>) BEFORE attribute/text-node rewrites.
+		$has_html_keys = false;
+		foreach ( $exact_map as $k => $_v ) {
+			if ( str_contains( $k, '<' ) ) {
+				$has_html_keys = true;
+				break;
+			}
+		}
+		if ( $has_html_keys ) {
+			$html = preg_replace_callback(
+				'/<(p|li|h[1-6]|blockquote)\b([^>]*)>([\s\S]*?)<\/\1>/iu',
+				function ( array $bm ) use ( $lookup ): string {
+					$inner = $bm[3];
+					if ( ! str_contains( $inner, '<' ) || false !== stripos( $inner, '<' . $bm[1] ) ) {
+						return $bm[0];
+					}
+					$hit = $lookup( $inner );
+					if ( null === $hit ) {
+						$decoded_text = preg_replace_callback(
+							'/(>|^)([^<]+)(<|$)/u',
+							static fn( array $tm ): string => $tm[1] . html_entity_decode( $tm[2], ENT_QUOTES | ENT_HTML5, 'UTF-8' ) . $tm[3],
+							$inner
+						) ?? $inner;
+						$hit = $lookup( $decoded_text );
+					}
+					if ( null !== $hit ) {
+						$safe_hit = function_exists( 'wp_kses_post' ) ? wp_kses_post( $hit ) : $hit;
+						return '<' . $bm[1] . $bm[2] . '>' . $safe_hit . '</' . $bm[1] . '>';
+					}
+					return $bm[0];
+				},
+				$html
+			) ?? $html;
+		}
+
+		// 4. Translate safe HTML attributes in tags (`alt`, `title`, `placeholder`, `aria-label`, submit/button `value`).
+		$html = preg_replace_callback(
+			'/<([a-zA-Z0-9\-]+)(\s+[^>]*)>/i',
+			function ( array $m ) use ( $lookup ): string {
+				$tag_name = strtolower( $m[1] );
+				$attrs    = $m[2];
+
+				// Target attributes: alt, title, placeholder, aria-label, data-placeholder
+				$attrs = preg_replace_callback(
+					'/\b(alt|title|placeholder|aria-label|data-placeholder)=([\"\'])([\s\S]*?)\2/i',
+					function ( array $am ) use ( $lookup ): string {
+						$raw_val = html_entity_decode( $am[3], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+						$hit     = $lookup( $raw_val );
+						return null !== $hit ? $am[1] . '=' . $am[2] . htmlspecialchars( $hit, ENT_QUOTES, 'UTF-8' ) . $am[2] : $am[0];
+					},
+					$attrs
+				) ?? $attrs;
+
+				// For <optgroup label="...">: translate group label attribute
+				if ( 'optgroup' === $tag_name ) {
+					$attrs = preg_replace_callback(
+						'/\blabel=([\"\'])([\s\S]*?)\1/i',
+						function ( array $lm ) use ( $lookup ): string {
+							$raw_val = html_entity_decode( $lm[2], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+							$hit     = $lookup( $raw_val );
+							return null !== $hit ? 'label=' . $lm[1] . htmlspecialchars( $hit, ENT_QUOTES, 'UTF-8' ) . $lm[1] : $lm[0];
+						},
+						$attrs
+					) ?? $attrs;
+				}
+
+				// For <img>: replace localized src / data-src / data-lazy-src and strip original srcset/sizes.
+				if ( 'img' === $tag_name ) {
+					$img_hit = null;
+					foreach ( array( 'data-src', 'data-lazy-src', 'src' ) as $src_attr ) {
+						if ( preg_match( '/\b' . preg_quote( $src_attr, '/' ) . '=([\"\'])([\s\S]*?)\1/i', $attrs, $sm ) ) {
+							$cand = html_entity_decode( $sm[2], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+							$hit  = $lookup( $cand );
+							if ( null === $hit && str_contains( $cand, '?' ) ) {
+								$hit = $lookup( (string) strtok( $cand, '?' ) );
+							}
+							if ( null !== $hit ) {
+								$img_hit = $hit;
+								break;
+							}
+						}
+					}
+					if ( null !== $img_hit ) {
+						$safe_img = htmlspecialchars( $img_hit, ENT_QUOTES, 'UTF-8' );
+						$attrs    = preg_replace( '/\b(src|data-src|data-lazy-src)=([\"\'])[\s\S]*?\2/i', '$1=$2' . $safe_img . '$2', $attrs ) ?? $attrs;
+						$attrs    = preg_replace( '/\s+\b(?:srcset|sizes)=([\"\'])[\s\S]*?\1/i', '', $attrs ) ?? $attrs;
+					}
+				}
+
+				// For <a>: replace localized href if a visual link override exists (checking clean preview/decoded variants).
+				if ( 'a' === $tag_name && preg_match( '/\bhref=([\"\'])([\s\S]*?)\1/i', $attrs, $hm ) ) {
+					$raw_href = html_entity_decode( $hm[2], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+					$href_hit = $lookup( $raw_href );
+					if ( null === $href_hit && ( str_contains( $raw_href, 'mlbs_live_preview' ) || str_contains( $raw_href, 'mlbs_live_editor' ) ) ) {
+						$clean_href = (string) preg_replace( '/([?&])(?:mlbs_live_preview|mlbs_live_editor)=1(&|$)/i', '$1', $raw_href );
+						$clean_href = rtrim( $clean_href, '?&' );
+						$href_hit   = $lookup( $clean_href );
+					}
+					if ( null === $href_hit && str_contains( $raw_href, '%' ) ) {
+						$href_hit = $lookup( rawurldecode( $raw_href ) );
+					}
+					if ( null !== $href_hit ) {
+						$safe_href = htmlspecialchars( $href_hit, ENT_QUOTES, 'UTF-8' );
+						$attrs     = preg_replace( '/\bhref=([\"\'])[\s\S]*?\1/i', 'href=' . $hm[1] . $safe_href . $hm[1], $attrs, 1 ) ?? $attrs;
+					}
+				}
+
+				// For elements with inline CSS background / background-image: url(...): localize background image URL.
+				if ( stripos( $attrs, 'url(' ) !== false ) {
+					$attrs = preg_replace_callback(
+						'/\bstyle=([\"\'])([\s\S]*?)\1/i',
+						function ( array $sm ) use ( $lookup ): string {
+							$style_val = preg_replace_callback(
+								'/(background(?:-image)?\s*:[^;]*?\burl\(\s*)([\"\']?)([^)\"\']+)\2(\s*\))/i',
+								function ( array $bm ) use ( $lookup, $sm ): string {
+									$raw_bg = html_entity_decode( trim( $bm[3] ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+									$hit    = $lookup( $raw_bg );
+									if ( null === $hit && str_contains( $raw_bg, '?' ) ) {
+										$hit = $lookup( (string) strtok( $raw_bg, '?' ) );
+									}
+									if ( null === $hit ) {
+										return $bm[0];
+									}
+									$inner_q = ( '"' === $sm[1] ) ? "'" : '"';
+									$safe_bg = function_exists( 'esc_url' ) ? esc_url( $hit ) : htmlspecialchars( $hit, ENT_QUOTES, 'UTF-8' );
+									return $bm[1] . $inner_q . $safe_bg . $inner_q . $bm[4];
+								},
+								$sm[2]
+							) ?? $sm[2];
+							return 'style=' . $sm[1] . $style_val . $sm[1];
+						},
+						$attrs
+					) ?? $attrs;
+				}
+
+				// For input submit/button/reset: translate value attribute
+				if ( 'input' === $tag_name && preg_match( '/\btype=[\"\'](submit|button|reset)[\"\']/i', $attrs ) ) {
+					$attrs = preg_replace_callback(
+						'/\bvalue=([\"\'])([\s\S]*?)\1/i',
+						function ( array $vm ) use ( $lookup ): string {
+							$raw_val = html_entity_decode( $vm[2], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+							$hit     = $lookup( $raw_val );
+							return null !== $hit ? 'value=' . $vm[1] . htmlspecialchars( $hit, ENT_QUOTES, 'UTF-8' ) . $vm[1] : $vm[0];
+						},
+						$attrs
+					) ?? $attrs;
+				}
+
+				return '<' . $m[1] . $attrs . '>';
+			},
+			$html
+		) ?? $html;
+
+		// 5. Translate text nodes between HTML tags.
+		$html = preg_replace_callback(
+			'/(>)([^<]+)(<)/u',
+			function ( array $m ) use ( $lookup ): string {
+				$raw = $m[2];
+				if ( '' === trim( $raw ) ) {
+					return $m[0];
+				}
+				$hit = $lookup( html_entity_decode( $raw, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+				if ( null !== $hit ) {
+					preg_match( '/^(\s*)/u', $raw, $lm );
+					preg_match( '/(\s*)$/u', $raw, $tm );
+					$lead  = $lm[1] ?? '';
+					$trail = $tm[1] ?? '';
+					return $m[1] . $lead . htmlspecialchars( $hit, ENT_NOQUOTES, 'UTF-8' ) . $trail . $m[3];
+				}
+				return $m[0];
+			},
+			$html
+		) ?? $html;
+
+		// 6. Restore protected blocks cleanly without touching their content.
+		if ( ! empty( $tokens ) ) {
+			$html = strtr( $html, $tokens );
+		}
+
+		return $html;
+	}
+
+	/**
+	 * Losslessly shield HTML elements matching simple CSS selectors (`.class`, `#id`, `[attr]`, `[attr="val"]`, `tag.class`)
+	 * using balanced tag scanning without ever re-serializing HTML5 via DOMDocument.
+	 *
+	 * @param string                $html      Document HTML.
+	 * @param array<int, string>    $selectors CSS selector patterns.
+	 * @param array<string, string> $tokens    Token map (by reference).
+	 * @param int                   $token_idx Running token counter (by reference).
+	 * @return string
+	 */
+	private static function shield_excluded_html_elements( string $html, array $selectors, array &$tokens, int &$token_idx ): string {
+		if ( empty( $selectors ) || ! str_contains( $html, '<' ) ) {
+			return $html;
+		}
+
+		// Build opening-tag matchers from simple selectors.
+		$compiled = array();
+		foreach ( $selectors as $sel ) {
+			$s = trim( (string) $sel );
+			if ( '' === $s ) {
+				continue;
+			}
+			if ( 1 === preg_match( '/^([a-zA-Z0-9_-]*)\[([a-zA-Z0-9_-]+)(?:=[\"\']?([^\"\'\]]+)[\"\']?)?\]$/', $s, $m ) ) {
+				$compiled[] = array(
+					'kind' => 'attr',
+					'tag'  => strtolower( $m[1] ),
+					'name' => strtolower( $m[2] ),
+					'val'  => isset( $m[3] ) ? strtolower( $m[3] ) : null,
+				);
+			} elseif ( 1 === preg_match( '/^([a-zA-Z0-9_-]*)\.([a-zA-Z0-9_-]+)$/', $s, $m ) ) {
+				$compiled[] = array(
+					'kind' => 'class',
+					'tag'  => strtolower( $m[1] ),
+					'val'  => $m[2],
+				);
+			} elseif ( 1 === preg_match( '/^([a-zA-Z0-9_-]*)#([a-zA-Z0-9_-]+)$/', $s, $m ) ) {
+				$compiled[] = array(
+					'kind' => 'id',
+					'tag'  => strtolower( $m[1] ),
+					'val'  => $m[2],
+				);
+			}
+		}
+		if ( empty( $compiled ) ) {
+			return $html;
+		}
+
+		$void_tags = array( 'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr' );
+		$out       = '';
+		$cursor    = 0;
+		$len       = strlen( $html );
+
+		while ( $cursor < $len && preg_match( '/<([a-zA-Z][a-zA-Z0-9:-]*)(\s+[^>]*)?>/s', $html, $tm, PREG_OFFSET_CAPTURE, $cursor ) ) {
+			$tag_start = (int) $tm[0][1];
+			$tag_full  = (string) $tm[0][0];
+			$tag_name  = strtolower( (string) $tm[1][0] );
+			$attrs     = (string) ( $tm[2][0] ?? '' );
+			$after_tag = $tag_start + strlen( $tag_full );
+
+			$matched = false;
+			if ( '' !== $attrs ) {
+				foreach ( $compiled as $rule ) {
+					if ( '' !== $rule['tag'] && $rule['tag'] !== $tag_name ) {
+						continue;
+					}
+					if ( 'class' === $rule['kind'] ) {
+						if ( 1 === preg_match( '/\bclass\s*=\s*[\"\']([^\"\']*)[\"\']/i', $attrs, $cm ) ) {
+							$cls_list = preg_split( '/\s+/', trim( $cm[1] ) ) ?: array();
+							if ( in_array( $rule['val'], $cls_list, true ) ) {
+								$matched = true;
+								break;
+							}
+						}
+					} elseif ( 'id' === $rule['kind'] ) {
+						if ( 1 === preg_match( '/\bid\s*=\s*[\"\']' . preg_quote( (string) $rule['val'], '/' ) . '[\"\']/i', $attrs ) ) {
+							$matched = true;
+							break;
+						}
+					} elseif ( 'attr' === $rule['kind'] ) {
+						$an = preg_quote( (string) $rule['name'], '/' );
+						if ( null === $rule['val'] ) {
+							if ( 1 === preg_match( '/\b' . $an . '(?:\s*=|\s|$)/i', $attrs ) ) {
+								$matched = true;
+								break;
+							}
+						} elseif ( 1 === preg_match( '/\b' . $an . '\s*=\s*[\"\']?' . preg_quote( (string) $rule['val'], '/' ) . '[\"\']?(?:\s|$)/i', $attrs ) ) {
+							$matched = true;
+							break;
+						}
+					}
+				}
+			}
+
+			if ( ! $matched ) {
+				$out   .= substr( $html, $cursor, $after_tag - $cursor );
+				$cursor = $after_tag;
+				continue;
+			}
+
+			$out .= substr( $html, $cursor, $tag_start - $cursor );
+
+			// Self-closing or void element: shield only this single tag.
+			if ( in_array( $tag_name, $void_tags, true ) || str_ends_with( rtrim( $tag_full ), '/>' ) ) {
+				$placeholder            = '<!--__MLBS_PROT_' . ( $token_idx++ ) . '__-->';
+				$tokens[ $placeholder ] = $tag_full;
+				$out                   .= $placeholder;
+				$cursor                 = $after_tag;
+				continue;
+			}
+
+			// Balanced scan for matching closing </tag_name>.
+			$depth   = 1;
+			$pos     = $after_tag;
+			$end_pos = $after_tag;
+			$qtag    = preg_quote( $tag_name, '/' );
+			while ( $depth > 0 && preg_match( '/<(\/?)' . $qtag . '(?:\s[^>]*|\/)?>/is', $html, $nm, PREG_OFFSET_CAPTURE, $pos ) ) {
+				$n_full = (string) $nm[0][0];
+				$n_off  = (int) $nm[0][1];
+				$pos    = $n_off + strlen( $n_full );
+				if ( '/' === $nm[1][0] ) {
+					--$depth;
+					if ( 0 === $depth ) {
+						$end_pos = $pos;
+					}
+				} elseif ( ! str_ends_with( rtrim( $n_full ), '/>' ) ) {
+					++$depth;
+				}
+			}
+
+			$block                  = substr( $html, $tag_start, $end_pos - $tag_start );
+			$placeholder            = '<!--__MLBS_PROT_' . ( $token_idx++ ) . '__-->';
+			$tokens[ $placeholder ] = $block;
+			$out                   .= $placeholder;
+			$cursor                 = $end_pos;
+		}
+
+		if ( $cursor < $len ) {
+			$out .= substr( $html, $cursor );
+		}
+		return $out;
+	}
+
+	/**
+	 * Lookup translated field for a post (tries exact hash match first, then object-level fallback).
+	 */
+	private function lookup_post_field( int $post_id, string $field_key, string $source_text ): ?string {
+		if ( $this->router->is_post_excluded( $post_id ) ) {
+			return null;
+		}
+		$locale = $this->router->get_current_locale();
+		$exact  = $this->translations->find_by_source( $source_text, $locale, 'post', $post_id, $field_key );
+		if ( is_array( $exact ) && '' !== (string) $exact['translated_text'] ) {
+			return (string) $exact['translated_text'];
+		}
+
+		$all = $this->translations->get_for_object( 'post', $post_id, $locale );
+		if ( isset( $all[ $field_key ]['translated_text'] ) && '' !== (string) $all[ $field_key ]['translated_text'] ) {
+			$tr_text = (string) $all[ $field_key ]['translated_text'];
+			if (
+				'post_content' === $field_key &&
+				! empty( $all[ $field_key ]['source_hash'] ) &&
+				$all[ $field_key ]['source_hash'] !== $this->translations->hash_text( $source_text )
+			) {
+				// Keep the existing translated text intact while preserving any newly added <img> / <a> links from source.
+				return self::preserve_new_source_media_and_links( $source_text, $tr_text );
+			}
+			return $tr_text;
+		}
+
+		return null;
+	}
+
+	/**
+	 * Inject newly added `<!-- wp:image -->` / `<figure><img ...></figure>` / `<img>` elements from `$source_html`
+	 * into `$translated_html` when a post was edited to add images after its last translation.
+	 *
+	 * Keeps 100% of existing translated text intact while ensuring new images never vanish on secondary languages.
+	 */
+	public static function preserve_new_source_images( string $source_html, string $translated_html ): string {
+		return self::preserve_new_source_media_and_links( $source_html, $translated_html );
+	}
+
+	/**
+	 * Inject newly added `<!-- wp:image -->` / `<figure><img ...></figure>` / `<img>` elements AND
+	 * newly added `<a href="...">` links from `$source_html` into `$translated_html` when a post was edited
+	 * after its last translation.
+	 *
+	 * Keeps 100% of existing translated text intact while ensuring new images and links never vanish.
+	 */
+	public static function preserve_new_source_media_and_links( string $source_html, string $translated_html ): string {
+		if ( '' === trim( $source_html ) || '' === trim( $translated_html ) ) {
+			return $translated_html;
+		}
+
+		$total_src_len = max( 1, strlen( $source_html ) );
+		$out           = $translated_html;
+
+		// 1. Inject newly added images.
+		if ( str_contains( $source_html, '<img' ) ) {
+			$pattern = '/<!--\s*wp:image\b[^>]*-->[\s\S]*?<!--\s*\/wp:image\s*-->|<figure\b[^>]*>[\s\S]*?<img\b[^>]*>[\s\S]*?<\/figure>|<img\b[^>]*>/i';
+			if ( preg_match_all( $pattern, $source_html, $matches, PREG_OFFSET_CAPTURE ) && ! empty( $matches[0] ) ) {
+				foreach ( $matches[0] as $match ) {
+					$block_html = $match[0];
+					$offset     = (int) $match[1];
+					if ( ! preg_match( '/\bsrc=[\"\']([^\"\']+)[\"\']/i', $block_html, $sm ) ) {
+						continue;
+					}
+					$img_src = trim( html_entity_decode( $sm[1], ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+					if ( '' === $img_src || str_contains( $out, $img_src ) ) {
+						continue;
+					}
+
+					$ratio      = $offset / $total_src_len;
+					$target_pos = (int) round( $ratio * strlen( $out ) );
+					$insert_at  = null;
+
+					if ( preg_match_all( '/(?:<\/(?:p|h[1-6]|figure|div|ul|ol|blockquote)>|<!--\s*\/wp:[^>]+-->)/i', $out, $ends, PREG_OFFSET_CAPTURE ) && ! empty( $ends[0] ) ) {
+						$best_diff = PHP_INT_MAX;
+						foreach ( $ends[0] as $em ) {
+							$end_pos = (int) $em[1] + strlen( $em[0] );
+							$diff    = abs( $end_pos - $target_pos );
+							if ( $diff < $best_diff ) {
+								$best_diff = $diff;
+								$insert_at = $end_pos;
+							}
+						}
+					}
+
+					if ( null !== $insert_at ) {
+						$out = substr( $out, 0, $insert_at ) . "\n\n" . $block_html . "\n\n" . substr( $out, $insert_at );
+					} else {
+						$out = $block_html . "\n\n" . $out;
+					}
+				}
+			}
+		}
+
+		// 2. Sync newly added <a href="..."> links (e.g. <strong><a href="...">...</a></strong>) that are missing in `$out`.
+		if ( str_contains( $source_html, '<a ' ) && preg_match_all( '/(<(strong|b|em|i)\b[^>]*>\s*)?(<a\b[^>]*\bhref=([\"\'])([^\"\']+)\4[^>]*>)([\s\S]*?)(<\/a>)(\s*<\/\2>)?/i', $source_html, $link_matches, PREG_OFFSET_CAPTURE | PREG_SET_ORDER ) ) {
+			foreach ( $link_matches as $lm ) {
+				$href_raw = trim( html_entity_decode( (string) $lm[5][0], ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+				$href_dec = rawurldecode( $href_raw );
+				if (
+					'' === $href_raw ||
+					'#' === $href_raw ||
+					str_starts_with( $href_raw, 'javascript:' ) ||
+					str_contains( $out, $href_raw ) ||
+					( '' !== $href_dec && str_contains( $out, $href_dec ) )
+				) {
+					continue;
+				}
+				$link_open  = (string) $lm[3][0];
+				$raw_inner  = (string) $lm[6][0];
+				$link_text  = trim( wp_strip_all_tags( $raw_inner ) );
+				$wrap_tag   = strtolower( (string) ( $lm[2][0] ?? '' ) );
+				$src_offset = (int) $lm[0][1];
+				$target_pos = (int) round( ( $src_offset / $total_src_len ) * strlen( $out ) );
+
+				// Case A: Link wraps an inline tag like <strong><a href="...">text</a></strong>.
+				if ( '' !== $wrap_tag && preg_match_all( '/<' . preg_quote( $wrap_tag, '/' ) . '\b[^>]*>([^<]+)<\/' . preg_quote( $wrap_tag, '/' ) . '>/i', $out, $wrap_hits, PREG_OFFSET_CAPTURE ) && ! empty( $wrap_hits[0] ) ) {
+					$best_idx  = null;
+					$best_diff = PHP_INT_MAX;
+					foreach ( $wrap_hits[0] as $wi => $wh ) {
+						$pos  = (int) $wh[1];
+						$diff = abs( $pos - $target_pos );
+						if ( $diff < $best_diff ) {
+							$best_diff = $diff;
+							$best_idx  = $wi;
+						}
+					}
+					if ( null !== $best_idx ) {
+						$full_match = (string) $wrap_hits[0][ $best_idx ][0];
+						$full_pos   = (int) $wrap_hits[0][ $best_idx ][1];
+						$inner_txt  = (string) $wrap_hits[1][ $best_idx ][0];
+						$new_wrap   = str_replace( $inner_txt, $link_open . $inner_txt . '</a>', $full_match );
+						$out        = substr( $out, 0, $full_pos ) . $new_wrap . substr( $out, $full_pos + strlen( $full_match ) );
+						continue;
+					}
+				}
+
+				// Case B: Exact anchor text still exists verbatim in `$out` outside an <a> tag.
+				if ( '' !== $link_text && str_contains( $out, $link_text ) ) {
+					$pos = strpos( $out, $link_text );
+					if ( false !== $pos ) {
+						$before = substr( $out, 0, $pos );
+						// Ensure we are not inside an attribute or existing <a> tag.
+						if ( ! preg_match( '/<a\b[^>]*>(?:(?!<\/a>).)*$/is', $before ) && ! preg_match( '/<[^>]*$/s', $before ) ) {
+							$out = $before . $link_open . $link_text . '</a>' . substr( $out, $pos + strlen( $link_text ) );
+						}
+					}
+				}
+			}
+		}
+
+		return $out;
+	}
+}

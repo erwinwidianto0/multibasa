@@ -83,15 +83,14 @@ final class MetaBox {
 	}
 
 	/**
-	 * Return active target locales capped by the active edition limit (1 in Free mode, unlimited in Pro).
+	 * Return active target locales (bilingual by default; extensible by companion add-on).
 	 *
 	 * @return array<int, string>
 	 */
 	private function get_active_target_locales(): array {
-		$targets     = array_values( (array) $this->plugin->settings()->get( 'target_locales', array() ) );
-		$max_targets = $this->plugin->max_target_locales();
-		if ( $max_targets > 0 && count( $targets ) > $max_targets ) {
-			$targets = array_slice( $targets, 0, $max_targets );
+		$targets = array_values( (array) $this->plugin->settings()->get( 'target_locales', array() ) );
+		if ( ! $this->plugin->supports_multiple_languages() && count( $targets ) > 1 ) {
+			$targets = array_slice( $targets, 0, 1 );
 		}
 		return $targets;
 	}

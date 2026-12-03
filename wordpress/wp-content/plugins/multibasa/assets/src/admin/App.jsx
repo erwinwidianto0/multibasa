@@ -102,9 +102,8 @@ export default function App({ config }) {
 	const [keys, setKeys] = useState({});
 	const [assignableRoles, setAssignableRoles] = useState([]);
 	const [catalog, setCatalog] = useState(config.catalog || {});
-	const [isProActive, setIsProActive] = useState(Boolean(config.isProActive));
-	const [maxTargetLocales, setMaxTargetLocales] = useState(
-		typeof config.maxTargetLocales === 'number' ? config.maxTargetLocales : config.isProActive ? 0 : 1
+	const [supportsMultipleLanguages, setSupportsMultipleLanguages] = useState(
+		Boolean(config.supportsMultipleLanguages)
 	);
 	const [toast, setToast] = useState(null);
 
@@ -165,8 +164,9 @@ export default function App({ config }) {
 				setKeys(res.keys || {});
 				if (Array.isArray(res.assignable_roles)) setAssignableRoles(res.assignable_roles);
 				if (res.catalog) setCatalog(res.catalog);
-				if (typeof res.is_pro_active === 'boolean') setIsProActive(res.is_pro_active);
-				if (typeof res.max_target_locales === 'number') setMaxTargetLocales(res.max_target_locales);
+				if (typeof res.supports_multiple_languages === 'boolean') {
+					setSupportsMultipleLanguages(res.supports_multiple_languages);
+				}
 			})
 			.catch((e) => notify(e.message || 'Gagal memuat konfigurasi MultiBasa.', 'err'));
 
@@ -325,12 +325,10 @@ export default function App({ config }) {
 	};
 
 	const handleLicenseChanged = (active) => {
-		const nextActive = Boolean(active);
-		setIsProActive(nextActive);
-		setMaxTargetLocales(nextActive ? 0 : 1);
+		setSupportsMultipleLanguages(Boolean(active));
 	};
 
-	const hasProModule = Boolean(config.isProBuild && window.mlbsProComponents?.LicenseTab);
+	const hasProModule = Boolean(window.mlbsProComponents?.LicenseTab);
 	const ProLicenseTab = window.mlbsProComponents?.LicenseTab || null;
 	const wpAdminLocale = config.wpAdminLocale || config.siteLocale || 'en_US';
 	const uiLang = settings
@@ -402,8 +400,8 @@ export default function App({ config }) {
 							{navLabels.wizard}
 						</a>
 					)}
-					<Badge tone={isProActive ? 'info' : 'neutral'} size="md" dot pill>
-						{isProActive ? 'Pro Edition' : 'Free Edition'} v{config.version || '1.0.0'}
+					<Badge tone={supportsMultipleLanguages ? 'info' : 'neutral'} size="md" dot pill>
+						{supportsMultipleLanguages ? 'Pro' : 'Bilingual'} v{config.version || '1.0.0'}
 					</Badge>
 				</div>
 			</header>
@@ -432,13 +430,10 @@ export default function App({ config }) {
 							catalog={catalog}
 							flagsUrl={config.flagsUrl || ''}
 							uiLang={uiLang}
-							isProBuild={hasProModule}
-							isProActive={isProActive}
-							maxTargetLocales={maxTargetLocales}
+							supportsMultipleLanguages={supportsMultipleLanguages}
 							brandName={brandName}
 							onUpdated={setSettings}
 							onKeysUpdated={setKeys}
-							onLicenseChanged={handleLicenseChanged}
 							onLocalProgress={setLocalProgress}
 							onNavigate={navigateTab}
 							onNotify={notify}
@@ -517,9 +512,7 @@ export default function App({ config }) {
 										catalog={catalog}
 										flagsUrl={config.flagsUrl || ''}
 										uiLang={uiLang}
-										isProActive={isProActive}
-										hasProModule={hasProModule}
-										maxTargetLocales={maxTargetLocales}
+										supportsMultipleLanguages={supportsMultipleLanguages}
 										onUpdated={setSettings}
 										onNavigate={navigateTab}
 										onNotify={notify}

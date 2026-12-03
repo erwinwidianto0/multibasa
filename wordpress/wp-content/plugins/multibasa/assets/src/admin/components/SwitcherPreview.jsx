@@ -12,7 +12,6 @@ export default function SwitcherPreview({
 	flagsUrl = '',
 	style = 'dropdown',
 	theme = 'clean_light',
-	customCss = '',
 	showFlags = true,
 	showNative = true,
 	floating = true,
@@ -42,7 +41,6 @@ export default function SwitcherPreview({
 	const alignStart = floating && floatingPos === 'bottom-start';
 	const isInlineVariant = ['inline', 'segmented', 'underline_tabs', 'pill_chips', 'compact_code', 'slash_links', 'flags'].includes(style);
 	const variantCls = `mlbs-switcher mlbs-style-${style} mlbs-theme-${theme}`;
-	const safePreviewCss = String(customCss || '').replace(/<[^>]*>/g, '');
 
 	return (
 		<div
@@ -55,7 +53,6 @@ export default function SwitcherPreview({
 				transition: 'background-color 0.18s ease',
 			}}
 		>
-			{safePreviewCss.trim() !== '' && <style>{safePreviewCss}</style>}
 			<div
 				style={{
 					display: 'flex',

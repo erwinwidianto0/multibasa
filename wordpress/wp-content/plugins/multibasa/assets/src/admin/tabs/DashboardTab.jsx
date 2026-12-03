@@ -738,14 +738,14 @@ export default function DashboardTab({
 					label={t('Cakupan rata-rata', 'Average coverage')}
 					value={avgCoverage}
 					suffix="%"
-					change={stats.is_pro_active ? planLabel || 'Pro' : 'Free'}
+					change={stats.is_pro_active ? planLabel || 'Pro' : t('Bilingual', 'Bilingual')}
 					context={
-						stats.is_pro_active
+						stats.supports_multiple_languages
 							? t(
 									`${coverage.length} bahasa aktif${health.license_expires_at === null ? ', Lifetime' : ''}`,
 									`${coverage.length} active languages${health.license_expires_at === null ? ', Lifetime' : ''}`
 								)
-							: t(`${coverage.length} dari 1 bahasa target (Free)`, `${coverage.length} of 1 target language (Free)`)
+							: t(`${coverage.length} bahasa target aktif`, `${coverage.length} active target language`)
 					}
 				/>
 			</section>
@@ -910,18 +910,18 @@ export default function DashboardTab({
 
 						<div className={styles.statusRow}>
 							<dt className={styles.statusTerm}>
-								<span className={styles.statusLabel}>{t('Edisi lisensi', 'License edition')}</span>
+								<span className={styles.statusLabel}>{t('Mode bahasa', 'Language mode')}</span>
 								<span className={styles.statusDetail}>
-									{stats.is_pro_active
-										? `${planLabel || 'Pro'}${health.license_expires_at === null ? ', Lifetime' : ''}`
-										: t('Maksimal 1 bahasa target', 'Up to 1 target language')}
+									{stats.supports_multiple_languages
+										? `${planLabel || 'Multi-Bahasa'}${health.license_expires_at === null ? ', Lifetime' : ''}`
+										: t('Bilingual (2 Bahasa)', 'Bilingual (2 Languages)')}
 								</span>
 							</dt>
 							<dd className={styles.statusDesc}>
-								<Badge tone={stats.is_pro_active ? 'info' : 'neutral'} size="sm" dot>
-									{stats.is_pro_active ? 'Pro' : 'Free'}
+								<Badge tone={stats.supports_multiple_languages ? 'info' : 'neutral'} size="sm" dot>
+									{stats.supports_multiple_languages ? 'Pro' : 'Bilingual'}
 								</Badge>
-								{canManage && stats.is_pro_build && (
+								{canManage && stats.has_pro_addon && (
 									<Button variant="ghost" size="sm" onClick={() => onNavigate('license')}>
 										{t('Lisensi', 'License')}
 									</Button>

@@ -57,7 +57,6 @@ final class Settings {
 			'auto_detect_banner'       => false,
 			'switcher_style'           => 'dropdown',     // dropdown | dropdown_minimal | dropdown_card | segmented | underline_tabs | inline | pill_chips | compact_code | slash_links | flags
 			'switcher_theme'           => 'clean_light',  // clean_light | midnight_dark | obsidian_gold | glassmorphism | glass_dark | teal_brand | ocean_blue | emerald_mint | warm_editorial | royal_indigo
-			'switcher_custom_css'      => '',
 			'switcher_show_flags'      => true,
 			'switcher_show_native'     => true,
 			'switcher_floating'        => false,
@@ -479,7 +478,13 @@ final class Settings {
 			}
 		}
 		$targets = array_values( array_unique( $targets ) );
-		if ( $max_targets > 0 && count( $targets ) > $max_targets ) {
+		if ( function_exists( 'apply_filters' ) ) {
+			$supports_multi = (bool) apply_filters( 'multibasa_supports_multiple_languages', false );
+			if ( ! $supports_multi && count( $targets ) > 1 ) {
+				$targets = array_slice( $targets, 0, 1 );
+			}
+			$targets = array_values( (array) apply_filters( 'multibasa_target_locales', $targets, $source_locale ) );
+		} elseif ( $max_targets > 0 && count( $targets ) > $max_targets ) {
 			$targets = array_slice( $targets, 0, $max_targets );
 		}
 
@@ -510,8 +515,6 @@ final class Settings {
 		$switcher_theme = in_array( (string) ( $raw['switcher_theme'] ?? '' ), $themes, true )
 			? (string) $raw['switcher_theme']
 			: 'clean_light';
-
-		$switcher_custom_css = $this->clean_custom_css( (string) ( $raw['switcher_custom_css'] ?? '' ) );
 
 		$positions    = array( 'bottom-end', 'bottom-start' );
 		$floating_pos = in_array( (string) ( $raw['switcher_floating_pos'] ?? '' ), $positions, true )
@@ -573,7 +576,6 @@ final class Settings {
 			'auto_detect_banner'         => ! empty( $raw['auto_detect_banner'] ),
 			'switcher_style'             => $switcher_style,
 			'switcher_theme'             => $switcher_theme,
-			'switcher_custom_css'        => $switcher_custom_css,
 			'switcher_show_flags'        => ! empty( $raw['switcher_show_flags'] ),
 			'switcher_show_native'       => ! empty( $raw['switcher_show_native'] ),
 			'switcher_floating'          => ! empty( $raw['switcher_floating'] ),
@@ -690,21 +692,6 @@ final class Settings {
 			return sanitize_textarea_field( $value );
 		}
 		return trim( wp_strip_all_tags( $value ) );
-	}
-
-	/**
-	 * Sanitize user-entered Custom CSS safely (strips HTML/script tags, JS URIs, and @import).
-	 */
-	private function clean_custom_css( string $css ): string {
-		$css = str_replace( "\0", '', $css );
-		$css = preg_replace( '/<[^>]*>/', '', $css ) ?? '';
-		$css = preg_replace( '/(?:javascript|vbscript|expression)\s*[:(]/i', '', $css ) ?? '';
-		$css = preg_replace( '/@import\b/i', '', $css ) ?? '';
-		$css = trim( $css );
-		if ( mb_strlen( $css, 'UTF-8' ) > 8000 ) {
-			$css = mb_substr( $css, 0, 8000, 'UTF-8' );
-		}
-		return $css;
 	}
 
 	/**

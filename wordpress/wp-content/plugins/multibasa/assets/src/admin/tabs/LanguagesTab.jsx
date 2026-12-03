@@ -15,20 +15,16 @@ export default function LanguagesTab({
 	catalog,
 	flagsUrl,
 	uiLang = 'id',
-	isProActive,
-	hasProModule,
-	maxTargetLocales = 1,
+	supportsMultipleLanguages = false,
 	onUpdated,
-	onNavigate,
 	onNotify,
 }) {
 	const id = useId();
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
-	const limit = isProActive ? 0 : Math.max(1, Number(maxTargetLocales || 1));
 	const initialTargets = Array.isArray(settings.target_locales)
-		? limit > 0
-			? settings.target_locales.slice(0, limit)
-			: settings.target_locales
+		? supportsMultipleLanguages
+			? settings.target_locales
+			: settings.target_locales.slice(0, 1)
 		: [];
 	const [form, setForm] = useState({
 		source_locale: settings.source_locale || 'id_ID',
@@ -53,14 +49,11 @@ export default function LanguagesTab({
 	const toggleTarget = (locale) => {
 		if (locale === form.source_locale) return;
 		const exists = form.target_locales.includes(locale);
-		if (!exists && limit > 0 && form.target_locales.length >= limit) {
-			onNotify(
-				t(
-					'Mode Free mendukung maksimal 1 bahasa target (1 bahasa utama + 1 bahasa switch). Hapus centang bahasa saat ini untuk mengganti, atau aktifkan Lisensi Pro untuk bahasa tanpa batas.',
-					'Free Edition supports up to 1 target language (1 default + 1 switcher language). Uncheck the current language to swap, or activate a Pro License for unlimited languages.'
-				),
-				'err'
-			);
+		if (!supportsMultipleLanguages) {
+			patchForm((prev) => ({
+				...prev,
+				target_locales: exists ? [] : [locale],
+			}));
 			return;
 		}
 		patchForm((prev) => ({
@@ -128,10 +121,10 @@ export default function LanguagesTab({
 					</p>
 				</div>
 				<div className={ui.headerActions}>
-					<Badge tone={limit === 0 ? 'info' : 'neutral'} size="md" dot>
-						{limit > 0
-							? t(`${form.target_locales.length} / ${limit} bahasa (Free)`, `${form.target_locales.length} / ${limit} language (Free)`)
-							: t(`${form.target_locales.length} bahasa aktif (Pro)`, `${form.target_locales.length} active languages (Pro)`)}
+					<Badge tone={supportsMultipleLanguages ? 'info' : 'neutral'} size="md" dot>
+						{supportsMultipleLanguages
+							? t(`${form.target_locales.length} bahasa aktif`, `${form.target_locales.length} active languages`)
+							: t('Mode Bilingual (2 Bahasa)', 'Bilingual Mode (2 Languages)')}
 					</Badge>
 				</div>
 			</header>
@@ -176,57 +169,62 @@ export default function LanguagesTab({
 
 					<div className={ui.settingRow}>
 						<div className={ui.settingCopy}>
-							<span className={ui.settingTitle}>{t('Bahasa target aktif', 'Active target languages')}</span>
+							<label htmlFor={`${id}-target-single`} className={ui.settingTitle}>
+								{supportsMultipleLanguages
+									? t('Bahasa target aktif', 'Active target languages')
+									: t('Bahasa target (switch)', 'Target (switch) language')}
+							</label>
 							<p className={ui.settingHint}>
-								{limit > 0
+								{supportsMultipleLanguages
 									? t(
-											`Terpilih ${form.target_locales.length} dari ${limit} bahasa target (Mode Free: 1 utama + 1 switch). Bahasa RTL seperti Arab, Ibrani, Persia, dan Urdu otomatis mengaktifkan tata letak RTL.`,
-											`Selected ${form.target_locales.length} of ${limit} target language (Free Edition: 1 default + 1 switcher). RTL languages like Arabic, Hebrew, Persian, and Urdu enable RTL automatically.`
+											`Terpilih ${form.target_locales.length} bahasa target. Bahasa RTL seperti Arab, Ibrani, Persia, dan Urdu otomatis mengaktifkan tata letak RTL.`,
+											`Selected ${form.target_locales.length} target languages. RTL languages like Arabic, Hebrew, Persian, and Urdu enable RTL automatically.`
 										)
 									: t(
-											`Terpilih ${form.target_locales.length} bahasa target (Pro tanpa batas). Bahasa RTL seperti Arab, Ibrani, Persia, dan Urdu otomatis mengaktifkan tata letak RTL.`,
-											`Selected ${form.target_locales.length} target languages (Pro unlimited). RTL languages like Arabic, Hebrew, Persian, and Urdu enable RTL automatically.`
+											'Pilih bahasa kedua untuk website bilingual Anda. Bahasa RTL seperti Arab, Ibrani, Persia, dan Urdu otomatis mengaktifkan tata letak RTL.',
+											'Choose the second language for your bilingual site. RTL languages like Arabic, Hebrew, Persian, and Urdu enable RTL automatically.'
 										)}
 							</p>
-							{limit > 0 && (
-								<div>
-									{hasProModule && onNavigate ? (
-										<Button variant="ghost" size="sm" onClick={() => onNavigate('license')}>
-											{t('Aktifkan Lisensi Pro', 'Activate Pro License')}
-											<ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
-										</Button>
-									) : (
-										<a
-											href="https://multibasa.com"
-											target="_blank"
-											rel="noopener noreferrer"
-											style={{
-												display: 'inline-flex',
-												alignItems: 'center',
-												gap: '6px',
-												fontSize: '13px',
-												fontWeight: 600,
-												textDecoration: 'none',
-											}}
-										>
-											{t('Upgrade ke Pro', 'Upgrade to Pro')}
-											<ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
-										</a>
-									)}
-								</div>
-							)}
 						</div>
 						<div className={ui.settingControl} style={{ width: '100%' }}>
-							<LanguagePicker
-								catalog={catalog}
-								sourceLocale={form.source_locale}
-								targetLocales={form.target_locales}
-								limit={limit}
-								flagsUrl={flagsUrl}
-								uiLang={uiLang}
-								variant="arc"
-								onToggleTarget={toggleTarget}
-							/>
+							{supportsMultipleLanguages ? (
+								<LanguagePicker
+									catalog={catalog}
+									sourceLocale={form.source_locale}
+									targetLocales={form.target_locales}
+									limit={0}
+									flagsUrl={flagsUrl}
+									uiLang={uiLang}
+									variant="arc"
+									onToggleTarget={toggleTarget}
+								/>
+							) : (
+								<select
+									id={`${id}-target-single`}
+									className={ui.select}
+									value={form.target_locales[0] || ''}
+									onChange={(e) => {
+										const val = e.target.value;
+										patchForm((prev) => ({
+											...prev,
+											target_locales: val && val !== prev.source_locale ? [val] : [],
+										}));
+									}}
+								>
+									<option value="">{t('-- Pilih bahasa target --', '-- Select target language --')}</option>
+									{groupedSourceEntries.map((grp) => (
+										<optgroup key={grp.region} label={grp.label}>
+											{grp.entries
+												.filter(([loc]) => loc !== form.source_locale)
+												.map(([loc, meta]) => (
+													<option key={loc} value={loc}>
+														{meta.native} — {uiLang === 'en' ? meta.name : meta.name_id || meta.name} ({loc})
+													</option>
+												))}
+										</optgroup>
+									))}
+								</select>
+							)}
 						</div>
 					</div>
 

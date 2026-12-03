@@ -48,13 +48,10 @@ export default function SetupWizard({
 	catalog,
 	flagsUrl,
 	uiLang = 'id',
-	isProBuild,
-	isProActive = false,
-	maxTargetLocales = 1,
+	supportsMultipleLanguages = false,
 	brandName,
 	onUpdated,
 	onKeysUpdated,
-	onLicenseChanged,
 	onLocalProgress,
 	onNavigate,
 	onNotify,
@@ -65,24 +62,20 @@ export default function SetupWizard({
 			{
 				id: 1,
 				num: '01',
-				title: isProBuild ? t('Paket & Aktivasi', 'Plan & Activation') : t('Profil Situs', 'Site Profile'),
-				sub: isProBuild ? t('Pilih edisi & lisensi', 'Choose edition & license') : t('Pilih pola konfigurasi awal', 'Choose initial setup profile'),
+				title: t('Profil Situs', 'Site Profile'),
+				sub: t('Pilih pola konfigurasi awal', 'Choose initial setup profile'),
 			},
 			{ id: 2, num: '02', title: t('Bahasa & URL', 'Languages & URLs'), sub: t('Bahasa target & permalink', 'Target locales & permalinks') },
 			{ id: 3, num: '03', title: t('Provider AI', 'AI Provider'), sub: t('API key BYOK & gaya bahasa', 'BYOK API key & brand voice') },
 			{ id: 4, num: '04', title: t('Switcher & Sistem', 'Switcher & Core'), sub: t('Tampilan & WordPress Core', 'Display & WordPress Core') },
 			{ id: 5, num: '05', title: t('Selesai', 'Finish'), sub: t('Tinjau & mulai terjemahkan', 'Review & start translating') },
 		],
-		[uiLang, isProBuild]
+		[uiLang]
 	);
 	const isPreviouslyConfigured = Boolean(settings.onboarding_dismissed);
 	const [step, setStep] = useState(isPreviouslyConfigured ? 5 : 1);
-	const [planChoice, setPlanChoice] = useState(isProActive ? 'pro' : isProBuild ? 'free' : 'standard');
+	const [planChoice, setPlanChoice] = useState('standard');
 
-	// Pro license live state (loaded strictly on Pro build)
-	const [licenseData, setLicenseData] = useState(null);
-	const [licenseInput, setLicenseInput] = useState('');
-	const [activatingLic, setActivatingLic] = useState(false);
 	const [customGeminiMode, setCustomGeminiMode] = useState(() => {
 		const savedGemini = String(settings.provider_models?.gemini || '').trim();
 		return Boolean(savedGemini) && !GEMINI_MODELS.some((m) => m.id === savedGemini);
@@ -137,28 +130,17 @@ export default function SetupWizard({
 	const cancelOneClickRef = useRef(false);
 
 	useEffect(() => {
-		if (isProBuild) {
-			api.getLicense()
-				.then((res) => {
-					setLicenseData(res);
-					if (res?.is_active) setPlanChoice('pro');
-				})
-				.catch(() => {});
-		}
 		api.listGettextDomains()
 			.then((res) => setInstalledCore(res.installed_core_locales || []))
 			.catch(() => {});
 		api.getWizardInventory()
 			.then(setInventory)
 			.catch(() => {});
-	}, [isProBuild]);
+	}, []);
 
 	const catalogEntries = useMemo(() => Object.entries(catalog || {}), [catalog]);
 	const groupedSourceEntries = useMemo(() => groupCatalogByRegion(catalogEntries, 'id'), [catalogEntries]);
 	const currentKeyInfo = (keys && keys[form.provider]) || { has_key: false, masked: '' };
-	const licState = licenseData?.state || {};
-	const licActive = licenseData !== null ? Boolean(licenseData?.is_active) : Boolean(isProActive);
-	const targetLimit = licActive ? 0 : Math.max(1, Number(maxTargetLocales || 1));
 
 	const previewLocale = form.target_locales[0] || (form.source_locale === 'en_US' ? 'id_ID' : 'en_US');
 	const previewCode = resolveLocaleCode(previewLocale, catalog) || 'en';
@@ -170,44 +152,17 @@ export default function SetupWizard({
 	const toggleTargetLocale = (loc) => {
 		if (loc === form.source_locale) return;
 		const exists = form.target_locales.includes(loc);
-		if (!exists && targetLimit > 0 && form.target_locales.length >= targetLimit) {
-			onNotify(
-				isProBuild
-					? 'Mode Free mendukung maksimal 1 bahasa target (1 bahasa utama + 1 bahasa switch). Hapus centang bahasa saat ini untuk mengganti, atau aktifkan Lisensi Pro di Langkah 01.'
-					: 'Mode Free mendukung maksimal 1 bahasa target (1 bahasa utama + 1 bahasa switch). Hapus centang bahasa saat ini untuk mengganti.',
-				'err'
-			);
+		if (!supportsMultipleLanguages) {
+			setForm((prev) => ({
+				...prev,
+				target_locales: exists ? [] : [loc],
+			}));
 			return;
 		}
 		setForm((prev) => ({
 			...prev,
 			target_locales: exists ? prev.target_locales.filter((x) => x !== loc) : [...prev.target_locales, loc],
 		}));
-	};
-
-	const handleActivateLicense = (e) => {
-		e.preventDefault();
-		const cleaned = licenseInput.trim();
-		if (!cleaned) {
-			onNotify('Masukkan License Key terlebih dahulu.', 'err');
-			return;
-		}
-		setActivatingLic(true);
-		api.activateLicense(cleaned)
-			.then((res) => {
-				if (res.ok) {
-					setLicenseInput('');
-					onNotify(res.message || 'Lisensi MultiBasa Pro berhasil diaktifkan.');
-					return api.getLicense().then((licRes) => {
-						setLicenseData(licRes);
-						if (onLicenseChanged) onLicenseChanged(Boolean(licRes?.is_active));
-					});
-				}
-				onNotify(res.message || 'Aktivasi lisensi gagal. Periksa kembali key Anda.', 'err');
-				return null;
-			})
-			.catch((err) => onNotify(err.message || 'Gagal menghubungi server lisensi.', 'err'))
-			.finally(() => setActivatingLic(false));
 	};
 
 	const handleSaveAndTestAi = async () => {
@@ -261,11 +216,8 @@ export default function SetupWizard({
 	};
 
 	const handleNext = () => {
-		if (step === 1 && !isProBuild) {
-			// Apply clean editorial preset defaults on Free edition without locking anything.
-			if (planChoice === 'portal') {
-				setForm((prev) => ({ ...prev, switcher_floating: true, switcher_style: 'dropdown' }));
-			}
+		if (step === 1 && planChoice === 'portal') {
+			setForm((prev) => ({ ...prev, switcher_floating: true, switcher_style: 'dropdown' }));
 		}
 		if (step === 2 && form.target_locales.length === 0) {
 			onNotify('Pilih minimal 1 bahasa target terlebih dahulu.', 'err');
@@ -842,7 +794,7 @@ export default function SetupWizard({
 		<div className="mlbs-wiz-summary-grid" style={{ width: '100%' }}>
 			<div className="mlbs-wiz-summary-card">
 				<div className="mlbs-wiz-summary-head">
-					<span>Paket &amp; Edisi</span>
+					<span>Profil Situs</span>
 					<button
 						type="button"
 						className="mlbs-wiz-edit-link"
@@ -856,21 +808,9 @@ export default function SetupWizard({
 					</button>
 				</div>
 				<strong>
-					{isProBuild
-						? planChoice === 'pro'
-							? licActive
-								? `MultiBasa Pro (${String(licState.plan || 'Aktif').toUpperCase()})`
-								: 'MultiBasa Pro (Belum Aktivasi)'
-							: 'Free Core'
-						: planChoice === 'portal'
-							? 'Portal Multibahasa'
-							: 'Blog & Profil Bisnis'}
+					{planChoice === 'portal' ? 'Portal Multibahasa' : 'Blog & Profil Bisnis'}
 				</strong>
-				<span className="mlbs-row-help">
-					{isProBuild && licActive
-						? `Key ${licState.key_masked || ''} terverifikasi`
-						: 'Dapat ditingkatkan kapan saja'}
-				</span>
+				<span className="mlbs-row-help">Konfigurasi awal siap digunakan</span>
 			</div>
 
 			<div className="mlbs-wiz-summary-card">
@@ -893,7 +833,7 @@ export default function SetupWizard({
 				</strong>
 				<span className="mlbs-row-help">
 					Mode: {form.url_mode === 'query' ? 'Query (?lang=)' : 'Subdirectory (/en/)'}
-					{isProBuild && form.auto_translate_slugs ? ' · Slug UTF-8 aktif' : ''}
+					{form.auto_translate_slugs ? ' · Slug UTF-8 aktif' : ''}
 				</span>
 			</div>
 
@@ -1215,129 +1155,13 @@ export default function SetupWizard({
 								<>
 									<div className="mlbs-wiz-stage-head">
 										<div className="mlbs-wiz-eyebrow">LANGKAH 01 DARI 05</div>
-										<h2 className="mlbs-wiz-heading">
-											{isProBuild ? 'Pilih Paket & Aktivasi MultiBasa' : 'Pilih Profil Penggunaan Situs'}
-										</h2>
+										<h2 className="mlbs-wiz-heading">Pilih Profil Penggunaan Situs</h2>
 										<p className="mlbs-wiz-sub">
-											{isProBuild
-												? 'Tentukan mode paket yang ingin Anda gunakan. Anda dapat mulai dengan fitur inti gratis atau langsung mengaktifkan lisensi Pro.'
-												: 'Pilih pola konfigurasi awal yang paling sesuai dengan kebutuhan website WordPress Anda.'}
+											Pilih pola konfigurasi awal yang paling sesuai dengan kebutuhan website WordPress Anda.
 										</p>
 									</div>
 
-									{isProBuild ? (
-										<>
-											<div className="mlbs-wiz-plan-grid">
-												<button
-													type="button"
-													className={`mlbs-wiz-plan-card ${planChoice === 'free' ? 'is-selected' : ''}`}
-													onClick={() => setPlanChoice('free')}
-												>
-													<div className="mlbs-wiz-plan-top">
-														<div>
-															<div className="mlbs-wiz-plan-name">Paket Free Edition</div>
-															<div className="mlbs-wiz-plan-price mlbs-num">
-																Rp 0 <span>/ selamanya · Maks. 1 bahasa target</span>
-															</div>
-														</div>
-														<span className="mlbs-wiz-radio" aria-hidden="true" />
-													</div>
-													<p className="mlbs-wiz-plan-desc">
-														Semua fitur terjemahan aktif penuh (1 bahasa utama + 1 bahasa switch), tanpa White-Label.
-													</p>
-													<ul className="mlbs-wiz-plan-list">
-														<li><CheckSvg size={13} /> Post, Halaman, CPT, Menu, Kategori &amp; Widget</li>
-														<li><CheckSvg size={13} /> WooCommerce HPOS, Elementor v3/v4 &amp; SEO + Slug UTF-8</li>
-														<li><CheckSvg size={13} /> Sistem WP Core, Tema &amp; Plugin AI (.mo + .l10n.php)</li>
-														<li><CheckSvg size={13} /> Maksimal 1 bahasa target (Default + 1 bahasa switcher)</li>
-													</ul>
-												</button>
-
-												<button
-													type="button"
-													className={`mlbs-wiz-plan-card ${planChoice === 'pro' ? 'is-selected' : ''}`}
-													onClick={() => setPlanChoice('pro')}
-												>
-													<div className="mlbs-wiz-plan-top">
-														<div>
-															<div className="mlbs-wiz-plan-name">
-																Paket MultiBasa Pro{' '}
-																<span className="mlbs-badge is-ok" style={{ marginLeft: '6px' }}>
-																	Unlimited Bahasa
-																</span>
-															</div>
-															<div className="mlbs-wiz-plan-price mlbs-num">
-																Tahunan &amp; Lifetime (Agency) <span>· 1 / 5 / Unlimited situs</span>
-															</div>
-														</div>
-														<span className="mlbs-wiz-radio" aria-hidden="true" />
-													</div>
-													<p className="mlbs-wiz-plan-desc">
-														Untuk website multibahasa global (&gt;1 bahasa target), toko lintas negara, dan agensi klien.
-													</p>
-													<ul className="mlbs-wiz-plan-list">
-														<li><CheckSvg size={13} /> Semua fitur Free Edition tanpa batasan</li>
-														<li><CheckSvg size={13} /> Bahasa target tanpa batas (13+ bahasa termasuk RTL Arab)</li>
-														<li><CheckSvg size={13} /> Agency White-Label + Unlimited Domain &amp; Lifetime</li>
-														<li><CheckSvg size={13} /> Pembaruan 1-klik otomatis langsung dari WP Admin</li>
-													</ul>
-												</button>
-											</div>
-
-											{planChoice === 'pro' && (
-												<div className="mlbs-wiz-license-panel">
-													{licActive ? (
-														<div className="mlbs-wiz-license-active">
-															<div>
-																<div className="mlbs-row-label" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-																	<span>Lisensi Pro Aktif</span>
-																	<span className="mlbs-badge is-ok">
-																		{String(licState.plan || 'Pro').toUpperCase()}
-																	</span>
-																</div>
-																<div className="mlbs-row-help mlbs-num">
-																	Key: <code className="mlbs-mono">{licState.key_masked || 'MLBS-••••'}</code> · Kuota:{' '}
-																	<strong>
-																		{licState.activations_used || 1} /{' '}
-																		{Number(licState.max_activations || 0) === 0 || Number(licState.max_activations || 0) >= 9999
-																			? 'Unlimited'
-																			: licState.max_activations}
-																	</strong>{' '}
-																	domain
-																	{licState.expires_at ? ` · Berlaku hingga ${String(licState.expires_at).slice(0, 10)}` : ' · Seumur Hidup (Lifetime)'}
-																</div>
-															</div>
-															<span className="mlbs-badge is-ok">Terverifikasi</span>
-														</div>
-													) : (
-														<form onSubmit={handleActivateLicense} className="mlbs-wiz-license-form">
-															<div style={{ marginBottom: '10px' }}>
-																<div className="mlbs-row-label">Aktivasi License Key Pro</div>
-																<div className="mlbs-row-help">
-																	Tempel License Key dari email pembelian atau Customer Portal Anda. Anda juga dapat melewati langkah ini dan mengaktifkannya nanti.
-																</div>
-															</div>
-															<div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-																<input
-																	type="text"
-																	className="mlbs-input mlbs-mono"
-																	style={{ maxWidth: '380px' }}
-																	placeholder="MLBS-XXXX-XXXX-XXXX-XXXX"
-																	value={licenseInput}
-																	onChange={(e) => setLicenseInput(e.target.value)}
-																	autoComplete="off"
-																/>
-																<button type="submit" className="mlbs-btn mlbs-btn-primary" disabled={activatingLic}>
-																	{activatingLic ? 'Memverifikasi...' : 'Aktifkan Lisensi'}
-																</button>
-															</div>
-														</form>
-													)}
-												</div>
-											)}
-										</>
-									) : (
-										<div className="mlbs-wiz-plan-grid">
+									<div className="mlbs-wiz-plan-grid">
 											<button
 												type="button"
 												className={`mlbs-wiz-plan-card ${planChoice === 'standard' ? 'is-selected' : ''}`}
@@ -1382,7 +1206,6 @@ export default function SetupWizard({
 												</ul>
 											</button>
 										</div>
-									)}
 								</>
 							)}
 
@@ -1439,22 +1262,54 @@ export default function SetupWizard({
 
 									<div className="mlbs-wiz-field-group">
 										<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px', gap: '8px', flexWrap: 'wrap' }}>
-											<div className="mlbs-row-label">Bahasa Target Aktif</div>
+											<div className="mlbs-row-label">
+												{supportsMultipleLanguages ? 'Bahasa Target Aktif' : 'Bahasa Target (Switch)'}
+											</div>
 											<span className="mlbs-badge mlbs-num">
-												Terpilih: {form.target_locales.length}
-												{targetLimit > 0 ? ` / ${targetLimit} (Mode Free)` : ' bahasa (Pro Unlimited)'}
+												{supportsMultipleLanguages
+													? `Terpilih: ${form.target_locales.length} bahasa`
+													: 'Mode Bilingual (2 Bahasa)'}
 											</span>
 										</div>
-										<LanguagePicker
-											catalog={catalog}
-											sourceLocale={form.source_locale}
-											targetLocales={form.target_locales}
-											limit={targetLimit}
-											flagsUrl={flagsUrl}
-											uiLang="id"
-											variant="wizard"
-											onToggleTarget={toggleTargetLocale}
-										/>
+										{supportsMultipleLanguages ? (
+											<LanguagePicker
+												catalog={catalog}
+												sourceLocale={form.source_locale}
+												targetLocales={form.target_locales}
+												limit={0}
+												flagsUrl={flagsUrl}
+												uiLang="id"
+												variant="wizard"
+												onToggleTarget={toggleTargetLocale}
+											/>
+										) : (
+											<select
+												id="mlbs-wiz-target-single"
+												className="mlbs-select"
+												style={{ maxWidth: '100%' }}
+												value={form.target_locales[0] || ''}
+												onChange={(e) => {
+													const val = e.target.value;
+													setForm((prev) => ({
+														...prev,
+														target_locales: val && val !== prev.source_locale ? [val] : [],
+													}));
+												}}
+											>
+												<option value="">-- Pilih bahasa target --</option>
+												{groupedSourceEntries.map((grp) => (
+													<optgroup key={grp.region} label={grp.label}>
+														{grp.entries
+															.filter(([loc]) => loc !== form.source_locale)
+															.map(([loc, meta]) => (
+																<option key={loc} value={loc}>
+																	{meta.native} — {meta.name_id || meta.name} ({loc})
+																</option>
+															))}
+													</optgroup>
+												))}
+											</select>
+										)}
 									</div>
 
 									<div className="mlbs-wiz-field-group">

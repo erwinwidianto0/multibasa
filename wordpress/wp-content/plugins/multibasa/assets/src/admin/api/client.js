@@ -125,10 +125,4 @@ export const api = {
 	deleteGlossaryTerm: (id) => apiFetch({ path: `${BASE}/glossary/${id}`, method: 'DELETE' }),
 	exportGlossaryCsv: () => apiFetch({ path: `${BASE}/glossary/export-csv` }),
 	importGlossaryCsv: (csv) => apiFetch({ path: `${BASE}/glossary/import-csv`, method: 'POST', data: { csv } }),
-
-	getLicense: () => apiFetch({ path: `${BASE}/license` }),
-	activateLicense: (license_key) =>
-		apiFetch({ path: `${BASE}/license/activate`, method: 'POST', data: { license_key } }),
-	deactivateLicense: () => apiFetch({ path: `${BASE}/license/deactivate`, method: 'POST' }),
-	validateLicense: () => apiFetch({ path: `${BASE}/license/validate`, method: 'POST' }),
 };

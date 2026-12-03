@@ -70,8 +70,8 @@ final class MultiBasaCommand {
 
 		return array(
 			array(
-				'metric' => 'Edition',
-				'value'  => ( $this->plugin->is_pro_licensed() ? 'Pro Edition' : 'Free Edition' ) . ' v' . ( defined( 'MLBS_VERSION' ) ? MLBS_VERSION : '1.0.0' ),
+				'metric' => 'Mode & Version',
+				'value'  => ( $this->plugin->supports_multiple_languages() ? 'Multi-Language' : 'Bilingual' ) . ' v' . ( defined( 'MLBS_VERSION' ) ? MLBS_VERSION : '1.0.0' ),
 			),
 			array(
 				'metric' => 'Source Locale',
@@ -120,9 +120,8 @@ final class MultiBasaCommand {
 	 */
 	public function resolve_target_locales( string $locale_arg = 'all' ): array {
 		$active_targets = array_values( (array) $this->plugin->settings()->get( 'target_locales', array() ) );
-		$max_targets    = $this->plugin->max_target_locales();
-		if ( $max_targets > 0 && count( $active_targets ) > $max_targets ) {
-			$active_targets = array_slice( $active_targets, 0, $max_targets );
+		if ( ! $this->plugin->supports_multiple_languages() && count( $active_targets ) > 1 ) {
+			$active_targets = array_slice( $active_targets, 0, 1 );
 		}
 
 		$arg = trim( $locale_arg );

@@ -227,11 +227,8 @@ final class ContentTranslator {
 
 		$all     = $this->settings->all();
 		$targets = (array) ( $all['target_locales'] ?? array() );
-		if ( defined( 'MLBS_FILE' ) && class_exists( Plugin::class ) ) {
-			$max_targets = Plugin::instance()->max_target_locales();
-			if ( $max_targets > 0 && count( $targets ) > $max_targets ) {
-				$targets = array_slice( $targets, 0, $max_targets );
-			}
+		if ( function_exists( 'apply_filters' ) && ! apply_filters( 'multibasa_supports_multiple_languages', false ) && count( $targets ) > 1 ) {
+			$targets = array_slice( $targets, 0, 1 );
 		}
 		if ( empty( $targets ) ) {
 			return array();

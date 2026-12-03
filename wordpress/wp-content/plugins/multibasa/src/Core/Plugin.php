@@ -208,11 +208,6 @@ final class Plugin {
 			99
 		);
 
-		// Boot Pro extension module when present (stripped automatically from Free WP.org builds).
-		if ( class_exists( '\MultiBasa\Pro\Bootstrap' ) ) {
-			\MultiBasa\Pro\Bootstrap::instance( $this )->boot();
-		}
-
 		// Register WP-CLI commands (`wp multibasa ...`) strictly inside WP-CLI contexts.
 		if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( '\WP_CLI' ) ) {
 			\MultiBasa\Cli\MultiBasaCommand::register( $this );
@@ -319,21 +314,11 @@ final class Plugin {
 	}
 
 	/**
-	 * True ONLY when a verified Pro license is currently activated on this site.
-	 * Unlicensed installations (even with Pro files present) run in Free Edition mode.
+	 * Whether multiple target languages are enabled (bilingual by default; extensible by companion add-on).
 	 */
-	public function is_pro_licensed( ?string $feature = null ): bool {
-		if ( ! class_exists( '\MultiBasa\Pro\Bootstrap' ) ) {
-			return false;
-		}
-		return \MultiBasa\Pro\Bootstrap::instance( $this )->license()->is_active( $feature );
-	}
-
-	/**
-	 * Maximum allowed target languages (excluding default site language).
-	 * Free / unlicensed mode = 1 target language (default + 1 switcher language); Pro active = 0 (unlimited).
-	 */
-	public function max_target_locales(): int {
-		return $this->is_pro_licensed() ? 0 : 1;
+	public function supports_multiple_languages(): bool {
+		return function_exists( 'apply_filters' )
+			? (bool) apply_filters( 'multibasa_supports_multiple_languages', false )
+			: false;
 	}
 }

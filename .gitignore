@@ -29,6 +29,10 @@ wordpress/wp-content/plugins/*
 wordpress/wp-content/plugins/multibasa/assets/build/
 wordpress/wp-content/plugins/multibasa/vendor/
 wordpress/wp-content/plugins/multibasa/node_modules/
+!wordpress/wp-content/plugins/multibasa-pro/
+wordpress/wp-content/plugins/multibasa-pro/assets/build/
+wordpress/wp-content/plugins/multibasa-pro/vendor/
+wordpress/wp-content/plugins/multibasa-pro/node_modules
 
 # Build & Release Artifacts
 dist/*.zip

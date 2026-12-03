@@ -80,9 +80,9 @@ final class Schema {
 			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 			PRIMARY KEY  (id),
-			UNIQUE KEY uniq_hash_locale_ctx (source_hash, target_locale, object_type, object_id, field_key),
-			KEY idx_object_locale (object_type, object_id, target_locale),
-			KEY idx_slug_lookup (object_type, field_key, target_locale),
+			UNIQUE KEY uniq_hash_locale_ctx (source_hash(64), target_locale(16), object_type(20), object_id, field_key(50)),
+			KEY idx_object_locale (object_type(20), object_id, target_locale(16)),
+			KEY idx_slug_lookup (object_type(20), field_key(50), target_locale(16)),
 			KEY idx_status (status)
 		) {$charset_collate};";
 
@@ -97,7 +97,7 @@ final class Schema {
 			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 			PRIMARY KEY  (id),
-			UNIQUE KEY uniq_term_locale (source_term, target_locale),
+			UNIQUE KEY uniq_term_locale (source_term(150), target_locale(16)),
 			KEY idx_locale (target_locale)
 		) {$charset_collate};";
 
@@ -166,7 +166,17 @@ final class Schema {
 		dbDelta( $sql_logs );
 		dbDelta( $sql_analytics );
 
-		update_option( self::DB_VERSION_OPTION, defined( 'MLBS_DB_VERSION' ) ? MLBS_DB_VERSION : '1.1.0', false );
+		$all_exist = true;
+		foreach ( array( $t_trans, $t_glossary, $t_jobs, $t_logs, $t_analytics ) as $tbl ) {
+			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $tbl ) ) !== $tbl ) {
+				$all_exist = false;
+				break;
+			}
+		}
+
+		if ( $all_exist ) {
+			update_option( self::DB_VERSION_OPTION, defined( 'MLBS_DB_VERSION' ) ? MLBS_DB_VERSION : '1.1.0', false );
+		}
 	}
 
 	/**

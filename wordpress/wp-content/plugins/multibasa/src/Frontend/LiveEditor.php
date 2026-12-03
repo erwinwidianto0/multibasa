@@ -247,7 +247,7 @@ final class LiveEditor {
 	public function output_preview_context_script(): void {
 		$ctx                   = $this->build_current_page_context();
 		$ctx['gettextReverse'] = $this->preview_gettext_reverse;
-		$js                    = 'window.mlbsLivePreviewContext=' . wp_json_encode( $ctx, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) . ';';
+		$js                    = 'window.mlbsLivePreviewContext=' . wp_json_encode( $ctx, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) . ';';
 		wp_print_inline_script_tag( $js, array( 'id' => 'mlbs-live-preview-ctx' ) );
 	}
 
@@ -260,10 +260,9 @@ final class LiveEditor {
 		$catalog     = Settings::locale_catalog();
 		$default_loc = $router->get_default_locale();
 		$current_loc = $router->get_current_locale();
-		$targets     = array_values( (array) $settings->get( 'target_locales', array() ) );
-		$max_targets = $this->plugin->max_target_locales();
-		if ( $max_targets > 0 && count( $targets ) > $max_targets ) {
-			$targets = array_slice( $targets, 0, $max_targets );
+		$targets = array_values( (array) $settings->get( 'target_locales', array() ) );
+		if ( ! $this->plugin->supports_multiple_languages() && count( $targets ) > 1 ) {
+			$targets = array_slice( $targets, 0, 1 );
 		}
 
 		// If opened on the default source language, default the editor target to the first target locale!
@@ -323,7 +322,7 @@ final class LiveEditor {
 		wp_register_script( 'mlbs-live-editor-shell', $js_url, array(), $js_ver, true );
 		wp_add_inline_script(
 			'mlbs-live-editor-shell',
-			'window.mlbsLiveEditorConfig = ' . wp_json_encode( $boot_config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) . ';',
+			'window.mlbsLiveEditorConfig = ' . wp_json_encode( $boot_config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) . ';',
 			'before'
 		);
 
@@ -422,7 +421,7 @@ final class LiveEditor {
 		$scheme = (string) ( wp_parse_url( $home, PHP_URL_SCHEME ) ?? 'http' );
 		$host   = (string) ( wp_parse_url( $home, PHP_URL_HOST ) ?? 'localhost' );
 		$port   = wp_parse_url( $home, PHP_URL_PORT );
-		$uri    = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '/'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$uri    = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '/';
 		$full   = $scheme . '://' . $host . ( $port ? ':' . (int) $port : '' ) . $uri;
 		return Router::strip_tracking_params( $full );
 	}

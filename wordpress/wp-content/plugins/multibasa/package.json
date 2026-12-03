@@ -4,10 +4,9 @@
   "private": true,
   "scripts": {
     "start": "wp-scripts start assets/src/admin/index.js --output-path=assets/build/admin",
-    "build": "npm run build:admin && npm run build:editor && npm run build:pro && npm run build:blocks",
+    "build": "npm run build:admin && npm run build:editor && npm run build:blocks",
     "build:admin": "wp-scripts build assets/src/admin/index.js --output-path=assets/build/admin",
     "build:editor": "wp-scripts build assets/src/editor/index.js --output-path=assets/build/editor",
-    "build:pro": "wp-scripts build assets/src/pro/index.js --output-path=assets/build/pro",
     "build:blocks": "wp-scripts build --webpack-src-dir=assets/src/blocks --output-path=assets/build/blocks"
   },
   "devDependencies": {

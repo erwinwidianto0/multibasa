@@ -423,7 +423,7 @@ final class RestController {
 				array(
 					'methods'             => 'GET',
 					'callback'            => array( $this, 'list_live_editor_media' ),
-					'permission_callback' => array( $this, 'can_use_live_editor' ),
+					'permission_callback' => array( $this, 'can_upload_live_editor_media' ),
 				),
 				array(
 					'methods'             => 'POST',
@@ -613,45 +613,8 @@ final class RestController {
 			)
 		);
 
-		// Pro License routes (registered only when Pro module exists).
-		if ( class_exists( '\MultiBasa\Pro\Bootstrap' ) ) {
-			register_rest_route(
-				self::NAMESPACE,
-				'/license',
-				array(
-					'methods'             => 'GET',
-					'callback'            => array( $this, 'get_license_state' ),
-					'permission_callback' => $admin_perm,
-				)
-			);
-			register_rest_route(
-				self::NAMESPACE,
-				'/license/activate',
-				array(
-					'methods'             => 'POST',
-					'callback'            => array( $this, 'activate_license' ),
-					'permission_callback' => $admin_perm,
-				)
-			);
-			register_rest_route(
-				self::NAMESPACE,
-				'/license/deactivate',
-				array(
-					'methods'             => 'POST',
-					'callback'            => array( $this, 'deactivate_license' ),
-					'permission_callback' => $admin_perm,
-				)
-			);
-			register_rest_route(
-				self::NAMESPACE,
-				'/license/validate',
-				array(
-					'methods'             => 'POST',
-					'callback'            => array( $this, 'validate_license' ),
-					'permission_callback' => $admin_perm,
-				)
-			);
-		}
+		// Allow companion add-on plugins to register additional REST routes cleanly.
+		do_action( 'multibasa_register_rest_routes', self::NAMESPACE, $admin_perm, $translate_perm, $this );
 	}
 
 	public function can_manage(): bool {
@@ -689,10 +652,9 @@ final class RestController {
 			? '' !== trim( (string) ( $settings['libretranslate_url'] ?? '' ) )
 			: ! empty( $keys[ $active_provider ]['has_key'] );
 
-		$targets     = array_values( (array) ( $settings['target_locales'] ?? array() ) );
-		$max_targets = $this->plugin->max_target_locales();
-		if ( $max_targets > 0 && count( $targets ) > $max_targets ) {
-			$targets = array_slice( $targets, 0, $max_targets );
+		$targets = array_values( (array) ( $settings['target_locales'] ?? array() ) );
+		if ( ! $this->plugin->supports_multiple_languages() && count( $targets ) > 1 ) {
+			$targets = array_slice( $targets, 0, 1 );
 		}
 
 		// Compute per-language coverage matrix across all published public posts, pages, products & CPTs.
@@ -871,23 +833,21 @@ final class RestController {
 			'step_translation' => $trans['total_entries'] > 0,
 		);
 
-		return rest_ensure_response(
-			array(
-				'translations'       => $trans,
-				'usage'              => $usage,
-				'outdated_total'     => $outdated_total,
-				'language_coverage'  => $language_coverage,
-				'system_health'      => $system_health,
-				'recent_jobs'        => $recent_jobs,
-				'recent_logs'        => $recent_logs,
-				'onboarding'         => $onboarding,
-				'is_pro_build'       => defined( 'MLBS_IS_PRO_BUILD' ) && MLBS_IS_PRO_BUILD,
-				'is_pro_active'      => $this->plugin->is_pro_licensed(),
-				'max_target_locales' => $this->plugin->max_target_locales(),
-				'woocommerce'        => class_exists( 'WooCommerce' ),
-				'elementor'          => defined( 'ELEMENTOR_VERSION' ),
-			)
+		$stats_payload = array(
+			'translations'                => $trans,
+			'usage'                       => $usage,
+			'outdated_total'              => $outdated_total,
+			'language_coverage'           => $language_coverage,
+			'system_health'               => $system_health,
+			'recent_jobs'                 => $recent_jobs,
+			'recent_logs'                 => $recent_logs,
+			'onboarding'                  => $onboarding,
+			'supports_multiple_languages' => $this->plugin->supports_multiple_languages(),
+			'woocommerce'                 => class_exists( 'WooCommerce' ),
+			'elementor'                   => defined( 'ELEMENTOR_VERSION' ),
 		);
+
+		return rest_ensure_response( (array) apply_filters( 'multibasa_admin_stats', $stats_payload ) );
 	}
 
 	/**
@@ -1197,26 +1157,24 @@ final class RestController {
 			);
 			return rest_ensure_response(
 				array(
-					'settings'           => $safe_settings,
-					'keys'               => array(),
-					'catalog'            => Settings::locale_catalog(),
-					'is_pro_active'      => $this->plugin->is_pro_licensed(),
-					'max_target_locales' => $this->plugin->max_target_locales(),
-					'can_manage'         => false,
-					'assignable_roles'   => array(),
+					'settings'                    => $safe_settings,
+					'keys'                        => array(),
+					'catalog'                     => Settings::locale_catalog(),
+					'supports_multiple_languages' => $this->plugin->supports_multiple_languages(),
+					'can_manage'                  => false,
+					'assignable_roles'            => array(),
 				)
 			);
 		}
 
 		return rest_ensure_response(
 			array(
-				'settings'           => $all,
-				'keys'               => $this->plugin->crypto()->get_masked_status(),
-				'catalog'            => Settings::locale_catalog(),
-				'is_pro_active'      => $this->plugin->is_pro_licensed(),
-				'max_target_locales' => $this->plugin->max_target_locales(),
-				'can_manage'         => true,
-				'assignable_roles'   => Roles::get_assignable_roles( (array) ( $all['translator_roles'] ?? array() ) ),
+				'settings'                    => $all,
+				'keys'                        => $this->plugin->crypto()->get_masked_status(),
+				'catalog'                     => Settings::locale_catalog(),
+				'supports_multiple_languages' => $this->plugin->supports_multiple_languages(),
+				'can_manage'                  => true,
+				'assignable_roles'            => Roles::get_assignable_roles( (array) ( $all['translator_roles'] ?? array() ) ),
 			)
 		);
 	}
@@ -1227,39 +1185,17 @@ final class RestController {
 			return new \WP_REST_Response( array( 'message' => 'Invalid JSON body.' ), 400 );
 		}
 
-		$max_targets = $this->plugin->max_target_locales();
-		if ( $max_targets > 0 && isset( $body['target_locales'] ) && is_array( $body['target_locales'] ) ) {
-			$source = (string) ( $body['source_locale'] ?? $this->plugin->settings()->get( 'source_locale', 'id_ID' ) );
-			$unique = array_values( array_unique( array_filter( array_map( 'strval', $body['target_locales'] ), static fn( string $l ): bool => '' !== $l && $l !== $source ) ) );
-			if ( count( $unique ) > $max_targets ) {
-				return new \WP_REST_Response(
-					array(
-						'ok'      => false,
-						'code'    => 'free_language_limit',
-						'message' => 'Mode Free mendukung maksimal 1 bahasa target (1 bahasa utama + 1 bahasa switch). Aktifkan Lisensi Pro untuk bahasa tanpa batas.',
-					),
-					403
-				);
-			}
-		}
-
-		// Strictly gate White-Label activation behind verified Pro Agency license.
-		if ( isset( $body['white_label'] ) && is_array( $body['white_label'] ) && ! $this->plugin->is_pro_licensed( 'white_label' ) ) {
-			$body['white_label']['enabled'] = false;
-		}
-
 		$was_opted_in = ! empty( $this->plugin->settings()->get( 'telemetry_opt_in', false ) );
-		$saved        = $this->plugin->settings()->update( $body, $max_targets );
+		$saved        = $this->plugin->settings()->update( $body );
 		$is_opted_in  = ! empty( $saved['telemetry_opt_in'] );
 		$this->plugin->telemetry()->on_opt_in_changed( $was_opted_in, $is_opted_in );
 
 		return rest_ensure_response(
 			array(
-				'ok'                 => true,
-				'settings'           => $saved,
-				'is_pro_active'      => $this->plugin->is_pro_licensed(),
-				'max_target_locales' => $max_targets,
-				'assignable_roles'   => Roles::get_assignable_roles( (array) ( $saved['translator_roles'] ?? array() ) ),
+				'ok'                          => true,
+				'settings'                    => $saved,
+				'supports_multiple_languages' => $this->plugin->supports_multiple_languages(),
+				'assignable_roles'            => Roles::get_assignable_roles( (array) ( $saved['translator_roles'] ?? array() ) ),
 			)
 		);
 	}
@@ -1271,9 +1207,6 @@ final class RestController {
 		}
 
 		$import_data = $body['settings'];
-		if ( isset( $import_data['white_label'] ) && is_array( $import_data['white_label'] ) && ! $this->plugin->is_pro_licensed( 'white_label' ) ) {
-			$import_data['white_label']['enabled'] = false;
-		}
 
 		// WordPress.org Guideline #7: never silently enable telemetry, tracking, or role escalation when importing settings from another site.
 		$import_data['telemetry_opt_in']         = ! empty( $this->plugin->settings()->get( 'telemetry_opt_in', false ) );
@@ -1282,7 +1215,7 @@ final class RestController {
 		$import_data['analytics_identify_users'] = ! empty( $this->plugin->settings()->get( 'analytics_identify_users', false ) );
 		$import_data['analytics_respect_dnt']    = ! empty( $this->plugin->settings()->get( 'analytics_respect_dnt', false ) );
 
-		$saved = $this->plugin->settings()->update( $import_data, $this->plugin->max_target_locales() );
+		$saved = $this->plugin->settings()->update( $import_data );
 		return rest_ensure_response(
 			array(
 				'ok'       => true,
@@ -3027,48 +2960,6 @@ final class RestController {
 		return rest_ensure_response( array( 'ok' => true, 'imported' => $count ) );
 	}
 
-	public function get_license_state(): \WP_REST_Response {
-		$client = \MultiBasa\Pro\Bootstrap::instance( $this->plugin )->license();
-		// Sync live with Laravel License Server when admin opens License tab (gracefully preserves state if offline).
-		$state  = $client->validate( true );
-		return rest_ensure_response(
-			array(
-				'state'            => $state,
-				'is_active'        => $client->is_active(),
-				'can_white_label'  => $client->is_active( 'white_label' ),
-				'current_domain'   => $client->normalize_domain( home_url() ),
-				'is_local_domain'  => $client->is_local_domain( $client->normalize_domain( home_url() ) ),
-				'api_base_url'     => $client->get_api_base_url(),
-			)
-		);
-	}
-
-	public function activate_license( \WP_REST_Request $request ): \WP_REST_Response {
-		$body   = $request->get_json_params();
-		$client = \MultiBasa\Pro\Bootstrap::instance( $this->plugin )->license();
-		return rest_ensure_response( $client->activate( (string) ( $body['license_key'] ?? '' ) ) );
-	}
-
-	public function deactivate_license(): \WP_REST_Response {
-		$client = \MultiBasa\Pro\Bootstrap::instance( $this->plugin )->license();
-		return rest_ensure_response( $client->deactivate() );
-	}
-
-	public function validate_license(): \WP_REST_Response {
-		$client = \MultiBasa\Pro\Bootstrap::instance( $this->plugin )->license();
-		$state  = $client->validate( true );
-		return rest_ensure_response(
-			array(
-				'ok'        => $client->is_active(),
-				'state'     => $state,
-				'is_active' => $client->is_active(),
-			)
-		);
-	}
-
-	/**
-	 * Capability gate for Live Visual Page Translator REST endpoints.
-	 */
 	/**
 	 * Permission callback for Live Visual Page Translator REST routes.
 	 * Enforces strict per-object capability checks to prevent Contributor/Author IDOR or site-wide escalation.
@@ -3100,6 +2991,17 @@ final class RestController {
 		$locale   = sanitize_text_field( (string) ( $request->get_param( 'locale' ) ?: '' ) );
 		$page_key = sanitize_key( (string) ( $request->get_param( 'page_key' ) ?: '' ) );
 		$url      = esc_url_raw( (string) ( $request->get_param( 'url' ) ?: '' ) );
+
+		$is_full_editor = Roles::can_translate() || current_user_can( 'edit_others_posts' );
+		if ( ! $is_full_editor ) {
+			if ( $post_id <= 0 || ! current_user_can( 'edit_post', $post_id ) ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengedit halaman ini.' ), 403 );
+			}
+			$term_id   = 0;
+			$post_link = get_permalink( $post_id );
+			$rel       = is_string( $post_link ) && '' !== $post_link ? $this->plugin->router()->get_canonical_relative_path( $post_link ) : '/';
+			$page_key  = \MultiBasa\Database\TranslationRepo::build_page_key( $rel, $post_id, 0 );
+		}
 
 		if ( '' === $locale ) {
 			$targets = (array) $this->plugin->settings()->get( 'target_locales', array() );
@@ -3242,18 +3144,31 @@ final class RestController {
 			}
 		};
 
-		// 1. All stored DB translations for this locale (posts, products, terms, comments, menus, widgets, site, archives).
+		// 1. Stored DB translations for this locale (full editors see sitewide cache; single-post authors see only their own post).
 		global $wpdb;
 		$t_table = \MultiBasa\Database\Schema::translations_table();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$db_rows = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT object_type, object_id, field_key, source_text, translated_text, is_manual FROM %i WHERE target_locale = %s AND status = 'published' AND object_type IN ('post','term','comment','user','archive','site','widget','seo') ORDER BY is_manual DESC, id DESC LIMIT 1500",
-				$t_table,
-				$locale
-			),
-			ARRAY_A
-		);
+		if ( $is_full_editor ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$db_rows = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT object_type, object_id, field_key, source_text, translated_text, is_manual FROM %i WHERE target_locale = %s AND status = 'published' AND object_type IN ('post','term','comment','user','archive','site','widget','seo') ORDER BY is_manual DESC, id DESC LIMIT 1500",
+					$t_table,
+					$locale
+				),
+				ARRAY_A
+			);
+		} else {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$db_rows = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT object_type, object_id, field_key, source_text, translated_text, is_manual FROM %i WHERE target_locale = %s AND status = 'published' AND object_type IN ('post','seo') AND object_id = %d ORDER BY is_manual DESC, id DESC LIMIT 500",
+					$t_table,
+					$locale,
+					$post_id
+				),
+				ARRAY_A
+			);
+		}
 		if ( is_array( $db_rows ) ) {
 			foreach ( $db_rows as $r ) {
 				$otype = (string) ( $r['object_type'] ?? '' );
@@ -3366,15 +3281,21 @@ final class RestController {
 		}
 
 		// Strict authorization guard against horizontal/vertical privilege escalation.
-		if ( ! Roles::can_translate() ) {
+		if ( ! Roles::can_translate() && ! current_user_can( 'edit_others_posts' ) ) {
 			if ( 'site' === $kind || $is_global ) {
 				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Hanya Administrator atau Penerjemah yang dapat mengubah elemen global.' ), 403 );
 			}
-			if ( in_array( $kind, array( 'post_field', 'elementor', 'seo' ), true ) && $object_id > 0 && ! current_user_can( 'edit_post', $object_id ) ) {
+			if ( in_array( $kind, array( 'term', 'comment', 'user', 'archive', 'widget' ), true ) ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengedit elemen ini.' ), 403 );
+			}
+			$target_post_id = in_array( $kind, array( 'post_field', 'elementor', 'seo' ), true ) && $object_id > 0 ? $object_id : $post_id;
+			if ( $target_post_id <= 0 || ! current_user_can( 'edit_post', $target_post_id ) ) {
 				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengedit konten ini.' ), 403 );
 			}
-			if ( in_array( $kind, array( 'term', 'comment', 'user', 'archive', 'widget' ), true ) && ! current_user_can( 'edit_others_posts' ) ) {
-				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengedit elemen ini.' ), 403 );
+			if ( 'visual_string' === $kind ) {
+				$post_link = get_permalink( $target_post_id );
+				$rel       = is_string( $post_link ) && '' !== $post_link ? $this->plugin->router()->get_canonical_relative_path( $post_link ) : '/';
+				$page_key  = \MultiBasa\Database\TranslationRepo::build_page_key( $rel, $target_post_id, 0 );
 			}
 		}
 

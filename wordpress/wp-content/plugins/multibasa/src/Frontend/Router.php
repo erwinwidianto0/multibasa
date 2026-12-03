@@ -69,7 +69,7 @@ final class Router {
 		// even though `.xml` requests bypass frontend locale rewriting below.
 		add_action( 'wp_sitemaps_init', array( $this, 'register_multilingual_sitemap' ) );
 
-		$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '/'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '/';
 
 		if ( $this->should_bypass_request( $request_uri ) ) {
 			// Frontend AJAX (`admin-ajax.php`, `?wc-ajax=`) and 3rd-party REST endpoints (Contact Form 7,
@@ -77,7 +77,7 @@ final class Router {
 			// language from same-host `HTTP_REFERER` (never `?wc-api=` webhooks or `/wp-admin/`),
 			// without enabling frontend URL/permalink/redirect rewriting.
 			if ( $this->is_frontend_dynamic_context_request( $request_uri ) ) {
-				$referer = isset( $_SERVER['HTTP_REFERER'] ) ? (string) wp_unslash( $_SERVER['HTTP_REFERER'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+				$referer = isset( $_SERVER['HTTP_REFERER'] ) ? esc_url_raw( wp_unslash( $_SERVER['HTTP_REFERER'] ) ) : '';
 				$ref_loc = $this->resolve_frontend_context_locale( $request_uri, $referer );
 				if ( $ref_loc !== $this->default_locale ) {
 					$this->current_locale = $ref_loc;
@@ -141,10 +141,19 @@ final class Router {
 		}
 
 		// 1. Load MultiBasa custom WordPress Core override first so user/AI edits win over stock strings.
-		if ( defined( 'WP_CONTENT_DIR' ) && function_exists( 'load_textdomain' ) ) {
-			$override_mo = WP_CONTENT_DIR . '/languages/multibasa/default-' . $safe_locale . '.mo';
-			if ( file_exists( $override_mo ) ) {
-				load_textdomain( 'default', $override_mo, $safe_locale );
+		if ( function_exists( 'load_textdomain' ) ) {
+			$override_dir = '';
+			if ( function_exists( 'wp_upload_dir' ) ) {
+				$uploads = wp_upload_dir( null, false );
+				if ( is_array( $uploads ) && ! empty( $uploads['basedir'] ) ) {
+					$override_dir = rtrim( (string) $uploads['basedir'], '/\\' ) . '/multibasa-languages';
+				}
+			}
+			if ( '' !== $override_dir ) {
+				$override_mo = $override_dir . '/default-' . $safe_locale . '.mo';
+				if ( file_exists( $override_mo ) ) {
+					load_textdomain( 'default', $override_mo, $safe_locale );
+				}
 			}
 		}
 
@@ -190,12 +199,9 @@ final class Router {
 		$catalog = Settings::locale_catalog();
 		$targets = (array) $this->settings->get( 'target_locales', array() );
 
-		// Enforce Free Edition cap (1 default + 1 target language) strictly at live WP runtime when unlicensed.
-		if ( defined( 'MLBS_FILE' ) && class_exists( '\MultiBasa\Core\Plugin' ) ) {
-			$max_targets = \MultiBasa\Core\Plugin::instance()->max_target_locales();
-			if ( $max_targets > 0 && count( $targets ) > $max_targets ) {
-				$targets = array_slice( $targets, 0, $max_targets );
-			}
+		// Bilingual by default (1 default + 1 target); companion add-ons may extend via filter.
+		if ( function_exists( 'apply_filters' ) && ! apply_filters( 'multibasa_supports_multiple_languages', false ) && count( $targets ) > 1 ) {
+			$targets = array_slice( $targets, 0, 1 );
 		}
 
 		$locales = array_merge(
@@ -425,7 +431,7 @@ final class Router {
 	 * @return bool
 	 */
 	public function is_current_request_excluded(): bool {
-		$uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '/'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '/';
 		if ( $this->is_path_excluded( $uri ) ) {
 			return true;
 		}
@@ -1203,7 +1209,7 @@ final class Router {
 		if ( ! empty( $query_vars['pagename'] ) && str_contains( (string) $query_vars['pagename'], '/' ) ) {
 			$rel_path = trim( (string) $query_vars['pagename'], '/' );
 		} elseif ( isset( $_SERVER['REQUEST_URI'] ) ) {
-			$req_path  = rawurldecode( (string) ( wp_parse_url( (string) wp_unslash( $_SERVER['REQUEST_URI'] ), PHP_URL_PATH ) ?? '' ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			$req_path  = rawurldecode( (string) ( wp_parse_url( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ), PHP_URL_PATH ) ?? '' ) );
 			$home_path = rtrim( (string) ( wp_parse_url( $this->raw_home_url(), PHP_URL_PATH ) ?? '' ), '/' );
 			if ( '' !== $home_path && str_starts_with( $req_path, $home_path ) ) {
 				$req_path = substr( $req_path, strlen( $home_path ) );
@@ -1561,7 +1567,7 @@ final class Router {
 		$scheme = (string) ( wp_parse_url( $home, PHP_URL_SCHEME ) ?? 'http' );
 		$host   = (string) ( wp_parse_url( $home, PHP_URL_HOST ) ?? 'localhost' );
 		$port   = wp_parse_url( $home, PHP_URL_PORT );
-		$uri    = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '/'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$uri    = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '/';
 		return $scheme . '://' . $host . ( $port ? ':' . (int) $port : '' ) . $uri;
 	}
 }

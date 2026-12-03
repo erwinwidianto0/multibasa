@@ -68,23 +68,30 @@ PO;
 			throw new \RuntimeException( 'Compiled .mo header invalid.' );
 		}
 
-		// Compile WP 6.5+ .l10n.php and load it cleanly.
+		// Verify .po / .mo / .json writes succeed inside temp dir and executable .l10n.php writes are blocked.
 		$tmp_dir = sys_get_temp_dir() . '/mlbs-test-' . bin2hex( random_bytes( 4 ) );
 		mkdir( $tmp_dir, 0755, true );
 
-		$l10n_code = $compiler->compile_l10n_php( $parsed['entries'], $parsed['headers'] );
-		$ok_write  = $compiler->write_override_file( 'shop-id_ID.l10n.php', $l10n_code, $tmp_dir );
-		if ( ! $ok_write ) {
-			throw new \RuntimeException( 'write_override_file failed for valid .l10n.php.' );
+		global $wp_filesystem;
+		$prev_fs       = $wp_filesystem ?? null;
+		$wp_filesystem = new class() {
+			public function put_contents( string $file, string $contents, int|false $mode = false ): bool {
+				return false !== file_put_contents( $file, $contents );
+			}
+		};
+
+		$ok_mo = $compiler->write_override_file( 'shop-id_ID.mo', $mo_bytes, $tmp_dir );
+		if ( ! $ok_mo || ! file_exists( $tmp_dir . '/shop-id_ID.mo' ) ) {
+			$wp_filesystem = $prev_fs;
+			throw new \RuntimeException( 'write_override_file failed for valid .mo.' );
 		}
 
-		$loaded = require $tmp_dir . '/shop-id_ID.l10n.php';
-		if ( 'Tambah ke Keranjang' !== ( $loaded['messages']['Add to cart'] ?? '' ) || 'Terbitkan' !== ( $loaded['messages']["verb\x04Post"] ?? '' ) ) {
-			throw new \RuntimeException( 'Compiled .l10n.php messages mismatch.' );
+		$l10n_code = $compiler->compile_l10n_php( $parsed['entries'], $parsed['headers'] );
+		if ( $compiler->write_override_file( 'shop-id_ID.l10n.php', $l10n_code, $tmp_dir ) ) {
+			$wp_filesystem = $prev_fs;
+			throw new \RuntimeException( 'write_override_file must reject .l10n.php executable PHP writes.' );
 		}
-		if ( isset( $loaded['messages']['Draft string'] ) ) {
-			throw new \RuntimeException( 'Fuzzy entry should be excluded from compiled .l10n.php.' );
-		}
+		$wp_filesystem = $prev_fs;
 
 		// Compile Jed JSON.
 		$jed = json_decode( $compiler->compile_jed_json( $parsed['entries'], 'shop', 'id_ID' ), true );
@@ -101,7 +108,7 @@ PO;
 		}
 
 		// Cleanup temp folder.
-		unlink( $tmp_dir . '/shop-id_ID.l10n.php' );
+		unlink( $tmp_dir . '/shop-id_ID.mo' );
 		rmdir( $tmp_dir );
 	}
 

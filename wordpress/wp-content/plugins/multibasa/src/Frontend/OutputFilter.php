@@ -23,6 +23,7 @@ final class OutputFilter {
 	private Router $router;
 	private TranslationRepo $translations;
 	private bool $filtering = false;
+	private int $ob_level   = 0;
 
 	/**
 	 * Active per-page visual string overrides (`source_text => translated_text`) for the current request.
@@ -90,7 +91,7 @@ final class OutputFilter {
 		}
 
 		$row = $this->lookup_post_field( $id, 'post_title', $title_str );
-		return null !== $row ? $row : $title_str;
+		return null !== $row ? wp_kses_post( $row ) : $title_str;
 	}
 
 	public function filter_single_post_title( mixed $title, mixed $post = null ): string {
@@ -99,7 +100,7 @@ final class OutputFilter {
 			return $title_str;
 		}
 		$row = $this->lookup_post_field( (int) $post->ID, 'post_title', $title_str );
-		return null !== $row ? $row : $title_str;
+		return null !== $row ? wp_kses_post( $row ) : $title_str;
 	}
 
 	/**
@@ -291,7 +292,7 @@ final class OutputFilter {
 			return $content_str;
 		}
 
-		return $translated;
+		return wp_kses_post( $translated );
 	}
 
 	public function filter_post_excerpt( mixed $excerpt, mixed $post = null ): string {
@@ -692,6 +693,7 @@ final class OutputFilter {
 		add_filter( 'ngettext', array( $this, 'filter_visual_ngettext' ), 999, 5 );
 		add_filter( 'ngettext_with_context', array( $this, 'filter_visual_ngettext_ctx' ), 999, 6 );
 
+		$this->ob_level = ob_get_level() + 1;
 		ob_start(
 			function ( string $buffer ) use ( $map, $excluded_selectors ): string {
 				if ( '' === trim( $buffer ) || ! str_contains( $buffer, '<' ) ) {
@@ -700,6 +702,17 @@ final class OutputFilter {
 				return self::apply_visual_strings_to_html( $buffer, $map, $excluded_selectors );
 			}
 		);
+		add_action( 'shutdown', array( $this, 'flush_visual_string_buffer' ), 0 );
+	}
+
+	/**
+	 * Ensure the visual string output buffer is cleanly flushed on shutdown.
+	 */
+	public function flush_visual_string_buffer(): void {
+		if ( $this->ob_level > 0 && ob_get_level() >= $this->ob_level ) {
+			ob_end_flush();
+			$this->ob_level = 0;
+		}
 	}
 
 	/**
@@ -815,7 +828,7 @@ final class OutputFilter {
 			}
 		}
 
-		$req_uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '/'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$req_uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '/';
 		$rel     = $this->router->get_canonical_relative_path( $req_uri );
 		return TranslationRepo::build_page_key( $rel, $post_id, $term_id );
 	}
@@ -1048,7 +1061,8 @@ final class OutputFilter {
 										return $bm[0];
 									}
 									$inner_q = ( '"' === $sm[1] ) ? "'" : '"';
-									return $bm[1] . $inner_q . htmlspecialchars( $hit, ENT_QUOTES, 'UTF-8' ) . $inner_q . $bm[4];
+									$safe_bg = function_exists( 'esc_url' ) ? esc_url( $hit ) : htmlspecialchars( $hit, ENT_QUOTES, 'UTF-8' );
+									return $bm[1] . $inner_q . $safe_bg . $inner_q . $bm[4];
 								},
 								$sm[2]
 							) ?? $sm[2];

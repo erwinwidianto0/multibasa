@@ -2,28 +2,27 @@
 Contributors: multibasa
 Tags: translate, multilingual, ai translator, woocommerce, po mo
 Requires at least: 6.4
-Tested up to: 7.1
+Tested up to: 6.8
 Requires PHP: 8.0
 Stable tag: 1.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Bring-Your-Own-Key (BYOK) AI translation plugin for WordPress posts, pages, Gutenberg blocks, SEO hreflang, and .po/.mo/.l10n.php catalogs.
+Bring-Your-Own-Key (BYOK) AI bilingual translation plugin for WordPress posts, pages, Gutenberg blocks, SEO hreflang, and .po/.mo catalogs.
 
 == Description ==
 
 MultiBasa lets you translate your WordPress website using your own AI API key (BYOK) — with zero per-word SaaS markups and all translations cached locally in your WordPress database.
 
-**Key Features (Free Edition — Default Language + 1 Target Language):**
+**Key Features (Bilingual — Primary Language + Target Language):**
 
-* **All Translation Modules Included:** Full support for Posts, Pages, CPTs, Menus, Widgets, **WooCommerce (HPOS)**, **Elementor v3 & v4 Atomic** (non-destructive zero-style-breakage), **Yoast/Rank Math/AIOSEO metadata + native UTF-8 translated URL slugs + per-language XML Sitemaps**, and **WordPress Core / Theme / Plugin `.po`/`.mo`/`.l10n.php` + AI Batch**.
+* **All Translation Modules Included:** Translate your site between your primary language and a second target language across Posts, Pages, CPTs, Menus, Widgets, **WooCommerce (HPOS)**, **Elementor v3 & v4 Atomic** (non-destructive zero-style-breakage), **Yoast/Rank Math/AIOSEO metadata + native UTF-8 translated URL slugs + per-language XML Sitemaps**, and **WordPress Core / Theme / Plugin `.po`/`.mo` + AI Batch**. Need unlimited target languages and agency white-labeling? Install the separate **MultiBasa Pro** companion add-on plugin.
 * **BYOK Multi-Provider AI:** Connect Google Gemini, DeepL Free (`:fx`) / Pro, OpenAI / OpenRouter / Groq, or self-hosted LibreTranslate. API keys are encrypted at rest with AES-256-GCM.
 * **HTML, Gutenberg & Shortcode Shield:** Protects Gutenberg block comments, shortcodes, URLs, `printf` placeholders (`%s`, `%1$d`), and locked glossary terms so page markup never breaks.
 * **SEO Subdirectory & Query Routing:** Clean ISO 639-1 `/en/`, `/ja/`, `/ar/` URLs compatible with page caches, automatic `<link rel="alternate" hreflang="...">` + `x-default`, self-referencing canonicals, OpenGraph `og:locale`, and RTL (`dir="rtl"`) support for Arabic.
 * **Manual Edit Lock:** Edit any translation (including Elementor widget blocks) side-by-side and automatically lock it against future AI overwrites.
 * **Zero-Bloat Language Switcher (`< 5 KB`):** Gutenberg block (`multibasa/language-switcher`), classic WP Menu switcher, shortcode `[mlbs_switcher]`, and optional floating pill with bundled local SVG flags (zero jQuery, zero external CDN requests).
 * **Privacy-First Local Analytics (Opt-In):** Built-in visitor & language-switch insights inside WP Admin (pages opened, `from -> to` switch flows, switcher source, device & browser language) with zero cookies, zero raw IP storage (daily rotating HMAC hash), Do Not Track / GPC / WP Consent API respect, WordPress GDPR Privacy Exporter/Eraser integration, and 100% local database storage.
-* **Free Edition Language Scope:** Activate your default site language plus 1 target switcher language (2 languages total). Upgrade to MultiBasa Pro for unlimited target languages and Agency White-Label branding.
 
 == Third-Party Services ==
 

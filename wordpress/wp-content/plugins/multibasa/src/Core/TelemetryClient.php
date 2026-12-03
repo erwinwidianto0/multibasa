@@ -41,8 +41,7 @@ final class TelemetryClient {
 	}
 
 	/**
-	 * Resolve default Telemetry Server base URL (production `https://multibasa.com`, or auto-detected
-	 * local sibling `Laravel/public` when testing inside local localhost monorepo).
+	 * Resolve default API base URL (overridable via MLBS_TELEMETRY_API_URL / MLBS_LICENSE_API_URL).
 	 */
 	private function resolve_default_api_url(): string {
 		if ( defined( 'MLBS_TELEMETRY_API_URL' ) && '' !== trim( (string) MLBS_TELEMETRY_API_URL ) ) {
@@ -50,21 +49,6 @@ final class TelemetryClient {
 		}
 		if ( defined( 'MLBS_LICENSE_API_URL' ) && '' !== trim( (string) MLBS_LICENSE_API_URL ) ) {
 			return (string) MLBS_LICENSE_API_URL;
-		}
-
-		if ( function_exists( 'home_url' ) && defined( 'ABSPATH' ) ) {
-			$home   = (string) home_url();
-			$host   = $this->normalize_domain( $home );
-			$parent = dirname( rtrim( (string) ABSPATH, '/\\' ) );
-			if ( in_array( $host, array( 'localhost', '127.0.0.1' ), true ) && file_exists( $parent . '/Laravel/public/index.php' ) ) {
-				$scheme    = (string) ( wp_parse_url( $home, PHP_URL_SCHEME ) ?: 'http' );
-				$port      = wp_parse_url( $home, PHP_URL_PORT );
-				$home_path = rtrim( (string) ( wp_parse_url( $home, PHP_URL_PATH ) ?: '' ), '/' );
-				$base_path = dirname( $home_path );
-				$base_path = ( '/' === $base_path || '.' === $base_path || '\\' === $base_path ) ? '' : rtrim( $base_path, '/' );
-
-				return $scheme . '://' . $host . ( $port ? ':' . (int) $port : '' ) . $base_path . '/Laravel/public';
-			}
 		}
 
 		return 'https://multibasa.com';

@@ -458,10 +458,9 @@ final class Switcher {
 
 		$raw_locs = array();
 		if ( isset( $_POST['mlbs_menu_lang_locales'][ $id ] ) && is_array( $_POST['mlbs_menu_lang_locales'][ $id ] ) ) {
-			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Elements sanitized individually below.
-			$posted_locs = wp_unslash( $_POST['mlbs_menu_lang_locales'][ $id ] );
+			$posted_locs = map_deep( wp_unslash( $_POST['mlbs_menu_lang_locales'][ $id ] ), 'sanitize_text_field' );
 			foreach ( $posted_locs as $v ) {
-				$raw_locs[] = sanitize_text_field( (string) $v );
+				$raw_locs[] = (string) $v;
 			}
 		}
 		$clean_locs = array_values( array_unique( array_filter( $raw_locs ) ) );
@@ -745,10 +744,6 @@ final class Switcher {
 		$ver                   = defined( 'MLBS_VERSION' ) ? MLBS_VERSION : '1.0.0';
 
 		wp_enqueue_style( 'mlbs-switcher', MLBS_URL . 'assets/frontend/switcher.css', array(), $ver );
-		$custom_css = trim( (string) $this->settings->get( 'switcher_custom_css', '' ) );
-		if ( '' !== $custom_css && function_exists( 'wp_add_inline_style' ) ) {
-			wp_add_inline_style( 'mlbs-switcher', $custom_css );
-		}
 		wp_enqueue_script( 'mlbs-switcher', MLBS_URL . 'assets/frontend/switcher.js', array(), $ver, true );
 	}
 

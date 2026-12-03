@@ -116,15 +116,14 @@ final class SwitcherTest {
 			}
 		}
 
-		// Verify custom CSS sanitization strips unsafe tags & @import while preserving valid CSS.
+		// Verify custom CSS setting is disabled/not stored for WordPress.org compliance.
 		$settings->update(
 			array(
-				'switcher_custom_css' => ".mlbs-switcher { border-radius: 0; } </style><script>alert(1)</script> @import url(evil);",
+				'switcher_custom_css' => '.mlbs-switcher { border-radius: 0; }',
 			)
 		);
-		$clean_css = (string) $settings->get( 'switcher_custom_css', '' );
-		if ( str_contains( $clean_css, '<script>' ) || str_contains( $clean_css, '@import' ) || ! str_contains( $clean_css, 'border-radius: 0' ) ) {
-			throw new \RuntimeException( 'Custom CSS sanitization failed: ' . $clean_css );
+		if ( '' !== (string) $settings->get( 'switcher_custom_css', '' ) ) {
+			throw new \RuntimeException( 'switcher_custom_css should not be persisted.' );
 		}
 	}
 

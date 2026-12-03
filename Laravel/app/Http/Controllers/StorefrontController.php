@@ -100,6 +100,20 @@ class StorefrontController extends Controller
         ]);
     }
 
+    public function terms(): View
+    {
+        return view('storefront.legal', [
+            'docType' => 'terms',
+        ]);
+    }
+
+    public function privacy(): View
+    {
+        return view('storefront.legal', [
+            'docType' => 'privacy',
+        ]);
+    }
+
     public function docs(): View
     {
         Guide::ensureBootstrapped();

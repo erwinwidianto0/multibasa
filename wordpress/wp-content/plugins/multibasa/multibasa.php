@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       MultiBasa
  * Plugin URI:        https://multibasa.com
- * Description:       Bring-Your-Own-Key (BYOK) AI translation plugin for WordPress posts, pages, Gutenberg blocks, SEO hreflang, and .po/.mo/.l10n.php catalogs.
+ * Description:       Bring-Your-Own-Key (BYOK) AI bilingual translation plugin for WordPress posts, pages, Gutenberg blocks, SEO hreflang, and .po/.mo catalogs.
  * Version:           1.0.0
  * Requires at least: 6.4
  * Requires PHP:      8.0
@@ -24,29 +24,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-// If Pro build is being activated while Free (multibasa/multibasa.php) is already loaded,
-// register Pro's activation hook BEFORE the MLBS_LOADED guard so Free is deactivated cleanly.
 $mlbs_current_basename = plugin_basename( __FILE__ );
-$mlbs_is_pro_file      = file_exists( plugin_dir_path( __FILE__ ) . 'src/Pro/Bootstrap.php' );
 
-if ( $mlbs_is_pro_file && 'multibasa/multibasa.php' !== $mlbs_current_basename ) {
-	register_activation_hook(
-		__FILE__,
-		static function ( bool $network_wide = false ): void {
-			if ( ! function_exists( 'is_plugin_active' ) ) {
-				require_once ABSPATH . 'wp-admin/includes/plugin.php';
-			}
-			if ( is_plugin_active( 'multibasa/multibasa.php' ) ) {
-				deactivate_plugins( 'multibasa/multibasa.php', true );
-			}
-			if ( class_exists( '\MultiBasa\Core\Activator' ) ) {
-				\MultiBasa\Core\Activator::activate( $network_wide );
-			}
-		}
-	);
-}
-
-// Guard against simultaneous execution of Free (multibasa) and Pro (multibasa-pro).
 if ( defined( 'MLBS_LOADED' ) ) {
 	return;
 }
@@ -60,7 +39,6 @@ define( 'MLBS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'MLBS_URL', plugin_dir_url( __FILE__ ) );
 define( 'MLBS_SLUG', 'multibasa' );
 define( 'MLBS_PREFIX', 'mlbs_' );
-define( 'MLBS_IS_PRO_BUILD', $mlbs_is_pro_file );
 
 spl_autoload_register(
 	static function ( string $class_name ): void {
@@ -78,14 +56,12 @@ spl_autoload_register(
 	}
 );
 
-if ( ! ( $mlbs_is_pro_file && 'multibasa/multibasa.php' !== $mlbs_current_basename ) ) {
-	register_activation_hook(
-		__FILE__,
-		static function ( bool $network_wide = false ): void {
-			\MultiBasa\Core\Activator::activate( $network_wide );
-		}
-	);
-}
+register_activation_hook(
+	__FILE__,
+	static function ( bool $network_wide = false ): void {
+		\MultiBasa\Core\Activator::activate( $network_wide );
+	}
+);
 
 register_deactivation_hook(
 	__FILE__,

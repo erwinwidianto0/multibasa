@@ -41,6 +41,16 @@ set_error_handler(
 
 spl_autoload_register(
 	static function ( string $class_name ): void {
+		$pro_prefix = 'MultiBasa\\Pro\\';
+		$pro_len    = strlen( $pro_prefix );
+		if ( 0 === strncmp( $pro_prefix, $class_name, $pro_len ) ) {
+			$pro_dir = dirname( ABSPATH ) . '/multibasa-pro/src/';
+			$file    = $pro_dir . str_replace( '\\', '/', substr( $class_name, $pro_len ) ) . '.php';
+			if ( file_exists( $file ) ) {
+				require $file;
+			}
+			return;
+		}
 		$prefix   = 'MultiBasa\\';
 		$base_dir = ABSPATH . 'src/';
 		$len      = strlen( $prefix );

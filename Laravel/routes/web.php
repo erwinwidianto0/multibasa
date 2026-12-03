@@ -31,6 +31,10 @@ Route::get('/kontak', [StorefrontController::class, 'contact'])->name('contact')
 Route::post('/kontak', [StorefrontController::class, 'submitContact'])
     ->middleware('throttle:contact-form')
     ->name('contact.submit');
+Route::get('/terms', [StorefrontController::class, 'terms'])->name('terms');
+Route::get('/privacy', [StorefrontController::class, 'privacy'])->name('privacy');
+Route::redirect('/ketentuan', '/terms', 301);
+Route::redirect('/privasi', '/privacy', 301);
 Route::get('/sitemap', [SeoPublicController::class, 'htmlSitemap'])->name('seo.html-sitemap');
 
 // Dynamic Rank Math-parity Public SEO Endpoints (stateless: zero Set-Cookie overhead for crawlers/CDNs)
@@ -287,6 +291,8 @@ foreach ($prefixedLocales as $localePrefix) {
             ->middleware('throttle:contact-form')
             ->name('contact.submit');
         Route::get('/' . $slugSitemap, [SeoPublicController::class, 'htmlSitemap'])->name('seo.html-sitemap');
+        Route::get('/terms', [StorefrontController::class, 'terms'])->name('terms');
+        Route::get('/privacy', [StorefrontController::class, 'privacy'])->name('privacy');
         Route::get('/feed.xml', [SeoPublicController::class, 'rssFeed'])->name('seo.feed');
         Route::get('/llms.txt', [SeoPublicController::class, 'llmsTxt'])->name('seo.llms-txt');
 
