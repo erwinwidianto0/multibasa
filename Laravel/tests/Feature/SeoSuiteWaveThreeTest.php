@@ -187,5 +187,33 @@ class SeoSuiteWaveThreeTest extends TestCase
             ->post('/admin/seo/analytics/oauth/disconnect')
             ->assertRedirect('/admin/seo/analytics');
         $this->assertSame('', (string) SiteSetting::get('seo_gsc_access_token', ''));
+
+        // 9. Bing Auto-Submit Index (IndexNow 10 languages) right from /admin/seo/analytics
+        $capturedBingUrls = [];
+        Http::fake([
+            'https://api.indexnow.org/indexnow' => function ($request) use (&$capturedBingUrls) {
+                $capturedBingUrls = (array) ($request->data()['urlList'] ?? []);
+
+                return Http::response([], 200);
+            },
+        ]);
+
+        $this->actingAs($this->admin)
+            ->post('/admin/seo/webmaster/indexnow-key', ['redirect_to' => 'analytics'])
+            ->assertRedirect('/admin/seo/analytics');
+
+        $this->actingAs($this->admin)
+            ->post('/admin/seo/webmaster/indexnow-ping', [
+                'mode' => 'all_published',
+                'redirect_to' => 'analytics',
+            ])
+            ->assertRedirect('/admin/seo/analytics')
+            ->assertSessionHas('status');
+
+        $joined = implode("\n", $capturedBingUrls);
+        $this->assertNotEmpty($capturedBingUrls);
+        $this->assertStringContainsString('/en/features', $joined);
+        $this->assertStringContainsString('/ja', $joined);
+        $this->assertStringContainsString('/ar', $joined);
     }
 }

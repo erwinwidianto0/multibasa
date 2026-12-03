@@ -342,12 +342,16 @@ class SeoController extends Controller
         return redirect()->to(lroute('admin.seo.webmaster'))->with('status', __('admin_flash.seo_webmaster_saved'));
     }
 
-    public function generateIndexNowKey(): RedirectResponse
+    public function generateIndexNowKey(Request $request): RedirectResponse
     {
         SiteSetting::set('seo_indexnow_key', Str::random(32));
         SiteSetting::set('seo_mod_indexnow', '1');
 
-        return redirect()->to(lroute('admin.seo.webmaster'))->with('status', __('admin_flash.seo_indexnow_key_created'));
+        $targetRoute = $request->input('redirect_to') === 'analytics'
+            ? 'admin.seo.analytics'
+            : 'admin.seo.webmaster';
+
+        return redirect()->to(lroute($targetRoute))->with('status', __('admin_flash.seo_indexnow_key_created'));
     }
 
     public function pingIndexNow(Request $request): RedirectResponse
@@ -356,25 +360,19 @@ class SeoController extends Controller
         $urls = preg_split('/[\r\n,]+/', $rawUrls) ?: [];
 
         if ($request->input('mode') === 'all_published') {
-            $base = $this->seo->canonicalBase();
-            $urls = [];
-            foreach ($this->seo->storefrontPages() as $pageKey => $page) {
-                $urls[] = $pageKey === 'home' ? $base : $base.$page['path'];
-            }
-            foreach (Guide::published()->get(['slug', 'seo_robots']) as $g) {
-                if (str_contains(strtolower((string) ($g->seo_robots ?? '')), 'noindex')) {
-                    continue;
-                }
-                $urls[] = $base.'/panduan/'.$g->slug;
-            }
+            $urls = $this->seo->collectAllPublicUrlsForIndexing();
         }
+
+        $targetRoute = $request->input('redirect_to') === 'analytics'
+            ? 'admin.seo.analytics'
+            : 'admin.seo.webmaster';
 
         $res = $this->seo->submitIndexNow($urls);
         if (! $res['ok']) {
-            return redirect()->to(lroute('admin.seo.webmaster'))->with('error', $res['message']);
+            return redirect()->to(lroute($targetRoute))->with('error', $res['message']);
         }
 
-        return redirect()->to(lroute('admin.seo.webmaster'))->with('status', $res['message']);
+        return redirect()->to(lroute($targetRoute))->with('status', $res['message']);
     }
 
     public function schema(): View
@@ -1267,12 +1265,19 @@ class SeoController extends Controller
             ->orderBy('keyword')
             ->get();
 
+        $seoAll = $this->seo->allSettings();
+        $indexNowLogs = json_decode((string) ($seoAll['seo_indexnow_logs_json'] ?? ''), true);
+
         return view('admin.seo.analytics', [
             'activeSubmenu' => 'analytics',
             'gsc' => $publicCfg,
             'keywords' => $keywords,
             'redirectUri' => route('admin.seo.analytics.oauth.callback'),
             'supportedLocales' => config('locales.supported', ['id', 'en']),
+            'indexNowEnabled' => $this->seo->isModuleEnabled('seo_mod_indexnow', $seoAll),
+            'indexNowKey' => trim((string) ($seoAll['seo_indexnow_key'] ?? '')),
+            'indexNowLogs' => is_array($indexNowLogs) ? array_slice($indexNowLogs, 0, 5) : [],
+            'canonicalBase' => $this->seo->canonicalBase($seoAll),
         ]);
     }
 

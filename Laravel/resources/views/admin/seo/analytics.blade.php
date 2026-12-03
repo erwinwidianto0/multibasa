@@ -204,6 +204,80 @@
         </div>
     </div>
 
+    {{-- Row 2.5: Bing Auto-Submit Index (IndexNow 10 Languages) --}}
+    <div class="arc-bento-card p-5 sm:p-6 bg-white dark:bg-[#121620] space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+            <div>
+                <h2 class="text-base font-medium text-slate-900 dark:text-white">{{ __('admin_seo.gsc_bing_title') }}</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{{ __('admin_seo.gsc_bing_sub') }}</p>
+            </div>
+            <div class="flex items-center gap-2">
+                @if(! empty($indexNowEnabled) && ! empty($indexNowKey))
+                    <span class="arc-badge arc-badge-ok">{{ __('admin_seo.gsc_bing_active') }}</span>
+                @else
+                    <span class="arc-badge bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">{{ __('admin_seo.gsc_bing_inactive') }}</span>
+                @endif
+            </div>
+        </div>
+
+        @if(empty($indexNowKey) || empty($indexNowEnabled))
+            <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 p-3.5 text-xs">
+                <p class="text-amber-900 dark:text-amber-200">{{ __('admin_seo.gsc_bing_setup_hint') }}</p>
+                <form method="POST" action="{{ lroute('admin.seo.webmaster.key') }}">
+                    @csrf
+                    <input type="hidden" name="redirect_to" value="analytics">
+                    <button type="submit" class="arc-btn-primary !py-1.5 !px-3.5 !text-xs shrink-0">
+                        {{ __('admin_seo.gsc_bing_enable_btn') }}
+                    </button>
+                </form>
+            </div>
+        @endif
+
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+            <div class="xl:col-span-7 space-y-3">
+                <form method="POST" action="{{ lroute('admin.seo.webmaster.ping') }}" class="space-y-3">
+                    @csrf
+                    <input type="hidden" name="redirect_to" value="analytics">
+                    <div>
+                        <label for="bingIndexUrls" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                            {{ __('admin_seo.wm_bulk_urls') }}
+                        </label>
+                        <textarea id="bingIndexUrls" name="urls" rows="2" placeholder="{{ $canonicalBase ?? 'https://multibasa.com' }}/fitur" class="arc-input font-mono-clean !text-xs"></textarea>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <button type="submit" name="mode" value="all_published" class="arc-btn-primary !py-2 !px-4 !text-xs" @if(empty($indexNowKey)) disabled @endif>
+                            {{ __('admin_seo.gsc_bing_submit_all_btn') }}
+                        </button>
+                        <button type="submit" name="mode" value="custom" class="arc-btn-secondary !py-2 !px-4 !text-xs" @if(empty($indexNowKey)) disabled @endif>
+                            {{ __('admin_seo.wm_custom_btn') }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="xl:col-span-5 space-y-2">
+                <div class="text-xs font-medium text-slate-700 dark:text-slate-300">{{ __('admin_seo.wm_logs_heading') }}</div>
+                @if(empty($indexNowLogs))
+                    <p class="text-xs text-slate-400">{{ __('admin_seo.wm_logs_empty') }}</p>
+                @else
+                    <div class="space-y-2 max-h-40 overflow-y-auto pr-1">
+                        @foreach($indexNowLogs as $entry)
+                            <div class="p-2.5 rounded-lg border border-slate-200/80 dark:border-slate-800 text-[11px] flex items-center justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="text-slate-700 dark:text-slate-300 truncate">{{ $entry['message'] ?? '-' }}</div>
+                                    <div class="text-[10px] text-slate-400 font-mono-clean">{{ $entry['at'] ?? '' }}</div>
+                                </div>
+                                <span class="arc-badge shrink-0 {{ ! empty($entry['ok']) ? 'arc-badge-ok' : 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300' }} !text-[10px]">
+                                    {{ $entry['count'] ?? 0 }} URL
+                                </span>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+        </div>
+    </div>
+
     {{-- Row 3: Keyword Rank Tracker --}}
     <div class="arc-bento-card p-5 sm:p-6 bg-white dark:bg-[#121620] space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">

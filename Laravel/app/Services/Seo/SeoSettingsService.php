@@ -2565,6 +2565,49 @@ XSL;
     }
 
     /**
+     * Collect all public Storefront and published Guide URLs across every enabled language (up to 10 locales).
+     *
+     * @return list<string>
+     */
+    public function collectAllPublicUrlsForIndexing(): array
+    {
+        $all = $this->allSettings();
+        $base = $this->canonicalBase($all);
+        $localeMgr = locale_manager();
+        $prefixedLocales = $localeMgr->prefixedLocales();
+        $urls = [];
+
+        foreach ($this->storefrontPages() as $pageKey => $page) {
+            if ($pageKey === 'home') {
+                $urls[] = $base.'/';
+            } else {
+                $urls[] = $base.$page['path'];
+            }
+            foreach ($prefixedLocales as $loc) {
+                $urls[] = $base.$localeMgr->route($pageKey, [], $loc, false);
+            }
+        }
+
+        $guides = Guide::published()
+            ->with(Guide::translationRelations(false))
+            ->get(['id', 'slug', 'seo_robots']);
+
+        foreach ($guides as $guide) {
+            if (str_contains(strtolower((string) ($guide->seo_robots ?? '')), 'noindex')) {
+                continue;
+            }
+            $urls[] = $base.'/panduan/'.$guide->slug;
+            foreach ($localeMgr->prefixedLocales() as $loc) {
+                if ($guide->hasCompleteTranslation($loc)) {
+                    $urls[] = $base.$localeMgr->route('docs.show', ['slug' => $guide->localizedSlug($loc)], $loc, false);
+                }
+            }
+        }
+
+        return array_values(array_unique($urls));
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function exportAll(): array
