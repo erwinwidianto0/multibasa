@@ -322,6 +322,7 @@
                                     ['route' => 'admin.seo.redirects', 'label' => __('admin.nav_seo_redirects')],
                                     ['route' => 'admin.seo.bulk-editor', 'label' => __('admin.nav_seo_bulk_editor')],
                                     ['route' => 'admin.seo.analyzer', 'label' => __('admin.nav_seo_analyzer')],
+                                    ['route' => 'admin.seo.analytics', 'label' => __('admin.nav_seo_analytics')],
                                 ],
                             ],
                             [

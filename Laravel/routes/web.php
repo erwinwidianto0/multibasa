@@ -209,6 +209,16 @@ $registerAdminRoutes = static function (): void {
         Route::post('/analyzer/prune-404', [AdminSeoController::class, 'pruneOld404Logs'])->name('seo.analyzer.prune404');
         Route::post('/analyzer/report', [AdminSeoController::class, 'updateSeoReportSettings'])->name('seo.analyzer.report.update');
         Route::post('/analyzer/report/send', [AdminSeoController::class, 'sendSeoReportNow'])->name('seo.analyzer.report.send');
+
+        Route::get('/analytics', [AdminSeoController::class, 'analytics'])->name('seo.analytics');
+        Route::post('/analytics/config', [AdminSeoController::class, 'saveGscConfig'])->name('seo.analytics.config');
+        Route::get('/analytics/oauth/redirect', [AdminSeoController::class, 'redirectGscOAuth'])->name('seo.analytics.oauth.redirect');
+        Route::get('/analytics/oauth/callback', [AdminSeoController::class, 'handleGscOAuthCallback'])->name('seo.analytics.oauth.callback');
+        Route::post('/analytics/oauth/disconnect', [AdminSeoController::class, 'disconnectGsc'])->name('seo.analytics.oauth.disconnect');
+        Route::post('/analytics/sync', [AdminSeoController::class, 'syncGscAnalytics'])->name('seo.analytics.sync');
+        Route::post('/analytics/inspect', [AdminSeoController::class, 'inspectGscUrl'])->name('seo.analytics.inspect');
+        Route::post('/analytics/keywords', [AdminSeoController::class, 'storeTrackedKeyword'])->name('seo.analytics.keywords.store');
+        Route::delete('/analytics/keywords/{seoTrackedKeyword}', [AdminSeoController::class, 'deleteTrackedKeyword'])->name('seo.analytics.keywords.delete');
     });
 
     Route::get('/users', [AdminPanelController::class, 'users'])->name('users');

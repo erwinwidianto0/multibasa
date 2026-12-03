@@ -20,6 +20,7 @@
         ['key' => 'redirects', 'route' => 'admin.seo.redirects', 'label' => __('admin_seo.tab_redirects')],
         ['key' => 'bulk-editor', 'route' => 'admin.seo.bulk-editor', 'label' => __('admin_seo.tab_bulk')],
         ['key' => 'analyzer', 'route' => 'admin.seo.analyzer', 'label' => __('admin_seo.tab_analyzer')],
+        ['key' => 'analytics', 'route' => 'admin.seo.analytics', 'label' => __('admin_seo.tab_analytics')],
     ];
 @endphp
 

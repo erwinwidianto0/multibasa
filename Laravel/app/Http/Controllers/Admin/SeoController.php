@@ -1243,4 +1243,160 @@ class SeoController extends Controller
             return redirect()->to(lroute('admin.seo.analyzer'))->with('error', __('admin_flash.seo_report_failed', ['error' => $e->getMessage()]));
         }
     }
+
+    // -------------------------------------------------------------------------
+    // 14. Search Console / GA4 OAuth (BYOK) & Keyword Rank Tracker (/admin/seo/analytics)
+    // -------------------------------------------------------------------------
+
+    public function analytics(): View
+    {
+        \App\Models\SeoTrackedKeyword::ensureTableExists();
+        $gsc = app(\App\Services\Seo\GoogleSearchConsoleService::class);
+        $keywords = \App\Models\SeoTrackedKeyword::query()
+            ->orderByRaw('position IS NULL ASC')
+            ->orderBy('position')
+            ->orderBy('keyword')
+            ->get();
+
+        return view('admin.seo.analytics', [
+            'activeSubmenu' => 'analytics',
+            'gsc' => $gsc->getPublicConfig(),
+            'keywords' => $keywords,
+            'redirectUri' => route('admin.seo.analytics.oauth.callback'),
+            'supportedLocales' => config('locales.supported', ['id', 'en']),
+        ]);
+    }
+
+    public function saveGscConfig(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'client_id' => ['nullable', 'string', 'max:255'],
+            'client_secret' => ['nullable', 'string', 'max:255'],
+            'clear_client_secret' => ['nullable', 'boolean'],
+            'site_url' => ['nullable', 'string', 'max:255'],
+            'ga4_property_id' => ['nullable', 'string', 'max:40'],
+        ]);
+
+        app(\App\Services\Seo\GoogleSearchConsoleService::class)->saveConfig([
+            'client_id' => $data['client_id'] ?? '',
+            'client_secret' => $data['client_secret'] ?? '',
+            'clear_client_secret' => $request->boolean('clear_client_secret'),
+            'site_url' => $data['site_url'] ?? '',
+            'ga4_property_id' => $data['ga4_property_id'] ?? '',
+        ]);
+
+        return redirect()->to(lroute('admin.seo.analytics'))->with('status', __('admin_seo.gsc_flash_saved'));
+    }
+
+    public function redirectGscOAuth(Request $request): RedirectResponse
+    {
+        $gsc = app(\App\Services\Seo\GoogleSearchConsoleService::class);
+        try {
+            $state = bin2hex(random_bytes(24));
+            $request->session()->put('seo_gsc_oauth_state', $state);
+            $url = $gsc->buildAuthUrl(route('admin.seo.analytics.oauth.callback'), $state);
+
+            return redirect()->away($url);
+        } catch (\Throwable $e) {
+            return redirect()->to(lroute('admin.seo.analytics'))->withErrors(['gsc_oauth' => $e->getMessage()]);
+        }
+    }
+
+    public function handleGscOAuthCallback(Request $request): RedirectResponse
+    {
+        $expectedState = (string) $request->session()->pull('seo_gsc_oauth_state', '');
+        $givenState = (string) $request->query('state', '');
+        if ($expectedState === '' || ! hash_equals($expectedState, $givenState)) {
+            return redirect()->to(lroute('admin.seo.analytics'))->withErrors(['gsc_oauth' => __('admin_seo.gsc_err_invalid_state')]);
+        }
+
+        if ($request->filled('error')) {
+            return redirect()->to(lroute('admin.seo.analytics'))->withErrors(['gsc_oauth' => (string) $request->query('error')]);
+        }
+
+        $code = trim((string) $request->query('code', ''));
+        if ($code === '') {
+            return redirect()->to(lroute('admin.seo.analytics'))->withErrors(['gsc_oauth' => __('admin_seo.gsc_err_missing_code')]);
+        }
+
+        $res = app(\App\Services\Seo\GoogleSearchConsoleService::class)
+            ->exchangeCode($code, route('admin.seo.analytics.oauth.callback'));
+
+        if (! $res['ok']) {
+            return redirect()->to(lroute('admin.seo.analytics'))->withErrors(['gsc_oauth' => (string) ($res['message'] ?? 'OAuth error')]);
+        }
+
+        return redirect()->to(lroute('admin.seo.analytics'))->with('status', __('admin_seo.gsc_flash_connected'));
+    }
+
+    public function disconnectGsc(): RedirectResponse
+    {
+        app(\App\Services\Seo\GoogleSearchConsoleService::class)->disconnect();
+
+        return redirect()->to(lroute('admin.seo.analytics'))->with('status', __('admin_seo.gsc_flash_disconnected'));
+    }
+
+    public function syncGscAnalytics(Request $request): RedirectResponse
+    {
+        $days = (int) $request->input('days', 28);
+        try {
+            $summary = app(\App\Services\Seo\GoogleSearchConsoleService::class)->syncSearchAnalytics($days);
+
+            return redirect()->to(lroute('admin.seo.analytics'))->with('status', __('admin_seo.gsc_flash_synced', [
+                'clicks' => $summary['clicks'],
+                'impressions' => $summary['impressions'],
+                'keywords' => $summary['updated_keywords'] ?? 0,
+            ]));
+        } catch (\Throwable $e) {
+            return redirect()->to(lroute('admin.seo.analytics'))->withErrors(['gsc_sync' => $e->getMessage()]);
+        }
+    }
+
+    public function inspectGscUrl(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'inspection_url' => ['required', 'url', 'max:500'],
+        ]);
+
+        try {
+            $res = app(\App\Services\Seo\GoogleSearchConsoleService::class)->inspectUrl((string) $data['inspection_url']);
+
+            return redirect()->to(lroute('admin.seo.analytics'))->with('status', __('admin_seo.gsc_flash_inspected', [
+                'verdict' => $res['verdict'],
+                'state' => $res['coverage_state'],
+            ]));
+        } catch (\Throwable $e) {
+            return redirect()->to(lroute('admin.seo.analytics'))->withErrors(['gsc_inspect' => $e->getMessage()]);
+        }
+    }
+
+    public function storeTrackedKeyword(Request $request): RedirectResponse
+    {
+        \App\Models\SeoTrackedKeyword::ensureTableExists();
+
+        $data = $request->validate([
+            'keyword' => ['required', 'string', 'max:255'],
+            'target_url' => ['nullable', 'url', 'max:500'],
+            'locale' => ['nullable', 'string', 'in:' . implode(',', config('locales.supported', ['id', 'en']))],
+        ]);
+
+        $kw = trim((string) $data['keyword']);
+        \App\Models\SeoTrackedKeyword::query()->updateOrCreate(
+            ['keyword' => $kw],
+            [
+                'target_url' => trim((string) ($data['target_url'] ?? '')) !== '' ? trim((string) $data['target_url']) : null,
+                'locale' => (string) ($data['locale'] ?? 'id'),
+            ]
+        );
+
+        return redirect()->to(lroute('admin.seo.analytics'))->with('status', __('admin_seo.gsc_kw_saved', ['keyword' => $kw]));
+    }
+
+    public function deleteTrackedKeyword(\App\Models\SeoTrackedKeyword $seoTrackedKeyword): RedirectResponse
+    {
+        $kw = $seoTrackedKeyword->keyword;
+        $seoTrackedKeyword->delete();
+
+        return redirect()->to(lroute('admin.seo.analytics'))->with('status', __('admin_seo.gsc_kw_deleted', ['keyword' => $kw]));
+    }
 }
