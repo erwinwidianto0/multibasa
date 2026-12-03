@@ -683,8 +683,9 @@
                     <div class="arc-footer-column">
                         <h2>{{ __('footer.col_legal') }}</h2>
                         <ul>
+                            <li><a href="{{ lroute('privacy') }}" class="arc-footer-link">{{ __('footer.privacy_policy') }}</a></li>
+                            <li><a href="{{ lroute('terms') }}" class="arc-footer-link">{{ __('footer.terms_of_service') }}</a></li>
                             <li><a href="{{ lroute('docs') }}#security" class="arc-footer-link">{{ __('footer.privacy_security') }}</a></li>
-                            <li><a href="{{ lroute('pricing') }}" class="arc-footer-link">{{ __('footer.license_terms') }}</a></li>
                             <li><a href="{{ lroute('about') }}" class="arc-footer-link">{{ __('footer.wp_compliance') }}</a></li>
                             @if($seoSvc->isHtmlSitemapEnabled($seoSettings))
                                 <li><a href="{{ lroute('seo.html-sitemap') }}" class="arc-footer-link">{{ __('footer.html_sitemap') }}</a></li>
