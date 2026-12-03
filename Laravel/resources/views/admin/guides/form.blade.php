@@ -468,96 +468,190 @@
                 </div>
             </div>
 
-            {{-- English Translation Card (/en/docs) --}}
+            {{-- Multi-Language Translations Card (9 Target Languages) --}}
             @php
-                $enTrans = $enTranslation ?? ($guide->translation('en') ?? new \App\Models\GuideTranslation(['locale' => 'en']));
-                $hasEnComplete = $guide->exists ? $guide->hasCompleteTranslation('en') : false;
+                $targetLocs = $targetLocales ?? locale_manager()->allMeta(locale_manager()->prefixedLocales());
+                $transMap = $translationsByLocale ?? [];
+                $readyCount = 0;
+                $localeReadyMap = [];
+                foreach ($targetLocs as $tCode => $tMeta) {
+                    $tModel = $transMap[$tCode] ?? ($guide->exists ? $guide->translation($tCode) : null) ?? new \App\Models\GuideTranslation(['locale' => $tCode]);
+                    $oldT = old("translations.{$tCode}.title", $tCode === 'en' ? old('en_title', $tModel->title ?? '') : ($tModel->title ?? ''));
+                    $oldH = old("translations.{$tCode}.content_html", $tCode === 'en' ? old('en_content_html', $tModel->content_html ?? '') : ($tModel->content_html ?? ''));
+                    $isLocReady = trim((string) $oldT) !== '' && trim(strip_tags((string) $oldH)) !== '';
+                    $localeReadyMap[$tCode] = $isLocReady;
+                    if ($isLocReady) {
+                        $readyCount++;
+                    }
+                }
+                $totalTargetLocales = count($targetLocs);
+                $aiCfg = $aiSettings ?? app(\App\Services\Ai\AiTranslatorService::class)->getPublicSettings();
             @endphp
-            <details class="arc-bento-card p-5 sm:p-6 bg-white dark:bg-[#121620] space-y-4" {{ $hasEnComplete || old('en_title') ? 'open' : '' }}>
+            <details id="guideTranslationsCard"
+                     data-guide-translations-card
+                     class="arc-bento-card p-5 sm:p-6 bg-white dark:bg-[#121620] space-y-4"
+                     {{ $readyCount > 0 || old('translations') || old('en_title') ? 'open' : '' }}>
                 <summary class="cursor-pointer flex flex-wrap items-center justify-between gap-3 list-none">
                     <div>
                         <h2 class="text-base font-medium text-slate-900 dark:text-white flex items-center gap-2">
-                            <span>{!! __('admin_guides.form_en_heading_html') !!}</span>
+                            <span>{{ __('admin_guides.trans_card_heading') }}</span>
                         </h2>
                         <p class="text-xs text-slate-500 dark:text-slate-400 font-normal mt-0.5">
-                            {!! __('admin_guides.form_en_sub_html') !!}
+                            {{ __('admin_guides.trans_card_sub') }}
                         </p>
                     </div>
-                    <span class="arc-badge {{ $hasEnComplete ? 'arc-badge-ok' : 'arc-badge-accent' }} shrink-0">
-                        {{ $hasEnComplete ? __('admin_guides.form_en_badge_ready') : __('admin_guides.form_en_badge_todo') }}
+                    <span class="arc-badge {{ $readyCount > 0 ? 'arc-badge-ok' : 'arc-badge-accent' }} shrink-0 tabular-nums" data-trans-summary-badge>
+                        {{ __('admin_guides.trans_count_badge', ['ready' => $readyCount, 'total' => $totalTargetLocales]) }}
                     </span>
                 </summary>
 
                 <div class="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4">
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div class="space-y-1.5">
-                            <label for="enTitleInput" class="block text-xs font-medium text-slate-700 dark:text-slate-300">English Title</label>
-                            <input type="text"
-                                   id="enTitleInput"
-                                   name="en_title"
-                                   value="{{ old('en_title', $enTrans->title ?? '') }}"
-                                   maxlength="200"
-                                   placeholder="e.g. Install MultiBasa in 5 Minutes"
-                                   class="arc-input !text-xs">
-                        </div>
-
-                        <div class="space-y-1.5">
-                            <label for="enSlugInput" class="block text-xs font-medium text-slate-700 dark:text-slate-300">English URL Slug (optional)</label>
-                            <input type="text"
-                                   id="enSlugInput"
-                                   name="en_slug"
-                                   value="{{ old('en_slug', $enTrans->slug ?? '') }}"
-                                   maxlength="200"
-                                   placeholder="e.g. installation-quickstart"
-                                   class="arc-input !text-xs font-mono-clean">
-                        </div>
+                    {{-- 9-Language Tab Bar --}}
+                    <div class="flex items-center gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="{{ __('admin_guides.trans_tabs_aria') }}">
+                        @foreach($targetLocs as $tCode => $tMeta)
+                            @php
+                                $isFirstTab = $loop->first;
+                                $isLocReady = $localeReadyMap[$tCode] ?? false;
+                            @endphp
+                            <button type="button"
+                                    role="tab"
+                                    aria-selected="{{ $isFirstTab ? 'true' : 'false' }}"
+                                    data-trans-tab="{{ $tCode }}"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap transition-colors shrink-0 {{ $isFirstTab ? 'border-teal-500 bg-teal-50 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-500/60' : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60' }}">
+                                <span class="w-1.5 h-1.5 rounded-full {{ $isLocReady ? 'bg-teal-500' : 'bg-slate-300 dark:bg-slate-600' }}" data-trans-tab-dot="{{ $tCode }}"></span>
+                                <span class="font-mono-clean">{{ $tMeta['short_label'] ?? strtoupper($tCode) }}</span>
+                                <span class="hidden sm:inline font-normal opacity-80">{{ $tMeta['native_name'] ?? $tMeta['name'] }}</span>
+                            </button>
+                        @endforeach
                     </div>
 
-                    <div class="space-y-1.5">
-                        <label for="enExcerptInput" class="block text-xs font-medium text-slate-700 dark:text-slate-300">English Excerpt / Summary</label>
-                        <textarea id="enExcerptInput"
-                                  name="en_excerpt"
-                                  rows="2"
-                                  maxlength="600"
-                                  placeholder="Short English summary shown on cards and feed."
-                                  class="arc-input !text-xs">{{ old('en_excerpt', $enTrans->excerpt ?? '') }}</textarea>
-                    </div>
+                    {{-- Per-Locale Translation Panels --}}
+                    @foreach($targetLocs as $tCode => $tMeta)
+                        @php
+                            $tObj = $transMap[$tCode] ?? ($guide->exists ? $guide->translation($tCode) : null) ?? new \App\Models\GuideTranslation(['locale' => $tCode]);
+                            $isFirstPanel = $loop->first;
+                            $tDir = $tMeta['dir'] ?? 'ltr';
+                            $locDocsBase = rtrim(rawurldecode(locale_manager()->route('docs', [], $tCode, false)), '/') . '/';
+                            $valTitle = old("translations.{$tCode}.title", $tCode === 'en' ? old('en_title', $tObj->title ?? '') : ($tObj->title ?? ''));
+                            $valSlug = old("translations.{$tCode}.slug", $tCode === 'en' ? old('en_slug', $tObj->slug ?? '') : ($tObj->slug ?? ''));
+                            $valExcerpt = old("translations.{$tCode}.excerpt", $tCode === 'en' ? old('en_excerpt', $tObj->excerpt ?? '') : ($tObj->excerpt ?? ''));
+                            $valContent = old("translations.{$tCode}.content_html", $tCode === 'en' ? old('en_content_html', $tObj->content_html ?? '') : ($tObj->content_html ?? ''));
+                            $valAuthorRole = old("translations.{$tCode}.author_role", $tCode === 'en' ? old('en_author_role', $tObj->author_role ?? '') : ($tObj->author_role ?? ''));
+                            $valImageAlt = old("translations.{$tCode}.image_alt", $tCode === 'en' ? old('en_image_alt', $tObj->image_alt ?? '') : ($tObj->image_alt ?? ''));
+                            $valMetaTitle = old("translations.{$tCode}.meta_title", $tCode === 'en' ? old('en_meta_title', $tObj->meta_title ?? '') : ($tObj->meta_title ?? ''));
+                            $valFocusKw = old("translations.{$tCode}.focus_keywords", $tCode === 'en' ? old('en_focus_keywords', $tObj->focus_keywords ?? '') : ($tObj->focus_keywords ?? ''));
+                            $valMetaDesc = old("translations.{$tCode}.meta_description", $tCode === 'en' ? old('en_meta_description', $tObj->meta_description ?? '') : ($tObj->meta_description ?? ''));
+                        @endphp
+                        <div class="space-y-4 {{ $isFirstPanel ? '' : 'hidden' }}" data-trans-panel="{{ $tCode }}">
+                            <input type="hidden" name="translations[{{ $tCode }}][delete]" value="0" data-trans-field="{{ $tCode }}.delete">
 
-                    <div class="space-y-1.5">
-                        <label for="enContentHtmlInput" class="block text-xs font-medium text-slate-700 dark:text-slate-300">English Content (HTML)</label>
-                        <textarea id="enContentHtmlInput"
-                                  name="en_content_html"
-                                  rows="12"
-                                  placeholder="<h2 id='overview'>Overview</h2><p>Write the English guide HTML here...</p>"
-                                  class="arc-input font-mono-clean !text-xs leading-relaxed">{{ old('en_content_html', $enTrans->content_html ?? '') }}</textarea>
-                    </div>
+                            <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 px-3.5 py-2.5">
+                                <div class="min-w-0">
+                                    <div class="text-xs font-medium text-slate-900 dark:text-white flex items-center gap-2">
+                                        <span class="font-mono-clean text-teal-700 dark:text-teal-400">{{ $tMeta['short_label'] ?? strtoupper($tCode) }}</span>
+                                        <span>{{ $tMeta['native_name'] ?? $tMeta['name'] }} ({{ $tMeta['name'] }})</span>
+                                    </div>
+                                    <div class="text-[11px] font-mono-clean text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                                        {{ $locDocsBase }}<span data-trans-slug-preview="{{ $tCode }}">{{ $valSlug ?: ($guide->slug ?: 'slug') }}</span>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-2 shrink-0">
+                                    <button type="button"
+                                            data-ai-translate-one="{{ $tCode }}"
+                                            {{ $aiCfg['is_configured'] ? '' : 'disabled' }}
+                                            class="arc-btn-primary !py-1.5 !px-3 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed">
+                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
+                                        </svg>
+                                        <span>{{ __('admin_guides.trans_auto_one_btn') }}</span>
+                                    </button>
+                                    <button type="button"
+                                            data-trans-clear="{{ $tCode }}"
+                                            class="arc-btn-secondary !py-1.5 !px-2.5 !text-[11px]">
+                                        {{ __('admin_guides.trans_clear_btn') }}
+                                    </button>
+                                </div>
+                            </div>
 
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div class="space-y-1.5">
-                            <label for="enAuthorRoleInput" class="block text-xs font-medium text-slate-700 dark:text-slate-300">English Author Role</label>
-                            <input type="text" id="enAuthorRoleInput" name="en_author_role" value="{{ old('en_author_role', $enTrans->author_role ?? '') }}" maxlength="120" placeholder="e.g. Core Plugin Architect" class="arc-input !text-xs">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div class="space-y-1.5">
+                                    <label for="trans_{{ $tCode }}_title" class="block text-xs font-medium text-slate-700 dark:text-slate-300">{{ __('admin_guides.trans_field_title') }}</label>
+                                    <input type="text"
+                                           id="trans_{{ $tCode }}_title"
+                                           name="translations[{{ $tCode }}][title]"
+                                           value="{{ $valTitle }}"
+                                           maxlength="200"
+                                           dir="{{ $tDir }}"
+                                           data-trans-field="{{ $tCode }}.title"
+                                           placeholder="{{ __('admin_guides.trans_ph_title', ['lang' => $tMeta['native_name'] ?? $tMeta['name']]) }}"
+                                           class="arc-input !text-xs">
+                                </div>
+
+                                <div class="space-y-1.5">
+                                    <label for="trans_{{ $tCode }}_slug" class="block text-xs font-medium text-slate-700 dark:text-slate-300">{{ __('admin_guides.trans_field_slug') }}</label>
+                                    <input type="text"
+                                           id="trans_{{ $tCode }}_slug"
+                                           name="translations[{{ $tCode }}][slug]"
+                                           value="{{ $valSlug }}"
+                                           maxlength="200"
+                                           dir="ltr"
+                                           data-trans-field="{{ $tCode }}.slug"
+                                           placeholder="ascii-url-slug"
+                                           class="arc-input !text-xs font-mono-clean">
+                                </div>
+                            </div>
+
+                            <div class="space-y-1.5">
+                                <label for="trans_{{ $tCode }}_excerpt" class="block text-xs font-medium text-slate-700 dark:text-slate-300">{{ __('admin_guides.trans_field_excerpt') }}</label>
+                                <textarea id="trans_{{ $tCode }}_excerpt"
+                                          name="translations[{{ $tCode }}][excerpt]"
+                                          rows="2"
+                                          maxlength="600"
+                                          dir="{{ $tDir }}"
+                                          data-trans-field="{{ $tCode }}.excerpt"
+                                          placeholder="{{ __('admin_guides.trans_ph_excerpt') }}"
+                                          class="arc-input !text-xs">{{ $valExcerpt }}</textarea>
+                            </div>
+
+                            <div class="space-y-1.5">
+                                <label for="trans_{{ $tCode }}_content" class="block text-xs font-medium text-slate-700 dark:text-slate-300">{{ __('admin_guides.trans_field_content') }}</label>
+                                <textarea id="trans_{{ $tCode }}_content"
+                                          name="translations[{{ $tCode }}][content_html]"
+                                          rows="10"
+                                          dir="{{ $tDir }}"
+                                          data-trans-field="{{ $tCode }}.content_html"
+                                          placeholder="<h2 id='overview'>...</h2><p>...</p>"
+                                          class="arc-input font-mono-clean !text-xs leading-relaxed">{{ $valContent }}</textarea>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div class="space-y-1.5">
+                                    <label for="trans_{{ $tCode }}_author_role" class="block text-xs font-medium text-slate-700 dark:text-slate-300">{{ __('admin_guides.trans_field_author_role') }}</label>
+                                    <input type="text" id="trans_{{ $tCode }}_author_role" name="translations[{{ $tCode }}][author_role]" value="{{ $valAuthorRole }}" maxlength="120" dir="{{ $tDir }}" data-trans-field="{{ $tCode }}.author_role" class="arc-input !text-xs">
+                                </div>
+
+                                <div class="space-y-1.5">
+                                    <label for="trans_{{ $tCode }}_image_alt" class="block text-xs font-medium text-slate-700 dark:text-slate-300">{{ __('admin_guides.trans_field_image_alt') }}</label>
+                                    <input type="text" id="trans_{{ $tCode }}_image_alt" name="translations[{{ $tCode }}][image_alt]" value="{{ $valImageAlt }}" maxlength="200" dir="{{ $tDir }}" data-trans-field="{{ $tCode }}.image_alt" class="arc-input !text-xs">
+                                </div>
+
+                                <div class="space-y-1.5">
+                                    <label for="trans_{{ $tCode }}_meta_title" class="block text-xs font-medium text-slate-700 dark:text-slate-300">{{ __('admin_guides.trans_field_meta_title') }}</label>
+                                    <input type="text" id="trans_{{ $tCode }}_meta_title" name="translations[{{ $tCode }}][meta_title]" value="{{ $valMetaTitle }}" maxlength="200" dir="{{ $tDir }}" data-trans-field="{{ $tCode }}.meta_title" class="arc-input !text-xs">
+                                </div>
+
+                                <div class="space-y-1.5">
+                                    <label for="trans_{{ $tCode }}_focus_kw" class="block text-xs font-medium text-slate-700 dark:text-slate-300">{{ __('admin_guides.trans_field_focus_kw') }}</label>
+                                    <input type="text" id="trans_{{ $tCode }}_focus_kw" name="translations[{{ $tCode }}][focus_keywords]" value="{{ $valFocusKw }}" maxlength="255" dir="{{ $tDir }}" data-trans-field="{{ $tCode }}.focus_keywords" class="arc-input !text-xs">
+                                </div>
+                            </div>
+
+                            <div class="space-y-1.5">
+                                <label for="trans_{{ $tCode }}_meta_desc" class="block text-xs font-medium text-slate-700 dark:text-slate-300">{{ __('admin_guides.trans_field_meta_desc') }}</label>
+                                <textarea id="trans_{{ $tCode }}_meta_desc" name="translations[{{ $tCode }}][meta_description]" rows="2" maxlength="320" dir="{{ $tDir }}" data-trans-field="{{ $tCode }}.meta_description" class="arc-input !text-xs">{{ $valMetaDesc }}</textarea>
+                            </div>
                         </div>
-
-                        <div class="space-y-1.5">
-                            <label for="enImageAltInput" class="block text-xs font-medium text-slate-700 dark:text-slate-300">English Cover Alt Text</label>
-                            <input type="text" id="enImageAltInput" name="en_image_alt" value="{{ old('en_image_alt', $enTrans->image_alt ?? '') }}" maxlength="200" placeholder="Descriptive English image alt text" class="arc-input !text-xs">
-                        </div>
-
-                        <div class="space-y-1.5">
-                            <label for="enMetaTitleInput" class="block text-xs font-medium text-slate-700 dark:text-slate-300">English Meta Title</label>
-                            <input type="text" id="enMetaTitleInput" name="en_meta_title" value="{{ old('en_meta_title', $enTrans->meta_title ?? '') }}" maxlength="200" placeholder="Custom SEO title for /en/docs/..." class="arc-input !text-xs">
-                        </div>
-
-                        <div class="space-y-1.5">
-                            <label for="enFocusKeywordsInput" class="block text-xs font-medium text-slate-700 dark:text-slate-300">English Focus Keywords</label>
-                            <input type="text" id="enFocusKeywordsInput" name="en_focus_keywords" value="{{ old('en_focus_keywords', $enTrans->focus_keywords ?? '') }}" maxlength="255" placeholder="wordpress translation plugin, byok ai" class="arc-input !text-xs">
-                        </div>
-                    </div>
-
-                    <div class="space-y-1.5">
-                        <label for="enMetaDescInput" class="block text-xs font-medium text-slate-700 dark:text-slate-300">English Meta Description</label>
-                        <textarea id="enMetaDescInput" name="en_meta_description" rows="2" maxlength="320" placeholder="Recommended under 160 characters for Google EN SERP." class="arc-input !text-xs">{{ old('en_meta_description', $enTrans->meta_description ?? '') }}</textarea>
-                    </div>
+                    @endforeach
                 </div>
             </details>
 
@@ -789,6 +883,116 @@
                     <button type="submit" name="submit_action" value="save_draft" class="arc-btn-secondary w-full !py-2 !text-xs justify-center">
                         {{ __('admin_guides.form_save_draft') }}
                     </button>
+                </div>
+            </div>
+
+            {{-- 1b. AI Multi-Language Translation Sidebar Box (9 Target Locales) --}}
+            <div class="arc-bento-card p-5 bg-white dark:bg-[#121620] space-y-3.5"
+                 data-ai-sidebar-box
+                 data-ai-endpoint="{{ lroute('admin.guides.auto-translate') }}"
+                 data-ai-configured="{{ $aiCfg['is_configured'] ? '1' : '0' }}"
+                 data-guide-id="{{ $guide->exists ? $guide->id : '' }}">
+                <div class="flex items-start justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <div class="min-w-0">
+                        <h2 class="text-sm font-medium text-slate-900 dark:text-white flex items-center gap-1.5">
+                            <svg class="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 21l5.25-11.25L21 21m-9-3h7.5M3 5.621a48.474 48.474 0 016-.371m0 0c1.12 0 2.233.038 3.334.114M9 5.25V3m3.334 2.364C11.176 10.658 7.69 15.08 3 17.502m9.334-12.138c.896.061 1.785.147 2.666.257m-4.589 8.495a18.023 18.023 0 01-3.827-5.802" />
+                            </svg>
+                            <span>{{ __('admin_guides.trans_sidebar_heading') }}</span>
+                        </h2>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                            {{ __('admin_guides.trans_sidebar_sub') }}
+                        </p>
+                    </div>
+                    <span class="arc-badge {{ $readyCount > 0 ? 'arc-badge-ok' : 'arc-badge-accent' }} shrink-0 tabular-nums !text-[10px]" data-trans-sidebar-count>
+                        {{ $readyCount }}/{{ $totalTargetLocales }}
+                    </span>
+                </div>
+
+                @if($aiCfg['is_configured'])
+                    <div class="flex items-center justify-between gap-2 rounded-lg border border-teal-200/70 dark:border-teal-800/60 bg-teal-50/70 dark:bg-teal-950/30 px-2.5 py-1.5 text-[11px]">
+                        <span class="truncate text-teal-900 dark:text-teal-200 font-medium">
+                            {{ $aiCfg['provider_label'] }} · <span class="font-mono-clean font-normal">{{ $aiCfg['model'] }}</span>
+                        </span>
+                        <a href="{{ lroute('admin.ai-translator') }}" class="text-teal-700 dark:text-teal-400 hover:underline shrink-0 font-medium">
+                            {{ __('admin_guides.trans_ai_settings_link') }}
+                        </a>
+                    </div>
+                @else
+                    <div class="rounded-lg border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/80 dark:bg-amber-950/30 p-2.5 space-y-1.5 text-[11px] text-amber-900 dark:text-amber-200">
+                        <p class="leading-snug">{{ __('admin_guides.trans_ai_unconfigured') }}</p>
+                        <a href="{{ lroute('admin.ai-translator') }}" class="inline-flex items-center gap-1 font-medium text-teal-700 dark:text-teal-400 hover:underline">
+                            <span>{{ __('admin_guides.trans_ai_configure_cta') }}</span>
+                            <span aria-hidden="true">→</span>
+                        </a>
+                    </div>
+                @endif
+
+                {{-- Auto Translate All Action + Progress --}}
+                <div class="space-y-2">
+                    <div class="flex items-center gap-2">
+                        <button type="button"
+                                data-ai-translate-all
+                                {{ $aiCfg['is_configured'] ? '' : 'disabled' }}
+                                class="arc-btn-primary flex-1 !py-2 !px-3 !text-xs justify-center inline-flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed">
+                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
+                            </svg>
+                            <span>{{ __('admin_guides.trans_auto_all_btn', ['count' => $totalTargetLocales]) }}</span>
+                        </button>
+                        <button type="button"
+                                data-ai-cancel-all
+                                hidden
+                                class="!hidden arc-btn-danger !py-2 !px-2.5 !text-xs shrink-0">
+                            {{ __('admin_common.cancel') }}
+                        </button>
+                    </div>
+
+                    <label class="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 cursor-pointer select-none">
+                        <input type="checkbox" checked data-ai-skip-filled class="arc-checkbox !w-3.5 !h-3.5">
+                        <span>{{ __('admin_guides.trans_skip_filled') }}</span>
+                    </label>
+
+                    <div class="hidden space-y-1.5 pt-1" data-ai-progress-wrap>
+                        <div class="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-300 tabular-nums">
+                            <span data-ai-progress-label></span>
+                            <span data-ai-progress-pct>0%</span>
+                        </div>
+                        <div class="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                            <div class="h-full bg-teal-600 dark:bg-teal-400 rounded-full transition-all duration-300" style="width: 0%;" data-ai-progress-bar></div>
+                        </div>
+                    </div>
+
+                    <div class="hidden rounded-lg px-2.5 py-2 text-[11px] leading-snug" data-ai-feedback role="status" aria-live="polite"></div>
+                </div>
+
+                {{-- 9-Language Quick List --}}
+                <div class="divide-y divide-slate-100 dark:divide-slate-800/80 border border-slate-200/80 dark:border-slate-800 rounded-xl overflow-hidden">
+                    @foreach($targetLocs as $tCode => $tMeta)
+                        @php $isLocReady = $localeReadyMap[$tCode] ?? false; @endphp
+                        <div class="flex items-center justify-between gap-2 px-3 py-2 bg-slate-50/40 dark:bg-slate-900/30 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors" data-ai-lang-row="{{ $tCode }}">
+                            <button type="button"
+                                    data-trans-jump="{{ $tCode }}"
+                                    class="min-w-0 flex-1 flex items-center gap-2 text-left group">
+                                <span class="w-1.5 h-1.5 rounded-full shrink-0 {{ $isLocReady ? 'bg-teal-500' : 'bg-slate-300 dark:bg-slate-600' }}" data-ai-row-dot="{{ $tCode }}"></span>
+                                <span class="font-mono-clean text-[11px] font-medium text-slate-500 dark:text-slate-400 w-6 shrink-0">{{ $tMeta['short_label'] ?? strtoupper($tCode) }}</span>
+                                <span class="text-xs text-slate-800 dark:text-slate-200 group-hover:text-teal-700 dark:group-hover:text-teal-400 truncate">{{ $tMeta['native_name'] ?? $tMeta['name'] }}</span>
+                            </button>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <span class="text-[10px] font-medium px-1.5 py-0.5 rounded {{ $isLocReady ? 'bg-teal-100/80 text-teal-800 dark:bg-teal-950/70 dark:text-teal-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400' }}"
+                                      data-ai-row-badge="{{ $tCode }}">
+                                    {{ $isLocReady ? __('admin_guides.trans_status_ready') : __('admin_guides.trans_status_empty') }}
+                                </span>
+                                <button type="button"
+                                        data-ai-translate-one="{{ $tCode }}"
+                                        {{ $aiCfg['is_configured'] ? '' : 'disabled' }}
+                                        title="{{ __('admin_guides.trans_auto_one_title', ['lang' => $tMeta['native_name'] ?? $tMeta['name']]) }}"
+                                        class="px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#121620] text-[10.5px] font-medium text-teal-700 dark:text-teal-400 hover:border-teal-500 hover:bg-teal-50/70 dark:hover:bg-teal-950/40 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+                                    {{ __('admin_guides.trans_auto_short') }}
+                                </button>
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
             </div>
 
@@ -1078,6 +1282,370 @@
         }
     });
     evaluate();
+})();
+
+(function() {
+    var sidebar = document.querySelector('[data-ai-sidebar-box]');
+    var card = document.querySelector('[data-guide-translations-card]');
+    var form = document.getElementById('guideEditorForm');
+    if (!sidebar || !card || !form) return;
+
+    var endpoint = sidebar.getAttribute('data-ai-endpoint') || '';
+    var isConfigured = sidebar.getAttribute('data-ai-configured') === '1';
+    var guideId = sidebar.getAttribute('data-guide-id') || '';
+    var csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
+
+    var tabs = Array.from(card.querySelectorAll('[data-trans-tab]'));
+    var panels = Array.from(card.querySelectorAll('[data-trans-panel]'));
+    var allLocales = tabs.map(function(t) { return t.getAttribute('data-trans-tab'); }).filter(Boolean);
+
+    var summaryBadge = card.querySelector('[data-trans-summary-badge]');
+    var sidebarCount = sidebar.querySelector('[data-trans-sidebar-count]');
+    var btnAll = sidebar.querySelector('[data-ai-translate-all]');
+    var btnCancel = sidebar.querySelector('[data-ai-cancel-all]');
+    var skipFilledChk = sidebar.querySelector('[data-ai-skip-filled]');
+    var progWrap = sidebar.querySelector('[data-ai-progress-wrap]');
+    var progLabel = sidebar.querySelector('[data-ai-progress-label]');
+    var progPct = sidebar.querySelector('[data-ai-progress-pct]');
+    var progBar = sidebar.querySelector('[data-ai-progress-bar]');
+    var feedbackBox = sidebar.querySelector('[data-ai-feedback]');
+
+    var i18n = {
+        ready: @json(__('admin_guides.trans_status_ready')),
+        empty: @json(__('admin_guides.trans_status_empty')),
+        working: @json(__('admin_guides.trans_status_working')),
+        failed: @json(__('admin_guides.trans_status_failed')),
+        countTpl: @json(__('admin_guides.trans_count_badge')),
+        errNoSource: @json(__('admin_guides.trans_err_no_source')),
+        okOneTpl: @json(__('admin_guides.trans_ok_one')),
+        okAllTpl: @json(__('admin_guides.trans_ok_all')),
+        nothingToDo: @json(__('admin_guides.trans_nothing_to_do')),
+        progressTpl: @json(__('admin_guides.trans_progress_tpl')),
+        cancelled: @json(__('admin_guides.trans_cancelled')),
+        clearedTpl: @json(__('admin_guides.trans_cleared_tpl'))
+    };
+
+    var activeAbort = null;
+    var batchCancelled = false;
+
+    function getField(loc, name) {
+        return card.querySelector('[data-trans-field="' + loc + '.' + name + '"]');
+    }
+
+    function isLocaleReady(loc) {
+        var t = getField(loc, 'title');
+        var c = getField(loc, 'content_html');
+        var titleVal = (t && t.value || '').trim();
+        var contentVal = (c && c.value || '').replace(/<[^>]*>/g, '').trim();
+        return titleVal !== '' && contentVal !== '';
+    }
+
+    function setRowState(loc, state) {
+        var dot = sidebar.querySelector('[data-ai-row-dot="' + loc + '"]');
+        var tabDot = card.querySelector('[data-trans-tab-dot="' + loc + '"]');
+        var badge = sidebar.querySelector('[data-ai-row-badge="' + loc + '"]');
+        var ready = state === 'ready';
+        if (dot) {
+            dot.className = 'w-1.5 h-1.5 rounded-full shrink-0 ' + (ready ? 'bg-teal-500' : (state === 'working' ? 'bg-amber-500 animate-pulse' : (state === 'failed' ? 'bg-rose-500' : 'bg-slate-300 dark:bg-slate-600')));
+        }
+        if (tabDot) {
+            tabDot.className = 'w-1.5 h-1.5 rounded-full ' + (ready ? 'bg-teal-500' : (state === 'working' ? 'bg-amber-500 animate-pulse' : (state === 'failed' ? 'bg-rose-500' : 'bg-slate-300 dark:bg-slate-600')));
+        }
+        if (badge) {
+            if (state === 'ready') {
+                badge.textContent = i18n.ready;
+                badge.className = 'text-[10px] font-medium px-1.5 py-0.5 rounded bg-teal-100/80 text-teal-800 dark:bg-teal-950/70 dark:text-teal-300';
+            } else if (state === 'working') {
+                badge.textContent = i18n.working;
+                badge.className = 'text-[10px] font-medium px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300';
+            } else if (state === 'failed') {
+                badge.textContent = i18n.failed;
+                badge.className = 'text-[10px] font-medium px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300';
+            } else {
+                badge.textContent = i18n.empty;
+                badge.className = 'text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400';
+            }
+        }
+    }
+
+    function refreshAllCounts() {
+        var ready = 0;
+        allLocales.forEach(function(loc) {
+            var ok = isLocaleReady(loc);
+            if (ok) ready++;
+            setRowState(loc, ok ? 'ready' : 'empty');
+        });
+        if (sidebarCount) {
+            sidebarCount.textContent = ready + '/' + allLocales.length;
+            sidebarCount.className = 'arc-badge shrink-0 tabular-nums !text-[10px] ' + (ready > 0 ? 'arc-badge-ok' : 'arc-badge-accent');
+        }
+        if (summaryBadge) {
+            summaryBadge.textContent = i18n.countTpl.replace(':ready', String(ready)).replace(':total', String(allLocales.length));
+            summaryBadge.className = 'arc-badge shrink-0 tabular-nums ' + (ready > 0 ? 'arc-badge-ok' : 'arc-badge-accent');
+        }
+    }
+
+    function showFeedback(message, type) {
+        if (!feedbackBox) return;
+        feedbackBox.textContent = message;
+        feedbackBox.classList.remove('hidden');
+        if (type === 'error') {
+            feedbackBox.className = 'rounded-lg px-2.5 py-2 text-[11px] leading-snug border border-rose-200 dark:border-rose-800/70 bg-rose-50/90 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200';
+        } else if (type === 'info') {
+            feedbackBox.className = 'rounded-lg px-2.5 py-2 text-[11px] leading-snug border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300';
+        } else {
+            feedbackBox.className = 'rounded-lg px-2.5 py-2 text-[11px] leading-snug border border-teal-200 dark:border-teal-800/70 bg-teal-50/90 dark:bg-teal-950/40 text-teal-900 dark:text-teal-200';
+        }
+    }
+
+    function selectTab(loc, shouldScroll) {
+        card.open = true;
+        tabs.forEach(function(t) {
+            var active = t.getAttribute('data-trans-tab') === loc;
+            t.setAttribute('aria-selected', active ? 'true' : 'false');
+            t.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap transition-colors shrink-0 ' + (active
+                ? 'border-teal-500 bg-teal-50 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-500/60'
+                : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60');
+        });
+        panels.forEach(function(p) {
+            p.classList.toggle('hidden', p.getAttribute('data-trans-panel') !== loc);
+        });
+        if (shouldScroll) {
+            card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    }
+
+    function collectSourcePayload() {
+        var rte = form.querySelector('.arc-rte-surface');
+        var contentTa = form.querySelector('[name="content_html"]');
+        var contentHtml = (rte && rte.innerHTML.trim()) ? rte.innerHTML : ((contentTa && contentTa.value) || '');
+        return {
+            guide_id: guideId ? parseInt(guideId, 10) : null,
+            title: ((form.querySelector('[name="title"]') || {}).value || '').trim(),
+            slug: ((form.querySelector('[name="slug"]') || {}).value || '').trim(),
+            excerpt: ((form.querySelector('[name="excerpt"]') || {}).value || '').trim(),
+            content_html: contentHtml,
+            meta_title: ((form.querySelector('[name="meta_title"]') || {}).value || '').trim(),
+            meta_description: ((form.querySelector('[name="meta_description"]') || {}).value || '').trim(),
+            focus_keywords: ((form.querySelector('[name="focus_keywords"]') || {}).value || '').trim(),
+            image_alt: ((form.querySelector('[name="image_alt"]') || {}).value || '').trim(),
+            author_role: ((form.querySelector('[name="author_role"]') || {}).value || '').trim()
+        };
+    }
+
+    function applyTranslation(loc, tr) {
+        ['title', 'slug', 'excerpt', 'content_html', 'meta_title', 'meta_description', 'focus_keywords', 'image_alt', 'author_role'].forEach(function(k) {
+            var el = getField(loc, k);
+            if (el && typeof tr[k] === 'string') {
+                el.value = tr[k];
+            }
+        });
+        var delEl = getField(loc, 'delete');
+        if (delEl) delEl.value = '0';
+        var slugPreview = card.querySelector('[data-trans-slug-preview="' + loc + '"]');
+        if (slugPreview && tr.slug) slugPreview.textContent = tr.slug;
+    }
+
+    function setBusyButtons(busy) {
+        if (btnAll) btnAll.disabled = busy || !isConfigured;
+        document.querySelectorAll('[data-ai-translate-one]').forEach(function(b) {
+            b.disabled = busy || !isConfigured;
+        });
+    }
+
+    async function translateOne(loc, options) {
+        options = options || {};
+        if (!isConfigured || !endpoint) return { ok: false, message: 'AI not configured' };
+
+        var src = collectSourcePayload();
+        if (!src.title) {
+            showFeedback(i18n.errNoSource, 'error');
+            return { ok: false, message: i18n.errNoSource };
+        }
+
+        if (!options.batch) {
+            setBusyButtons(true);
+        }
+        setRowState(loc, 'working');
+
+        try {
+            activeAbort = new AbortController();
+            var resp = await fetch(endpoint, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrf
+                },
+                body: JSON.stringify(Object.assign({ target_locale: loc }, src)),
+                signal: activeAbort.signal
+            });
+            var data = await resp.json().catch(function() { return {}; });
+            if (!resp.ok || !data.ok) {
+                throw new Error(data.message || ('HTTP ' + resp.status));
+            }
+
+            applyTranslation(loc, data.translation || {});
+            refreshAllCounts();
+            selectTab(loc, !options.batch);
+
+            if (!options.batch) {
+                showFeedback(
+                    i18n.okOneTpl
+                        .replace(':lang', loc.toUpperCase())
+                        .replace(':provider', data.provider || '')
+                        .replace(':ms', String(data.latency_ms || 0)),
+                    'success'
+                );
+            }
+            return { ok: true, data: data };
+        } catch (err) {
+            if (err && err.name === 'AbortError') {
+                setRowState(loc, isLocaleReady(loc) ? 'ready' : 'empty');
+                return { ok: false, aborted: true };
+            }
+            setRowState(loc, 'failed');
+            if (!options.batch) {
+                showFeedback(loc.toUpperCase() + ': ' + (err && err.message ? err.message : 'Failed'), 'error');
+            }
+            return { ok: false, message: err && err.message ? err.message : 'Failed' };
+        } finally {
+            activeAbort = null;
+            if (!options.batch) {
+                setBusyButtons(false);
+            }
+        }
+    }
+
+    tabs.forEach(function(tab) {
+        tab.addEventListener('click', function() {
+            selectTab(tab.getAttribute('data-trans-tab'), false);
+        });
+    });
+
+    sidebar.querySelectorAll('[data-trans-jump]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            selectTab(btn.getAttribute('data-trans-jump'), true);
+        });
+    });
+
+    document.querySelectorAll('[data-ai-translate-one]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            var loc = btn.getAttribute('data-ai-translate-one');
+            if (loc) translateOne(loc, { batch: false });
+        });
+    });
+
+    card.querySelectorAll('[data-trans-clear]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            var loc = btn.getAttribute('data-trans-clear');
+            if (!loc) return;
+            ['title', 'slug', 'excerpt', 'content_html', 'meta_title', 'meta_description', 'focus_keywords', 'image_alt', 'author_role'].forEach(function(k) {
+                var el = getField(loc, k);
+                if (el) el.value = '';
+            });
+            var delEl = getField(loc, 'delete');
+            if (delEl) delEl.value = '1';
+            refreshAllCounts();
+            showFeedback(i18n.clearedTpl.replace(':lang', loc.toUpperCase()), 'info');
+        });
+    });
+
+    card.querySelectorAll('[data-trans-field]').forEach(function(el) {
+        el.addEventListener('input', function() {
+            var key = el.getAttribute('data-trans-field') || '';
+            var parts = key.split('.');
+            var loc = parts[0];
+            var field = parts[1];
+            if (!loc) return;
+            var delEl = getField(loc, 'delete');
+            if (delEl && el.value.trim() !== '') delEl.value = '0';
+            if (field === 'slug') {
+                var prev = card.querySelector('[data-trans-slug-preview="' + loc + '"]');
+                if (prev) prev.textContent = el.value.trim() || 'slug';
+            }
+            refreshAllCounts();
+        });
+    });
+
+    if (btnCancel) {
+        btnCancel.addEventListener('click', function() {
+            batchCancelled = true;
+            if (activeAbort) activeAbort.abort();
+        });
+    }
+
+    if (btnAll) {
+        btnAll.addEventListener('click', async function() {
+            if (!isConfigured) return;
+            var src = collectSourcePayload();
+            if (!src.title) {
+                showFeedback(i18n.errNoSource, 'error');
+                return;
+            }
+            var skipFilled = skipFilledChk ? skipFilledChk.checked : true;
+            var queue = allLocales.filter(function(loc) {
+                return !skipFilled || !isLocaleReady(loc);
+            });
+            if (queue.length === 0) {
+                showFeedback(i18n.nothingToDo, 'info');
+                return;
+            }
+
+            batchCancelled = false;
+            setBusyButtons(true);
+            if (btnCancel) {
+                btnCancel.hidden = false;
+                btnCancel.classList.remove('!hidden');
+            }
+            if (progWrap) progWrap.classList.remove('hidden');
+
+            var done = 0;
+            var okCount = 0;
+            var failList = [];
+
+            for (var i = 0; i < queue.length; i++) {
+                if (batchCancelled) break;
+                var loc = queue[i];
+                if (progLabel) {
+                    progLabel.textContent = i18n.progressTpl
+                        .replace(':lang', loc.toUpperCase())
+                        .replace(':current', String(i + 1))
+                        .replace(':total', String(queue.length));
+                }
+                var res = await translateOne(loc, { batch: true });
+                if (res.aborted) break;
+                done++;
+                if (res.ok) okCount++;
+                else failList.push(loc.toUpperCase() + ' (' + (res.message || 'err') + ')');
+
+                var pct = Math.round((done / queue.length) * 100);
+                if (progPct) progPct.textContent = pct + '%';
+                if (progBar) progBar.style.width = pct + '%';
+            }
+
+            if (btnCancel) {
+                btnCancel.hidden = true;
+                btnCancel.classList.add('!hidden');
+            }
+            setBusyButtons(false);
+            refreshAllCounts();
+
+            if (batchCancelled) {
+                showFeedback(i18n.cancelled, 'info');
+            } else if (failList.length > 0) {
+                showFeedback(
+                    i18n.okAllTpl.replace(':ok', String(okCount)).replace(':total', String(queue.length)) + ' · ' + failList.join(', '),
+                    okCount > 0 ? 'info' : 'error'
+                );
+            } else {
+                showFeedback(
+                    i18n.okAllTpl.replace(':ok', String(okCount)).replace(':total', String(queue.length)),
+                    'success'
+                );
+            }
+        });
+    }
 })();
 </script>
 @endsection

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Admin\AiTranslatorController;
 use App\Http\Controllers\Admin\GuideController;
 use App\Http\Controllers\Admin\SeoController as AdminSeoController;
 use App\Http\Controllers\AdminPanelController;
@@ -128,6 +129,12 @@ $registerAdminRoutes = static function (): void {
     Route::post('/settings/smtp/test', [AdminPanelController::class, 'testSmtpSettings'])->name('smtp.test');
     Route::get('/smtp', fn () => redirect()->to(lroute('admin.smtp')));
 
+    Route::get('/settings/ai-translator', [AiTranslatorController::class, 'index'])->name('ai-translator');
+    Route::post('/settings/ai-translator', [AiTranslatorController::class, 'update'])->name('ai-translator.update');
+    Route::post('/settings/ai-translator/test', [AiTranslatorController::class, 'testConnection'])
+        ->middleware('throttle:20,1')
+        ->name('ai-translator.test');
+
     Route::get('/settings/cache', [AdminPanelController::class, 'cacheSettings'])->name('cache');
     Route::post('/settings/cache/clear', [AdminPanelController::class, 'clearCache'])->name('cache.clear');
     Route::get('/cache', fn () => redirect()->to(lroute('admin.cache')));
@@ -213,6 +220,9 @@ $registerAdminRoutes = static function (): void {
         Route::post('/', [GuideController::class, 'store'])->name('store');
         Route::post('/bulk', [GuideController::class, 'bulkAction'])->name('bulk');
         Route::post('/upload-image', [GuideController::class, 'uploadImage'])->name('upload-image');
+        Route::post('/auto-translate', [GuideController::class, 'autoTranslate'])
+            ->middleware('throttle:30,1')
+            ->name('auto-translate');
 
         // Category management (static routes registered before wildcard /{guide})
         Route::get('/categories', [GuideController::class, 'categories'])->name('categories');

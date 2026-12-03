@@ -318,10 +318,23 @@
                                                 @endif
                                             </div>
 
+                                            @php
+                                                $readyTransCodes = [];
+                                                foreach (locale_manager()->prefixedLocales() as $pLoc) {
+                                                    if ($guide->hasCompleteTranslation($pLoc)) {
+                                                        $readyTransCodes[] = strtoupper($pLoc);
+                                                    }
+                                                }
+                                                $readyTransCount = count($readyTransCodes);
+                                            @endphp
                                             <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono-clean text-slate-400 dark:text-slate-500 truncate">
                                                 <span>{{ $docsBasePath }}{{ $dispSlug }}</span>
-                                                @if($guide->hasCompleteTranslation('en'))
-                                                    <span class="arc-badge arc-badge-ok !py-0 !px-1.5 !text-[10px]">{{ __('admin_guides.badge_id_en') }}</span>
+                                                @if($readyTransCount > 1)
+                                                    <span class="arc-badge arc-badge-ok !py-0 !px-1.5 !text-[10px]" title="{{ implode(', ', $readyTransCodes) }}">
+                                                        ID + {{ $readyTransCount }} {{ __('admin_guides.badge_langs_suffix') }}
+                                                    </span>
+                                                @elseif($readyTransCount === 1)
+                                                    <span class="arc-badge arc-badge-ok !py-0 !px-1.5 !text-[10px]">ID + {{ $readyTransCodes[0] }}</span>
                                                 @else
                                                     <span class="arc-badge !py-0 !px-1.5 !text-[10px] bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">{{ __('admin_guides.badge_id_only') }}</span>
                                                 @endif
