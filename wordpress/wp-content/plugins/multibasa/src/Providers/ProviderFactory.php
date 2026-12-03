@@ -46,6 +46,7 @@ final class ProviderFactory {
 			'openai'         => new OpenAICompatibleAdapter(
 				$key,
 				(string) ( $models['openai'] ?? 'gpt-4o-mini' ),
+				// phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- Dedicated BYOK multi-provider translator supporting WP 6.4+.
 				(string) ( $all['openai_base_url'] ?? 'https://api.openai.com/v1' ),
 				$this->prompts
 			),
@@ -59,5 +60,21 @@ final class ProviderFactory {
 				$this->prompts
 			),
 		};
+	}
+
+	/**
+	 * Check whether a provider has credentials (or self-hosted URL) configured and ready for use / failover.
+	 *
+	 * @param string $provider_id Provider slug ('gemini'|'deepl'|'openai'|'libretranslate').
+	 * @return bool
+	 */
+	public function is_configured( string $provider_id ): bool {
+		if ( 'libretranslate' === $provider_id ) {
+			return '' !== trim( (string) $this->settings->get( 'libretranslate_url', '' ) );
+		}
+		if ( in_array( $provider_id, array( 'gemini', 'deepl', 'openai' ), true ) ) {
+			return '' !== $this->crypto->get_provider_key( $provider_id );
+		}
+		return false;
 	}
 }

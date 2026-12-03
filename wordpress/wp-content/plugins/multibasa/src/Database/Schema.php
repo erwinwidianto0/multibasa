@@ -40,8 +40,13 @@ final class Schema {
 		return $wpdb->prefix . 'mlbs_logs';
 	}
 
+	public static function analytics_table(): string {
+		global $wpdb;
+		return $wpdb->prefix . 'mlbs_analytics';
+	}
+
 	/**
-	 * Create or upgrade all 4 MultiBasa custom tables using dbDelta().
+	 * Create or upgrade all MultiBasa custom tables using dbDelta().
 	 *
 	 * @return void
 	 */
@@ -57,6 +62,7 @@ final class Schema {
 		$t_glossary      = self::glossary_table();
 		$t_jobs          = self::jobs_table();
 		$t_logs          = self::logs_table();
+		$t_analytics     = self::analytics_table();
 
 		$sql_translations = "CREATE TABLE {$t_trans} (
 			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -128,12 +134,39 @@ final class Schema {
 			KEY idx_provider_status (provider, status)
 		) {$charset_collate};";
 
+		$sql_analytics = "CREATE TABLE {$t_analytics} (
+			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			visitor_hash CHAR(16) NOT NULL DEFAULT '',
+			user_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			visitor_role VARCHAR(16) NOT NULL DEFAULT 'guest',
+			event_type VARCHAR(16) NOT NULL DEFAULT 'view',
+			locale VARCHAR(16) NOT NULL DEFAULT '',
+			from_locale VARCHAR(16) NOT NULL DEFAULT '',
+			page_path VARCHAR(255) NOT NULL DEFAULT '/',
+			page_title VARCHAR(160) NOT NULL DEFAULT '',
+			object_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			switch_source VARCHAR(24) NOT NULL DEFAULT '',
+			browser_lang VARCHAR(16) NOT NULL DEFAULT '',
+			country_code VARCHAR(8) NOT NULL DEFAULT '',
+			device_type VARCHAR(16) NOT NULL DEFAULT 'desktop',
+			browser_name VARCHAR(24) NOT NULL DEFAULT '',
+			referrer_host VARCHAR(120) NOT NULL DEFAULT '',
+			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			PRIMARY KEY  (id),
+			KEY idx_created_event (created_at, event_type),
+			KEY idx_locale_created (locale, created_at),
+			KEY idx_visitor_created (visitor_hash, created_at),
+			KEY idx_user_id (user_id),
+			KEY idx_path_created (page_path(100), created_at)
+		) {$charset_collate};";
+
 		dbDelta( $sql_translations );
 		dbDelta( $sql_glossary );
 		dbDelta( $sql_jobs );
 		dbDelta( $sql_logs );
+		dbDelta( $sql_analytics );
 
-		update_option( self::DB_VERSION_OPTION, defined( 'MLBS_DB_VERSION' ) ? MLBS_DB_VERSION : '1.0.0', false );
+		update_option( self::DB_VERSION_OPTION, defined( 'MLBS_DB_VERSION' ) ? MLBS_DB_VERSION : '1.1.0', false );
 	}
 
 	/**
@@ -142,7 +175,7 @@ final class Schema {
 	 * @return void
 	 */
 	public static function maybe_upgrade(): void {
-		$target    = defined( 'MLBS_DB_VERSION' ) ? MLBS_DB_VERSION : '1.0.0';
+		$target    = defined( 'MLBS_DB_VERSION' ) ? MLBS_DB_VERSION : '1.1.0';
 		$installed = (string) get_option( self::DB_VERSION_OPTION, '' );
 
 		if ( '' === $installed || version_compare( $installed, $target, '<' ) ) {

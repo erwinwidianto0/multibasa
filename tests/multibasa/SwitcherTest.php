@@ -217,4 +217,69 @@ final class SwitcherTest {
 			throw new \RuntimeException( 'Switcher missing regional hreflang or SVG flags: ' . $reg_html );
 		}
 	}
+
+	public function test_conditional_language_shortcode_and_block_visibility(): void {
+		$settings = new Settings();
+		$settings->update(
+			array(
+				'source_locale'  => 'id_ID',
+				'target_locales' => array( 'en_US', 'ja', 'pt_BR' ),
+				'url_mode'       => 'subdirectory',
+			)
+		);
+
+		$router   = new Router( $settings, new TranslationRepo() );
+		$switcher = new Switcher( $settings, $router );
+
+		// Direct locale visibility evaluation including regional subtag isolation (pt_BR != pt_PT).
+		if ( ! $switcher->is_visible_for_locale( 'include', array( 'en', 'ja' ), 'en_US' ) ) {
+			throw new \RuntimeException( 'include en should match en_US.' );
+		}
+		if ( $switcher->is_visible_for_locale( 'include', array( 'en', 'ja' ), 'id_ID' ) ) {
+			throw new \RuntimeException( 'include en,ja must hide on id_ID.' );
+		}
+		if ( $switcher->is_visible_for_locale( 'exclude', array( 'id' ), 'id_ID' ) ) {
+			throw new \RuntimeException( 'exclude id must hide on id_ID.' );
+		}
+		if ( ! $switcher->is_visible_for_locale( 'exclude', array( 'id' ), 'ja' ) ) {
+			throw new \RuntimeException( 'exclude id must remain visible on ja.' );
+		}
+		if ( ! $switcher->is_visible_for_locale( 'include', array( 'pt-br' ), 'pt_BR' ) ) {
+			throw new \RuntimeException( 'include pt-br must match pt_BR.' );
+		}
+		if ( $switcher->is_visible_for_locale( 'include', array( 'pt-pt' ), 'pt_BR' ) ) {
+			throw new \RuntimeException( 'include pt-pt must NOT match pt_BR.' );
+		}
+
+		// Switch router active locale to en_US and test [mlbs_lang] + Gutenberg block filter.
+		$ref = new \ReflectionClass( $router );
+		$cur = $ref->getProperty( 'current_locale' );
+		$cur->setAccessible( true );
+		$cur->setValue( $router, 'en_US' );
+
+		$shown = $switcher->conditional_lang_shortcode( array( 'include' => 'en,ja' ), 'Promo Global' );
+		$hid   = $switcher->conditional_lang_shortcode( array( 'exclude' => 'en' ), 'Promo Lokal' );
+		if ( 'Promo Global' !== $shown || '' !== $hid ) {
+			throw new \RuntimeException( "Shortcode [mlbs_lang] output mismatch: shown='{$shown}', hid='{$hid}'" );
+		}
+
+		$block_keep = array(
+			'blockName' => 'core/paragraph',
+			'attrs'     => array(
+				'mlbsLangVisibility' => array( 'mode' => 'include', 'locales' => array( 'en_US' ) ),
+			),
+		);
+		$block_hide = array(
+			'blockName' => 'core/paragraph',
+			'attrs'     => array(
+				'mlbsLangVisibility' => array( 'mode' => 'exclude', 'locales' => array( 'en_US' ) ),
+			),
+		);
+		if ( '<p>EN Only</p>' !== $switcher->filter_conditional_block_render( '<p>EN Only</p>', $block_keep ) ) {
+			throw new \RuntimeException( 'Block included for en_US should render.' );
+		}
+		if ( '' !== $switcher->filter_conditional_block_render( '<p>Hidden EN</p>', $block_hide ) ) {
+			throw new \RuntimeException( 'Block excluded for en_US should return empty string.' );
+		}
+	}
 }

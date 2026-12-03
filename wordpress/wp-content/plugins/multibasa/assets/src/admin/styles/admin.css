@@ -1729,6 +1729,68 @@
 .mlbs-wiz-lang-status.is-done .mlbs-wiz-lang-state { color: #15803d; }
 .mlbs-wiz-lang-status.is-error .mlbs-wiz-lang-state { color: var(--ui-danger); }
 
+.mlbs-provider-guide {
+	margin-top: 10px;
+	padding: 12px 14px;
+	border: 1px solid var(--ui-border);
+	border-radius: 8px;
+	background: var(--ui-subtle);
+	display: grid;
+	gap: 8px;
+}
+
+.mlbs-provider-guide-head {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--ui-ink);
+}
+
+.mlbs-provider-guide-note {
+	margin: 0;
+	font-size: 12px;
+	line-height: 1.5;
+	color: var(--ui-ink-muted);
+}
+
+.mlbs-provider-guide-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.mlbs-provider-guide-link {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 5px 10px;
+	border: 1px solid var(--ui-border);
+	border-radius: 7px;
+	background: var(--ui-surface);
+	color: var(--ui-ink);
+	font-size: 12px;
+	font-weight: 500;
+	text-decoration: none;
+}
+
+.mlbs-provider-guide-link:hover {
+	border-color: var(--ui-accent);
+	color: var(--ui-accent);
+}
+
+.mlbs-provider-guide-link.is-primary {
+	border-color: var(--ui-accent);
+	background: var(--ui-accent-soft);
+	color: var(--ui-accent);
+}
+
+.mlbs-provider-guide-link.is-primary:hover {
+	background: var(--ui-accent);
+	color: #ffffff;
+}
+
 @media (max-width: 1120px) {
 	.mlbs-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

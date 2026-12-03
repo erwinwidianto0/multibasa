@@ -13,10 +13,12 @@ declare(strict_types=1);
 
 namespace MultiBasa\Integrations;
 
+use MultiBasa\Core\Plugin;
 use MultiBasa\Core\Settings;
 use MultiBasa\Database\TranslationRepo;
 use MultiBasa\Engine\QueueWorker;
 use MultiBasa\Engine\TranslationService;
+use MultiBasa\Frontend\Router;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -27,6 +29,13 @@ final class ContentTranslator {
 	private Settings $settings;
 	private TranslationRepo $translations;
 	private TranslationService $service;
+
+	/**
+	 * Per-request deduplication map for auto-queued post IDs.
+	 *
+	 * @var array<int, bool>
+	 */
+	private array $auto_queued_posts = array();
 
 	public function __construct( Settings $settings, TranslationRepo $translations, TranslationService $service ) {
 		$this->settings     = $settings;
@@ -130,6 +139,143 @@ final class ContentTranslator {
 	}
 
 	/**
+	 * Register WordPress publish/update transition hook to automatically enqueue background
+	 * translations when opted in by the administrator (`auto_translate_on_publish` / `auto_translate_on_update`).
+	 *
+	 * @param QueueWorker $queue Async queue worker.
+	 * @return void
+	 */
+	public function register_auto_translate_hooks( QueueWorker $queue ): void {
+		if ( ! function_exists( 'add_action' ) ) {
+			return;
+		}
+		add_action(
+			'transition_post_status',
+			function ( string $new_status, string $old_status, mixed $post ) use ( $queue ): void {
+				$this->maybe_enqueue_post_on_transition( $new_status, $old_status, $post, $queue );
+			},
+			20,
+			3
+		);
+	}
+
+	/**
+	 * Determine whether a post status transition qualifies for automatic background translation.
+	 *
+	 * @param string $new_status Target post status.
+	 * @param string $old_status Previous post status.
+	 * @param string $post_type  Post type slug.
+	 * @param int    $post_id    Optional post ID for revision/autosave/exclusion guards.
+	 * @return bool
+	 */
+	public function should_auto_translate_transition( string $new_status, string $old_status, string $post_type, int $post_id = 0 ): bool {
+		if ( 'publish' !== $new_status ) {
+			return false;
+		}
+		if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
+			return false;
+		}
+		if ( $post_id > 0 ) {
+			if ( function_exists( 'wp_is_post_revision' ) && wp_is_post_revision( $post_id ) ) {
+				return false;
+			}
+			if ( function_exists( 'wp_is_post_autosave' ) && wp_is_post_autosave( $post_id ) ) {
+				return false;
+			}
+			if ( function_exists( 'get_post_meta' ) && '1' === (string) get_post_meta( $post_id, Router::EXCLUDE_POST_META_KEY, true ) ) {
+				return false;
+			}
+		}
+
+		$all = $this->settings->all();
+		if ( 'publish' === $old_status ) {
+			if ( empty( $all['auto_translate_on_update'] ) ) {
+				return false;
+			}
+		} elseif ( empty( $all['auto_translate_on_publish'] ) ) {
+			return false;
+		}
+
+		$allowed_types = (array) ( $all['auto_translate_post_types'] ?? array( 'post', 'page', 'product' ) );
+		if ( ! in_array( $post_type, $allowed_types, true ) ) {
+			return false;
+		}
+
+		return true;
+	}
+
+	/**
+	 * Enqueue non-blocking translation jobs for all active target locales on qualifying post transitions.
+	 *
+	 * @param string      $new_status New status.
+	 * @param string      $old_status Old status.
+	 * @param mixed       $post       WP_Post object.
+	 * @param QueueWorker $queue      Queue worker.
+	 * @return array<int, int> Created job IDs.
+	 */
+	public function maybe_enqueue_post_on_transition( string $new_status, string $old_status, mixed $post, QueueWorker $queue ): array {
+		if ( ! ( $post instanceof \WP_Post ) ) {
+			return array();
+		}
+		$post_id = (int) $post->ID;
+		if ( $post_id <= 0 || isset( $this->auto_queued_posts[ $post_id ] ) ) {
+			return array();
+		}
+		if ( ! $this->should_auto_translate_transition( $new_status, $old_status, (string) $post->post_type, $post_id ) ) {
+			return array();
+		}
+
+		$all     = $this->settings->all();
+		$targets = (array) ( $all['target_locales'] ?? array() );
+		if ( defined( 'MLBS_FILE' ) && class_exists( Plugin::class ) ) {
+			$max_targets = Plugin::instance()->max_target_locales();
+			if ( $max_targets > 0 && count( $targets ) > $max_targets ) {
+				$targets = array_slice( $targets, 0, $max_targets );
+			}
+		}
+		if ( empty( $targets ) ) {
+			return array();
+		}
+
+		// Ensure active AI provider is configured before creating background jobs.
+		$provider_id = (string) ( $all['provider'] ?? 'gemini' );
+		if ( 'libretranslate' === $provider_id ) {
+			if ( '' === trim( (string) ( $all['libretranslate_url'] ?? '' ) ) ) {
+				return array();
+			}
+		} elseif ( class_exists( Plugin::class ) && '' === Plugin::instance()->crypto()->get_provider_key( $provider_id ) ) {
+			return array();
+		}
+
+		$this->auto_queued_posts[ $post_id ] = true;
+		$job_type                            = ( 'product' === $post->post_type && ! empty( $all['enable_woocommerce'] ) && class_exists( 'WooCommerce' ) )
+			? 'woocommerce'
+			: 'posts';
+
+		$job_ids = array();
+		foreach ( $targets as $loc ) {
+			$loc_str = trim( (string) $loc );
+			if ( '' === $loc_str ) {
+				continue;
+			}
+			$jid = $queue->enqueue(
+				$job_type,
+				$loc_str,
+				array( $post_id ),
+				array(
+					'overwrite_manual' => false,
+					'trigger'          => 'publish' === $old_status ? 'auto_update' : 'auto_publish',
+				)
+			);
+			if ( $jid > 0 ) {
+				$job_ids[] = $jid;
+			}
+		}
+
+		return $job_ids;
+	}
+
+	/**
 	 * Translate a WordPress Post, Page, CPT, or Attachment for a target locale.
 	 *
 	 * @param int    $post_id          WordPress post ID.
@@ -142,6 +288,14 @@ final class ContentTranslator {
 		if ( ! ( $post instanceof \WP_Post ) ) {
 			return array(
 				'ok'      => false,
+				'post_id' => $post_id,
+				'locale'  => $target_locale,
+				'fields'  => array(),
+			);
+		}
+		if ( function_exists( 'get_post_meta' ) && '1' === (string) get_post_meta( $post_id, Router::EXCLUDE_POST_META_KEY, true ) ) {
+			return array(
+				'ok'      => true,
 				'post_id' => $post_id,
 				'locale'  => $target_locale,
 				'fields'  => array(),

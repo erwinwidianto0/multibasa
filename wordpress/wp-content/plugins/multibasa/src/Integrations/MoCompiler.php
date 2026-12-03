@@ -249,14 +249,14 @@ final class MoCompiler {
 
 		$base_dir = null !== $base_override
 			? rtrim( $base_override, '/\\' )
-			: ( defined( 'WP_CONTENT_DIR' ) ? rtrim( (string) WP_CONTENT_DIR, '/\\' ) . '/languages/multibasa' : '' );
+			: $this->resolve_override_base_dir();
 
 		if ( '' === $base_dir ) {
 			return false;
 		}
 
 		if ( ! is_dir( $base_dir ) ) {
-			$made = wp_mkdir_p( $base_dir );
+			$made = function_exists( 'wp_mkdir_p' ) ? wp_mkdir_p( $base_dir ) : mkdir( $base_dir, 0755, true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Non-WP CLI unit test fallback only.
 			if ( ! $made ) {
 				return false;
 			}
@@ -272,23 +272,54 @@ final class MoCompiler {
 			return false;
 		}
 
-		// Prefer official WP_Filesystem API inside WordPress for full WP.org Plugin Check (PCP) compliance.
-		if ( defined( 'ABSPATH' ) && function_exists( 'WP_Filesystem' ) ) {
-			if ( ! function_exists( 'get_filesystem_method' ) && file_exists( ABSPATH . 'wp-admin/includes/file.php' ) ) {
+		// Use WordPress Filesystem API inside WordPress for full WP.org Plugin Check (PCP) compliance.
+		if ( defined( 'ABSPATH' ) ) {
+			if ( ! function_exists( 'WP_Filesystem' ) && file_exists( ABSPATH . 'wp-admin/includes/file.php' ) ) {
 				require_once ABSPATH . 'wp-admin/includes/file.php';
 			}
 			global $wp_filesystem;
-			if ( ( ! is_object( $wp_filesystem ) ) && function_exists( 'WP_Filesystem' ) ) {
+			if ( ! is_object( $wp_filesystem ) && function_exists( 'WP_Filesystem' ) ) {
 				WP_Filesystem();
 			}
 			if ( is_object( $wp_filesystem ) && method_exists( $wp_filesystem, 'put_contents' ) ) {
 				$mode = defined( 'FS_CHMOD_FILE' ) ? FS_CHMOD_FILE : 0644;
-				if ( $wp_filesystem->put_contents( $target, $contents, $mode ) ) {
-					return true;
+				return (bool) $wp_filesystem->put_contents( $target, $contents, $mode );
+			}
+			if ( file_exists( ABSPATH . 'wp-admin/includes/class-wp-filesystem-base.php' ) && file_exists( ABSPATH . 'wp-admin/includes/class-wp-filesystem-direct.php' ) ) {
+				require_once ABSPATH . 'wp-admin/includes/class-wp-filesystem-base.php';
+				require_once ABSPATH . 'wp-admin/includes/class-wp-filesystem-direct.php';
+				if ( class_exists( '\WP_Filesystem_Direct' ) ) {
+					$direct = new \WP_Filesystem_Direct( null );
+					$mode   = defined( 'FS_CHMOD_FILE' ) ? FS_CHMOD_FILE : 0644;
+					return (bool) $direct->put_contents( $target, $contents, $mode );
 				}
 			}
 		}
 
+		if ( null === $base_override ) {
+			return false;
+		}
+
+		return $this->write_temp_test_file( $target, $contents );
+	}
+
+	/**
+	 * Resolve override language output directory under WordPress's global languages root (`WP_LANG_DIR/multibasa`).
+	 */
+	private function resolve_override_base_dir(): string {
+		if ( defined( 'WP_LANG_DIR' ) && '' !== trim( (string) WP_LANG_DIR ) ) {
+			return rtrim( (string) WP_LANG_DIR, '/\\' ) . '/multibasa';
+		}
+		if ( defined( 'WP_CONTENT_DIR' ) && '' !== trim( (string) WP_CONTENT_DIR ) ) {
+			return rtrim( (string) WP_CONTENT_DIR, '/\\' ) . '/languages/multibasa';
+		}
+		return '';
+	}
+
+	/**
+	 * Atomic write helper used strictly for explicit temporary unit-test directories outside WordPress runtime.
+	 */
+	private function write_temp_test_file( string $target, string $contents ): bool {
 		$rand     = bin2hex( random_bytes( 4 ) );
 		$tmp_file = $target . '.tmp.' . $rand;
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
@@ -296,7 +327,7 @@ final class MoCompiler {
 			return false;
 		}
 
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rename, WordPress.WP.AlternativeFunctions.rename_rename
 		return rename( $tmp_file, $target );
 	}
 }

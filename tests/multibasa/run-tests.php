@@ -2,7 +2,7 @@
 /**
  * Zero-dependency strict E_ALL PHP 8.0-8.4+ unit test runner for MultiBasa.
  *
- * Run: php -d error_reporting=32767 -d display_errors=1 tests/run-tests.php
+ * Run: php -d error_reporting=32767 -d display_errors=1 tests/multibasa/run-tests.php
  *
  * @package MultiBasa\Tests
  */
@@ -13,8 +13,9 @@ if ( 'cli' !== PHP_SAPI ) {
 	exit( 1 );
 }
 
+$mlbs_plugin_dir = dirname( __DIR__, 2 ) . '/wordpress/wp-content/plugins/multibasa/';
 if ( ! defined( 'ABSPATH' ) ) {
-	define( 'ABSPATH', dirname( __DIR__ ) . '/' );
+	define( 'ABSPATH', $mlbs_plugin_dir );
 }
 
 if ( ! function_exists( 'wp_strip_all_tags' ) ) {
@@ -41,7 +42,7 @@ set_error_handler(
 spl_autoload_register(
 	static function ( string $class_name ): void {
 		$prefix   = 'MultiBasa\\';
-		$base_dir = dirname( __DIR__ ) . '/src/';
+		$base_dir = ABSPATH . 'src/';
 		$len      = strlen( $prefix );
 		if ( 0 !== strncmp( $prefix, $class_name, $len ) ) {
 			return;

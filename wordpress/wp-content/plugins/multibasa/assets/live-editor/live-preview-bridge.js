@@ -54,11 +54,24 @@
 		}
 	}
 
+	var extraExcludedSelectors = (window.mlbsPreviewBridgeConfig && Array.isArray(window.mlbsPreviewBridgeConfig.excludedSelectors))
+		? window.mlbsPreviewBridgeConfig.excludedSelectors
+		: [];
+
 	function isInsideIgnored(el) {
 		if (!el || el.nodeType !== 1) return false;
 		if (SKIP_TAGS[el.tagName]) return true;
-		if (el.closest('#wpadminbar, .mlbs-switcher, .mlbs-le-hover-box, .mlbs-le-selected-box')) {
+		if (el.closest('#wpadminbar, .mlbs-switcher, .mlbs-le-hover-box, .mlbs-le-selected-box, .notranslate, [data-no-translation], [translate="no"]')) {
 			return true;
+		}
+		for (var i = 0; i < extraExcludedSelectors.length; i++) {
+			var sel = String(extraExcludedSelectors[i] || '').trim();
+			if (!sel) continue;
+			try {
+				if (el.closest(sel)) return true;
+			} catch (_e) {
+				// Ignore invalid custom CSS selector safely.
+			}
 		}
 		return false;
 	}

@@ -21,6 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class GeminiAdapter implements ProviderInterface {
 
 	public const DEFAULT_MODEL = 'gemini-4-hydrogen';
+	// phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- Dedicated BYOK multi-provider translator supporting WP 6.4+.
 	public const ENDPOINT_URL  = 'https://generativelanguage.googleapis.com/v1/interactions';
 	public const API_REVISION  = '2026-05-20';
 

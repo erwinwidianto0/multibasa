@@ -98,6 +98,7 @@ build_one() {
     --exclude='.git' \
     --exclude='.gitignore' \
     --exclude='.distignore' \
+    --exclude='.pcpignore' \
     --exclude='node_modules' \
     --exclude='assets/src' \
     --exclude='tests' \

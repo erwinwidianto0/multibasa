@@ -41,12 +41,14 @@ final class Settings {
 			'url_mode'                 => 'subdirectory', // subdirectory | query
 			'prefix_default_locale'    => false,
 			'provider'                 => 'gemini',       // gemini | deepl | openai | libretranslate
+			'fallback_provider'        => '',             // '' | gemini | deepl | openai | libretranslate
 			'provider_models'          => array(
 				'gemini'         => 'gemini-4-hydrogen',
 				'deepl'          => 'default',
 				'openai'         => 'gpt-4o-mini',
 				'libretranslate' => 'default',
 			),
+			// phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- Dedicated BYOK multi-provider translator supporting WP 6.4+.
 			'openai_base_url'          => 'https://api.openai.com/v1',
 			'libretranslate_url'       => '',
 			'brand_voice'              => 'natural_professional', // natural_professional | friendly_umkm | formal_business | casual | academic | hospitality
@@ -64,10 +66,21 @@ final class Settings {
 			'enable_woocommerce'       => true,
 			'enable_elementor'         => true,
 			'enable_seo'               => true,
-			'enable_gettext'           => true,
-			'enable_dynamic_dom'       => true,
-			'onboarding_dismissed'     => false,
+			'enable_gettext'             => true,
+			'enable_dynamic_dom'         => true,
+			'auto_translate_on_publish'  => false,
+			'auto_translate_on_update'   => false,
+			'auto_translate_post_types'  => array( 'post', 'page', 'product' ),
+			'enable_multilingual_search' => true,
+			'excluded_paths'             => array(),
+			'excluded_selectors'         => array( '.notranslate', '[data-no-translation]' ),
+			'translator_roles'           => array(),
+			'onboarding_dismissed'       => false,
 			'telemetry_opt_in'         => false,
+			'enable_analytics'         => false,
+			'analytics_exclude_admins' => true,
+			'analytics_identify_users' => false,
+			'analytics_retention_days' => 90,
 			'delete_data_on_uninstall' => false,
 			'white_label'              => array(
 				'enabled'     => false,
@@ -431,6 +444,11 @@ final class Settings {
 			}
 		}
 
+		// Sync translator role capabilities whenever delegated roles change.
+		if ( ( $current['translator_roles'] ?? array() ) !== $sanitized['translator_roles'] ) {
+			Roles::sync( $sanitized['translator_roles'] );
+		}
+
 		$this->cache = $sanitized;
 		return $sanitized;
 	}
@@ -471,6 +489,11 @@ final class Settings {
 		$provider = in_array( (string) ( $raw['provider'] ?? '' ), array( 'gemini', 'deepl', 'openai', 'libretranslate' ), true )
 			? (string) $raw['provider']
 			: 'gemini';
+
+		$fallback_raw      = (string) ( $raw['fallback_provider'] ?? '' );
+		$fallback_provider = in_array( $fallback_raw, array( 'gemini', 'deepl', 'openai', 'libretranslate' ), true ) && $fallback_raw !== $provider
+			? $fallback_raw
+			: '';
 
 		$voices      = array( 'natural_professional', 'friendly_umkm', 'formal_business', 'casual', 'academic', 'hospitality' );
 		$brand_voice = in_array( (string) ( $raw['brand_voice'] ?? '' ), $voices, true )
@@ -514,36 +537,67 @@ final class Settings {
 			'hide_links'  => ! empty( $wl_in['hide_links'] ),
 		);
 
+		$retention_raw  = (int) ( $raw['analytics_retention_days'] ?? 90 );
+		$retention_days = in_array( $retention_raw, array( 30, 90, 180 ), true ) ? $retention_raw : 90;
+
+		$auto_post_types = array_key_exists( 'auto_translate_post_types', $raw )
+			? $this->clean_post_type_list( $raw['auto_translate_post_types'] )
+			: $defaults['auto_translate_post_types'];
+
+		$excluded_paths = array_key_exists( 'excluded_paths', $raw )
+			? $this->clean_path_list( $raw['excluded_paths'] )
+			: array();
+
+		$excluded_selectors = array_key_exists( 'excluded_selectors', $raw )
+			? $this->clean_selector_list( $raw['excluded_selectors'] )
+			: $defaults['excluded_selectors'];
+
+		$translator_roles = array_key_exists( 'translator_roles', $raw )
+			? Roles::sanitize_role_list( $raw['translator_roles'] )
+			: array();
+
 		return array(
-			'source_locale'            => $source_locale,
-			'target_locales'           => $targets,
-			'url_mode'                 => $url_mode,
-			'prefix_default_locale'    => ! empty( $raw['prefix_default_locale'] ),
-			'provider'                 => $provider,
-			'provider_models'          => $models_out,
-			'openai_base_url'          => $this->clean_url( (string) ( $raw['openai_base_url'] ?? $defaults['openai_base_url'] ) ),
-			'libretranslate_url'       => $this->clean_url( (string) ( $raw['libretranslate_url'] ?? '' ) ),
-			'brand_voice'              => $brand_voice,
-			'custom_instructions'      => substr( $this->clean_textarea( (string) ( $raw['custom_instructions'] ?? '' ) ), 0, 1000 ),
-			'auto_translate_slugs'     => ! empty( $raw['auto_translate_slugs'] ),
-			'auto_detect_banner'       => ! empty( $raw['auto_detect_banner'] ),
-			'switcher_style'           => $switcher_style,
-			'switcher_theme'           => $switcher_theme,
-			'switcher_custom_css'      => $switcher_custom_css,
-			'switcher_show_flags'      => ! empty( $raw['switcher_show_flags'] ),
-			'switcher_show_native'     => ! empty( $raw['switcher_show_native'] ),
-			'switcher_floating'        => ! empty( $raw['switcher_floating'] ),
-			'switcher_floating_pos'    => $floating_pos,
-			'admin_language'           => $admin_language,
-			'enable_woocommerce'       => ! empty( $raw['enable_woocommerce'] ),
-			'enable_elementor'         => ! empty( $raw['enable_elementor'] ),
-			'enable_seo'               => ! empty( $raw['enable_seo'] ),
-			'enable_gettext'           => ! empty( $raw['enable_gettext'] ),
-			'enable_dynamic_dom'       => ! array_key_exists( 'enable_dynamic_dom', $raw ) || ! empty( $raw['enable_dynamic_dom'] ),
-			'onboarding_dismissed'     => ! empty( $raw['onboarding_dismissed'] ),
-			'telemetry_opt_in'         => ! empty( $raw['telemetry_opt_in'] ),
-			'delete_data_on_uninstall' => ! empty( $raw['delete_data_on_uninstall'] ),
-			'white_label'              => $wl_out,
+			'source_locale'              => $source_locale,
+			'target_locales'             => $targets,
+			'url_mode'                   => $url_mode,
+			'prefix_default_locale'      => ! empty( $raw['prefix_default_locale'] ),
+			'provider'                   => $provider,
+			'fallback_provider'          => $fallback_provider,
+			'provider_models'            => $models_out,
+			'openai_base_url'            => $this->clean_url( (string) ( $raw['openai_base_url'] ?? $defaults['openai_base_url'] ) ),
+			'libretranslate_url'         => $this->clean_url( (string) ( $raw['libretranslate_url'] ?? '' ) ),
+			'brand_voice'                => $brand_voice,
+			'custom_instructions'        => substr( $this->clean_textarea( (string) ( $raw['custom_instructions'] ?? '' ) ), 0, 1000 ),
+			'auto_translate_slugs'       => ! empty( $raw['auto_translate_slugs'] ),
+			'auto_detect_banner'         => ! empty( $raw['auto_detect_banner'] ),
+			'switcher_style'             => $switcher_style,
+			'switcher_theme'             => $switcher_theme,
+			'switcher_custom_css'        => $switcher_custom_css,
+			'switcher_show_flags'        => ! empty( $raw['switcher_show_flags'] ),
+			'switcher_show_native'       => ! empty( $raw['switcher_show_native'] ),
+			'switcher_floating'          => ! empty( $raw['switcher_floating'] ),
+			'switcher_floating_pos'      => $floating_pos,
+			'admin_language'             => $admin_language,
+			'enable_woocommerce'         => ! empty( $raw['enable_woocommerce'] ),
+			'enable_elementor'           => ! empty( $raw['enable_elementor'] ),
+			'enable_seo'                 => ! empty( $raw['enable_seo'] ),
+			'enable_gettext'             => ! empty( $raw['enable_gettext'] ),
+			'enable_dynamic_dom'         => ! array_key_exists( 'enable_dynamic_dom', $raw ) || ! empty( $raw['enable_dynamic_dom'] ),
+			'auto_translate_on_publish'  => ! empty( $raw['auto_translate_on_publish'] ),
+			'auto_translate_on_update'   => ! empty( $raw['auto_translate_on_update'] ),
+			'auto_translate_post_types'  => $auto_post_types,
+			'enable_multilingual_search' => ! array_key_exists( 'enable_multilingual_search', $raw ) || ! empty( $raw['enable_multilingual_search'] ),
+			'excluded_paths'             => $excluded_paths,
+			'excluded_selectors'         => $excluded_selectors,
+			'translator_roles'           => $translator_roles,
+			'onboarding_dismissed'       => ! empty( $raw['onboarding_dismissed'] ),
+			'telemetry_opt_in'           => ! empty( $raw['telemetry_opt_in'] ),
+			'enable_analytics'           => ! empty( $raw['enable_analytics'] ),
+			'analytics_exclude_admins'   => ! array_key_exists( 'analytics_exclude_admins', $raw ) || ! empty( $raw['analytics_exclude_admins'] ),
+			'analytics_identify_users'   => ! empty( $raw['analytics_identify_users'] ),
+			'analytics_retention_days'   => $retention_days,
+			'delete_data_on_uninstall'   => ! empty( $raw['delete_data_on_uninstall'] ),
+			'white_label'                => $wl_out,
 		);
 	}
 
@@ -667,5 +721,99 @@ final class Settings {
 		}
 		$filtered = filter_var( $url, FILTER_VALIDATE_URL );
 		return is_string( $filtered ) ? $filtered : '';
+	}
+
+	/**
+	 * Sanitize list of post type slugs for automatic publish/update translation.
+	 *
+	 * @param mixed $raw Array or comma/newline-separated string.
+	 * @return array<int, string>
+	 */
+	private function clean_post_type_list( mixed $raw ): array {
+		$items = is_array( $raw ) ? $raw : ( preg_split( '/[\r\n,]+/', (string) ( $raw ?? '' ) ) ?: array() );
+		$out   = array();
+		foreach ( $items as $item ) {
+			$slug = strtolower( preg_replace( '/[^a-zA-Z0-9_-]/', '', trim( (string) $item ) ) ?? '' );
+			if ( '' !== $slug && ! in_array( $slug, $out, true ) ) {
+				$out[] = substr( $slug, 0, 40 );
+				if ( count( $out ) >= 25 ) {
+					break;
+				}
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Sanitize list of excluded relative URL paths (supports `*` wildcard).
+	 *
+	 * @param mixed $raw Array or newline-separated string.
+	 * @return array<int, string>
+	 */
+	private function clean_path_list( mixed $raw ): array {
+		$items = is_array( $raw ) ? $raw : ( preg_split( '/[\r\n]+/', (string) ( $raw ?? '' ) ) ?: array() );
+		$out   = array();
+		foreach ( $items as $item ) {
+			$line = trim( (string) $item );
+			if ( '' === $line ) {
+				continue;
+			}
+			// Strip full URL host if user pasted an absolute URL.
+			if ( str_starts_with( strtolower( $line ), 'http://' ) || str_starts_with( strtolower( $line ), 'https://' ) ) {
+				$parsed = function_exists( 'wp_parse_url' ) ? wp_parse_url( $line, PHP_URL_PATH ) : parse_url( $line, PHP_URL_PATH ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- CLI unit test fallback outside WP.
+				$line   = is_string( $parsed ) ? $parsed : '';
+			}
+			$qpos = strpos( $line, '?' );
+			if ( false !== $qpos ) {
+				$line = substr( $line, 0, $qpos );
+			}
+			$hpos = strpos( $line, '#' );
+			if ( false !== $hpos ) {
+				$line = substr( $line, 0, $hpos );
+			}
+			$line = str_replace( array( "\0", '<', '>', '"', "'" ), '', trim( $line ) );
+			if ( '' === $line ) {
+				continue;
+			}
+			$line = '/' . ltrim( $line, '/' );
+			$line = preg_replace( '#/+#', '/', $line ) ?? $line;
+			if ( strlen( $line ) > 240 ) {
+				$line = substr( $line, 0, 240 );
+			}
+			if ( ! in_array( $line, $out, true ) ) {
+				$out[] = $line;
+				if ( count( $out ) >= 100 ) {
+					break;
+				}
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Sanitize list of CSS selectors whose text/elements must be skipped by AI & visual translation.
+	 *
+	 * @param mixed $raw Array or newline/comma-separated string.
+	 * @return array<int, string>
+	 */
+	private function clean_selector_list( mixed $raw ): array {
+		$items = is_array( $raw ) ? $raw : ( preg_split( '/[\r\n,]+/', (string) ( $raw ?? '' ) ) ?: array() );
+		$out   = array();
+		foreach ( $items as $item ) {
+			$sel = str_replace( array( "\0", '<', '>', ';', '{', '}' ), '', trim( (string) $item ) );
+			if ( '' === $sel || strlen( $sel ) > 120 ) {
+				continue;
+			}
+			if ( 1 !== preg_match( '/^[a-zA-Z0-9_.\-#\[\]="\'\s*:^$~|-]+$/', $sel ) ) {
+				continue;
+			}
+			if ( ! in_array( $sel, $out, true ) ) {
+				$out[] = $sel;
+				if ( count( $out ) >= 60 ) {
+					break;
+				}
+			}
+		}
+		return $out;
 	}
 }

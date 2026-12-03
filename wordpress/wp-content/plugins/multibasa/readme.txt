@@ -1,4 +1,4 @@
-=== MultiBasa - AI Multilingual & Translation Studio (BYOK) ===
+=== MultiBasa ===
 Contributors: multibasa
 Tags: translate, multilingual, ai translator, woocommerce, po mo
 Requires at least: 6.4
@@ -22,6 +22,7 @@ MultiBasa lets you translate your WordPress website using your own AI API key (B
 * **SEO Subdirectory & Query Routing:** Clean ISO 639-1 `/en/`, `/ja/`, `/ar/` URLs compatible with page caches, automatic `<link rel="alternate" hreflang="...">` + `x-default`, self-referencing canonicals, OpenGraph `og:locale`, and RTL (`dir="rtl"`) support for Arabic.
 * **Manual Edit Lock:** Edit any translation (including Elementor widget blocks) side-by-side and automatically lock it against future AI overwrites.
 * **Zero-Bloat Language Switcher (`< 5 KB`):** Gutenberg block (`multibasa/language-switcher`), classic WP Menu switcher, shortcode `[mlbs_switcher]`, and optional floating pill with bundled local SVG flags (zero jQuery, zero external CDN requests).
+* **Privacy-First Local Analytics (Opt-In):** Built-in visitor & language-switch insights inside WP Admin (pages opened, `from -> to` switch flows, switcher source, device & browser language) with zero cookies, zero raw IP storage (daily rotating HMAC hash), Do Not Track / GPC / WP Consent API respect, WordPress GDPR Privacy Exporter/Eraser integration, and 100% local database storage.
 * **Free Edition Language Scope:** Activate your default site language plus 1 target switcher language (2 languages total). Upgrade to MultiBasa Pro for unlimited target languages and Agency White-Label branding.
 
 == Third-Party Services ==
@@ -34,14 +35,16 @@ This plugin connects to external AI translation APIs **only** when explicitly tr
 * **OpenRouter / Groq (Optional OpenAI-Compatible Endpoints)** — Only contacted if the administrator explicitly enters an OpenRouter or Groq base URL and API key. OpenRouter Terms: https://openrouter.ai/terms & Privacy: https://openrouter.ai/privacy | Groq Terms: https://groq.com/terms-of-use/ & Privacy: https://groq.com/privacy-policy/
 * **LibreTranslate (Optional Self-Hosted)** — Connects strictly to the custom LibreTranslate URL entered by the site administrator; no default external server is contacted.
 * **Optional Diagnostic Telemetry (`multibasa.com`)** — Disabled by default (strictly opt-in via Setup Wizard or Switcher & System settings). Only when explicitly enabled by the site administrator does the plugin send non-sensitive technical metadata (`site_hash`, site domain, plugin edition/version, WordPress/PHP version, active default locale, target language count, and active AI provider name) to `https://multibasa.com/api/v1/telemetry/ping`. Zero API keys, emails, personal data, or website content are ever sent. Disabling opt-in stops all pings and permanently deletes the record via `/api/v1/telemetry/opt-out`. Terms: https://multibasa.com/terms | Privacy: https://multibasa.com/privacy
+* **Local Visitor & Switch Analytics (No External Transmission)** — Disabled by default (strictly opt-in inside **MultiBasa → Analytics**). When enabled by an administrator, MultiBasa stores cookieless aggregate page-view and language-switch events exclusively inside the site's own `{prefix}mlbs_analytics` WordPress table (using a daily rotating HMAC visitor hash with zero raw IP storage, automatic DNT/GPC/WP Consent API exclusion, configurable auto-pruning, and WordPress Privacy Policy Guide / Personal Data Exporter & Eraser integration). Zero analytics data ever leaves your website.
 
-No website content is sent to MultiBasa servers. All translations are stored locally inside your WordPress database.
+No website content is sent to MultiBasa servers. All translations and optional local analytics remain strictly inside your WordPress database.
 
 == Source Code ==
 
 The unminified source code for all compiled JavaScript and CSS assets (`assets/build/admin/*`, `assets/build/editor/*`, and `assets/build/blocks/*`) is publicly available in the plugin's official repository:
 
 * Source repository: https://github.com/erwinwidianto0/multibasa (see `wordpress/wp-content/plugins/multibasa/assets/src/` and `package.json`)
+* Human-readable frontend scripts (`assets/frontend/switcher.js`, `assets/frontend/analytics.js`, `assets/frontend/dynamic-dom.js`) are shipped unminified directly inside the plugin package.
 * Build toolchain: `@wordpress/scripts` (`npm install && npm run build`)
 
 == Installation ==

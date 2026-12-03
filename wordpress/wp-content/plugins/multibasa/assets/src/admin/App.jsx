@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from '@wordpress/element';
 import {
+	BarChart3,
 	BookOpen,
 	Compass,
 	Globe,
@@ -17,6 +18,7 @@ import { Badge } from './components/arc/badge/badge';
 import { Skeleton } from './components/arc/skeleton/skeleton';
 import { runFullSiteTranslation } from './utils/fullSiteTranslator';
 import DashboardTab from './tabs/DashboardTab';
+import AnalyticsTab from './tabs/AnalyticsTab';
 import SetupWizard from './tabs/SetupWizard';
 import LanguagesTab from './tabs/LanguagesTab';
 import ProvidersTab from './tabs/ProvidersTab';
@@ -27,6 +29,7 @@ import SwitcherTab from './tabs/SwitcherTab';
 
 const NAV_ICONS = {
 	dashboard: LayoutGrid,
+	analytics: BarChart3,
 	wizard: Compass,
 	languages: Globe,
 	providers: KeyRound,
@@ -44,6 +47,7 @@ function NavIcon({ name }) {
 
 const DEFAULT_TAB_SLUGS = {
 	dashboard: 'multibasa',
+	analytics: 'multibasa-analytics',
 	wizard: 'multibasa-wizard',
 	languages: 'multibasa-languages',
 	providers: 'multibasa-providers',
@@ -91,10 +95,12 @@ function syncWpSubmenuHighlight(pageSlug) {
 
 export default function App({ config }) {
 	const tabSlugs = config.tabSlugs || DEFAULT_TAB_SLUGS;
+	const canManage = config.canManageSettings !== false;
 	const adminBaseUrl = config.adminBaseUrl || 'admin.php';
 	const [tab, setTab] = useState(() => resolveTabFromUrl(tabSlugs, config.initialTab || 'dashboard'));
 	const [settings, setSettings] = useState(null);
 	const [keys, setKeys] = useState({});
+	const [assignableRoles, setAssignableRoles] = useState([]);
 	const [catalog, setCatalog] = useState(config.catalog || {});
 	const [isProActive, setIsProActive] = useState(Boolean(config.isProActive));
 	const [maxTargetLocales, setMaxTargetLocales] = useState(
@@ -157,6 +163,7 @@ export default function App({ config }) {
 			.then((res) => {
 				setSettings(res.settings || {});
 				setKeys(res.keys || {});
+				if (Array.isArray(res.assignable_roles)) setAssignableRoles(res.assignable_roles);
 				if (res.catalog) setCatalog(res.catalog);
 				if (typeof res.is_pro_active === 'boolean') setIsProActive(res.is_pro_active);
 				if (typeof res.max_target_locales === 'number') setMaxTargetLocales(res.max_target_locales);
@@ -342,17 +349,25 @@ export default function App({ config }) {
 		syncWpSubmenuLabels(uiLang, tabSlugs);
 	}, [uiLang]);
 
-	const navItems = [
-		{ id: 'dashboard', label: navLabels.dashboard },
-		{ id: 'wizard', label: navLabels.wizard },
-		{ id: 'languages', label: navLabels.languages },
-		{ id: 'providers', label: navLabels.providers },
-		{ id: 'bulk', label: navLabels.bulk },
-		{ id: 'gettext', label: navLabels.gettext },
-		{ id: 'glossary', label: navLabels.glossary },
-		{ id: 'switcher', label: navLabels.switcher },
-		...(hasProModule ? [{ id: 'license', label: navLabels.license }] : []),
-	];
+	const navItems = canManage
+		? [
+				{ id: 'dashboard', label: navLabels.dashboard },
+				{ id: 'analytics', label: navLabels.analytics },
+				{ id: 'wizard', label: navLabels.wizard },
+				{ id: 'languages', label: navLabels.languages },
+				{ id: 'providers', label: navLabels.providers },
+				{ id: 'bulk', label: navLabels.bulk },
+				{ id: 'gettext', label: navLabels.gettext },
+				{ id: 'glossary', label: navLabels.glossary },
+				{ id: 'switcher', label: navLabels.switcher },
+				...(hasProModule ? [{ id: 'license', label: navLabels.license }] : []),
+			]
+		: [
+				{ id: 'dashboard', label: navLabels.dashboard },
+				{ id: 'bulk', label: navLabels.bulk },
+				{ id: 'gettext', label: navLabels.gettext },
+				{ id: 'glossary', label: navLabels.glossary },
+			];
 
 	return (
 		<div className="mlbs-admin">
@@ -373,7 +388,7 @@ export default function App({ config }) {
 					</div>
 				</div>
 				<div className="mlbs-topbar-tools">
-					{tab !== 'wizard' && (
+					{canManage && tab !== 'wizard' && (
 						<a
 							href={getTabUrl('wizard')}
 							className="mlbs-topbar-link"
@@ -393,7 +408,7 @@ export default function App({ config }) {
 				</div>
 			</header>
 
-			{tab === 'wizard' ? (
+			{canManage && tab === 'wizard' ? (
 				<main className="mlbs-main">
 					<ActiveProgressCard
 						job={activeJob}
@@ -479,6 +494,7 @@ export default function App({ config }) {
 										settings={settings}
 										flagsUrl={config.flagsUrl || ''}
 										uiLang={uiLang}
+										canManage={canManage}
 										jobCompletedTick={jobCompletedTick}
 										onTrackJob={handleTrackJob}
 										onSettingsUpdated={setSettings}
@@ -486,7 +502,16 @@ export default function App({ config }) {
 										onNotify={notify}
 									/>
 								)}
-								{tab === 'languages' && (
+								{canManage && tab === 'analytics' && (
+									<AnalyticsTab
+										settings={settings}
+										flagsUrl={config.flagsUrl || ''}
+										uiLang={uiLang}
+										onUpdated={setSettings}
+										onNotify={notify}
+									/>
+								)}
+								{canManage && tab === 'languages' && (
 									<LanguagesTab
 										settings={settings}
 										catalog={catalog}
@@ -500,7 +525,7 @@ export default function App({ config }) {
 										onNotify={notify}
 									/>
 								)}
-								{tab === 'providers' && (
+								{canManage && tab === 'providers' && (
 									<ProvidersTab
 										settings={settings}
 										keys={keys}
@@ -515,12 +540,14 @@ export default function App({ config }) {
 										settings={settings}
 										catalog={catalog}
 										uiLang={uiLang}
+										canManage={canManage}
 										jobCompletedTick={jobCompletedTick}
 										fullSiteRunning={fullSiteRunning}
 										onStartFullSiteAll={handleStartFullSiteAll}
 										onStopFullSiteAll={handleStopFullSiteAll}
 										onTrackJob={handleTrackJob}
 										onLocalProgress={setLocalProgress}
+										onSettingsUpdated={setSettings}
 										onNotify={notify}
 									/>
 								)}
@@ -529,6 +556,7 @@ export default function App({ config }) {
 										settings={settings}
 										catalog={catalog}
 										uiLang={uiLang}
+										canManage={canManage}
 										jobCompletedTick={jobCompletedTick}
 										onTrackJob={handleTrackJob}
 										onNotify={notify}
@@ -537,18 +565,20 @@ export default function App({ config }) {
 								{tab === 'glossary' && (
 									<GlossaryTab settings={settings} catalog={catalog} uiLang={uiLang} onNotify={notify} />
 								)}
-								{tab === 'switcher' && (
+								{canManage && tab === 'switcher' && (
 									<SwitcherTab
 										settings={settings}
 										catalog={catalog}
 										flagsUrl={config.flagsUrl || ''}
 										uiLang={uiLang}
 										wpAdminLocale={wpAdminLocale}
+										assignableRoles={assignableRoles}
 										onUpdated={setSettings}
+										onRolesUpdated={setAssignableRoles}
 										onNotify={notify}
 									/>
 								)}
-								{tab === 'license' && hasProModule && ProLicenseTab && (
+								{canManage && tab === 'license' && hasProModule && ProLicenseTab && (
 									<ProLicenseTab
 										settings={settings}
 										uiLang={uiLang}

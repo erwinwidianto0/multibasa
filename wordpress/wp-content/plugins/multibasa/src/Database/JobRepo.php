@@ -65,9 +65,9 @@ final class JobRepo {
 		global $wpdb;
 		$table = Schema::jobs_table();
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$row = $wpdb->get_row(
-			$wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d LIMIT 1", absint( $job_id ) ),
+			$wpdb->prepare( 'SELECT * FROM %i WHERE id = %d LIMIT 1', $table, absint( $job_id ) ),
 			ARRAY_A
 		);
 
@@ -84,9 +84,9 @@ final class JobRepo {
 		global $wpdb;
 		$table = Schema::jobs_table();
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
-			$wpdb->prepare( "SELECT * FROM {$table} ORDER BY id DESC LIMIT %d", max( 1, min( 100, $limit ) ) ),
+			$wpdb->prepare( 'SELECT * FROM %i ORDER BY id DESC LIMIT %d', $table, max( 1, min( 100, $limit ) ) ),
 			ARRAY_A
 		);
 
@@ -107,10 +107,11 @@ final class JobRepo {
 		$table = Schema::jobs_table();
 		$now   = current_time( 'mysql', true );
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$row = $wpdb->get_row(
 			$wpdb->prepare(
-				"SELECT * FROM {$table} WHERE status IN ('queued', 'running') AND (next_run_at IS NULL OR next_run_at <= %s) ORDER BY id ASC LIMIT 1",
+				"SELECT * FROM %i WHERE status IN ('queued', 'running') AND (next_run_at IS NULL OR next_run_at <= %s) ORDER BY id ASC LIMIT 1",
+				$table,
 				$now
 			),
 			ARRAY_A
@@ -196,10 +197,11 @@ final class JobRepo {
 		global $wpdb;
 		$table = Schema::jobs_table();
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$deleted = $wpdb->query(
 			$wpdb->prepare(
-				"DELETE FROM {$table} WHERE status IN (%s, %s, %s)",
+				'DELETE FROM %i WHERE status IN (%s, %s, %s)',
+				$table,
 				'completed',
 				'failed',
 				'cancelled'

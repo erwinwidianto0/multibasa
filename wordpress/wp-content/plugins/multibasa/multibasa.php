@@ -53,7 +53,7 @@ if ( defined( 'MLBS_LOADED' ) ) {
 define( 'MLBS_LOADED', true );
 
 define( 'MLBS_VERSION', '1.0.0' );
-define( 'MLBS_DB_VERSION', '1.0.0' );
+define( 'MLBS_DB_VERSION', '1.1.0' );
 define( 'MLBS_FILE', __FILE__ );
 define( 'MLBS_BASENAME', $mlbs_current_basename );
 define( 'MLBS_DIR', plugin_dir_path( __FILE__ ) );

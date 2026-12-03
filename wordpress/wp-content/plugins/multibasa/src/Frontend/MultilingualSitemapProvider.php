@@ -195,6 +195,7 @@ final class MultilingualSitemapProvider extends \WP_Sitemaps_Provider {
 			$types['oembed_cache']
 		);
 		if ( function_exists( 'apply_filters' ) ) {
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core WordPress sitemaps filter.
 			$types = apply_filters( 'wp_sitemaps_post_types', $types );
 		}
 		return is_array( $types ) ? array_values( array_keys( $types ) ) : array();

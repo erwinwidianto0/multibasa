@@ -349,8 +349,10 @@ final class OutputFilter {
 
 		if ( '' !== $plain_source ) {
 			$plain_source = preg_replace( '/\s+/u', ' ', str_replace( "\xC2\xA0", ' ', $plain_source ) ) ?? $plain_source;
-			$length       = (int) apply_filters( 'excerpt_length', 55 );
-			$more         = (string) apply_filters( 'excerpt_more', ' [&hellip;]' );
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core WordPress filter.
+			$length = (int) apply_filters( 'excerpt_length', 55 );
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core WordPress filter.
+			$more = (string) apply_filters( 'excerpt_more', ' [&hellip;]' );
 			return wp_trim_words( trim( $plain_source ), max( 10, $length ), $more );
 		}
 
@@ -664,6 +666,7 @@ final class OutputFilter {
 			return;
 		}
 		if (
+			$this->router->is_current_request_excluded() ||
 			( function_exists( 'is_feed' ) && is_feed() ) ||
 			( function_exists( 'is_robots' ) && is_robots() ) ||
 			( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() )
@@ -679,6 +682,7 @@ final class OutputFilter {
 		}
 
 		$map                     = $bundle['map'];
+		$excluded_selectors      = $this->router->get_excluded_selectors();
 		$this->active_visual_map = $map;
 
 		// Also override WP Core / WooCommerce / Theme `.mo` gettext calls on this exact page so manual
@@ -689,11 +693,11 @@ final class OutputFilter {
 		add_filter( 'ngettext_with_context', array( $this, 'filter_visual_ngettext_ctx' ), 999, 6 );
 
 		ob_start(
-			function ( string $buffer ) use ( $map ): string {
+			function ( string $buffer ) use ( $map, $excluded_selectors ): string {
 				if ( '' === trim( $buffer ) || ! str_contains( $buffer, '<' ) ) {
 					return $buffer;
 				}
-				return self::apply_visual_strings_to_html( $buffer, $map );
+				return self::apply_visual_strings_to_html( $buffer, $map, $excluded_selectors );
 			}
 		);
 	}
@@ -735,7 +739,10 @@ final class OutputFilter {
 		wp_localize_script(
 			'mlbs-dynamic-dom',
 			'mlbsDynamicDomConfig',
-			array( 'map' => $plain_map )
+			array(
+				'map'               => $plain_map,
+				'excludedSelectors' => $this->router->get_excluded_selectors(),
+			)
 		);
 	}
 
@@ -822,11 +829,12 @@ final class OutputFilter {
 	 * Strictly skips `<script>`, `<style>`, `<code>`, `<pre>`, `<svg>`, `<textarea>`, `<noscript>`,
 	 * `#wpadminbar`, and `.mlbs-switcher` so Elementor, WooCommerce, and theme scripts stay 100% intact.
 	 *
-	 * @param string                $html Full rendered HTML document.
-	 * @param array<string, string> $map  Exact source text => translated text map.
+	 * @param string                $html               Full rendered HTML document.
+	 * @param array<string, string> $map                Exact source text => translated text map.
+	 * @param array<int, string>    $excluded_selectors Optional CSS selectors whose HTML blocks must stay untouched.
 	 * @return string Transformed HTML.
 	 */
-	public static function apply_visual_strings_to_html( string $html, array $map ): string {
+	public static function apply_visual_strings_to_html( string $html, array $map, array $excluded_selectors = array() ): string {
 		if ( '' === trim( $html ) || empty( $map ) ) {
 			return $html;
 		}
@@ -875,6 +883,18 @@ final class OutputFilter {
 			},
 			$html
 		) ?? $html;
+
+		// 1.5. Losslessly shield elements matching built-in `.notranslate` / `[data-no-translation]` / `[translate="no"]`
+		//      and any user-configured CSS exclusion selectors (balanced tag scan, never mutates HTML5 structure).
+		$effective_selectors = array_values(
+			array_unique(
+				array_merge(
+					array( '.notranslate', '[data-no-translation]', '[translate="no"]' ),
+					array_filter( array_map( static fn( $s ): string => trim( (string) $s ), $excluded_selectors ) )
+				)
+			)
+		);
+		$html = self::shield_excluded_html_elements( $html, $effective_selectors, $tokens, $token_idx );
 
 		// 2. Translate `<head>` `<title>` (decode WP wptexturize / esc_html entities like &#8211; &amp; first).
 		$html = preg_replace_callback(
@@ -1086,9 +1106,154 @@ final class OutputFilter {
 	}
 
 	/**
+	 * Losslessly shield HTML elements matching simple CSS selectors (`.class`, `#id`, `[attr]`, `[attr="val"]`, `tag.class`)
+	 * using balanced tag scanning without ever re-serializing HTML5 via DOMDocument.
+	 *
+	 * @param string                $html      Document HTML.
+	 * @param array<int, string>    $selectors CSS selector patterns.
+	 * @param array<string, string> $tokens    Token map (by reference).
+	 * @param int                   $token_idx Running token counter (by reference).
+	 * @return string
+	 */
+	private static function shield_excluded_html_elements( string $html, array $selectors, array &$tokens, int &$token_idx ): string {
+		if ( empty( $selectors ) || ! str_contains( $html, '<' ) ) {
+			return $html;
+		}
+
+		// Build opening-tag matchers from simple selectors.
+		$compiled = array();
+		foreach ( $selectors as $sel ) {
+			$s = trim( (string) $sel );
+			if ( '' === $s ) {
+				continue;
+			}
+			if ( 1 === preg_match( '/^([a-zA-Z0-9_-]*)\[([a-zA-Z0-9_-]+)(?:=[\"\']?([^\"\'\]]+)[\"\']?)?\]$/', $s, $m ) ) {
+				$compiled[] = array(
+					'kind' => 'attr',
+					'tag'  => strtolower( $m[1] ),
+					'name' => strtolower( $m[2] ),
+					'val'  => isset( $m[3] ) ? strtolower( $m[3] ) : null,
+				);
+			} elseif ( 1 === preg_match( '/^([a-zA-Z0-9_-]*)\.([a-zA-Z0-9_-]+)$/', $s, $m ) ) {
+				$compiled[] = array(
+					'kind' => 'class',
+					'tag'  => strtolower( $m[1] ),
+					'val'  => $m[2],
+				);
+			} elseif ( 1 === preg_match( '/^([a-zA-Z0-9_-]*)#([a-zA-Z0-9_-]+)$/', $s, $m ) ) {
+				$compiled[] = array(
+					'kind' => 'id',
+					'tag'  => strtolower( $m[1] ),
+					'val'  => $m[2],
+				);
+			}
+		}
+		if ( empty( $compiled ) ) {
+			return $html;
+		}
+
+		$void_tags = array( 'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr' );
+		$out       = '';
+		$cursor    = 0;
+		$len       = strlen( $html );
+
+		while ( $cursor < $len && preg_match( '/<([a-zA-Z][a-zA-Z0-9:-]*)(\s+[^>]*)?>/s', $html, $tm, PREG_OFFSET_CAPTURE, $cursor ) ) {
+			$tag_start = (int) $tm[0][1];
+			$tag_full  = (string) $tm[0][0];
+			$tag_name  = strtolower( (string) $tm[1][0] );
+			$attrs     = (string) ( $tm[2][0] ?? '' );
+			$after_tag = $tag_start + strlen( $tag_full );
+
+			$matched = false;
+			if ( '' !== $attrs ) {
+				foreach ( $compiled as $rule ) {
+					if ( '' !== $rule['tag'] && $rule['tag'] !== $tag_name ) {
+						continue;
+					}
+					if ( 'class' === $rule['kind'] ) {
+						if ( 1 === preg_match( '/\bclass\s*=\s*[\"\']([^\"\']*)[\"\']/i', $attrs, $cm ) ) {
+							$cls_list = preg_split( '/\s+/', trim( $cm[1] ) ) ?: array();
+							if ( in_array( $rule['val'], $cls_list, true ) ) {
+								$matched = true;
+								break;
+							}
+						}
+					} elseif ( 'id' === $rule['kind'] ) {
+						if ( 1 === preg_match( '/\bid\s*=\s*[\"\']' . preg_quote( (string) $rule['val'], '/' ) . '[\"\']/i', $attrs ) ) {
+							$matched = true;
+							break;
+						}
+					} elseif ( 'attr' === $rule['kind'] ) {
+						$an = preg_quote( (string) $rule['name'], '/' );
+						if ( null === $rule['val'] ) {
+							if ( 1 === preg_match( '/\b' . $an . '(?:\s*=|\s|$)/i', $attrs ) ) {
+								$matched = true;
+								break;
+							}
+						} elseif ( 1 === preg_match( '/\b' . $an . '\s*=\s*[\"\']?' . preg_quote( (string) $rule['val'], '/' ) . '[\"\']?(?:\s|$)/i', $attrs ) ) {
+							$matched = true;
+							break;
+						}
+					}
+				}
+			}
+
+			if ( ! $matched ) {
+				$out   .= substr( $html, $cursor, $after_tag - $cursor );
+				$cursor = $after_tag;
+				continue;
+			}
+
+			$out .= substr( $html, $cursor, $tag_start - $cursor );
+
+			// Self-closing or void element: shield only this single tag.
+			if ( in_array( $tag_name, $void_tags, true ) || str_ends_with( rtrim( $tag_full ), '/>' ) ) {
+				$placeholder            = '<!--__MLBS_PROT_' . ( $token_idx++ ) . '__-->';
+				$tokens[ $placeholder ] = $tag_full;
+				$out                   .= $placeholder;
+				$cursor                 = $after_tag;
+				continue;
+			}
+
+			// Balanced scan for matching closing </tag_name>.
+			$depth   = 1;
+			$pos     = $after_tag;
+			$end_pos = $after_tag;
+			$qtag    = preg_quote( $tag_name, '/' );
+			while ( $depth > 0 && preg_match( '/<(\/?)' . $qtag . '(?:\s[^>]*|\/)?>/is', $html, $nm, PREG_OFFSET_CAPTURE, $pos ) ) {
+				$n_full = (string) $nm[0][0];
+				$n_off  = (int) $nm[0][1];
+				$pos    = $n_off + strlen( $n_full );
+				if ( '/' === $nm[1][0] ) {
+					--$depth;
+					if ( 0 === $depth ) {
+						$end_pos = $pos;
+					}
+				} elseif ( ! str_ends_with( rtrim( $n_full ), '/>' ) ) {
+					++$depth;
+				}
+			}
+
+			$block                  = substr( $html, $tag_start, $end_pos - $tag_start );
+			$placeholder            = '<!--__MLBS_PROT_' . ( $token_idx++ ) . '__-->';
+			$tokens[ $placeholder ] = $block;
+			$out                   .= $placeholder;
+			$cursor                 = $end_pos;
+		}
+
+		if ( $cursor < $len ) {
+			$out .= substr( $html, $cursor );
+		}
+		return $out;
+	}
+
+	/**
 	 * Lookup translated field for a post (tries exact hash match first, then object-level fallback).
 	 */
 	private function lookup_post_field( int $post_id, string $field_key, string $source_text ): ?string {
+		if ( $this->router->is_post_excluded( $post_id ) ) {
+			return null;
+		}
 		$locale = $this->router->get_current_locale();
 		$exact  = $this->translations->find_by_source( $source_text, $locale, 'post', $post_id, $field_key );
 		if ( is_array( $exact ) && '' !== (string) $exact['translated_text'] ) {

@@ -46,10 +46,26 @@
 		return Object.prototype.hasOwnProperty.call(normMap, n) ? normMap[n] : null;
 	}
 
+	var extraSelectors = Array.isArray(cfg.excludedSelectors) ? cfg.excludedSelectors : [];
+
 	function isIgnored(el) {
 		if (!el || el.nodeType !== 1) return false;
 		if (SKIP_TAGS[el.tagName]) return true;
-		return Boolean(el.closest && el.closest('#wpadminbar, .mlbs-switcher'));
+		if (el.closest && el.closest('#wpadminbar, .mlbs-switcher, .notranslate, [data-no-translation], [translate="no"]')) {
+			return true;
+		}
+		if (el.closest && extraSelectors.length) {
+			for (var i = 0; i < extraSelectors.length; i++) {
+				var sel = String(extraSelectors[i] || '').trim();
+				if (!sel) continue;
+				try {
+					if (el.closest(sel)) return true;
+				} catch (_e) {
+					// Ignore malformed custom CSS selector gracefully.
+				}
+			}
+		}
+		return false;
 	}
 
 	function translateNode(root) {

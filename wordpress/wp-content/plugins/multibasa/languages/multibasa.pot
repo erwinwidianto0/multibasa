@@ -3,93 +3,318 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: multibasa\n"
-"POT-Creation-Date: 2026-12-03 03:43+0000\n"
+"POT-Creation-Date: 2026-12-03 08:20+0000\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Domain: multibasa\n"
 
-#: src/Frontend/Switcher.php:99
-#: src/Frontend/Switcher.php:293
+#: src/Frontend/AnalyticsTracker.php:65
+msgid "When Local Language Analytics is enabled by the site administrator, MultiBasa records anonymous aggregate counts of viewed languages, page paths, language switcher interactions, browser language preferences, and simplified device/browser categories inside this website database only."
+msgstr ""
+
+#: src/Frontend/AnalyticsTracker.php:66
+msgid "MultiBasa never stores raw IP addresses, never sets tracking cookies, and never transmits visitor analytics to external servers. Visitor session distinction uses a non-reversible daily rotating HMAC hash and respects browser Do Not Track (DNT) and Global Privacy Control (GPC) signals."
+msgstr ""
+
+#: src/Frontend/AnalyticsTracker.php:67
+msgid "If the administrator optionally enables logged-in user identification, records linked to your account can be exported or anonymized through WordPress Personal Data Export and Erasure tools."
+msgstr ""
+
+#: src/Frontend/AnalyticsTracker.php:83
+#: src/Frontend/AnalyticsTracker.php:160
+msgid "MultiBasa Language Analytics"
+msgstr ""
+
+#: src/Frontend/AnalyticsTracker.php:112
+msgid "MultiBasa Language Activity"
+msgstr ""
+
+#: src/Frontend/AnalyticsTracker.php:116
+msgid "Event Type"
+msgstr ""
+
+#: src/Frontend/AnalyticsTracker.php:120
+msgid "Language"
+msgstr ""
+
+#: src/Frontend/AnalyticsTracker.php:124
+msgid "From Language"
+msgstr ""
+
+#: src/Frontend/AnalyticsTracker.php:128
+msgid "Page Path"
+msgstr ""
+
+#: src/Frontend/AnalyticsTracker.php:132
+msgid "Device / Browser"
+msgstr ""
+
+#: src/Frontend/AnalyticsTracker.php:136
+msgid "Date (UTC)"
+msgstr ""
+
+#: src/Frontend/AnalyticsTracker.php:188
+msgid "Removed user identity links from MultiBasa language analytics records."
+msgstr ""
+
+#: src/Frontend/Switcher.php:106
+#: src/Frontend/Switcher.php:538
 msgid "MultiBasa Language Switcher"
 msgstr ""
 
-#: src/Frontend/Switcher.php:118
+#: src/Frontend/Switcher.php:125
 msgid "Pemilih Bahasa (Otomatis)"
 msgstr ""
 
-#: src/Frontend/Switcher.php:121
+#: src/Frontend/Switcher.php:128
 msgid "Bahasa"
 msgstr ""
 
-#: src/Frontend/Switcher.php:128
+#: src/Frontend/Switcher.php:135
 msgid "Tambahkan ke Menu"
 msgstr ""
 
-#: src/Frontend/Switcher.php:269
+#: src/Frontend/Switcher.php:407
+msgid "MultiBasa — Visibilitas Bahasa"
+msgstr ""
+
+#: src/Frontend/Switcher.php:409
+msgid "Tampilkan di semua bahasa"
+msgstr ""
+
+#: src/Frontend/Switcher.php:410
+msgid "Hanya tampil di bahasa terpilih"
+msgstr ""
+
+#: src/Frontend/Switcher.php:411
+msgid "Sembunyikan di bahasa terpilih"
+msgstr ""
+
+#: src/Frontend/Switcher.php:514
 msgid "Language Suggestion"
 msgstr ""
 
-#: src/Frontend/Switcher.php:270
+#: src/Frontend/Switcher.php:515
 msgid "Dismiss"
 msgstr ""
 
-#: src/Frontend/Switcher.php:436
-#: src/Frontend/Switcher.php:471
+#: src/Frontend/Switcher.php:690
+#: src/Frontend/Switcher.php:727
 msgid "Language Switcher"
 msgstr ""
 
-#: src/Frontend/LiveEditor.php:109
+#: src/Frontend/LiveEditor.php:110
 msgid "Buka Live Visual Page Translator MultiBasa untuk halaman ini"
 msgstr ""
 
-#: src/Admin/MetaBox.php:85
+#: src/Admin/MetaBox.php:115
 msgid "Memproses..."
 msgstr ""
 
-#: src/Admin/MetaBox.php:86
-#: src/Admin/MetaBox.php:363
+#: src/Admin/MetaBox.php:116
+#: src/Admin/MetaBox.php:410
 msgid "Terjemahkan"
 msgstr ""
 
-#: src/Admin/MetaBox.php:87
+#: src/Admin/MetaBox.php:117
 msgid "Terjemahan selesai disimpan."
 msgstr ""
 
-#: src/Admin/MetaBox.php:88
+#: src/Admin/MetaBox.php:118
 msgid "Gagal menerjemahkan."
 msgstr ""
 
-#: src/Admin/MetaBox.php:307
+#: src/Admin/MetaBox.php:338
 msgid "MultiBasa — Status Terjemahan"
 msgstr ""
 
-#: src/Admin/MetaBox.php:322
+#: src/Admin/MetaBox.php:353
 msgid "Belum ada bahasa target aktif."
 msgstr ""
 
-#: src/Admin/MetaBox.php:324
+#: src/Admin/MetaBox.php:355
 msgid "Atur Bahasa"
 msgstr ""
 
-#: src/Admin/MetaBox.php:339
+#: src/Admin/MetaBox.php:378
+msgid "Kecualikan halaman ini dari terjemahan MultiBasa"
+msgstr ""
+
+#: src/Admin/MetaBox.php:386
 msgid "Tersimpan (AI)"
 msgstr ""
 
-#: src/Admin/MetaBox.php:340
+#: src/Admin/MetaBox.php:387
 msgid "Edit Manual"
 msgstr ""
 
-#: src/Admin/MetaBox.php:341
+#: src/Admin/MetaBox.php:388
 msgid "Perlu Update"
 msgstr ""
 
-#: src/Admin/MetaBox.php:342
+#: src/Admin/MetaBox.php:389
 msgid "Belum"
 msgstr ""
 
-#: src/Admin/AdminMenu.php:161
+#: src/Admin/MetaBox.php:417
+msgid "Buka Visual Editor"
+msgstr ""
+
+#: src/Admin/AdminMenu.php:169
 msgid "Anda tidak memiliki izin mengakses halaman ini."
+msgstr ""
+
+#: src/Admin/AdminMenu.php:177
+msgid "Hanya Administrator yang dapat mengakses pengaturan ini."
+msgstr ""
+
+#: src/Admin/SiteHealth.php:52
+msgid "MultiBasa — Permalink & URL Routing"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:56
+msgid "MultiBasa — Direktori Override Bahasa (.mo/.l10n.php)"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:60
+msgid "MultiBasa — Konfigurasi Provider AI BYOK"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:64
+msgid "MultiBasa — Antrean Latar Belakang & Cron"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:83
+msgid "Routing URL multibahasa MultiBasa siap digunakan"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:89
+msgid "Struktur permalink WordPress sesuai dengan mode routing bahasa MultiBasa aktif."
+msgstr ""
+
+#: src/Admin/SiteHealth.php:97
+msgid "Mode URL subdirektori MultiBasa membutuhkan Pretty Permalinks"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:103
+msgid "MultiBasa menggunakan mode URL subdirektori (/en/, /ja/), tetapi WordPress masih menggunakan struktur permalink Plain (?p=123). Aktifkan struktur Post name atau ubah MultiBasa ke mode parameter ?lang=."
+msgstr ""
+
+#: src/Admin/SiteHealth.php:104
+msgid "Buka Pengaturan Permalink"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:122
+msgid "Direktori %s siap menyimpan kompilasi override tema, plugin, dan WordPress Core secara aman."
+msgstr ""
+
+#: src/Admin/SiteHealth.php:124
+msgid "Direktori bahasa MultiBasa (.mo / .l10n.php) dapat ditulis"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:137
+msgid "Direktori bahasa WordPress (WP_LANG_DIR) tidak dapat ditulis"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:143
+msgid "MultiBasa tidak dapat menulis berkas .po, .mo, dan .l10n.php ke wp-content/languages/multibasa/. Periksa izin folder (chmod 755) di server hosting Anda."
+msgstr ""
+
+#: src/Admin/SiteHealth.php:164
+msgid " Failover otomatis aktif ke provider cadangan (%s)."
+msgstr ""
+
+#: src/Admin/SiteHealth.php:167
+msgid "Provider AI utama (%s) terenkripsi dan siap digunakan."
+msgstr ""
+
+#: src/Admin/SiteHealth.php:169
+msgid "Provider AI BYOK MultiBasa telah terkonfigurasi"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:183
+msgid "Provider AI aktif (%s) belum memiliki API key atau endpoint. Terjemahan manual tetap berfungsi, namun terjemahan otomatis AI membutuhkan kredensial BYOK Anda."
+msgstr ""
+
+#: src/Admin/SiteHealth.php:185
+msgid "API key Provider AI MultiBasa belum diatur"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:192
+msgid "Atur Provider AI MultiBasa"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:216
+msgid "Terdapat %d antrean terjemahan MultiBasa yang gagal baru-baru ini"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:224
+msgid "Periksa tab Ringkasan MultiBasa untuk melihat pesan error terakhir atau jalankan ulang antrean via tombol Coba Ulang / WP-CLI (wp multibasa queue run)."
+msgstr ""
+
+#: src/Admin/SiteHealth.php:225
+msgid "Buka Ringkasan MultiBasa"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:232
+msgid "WP-Cron dinonaktifkan (DISABLE_WP_CRON)"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:238
+msgid "Pastikan cron server memanggil wp-cron.php atau jalankan \"wp multibasa queue run\" secara terjadwal agar antrean terjemahan latar belakang tetap berjalan."
+msgstr ""
+
+#: src/Admin/SiteHealth.php:246
+msgid "Antrean asinkron aktif menggunakan %s tanpa antrean gagal."
+msgstr ""
+
+#: src/Admin/SiteHealth.php:248
+msgid "Mesin antrean latar belakang MultiBasa berjalan normal"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:286
+msgid "Edisi & Versi"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:290
+msgid "Versi Skema DB"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:294
+msgid "Mode Routing URL"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:298
+msgid "Bahasa Aktif"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:307
+msgid "Provider AI & Failover"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:316
+msgid "Entri Terjemahan Tersimpan"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:324
+msgid "Integrasi Terdeteksi"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:334
+msgid "Plugin Cache Terdeteksi"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:335
+msgid "Tidak ada"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:338
+msgid "Peran Tim Penerjemah"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:342
+msgid "Direktori Override Bahasa"
 msgstr ""
 
 #: src/Integrations/ElementorSwitcherWidget.php:96
@@ -205,7 +430,7 @@ msgstr ""
 msgid "Warna Teks Aktif"
 msgstr ""
 
-#: src/Integrations/ElementorSwitcherWidget.php:374
+#: src/Integrations/ElementorSwitcherWidget.php:375
 msgid "Tambahkan minimal 1 bahasa target di MultiBasa → Bahasa & URL."
 msgstr ""
 

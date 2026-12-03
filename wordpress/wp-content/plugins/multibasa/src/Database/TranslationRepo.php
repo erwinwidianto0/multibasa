@@ -10,6 +10,8 @@ declare(strict_types=1);
 
 namespace MultiBasa\Database;
 
+use MultiBasa\Core\Settings;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -59,10 +61,11 @@ final class TranslationRepo {
 		global $wpdb;
 		$table = Schema::translations_table();
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$row = $wpdb->get_row(
 			$wpdb->prepare(
-				"SELECT * FROM {$table} WHERE source_hash = %s AND target_locale = %s AND object_type = %s AND object_id = %d AND field_key = %s LIMIT 1",
+				'SELECT * FROM %i WHERE source_hash = %s AND target_locale = %s AND object_type = %s AND object_id = %d AND field_key = %s LIMIT 1',
+				$table,
 				$hash,
 				$target_locale,
 				$object_type,
@@ -93,10 +96,11 @@ final class TranslationRepo {
 		global $wpdb;
 		$table = Schema::translations_table();
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT * FROM {$table} WHERE object_type = %s AND object_id = %d AND target_locale = %s ORDER BY id DESC",
+				'SELECT * FROM %i WHERE object_type = %s AND object_id = %d AND target_locale = %s ORDER BY id DESC',
+				$table,
 				$object_type,
 				$object_id,
 				$target_locale
@@ -131,10 +135,11 @@ final class TranslationRepo {
 		$decoded = \MultiBasa\Core\Settings::sanitize_unicode_slug( $translated_slug );
 		$encoded = strtolower( rawurlencode( $decoded ) );
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$id = $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT object_id FROM {$table} WHERE object_type = %s AND field_key = 'slug' AND target_locale = %s AND (translated_text = %s OR translated_text = %s) AND status = 'published' ORDER BY id DESC LIMIT 1",
+				"SELECT object_id FROM %i WHERE object_type = %s AND field_key = 'slug' AND target_locale = %s AND (translated_text = %s OR translated_text = %s) AND status = 'published' ORDER BY id DESC LIMIT 1",
+				$table,
 				$object_type,
 				$target_locale,
 				$decoded,
@@ -158,10 +163,11 @@ final class TranslationRepo {
 		$decoded = \MultiBasa\Core\Settings::sanitize_unicode_slug( $translated_slug );
 		$encoded = strtolower( rawurlencode( $decoded ) );
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$id = $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT object_id FROM {$table} WHERE object_type = %s AND field_key = 'slug' AND (translated_text = %s OR translated_text = %s) AND status = 'published' ORDER BY id DESC LIMIT 1",
+				"SELECT object_id FROM %i WHERE object_type = %s AND field_key = 'slug' AND (translated_text = %s OR translated_text = %s) AND status = 'published' ORDER BY id DESC LIMIT 1",
+				$table,
 				$object_type,
 				$decoded,
 				$encoded
@@ -185,10 +191,11 @@ final class TranslationRepo {
 		$table = Schema::translations_table();
 
 		if ( null !== $target_locale && '' !== $target_locale ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$deleted = $wpdb->query(
 				$wpdb->prepare(
-					"DELETE FROM {$table} WHERE object_type = %s AND object_id = %d AND field_key = %s AND target_locale = %s",
+					'DELETE FROM %i WHERE object_type = %s AND object_id = %d AND field_key = %s AND target_locale = %s',
+					$table,
 					$object_type,
 					$object_id,
 					$field_key,
@@ -196,10 +203,11 @@ final class TranslationRepo {
 				)
 			);
 		} else {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$deleted = $wpdb->query(
 				$wpdb->prepare(
-					"DELETE FROM {$table} WHERE object_type = %s AND object_id = %d AND field_key = %s",
+					'DELETE FROM %i WHERE object_type = %s AND object_id = %d AND field_key = %s',
+					$table,
 					$object_type,
 					$object_id,
 					$field_key
@@ -226,10 +234,11 @@ final class TranslationRepo {
 		$changed = 0;
 
 		// 1. Decode any legacy percent-encoded `%xx` slugs in place.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$slug_rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT id, translated_text FROM {$table} WHERE field_key = %s",
+				'SELECT id, translated_text FROM %i WHERE field_key = %s',
+				$table,
 				'slug'
 			),
 			ARRAY_A
@@ -254,10 +263,11 @@ final class TranslationRepo {
 
 		// 2. Backfill missing `slug` rows for already-translated posts from their `post_title`.
 		if ( $auto_generate_missing && function_exists( 'get_post' ) ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$title_rows = $wpdb->get_results(
 				$wpdb->prepare(
-					"SELECT object_id, source_locale, target_locale, translated_text FROM {$table} WHERE object_type = %s AND field_key = %s AND status = %s",
+					'SELECT object_id, source_locale, target_locale, translated_text FROM %i WHERE object_type = %s AND field_key = %s AND status = %s',
+					$table,
 					'post',
 					'post_title',
 					'published'
@@ -346,10 +356,11 @@ final class TranslationRepo {
 		}
 
 		// Check existing row for manual lock protection (either exact hash or same object+field).
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$existing = $wpdb->get_row(
 			$wpdb->prepare(
-				"SELECT id, is_manual, source_hash FROM {$table} WHERE target_locale = %s AND object_type = %s AND object_id = %d AND field_key = %s AND (source_hash = %s OR object_id > 0) ORDER BY id DESC LIMIT 1",
+				'SELECT id, is_manual, source_hash FROM %i WHERE target_locale = %s AND object_type = %s AND object_id = %d AND field_key = %s AND (source_hash = %s OR object_id > 0) ORDER BY id DESC LIMIT 1',
+				$table,
 				$target_locale,
 				$object_type,
 				$object_id,
@@ -368,10 +379,11 @@ final class TranslationRepo {
 
 			// If source_hash changed on an existing object row, remove any colliding row with the target hash first.
 			if ( (string) $existing['source_hash'] !== $source_hash ) {
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 				$wpdb->query(
 					$wpdb->prepare(
-						"DELETE FROM {$table} WHERE source_hash = %s AND target_locale = %s AND object_type = %s AND object_id = %d AND field_key = %s AND id != %d",
+						'DELETE FROM %i WHERE source_hash = %s AND target_locale = %s AND object_type = %s AND object_id = %d AND field_key = %s AND id != %d',
+						$table,
 						$source_hash,
 						$target_locale,
 						$object_type,
@@ -408,10 +420,10 @@ final class TranslationRepo {
 		// Atomic INSERT ... ON DUPLICATE KEY UPDATE prevents uniq_hash_locale_ctx race collisions
 		// during concurrent queue ticks while preserving existing is_manual = 1 locks.
 		$force_int = $force_overwrite_manual ? 1 : 0;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$inserted = $wpdb->query(
 			$wpdb->prepare(
-				"INSERT INTO {$table} (object_type, object_id, field_key, source_locale, target_locale, source_hash, source_text, translated_text, status, is_manual, provider)
+				'INSERT INTO %i (object_type, object_id, field_key, source_locale, target_locale, source_hash, source_text, translated_text, status, is_manual, provider)
 				VALUES (%s, %d, %s, %s, %s, %s, %s, %s, %s, %d, %s)
 				ON DUPLICATE KEY UPDATE
 					source_locale = IF(is_manual = 1 AND %d = 0 AND %d = 0, source_locale, VALUES(source_locale)),
@@ -419,7 +431,8 @@ final class TranslationRepo {
 					translated_text = IF(is_manual = 1 AND %d = 0 AND %d = 0, translated_text, VALUES(translated_text)),
 					status = IF(is_manual = 1 AND %d = 0 AND %d = 0, status, VALUES(status)),
 					is_manual = IF(is_manual = 1 AND %d = 0 AND %d = 0, is_manual, VALUES(is_manual)),
-					provider = IF(is_manual = 1 AND %d = 0 AND %d = 0, provider, VALUES(provider))",
+					provider = IF(is_manual = 1 AND %d = 0 AND %d = 0, provider, VALUES(provider))',
+				$table,
 				$object_type,
 				$object_id,
 				$field_key,
@@ -464,20 +477,22 @@ final class TranslationRepo {
 		$table = Schema::translations_table();
 
 		if ( null !== $target_locale && '' !== $target_locale ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$deleted = $wpdb->query(
 				$wpdb->prepare(
-					"DELETE FROM {$table} WHERE object_type = %s AND object_id = %d AND target_locale = %s",
+					'DELETE FROM %i WHERE object_type = %s AND object_id = %d AND target_locale = %s',
+					$table,
 					$object_type,
 					$object_id,
 					$target_locale
 				)
 			);
 		} else {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$deleted = $wpdb->query(
 				$wpdb->prepare(
-					"DELETE FROM {$table} WHERE object_type = %s AND object_id = %d",
+					'DELETE FROM %i WHERE object_type = %s AND object_id = %d',
+					$table,
 					$object_type,
 					$object_id
 				)
@@ -499,11 +514,11 @@ final class TranslationRepo {
 		$table = Schema::translations_table();
 
 		if ( $include_manual ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$deleted = $wpdb->query( "DELETE FROM {$table}" );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$deleted = $wpdb->query( $wpdb->prepare( 'DELETE FROM %i', $table ) );
 		} else {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$deleted = $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE is_manual = %d", 0 ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$deleted = $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE is_manual = %d', $table, 0 ) );
 		}
 
 		if ( function_exists( 'wp_cache_flush_group' ) ) {
@@ -560,10 +575,11 @@ final class TranslationRepo {
 		$page_like  = $wpdb->esc_like( $safe_page . '__' ) . '%';
 		$global_lik = $wpdb->esc_like( 'global__' ) . '%';
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT * FROM {$table} WHERE object_type = 'visual_string' AND target_locale = %s AND status = 'published' AND (field_key LIKE %s OR field_key LIKE %s) ORDER BY id ASC",
+				"SELECT * FROM %i WHERE object_type = 'visual_string' AND target_locale = %s AND status = 'published' AND (field_key LIKE %s OR field_key LIKE %s) ORDER BY id ASC",
+				$table,
 				$target_locale,
 				$global_lik,
 				$page_like
@@ -660,6 +676,749 @@ final class TranslationRepo {
 	}
 
 	/**
+	 * List saved visual strings (`object_type = 'visual_string'`) with filters & pagination for Admin SPA.
+	 *
+	 * @param string $target_locale Optional target locale filter (empty = all).
+	 * @param string $search        Optional keyword filter matching source or translated text.
+	 * @param string $scope         'all' | 'global' | 'page' | specific page_key prefix (e.g. 'p12').
+	 * @param int    $page          1-based page number.
+	 * @param int    $per_page      Items per page (max 100).
+	 * @return array{items: array<int, array<string, mixed>>, total: int, pages: int, page: int, scopes: array<int, string>}
+	 */
+	public function list_visual_strings_paginated(
+		string $target_locale = '',
+		string $search = '',
+		string $scope = 'all',
+		int $page = 1,
+		int $per_page = 30
+	): array {
+		global $wpdb;
+		$table    = Schema::translations_table();
+		$page     = max( 1, $page );
+		$per_page = max( 1, min( 100, $per_page ) );
+		$offset   = ( $page - 1 ) * $per_page;
+
+		$loc_filter   = trim( $target_locale );
+		$scope_clean  = preg_replace( '/[^a-zA-Z0-9_-]/', '', trim( $scope ) ) ?? 'all';
+		$scope_like   = match ( $scope_clean ) {
+			'global' => $wpdb->esc_like( 'global__' ) . '%',
+			'all', 'page', '' => '%',
+			default  => $wpdb->esc_like( strtolower( $scope_clean ) . '__' ) . '%',
+		};
+		$exclude_glob = 'page' === $scope_clean ? $wpdb->esc_like( 'global__' ) . '%' : '__MLBS_NO_MATCH__';
+		$search_raw   = trim( $search );
+		$search_like  = '' !== $search_raw ? '%' . $wpdb->esc_like( $search_raw ) . '%' : '%';
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$total = (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM %i
+				WHERE object_type = 'visual_string'
+				  AND (%s = '' OR target_locale = %s)
+				  AND field_key LIKE %s
+				  AND field_key NOT LIKE %s
+				  AND (%s = '' OR source_text LIKE %s OR translated_text LIKE %s)",
+				$table,
+				$loc_filter,
+				$loc_filter,
+				$scope_like,
+				$exclude_glob,
+				$search_raw,
+				$search_like,
+				$search_like
+			)
+		);
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT id, field_key, source_locale, target_locale, source_text, translated_text, is_manual, provider, updated_at
+				FROM %i
+				WHERE object_type = 'visual_string'
+				  AND (%s = '' OR target_locale = %s)
+				  AND field_key LIKE %s
+				  AND field_key NOT LIKE %s
+				  AND (%s = '' OR source_text LIKE %s OR translated_text LIKE %s)
+				ORDER BY updated_at DESC, id DESC
+				LIMIT %d OFFSET %d",
+				$table,
+				$loc_filter,
+				$loc_filter,
+				$scope_like,
+				$exclude_glob,
+				$search_raw,
+				$search_like,
+				$search_like,
+				$per_page,
+				$offset
+			),
+			ARRAY_A
+		);
+
+		// Collect distinct scope prefixes (`global`, `p12`, `t4`, `u...`) for dropdown filtering.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$raw_keys = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT DISTINCT SUBSTRING_INDEX(field_key, '__', 1) FROM %i WHERE object_type = 'visual_string' ORDER BY field_key ASC LIMIT 200",
+				$table
+			)
+		);
+		$scopes = array();
+		if ( is_array( $raw_keys ) ) {
+			foreach ( $raw_keys as $rk ) {
+				$s = trim( (string) $rk );
+				if ( '' !== $s && ! in_array( $s, $scopes, true ) ) {
+					$scopes[] = $s;
+				}
+			}
+		}
+
+		$items = array();
+		if ( is_array( $rows ) ) {
+			foreach ( $rows as $r ) {
+				$fk    = (string) ( $r['field_key'] ?? '' );
+				$parts = explode( '__', $fk, 2 );
+				$skey  = (string) ( $parts[0] ?? 'global' );
+				$items[] = array(
+					'id'              => (int) ( $r['id'] ?? 0 ),
+					'field_key'       => $fk,
+					'page_key'        => $skey,
+					'is_global'       => 'global' === $skey,
+					'source_locale'   => (string) ( $r['source_locale'] ?? '' ),
+					'target_locale'   => (string) ( $r['target_locale'] ?? '' ),
+					'source_text'     => (string) ( $r['source_text'] ?? '' ),
+					'translated_text' => (string) ( $r['translated_text'] ?? '' ),
+					'is_manual'       => 1 === (int) ( $r['is_manual'] ?? 0 ),
+					'provider'        => (string) ( $r['provider'] ?? 'manual' ),
+					'updated_at'      => (string) ( $r['updated_at'] ?? '' ),
+				);
+			}
+		}
+
+		return array(
+			'items'  => $items,
+			'total'  => $total,
+			'pages'  => max( 1, (int) ceil( $total / $per_page ) ),
+			'page'   => $page,
+			'scopes' => $scopes,
+		);
+	}
+
+	/**
+	 * Update an existing visual string row by ID and invalidate visual-string caches cleanly.
+	 *
+	 * @param int    $id              Row ID.
+	 * @param string $translated_text New translated text.
+	 * @return bool
+	 */
+	public function update_visual_string_by_id( int $id, string $translated_text ): bool {
+		if ( $id <= 0 ) {
+			return false;
+		}
+		global $wpdb;
+		$table = Schema::translations_table();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT id, target_locale FROM %i WHERE id = %d AND object_type = 'visual_string' LIMIT 1",
+				$table,
+				$id
+			),
+			ARRAY_A
+		);
+		if ( ! is_array( $row ) ) {
+			return false;
+		}
+
+		$now = function_exists( 'current_time' ) ? current_time( 'mysql', true ) : gmdate( 'Y-m-d H:i:s' );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$updated = $wpdb->update(
+			$table,
+			array(
+				'translated_text' => $translated_text,
+				'is_manual'       => 1,
+				'provider'        => 'manual',
+				'status'          => 'published',
+				'updated_at'      => $now,
+			),
+			array( 'id' => $id ),
+			array( '%s', '%d', '%s', '%s', '%s' ),
+			array( '%d' )
+		);
+
+		$locale = (string) ( $row['target_locale'] ?? '' );
+		if ( '' !== $locale ) {
+			wp_cache_set( 'vs_ver_' . $locale, (string) microtime( true ), self::CACHE_GROUP, self::CACHE_TTL );
+		}
+		if ( function_exists( 'wp_cache_flush_group' ) ) {
+			wp_cache_flush_group( self::CACHE_GROUP );
+		}
+		return false !== $updated;
+	}
+
+	/**
+	 * Delete a visual string override row by ID and invalidate visual-string caches cleanly.
+	 *
+	 * @param int $id Row ID.
+	 * @return bool
+	 */
+	public function delete_visual_string_by_id( int $id ): bool {
+		if ( $id <= 0 ) {
+			return false;
+		}
+		global $wpdb;
+		$table = Schema::translations_table();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT id, target_locale FROM %i WHERE id = %d AND object_type = 'visual_string' LIMIT 1",
+				$table,
+				$id
+			),
+			ARRAY_A
+		);
+		if ( ! is_array( $row ) ) {
+			return false;
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$deleted = $wpdb->delete(
+			$table,
+			array(
+				'id'          => $id,
+				'object_type' => 'visual_string',
+			),
+			array( '%d', '%s' )
+		);
+
+		$locale = (string) ( $row['target_locale'] ?? '' );
+		if ( '' !== $locale ) {
+			wp_cache_set( 'vs_ver_' . $locale, (string) microtime( true ), self::CACHE_GROUP, self::CACHE_TTL );
+		}
+		if ( function_exists( 'wp_cache_flush_group' ) ) {
+			wp_cache_flush_group( self::CACHE_GROUP );
+		}
+		return false !== $deleted && $deleted > 0;
+	}
+
+	/**
+	 * Export stored translations for a target locale in JSON, CSV (RFC 4180 + formula guard), or XLIFF 1.2.
+	 *
+	 * @param string $target_locale Target locale (empty = all target locales).
+	 * @param string $format        'json' | 'csv' | 'xliff'.
+	 * @param string $scope         'all' | 'posts' | 'visual_strings' | 'manual_only'.
+	 * @param string $source_locale Site source locale metadata.
+	 * @return array{content: string, mime: string, filename: string, count: int, format: string}
+	 */
+	public function export_for_locale(
+		string $target_locale = '',
+		string $format = 'json',
+		string $scope = 'all',
+		string $source_locale = 'id_ID'
+	): array {
+		global $wpdb;
+		$table      = Schema::translations_table();
+		$loc_filter = trim( $target_locale );
+		$scope_key  = in_array( $scope, array( 'all', 'posts', 'visual_strings', 'manual_only' ), true ) ? $scope : 'all';
+
+		$obj_filter = match ( $scope_key ) {
+			'posts'          => 'post',
+			'visual_strings' => 'visual_string',
+			default          => '',
+		};
+		$manual_only = 'manual_only' === $scope_key ? 1 : 0;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT object_type, object_id, field_key, source_locale, target_locale, source_text, translated_text, is_manual, provider, status, updated_at
+				FROM %i
+				WHERE (%s = '' OR target_locale = %s)
+				  AND (%s = '' OR object_type = %s)
+				  AND (%d = 0 OR is_manual = 1)
+				ORDER BY target_locale ASC, object_type ASC, object_id ASC, field_key ASC
+				LIMIT 10000",
+				$table,
+				$loc_filter,
+				$loc_filter,
+				$obj_filter,
+				$obj_filter,
+				$manual_only
+			),
+			ARRAY_A
+		);
+
+		$clean_rows = is_array( $rows ) ? $rows : array();
+		return self::serialize_export( $clean_rows, $format, $source_locale, $loc_filter );
+	}
+
+	/**
+	 * Pure-PHP deterministic serializer for JSON, CSV (formula-guarded), and XLIFF 1.2 translation exports.
+	 *
+	 * @param array<int, array<string, mixed>> $rows          Translation DB rows.
+	 * @param string                           $format        'json' | 'csv' | 'xliff'.
+	 * @param string                           $source_locale Default source locale.
+	 * @param string                           $target_locale Target locale filter (or empty for multi).
+	 * @return array{content: string, mime: string, filename: string, count: int, format: string}
+	 */
+	public static function serialize_export(
+		array $rows,
+		string $format = 'json',
+		string $source_locale = 'id_ID',
+		string $target_locale = ''
+	): array {
+		$fmt      = in_array( strtolower( $format ), array( 'json', 'csv', 'xliff' ), true ) ? strtolower( $format ) : 'json';
+		$loc_slug = '' !== $target_locale ? preg_replace( '/[^a-zA-Z0-9_-]/', '', $target_locale ) : 'all';
+		$date_tag = gmdate( 'Ymd' );
+		$entries  = array();
+
+		foreach ( $rows as $r ) {
+			$entries[] = array(
+				'object_type'     => (string) ( $r['object_type'] ?? 'string' ),
+				'object_id'       => (int) ( $r['object_id'] ?? 0 ),
+				'field_key'       => (string) ( $r['field_key'] ?? '' ),
+				'source_locale'   => (string) ( $r['source_locale'] ?? $source_locale ),
+				'target_locale'   => (string) ( $r['target_locale'] ?? $target_locale ),
+				'is_manual'       => 1 === (int) ( $r['is_manual'] ?? 0 ) ? 1 : 0,
+				'source_text'     => (string) ( $r['source_text'] ?? '' ),
+				'translated_text' => (string) ( $r['translated_text'] ?? '' ),
+			);
+		}
+
+		if ( 'csv' === $fmt ) {
+			$encode_cell = static function ( string $val ): string {
+				if ( '' !== $val && in_array( $val[0], array( '=', '+', '-', '@', "\t", "\r" ), true ) ) {
+					$val = "'" . $val;
+				}
+				return '"' . str_replace( '"', '""', $val ) . '"';
+			};
+			$lines = array( 'object_type,object_id,field_key,source_locale,target_locale,is_manual,source_text,translated_text' );
+			foreach ( $entries as $e ) {
+				$lines[] = implode(
+					',',
+					array(
+						$encode_cell( $e['object_type'] ),
+						(string) $e['object_id'],
+						$encode_cell( $e['field_key'] ),
+						$encode_cell( $e['source_locale'] ),
+						$encode_cell( $e['target_locale'] ),
+						(string) $e['is_manual'],
+						$encode_cell( $e['source_text'] ),
+						$encode_cell( $e['translated_text'] ),
+					)
+				);
+			}
+			return array(
+				'content'  => "\xEF\xBB\xBF" . implode( "\r\n", $lines ) . "\r\n",
+				'mime'     => 'text/csv; charset=utf-8',
+				'filename' => "multibasa-translations-{$loc_slug}-{$date_tag}.csv",
+				'count'    => count( $entries ),
+				'format'   => 'csv',
+			);
+		}
+
+		if ( 'xliff' === $fmt ) {
+			$esc_cdata = static fn( string $s ): string => str_replace( ']]>', ']]]]><![CDATA[>', $s );
+			$src_bcp   = str_replace( '_', '-', $source_locale );
+			$tgt_bcp   = str_replace( '_', '-', '' !== $target_locale ? $target_locale : ( $entries[0]['target_locale'] ?? 'en-US' ) );
+
+			$xml  = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
+			$xml .= '<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">' . "\n";
+			$xml .= '  <file original="multibasa" source-language="' . htmlspecialchars( $src_bcp, ENT_QUOTES | ENT_XML1, 'UTF-8' ) . '" target-language="' . htmlspecialchars( $tgt_bcp, ENT_QUOTES | ENT_XML1, 'UTF-8' ) . '" datatype="html">' . "\n";
+			$xml .= "    <body>\n";
+			foreach ( $entries as $idx => $e ) {
+				$unit_id = $e['object_type'] . '|' . $e['object_id'] . '|' . $e['field_key'] . '|' . $e['target_locale'] . '|' . $idx;
+				$state   = '' !== trim( $e['translated_text'] ) ? 'translated' : 'needs-translation';
+				$xml    .= '      <trans-unit id="' . htmlspecialchars( $unit_id, ENT_QUOTES | ENT_XML1, 'UTF-8' ) . '">' . "\n";
+				$xml    .= '        <source><![CDATA[' . $esc_cdata( $e['source_text'] ) . ']]></source>' . "\n";
+				$xml    .= '        <target state="' . $state . '"><![CDATA[' . $esc_cdata( $e['translated_text'] ) . ']]></target>' . "\n";
+				$xml    .= "      </trans-unit>\n";
+			}
+			$xml .= "    </body>\n";
+			$xml .= "  </file>\n";
+			$xml .= "</xliff>\n";
+
+			return array(
+				'content'  => $xml,
+				'mime'     => 'application/x-xliff+xml; charset=utf-8',
+				'filename' => "multibasa-translations-{$loc_slug}-{$date_tag}.xliff",
+				'count'    => count( $entries ),
+				'format'   => 'xliff',
+			);
+		}
+
+		$payload = array(
+			'schema'        => 'multibasa-translations-v1',
+			'exported_at'   => gmdate( 'c' ),
+			'source_locale' => $source_locale,
+			'target_locale' => '' !== $target_locale ? $target_locale : 'all',
+			'count'         => count( $entries ),
+			'entries'       => $entries,
+		);
+		$json    = function_exists( 'wp_json_encode' )
+			? (string) wp_json_encode( $payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES )
+			: (string) json_encode( $payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+
+		return array(
+			'content'  => $json,
+			'mime'     => 'application/json; charset=utf-8',
+			'filename' => "multibasa-translations-{$loc_slug}-{$date_tag}.json",
+			'count'    => count( $entries ),
+			'format'   => 'json',
+		);
+	}
+
+	/**
+	 * Parse an uploaded JSON, CSV (RFC 4180 multiline), or XLIFF 1.2 translation payload cleanly (XXE-safe).
+	 *
+	 * @param string $raw                   Raw file content.
+	 * @param string $format                'auto' | 'json' | 'csv' | 'xliff'.
+	 * @param string $default_target_locale Fallback target locale if omitted in file.
+	 * @return array{ok: bool, format: string, entries: array<int, array<string, mixed>>, error: string}
+	 */
+	public static function parse_import_payload(
+		string $raw,
+		string $format = 'auto',
+		string $default_target_locale = ''
+	): array {
+		$clean = preg_replace( '/^\xEF\xBB\xBF/', '', $raw ) ?? $raw;
+		$trim  = ltrim( $clean );
+		if ( '' === $trim ) {
+			return array(
+				'ok'      => false,
+				'format'  => 'unknown',
+				'entries' => array(),
+				'error'   => 'Konten file impor kosong.',
+			);
+		}
+
+		$fmt = strtolower( trim( $format ) );
+		if ( '' === $fmt || 'auto' === $fmt ) {
+			if ( str_starts_with( $trim, '{' ) || str_starts_with( $trim, '[' ) ) {
+				$fmt = 'json';
+			} elseif ( str_starts_with( $trim, '<?xml' ) || str_starts_with( strtolower( $trim ), '<xliff' ) ) {
+				$fmt = 'xliff';
+			} else {
+				$fmt = 'csv';
+			}
+		}
+
+		if ( 'json' === $fmt ) {
+			$decoded = json_decode( $clean, true );
+			if ( ! is_array( $decoded ) ) {
+				return array(
+					'ok'      => false,
+					'format'  => 'json',
+					'entries' => array(),
+					'error'   => 'Format JSON tidak valid.',
+				);
+			}
+			$list     = isset( $decoded['entries'] ) && is_array( $decoded['entries'] ) ? $decoded['entries'] : $decoded;
+			$top_src  = (string) ( $decoded['source_locale'] ?? '' );
+			$top_tgt  = (string) ( $decoded['target_locale'] ?? $default_target_locale );
+			if ( 'all' === $top_tgt ) {
+				$top_tgt = $default_target_locale;
+			}
+			$entries = array();
+			foreach ( $list as $row ) {
+				if ( ! is_array( $row ) ) {
+					continue;
+				}
+				$entries[] = array(
+					'object_type'     => (string) ( $row['object_type'] ?? 'string' ),
+					'object_id'       => (int) ( $row['object_id'] ?? 0 ),
+					'field_key'       => (string) ( $row['field_key'] ?? '' ),
+					'source_locale'   => (string) ( $row['source_locale'] ?? $top_src ),
+					'target_locale'   => (string) ( $row['target_locale'] ?? $top_tgt ),
+					'source_text'     => (string) ( $row['source_text'] ?? '' ),
+					'translated_text' => (string) ( $row['translated_text'] ?? '' ),
+				);
+			}
+			return array(
+				'ok'      => true,
+				'format'  => 'json',
+				'entries' => $entries,
+				'error'   => '',
+			);
+		}
+
+		if ( 'xliff' === $fmt ) {
+			if ( 1 === preg_match( '/<!(?:DOCTYPE|ENTITY)\b/i', $clean ) ) {
+				return array(
+					'ok'      => false,
+					'format'  => 'xliff',
+					'entries' => array(),
+					'error'   => 'Deklarasi DOCTYPE/ENTITY tidak diizinkan dalam berkas XLIFF.',
+				);
+			}
+			if ( ! function_exists( 'simplexml_load_string' ) ) {
+				return array(
+					'ok'      => false,
+					'format'  => 'xliff',
+					'entries' => array(),
+					'error'   => 'Ekstensi PHP SimpleXML tidak tersedia.',
+				);
+			}
+			$prev = libxml_use_internal_errors( true );
+			$xml  = simplexml_load_string( $clean, 'SimpleXMLElement', LIBXML_NONET | LIBXML_NOCDATA );
+			libxml_clear_errors();
+			libxml_use_internal_errors( $prev );
+			if ( false === $xml ) {
+				return array(
+					'ok'      => false,
+					'format'  => 'xliff',
+					'entries' => array(),
+					'error'   => 'Format XLIFF 1.2 tidak valid.',
+				);
+			}
+
+			$entries = array();
+			foreach ( $xml->file as $file_node ) {
+				$file_src = str_replace( '-', '_', (string) ( $file_node['source-language'] ?? '' ) );
+				$file_tgt = str_replace( '-', '_', (string) ( $file_node['target-language'] ?? $default_target_locale ) );
+				if ( ! isset( $file_node->body ) ) {
+					continue;
+				}
+				foreach ( $file_node->body->{'trans-unit'} as $unit ) {
+					$uid   = (string) ( $unit['id'] ?? '' );
+					$parts = explode( '|', $uid );
+					$otype = (string) ( $parts[0] ?? 'string' );
+					$oid   = isset( $parts[1] ) && is_numeric( $parts[1] ) ? (int) $parts[1] : 0;
+					$fkey  = (string) ( $parts[2] ?? '' );
+					$uloc  = isset( $parts[3] ) && '' !== trim( $parts[3] ) ? trim( $parts[3] ) : $file_tgt;
+
+					$entries[] = array(
+						'object_type'     => $otype,
+						'object_id'       => $oid,
+						'field_key'       => $fkey,
+						'source_locale'   => $file_src,
+						'target_locale'   => $uloc,
+						'source_text'     => (string) ( $unit->source ?? '' ),
+						'translated_text' => (string) ( $unit->target ?? '' ),
+					);
+				}
+			}
+
+			return array(
+				'ok'      => true,
+				'format'  => 'xliff',
+				'entries' => $entries,
+				'error'   => '',
+			);
+		}
+
+		// RFC 4180 multiline CSV parser (pure PHP, no fopen/fgetcsv).
+		$rows = self::parse_csv_rows( $clean );
+		if ( count( $rows ) < 2 ) {
+			return array(
+				'ok'      => false,
+				'format'  => 'csv',
+				'entries' => array(),
+				'error'   => 'CSV harus memiliki baris header dan minimal 1 baris data.',
+			);
+		}
+		$header  = array_map( static fn( string $h ): string => strtolower( trim( $h ) ), $rows[0] );
+		$col_map = array_flip( $header );
+		if ( ! isset( $col_map['source_text'] ) || ! isset( $col_map['translated_text'] ) ) {
+			return array(
+				'ok'      => false,
+				'format'  => 'csv',
+				'entries' => array(),
+				'error'   => 'Header CSV wajib memiliki kolom source_text dan translated_text.',
+			);
+		}
+
+		$get_col = static fn( array $r, string $col, string $fallback = '' ): string => isset( $col_map[ $col ] ) && array_key_exists( $col_map[ $col ], $r )
+			? (string) $r[ $col_map[ $col ] ]
+			: $fallback;
+
+		$entries = array();
+		$count_r = count( $rows );
+		for ( $i = 1; $i < $count_r; $i++ ) {
+			$r = $rows[ $i ];
+			if ( 1 === count( $r ) && '' === trim( (string) $r[0] ) ) {
+				continue;
+			}
+			$entries[] = array(
+				'object_type'     => $get_col( $r, 'object_type', 'string' ),
+				'object_id'       => (int) $get_col( $r, 'object_id', '0' ),
+				'field_key'       => $get_col( $r, 'field_key', '' ),
+				'source_locale'   => $get_col( $r, 'source_locale', '' ),
+				'target_locale'   => $get_col( $r, 'target_locale', $default_target_locale ),
+				'source_text'     => $get_col( $r, 'source_text', '' ),
+				'translated_text' => $get_col( $r, 'translated_text', '' ),
+			);
+		}
+
+		return array(
+			'ok'      => true,
+			'format'  => 'csv',
+			'entries' => $entries,
+			'error'   => '',
+		);
+	}
+
+	/**
+	 * Persist parsed translation import entries safely into `{prefix}mlbs_translations` and invalidate caches.
+	 *
+	 * @param array<int, array<string, mixed>> $entries               Parsed entries from `parse_import_payload()`.
+	 * @param string                           $default_source_locale Site source locale fallback.
+	 * @param string                           $default_target_locale Target locale fallback.
+	 * @param bool                             $lock_manual           Lock imported items as manual (`is_manual = 1`).
+	 * @return array{ok: bool, imported: int, skipped: int}
+	 */
+	public function import_entries(
+		array $entries,
+		string $default_source_locale = 'id_ID',
+		string $default_target_locale = '',
+		bool $lock_manual = true
+	): array {
+		$allowed_types = array(
+			'post', 'term', 'seo', 'elementor', 'media', 'menu', 'site', 'widget',
+			'comment', 'user', 'archive', 'post_meta', 'wc_attr', 'wc_variation', 'visual_string', 'string',
+		);
+		$catalog       = Settings::locale_catalog();
+		$imported      = 0;
+		$skipped       = 0;
+		$touched_locs  = array();
+
+		foreach ( $entries as $entry ) {
+			if ( ! is_array( $entry ) ) {
+				++$skipped;
+				continue;
+			}
+			$otype = strtolower( trim( (string) ( $entry['object_type'] ?? 'string' ) ) );
+			if ( ! in_array( $otype, $allowed_types, true ) ) {
+				++$skipped;
+				continue;
+			}
+			$oid   = max( 0, (int) ( $entry['object_id'] ?? 0 ) );
+			$fkey  = substr( preg_replace( '/[^a-zA-Z0-9_.:-]/', '', trim( (string) ( $entry['field_key'] ?? '' ) ) ) ?? '', 0, 100 );
+			$sloc  = str_replace( '-', '_', trim( (string) ( $entry['source_locale'] ?? '' ) ) );
+			$tloc  = str_replace( '-', '_', trim( (string) ( $entry['target_locale'] ?? '' ) ) );
+			$sloc  = '' !== $sloc ? $sloc : $default_source_locale;
+			$tloc  = '' !== $tloc ? $tloc : $default_target_locale;
+			if ( '' !== $tloc && ! isset( $catalog[ $tloc ] ) ) {
+				$tloc_lower = strtolower( str_replace( '_', '-', $tloc ) );
+				foreach ( $catalog as $cat_loc => $cat_meta ) {
+					if (
+						strtolower( (string) ( $cat_meta['code'] ?? '' ) ) === $tloc_lower ||
+						strtolower( (string) ( $cat_meta['hreflang'] ?? '' ) ) === $tloc_lower
+					) {
+						$tloc = (string) $cat_loc;
+						break;
+					}
+				}
+			}
+			$src   = (string) ( $entry['source_text'] ?? '' );
+			$tr    = (string) ( $entry['translated_text'] ?? '' );
+
+			if ( '' === trim( $src ) || '' === trim( $tr ) || '' === $tloc || ! isset( $catalog[ $tloc ] ) ) {
+				++$skipped;
+				continue;
+			}
+
+			if ( 'slug' === $fkey ) {
+				$tr = Settings::sanitize_unicode_slug( $tr );
+				if ( '' === $tr ) {
+					++$skipped;
+					continue;
+				}
+			} elseif ( function_exists( 'wp_kses_post' ) && str_contains( $tr, '<' ) ) {
+				$tr = wp_kses_post( $tr );
+			}
+
+			$ok = $this->upsert(
+				array(
+					'object_type'     => $otype,
+					'object_id'       => $oid,
+					'field_key'       => $fkey,
+					'source_locale'   => $sloc,
+					'target_locale'   => $tloc,
+					'source_text'     => $src,
+					'translated_text' => $tr,
+					'status'          => 'published',
+					'is_manual'       => $lock_manual ? 1 : 0,
+					'provider'        => $lock_manual ? 'manual' : 'import',
+				),
+				true
+			);
+			if ( $ok ) {
+				++$imported;
+				$touched_locs[ $tloc ] = true;
+			} else {
+				++$skipped;
+			}
+		}
+
+		foreach ( array_keys( $touched_locs ) as $loc ) {
+			wp_cache_set( 'vs_ver_' . $loc, (string) microtime( true ), self::CACHE_GROUP, self::CACHE_TTL );
+		}
+		if ( function_exists( 'wp_cache_flush_group' ) ) {
+			wp_cache_flush_group( self::CACHE_GROUP );
+		}
+
+		return array(
+			'ok'       => true,
+			'imported' => $imported,
+			'skipped'  => $skipped,
+		);
+	}
+
+	/**
+	 * Pure-PHP RFC 4180 CSV parser supporting quoted multiline fields without `fopen()`.
+	 *
+	 * @param string $csv Raw CSV text.
+	 * @return array<int, array<int, string>>
+	 */
+	private static function parse_csv_rows( string $csv ): array {
+		$rows     = array();
+		$row      = array();
+		$field    = '';
+		$in_quote = false;
+		$len      = strlen( $csv );
+
+		for ( $i = 0; $i < $len; $i++ ) {
+			$ch = $csv[ $i ];
+			if ( $in_quote ) {
+				if ( '"' === $ch ) {
+					if ( ( $i + 1 ) < $len && '"' === $csv[ $i + 1 ] ) {
+						$field .= '"';
+						++$i;
+					} else {
+						$in_quote = false;
+					}
+				} else {
+					$field .= $ch;
+				}
+			} elseif ( '"' === $ch ) {
+				$in_quote = true;
+			} elseif ( ',' === $ch ) {
+				$row[] = $field;
+				$field = '';
+			} elseif ( "\r" === $ch || "\n" === $ch ) {
+				if ( "\r" === $ch && ( $i + 1 ) < $len && "\n" === $csv[ $i + 1 ] ) {
+					++$i;
+				}
+				$row[]  = $field;
+				$rows[] = $row;
+				$row    = array();
+				$field  = '';
+			} else {
+				$field .= $ch;
+			}
+		}
+
+		if ( '' !== $field || ! empty( $row ) ) {
+			$row[]  = $field;
+			$rows[] = $row;
+		}
+		return $rows;
+	}
+
+	/**
 	 * Return dashboard summary metrics for translations.
 	 *
 	 * @return array{total_entries: int, manual_entries: int, translated_objects: int, by_locale: array<string, int>}
@@ -668,15 +1427,18 @@ final class TranslationRepo {
 		global $wpdb;
 		$table = Schema::translations_table();
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$summary = $wpdb->get_row(
-			"SELECT COUNT(*) AS total_entries, SUM(is_manual) AS manual_entries, COUNT(DISTINCT CONCAT(object_type, ':', object_id)) AS translated_objects FROM {$table}",
+			$wpdb->prepare(
+				"SELECT COUNT(*) AS total_entries, SUM(is_manual) AS manual_entries, COUNT(DISTINCT CONCAT(object_type, ':', object_id)) AS translated_objects FROM %i",
+				$table
+			),
 			ARRAY_A
 		);
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$locale_rows = $wpdb->get_results(
-			"SELECT target_locale, COUNT(*) AS cnt FROM {$table} GROUP BY target_locale",
+			$wpdb->prepare( 'SELECT target_locale, COUNT(*) AS cnt FROM %i GROUP BY target_locale', $table ),
 			ARRAY_A
 		);
 

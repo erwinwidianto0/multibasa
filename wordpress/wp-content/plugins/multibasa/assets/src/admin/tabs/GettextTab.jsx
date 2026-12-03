@@ -28,7 +28,7 @@ function HighlightPlaceholders({ text }) {
 	);
 }
 
-export default function GettextTab({ settings, catalog, uiLang = 'id', jobCompletedTick = 0, onTrackJob, onNotify }) {
+export default function GettextTab({ settings, catalog, uiLang = 'id', canManage = true, jobCompletedTick = 0, onTrackJob, onNotify }) {
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
 	const locales = useMemo(() => {
 		const list = [settings.source_locale || 'id_ID', ...(settings.target_locales || [])];
@@ -251,7 +251,7 @@ export default function GettextTab({ settings, catalog, uiLang = 'id', jobComple
 					</p>
 				</div>
 				<div className={ui.headerActions}>
-					{domain === 'default' && (
+					{canManage && domain === 'default' && (
 						<Button variant="secondary" size="sm" loading={installingPacks} onClick={installCorePacks}>
 							<Download size={14} strokeWidth={1.75} aria-hidden="true" />
 							{t('Pasang paket WP', 'Install WP packs')}

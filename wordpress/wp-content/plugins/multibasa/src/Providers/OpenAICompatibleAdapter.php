@@ -28,11 +28,13 @@ final class OpenAICompatibleAdapter implements ProviderInterface {
 	public function __construct(
 		string $api_key,
 		string $model = 'gpt-4o-mini',
+		// phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- Dedicated BYOK multi-provider translator supporting WP 6.4+.
 		string $base_url = 'https://api.openai.com/v1',
 		?PromptBuilder $prompts = null
 	) {
 		$this->api_key  = trim( $api_key );
 		$this->model    = '' !== trim( $model ) ? trim( $model ) : 'gpt-4o-mini';
+		// phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- Dedicated BYOK multi-provider translator supporting WP 6.4+.
 		$this->base_url = rtrim( trim( '' !== $base_url ? $base_url : 'https://api.openai.com/v1' ), '/' );
 		$this->prompts  = $prompts ?? new PromptBuilder();
 	}

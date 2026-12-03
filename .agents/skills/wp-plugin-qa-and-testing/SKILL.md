@@ -52,7 +52,7 @@ Write self-contained PHP unit tests (runnable with PHPUnit or a lightweight pure
 
 Run tests strictly with deprecations fatalized:
 ```bash
-/Applications/XAMPP/xamppfiles/bin/php -d error_reporting=32767 -d display_errors=1 <plugin-dir>/tests/run-tests.php
+/Applications/XAMPP/xamppfiles/bin/php -d error_reporting=32767 -d display_errors=1 tests/multibasa/run-tests.php
 ```
 
 ---

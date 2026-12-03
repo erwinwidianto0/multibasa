@@ -366,4 +366,27 @@ final class RouterTest {
 			throw new \RuntimeException( 'Canonical relative path failed for /zh-tw/.' );
 		}
 	}
+
+	public function test_excluded_paths_support_exact_wildcard_and_locale_prefixed_urls(): void {
+		$settings = new Settings();
+		$settings->update(
+			array(
+				'source_locale'  => 'id_ID',
+				'target_locales' => array( 'en_US', 'ja' ),
+				'url_mode'       => 'subdirectory',
+				'excluded_paths' => array( '/syarat-ketentuan', '/promo-lokal/*' ),
+			)
+		);
+		$router = new Router( $settings, new TranslationRepo() );
+
+		if ( ! $router->is_path_excluded( '/syarat-ketentuan/' ) || ! $router->is_path_excluded( '/en/syarat-ketentuan/' ) ) {
+			throw new \RuntimeException( 'Exact excluded path must match with or without language prefix.' );
+		}
+		if ( ! $router->is_path_excluded( '/promo-lokal/ramadan-2026/' ) || ! $router->is_path_excluded( '/ja/promo-lokal/flash-sale' ) ) {
+			throw new \RuntimeException( 'Wildcard excluded path must match nested subpaths.' );
+		}
+		if ( $router->is_path_excluded( '/en/produk/sepatu/' ) || $router->is_path_excluded( '/' ) ) {
+			throw new \RuntimeException( 'Non-excluded paths must never be flagged as excluded.' );
+		}
+	}
 }

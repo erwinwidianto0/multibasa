@@ -26,6 +26,7 @@ $mlbs_cleanup_site = static function (): void {
 		$wpdb->prefix . 'mlbs_glossary',
 		$wpdb->prefix . 'mlbs_jobs',
 		$wpdb->prefix . 'mlbs_logs',
+		$wpdb->prefix . 'mlbs_analytics',
 	);
 
 	foreach ( $tables as $table ) {
@@ -41,9 +42,24 @@ $mlbs_cleanup_site = static function (): void {
 		'mlbs_telemetry_state',
 		'mlbs_slug_unicode_v2',
 		'mlbs_flush_rewrite_rules',
+		'mlbs_roles_version',
 	);
 	foreach ( $options as $opt ) {
 		delete_option( $opt );
+	}
+
+	// Remove custom MultiBasa Translator role & delegated capabilities cleanly.
+	$mlbs_roles_obj = function_exists( 'wp_roles' ) ? wp_roles() : null;
+	if ( is_object( $mlbs_roles_obj ) && is_array( $mlbs_roles_obj->roles ) ) {
+		foreach ( array_keys( $mlbs_roles_obj->roles ) as $mlbs_role_slug ) {
+			$mlbs_role = get_role( (string) $mlbs_role_slug );
+			if ( $mlbs_role instanceof \WP_Role && $mlbs_role->has_cap( 'mlbs_translate_content' ) ) {
+				$mlbs_role->remove_cap( 'mlbs_translate_content' );
+			}
+		}
+	}
+	if ( function_exists( 'remove_role' ) ) {
+		remove_role( 'mlbs_translator' );
 	}
 
 	wp_clear_scheduled_hook( 'mlbs_process_queue' );

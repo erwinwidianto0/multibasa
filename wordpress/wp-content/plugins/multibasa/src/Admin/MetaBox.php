@@ -14,6 +14,7 @@ namespace MultiBasa\Admin;
 
 use MultiBasa\Core\Plugin;
 use MultiBasa\Core\Settings;
+use MultiBasa\Frontend\Router;
 use MultiBasa\Integrations\ContentTranslator;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -30,9 +31,38 @@ final class MetaBox {
 
 	public function register_hooks(): void {
 		add_action( 'add_meta_boxes', array( $this, 'add_box' ) );
+		add_action( 'save_post', array( $this, 'save_exclusion_meta' ), 10, 1 );
 		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_editor_sidebar' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_post_list_assets' ) );
 		add_action( 'admin_init', array( $this, 'register_post_list_hooks' ), 20 );
+	}
+
+	/**
+	 * Persist the Classic Editor MetaBox exclusion checkbox (`_mlbs_exclude_translation`).
+	 *
+	 * @param int $post_id Saved post ID.
+	 * @return void
+	 */
+	public function save_exclusion_meta( int $post_id ): void {
+		if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
+			return;
+		}
+		if ( wp_is_post_revision( $post_id ) || ! current_user_can( 'edit_post', $post_id ) ) {
+			return;
+		}
+		if ( ! isset( $_POST['mlbs_exclusion_nonce'] ) ) {
+			return;
+		}
+		$nonce = sanitize_text_field( wp_unslash( (string) $_POST['mlbs_exclusion_nonce'] ) );
+		if ( ! wp_verify_nonce( $nonce, 'mlbs_save_post_exclusion' ) ) {
+			return;
+		}
+		$excluded = ! empty( $_POST['mlbs_exclude_translation'] );
+		if ( $excluded ) {
+			update_post_meta( $post_id, Router::EXCLUDE_POST_META_KEY, '1' );
+		} else {
+			delete_post_meta( $post_id, Router::EXCLUDE_POST_META_KEY );
+		}
 	}
 
 	/**
@@ -286,6 +316,7 @@ final class MetaBox {
 			'mlbs-editor-sidebar',
 			'mlbsEditorConfig',
 			array(
+				'sourceLocale'  => (string) $this->plugin->settings()->get( 'source_locale', 'id_ID' ),
 				'targetLocales' => $this->get_active_target_locales(),
 				'catalog'       => Settings::locale_catalog(),
 			)
@@ -326,10 +357,26 @@ final class MetaBox {
 			return;
 		}
 
-		$catalog  = Settings::locale_catalog();
-		$statuses = $this->plugin->content()->get_post_status_map( (int) $post->ID );
+		$catalog   = Settings::locale_catalog();
+		$statuses  = $this->plugin->content()->get_post_status_map( (int) $post->ID );
+		$excluded  = $this->plugin->router()->is_post_excluded( (int) $post->ID );
+		$permalink = get_permalink( (int) $post->ID );
+		$live_url  = is_string( $permalink ) && '' !== $permalink
+			? add_query_arg( 'mlbs_live_editor', '1', $permalink )
+			: '';
 
+		wp_nonce_field( 'mlbs_save_post_exclusion', 'mlbs_exclusion_nonce' );
 		echo '<div id="mlbs-metabox-root" style="display:flex;flex-direction:column;gap:8px;font-size:13px;">';
+		printf(
+			'<label style="display:flex;align-items:flex-start;gap:7px;padding:7px 9px;background:%s;border:1px solid %s;border-radius:6px;cursor:pointer;font-size:12px;line-height:1.4;color:#0f172a;">
+				<input type="checkbox" name="mlbs_exclude_translation" value="1" %s style="margin-top:2px;" />
+				<span>%s</span>
+			</label>',
+			$excluded ? '#fffbeb' : '#f8fafc',
+			$excluded ? '#fde68a' : '#e2e8f0',
+			checked( $excluded, true, false ),
+			esc_html__( 'Kecualikan halaman ini dari terjemahan MultiBasa', 'multibasa' )
+		);
 		foreach ( $targets as $loc ) {
 			$locale = (string) $loc;
 			$label  = (string) ( $catalog[ $locale ]['native'] ?? $locale );
@@ -361,6 +408,13 @@ final class MetaBox {
 				(int) $post->ID,
 				esc_attr( $locale ),
 				esc_html__( 'Terjemahkan', 'multibasa' )
+			);
+		}
+		if ( '' !== $live_url && 'publish' === $post->post_status ) {
+			printf(
+				'<a href="%s" target="_blank" rel="noopener noreferrer" class="button button-secondary" style="text-align:center;">%s</a>',
+				esc_url( $live_url ),
+				esc_html__( 'Buka Visual Editor', 'multibasa' )
 			);
 		}
 		echo '<div id="mlbs-mb-msg" style="font-size:12px;color:#0f766e;display:none;"></div>';

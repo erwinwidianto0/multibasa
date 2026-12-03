@@ -393,7 +393,7 @@ final class WooCommerceTranslator {
 	 * Lookup translated post/product field with object-level fallback so formatting differences never miss cache.
 	 */
 	private function lookup_product_field( int $post_id, string $field_key, string $source_text ): string {
-		if ( $post_id <= 0 ) {
+		if ( $post_id <= 0 || $this->router->is_post_excluded( $post_id ) ) {
 			return $source_text;
 		}
 		$locale = '' !== $this->active_email_locale ? $this->active_email_locale : $this->router->get_current_locale();

@@ -87,7 +87,7 @@ final class LicenseClient {
 		$lower = strtolower( trim( $url ) );
 		$host  = function_exists( 'wp_parse_url' )
 			? wp_parse_url( $lower, PHP_URL_HOST )
-			: parse_url( $lower, PHP_URL_HOST );
+			: parse_url( $lower, PHP_URL_HOST ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- CLI unit test fallback outside WP.
 		if ( ! is_string( $host ) || '' === $host ) {
 			return '';
 		}
@@ -325,10 +325,12 @@ final class LicenseClient {
 	 * @return array<string, mixed>
 	 */
 	public function post_json( string $path, array $body ): array {
-		$url          = $this->api_base_url . $path;
+		$url = $this->api_base_url . $path;
+		// phpcs:disable PluginCheck.CodeAnalysis.Localhost.Found -- Deliberate local dev HTTP bypass when pointing Pro license API base URL to local Laravel server.
 		$is_local_dev = str_starts_with( $url, 'http://localhost/' )
 			|| str_starts_with( $url, 'http://localhost:' )
 			|| str_starts_with( $url, 'http://127.0.0.1' );
+		// phpcs:enable PluginCheck.CodeAnalysis.Localhost.Found
 
 		$valid_url = $is_local_dev
 			? ( false !== filter_var( $url, FILTER_VALIDATE_URL ) )

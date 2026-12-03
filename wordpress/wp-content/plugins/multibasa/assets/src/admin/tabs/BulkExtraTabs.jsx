@@ -954,3 +954,507 @@ export function MenusMediaPanel({ targetLocale, catalog, uiLang = 'id', onLocalP
 		</>
 	);
 }
+
+export function VisualStringsPanel({ targetLocale, catalog, uiLang = 'id', onNotify }) {
+	const t = (idText, enText) => pickText(uiLang, idText, enText);
+	const isRtl = catalog?.[targetLocale]?.dir === 'rtl';
+	const [search, setSearch] = useState('');
+	const [scope, setScope] = useState('all');
+	const [scopes, setScopes] = useState([]);
+	const [page, setPage] = useState(1);
+	const [pages, setPages] = useState(1);
+	const [total, setTotal] = useState(0);
+	const [items, setItems] = useState([]);
+	const [loading, setLoading] = useState(false);
+	const [busyId, setBusyId] = useState(0);
+
+	const load = (nextPage = page) => {
+		setLoading(true);
+		api.listVisualStrings({
+			locale: targetLocale || '',
+			search,
+			scope,
+			page: String(nextPage),
+			per_page: '25',
+		})
+			.then((res) => {
+				setItems(res.items || []);
+				setScopes(res.scopes || []);
+				setTotal(Number(res.total || 0));
+				setPages(Number(res.pages || 1));
+				setPage(Number(res.page || 1));
+			})
+			.catch((e) => onNotify(e.message || t('Gagal memuat string visual.', 'Failed to load visual strings.'), 'err'))
+			.finally(() => setLoading(false));
+	};
+
+	useEffect(() => {
+		load(1);
+	}, [targetLocale, scope]);
+
+	const updateDraft = (id, val) => {
+		setItems((prev) => prev.map((it) => (it.id === id ? { ...it, translated_text: val } : it)));
+	};
+
+	const saveRow = (item) => {
+		if (!String(item.translated_text || '').trim()) {
+			onNotify(t('Teks terjemahan tidak boleh kosong.', 'Translated text cannot be empty.'), 'err');
+			return;
+		}
+		setBusyId(item.id);
+		api.saveVisualString(item.id, item.translated_text)
+			.then((res) => {
+				if (res.ok) {
+					setItems((prev) =>
+						prev.map((it) =>
+							it.id === item.id ? { ...it, translated_text: res.translated_text ?? it.translated_text, is_manual: true } : it
+						)
+					);
+					onNotify(t('String visual tersimpan & dikunci manual.', 'Visual string saved & locked manually.'));
+				}
+			})
+			.catch((e) => onNotify(e.message || t('Gagal menyimpan string visual.', 'Failed to save visual string.'), 'err'))
+			.finally(() => setBusyId(0));
+	};
+
+	const deleteRow = (item) => {
+		setBusyId(item.id);
+		api.deleteVisualString(item.id)
+			.then((res) => {
+				if (res.ok) {
+					setItems((prev) => prev.filter((it) => it.id !== item.id));
+					setTotal((prev) => Math.max(0, prev - 1));
+					onNotify(t('String visual dihapus.', 'Visual string deleted.'));
+				}
+			})
+			.catch((e) => onNotify(e.message || t('Gagal menghapus string visual.', 'Failed to delete visual string.'), 'err'))
+			.finally(() => setBusyId(0));
+	};
+
+	return (
+		<div className="mlbs-card">
+			<div className="mlbs-card-head">
+				<div>
+					<h2 className="mlbs-card-title">{t('Manajemen String Visual (Live Editor)', 'Visual Strings Manager (Live Editor)')}</h2>
+					<p className="mlbs-card-desc">
+						{t(
+							'Kelola semua string teks, tombol, header, dan footer yang diterjemahkan lewat Live Visual Editor tanpa perlu membuka halaman satu per satu.',
+							'Review, edit, or delete all text, button, header, and footer overrides saved via the Live Visual Editor.'
+						)}
+					</p>
+				</div>
+				<span className="mlbs-badge mlbs-num">Total: {total} {t('string', 'strings')}</span>
+			</div>
+
+			<div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '14px', alignItems: 'center' }}>
+				<select
+					className="mlbs-select"
+					style={{ maxWidth: '240px' }}
+					aria-label={t('Filter cakupan halaman', 'Filter page scope')}
+					value={scope}
+					onChange={(e) => {
+						setScope(e.target.value);
+						setPage(1);
+					}}
+				>
+					<option value="all">{t('Semua Cakupan', 'All Scopes')}</option>
+					<option value="global">{t('Global (Semua Halaman)', 'Global (All Pages)')}</option>
+					<option value="page">{t('Khusus Per Halaman', 'Page-Specific Only')}</option>
+					{scopes
+						.filter((sc) => sc.key !== 'global')
+						.map((sc) => (
+							<option key={sc.key} value={sc.key}>
+								{sc.label}
+							</option>
+						))}
+				</select>
+
+				<input
+					type="search"
+					className="mlbs-input"
+					style={{ maxWidth: '260px' }}
+					placeholder={t('Cari teks asli atau terjemahan...', 'Search source or translation...')}
+					value={search}
+					onChange={(e) => setSearch(e.target.value)}
+					onKeyDown={(e) => e.key === 'Enter' && load(1)}
+				/>
+				<button type="button" className="mlbs-btn mlbs-btn-sm" onClick={() => load(1)}>
+					{t('Cari', 'Search')}
+				</button>
+			</div>
+
+			{loading ? (
+				<div className="mlbs-muted" style={{ padding: '24px 0', textAlign: 'center' }}>
+					{t('Memuat daftar string visual...', 'Loading visual strings...')}
+				</div>
+			) : items.length === 0 ? (
+				<div className="mlbs-muted" style={{ padding: '24px 0', textAlign: 'center' }}>
+					{t(
+						'Belum ada string visual untuk filter ini. Klik tombol "Visual" pada halaman mana pun untuk menyunting langsung di tampilan situs.',
+						'No visual strings found for this filter. Click "Visual" on any page to translate directly on the live site.'
+					)}
+				</div>
+			) : (
+				<>
+					<div style={{ overflowX: 'auto' }}>
+						<table className="mlbs-table">
+							<thead>
+								<tr>
+									<th style={{ width: '175px' }}>{t('Cakupan', 'Scope')}</th>
+									<th style={{ width: '32%' }}>{t('Teks Asli', 'Original Text')}</th>
+									<th>{t('Terjemahan', 'Translation')} ({catalog?.[targetLocale]?.native || targetLocale})</th>
+									<th style={{ width: '148px' }}>{t('Aksi', 'Actions')}</th>
+								</tr>
+							</thead>
+							<tbody>
+								{items.map((it) => (
+									<tr key={it.id}>
+										<td>
+											<div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--ui-ink)' }}>
+												{it.is_global ? t('Global', 'Global') : it.scope_label}
+											</div>
+											{it.live_editor_url && (
+												<a
+													href={it.live_editor_url}
+													target="_blank"
+													rel="noopener noreferrer"
+													style={{ fontSize: '11.5px', color: 'var(--ui-accent)', textDecoration: 'none' }}
+												>
+													{t('Buka Visual Editor ↗', 'Open Visual Editor ↗')}
+												</a>
+											)}
+										</td>
+										<td style={{ fontSize: '12.5px', color: 'var(--ui-ink-muted)', wordBreak: 'break-word' }}>
+											{it.source_text}
+										</td>
+										<td>
+											<input
+												type="text"
+												className="mlbs-input"
+												dir={isRtl ? 'rtl' : 'ltr'}
+												style={{ maxWidth: '100%' }}
+												value={it.translated_text || ''}
+												onChange={(e) => updateDraft(it.id, e.target.value)}
+											/>
+										</td>
+										<td>
+											<div style={{ display: 'flex', gap: '6px' }}>
+												<button
+													type="button"
+													className="mlbs-btn mlbs-btn-sm mlbs-btn-primary"
+													disabled={busyId === it.id}
+													onClick={() => saveRow(it)}
+												>
+													{t('Simpan', 'Save')}
+												</button>
+												<button
+													type="button"
+													className="mlbs-btn mlbs-btn-sm"
+													disabled={busyId === it.id}
+													onClick={() => deleteRow(it)}
+												>
+													{t('Hapus', 'Delete')}
+												</button>
+											</div>
+										</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</div>
+
+					{pages > 1 && (
+						<div
+							style={{
+								display: 'flex',
+								alignItems: 'center',
+								justifyContent: 'space-between',
+								marginTop: '14px',
+								gap: '10px',
+							}}
+							className="mlbs-num"
+						>
+							<span style={{ fontSize: '12.5px', color: 'var(--ui-ink-muted)' }}>
+								{t('Halaman', 'Page')} <strong>{page}</strong> / <strong>{pages}</strong> ({total})
+							</span>
+							<div style={{ display: 'flex', gap: '6px' }}>
+								<button
+									type="button"
+									className="mlbs-btn mlbs-btn-sm"
+									disabled={page <= 1}
+									onClick={() => load(page - 1)}
+								>
+									{t('Sebelumnya', 'Previous')}
+								</button>
+								<button
+									type="button"
+									className="mlbs-btn mlbs-btn-sm"
+									disabled={page >= pages}
+									onClick={() => load(page + 1)}
+								>
+									{t('Berikutnya', 'Next')}
+								</button>
+							</div>
+						</div>
+					)}
+				</>
+			)}
+		</div>
+	);
+}
+
+export function ImportExportPanel({ targetLocale, targets = [], catalog, uiLang = 'id', onNotify }) {
+	const t = (idText, enText) => pickText(uiLang, idText, enText);
+	const [exportFormat, setExportFormat] = useState('json');
+	const [exportScope, setExportScope] = useState('all');
+	const [exportLocale, setExportLocale] = useState(targetLocale || '');
+	const [exporting, setExporting] = useState(false);
+	const [lastExport, setLastExport] = useState(null);
+
+	const [importContent, setImportContent] = useState('');
+	const [importFilename, setImportFilename] = useState('');
+	const [importFormat, setImportFormat] = useState('auto');
+	const [lockManual, setLockManual] = useState(true);
+	const [importing, setImporting] = useState(false);
+	const [lastImport, setLastImport] = useState(null);
+
+	useEffect(() => {
+		if (targetLocale) {
+			setExportLocale(targetLocale);
+		}
+	}, [targetLocale]);
+
+	const runExport = () => {
+		setExporting(true);
+		const chosenLocale = exportFormat === 'xliff' && !exportLocale ? (targetLocale || targets[0] || '') : exportLocale;
+		api.exportTranslations({
+			locale: chosenLocale,
+			format: exportFormat,
+			scope: exportScope,
+		})
+			.then((res) => {
+				if (!res?.ok) {
+					throw new Error(res?.message || t('Gagal mengekspor terjemahan.', 'Failed to export translations.'));
+				}
+				const blob = new Blob([res.content || ''], { type: res.mime || 'text/plain;charset=utf-8' });
+				const url = URL.createObjectURL(blob);
+				const a = document.createElement('a');
+				a.href = url;
+				a.download = res.filename || `multibasa-translations.${exportFormat}`;
+				document.body.appendChild(a);
+				a.click();
+				document.body.removeChild(a);
+				URL.revokeObjectURL(url);
+				setLastExport({ count: Number(res.count || 0), filename: res.filename || '' });
+				onNotify(
+					t(
+						`Berhasil mengekspor ${res.count || 0} entri terjemahan (${res.filename}).`,
+						`Exported ${res.count || 0} translation entries (${res.filename}).`
+					)
+				);
+			})
+			.catch((e) => onNotify(e.message || t('Gagal mengekspor terjemahan.', 'Failed to export translations.'), 'err'))
+			.finally(() => setExporting(false));
+	};
+
+	const onPickFile = (e) => {
+		const file = e.target.files?.[0];
+		if (!file) return;
+		if (file.size > 5 * 1024 * 1024) {
+			onNotify(t('Ukuran file maksimal 5 MB.', 'Maximum file size is 5 MB.'), 'err');
+			return;
+		}
+		setImportFilename(file.name);
+		const lower = file.name.toLowerCase();
+		if (lower.endsWith('.xliff') || lower.endsWith('.xlf') || lower.endsWith('.xml')) {
+			setImportFormat('xliff');
+		} else if (lower.endsWith('.csv')) {
+			setImportFormat('csv');
+		} else if (lower.endsWith('.json')) {
+			setImportFormat('json');
+		} else {
+			setImportFormat('auto');
+		}
+		file.text()
+			.then((txt) => setImportContent(txt))
+			.catch(() => onNotify(t('Gagal membaca file yang dipilih.', 'Failed to read selected file.'), 'err'));
+	};
+
+	const runImport = () => {
+		if (!importContent.trim()) {
+			onNotify(t('Pilih file atau tempel konten JSON/CSV/XLIFF terlebih dahulu.', 'Select a file or paste JSON/CSV/XLIFF content first.'), 'err');
+			return;
+		}
+		setImporting(true);
+		api.importTranslations({
+			content: importContent,
+			format: importFormat,
+			locale: targetLocale || '',
+			lock_manual: lockManual,
+		})
+			.then((res) => {
+				if (!res?.ok) {
+					throw new Error(res?.message || t('Gagal mengimpor terjemahan.', 'Failed to import translations.'));
+				}
+				setLastImport({
+					imported: Number(res.imported || 0),
+					skipped: Number(res.skipped || 0),
+					format: String(res.format || importFormat),
+				});
+				onNotify(
+					t(
+						`Impor selesai: ${res.imported} entri tersimpan (${res.skipped} dilewati).`,
+						`Import finished: ${res.imported} entries saved (${res.skipped} skipped).`
+					)
+				);
+			})
+			.catch((e) => onNotify(e.message || t('Gagal mengimpor terjemahan.', 'Failed to import translations.'), 'err'))
+			.finally(() => setImporting(false));
+	};
+
+	return (
+		<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '14px' }}>
+			<div className="mlbs-card" style={{ marginBottom: 0 }}>
+				<div className="mlbs-card-head">
+					<div>
+						<h2 className="mlbs-card-title">{t('Ekspor Terjemahan', 'Export Translations')}</h2>
+						<p className="mlbs-card-desc">
+							{t(
+								'Unduh terjemahan untuk backup, pengeditan di Excel/Sheets (CSV), atau kolaborasi penerjemah profesional (XLIFF 1.2).',
+								'Download translations for backups, spreadsheet editing (CSV), or professional CAT tools (XLIFF 1.2).'
+							)}
+						</p>
+					</div>
+				</div>
+
+				<div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+					<label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12.5px', fontWeight: 600 }}>
+						<span>{t('Format berkas', 'File format')}</span>
+						<select
+							className="mlbs-select"
+							style={{ maxWidth: '100%' }}
+							value={exportFormat}
+							onChange={(e) => setExportFormat(e.target.value)}
+						>
+							<option value="json">JSON — {t('Backup lengkap & migrasi situs', 'Full backup & site migration')}</option>
+							<option value="csv">CSV (UTF-8) — {t('Excel & Google Sheets', 'Excel & Google Sheets')}</option>
+							<option value="xliff">XLIFF 1.2 — {t('MemoQ, Trados, Crowdin, Lokalise', 'MemoQ, Trados, Crowdin, Lokalise')}</option>
+						</select>
+					</label>
+
+					<label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12.5px', fontWeight: 600 }}>
+						<span>{t('Cakupan data', 'Data scope')}</span>
+						<select
+							className="mlbs-select"
+							style={{ maxWidth: '100%' }}
+							value={exportScope}
+							onChange={(e) => setExportScope(e.target.value)}
+						>
+							<option value="all">{t('Semua terjemahan tersimpan', 'All saved translations')}</option>
+							<option value="posts">{t('Konten, Produk, Slug, SEO & Elementor', 'Content, Products, Slugs, SEO & Elementor')}</option>
+							<option value="visual_strings">{t('Hanya String Visual (Live Editor)', 'Visual Strings Only (Live Editor)')}</option>
+							<option value="manual_only">{t('Hanya Editan Manual Terkunci', 'Manual Locked Edits Only')}</option>
+						</select>
+					</label>
+
+					<label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12.5px', fontWeight: 600 }}>
+						<span>{t('Bahasa target', 'Target language')}</span>
+						<select
+							className="mlbs-select"
+							style={{ maxWidth: '100%' }}
+							value={exportLocale}
+							onChange={(e) => setExportLocale(e.target.value)}
+						>
+							{exportFormat !== 'xliff' && (
+								<option value="">{t('Semua bahasa aktif', 'All active languages')}</option>
+							)}
+							{targets.map((loc) => (
+								<option key={`exp-${loc}`} value={loc}>
+									{catalog?.[loc]?.native || loc} ({loc})
+								</option>
+							))}
+						</select>
+					</label>
+
+					<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginTop: '4px' }}>
+						<button type="button" className="mlbs-btn mlbs-btn-primary" disabled={exporting} onClick={runExport}>
+							{exporting ? t('Menyiapkan berkas...', 'Preparing file...') : t('Unduh terjemahan', 'Download translations')}
+						</button>
+						{lastExport && (
+							<span className="mlbs-badge mlbs-num">
+								{lastExport.count} {t('entri', 'entries')}
+							</span>
+						)}
+					</div>
+				</div>
+			</div>
+
+			<div className="mlbs-card" style={{ marginBottom: 0 }}>
+				<div className="mlbs-card-head">
+					<div>
+						<h2 className="mlbs-card-title">{t('Impor Terjemahan', 'Import Translations')}</h2>
+						<p className="mlbs-card-desc">
+							{t(
+								'Unggah berkas JSON, CSV, atau XLIFF 1.2 hasil revisi penerjemah. Format terdeteksi otomatis dan terlindungi dari XSS/XXE.',
+								'Upload revised JSON, CSV, or XLIFF 1.2 files. Format is auto-detected and safely sanitized.'
+							)}
+						</p>
+					</div>
+				</div>
+
+				<div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+					<div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+						<input
+							type="file"
+							accept=".json,.csv,.xliff,.xlf,.xml"
+							onChange={onPickFile}
+							style={{ fontSize: '12.5px' }}
+						/>
+						{importFilename && (
+							<span className="mlbs-badge">{importFilename}</span>
+						)}
+					</div>
+
+					<textarea
+						className="mlbs-textarea"
+						rows={5}
+						style={{ maxWidth: '100%', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: '12px' }}
+						placeholder={t('Atau tempel isi berkas JSON / CSV / XLIFF 1.2 langsung di sini...', 'Or paste JSON / CSV / XLIFF 1.2 file contents directly here...')}
+						value={importContent}
+						onChange={(e) => setImportContent(e.target.value)}
+					/>
+
+					<label style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', fontSize: '12.5px', cursor: 'pointer' }}>
+						<input
+							type="checkbox"
+							checked={lockManual}
+							onChange={(e) => setLockManual(e.target.checked)}
+						/>
+						<span>
+							{t(
+								'Kunci sebagai editan manual (tidak ditimpa saat auto-translate AI berjalan)',
+								'Lock imported rows as manual edits (prevents AI auto-translate overwrites)'
+							)}
+						</span>
+					</label>
+
+					<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
+						<button
+							type="button"
+							className="mlbs-btn mlbs-btn-primary"
+							disabled={importing || !importContent.trim()}
+							onClick={runImport}
+						>
+							{importing ? t('Mengimpor...', 'Importing...') : t('Impor terjemahan', 'Import translations')}
+						</button>
+						{lastImport && (
+							<span className="mlbs-badge mlbs-num">
+								{lastImport.format.toUpperCase()} · {lastImport.imported} {t('tersimpan', 'saved')} · {lastImport.skipped} {t('dilewati', 'skipped')}
+							</span>
+						)}
+					</div>
+				</div>
+			</div>
+		</div>
+	);
+}

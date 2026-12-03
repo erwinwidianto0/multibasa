@@ -48,6 +48,8 @@ final class Activator {
 		$settings = new Settings();
 		$settings->ensure_defaults();
 
+		Roles::sync( (array) $settings->get( 'translator_roles', array() ) );
+
 		if ( ! wp_next_scheduled( 'mlbs_prune_logs' ) ) {
 			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'mlbs_prune_logs' );
 		}

@@ -33,7 +33,8 @@ final class TranslationService {
 	private LogRepo $logs;
 	private HtmlTokenizer $tokenizer;
 	private ProviderFactory $provider_factory;
-	private ?ProviderInterface $provider_override = null;
+	private ?ProviderInterface $provider_override          = null;
+	private ?ProviderInterface $fallback_provider_override = null;
 
 	public function __construct(
 		Settings $settings,
@@ -59,6 +60,16 @@ final class TranslationService {
 	 */
 	public function set_provider_override( ?ProviderInterface $provider ): void {
 		$this->provider_override = $provider;
+	}
+
+	/**
+	 * Inject a custom/mock fallback provider (useful for unit tests).
+	 *
+	 * @param ?ProviderInterface $provider Fallback provider instance or null to reset.
+	 * @return void
+	 */
+	public function set_fallback_provider_override( ?ProviderInterface $provider ): void {
+		$this->fallback_provider_override = $provider;
 	}
 
 	/**
@@ -128,18 +139,21 @@ final class TranslationService {
 			}
 		}
 
-		// 2. Translate via HTML-aware or plain shielded pipeline.
-		$provider = $this->resolve_provider();
-		$intact   = true;
+		// 2. Translate via HTML-aware or plain shielded pipeline (with automatic fallback failover if configured).
+		$provider    = $this->resolve_provider();
+		$used_prov   = $provider->get_id();
+		$intact      = true;
 
 		if ( $this->tokenizer->contains_html( $source_text ) ) {
 			$result     = $this->translate_html_content( $source_text, $source_locale, $target_locale, $provider );
 			$translated = $result['text'];
 			$intact     = $result['intact'];
+			$used_prov  = (string) ( $result['provider'] ?? $used_prov );
 		} else {
 			$batch      = $this->translate_shielded_map( array( 's0' => $source_text ), $source_locale, $target_locale, $provider );
 			$translated = $batch['translations']['s0'] ?? $source_text;
 			$intact     = $batch['intact'];
+			$used_prov  = (string) ( $batch['provider'] ?? $used_prov );
 		}
 
 		// 3. Persist result cleanly (respects is_manual = 1 lock).
@@ -155,7 +169,7 @@ final class TranslationService {
 					'translated_text' => $translated,
 					'status'          => 'published',
 					'is_manual'       => 0,
-					'provider'        => $provider->get_id(),
+					'provider'        => $used_prov,
 				),
 				$force_overwrite_manual
 			);
@@ -164,7 +178,7 @@ final class TranslationService {
 		return array(
 			'text'     => $translated,
 			'cached'   => false,
-			'provider' => $provider->get_id(),
+			'provider' => $used_prov,
 			'intact'   => $intact,
 		);
 	}
@@ -189,7 +203,7 @@ final class TranslationService {
 		$provider = $this->resolve_provider();
 
 		$res             = $this->translate_shielded_map( $items, $src, $target_locale, $provider );
-		$res['provider'] = $provider->get_id();
+		$res['provider'] = (string) ( $res['provider'] ?? $provider->get_id() );
 		return $res;
 	}
 
@@ -213,7 +227,7 @@ final class TranslationService {
 		$provider = $this->resolve_provider();
 
 		$res             = $this->translate_html_content( $html, $src, $target_locale, $provider );
-		$res['provider'] = $provider->get_id();
+		$res['provider'] = (string) ( $res['provider'] ?? $provider->get_id() );
 		return $res;
 	}
 
@@ -224,7 +238,7 @@ final class TranslationService {
 	 * @param string            $source_locale Source locale.
 	 * @param string            $target_locale Target locale.
 	 * @param ProviderInterface $provider      Active provider.
-	 * @return array{text: string, intact: bool}
+	 * @return array{text: string, intact: bool, provider: string}
 	 */
 	private function translate_html_content(
 		string $html,
@@ -232,12 +246,14 @@ final class TranslationService {
 		string $target_locale,
 		ProviderInterface $provider
 	): array {
-		$parsed   = $this->tokenizer->parse_html_segments( $html );
+		$excluded_selectors = (array) $this->settings->get( 'excluded_selectors', array( '.notranslate', '[data-no-translation]' ) );
+		$parsed             = $this->tokenizer->parse_html_segments( $html, $excluded_selectors );
 		$segments = $parsed['segments'];
 		if ( empty( $segments ) ) {
 			return array(
-				'text'   => $html,
-				'intact' => true,
+				'text'     => $html,
+				'intact'   => true,
+				'provider' => $provider->get_id(),
 			);
 		}
 
@@ -250,8 +266,9 @@ final class TranslationService {
 		$serialized = $this->tokenizer->apply_and_serialize( $parsed['dom'], $segments, $batch['translations'] );
 
 		return array(
-			'text'   => '' !== $serialized ? $serialized : $html,
-			'intact' => $batch['intact'],
+			'text'     => '' !== $serialized ? $serialized : $html,
+			'intact'   => $batch['intact'],
+			'provider' => (string) ( $batch['provider'] ?? $provider->get_id() ),
 		);
 	}
 
@@ -287,11 +304,13 @@ final class TranslationService {
 			'glossary'            => $glossary,
 		);
 
-		$chunks       = $this->tokenizer->chunk_items( $shielded_texts, 3000, 40 );
-		$final_map    = array();
-		$all_intact   = true;
-		$chars_in     = 0;
-		$chars_out    = 0;
+		$chunks          = $this->tokenizer->chunk_items( $shielded_texts, 3000, 40 );
+		$final_map       = array();
+		$all_intact      = true;
+		$chars_in        = 0;
+		$chars_out       = 0;
+		$active_provider = $provider;
+		$used_fallback   = false;
 
 		foreach ( $chunks as $chunk ) {
 			foreach ( $chunk as $txt ) {
@@ -299,10 +318,31 @@ final class TranslationService {
 			}
 
 			try {
-				$translated_chunk = $provider->translate_batch( $chunk, $source_locale, $target_locale, $context );
+				$translated_chunk = $active_provider->translate_batch( $chunk, $source_locale, $target_locale, $context );
 			} catch ( ProviderException $e ) {
-				$this->safe_log( $provider->get_id(), 'translate', $target_locale, $chars_in, 0, 'error', $e->getMessage() );
-				throw $e;
+				$this->safe_log( $active_provider->get_id(), 'translate', $target_locale, $chars_in, 0, 'error', $e->getMessage() );
+				$fallback = ! $used_fallback ? $this->resolve_fallback_provider( $active_provider->get_id() ) : null;
+				if ( null !== $fallback ) {
+					$this->safe_log(
+						$fallback->get_id(),
+						'failover',
+						$target_locale,
+						$chars_in,
+						0,
+						'warning',
+						'Primary ' . $active_provider->get_id() . ' failed (' . $e->getMessage() . '); switched to fallback ' . $fallback->get_id()
+					);
+					$active_provider = $fallback;
+					$used_fallback   = true;
+					try {
+						$translated_chunk = $active_provider->translate_batch( $chunk, $source_locale, $target_locale, $context );
+					} catch ( ProviderException $fb_e ) {
+						$this->safe_log( $active_provider->get_id(), 'failover_error', $target_locale, $chars_in, 0, 'error', $fb_e->getMessage() );
+						throw $fb_e;
+					}
+				} else {
+					throw $e;
+				}
 			}
 
 			// Verify placeholder integrity; collect broken keys for a single strict repair retry.
@@ -322,7 +362,7 @@ final class TranslationService {
 				$repair_ctx                  = $context;
 				$repair_ctx['strict_repair'] = true;
 				try {
-					$repaired_chunk = $provider->translate_batch( $repair_needed, $source_locale, $target_locale, $repair_ctx );
+					$repaired_chunk = $active_provider->translate_batch( $repair_needed, $source_locale, $target_locale, $repair_ctx );
 				} catch ( ProviderException $e ) {
 					$repaired_chunk = array();
 				}
@@ -338,7 +378,7 @@ final class TranslationService {
 						$all_intact        = false;
 						$final_map[ $key ] = $raw_map[ $key ];
 						$this->safe_log(
-							$provider->get_id(),
+							$active_provider->get_id(),
 							'token_repair_fallback',
 							$target_locale,
 							strlen( $raw_map[ $key ] ),
@@ -351,11 +391,12 @@ final class TranslationService {
 			}
 		}
 
-		$this->safe_log( $provider->get_id(), 'translate', $target_locale, $chars_in, $chars_out, 'ok', '' );
+		$this->safe_log( $active_provider->get_id(), 'translate', $target_locale, $chars_in, $chars_out, 'ok', '' );
 
 		return array(
 			'translations' => $final_map,
 			'intact'       => $all_intact,
+			'provider'     => $active_provider->get_id(),
 		);
 	}
 
@@ -364,6 +405,17 @@ final class TranslationService {
 			return $this->provider_override;
 		}
 		return $this->provider_factory->make();
+	}
+
+	private function resolve_fallback_provider( string $primary_id ): ?ProviderInterface {
+		if ( null !== $this->fallback_provider_override ) {
+			return $this->fallback_provider_override;
+		}
+		$fb_id = (string) $this->settings->get( 'fallback_provider', '' );
+		if ( '' === $fb_id || $fb_id === $primary_id || ! $this->provider_factory->is_configured( $fb_id ) ) {
+			return null;
+		}
+		return $this->provider_factory->make( $fb_id );
 	}
 
 	/**

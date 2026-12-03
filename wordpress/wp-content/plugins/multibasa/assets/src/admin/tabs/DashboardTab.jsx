@@ -79,6 +79,7 @@ export default function DashboardTab({
 	settings,
 	flagsUrl = '',
 	uiLang = 'id',
+	canManage = true,
 	jobCompletedTick = 0,
 	onTrackJob,
 	onSettingsUpdated,
@@ -760,9 +761,11 @@ export default function DashboardTab({
 								{t(`${coverage.length} bahasa target terpasang`, `${coverage.length} target languages configured`)}
 							</p>
 						</div>
-						<Button variant="ghost" size="sm" onClick={() => onNavigate('languages')}>
-							{t('Kelola bahasa', 'Manage languages')}
-						</Button>
+						{canManage && (
+							<Button variant="ghost" size="sm" onClick={() => onNavigate('languages')}>
+								{t('Kelola bahasa', 'Manage languages')}
+							</Button>
+						)}
 					</div>
 
 					{coverage.length === 0 ? (
@@ -775,9 +778,11 @@ export default function DashboardTab({
 									'Add at least one target language to start translating your WordPress site.'
 								)}
 								action={
-									<Button variant="secondary" size="sm" onClick={() => onNavigate('languages')}>
-										{t('Tambah bahasa', 'Add language')}
-									</Button>
+									canManage ? (
+										<Button variant="secondary" size="sm" onClick={() => onNavigate('languages')}>
+											{t('Tambah bahasa', 'Add language')}
+										</Button>
+									) : null
 								}
 							/>
 						</div>
@@ -819,15 +824,17 @@ export default function DashboardTab({
 								<Badge tone={health.has_active_key ? 'success' : 'danger'} size="sm" dot>
 									{health.has_active_key ? t('Siap', 'Ready') : t('Belum diatur', 'Missing key')}
 								</Badge>
-								<Button
-									variant="secondary"
-									size="sm"
-									loading={testingAi}
-									disabled={!health.has_active_key}
-									onClick={runQuickAiTest}
-								>
-									{t('Tes', 'Test')}
-								</Button>
+								{canManage && (
+									<Button
+										variant="secondary"
+										size="sm"
+										loading={testingAi}
+										disabled={!health.has_active_key}
+										onClick={runQuickAiTest}
+									>
+										{t('Tes', 'Test')}
+									</Button>
+								)}
 							</dd>
 						</div>
 
@@ -842,14 +849,16 @@ export default function DashboardTab({
 								<Badge tone={health.permalink_ok ? 'success' : 'danger'} size="sm" dot>
 									{health.permalink_ok ? t('Aktif', 'Active') : t('Perlu flush', 'Needs flush')}
 								</Badge>
-								<Button
-									variant="secondary"
-									size="sm"
-									loading={flushingPerma}
-									onClick={runFlushPermalinks}
-								>
-									{t('Segarkan', 'Flush')}
-								</Button>
+								{canManage && (
+									<Button
+										variant="secondary"
+										size="sm"
+										loading={flushingPerma}
+										onClick={runFlushPermalinks}
+									>
+										{t('Segarkan', 'Flush')}
+									</Button>
+								)}
 							</dd>
 						</div>
 
@@ -912,7 +921,7 @@ export default function DashboardTab({
 								<Badge tone={stats.is_pro_active ? 'info' : 'neutral'} size="sm" dot>
 									{stats.is_pro_active ? 'Pro' : 'Free'}
 								</Badge>
-								{stats.is_pro_build && (
+								{canManage && stats.is_pro_build && (
 									<Button variant="ghost" size="sm" onClick={() => onNavigate('license')}>
 										{t('Lisensi', 'License')}
 									</Button>
@@ -938,7 +947,7 @@ export default function DashboardTab({
 					</div>
 
 					<div className={styles.surfaceTools}>
-						{activityTab === 'jobs' && hasFinishedJobs && (
+						{canManage && activityTab === 'jobs' && hasFinishedJobs && (
 							<Button
 								variant="ghost"
 								size="sm"

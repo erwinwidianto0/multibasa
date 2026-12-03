@@ -92,4 +92,15 @@ final class HtmlTokenizerTest {
 			throw new \RuntimeException( 'Expected 2 chunks, got ' . count( $chunks ) );
 		}
 	}
+
+	public function test_html_dom_skips_notranslate_and_custom_excluded_selectors(): void {
+		$tok  = new HtmlTokenizer();
+		$html = '<p>Translate me</p><span class="notranslate">Keep Brand</span><div data-no-translation><p>Keep Raw</p></div><span class="sku-code">SKU-9988</span><div id="legal-box">Keep Legal</div>';
+		$res  = $tok->parse_html_segments( $html, array( '.sku-code', '#legal-box' ) );
+
+		$texts = array_map( static fn( array $s ): string => trim( $s['text'] ), array_values( $res['segments'] ) );
+		if ( array( 'Translate me' ) !== $texts ) {
+			throw new \RuntimeException( 'Excluded CSS selectors must be skipped cleanly, got: ' . json_encode( $texts ) );
+		}
+	}
 }

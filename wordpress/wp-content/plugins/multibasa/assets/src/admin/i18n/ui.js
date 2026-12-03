@@ -13,6 +13,7 @@ export function resolveAdminLang(adminLanguage, wpAdminLocale = 'en_US') {
 export const NAV_LABELS = {
 	id: {
 		dashboard: 'Ringkasan',
+		analytics: 'Analytics',
 		wizard: 'Mulai Setup',
 		languages: 'Bahasa & URL',
 		providers: 'Provider AI',
@@ -24,6 +25,7 @@ export const NAV_LABELS = {
 	},
 	en: {
 		dashboard: 'Overview',
+		analytics: 'Analytics',
 		wizard: 'Setup Wizard',
 		languages: 'Languages & URLs',
 		providers: 'AI Providers',

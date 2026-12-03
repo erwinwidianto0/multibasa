@@ -11,7 +11,17 @@ import { Switch } from '../components/arc/switch/switch';
 import { Textarea } from '../components/arc/textarea/textarea';
 import ui from '../styles/ArcPage.module.css';
 
-export default function SwitcherTab({ settings, catalog, flagsUrl, uiLang = 'id', wpAdminLocale = 'en_US', onUpdated, onNotify }) {
+export default function SwitcherTab({
+	settings,
+	catalog,
+	flagsUrl,
+	uiLang = 'id',
+	wpAdminLocale = 'en_US',
+	assignableRoles = [],
+	onUpdated,
+	onRolesUpdated,
+	onNotify,
+}) {
 	const id = useId();
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
 	const [form, setForm] = useState({
@@ -28,6 +38,7 @@ export default function SwitcherTab({ settings, catalog, flagsUrl, uiLang = 'id'
 		enable_elementor: Boolean(settings.enable_elementor),
 		enable_seo: Boolean(settings.enable_seo),
 		enable_gettext: Boolean(settings.enable_gettext),
+		translator_roles: Array.isArray(settings.translator_roles) ? settings.translator_roles : [],
 		telemetry_opt_in: Boolean(settings.telemetry_opt_in),
 		delete_data_on_uninstall: Boolean(settings.delete_data_on_uninstall),
 	});
@@ -83,11 +94,23 @@ export default function SwitcherTab({ settings, catalog, flagsUrl, uiLang = 'id'
 	const wpLocaleIsId = String(wpAdminLocale || '').toLowerCase().startsWith('id') || String(wpAdminLocale || '').toLowerCase().startsWith('ms');
 	const detectedWpLabel = wpLocaleIsId ? `Bahasa Indonesia (${wpAdminLocale})` : `English (${wpAdminLocale})`;
 
+	const toggleTranslatorRole = (slug, checked) => {
+		setSaved(false);
+		setForm((prev) => {
+			const cur = Array.isArray(prev.translator_roles) ? prev.translator_roles : [];
+			const next = checked ? Array.from(new Set([...cur, slug])) : cur.filter((r) => r !== slug);
+			return { ...prev, translator_roles: next };
+		});
+	};
+
 	const save = () => {
 		setSaving(true);
 		api.saveSettings(form)
 			.then((res) => {
 				onUpdated(res.settings);
+				if (Array.isArray(res.assignable_roles)) {
+					onRolesUpdated?.(res.assignable_roles);
+				}
 				setSaved(true);
 				onNotify(t('Pengaturan switcher dan sistem tersimpan.', 'Switcher and system settings saved.'));
 			})
@@ -98,6 +121,7 @@ export default function SwitcherTab({ settings, catalog, flagsUrl, uiLang = 'id'
 	const exportSettingsJson = () => {
 		const safeExport = { ...settings, ...form };
 		delete safeExport.telemetry_opt_in;
+		delete safeExport.translator_roles;
 		const blob = new Blob([JSON.stringify(safeExport, null, 2)], { type: 'application/json' });
 		const url = URL.createObjectURL(blob);
 		const a = document.createElement('a');
@@ -628,6 +652,44 @@ export default function SwitcherTab({ settings, catalog, flagsUrl, uiLang = 'id'
 							onCheckedChange={(auto_detect_banner) => patchForm({ auto_detect_banner })}
 						/>
 					</div>
+
+					<div className={ui.settingRow}>
+						<div className={ui.settingCopy}>
+							<span className={ui.settingTitle}>
+								{t('Konten kondisional per bahasa', 'Language-conditional content')}
+							</span>
+							<p className={ui.settingHint}>
+								{t(
+									'Tampilkan promo, blok Gutenberg (Inspector kanan), atau item Menu (Tampilan → Menu) khusus untuk bahasa tertentu saja.',
+									'Show promotions, Gutenberg blocks (right Inspector), or Menu items (Appearance → Menus) only for specific languages.'
+								)}
+							</p>
+						</div>
+						<div className={ui.settingControl} style={{ width: '100%' }}>
+							<div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+								<code className={ui.codeChip}>[mlbs_lang include="en"]...[/mlbs_lang]</code>
+								<Button
+									variant="secondary"
+									size="sm"
+									onClick={() => copyShortcode('[mlbs_lang include="en"]...[/mlbs_lang]')}
+								>
+									{copiedCode === '[mlbs_lang include="en"]...[/mlbs_lang]' ? <Check size={13} strokeWidth={2} aria-hidden="true" /> : <Copy size={13} strokeWidth={1.75} aria-hidden="true" />}
+									<span>{copiedCode === '[mlbs_lang include="en"]...[/mlbs_lang]' ? t('Tersalin', 'Copied') : t('Salin', 'Copy')}</span>
+								</Button>
+							</div>
+							<div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', marginTop: '6px' }}>
+								<code className={ui.codeChip}>[mlbs_lang exclude="id"]...[/mlbs_lang]</code>
+								<Button
+									variant="ghost"
+									size="sm"
+									onClick={() => copyShortcode('[mlbs_lang exclude="id"]...[/mlbs_lang]')}
+								>
+									{copiedCode === '[mlbs_lang exclude="id"]...[/mlbs_lang]' ? <Check size={13} strokeWidth={2} aria-hidden="true" /> : <Copy size={13} strokeWidth={1.75} aria-hidden="true" />}
+									<span>{copiedCode === '[mlbs_lang exclude="id"]...[/mlbs_lang]' ? t('Tersalin', 'Copied') : t('Salin', 'Copy')}</span>
+								</Button>
+							</div>
+						</div>
+					</div>
 				</div>
 			</section>
 
@@ -661,6 +723,54 @@ export default function SwitcherTab({ settings, catalog, flagsUrl, uiLang = 'id'
 							/>
 						</div>
 					))}
+
+					<div className={ui.settingRow}>
+						<div className={ui.settingCopy}>
+							<span className={ui.settingTitle}>
+								{t('Akses tim penerjemah (RBAC)', 'Translator team access (RBAC)')}
+							</span>
+							<p className={ui.settingHint}>
+								{t(
+									'Beri akses khusus ke Terjemahan Massal, Tema & Plugin, Glosarium, dan Live Visual Editor tanpa membuka API Key, Lisensi, atau pengaturan situs. Peran khusus "MultiBasa Translator" tersedia otomatis di Pengguna → Tambah Baru.',
+									'Grant scoped access to Bulk Translate, Theme & Plugins, Glossary, and Live Visual Editor without exposing API keys, License, or site settings. The dedicated "MultiBasa Translator" role is available automatically under Users → Add New.'
+								)}
+							</p>
+						</div>
+						<div className={ui.settingControl} style={{ width: '100%' }}>
+							<div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+								{assignableRoles.map((role) => {
+									const active = role.locked || form.translator_roles.includes(role.slug);
+									return (
+										<label
+											key={`role-${role.slug}`}
+											style={{
+												display: 'inline-flex',
+												alignItems: 'center',
+												gap: '6px',
+												padding: '6px 10px',
+												borderRadius: '8px',
+												border: `1px solid ${active ? 'var(--ui-accent)' : 'var(--ui-border)'}`,
+												background: active ? 'var(--ui-accent-soft, #f0fdfa)' : 'var(--ui-surface)',
+												fontSize: '12.5px',
+												cursor: role.locked ? 'default' : 'pointer',
+											}}
+										>
+											<input
+												type="checkbox"
+												checked={active}
+												disabled={role.locked}
+												onChange={(e) => toggleTranslatorRole(role.slug, e.target.checked)}
+											/>
+											<span>
+												{role.name}
+												{role.locked ? ` (${t('Bawaan', 'Built-in')})` : ''}
+											</span>
+										</label>
+									);
+								})}
+							</div>
+						</div>
+					</div>
 
 					<div className={ui.settingRowCompact}>
 						<div className={ui.settingCopy}>

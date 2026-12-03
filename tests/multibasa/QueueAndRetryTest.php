@@ -113,4 +113,80 @@ final class QueueAndRetryTest {
 			throw new \RuntimeException( 'Message 1m20s retry parsing mismatch: ' . var_export( $parsed_msg, true ) );
 		}
 	}
+
+	public function test_translation_service_failover_to_fallback_provider_on_primary_error(): void {
+		$settings = new Settings();
+		$crypto   = new Crypto();
+		$service  = new TranslationService(
+			$settings,
+			new TranslationRepo(),
+			new GlossaryRepo(),
+			new LogRepo(),
+			new HtmlTokenizer(),
+			new ProviderFactory( $settings, $crypto, new PromptBuilder() )
+		);
+
+		$primary_calls  = 0;
+		$fallback_calls = 0;
+
+		$failing_primary = new class( $primary_calls ) implements ProviderInterface {
+			private int $calls;
+			public function __construct( int &$calls ) {
+				$this->calls = &$calls;
+			}
+			public function get_id(): string {
+				return 'gemini';
+			}
+			public function get_label(): string {
+				return 'Gemini Primary';
+			}
+			public function translate_batch( array $items, string $source_locale, string $target_locale, array $context = array() ): array {
+				++$this->calls;
+				throw new ProviderException( 'Quota exceeded (429)', 429 );
+			}
+			public function test_connection(): array {
+				return array( 'ok' => false, 'message' => 'rate limited', 'latency_ms' => 10 );
+			}
+		};
+
+		$backup_provider = new class( $fallback_calls ) implements ProviderInterface {
+			private int $calls;
+			public function __construct( int &$calls ) {
+				$this->calls = &$calls;
+			}
+			public function get_id(): string {
+				return 'deepl';
+			}
+			public function get_label(): string {
+				return 'DeepL Fallback';
+			}
+			public function translate_batch( array $items, string $source_locale, string $target_locale, array $context = array() ): array {
+				++$this->calls;
+				$out = array();
+				foreach ( $items as $k => $v ) {
+					$out[ $k ] = 'Fallback: ' . $v;
+				}
+				return $out;
+			}
+			public function test_connection(): array {
+				return array( 'ok' => true, 'message' => 'ok', 'latency_ms' => 5 );
+			}
+		};
+
+		$service->set_provider_override( $failing_primary );
+		$service->set_fallback_provider_override( $backup_provider );
+
+		$res = $service->translate_field( 'Halo Dunia', 'en_US', 'string', 0, '', false, false );
+		if ( 1 !== $primary_calls || 1 !== $fallback_calls ) {
+			throw new \RuntimeException( "Expected 1 primary & 1 fallback call, got primary={$primary_calls}, fallback={$fallback_calls}" );
+		}
+		if ( 'Fallback: Halo Dunia' !== $res['text'] || 'deepl' !== ( $res['provider'] ?? '' ) ) {
+			throw new \RuntimeException( 'Failover translation or provider attribution mismatch: ' . json_encode( $res ) );
+		}
+
+		$batch = $service->translate_plain_batch( array( 'a' => 'Satu', 'b' => 'Dua' ), 'en_US' );
+		if ( 'deepl' !== ( $batch['provider'] ?? '' ) || 'Fallback: Satu' !== ( $batch['translations']['a'] ?? '' ) ) {
+			throw new \RuntimeException( 'Batch failover failed: ' . json_encode( $batch ) );
+		}
+	}
 }

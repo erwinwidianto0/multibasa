@@ -12,6 +12,8 @@ namespace MultiBasa\Core;
 use MultiBasa\Admin\AdminMenu;
 use MultiBasa\Admin\MetaBox;
 use MultiBasa\Admin\RestController;
+use MultiBasa\Admin\SiteHealth;
+use MultiBasa\Database\AnalyticsRepo;
 use MultiBasa\Database\GlossaryRepo;
 use MultiBasa\Database\JobRepo;
 use MultiBasa\Database\LogRepo;
@@ -21,6 +23,7 @@ use MultiBasa\Engine\HtmlTokenizer;
 use MultiBasa\Engine\PromptBuilder;
 use MultiBasa\Engine\QueueWorker;
 use MultiBasa\Engine\TranslationService;
+use MultiBasa\Frontend\AnalyticsTracker;
 use MultiBasa\Frontend\LiveEditor;
 use MultiBasa\Frontend\OutputFilter;
 use MultiBasa\Frontend\Router;
@@ -48,6 +51,7 @@ final class Plugin {
 	private GlossaryRepo $glossary;
 	private JobRepo $jobs;
 	private LogRepo $logs;
+	private AnalyticsRepo $analytics;
 	private HtmlTokenizer $tokenizer;
 	private PromptBuilder $prompts;
 	private ProviderFactory $provider_factory;
@@ -63,10 +67,12 @@ final class Plugin {
 	private GettextAiBatch $gettext_ai;
 	private Switcher $switcher;
 	private LiveEditor $live_editor;
+	private AnalyticsTracker $analytics_tracker;
 	private TelemetryClient $telemetry;
 	private AdminMenu $admin_menu;
 	private MetaBox $metabox;
 	private RestController $rest;
+	private SiteHealth $site_health;
 
 	private function __construct() {
 		$this->settings         = new Settings();
@@ -75,6 +81,7 @@ final class Plugin {
 		$this->glossary         = new GlossaryRepo();
 		$this->jobs             = new JobRepo();
 		$this->logs             = new LogRepo();
+		$this->analytics        = new AnalyticsRepo();
 		$this->tokenizer        = new HtmlTokenizer();
 		$this->prompts          = new PromptBuilder();
 		$this->provider_factory = new ProviderFactory( $this->settings, $this->crypto, $this->prompts );
@@ -95,12 +102,14 @@ final class Plugin {
 		$this->woocommerce      = new WooCommerceTranslator( $this->settings, $this->translations, $this->translator, $this->content, $this->router );
 		$this->seo              = new SeoTranslator( $this->settings, $this->translations, $this->translator, $this->router );
 		$this->gettext_ai       = new GettextAiBatch( $this->gettext, $this->translator );
-		$this->switcher         = new Switcher( $this->settings, $this->router );
-		$this->live_editor      = new LiveEditor( $this );
-		$this->telemetry        = new TelemetryClient( $this->settings );
+		$this->switcher          = new Switcher( $this->settings, $this->router );
+		$this->live_editor       = new LiveEditor( $this );
+		$this->analytics_tracker = new AnalyticsTracker( $this->settings, $this->router, $this->analytics );
+		$this->telemetry         = new TelemetryClient( $this->settings );
 		$this->admin_menu       = new AdminMenu( $this );
 		$this->metabox          = new MetaBox( $this );
 		$this->rest             = new RestController( $this );
+		$this->site_health      = new SiteHealth( $this );
 	}
 
 	/**
@@ -142,19 +151,22 @@ final class Plugin {
 		// Boot theme/plugin .mo/.l10n.php override hooks.
 		$this->gettext->register_hooks();
 
-		// Boot frontend switcher (block, shortcode, floating pill) & Admin Bar Live Visual Translator.
+		// Boot frontend switcher (block, shortcode, floating pill), Live Visual Translator & opt-in local analytics.
 		$this->switcher->register_hooks();
 		$this->live_editor->register_hooks();
+		$this->analytics_tracker->register_hooks();
 		$this->telemetry->register_hooks();
 
-		// Boot WP Admin SPA menu, per-post MetaBox, and authenticated REST API.
+		// Boot WP Admin SPA menu, per-post MetaBox, Site Health diagnostics, and authenticated REST API.
 		$this->admin_menu->register_hooks();
 		$this->metabox->register_hooks();
+		$this->site_health->register_hooks();
 		$this->rest->register_hooks();
 
 		// Boot asynchronous queue worker & all translation integrations (available in Free & Pro).
 		$this->queue->register_hooks();
 		$this->content->register_queue_handlers( $this->queue );
+		$this->content->register_auto_translate_hooks( $this->queue );
 		$this->elementor->register_hooks();
 		$this->woocommerce->register_hooks( $this->queue );
 		$this->seo->register_hooks();
@@ -166,15 +178,25 @@ final class Plugin {
 			add_action( 'wp_initialize_site', array( Activator::class, 'on_new_site' ), 20 );
 		}
 
-		// Daily 30-day log retention cleanup.
+		// Daily 30-day log & configured-window analytics retention cleanup.
 		add_action(
 			'mlbs_prune_logs',
 			function (): void {
 				$this->logs->prune_older_than( 30 );
+				$retention = (int) $this->settings->get( 'analytics_retention_days', 90 );
+				$this->analytics->prune_older_than( $retention );
 			}
 		);
 
 		// Deferred rewrite rule flush on 'init' after activation or routing settings change.
+		add_action(
+			'init',
+			function (): void {
+				Roles::maybe_sync( (array) $this->settings->get( 'translator_roles', array() ) );
+			},
+			5
+		);
+
 		add_action(
 			'init',
 			static function (): void {
@@ -189,6 +211,11 @@ final class Plugin {
 		// Boot Pro extension module when present (stripped automatically from Free WP.org builds).
 		if ( class_exists( '\MultiBasa\Pro\Bootstrap' ) ) {
 			\MultiBasa\Pro\Bootstrap::instance( $this )->boot();
+		}
+
+		// Register WP-CLI commands (`wp multibasa ...`) strictly inside WP-CLI contexts.
+		if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( '\WP_CLI' ) ) {
+			\MultiBasa\Cli\MultiBasaCommand::register( $this );
 		}
 
 		/**
@@ -221,6 +248,14 @@ final class Plugin {
 
 	public function logs(): LogRepo {
 		return $this->logs;
+	}
+
+	public function analytics(): AnalyticsRepo {
+		return $this->analytics;
+	}
+
+	public function analytics_tracker(): AnalyticsTracker {
+		return $this->analytics_tracker;
 	}
 
 	public function tokenizer(): HtmlTokenizer {
@@ -277,6 +312,10 @@ final class Plugin {
 
 	public function telemetry(): TelemetryClient {
 		return $this->telemetry;
+	}
+
+	public function site_health(): SiteHealth {
+		return $this->site_health;
 	}
 
 	/**

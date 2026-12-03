@@ -128,12 +128,14 @@ final class HtmlTokenizer {
 	/**
 	 * Parse an HTML/Gutenberg fragment into DOM + translatable text/attribute segments.
 	 *
-	 * Preserves Gutenberg <!-- wp:... --> comments and UTF-8 / emoji safely across PHP 8.0-8.4+.
+	 * Preserves Gutenberg <!-- wp:... --> comments, UTF-8 / emoji, and skips excluded CSS selectors
+	 * (`.notranslate`, `[data-no-translation]`, `[translate="no"]`, plus custom configured selectors).
 	 *
-	 * @param string $html HTML or Gutenberg content.
+	 * @param string             $html               HTML or Gutenberg content.
+	 * @param array<int, string> $excluded_selectors Optional CSS selectors to skip during DOM walk.
 	 * @return array{dom: \DOMDocument, segments: array<string, array{node: \DOMNode, attr: ?string, text: string}>}
 	 */
-	public function parse_html_segments( string $html ): array {
+	public function parse_html_segments( string $html, array $excluded_selectors = array() ): array {
 		$dom         = new \DOMDocument( '1.0', 'UTF-8' );
 		$prev_errors = libxml_use_internal_errors( true );
 
@@ -151,11 +153,20 @@ final class HtmlTokenizer {
 		libxml_clear_errors();
 		libxml_use_internal_errors( $prev_errors );
 
+		$normalized_selectors = array_values(
+			array_unique(
+				array_merge(
+					array( '.notranslate', '[data-no-translation]', '[translate="no"]' ),
+					array_filter( array_map( static fn( $s ): string => trim( (string) $s ), $excluded_selectors ) )
+				)
+			)
+		);
+
 		$segments = array();
 		$root     = $dom->getElementById( 'mlbs-root' );
 		if ( null !== $root ) {
 			$index = 0;
-			$this->walk_dom( $root, $segments, $index );
+			$this->walk_dom( $root, $segments, $index, $normalized_selectors );
 		}
 
 		return array(
@@ -255,12 +266,13 @@ final class HtmlTokenizer {
 	/**
 	 * Recursively walk DOM nodes to collect translatable text nodes and attributes.
 	 *
-	 * @param \DOMNode                                                             $node     Current DOM node.
-	 * @param array<string, array{node: \DOMNode, attr: ?string, text: string}>    $segments Output collector.
-	 * @param int                                                                  $index    Counter.
+	 * @param \DOMNode                                                             $node               Current DOM node.
+	 * @param array<string, array{node: \DOMNode, attr: ?string, text: string}>    $segments           Output collector.
+	 * @param int                                                                  $index              Counter.
+	 * @param array<int, string>                                                   $excluded_selectors Normalized CSS selectors to skip.
 	 * @return void
 	 */
-	private function walk_dom( \DOMNode $node, array &$segments, int &$index ): void {
+	private function walk_dom( \DOMNode $node, array &$segments, int &$index, array $excluded_selectors = array() ): void {
 		if ( XML_ELEMENT_NODE === $node->nodeType ) {
 			$tag = strtolower( $node->nodeName );
 			if ( in_array( $tag, self::SKIP_TAGS, true ) ) {
@@ -268,6 +280,9 @@ final class HtmlTokenizer {
 			}
 
 			if ( $node instanceof \DOMElement ) {
+				if ( 'mlbs-root' !== $node->getAttribute( 'id' ) && $this->element_matches_excluded_selector( $node, $excluded_selectors ) ) {
+					return;
+				}
 				foreach ( self::TRANSLATABLE_ATTRS as $attr ) {
 					if ( $node->hasAttribute( $attr ) ) {
 						$val = trim( $node->getAttribute( $attr ) );
@@ -298,7 +313,72 @@ final class HtmlTokenizer {
 		}
 
 		foreach ( $node->childNodes as $child ) {
-			$this->walk_dom( $child, $segments, $index );
+			$this->walk_dom( $child, $segments, $index, $excluded_selectors );
 		}
+	}
+
+	/**
+	 * Check whether a DOM element matches any configured simple CSS exclusion selector
+	 * (`.class`, `#id`, `[attr]`, `[attr="val"]`, `tag`, `tag.class`, `tag#id`, `tag[attr]`).
+	 *
+	 * @param \DOMElement        $el        Element to evaluate.
+	 * @param array<int, string> $selectors CSS selector list.
+	 * @return bool
+	 */
+	private function element_matches_excluded_selector( \DOMElement $el, array $selectors ): bool {
+		if ( empty( $selectors ) ) {
+			return false;
+		}
+		$tag_name = strtolower( $el->tagName );
+		$id_val   = trim( $el->getAttribute( 'id' ) );
+		$classes  = preg_split( '/\s+/', trim( $el->getAttribute( 'class' ) ) ) ?: array();
+		$classes  = array_values( array_filter( $classes ) );
+
+		foreach ( $selectors as $selector ) {
+			$sel = trim( $selector );
+			if ( '' === $sel ) {
+				continue;
+			}
+			// Attribute selector: [attr], [attr="val"], tag[attr], tag[attr="val"]
+			if ( 1 === preg_match( '/^([a-zA-Z0-9_-]*)\[([a-zA-Z0-9_-]+)(?:=[\"\']?([^\"\'\]]+)[\"\']?)?\]$/', $sel, $am ) ) {
+				if ( '' !== $am[1] && strtolower( $am[1] ) !== $tag_name ) {
+					continue;
+				}
+				$attr_name = $am[2];
+				if ( ! $el->hasAttribute( $attr_name ) ) {
+					continue;
+				}
+				if ( isset( $am[3] ) && '' !== $am[3] && strtolower( trim( $el->getAttribute( $attr_name ) ) ) !== strtolower( $am[3] ) ) {
+					continue;
+				}
+				return true;
+			}
+			// Class selector: .cls or tag.cls
+			if ( 1 === preg_match( '/^([a-zA-Z0-9_-]*)\.([a-zA-Z0-9_-]+)$/', $sel, $cm ) ) {
+				if ( '' !== $cm[1] && strtolower( $cm[1] ) !== $tag_name ) {
+					continue;
+				}
+				if ( in_array( $cm[2], $classes, true ) ) {
+					return true;
+				}
+				continue;
+			}
+			// ID selector: #id or tag#id
+			if ( 1 === preg_match( '/^([a-zA-Z0-9_-]*)#([a-zA-Z0-9_-]+)$/', $sel, $im ) ) {
+				if ( '' !== $im[1] && strtolower( $im[1] ) !== $tag_name ) {
+					continue;
+				}
+				if ( $id_val === $im[2] ) {
+					return true;
+				}
+				continue;
+			}
+			// Plain tag selector
+			if ( 1 === preg_match( '/^[a-zA-Z0-9_-]+$/', $sel ) && strtolower( $sel ) === $tag_name ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 }

@@ -4,6 +4,15 @@ const BASE = '/multibasa/v1';
 
 export const api = {
 	getStats: () => apiFetch({ path: `${BASE}/stats` }),
+	getAnalytics: (params = {}) => {
+		const qs = new URLSearchParams(params).toString();
+		return apiFetch({ path: `${BASE}/analytics${qs ? `?${qs}` : ''}` });
+	},
+	exportAnalyticsCsv: (params = {}) => {
+		const qs = new URLSearchParams(params).toString();
+		return apiFetch({ path: `${BASE}/analytics/export-csv${qs ? `?${qs}` : ''}` });
+	},
+	clearAnalytics: () => apiFetch({ path: `${BASE}/analytics/clear`, method: 'POST' }),
 	getWizardInventory: () => apiFetch({ path: `${BASE}/wizard/site-inventory` }),
 	getSettings: () => apiFetch({ path: `${BASE}/settings` }),
 	saveSettings: (data) => apiFetch({ path: `${BASE}/settings`, method: 'POST', data }),
@@ -53,6 +62,33 @@ export const api = {
 			method: 'POST',
 			data: { locale, translations, elementor_fields },
 		}),
+	savePostExclusion: (id, excluded) =>
+		apiFetch({
+			path: `${BASE}/translate/post/${id}/exclude`,
+			method: 'POST',
+			data: { excluded: Boolean(excluded) },
+		}),
+	listVisualStrings: (params = {}) => {
+		const qs = new URLSearchParams(params).toString();
+		return apiFetch({ path: `${BASE}/visual-strings${qs ? `?${qs}` : ''}` });
+	},
+	saveVisualString: (id, translated_text) =>
+		apiFetch({
+			path: `${BASE}/visual-strings/save`,
+			method: 'POST',
+			data: { id, translated_text },
+		}),
+	deleteVisualString: (id) =>
+		apiFetch({
+			path: `${BASE}/visual-strings/${id}`,
+			method: 'DELETE',
+		}),
+	exportTranslations: (params = {}) => {
+		const qs = new URLSearchParams(params).toString();
+		return apiFetch({ path: `${BASE}/translations/export${qs ? `?${qs}` : ''}` });
+	},
+	importTranslations: (data) =>
+		apiFetch({ path: `${BASE}/translations/import`, method: 'POST', data }),
 	getItemTranslations: (kind, id, locale) =>
 		apiFetch({
 			path: `${BASE}/translate/item?kind=${encodeURIComponent(kind)}&id=${encodeURIComponent(id)}&locale=${encodeURIComponent(locale)}`,

@@ -220,7 +220,7 @@ No data is transmitted to the plugin author's servers. All translations are cach
 * Initial production release.
 EOF
 
-cat > "$PLUGIN_DIR/phpcs.xml.dist" <<EOF
+cat > "$PLUGIN_DIR/phpcs.xml" <<EOF
 <?xml version="1.0"?>
 <ruleset name="${NAMESPACE} WordPress Coding Standards">
 	<description>WPCS + PHP 8.0-8.4+ Compatibility ruleset.</description>

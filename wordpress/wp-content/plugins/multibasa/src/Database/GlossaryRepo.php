@@ -25,32 +25,27 @@ final class GlossaryRepo {
 	public function list_terms( ?string $target_locale = null, ?string $search = null ): array {
 		global $wpdb;
 		$table  = Schema::glossary_table();
-		$where  = array( '1=1' );
-		$params = array();
+		$locale = null !== $target_locale ? trim( $target_locale ) : '';
+		$term_q = null !== $search ? trim( $search ) : '';
+		$like   = '' !== $term_q ? '%' . $wpdb->esc_like( $term_q ) . '%' : '';
 
-		if ( null !== $target_locale && '' !== $target_locale ) {
-			$where[]  = '(target_locale = %s OR target_locale = %s)';
-			$params[] = $target_locale;
-			$params[] = '*';
-		}
-
-		if ( null !== $search && '' !== trim( $search ) ) {
-			$like     = '%' . $wpdb->esc_like( trim( $search ) ) . '%';
-			$where[]  = '(source_term LIKE %s OR target_term LIKE %s OR notes LIKE %s)';
-			$params[] = $like;
-			$params[] = $like;
-			$params[] = $like;
-		}
-
-		$sql = "SELECT * FROM {$table} WHERE " . implode( ' AND ', $where ) . ' ORDER BY lock_term DESC, source_term ASC';
-
-		if ( ! empty( $params ) ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
-			$rows = $wpdb->get_results( $wpdb->prepare( $sql, ...$params ), ARRAY_A );
-		} else {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
-			$rows = $wpdb->get_results( $sql, ARRAY_A );
-		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT * FROM %i
+				WHERE (%s = '' OR target_locale = %s OR target_locale = '*')
+					AND (%s = '' OR source_term LIKE %s OR target_term LIKE %s OR notes LIKE %s)
+				ORDER BY lock_term DESC, source_term ASC",
+				$table,
+				$locale,
+				$locale,
+				$term_q,
+				$like,
+				$like,
+				$like
+			),
+			ARRAY_A
+		);
 
 		return is_array( $rows ) ? $rows : array();
 	}
@@ -121,10 +116,11 @@ final class GlossaryRepo {
 			$target_locale = '*';
 		}
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$existing_id = $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT id FROM {$table} WHERE source_term = %s AND target_locale = %s LIMIT 1",
+				'SELECT id FROM %i WHERE source_term = %s AND target_locale = %s LIMIT 1',
+				$table,
 				$source_term,
 				$target_locale
 			)

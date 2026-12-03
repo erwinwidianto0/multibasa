@@ -361,6 +361,7 @@ final class ElementorSwitcherWidget extends Widget_Base {
 				'style'       => $style,
 				'show_flags'  => $show_flags,
 				'show_native' => $show_native,
+				'source'      => 'elementor',
 			)
 		);
 

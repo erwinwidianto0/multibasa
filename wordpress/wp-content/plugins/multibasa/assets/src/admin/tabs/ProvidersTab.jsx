@@ -2,6 +2,8 @@ import { useId, useState } from '@wordpress/element';
 import { Check, KeyRound, Plug, Trash2 } from 'lucide-react';
 import { api } from '../api/client';
 import { pickText } from '../i18n/ui';
+import ProviderGuideLinks from '../components/ProviderGuideLinks';
+import { GEMINI_MODELS, PROVIDERS } from '../utils/aiProviders';
 import { Alert } from '../components/arc/alert/alert';
 import { Badge } from '../components/arc/badge/badge';
 import { Button } from '../components/arc/button/button';
@@ -11,32 +13,11 @@ import SegmentedControl from '../components/arc/segmented-control/segmented-cont
 import { Textarea } from '../components/arc/textarea/textarea';
 import ui from '../styles/ArcPage.module.css';
 
-const PROVIDERS = [
-	{ value: 'gemini', label: 'Google Gemini' },
-	{ value: 'deepl', label: 'DeepL' },
-	{ value: 'openai', label: 'OpenAI' },
-	{ value: 'libretranslate', label: 'LibreTranslate' },
-];
-
-const GEMINI_MODELS = [
-	{ id: 'gemini-4-hydrogen', idLabel: 'Gemini 4 Hydrogen (Direkomendasikan, cepat dan seimbang)', enLabel: 'Gemini 4 Hydrogen (Recommended, fast and balanced)' },
-	{ id: 'gemini-3.5-flash-lite', idLabel: 'Gemini 3.5 Flash-Lite (Tercepat dan paling hemat)', enLabel: 'Gemini 3.5 Flash-Lite (Fastest and most affordable)' },
-	{ id: 'gemini-3.1-flash-lite', idLabel: 'Gemini 3.1 Flash-Lite (Hemat volume tinggi)', enLabel: 'Gemini 3.1 Flash-Lite (High-volume cost-efficient)' },
-	{ id: 'gemini-4-argon', idLabel: 'Gemini 4 Argon (Penalaran efisien)', enLabel: 'Gemini 4 Argon (Efficient reasoning)' },
-	{ id: 'gemini-4-neon', idLabel: 'Gemini 4 Neon (Frontier cepat, paid tier)', enLabel: 'Gemini 4 Neon (Fast frontier, paid tier)' },
-	{ id: 'gemini-4-carbon', idLabel: 'Gemini 4 Carbon (Penalaran terkuat)', enLabel: 'Gemini 4 Carbon (Strongest reasoning)' },
-	{ id: 'gemini-3.8-flash', idLabel: 'Gemini 3.8 Flash', enLabel: 'Gemini 3.8 Flash' },
-	{ id: 'gemini-flash-latest', idLabel: 'Gemini Flash Latest (Alias otomatis)', enLabel: 'Gemini Flash Latest (Auto alias)' },
-	{ id: 'gemini-flash-lite-latest', idLabel: 'Gemini Flash-Lite Latest (Alias otomatis)', enLabel: 'Gemini Flash-Lite Latest (Auto alias)' },
-	{ id: 'gemini-pro-latest', idLabel: 'Gemini Pro Latest (Alias otomatis)', enLabel: 'Gemini Pro Latest (Auto alias)' },
-	{ id: 'gemma-4-31b-it', idLabel: 'Gemma 4 31B IT (Open model)', enLabel: 'Gemma 4 31B IT (Open model)' },
-	{ id: 'gemma-4-26b-a4b-it', idLabel: 'Gemma 4 26B A4B MoE (Open model)', enLabel: 'Gemma 4 26B A4B MoE (Open model)' },
-];
-
 export default function ProvidersTab({ settings, keys, uiLang = 'id', onUpdated, onKeysUpdated, onNotify }) {
 	const id = useId();
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
 	const [provider, setProvider] = useState(settings.provider || 'gemini');
+	const [fallbackProvider, setFallbackProvider] = useState(settings.fallback_provider || '');
 	const [models, setModels] = useState(settings.provider_models || {});
 	const [openaiUrl, setOpenaiUrl] = useState(settings.openai_base_url || 'https://api.openai.com/v1');
 	const [libreUrl, setLibreUrl] = useState(settings.libretranslate_url || '');
@@ -53,6 +34,7 @@ export default function ProvidersTab({ settings, keys, uiLang = 'id', onUpdated,
 		setSaving(true);
 		api.saveSettings({
 			provider,
+			fallback_provider: fallbackProvider === provider ? '' : fallbackProvider,
 			provider_models: models,
 			openai_base_url: openaiUrl,
 			libretranslate_url: libreUrl,
@@ -61,6 +43,9 @@ export default function ProvidersTab({ settings, keys, uiLang = 'id', onUpdated,
 		})
 			.then((res) => {
 				onUpdated(res.settings);
+				if (res.settings && typeof res.settings.fallback_provider === 'string') {
+					setFallbackProvider(res.settings.fallback_provider);
+				}
 				setSaved(true);
 				onNotify(t('Konfigurasi provider AI dan gaya bahasa tersimpan.', 'AI provider and brand voice settings saved.'));
 			})
@@ -143,6 +128,9 @@ export default function ProvidersTab({ settings, keys, uiLang = 'id', onUpdated,
 								value={provider}
 								onValueChange={(next) => {
 									setProvider(next);
+									if (fallbackProvider === next) {
+										setFallbackProvider('');
+									}
 									setSaved(false);
 									setTestResult(null);
 								}}
@@ -200,6 +188,7 @@ export default function ProvidersTab({ settings, keys, uiLang = 'id', onUpdated,
 									onConfirm={() => clearKey(provider)}
 								/>
 							)}
+							<ProviderGuideLinks provider={provider} uiLang={uiLang} variant="arc" />
 						</div>
 					</div>
 
@@ -330,6 +319,44 @@ export default function ProvidersTab({ settings, keys, uiLang = 'id', onUpdated,
 							</div>
 						</div>
 					)}
+
+					<div className={ui.settingRow}>
+						<div className={ui.settingCopy}>
+							<label htmlFor={`${id}-fallback`} className={ui.settingTitle}>
+								{t('Provider cadangan (failover otomatis)', 'Fallback provider (automatic failover)')}
+							</label>
+							<p className={ui.settingHint}>
+								{t(
+									'Jika provider utama terkena limit (429) atau gangguan server, terjemahan otomatis dialihkan ke provider cadangan yang sudah terkonfigurasi.',
+									'If the primary provider hits a rate limit (429) or server outage, translations automatically fail over to this configured backup provider.'
+								)}
+							</p>
+						</div>
+						<div className={ui.settingControl} style={{ width: '100%' }}>
+							<select
+								id={`${id}-fallback`}
+								className={ui.select}
+								value={fallbackProvider}
+								onChange={(e) => {
+									setSaved(false);
+									setFallbackProvider(e.target.value);
+								}}
+							>
+								<option value="">{t('Nonaktif (tidak ada failover)', 'Disabled (no failover)')}</option>
+								{PROVIDERS.filter((p) => p.value !== provider).map((p) => {
+									const ready =
+										p.value === 'libretranslate'
+											? Boolean((libreUrl || '').trim())
+											: Boolean(keys?.[p.value]?.has_key);
+									return (
+										<option key={`fb-${p.value}`} value={p.value}>
+											{p.label} — {ready ? t('Siap dipakai', 'Ready') : t('Belum diatur', 'Not configured')}
+										</option>
+									);
+								})}
+							</select>
+						</div>
+					</div>
 
 					<div className={ui.settingRow}>
 						<div className={ui.settingCopy}>

@@ -88,6 +88,8 @@
 				if (goEl) {
 					goEl.textContent = hit.native;
 					goEl.href = hit.url;
+					goEl.setAttribute('data-mlbs-locale', hit.locale || '');
+					goEl.setAttribute('data-mlbs-source', 'detect_banner');
 				}
 				if (closeEl) {
 					closeEl.onclick = function () {

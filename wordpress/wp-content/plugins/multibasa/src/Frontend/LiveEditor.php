@@ -19,6 +19,7 @@ namespace MultiBasa\Frontend;
 
 use MultiBasa\Admin\RestController;
 use MultiBasa\Core\Plugin;
+use MultiBasa\Core\Roles;
 use MultiBasa\Core\Settings;
 use MultiBasa\Database\TranslationRepo;
 
@@ -62,7 +63,7 @@ final class LiveEditor {
 		if ( ! is_user_logged_in() ) {
 			return false;
 		}
-		if ( current_user_can( 'manage_options' ) ) {
+		if ( Roles::can_translate() ) {
 			return true;
 		}
 		if ( $post_id > 0 ) {
@@ -145,6 +146,7 @@ final class LiveEditor {
 		}
 
 		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Standard page-cache bypass constant (WP Super Cache, LiteSpeed, W3TC).
 			define( 'DONOTCACHEPAGE', true );
 		}
 		nocache_headers();
@@ -179,6 +181,13 @@ final class LiveEditor {
 			$b_js_ver  = $ver . ( defined( 'MLBS_DIR' ) && file_exists( MLBS_DIR . 'assets/live-editor/live-preview-bridge.js' ) ? '.' . (string) filemtime( MLBS_DIR . 'assets/live-editor/live-preview-bridge.js' ) : '' );
 			wp_enqueue_style( 'mlbs-live-preview-bridge', MLBS_URL . 'assets/live-editor/live-preview-bridge.css', array(), $b_css_ver );
 			wp_enqueue_script( 'mlbs-live-preview-bridge', MLBS_URL . 'assets/live-editor/live-preview-bridge.js', array(), $b_js_ver, true );
+			wp_localize_script(
+				'mlbs-live-preview-bridge',
+				'mlbsPreviewBridgeConfig',
+				array(
+					'excludedSelectors' => $this->plugin->router()->get_excluded_selectors(),
+				)
+			);
 		}
 	}
 

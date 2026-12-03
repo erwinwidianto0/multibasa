@@ -27,6 +27,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class Router {
 
+	public const EXCLUDE_POST_META_KEY = '_mlbs_exclude_translation';
+
 	private Settings $settings;
 	private TranslationRepo $translations;
 	private string $current_locale;
@@ -88,6 +90,11 @@ final class Router {
 			return;
 		}
 
+		// Honor configured URL path exclusions (`excluded_paths`) before activating secondary-language routing.
+		if ( $this->is_path_excluded( $request_uri ) ) {
+			return;
+		}
+
 		$this->detect_active_locale( $request_uri );
 
 		add_filter( 'determine_locale', array( $this, 'filter_locale' ), 1 );
@@ -106,6 +113,7 @@ final class Router {
 			add_filter( 'post_type_link', array( $this, 'filter_permalink' ), 20, 1 );
 			add_filter( 'term_link', array( $this, 'filter_permalink' ), 20, 1 );
 			add_filter( 'redirect_canonical', array( $this, 'filter_redirect_canonical' ), 20, 2 );
+			add_filter( 'posts_search', array( $this, 'filter_multilingual_search' ), 20, 2 );
 		}
 	}
 
@@ -255,6 +263,182 @@ final class Router {
 	}
 
 	/**
+	 * Return configured CSS exclusion selectors merged with built-in `.notranslate` & `[data-no-translation]`.
+	 *
+	 * @return array<int, string>
+	 */
+	public function get_excluded_selectors(): array {
+		$configured = (array) $this->settings->get( 'excluded_selectors', array( '.notranslate', '[data-no-translation]' ) );
+		$out        = array( '.notranslate', '[data-no-translation]', '[translate="no"]' );
+		foreach ( $configured as $sel ) {
+			$s = trim( (string) $sel );
+			if ( '' !== $s && ! in_array( $s, $out, true ) ) {
+				$out[] = $s;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Check whether a URL or REQUEST_URI matches any configured `excluded_paths` rule (exact or `*` wildcard).
+	 *
+	 * @param string $url_or_uri Request URI or full URL.
+	 * @return bool
+	 */
+	public function is_path_excluded( string $url_or_uri ): bool {
+		$rules = (array) $this->settings->get( 'excluded_paths', array() );
+		if ( empty( $rules ) ) {
+			return false;
+		}
+
+		$rel      = $this->get_canonical_relative_path( $url_or_uri );
+		$norm_rel = '/' === $rel ? '/' : rtrim( strtolower( $rel ), '/' );
+
+		foreach ( $rules as $rule ) {
+			$r = trim( (string) $rule );
+			if ( '' === $r ) {
+				continue;
+			}
+			$r_norm = '/' === $r ? '/' : rtrim( strtolower( '/' . ltrim( $r, '/' ) ), '/' );
+
+			if ( str_contains( $r_norm, '*' ) ) {
+				// Convert `*` wildcard into safe regex matching full relative path (with optional trailing segment).
+				$regex = '#^' . str_replace( '\*', '.*', preg_quote( $r_norm, '#' ) ) . '$#u';
+				if ( 1 === preg_match( $regex, $norm_rel ) || 1 === preg_match( $regex, $norm_rel . '/' ) ) {
+					return true;
+				}
+			} elseif ( $norm_rel === $r_norm ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Check whether a specific WordPress post/page/CPT is explicitly excluded from translation via MetaBox.
+	 *
+	 * @param int $post_id WordPress post ID.
+	 * @return bool
+	 */
+	public function is_post_excluded( int $post_id ): bool {
+		if ( $post_id <= 0 || ! function_exists( 'get_post_meta' ) ) {
+			return false;
+		}
+		return '1' === (string) get_post_meta( $post_id, self::EXCLUDE_POST_META_KEY, true );
+	}
+
+	/**
+	 * Extend WordPress & WooCommerce frontend search SQL (`posts_search`) on secondary languages
+	 * so visitors searching in a target language (e.g., `/en/?s=shoes` or `/ja/?s=靴`) find matching
+	 * translated titles, excerpts, and content stored in `{prefix}mlbs_translations`.
+	 *
+	 * Strictly preserves WordPress's `post_password = ''` clause outside the OR group.
+	 *
+	 * @param mixed $search Generated SQL WHERE search fragment.
+	 * @param mixed $query  Current WP_Query instance.
+	 * @return string
+	 */
+	public function filter_multilingual_search( mixed $search, mixed $query ): string {
+		$search_sql = (string) ( $search ?? '' );
+		if (
+			! $this->is_secondary ||
+			'' === trim( $search_sql ) ||
+			( function_exists( 'is_admin' ) && is_admin() ) ||
+			! ( $query instanceof \WP_Query ) ||
+			! $query->is_search()
+		) {
+			return $search_sql;
+		}
+
+		if ( empty( $this->settings->get( 'enable_multilingual_search', true ) ) ) {
+			return $search_sql;
+		}
+
+		$raw_term = trim( (string) $query->get( 's', '' ) );
+		if ( '' === $raw_term ) {
+			return $search_sql;
+		}
+
+		$words = preg_split( '/\s+/u', $raw_term ) ?: array();
+		$words = array_values(
+			array_slice(
+				array_filter(
+					array_map( static fn( $w ): string => trim( (string) $w ), $words ),
+					static fn( string $w ): bool => '' !== $w
+				),
+				0,
+				4
+			)
+		);
+		if ( empty( $words ) ) {
+			return $search_sql;
+		}
+
+		global $wpdb;
+		if ( ! ( $wpdb instanceof \wpdb ) ) {
+			return $search_sql;
+		}
+
+		$table      = $wpdb->prefix . 'mlbs_translations';
+		$posts_tbl  = $wpdb->posts;
+		$conditions = array();
+
+		foreach ( $words as $word ) {
+			$like = '%' . $wpdb->esc_like( $word ) . '%';
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Subquery composed for WP_Query posts_search filter.
+			$sub = $wpdb->prepare(
+				"SELECT DISTINCT object_id FROM %i WHERE object_type = 'post' AND target_locale = %s AND field_key IN ('post_title','post_content','post_excerpt') AND translated_text LIKE %s",
+				$table,
+				$this->current_locale,
+				$like
+			);
+			if ( is_string( $sub ) && '' !== $sub ) {
+				$conditions[] = "{$posts_tbl}.ID IN ({$sub})";
+			}
+		}
+
+		if ( empty( $conditions ) ) {
+			return $search_sql;
+		}
+
+		$mlbs_clause = '(' . implode( ' AND ', $conditions ) . ')';
+
+		// Isolate any trailing post_password restriction so password-protected posts remain hidden.
+		$pw_tail = '';
+		if ( 1 === preg_match( '/(\s+AND\s+\([^)]*post_password\s*=\s*[\'"]{2}\)\s*)$/i', $search_sql, $pwm ) ) {
+			$pw_tail    = $pwm[1];
+			$search_sql = substr( $search_sql, 0, -strlen( $pw_tail ) );
+		}
+
+		$trimmed = ltrim( $search_sql );
+		if ( 1 === preg_match( '/^AND\s+(\([\s\S]+\))\s*$/i', $trimmed, $sm ) ) {
+			return ' AND ( ' . $sm[1] . ' OR ' . $mlbs_clause . ' ) ' . $pw_tail;
+		}
+
+		return $search_sql . $pw_tail;
+	}
+
+	/**
+	 * Check whether the current frontend request is excluded by URL path or post-level exclusion meta.
+	 *
+	 * @return bool
+	 */
+	public function is_current_request_excluded(): bool {
+		$uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '/'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		if ( $this->is_path_excluded( $uri ) ) {
+			return true;
+		}
+		if ( function_exists( 'is_singular' ) && is_singular() && function_exists( 'get_queried_object_id' ) ) {
+			$pid = (int) get_queried_object_id();
+			if ( $pid > 0 && $this->is_post_excluded( $pid ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * True for frontend dynamic AJAX/REST requests (WooCommerce Store API, `?wc-ajax=`,
 	 * `admin-ajax.php`, and 3rd-party REST endpoints like Contact Form 7 / WPForms / Fluent Forms),
 	 * explicitly excluding `?wc-api=` payment webhooks, `/wp-json/multibasa/`, and WP Admin screens.
@@ -278,6 +462,9 @@ final class Router {
 			return false;
 		}
 		if ( str_contains( $path, '/multibasa/v1/' ) || ( isset( $qvars['rest_route'] ) && str_contains( (string) $qvars['rest_route'], '/multibasa/v1/' ) ) ) {
+			return false;
+		}
+		if ( isset( $qvars['action'] ) && 'mlbs_track' === strtolower( trim( (string) $qvars['action'] ) ) ) {
 			return false;
 		}
 		if ( isset( $qvars['wc-ajax'] ) ) {
@@ -855,7 +1042,7 @@ final class Router {
 	 * @return bool
 	 */
 	public static function is_crawler( string $user_agent ): bool {
-		return 1 === preg_match( '/googlebot|bingbot|yandex|duckduckbot|baiduspider|slurp|facebookexternalhit|twitterbot/i', $user_agent );
+		return 1 === preg_match( '/googlebot|bingbot|yandex|duckduckbot|baiduspider|slurp|facebookexternalhit|twitterbot|ahrefsbot|semrushbot|mj12bot|dotbot|gptbot|claudebot|bytespider|petalbot|applebot|headlesschrome|lighthouse|python-requests|curl\/|wget\//i', $user_agent );
 	}
 
 	/**
@@ -1186,6 +1373,7 @@ final class Router {
 	 */
 	public function render_seo_head_tags(): void {
 		if (
+			$this->is_current_request_excluded() ||
 			( function_exists( 'is_404' ) && is_404() ) ||
 			( function_exists( 'is_search' ) && is_search() ) ||
 			( function_exists( 'is_preview' ) && is_preview() ) ||

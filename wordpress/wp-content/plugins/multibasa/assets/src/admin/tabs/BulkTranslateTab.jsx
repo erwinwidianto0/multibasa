@@ -1,5 +1,5 @@
 import { useEffect, useState } from '@wordpress/element';
-import { FileText, Globe, Square } from 'lucide-react';
+import { ExternalLink, FileText, Globe, Square, Zap } from 'lucide-react';
 import { api } from '../api/client';
 import { pickText } from '../i18n/ui';
 import { Badge } from '../components/arc/badge/badge';
@@ -7,19 +7,22 @@ import { Button } from '../components/arc/button/button';
 import { EmptyState } from '../components/arc/empty-state/empty-state';
 import SegmentedControl from '../components/arc/segmented-control/segmented-control';
 import { Skeleton } from '../components/arc/skeleton/skeleton';
+import { Switch } from '../components/arc/switch/switch';
 import ui from '../styles/ArcPage.module.css';
-import { MenusMediaPanel, SeoMetaPanel, SlugsPanel } from './BulkExtraTabs';
+import { ImportExportPanel, MenusMediaPanel, SeoMetaPanel, SlugsPanel, VisualStringsPanel } from './BulkExtraTabs';
 
 export default function BulkTranslateTab({
 	settings,
 	catalog,
 	uiLang = 'id',
+	canManage = true,
 	jobCompletedTick = 0,
 	fullSiteRunning = false,
 	onStartFullSiteAll,
 	onStopFullSiteAll,
 	onTrackJob,
 	onLocalProgress,
+	onSettingsUpdated,
 	onNotify,
 }) {
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
@@ -63,6 +66,39 @@ export default function BulkTranslateTab({
 	const [editorData, setEditorData] = useState(null);
 	const [itemEditorData, setItemEditorData] = useState(null);
 	const [savingEdit, setSavingEdit] = useState(false);
+
+	// Auto-Translate on Publish / Update state (opt-in)
+	const [autoForm, setAutoForm] = useState({
+		auto_translate_on_publish: Boolean(settings.auto_translate_on_publish),
+		auto_translate_on_update: Boolean(settings.auto_translate_on_update),
+		auto_translate_post_types: Array.isArray(settings.auto_translate_post_types)
+			? settings.auto_translate_post_types
+			: ['post', 'page', 'product'],
+	});
+	const [savingAuto, setSavingAuto] = useState(false);
+
+	const toggleAutoPostType = (pt) => {
+		setAutoForm((prev) => ({
+			...prev,
+			auto_translate_post_types: prev.auto_translate_post_types.includes(pt)
+				? prev.auto_translate_post_types.filter((x) => x !== pt)
+				: [...prev.auto_translate_post_types, pt],
+		}));
+	};
+
+	const saveAutoTranslate = (override = null) => {
+		const next = override || autoForm;
+		setSavingAuto(true);
+		api.saveSettings(next)
+			.then((res) => {
+				if (res?.settings) {
+					onSettingsUpdated?.(res.settings);
+				}
+				onNotify(t('Pengaturan otomatisasi terjemahan tersimpan.', 'Auto-translate settings saved.'));
+			})
+			.catch((e) => onNotify(e.message || t('Gagal menyimpan otomatisasi.', 'Failed to save automation.'), 'err'))
+			.finally(() => setSavingAuto(false));
+	};
 
 	// Auto Translate ALL scope checklist modal
 	const [allModalOpen, setAllModalOpen] = useState(false);
@@ -360,6 +396,8 @@ export default function BulkTranslateTab({
 						{ value: 'seo', label: t('SEO dan meta', 'SEO and meta') },
 						{ value: 'menus_media', label: t('Menu dan media', 'Menus and media') },
 						{ value: 'taxonomies', label: t('Kategori dan situs', 'Terms and site') },
+						{ value: 'visual_strings', label: t('String visual', 'Visual strings') },
+						{ value: 'import_export', label: t('Ekspor & impor', 'Export & import') },
 					]}
 					value={mode}
 					onValueChange={setMode}
@@ -380,29 +418,45 @@ export default function BulkTranslateTab({
 						))}
 					</select>
 
-					{fullSiteRunning ? (
-						<Button variant="danger" size="sm" onClick={onStopFullSiteAll}>
-							<Square size={14} strokeWidth={1.75} aria-hidden="true" />
-							{t('Hentikan Auto ALL', 'Stop Auto ALL')}
-						</Button>
-					) : (
-						<Button
-							size="sm"
-							disabled={targets.length === 0}
-							title={t(
-								'Pilih cakupan yang ingin diterjemahkan otomatis (Konten dan produk, Slug URL, SEO dan meta, Menu dan media, Kategori dan situs).',
-								'Choose scopes to auto-translate (Content and products, URL slugs, SEO and meta, Menus and media, Terms and site).'
-							)}
-							onClick={openAllModal}
-						>
-							<Globe size={14} strokeWidth={1.75} aria-hidden="true" />
-							{t(`Terjemahkan semua (${targets.length})`, `Auto translate all (${targets.length})`)}
-						</Button>
-					)}
+					{canManage &&
+						(fullSiteRunning ? (
+							<Button variant="danger" size="sm" onClick={onStopFullSiteAll}>
+								<Square size={14} strokeWidth={1.75} aria-hidden="true" />
+								{t('Hentikan Auto ALL', 'Stop Auto ALL')}
+							</Button>
+						) : (
+							<Button
+								size="sm"
+								disabled={targets.length === 0}
+								title={t(
+									'Pilih cakupan yang ingin diterjemahkan otomatis (Konten dan produk, Slug URL, SEO dan meta, Menu dan media, Kategori dan situs).',
+									'Choose scopes to auto-translate (Content and products, URL slugs, SEO and meta, Menus and media, Terms and site).'
+								)}
+								onClick={openAllModal}
+							>
+								<Globe size={14} strokeWidth={1.75} aria-hidden="true" />
+								{t(`Terjemahkan semua (${targets.length})`, `Auto translate all (${targets.length})`)}
+							</Button>
+						))}
 				</div>
 			</div>
 
-			{mode === 'slugs' ? (
+			{mode === 'import_export' ? (
+				<ImportExportPanel
+					targetLocale={targetLocale}
+					targets={targets}
+					catalog={catalog}
+					uiLang={uiLang}
+					onNotify={onNotify}
+				/>
+			) : mode === 'visual_strings' ? (
+				<VisualStringsPanel
+					targetLocale={targetLocale}
+					catalog={catalog}
+					uiLang={uiLang}
+					onNotify={onNotify}
+				/>
+			) : mode === 'slugs' ? (
 				<SlugsPanel
 					targetLocale={targetLocale}
 					catalog={catalog}
@@ -427,6 +481,85 @@ export default function BulkTranslateTab({
 					onNotify={onNotify}
 				/>
 			) : mode === 'posts' ? (
+				<>
+				{canManage && (
+				<div className="mlbs-card" style={{ marginBottom: '14px' }}>
+					<div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+						<div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: '1 1 280px' }}>
+							<Zap size={16} strokeWidth={1.75} style={{ color: 'var(--ui-accent)', flexShrink: 0 }} aria-hidden="true" />
+							<div>
+								<div style={{ fontWeight: 600, fontSize: '13.5px', color: 'var(--ui-ink)' }}>
+									{t('Otomatis terjemahkan saat Publish / Update', 'Auto-translate on Publish / Update')}
+								</div>
+								<div style={{ fontSize: '12px', color: 'var(--ui-ink-muted)' }}>
+									{t(
+										'Antrekan terjemahan di latar belakang otomatis saat artikel atau produk diterbitkan (tetap menghormati editan manual & halaman terkecuali).',
+										'Automatically queue background translations when posts or products are published (preserves manual edits & excluded pages).'
+									)}
+								</div>
+							</div>
+						</div>
+						<div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
+							<label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', color: 'var(--ui-ink)', cursor: 'pointer' }}>
+								<Switch
+									checked={autoForm.auto_translate_on_publish}
+									onCheckedChange={(checked) => {
+										const next = { ...autoForm, auto_translate_on_publish: checked };
+										setAutoForm(next);
+										saveAutoTranslate(next);
+									}}
+								/>
+								<span>{t('Saat Publish', 'On Publish')}</span>
+							</label>
+							<label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', color: 'var(--ui-ink)', cursor: 'pointer' }}>
+								<Switch
+									checked={autoForm.auto_translate_on_update}
+									onCheckedChange={(checked) => {
+										const next = { ...autoForm, auto_translate_on_update: checked };
+										setAutoForm(next);
+										saveAutoTranslate(next);
+									}}
+								/>
+								<span>{t('Saat Update', 'On Update')}</span>
+							</label>
+						</div>
+					</div>
+					{(autoForm.auto_translate_on_publish || autoForm.auto_translate_on_update) && (
+						<div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginTop: '12px', paddingTop: '10px', borderTop: '1px solid var(--ui-border)' }}>
+							<span style={{ fontSize: '12px', color: 'var(--ui-ink-muted)', marginRight: '4px' }}>
+								{t('Tipe konten otomatis:', 'Auto-translate types:')}
+							</span>
+							{postTypes.map((pt) => (
+								<label
+									key={`auto-${pt}`}
+									style={{
+										display: 'inline-flex',
+										alignItems: 'center',
+										gap: '5px',
+										fontSize: '12px',
+										padding: '3px 8px',
+										borderRadius: '999px',
+										border: '1px solid var(--ui-border)',
+										background: autoForm.auto_translate_post_types.includes(pt) ? 'var(--ui-accent-soft, #f0fdfa)' : 'transparent',
+										cursor: 'pointer',
+									}}
+								>
+									<input
+										type="checkbox"
+										checked={autoForm.auto_translate_post_types.includes(pt)}
+										onChange={() => toggleAutoPostType(pt)}
+									/>
+									<span>{pt}</span>
+								</label>
+							))}
+							<Button size="sm" variant="secondary" loading={savingAuto} onClick={() => saveAutoTranslate()}>
+								{t('Simpan tipe', 'Save types')}
+							</Button>
+						</div>
+					)}
+				</div>
+				)}
+
 				<div className="mlbs-card">
 					<div className="mlbs-card-head">
 						<div>
@@ -639,32 +772,54 @@ export default function BulkTranslateTab({
 														</div>
 													</td>
 													<td>
-														<Badge
-															tone={
-																st === 'translated' || st === 'manual'
-																	? 'success'
-																	: st === 'outdated'
-																		? 'warning'
-																		: 'neutral'
-															}
-															size="sm"
-															dot
-														>
-															{st === 'manual'
-																? t('Edit manual', 'Manual edit')
-																: st === 'translated'
-																	? t('Tersimpan (AI)', 'Translated (AI)')
-																	: st === 'outdated'
-																		? t('Perlu update', 'Needs update')
-																		: st === 'empty'
-																			? t('Bio kosong', 'Empty bio')
-																			: t('Belum', 'Pending')}
-														</Badge>
+														<div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
+															<Badge
+																tone={
+																	st === 'translated' || st === 'manual'
+																		? 'success'
+																		: st === 'outdated'
+																			? 'warning'
+																			: 'neutral'
+																}
+																size="sm"
+																dot
+															>
+																{st === 'manual'
+																	? t('Edit manual', 'Manual edit')
+																	: st === 'translated'
+																		? t('Tersimpan (AI)', 'Translated (AI)')
+																		: st === 'outdated'
+																			? t('Perlu update', 'Needs update')
+																			: st === 'empty'
+																				? t('Bio kosong', 'Empty bio')
+																				: t('Belum', 'Pending')}
+															</Badge>
+															{p.excluded && (
+																<Badge tone="warning" size="sm">
+																	{t('Dikecualikan', 'Excluded')}
+																</Badge>
+															)}
+														</div>
 													</td>
 													<td>
-														<Button variant="secondary" size="sm" onClick={() => openEditor(p)}>
-															{t('Edit berdampingan', 'Side-by-side edit')}
-														</Button>
+														<div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+															<Button variant="secondary" size="sm" onClick={() => openEditor(p)}>
+																{t('Edit berdampingan', 'Side-by-side edit')}
+															</Button>
+															{p.live_editor_url && (
+																<a
+																	href={p.live_editor_url}
+																	target="_blank"
+																	rel="noopener noreferrer"
+																	className="mlbs-btn mlbs-btn-sm"
+																	style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', textDecoration: 'none' }}
+																	title={t('Buka halaman ini di Live Visual Editor', 'Open this page in Live Visual Editor')}
+																>
+																	<ExternalLink size={12} strokeWidth={1.75} aria-hidden="true" />
+																	<span>{t('Visual', 'Visual')}</span>
+																</a>
+															)}
+														</div>
 													</td>
 												</tr>
 											);
@@ -710,6 +865,7 @@ export default function BulkTranslateTab({
 						</>
 					)}
 				</div>
+				</>
 			) : (
 				<>
 					<div className="mlbs-card">

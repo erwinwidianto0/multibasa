@@ -69,7 +69,7 @@ final class SettingsTest {
 
 		// Every catalog entry must have a unique URL code, valid fields, and an existing local SVG flag.
 		$seen_codes = array();
-		$flags_dir  = dirname( __DIR__ ) . '/assets/flags/';
+		$flags_dir  = ABSPATH . 'assets/flags/';
 		foreach ( $catalog as $loc => $meta ) {
 			foreach ( array( 'code', 'hreflang', 'og_locale', 'name', 'name_id', 'native', 'dir', 'flag', 'region' ) as $key ) {
 				if ( '' === trim( (string) ( $meta[ $key ] ?? '' ) ) ) {
@@ -136,6 +136,118 @@ final class SettingsTest {
 		$settings->update( array( 'admin_language' => 'en_US' ) );
 		if ( 'en' !== $settings->resolve_admin_language( 'id_ID' ) ) {
 			throw new \RuntimeException( 'Explicit en_US admin_language must override id_ID WordPress locale.' );
+		}
+	}
+
+	public function test_wave1_automation_search_and_exclusions_defaults_and_sanitize(): void {
+		$settings = new Settings();
+		$defaults = $settings->defaults();
+		if ( false !== $defaults['auto_translate_on_publish'] || false !== $defaults['auto_translate_on_update'] ) {
+			throw new \RuntimeException( 'Auto-translate on publish/update must default to false (opt-in).' );
+		}
+		if ( true !== $defaults['enable_multilingual_search'] ) {
+			throw new \RuntimeException( 'Multilingual search must default to true.' );
+		}
+
+		$clean = $settings->sanitize(
+			array(
+				'auto_translate_on_publish'  => true,
+				'auto_translate_on_update'   => false,
+				'auto_translate_post_types'  => array( 'post', 'Product', 'invalid space!', 'page' ),
+				'enable_multilingual_search' => false,
+				'excluded_paths'             => array( 'https://example.com/promo-lokal/*?utm=1', 'syarat-ketentuan/', '/promo-lokal/*' ),
+				'excluded_selectors'         => array( '.notranslate', '.sku-code', '<script>alert(1)</script>', '[data-no-translation]' ),
+			)
+		);
+
+		if ( true !== $clean['auto_translate_on_publish'] || false !== $clean['auto_translate_on_update'] ) {
+			throw new \RuntimeException( 'Auto-translate flags not sanitized accurately.' );
+		}
+		if ( false !== $clean['enable_multilingual_search'] ) {
+			throw new \RuntimeException( 'enable_multilingual_search false must persist.' );
+		}
+		if ( array( '/promo-lokal/*', '/syarat-ketentuan/' ) !== $clean['excluded_paths'] ) {
+			throw new \RuntimeException( 'excluded_paths sanitization mismatch: ' . json_encode( $clean['excluded_paths'] ) );
+		}
+		if ( ! in_array( '.sku-code', $clean['excluded_selectors'], true ) || in_array( '<script>alert(1)</script>', $clean['excluded_selectors'], true ) ) {
+			throw new \RuntimeException( 'excluded_selectors sanitization failed: ' . json_encode( $clean['excluded_selectors'] ) );
+		}
+
+		// Verify ContentTranslator::should_auto_translate_transition() honor opt-in flags & allowed post types.
+		$settings->update(
+			array(
+				'auto_translate_on_publish' => false,
+				'auto_translate_on_update'  => false,
+				'auto_translate_post_types' => array( 'post', 'product' ),
+			)
+		);
+		$tr_repo = new \MultiBasa\Database\TranslationRepo();
+		$service = new \MultiBasa\Engine\TranslationService(
+			$settings,
+			$tr_repo,
+			new \MultiBasa\Database\GlossaryRepo(),
+			new \MultiBasa\Database\LogRepo(),
+			new \MultiBasa\Engine\HtmlTokenizer(),
+			new \MultiBasa\Providers\ProviderFactory( $settings, new \MultiBasa\Core\Crypto() )
+		);
+		$content = new \MultiBasa\Integrations\ContentTranslator( $settings, $tr_repo, $service );
+
+		if ( $content->should_auto_translate_transition( 'publish', 'draft', 'post', 0 ) ) {
+			throw new \RuntimeException( 'Transition must not auto-translate when auto_translate_on_publish is false.' );
+		}
+		$settings->update( array( 'auto_translate_on_publish' => true, 'auto_translate_on_update' => false, 'auto_translate_post_types' => array( 'post', 'product' ) ) );
+		if ( ! $content->should_auto_translate_transition( 'publish', 'draft', 'post', 0 ) ) {
+			throw new \RuntimeException( 'Draft -> publish must qualify when auto_translate_on_publish is true.' );
+		}
+		if ( $content->should_auto_translate_transition( 'publish', 'publish', 'post', 0 ) ) {
+			throw new \RuntimeException( 'Publish -> publish must not qualify when auto_translate_on_update is false.' );
+		}
+		if ( $content->should_auto_translate_transition( 'publish', 'draft', 'page', 0 ) ) {
+			throw new \RuntimeException( 'Disallowed post type page must not auto-translate.' );
+		}
+		if ( $content->should_auto_translate_transition( 'draft', 'new', 'post', 0 ) ) {
+			throw new \RuntimeException( 'Non-publish status must never auto-translate.' );
+		}
+	}
+
+	public function test_wave2_fallback_provider_defaults_and_sanitize(): void {
+		$settings = new Settings();
+		$defaults = $settings->defaults();
+		if ( '' !== $defaults['fallback_provider'] ) {
+			throw new \RuntimeException( 'fallback_provider must default to empty string.' );
+		}
+
+		// Same as primary provider must clear to empty string.
+		$same = $settings->sanitize(
+			array(
+				'provider'          => 'gemini',
+				'fallback_provider' => 'gemini',
+			)
+		);
+		if ( '' !== $same['fallback_provider'] ) {
+			throw new \RuntimeException( 'fallback_provider matching primary provider must clear to empty.' );
+		}
+
+		// Invalid provider must clear to empty string.
+		$invalid = $settings->sanitize(
+			array(
+				'provider'          => 'gemini',
+				'fallback_provider' => 'invalid_ai',
+			)
+		);
+		if ( '' !== $invalid['fallback_provider'] ) {
+			throw new \RuntimeException( 'Invalid fallback_provider must clear to empty.' );
+		}
+
+		// Distinct valid provider must persist.
+		$valid = $settings->sanitize(
+			array(
+				'provider'          => 'gemini',
+				'fallback_provider' => 'deepl',
+			)
+		);
+		if ( 'deepl' !== $valid['fallback_provider'] ) {
+			throw new \RuntimeException( 'Valid distinct fallback_provider should persist, got: ' . $valid['fallback_provider'] );
 		}
 	}
 }

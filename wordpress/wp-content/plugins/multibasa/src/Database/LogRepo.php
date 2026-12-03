@@ -66,9 +66,9 @@ final class LogRepo {
 		$table  = Schema::logs_table();
 		$cutoff = gmdate( 'Y-m-d H:i:s', time() - ( max( 1, $days ) * DAY_IN_SECONDS ) );
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$deleted = $wpdb->query(
-			$wpdb->prepare( "DELETE FROM {$table} WHERE created_at < %s", $cutoff )
+			$wpdb->prepare( 'DELETE FROM %i WHERE created_at < %s', $table, $cutoff )
 		);
 
 		return is_int( $deleted ) ? $deleted : 0;
@@ -84,9 +84,9 @@ final class LogRepo {
 		global $wpdb;
 		$table = Schema::logs_table();
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
-			$wpdb->prepare( "SELECT * FROM {$table} ORDER BY id DESC LIMIT %d", max( 1, min( 100, $limit ) ) ),
+			$wpdb->prepare( 'SELECT * FROM %i ORDER BY id DESC LIMIT %d', $table, max( 1, min( 100, $limit ) ) ),
 			ARRAY_A
 		);
 
@@ -105,10 +105,11 @@ final class LogRepo {
 		$window_days = max( 1, min( 365, $days ) );
 		$cutoff      = gmdate( 'Y-m-d H:i:s', time() - ( $window_days * DAY_IN_SECONDS ) );
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$row = $wpdb->get_row(
 			$wpdb->prepare(
-				"SELECT SUM(chars_in) AS chars_in, SUM(chars_out) AS chars_out, SUM(CASE WHEN status = 'ok' THEN 1 ELSE 0 END) AS requests_ok, SUM(CASE WHEN status = 'error' THEN 1 ELSE 0 END) AS requests_error FROM {$table} WHERE created_at >= %s",
+				"SELECT SUM(chars_in) AS chars_in, SUM(chars_out) AS chars_out, SUM(CASE WHEN status = 'ok' THEN 1 ELSE 0 END) AS requests_ok, SUM(CASE WHEN status = 'error' THEN 1 ELSE 0 END) AS requests_error FROM %i WHERE created_at >= %s",
+				$table,
 				$cutoff
 			),
 			ARRAY_A

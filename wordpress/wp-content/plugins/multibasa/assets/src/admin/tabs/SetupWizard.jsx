@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { api } from '../api/client';
 import { pickText } from '../i18n/ui';
 import LanguagePicker from '../components/LanguagePicker';
+import ProviderGuideLinks from '../components/ProviderGuideLinks';
 import SwitcherPreview from '../components/SwitcherPreview';
+import { GEMINI_MODELS, WIZARD_PROVIDERS as PROVIDERS } from '../utils/aiProviders';
 import { groupCatalogByRegion, resolveLocaleCode } from '../utils/localeCatalog';
 
 const STEPS = [
@@ -11,48 +13,6 @@ const STEPS = [
 	{ id: 3, num: '03', title: 'Provider AI', sub: 'API key BYOK & gaya bahasa' },
 	{ id: 4, num: '04', title: 'Switcher & Sistem', sub: 'Tampilan & WordPress Core' },
 	{ id: 5, num: '05', title: 'Selesai', sub: 'Tinjau & mulai terjemahkan' },
-];
-
-const PROVIDERS = [
-	{
-		id: 'gemini',
-		label: 'Google AI Studio (Gemini)',
-		tag: 'Direkomendasikan',
-		desc: 'Interactions API v1: Gemini 4 Hydrogen/Argon/Neon/Carbon, 3.5 Flash-Lite, dan Gemma 4.',
-	},
-	{
-		id: 'deepl',
-		label: 'DeepL API',
-		tag: '500rb/bln Free',
-		desc: 'Otomatis mendeteksi API Free (:fx) atau Pro dengan akurasi tinggi.',
-	},
-	{
-		id: 'openai',
-		label: 'OpenAI / Compatible',
-		tag: 'OpenRouter · Groq',
-		desc: 'Gunakan GPT-4o mini, OpenRouter, Groq, atau endpoint OpenAI-compatible.',
-	},
-	{
-		id: 'libretranslate',
-		label: 'LibreTranslate',
-		tag: 'Self-Hosted',
-		desc: 'Open-source mandiri di server Anda tanpa ketergantungan pihak ketiga.',
-	},
-];
-
-const GEMINI_MODELS = [
-	{ id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (Direkomendasikan)' },
-	{ id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (Tercepat & Hemat)' },
-	{ id: 'gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash-Lite' },
-	{ id: 'gemini-4-argon', label: 'Gemini 4 Argon (Penalaran Efisien)' },
-	{ id: 'gemini-4-neon', label: 'Gemini 4 Neon (Paid Tier)' },
-	{ id: 'gemini-4-carbon', label: 'Gemini 4 Carbon (Penalaran Terkuat)' },
-	{ id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash' },
-	{ id: 'gemini-flash-latest', label: 'Gemini Flash Latest' },
-	{ id: 'gemini-flash-lite-latest', label: 'Gemini Flash-Lite Latest' },
-	{ id: 'gemini-pro-latest', label: 'Gemini Pro Latest' },
-	{ id: 'gemma-4-31b-it', label: 'Gemma 4 31B IT' },
-	{ id: 'gemma-4-26b-a4b-it', label: 'Gemma 4 26B A4B MoE' },
 ];
 
 const BRAND_VOICES = [
@@ -1604,6 +1564,7 @@ export default function SetupWizard({
 													</span>
 												</div>
 											)}
+											<ProviderGuideLinks provider={form.provider} uiLang="id" variant="wizard" />
 										</div>
 
 										<div className="mlbs-wiz-split-2" style={{ marginTop: '14px' }}>
@@ -1633,7 +1594,7 @@ export default function SetupWizard({
 														>
 															{GEMINI_MODELS.map((m) => (
 																<option key={m.id} value={m.id}>
-																	{m.label} ({m.id})
+																	{m.idLabel} ({m.id})
 																</option>
 															))}
 															<option value="__custom__">Model Kustom (ketik ID model)...</option>

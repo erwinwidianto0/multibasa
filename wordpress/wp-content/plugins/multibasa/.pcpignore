@@ -1,0 +1,3 @@
+# WordPress Plugin Check (PCP) v2.2.0 local opt-in exclusions.
+# Pro-only self-hosted licensing & auto-updater (stripped from Free WordPress.org .zip by build-release.sh).
+/src/Pro/

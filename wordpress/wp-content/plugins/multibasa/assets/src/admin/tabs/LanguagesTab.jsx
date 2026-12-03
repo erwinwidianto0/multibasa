@@ -36,6 +36,11 @@ export default function LanguagesTab({
 		url_mode: settings.url_mode || 'subdirectory',
 		prefix_default_locale: Boolean(settings.prefix_default_locale),
 		auto_translate_slugs: Boolean(settings.auto_translate_slugs),
+		enable_multilingual_search: settings.enable_multilingual_search !== false,
+		excluded_paths_text: Array.isArray(settings.excluded_paths) ? settings.excluded_paths.join('\n') : '',
+		excluded_selectors_text: Array.isArray(settings.excluded_selectors)
+			? settings.excluded_selectors.join('\n')
+			: '.notranslate\n[data-no-translation]',
 	});
 	const [saving, setSaving] = useState(false);
 	const [saved, setSaved] = useState(false);
@@ -68,11 +73,36 @@ export default function LanguagesTab({
 
 	const save = () => {
 		setSaving(true);
-		api.saveSettings(form)
+		const payload = {
+			source_locale: form.source_locale,
+			target_locales: form.target_locales,
+			url_mode: form.url_mode,
+			prefix_default_locale: form.prefix_default_locale,
+			auto_translate_slugs: form.auto_translate_slugs,
+			enable_multilingual_search: form.enable_multilingual_search,
+			excluded_paths: String(form.excluded_paths_text || '')
+				.split(/\r?\n/)
+				.map((s) => s.trim())
+				.filter(Boolean),
+			excluded_selectors: String(form.excluded_selectors_text || '')
+				.split(/\r?\n/)
+				.map((s) => s.trim())
+				.filter(Boolean),
+		};
+		api.saveSettings(payload)
 			.then((res) => {
 				onUpdated(res.settings);
+				setForm((prev) => ({
+					...prev,
+					excluded_paths_text: Array.isArray(res.settings?.excluded_paths)
+						? res.settings.excluded_paths.join('\n')
+						: prev.excluded_paths_text,
+					excluded_selectors_text: Array.isArray(res.settings?.excluded_selectors)
+						? res.settings.excluded_selectors.join('\n')
+						: prev.excluded_selectors_text,
+				}));
 				setSaved(true);
-				onNotify(t('Pengaturan bahasa dan routing tersimpan.', 'Language and routing settings saved.'));
+				onNotify(t('Pengaturan bahasa, pencarian, dan pengecualian tersimpan.', 'Language, search, and exclusion settings saved.'));
 			})
 			.catch((e) => onNotify(e.message || t('Gagal menyimpan.', 'Failed to save.'), 'err'))
 			.finally(() => setSaving(false));
@@ -238,6 +268,76 @@ export default function LanguagesTab({
 							checked={form.auto_translate_slugs}
 							onCheckedChange={(checked) => patchForm((prev) => ({ ...prev, auto_translate_slugs: checked }))}
 						/>
+					</div>
+
+					<div className={ui.settingRowCompact}>
+						<div className={ui.settingCopy}>
+							<span id={`${id}-search`} className={ui.settingTitle}>
+								{t('Pencarian frontend multibahasa', 'Multilingual frontend search')}
+							</span>
+							<p id={`${id}-search-hint`} className={ui.settingHint}>
+								{t(
+									'Memungkinkan pengunjung di bahasa sekunder mencari artikel dan produk WooCommerce memakai kata kunci bahasa terjemahan.',
+									'Lets visitors on secondary languages search posts and WooCommerce products using translated keywords.'
+								)}
+							</p>
+						</div>
+						<Switch
+							aria-labelledby={`${id}-search`}
+							aria-describedby={`${id}-search-hint`}
+							checked={form.enable_multilingual_search}
+							onCheckedChange={(checked) => patchForm((prev) => ({ ...prev, enable_multilingual_search: checked }))}
+						/>
+					</div>
+
+					<div className={ui.settingRow}>
+						<div className={ui.settingCopy}>
+							<label htmlFor={`${id}-excl-paths`} className={ui.settingTitle}>
+								{t('Pengecualian URL / path', 'Excluded URL paths')}
+							</label>
+							<p className={ui.settingHint}>
+								{t(
+									'Satu path per baris (mendukung wildcard *). Halaman yang cocok tetap berbahasa asal tanpa hreflang. Contoh: /promo-lokal/* atau /syarat-ketentuan',
+									'One relative path per line (supports * wildcard). Matching pages stay in the default language without hreflang. Example: /local-promo/* or /terms'
+								)}
+							</p>
+						</div>
+						<div className={ui.settingControl} style={{ width: '100%' }}>
+							<textarea
+								id={`${id}-excl-paths`}
+								className="mlbs-textarea"
+								rows={3}
+								style={{ width: '100%', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: '12.5px' }}
+								placeholder={'/promo-lokal/*\n/syarat-ketentuan'}
+								value={form.excluded_paths_text}
+								onChange={(e) => patchForm((prev) => ({ ...prev, excluded_paths_text: e.target.value }))}
+							/>
+						</div>
+					</div>
+
+					<div className={ui.settingRow}>
+						<div className={ui.settingCopy}>
+							<label htmlFor={`${id}-excl-sel`} className={ui.settingTitle}>
+								{t('Pengecualian CSS selector', 'Excluded CSS selectors')}
+							</label>
+							<p className={ui.settingHint}>
+								{t(
+									'Elemen yang cocok tidak akan disentuh oleh AI, filter visual, maupun Live Editor (mis. kode SKU, nama brand, alamat). Satu selector per baris.',
+									'Matching elements are skipped by AI translation, visual overrides, and the Live Editor (e.g., SKU codes, addresses). One selector per line.'
+								)}
+							</p>
+						</div>
+						<div className={ui.settingControl} style={{ width: '100%' }}>
+							<textarea
+								id={`${id}-excl-sel`}
+								className="mlbs-textarea"
+								rows={3}
+								style={{ width: '100%', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: '12.5px' }}
+								placeholder={'.notranslate\n[data-no-translation]\n.sku-code'}
+								value={form.excluded_selectors_text}
+								onChange={(e) => patchForm((prev) => ({ ...prev, excluded_selectors_text: e.target.value }))}
+							/>
+						</div>
 					</div>
 				</div>
 

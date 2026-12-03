@@ -16,15 +16,16 @@ if ( ! class_exists( '\MultiBasa\Core\Plugin' ) ) {
 	return;
 }
 
-$html = \MultiBasa\Core\Plugin::instance()->switcher()->render(
+$mlbs_html = \MultiBasa\Core\Plugin::instance()->switcher()->render(
 	array(
 		'style'       => (string) ( $attributes['style'] ?? 'dropdown' ),
 		'show_flags'  => ! isset( $attributes['showFlags'] ) || (bool) $attributes['showFlags'],
 		'show_native' => ! isset( $attributes['showNative'] ) || (bool) $attributes['showNative'],
+		'source'      => 'block',
 	)
 );
 
-if ( '' !== $html ) {
+if ( '' !== $mlbs_html ) {
 	// Output is fully escaped inside Switcher::render().
-	echo '<div ' . get_block_wrapper_attributes() . '>' . $html . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	echo '<div ' . get_block_wrapper_attributes() . '>' . $mlbs_html . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 }

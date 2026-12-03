@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace MultiBasa\Admin;
 
 use MultiBasa\Core\Plugin;
+use MultiBasa\Core\Roles;
 use MultiBasa\Core\Settings;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -37,6 +38,7 @@ final class AdminMenu {
 	 */
 	private const TAB_SLUGS = array(
 		'dashboard' => 'multibasa',
+		'analytics' => 'multibasa-analytics',
 		'wizard'    => 'multibasa-wizard',
 		'languages' => 'multibasa-languages',
 		'providers' => 'multibasa-providers',
@@ -98,13 +100,16 @@ final class AdminMenu {
 	}
 
 	public function register_menu(): void {
-		$brand  = $this->resolve_brand_label();
-		$is_pro = defined( 'MLBS_IS_PRO_BUILD' ) && MLBS_IS_PRO_BUILD;
+		$brand          = $this->resolve_brand_label();
+		$is_pro         = defined( 'MLBS_IS_PRO_BUILD' ) && MLBS_IS_PRO_BUILD;
+		$can_manage     = Roles::can_manage();
+		$translate_cap  = $can_manage ? 'manage_options' : Roles::CAP_TRANSLATE;
+		$translator_set = array( 'dashboard', 'bulk', 'gettext', 'glossary' );
 
 		$top_hook = (string) add_menu_page(
 			$brand,
 			$brand,
-			'manage_options',
+			$translate_cap,
 			self::TAB_SLUGS['dashboard'],
 			array( $this, 'render_page' ),
 			'dashicons-translation',
@@ -118,6 +123,7 @@ final class AdminMenu {
 		$submenus   = 'en' === $admin_lang
 			? array(
 				'dashboard' => 'Overview',
+				'analytics' => 'Analytics',
 				'wizard'    => 'Setup Wizard',
 				'languages' => 'Languages & URLs',
 				'providers' => 'AI Providers',
@@ -128,6 +134,7 @@ final class AdminMenu {
 			)
 			: array(
 				'dashboard' => 'Ringkasan',
+				'analytics' => 'Analytics',
 				'wizard'    => 'Mulai Setup',
 				'languages' => 'Bahasa & URL',
 				'providers' => 'Provider AI',
@@ -142,11 +149,12 @@ final class AdminMenu {
 
 		foreach ( $submenus as $tab_id => $label ) {
 			$slug = self::TAB_SLUGS[ $tab_id ];
+			$cap  = in_array( $tab_id, $translator_set, true ) ? $translate_cap : 'manage_options';
 			$hook = (string) add_submenu_page(
 				self::TAB_SLUGS['dashboard'],
 				$label . ' — ' . $brand,
 				$label,
-				'manage_options',
+				$cap,
 				$slug,
 				array( $this, 'render_page' )
 			);
@@ -157,8 +165,16 @@ final class AdminMenu {
 	}
 
 	public function render_page(): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! Roles::can_translate() ) {
 			wp_die( esc_html__( 'Anda tidak memiliki izin mengakses halaman ini.', 'multibasa' ) );
+		}
+
+		$screen         = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		$screen_id      = is_object( $screen ) ? (string) ( $screen->id ?? '' ) : '';
+		$tab_id         = $this->page_hooks[ $screen_id ] ?? 'dashboard';
+		$translator_set = array( 'dashboard', 'bulk', 'gettext', 'glossary' );
+		if ( ! Roles::can_manage() && ! in_array( $tab_id, $translator_set, true ) ) {
+			wp_die( esc_html__( 'Hanya Administrator yang dapat mengakses pengaturan ini.', 'multibasa' ) );
 		}
 
 		echo '<div class="wrap mlbs-wrap"><div id="mlbs-admin-root"></div></div>';
@@ -175,11 +191,19 @@ final class AdminMenu {
 			return;
 		}
 
-		$initial_tab = $this->page_hooks[ $hook_suffix ];
-		$is_pro      = defined( 'MLBS_IS_PRO_BUILD' ) && MLBS_IS_PRO_BUILD;
-		$tab_slugs   = self::TAB_SLUGS;
+		$initial_tab    = $this->page_hooks[ $hook_suffix ];
+		$is_pro         = defined( 'MLBS_IS_PRO_BUILD' ) && MLBS_IS_PRO_BUILD;
+		$can_manage     = Roles::can_manage();
+		$translator_set = array( 'dashboard', 'bulk', 'gettext', 'glossary' );
+		$tab_slugs      = self::TAB_SLUGS;
 		if ( ! $is_pro ) {
 			unset( $tab_slugs['license'] );
+		}
+		if ( ! $can_manage ) {
+			$tab_slugs = array_intersect_key( $tab_slugs, array_flip( $translator_set ) );
+			if ( ! isset( $tab_slugs[ $initial_tab ] ) ) {
+				$initial_tab = 'dashboard';
+			}
 		}
 
 		$asset_path = MLBS_DIR . 'assets/build/admin/index.asset.php';
@@ -246,11 +270,13 @@ final class AdminMenu {
 					'wpAdminLocale'    => function_exists( 'determine_locale' ) ? (string) determine_locale() : (string) get_locale(),
 					'adminLang'        => $this->plugin->settings()->resolve_admin_language(),
 					'version'          => MLBS_VERSION,
-					'isProBuild'       => $is_pro,
-					'isProActive'      => $is_pro_active,
-					'maxTargetLocales' => $this->plugin->max_target_locales(),
-					'brandName'        => $brand_label,
-					'catalog'          => Settings::locale_catalog(),
+					'isProBuild'        => $is_pro,
+					'isProActive'       => $is_pro_active,
+					'canManageSettings' => $can_manage,
+					'canTranslate'      => Roles::can_translate(),
+					'maxTargetLocales'  => $this->plugin->max_target_locales(),
+					'brandName'         => $brand_label,
+					'catalog'           => Settings::locale_catalog(),
 				)
 			);
 		}

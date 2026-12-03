@@ -620,6 +620,70 @@ select.selectCompact {
 	gap: var(--space-3);
 }
 
+.providerGuideBox {
+	width: 100%;
+	display: grid;
+	gap: 8px;
+	padding: 12px 14px;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-control);
+	background: var(--surface-muted);
+}
+
+.providerGuideHead {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	font-size: var(--text-xs);
+	font-weight: 600;
+	color: var(--foreground);
+}
+
+.providerGuideNote {
+	margin: 0;
+	font-size: var(--text-xs);
+	line-height: var(--leading-body);
+	color: var(--text-secondary);
+}
+
+.providerGuideLinks {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.providerGuideLink {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 5px 10px;
+	border: 1px solid var(--border-strong);
+	border-radius: 7px;
+	background: var(--surface);
+	color: var(--foreground);
+	font-size: var(--text-xs);
+	font-weight: 500;
+	text-decoration: none;
+	transition: border-color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+}
+
+.providerGuideLink:hover {
+	border-color: var(--accent);
+	color: var(--accent-strong);
+	background: var(--surface);
+}
+
+.providerGuideLinkPrimary {
+	border-color: var(--accent);
+	background: var(--accent-subtle);
+	color: var(--accent-strong);
+}
+
+.providerGuideLinkPrimary:hover {
+	background: var(--accent);
+	color: #ffffff;
+}
+
 @media (max-width: 860px) {
 	.settingRow {
 		grid-template-columns: minmax(0, 1fr);

@@ -1,0 +1,144 @@
+<?php
+/**
+ * Strict E_ALL PHP 8.0-8.4+ unit tests for Privacy-First Language Analytics & WP.org compliance.
+ *
+ * @package MultiBasa\Tests
+ */
+
+declare(strict_types=1);
+
+use MultiBasa\Core\Settings;
+use MultiBasa\Database\AnalyticsRepo;
+use MultiBasa\Frontend\AnalyticsTracker;
+use MultiBasa\Frontend\Router;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+final class AnalyticsTest {
+
+	public function test_analytics_defaults_strictly_opt_in_and_sanitize_retention(): void {
+		$settings = new Settings();
+		$defaults = $settings->defaults();
+
+		if ( false !== $defaults['enable_analytics'] || false !== $defaults['analytics_identify_users'] ) {
+			throw new \RuntimeException( 'Analytics and logged-in user identification must default to opt-in (false) for WP.org compliance.' );
+		}
+		if ( true !== $defaults['analytics_exclude_admins'] || 90 !== $defaults['analytics_retention_days'] ) {
+			throw new \RuntimeException( 'Analytics exclude-admins and 90-day retention defaults mismatch.' );
+		}
+
+		$clean = $settings->sanitize(
+			array(
+				'enable_analytics'         => true,
+				'analytics_exclude_admins' => true,
+				'analytics_identify_users' => false,
+				'analytics_retention_days' => 999,
+			)
+		);
+		if ( true !== $clean['enable_analytics'] || 90 !== $clean['analytics_retention_days'] ) {
+			throw new \RuntimeException( 'Invalid analytics_retention_days must safely revert to 90.' );
+		}
+	}
+
+	public function test_daily_visitor_hash_is_anonymous_and_rotates_daily(): void {
+		$ip     = '203.0.113.42';
+		$ua     = 'Mozilla/5.0 Chrome/128.0';
+		$salt   = 'secret-wp-auth-salt';
+		$hash1  = AnalyticsRepo::build_daily_visitor_hash( $ip, $ua, $salt, '2026-12-03' );
+		$hash2  = AnalyticsRepo::build_daily_visitor_hash( $ip, $ua, $salt, '2026-12-04' );
+		$same   = AnalyticsRepo::build_daily_visitor_hash( $ip, $ua, $salt, '2026-12-03' );
+
+		if ( 16 !== strlen( $hash1 ) || 1 !== preg_match( '/^[a-f0-9]{16}$/', $hash1 ) ) {
+			throw new \RuntimeException( 'Visitor hash must be 16 lowercase hex chars.' );
+		}
+		if ( $hash1 !== $same || $hash1 === $hash2 ) {
+			throw new \RuntimeException( 'Visitor hash must remain stable intra-day and rotate across UTC dates.' );
+		}
+		if ( str_contains( $hash1, '203' ) ) {
+			throw new \RuntimeException( 'Visitor hash must never leak raw IP segments.' );
+		}
+	}
+
+	public function test_user_agent_path_referrer_and_csv_formula_guards(): void {
+		$mobile = AnalyticsRepo::parse_user_agent( 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1' );
+		if ( 'mobile' !== $mobile['device_type'] || 'Safari' !== $mobile['browser_name'] ) {
+			throw new \RuntimeException( 'iPhone UA misclassified: ' . json_encode( $mobile ) );
+		}
+
+		$tablet = AnalyticsRepo::parse_user_agent( 'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Chrome/124.0.0.0 Safari/604.1' );
+		if ( 'tablet' !== $tablet['device_type'] ) {
+			throw new \RuntimeException( 'iPad UA must classify as tablet.' );
+		}
+
+		$edge = AnalyticsRepo::parse_user_agent( 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/126.0.0.0 Safari/537.36 Edg/126.0.0.0' );
+		if ( 'desktop' !== $edge['device_type'] || 'Edge' !== $edge['browser_name'] ) {
+			throw new \RuntimeException( 'Desktop Edge UA misclassified.' );
+		}
+
+		// Strip query string PII parameters (tokens, email).
+		$clean_path = AnalyticsRepo::sanitize_page_path( 'https://example.com/en/checkout/?email=user@test.com&token=secret#top' );
+		if ( '/en/checkout/' !== $clean_path ) {
+			throw new \RuntimeException( 'Page path sanitizer failed to strip query PII: ' . $clean_path );
+		}
+
+		// Referrer normalization.
+		if ( 'internal' !== AnalyticsRepo::normalize_referrer_host( 'https://www.example.com/id/about/', 'example.com' ) ) {
+			throw new \RuntimeException( 'Same-domain referrer should normalize to internal.' );
+		}
+		if ( 'google.com' !== AnalyticsRepo::normalize_referrer_host( 'https://www.google.com/search?q=multibasa', 'example.com' ) ) {
+			throw new \RuntimeException( 'External referrer host mismatch.' );
+		}
+
+		// CSV formula injection shield.
+		if ( "'=CMD|'/C calc'!A0" !== AnalyticsRepo::sanitize_csv_cell( "=CMD|'/C calc'!A0" ) ) {
+			throw new \RuntimeException( 'CSV cell starting with = must be prefixed with apostrophe.' );
+		}
+	}
+
+	public function test_tracker_privacy_headers_same_origin_proxy_country_and_crawlers(): void {
+		if ( ! AnalyticsTracker::is_privacy_opt_out_headers( array( 'HTTP_DNT' => '1' ) ) ) {
+			throw new \RuntimeException( 'DNT: 1 must opt out visitor tracking.' );
+		}
+		if ( ! AnalyticsTracker::is_privacy_opt_out_headers( array( 'HTTP_SEC_GPC' => '1' ) ) ) {
+			throw new \RuntimeException( 'Sec-GPC: 1 must opt out visitor tracking.' );
+		}
+		if ( AnalyticsTracker::is_privacy_opt_out_headers( array( 'HTTP_DNT' => '0' ) ) ) {
+			throw new \RuntimeException( 'DNT: 0 should allow opted-in analytics.' );
+		}
+
+		if ( ! AnalyticsTracker::is_same_host_origin( 'https://www.shop.test', '', 'https://shop.test/wp/' ) ) {
+			throw new \RuntimeException( 'Same-host Origin (www normalization) should pass.' );
+		}
+		if ( AnalyticsTracker::is_same_host_origin( 'https://evil.example', '', 'https://shop.test/' ) ) {
+			throw new \RuntimeException( 'Cross-origin POST must be rejected.' );
+		}
+
+		if ( 'ID' !== AnalyticsTracker::extract_country_code( array( 'HTTP_CF_IPCOUNTRY' => 'id' ) ) ) {
+			throw new \RuntimeException( 'Cloudflare country header extraction failed.' );
+		}
+		if ( '' !== AnalyticsTracker::extract_country_code( array( 'HTTP_CF_IPCOUNTRY' => 'XX' ) ) ) {
+			throw new \RuntimeException( 'Unknown proxy country code XX must be ignored.' );
+		}
+
+		if ( ! Router::is_crawler( 'Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)' ) || ! Router::is_crawler( 'GPTBot/1.0' ) ) {
+			throw new \RuntimeException( 'Modern crawlers and AI scrapers must be excluded from analytics.' );
+		}
+
+		$payload = AnalyticsRepo::sanitize_event_payload(
+			array(
+				'visitor_hash'  => 'ABCDEF1234567890EXTRA',
+				'visitor_role'  => 'hacked_role',
+				'event_type'    => 'switch',
+				'locale'        => 'ja',
+				'from_locale'   => 'id_ID',
+				'switch_source' => 'floating',
+				'device_type'   => 'smartwatch',
+			)
+		);
+		if ( 'abcdef1234567890' !== $payload['visitor_hash'] || 'guest' !== $payload['visitor_role'] || 'desktop' !== $payload['device_type'] || 'floating' !== $payload['switch_source'] ) {
+			throw new \RuntimeException( 'Payload enum/length sanitization failed: ' . json_encode( $payload ) );
+		}
+	}
+}
