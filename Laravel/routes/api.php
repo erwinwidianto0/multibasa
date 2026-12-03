@@ -3,10 +3,18 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Api\LicenseApiController;
+use App\Http\Controllers\Api\McpApiController;
 use App\Http\Controllers\Api\MidtransWebhookController;
 use App\Http\Controllers\Api\ReleaseApiController;
 use App\Http\Controllers\Api\TelemetryApiController;
 use Illuminate\Support\Facades\Route;
+
+// Stateless Streamable HTTP MCP Endpoint (AI Agents such as Antigravity IDE)
+Route::middleware('throttle:mcp-api')->group(function (): void {
+    Route::post('/mcp', [McpApiController::class, 'handle'])->name('api.mcp');
+    Route::match(['get', 'delete'], '/mcp', [McpApiController::class, 'methodNotAllowed'])
+        ->name('api.mcp.method-not-allowed');
+});
 
 Route::prefix('v1')->group(function (): void {
     Route::middleware('throttle:license-api')->group(function (): void {

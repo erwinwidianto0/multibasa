@@ -5,22 +5,19 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Jobs\TranslateMissingGuideLocalesJob;
 use App\Models\Guide;
 use App\Models\GuideCategory;
 use App\Models\GuideCategoryTranslation;
 use App\Models\GuideTranslation;
-use App\Models\SeoRedirect;
-use App\Models\SiteSetting;
 use App\Models\User;
 use App\Services\Ai\AiTranslatorService;
 use App\Services\GuideHtmlSanitizer;
+use App\Services\Guides\GuideEditorialService;
 use App\Services\Seo\GuideSeoScorer;
 use App\Services\Seo\SeoSettingsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -32,6 +29,7 @@ class GuideController extends Controller
 {
     public function __construct(
         private readonly GuideHtmlSanitizer $sanitizer,
+        private readonly GuideEditorialService $editorial,
     ) {}
 
     public function index(Request $request): View
@@ -165,66 +163,21 @@ class GuideController extends Controller
         Guide::ensureBootstrapped();
 
         $data = $this->validateGuide($request);
-        $sanitizedHtml = $this->sanitizer->sanitize($data['content_html']);
-
-        $slugSource = trim((string) ($data['slug'] ?? '')) !== ''
-            ? (string) $data['slug']
-            : (string) $data['title'];
-        $slug = Guide::generateUniqueSlug($slugSource);
-
         $status = $this->resolveRequestedStatus($request, (string) $data['status']);
-        $publishedAt = $this->resolvePublishedAt($data['published_at'] ?? null, $status, null);
-
+        $publishedAt = $this->editorial->resolvePublishedAt($data['published_at'] ?? null, $status, null);
         $imagePath = $this->resolveImagePath($request, $data, null);
-        $readTime = isset($data['read_time']) && (int) $data['read_time'] > 0
-            ? (int) $data['read_time']
-            : Guide::estimateReadTime($sanitizedHtml);
+        $data['is_featured'] = $request->boolean('is_featured');
+        $fallbackAuthor = $request->user()?->name ?? __('admin_guides.author_team');
 
-        $guide = Guide::query()->create([
-            'guide_category_id' => !empty($data['guide_category_id']) ? (int) $data['guide_category_id'] : null,
-            'user_id' => !empty($data['user_id']) ? (int) $data['user_id'] : $request->user()?->id,
-            'title' => trim((string) $data['title']),
-            'slug' => $slug,
-            'excerpt' => trim((string) $data['excerpt']),
-            'content_html' => $sanitizedHtml,
-            'author_name' => trim((string) ($data['author_name'] ?? '')) !== '' ? trim((string) $data['author_name']) : ($request->user()?->name ?? __('admin_guides.author_team')),
-            'author_role' => trim((string) ($data['author_role'] ?? '')) !== '' ? trim((string) $data['author_role']) : null,
-            'author_avatar' => $this->resolveAvatar($data['author_avatar'] ?? null),
-            'image_path' => $imagePath,
-            'image_alt' => trim((string) ($data['image_alt'] ?? '')) !== '' ? trim((string) $data['image_alt']) : trim((string) $data['title']),
-            'read_time' => $readTime,
-            'status' => $status,
-            'is_featured' => $request->boolean('is_featured'),
-            'meta_title' => trim((string) ($data['meta_title'] ?? '')) !== '' ? trim((string) $data['meta_title']) : null,
-            'meta_description' => trim((string) ($data['meta_description'] ?? '')) !== '' ? trim((string) $data['meta_description']) : null,
-            'focus_keywords' => trim((string) ($data['focus_keywords'] ?? '')) !== '' ? trim((string) $data['focus_keywords']) : null,
-            'seo_robots' => trim((string) ($data['seo_robots'] ?? '')) !== '' ? trim((string) $data['seo_robots']) : null,
-            'canonical_url' => trim((string) ($data['canonical_url'] ?? '')) !== '' ? trim((string) $data['canonical_url']) : null,
-            'og_title' => trim((string) ($data['og_title'] ?? '')) !== '' ? trim((string) $data['og_title']) : null,
-            'og_description' => trim((string) ($data['og_description'] ?? '')) !== '' ? trim((string) $data['og_description']) : null,
-            'og_image' => trim((string) ($data['og_image'] ?? '')) !== '' ? trim((string) $data['og_image']) : null,
-            'schema_type' => trim((string) ($data['schema_type'] ?? '')) !== '' ? trim((string) $data['schema_type']) : 'TechArticle',
-            'published_at' => $publishedAt,
-        ]);
-
-        $scoreResult = app(GuideSeoScorer::class)->score($guide);
-        $guide->update(['seo_score' => $scoreResult['score']]);
-
-        $this->syncAllTranslations($guide, $request, $data, $status, false);
-        if (Guide::hasTranslationsTable()) {
-            $guide->load('translations');
-        }
-
-        SiteSetting::set(Guide::SEED_FLAG_KEY, '1');
-
-        if ($status === Guide::STATUS_PUBLISHED) {
-            $this->dispatchMissingTranslationsIfEnabled($guide);
-            try {
-                app(\App\Services\Seo\SeoSettingsService::class)->autoPingGuideIfEnabled($guide);
-            } catch (\Throwable) {
-                // Non-blocking IndexNow notification failure must never abort Guide save.
-            }
-        }
+        $guide = $this->editorial->createGuide(
+            $data,
+            $imagePath,
+            $status,
+            $publishedAt,
+            $request->user()?->id,
+            $fallbackAuthor,
+            true,
+        );
 
         $message = $status === Guide::STATUS_PUBLISHED
             ? __('admin_flash.guide_published', ['title' => $guide->title])
@@ -269,95 +222,17 @@ class GuideController extends Controller
     public function update(Request $request, Guide $guide): RedirectResponse
     {
         $data = $this->validateGuide($request, $guide->id);
-        $sanitizedHtml = $this->sanitizer->sanitize($data['content_html']);
-
-        $oldSlug = (string) $guide->slug;
-        $wasPublished = $guide->status === Guide::STATUS_PUBLISHED;
-
-        $slugSource = trim((string) ($data['slug'] ?? '')) !== ''
-            ? (string) $data['slug']
-            : (string) $data['title'];
-        $slug = Guide::generateUniqueSlug($slugSource, $guide->id);
-
         $status = $this->resolveRequestedStatus($request, (string) $data['status']);
-        $publishedAt = $this->resolvePublishedAt($data['published_at'] ?? null, $status, $guide->published_at);
+        $publishedAt = $this->editorial->resolvePublishedAt($data['published_at'] ?? null, $status, $guide->published_at);
 
         $oldImagePath = $guide->image_path;
         $imagePath = $this->resolveImagePath($request, $data, $oldImagePath);
 
-        $readTime = isset($data['read_time']) && (int) $data['read_time'] > 0
-            ? (int) $data['read_time']
-            : Guide::estimateReadTime($sanitizedHtml);
-
-        $guide->update([
-            'guide_category_id' => !empty($data['guide_category_id']) ? (int) $data['guide_category_id'] : null,
-            'user_id' => !empty($data['user_id']) ? (int) $data['user_id'] : $guide->user_id,
-            'title' => trim((string) $data['title']),
-            'slug' => $slug,
-            'excerpt' => trim((string) $data['excerpt']),
-            'content_html' => $sanitizedHtml,
-            'author_name' => trim((string) ($data['author_name'] ?? '')) !== '' ? trim((string) $data['author_name']) : $guide->author_name,
-            'author_role' => trim((string) ($data['author_role'] ?? '')) !== '' ? trim((string) $data['author_role']) : null,
-            'author_avatar' => $this->resolveAvatar($data['author_avatar'] ?? $guide->author_avatar),
-            'image_path' => $imagePath,
-            'image_alt' => trim((string) ($data['image_alt'] ?? '')) !== '' ? trim((string) $data['image_alt']) : trim((string) $data['title']),
-            'read_time' => $readTime,
-            'status' => $status,
-            'is_featured' => $request->boolean('is_featured'),
-            'meta_title' => trim((string) ($data['meta_title'] ?? '')) !== '' ? trim((string) $data['meta_title']) : null,
-            'meta_description' => trim((string) ($data['meta_description'] ?? '')) !== '' ? trim((string) $data['meta_description']) : null,
-            'focus_keywords' => trim((string) ($data['focus_keywords'] ?? '')) !== '' ? trim((string) $data['focus_keywords']) : null,
-            'seo_robots' => trim((string) ($data['seo_robots'] ?? '')) !== '' ? trim((string) $data['seo_robots']) : null,
-            'canonical_url' => trim((string) ($data['canonical_url'] ?? '')) !== '' ? trim((string) $data['canonical_url']) : null,
-            'og_title' => trim((string) ($data['og_title'] ?? '')) !== '' ? trim((string) $data['og_title']) : null,
-            'og_description' => trim((string) ($data['og_description'] ?? '')) !== '' ? trim((string) $data['og_description']) : null,
-            'og_image' => trim((string) ($data['og_image'] ?? '')) !== '' ? trim((string) $data['og_image']) : null,
-            'schema_type' => trim((string) ($data['schema_type'] ?? '')) !== '' ? trim((string) $data['schema_type']) : 'TechArticle',
-            'published_at' => $publishedAt,
-        ]);
-
-        $scoreResult = app(GuideSeoScorer::class)->score($guide);
-        $guide->update(['seo_score' => $scoreResult['score']]);
-
-        $this->syncAllTranslations($guide, $request, $data, $status, $wasPublished);
-        if (Guide::hasTranslationsTable()) {
-            $guide->load('translations');
-        }
-
-        if (
-            $wasPublished
-            && $status === Guide::STATUS_PUBLISHED
-            && $oldSlug !== ''
-            && $oldSlug !== $slug
-            && app(SeoSettingsService::class)->isModuleEnabled('seo_mod_auto_redirect_slug')
-            && SeoRedirect::ensureTableExists()
-        ) {
-            $oldPath = '/panduan/' . ltrim($oldSlug, '/');
-            $newPath = '/panduan/' . ltrim($slug, '/');
-            if (! SeoRedirect::isProtectedPath($oldPath)) {
-                SeoRedirect::query()->updateOrCreate(
-                    ['source_path' => $oldPath, 'match_type' => SeoRedirect::MATCH_EXACT],
-                    [
-                        'destination_url' => $newPath,
-                        'status_code' => 301,
-                        'is_active' => true,
-                        'notes' => 'Auto-Redirect saat slug Panduan #' . $guide->id . ' berubah',
-                    ]
-                );
-            }
-        }
+        $data['is_featured'] = $request->boolean('is_featured');
+        $guide = $this->editorial->updateGuide($guide, $data, $imagePath, $status, $publishedAt, true);
 
         if ($oldImagePath !== null && $oldImagePath !== $imagePath) {
             $this->deleteUnusedGuideMedia($oldImagePath);
-        }
-
-        if ($status === Guide::STATUS_PUBLISHED) {
-            $this->dispatchMissingTranslationsIfEnabled($guide);
-            try {
-                app(\App\Services\Seo\SeoSettingsService::class)->autoPingGuideIfEnabled($guide);
-            } catch (\Throwable) {
-                // Non-blocking IndexNow notification failure must never abort Guide save.
-            }
         }
 
         $message = $status === Guide::STATUS_PUBLISHED
@@ -422,7 +297,7 @@ class GuideController extends Controller
             if ($guideId !== null && $request->boolean('persist') && Guide::hasTranslationsTable()) {
                 $guide = Guide::query()->find($guideId);
                 if ($guide instanceof Guide) {
-                    $saved = $this->persistTranslation($guide, $targetLocale, $translation);
+                    $saved = $this->editorial->persistTranslation($guide, $targetLocale, $translation);
                 }
             }
 
@@ -444,77 +319,6 @@ class GuideController extends Controller
                 'message' => Str::limit($e->getMessage(), 400),
             ], 422);
         }
-    }
-
-    private function dispatchMissingTranslationsIfEnabled(Guide $guide): void
-    {
-        try {
-            $ai = app(AiTranslatorService::class);
-            if (! $ai->isAutoBackgroundEnabled() || ! $ai->isConfigured()) {
-                return;
-            }
-
-            $missing = false;
-            foreach (locale_manager()->prefixedLocales() as $loc) {
-                if (! $guide->hasCompleteTranslation($loc)) {
-                    $missing = true;
-                    break;
-                }
-            }
-
-            if (! $missing) {
-                return;
-            }
-
-            if (config('queue.default') === 'sync' && ! app()->runningUnitTests()) {
-                TranslateMissingGuideLocalesJob::dispatchAfterResponse($guide->id, 9, false);
-            } else {
-                TranslateMissingGuideLocalesJob::dispatch($guide->id, 9, false);
-            }
-        } catch (\Throwable) {
-            // Non-blocking background dispatch must never abort guide save.
-        }
-    }
-
-    /**
-     * @param  array<string, string>  $t
-     */
-    private function persistTranslation(Guide $guide, string $locale, array $t): bool
-    {
-        $title = trim((string) ($t['title'] ?? ''));
-        $html = trim((string) ($t['content_html'] ?? ''));
-        if ($title === '' || trim(strip_tags($html)) === '') {
-            return false;
-        }
-
-        $html = $this->sanitizer->sanitize($html);
-        $excerpt = trim((string) ($t['excerpt'] ?? ''));
-        if ($excerpt === '') {
-            $excerpt = Str::limit(trim(strip_tags($html)), 240);
-        }
-
-        $nullable = static fn (string $key, int $max) => trim((string) ($t[$key] ?? '')) !== ''
-            ? Str::limit(trim((string) $t[$key]), $max, '')
-            : null;
-
-        GuideTranslation::query()->updateOrCreate(
-            ['guide_id' => $guide->id, 'locale' => $locale],
-            [
-                'title' => Str::limit($title, 200, ''),
-                'slug' => (string) $t['slug'],
-                'excerpt' => Str::limit($excerpt, 600, ''),
-                'content_html' => $html,
-                'author_role' => $nullable('author_role', 120),
-                'image_alt' => $nullable('image_alt', 200) ?? Str::limit($title, 200, ''),
-                'meta_title' => $nullable('meta_title', 200),
-                'meta_description' => $nullable('meta_description', 320),
-                'focus_keywords' => $nullable('focus_keywords', 255),
-            ]
-        );
-
-        $guide->touch();
-
-        return true;
     }
 
     public function uploadImage(Request $request): JsonResponse
@@ -1036,19 +840,6 @@ class GuideController extends Controller
         return $fallbackStatus;
     }
 
-    private function resolvePublishedAt(mixed $input, string $status, ?Carbon $existing): ?Carbon
-    {
-        if (is_string($input) && trim($input) !== '') {
-            return Carbon::parse($input);
-        }
-
-        if ($status === Guide::STATUS_PUBLISHED) {
-            return $existing ?? now();
-        }
-
-        return $existing;
-    }
-
     /**
      * @param array<string, mixed> $data
      */
@@ -1071,28 +862,11 @@ class GuideController extends Controller
             if ($submitted === '') {
                 return null;
             }
-            if (array_key_exists($submitted, Guide::PRESET_IMAGES)) {
-                return $submitted;
-            }
-            if (str_starts_with($submitted, 'guide_media:')) {
-                $filename = substr($submitted, strlen('guide_media:'));
-                if ($filename !== '' && preg_match('/^[a-zA-Z0-9._-]+$/', $filename) === 1 && Storage::disk('guide_media')->exists($filename)) {
-                    return $submitted;
-                }
-            }
+
+            return $this->editorial->resolvePresetOrExistingMediaPath($submitted, $currentPath !== null && $currentPath !== '' ? $currentPath : null);
         }
 
         return $currentPath !== null && $currentPath !== '' ? $currentPath : null;
-    }
-
-    private function resolveAvatar(?string $avatar): string
-    {
-        $trimmed = trim((string) ($avatar ?? ''));
-        if ($trimmed !== '' && array_key_exists($trimmed, Guide::PRESET_AVATARS)) {
-            return $trimmed;
-        }
-
-        return 'images/avatars/avatar-1.svg';
     }
 
     private function deleteUnusedGuideMedia(string $imagePath): void
@@ -1109,124 +883,6 @@ class GuideController extends Controller
         $stillReferenced = Guide::withTrashed()->where('image_path', $imagePath)->exists();
         if (!$stillReferenced && Storage::disk('guide_media')->exists($filename)) {
             Storage::disk('guide_media')->delete($filename);
-        }
-    }
-
-    /**
-     * Synchronize all 9 non-default language translations (en, ja, ar, es, zh, de, fr, pt, ko),
-     * preserving 100% backward compatibility with legacy en_* form fields.
-     *
-     * @param  array<string, mixed>  $data
-     */
-    private function syncAllTranslations(Guide $guide, Request $request, array $data, string $status, bool $wasPublished): void
-    {
-        if (! Schema::hasTable('guide_translations')) {
-            return;
-        }
-
-        $submittedMap = is_array($data['translations'] ?? null) ? $data['translations'] : [];
-        $prefixedLocales = locale_manager()->prefixedLocales();
-
-        foreach ($prefixedLocales as $locale) {
-            $row = is_array($submittedMap[$locale] ?? null) ? $submittedMap[$locale] : [];
-
-            // Backward compatibility: fallback to legacy en_* fields when translations[en] fields are absent/empty.
-            if ($locale === 'en') {
-                $legacyFields = [
-                    'title' => 'en_title',
-                    'slug' => 'en_slug',
-                    'excerpt' => 'en_excerpt',
-                    'content_html' => 'en_content_html',
-                    'author_role' => 'en_author_role',
-                    'image_alt' => 'en_image_alt',
-                    'meta_title' => 'en_meta_title',
-                    'meta_description' => 'en_meta_description',
-                    'focus_keywords' => 'en_focus_keywords',
-                    'og_title' => 'en_og_title',
-                    'og_description' => 'en_og_description',
-                ];
-                foreach ($legacyFields as $field => $legacyKey) {
-                    if (trim((string) ($row[$field] ?? '')) === '' && trim((string) ($data[$legacyKey] ?? '')) !== '') {
-                        $row[$field] = $data[$legacyKey];
-                    }
-                }
-            }
-
-            if ((string) ($row['delete'] ?? '0') === '1') {
-                GuideTranslation::query()
-                    ->where('guide_id', $guide->id)
-                    ->where('locale', $locale)
-                    ->delete();
-
-                continue;
-            }
-
-            $locTitle = trim((string) ($row['title'] ?? ''));
-            $locRawHtml = (string) ($row['content_html'] ?? '');
-            $hasContent = trim(strip_tags($locRawHtml)) !== '';
-
-            if ($locTitle === '' && ! $hasContent) {
-                continue;
-            }
-
-            $existing = GuideTranslation::query()
-                ->where('guide_id', $guide->id)
-                ->where('locale', $locale)
-                ->first();
-            $oldLocSlug = (string) ($existing?->slug ?? '');
-
-            $effectiveTitle = $locTitle !== '' ? $locTitle : (string) $guide->title;
-            $slugInput = trim((string) ($row['slug'] ?? ''));
-            $slugCandidate = $slugInput !== '' ? $slugInput : $effectiveTitle;
-            if (Str::slug($slugCandidate) === '') {
-                $slugCandidate = (string) $guide->slug . '-' . $locale;
-            }
-            $locSlug = Guide::generateUniqueTranslationSlug($slugCandidate, $locale, $guide->id);
-            $locHtml = $hasContent ? $this->sanitizer->sanitize($locRawHtml) : '<p>' . e($effectiveTitle) . '</p>';
-            $locExcerpt = trim((string) ($row['excerpt'] ?? ''));
-            if ($locExcerpt === '') {
-                $locExcerpt = Str::limit(trim(strip_tags($locHtml)) ?: (string) $guide->excerpt, 240);
-            }
-
-            GuideTranslation::query()->updateOrCreate(
-                ['guide_id' => $guide->id, 'locale' => $locale],
-                [
-                    'title' => $effectiveTitle,
-                    'slug' => $locSlug,
-                    'excerpt' => $locExcerpt,
-                    'content_html' => $locHtml,
-                    'author_role' => trim((string) ($row['author_role'] ?? '')) !== '' ? trim((string) ($row['author_role'])) : null,
-                    'image_alt' => trim((string) ($row['image_alt'] ?? '')) !== '' ? trim((string) ($row['image_alt'])) : $effectiveTitle,
-                    'meta_title' => trim((string) ($row['meta_title'] ?? '')) !== '' ? trim((string) ($row['meta_title'])) : null,
-                    'meta_description' => trim((string) ($row['meta_description'] ?? '')) !== '' ? trim((string) ($row['meta_description'])) : null,
-                    'focus_keywords' => trim((string) ($row['focus_keywords'] ?? '')) !== '' ? trim((string) ($row['focus_keywords'])) : null,
-                    'og_title' => trim((string) ($row['og_title'] ?? '')) !== '' ? trim((string) ($row['og_title'])) : null,
-                    'og_description' => trim((string) ($row['og_description'] ?? '')) !== '' ? trim((string) ($row['og_description'])) : null,
-                ]
-            );
-
-            if (
-                $wasPublished
-                && $status === Guide::STATUS_PUBLISHED
-                && $oldLocSlug !== ''
-                && $oldLocSlug !== $locSlug
-                && app(SeoSettingsService::class)->isModuleEnabled('seo_mod_auto_redirect_slug')
-                && SeoRedirect::ensureTableExists()
-            ) {
-                $oldPath = rawurldecode(locale_manager()->route('docs.show', ['slug' => $oldLocSlug], $locale, false));
-                $newPath = rawurldecode(locale_manager()->route('docs.show', ['slug' => $locSlug], $locale, false));
-                if (! SeoRedirect::isProtectedPath($oldPath)) {
-                    SeoRedirect::query()->updateOrCreate(
-                        ['source_path' => $oldPath, 'match_type' => SeoRedirect::MATCH_EXACT],
-                        [
-                            'destination_url' => $newPath,
-                            'status_code' => 301,
-                            'is_active' => true,
-                            'notes' => 'Auto-Redirect saat slug Panduan ' . strtoupper($locale) . ' #' . $guide->id . ' berubah',
-                        ]
-                    );
-                }
-            }
         }
     }
 

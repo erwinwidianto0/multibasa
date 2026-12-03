@@ -315,7 +315,7 @@ class MultilingualZeroMissTest extends TestCase
             ]
         );
 
-        $rawKeyRegex = '/\b(?:nav|home|features|pricing|about|docs|contact|footer|checkout|order|auth|components|faq|js|admin|admin_core|admin_users|admin_messages|admin_settings|admin_guides|admin_seo|admin_flash|seo_svc|seo_analyzer|notifications|payment_err)\.[a-z0-9_]+\b|\bmail\.(?!yourdomain\b)[a-z0-9_]+\b/';
+        $rawKeyRegex = '/\b(?:nav|home|features|pricing|about|docs|contact|footer|checkout|order|auth|components|faq|js|admin|admin_core|admin_users|admin_messages|admin_settings|admin_guides|admin_seo|admin_flash|admin_mcp|seo_svc|seo_analyzer|notifications|payment_err)\.[a-z0-9_]+\b|\bmail\.(?!yourdomain\b)[a-z0-9_]+\b/';
 
         $indonesianAdminLeaks = [
             'Dasbor Admin',
@@ -349,6 +349,7 @@ class MultilingualZeroMissTest extends TestCase
             '/en/admin/coupons' => '/admin/coupons',
             '/en/admin/webhooks' => '/admin/webhooks',
             '/en/admin/settings/smtp' => '/admin/settings/smtp',
+            '/en/admin/settings/mcp' => '/admin/settings/mcp',
             '/en/admin/settings/cache' => '/admin/settings/cache',
             '/en/admin/users' => '/admin/users',
             '/en/admin/users/create' => '/admin/users/create',

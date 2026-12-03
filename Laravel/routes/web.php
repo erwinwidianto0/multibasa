@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Admin\AiTranslatorController;
 use App\Http\Controllers\Admin\GuideController;
+use App\Http\Controllers\Admin\McpController as AdminMcpController;
 use App\Http\Controllers\Admin\SeoController as AdminSeoController;
 use App\Http\Controllers\AdminPanelController;
 use App\Http\Controllers\AuthController;
@@ -141,6 +142,15 @@ $registerAdminRoutes = static function (): void {
     Route::post('/settings/ai-translator/run-missing', [AiTranslatorController::class, 'runMissing'])
         ->middleware('throttle:10,1')
         ->name('ai-translator.run-missing');
+
+    Route::get('/settings/mcp', [AdminMcpController::class, 'index'])->name('mcp');
+    Route::post('/settings/mcp', [AdminMcpController::class, 'update'])->name('mcp.update');
+    Route::post('/settings/mcp/token/generate', [AdminMcpController::class, 'generateToken'])
+        ->middleware('throttle:10,1')
+        ->name('mcp.token.generate');
+    Route::post('/settings/mcp/token/revoke', [AdminMcpController::class, 'revokeToken'])->name('mcp.token.revoke');
+    Route::post('/settings/mcp/test', [AdminMcpController::class, 'testEndpoint'])->name('mcp.test');
+    Route::post('/settings/mcp/logs/clear', [AdminMcpController::class, 'clearLogs'])->name('mcp.logs.clear');
 
     Route::get('/settings/cache', [AdminPanelController::class, 'cacheSettings'])->name('cache');
     Route::post('/settings/cache/clear', [AdminPanelController::class, 'clearCache'])->name('cache.clear');
