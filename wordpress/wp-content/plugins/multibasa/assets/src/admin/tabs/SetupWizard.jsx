@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { api } from '../api/client';
 import { pickText } from '../i18n/ui';
 import LanguagePicker from '../components/LanguagePicker';
+import MultiLanguageProPreview from '../components/MultiLanguageProPreview';
 import ProviderGuideLinks from '../components/ProviderGuideLinks';
 import SwitcherPreview from '../components/SwitcherPreview';
 import { GEMINI_MODELS, WIZARD_PROVIDERS as PROVIDERS } from '../utils/aiProviders';
@@ -1283,32 +1284,42 @@ export default function SetupWizard({
 												onToggleTarget={toggleTargetLocale}
 											/>
 										) : (
-											<select
-												id="mlbs-wiz-target-single"
-												className="mlbs-select"
-												style={{ maxWidth: '100%' }}
-												value={form.target_locales[0] || ''}
-												onChange={(e) => {
-													const val = e.target.value;
-													setForm((prev) => ({
-														...prev,
-														target_locales: val && val !== prev.source_locale ? [val] : [],
-													}));
-												}}
-											>
-												<option value="">-- Pilih bahasa target --</option>
-												{groupedSourceEntries.map((grp) => (
-													<optgroup key={grp.region} label={grp.label}>
-														{grp.entries
-															.filter(([loc]) => loc !== form.source_locale)
-															.map(([loc, meta]) => (
-																<option key={loc} value={loc}>
-																	{meta.native} — {meta.name_id || meta.name} ({loc})
-																</option>
-															))}
-													</optgroup>
-												))}
-											</select>
+											<>
+												<select
+													id="mlbs-wiz-target-single"
+													className="mlbs-select"
+													style={{ maxWidth: '100%' }}
+													value={form.target_locales[0] || ''}
+													onChange={(e) => {
+														const val = e.target.value;
+														setForm((prev) => ({
+															...prev,
+															target_locales: val && val !== prev.source_locale ? [val] : [],
+														}));
+													}}
+												>
+													<option value="">-- Pilih bahasa target --</option>
+													{groupedSourceEntries.map((grp) => (
+														<optgroup key={grp.region} label={grp.label}>
+															{grp.entries
+																.filter(([loc]) => loc !== form.source_locale)
+																.map(([loc, meta]) => (
+																	<option key={loc} value={loc}>
+																		{meta.native} — {meta.name_id || meta.name} ({loc})
+																	</option>
+																))}
+														</optgroup>
+													))}
+												</select>
+												<MultiLanguageProPreview
+													catalog={catalog}
+													sourceLocale={form.source_locale}
+													selectedTarget={form.target_locales[0] || ''}
+													flagsUrl={flagsUrl}
+													uiLang={uiLang}
+													onNavigate={onNavigate}
+												/>
+											</>
 										)}
 									</div>
 

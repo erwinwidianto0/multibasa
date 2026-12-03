@@ -3,6 +3,7 @@ import { ArrowRight, Check } from 'lucide-react';
 import { api } from '../api/client';
 import { pickText } from '../i18n/ui';
 import LanguagePicker from '../components/LanguagePicker';
+import MultiLanguageProPreview from '../components/MultiLanguageProPreview';
 import { groupCatalogByRegion } from '../utils/localeCatalog';
 import { Badge } from '../components/arc/badge/badge';
 import { Button } from '../components/arc/button/button';
@@ -226,26 +227,14 @@ export default function LanguagesTab({
 										</optgroup>
 									))}
 								</select>
-								{onNavigate && (
-									<p className={ui.settingHint} style={{ marginTop: '8px' }}>
-										{t('Butuh lebih dari 2 bahasa sekaligus?', 'Need more than 2 languages at once?')}{' '}
-										<button
-											type="button"
-											onClick={() => onNavigate('upgrade')}
-											style={{
-												background: 'none',
-												border: 'none',
-												padding: 0,
-												color: '#0f766e',
-												fontWeight: 600,
-												cursor: 'pointer',
-												textDecoration: 'underline',
-											}}
-										>
-											{t('Pelajari add-on MultiBasa Pro', 'Learn about MultiBasa Pro')}
-										</button>
-									</p>
-								)}
+								<MultiLanguageProPreview
+									catalog={catalog}
+									sourceLocale={form.source_locale}
+									selectedTarget={form.target_locales[0] || ''}
+									flagsUrl={flagsUrl}
+									uiLang={uiLang}
+									onNavigate={onNavigate}
+								/>
 								</>
 							)}
 						</div>
