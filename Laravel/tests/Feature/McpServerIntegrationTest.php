@@ -57,12 +57,13 @@ class McpServerIntegrationTest extends TestCase
         $freshToken = (string) session('mcp_fresh_token');
         $this->assertStringStartsWith('mlbs_mcp_', $freshToken);
 
-        // Plaintext token appears ONCE immediately after generation, along with JSON snippet
+        // Plaintext token appears ONCE immediately after generation, along with Antigravity JSON snippet
         $this->actingAs($this->admin)
             ->get('/admin/settings/mcp')
             ->assertOk()
             ->assertSee($freshToken, false)
-            ->assertSee('/api/mcp', false);
+            ->assertSee('/api/mcp', false)
+            ->assertDontSee('"type": "http"', false);
 
         // Subsequent page loads mask token hash and never expose plaintext token again
         $this->actingAs($this->admin)

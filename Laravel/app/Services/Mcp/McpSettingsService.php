@@ -137,7 +137,6 @@ class McpSettingsService
         $payload = [
             'mcpServers' => [
                 'multibasa-guides' => [
-                    'type' => 'http',
                     'url' => $endpointUrl,
                     'headers' => [
                         'Authorization' => 'Bearer ' . $tokenValue,
