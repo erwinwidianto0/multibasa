@@ -1,28 +1,42 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1544" height="500" viewBox="0 0 1544 500">
   <defs>
-    <!-- Clean Daylight Editorial Studio Surface -->
-    <linearGradient id="studioBg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#F8FBFA"/>
-      <stop offset="58%" stop-color="#F1F7F5"/>
-      <stop offset="100%" stop-color="#E3F1EB"/>
+    <!-- Crisp Ivory Daylight Left Panel -->
+    <linearGradient id="leftSurface" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="68%" stop-color="#F7FBF9"/>
+      <stop offset="100%" stop-color="#EDF5F1"/>
     </linearGradient>
 
-    <linearGradient id="rightPlane" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#E8F4EF" stop-opacity="0.72"/>
-      <stop offset="100%" stop-color="#D7ECE3" stop-opacity="0.9"/>
+    <!-- Rich Editorial Forest-Emerald Right Showcase Stage -->
+    <linearGradient id="rightStage" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0C4A39"/>
+      <stop offset="55%" stop-color="#09382B"/>
+      <stop offset="100%" stop-color="#06251C"/>
     </linearGradient>
 
-    <filter id="backCardShadow" x="-8%" y="-8%" width="118%" height="122%">
-      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#0B2E24" flood-opacity="0.08"/>
+    <!-- Subtle Soft Architectural Highlight on Emerald Stage -->
+    <radialGradient id="stageSoftLight" cx="32%" cy="16%" r="68%">
+      <stop offset="0%" stop-color="#1E8A6A" stop-opacity="0.30"/>
+      <stop offset="100%" stop-color="#06251C" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Multi-Layer Studio Elevation Shadows -->
+    <filter id="backWinShadow" x="-10%" y="-10%" width="124%" height="128%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#02140E" flood-opacity="0.34"/>
     </filter>
 
-    <filter id="frontCardShadow" x="-10%" y="-8%" width="122%" height="124%">
-      <feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#0A241C" flood-opacity="0.14"/>
-      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#0A241C" flood-opacity="0.06"/>
+    <filter id="frontWinShadow" x="-10%" y="-10%" width="124%" height="128%">
+      <feDropShadow dx="0" dy="22" stdDeviation="24" flood-color="#02140E" flood-opacity="0.44"/>
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#02140E" flood-opacity="0.22"/>
     </filter>
 
-    <filter id="pillShadow" x="-15%" y="-20%" width="130%" height="150%">
-      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#0F172A" flood-opacity="0.08"/>
+    <filter id="floatChipShadow" x="-16%" y="-24%" width="136%" height="164%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#041C15" flood-opacity="0.22"/>
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#041C15" flood-opacity="0.10"/>
+    </filter>
+
+    <filter id="cursorShadow" x="-30%" y="-30%" width="170%" height="170%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.28"/>
     </filter>
 
     <clipPath id="bannerClip">
@@ -31,21 +45,28 @@
   </defs>
 
   <g clip-path="url(#bannerClip)">
-    <!-- Base Studio Canvas -->
-    <rect width="1544" height="500" fill="url(#studioBg)"/>
+    <!-- Left Daylight Editorial Surface -->
+    <rect width="1544" height="500" fill="url(#leftSurface)"/>
 
-    <!-- Clean Architectural Diagonal Split on Right Showcase Area -->
-    <polygon points="892,0 1544,0 1544,500 818,500" fill="url(#rightPlane)"/>
-    <line x1="892" y1="0" x2="818" y2="500" stroke="#CBE3D9" stroke-width="1"/>
+    <!-- Right Deep Forest-Emerald Editorial Stage (Clean Architectural Split Framing Both Windows) -->
+    <polygon points="814,0 1544,0 1544,500 752,500" fill="url(#rightStage)"/>
+    <polygon points="814,0 1544,0 1544,500 752,500" fill="url(#stageSoftLight)"/>
+    <line x1="814" y1="0" x2="752" y2="500" stroke="#34D399" stroke-opacity="0.24" stroke-width="1.5"/>
 
-    <!-- Minimal Solid Top Brand Bar -->
+    <!-- Subtle Geometric Drafting Arcs inside Right Emerald Area -->
+    <g fill="none" stroke="#9AECCD" stroke-opacity="0.10" stroke-width="1.2">
+      <circle cx="1470" cy="485" r="395"/>
+      <circle cx="1470" cy="485" r="575"/>
+    </g>
+
+    <!-- Crisp Top Brand Accent Bar -->
     <rect x="0" y="0" width="1544" height="5" fill="#0F766E"/>
 
     <!-- ================================================================
-         LEFT COLUMN: BRAND LOCKUP + EDITORIAL HEADLINE + 6 FEATURE POINTS
+         LEFT COLUMN: BRAND LOCKUP + HIGH-CONVERSION HOOK + 6 PROOFS
          ================================================================ -->
-    <!-- Exact Official MultiBasa Icon (from icon.svg, untouched, 52x52 at 72,62) -->
-    <g transform="translate(72, 62) scale(0.203125)">
+    <!-- Exact Official MultiBasa Icon (untouched from icon.svg, 50x50 at 60,48) -->
+    <g transform="translate(60, 48) scale(0.1953125)">
       <rect width="256" height="256" rx="48" fill="#0F766E"/>
       <rect x="16" y="16" width="224" height="224" rx="36" fill="none" stroke="#99F6E4" stroke-opacity="0.28" stroke-width="2"/>
       <g transform="translate(52, 54)" fill="none" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
@@ -58,102 +79,119 @@
       <text x="190" y="185" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="22" font-weight="800" fill="#0F766E" letter-spacing="-0.5">MB</text>
     </g>
 
-    <!-- Brand Name & Category Descriptor -->
-    <text x="138" y="96" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Inter, sans-serif" font-size="26" font-weight="700" fill="#0F172A" letter-spacing="-0.6">MultiBasa</text>
-    <line x1="276" y1="74" x2="276" y2="102" stroke="#CBD5E1" stroke-width="1.5"/>
-    <text x="292" y="94" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Inter, sans-serif" font-size="15.5" font-weight="600" fill="#0F766E">WordPress Multilingual Plugin</text>
+    <!-- Brand Name + Trademark-Safe Descriptor -->
+    <text x="124" y="81" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Inter, sans-serif" font-size="25" font-weight="700" fill="#0B1310" letter-spacing="-0.6">MultiBasa</text>
+    <line x1="258" y1="59" x2="258" y2="87" stroke="#CBD5E1" stroke-width="1.5"/>
+    <text x="274" y="79" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Inter, sans-serif" font-size="15" font-weight="600" fill="#0F766E">BYOK AI Translation for WordPress</text>
 
-    <!-- Main Editorial Headline (Crisp 2-line hierarchy, legible at 772x250) -->
-    <text x="72" y="176" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Inter, sans-serif" font-size="44" font-weight="700" fill="#0B1310" letter-spacing="-1.3">AI Translation &amp; Multilingual SEO</text>
-    <text x="72" y="228" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Inter, sans-serif" font-size="44" font-weight="700" fill="#0F766E" letter-spacing="-1.3">Using Your Own API Key</text>
+    <!-- High-Impact Conversion Headline (Crystal Clear Even at 772x250) -->
+    <text x="60" y="158" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Inter, sans-serif" font-size="47" font-weight="800" fill="#0B1310" letter-spacing="-1.4">Translate Your Site with AI.</text>
+    <text x="60" y="212" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Inter, sans-serif" font-size="47" font-weight="800" fill="#0F766E" letter-spacing="-1.4">Own Every Word Locally.</text>
 
-    <!-- Honest Subtitle matching multibasa.com/fitur -->
-    <text x="72" y="272" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Inter, sans-serif" font-size="18.5" font-weight="400" fill="#475569">All 11 core modules included free. Zero per-word SaaS fees.</text>
+    <!-- Direct Value Proposition Subtitle (100% Honest to multibasa.com/fitur) -->
+    <text x="60" y="254" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Inter, sans-serif" font-size="18" font-weight="400" fill="#475569">Use your own Gemini, DeepL, OpenAI, or Groq key. All 11 core modules free.</text>
 
-    <!-- Hairline Separator -->
-    <line x1="72" y1="302" x2="758" y2="302" stroke="#D8E6E0" stroke-width="1"/>
+    <!-- Crisp Divider -->
+    <line x1="60" y1="284" x2="708" y2="284" stroke="#D5E4DD" stroke-width="1"/>
 
-    <!-- Clean 2x3 Typographic Feature Matrix (Directly from multibasa.com/fitur) -->
-    <g font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Inter, sans-serif" font-size="15" font-weight="500" fill="#1E293B">
+    <!-- Clean 2x3 High-Scannability Feature Checklist (Matches multibasa.com/fitur) -->
+    <g font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Inter, sans-serif" font-size="15" fill="#1E293B">
       <!-- Column 1 -->
-      <g transform="translate(72, 326)">
-        <path d="M1.5 7.5 L5.5 11.5 L13.5 3" fill="none" stroke="#0F766E" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
-        <text x="24" y="12">AI BYOK: Gemini, DeepL, OpenAI &amp; Groq</text>
+      <g transform="translate(60, 310)">
+        <circle cx="8" cy="7.5" r="8" fill="#E6F6F0"/>
+        <path d="M4.5 7.7 L7 10.2 L11.8 5" fill="none" stroke="#0F766E" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="25" y="12.5" font-weight="600" fill="#0F172A">Live Visual Editor</text>
+        <text x="25" y="30.5" font-size="12.5" fill="#64748B">Click &amp; edit text, links, images &amp; meta</text>
       </g>
-      <g transform="translate(72, 366)">
-        <path d="M1.5 7.5 L5.5 11.5 L13.5 3" fill="none" stroke="#0F766E" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
-        <text x="24" y="12">Elementor v3/v4 &amp; WooCommerce HPOS</text>
+
+      <g transform="translate(60, 368)">
+        <circle cx="8" cy="7.5" r="8" fill="#E6F6F0"/>
+        <path d="M4.5 7.7 L7 10.2 L11.8 5" fill="none" stroke="#0F766E" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="25" y="12.5" font-weight="600" fill="#0F172A">Elementor &amp; WooCommerce</text>
+        <text x="25" y="30.5" font-size="12.5" fill="#64748B">HPOS stores &amp; v3/v4 layouts intact</text>
       </g>
-      <g transform="translate(72, 406)">
-        <path d="M1.5 7.5 L5.5 11.5 L13.5 3" fill="none" stroke="#0F766E" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
-        <text x="24" y="12">Theme &amp; Plugin (.po / .mo) Localization</text>
+
+      <g transform="translate(60, 426)">
+        <circle cx="8" cy="7.5" r="8" fill="#E6F6F0"/>
+        <path d="M4.5 7.7 L7 10.2 L11.8 5" fill="none" stroke="#0F766E" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="25" y="12.5" font-weight="600" fill="#0F172A">Theme &amp; Plugin (.po / .mo)</text>
+        <text x="25" y="30.5" font-size="12.5" fill="#64748B">Official packs + custom string editor</text>
       </g>
 
       <!-- Column 2 -->
-      <g transform="translate(432, 326)">
-        <path d="M1.5 7.5 L5.5 11.5 L13.5 3" fill="none" stroke="#0F766E" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
-        <text x="24" y="12">Live Visual Editor &amp; Custom Translate</text>
+      <g transform="translate(396, 310)">
+        <circle cx="8" cy="7.5" r="8" fill="#E6F6F0"/>
+        <path d="M4.5 7.7 L7 10.2 L11.8 5" fill="none" stroke="#0F766E" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="25" y="12.5" font-weight="600" fill="#0F172A">Multilingual SEO &amp; UTF-8 Slugs</text>
+        <text x="25" y="30.5" font-size="12.5" fill="#64748B">hreflang, sitemaps, Yoast &amp; Rank Math</text>
       </g>
-      <g transform="translate(432, 366)">
-        <path d="M1.5 7.5 L5.5 11.5 L13.5 3" fill="none" stroke="#0F766E" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
-        <text x="24" y="12">Multilingual SEO, hreflang &amp; UTF-8 Slugs</text>
+
+      <g transform="translate(396, 368)">
+        <circle cx="8" cy="7.5" r="8" fill="#E6F6F0"/>
+        <path d="M4.5 7.7 L7 10.2 L11.8 5" fill="none" stroke="#0F766E" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="25" y="12.5" font-weight="600" fill="#0F172A">Custom Glossary &amp; Locks</text>
+        <text x="25" y="30.5" font-size="12.5" fill="#64748B">Protect brand names &amp; manual edits</text>
       </g>
-      <g transform="translate(432, 406)">
-        <path d="M1.5 7.5 L5.5 11.5 L13.5 3" fill="none" stroke="#0F766E" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
-        <text x="24" y="12">Local WordPress DB · AES-256-GCM</text>
+
+      <g transform="translate(396, 426)">
+        <circle cx="8" cy="7.5" r="8" fill="#E6F6F0"/>
+        <path d="M4.5 7.7 L7 10.2 L11.8 5" fill="none" stroke="#0F766E" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="25" y="12.5" font-weight="600" fill="#0F172A">Zero Per-Word SaaS Fees</text>
+        <text x="25" y="30.5" font-size="12.5" fill="#64748B">AES-256-GCM keys · Local MySQL DB</text>
       </g>
     </g>
 
     <!-- ================================================================
-         RIGHT COLUMN: LAYERED REAL-UI PRODUCT COMPOSITION (BLEEDS CLEANLY)
+         RIGHT SHOWCASE STAGE: HIGH-CONTRAST LAYERED PRODUCT WINDOWS
          ================================================================ -->
 
-    <!-- BACK WINDOW: MultiBasa WP Admin (AI Providers & SEO Meta Strip) -->
-    <g filter="url(#backCardShadow)">
-      <rect x="974" y="34" width="546" height="230" rx="14" fill="#FFFFFF" stroke="#D5E4DD" stroke-width="1.2"/>
-      <!-- Header -->
-      <path d="M974 48 C974 40.27 980.27 34 988 34 H1506 C1513.73 34 1520 40.27 1520 48 V76 H974 Z" fill="#F8FAFC"/>
-      <line x1="974" y1="76" x2="1520" y2="76" stroke="#E2E8F0" stroke-width="1"/>
+    <!-- BACK WINDOW: MultiBasa WP Admin (BYOK AI Providers + SEO Sync) -->
+    <g filter="url(#backWinShadow)">
+      <rect x="932" y="26" width="584" height="224" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+      <path d="M932 40 C932 32.27 938.27 26 946 26 H1502 C1509.73 26 1516 32.27 1516 40 V68 H932 Z" fill="#F8FAFC"/>
+      <line x1="932" y1="68" x2="1516" y2="68" stroke="#E2E8F0" stroke-width="1"/>
 
-      <!-- Mini Admin Tabs -->
+      <!-- Admin Nav Strip -->
       <g font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Inter, sans-serif" font-size="11.5" font-weight="600">
-        <text x="996" y="59" fill="#0F766E">AI Providers (BYOK)</text>
-        <rect x="996" y="73" width="110" height="3" rx="1.5" fill="#0F766E"/>
-        <text x="1132" y="59" fill="#64748B">SEO &amp; Slugs</text>
-        <text x="1224" y="59" fill="#64748B">WooCommerce</text>
-        <text x="1332" y="59" fill="#64748B">.po / .mo</text>
-        <text x="1408" y="59" fill="#64748B">Analytics</text>
+        <text x="954" y="51" fill="#0F766E">AI Providers (BYOK)</text>
+        <rect x="954" y="65" width="110" height="3" rx="1.5" fill="#0F766E"/>
+        <text x="1094" y="51" fill="#64748B">SEO &amp; Slugs</text>
+        <text x="1194" y="51" fill="#64748B">WooCommerce</text>
+        <text x="1310" y="51" fill="#64748B">.po / .mo</text>
+        <text x="1392" y="51" fill="#64748B">Analytics</text>
       </g>
 
-      <!-- Provider Segmented Selector (Mirrors real ProvidersTab.jsx) -->
-      <text x="996" y="106" font-family="-apple-system, sans-serif" font-size="11.5" font-weight="600" fill="#334155">Active AI Engine</text>
-      <rect x="1116" y="88" width="380" height="28" rx="8" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="1"/>
-      <rect x="1119" y="91" width="96" height="22" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.8"/>
+      <!-- Provider Segmented Selector (Generous Spacing for All 5 Engines) -->
+      <text x="954" y="98" font-family="-apple-system, sans-serif" font-size="11.5" font-weight="600" fill="#334155">Active Engine</text>
+      <rect x="1046" y="80" width="448" height="28" rx="8" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="1"/>
+      <rect x="1049" y="83" width="110" height="22" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="0.8"/>
+      <circle cx="1061" cy="94" r="3.2" fill="#10B981"/>
       <g font-family="-apple-system, sans-serif" font-size="11" font-weight="600">
-        <text x="1167" y="106" text-anchor="middle" fill="#0F172A">Google Gemini</text>
-        <text x="1256" y="106" text-anchor="middle" fill="#64748B">DeepL</text>
-        <text x="1332" y="106" text-anchor="middle" fill="#64748B">OpenAI</text>
-        <text x="1402" y="106" text-anchor="middle" fill="#64748B">Groq</text>
-        <text x="1464" y="106" text-anchor="middle" fill="#64748B">Local</text>
+        <text x="1110" y="98" text-anchor="middle" fill="#0F172A">Google Gemini</text>
+        <text x="1196" y="98" text-anchor="middle" fill="#64748B">DeepL</text>
+        <text x="1266" y="98" text-anchor="middle" fill="#64748B">OpenAI</text>
+        <text x="1334" y="98" text-anchor="middle" fill="#64748B">Groq</text>
+        <text x="1428" y="98" text-anchor="middle" fill="#64748B">LibreTranslate</text>
       </g>
 
-      <!-- Encrypted Key Status Row -->
-      <rect x="996" y="128" width="500" height="34" rx="8" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
-      <text x="1012" y="149" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#475569">API Key: AIza••••••••••••••••9xQ2</text>
-      <rect x="1352" y="135" width="132" height="20" rx="6" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="0.8"/>
-      <text x="1418" y="149" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="10" font-weight="600" fill="#0F766E">AES-256-GCM Secured</text>
+      <!-- Encrypted Key Row -->
+      <rect x="954" y="120" width="540" height="34" rx="8" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+      <text x="970" y="141" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#475569">API Key: AIza••••••••••••••••9xQ2</text>
+      <rect x="1344" y="127" width="140" height="20" rx="6" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="0.8"/>
+      <circle cx="1356" cy="137" r="3" fill="#10B981"/>
+      <text x="1420" y="141" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="10" font-weight="600" fill="#0F766E">AES-256-GCM Secured</text>
     </g>
 
-    <!-- FRONT FOREGROUND WINDOW: MultiBasa Live Visual Editor (Mirrors live-editor.png 1:1) -->
-    <g filter="url(#frontCardShadow)">
-      <rect x="822" y="168" width="698" height="356" rx="16" fill="#FFFFFF" stroke="#CBDCD4" stroke-width="1.2"/>
+    <!-- FRONT FOREGROUND WINDOW: MultiBasa Live Visual Editor (Bilingual EN <-> JA, honest to Free Edition) -->
+    <g filter="url(#frontWinShadow)">
+      <rect x="826" y="160" width="690" height="356" rx="16" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
 
-      <!-- Live Editor Top Bar -->
-      <path d="M822 184 C822 175.16 829.16 168 838 168 H1504 C1512.84 168 1520 175.16 1520 184 V216 H822 Z" fill="#F8FAFC"/>
-      <line x1="822" y1="216" x2="1520" y2="216" stroke="#E2E8F0" stroke-width="1"/>
+      <!-- Live Editor Toolbar -->
+      <path d="M826 176 C826 167.16 833.16 160 842 160 H1500 C1508.84 160 1516 167.16 1516 176 V208 H826 Z" fill="#F8FAFC"/>
+      <line x1="826" y1="208" x2="1516" y2="208" stroke="#E2E8F0" stroke-width="1"/>
 
-      <!-- Tiny Official MultiBasa Icon (24x24 at 840,180) -->
-      <g transform="translate(840, 180) scale(0.09375)">
+      <!-- Tiny Official MultiBasa Icon (24x24 at 844,172) -->
+      <g transform="translate(844, 172) scale(0.09375)">
         <rect width="256" height="256" rx="48" fill="#0F766E"/>
         <g transform="translate(52, 54)" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="76" cy="74" r="60"/>
@@ -164,93 +202,108 @@
         <rect x="152" y="156" width="76" height="44" rx="14" fill="#FFFFFF"/>
         <text x="190" y="185" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="22" font-weight="800" fill="#0F766E">MB</text>
       </g>
-      <text x="872" y="197" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Inter, sans-serif" font-size="13" font-weight="700" fill="#0F172A">MultiBasa Live</text>
+      <text x="876" y="189" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Inter, sans-serif" font-size="13" font-weight="700" fill="#0F172A">MultiBasa Live</text>
 
-      <!-- Clean URL Address Pill (Real clean domain, zero localhost) -->
-      <rect x="1008" y="179" width="292" height="26" rx="7" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
-      <text x="1022" y="196" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" fill="#475569">yoursite.com/ja/single-origin/</text>
+      <!-- Clean Localized URL Pill -->
+      <rect x="1008" y="171" width="318" height="26" rx="7" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+      <text x="1022" y="188" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" fill="#475569">yoursite.com/ja/gayo-coffee/</text>
 
-      <!-- Language Switcher Chips -->
-      <rect x="1374" y="179" width="38" height="26" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
-      <text x="1393" y="196" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="11" font-weight="600" fill="#475569">EN</text>
+      <!-- Honest Bilingual Switcher Chips (EN | JA) -->
+      <rect x="1408" y="171" width="42" height="26" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+      <text x="1429" y="188" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="11" font-weight="600" fill="#475569">EN</text>
 
-      <rect x="1418" y="179" width="40" height="26" rx="6" fill="#0F766E"/>
-      <text x="1438" y="196" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="11" font-weight="700" fill="#FFFFFF">JA</text>
+      <rect x="1456" y="171" width="42" height="26" rx="6" fill="#0F766E"/>
+      <text x="1477" y="188" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="11" font-weight="700" fill="#FFFFFF">JA</text>
 
-      <rect x="1464" y="179" width="38" height="26" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
-      <text x="1483" y="196" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="11" font-weight="600" fill="#475569">AR</text>
+      <!-- LEFT SIDEBAR OF LIVE EDITOR (x=826..1054) -->
+      <line x1="1054" y1="208" x2="1054" y2="500" stroke="#E2E8F0" stroke-width="1"/>
 
-      <!-- LEFT SIDEBAR OF LIVE EDITOR (x=822..1056) -->
-      <line x1="1056" y1="216" x2="1056" y2="500" stroke="#E2E8F0" stroke-width="1"/>
+      <!-- Language Selector + Auto AI -->
+      <rect x="842" y="222" width="112" height="30" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+      <circle cx="858" cy="237" r="7" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="0.8"/>
+      <circle cx="858" cy="237" r="3.8" fill="#BC002D"/>
+      <text x="871" y="241" font-family="-apple-system, 'Hiragino Sans', sans-serif" font-size="11" font-weight="600" fill="#0F172A">日本語 (ja)</text>
 
-      <!-- Language Selector + Auto Translate -->
-      <rect x="838" y="230" width="114" height="30" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
-      <!-- Clean JP Flag Circle -->
-      <circle cx="854" cy="245" r="7" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="0.8"/>
-      <circle cx="854" cy="245" r="3.8" fill="#BC002D"/>
-      <text x="867" y="249" font-family="-apple-system, 'Hiragino Sans', sans-serif" font-size="11" font-weight="600" fill="#0F172A">日本語 (ja)</text>
+      <rect x="960" y="222" width="80" height="30" rx="8" fill="#0F172A"/>
+      <text x="1000" y="241" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="11" font-weight="600" fill="#FFFFFF">Auto AI</text>
 
-      <rect x="958" y="230" width="84" height="30" rx="8" fill="#0F172A"/>
-      <text x="1000" y="249" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="11" font-weight="600" fill="#FFFFFF">Auto AI</text>
+      <!-- Page Progress -->
+      <text x="842" y="271" font-family="-apple-system, sans-serif" font-size="10.5" font-weight="500" fill="#64748B">Page progress</text>
+      <text x="1040" y="271" text-anchor="end" font-family="-apple-system, sans-serif" font-size="10.5" font-weight="700" fill="#0F766E">24/24 (100%)</text>
+      <rect x="842" y="278" width="198" height="4" rx="2" fill="#E2E8F0"/>
+      <rect x="842" y="278" width="198" height="4" rx="2" fill="#0F766E"/>
 
-      <!-- Progress Bar -->
-      <text x="838" y="280" font-family="-apple-system, sans-serif" font-size="10.5" font-weight="500" fill="#64748B">Page progress</text>
-      <text x="1042" y="280" text-anchor="end" font-family="-apple-system, sans-serif" font-size="10.5" font-weight="700" fill="#0F766E">24/24 (100%)</text>
-      <rect x="838" y="287" width="204" height="4" rx="2" fill="#E2E8F0"/>
-      <rect x="838" y="287" width="204" height="4" rx="2" fill="#0F766E"/>
+      <!-- Original & Translation Fields (100% Consistent with Preview H1!) -->
+      <text x="842" y="304" font-family="-apple-system, sans-serif" font-size="10.5" font-weight="600" fill="#475569">Original (English)</text>
+      <rect x="842" y="311" width="198" height="34" rx="8" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+      <text x="853" y="332" font-family="-apple-system, sans-serif" font-size="11.5" fill="#475569">Single-Origin Gayo Coffee</text>
 
-      <!-- Original & Translation Fields -->
-      <text x="838" y="314" font-family="-apple-system, sans-serif" font-size="10.5" font-weight="600" fill="#475569">Original (English)</text>
-      <rect x="838" y="321" width="204" height="36" rx="8" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
-      <text x="849" y="343" font-family="-apple-system, sans-serif" font-size="11.5" fill="#475569">Single-Origin Gayo Coffee</text>
+      <text x="842" y="366" font-family="-apple-system, sans-serif" font-size="10.5" font-weight="600" fill="#0F766E">Translation (日本語)</text>
+      <rect x="842" y="373" width="198" height="40" rx="8" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.5"/>
+      <text x="852" y="397" font-family="-apple-system, 'Hiragino Sans', sans-serif" font-size="11" font-weight="500" fill="#0F172A">シングルオリジン・ガヨ高原珈琲</text>
 
-      <text x="838" y="378" font-family="-apple-system, sans-serif" font-size="10.5" font-weight="600" fill="#0F766E">Translation (日本語)</text>
-      <rect x="838" y="385" width="204" height="42" rx="8" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.4"/>
-      <text x="849" y="410" font-family="-apple-system, 'Hiragino Sans', sans-serif" font-size="11.5" font-weight="500" fill="#0F172A">シングルオリジン・ガヨ珈琲</text>
+      <!-- Lock Term & Save Manual -->
+      <rect x="842" y="426" width="92" height="30" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+      <text x="888" y="445" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="11" font-weight="600" fill="#334155">Lock Term</text>
 
-      <!-- Save & Lock Buttons -->
-      <rect x="838" y="440" width="94" height="30" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
-      <text x="885" y="459" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="11" font-weight="600" fill="#334155">Lock Term</text>
+      <rect x="942" y="426" width="98" height="30" rx="8" fill="#0F766E"/>
+      <text x="991" y="445" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="11" font-weight="600" fill="#FFFFFF">Save Manual</text>
 
-      <rect x="940" y="440" width="102" height="30" rx="8" fill="#0F766E"/>
-      <text x="991" y="459" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="11" font-weight="600" fill="#FFFFFF">Save Manual</text>
+      <!-- RIGHT LIVE STOREFRONT PREVIEW CANVAS (x=1055..1515) -->
+      <rect x="1055" y="209" width="460" height="291" fill="#FCFDFC"/>
 
-      <!-- RIGHT LIVE PAGE CANVAS (x=1056..1520) -->
-      <rect x="1057" y="217" width="462" height="283" fill="#FCFDFC"/>
-
-      <!-- Mini Site Header -->
-      <text x="1084" y="246" font-family="Georgia, 'Times New Roman', serif" font-size="13" font-weight="700" fill="#1E293B" letter-spacing="1.4">AROMA ROASTERY</text>
-      <g font-family="-apple-system, 'Hiragino Sans', sans-serif" font-size="11" fill="#64748B">
-        <text x="1312" y="245">ショップ</text>
-        <text x="1374" y="245">ストーリー</text>
-        <text x="1446" y="245" font-weight="600" fill="#0F172A">カート (2)</text>
+      <!-- Mini Store Header -->
+      <text x="1076" y="237" font-family="Georgia, 'Times New Roman', serif" font-size="12.5" font-weight="700" fill="#1E293B" letter-spacing="1.2">AROMA ROASTERY</text>
+      <g font-family="-apple-system, 'Hiragino Sans', sans-serif" font-size="10.5" fill="#64748B">
+        <text x="1318" y="236">ショップ</text>
+        <text x="1376" y="236">ストーリー</text>
+        <text x="1444" y="236" font-weight="600" fill="#0F172A">カート (2)</text>
       </g>
-      <line x1="1084" y1="260" x2="1496" y2="260" stroke="#E2E8F0" stroke-width="1"/>
+      <line x1="1076" y1="250" x2="1496" y2="250" stroke="#E2E8F0" stroke-width="1"/>
 
-      <!-- Signature MultiBasa Live Selection Highlight on Heading -->
-      <rect x="1084" y="280" width="132" height="21" rx="5" fill="#0F766E"/>
-      <text x="1093" y="294" font-family="-apple-system, sans-serif" font-size="10" font-weight="600" fill="#FFFFFF">Edit · Heading &lt;h1&gt;</text>
+      <!-- Left Text Column inside Storefront Preview -->
+      <rect x="1076" y="266" width="128" height="20" rx="5" fill="#0F766E"/>
+      <text x="1085" y="280" font-family="-apple-system, sans-serif" font-size="9.8" font-weight="600" fill="#FFFFFF">Edit · Heading &lt;h1&gt;</text>
 
-      <rect x="1084" y="301" width="412" height="52" rx="8" fill="#ECFDF5" stroke="#0F766E" stroke-width="1.8"/>
-      <text x="1098" y="335" font-family="-apple-system, 'Hiragino Sans', sans-serif" font-size="22" font-weight="700" fill="#0F172A">シングルオリジン・ガヨ珈琲</text>
+      <!-- Highlighted Live-Editable Title Box (Matches Sidebar Translation 1:1) -->
+      <rect x="1076" y="286" width="272" height="58" rx="8" fill="#ECFDF5" stroke="#0F766E" stroke-width="1.8"/>
+      <text x="1088" y="310" font-family="-apple-system, 'Hiragino Sans', sans-serif" font-size="17" font-weight="700" fill="#0F172A">シングルオリジン・</text>
+      <text x="1088" y="333" font-family="-apple-system, 'Hiragino Sans', sans-serif" font-size="17" font-weight="700" fill="#0F172A">ガヨ高原珈琲</text>
 
-      <!-- Translated Body & WooCommerce Price Strip -->
-      <text x="1084" y="378" font-family="-apple-system, 'Hiragino Sans', sans-serif" font-size="12.5" fill="#475569">アチェ・ガヨ高原で手摘みされたアラビカ豆を、毎朝少量ずつ</text>
-      <text x="1084" y="398" font-family="-apple-system, 'Hiragino Sans', sans-serif" font-size="12.5" fill="#475569">丁寧に焙煎してお届けします。WooCommerce · Elementor対応。</text>
+      <!-- Crisp Click-to-Edit Pointer Cursor on Highlighted Element -->
+      <g transform="translate(1331, 330)" filter="url(#cursorShadow)">
+        <path d="M0 0 L0 15.5 L4.1 11.8 L7.1 18 L9.6 16.8 L6.6 10.7 L11.8 10.7 Z" fill="#0F172A" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round"/>
+      </g>
 
-      <!-- WooCommerce CTA + SEO Meta Pill -->
-      <rect x="1084" y="420" width="156" height="34" rx="8" fill="#0F172A"/>
-      <text x="1162" y="441" text-anchor="middle" font-family="-apple-system, 'Hiragino Sans', sans-serif" font-size="11.5" font-weight="600" fill="#FFFFFF">カートに追加 · ¥2,400</text>
+      <!-- Clean Translated Product Description -->
+      <text x="1076" y="366" font-family="-apple-system, 'Hiragino Sans', sans-serif" font-size="11.5" fill="#475569">アチェ・ガヨ高原で手摘みされた豆を</text>
+      <text x="1076" y="384" font-family="-apple-system, 'Hiragino Sans', sans-serif" font-size="11.5" fill="#475569">毎朝少量ずつ焙煎してお届けします。</text>
 
-      <rect x="1252" y="420" width="136" height="34" rx="8" fill="#F0FDF4" stroke="#BBF7D0" stroke-width="1"/>
-      <text x="1320" y="441" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" fill="#0F766E">hreflang="ja" ✓</text>
+      <!-- WooCommerce CTA + SEO Status -->
+      <rect x="1076" y="404" width="142" height="32" rx="8" fill="#0F172A"/>
+      <text x="1147" y="424" text-anchor="middle" font-family="-apple-system, 'Hiragino Sans', sans-serif" font-size="11" font-weight="600" fill="#FFFFFF">カートに追加 · ¥2,400</text>
 
-      <!-- Floating Language Switcher Preview Pill (Bottom Right) -->
-      <g filter="url(#pillShadow)">
-        <rect x="1394" y="452" width="102" height="32" rx="16" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
-        <circle cx="1412" cy="468" r="7" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="0.8"/>
-        <circle cx="1412" cy="468" r="3.8" fill="#BC002D"/>
-        <text x="1426" y="472" font-family="-apple-system, 'Hiragino Sans', sans-serif" font-size="11.5" font-weight="600" fill="#0F172A">日本語 ▾</text>
+      <rect x="1226" y="404" width="122" height="32" rx="8" fill="#F0FDF4" stroke="#BBF7D0" stroke-width="1"/>
+      <text x="1287" y="424" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" font-weight="600" fill="#0F766E">hreflang="ja" ✓</text>
+
+      <!-- Minimalist WooCommerce Product Card -->
+      <rect x="1364" y="270" width="132" height="166" rx="12" fill="#F4EFE6" stroke="#E5DEC9" stroke-width="1"/>
+      <rect x="1374" y="280" width="54" height="16" rx="8" fill="#FFFFFF"/>
+      <text x="1401" y="291" text-anchor="middle" font-family="-apple-system, 'Hiragino Sans', sans-serif" font-size="8.5" font-weight="600" fill="#475569">新入荷</text>
+      <!-- Minimalist Coffee Bag Graphic (Balanced Label Margins) -->
+      <rect x="1401" y="306" width="58" height="72" rx="7" fill="#D5C7AE" stroke="#BCAE93" stroke-width="1"/>
+      <rect x="1408" y="320" width="44" height="36" rx="3" fill="#FAF8F4"/>
+      <text x="1430" y="335" text-anchor="middle" font-family="Georgia, serif" font-size="7.5" font-weight="700" fill="#1E293B">AROMA</text>
+      <text x="1430" y="347" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="6.2" fill="#64748B">ACEH GAYO</text>
+      <text x="1376" y="402" font-family="-apple-system, 'Hiragino Sans', sans-serif" font-size="10" font-weight="700" fill="#0F172A">ガヨ・ムサラ 250g</text>
+      <text x="1376" y="420" font-family="-apple-system, sans-serif" font-size="10.5" font-weight="700" fill="#0F766E">¥2,400</text>
+
+      <!-- Floating Language Switcher Preview Pill (Cleanly Clear of Bottom Edge) -->
+      <g filter="url(#floatChipShadow)">
+        <rect x="1394" y="450" width="102" height="30" rx="15" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+        <circle cx="1411" cy="465" r="6.5" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="0.8"/>
+        <circle cx="1411" cy="465" r="3.5" fill="#BC002D"/>
+        <text x="1425" y="469" font-family="-apple-system, 'Hiragino Sans', sans-serif" font-size="11" font-weight="600" fill="#0F172A">日本語 ▾</text>
       </g>
     </g>
   </g>
