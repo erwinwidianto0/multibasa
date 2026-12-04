@@ -706,7 +706,7 @@ class SeoController extends Controller
         SiteSetting::set('seo_img_auto_alt', $request->boolean('seo_img_auto_alt') ? '1' : '0');
         SiteSetting::set('seo_img_auto_title', $request->boolean('seo_img_auto_title') ? '1' : '0');
         SiteSetting::set('seo_img_lazy', $request->boolean('seo_img_lazy') ? '1' : '0');
-        SiteSetting::set('seo_img_alt_template', trim((string) ($data['seo_img_alt_template'] ?? '')) ?: '%title% — %filename%');
+        SiteSetting::set('seo_img_alt_template', trim((string) ($data['seo_img_alt_template'] ?? '')) ?: '%title% - %filename%');
 
         SiteSetting::set('seo_mod_links', $request->boolean('seo_mod_links') ? '1' : '0');
         SiteSetting::set('seo_links_nofollow_external', $request->boolean('seo_links_nofollow_external') ? '1' : '0');

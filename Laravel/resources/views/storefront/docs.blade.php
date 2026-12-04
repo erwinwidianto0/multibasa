@@ -142,7 +142,7 @@
         $activeSlug = '';
     @endphp
     @section('title', __('docs.index_page_title'))
-    @section('meta_description', __('docs.hero_subtitle'))
+    @section('meta_description', __('docs.index_meta_description'))
 @endif
 
 @section('content')
@@ -210,15 +210,36 @@
 
                     {{-- Post Stack: Featured + Grid + Pagination --}}
                     <div class="arc-blog-stack">
+                        @php
+                            // Server-side render of the initial (All / page 1) state, mirroring blog-grid.js updateView()
+                            // so crawlers, reader modes & no-JS visitors see real article links instead of an empty grid.
+                            $ssrPosts = collect($guidesPayload ?? [])
+                                ->sortByDesc(fn ($p) => (string) ($p['date'] ?? ''))
+                                ->values();
+                            $ssrFeatured = $ssrPosts->first(fn ($p) => !empty($p['featured']))
+                                ?? ($ssrPosts->count() > 1 ? $ssrPosts->first() : null);
+                            $ssrRest = $ssrFeatured
+                                ? $ssrPosts->reject(fn ($p) => ($p['id'] ?? null) === ($ssrFeatured['id'] ?? null))->values()
+                                : $ssrPosts;
+                            $ssrPage = $ssrRest->take(6);
+                        @endphp
                         <div class="arc-blog-page">
                             {{-- Featured Slot (Only on Page 1) --}}
-                            <div class="arc-blog-featured-slot"></div>
+                            <div class="arc-blog-featured-slot" @if(!$ssrFeatured) style="display: none;" @endif>
+                                @if($ssrFeatured)
+                                    @include('storefront.partials.blog-card', ['post' => $ssrFeatured, 'isFeatured' => true])
+                                @endif
+                            </div>
 
                             {{-- 3-Column Card Grid --}}
-                            <div class="arc-blog-grid"></div>
+                            <div class="arc-blog-grid" @if($ssrPage->isEmpty()) style="display: none;" @endif>
+                                @foreach($ssrPage as $ssrPost)
+                                    @include('storefront.partials.blog-card', ['post' => $ssrPost, 'isFeatured' => false])
+                                @endforeach
+                            </div>
 
-                            {{-- Empty State --}}
-                            <p class="arc-blog-empty" style="display: none;">{{ __('docs.empty_category') }}</p>
+                            {{-- Empty State: text is injected by blog-grid.js only when a category has zero guides --}}
+                            <p class="arc-blog-empty" role="status" aria-live="polite" hidden></p>
                         </div>
 
                         {{-- Pagination Nav --}}

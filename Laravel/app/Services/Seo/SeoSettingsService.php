@@ -17,6 +17,8 @@ class SeoSettingsService
 {
     public const DEFAULT_SITE_TITLE = 'MultiBasa | Plugin WordPress Multibahasa Gratis & Ramah SEO Google';
 
+    public const MAX_TITLE_LENGTH = 65;
+
     public const DEFAULT_SITE_DESCRIPTION = 'Plugin WordPress Multibahasa Gratis dengan Semua Fitur Premium untuk 1 situs dan 1 bahasa tambahan. Kompatibel dengan semua tema & plugin serta siap diindeks Google.';
 
     public const DEFAULT_ROBOTS_ADVANCED = 'max-snippet:-1, max-image-preview:large, max-video-preview:-1';
@@ -596,7 +598,17 @@ class SeoSettingsService
             $template
         );
 
-        return trim(preg_replace('/\s+:/', ':', preg_replace('/\s{2,}/', ' ', $formatted) ?? $formatted) ?? $formatted);
+        $formatted = trim(preg_replace('/\s+:/', ':', preg_replace('/\s{2,}/', ' ', $formatted) ?? $formatted) ?? $formatted);
+        // Typography rule (AGENTS.md): never render em/en-dashes; admin templates like "%title% — %sitename%" become "-".
+        $formatted = (string) preg_replace('/\s*[\x{2014}\x{2013}]\s*/u', ' - ', $formatted);
+
+        // Website Audit 2026-12: keep <title> within ~65 chars (SERP truncation). When the brand suffix
+        // pushes it over, fall back to the bare guide title (brand still present via og:site_name + schema).
+        if (mb_strlen($formatted) > self::MAX_TITLE_LENGTH && mb_strlen($rawTitle) <= self::MAX_TITLE_LENGTH) {
+            return $rawTitle;
+        }
+
+        return $formatted;
     }
 
     /**
@@ -2753,7 +2765,7 @@ XSL;
             'seo_robots_auto_sitemap' => '1',
             'seo_llms_mode' => 'auto',
             'seo_img_auto_alt' => '1',
-            'seo_img_alt_template' => '%title% — %filename%',
+            'seo_img_alt_template' => '%title% - %filename%',
             'seo_img_auto_title' => '0',
             'seo_img_lazy' => '1',
             'seo_links_nofollow_external' => '1',

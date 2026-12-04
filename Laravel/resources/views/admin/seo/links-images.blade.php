@@ -11,7 +11,7 @@
     $autoAlt = !array_key_exists('seo_img_auto_alt', $settings) || $settings['seo_img_auto_alt'] === '1';
     $autoTitle = !empty($settings['seo_img_auto_title']) && $settings['seo_img_auto_title'] === '1';
     $autoLazy = !empty($settings['seo_img_lazy']) && $settings['seo_img_lazy'] === '1';
-    $altTpl = $settings['seo_img_alt_template'] ?? '%title% — %filename%';
+    $altTpl = $settings['seo_img_alt_template'] ?? '%title% - %filename%';
 
     $nofollowExternal = !array_key_exists('seo_links_nofollow_external', $settings) || $settings['seo_links_nofollow_external'] === '1';
     $openNewTab = !array_key_exists('seo_links_open_new_tab', $settings) || $settings['seo_links_open_new_tab'] === '1';
@@ -220,7 +220,7 @@
 
     function syncPreviews() {
         if (imgPrev) {
-            var altVal = (tpl && tpl.value.trim() ? tpl.value.trim() : '%title% — %filename%')
+            var altVal = (tpl && tpl.value.trim() ? tpl.value.trim() : '%title% - %filename%')
                 .replace(/%title%/g, sampleTitle)
                 .replace(/%filename%/g, 'setup wizard');
             var attrs = 'src="/media/setup-wizard.png"';

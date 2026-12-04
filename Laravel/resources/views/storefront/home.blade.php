@@ -1,6 +1,19 @@
 @extends('layouts.app')
 
 @section('title', __('home.page_title'))
+@php
+    // Admin-configured site description (/admin/seo/meta) keeps priority on the homepage;
+    // the localized default copy only applies when that field is empty for the current locale.
+    $homeSeoSettings = app(\App\Services\Seo\SeoSettingsService::class)->allSettings();
+    $homeAdminDesc = match (current_locale()) {
+        'id' => trim((string) ($homeSeoSettings['meta_description'] ?? '')),
+        'en' => trim((string) ($homeSeoSettings['seo_meta_description_en'] ?? '')),
+        default => '',
+    };
+@endphp
+@if($homeAdminDesc === '')
+    @section('meta_description', __('home.meta_description'))
+@endif
 @section('footer_variant', 'logo')
 @section('footer_from', 'background')
 
@@ -544,10 +557,10 @@
 
                 @php
                     $voices = [
-                        ['initials' => 'SW', 'name' => __('home.voice1_name'), 'role' => __('home.voice1_role'), 'quote' => __('home.voice1_quote')],
-                        ['initials' => 'AP', 'name' => __('home.voice2_name'), 'role' => __('home.voice2_role'), 'quote' => __('home.voice2_quote')],
-                        ['initials' => 'RN', 'name' => __('home.voice3_name'), 'role' => __('home.voice3_role'), 'quote' => __('home.voice3_quote')],
-                        ['initials' => 'DK', 'name' => __('home.voice4_name'), 'role' => __('home.voice4_role'), 'quote' => __('home.voice4_quote')],
+                        ['initials' => 'EX', 'name' => __('home.voice1_name'), 'role' => __('home.voice1_role'), 'quote' => __('home.voice1_quote')],
+                        ['initials' => 'AG', 'name' => __('home.voice2_name'), 'role' => __('home.voice2_role'), 'quote' => __('home.voice2_quote')],
+                        ['initials' => 'ED', 'name' => __('home.voice3_name'), 'role' => __('home.voice3_role'), 'quote' => __('home.voice3_quote')],
+                        ['initials' => 'B2B', 'name' => __('home.voice4_name'), 'role' => __('home.voice4_role'), 'quote' => __('home.voice4_quote')],
                     ];
                 @endphp
 

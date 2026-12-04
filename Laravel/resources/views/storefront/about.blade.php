@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', __('about.page_title'))
-@section('meta_description', __('about.hero_subtitle'))
+@section('meta_description', __('about.meta_description'))
 
 @section('content')
 @php
@@ -172,8 +172,27 @@
 </section>
 
 <div class="hm-sheet">
+{{-- Band 1b: Product Story (problem, approach, principles). Factual only: no invented history, user counts or team bios. --}}
+<section class="arc-band hm-first-band py-16 lg:py-24" aria-labelledby="about-story-title" data-hm-reveal>
+    <div class="hm-container">
+        <div class="max-w-2xl mb-10 space-y-2">
+            <h2 id="about-story-title" class="hm-section-title arc-section-title">{{ __('about.story_title') }}</h2>
+            <p class="hm-section-lead arc-section-lead">{{ __('about.story_subtitle') }}</p>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+            @foreach(['problem', 'why', 'philosophy'] as $storyIdx => $storyKey)
+                <article class="hm-card p-6 sm:p-7 space-y-2.5" data-hm-tilt>
+                    <span class="font-mono text-xs text-[var(--hm-accent)] tabular-nums">{{ sprintf('%02d', $storyIdx + 1) }}</span>
+                    <h3 class="text-base sm:text-lg font-medium text-[var(--foreground)] leading-snug">{{ __('about.story_' . $storyKey . '_title') }}</h3>
+                    <p class="text-sm text-[var(--text-secondary)] leading-relaxed font-normal">{{ __('about.story_' . $storyKey . '_body') }}</p>
+                </article>
+            @endforeach
+        </div>
+    </div>
+</section>
+
 {{-- Band 2: Editorial Split with Open Numbered Index (Zero Enclosed Icon Cards) --}}
-<section class="arc-band hm-first-band py-16 lg:py-24" aria-labelledby="about-use-title" data-hm-reveal>
+<section class="arc-band py-16 lg:py-24" aria-labelledby="about-use-title" data-hm-reveal>
     <div class="hm-container">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-start">
             <div class="lg:col-span-5 lg:sticky lg:top-28">

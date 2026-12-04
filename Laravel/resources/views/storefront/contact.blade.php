@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', __('contact.page_title'))
-@section('meta_description', __('contact.hero_subtitle'))
+@section('meta_description', __('contact.meta_description'))
 @section('footer_from', 'background')
 
 @section('content')
@@ -37,7 +37,7 @@
                     </p>
                 </div>
 
-                <form method="POST" action="{{ lroute('contact.submit') }}" class="space-y-4">
+                <form method="POST" action="{{ lroute('contact.submit') }}" class="space-y-4" data-submit-once>
                     @csrf
                     {{-- Honeypot trap against automated spam bots --}}
                     <div style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;" aria-hidden="true">

@@ -190,17 +190,7 @@ class GuideEditorialService
         ) {
             $oldPath = '/panduan/' . ltrim($oldSlug, '/');
             $newPath = '/panduan/' . ltrim($slug, '/');
-            if (! SeoRedirect::isProtectedPath($oldPath)) {
-                SeoRedirect::query()->updateOrCreate(
-                    ['source_path' => $oldPath, 'match_type' => SeoRedirect::MATCH_EXACT],
-                    [
-                        'destination_url' => $newPath,
-                        'status_code' => 301,
-                        'is_active' => true,
-                        'notes' => 'Auto-Redirect saat slug Panduan #' . $guide->id . ' berubah',
-                    ]
-                );
-            }
+            SeoRedirect::upsertSlugRedirect($oldPath, $newPath, 'Auto-Redirect saat slug Panduan #' . $guide->id . ' berubah');
         }
 
         if ($status === Guide::STATUS_PUBLISHED) {
@@ -319,17 +309,7 @@ class GuideEditorialService
             ) {
                 $oldPath = rawurldecode(locale_manager()->route('docs.show', ['slug' => $oldLocSlug], $locale, false));
                 $newPath = rawurldecode(locale_manager()->route('docs.show', ['slug' => $locSlug], $locale, false));
-                if (! SeoRedirect::isProtectedPath($oldPath)) {
-                    SeoRedirect::query()->updateOrCreate(
-                        ['source_path' => $oldPath, 'match_type' => SeoRedirect::MATCH_EXACT],
-                        [
-                            'destination_url' => $newPath,
-                            'status_code' => 301,
-                            'is_active' => true,
-                            'notes' => 'Auto-Redirect saat slug Panduan ' . strtoupper($locale) . ' #' . $guide->id . ' berubah',
-                        ]
-                    );
-                }
+                SeoRedirect::upsertSlugRedirect($oldPath, $newPath, 'Auto-Redirect saat slug Panduan ' . strtoupper($locale) . ' #' . $guide->id . ' berubah');
             }
         }
     }
@@ -406,17 +386,7 @@ class GuideEditorialService
         ) {
             $oldPath = rawurldecode(locale_manager()->route('docs.show', ['slug' => $oldLocSlug], $locale, false));
             $newPath = rawurldecode(locale_manager()->route('docs.show', ['slug' => $uniqueSlug], $locale, false));
-            if (! SeoRedirect::isProtectedPath($oldPath)) {
-                SeoRedirect::query()->updateOrCreate(
-                    ['source_path' => $oldPath, 'match_type' => SeoRedirect::MATCH_EXACT],
-                    [
-                        'destination_url' => $newPath,
-                        'status_code' => 301,
-                        'is_active' => true,
-                        'notes' => 'Auto-Redirect saat slug Panduan ' . strtoupper($locale) . ' #' . $guide->id . ' berubah',
-                    ]
-                );
-            }
+            SeoRedirect::upsertSlugRedirect($oldPath, $newPath, 'Auto-Redirect saat slug Panduan ' . strtoupper($locale) . ' #' . $guide->id . ' berubah');
         }
 
         return true;

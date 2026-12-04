@@ -414,6 +414,8 @@ return [
         'docs.show',
         'contact',
         'seo.html-sitemap',
+        'terms',
+        'privacy',
     ],
 
     'private_route_prefixes' => [

@@ -36,7 +36,7 @@ class StorefrontNavigationTest extends TestCase
         // 1. Home Page
         $this->get(route('home'))
             ->assertOk()
-            ->assertSee('Plugin WordPress Multibahasa Gratis dengan Semua Fitur Premium', false)
+            ->assertSee('Plugin WordPress Multibahasa Gratis dengan AI Translation dan SEO', false)
             ->assertSee('Download gratis')
             ->assertSee('id="hero-demo-preview"', false)
             ->assertSee('multibasa-preview.mp4', false)
@@ -67,10 +67,13 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee('Bebas pilih AI sendiri &amp; kunci API aman', false)
             ->assertSee('Semua page builder &amp; tema tetap rapi 100%', false)
             ->assertSee('Support semua plugin WordPress &amp; toko online', false)
-            ->assertSee('10 modul fitur lengkap yang langsung aktif gratis untuk website Anda')
+            ->assertSee('11 modul fitur MultiBasa yang langsung aktif di versi gratis')
             ->assertSee('Analytics Pengunjung &amp; Realtime Lokal (Tanpa Cookie)', false)
             ->assertSee('Otomatisasi Publish, Pencarian Multibahasa &amp; Konten Kondisional', false)
-            ->assertSee('Failover AI Otomatis, Model Kustom &amp; Ekspor/Impor XLIFF 1.2', false)
+            ->assertSee('Pilihan model resmi Google AI Studio terbaru + opsi Model Kustom manual', false)
+            ->assertSee('Ekspor &amp; impor terjemahan format JSON, CSV, dan XLIFF 1.2 untuk agensi/CAT tools', false)
+            ->assertSee('Live Editor', false)
+            ->assertSee('Translated URL Slugs', false)
             ->assertSee('Akses Tim Penerjemah (RBAC), Site Health &amp; WP-CLI', false)
             ->assertDontSee('SourceStringExtractor :: token_get_all()', false)
             ->assertDontSee('Zero middleman proxy', false)
@@ -78,10 +81,11 @@ class StorefrontNavigationTest extends TestCase
 
         $this->get('/en/features')
             ->assertOk()
-            ->assertSee('10 complete feature modules unlocked free on every site')
+            ->assertSee('11 MultiBasa feature modules unlocked free on every site')
             ->assertSee('Cookieless Local &amp; Realtime Visitor Analytics', false)
             ->assertSee('Auto-Translate on Publish, Multilingual Search &amp; Conditional Content', false)
-            ->assertSee('Automatic AI Failover, Custom Models &amp; XLIFF 1.2 Export/Import', false)
+            ->assertSee('Live Editor', false)
+            ->assertSee('Translated URL Slugs', false)
             ->assertSee('Translator Team Roles (RBAC), Site Health &amp; WP-CLI', false);
 
         // 3. Pricing Page

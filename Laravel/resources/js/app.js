@@ -2074,6 +2074,7 @@ function initAllArcFeatures() {
     initArcFaqSection();
     initArcScrollReveal();
     initPasswordToggles();
+    initSubmitOnceForms();
 
     // Lazy-load page-specific heavy chunks only when present in the DOM
     if (document.querySelector('[data-arc-user-menu], [data-arc-notification-center], [data-arc-sidebar], [data-arc-sidebar-nav]')) {
@@ -2091,6 +2092,39 @@ function initAllArcFeatures() {
     if (document.querySelector('[data-home-stage-root], [data-storefront-stage-root]')) {
         import('./modules/home-stage').then((mod) => mod.initHomeStage());
     }
+}
+
+/**
+ * Duplicate-submission guard for public forms marked `data-submit-once` (e.g. Contact).
+ * Disables the submit button after the first valid submit; re-enables on bfcache restore.
+ */
+function initSubmitOnceForms() {
+    document.querySelectorAll('form[data-submit-once]').forEach((form) => {
+        if (form.dataset.submitOnceBound === '1') return;
+        form.dataset.submitOnceBound = '1';
+        form.addEventListener('submit', (event) => {
+            if (form.dataset.submitting === '1') {
+                event.preventDefault();
+                return;
+            }
+            if (typeof form.checkValidity === 'function' && !form.checkValidity()) return;
+            form.dataset.submitting = '1';
+            form.querySelectorAll('button[type="submit"]').forEach((btn) => {
+                btn.disabled = true;
+                btn.setAttribute('aria-busy', 'true');
+            });
+        });
+    });
+    window.addEventListener('pageshow', (e) => {
+        if (!e.persisted) return;
+        document.querySelectorAll('form[data-submit-once]').forEach((form) => {
+            form.dataset.submitting = '';
+            form.querySelectorAll('button[type="submit"]').forEach((btn) => {
+                btn.disabled = false;
+                btn.removeAttribute('aria-busy');
+            });
+        });
+    });
 }
 
 if (document.readyState === 'loading') {

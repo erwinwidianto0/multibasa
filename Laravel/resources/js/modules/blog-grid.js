@@ -172,6 +172,12 @@ export function initArcBlogGrid() {
         `;
     }
 
+    function hideEmptyState() {
+        emptyEl.hidden = true;
+        emptyEl.style.display = 'none';
+        emptyEl.textContent = '';
+    }
+
     function updateView() {
         const sorted = [...posts].sort((a, b) => b.date.localeCompare(a.date));
         const filtered = currentCategory === allCategoryLabel 
@@ -200,16 +206,19 @@ export function initArcBlogGrid() {
         if (pagePosts.length > 0) {
             gridContainer.innerHTML = pagePosts.map(p => renderCardHtml(p, false)).join('');
             gridContainer.style.display = 'grid';
-            emptyEl.style.display = 'none';
-        } else if (!featured) {
+            hideEmptyState();
+        } else if (filtered.length === 0) {
             gridContainer.innerHTML = '';
             gridContainer.style.display = 'none';
-            emptyEl.style.display = 'block';
-            emptyEl.textContent = (getMlbsI18n().docsEmptyCategory || 'Belum ada panduan dalam kategori :category.').replace(':category', currentCategory);
+            const tpl = getMlbsI18n().docsEmptyCategory || '';
+            const label = currentCategory === allCategoryLabel ? '' : currentCategory;
+            emptyEl.textContent = tpl ? tpl.replace(':category', label).replace(/\s{2,}/g, ' ').trim() : '';
+            emptyEl.hidden = emptyEl.textContent === '';
+            emptyEl.style.display = emptyEl.hidden ? 'none' : 'block';
         } else {
             gridContainer.innerHTML = '';
             gridContainer.style.display = 'none';
-            emptyEl.style.display = 'none';
+            hideEmptyState();
         }
 
         // Render Pagination
