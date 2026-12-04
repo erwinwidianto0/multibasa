@@ -4,7 +4,7 @@ import { InspectorControls } from '@wordpress/block-editor';
 import { CheckboxControl, PanelBody, SelectControl } from '@wordpress/components';
 import { createHigherOrderComponent } from '@wordpress/compose';
 import { addFilter } from '@wordpress/hooks';
-import { useSelect } from '@wordpress/data';
+import { dispatch, select, useSelect } from '@wordpress/data';
 import { useEffect, useState } from '@wordpress/element';
 import apiFetch from '@wordpress/api-fetch';
 
@@ -57,25 +57,40 @@ function MultiBasaSidebarPanel() {
 			.finally(() => setSavingExclude(false));
 	};
 
-	const translate = (locale) => {
+	const translate = async (locale) => {
 		if (!postId || busyLocale) return;
 		setBusyLocale(locale);
 		setMessage('');
-		apiFetch({
-			path: '/multibasa/v1/translate/post',
-			method: 'POST',
-			data: { post_id: postId, target_locale: locale },
-		})
-			.then((res) => {
-				if (res.ok) {
-					setStatuses((prev) => ({ ...prev, [locale]: { status: 'translated' } }));
-					setMessage('Terjemahan selesai disimpan.');
+
+		try {
+			const editorSelect = select('core/editor');
+			const editorDispatch = dispatch('core/editor');
+			if (editorSelect?.isEditedPostDirty?.() && editorDispatch?.savePost) {
+				setMessage('Menyimpan perubahan terbaru sebelum menerjemahkan...');
+				await editorDispatch.savePost();
+			}
+
+			const res = await apiFetch({
+				path: '/multibasa/v1/translate/post',
+				method: 'POST',
+				data: { post_id: postId, target_locale: locale, include_seo: true },
+			});
+
+			if (res?.ok) {
+				if (res.statuses && typeof res.statuses === 'object') {
+					setStatuses(res.statuses);
 				} else {
-					setMessage(res.message || 'Terjemahan gagal.');
+					setStatuses((prev) => ({ ...prev, [locale]: { status: 'translated' } }));
 				}
-			})
-			.catch((err) => setMessage(err.message || 'Gagal menghubungi API terjemahan.'))
-			.finally(() => setBusyLocale(''));
+				setMessage('Terjemahan konten & SEO selesai disimpan.');
+			} else {
+				setMessage(res?.message || 'Terjemahan gagal.');
+			}
+		} catch (err) {
+			setMessage(err?.message || 'Gagal menyimpan atau menghubungi API terjemahan.');
+		} finally {
+			setBusyLocale('');
+		}
 	};
 
 	if (!postId) return null;

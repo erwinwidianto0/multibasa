@@ -497,7 +497,7 @@ class AiTranslatorService
         [$shieldedHtml, $codeTokens] = $this->shieldCodeBlocks($rawHtml);
 
         $metaFields = [];
-        foreach (['title', 'excerpt', 'meta_title', 'meta_description', 'focus_keywords', 'image_alt', 'author_role'] as $key) {
+        foreach (['title', 'excerpt', 'meta_title', 'meta_description', 'focus_keywords', 'image_alt', 'author_role', 'og_title', 'og_description'] as $key) {
             $val = trim((string) ($sourceFields[$key] ?? ''));
             if ($val !== '') {
                 $metaFields[$key] = $val;
@@ -561,6 +561,12 @@ class AiTranslatorService
             'focus_keywords' => Str::limit(trim((string) ($translated['focus_keywords'] ?? '')), 255, ''),
             'image_alt' => Str::limit(trim((string) ($translated['image_alt'] ?? $outTitle)), 200, ''),
             'author_role' => Str::limit(trim((string) ($translated['author_role'] ?? '')), 120, ''),
+            'og_title' => trim((string) ($sourceFields['og_title'] ?? '')) !== ''
+                ? self::trimSeoLength((string) ($translated['og_title'] ?? ''), 95)
+                : '',
+            'og_description' => trim((string) ($sourceFields['og_description'] ?? '')) !== ''
+                ? self::trimSeoLength((string) ($translated['og_description'] ?? ''), 200)
+                : '',
         ];
 
         $result = $this->assertSeoAndTranslationQuality($sourceFields, $result, $target);
@@ -693,19 +699,40 @@ class AiTranslatorService
             }
         }
 
-        // Guarantee SEO fields are always populated and within search-engine best-practice limits.
-        if (trim((string) ($result['meta_title'] ?? '')) === '') {
-            $result['meta_title'] = Str::limit($outTitle, 65, '');
-        }
-        if (trim((string) ($result['meta_description'] ?? '')) === '') {
-            $descBase = trim((string) ($result['excerpt'] ?? '')) !== '' ? $result['excerpt'] : $outPlain;
-            $result['meta_description'] = Str::limit($descBase !== '' ? $descBase : $outTitle, 160, '');
-        }
-        if (trim((string) ($result['image_alt'] ?? '')) === '') {
-            $result['image_alt'] = Str::limit($outTitle, 125, '');
-        }
+        // Guarantee SEO fields are always populated and within Google SERP best-practice character limits.
+        $rawMetaTitle = trim((string) ($result['meta_title'] ?? ''));
+        $result['meta_title'] = self::trimSeoLength($rawMetaTitle !== '' ? $rawMetaTitle : $outTitle, 65);
+
+        $rawMetaDesc = trim((string) ($result['meta_description'] ?? ''));
+        $descBase = trim((string) ($result['excerpt'] ?? '')) !== '' ? (string) $result['excerpt'] : $outPlain;
+        $result['meta_description'] = self::trimSeoLength(
+            $rawMetaDesc !== '' ? $rawMetaDesc : ($descBase !== '' ? $descBase : $outTitle),
+            160
+        );
+
+        $rawImgAlt = trim((string) ($result['image_alt'] ?? ''));
+        $result['image_alt'] = self::trimSeoLength($rawImgAlt !== '' ? $rawImgAlt : $outTitle, 125);
 
         return $result;
+    }
+
+    /**
+     * Clamp SEO text at a clean UTF-8 word boundary without splitting words awkwardly.
+     */
+    private static function trimSeoLength(string $text, int $maxChars): string
+    {
+        $clean = trim((string) (preg_replace('/\s+/u', ' ', $text) ?? $text));
+        if ($clean === '' || $maxChars <= 0 || mb_strlen($clean) <= $maxChars) {
+            return $clean;
+        }
+
+        $slice = mb_substr($clean, 0, $maxChars);
+        $wordTrimmed = preg_replace('/\s+\S*$/u', '', $slice);
+        if (is_string($wordTrimmed) && trim($wordTrimmed) !== '' && mb_strlen(trim($wordTrimmed)) >= (int) floor($maxChars * 0.6)) {
+            return rtrim(trim($wordTrimmed), " \t\n\r\0\x0B,;:");
+        }
+
+        return rtrim(trim($slice), " \t\n\r\0\x0B,;:");
     }
 
     /**
@@ -1506,6 +1533,9 @@ class AiTranslatorService
         $slugRule = isset($fields['slug_hint'])
             ? '- For key "slug_hint": return a concise, SEO-friendly lowercase ASCII URL slug (only a-z, 0-9, and hyphens; romanize or translate to English-ASCII keywords for non-Latin scripts like Japanese/Arabic/Chinese/Korean/Hindi/Russian/Thai).'
             : '';
+        $seoLengthRule = (isset($fields['meta_title']) || isset($fields['meta_description']))
+            ? "\n- Keep \"meta_title\" concise (<= 65 characters) and \"meta_description\" clear and compelling (90-160 characters) for Google SERP display."
+            : '';
 
         $inputJson = (string) json_encode($fields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
 
@@ -1520,7 +1550,7 @@ Strict Rules:
 - For "content_html": preserve ALL HTML tags, attributes, heading IDs, links, and classes accurately; translate ONLY visible human text.
 - Preserve every placeholder token like [[MLBS_CODE_0]], [[MLBS_CODE_1]] verbatim without altering or removing them.
 - Avoid em-dashes (—); use commas, colons, or standard hyphens when needed.
-{$slugRule}
+{$slugRule}{$seoLengthRule}
 
 Input JSON:
 {$inputJson}

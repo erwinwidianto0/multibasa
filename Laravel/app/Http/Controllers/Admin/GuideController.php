@@ -264,6 +264,8 @@ class GuideController extends Controller
             'focus_keywords' => ['nullable', 'string', 'max:255'],
             'image_alt' => ['nullable', 'string', 'max:255'],
             'author_role' => ['nullable', 'string', 'max:150'],
+            'og_title' => ['nullable', 'string', 'max:255'],
+            'og_description' => ['nullable', 'string', 'max:500'],
         ], [
             'title.required' => __('admin_guides.trans_err_no_source'),
         ]);
@@ -282,6 +284,8 @@ class GuideController extends Controller
                 'focus_keywords' => (string) ($data['focus_keywords'] ?? ''),
                 'image_alt' => (string) ($data['image_alt'] ?? ''),
                 'author_role' => (string) ($data['author_role'] ?? ''),
+                'og_title' => (string) ($data['og_title'] ?? ''),
+                'og_description' => (string) ($data['og_description'] ?? ''),
             ], $targetLocale, 'id');
 
             $translation = $res['translation'];

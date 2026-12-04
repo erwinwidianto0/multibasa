@@ -394,17 +394,18 @@ final class MetaBox {
 			};
 
 			printf(
-				'<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;">
+				'<div class="mlbs-mb-row" data-locale="%6$s" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;">
 					<div>
-						<div style="font-weight:600;color:#0f172a;">%s</div>
-						<span style="display:inline-block;margin-top:3px;font-size:11px;padding:1px 6px;border-radius:999px;background:%s;">%s</span>
+						<div style="font-weight:600;color:#0f172a;">%1$s</div>
+						<span class="mlbs-mb-badge" style="display:inline-block;margin-top:3px;font-size:11px;padding:1px 6px;border-radius:999px;background:%2$s;">%3$s</span>
 					</div>
-					<button type="button" class="button button-small mlbs-mb-translate" data-post="%d" data-locale="%s">%s</button>
+					<button type="button" class="button button-small mlbs-mb-translate" data-post="%4$d" data-locale="%5$s">%7$s</button>
 				</div>',
 				esc_html( $label ),
 				esc_attr( $badge_bg ),
 				esc_html( $badge_text ),
 				(int) $post->ID,
+				esc_attr( $locale ),
 				esc_attr( $locale ),
 				esc_html__( 'Terjemahkan', 'multibasa' )
 			);

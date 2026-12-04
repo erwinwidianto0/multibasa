@@ -541,6 +541,8 @@
                             $valMetaTitle = old("translations.{$tCode}.meta_title", $tCode === 'en' ? old('en_meta_title', $tObj->meta_title ?? '') : ($tObj->meta_title ?? ''));
                             $valFocusKw = old("translations.{$tCode}.focus_keywords", $tCode === 'en' ? old('en_focus_keywords', $tObj->focus_keywords ?? '') : ($tObj->focus_keywords ?? ''));
                             $valMetaDesc = old("translations.{$tCode}.meta_description", $tCode === 'en' ? old('en_meta_description', $tObj->meta_description ?? '') : ($tObj->meta_description ?? ''));
+                            $valOgTitle = old("translations.{$tCode}.og_title", $tCode === 'en' ? old('en_og_title', $tObj->og_title ?? '') : ($tObj->og_title ?? ''));
+                            $valOgDesc = old("translations.{$tCode}.og_description", $tCode === 'en' ? old('en_og_description', $tObj->og_description ?? '') : ($tObj->og_description ?? ''));
                         @endphp
                         <div class="space-y-4 {{ $isFirstPanel ? '' : 'hidden' }}" data-trans-panel="{{ $tCode }}">
                             <input type="hidden" name="translations[{{ $tCode }}][delete]" value="0" data-trans-field="{{ $tCode }}.delete">
@@ -649,6 +651,18 @@
                             <div class="space-y-1.5">
                                 <label for="trans_{{ $tCode }}_meta_desc" class="block text-xs font-medium text-slate-700 dark:text-slate-300">{{ __('admin_guides.trans_field_meta_desc') }}</label>
                                 <textarea id="trans_{{ $tCode }}_meta_desc" name="translations[{{ $tCode }}][meta_description]" rows="2" maxlength="320" dir="{{ $tDir }}" data-trans-field="{{ $tCode }}.meta_description" class="arc-input !text-xs">{{ $valMetaDesc }}</textarea>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div class="space-y-1.5">
+                                    <label for="trans_{{ $tCode }}_og_title" class="block text-xs font-medium text-slate-700 dark:text-slate-300">{{ __('admin_guides.form_seo_og_title') }}</label>
+                                    <input type="text" id="trans_{{ $tCode }}_og_title" name="translations[{{ $tCode }}][og_title]" value="{{ $valOgTitle }}" maxlength="200" dir="{{ $tDir }}" data-trans-field="{{ $tCode }}.og_title" placeholder="{{ __('admin_guides.form_seo_og_title_ph') }}" class="arc-input !text-xs">
+                                </div>
+
+                                <div class="space-y-1.5">
+                                    <label for="trans_{{ $tCode }}_og_desc" class="block text-xs font-medium text-slate-700 dark:text-slate-300">{{ __('admin_guides.form_seo_og_desc') }}</label>
+                                    <input type="text" id="trans_{{ $tCode }}_og_desc" name="translations[{{ $tCode }}][og_description]" value="{{ $valOgDesc }}" maxlength="320" dir="{{ $tDir }}" data-trans-field="{{ $tCode }}.og_description" placeholder="{{ __('admin_guides.form_seo_og_desc_ph') }}" class="arc-input !text-xs">
+                                </div>
                             </div>
                         </div>
                     @endforeach
@@ -1301,7 +1315,7 @@
     var tabs = Array.from(card.querySelectorAll('[data-trans-tab]'));
     var panels = Array.from(card.querySelectorAll('[data-trans-panel]'));
     var allLocales = tabs.map(function(t) { return t.getAttribute('data-trans-tab'); }).filter(Boolean);
-    var FIELDS = ['title', 'slug', 'excerpt', 'content_html', 'meta_title', 'meta_description', 'focus_keywords', 'image_alt', 'author_role'];
+    var FIELDS = ['title', 'slug', 'excerpt', 'content_html', 'meta_title', 'meta_description', 'focus_keywords', 'image_alt', 'author_role', 'og_title', 'og_description'];
     // Gemini free tier has tight per-minute quotas: translate one language at a time.
     var CONCURRENCY = Math.max(1, parseInt(sidebar.getAttribute('data-ai-concurrency') || '2', 10) || 2);
 
@@ -1471,7 +1485,9 @@
             meta_description: val('meta_description'),
             focus_keywords: val('focus_keywords'),
             image_alt: val('image_alt'),
-            author_role: val('author_role')
+            author_role: val('author_role'),
+            og_title: val('og_title'),
+            og_description: val('og_description')
         };
     }
 

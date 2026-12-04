@@ -92,6 +92,8 @@ class TranslateMissingGuideLocalesJob implements ShouldQueue
                             'focus_keywords' => (string) ($guide->focus_keywords ?? ''),
                             'image_alt' => (string) ($guide->image_alt ?? ''),
                             'author_role' => (string) ($guide->author_role ?? ''),
+                            'og_title' => (string) ($guide->og_title ?? ''),
+                            'og_description' => (string) ($guide->og_description ?? ''),
                         ], $locale, 'id');
 
                         $tr = $res['translation'];
@@ -127,6 +129,8 @@ class TranslateMissingGuideLocalesJob implements ShouldQueue
                                 'meta_title' => $nullable('meta_title', 200),
                                 'meta_description' => $nullable('meta_description', 320),
                                 'focus_keywords' => $nullable('focus_keywords', 255),
+                                'og_title' => $nullable('og_title', 200),
+                                'og_description' => $nullable('og_description', 320),
                             ]
                         );
 

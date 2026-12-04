@@ -30,6 +30,12 @@ final class SeoTranslator {
 	private Router $router;
 
 	/**
+	 * Google SERP best-practice character limits for SEO titles and meta descriptions.
+	 */
+	public const SEO_TITLE_MAX_CHARS = 65;
+	public const SEO_DESC_MAX_CHARS  = 160;
+
+	/**
 	 * Supported SEO plugin post-meta keys.
 	 *
 	 * @var array<int, string>
@@ -40,13 +46,19 @@ final class SeoTranslator {
 		'_yoast_wpseo_focuskw',
 		'_yoast_wpseo_opengraph-title',
 		'_yoast_wpseo_opengraph-description',
+		'_yoast_wpseo_twitter-title',
+		'_yoast_wpseo_twitter-description',
 		'rank_math_title',
 		'rank_math_description',
 		'rank_math_focus_keyword',
 		'rank_math_facebook_title',
 		'rank_math_facebook_description',
+		'rank_math_twitter_title',
+		'rank_math_twitter_description',
 		'_aioseo_title',
 		'_aioseo_description',
+		'_seopress_titles_title',
+		'_seopress_titles_desc',
 		'_mlbs_seo_title',
 		'_mlbs_meta_desc',
 		'_mlbs_focus_kw',
@@ -82,17 +94,25 @@ final class SeoTranslator {
 			add_filter( 'wpseo_metadesc', fn( mixed $v ): mixed => $this->filter_seo_field( '_yoast_wpseo_metadesc', $v ), 20 );
 			add_filter( 'wpseo_opengraph_title', fn( mixed $v ): mixed => $this->filter_seo_field( '_yoast_wpseo_opengraph-title', $v ), 20 );
 			add_filter( 'wpseo_opengraph_desc', fn( mixed $v ): mixed => $this->filter_seo_field( '_yoast_wpseo_opengraph-description', $v ), 20 );
+			add_filter( 'wpseo_twitter_title', fn( mixed $v ): mixed => $this->filter_seo_field( '_yoast_wpseo_twitter-title', $v ), 20 );
+			add_filter( 'wpseo_twitter_description', fn( mixed $v ): mixed => $this->filter_seo_field( '_yoast_wpseo_twitter-description', $v ), 20 );
 			add_filter( 'wpseo_locale', fn(): string => Router::locale_to_og_locale( $this->router->get_current_locale() ), 20 );
 			add_filter( 'wpseo_canonical', array( $this, 'filter_external_canonical' ), 20 );
 
 			add_filter( 'rank_math/frontend/title', fn( mixed $v ): mixed => $this->filter_seo_field( 'rank_math_title', $v ), 20 );
 			add_filter( 'rank_math/frontend/description', fn( mixed $v ): mixed => $this->filter_seo_field( 'rank_math_description', $v ), 20 );
 			add_filter( 'rank_math/opengraph/facebook/og_locale', fn(): string => Router::locale_to_og_locale( $this->router->get_current_locale() ), 20 );
+			add_filter( 'rank_math/opengraph/twitter/title', fn( mixed $v ): mixed => $this->filter_seo_field( 'rank_math_twitter_title', $v ), 20 );
+			add_filter( 'rank_math/opengraph/twitter/description', fn( mixed $v ): mixed => $this->filter_seo_field( 'rank_math_twitter_description', $v ), 20 );
 			add_filter( 'rank_math/frontend/canonical', array( $this, 'filter_external_canonical' ), 20 );
 
 			add_filter( 'aioseo_title', fn( mixed $v ): mixed => $this->filter_seo_field( '_aioseo_title', $v ), 20 );
 			add_filter( 'aioseo_description', fn( mixed $v ): mixed => $this->filter_seo_field( '_aioseo_description', $v ), 20 );
 			add_filter( 'aioseo_canonical_url', array( $this, 'filter_external_canonical' ), 20 );
+
+			add_filter( 'seopress_titles_title', fn( mixed $v ): mixed => $this->filter_seo_field( '_seopress_titles_title', $v ), 20 );
+			add_filter( 'seopress_titles_desc', fn( mixed $v ): mixed => $this->filter_seo_field( '_seopress_titles_desc', $v ), 20 );
+			add_filter( 'seopress_titles_canonical', array( $this, 'filter_external_canonical' ), 20 );
 
 			add_filter( 'document_title_parts', array( $this, 'filter_core_seo_title' ), 25 );
 			add_action( 'wp_head', array( $this, 'output_core_meta_description' ), 6 );
@@ -151,10 +171,12 @@ final class SeoTranslator {
 			return false;
 		}
 
-		$rows = $this->translations->get_for_object( 'post', $post_id, $target_locale );
+		$rows      = $this->translations->get_for_object( 'post', $post_id, $target_locale );
+		$slug_hash = $this->translations->hash_text( (string) $post->post_name );
 		if ( ! $overwrite_manual && isset( $rows['slug'] ) ) {
 			$existing = Settings::sanitize_unicode_slug( (string) ( $rows['slug']['translated_text'] ?? '' ) );
-			if ( 1 === (int) ( $rows['slug']['is_manual'] ?? 0 ) || ( '' !== $existing && Settings::is_clean_unicode_slug( $existing ) ) ) {
+			$same_src = (string) ( $rows['slug']['source_hash'] ?? '' ) === $slug_hash;
+			if ( 1 === (int) ( $rows['slug']['is_manual'] ?? 0 ) || ( $same_src && '' !== $existing && Settings::is_clean_unicode_slug( $existing ) ) ) {
 				return true;
 			}
 		}
@@ -215,40 +237,48 @@ final class SeoTranslator {
 			return false;
 		}
 
-		$existing = $this->translations->get_for_object( 'seo', $post_id, $target_locale );
-		if (
-			! $overwrite_manual
-			&& ( '' !== trim( (string) ( $existing['_mlbs_seo_title']['translated_text'] ?? '' ) )
-				|| '' !== trim( (string) ( $existing['_yoast_wpseo_title']['translated_text'] ?? '' ) )
-				|| '' !== trim( (string) ( $existing['rank_math_title']['translated_text'] ?? '' ) ) )
-			&& ( '' !== trim( (string) ( $existing['_mlbs_meta_desc']['translated_text'] ?? '' ) )
-				|| '' !== trim( (string) ( $existing['_yoast_wpseo_metadesc']['translated_text'] ?? '' ) )
-				|| '' !== trim( (string) ( $existing['rank_math_description']['translated_text'] ?? '' ) ) )
-		) {
-			return true;
-		}
-
 		$source_locale = (string) $this->settings->get( 'source_locale', 'id_ID' );
-		$src_title     = (string) ( get_post_meta( $post_id, '_yoast_wpseo_title', true )
+		$raw_title     = (string) ( get_post_meta( $post_id, '_yoast_wpseo_title', true )
 			?: get_post_meta( $post_id, 'rank_math_title', true )
 			?: get_post_meta( $post_id, '_aioseo_title', true )
-			?: $post->post_title );
-		$src_desc      = (string) ( get_post_meta( $post_id, '_yoast_wpseo_metadesc', true )
+			?: get_post_meta( $post_id, '_seopress_titles_title', true )
+			?: '' );
+		$src_title     = self::resolve_seo_source_title( $raw_title, (string) $post->post_title );
+
+		$raw_desc = (string) ( get_post_meta( $post_id, '_yoast_wpseo_metadesc', true )
 			?: get_post_meta( $post_id, 'rank_math_description', true )
 			?: get_post_meta( $post_id, '_aioseo_description', true )
-			?: ( '' !== trim( (string) $post->post_excerpt ) ? $post->post_excerpt : wp_trim_words( wp_strip_all_tags( strip_shortcodes( (string) $post->post_content ) ), 24, '' ) ) );
-		$src_kw        = (string) ( get_post_meta( $post_id, '_yoast_wpseo_focuskw', true )
-			?: get_post_meta( $post_id, 'rank_math_focus_keyword', true )
-			?: '' );
+			?: get_post_meta( $post_id, '_seopress_titles_desc', true )
+			?: ( '' !== trim( (string) $post->post_excerpt )
+				? $post->post_excerpt
+				: wp_trim_words( wp_strip_all_tags( strip_shortcodes( (string) $post->post_content ) ), 28, '' ) ) );
+		$src_desc = self::trim_seo_length( html_entity_decode( wp_strip_all_tags( strip_shortcodes( $raw_desc ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ), self::SEO_DESC_MAX_CHARS );
 
-		$batch_in = array();
-		if ( '' !== trim( $src_title ) ) {
-			$batch_in['seo_title'] = $src_title;
+		$src_kw = trim(
+			(string) ( get_post_meta( $post_id, '_yoast_wpseo_focuskw', true )
+				?: get_post_meta( $post_id, 'rank_math_focus_keyword', true )
+				?: '' )
+		);
+
+		$existing    = $this->translations->get_for_object( 'seo', $post_id, $target_locale );
+		$title_keys  = array( '_mlbs_seo_title', '_yoast_wpseo_title', 'rank_math_title', '_aioseo_title', '_seopress_titles_title' );
+		$desc_keys   = array( '_mlbs_meta_desc', '_yoast_wpseo_metadesc', 'rank_math_description', '_aioseo_description', '_seopress_titles_desc' );
+		$kw_keys     = array( '_mlbs_focus_kw', '_yoast_wpseo_focuskw', 'rank_math_focus_keyword' );
+		$need_title  = '' !== trim( $src_title ) && ( $overwrite_manual || ! $this->is_seo_field_fresh( $existing, $title_keys, $src_title, $source_locale ) );
+		$need_desc   = '' !== trim( $src_desc ) && ( $overwrite_manual || ! $this->is_seo_field_fresh( $existing, $desc_keys, $src_desc, $source_locale ) );
+		$need_kw     = '' !== trim( $src_kw ) && ( $overwrite_manual || ! $this->is_seo_field_fresh( $existing, $kw_keys, $src_kw, $source_locale ) );
+
+		$batch_in   = array();
+		$var_tokens = array();
+		if ( $need_title ) {
+			$shielded_title        = self::shield_seo_template_vars( $src_title, $var_tokens );
+			$batch_in['seo_title'] = $shielded_title;
 		}
-		if ( '' !== trim( $src_desc ) ) {
-			$batch_in['meta_description'] = $src_desc;
+		if ( $need_desc ) {
+			$shielded_desc                = self::shield_seo_template_vars( $src_desc, $var_tokens );
+			$batch_in['meta_description'] = $shielded_desc;
 		}
-		if ( '' !== trim( $src_kw ) ) {
+		if ( $need_kw ) {
 			$batch_in['focus_keyword'] = $src_kw;
 		}
 
@@ -256,28 +286,44 @@ final class SeoTranslator {
 			$res      = $this->service->translate_plain_batch( $batch_in, $target_locale );
 			$tr_map   = $res['translations'] ?? array();
 			$provider = (string) ( $res['provider'] ?? 'ai' );
-			$writes   = array(
-				array(
-					'keys' => array( '_mlbs_seo_title', '_yoast_wpseo_title', 'rank_math_title', '_aioseo_title' ),
-					'src'  => $src_title,
-					'val'  => sanitize_text_field( (string) ( $tr_map['seo_title'] ?? '' ) ),
-				),
-				array(
-					'keys' => array( '_mlbs_meta_desc', '_yoast_wpseo_metadesc', 'rank_math_description', '_aioseo_description' ),
-					'src'  => $src_desc,
-					'val'  => sanitize_textarea_field( (string) ( $tr_map['meta_description'] ?? '' ) ),
-				),
-				array(
-					'keys' => array( '_mlbs_focus_kw', '_yoast_wpseo_focuskw', 'rank_math_focus_keyword' ),
-					'src'  => $src_kw,
-					'val'  => sanitize_text_field( (string) ( $tr_map['focus_keyword'] ?? '' ) ),
-				),
-			);
+			$writes   = array();
+
+			if ( $need_title ) {
+				$title_out = self::restore_seo_template_vars( (string) ( $tr_map['seo_title'] ?? '' ), $var_tokens );
+				$title_out = self::trim_seo_length( sanitize_text_field( $title_out ), self::SEO_TITLE_MAX_CHARS );
+				if ( '' !== $title_out ) {
+					$writes[] = array(
+						'keys' => $title_keys,
+						'src'  => $src_title,
+						'val'  => $title_out,
+					);
+				}
+			}
+
+			if ( $need_desc ) {
+				$desc_out = self::restore_seo_template_vars( (string) ( $tr_map['meta_description'] ?? '' ), $var_tokens );
+				$desc_out = self::trim_seo_length( sanitize_textarea_field( $desc_out ), self::SEO_DESC_MAX_CHARS );
+				if ( '' !== $desc_out ) {
+					$writes[] = array(
+						'keys' => $desc_keys,
+						'src'  => $src_desc,
+						'val'  => $desc_out,
+					);
+				}
+			}
+
+			if ( $need_kw ) {
+				$kw_out = sanitize_text_field( (string) ( $tr_map['focus_keyword'] ?? '' ) );
+				if ( '' !== trim( $kw_out ) ) {
+					$writes[] = array(
+						'keys' => $kw_keys,
+						'src'  => $src_kw,
+						'val'  => $kw_out,
+					);
+				}
+			}
 
 			foreach ( $writes as $w ) {
-				if ( '' === trim( $w['val'] ) ) {
-					continue;
-				}
 				foreach ( $w['keys'] as $fk ) {
 					$this->translations->upsert(
 						array(
@@ -298,11 +344,21 @@ final class SeoTranslator {
 			}
 		}
 
-		// Also translate any dedicated OpenGraph / social title & description keys if present.
-		foreach ( array( '_yoast_wpseo_opengraph-title', '_yoast_wpseo_opengraph-description', 'rank_math_facebook_title', 'rank_math_facebook_description' ) as $og_key ) {
-			$og_val = (string) get_post_meta( $post_id, $og_key, true );
-			if ( '' !== trim( $og_val ) ) {
-				$this->service->translate_field( $og_val, $target_locale, 'seo', $post_id, $og_key, $overwrite_manual, true );
+		// Also translate any dedicated OpenGraph / Twitter social title & description keys if present.
+		$social_keys = array(
+			'_yoast_wpseo_opengraph-title',
+			'_yoast_wpseo_opengraph-description',
+			'_yoast_wpseo_twitter-title',
+			'_yoast_wpseo_twitter-description',
+			'rank_math_facebook_title',
+			'rank_math_facebook_description',
+			'rank_math_twitter_title',
+			'rank_math_twitter_description',
+		);
+		foreach ( $social_keys as $social_key ) {
+			$social_val = (string) get_post_meta( $post_id, $social_key, true );
+			if ( '' !== trim( $social_val ) ) {
+				$this->service->translate_field( $social_val, $target_locale, 'seo', $post_id, $social_key, $overwrite_manual, true );
 			}
 		}
 
@@ -310,48 +366,150 @@ final class SeoTranslator {
 	}
 
 	/**
-	 * Translate all present SEO meta fields and generate a translated URL slug for a post.
+	 * Determine whether an SEO field already has a valid, up-to-date translation matching current source hash.
+	 *
+	 * @param array<string, array<string, mixed>> $existing      Stored SEO rows keyed by field_key.
+	 * @param array<int, string>                  $keys          Candidate field keys to inspect.
+	 * @param string                              $source_text   Current source string.
+	 * @param string                              $source_locale Active source WP locale.
+	 * @return bool
+	 */
+	private function is_seo_field_fresh( array $existing, array $keys, string $source_text, string $source_locale ): bool {
+		$src_hash = $this->translations->hash_text( $source_text );
+
+		foreach ( $keys as $fk ) {
+			if ( empty( $existing[ $fk ] ) || ! is_array( $existing[ $fk ] ) ) {
+				continue;
+			}
+			$row = $existing[ $fk ];
+			$tr  = trim( (string) ( $row['translated_text'] ?? '' ) );
+			if ( '' === $tr ) {
+				continue;
+			}
+			if ( 1 === (int) ( $row['is_manual'] ?? 0 ) ) {
+				return true;
+			}
+			if (
+				(string) ( $row['source_hash'] ?? '' ) === $src_hash
+				&& (string) ( $row['source_locale'] ?? '' ) === $source_locale
+				&& $tr !== trim( $source_text )
+			) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Resolve SEO source title cleanly, falling back to `$post_title` when SEO plugin meta holds only template variables.
+	 *
+	 * @param string $raw_title  Raw SEO plugin title meta value.
+	 * @param string $post_title Native WordPress post title.
+	 * @return string
+	 */
+	public static function resolve_seo_source_title( string $raw_title, string $post_title ): string {
+		$trimmed = trim( $raw_title );
+		if ( '' !== $trimmed ) {
+			$stripped = preg_replace( '/%%[a-zA-Z0-9_:-]+%%|%[a-zA-Z][a-zA-Z0-9_:-]*%/', '', $trimmed );
+			$stripped = trim( (string) preg_replace( '/[\s\-|–—\/:·]+/u', '', (string) $stripped ) );
+			if ( '' !== $stripped ) {
+				return $trimmed;
+			}
+		}
+
+		return trim( $post_title );
+	}
+
+	/**
+	 * Shield embedded Yoast/Rank Math template placeholders (e.g., `%%sitename%%`, `%sep%`) before AI calls.
+	 *
+	 * @param string                $text   Source text.
+	 * @param array<string, string> $tokens Accumulated placeholder token map.
+	 * @return string
+	 */
+	public static function shield_seo_template_vars( string $text, array &$tokens ): string {
+		$pattern = '/%%[a-zA-Z0-9_:-]+%%|%[a-zA-Z][a-zA-Z0-9_:-]*%/';
+		$out     = preg_replace_callback(
+			$pattern,
+			static function ( array $m ) use ( &$tokens ): string {
+				$key            = '[[MLBS_SEOVAR_' . count( $tokens ) . ']]';
+				$tokens[ $key ] = $m[0];
+				return $key;
+			},
+			$text
+		);
+
+		return is_string( $out ) ? $out : $text;
+	}
+
+	/**
+	 * Restore shielded Yoast/Rank Math template placeholders after AI translation.
+	 *
+	 * @param string                $text   Translated text.
+	 * @param array<string, string> $tokens Placeholder token map.
+	 * @return string
+	 */
+	public static function restore_seo_template_vars( string $text, array $tokens ): string {
+		if ( empty( $tokens ) ) {
+			return $text;
+		}
+		foreach ( $tokens as $placeholder => $original ) {
+			if ( preg_match( '/MLBS_SEOVAR_(\d+)/', $placeholder, $m ) ) {
+				$idx   = $m[1];
+				$regex = '/\[\s*\[\s*MLBS_SEOVAR_' . $idx . '\s*\]\s*\]/';
+				$rep   = preg_replace_callback( $regex, static fn(): string => $original, $text );
+				if ( is_string( $rep ) ) {
+					$text = $rep;
+				}
+			}
+			$text = str_replace( $placeholder, $original, $text );
+		}
+
+		return $text;
+	}
+
+	/**
+	 * Trim SEO titles and meta descriptions cleanly at a UTF-8 word boundary within `$max_chars`.
+	 *
+	 * @param string $text      Input SEO text.
+	 * @param int    $max_chars Maximum character length (e.g., 65 for title, 160 for meta description).
+	 * @return string
+	 */
+	public static function trim_seo_length( string $text, int $max_chars ): string {
+		$clean = trim( (string) ( preg_replace( '/\s+/u', ' ', $text ) ?? $text ) );
+		if ( '' === $clean || $max_chars <= 0 ) {
+			return $clean;
+		}
+
+		$len = function_exists( 'mb_strlen' ) ? mb_strlen( $clean, 'UTF-8' ) : strlen( $clean );
+		if ( $len <= $max_chars ) {
+			return $clean;
+		}
+
+		$slice = function_exists( 'mb_substr' ) ? mb_substr( $clean, 0, $max_chars, 'UTF-8' ) : substr( $clean, 0, $max_chars );
+		$word  = preg_replace( '/\s+\S*$/u', '', $slice );
+		if ( is_string( $word ) && '' !== trim( $word ) ) {
+			$w_len = function_exists( 'mb_strlen' ) ? mb_strlen( trim( $word ), 'UTF-8' ) : strlen( trim( $word ) );
+			if ( $w_len >= (int) floor( $max_chars * 0.6 ) ) {
+				return rtrim( trim( $word ), " \t\n\r\0\x0B,;:" );
+			}
+		}
+
+		return rtrim( trim( $slice ), " \t\n\r\0\x0B,;:" );
+	}
+
+	/**
+	 * Translate all present SEO meta fields (plus Core fallback) and generate a translated URL slug for a post.
 	 */
 	public function translate_post_seo( \WP_Post $post, string $target_locale, bool $overwrite_manual = false ): void {
 		$post_id = (int) $post->ID;
 
-		foreach ( self::SEO_META_KEYS as $meta_key ) {
-			$val = (string) get_post_meta( $post_id, $meta_key, true );
-			if ( '' === trim( $val ) ) {
-				continue;
-			}
-			$this->service->translate_field( $val, $target_locale, 'seo', $post_id, $meta_key, $overwrite_manual, true );
+		if ( ! empty( $this->settings->get( 'auto_translate_slugs', true ) ) ) {
+			$this->translate_post_slug( $post_id, $target_locale, $overwrite_manual );
 		}
 
-		if ( ! empty( $this->settings->get( 'auto_translate_slugs', true ) ) && '' !== trim( (string) $post->post_name ) ) {
-			$post_rows  = $this->translations->get_for_object( 'post', $post_id, $target_locale );
-			$base_title = (string) ( $post_rows['post_title']['translated_text'] ?? '' );
-			$candidate  = '' !== trim( $base_title )
-				? Settings::sanitize_unicode_slug( $base_title )
-				: Settings::sanitize_unicode_slug( (string) $post->post_name );
-
-			if ( '' !== $candidate && Settings::is_clean_unicode_slug( $candidate ) ) {
-				$collision = $this->translations->find_object_by_slug( $candidate, $target_locale, 'post' );
-				if ( null !== $collision && $collision !== $post_id ) {
-					$candidate .= '-' . $post_id;
-				}
-				$this->translations->upsert(
-					array(
-						'object_type'     => 'post',
-						'object_id'       => $post_id,
-						'field_key'       => 'slug',
-						'source_locale'   => (string) $this->settings->get( 'source_locale', 'id_ID' ),
-						'target_locale'   => $target_locale,
-						'source_text'     => (string) $post->post_name,
-						'translated_text' => $candidate,
-						'status'          => 'published',
-						'is_manual'       => 0,
-						'provider'        => 'slug',
-					),
-					$overwrite_manual
-				);
-			}
-		}
+		$this->translate_post_seo_full( $post_id, $target_locale, $overwrite_manual );
 	}
 
 	public function apply_translated_slug( mixed $permalink, mixed $post ): string {
@@ -447,7 +605,7 @@ final class SeoTranslator {
 		if ( ! is_singular() || ! $this->router->is_secondary_language() ) {
 			return;
 		}
-		if ( defined( 'WPSEO_VERSION' ) || defined( 'RANK_MATH_VERSION' ) || defined( 'AIOSEO_VERSION' ) ) {
+		if ( defined( 'WPSEO_VERSION' ) || defined( 'RANK_MATH_VERSION' ) || defined( 'AIOSEO_VERSION' ) || defined( 'SEOPRESS_VERSION' ) ) {
 			return;
 		}
 		$post_id = (int) get_queried_object_id();
@@ -455,7 +613,7 @@ final class SeoTranslator {
 			return;
 		}
 		$rows = $this->translations->get_for_object( 'seo', $post_id, $this->router->get_current_locale() );
-		$desc = trim( (string) ( $rows['_mlbs_meta_desc']['translated_text'] ?? '' ) );
+		$desc = self::trim_seo_length( trim( (string) ( $rows['_mlbs_meta_desc']['translated_text'] ?? '' ) ), self::SEO_DESC_MAX_CHARS );
 		if ( '' !== $desc ) {
 			echo '<meta name="description" content="' . esc_attr( $desc ) . '" />' . "\n";
 		}

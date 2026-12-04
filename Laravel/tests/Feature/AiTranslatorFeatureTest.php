@@ -753,6 +753,101 @@ class AiTranslatorFeatureTest extends TestCase
         $this->assertSame('多言語SEO完全ガイド', $clean['image_alt']);
     }
 
+    public function test_auto_translate_enforces_serp_length_limits_and_translates_custom_og_tags(): void
+    {
+        $service = app(AiTranslatorService::class);
+        $service->saveSettings([
+            'provider' => 'gemini',
+            'model' => 'gemini-4-hydrogen',
+            'api_key' => 'AIzaSySeoLimitsKey12345',
+            'tone' => 'professional',
+            'auto_slug' => true,
+        ]);
+
+        // 1. Direct guard clamps oversized SERP fields at word boundaries
+        $clamped = $service->assertSeoAndTranslationQuality([
+            'title' => 'Panduan Lengkap Optimasi SEO WordPress',
+            'content_html' => '<p>Konten panduan berbahasa Indonesia.</p>',
+        ], [
+            'title' => 'Complete WordPress Multilingual SEO Optimization Handbook',
+            'slug' => 'complete-wordpress-multilingual-seo-handbook',
+            'excerpt' => 'Short summary for readers.',
+            'content_html' => '<p>Translated English handbook body.</p>',
+            'meta_title' => 'Complete WordPress Multilingual SEO Optimization Architecture Step By Step Playbook For Growing Global Agencies',
+            'meta_description' => 'Learn step by step how to configure multilingual URLs, reciprocal hreflang annotations, Open Graph social tags, XML sitemaps, structured JSON-LD schemas, and automated translation caching across every regional market seamlessly.',
+            'image_alt' => 'Screenshot of the MultiBasa WordPress multilingual SEO inspector dashboard highlighting meta title, meta description, canonical, and hreflang checks',
+        ], 'en');
+
+        $this->assertLessThanOrEqual(65, mb_strlen($clamped['meta_title'], 'UTF-8'));
+        $this->assertLessThanOrEqual(160, mb_strlen($clamped['meta_description'], 'UTF-8'));
+        $this->assertLessThanOrEqual(125, mb_strlen($clamped['image_alt'], 'UTF-8'));
+
+        Http::fake([
+            'https://generativelanguage.googleapis.com/v1/interactions' => function () {
+                $jsonOut = json_encode([
+                    'title' => 'Complete Multilingual SEO Guide For WordPress',
+                    'slug_hint' => 'complete-multilingual-seo-guide-wordpress',
+                    'excerpt' => 'Configure hreflang, canonical tags, and sitemaps accurately.',
+                    'content_html' => '<p>Follow this multilingual SEO blueprint to rank in every locale.</p>',
+                    'meta_title' => 'Complete Multilingual SEO Guide For WordPress Websites And Global WooCommerce Stores 2026',
+                    'meta_description' => 'Comprehensive multilingual SEO blueprint explaining reciprocal hreflang tags, localized XML sitemaps, clean UTF-8 slugs, canonical links, Open Graph social metadata, and rich structured snippets for fast WordPress sites.',
+                    'focus_keywords' => 'multilingual seo, hreflang, wordpress seo',
+                    'image_alt' => 'Detailed screenshot showing MultiBasa Gutenberg SEO sidebar automatically translating meta description, Open Graph tags, and XML sitemap entries',
+                    'author_role' => 'SEO Specialist',
+                    'og_title' => 'Multilingual SEO Blueprint for WordPress & WooCommerce',
+                    'og_description' => 'Translate posts, SEO titles, meta descriptions, and Open Graph tags automatically.',
+                ], JSON_UNESCAPED_UNICODE);
+
+                return Http::response([
+                    'id' => 'int_seo_test_001',
+                    'outputs' => [
+                        ['type' => 'text', 'text' => $jsonOut],
+                    ],
+                ], 200);
+            },
+        ]);
+
+        // 2. Endpoint translates custom OG tags when supplied and enforces SERP caps
+        $withOg = $this->actingAs($this->admin)
+            ->postJson('/admin/guides/auto-translate', [
+                'target_locale' => 'en',
+                'title' => 'Panduan Lengkap SEO Multibahasa WordPress',
+                'slug' => 'panduan-lengkap-seo-multibahasa-wordpress',
+                'excerpt' => 'Atur hreflang, kanonikal, dan sitemap XML secara akurat.',
+                'content_html' => '<p>Ikuti panduan SEO multibahasa ini untuk meningkatkan peringkat global.</p>',
+                'meta_title' => 'Panduan SEO WordPress Multibahasa 2026',
+                'meta_description' => 'Pelajari pengaturan hreflang dan metadata SEO WordPress multibahasa.',
+                'focus_keywords' => 'seo multibahasa, hreflang',
+                'image_alt' => 'Tangkapan layar panel SEO MultiBasa',
+                'author_role' => 'Spesialis SEO',
+                'og_title' => 'Blueprint SEO Multibahasa WordPress',
+                'og_description' => 'Terjemahkan artikel, meta deskripsi, dan tag Open Graph secara otomatis.',
+            ])
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('translation.og_title', 'Multilingual SEO Blueprint for WordPress & WooCommerce')
+            ->assertJsonPath('translation.og_description', 'Translate posts, SEO titles, meta descriptions, and Open Graph tags automatically.');
+
+        $this->assertLessThanOrEqual(65, mb_strlen((string) $withOg->json('translation.meta_title'), 'UTF-8'));
+        $this->assertLessThanOrEqual(160, mb_strlen((string) $withOg->json('translation.meta_description'), 'UTF-8'));
+        $this->assertLessThanOrEqual(125, mb_strlen((string) $withOg->json('translation.image_alt'), 'UTF-8'));
+
+        // 3. Endpoint keeps custom og_title / og_description blank when source OG fields are empty
+        $this->actingAs($this->admin)
+            ->postJson('/admin/guides/auto-translate', [
+                'target_locale' => 'en',
+                'title' => 'Panduan Lengkap SEO Multibahasa WordPress',
+                'excerpt' => 'Ringkasan panduan.',
+                'content_html' => '<p>Konten panduan berbahasa Indonesia.</p>',
+                'og_title' => '',
+                'og_description' => '',
+            ])
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('translation.og_title', '')
+            ->assertJsonPath('translation.og_description', '');
+    }
+
     public function test_publishing_guide_with_background_auto_translate_enabled_dispatches_job(): void
     {
         \Illuminate\Support\Facades\Bus::fake();
