@@ -592,7 +592,7 @@ function createHardwareScreenController() {
     const portalVideo = previewEl && previewEl.tagName === 'VIDEO' ? previewEl : null;
 
     const sourceList = [];
-    if (portalVideo) {
+    if (portalVideo && portalVideo.tagName === 'VIDEO') {
         portalVideo.querySelectorAll('source').forEach((s) => {
             const src = s.getAttribute('src');
             if (src) {
@@ -600,19 +600,13 @@ function createHardwareScreenController() {
             }
         });
     }
-    if (sourceList.length === 0) {
-        sourceList.push(
-            { src: '/images/multibasa-preview.mp4?v=1610', type: 'video/mp4' },
-            { src: '/images/multibasa-preview.webm?v=1610', type: 'video/webm' }
-        );
-    }
 
     const fallbackGifUrl =
         (portalVideo && portalVideo.getAttribute('data-fallback-gif')) ||
         '/images/multibasa-preview.gif?v=1610';
 
     const configureVideoAttrs = (v) => {
-        if (!v) return;
+        if (!v || v.tagName !== 'VIDEO') return;
         v.muted = true;
         v.defaultMuted = true;
         v.playsInline = true;
@@ -624,9 +618,8 @@ function createHardwareScreenController() {
 
     configureVideoAttrs(portalVideo);
 
-    // Detached <video> for per-context VideoTexture: never throttled by `visibility: hidden` or offscreen `#stage`
-    // Same-origin (no crossOrigin attribute) so HTTP cache is shared 1:1 with `portalVideo`
-    const texVideo = typeof document !== 'undefined' ? document.createElement('video') : null;
+    // Detached <video> for per-context VideoTexture (only created when <video> sources exist)
+    const texVideo = (typeof document !== 'undefined' && sourceList.length > 0) ? document.createElement('video') : null;
     if (texVideo) {
         configureVideoAttrs(texVideo);
         texVideo.width = 1240;
@@ -639,7 +632,7 @@ function createHardwareScreenController() {
         listeners.forEach((fn) => fn());
     };
 
-    const posterUrl = (portalVideo && portalVideo.getAttribute('poster')) || PREVIEW_POSTER_URL;
+    const posterUrl = (portalVideo && (portalVideo.getAttribute('poster') || portalVideo.getAttribute('src'))) || PREVIEW_POSTER_URL;
     const posterImg = new Image();
     posterImg.decoding = 'async';
     posterImg.onload = () => {
@@ -758,18 +751,22 @@ function createHardwareScreenController() {
         unbindGestureRetry();
 
         try {
-            if (portalVideo) portalVideo.pause();
+            if (portalVideo && typeof portalVideo.pause === 'function') portalVideo.pause();
         } catch {}
         try {
-            if (texVideo) texVideo.pause();
+            if (texVideo && typeof texVideo.pause === 'function') texVideo.pause();
         } catch {}
 
-        // 1. Replace visible Hero portal <video> with animated <img>
-        if (portalVideo && portalVideo.parentNode) {
+        // 1. Replace visible Hero portal media with animated GIF <img>
+        if (portalVideo && portalVideo.tagName === 'IMG') {
+            if (portalVideo.getAttribute('src') !== fallbackGifUrl) {
+                portalVideo.src = fallbackGifUrl;
+            }
+        } else if (portalVideo && portalVideo.parentNode) {
             const img = document.createElement('img');
             img.id = 'hero-demo-preview';
             img.src = fallbackGifUrl;
-            img.alt = portalVideo.getAttribute('aria-label') || '';
+            img.alt = portalVideo.getAttribute('alt') || portalVideo.getAttribute('aria-label') || '';
             img.width = 1240;
             img.height = 800;
             img.decoding = 'async';
@@ -965,6 +962,10 @@ function createHardwareScreenController() {
             return;
         }
 
+        if (!fallbackActivated && sourceList.length === 0) {
+            activateGifFallback();
+        }
+
         if (fallbackActivated) {
             if (shouldUse3D()) ensureGif3DRunning();
             else stopGif3D();
@@ -1074,7 +1075,11 @@ function createHardwareScreenController() {
         },
         isAnimating3D() {
             if (destroyed || document.hidden) return false;
-            if (fallbackActivated) {
+            if (!fallbackActivated && sourceList.length === 0) {
+            activateGifFallback();
+        }
+
+        if (fallbackActivated) {
                 return Boolean((gifDecoder && gifFrameCount > 0) || gifFallbackImg);
             }
             return Boolean(texVideoReady && texVideo);

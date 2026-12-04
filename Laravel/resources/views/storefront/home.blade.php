@@ -69,25 +69,17 @@
                 data-hm-stage-managed="1"
                 data-open="false"
             >
-                <video
+                <img
                     id="hero-demo-preview"
                     class="hm-screen-gif"
                     width="1240"
                     height="800"
-                    poster="{{ asset('images/multibasa-preview-poster.png') }}?v=1610"
+                    src="{{ asset('images/multibasa-preview-poster.png') }}?v=1610"
                     data-fallback-gif="{{ asset('images/multibasa-preview.gif') }}?v=1610"
-                    aria-label="{{ __('home.video_aria') }}"
-                    loop
-                    muted
-                    playsinline
-                    webkit-playsinline="true"
-                    disablepictureinpicture
-                    preload="none"
+                    alt="{{ __('home.video_aria') }}"
+                    decoding="async"
                     draggable="false"
                 >
-                    <source src="{{ asset('images/multibasa-preview.mp4') }}?v=1610" type="video/mp4">
-                    <source src="{{ asset('images/multibasa-preview.webm') }}?v=1610" type="video/webm">
-                </video>
             </div>
             <div class="hm-stage-floor-fade" aria-hidden="true"></div>
 
