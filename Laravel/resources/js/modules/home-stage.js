@@ -389,6 +389,12 @@ export function initHomeStage() {
                     if (screenVideoCtrl && typeof screenVideoCtrl.isOpen === 'function' && laptopStages) {
                         laptopStages.setHeroPortalOpen(screenVideoCtrl.isOpen());
                     }
+                    const heroCanvas = document.querySelector('[data-hm-laptop-canvas="hero"]');
+                    const hasHeroEngine = Boolean(heroCanvas && heroCanvas.getAttribute('data-engine'));
+                    const portalEl = document.getElementById('mlbs-studio-root');
+                    if (portalEl && !hasHeroEngine) {
+                        portalEl.setAttribute('data-laptop-fallback', '1');
+                    }
                     window.dispatchEvent(new CustomEvent('mlbs:laptop-ready'));
                 })
                 .catch(() => {});

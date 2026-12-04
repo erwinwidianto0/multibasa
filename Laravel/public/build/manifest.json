@@ -27,7 +27,7 @@
     ]
   },
   "resources/css/home-stage.css": {
-    "file": "assets/home-stage-C5n2TvlL.css",
+    "file": "assets/home-stage-Cx5BPtFq.css",
     "src": "resources/css/home-stage.css",
     "isEntry": true,
     "name": "home-stage",
@@ -45,7 +45,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-Dvz_4cIm.js",
+    "file": "assets/app-BSKMN8Pi.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -69,13 +69,13 @@
     "isDynamicEntry": true
   },
   "resources/js/modules/home-laptop-3d.js": {
-    "file": "assets/home-laptop-3d-DNsKnAwg.js",
+    "file": "assets/home-laptop-3d-CYt0JkY9.js",
     "name": "home-laptop-3d",
     "src": "resources/js/modules/home-laptop-3d.js",
     "isDynamicEntry": true
   },
   "resources/js/modules/home-stage.js": {
-    "file": "assets/home-stage-CjKXxj2R.js",
+    "file": "assets/home-stage-DghQz9EU.js",
     "name": "home-stage",
     "src": "resources/js/modules/home-stage.js",
     "isDynamicEntry": true,

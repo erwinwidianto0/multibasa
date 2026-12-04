@@ -1437,10 +1437,23 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl, perf, sharedGeos) {
             canvas,
             alpha: true,
             antialias: useAntialias,
+            preserveDrawingBuffer: true,
             powerPreference: perf.isLite ? 'default' : 'high-performance',
+            failIfMajorPerformanceCaveat: false,
         });
     } catch {
-        return null;
+        try {
+            renderer = new WebGLRenderer({
+                canvas,
+                alpha: true,
+                antialias: false,
+                preserveDrawingBuffer: true,
+                powerPreference: 'default',
+                failIfMajorPerformanceCaveat: false,
+            });
+        } catch {
+            return null;
+        }
     }
 
     renderer.outputColorSpace = SRGBColorSpace;
@@ -1963,6 +1976,7 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl, perf, sharedGeos) {
     };
 
     let io = null;
+    const observeTarget = canvas.closest('.hm-hero-stage, .hm-closing-stage') || canvas;
     if ('IntersectionObserver' in window) {
         io = new IntersectionObserver((entries) => {
             inViewport = entries.some((entry) => entry.isIntersecting);
@@ -1976,8 +1990,8 @@ function createLaptopEngine(canvas, role, sharedScreenCtrl, perf, sharedGeos) {
                 renderFrame(performance.now(), 0.016);
                 ensureMotionLoop();
             }
-        }, { rootMargin: '120px 0px' });
-        io.observe(canvas);
+        }, { rootMargin: '160px 0px' });
+        io.observe(observeTarget);
     }
 
     let onMotionFrame = null;

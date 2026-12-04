@@ -924,6 +924,13 @@ html.lenis body {
     pointer-events: auto;
 }
 
+.hm-screen-portal[data-laptop-fallback="1"] {
+    box-shadow:
+        0 0 0 10px #0b0d0e,
+        0 0 0 11.5px rgba(255, 255, 255, 0.18),
+        0 28px 60px -16px rgba(0, 0, 0, 0.45);
+}
+
 .hm-screen-gif {
     display: block;
     width: 100%;
