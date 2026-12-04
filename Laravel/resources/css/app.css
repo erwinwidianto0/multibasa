@@ -787,7 +787,18 @@ html.dark .arc-plan-foot-cell[data-own="true"],
 :root[data-theme="dark"] .arc-plan-cell[data-own="true"],
 :root[data-theme="dark"] .arc-plan-foot-cell[data-own="true"] {
     background: color-mix(in oklab, var(--accent) 7%, var(--surface)) !important;
-    border-left-color: var(--border) !important;
+    border-left: 1.5px solid color-mix(in oklab, var(--accent) 48%, var(--border)) !important;
+    border-right: 1.5px solid color-mix(in oklab, var(--accent) 48%, var(--border)) !important;
+}
+
+html.dark .arc-plan-head-cell[data-own="true"],
+:root[data-theme="dark"] .arc-plan-head-cell[data-own="true"] {
+    border-top: 2px solid color-mix(in oklab, var(--accent) 76%, var(--border)) !important;
+}
+
+html.dark .arc-plan-foot-cell[data-own="true"],
+:root[data-theme="dark"] .arc-plan-foot-cell[data-own="true"] {
+    border-bottom: 1.5px solid color-mix(in oklab, var(--accent) 48%, var(--border)) !important;
 }
 
 html.dark .arc-plan-row:hover > .arc-plan-cell[data-own="true"],
@@ -1916,7 +1927,7 @@ details.arc-accordion[open] summary .arc-chevron {
 /* Highlighted Card for Agency Lifetime Plan (Calm Arc border, zero glow) */
 .arc-card-premium {
     background: var(--surface);
-    border: 1px solid var(--accent-border);
+    border: 1.5px solid color-mix(in oklab, var(--accent) 45%, var(--border));
     border-radius: var(--radius-panel);
     box-shadow: none;
     position: relative;
@@ -6179,6 +6190,10 @@ html.dark .arc-tour-curl-flap {
 
 .arc-plan-head-cell[data-own="true"] {
     background: var(--band);
+    border-left: 1.5px solid color-mix(in oklab, var(--accent) 42%, var(--border));
+    border-right: 1.5px solid color-mix(in oklab, var(--accent) 42%, var(--border));
+    border-top: 2px solid color-mix(in oklab, var(--accent) 72%, var(--border));
+    border-top-right-radius: calc(var(--arc-plan-card-radius, var(--radius-panel)) - 1px);
 }
 
 .arc-plan-section-title {
@@ -6192,7 +6207,8 @@ html.dark .arc-tour-curl-flap {
 
 .arc-plan-section-band[data-own="true"] {
     background: var(--band);
-    border-left: 1px solid var(--border-subtle);
+    border-left: 1.5px solid color-mix(in oklab, var(--accent) 42%, var(--border));
+    border-right: 1.5px solid color-mix(in oklab, var(--accent) 42%, var(--border));
 }
 
 .arc-plan-section-band:not([data-own="true"]) {
@@ -6249,6 +6265,8 @@ html.dark .arc-tour-curl-flap {
 
 .arc-plan-cell[data-own="true"] {
     background: var(--band);
+    border-left: 1.5px solid color-mix(in oklab, var(--accent) 42%, var(--border));
+    border-right: 1.5px solid color-mix(in oklab, var(--accent) 42%, var(--border));
 }
 
 .arc-plan-val-text {
@@ -6334,6 +6352,10 @@ html.dark .arc-tour-curl-flap {
 
 .arc-plan-foot-cell[data-own="true"] {
     background: var(--band);
+    border-left: 1.5px solid color-mix(in oklab, var(--accent) 42%, var(--border));
+    border-right: 1.5px solid color-mix(in oklab, var(--accent) 42%, var(--border));
+    border-bottom: 1.5px solid color-mix(in oklab, var(--accent) 42%, var(--border));
+    border-bottom-right-radius: calc(var(--arc-plan-card-radius, var(--radius-panel)) - 1px);
 }
 
 /* Differences Only Transition */

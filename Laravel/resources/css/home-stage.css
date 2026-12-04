@@ -3566,11 +3566,16 @@ body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-she
 body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-faq-contact,
 body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-blog-card,
 body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-blog-featured {
+    --arc-plan-card-radius: 26px;
     border-radius: 26px;
     border-color: var(--hm-border);
     background: var(--hm-card);
     color: var(--hm-fg);
     box-shadow: none !important;
+}
+
+body.arc-storefront-stage-page :is(.hm-sheet, .hm-docs-sheet, .hm-docs-lower-sheet) .arc-card-premium {
+    border-color: color-mix(in oklab, var(--hm-accent, var(--accent)) 45%, var(--hm-border)) !important;
 }
 
 body.arc-storefront-stage-page :is(.hm-docs-sheet, .hm-docs-lower-sheet) :is(.arc-blog-card, .arc-blog-featured):hover {
