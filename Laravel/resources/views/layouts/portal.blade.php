@@ -33,7 +33,7 @@
         ];
     @endphp
     <script>window.__mlbsI18n = @json($mlbsPortalI18n);</script>
-    <script>
+    <script data-cfasync="false">
         (function() {
             try {
                 const urlParams = new URLSearchParams(window.location.search);

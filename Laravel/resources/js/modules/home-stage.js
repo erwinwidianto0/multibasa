@@ -538,6 +538,7 @@ function initAuroraSilkCanvas(reducedMotion, perf = {}) {
     };
 
     const initialTheme = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+    let lastThemeKey = initialTheme;
     const curColors = {
         floor: [...AURORA_THEMES[initialTheme].floor],
         base: [...AURORA_THEMES[initialTheme].base],
@@ -860,6 +861,11 @@ function initAuroraSilkCanvas(reducedMotion, perf = {}) {
         lastColorUpdateMs = now;
         lastDrawMs = now;
         const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+        const themeKey = isLight ? 'light' : 'dark';
+        if (themeKey !== lastThemeKey) {
+            lastThemeKey = themeKey;
+            themeSettled = false;
+        }
         stepThemeColors(dtMs, isLight);
         const tSec = reducedMotion ? 6.0 : (now - startTime) * 0.001 + 2.0;
         visibleSet.forEach((c) => drawCanvas(c, tSec, isLight));

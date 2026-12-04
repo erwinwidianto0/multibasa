@@ -277,7 +277,7 @@
         {!! $seoSettings['custom_head_code'] !!}
     @endif
     <script>window.__mlbsI18n = @json($mlbsJsI18n);</script>
-    <script>
+    <script data-cfasync="false">
         (function() {
             try {
                 const urlParams = new URLSearchParams(window.location.search);
