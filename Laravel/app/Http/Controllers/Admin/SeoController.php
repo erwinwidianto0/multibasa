@@ -10,10 +10,12 @@ use App\Models\GuideCategory;
 use App\Models\Seo404Log;
 use App\Models\SeoRedirect;
 use App\Models\SiteSetting;
+use App\Services\Ai\AiTranslatorService;
 use App\Services\Seo\ContentSeoTransformer;
 use App\Services\Seo\GuideSeoScorer;
 use App\Services\Seo\SeoAnalyzerService;
 use App\Services\Seo\SeoSettingsService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -136,11 +138,17 @@ class SeoController extends Controller
         return redirect()->to(lroute('admin.seo'))->with('status', __('admin_flash.seo_saved'));
     }
 
-    public function meta(): View
+    public function meta(AiTranslatorService $ai): View
     {
         SiteSetting::autoMigrateIfMissing();
         $settings = $this->seo->allSettings();
         $overrides = json_decode((string) ($settings['seo_page_overrides_json'] ?? ''), true);
+        $metaTranslations = $this->seo->metaTranslations($settings);
+        $targetLocales = array_values(locale_manager()->prefixedLocales());
+        $translatedLocales = array_values(array_filter(
+            $targetLocales,
+            static fn (string $code): bool => ! empty($metaTranslations[$code])
+        ));
 
         return view('admin.seo.meta', [
             'activeSubmenu' => 'meta',
@@ -150,6 +158,10 @@ class SeoController extends Controller
             'canonicalBase' => $this->seo->canonicalBase($settings),
             'breadcrumbsEnabled' => $this->seo->isModuleEnabled('seo_mod_breadcrumbs', $settings),
             'xRobotsPrivateEnabled' => $this->seo->isModuleEnabled('seo_mod_x_robots_private', $settings),
+            'aiConfigured' => $ai->isConfigured(),
+            'targetLocales' => $targetLocales,
+            'translatedMetaLocales' => $translatedLocales,
+            'metaTranslations' => $metaTranslations,
         ]);
     }
 
@@ -186,10 +198,6 @@ class SeoController extends Controller
             'seo_breadcrumb_separator',
             'seo_breadcrumb_home_label',
             'seo_auto_detect_locale_mode',
-            'seo_meta_title_en',
-            'seo_meta_description_en',
-            'seo_guide_title_template_en',
-            'seo_breadcrumb_home_label_en',
         ] as $key) {
             $val = isset($data[$key]) ? trim((string) $data[$key]) : null;
             if ($val !== null && $val !== '' && $key === 'canonical_base_url') {
@@ -198,8 +206,24 @@ class SeoController extends Controller
             SiteSetting::set($key, $val !== '' ? $val : null);
         }
 
+        // Preserve legacy *_en settings unless explicitly submitted in the request
+        foreach ([
+            'seo_meta_title_en',
+            'seo_meta_description_en',
+            'seo_guide_title_template_en',
+            'seo_breadcrumb_home_label_en',
+        ] as $enKey) {
+            if ($request->has($enKey)) {
+                $val = isset($data[$enKey]) ? trim((string) $data[$enKey]) : null;
+                SiteSetting::set($enKey, $val !== '' ? $val : null);
+            }
+        }
+
         SiteSetting::set('seo_mod_breadcrumbs', $request->boolean('seo_mod_breadcrumbs') ? '1' : '0');
         SiteSetting::set('seo_mod_x_robots_private', $request->boolean('seo_mod_x_robots_private') ? '1' : '0');
+
+        $existingOverrides = json_decode((string) SiteSetting::get('seo_page_overrides_json', '{}'), true);
+        $existingOverrides = is_array($existingOverrides) ? $existingOverrides : [];
 
         $cleanOverrides = [];
         foreach (array_keys($this->seo->storefrontPages()) as $pageKey) {
@@ -207,11 +231,12 @@ class SeoController extends Controller
             if (! is_array($row)) {
                 continue;
             }
+            $prev = is_array($existingOverrides[$pageKey] ?? null) ? $existingOverrides[$pageKey] : [];
             $t = trim((string) ($row['title'] ?? ''));
             $d = trim((string) ($row['description'] ?? ''));
             $r = trim((string) ($row['robots'] ?? ''));
-            $enT = trim((string) ($row['en_title'] ?? ''));
-            $enD = trim((string) ($row['en_description'] ?? ''));
+            $enT = array_key_exists('en_title', $row) ? trim((string) ($row['en_title'] ?? '')) : trim((string) ($prev['en_title'] ?? ''));
+            $enD = array_key_exists('en_description', $row) ? trim((string) ($row['en_description'] ?? '')) : trim((string) ($prev['en_description'] ?? ''));
             if ($t !== '' || $d !== '' || $r !== '' || $enT !== '' || $enD !== '') {
                 $cleanOverrides[$pageKey] = [
                     'title' => substr($t, 0, 255),
@@ -225,6 +250,133 @@ class SeoController extends Controller
         SiteSetting::set('seo_page_overrides_json', json_encode($cleanOverrides, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '{}');
 
         return redirect()->to(lroute('admin.seo.meta'))->with('status', __('admin_flash.seo_meta_saved'));
+    }
+
+    public function autoTranslateMeta(Request $request, AiTranslatorService $ai): JsonResponse
+    {
+        SiteSetting::autoMigrateIfMissing();
+        if (! $ai->isConfigured()) {
+            return response()->json([
+                'ok' => false,
+                'message' => (string) __('admin_ai.err_not_configured'),
+            ], 422);
+        }
+
+        $targetLocales = array_values(locale_manager()->prefixedLocales());
+
+        $requestedTarget = trim((string) $request->input('target_locale', 'all'));
+        $targetsToRun = $requestedTarget === 'all' || $requestedTarget === ''
+            ? $targetLocales
+            : (in_array($requestedTarget, $targetLocales, true) ? [$requestedTarget] : []);
+
+        if ($targetsToRun === []) {
+            return response()->json(['ok' => false, 'message' => 'Invalid target locale.'], 422);
+        }
+
+        $settings = $this->seo->allSettings();
+        $overrides = json_decode((string) ($settings['seo_page_overrides_json'] ?? ''), true);
+        $overrides = is_array($overrides) ? $overrides : [];
+
+        // Allow passing unsaved default values directly from the form
+        $sourceFields = [
+            'meta_title' => trim((string) $request->input('meta_title', $settings['meta_title'] ?? SeoSettingsService::DEFAULT_SITE_TITLE)),
+            'meta_description' => trim((string) $request->input('meta_description', $settings['meta_description'] ?? SeoSettingsService::DEFAULT_SITE_DESCRIPTION)),
+            'meta_keywords' => trim((string) $request->input('meta_keywords', $settings['meta_keywords'] ?? '')),
+            'seo_guide_title_template' => trim((string) $request->input('seo_guide_title_template', $settings['seo_guide_title_template'] ?? '%title% %sep% Panduan %sitename%')),
+            'seo_breadcrumb_home_label' => trim((string) $request->input('seo_breadcrumb_home_label', $settings['seo_breadcrumb_home_label'] ?? 'Beranda')),
+        ];
+
+        $reqOverrides = $request->input('overrides');
+        $pageKeys = array_keys($this->seo->storefrontPages());
+        foreach ($pageKeys as $pageKey) {
+            $row = is_array($reqOverrides[$pageKey] ?? null) ? $reqOverrides[$pageKey] : ($overrides[$pageKey] ?? []);
+            $pTitle = trim((string) ($row['title'] ?? ''));
+            $pDesc = trim((string) ($row['description'] ?? ''));
+            if ($pTitle !== '') {
+                $sourceFields['page_'.$pageKey.'_title'] = $pTitle;
+            }
+            if ($pDesc !== '') {
+                $sourceFields['page_'.$pageKey.'_description'] = $pDesc;
+            }
+        }
+
+        $metaTranslations = $this->seo->metaTranslations($settings);
+        $lastMeta = ['provider' => '', 'model' => '', 'latency_ms' => 0];
+
+        try {
+            foreach ($targetsToRun as $loc) {
+                $res = $ai->translateSeoMetaPayload($sourceFields, $loc, 'id');
+                $tr = $res['translation'];
+                $locOverrides = [];
+                foreach ($pageKeys as $pageKey) {
+                    $t = trim((string) ($tr['page_'.$pageKey.'_title'] ?? ''));
+                    $d = trim((string) ($tr['page_'.$pageKey.'_description'] ?? ''));
+                    if ($t !== '' || $d !== '') {
+                        $locOverrides[$pageKey] = [
+                            'title' => substr($t, 0, 255),
+                            'description' => substr($d, 0, 500),
+                        ];
+                    }
+                }
+
+                $metaTranslations[$loc] = [
+                    'meta_title' => substr((string) ($tr['meta_title'] ?? ''), 0, 255),
+                    'meta_description' => substr((string) ($tr['meta_description'] ?? ''), 0, 500),
+                    'meta_keywords' => substr((string) ($tr['meta_keywords'] ?? ''), 0, 500),
+                    'seo_guide_title_template' => substr((string) ($tr['seo_guide_title_template'] ?? '%title% %sep% MultiBasa Docs'), 0, 160),
+                    'seo_breadcrumb_home_label' => substr((string) ($tr['seo_breadcrumb_home_label'] ?? ''), 0, 60),
+                    'overrides' => $locOverrides,
+                    'updated_at' => now()->toIso8601String(),
+                ];
+
+                if ($loc === 'en') {
+                    SiteSetting::set('seo_meta_title_en', $metaTranslations[$loc]['meta_title'] ?: null);
+                    SiteSetting::set('seo_meta_description_en', $metaTranslations[$loc]['meta_description'] ?: null);
+                    SiteSetting::set('seo_guide_title_template_en', $metaTranslations[$loc]['seo_guide_title_template'] ?: null);
+                    SiteSetting::set('seo_breadcrumb_home_label_en', $metaTranslations[$loc]['seo_breadcrumb_home_label'] ?: null);
+
+                    foreach ($pageKeys as $pageKey) {
+                        if (isset($locOverrides[$pageKey])) {
+                            $existing = is_array($overrides[$pageKey] ?? null) ? $overrides[$pageKey] : [];
+                            $overrides[$pageKey] = [
+                                'title' => (string) ($existing['title'] ?? ''),
+                                'description' => (string) ($existing['description'] ?? ''),
+                                'robots' => (string) ($existing['robots'] ?? ''),
+                                'en_title' => $locOverrides[$pageKey]['title'],
+                                'en_description' => $locOverrides[$pageKey]['description'],
+                            ];
+                        }
+                    }
+                    SiteSetting::set('seo_page_overrides_json', json_encode($overrides, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '{}');
+                }
+
+                $lastMeta = [
+                    'provider' => $res['provider'],
+                    'model' => $res['model'],
+                    'latency_ms' => $res['latency_ms'],
+                ];
+            }
+        } catch (\Throwable $e) {
+            return response()->json([
+                'ok' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+
+        SiteSetting::set(
+            'seo_meta_translations_json',
+            json_encode($metaTranslations, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '{}'
+        );
+
+        return response()->json([
+            'ok' => true,
+            'locales' => $targetsToRun,
+            'translated_count' => count(array_filter($targetLocales, static fn (string $c): bool => ! empty($metaTranslations[$c]))),
+            'total_targets' => count($targetLocales),
+            'provider' => $lastMeta['provider'],
+            'model' => $lastMeta['model'],
+            'latency_ms' => $lastMeta['latency_ms'],
+        ]);
     }
 
     public function social(): View

@@ -166,6 +166,7 @@ $registerAdminRoutes = static function (): void {
 
         Route::get('/meta', [AdminSeoController::class, 'meta'])->name('seo.meta');
         Route::post('/meta', [AdminSeoController::class, 'updateMeta'])->name('seo.meta.update');
+        Route::post('/meta/auto-translate', [AdminSeoController::class, 'autoTranslateMeta'])->name('seo.meta.auto-translate');
 
         Route::get('/social', [AdminSeoController::class, 'social'])->name('seo.social');
         Route::post('/social', [AdminSeoController::class, 'updateSocial'])->name('seo.social.update');

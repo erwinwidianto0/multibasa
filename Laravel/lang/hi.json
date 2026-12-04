@@ -3640,5 +3640,12 @@
     "sitemap.section_guides": "गाइड और ट्यूटोरियल",
     "sitemap.section_pages": "मुख्य पेज",
     "sitemap.subtitle": "MultiBasa के उत्पाद, जानकारी और मार्गदर्शिका पृष्ठों का साइटमैप।",
-    "sitemap.updated_prefix": "अपडेट किया गया"
+    "sitemap.updated_prefix": "अपडेट किया गया",
+    "admin_seo.meta_ai_heading": "मेटा ऑटो ट्रांसलेट (14 भाषाएँ)",
+    "admin_seo.meta_ai_desc": "ऊपर केवल डिफ़ॉल्ट मेटा सेटिंग भरें। एक क्लिक में ग्लोबल मेटा, टाइटल टेम्पलेट, ब्रेडक्रंब लेबल और पेज ओवरराइड सभी 14 लक्षित भाषाओं में ऑटो-अनुवाद करें।",
+    "admin_seo.meta_ai_btn": "मेटा ऑटो ट्रांसलेट (14 भाषाएँ)",
+    "admin_seo.meta_ai_running": "अनुवाद हो रहा है :current/:total (:locale)...",
+    "admin_seo.meta_ai_done": "पूर्ण! :provider के माध्यम से :count/:total भाषाएँ अनुवादित हुईं।",
+    "admin_seo.meta_ai_not_configured": "AI प्रदाता अभी कॉन्फ़िगर नहीं है। पहले अपनी API कुंजी सेट करें:",
+    "admin_seo.meta_ai_status_label": "मेटा अनुवाद स्थिति:"
 }

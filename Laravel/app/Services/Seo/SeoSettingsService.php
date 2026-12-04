@@ -296,6 +296,7 @@ class SeoSettingsService
                 'seo_meta_description_en',
                 'seo_guide_title_template_en',
                 'seo_breadcrumb_home_label_en',
+                'seo_meta_translations_json',
                 'seo_page_overrides_json',
                 'seo_og_site_name',
                 'seo_og_locale',
@@ -539,17 +540,21 @@ class SeoSettingsService
             $desc = isset($pageOverride['description']) && trim((string) $pageOverride['description']) !== ''
                 ? trim((string) $pageOverride['description'])
                 : null;
-        } elseif ($targetLocale === 'en') {
-            $title = isset($pageOverride['en_title']) && trim((string) $pageOverride['en_title']) !== ''
-                ? trim((string) $pageOverride['en_title'])
-                : null;
-            $desc = isset($pageOverride['en_description']) && trim((string) $pageOverride['en_description']) !== ''
-                ? trim((string) $pageOverride['en_description'])
-                : null;
         } else {
-            // Non-id/en locales use their native localized Blade @section('title') & lang/{locale}.json copy
-            $title = null;
-            $desc = null;
+            $metaTranslations = $this->metaTranslations($settings);
+            $locOv = is_array($metaTranslations[$targetLocale]['overrides'][$baseRoute] ?? null)
+                ? $metaTranslations[$targetLocale]['overrides'][$baseRoute]
+                : [];
+            $title = isset($locOv['title']) && trim((string) $locOv['title']) !== ''
+                ? trim((string) $locOv['title'])
+                : ($targetLocale === 'en' && isset($pageOverride['en_title']) && trim((string) $pageOverride['en_title']) !== ''
+                    ? trim((string) $pageOverride['en_title'])
+                    : null);
+            $desc = isset($locOv['description']) && trim((string) $locOv['description']) !== ''
+                ? trim((string) $locOv['description'])
+                : ($targetLocale === 'en' && isset($pageOverride['en_description']) && trim((string) $pageOverride['en_description']) !== ''
+                    ? trim((string) $pageOverride['en_description'])
+                    : null);
         }
 
         return [
@@ -576,7 +581,13 @@ class SeoSettingsService
         $category = trim((string) ($guide->category?->localizedName($targetLocale) ?? $defaultCategory)) ?: $defaultCategory;
 
         if ($targetLocale !== 'id') {
-            $template = trim((string) ($all['seo_guide_title_template_en'] ?? '%title% %sep% MultiBasa Docs'));
+            $metaTranslations = $this->metaTranslations($all);
+            $locTpl = trim((string) ($metaTranslations[$targetLocale]['seo_guide_title_template'] ?? ''));
+            $template = $locTpl !== ''
+                ? $locTpl
+                : ($targetLocale === 'en'
+                    ? trim((string) ($all['seo_guide_title_template_en'] ?? '%title% %sep% MultiBasa Docs'))
+                    : '%title% %sep% MultiBasa Docs');
             if ($template === '') {
                 $template = '%title% %sep% MultiBasa Docs';
             }
@@ -622,15 +633,34 @@ class SeoSettingsService
         $all = $settings ?? $this->allSettings();
         $target = $locale ?? current_locale();
 
+        $metaTranslations = $target !== 'id' ? $this->metaTranslations($all) : [];
+        $locHomeLabel = $target !== 'id' ? trim((string) ($metaTranslations[$target]['seo_breadcrumb_home_label'] ?? '')) : '';
+
         return [
             'enabled' => $this->isModuleEnabled('seo_mod_breadcrumbs', $all),
             'home_label' => $target === 'id'
                 ? (trim((string) ($all['seo_breadcrumb_home_label'] ?? 'Beranda')) ?: 'Beranda')
-                : ($target === 'en'
-                    ? (trim((string) ($all['seo_breadcrumb_home_label_en'] ?? 'Home')) ?: 'Home')
-                    : __('nav.home')),
+                : ($locHomeLabel !== ''
+                    ? $locHomeLabel
+                    : ($target === 'en'
+                        ? (trim((string) ($all['seo_breadcrumb_home_label_en'] ?? 'Home')) ?: 'Home')
+                        : __('nav.home'))),
             'separator' => trim((string) ($all['seo_breadcrumb_separator'] ?? '›')) ?: '›',
         ];
+    }
+
+    /**
+     * Decode per-locale AI-translated meta settings stored in seo_meta_translations_json.
+     *
+     * @param  array<string, string|null>|null  $settings
+     * @return array<string, array<string, mixed>>
+     */
+    public function metaTranslations(?array $settings = null): array
+    {
+        $all = $settings ?? $this->allSettings();
+        $decoded = $this->decodeJsonArray((string) ($all['seo_meta_translations_json'] ?? ''));
+
+        return is_array($decoded) ? $decoded : [];
     }
 
     /**

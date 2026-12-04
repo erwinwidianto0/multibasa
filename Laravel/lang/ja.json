@@ -3640,5 +3640,12 @@
     "sitemap.section_guides": "ガイド・チュートリアル",
     "sitemap.section_pages": "主要ページ",
     "sitemap.subtitle": "MultiBasaの製品・情報・ガイドページのサイトマップ。",
-    "sitemap.updated_prefix": "更新日"
+    "sitemap.updated_prefix": "更新日",
+    "admin_seo.meta_ai_heading": "メタ自動翻訳（14言語）",
+    "admin_seo.meta_ai_desc": "上のデフォルトメタ設定のみを入力してください。ワンクリックでグローバルメタ、タイトルテンプレート、パンくずラベル、ページ上書きを14の対象言語へ自動翻訳します。",
+    "admin_seo.meta_ai_btn": "メタを自動翻訳（14言語）",
+    "admin_seo.meta_ai_running": "翻訳中 :current/:total (:locale)...",
+    "admin_seo.meta_ai_done": "完了！:provider 経由で :count/:total 言語の翻訳を更新しました。",
+    "admin_seo.meta_ai_not_configured": "AIプロバイダーが未設定です。先にAPIキーを設定してください：",
+    "admin_seo.meta_ai_status_label": "メタ翻訳ステータス："
 }

@@ -3640,5 +3640,12 @@
     "sitemap.section_guides": "가이드 및 튜토리얼",
     "sitemap.section_pages": "주요 페이지",
     "sitemap.subtitle": "MultiBasa 제품, 정보 및 가이드 페이지 사이트맵입니다.",
-    "sitemap.updated_prefix": "업데이트"
+    "sitemap.updated_prefix": "업데이트",
+    "admin_seo.meta_ai_heading": "메타 자동 번역 (14개 언어)",
+    "admin_seo.meta_ai_desc": "위의 기본 메타 설정만 입력하세요. 한 번의 클릭으로 전역 메타, 제목 템플릿, 브레드크럼 라벨 및 페이지별 재정의를 14개 대상 언어로 자동 번역합니다.",
+    "admin_seo.meta_ai_btn": "메타 자동 번역 (14개 언어)",
+    "admin_seo.meta_ai_running": "번역 중 :current/:total (:locale)...",
+    "admin_seo.meta_ai_done": "완료! :provider 통해 :count/:total개 언어 번역이 업데이트되었습니다.",
+    "admin_seo.meta_ai_not_configured": "AI 제공업체가 아직 설정되지 않았습니다. 먼저 API 키를 설정하세요:",
+    "admin_seo.meta_ai_status_label": "메타 번역 상태:"
 }

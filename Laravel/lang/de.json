@@ -3640,5 +3640,12 @@
     "sitemap.section_guides": "Anleitungen & Tutorials",
     "sitemap.section_pages": "Hauptseiten",
     "sitemap.subtitle": "Sitemap der Produkt-, Informations- und Anleitungsseiten von MultiBasa.",
-    "sitemap.updated_prefix": "Aktualisiert"
+    "sitemap.updated_prefix": "Aktualisiert",
+    "admin_seo.meta_ai_heading": "Meta automatisch übersetzen (14 Sprachen)",
+    "admin_seo.meta_ai_desc": "Richten Sie oben nur die Standard-Meta-Felder ein. Ein Klick übersetzt globale Meta-Daten, Titelvorlage, Breadcrumb-Label und Seiten-Overrides automatisch in alle 14 Zielsprachen.",
+    "admin_seo.meta_ai_btn": "Meta automatisch übersetzen (14 Sprachen)",
+    "admin_seo.meta_ai_running": "Übersetze :current/:total (:locale)...",
+    "admin_seo.meta_ai_done": "Fertig! :count/:total Sprachen über :provider übersetzt.",
+    "admin_seo.meta_ai_not_configured": "Der KI-Anbieter ist noch nicht konfiguriert. API-Schlüssel zuerst einrichten unter",
+    "admin_seo.meta_ai_status_label": "Meta-Übersetzungsstatus:"
 }

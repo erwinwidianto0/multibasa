@@ -181,22 +181,6 @@
                                 <label class="block text-[11px] font-medium text-slate-700 dark:text-slate-300 mb-1">{{ __('admin_seo.meta_ov_desc') }}</label>
                                 <textarea name="overrides[{{ $pageKey }}][description]" rows="2" placeholder="{{ $pageInfo['default_desc'] }}" class="arc-input !text-xs">{{ old('overrides.'.$pageKey.'.description', $ov['description'] ?? '') }}</textarea>
                             </div>
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-200/70 dark:border-slate-800">
-                                <div>
-                                    <label class="block text-[11px] font-medium text-teal-700 dark:text-teal-400 mb-1">English Meta Title ({{ $pageInfo['en_path'] ?? '/en' }})</label>
-                                    <input type="text" name="overrides[{{ $pageKey }}][en_title]"
-                                           value="{{ old('overrides.'.$pageKey.'.en_title', $ov['en_title'] ?? '') }}"
-                                           placeholder="{{ $pageInfo['default_en_title'] ?? $pageInfo['default_title'] }}"
-                                           class="arc-input !text-xs">
-                                </div>
-                                <div>
-                                    <label class="block text-[11px] font-medium text-teal-700 dark:text-teal-400 mb-1">{{ __('admin_seo.meta_ov_en_desc') }}</label>
-                                    <input type="text" name="overrides[{{ $pageKey }}][en_description]"
-                                           value="{{ old('overrides.'.$pageKey.'.en_description', $ov['en_description'] ?? '') }}"
-                                           placeholder="{{ $pageInfo['default_en_desc'] ?? $pageInfo['default_desc'] }}"
-                                           class="arc-input !text-xs">
-                                </div>
-                            </div>
                             <div>
                                 <label class="block text-[11px] font-medium text-slate-700 dark:text-slate-300 mb-1">{{ __('admin_seo.meta_ov_robots') }}</label>
                                 @php $pageRobots = old('overrides.'.$pageKey.'.robots', $ov['robots'] ?? ''); @endphp
@@ -213,53 +197,69 @@
             </div>
         </div>
 
-        {{-- Multilingual Auto-Detect & Global English Defaults --}}
+        {{-- Multilingual Auto-Detect & 1-Click Auto Translate Meta (14 Languages) --}}
         <div class="arc-bento-card p-6 bg-white dark:bg-[#121620] space-y-4">
             <div class="border-b border-slate-100 dark:border-slate-800 pb-3">
-                <h2 class="text-sm font-medium text-slate-900 dark:text-white">{!! __('admin_seo.meta_multi_heading_html') !!}</h2>
+                <h2 class="text-sm font-medium text-slate-900 dark:text-white">{{ __('admin_seo.meta_ai_heading') }}</h2>
                 <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    {!! __('admin_seo.meta_multi_desc') !!}
+                    {{ __('admin_seo.meta_ai_desc') }}
                 </p>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                    <label for="seo_auto_detect_locale_mode" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">{!! __('admin_seo.meta_multi_mode_label_html') !!}</label>
-                    @php $detectMode = old('seo_auto_detect_locale_mode', $settings['seo_auto_detect_locale_mode'] ?? 'auto_redirect'); @endphp
-                    <select id="seo_auto_detect_locale_mode" name="seo_auto_detect_locale_mode" class="arc-input !text-xs">
-                        <option value="auto_redirect" {{ $detectMode === 'auto_redirect' ? 'selected' : '' }}>{{ __('admin_seo.meta_multi_mode_redirect') }}</option>
-                        <option value="banner" {{ $detectMode === 'banner' ? 'selected' : '' }}>{{ __('admin_seo.meta_multi_mode_banner') }}</option>
-                        <option value="off" {{ $detectMode === 'off' ? 'selected' : '' }}>{{ __('admin_seo.meta_multi_mode_off') }}</option>
-                    </select>
-                </div>
-
-                <div>
-                    <label for="seo_breadcrumb_home_label_en" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">{{ __('admin_seo.meta_bc_home_en') }}</label>
-                    <input type="text" id="seo_breadcrumb_home_label_en" name="seo_breadcrumb_home_label_en"
-                           value="{{ old('seo_breadcrumb_home_label_en', $settings['seo_breadcrumb_home_label_en'] ?? 'Home') }}"
-                           maxlength="60" placeholder="Home" class="arc-input !text-xs">
-                </div>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                    <label for="seo_meta_title_en" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">{{ __('admin_seo.meta_global_title_en') }}</label>
-                    <input type="text" id="seo_meta_title_en" name="seo_meta_title_en"
-                           value="{{ old('seo_meta_title_en', $settings['seo_meta_title_en'] ?? '') }}"
-                           maxlength="255" placeholder="{{ __('admin_seo.meta_en_title_ph') }}" class="arc-input !text-xs">
-                </div>
-
-                <div>
-                    <label for="seo_guide_title_template_en" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">{{ __('admin_seo.meta_guide_tpl_en') }}</label>
-                    <input type="text" id="seo_guide_title_template_en" name="seo_guide_title_template_en"
-                           value="{{ old('seo_guide_title_template_en', $settings['seo_guide_title_template_en'] ?? '%title% %sep% MultiBasa Docs') }}"
-                           maxlength="160" placeholder="%title% %sep% MultiBasa Docs" class="arc-input !text-xs font-mono-clean">
-                </div>
-            </div>
-
             <div>
-                <label for="seo_meta_description_en" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">{{ __('admin_seo.meta_global_desc_en') }}</label>
-                <textarea id="seo_meta_description_en" name="seo_meta_description_en" rows="2" maxlength="500" placeholder="{{ __('admin_seo.meta_en_desc_ph') }}" class="arc-input !text-xs">{{ old('seo_meta_description_en', $settings['seo_meta_description_en'] ?? '') }}</textarea>
+                <label for="seo_auto_detect_locale_mode" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">{!! __('admin_seo.meta_multi_mode_label_html') !!}</label>
+                @php $detectMode = old('seo_auto_detect_locale_mode', $settings['seo_auto_detect_locale_mode'] ?? 'auto_redirect'); @endphp
+                <select id="seo_auto_detect_locale_mode" name="seo_auto_detect_locale_mode" class="arc-input !text-xs">
+                    <option value="auto_redirect" {{ $detectMode === 'auto_redirect' ? 'selected' : '' }}>{{ __('admin_seo.meta_multi_mode_redirect') }}</option>
+                    <option value="banner" {{ $detectMode === 'banner' ? 'selected' : '' }}>{{ __('admin_seo.meta_multi_mode_banner') }}</option>
+                    <option value="off" {{ $detectMode === 'off' ? 'selected' : '' }}>{{ __('admin_seo.meta_multi_mode_off') }}</option>
+                </select>
+            </div>
+
+            <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="space-y-1">
+                        <div class="text-xs font-medium text-slate-800 dark:text-slate-200">
+                            {{ __('admin_seo.meta_ai_status_label') }}
+                            <span id="metaAiCountBadge" class="ml-1 font-mono-clean text-teal-700 dark:text-teal-400">{{ count($translatedMetaLocales) }}/{{ count($targetLocales) }}</span>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5" id="metaAiLocaleBadges">
+                            @foreach($targetLocales as $locCode)
+                                @php $hasLoc = in_array($locCode, $translatedMetaLocales, true); @endphp
+                                <span data-meta-loc-badge="{{ $locCode }}"
+                                      class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono-clean uppercase border {{ $hasLoc ? 'bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 border-teal-300/70 dark:border-teal-700/60' : 'bg-white dark:bg-slate-900 text-slate-400 border-slate-200 dark:border-slate-700' }}">
+                                    {{ $locCode }}
+                                </span>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <button type="button"
+                            id="btnAutoTranslateMeta"
+                            data-endpoint="{{ lroute('admin.seo.meta.auto-translate') }}"
+                            @if(! $aiConfigured) disabled @endif
+                            class="arc-btn-secondary !py-2 !px-4 !text-xs inline-flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed">
+                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m10.5 21 5.25-11.25L21 21m-9-3h7.5M3 5.621a48.474 48.474 0 0 1 6-.371m0 0c1.12 0 2.233.038 3.334.114M9 5.25V3m3.334 2.364C11.176 10.658 7.69 15.08 3 17.502m9.334-12.138c.896.061 1.785.147 2.666.257m-4.589 8.495a18.023 18.023 0 0 1-3.827-5.802"/></svg>
+                        <span>{{ __('admin_seo.meta_ai_btn') }}</span>
+                    </button>
+                </div>
+
+                @if(! $aiConfigured)
+                    <p class="text-[11px] text-amber-700 dark:text-amber-400">
+                        {{ __('admin_seo.meta_ai_not_configured') }}
+                        <a href="{{ lroute('admin.ai-translator') }}" class="underline font-medium">{{ __('admin.nav_ai_translator') }}</a>.
+                    </p>
+                @endif
+
+                <div id="metaAiProgressWrap" class="hidden space-y-1.5 pt-1">
+                    <div class="flex items-center justify-between text-[11px]">
+                        <span id="metaAiProgressText" class="text-slate-600 dark:text-slate-300"></span>
+                        <span id="metaAiProgressPct" class="font-mono-clean tabular-nums text-teal-700 dark:text-teal-400">0%</span>
+                    </div>
+                    <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                        <div id="metaAiProgressBar" class="h-full bg-teal-600 transition-all duration-200" style="width: 0%"></div>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -386,6 +386,107 @@
         if (el) { el.addEventListener('input', sync); el.addEventListener('change', sync); }
     });
     sync();
+
+    var aiBtn = document.getElementById('btnAutoTranslateMeta');
+    if (aiBtn) {
+        var targetLocales = @json($targetLocales);
+        var csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        var progressWrap = document.getElementById('metaAiProgressWrap');
+        var progressText = document.getElementById('metaAiProgressText');
+        var progressPct = document.getElementById('metaAiProgressPct');
+        var progressBar = document.getElementById('metaAiProgressBar');
+        var countBadge = document.getElementById('metaAiCountBadge');
+        var msgRunning = @json(__('admin_seo.meta_ai_running'));
+        var msgDone = @json(__('admin_seo.meta_ai_done'));
+
+        function collectOverrides() {
+            var out = {};
+            document.querySelectorAll('[name^="overrides["]').forEach(function(input) {
+                var m = input.name.match(/^overrides\[([^\]]+)\]\[(title|description)\]$/);
+                if (!m) return;
+                if (!out[m[1]]) out[m[1]] = {};
+                out[m[1]][m[2]] = input.value || '';
+            });
+            return out;
+        }
+
+        aiBtn.addEventListener('click', async function() {
+            if (aiBtn.disabled || !targetLocales.length) return;
+            aiBtn.disabled = true;
+            if (progressWrap) progressWrap.classList.remove('hidden');
+
+            var endpoint = aiBtn.getAttribute('data-endpoint');
+            var overridesPayload = collectOverrides();
+            var kwInput = document.getElementById('meta_keywords');
+            var lastProvider = 'AI';
+            var doneCount = 0;
+
+            for (var i = 0; i < targetLocales.length; i++) {
+                var loc = targetLocales[i];
+                var pct = Math.round(((i) / targetLocales.length) * 100);
+                if (progressBar) progressBar.style.width = pct + '%';
+                if (progressPct) progressPct.textContent = pct + '%';
+                if (progressText) {
+                    progressText.className = 'text-slate-600 dark:text-slate-300';
+                    progressText.textContent = msgRunning
+                        .replace(':current', String(i + 1))
+                        .replace(':total', String(targetLocales.length))
+                        .replace(':locale', loc.toUpperCase());
+                }
+
+                try {
+                    var res = await fetch(endpoint, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken
+                        },
+                        body: JSON.stringify({
+                            target_locale: loc,
+                            meta_title: titleInput ? titleInput.value : '',
+                            meta_description: descInput ? descInput.value : '',
+                            meta_keywords: kwInput ? kwInput.value : '',
+                            seo_guide_title_template: tplInput ? tplInput.value : '',
+                            seo_breadcrumb_home_label: bcHome ? bcHome.value : '',
+                            overrides: overridesPayload
+                        })
+                    });
+                    var json = await res.json();
+                    if (!res.ok || !json.ok) {
+                        throw new Error(json.message || 'HTTP ' + res.status);
+                    }
+                    doneCount++;
+                    if (json.provider) lastProvider = json.provider;
+                    if (countBadge && typeof json.translated_count === 'number') {
+                        countBadge.textContent = json.translated_count + '/' + targetLocales.length;
+                    }
+                    var badge = document.querySelector('[data-meta-loc-badge="' + loc + '"]');
+                    if (badge) {
+                        badge.className = 'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono-clean uppercase border bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 border-teal-300/70 dark:border-teal-700/60';
+                    }
+                } catch (err) {
+                    if (progressText) {
+                        progressText.className = 'text-rose-600 dark:text-rose-400 font-medium';
+                        progressText.textContent = loc.toUpperCase() + ': ' + (err.message || 'Error');
+                    }
+                    aiBtn.disabled = false;
+                    return;
+                }
+            }
+
+            if (progressBar) progressBar.style.width = '100%';
+            if (progressPct) progressPct.textContent = '100%';
+            if (progressText) {
+                progressText.className = 'text-teal-700 dark:text-teal-400 font-medium';
+                progressText.textContent = msgDone
+                    .replace(':count', String(doneCount))
+                    .replace(':total', String(targetLocales.length))
+                    .replace(':provider', lastProvider);
+            }
+            aiBtn.disabled = false;
+        });
+    }
 })();
 </script>
 @endsection

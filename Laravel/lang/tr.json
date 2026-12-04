@@ -3640,5 +3640,12 @@
     "sitemap.section_guides": "Rehberler ve Eğitimler",
     "sitemap.section_pages": "Ana Sayfalar",
     "sitemap.subtitle": "MultiBasa ürün, bilgi ve rehber sayfalarının site haritası.",
-    "sitemap.updated_prefix": "Güncellendi"
+    "sitemap.updated_prefix": "Güncellendi",
+    "admin_seo.meta_ai_heading": "Meta Otomatik Çeviri (14 Dil)",
+    "admin_seo.meta_ai_desc": "Yukarıda yalnızca Varsayılan Meta alanlarını doldurun. Tek tıkla Global Meta, Başlık Şablonu, İçerik Haritası etiketi ve Sayfa Geçersiz Kılmalarını 14 hedef dile otomatik çevirin.",
+    "admin_seo.meta_ai_btn": "Meta Otomatik Çevir (14 Dil)",
+    "admin_seo.meta_ai_running": "Çevriliyor :current/:total (:locale)...",
+    "admin_seo.meta_ai_done": "Tamamlandı! :provider üzerinden :count/:total dil çevrildi.",
+    "admin_seo.meta_ai_not_configured": "Yapay zeka sağlayıcısı henüz yapılandırılmadı. Önce API anahtarınızı ayarlayın:",
+    "admin_seo.meta_ai_status_label": "Meta çeviri durumu:"
 }

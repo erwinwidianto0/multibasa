@@ -3640,5 +3640,12 @@
     "sitemap.section_guides": "教程与指南",
     "sitemap.section_pages": "主要页面",
     "sitemap.subtitle": "MultiBasa 产品、信息与使用指南页面的站点地图。",
-    "sitemap.updated_prefix": "更新于"
+    "sitemap.updated_prefix": "更新于",
+    "admin_seo.meta_ai_heading": "自动翻译 Meta（14 种语言）",
+    "admin_seo.meta_ai_desc": "只需填写上方的默认 Meta 设置。一键即可将全局 Meta、标题模板、面包屑标签和页面覆盖自动翻译为全部 14 种目标语言。",
+    "admin_seo.meta_ai_btn": "自动翻译 Meta（14 种语言）",
+    "admin_seo.meta_ai_running": "正在翻译 :current/:total (:locale)...",
+    "admin_seo.meta_ai_done": "完成！已通过 :provider 更新 :count/:total 种语言的 Meta 翻译。",
+    "admin_seo.meta_ai_not_configured": "尚未配置 AI 提供商。请先在此处设置 API 密钥：",
+    "admin_seo.meta_ai_status_label": "Meta 翻译状态："
 }

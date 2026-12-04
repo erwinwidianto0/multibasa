@@ -677,6 +677,62 @@ class AiTranslatorService
     }
 
     /**
+     * Translate global & per-page SEO meta fields (Default -> Target Locale) using the configured BYOK AI provider.
+     *
+     * @param  array<string, string>  $sourceFields
+     * @return array{translation: array<string, string>, provider: string, model: string, latency_ms: int}
+     */
+    public function translateSeoMetaPayload(array $sourceFields, string $targetLocale, string $sourceLocale = 'id'): array
+    {
+        $cfg = $this->getPublicSettings();
+        if (! $cfg['is_configured']) {
+            throw new \RuntimeException((string) __('admin_ai.err_not_configured'));
+        }
+
+        $target = locale_manager()->normalize($targetLocale);
+        if ($target === $sourceLocale) {
+            throw new \RuntimeException('Target language must differ from source language.');
+        }
+
+        $cleanSource = [];
+        foreach ($sourceFields as $key => $value) {
+            $trimmed = trim((string) $value);
+            if ($trimmed !== '') {
+                $cleanSource[(string) $key] = $trimmed;
+            }
+        }
+
+        if ($cleanSource === []) {
+            throw new \RuntimeException((string) __('admin_ai.err_empty_source'));
+        }
+
+        $started = microtime(true);
+        $this->lastUsedModel = null;
+        $this->lastUsedProvider = null;
+        $this->lastUsedProviderLabel = null;
+
+        $translated = $this->translateWithRetry($cleanSource, $target, $sourceLocale, $cfg, []);
+        $result = [];
+        foreach ($cleanSource as $key => $orig) {
+            $val = trim((string) ($translated[$key] ?? $orig));
+            $val = (string) preg_replace('/\s*[\x{2014}\x{2013}]\s*/u', ' - ', $val);
+            if ($key === 'meta_title' || str_ends_with($key, '_title')) {
+                $val = Str::limit($val, 70, '');
+            } elseif ($key === 'meta_description' || str_ends_with($key, '_description')) {
+                $val = Str::limit($val, 165, '');
+            }
+            $result[$key] = $val;
+        }
+
+        return [
+            'translation' => $result,
+            'provider' => (string) ($this->lastUsedProviderLabel ?: $this->lastUsedProvider ?: $cfg['provider']),
+            'model' => (string) ($this->lastUsedModel ?: $cfg['model']),
+            'latency_ms' => (int) round((microtime(true) - $started) * 1000),
+        ];
+    }
+
+    /**
      * Guarantee SEO completeness and reject untranslated or wrong-script AI output before saving.
      *
      * @param  array<string, string>  $sourceFields

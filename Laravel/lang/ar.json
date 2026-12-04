@@ -3640,5 +3640,12 @@
     "sitemap.section_guides": "الأدلة والشروحات",
     "sitemap.section_pages": "الصفحات الرئيسية",
     "sitemap.subtitle": "خريطة صفحات المنتجات والمعلومات والأدلة في MultiBasa.",
-    "sitemap.updated_prefix": "آخر تحديث"
+    "sitemap.updated_prefix": "آخر تحديث",
+    "admin_seo.meta_ai_heading": "الترجمة التلقائية للبيانات الوصفية (14 لغة)",
+    "admin_seo.meta_ai_desc": "يكفي ضبط إعدادات البيانات الوصفية الافتراضية أعلاه. انقر مرة واحدة لترجمة البيانات العامة وقالب العنوان وتسمية مسار التنقل وتخصيصات الصفحات إلى 14 لغة تلقائيا.",
+    "admin_seo.meta_ai_btn": "ترجمة البيانات تلقائيا (14 لغة)",
+    "admin_seo.meta_ai_running": "جار الترجمة :current/:total (:locale)...",
+    "admin_seo.meta_ai_done": "تم! تمت ترجمة :count/:total لغة عبر :provider.",
+    "admin_seo.meta_ai_not_configured": "مزود الذكاء الاصطناعي غير مهيأ بعد. قم بإعداد مفتاح API أولا في",
+    "admin_seo.meta_ai_status_label": "حالة ترجمة البيانات الوصفية:"
 }

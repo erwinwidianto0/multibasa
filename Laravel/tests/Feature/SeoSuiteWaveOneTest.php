@@ -257,4 +257,88 @@ class SeoSuiteWaveOneTest extends TestCase
         ])->assertRedirect(route('admin.seo.webmaster'))
           ->assertSessionHas('status');
     }
+
+    public function test_meta_page_uses_default_only_inputs_and_auto_translates_to_target_locales(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        // UI /admin/seo/meta only shows Default fields + Auto Translate Meta button (no manual *_en duplicates)
+        $this->actingAs($admin)->get(route('admin.seo.meta'))
+            ->assertOk()
+            ->assertSee('id="btnAutoTranslateMeta"', false)
+            ->assertDontSee('name="seo_meta_title_en"', false)
+            ->assertDontSee('name="seo_meta_description_en"', false)
+            ->assertDontSee('name="overrides[pricing][en_title]"', false);
+
+        // Configure Gemini BYOK mock
+        app(\App\Services\Ai\AiTranslatorService::class)->saveSettings([
+            'provider' => 'gemini',
+            'model' => 'gemini-4-hydrogen',
+            'api_key' => 'AIzaSyFakeTestKey1234567890',
+        ]);
+
+        Http::fake([
+            'https://generativelanguage.googleapis.com/*' => Http::sequence()
+                ->push([
+                    'outputs' => [[
+                        'type' => 'text',
+                        'text' => json_encode([
+                            'meta_title' => 'MultiBasa - WordPress AI Plugin',
+                            'meta_description' => 'Translate WordPress with your own AI API key.',
+                            'meta_keywords' => 'wordpress, translation',
+                            'seo_guide_title_template' => '%title% %sep% MultiBasa Docs',
+                            'seo_breadcrumb_home_label' => 'Home',
+                            'page_pricing_title' => 'MultiBasa Pricing Plans',
+                            'page_pricing_description' => 'Transparent plans with zero per-word fees.',
+                        ]),
+                    ]],
+                ], 200)
+                ->push([
+                    'outputs' => [[
+                        'type' => 'text',
+                        'text' => json_encode([
+                            'meta_title' => 'MultiBasa - WordPress AI翻訳プラグイン',
+                            'meta_description' => '独自のAI APIキーでWordPressを翻訳します。',
+                            'meta_keywords' => 'WordPress, 多言語',
+                            'seo_guide_title_template' => '%title% %sep% MultiBasa ガイド',
+                            'seo_breadcrumb_home_label' => 'ホーム',
+                            'page_pricing_title' => 'MultiBasa 料金プラン',
+                            'page_pricing_description' => '単語ごとの従量課金なしの明確な料金プラン。',
+                        ]),
+                    ]],
+                ], 200),
+        ]);
+
+        $payload = [
+            'meta_title' => 'MultiBasa - Plugin Terjemahan AI WordPress',
+            'meta_description' => 'Terjemahkan WordPress dengan API key AI Anda sendiri.',
+            'meta_keywords' => 'wordpress, terjemahan',
+            'seo_guide_title_template' => '%title% %sep% Panduan %sitename%',
+            'seo_breadcrumb_home_label' => 'Beranda',
+            'overrides' => [
+                'pricing' => [
+                    'title' => 'Harga Resmi MultiBasa',
+                    'description' => 'Paket transparan tanpa biaya per kata.',
+                ],
+            ],
+        ];
+
+        $resEn = $this->actingAs($admin)->postJson(route('admin.seo.meta.auto-translate'), $payload + ['target_locale' => 'en']);
+        $this->assertSame(200, $resEn->status(), $resEn->content());
+        $resEn->assertJsonPath('ok', true);
+
+        $resJa = $this->actingAs($admin)->postJson(route('admin.seo.meta.auto-translate'), $payload + ['target_locale' => 'ja']);
+        $this->assertSame(200, $resJa->status(), $resJa->content());
+        $resJa->assertJsonPath('ok', true);
+
+        $seo = app(\App\Services\Seo\SeoSettingsService::class);
+        $all = $seo->allSettings();
+        $enMeta = $seo->resolvePageMeta('pricing', $all, 'en');
+        $jaMeta = $seo->resolvePageMeta('pricing', $all, 'ja');
+
+        $this->assertSame('MultiBasa Pricing Plans', $enMeta['title']);
+        $this->assertSame('MultiBasa 料金プラン', $jaMeta['title']);
+        $this->assertSame('Home', $seo->breadcrumbConfig(null, 'en')['home_label']);
+        $this->assertSame('ホーム', $seo->breadcrumbConfig(null, 'ja')['home_label']);
+    }
 }

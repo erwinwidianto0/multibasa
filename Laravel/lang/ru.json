@@ -3640,5 +3640,12 @@
     "sitemap.section_guides": "Руководства и инструкции",
     "sitemap.section_pages": "Основные страницы",
     "sitemap.subtitle": "Карта страниц продукта, информации и руководств MultiBasa.",
-    "sitemap.updated_prefix": "Обновлено"
+    "sitemap.updated_prefix": "Обновлено",
+    "admin_seo.meta_ai_heading": "Автоперевод Meta (14 языков)",
+    "admin_seo.meta_ai_desc": "Заполните только стандартные поля Meta выше. Один клик автоматически переведет глобальные Meta, шаблон заголовка, хлебные крошки и переопределения страниц на все 14 языков.",
+    "admin_seo.meta_ai_btn": "Автоперевод Meta (14 языков)",
+    "admin_seo.meta_ai_running": "Перевод :current/:total (:locale)...",
+    "admin_seo.meta_ai_done": "Готово! Переведено языков: :count/:total через :provider.",
+    "admin_seo.meta_ai_not_configured": "AI-провайдер еще не настроен. Сначала укажите API-ключ в",
+    "admin_seo.meta_ai_status_label": "Статус перевода Meta:"
 }

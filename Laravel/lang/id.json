@@ -3640,5 +3640,12 @@
     "sitemap.section_guides": "Artikel & Panduan Penggunaan",
     "sitemap.section_pages": "Halaman Utama",
     "sitemap.subtitle": "Peta situs halaman produk, informasi, dan panduan MultiBasa.",
-    "sitemap.updated_prefix": "Diperbarui"
+    "sitemap.updated_prefix": "Diperbarui",
+    "admin_seo.meta_ai_heading": "Auto Translate Meta (14 Bahasa)",
+    "admin_seo.meta_ai_desc": "Cukup isi pengaturan Meta Default di atas. Klik sekali untuk menerjemahkan otomatis Meta Global, Template Judul, Label Breadcrumb, dan Override Halaman ke 14 bahasa target.",
+    "admin_seo.meta_ai_btn": "Auto Translate Meta (14 Bahasa)",
+    "admin_seo.meta_ai_running": "Menerjemahkan :current/:total (:locale)...",
+    "admin_seo.meta_ai_done": "Selesai! :count/:total bahasa berhasil diterjemahkan via :provider.",
+    "admin_seo.meta_ai_not_configured": "Provider AI belum dikonfigurasi. Atur API key terlebih dahulu di",
+    "admin_seo.meta_ai_status_label": "Status terjemahan meta:"
 }

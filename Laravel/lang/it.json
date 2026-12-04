@@ -3640,5 +3640,12 @@
     "sitemap.section_guides": "Guide e tutorial",
     "sitemap.section_pages": "Pagine principali",
     "sitemap.subtitle": "Mappa del sito delle pagine prodotto, informazioni e guide MultiBasa.",
-    "sitemap.updated_prefix": "Aggiornato"
+    "sitemap.updated_prefix": "Aggiornato",
+    "admin_seo.meta_ai_heading": "Traduci Meta automaticamente (14 lingue)",
+    "admin_seo.meta_ai_desc": "Configura solo i campi Meta predefiniti qui sopra. Un clic traduce automaticamente Meta globali, template titolo, etichetta breadcrumb e override delle pagine in tutte le 14 lingue.",
+    "admin_seo.meta_ai_btn": "Auto traduci Meta (14 lingue)",
+    "admin_seo.meta_ai_running": "Traduzione :current/:total (:locale)...",
+    "admin_seo.meta_ai_done": "Fatto! :count/:total lingue tradotte tramite :provider.",
+    "admin_seo.meta_ai_not_configured": "Provider IA non ancora configurato. Imposta prima la chiave API in",
+    "admin_seo.meta_ai_status_label": "Stato traduzione Meta:"
 }
