@@ -543,12 +543,22 @@ class StorefrontNavigationTest extends TestCase
         $this->assertStringContainsString("frame-ancestors 'self'", (string) $homeResp->headers->get('Content-Security-Policy'));
 
         $html = $homeResp->getContent();
-        // ARIA tablist/table fixes verified: zero intermediate <li class="arc-tour-li">, clean in-laptop GIF preview without modal controls
+        // ARIA tablist/table/DOM deduplication verified: single marquee list, single #ekosistem hub node list, single 15-language SSR list
         $this->assertStringNotContainsString('class="arc-tour-li"', $html);
         $this->assertStringContainsString('<div class="arc-tour-list" role="tablist"', $html);
         $this->assertStringContainsString('id="hero-demo-preview"', $html);
         $this->assertStringNotContainsString('id="hero-video-toggle"', $html);
         $this->assertStringNotContainsString('arc-hero-video-progress', $html);
+        $this->assertSame(1, substr_count($html, 'class="hm-marquee-list"'));
+        $this->assertStringNotContainsString('hm-hub-mobile-grid', $html);
+        $this->assertSame(10, substr_count($html, 'class="hm-hub-node"'));
+        $this->assertStringContainsString('<svg class="hm-hub-svg" viewBox="0 0 1000 360" preserveAspectRatio="none" aria-hidden="true">', $html);
+        $this->assertStringContainsString('<div class="hm-hub-center" aria-hidden="true">', $html);
+        $this->assertSame(15, substr_count($html, 'class="arc-locale-item '));
+        $this->assertStringContainsString('id="footerLocaleMenuPanel"', $html);
+        $this->assertStringContainsString('data-clone-from="siteHeaderLocaleMenu"', $html);
+        $this->assertSame(2, substr_count($html, 'aria-hidden="true"') > 0 ? preg_match_all('/class="arc-locale-panel[^"]*"[^>]*aria-hidden="true"/s', $html) : 0);
+        $this->assertStringContainsString('id="siteHeaderSheet" aria-hidden="true" inert', $html);
 
         // Checkout keeps same-origin-allow-popups for Midtrans Snap compatibility
         $this->get(route('checkout.show', ['plan' => 'personal']))

@@ -143,14 +143,6 @@
                             </li>
                         @endforeach
                     </ul>
-                    <ul class="hm-marquee-list" aria-hidden="true">
-                        @foreach($brands as $b)
-                            <li class="hm-marquee-item">
-                                <img src="{{ asset('images/logos/' . $b['icon']) }}" alt="" aria-hidden="true" width="22" height="22" loading="lazy" decoding="async">
-                                <span>{{ $b['name'] }}</span>
-                            </li>
-                        @endforeach
-                    </ul>
                 </div>
             </div>
         </section>
@@ -454,36 +446,29 @@
                     ];
                 @endphp
 
-                <div class="hm-hub-diagram" aria-hidden="true">
-                    <svg class="hm-hub-svg" viewBox="0 0 1000 360" preserveAspectRatio="none">
+                <div class="hm-hub-diagram">
+                    <svg class="hm-hub-svg" viewBox="0 0 1000 360" preserveAspectRatio="none" aria-hidden="true">
                         @foreach($hubNodes as $node)
                             <path class="hm-hub-line-base" d="{{ $node['path'] }}" pathLength="1" />
                             <path class="hm-hub-line-beam" d="{{ $node['path'] }}" pathLength="1" style="--hm-dash: 1.24; animation-delay: {{ $node['delay'] }};" />
                         @endforeach
                     </svg>
 
-                    <div class="hm-hub-center">
+                    <div class="hm-hub-center" aria-hidden="true">
                         <span class="hm-hub-ripple"></span>
                         <img src="{{ asset('images/multibasa-logo.svg') }}" alt="" width="40" height="40">
                     </div>
 
-                    @foreach($hubNodes as $node)
-                        <div class="hm-hub-node" style="left: {{ $node['x'] }}%; top: {{ $node['y'] }}%; --flash-delay: {{ $node['delay'] }};">
-                            <div class="hm-hub-tile">
-                                <img src="{{ asset('images/logos/' . $node['icon']) }}" alt="" width="24" height="24" loading="lazy">
-                            </div>
-                            <span class="hm-hub-label">{{ $node['name'] }}</span>
-                        </div>
-                    @endforeach
-                </div>
-
-                <div class="hm-hub-mobile-grid">
-                    @foreach($hubNodes as $node)
-                        <div class="hm-hub-mobile-chip">
-                            <img src="{{ asset('images/logos/' . $node['icon']) }}" alt="" aria-hidden="true" width="20" height="20" loading="lazy">
-                            <span>{{ $node['name'] }}</span>
-                        </div>
-                    @endforeach
+                    <ul class="hm-hub-nodes">
+                        @foreach($hubNodes as $node)
+                            <li class="hm-hub-node" style="--hub-x: {{ $node['x'] }}%; --hub-y: {{ $node['y'] }}%; --flash-delay: {{ $node['delay'] }};">
+                                <span class="hm-hub-tile" aria-hidden="true">
+                                    <img src="{{ asset('images/logos/' . $node['icon']) }}" alt="" width="24" height="24" loading="lazy">
+                                </span>
+                                <span class="hm-hub-label">{{ $node['name'] }}</span>
+                            </li>
+                        @endforeach
+                    </ul>
                 </div>
 
                 <a href="{{ lroute('features') }}" class="hm-quiet-link">

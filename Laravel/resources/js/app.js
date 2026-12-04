@@ -101,12 +101,16 @@ function initArcSiteHeader() {
                     document.documentElement.style.overflow = 'hidden';
                 }
                 sheet.dataset.open = 'true';
+                sheet.removeAttribute('aria-hidden');
+                sheet.removeAttribute('inert');
                 if (scrim) scrim.dataset.open = 'true';
                 menuBtn.setAttribute('aria-expanded', 'true');
                 if (openIcon) openIcon.classList.add('hidden');
                 if (closeIcon) closeIcon.classList.remove('hidden');
             } else {
                 delete sheet.dataset.open;
+                sheet.setAttribute('aria-hidden', 'true');
+                sheet.setAttribute('inert', '');
                 if (scrim) delete scrim.dataset.open;
                 if (!document.body.classList.contains('arc-storefront-stage-page')) {
                     document.documentElement.style.overflow = previousOverflow;
@@ -1520,12 +1524,23 @@ function initArcLocaleMenus() {
         const panel = root.querySelector('.arc-locale-panel');
         if (!trigger || !panel) return;
 
+        const cloneSourceId = panel.getAttribute('data-clone-from');
+
         // Portal dropdown panel to body to escape header backdrop-filter containing block
         if (panel.parentElement !== document.body) {
             document.body.appendChild(panel);
         }
 
-        const items = Array.from(panel.querySelectorAll('.arc-locale-item'));
+        const hydrateClonedItems = () => {
+            if (!cloneSourceId) return;
+            const sourcePanel = document.getElementById(cloneSourceId);
+            const sourceList = sourcePanel ? sourcePanel.querySelector('.arc-locale-list') : null;
+            if (!sourceList) return;
+            panel.innerHTML = '';
+            panel.appendChild(sourceList.cloneNode(true));
+        };
+
+        const getItems = () => Array.from(panel.querySelectorAll('.arc-locale-item'));
         let isOpen = false;
 
         const positionPanel = () => {
@@ -1533,6 +1548,7 @@ function initArcLocaleMenus() {
             panel.style.top = '0px';
             panel.style.maxHeight = '';
             panel.hidden = false;
+            panel.removeAttribute('aria-hidden');
             const trRect = trigger.getBoundingClientRect();
             const margin = 12;
             const spaceBelow = Math.max(160, window.innerHeight - trRect.bottom - 8 - margin);
@@ -1564,6 +1580,7 @@ function initArcLocaleMenus() {
             isOpen = false;
             delete panel.dataset.open;
             panel.hidden = true;
+            panel.setAttribute('aria-hidden', 'true');
             trigger.setAttribute('data-state', 'closed');
             trigger.setAttribute('aria-expanded', 'false');
             if (closeCurrentLocale === close) closeCurrentLocale = null;
@@ -1581,6 +1598,7 @@ function initArcLocaleMenus() {
             closeCurrentLocale = close;
             isOpen = true;
 
+            hydrateClonedItems();
             positionPanel();
             requestAnimationFrame(() => {
                 panel.dataset.open = 'true';
@@ -1589,6 +1607,7 @@ function initArcLocaleMenus() {
             trigger.setAttribute('data-state', 'open');
             trigger.setAttribute('aria-expanded', 'true');
 
+            const items = getItems();
             if (focusTarget === 'first' && items.length) {
                 requestAnimationFrame(() => items[0].focus());
             } else if (focusTarget === 'last' && items.length) {
@@ -1620,6 +1639,7 @@ function initArcLocaleMenus() {
                 close(true);
                 return;
             }
+            const items = getItems();
             if (!items.length) return;
             const cur = items.indexOf(document.activeElement);
             if (e.key === 'ArrowDown') {

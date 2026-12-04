@@ -403,7 +403,7 @@
         <div class="arc-site-header-scrim" id="siteHeaderScrim"></div>
 
         {{-- Floating Arc Sheet / Reference Dropdown Menu --}}
-        <div class="arc-site-header-sheet" id="siteHeaderSheet">
+        <div class="arc-site-header-sheet" id="siteHeaderSheet" aria-hidden="true" inert>
             <div class="arc-site-header-sheet-inner">
                 @php
                     $isDocsRoute = in_array($baseRouteName, ['docs', 'docs.show'], true);
@@ -782,6 +782,7 @@
                         :current-locale="$currentLocale"
                         trigger-id="footerLocaleMenuBtn"
                         menu-id="footerLocaleMenuPanel"
+                        clone-from="siteHeaderLocaleMenu"
                     />
                 </div>
             </div>

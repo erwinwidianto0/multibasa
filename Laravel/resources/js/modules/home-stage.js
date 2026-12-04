@@ -407,6 +407,7 @@ export function initHomeStage() {
     }
 
     initHeaderNightTracker();
+    initEcosystemMarquee(reducedMotion);
     initHeroScrollStage(reducedMotion, syncHeroLaptopVisual, lenis);
     initClosingScrollStage(reducedMotion, syncClosingLaptopVisual);
     initStackShowcase(reducedMotion, lenis);
@@ -1936,6 +1937,24 @@ function initSubpageStageReveals(reducedMotion) {
     });
 
     pending.forEach((el) => io.observe(el));
+}
+
+/* ---------- 10. Progressive Seamless Marquee Clone (Zero Static DOM Duplication for Crawlers) ---------- */
+function initEcosystemMarquee(reducedMotion) {
+    if (reducedMotion) return;
+    document.querySelectorAll('.hm-marquee-track').forEach((track) => {
+        if (track.dataset.marqueeReady === 'true') return;
+        const primaryList = track.querySelector('.hm-marquee-list');
+        if (!primaryList) return;
+        if (!track.querySelector('[data-marquee-clone="true"]')) {
+            const clone = primaryList.cloneNode(true);
+            clone.setAttribute('aria-hidden', 'true');
+            clone.setAttribute('inert', '');
+            clone.dataset.marqueeClone = 'true';
+            track.appendChild(clone);
+        }
+        track.setAttribute('data-marquee-ready', 'true');
+    });
 }
 
 /* ---------- 9. Pause Offscreen Infinite CSS Animations (Zero Visual Change, Zero Offscreen GPU) ---------- */

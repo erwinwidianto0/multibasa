@@ -1155,7 +1155,17 @@ html.lenis body {
 
 .hm-marquee-track {
     display: flex;
+    width: auto;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-inline: auto;
+}
+
+.hm-marquee-track[data-marquee-ready="true"] {
     width: max-content;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    margin-inline: 0;
     animation: hm-marquee 48s linear infinite;
 }
 
@@ -2246,15 +2256,8 @@ html.dark .hm-marquee-item img[src*="elementor.svg"] {
 .hm-hub-diagram {
     position: relative;
     width: 100%;
-    height: 360px;
+    height: auto;
     margin: 1rem auto 0;
-    display: none;
-}
-
-@media (min-width: 820px) {
-    .hm-hub-diagram {
-        display: block;
-    }
 }
 
 .hm-hub-svg {
@@ -2263,6 +2266,7 @@ html.dark .hm-marquee-item img[src*="elementor.svg"] {
     width: 100%;
     height: 100%;
     overflow: visible;
+    display: none;
 }
 
 .hm-hub-line-base {
@@ -2301,7 +2305,7 @@ html.dark .hm-marquee-item img[src*="elementor.svg"] {
     border-radius: 26px;
     background: linear-gradient(155deg, #121b17 0%, #070b09 100%);
     border: 1px solid rgba(82, 229, 171, 0.45);
-    display: flex;
+    display: none;
     align-items: center;
     justify-content: center;
     box-shadow: 0 18px 42px -12px rgba(7, 53, 38, 0.45), 0 0 40px color-mix(in oklab, var(--hm-accent) 26%, transparent);
@@ -2329,31 +2333,41 @@ html.dark .hm-marquee-item img[src*="elementor.svg"] {
     }
 }
 
+.hm-hub-nodes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
 .hm-hub-node {
-    position: absolute;
-    transform: translate(-50%, -50%);
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
     align-items: center;
-    gap: 0.45rem;
+    gap: 0.65rem;
+    padding: 0.75rem 0.9rem;
+    border-radius: 16px;
+    background: var(--hm-card);
+    border: 1px solid var(--hm-border);
+    min-width: 0;
     z-index: 3;
 }
 
 .hm-hub-tile {
-    width: 52px;
-    height: 52px;
-    border-radius: 16px;
-    background: var(--hm-card);
-    border: 1px solid var(--hm-border);
-    display: flex;
+    width: 22px;
+    height: 22px;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     position: relative;
-    overflow: hidden;
+    flex-shrink: 0;
 }
 
 .hm-hub-tile::after {
     content: "";
+    display: none;
     position: absolute;
     inset: 0;
     border-radius: inherit;
@@ -2377,45 +2391,71 @@ html.dark .hm-marquee-item img[src*="elementor.svg"] {
 }
 
 .hm-hub-tile img {
-    width: 24px;
-    height: 24px;
+    width: 20px;
+    height: 20px;
     object-fit: contain;
 }
 
 .hm-hub-label {
-    font-size: 0.75rem;
-    color: var(--hm-fg-muted);
+    font-size: 0.84375rem;
+    color: var(--hm-fg);
     font-weight: 500;
-    white-space: nowrap;
-}
-
-.hm-hub-mobile-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.75rem;
 }
 
 @media (min-width: 820px) {
-    .hm-hub-mobile-grid {
-        display: none;
+    .hm-hub-diagram {
+        height: 360px;
     }
-}
 
-.hm-hub-mobile-chip {
-    display: flex;
-    align-items: center;
-    gap: 0.65rem;
-    padding: 0.75rem 0.9rem;
-    border-radius: 16px;
-    background: var(--hm-card);
-    border: 1px solid var(--hm-border);
-    font-size: 0.84375rem;
-    color: var(--hm-fg);
-}
+    .hm-hub-svg {
+        display: block;
+    }
 
-.hm-hub-mobile-chip img {
-    width: 20px;
-    height: 20px;
+    .hm-hub-center {
+        display: flex;
+    }
+
+    .hm-hub-nodes {
+        display: block;
+    }
+
+    .hm-hub-node {
+        position: absolute;
+        left: var(--hub-x);
+        top: var(--hub-y);
+        transform: translate(-50%, -50%);
+        flex-direction: column;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0;
+        border-radius: 0;
+        background: transparent;
+        border: 0;
+    }
+
+    .hm-hub-tile {
+        width: 52px;
+        height: 52px;
+        border-radius: 16px;
+        background: var(--hm-card);
+        border: 1px solid var(--hm-border);
+        overflow: hidden;
+    }
+
+    .hm-hub-tile::after {
+        display: block;
+    }
+
+    .hm-hub-tile img {
+        width: 24px;
+        height: 24px;
+    }
+
+    .hm-hub-label {
+        font-size: 0.75rem;
+        color: var(--hm-fg-muted);
+        white-space: nowrap;
+    }
 }
 
 .hm-quiet-link {

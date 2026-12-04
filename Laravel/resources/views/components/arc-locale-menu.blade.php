@@ -6,6 +6,7 @@
     'triggerId' => 'arcLocaleMenuBtn',
     'menuId' => 'arcLocaleMenuPanel',
     'compactMobile' => false,
+    'cloneFrom' => null,
     'class' => '',
 ])
 
@@ -43,45 +44,49 @@
     <div class="arc-locale-panel {{ $isMultiCol ? 'is-multi-col' : '' }}"
          id="{{ $menuId }}"
          dir="ltr"
+         @if($cloneFrom) data-clone-from="{{ $cloneFrom }}" @endif
          data-lenis-prevent
          data-lenis-prevent-wheel
          data-lenis-prevent-touch
          role="menu"
          aria-labelledby="{{ $triggerId }}"
+         aria-hidden="true"
          tabindex="-1"
          hidden>
-        <div class="arc-locale-list {{ $isMultiCol ? 'is-multi-col' : '' }}" role="none">
-            @foreach($localeEntries as $code => $meta)
-                @php
-                    $isActive = $resolvedLocale === $code;
-                    if ($code === 'id' && $idUrl) {
-                        $switchHref = $idUrl;
-                    } elseif ($code === 'en' && $enUrl) {
-                        $switchHref = $enUrl;
-                    } else {
-                        $switchHref = $localeMgr->switchUrl(request(), $code);
-                    }
-                    $itemHreflang = (string) ($meta['hreflang'] ?? $code);
-                    $itemShort = (string) ($meta['short_label'] ?? strtoupper($code));
-                    $itemName = (string) ($meta['native_name'] ?? $meta['name'] ?? strtoupper($code));
-                @endphp
-                <a href="{{ $switchHref }}"
-                   hreflang="{{ $itemHreflang }}"
-                   lang="{{ $code }}"
-                   data-mlbs-locale-link="{{ $code }}"
-                   class="arc-locale-item {{ $isActive ? 'is-active' : '' }}"
-                   role="menuitemradio"
-                   aria-checked="{{ $isActive ? 'true' : 'false' }}"
-                   tabindex="-1">
-                    <span class="arc-locale-badge" aria-hidden="true">{{ $itemShort }}</span>
-                    <span class="arc-locale-name">{{ $itemName }}</span>
-                    @if($isActive)
-                        <svg class="arc-locale-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <polyline points="20 6 9 17 4 12"></polyline>
-                        </svg>
-                    @endif
-                </a>
-            @endforeach
-        </div>
+        @if(!$cloneFrom)
+            <div class="arc-locale-list {{ $isMultiCol ? 'is-multi-col' : '' }}" role="none">
+                @foreach($localeEntries as $code => $meta)
+                    @php
+                        $isActive = $resolvedLocale === $code;
+                        if ($code === 'id' && $idUrl) {
+                            $switchHref = $idUrl;
+                        } elseif ($code === 'en' && $enUrl) {
+                            $switchHref = $enUrl;
+                        } else {
+                            $switchHref = $localeMgr->switchUrl(request(), $code);
+                        }
+                        $itemHreflang = (string) ($meta['hreflang'] ?? $code);
+                        $itemShort = (string) ($meta['short_label'] ?? strtoupper($code));
+                        $itemName = (string) ($meta['native_name'] ?? $meta['name'] ?? strtoupper($code));
+                    @endphp
+                    <a href="{{ $switchHref }}"
+                       hreflang="{{ $itemHreflang }}"
+                       lang="{{ $code }}"
+                       data-mlbs-locale-link="{{ $code }}"
+                       class="arc-locale-item {{ $isActive ? 'is-active' : '' }}"
+                       role="menuitemradio"
+                       aria-checked="{{ $isActive ? 'true' : 'false' }}"
+                       tabindex="-1">
+                        <span class="arc-locale-badge" aria-hidden="true">{{ $itemShort }}</span>
+                        <span class="arc-locale-name">{{ $itemName }}</span>
+                        @if($isActive)
+                            <svg class="arc-locale-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="20 6 9 17 4 12"></polyline>
+                            </svg>
+                        @endif
+                    </a>
+                @endforeach
+            </div>
+        @endif
     </div>
 </span>
