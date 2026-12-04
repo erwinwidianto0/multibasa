@@ -266,7 +266,7 @@
                 </div>
             </div>
 
-            <div class="mt-5 pt-4 border-t border-[var(--border-subtle)] space-y-3" aria-label="{{ __('pricing.calc_assumptions_title') }}">
+            <div class="arc-calc-foot space-y-3" aria-label="{{ __('pricing.calc_assumptions_title') }}">
                 <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span class="font-medium text-[var(--foreground)]">{{ __('pricing.calc_assumptions_title') }}</span>
                     <a href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noopener noreferrer"

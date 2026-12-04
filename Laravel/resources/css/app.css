@@ -9063,7 +9063,9 @@ html.dark .arc-footer::before {
 
 .arc-calc-seg {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
+    flex-shrink: 0;
     padding: 3px;
     border-radius: var(--radius-control);
     background: var(--surface-muted);
@@ -9074,9 +9076,10 @@ html.dark .arc-footer::before {
 .arc-calc-seg-btn {
     border: 0;
     border-radius: calc(var(--radius-control) - 3px);
-    padding: 0.4rem 0.75rem;
+    padding: 0.42rem 0.85rem;
     font-size: var(--text-xs);
     font-weight: 500;
+    white-space: nowrap;
     color: var(--text-secondary);
     background: transparent;
     cursor: pointer;
@@ -9084,10 +9087,20 @@ html.dark .arc-footer::before {
                 background-color var(--duration-fast) var(--ease-standard);
 }
 
+.arc-calc-seg-btn:focus:not(:focus-visible) {
+    outline: none;
+}
+
 .arc-calc-seg-btn[aria-pressed="true"] {
     background: var(--surface);
     color: var(--foreground);
     box-shadow: var(--shadow-resting);
+}
+
+.arc-calc-foot {
+    padding: clamp(1.25rem, 2.5vw, 1.75rem);
+    border-top: 1px solid var(--border-subtle);
+    background: var(--surface);
 }
 
 .arc-channel-group {
