@@ -1774,8 +1774,31 @@ function initFaqTypewriter(reducedMotion) {
 
     const buttons = Array.from(root.querySelectorAll('[data-hm-faq-q]'));
     const bubbleEl = root.querySelector('[data-hm-faq-bubble]');
-    const answerEl = root.querySelector('[data-hm-faq-answer]');
-    if (!buttons.length || !bubbleEl || !answerEl) return;
+    const panels = Array.from(root.querySelectorAll('[data-hm-faq-panel]'));
+    const legacyAnswerEl = root.querySelector('[data-hm-faq-answer]');
+    if (!buttons.length || !bubbleEl || (!panels.length && !legacyAnswerEl)) return;
+
+    const panelByKey = new Map();
+    const buttonByKey = new Map();
+
+    buttons.forEach((btn) => {
+        const key = btn.getAttribute('data-hm-faq-q') || '';
+        buttonByKey.set(key, btn);
+    });
+
+    panels.forEach((panel) => {
+        const key = panel.getAttribute('data-hm-faq-panel') || '';
+        const btn = buttonByKey.get(key);
+        const fullText = (btn && btn.getAttribute('data-answer')) || panel.textContent || '';
+        panelByKey.set(key, { panel, fullText });
+
+        panel.addEventListener('beforematch', () => {
+            const matchingBtn = buttonByKey.get(key);
+            if (matchingBtn) {
+                showItem(matchingBtn, false);
+            }
+        });
+    });
 
     let typeTimer = null;
 
@@ -1789,18 +1812,55 @@ function initFaqTypewriter(reducedMotion) {
             b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
         });
 
+        const key = btn.getAttribute('data-hm-faq-q') || '';
         const question = btn.getAttribute('data-question') || '';
         const answer = btn.getAttribute('data-answer') || '';
 
         bubbleEl.textContent = question;
 
-        if (reducedMotion || !animate) {
-            answerEl.textContent = answer;
+        if (!panels.length && legacyAnswerEl) {
+            if (reducedMotion || !animate) {
+                legacyAnswerEl.textContent = answer;
+                return;
+            }
+            legacyAnswerEl.innerHTML = '<span class="hm-typed"></span><span class="hm-caret" aria-hidden="true"></span>';
+            const typedEl = legacyAnswerEl.querySelector('.hm-typed');
+            let pos = 0;
+            typeTimer = setInterval(() => {
+                pos += 3;
+                if (pos >= answer.length) {
+                    if (typedEl) typedEl.textContent = answer;
+                    clearInterval(typeTimer);
+                    typeTimer = null;
+                    return;
+                }
+                if (typedEl) typedEl.textContent = answer.slice(0, pos);
+            }, 14);
             return;
         }
 
-        answerEl.innerHTML = '<span class="hm-typed"></span><span class="hm-caret" aria-hidden="true"></span>';
-        const typedEl = answerEl.querySelector('.hm-typed');
+        let targetPanel = null;
+        panelByKey.forEach((entry, entryKey) => {
+            if (entryKey === key) {
+                targetPanel = entry.panel;
+                entry.panel.removeAttribute('hidden');
+            } else {
+                entry.panel.setAttribute('hidden', 'until-found');
+                if (entry.panel.textContent !== entry.fullText) {
+                    entry.panel.textContent = entry.fullText;
+                }
+            }
+        });
+
+        if (!targetPanel) return;
+
+        if (reducedMotion || !animate) {
+            targetPanel.textContent = answer;
+            return;
+        }
+
+        targetPanel.innerHTML = '<span class="hm-typed"></span><span class="hm-caret" aria-hidden="true"></span>';
+        const typedEl = targetPanel.querySelector('.hm-typed');
         let pos = 0;
 
         typeTimer = setInterval(() => {

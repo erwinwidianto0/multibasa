@@ -741,10 +741,12 @@
                                 @php $qNum = $idx + 1; @endphp
                                 <button
                                     type="button"
+                                    id="home-faq-q-{{ $qNum }}"
                                     class="hm-faq-pill"
                                     data-hm-faq-q="{{ $qNum }}"
                                     data-question="{{ $faqItem['q'] }}"
                                     data-answer="{{ $faqItem['a'] }}"
+                                    aria-controls="home-faq-a-{{ $qNum }}"
                                     aria-pressed="{{ $qNum === 1 ? 'true' : 'false' }}"
                                 >
                                     <span>{{ $faqItem['q'] }}</span>
@@ -764,7 +766,18 @@
                             <div class="hm-faq-user-bubble" data-hm-faq-bubble>{{ __('home.faq_q1') }}</div>
 
                             <div class="hm-faq-answer-card">
-                                <div data-hm-faq-answer>{{ __('home.faq_a1') }}</div>
+                                <div class="hm-faq-answer-panels">
+                                    @foreach($homeFaqs as $idx => $faqItem)
+                                        @php $qNum = $idx + 1; @endphp
+                                        <div
+                                            id="home-faq-a-{{ $qNum }}"
+                                            data-hm-faq-panel="{{ $qNum }}"
+                                            role="region"
+                                            aria-labelledby="home-faq-q-{{ $qNum }}"
+                                            @if($qNum === 1) data-hm-faq-answer @else hidden="until-found" @endif
+                                        >{{ $faqItem['a'] }}</div>
+                                    @endforeach
+                                </div>
                                 <span class="hm-faq-source">
                                     <span class="hm-faq-source-num">1</span>
                                     <span>{{ __('home.faq_chat_source') }}</span>

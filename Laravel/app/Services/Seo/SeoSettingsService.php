@@ -689,9 +689,13 @@ class SeoSettingsService
                 ];
             }
 
+            $cleanCanonical = $this->normalizeCanonicalUrlScheme($canonicalUrl);
+
             return [
                 '@context' => 'https://schema.org',
                 '@type' => 'FAQPage',
+                '@id' => rtrim($cleanCanonical, '#') . '#faq',
+                'url' => $cleanCanonical,
                 'name' => $headline,
                 'inLanguage' => $inLanguage,
                 'mainEntity' => $questions,
@@ -986,7 +990,7 @@ class SeoSettingsService
      * @param  array<string, string|null>  $settings
      * @return array<int, array<string, mixed>>
      */
-    public function buildGlobalSchemas(string $routeName, array $settings, ?string $locale = null): array
+    public function buildGlobalSchemas(string $routeName, array $settings, ?string $locale = null, ?string $pageUrl = null): array
     {
         if (! $this->isModuleEnabled('seo_mod_schema', $settings)) {
             return [];
@@ -1002,6 +1006,17 @@ class SeoSettingsService
         $base = $this->canonicalBase($settings);
         $homeRelPath = $localeMgr->route('home', [], $targetLocale, false);
         $localizedHomeUrl = $isId ? $base : $base . $homeRelPath;
+        $canonicalPageUrl = trim((string) ($pageUrl ?? ''));
+        if ($canonicalPageUrl === '') {
+            if ($baseRoute === 'home') {
+                $canonicalPageUrl = $isId ? $base . '/' : $base . $homeRelPath;
+            } elseif (in_array($baseRoute, ['pricing', 'contact', 'docs', 'about', 'features', 'seo.html-sitemap'], true)) {
+                $canonicalPageUrl = $base . $localeMgr->route($baseRoute, [], $targetLocale, false);
+            } else {
+                $canonicalPageUrl = $localizedHomeUrl;
+            }
+        }
+        $canonicalPageUrl = $this->normalizeCanonicalUrlScheme($canonicalPageUrl);
         $localizedWebsiteId = $isId ? $base . '/#website' : $base . $homeRelPath . '/#website';
         $localizedDocsPath = $localeMgr->route('docs', [], $targetLocale, false);
         $orgType = (string) ($settings['seo_schema_type'] ?? 'Organization');
@@ -1150,6 +1165,22 @@ class SeoSettingsService
                     'description' => $offerDesc,
                 ],
             ];
+        }
+
+        // Page-level FAQPage Schema for every Storefront page rendering visible FAQs
+        $faqConfig = $this->storefrontFaqItems($baseRoute, $targetLocale);
+        if ($faqConfig['items'] !== []) {
+            $fragmentId = $baseRoute === 'docs' ? 'troubleshooting-section' : 'faq';
+            $faqSchema = $this->buildFaqPageSchema(
+                $faqConfig['name'],
+                $faqConfig['items'],
+                $canonicalPageUrl,
+                $inLanguage,
+                $fragmentId
+            );
+            if ($faqSchema !== null) {
+                $schemas[] = $faqSchema;
+            }
         }
 
         // Custom Multiple Schemas (PRO)
@@ -3045,15 +3076,192 @@ XSL;
     }
 
     /**
+     * Return localized visible FAQ items for Storefront routes containing an FAQ / Troubleshooting section.
+     *
+     * @return array{name: string, items: list<array{q: string, a: string}>}
+     */
+    public function storefrontFaqItems(string $baseRoute, ?string $locale = null): array
+    {
+        $targetLocale = $locale ?? current_locale();
+
+        if ($baseRoute === 'home') {
+            $items = [];
+            for ($i = 1; $i <= 6; $i++) {
+                $items[] = [
+                    'q' => (string) __("home.faq_q{$i}", [], $targetLocale),
+                    'a' => (string) __("home.faq_a{$i}", [], $targetLocale),
+                ];
+            }
+
+            return [
+                'name' => (string) __('home.faq_heading', [], $targetLocale),
+                'items' => $items,
+            ];
+        }
+
+        if ($baseRoute === 'pricing') {
+            $items = [];
+            for ($i = 1; $i <= 6; $i++) {
+                $items[] = [
+                    'q' => (string) __("pricing.faq{$i}_q", [], $targetLocale),
+                    'a' => (string) __("pricing.faq{$i}_a", [], $targetLocale),
+                ];
+            }
+
+            return [
+                'name' => (string) __('pricing.faq_title', [], $targetLocale),
+                'items' => $items,
+            ];
+        }
+
+        if ($baseRoute === 'contact') {
+            $items = [];
+            for ($i = 1; $i <= 3; $i++) {
+                $items[] = [
+                    'q' => (string) __("contact.faq_{$i}_q", [], $targetLocale),
+                    'a' => (string) __("contact.faq_{$i}_a", [], $targetLocale),
+                ];
+            }
+
+            return [
+                'name' => (string) __('contact.faq_title', [], $targetLocale),
+                'items' => $items,
+            ];
+        }
+
+        if ($baseRoute === 'docs') {
+            $items = [];
+            for ($i = 1; $i <= 3; $i++) {
+                $items[] = [
+                    'q' => (string) __("docs.ts_{$i}_q", [], $targetLocale),
+                    'a' => (string) __("docs.ts_{$i}_a", [], $targetLocale),
+                ];
+            }
+
+            return [
+                'name' => (string) __('docs.troubleshoot_title', [], $targetLocale),
+                'items' => $items,
+            ];
+        }
+
+        return ['name' => '', 'items' => []];
+    }
+
+    /**
+     * Build a Google Search Central-compliant FAQPage JSON-LD schema node.
+     *
+     * @param  array<int, array{q?: string, a?: string}>  $qaItems
+     * @return array<string, mixed>|null
+     */
+    public function buildFaqPageSchema(
+        string $name,
+        array $qaItems,
+        string $url,
+        string $inLanguage,
+        string $fragmentId = 'faq'
+    ): ?array {
+        $entities = [];
+        foreach ($qaItems as $row) {
+            $q = $this->sanitizeSchemaText((string) ($row['q'] ?? ''));
+            $a = $this->sanitizeSchemaText((string) ($row['a'] ?? ''));
+            if ($q === '' || $a === '') {
+                continue;
+            }
+            $entities[] = [
+                '@type' => 'Question',
+                'name' => $q,
+                'acceptedAnswer' => [
+                    '@type' => 'Answer',
+                    'text' => $a,
+                ],
+            ];
+        }
+
+        if ($entities === []) {
+            return null;
+        }
+
+        $cleanName = $this->sanitizeSchemaText($name) ?: 'FAQ';
+        $cleanUrl = $this->normalizeCanonicalUrlScheme($url);
+        $fragment = ltrim(trim($fragmentId), '#') ?: 'faq';
+
+        return [
+            '@context' => 'https://schema.org',
+            '@type' => 'FAQPage',
+            '@id' => rtrim($cleanUrl, '#') . '#' . $fragment,
+            'url' => $cleanUrl,
+            'name' => $cleanName,
+            'inLanguage' => $inLanguage,
+            'mainEntity' => $entities,
+        ];
+    }
+
+    /**
+     * Extract Question/Answer pairs exclusively from rendered <details> accordion blocks.
+     *
+     * @return list<array{q: string, a: string}>
+     */
+    public function extractDetailsFaqPairs(string $html): array
+    {
+        if (stripos($html, '<details') === false) {
+            return [];
+        }
+
+        preg_match_all('/<details\b[^>]*>(.*?)<\/details>/is', $html, $detailMatches);
+        $pairs = [];
+        foreach ($detailMatches[1] ?? [] as $innerHtml) {
+            if (preg_match('/<summary\b[^>]*>(.*?)<\/summary>(.*)/is', (string) $innerHtml, $m) !== 1) {
+                continue;
+            }
+            $summaryRaw = preg_replace('/<svg\b[^>]*>.*?<\/svg>/is', '', (string) $m[1]) ?? (string) $m[1];
+            $q = $this->sanitizeSchemaText($summaryRaw);
+            $a = $this->sanitizeSchemaText((string) $m[2]);
+            if ($q === '' || $a === '') {
+                continue;
+            }
+            $pairs[] = ['q' => $q, 'a' => $a];
+            if (count($pairs) >= 20) {
+                break;
+            }
+        }
+
+        return $pairs;
+    }
+
+    private function sanitizeSchemaText(string $html): string
+    {
+        $withSpaces = preg_replace('/<\/?(?:p|div|li|br|h[1-6]|tr|td|th|blockquote|pre)[^>]*>/i', ' ', $html) ?? $html;
+        $stripped = html_entity_decode(strip_tags($withSpaces), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        return trim(preg_replace('/\s+/u', ' ', $stripped) ?? $stripped);
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
     private function extractFaqQuestions(string $html): array
     {
-        preg_match_all('/<h[2-4][^>]*>(.*?)<\/h[2-4]>(.*?)(?=<h[2-4]\b|$)/is', $html, $matches, PREG_SET_ORDER);
+        $detailPairs = $this->extractDetailsFaqPairs($html);
         $items = [];
+        foreach ($detailPairs as $pair) {
+            $items[] = [
+                '@type' => 'Question',
+                'name' => $pair['q'],
+                'acceptedAnswer' => [
+                    '@type' => 'Answer',
+                    'text' => $pair['a'],
+                ],
+            ];
+        }
+
+        if ($items !== []) {
+            return $items;
+        }
+
+        preg_match_all('/<h[2-4][^>]*>(.*?)<\/h[2-4]>(.*?)(?=<h[2-4]\b|$)/is', $html, $matches, PREG_SET_ORDER);
         foreach ($matches as $m) {
-            $q = trim(html_entity_decode(strip_tags((string) ($m[1] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-            $a = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) ($m[2] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8')) ?? '');
+            $q = $this->sanitizeSchemaText((string) ($m[1] ?? ''));
+            $a = $this->sanitizeSchemaText((string) ($m[2] ?? ''));
             if ($q === '' || $a === '') {
                 continue;
             }
@@ -3062,10 +3270,10 @@ XSL;
                 'name' => $q,
                 'acceptedAnswer' => [
                     '@type' => 'Answer',
-                    'text' => Str::limit($a, 500),
+                    'text' => $a,
                 ],
             ];
-            if (count($items) >= 10) {
+            if (count($items) >= 20) {
                 break;
             }
         }

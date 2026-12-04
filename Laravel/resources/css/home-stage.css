@@ -2932,6 +2932,10 @@ html.dark .hm-marquee-item img[src*="elementor.svg"] {
     color: var(--hm-fg);
 }
 
+.hm-faq-answer-panels > [hidden="until-found"] {
+    content-visibility: hidden;
+}
+
 .hm-caret {
     display: inline-block;
     width: 2px;

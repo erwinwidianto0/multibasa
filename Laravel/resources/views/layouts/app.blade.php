@@ -88,7 +88,8 @@
         $webmasterEnabled = $seoSvc->isModuleEnabled('seo_mod_webmaster', $seoSettings);
         $scriptsEnabled = $seoSvc->isModuleEnabled('seo_mod_scripts', $seoSettings);
         $rssEnabled = $seoSvc->isModuleEnabled('seo_mod_rss', $seoSettings);
-        $globalSchemas = $seoSvc->buildGlobalSchemas($currentRouteName, $seoSettings, $currentLocale);
+        $schemaRouteName = $activeGuide ? 'docs.show' : $currentRouteName;
+        $globalSchemas = $seoSvc->buildGlobalSchemas($schemaRouteName, $seoSettings, $currentLocale, $canonicalUrl);
         $ga4Id = $webmasterEnabled ? trim((string) ($seoSettings['seo_ga4_measurement_id'] ?? '')) : '';
 
         $suggestedBannerLocale = $localeMgr->shouldSuggestOrRedirectBanner(request());
@@ -253,7 +254,7 @@
     @endif
 
     @foreach($globalSchemas as $schemaNode)
-        <script type="application/ld+json">{!! json_encode($schemaNode, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}</script>
+        <script type="application/ld+json">{!! json_encode($schemaNode, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
     @endforeach
 
     @if($ga4Id !== '' && preg_match('/^G-[A-Z0-9]+$/i', $ga4Id) === 1)

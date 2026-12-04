@@ -241,7 +241,7 @@
 </section>
 
 {{-- Band 4: Support FAQ (@uiarc/faq-section) --}}
-<section class="arc-faq arc-band py-16 lg:py-20" data-arc-faq data-variant="accordion" aria-labelledby="contact-faq-title" data-hm-reveal>
+<section id="faq" class="arc-faq arc-band py-16 lg:py-20" data-arc-faq data-variant="accordion" aria-labelledby="contact-faq-title" data-hm-reveal>
     <div class="arc-faq-stack">
         <div class="arc-faq-intro">
             <h2 id="contact-faq-title" class="arc-faq-title">{{ __('contact.faq_title') }}</h2>

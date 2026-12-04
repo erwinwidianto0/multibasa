@@ -354,4 +354,110 @@ class MultilingualRoutingAndSeoTest extends TestCase
         $this->assertSame('/lang/id?redirect=%2Fpanduan%2Fpanduan-khusus-switcher', $idOnlyPayload['switchUrls']['id'] ?? null);
         $this->assertSame('/lang/en?redirect=%2Fen%2Fdocs', $idOnlyPayload['switchUrls']['en'] ?? null);
     }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function extractJsonLdSchemas(string $html): array
+    {
+        preg_match_all('/<script\s+type=["\']application\/ld\+json["\'][^>]*>(.*?)<\/script>/is', $html, $matches);
+        $schemas = [];
+        foreach ($matches[1] ?? [] as $json) {
+            $decoded = json_decode(trim($json), true);
+            if (is_array($decoded)) {
+                $schemas[] = $decoded;
+            }
+        }
+
+        return $schemas;
+    }
+
+    public function test_all_faq_pages_emit_valid_faqpage_json_ld_matching_visible_dom(): void
+    {
+        // 1. Homepage (/, /en, /ja, /hi) emits FAQPage JSON-LD (6 Q&As) and keeps all 6 answers in accessible DOM panels
+        foreach ([
+            '/' => ['loc' => 'id', 'bcp47' => 'id-ID'],
+            '/en' => ['loc' => 'en', 'bcp47' => 'en-US'],
+            '/ja' => ['loc' => 'ja', 'bcp47' => 'ja-JP'],
+            '/hi' => ['loc' => 'hi', 'bcp47' => 'hi-IN'],
+        ] as $url => $meta) {
+            $resp = $this->get($url)->assertOk();
+            $html = (string) $resp->getContent();
+            $faqSchema = collect($this->extractJsonLdSchemas($html))->firstWhere('@type', 'FAQPage');
+
+            $this->assertIsArray($faqSchema, "Missing FAQPage JSON-LD on {$url}");
+            $this->assertSame('https://schema.org', $faqSchema['@context'] ?? null);
+            $this->assertSame($meta['bcp47'], $faqSchema['inLanguage'] ?? null);
+            $this->assertStringEndsWith('#faq', (string) ($faqSchema['@id'] ?? ''));
+            $this->assertCount(6, $faqSchema['mainEntity'] ?? []);
+
+            for ($i = 1; $i <= 6; $i++) {
+                $qText = (string) __("home.faq_q{$i}", [], $meta['loc']);
+                $aText = (string) __("home.faq_a{$i}", [], $meta['loc']);
+                $this->assertSame($qText, $faqSchema['mainEntity'][$i - 1]['name'] ?? null);
+                $this->assertSame($aText, $faqSchema['mainEntity'][$i - 1]['acceptedAnswer']['text'] ?? null);
+                $resp->assertSee('id="home-faq-a-'.$i.'"', false);
+                $resp->assertSee($aText);
+            }
+        }
+
+        // 2. Pricing (/harga & /en/pricing) emits FAQPage JSON-LD (6 Q&As) with #faq landmark
+        foreach (['/harga' => 'id-ID', '/en/pricing' => 'en-US'] as $url => $bcp47) {
+            $resp = $this->get($url)->assertOk()->assertSee('id="faq"', false);
+            $faqSchema = collect($this->extractJsonLdSchemas((string) $resp->getContent()))->firstWhere('@type', 'FAQPage');
+
+            $this->assertIsArray($faqSchema, "Missing FAQPage JSON-LD on {$url}");
+            $this->assertSame($bcp47, $faqSchema['inLanguage'] ?? null);
+            $this->assertCount(6, $faqSchema['mainEntity'] ?? []);
+            $this->assertSame('Question', $faqSchema['mainEntity'][0]['@type'] ?? null);
+            $this->assertSame('Answer', $faqSchema['mainEntity'][0]['acceptedAnswer']['@type'] ?? null);
+        }
+
+        // 3. Contact (/kontak & /en/contact) emits FAQPage JSON-LD (3 Q&As) with #faq landmark
+        foreach (['/kontak' => 'id-ID', '/en/contact' => 'en-US'] as $url => $bcp47) {
+            $resp = $this->get($url)->assertOk()->assertSee('id="faq"', false);
+            $faqSchema = collect($this->extractJsonLdSchemas((string) $resp->getContent()))->firstWhere('@type', 'FAQPage');
+
+            $this->assertIsArray($faqSchema, "Missing FAQPage JSON-LD on {$url}");
+            $this->assertSame($bcp47, $faqSchema['inLanguage'] ?? null);
+            $this->assertCount(3, $faqSchema['mainEntity'] ?? []);
+        }
+
+        // 4. Docs index (/panduan & /en/docs) emits FAQPage JSON-LD (3 Troubleshooting Q&As, clean text without HTML tags)
+        foreach (['/panduan' => 'id-ID', '/en/docs' => 'en-US'] as $url => $bcp47) {
+            $resp = $this->get($url)->assertOk()->assertSee('id="docs-faq-title"', false);
+            $faqSchema = collect($this->extractJsonLdSchemas((string) $resp->getContent()))->firstWhere('@type', 'FAQPage');
+
+            $this->assertIsArray($faqSchema, "Missing FAQPage JSON-LD on {$url}");
+            $this->assertSame($bcp47, $faqSchema['inLanguage'] ?? null);
+            $this->assertStringEndsWith('#troubleshooting-section', (string) ($faqSchema['@id'] ?? ''));
+            $this->assertCount(3, $faqSchema['mainEntity'] ?? []);
+            $this->assertStringNotContainsString('<strong>', (string) ($faqSchema['mainEntity'][0]['acceptedAnswer']['text'] ?? ''));
+        }
+
+        // 5. Regular single guide MUST NOT inherit hidden catalog troubleshooting FAQPage
+        $regularGuideHtml = (string) $this->get('/panduan/seo-hreflang-sitemaps')->assertOk()->getContent();
+        $regularFaq = collect($this->extractJsonLdSchemas($regularGuideHtml))->firstWhere('@type', 'FAQPage');
+        $this->assertNull($regularFaq, 'Single guide without <details>/FAQPage schema_type must not leak catalog troubleshooting FAQ.');
+
+        // 6. Guide with <details> accordion FAQ block emits valid FAQPage JSON-LD alongside TechArticle
+        $accordionGuide = Guide::query()->create([
+            'title' => 'Panduan FAQ Akordeon',
+            'slug' => 'panduan-faq-akordeon',
+            'excerpt' => 'Daftar pertanyaan umum dengan blok akordeon.',
+            'content_html' => '<p>Pengantar panduan.</p><details class="arc-accordion-block" open><summary class="arc-accordion-summary"><span class="arc-accordion-title">Apakah akordeon ini terdeteksi Google?</span></summary><div class="arc-accordion-content"><p>Ya, terdeteksi otomatis sebagai FAQPage JSON-LD.</p></div></details>',
+            'status' => Guide::STATUS_PUBLISHED,
+            'schema_type' => 'TechArticle',
+            'read_time' => 2,
+            'published_at' => now()->subMinute(),
+        ]);
+
+        $guideHtml = (string) $this->get('/panduan/'.$accordionGuide->slug)->assertOk()->getContent();
+        $guideSchemas = collect($this->extractJsonLdSchemas($guideHtml));
+        $this->assertNotNull($guideSchemas->firstWhere('@type', 'TechArticle'));
+        $guideFaq = $guideSchemas->firstWhere('@type', 'FAQPage');
+        $this->assertIsArray($guideFaq);
+        $this->assertSame('Apakah akordeon ini terdeteksi Google?', $guideFaq['mainEntity'][0]['name'] ?? null);
+        $this->assertSame('Ya, terdeteksi otomatis sebagai FAQPage JSON-LD.', $guideFaq['mainEntity'][0]['acceptedAnswer']['text'] ?? null);
+    }
 }

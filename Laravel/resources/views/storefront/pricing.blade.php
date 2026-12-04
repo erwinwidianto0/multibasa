@@ -1161,7 +1161,7 @@
 </section>
 
 {{-- Band 6: Arc UI FAQ Section (@uiarc/faq-section) --}}
-<section class="arc-faq arc-band py-16 lg:py-20" data-arc-faq data-variant="search" aria-labelledby="faq-title">
+<section id="faq" class="arc-faq arc-band py-16 lg:py-20" data-arc-faq data-variant="search" aria-labelledby="faq-title">
     <div class="arc-faq-stack">
         <div class="arc-faq-intro">
             <h2 id="faq-title" class="arc-faq-title">{{ __('pricing.faq_title') }}</h2>

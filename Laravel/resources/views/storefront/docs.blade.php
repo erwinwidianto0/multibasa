@@ -108,10 +108,27 @@
                     ],
                 ],
             ] : null;
+
+            $inlineFaqSchema = null;
+            if ((string) ($activeGuide->schema_type ?? '') !== 'FAQPage' && $docSeoSvc->isModuleEnabled('seo_mod_schema', $docSiteSettings)) {
+                $inlineFaqItems = $docSeoSvc->extractDetailsFaqPairs((string) ($transformedActiveHtml ?? $renderedActive['html']));
+                if ($inlineFaqItems !== []) {
+                    $inlineFaqLocale = ($docLocale === 'id' || $activeGuide->hasCompleteTranslation($docLocale)) ? $docLocale : 'en';
+                    $inlineFaqSchema = $docSeoSvc->buildFaqPageSchema(
+                        $activeTitle,
+                        $inlineFaqItems,
+                        $guideCanonicalUrl,
+                        $docLocaleMgr->bcp47($inlineFaqLocale)
+                    );
+                }
+            }
         @endphp
         <script type="application/ld+json">{!! json_encode($articleSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
         @if($breadcrumbSchema !== null)
             <script type="application/ld+json">{!! json_encode($breadcrumbSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
+        @endif
+        @if($inlineFaqSchema !== null)
+            <script type="application/ld+json">{!! json_encode($inlineFaqSchema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
         @endif
     @endpush
 @else
@@ -501,7 +518,7 @@
 {{-- Troubleshooting Accordion Section (Visible on catalog index, hidden on single post reader) --}}
 <section id="troubleshooting-section" class="max-w-4xl mx-auto px-4 sm:px-6 py-16" style="{{ $activeGuide ? 'display: none;' : '' }}" aria-label="{{ __('docs.troubleshoot_aria') }}">
     <div class="space-y-2 mb-8 text-center sm:text-left">
-        <h2 class="hm-section-title arc-section-title text-2xl sm:text-3xl font-normal tracking-tight text-[var(--foreground)]">{{ __('docs.troubleshoot_title') }}</h2>
+        <h2 id="docs-faq-title" class="hm-section-title arc-section-title text-2xl sm:text-3xl font-normal tracking-tight text-[var(--foreground)]">{{ __('docs.troubleshoot_title') }}</h2>
         <p class="hm-section-lead arc-section-lead text-xs sm:text-sm text-[var(--text-secondary)] font-normal">{{ __('docs.troubleshoot_subtitle') }}</p>
     </div>
 
