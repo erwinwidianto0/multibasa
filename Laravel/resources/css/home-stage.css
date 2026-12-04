@@ -3912,6 +3912,55 @@ body.arc-storefront-stage-page .arc-blog-reader-body .arc-blog-reader-callout {
     color: var(--hm-fg);
 }
 
+body.arc-storefront-stage-page .arc-blog-reader-body .arc-table-wrapper {
+    border-radius: 16px;
+    border: 1px solid var(--hm-border);
+    background: var(--hm-card);
+    box-shadow: none !important;
+}
+
+body.arc-storefront-stage-page .arc-blog-reader-body :is(table, .arc-table) {
+    width: 100%;
+    border-collapse: collapse;
+    background: transparent;
+}
+
+body.arc-storefront-stage-page .arc-blog-reader-body :is(table, .arc-table) th {
+    padding: 12px 16px;
+    background: var(--surface-muted);
+    color: var(--hm-fg);
+    border-bottom: 1px solid var(--hm-border);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-align: left;
+}
+
+[dir="rtl"] body.arc-storefront-stage-page .arc-blog-reader-body :is(table, .arc-table) th {
+    text-align: right;
+}
+
+body.arc-storefront-stage-page .arc-blog-reader-body :is(table, .arc-table) td {
+    padding: 13px 16px;
+    color: var(--hm-fg-sec);
+    border-bottom: 1px solid var(--border-subtle);
+    vertical-align: top;
+    line-height: 1.6;
+}
+
+body.arc-storefront-stage-page .arc-blog-reader-body :is(table, .arc-table) td strong {
+    color: var(--hm-fg);
+}
+
+body.arc-storefront-stage-page .arc-blog-reader-body :is(table, .arc-table) tr:last-child td {
+    border-bottom: none;
+}
+
+body.arc-storefront-stage-page .arc-blog-reader-body :is(table, .arc-table) tbody tr:hover td {
+    background: color-mix(in oklab, var(--surface-muted) 65%, transparent);
+}
+
 body.arc-storefront-stage-page .arc-blog-reader-body a[class*="arc-btn"] {
     border-radius: 9999px;
     box-shadow: none !important;
