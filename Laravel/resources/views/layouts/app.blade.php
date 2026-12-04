@@ -638,25 +638,32 @@
                 </div>
 
                 {{-- Right: 4-Column Editorial Navigation (2x2 on Mobile, 4 Columns >=640px) --}}
+                @php
+                    $footerProductLinks = (array) config('footer.product_links', []);
+                    $footerGuideConfig = (array) config('footer.guide_links', []);
+                    $footerLegalLinks = (array) config('footer.legal_links', []);
+                @endphp
                 <nav class="arc-footer-columns" aria-label="{{ __('footer.nav_aria') }}">
                     <div class="arc-footer-column">
                         <h2>{{ __('footer.col_product') }}</h2>
                         <ul>
-                            <li><a href="{{ lroute('home') }}" class="arc-footer-link">{{ __('nav.home') }}</a></li>
-                            <li><a href="{{ lroute('features') }}" class="arc-footer-link">{{ __('footer.tech_features') }}</a></li>
-                            <li><a href="{{ lroute('pricing') }}" class="arc-footer-link">{{ __('footer.license_plans') }}</a></li>
-                            <li><a href="{{ route('download.free') }}" class="arc-footer-link">{{ __('footer.download_free') }}</a></li>
-                            <li><a href="{{ lroute('pricing') }}#agency" class="arc-footer-link">{{ __('footer.agency_lifetime') }}</a></li>
+                            @foreach($footerProductLinks as $item)
+                                @php
+                                    $itemHref = isset($item['raw_route'])
+                                        ? route($item['raw_route'])
+                                        : lroute($item['route']) . (!empty($item['fragment']) ? '#' . $item['fragment'] : '');
+                                @endphp
+                                <li><a href="{{ $itemHref }}" class="arc-footer-link">{{ __($item['label']) }}</a></li>
+                            @endforeach
                         </ul>
                     </div>
 
                     @php
-                        $footerGuideSlugs = [
-                            'quickstart-instalasi' => lroute('docs'),
-                            'byok-konfigurasi-ai' => lroute('features') . '#ai-translation',
-                            'seo-hreflang-sitemaps' => lroute('features') . '#multilingual-seo',
-                            'gettext-theme-plugin' => lroute('features') . '#theme-plugin-translation',
-                        ];
+                        $footerGuideSlugs = [];
+                        foreach ($footerGuideConfig as $gCfg) {
+                            $fb = lroute($gCfg['fallback_route']) . (!empty($gCfg['fallback_fragment']) ? '#' . $gCfg['fallback_fragment'] : '');
+                            $footerGuideSlugs[$gCfg['slug']] = $fb;
+                        }
                         $fetchFooterSlugMap = static function () use ($footerGuideSlugs, $currentLocale): array {
                             $slugMap = [];
                             try {
@@ -693,10 +700,9 @@
                     <div class="arc-footer-column">
                         <h2>{{ __('footer.col_docs') }}</h2>
                         <ul>
-                            <li><a href="{{ $footerGuideUrls['quickstart-instalasi'] }}" class="arc-footer-link">{{ __('footer.quickstart') }}</a></li>
-                            <li><a href="{{ $footerGuideUrls['byok-konfigurasi-ai'] }}" class="arc-footer-link">{{ __('footer.byok_setup') }}</a></li>
-                            <li><a href="{{ $footerGuideUrls['seo-hreflang-sitemaps'] }}" class="arc-footer-link">{{ __('footer.seo_rtl') }}</a></li>
-                            <li><a href="{{ $footerGuideUrls['gettext-theme-plugin'] }}" class="arc-footer-link">{{ __('footer.gettext_compile') }}</a></li>
+                            @foreach($footerGuideConfig as $gCfg)
+                                <li><a href="{{ $footerGuideUrls[$gCfg['slug']] }}" class="arc-footer-link">{{ __($gCfg['label']) }}</a></li>
+                            @endforeach
                         </ul>
                     </div>
 
@@ -724,10 +730,18 @@
                     <div class="arc-footer-column">
                         <h2>{{ __('footer.col_legal') }}</h2>
                         <ul>
-                            <li><a href="{{ lroute('privacy') }}" class="arc-footer-link">{{ __('footer.privacy_policy') }}</a></li>
-                            <li><a href="{{ lroute('terms') }}" class="arc-footer-link">{{ __('footer.terms_of_service') }}</a></li>
-                            <li><a href="{{ lroute('privacy') }}#security" class="arc-footer-link">{{ __('footer.privacy_security') }}</a></li>
-                            <li><a href="{{ lroute('terms') }}#license" class="arc-footer-link">{{ __('footer.wp_compliance') }}</a></li>
+                            @foreach($footerLegalLinks as $legalItem)
+                                @if(!empty($legalItem['external']) && !empty($legalItem['url']))
+                                    <li>
+                                        <a href="{{ $legalItem['url'] }}" target="_blank" rel="noopener noreferrer" class="arc-footer-link">
+                                            <span>{{ __($legalItem['label']) }}</span>
+                                            <svg class="arc-footer-external" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
+                                        </a>
+                                    </li>
+                                @else
+                                    <li><a href="{{ lroute($legalItem['route']) }}" class="arc-footer-link">{{ __($legalItem['label']) }}</a></li>
+                                @endif
+                            @endforeach
                             @if($seoSvc->isHtmlSitemapEnabled($seoSettings))
                                 <li><a href="{{ lroute('seo.html-sitemap') }}" class="arc-footer-link">{{ __('footer.html_sitemap') }}</a></li>
                             @endif

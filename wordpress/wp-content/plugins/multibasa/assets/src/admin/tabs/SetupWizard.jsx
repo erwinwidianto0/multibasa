@@ -5,7 +5,7 @@ import LanguagePicker from '../components/LanguagePicker';
 import MultiLanguageProPreview from '../components/MultiLanguageProPreview';
 import ProviderGuideLinks from '../components/ProviderGuideLinks';
 import SwitcherPreview from '../components/SwitcherPreview';
-import { GEMINI_MODELS, WIZARD_PROVIDERS as PROVIDERS } from '../utils/aiProviders';
+import { DEPRECATED_GEMINI_MODELS, GEMINI_MODELS, WIZARD_PROVIDERS as PROVIDERS } from '../utils/aiProviders';
 import { groupCatalogByRegion, resolveLocaleCode } from '../utils/localeCatalog';
 
 const STEPS = [
@@ -1483,20 +1483,27 @@ export default function SetupWizard({
 															<option value="__custom__">Model Kustom (ketik ID model)...</option>
 														</select>
 														{customGeminiMode && (
-															<input
-																type="text"
-																className="mlbs-input mlbs-mono"
-																style={{ maxWidth: '100%', marginTop: '6px' }}
-																placeholder="Contoh: gemini-2.5-flash atau gemini-4-hydrogen"
-																autoFocus
-																value={curGemini}
-																onChange={(e) =>
-																	setForm({
-																		...form,
-																		provider_models: { ...form.provider_models, gemini: e.target.value },
-																	})
-																}
-															/>
+															<>
+																<input
+																	type="text"
+																	className="mlbs-input mlbs-mono"
+																	style={{ maxWidth: '100%', marginTop: '6px' }}
+																	placeholder="Contoh: gemini-3.8-flash atau gemini-4-hydrogen"
+																	autoFocus
+																	value={curGemini}
+																	onChange={(e) =>
+																		setForm({
+																			...form,
+																			provider_models: { ...form.provider_models, gemini: e.target.value },
+																		})
+																	}
+																/>
+																{DEPRECATED_GEMINI_MODELS[curGemini.trim().toLowerCase()] && (
+																	<p className="mlbs-help" style={{ marginTop: '6px', color: 'var(--mlbs-warn, #b45309)' }}>
+																		{DEPRECATED_GEMINI_MODELS[curGemini.trim().toLowerCase()].idNote}
+																	</p>
+																)}
+															</>
 														)}
 													</div>
 												);

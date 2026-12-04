@@ -416,6 +416,108 @@
                 </p>
             </div>
         </div>
+
+        @php
+            $compatRows = [
+                [
+                    'name' => 'WordPress Core',
+                    'version' => __('features.compat_wp_ver'),
+                    'status' => __('features.compat_status_tested'),
+                    'tested' => true,
+                    'notes' => __('features.compat_wp_notes'),
+                ],
+                [
+                    'name' => 'PHP Runtime',
+                    'version' => __('features.compat_php_ver'),
+                    'status' => __('features.compat_status_tested'),
+                    'tested' => true,
+                    'notes' => __('features.compat_php_notes'),
+                ],
+                [
+                    'name' => 'Gutenberg (Block Editor)',
+                    'version' => __('features.compat_gutenberg_ver'),
+                    'status' => __('features.compat_status_tested'),
+                    'tested' => true,
+                    'notes' => __('features.compat_gutenberg_notes'),
+                ],
+                [
+                    'name' => 'WooCommerce (HPOS)',
+                    'version' => __('features.compat_wc_ver'),
+                    'status' => __('features.compat_status_tested'),
+                    'tested' => true,
+                    'notes' => __('features.compat_wc_notes'),
+                ],
+                [
+                    'name' => 'Elementor',
+                    'version' => __('features.compat_elementor_ver'),
+                    'status' => __('features.compat_status_tested'),
+                    'tested' => true,
+                    'notes' => __('features.compat_elementor_notes'),
+                ],
+                [
+                    'name' => 'Yoast SEO · Rank Math · AIOSEO',
+                    'version' => __('features.compat_seo_ver'),
+                    'status' => __('features.compat_status_tested'),
+                    'tested' => true,
+                    'notes' => __('features.compat_seo_notes'),
+                ],
+                [
+                    'name' => 'Astra · Blocksy · Twenty Twenty-Five',
+                    'version' => __('features.compat_themes_ver'),
+                    'status' => __('features.compat_status_tested'),
+                    'tested' => true,
+                    'notes' => __('features.compat_themes_notes'),
+                ],
+                [
+                    'name' => 'Divi · Bricks Builder',
+                    'version' => __('features.compat_untested_ver'),
+                    'status' => __('features.compat_status_untested'),
+                    'tested' => false,
+                    'notes' => __('features.compat_untested_notes'),
+                ],
+            ];
+        @endphp
+        <div id="compatibility-matrix" class="mt-12 scroll-mt-28">
+            <div class="max-w-2xl mb-5 space-y-1.5">
+                <h3 class="text-lg sm:text-xl font-medium tracking-tight text-[var(--foreground)]">
+                    {{ __('features.compat_matrix_title') }}
+                </h3>
+                <p class="text-sm text-[var(--text-secondary)] leading-relaxed">
+                    {{ __('features.compat_matrix_subtitle') }}
+                </p>
+            </div>
+            <div class="arc-plan-table-card">
+                <div class="arc-plan-table-scroller">
+                    <table class="arc-table min-w-[740px]">
+                        <thead>
+                            <tr>
+                                <th class="text-left font-medium text-[var(--foreground)]">{{ __('features.compat_col_name') }}</th>
+                                <th class="text-left font-medium text-[var(--foreground)]">{{ __('features.compat_col_version') }}</th>
+                                <th class="text-left font-medium text-[var(--foreground)]">{{ __('features.compat_col_status') }}</th>
+                                <th class="text-left font-medium text-[var(--foreground)]">{{ __('features.compat_col_notes') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($compatRows as $cRow)
+                                <tr>
+                                    <td class="font-medium text-[var(--foreground)] whitespace-nowrap">{{ $cRow['name'] }}</td>
+                                    <td class="font-mono text-xs text-[var(--text-secondary)] whitespace-nowrap">{{ $cRow['version'] }}</td>
+                                    <td class="whitespace-nowrap">
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium {{ $cRow['tested'] ? 'bg-teal-500/10 text-[var(--accent-strong)]' : 'bg-[var(--surface-muted)] text-[var(--text-muted)]' }}">
+                                            {{ $cRow['status'] }}
+                                        </span>
+                                    </td>
+                                    <td class="text-xs text-[var(--text-secondary)] leading-relaxed">{{ $cRow['notes'] }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <p class="mt-3 text-xs text-[var(--text-muted)] leading-relaxed">
+                {{ __('features.compat_matrix_footnote') }}
+            </p>
+        </div>
     </div>
 </section>
 </div>

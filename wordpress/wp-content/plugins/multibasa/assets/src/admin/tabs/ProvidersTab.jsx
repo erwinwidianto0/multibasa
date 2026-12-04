@@ -3,7 +3,7 @@ import { Check, KeyRound, Plug, Trash2 } from 'lucide-react';
 import { api } from '../api/client';
 import { pickText } from '../i18n/ui';
 import ProviderGuideLinks from '../components/ProviderGuideLinks';
-import { GEMINI_MODELS, PROVIDERS } from '../utils/aiProviders';
+import { DEPRECATED_GEMINI_MODELS, GEMINI_MODELS, PROVIDERS } from '../utils/aiProviders';
 import { Alert } from '../components/arc/alert/alert';
 import { Badge } from '../components/arc/badge/badge';
 import { Button } from '../components/arc/button/button';
@@ -270,7 +270,7 @@ export default function ProvidersTab({ settings, keys, uiLang = 'id', onUpdated,
 										<div className={ui.fieldFull}>
 											<Input
 												label={t('ID model Gemini kustom', 'Custom Gemini model ID')}
-												placeholder={t('Contoh: gemini-2.5-flash atau gemini-4-hydrogen', 'Example: gemini-2.5-flash or gemini-4-hydrogen')}
+												placeholder={t('Contoh: gemini-3.8-flash atau gemini-4-hydrogen', 'Example: gemini-3.8-flash or gemini-4-hydrogen')}
 												autoFocus
 												value={currentGemini}
 												onChange={(e) => {
@@ -278,6 +278,13 @@ export default function ProvidersTab({ settings, keys, uiLang = 'id', onUpdated,
 													setModels({ ...models, gemini: e.target.value });
 												}}
 											/>
+											{DEPRECATED_GEMINI_MODELS[currentGemini.trim().toLowerCase()] && (
+												<p className={ui.settingHint} style={{ marginTop: '6px', color: 'var(--mlbs-warn, #b45309)' }}>
+													{uiLang === 'en'
+														? DEPRECATED_GEMINI_MODELS[currentGemini.trim().toLowerCase()].enNote
+														: DEPRECATED_GEMINI_MODELS[currentGemini.trim().toLowerCase()].idNote}
+												</p>
+											)}
 										</div>
 									)}
 								</div>

@@ -10,7 +10,7 @@ export const WIZARD_PROVIDERS = [
 		id: 'gemini',
 		label: 'Google AI Studio (Gemini)',
 		tag: 'Direkomendasikan',
-		desc: 'Interactions API v1: Gemini 4 Hydrogen/Argon/Neon/Carbon, 3.5 Flash-Lite, dan Gemma 4.',
+		desc: 'Interactions API v1: Gemini 4 Hydrogen, Gemini 3.5 Flash-Lite, Gemini 3.8 Flash, Neon/Carbon, dan Gemma 4.',
 	},
 	{
 		id: 'deepl',
@@ -36,16 +36,23 @@ export const GEMINI_MODELS = [
 	{ id: 'gemini-4-hydrogen', idLabel: 'Gemini 4 Hydrogen (Direkomendasikan, cepat dan seimbang)', enLabel: 'Gemini 4 Hydrogen (Recommended, fast and balanced)' },
 	{ id: 'gemini-3.5-flash-lite', idLabel: 'Gemini 3.5 Flash-Lite (Tercepat dan paling hemat)', enLabel: 'Gemini 3.5 Flash-Lite (Fastest and most affordable)' },
 	{ id: 'gemini-3.1-flash-lite', idLabel: 'Gemini 3.1 Flash-Lite (Hemat volume tinggi)', enLabel: 'Gemini 3.1 Flash-Lite (High-volume cost-efficient)' },
-	{ id: 'gemini-4-argon', idLabel: 'Gemini 4 Argon (Penalaran efisien)', enLabel: 'Gemini 4 Argon (Efficient reasoning)' },
+	{ id: 'gemini-3.8-flash', idLabel: 'Gemini 3.8 Flash (Stabil)', enLabel: 'Gemini 3.8 Flash (Stable)' },
 	{ id: 'gemini-4-neon', idLabel: 'Gemini 4 Neon (Frontier cepat, paid tier)', enLabel: 'Gemini 4 Neon (Fast frontier, paid tier)' },
-	{ id: 'gemini-4-carbon', idLabel: 'Gemini 4 Carbon (Penalaran terkuat)', enLabel: 'Gemini 4 Carbon (Strongest reasoning)' },
-	{ id: 'gemini-3.8-flash', idLabel: 'Gemini 3.8 Flash', enLabel: 'Gemini 3.8 Flash' },
+	{ id: 'gemini-4-carbon', idLabel: 'Gemini 4 Carbon (Penalaran terkuat, paid tier)', enLabel: 'Gemini 4 Carbon (Strongest reasoning, paid tier)' },
 	{ id: 'gemini-flash-latest', idLabel: 'Gemini Flash Latest (Alias otomatis)', enLabel: 'Gemini Flash Latest (Auto alias)' },
 	{ id: 'gemini-flash-lite-latest', idLabel: 'Gemini Flash-Lite Latest (Alias otomatis)', enLabel: 'Gemini Flash-Lite Latest (Auto alias)' },
 	{ id: 'gemini-pro-latest', idLabel: 'Gemini Pro Latest (Alias otomatis)', enLabel: 'Gemini Pro Latest (Auto alias)' },
 	{ id: 'gemma-4-31b-it', idLabel: 'Gemma 4 31B IT (Open model)', enLabel: 'Gemma 4 31B IT (Open model)' },
 	{ id: 'gemma-4-26b-a4b-it', idLabel: 'Gemma 4 26B A4B MoE (Open model)', enLabel: 'Gemma 4 26B A4B MoE (Open model)' },
 ];
+
+export const DEPRECATED_GEMINI_MODELS = {
+	'gemini-4-argon': {
+		replacement: 'gemini-4-carbon',
+		idNote: 'Model gemini-4-argon berstatus deprecated (efektif 15 Des 2026) dan otomatis diarahkan ke gemini-4-carbon. Pilih gemini-4-hydrogen atau gemini-4-carbon untuk konfigurasi baru.',
+		enNote: 'gemini-4-argon is deprecated (effective Dec 15, 2026) and automatically routes to gemini-4-carbon. Choose gemini-4-hydrogen or gemini-4-carbon for new setups.',
+	},
+};
 
 export const PROVIDER_GUIDES = {
 	gemini: {

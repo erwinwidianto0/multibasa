@@ -104,9 +104,10 @@ class AiTranslatorService
             ],
             'openrouter' => [
                 'label' => 'OpenRouter (Multi-Model)',
-                'default_model' => 'google/gemini-2.5-flash',
+                'default_model' => 'google/gemini-3.5-flash-lite',
                 'models' => [
-                    'google/gemini-2.5-flash' => 'Google Gemini 2.5 Flash',
+                    'google/gemini-3.5-flash-lite' => 'Google Gemini 3.5 Flash-Lite',
+                    'google/gemini-3.8-flash' => 'Google Gemini 3.8 Flash',
                     'openai/gpt-4o-mini' => 'OpenAI GPT-4o Mini',
                     'anthropic/claude-3.5-haiku' => 'Anthropic Claude 3.5 Haiku',
                     'deepseek/deepseek-chat' => 'DeepSeek V3',

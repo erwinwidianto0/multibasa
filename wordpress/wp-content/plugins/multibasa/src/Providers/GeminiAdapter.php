@@ -50,6 +50,10 @@ final class GeminiAdapter implements ProviderInterface {
 	/**
 	 * Official Google AI Studio text & multilingual models supported on the Interactions API.
 	 *
+	 * Verified against https://ai.google.dev/gemini-api/docs/models & /deprecations (2026-12-04).
+	 * Deprecated models (e.g. `gemini-4-argon`, deprecated 2026-12-15 -> `gemini-4-carbon`) are
+	 * intentionally omitted from new setup recommendations and upgraded in `normalize_model()`.
+	 *
 	 * @return array<string, string> Map of model_id => human label.
 	 */
 	public static function recommended_models(): array {
@@ -57,10 +61,9 @@ final class GeminiAdapter implements ProviderInterface {
 			'gemini-4-hydrogen'        => 'Gemini 4 Hydrogen (Direkomendasikan · Cepat & Seimbang)',
 			'gemini-3.5-flash-lite'    => 'Gemini 3.5 Flash-Lite (Tercepat & Paling Hemat)',
 			'gemini-3.1-flash-lite'    => 'Gemini 3.1 Flash-Lite (Hemat Volume Tinggi)',
-			'gemini-4-argon'           => 'Gemini 4 Argon (Penalaran Efisien)',
+			'gemini-3.8-flash'         => 'Gemini 3.8 Flash (Stabil)',
 			'gemini-4-neon'            => 'Gemini 4 Neon (Frontier Cepat · Paid Tier)',
-			'gemini-4-carbon'          => 'Gemini 4 Carbon (Penalaran Terkuat)',
-			'gemini-3.8-flash'         => 'Gemini 3.8 Flash',
+			'gemini-4-carbon'          => 'Gemini 4 Carbon (Penalaran Terkuat · Paid Tier)',
 			'gemini-flash-latest'      => 'Gemini Flash Latest (Alias Otomatis)',
 			'gemini-flash-lite-latest' => 'Gemini Flash-Lite Latest (Alias Otomatis)',
 			'gemini-pro-latest'        => 'Gemini Pro Latest (Alias Otomatis)',
@@ -70,11 +73,41 @@ final class GeminiAdapter implements ProviderInterface {
 	}
 
 	/**
-	 * Sanitize a model ID and transparently upgrade deprecated 1.5/2.0/2.5 model strings
-	 * to current Google AI Studio equivalents.
+	 * Deprecated or legacy Gemini model IDs with their official replacement targets.
+	 *
+	 * @return array<string, array{replacement: string, status: string, note: string}>
+	 */
+	public static function deprecated_models(): array {
+		return array(
+			'gemini-4-argon'        => array(
+				'replacement' => 'gemini-4-carbon',
+				'status'      => 'deprecated',
+				'note'        => 'Deprecated effective 2026-12-15; automatically routed to gemini-4-carbon.',
+			),
+			'gemini-2.5-flash'      => array(
+				'replacement' => self::DEFAULT_MODEL,
+				'status'      => 'legacy',
+				'note'        => 'Legacy model restricted to historical projects; upgraded to gemini-4-hydrogen.',
+			),
+			'gemini-2.5-flash-lite' => array(
+				'replacement' => 'gemini-3.5-flash-lite',
+				'status'      => 'legacy',
+				'note'        => 'Legacy model; upgraded to gemini-3.5-flash-lite.',
+			),
+			'gemini-2.5-pro'        => array(
+				'replacement' => 'gemini-3.8-flash',
+				'status'      => 'legacy',
+				'note'        => 'Legacy model; upgraded to gemini-3.8-flash.',
+			),
+		);
+	}
+
+	/**
+	 * Sanitize a model ID and transparently upgrade deprecated 1.5/2.0/2.5 and 4-argon model strings
+	 * to active Google AI Studio equivalents.
 	 *
 	 * @param string $model Raw configured model string.
-	 * @return string Safe current model ID.
+	 * @return string Safe active model ID.
 	 */
 	public static function normalize_model( string $model ): string {
 		$clean = (string) preg_replace( '/[^a-zA-Z0-9._-]/', '', trim( $model ) );
@@ -83,8 +116,14 @@ final class GeminiAdapter implements ProviderInterface {
 		}
 
 		$lower = strtolower( $clean );
+		if ( 'gemini-4-argon' === $lower || str_starts_with( $lower, 'gemini-4-argon-' ) ) {
+			return 'gemini-4-carbon';
+		}
 		if ( str_starts_with( $lower, 'gemini-2.0-flash-lite' ) || str_starts_with( $lower, 'gemini-2.5-flash-lite' ) ) {
 			return 'gemini-3.5-flash-lite';
+		}
+		if ( 'gemini-2.5-pro' === $lower || str_starts_with( $lower, 'gemini-2.5-pro-' ) ) {
+			return 'gemini-3.8-flash';
 		}
 		if (
 			str_starts_with( $lower, 'gemini-1.5-' ) ||

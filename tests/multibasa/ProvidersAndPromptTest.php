@@ -95,18 +95,27 @@ final class ProvidersAndPromptTest {
 
 	public function test_gemini_interactions_api_v1_payload_models_and_steps_extraction(): void {
 		$models = GeminiAdapter::recommended_models();
-		foreach ( array( 'gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-4-argon', 'gemini-4-neon', 'gemini-4-carbon', 'gemma-4-31b-it' ) as $expected ) {
+		foreach ( array( 'gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-neon', 'gemini-4-carbon', 'gemma-4-31b-it' ) as $expected ) {
 			if ( ! isset( $models[ $expected ] ) ) {
 				throw new \RuntimeException( "Missing Google AI Studio model in catalog: {$expected}" );
 			}
 		}
+		if ( isset( $models['gemini-4-argon'] ) ) {
+			throw new \RuntimeException( 'Deprecated gemini-4-argon must not be listed in recommended_models().' );
+		}
 
 		// Deprecated model strings upgrade transparently.
+		if ( 'gemini-4-carbon' !== GeminiAdapter::normalize_model( 'gemini-4-argon' ) ) {
+			throw new \RuntimeException( 'Deprecated gemini-4-argon should map to gemini-4-carbon.' );
+		}
 		if ( 'gemini-4-hydrogen' !== GeminiAdapter::normalize_model( 'gemini-2.5-flash' ) ) {
 			throw new \RuntimeException( 'Deprecated gemini-2.5-flash should map to gemini-4-hydrogen.' );
 		}
 		if ( 'gemini-3.5-flash-lite' !== GeminiAdapter::normalize_model( 'gemini-2.5-flash-lite' ) ) {
 			throw new \RuntimeException( 'Deprecated gemini-2.5-flash-lite should map to gemini-3.5-flash-lite.' );
+		}
+		if ( 'gemini-3.8-flash' !== GeminiAdapter::normalize_model( 'gemini-2.5-pro' ) ) {
+			throw new \RuntimeException( 'Deprecated gemini-2.5-pro should map to gemini-3.8-flash.' );
 		}
 
 		// Interactions API v1 payload uses `store: false`, `response_format` JSON schema, and zero deprecated `temperature`.

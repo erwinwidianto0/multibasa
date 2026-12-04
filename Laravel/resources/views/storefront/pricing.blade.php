@@ -266,9 +266,36 @@
                 </div>
             </div>
 
-            <p class="mt-5 pt-4 border-t border-[var(--border-subtle)] text-[11px] sm:text-xs text-[var(--text-muted)] leading-relaxed">
-                {{ __('pricing.calc_disclaimer') }}
-            </p>
+            <div class="mt-5 pt-4 border-t border-[var(--border-subtle)] space-y-3" aria-label="{{ __('pricing.calc_assumptions_title') }}">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span class="font-medium text-[var(--foreground)]">{{ __('pricing.calc_assumptions_title') }}</span>
+                    <a href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noopener noreferrer"
+                       class="text-[var(--accent-strong)] hover:underline underline-offset-4">
+                        {{ __('pricing.calc_price_source') }} &rarr;
+                    </a>
+                </div>
+                <dl class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                    <div class="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-muted)] px-3 py-2">
+                        <dt class="text-[11px] text-[var(--text-muted)]">{{ __('pricing.calc_meta_scope') }}</dt>
+                        <dd class="mt-0.5 font-medium text-[var(--foreground)] tabular-nums" id="calc-meta-scope">{{ __('pricing.calc_50k_scope') }}</dd>
+                    </div>
+                    <div class="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-muted)] px-3 py-2">
+                        <dt class="text-[11px] text-[var(--text-muted)]">{{ __('pricing.calc_meta_provider') }}</dt>
+                        <dd class="mt-0.5 font-medium text-[var(--foreground)] font-mono-clean">Google Gemini · gemini-3.5-flash-lite</dd>
+                    </div>
+                    <div class="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-muted)] px-3 py-2">
+                        <dt class="text-[11px] text-[var(--text-muted)]">{{ __('pricing.calc_meta_tokens') }}</dt>
+                        <dd class="mt-0.5 font-medium text-[var(--foreground)] tabular-nums" id="calc-meta-tokens">{{ __('pricing.calc_50k_tokens') }}</dd>
+                    </div>
+                    <div class="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-muted)] px-3 py-2">
+                        <dt class="text-[11px] text-[var(--text-muted)]">{{ __('pricing.calc_meta_rate') }}</dt>
+                        <dd class="mt-0.5 font-medium text-[var(--foreground)] tabular-nums" id="calc-meta-rate">{{ __('pricing.calc_rate_value') }}</dd>
+                    </div>
+                </dl>
+                <p class="text-[11px] sm:text-xs text-[var(--text-muted)] leading-relaxed">
+                    {{ __('pricing.calc_disclaimer') }}
+                </p>
+            </div>
         </div>
     </div>
 </section>
@@ -1337,6 +1364,8 @@
             'byokNote' => __('pricing.calc_50k_note'),
             'savings' => __('pricing.calc_50k_savings'),
             'detail' => __('pricing.calc_50k_detail'),
+            'scope' => __('pricing.calc_50k_scope'),
+            'tokens' => __('pricing.calc_50k_tokens'),
         ],
         200000 => [
             'saas' => __('pricing.calc_200k_saas'),
@@ -1344,6 +1373,8 @@
             'byokNote' => __('pricing.calc_200k_note'),
             'savings' => __('pricing.calc_200k_savings'),
             'detail' => __('pricing.calc_200k_detail'),
+            'scope' => __('pricing.calc_200k_scope'),
+            'tokens' => __('pricing.calc_200k_tokens'),
         ],
         1000000 => [
             'saas' => __('pricing.calc_1m_saas'),
@@ -1351,6 +1382,8 @@
             'byokNote' => __('pricing.calc_1m_note'),
             'savings' => __('pricing.calc_1m_savings'),
             'detail' => __('pricing.calc_1m_detail'),
+            'scope' => __('pricing.calc_1m_scope'),
+            'tokens' => __('pricing.calc_1m_tokens'),
         ],
     ];
 @endphp
@@ -1364,6 +1397,8 @@
     const byokNote = document.getElementById('calc-byok-note');
     const savingsPrice = document.getElementById('calc-savings-price');
     const savingsDetail = document.getElementById('calc-savings-detail');
+    const metaScope = document.getElementById('calc-meta-scope');
+    const metaTokens = document.getElementById('calc-meta-tokens');
 
     calcButtons.forEach(function (btn) {
         btn.addEventListener('click', function () {
@@ -1376,6 +1411,8 @@
             if (byokNote) byokNote.textContent = d.byokNote;
             if (savingsPrice) savingsPrice.textContent = d.savings;
             if (savingsDetail) savingsDetail.textContent = d.detail;
+            if (metaScope && d.scope) metaScope.textContent = d.scope;
+            if (metaTokens && d.tokens) metaTokens.textContent = d.tokens;
 
             calcButtons.forEach(b => {
                 b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');

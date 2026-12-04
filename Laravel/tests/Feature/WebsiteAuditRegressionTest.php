@@ -185,7 +185,11 @@ class WebsiteAuditRegressionTest extends TestCase
     public function test_v3_footer_security_and_docs_links_have_no_broken_anchors(): void
     {
         $homeHtml = (string) $this->get(route('home'))->assertOk()->getContent();
-        $this->assertStringContainsString(lroute('privacy').'#security', $homeHtml);
+        $this->assertStringContainsString(lroute('privacy'), $homeHtml);
+        $this->assertStringContainsString(lroute('terms'), $homeHtml);
+        $this->assertStringContainsString('https://developer.wordpress.org/plugins/wordpress-org/detailed-plugin-guidelines/', $homeHtml);
+        $this->assertStringNotContainsString(lroute('privacy').'#security', $homeHtml);
+        $this->assertStringNotContainsString(lroute('terms').'#license', $homeHtml);
         $this->assertStringNotContainsString(lroute('docs').'#security', $homeHtml);
         $this->assertStringNotContainsString(lroute('docs').'#byok', $homeHtml);
         $this->assertStringNotContainsString(lroute('docs').'#seo', $homeHtml);
@@ -193,24 +197,41 @@ class WebsiteAuditRegressionTest extends TestCase
 
         $privacyHtml = (string) $this->get(route('privacy'))->assertOk()->getContent();
         $this->assertStringContainsString('id="security"', $privacyHtml);
+        $this->assertStringContainsString('AES-256-GCM', $privacyHtml);
     }
 
     public function test_v3_sitemap_and_storefront_use_realistic_synchronized_claims(): void
     {
         $sitemapHtml = (string) $this->get('/sitemap')->assertOk()->getContent();
+        $this->assertStringContainsString('Peta situs halaman produk, informasi, dan panduan MultiBasa.', $sitemapHtml);
         $this->assertStringContainsString(__('home.meta_description', [], 'id'), $sitemapHtml);
+        $this->assertStringContainsString('href="/privacy"', $sitemapHtml);
+        $this->assertStringContainsString('href="/terms"', $sitemapHtml);
+        $this->assertStringNotContainsString('href="/login"', $sitemapHtml);
+        $this->assertStringNotContainsString('href="/register"', $sitemapHtml);
         $this->assertStringNotContainsString('Semua Fitur Premium', $sitemapHtml);
         $this->assertStringNotContainsString('siap diindeks Google', $sitemapHtml);
 
         foreach ([route('home'), route('features'), route('pricing'), route('about'), route('docs')] as $url) {
             $html = (string) $this->get($url)->assertOk()->getContent();
             $this->assertStringNotContainsString('Semua Fitur Premium', $html, "Stale claim on {$url}");
+            $this->assertStringNotContainsString('Universal WordPress Compatibility', $html, "Universal claim on {$url}");
+            $this->assertStringNotContainsString('support semua tema', strtolower($html), "Universal theme claim on {$url}");
             $this->assertStringNotContainsString('siap diindeks Google sejak hari pertama', $html, "Day-1 indexing promise on {$url}");
+            $this->assertStringNotContainsString('tidak pernah dikirim ke server pihak ketiga', strtolower($html), "Contradictory API key security wording on {$url}");
         }
 
-        // Transparent disclaimers on pricing calculator & AI provider matrix
-        $this->get(route('pricing'))->assertOk()->assertSee('Diverifikasi Desember 2026');
-        $this->get(route('features'))->assertOk()->assertSee('Desember 2026');
+        // Transparent calculator breakdown & pricing disclaimer
+        $pricingHtml = (string) $this->get(route('pricing'))->assertOk()->getContent();
+        $this->assertStringContainsString('gemini-3.5-flash-lite', $pricingHtml);
+        $this->assertStringContainsString('https://ai.google.dev/gemini-api/docs/pricing', $pricingHtml);
+        $this->assertStringContainsString('4 Desember 2026', $pricingHtml);
+
+        // Verified WordPress compatibility matrix & honest untested disclosure
+        $featuresHtml = (string) $this->get(route('features'))->assertOk()->getContent();
+        $this->assertStringContainsString('id="compatibility-matrix"', $featuresHtml);
+        $this->assertStringContainsString('Belum diuji internal', $featuresHtml);
+        $this->assertStringContainsString('Desember 2026', $featuresHtml);
     }
 
     public function test_legacy_guide_media_prefix_never_errors(): void

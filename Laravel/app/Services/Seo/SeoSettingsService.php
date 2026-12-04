@@ -2197,6 +2197,26 @@ XSL;
                     'lastmod_human' => $dt->format($isId ? 'd M Y' : 'M j, Y'),
                 ];
             }
+
+            // Include public legal pages (Privacy Policy & Terms of Service) in HTML Sitemap
+            // without altering XML Sitemap strategy or exposing non-indexable auth routes.
+            $legalMtime = @filemtime(resource_path('views/storefront/legal.blade.php')) ?: time();
+            $legalDt = \Illuminate\Support\Carbon::createFromTimestamp($legalMtime, $appTz);
+            foreach ([
+                ['key' => 'privacy', 'label_key' => 'footer.privacy_policy', 'desc_key' => 'legal.privacy_meta_desc'],
+                ['key' => 'terms', 'label_key' => 'footer.terms_of_service', 'desc_key' => 'legal.terms_meta_desc'],
+            ] as $legalDef) {
+                $relPath = $localeMgr->route($legalDef['key'], [], $targetLocale, false);
+                $pages[] = [
+                    'key' => $legalDef['key'],
+                    'label' => (string) __($legalDef['label_key'], [], $targetLocale),
+                    'path' => rawurldecode($relPath),
+                    'loc' => $base.$relPath,
+                    'description' => (string) __($legalDef['desc_key'], [], $targetLocale),
+                    'lastmod' => $legalDt->toAtomString(),
+                    'lastmod_human' => $legalDt->format($isId ? 'd M Y' : 'M j, Y'),
+                ];
+            }
         }
 
         Guide::ensureBootstrapped();

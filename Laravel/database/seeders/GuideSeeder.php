@@ -32,7 +32,7 @@ class GuideSeeder extends Seeder
                 'name' => 'SEO & URL',
                 'slug' => 'seo-url',
                 'color' => 'sky',
-                'description' => 'Cara agar halaman bahasa asing cepat terindeks Google dengan URL lokal, tag hreflang, dan XML Sitemap.',
+                'description' => 'Pengaturan URL terpisah per bahasa, slug terjemahan, tag hreflang, canonical, dan XML Sitemap untuk membantu mesin pencari.',
                 'sort_order' => 3,
             ],
             [
@@ -123,27 +123,43 @@ class GuideSeeder extends Seeder
                 'meta_description' => 'Panduan pemula membuat kunci API gratis di Google AI Studio, perbandingan biaya Gemini, DeepL, dan OpenAI, serta tips hemat menerjemahkan website WordPress.',
                 'focus_keywords' => 'cara mendapatkan api key google gemini gratis, api translate wordpress murah, byok ai multibasa',
                 'is_featured' => false,
-                'content_html' => '<p>Salah satu alasan utama pengguna memilih MultiBasa adalah karena tidak ada biaya sewa bulanan per kata. Anda cukup menghubungkan akun AI milik Anda sendiri, lalu membayar langsung ke penyedia resmi sesuai pemakaian nyata. Bahkan, untuk sebagian besar blog dan website bisnis skala kecil hingga menengah, Anda bisa mulai tanpa mengeluarkan biaya tambahan sama sekali.</p>'
-                    .'<h3>Cara Membuat API Key Gratis di Google AI Studio</h3>'
-                    .'<p>Google AI Studio menyediakan kuota gratis resmi yang sangat longgar untuk model modern seperti <strong>Gemini 4 Hydrogen</strong> dan <strong>Gemini 3.5 Flash Lite</strong>. Cara mendapatkannya sangat mudah:</p>'
+                'content_html' => '<p>Dengan arsitektur BYOK (<em>Bring Your Own Key</em>), Anda membayar pemakaian API langsung ke penyedia AI resmi sesuai konsumsi nyata tanpa biaya per kata dari MultiBasa. <em>Terakhir diverifikasi: 4 Desember 2026 terhadap dokumentasi resmi Google AI Studio (ai.google.dev).</em></p>'
+                    .'<h3>Cara Membuat API Key di Google AI Studio</h3>'
+                    .'<p>Google AI Studio menyediakan tier gratis dan berbayar untuk model aktif pada <strong>Interactions API v1</strong> seperti <strong><code>gemini-4-hydrogen</code></strong> (rekomendasi seimbang) dan <strong><code>gemini-3.5-flash-lite</code></strong> (hemat volume tinggi). Kuota gratis dan batas laju (RPM, TPM, RPD) diterapkan per project dan bergantung pada model serta usage tier di akun Google AI Studio Anda.</p>'
                     .'<ol>'
-                    .'<li>Buka situs resmi <strong>aistudio.google.com</strong> lalu masuk menggunakan akun Google Anda.</li>'
-                    .'<li>Di menu sebelah kiri, klik <strong>Get API key</strong> lalu pilih <strong>Create API key</strong>.</li>'
-                    .'<li>Salin kode kunci yang muncul (biasanya diawali <code>AIzaSy...</code>).</li>'
-                    .'<li>Buka dashboard WordPress Anda, masuk ke <strong>MultiBasa &rarr; Penyedia AI</strong>, pilih <strong>Google Gemini</strong>, tempel kunci tersebut, lalu klik <strong>Tes Koneksi &amp; Simpan</strong>.</li>'
+                    .'<li>Buka portal resmi <strong>aistudio.google.com/apikey</strong> lalu masuk menggunakan akun Google Anda.</li>'
+                    .'<li>Klik <strong>Get API key</strong> lalu pilih <strong>Create API key</strong>.</li>'
+                    .'<li>Salin kunci API Anda (diawali <code>AIza...</code>).</li>'
+                    .'<li>Di dashboard WordPress, buka <strong>MultiBasa &rarr; Penyedia AI</strong>, pilih <strong>Google Gemini</strong>, tempel API key, pilih model aktif (misalnya <code>gemini-4-hydrogen</code> atau <code>gemini-3.5-flash-lite</code>), lalu klik <strong>Tes Koneksi &amp; Simpan</strong>.</li>'
                     .'</ol>'
-                    .'<h3>Perbandingan Singkat Penyedia AI di MultiBasa</h3>'
-                    .'<h4>Pilihan Penyedia AI Sesuai Kebutuhan Website</h4>'
-                    .'<p>Selain Google Gemini, MultiBasa juga mendukung beberapa layanan AI lain yang bisa Anda ganti kapan saja tanpa menghapus terjemahan lama:</p>'
+                    .'<h3>Endpoint, Autentikasi &amp; Contoh Request/Response Resmi</h3>'
+                    .'<p>Engine MultiBasa berkomunikasi langsung dengan endpoint <code>POST https://generativelanguage.googleapis.com/v1/interactions</code> memakai header autentikasi <code>x-goog-api-key</code> (tidak pernah dikirim lewat query string URL) dan header <code>Api-Revision: 2026-05-20</code> dengan <code>store: false</code>.</p>'
+                    .'<pre>POST https://generativelanguage.googleapis.com/v1/interactions' . "\n"
+                    .'Content-Type: application/json' . "\n"
+                    .'x-goog-api-key: YOUR_GEMINI_API_KEY' . "\n"
+                    .'Api-Revision: 2026-05-20' . "\n\n"
+                    .'{' . "\n"
+                    .'  "model": "gemini-4-hydrogen",' . "\n"
+                    .'  "store": false,' . "\n"
+                    .'  "input": "Terjemahkan ke en_US: {\\"title\\": \\"Halo Dunia\\"}",' . "\n"
+                    .'  "response_format": { "type": "text", "mime_type": "application/json" }' . "\n"
+                    .'}</pre>'
+                    .'<pre>// Contoh respons JSON (steps[].model_output)' . "\n"
+                    .'{' . "\n"
+                    .'  "steps": [' . "\n"
+                    .'    { "type": "model_output", "content": [{ "type": "text", "text": "{\\"title\\":\\"Hello World\\"}" }] }' . "\n"
+                    .'  ]' . "\n"
+                    .'}</pre>'
+                    .'<h3>Status Model Gemini &amp; Model Deprecated</h3>'
                     .'<ul>'
-                    .'<li><strong>Google Gemini (Disarankan untuk mayoritas website):</strong> Tersedia kuota gratis resmi. Jika memakai paket berbayar untuk katalog besar, estimasinya hanya sekitar Rp 1.500 hingga Rp 2.000 per 1 juta karakter.</li>'
-                    .'<li><strong>DeepL API:</strong> Memberikan kuota gratis hingga 500.000 karakter setiap bulan. Sangat kuat untuk gaya bahasa Eropa yang halus seperti Inggris, Jerman, Prancis, dan Spanyol.</li>'
-                    .'<li><strong>OpenAI, Groq &amp; OpenRouter:</strong> Cocok jika Anda sudah memiliki saldo di akun tersebut atau ingin menyesuaikan gaya bahasa pemasaran secara sangat spesifik.</li>'
-                    .'<li><strong>LibreTranslate (Server Pribadi):</strong> Tanpa biaya API pihak ketiga bagi perusahaan atau instansi yang menjalankan server terjemahan di infrastruktur internal sendiri.</li>'
+                    .'<li><strong>Aktif &amp; Direkomendasikan (Stable):</strong> <code>gemini-4-hydrogen</code> (default seimbang), <code>gemini-3.5-flash-lite</code> ($0.30/1M input, $2.50/1M output), <code>gemini-3.8-flash</code> ($0.75/1M input, $3.75/1M output s.d. 31 Des 2026), <code>gemini-4-neon</code> &amp; <code>gemini-4-carbon</code> (Paid tier), serta alias <code>gemini-flash-latest</code> / <code>gemini-flash-lite-latest</code>.</li>'
+                    .'<li><strong>Deprecated / Legacy (Jangan dipakai untuk konfigurasi baru):</strong> <code>gemini-4-argon</code> (deprecated efektif 15 Desember 2026, otomatis diarahkan ke <code>gemini-4-carbon</code>) serta model lama <code>gemini-2.5-flash</code> dan <code>gemini-2.5-pro</code> (dibatasi ke project historis dan dialihkan otomatis). MultiBasa otomatis memetakan ID deprecated ke pengganti aktif.</li>'
                     .'</ul>'
-                    .'<h3>Apakah Kunci API Saya Aman di WordPress?</h3>'
-                    .'<p>Ya. Begitu Anda menyimpan kunci API, MultiBasa langsung mengenkripsinya dengan standar keamanan tinggi (AES-256-GCM) di dalam database website Anda. Kunci asli tidak pernah ditampilkan kembali di kode HTML halaman depan, tidak dikirim ke server MultiBasa, dan tidak bisa dibaca oleh pengunjung biasa.</p>'
-                    .'<div class="arc-blog-reader-callout"><div><strong>Tips Hemat Kuota:</strong> Sebelum menjalankan terjemahan massal, isi dulu daftar nama merek dan istilah khusus di menu <strong>Glosarium</strong>, lalu pasang paket bahasa resmi WordPress terlebih dahulu di menu <a href="/panduan/gettext-theme-plugin">Teks Tema &amp; Plugin</a> agar kuota AI hanya dipakai untuk konten unik Anda.</div></div>',
+                    .'<h3>Rate Limits &amp; Penyedia AI Lainnya</h3>'
+                    .'<p>Batas laju (RPM, TPM, RPD) bergantung pada model, project, dan usage tier masing-masing penyedia (lihat <code>ai.google.dev/gemini-api/docs/rate-limits</code>). Saat menerima HTTP 429 atau 503, MultiBasa menerapkan jeda ulang otomatis sesuai header respons. Selain Google Gemini, MultiBasa mendukung <strong>DeepL API</strong> (Free <code>:fx</code> &amp; Pro), <strong>OpenAI / OpenRouter / Groq</strong>, dan <strong>LibreTranslate (Self-Hosted)</strong>.</p>'
+                    .'<h3>Keamanan API Key di WordPress</h3>'
+                    .'<p>API Key Anda disimpan secara terenkripsi (AES-256-GCM) di database WordPress. Kunci tersebut tidak disimpan di server MultiBasa dan digunakan oleh server WordPress untuk mengautentikasi permintaan ke provider AI pilihan Anda. Teks yang diproses akan dikirim langsung ke provider AI tersebut.</p>'
+                    .'<div class="arc-blog-reader-callout"><div><strong>Tips Hemat Kuota:</strong> Isi daftar merek di menu <strong>Glosarium</strong> dan pasang paket bahasa resmi WordPress terlebih dahulu di <a href="/panduan/gettext-theme-plugin">Teks Tema &amp; Plugin</a> agar kuota AI hanya dipakai untuk konten unik situs Anda.</div></div>',
             ],
             [
                 'slug' => 'seo-hreflang-sitemaps',
@@ -172,7 +188,7 @@ class GuideSeeder extends Seeder
                     .'<li>Bahasa Arab: <code>domainanda.com/ar/منتج/قهوة-غايو/</code> (otomatis berubah ke tata letak kanan-ke-kiri)</li>'
                     .'</ul>'
                     .'<h3>2. Tag Bahasa Resmi Google (hreflang) dan Canonical Otomatis</h3>'
-                    .'<p>Agar Google tidak mengira halaman bahasa Indonesia dan bahasa Inggris Anda sebagai konten duplikat, MultiBasa otomatis menanamkan tag <code>hreflang</code> dua arah beserta tag <code>canonical</code> di setiap halaman yang layak diindeks.</p>'
+                    .'<p>Agar mesin pencari memahami hubungan antar bahasa dan mengurangi risiko konten duplikat, MultiBasa menambahkan tag <code>hreflang</code> dua arah beserta tag <code>canonical</code> di setiap halaman yang layak diindeks. Keputusan indexing dan peringkat tetap sepenuhnya berada pada algoritma mesin pencari.</p>'
                     .'<h4>Kompatibel Yoast SEO, Rank Math &amp; AIOSEO</h4>'
                     .'<p>Anda tidak perlu menulis kode HTML manual, dan semua pengaturan ini bekerja selaras dengan Yoast SEO, Rank Math, maupun All in One SEO termasuk penerjemahan judul SEO dan deskripsi meta.</p>'
                     .'<h3>3. Mendaftarkan Sitemap Multibahasa ke Google Search Console</h3>'
@@ -302,8 +318,8 @@ class GuideSeeder extends Seeder
                 'content_html' => '<p>Kekhawatiran paling wajar sebelum membuat website multibahasa adalah soal kecepatan loading. Website yang lambat bukan hanya membuat calon pembeli kabur, tetapi juga menurunkan peringkat di Google. Kabar baiknya, menambah 2, 5, atau 10 bahasa di MultiBasa tidak akan membuat website Anda terasa berat.</p>'
                     .'<h3>Kenapa MultiBasa Tidak Memperlambat Website?</h3>'
                     .'<p>Banyak alat terjemahan gratisan atau berbasis cloud mengandalkan skrip JavaScript yang mengganti teks di browser setelah halaman terbuka. Akibatnya, pengunjung sempat melihat teks bahasa asli berkedip sepersekian detik sebelum berubah bahasa, dan skor kecepatan (LCP) ikut turun.</p>'
-                    .'<h4>Penyimpanan Lokal Tanpa Panggilan AI Berulang</h4>'
-                    .'<p>Di MultiBasa, AI hanya dipanggil <strong>satu kali</strong> saat Anda menekan tombol terjemahkan di dashboard admin. Hasilnya langsung disimpan di database lokal hosting Anda. Begitu pengunjung membuka halaman <code>/en/</code> atau <code>/ja/</code>, server WordPress langsung menyajikan halaman bahasa tersebut secara instan tanpa pernah menghubungi server AI lagi.</p>'
+                    .'<h4>Penyimpanan Lokal &amp; Render Sisi Server</h4>'
+                    .'<p>Proses penerjemahan dilakukan di sisi server sehingga pengunjung tidak memerlukan skrip penerjemahan eksternal tambahan ketika membuka halaman. AI hanya dipanggil saat Anda menjalankan proses terjemahan di dashboard admin, lalu hasilnya disimpan di database lokal WordPress. Saat pengunjung membuka halaman <code>/en/</code> atau <code>/ja/</code>, PHP menyajikan HTML terjemahan secara langsung tanpa panggilan API AI tambahan (hanya tombol pemilih bahasa opsional ringan bila diaktifkan). Waktu respons aktual tetap bergantung pada spesifikasi server, jumlah data, serta konfigurasi page cache situs Anda.</p>'
                     .'<h3>Menjaga Shortcode, Tautan, dan Nama Merek Tetap Aman</h3>'
                     .'<p>Sebelum teks dikirim ke AI, MultiBasa secara otomatis melindungi tombol, tautan internal, kode shortcode (seperti formulir kontak atau galeri), serta kata-kata yang Anda daftarkan di <strong>Glosarium</strong>. Selain menjaga tampilan tetap utuh, cara ini membuat pemakaian kuota AI jauh lebih hemat karena hanya kalimat yang dibaca pengunjung saja yang diproses.</p>'
                     .'<h3>Tips Optimalisasi Bersama Plugin Cache</h3>'
