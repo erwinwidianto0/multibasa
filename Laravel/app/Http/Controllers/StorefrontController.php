@@ -114,7 +114,7 @@ class StorefrontController extends Controller
         ]);
     }
 
-    public function docs(): View
+    public function docs(Request $request): View
     {
         Guide::ensureBootstrapped();
         $locale = current_locale();
@@ -140,15 +140,37 @@ class StorefrontController extends Controller
             )->values();
         }
 
-        $relatedGuides = $guides->take(3);
+        $rawCategory = trim((string) $request->query('category', ''));
+        $initialCategory = '';
+        if ($rawCategory !== '') {
+            $matchedCat = $categories->first(static function (GuideCategory $cat) use ($rawCategory, $locale): bool {
+                $needle = mb_strtolower($rawCategory);
+
+                return mb_strtolower((string) $cat->slug) === $needle
+                    || mb_strtolower($cat->localizedName($locale)) === $needle
+                    || mb_strtolower((string) $cat->name) === $needle;
+            });
+            $initialCategory = $matchedCat ? $matchedCat->localizedName($locale) : $rawCategory;
+        }
+        $initialSearchQuery = mb_substr(trim((string) $request->query('q', '')), 0, 120);
+
+        // Lightweight index-only card payload (strips heavy article contentHtml & toc to keep /panduan lean and fast).
+        $indexPayload = $guides->map(static function (Guide $g) use ($locale): array {
+            $full = $g->toBlogGridPayload($locale);
+            unset($full['contentHtml'], $full['toc']);
+
+            return $full;
+        })->values()->all();
 
         return view('storefront.docs', [
             'categories' => $categories,
-            'guidesPayload' => $guides->map(fn (Guide $g): array => $g->toBlogGridPayload($locale))->values()->all(),
+            'guidesPayload' => $indexPayload,
             'activeGuide' => null,
             'prevGuide' => null,
             'nextGuide' => null,
-            'relatedGuides' => $relatedGuides,
+            'relatedGuides' => collect(),
+            'initialCategory' => $initialCategory,
+            'initialSearchQuery' => $initialSearchQuery,
             'isPreview' => false,
         ]);
     }
@@ -258,7 +280,7 @@ class StorefrontController extends Controller
 
         return view('storefront.docs', [
             'categories' => $categories,
-            'guidesPayload' => $guides->map(fn (Guide $g): array => $g->toBlogGridPayload($locale))->values()->all(),
+            'guidesPayload' => [],
             'activeGuide' => $guide,
             'prevGuide' => $prevGuide,
             'nextGuide' => $nextGuide,

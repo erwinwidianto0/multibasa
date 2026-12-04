@@ -65,8 +65,8 @@ class StorefrontNavigationTest extends TestCase
             ->assertOk()
             ->assertSee('Semua fitur plugin multibahasa aktif sejak versi gratis')
             ->assertSee('Bebas pilih AI sendiri &amp; kunci API aman', false)
-            ->assertSee('Semua page builder &amp; tema tetap rapi 100%', false)
-            ->assertSee('Support semua plugin WordPress &amp; toko online', false)
+            ->assertSee('Tata letak Elementor v3/v4, Gutenberg &amp; tema tetap terjaga', false)
+            ->assertSee('Terjemahkan katalog WooCommerce HPOS &amp; plugin WordPress populer', false)
             ->assertSee('11 modul fitur MultiBasa yang langsung aktif di versi gratis')
             ->assertSee('Analytics Pengunjung &amp; Realtime Lokal (Tanpa Cookie)', false)
             ->assertSee('Otomatisasi Publish, Pencarian Multibahasa &amp; Konten Kondisional', false)
@@ -129,15 +129,16 @@ class StorefrontNavigationTest extends TestCase
             ->assertDontSee('25 sites')
             ->assertDontSee('hm-subpage-closing', false);
 
-        // 5. Docs Page
+        // 5. Docs Page (Archive Index: strictly NO hidden article reader, feedback, TOC, or related-guides DOM)
         $this->get(route('docs'))
             ->assertOk()
             ->assertSee('Panduan praktis memasang dan memaksimalkan MultiBasa')
             ->assertSee('Panduan cepat 3 langkah')
             ->assertSee('Cara mendapatkan API key gratis')
-            ->assertSee('Panduan Terkait')
+            ->assertDontSee('arc-blog-reader', false)
+            ->assertDontSee('arc-blog-feedback', false)
+            ->assertDontSee('id="related-guides"', false)
             ->assertSee('id="troubleshooting-section"', false)
-            ->assertSee('id="troubleshooting-section" class="max-w-4xl mx-auto px-4 sm:px-6 py-16" style=""', false)
             ->assertDontSee('hm-subpage-closing', false);
 
         // 6. Contact Page
@@ -323,13 +324,14 @@ class StorefrontNavigationTest extends TestCase
         $secondGuide = $guides->get(1);
         $lastGuide = $guides->last();
 
-        // 1. First guide: no previous guide, next is second guide, troubleshooting section hidden
+        // 1. First guide: no previous guide, next is second guide, archive & troubleshooting DOM absent
         $resFirst = $this->get(route('docs.show', $firstGuide->slug));
         $resFirst->assertOk();
         $resFirst->assertSee($firstGuide->title);
         $resFirst->assertSee('Tidak ada panduan sebelumnya');
         $resFirst->assertSee($secondGuide->title);
-        $resFirst->assertSee('id="troubleshooting-section" class="max-w-4xl mx-auto px-4 sm:px-6 py-16" style="display: none;"', false);
+        $resFirst->assertDontSee('id="troubleshooting-section"', false);
+        $resFirst->assertDontSee('class="arc-blog-index"', false);
 
         // 2. Second guide: previous is first guide, next is third guide
         $resSecond = $this->get(route('docs.show', $secondGuide->slug));
@@ -404,8 +406,7 @@ class StorefrontNavigationTest extends TestCase
         $resNoToc = $this->get(route('docs.show', $noTocGuide->slug));
         $resNoToc->assertOk();
         $resNoToc->assertDontSee('class="arc-blog-reader has-toc"', false);
-        $resNoToc->assertSee('class="arc-blog-toc"', false);
-        $resNoToc->assertSee('data-read-time="1"', false);
+        $resNoToc->assertDontSee('class="arc-blog-toc"', false);
         $resNoToc->assertDontSee('"@type":"WebPageElement"', false);
     }
 

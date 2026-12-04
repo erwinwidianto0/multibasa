@@ -40,7 +40,9 @@ class WebsiteAuditRegressionTest extends TestCase
             $visible = $this->visibleHtml((string) $html);
 
             $this->assertStringNotContainsString(':category', $visible, "Raw :category placeholder leaked on {$url}");
-            $this->assertStringContainsString('class="arc-blog-empty" role="status" aria-live="polite" hidden', $visible);
+            if ($url !== lroute('docs.show', ['slug' => $guide->slug])) {
+                $this->assertStringContainsString('class="arc-blog-empty" role="status" aria-live="polite" hidden', $visible);
+            }
         }
 
         $index = $this->visibleHtml((string) $this->get(route('docs'))->getContent());
@@ -150,6 +152,65 @@ class WebsiteAuditRegressionTest extends TestCase
         ]);
         $this->assertStringNotContainsString("\u{2014}", $out);
         $this->assertStringContainsString('alt="Panduan Upgrade - pro step 1 register"', $out);
+    }
+
+    public function test_v3_docs_archive_and_reader_dom_are_strictly_separated(): void
+    {
+        $guide = Guide::query()->where('status', Guide::STATUS_PUBLISHED)->firstOrFail();
+
+        // Archive /panduan MUST NOT render hidden reader, feedback, share, prev/next, TOC, or related-guides markup.
+        $archiveHtml = $this->visibleHtml((string) $this->get(route('docs'))->assertOk()->getContent());
+        $this->assertStringContainsString('class="arc-blog-index"', $archiveHtml);
+        $this->assertStringNotContainsString('class="arc-blog-reader', $archiveHtml);
+        $this->assertStringNotContainsString('class="arc-blog-feedback"', $archiveHtml);
+        $this->assertStringNotContainsString('class="arc-blog-adjacent-nav"', $archiveHtml);
+        $this->assertStringNotContainsString('class="arc-blog-toc"', $archiveHtml);
+        $this->assertStringNotContainsString('id="related-guides"', $archiveHtml);
+        $this->assertStringNotContainsString('id="arcImageLightbox"', $archiveHtml);
+
+        // SearchAction ?q= filtering works cleanly on archive.
+        $this->get(route('docs', ['q' => 'API']))->assertOk()->assertSee('Hasil pencarian panduan');
+
+        // Single article detail MUST NOT render archive grid, troubleshooting FAQ, or arcBlogPostsData JSON.
+        $detailRaw = (string) $this->get(route('docs.show', ['slug' => $guide->slug]))->assertOk()->getContent();
+        $detailHtml = $this->visibleHtml($detailRaw);
+        $this->assertStringContainsString('class="arc-blog-reader', $detailHtml);
+        $this->assertStringContainsString('class="arc-blog-feedback"', $detailHtml);
+        $this->assertStringContainsString('id="related-guides"', $detailHtml);
+        $this->assertStringNotContainsString('class="arc-blog-index"', $detailHtml);
+        $this->assertStringNotContainsString('id="troubleshooting-section"', $detailHtml);
+        $this->assertStringNotContainsString('id="arcBlogPostsData"', $detailRaw);
+    }
+
+    public function test_v3_footer_security_and_docs_links_have_no_broken_anchors(): void
+    {
+        $homeHtml = (string) $this->get(route('home'))->assertOk()->getContent();
+        $this->assertStringContainsString(lroute('privacy').'#security', $homeHtml);
+        $this->assertStringNotContainsString(lroute('docs').'#security', $homeHtml);
+        $this->assertStringNotContainsString(lroute('docs').'#byok', $homeHtml);
+        $this->assertStringNotContainsString(lroute('docs').'#seo', $homeHtml);
+        $this->assertStringNotContainsString(lroute('docs').'#gettext', $homeHtml);
+
+        $privacyHtml = (string) $this->get(route('privacy'))->assertOk()->getContent();
+        $this->assertStringContainsString('id="security"', $privacyHtml);
+    }
+
+    public function test_v3_sitemap_and_storefront_use_realistic_synchronized_claims(): void
+    {
+        $sitemapHtml = (string) $this->get('/sitemap')->assertOk()->getContent();
+        $this->assertStringContainsString(__('home.meta_description', [], 'id'), $sitemapHtml);
+        $this->assertStringNotContainsString('Semua Fitur Premium', $sitemapHtml);
+        $this->assertStringNotContainsString('siap diindeks Google', $sitemapHtml);
+
+        foreach ([route('home'), route('features'), route('pricing'), route('about'), route('docs')] as $url) {
+            $html = (string) $this->get($url)->assertOk()->getContent();
+            $this->assertStringNotContainsString('Semua Fitur Premium', $html, "Stale claim on {$url}");
+            $this->assertStringNotContainsString('siap diindeks Google sejak hari pertama', $html, "Day-1 indexing promise on {$url}");
+        }
+
+        // Transparent disclaimers on pricing calculator & AI provider matrix
+        $this->get(route('pricing'))->assertOk()->assertSee('Diverifikasi Desember 2026');
+        $this->get(route('features'))->assertOk()->assertSee('Desember 2026');
     }
 
     public function test_legacy_guide_media_prefix_never_errors(): void

@@ -650,13 +650,53 @@
                         </ul>
                     </div>
 
+                    @php
+                        $footerGuideSlugs = [
+                            'quickstart-instalasi' => lroute('docs'),
+                            'byok-konfigurasi-ai' => lroute('features') . '#ai-translation',
+                            'seo-hreflang-sitemaps' => lroute('features') . '#multilingual-seo',
+                            'gettext-theme-plugin' => lroute('features') . '#theme-plugin-translation',
+                        ];
+                        $fetchFooterSlugMap = static function () use ($footerGuideSlugs, $currentLocale): array {
+                            $slugMap = [];
+                            try {
+                                $found = \App\Models\Guide::query()
+                                    ->with(\App\Models\Guide::translationRelations())
+                                    ->whereIn('slug', array_keys($footerGuideSlugs))
+                                    ->where('status', \App\Models\Guide::STATUS_PUBLISHED)
+                                    ->get();
+                                foreach ($found as $g) {
+                                    if ($currentLocale === 'id') {
+                                        $slugMap[$g->slug] = $g->slug;
+                                    } elseif ($g->hasCompleteTranslation($currentLocale)) {
+                                        $slugMap[$g->slug] = $g->localizedSlug($currentLocale);
+                                    }
+                                }
+                            } catch (\Throwable) {
+                                // Keep empty map so safe fallback URLs are used.
+                            }
+
+                            return $slugMap;
+                        };
+                        // Cache only host-independent slugs (never absolute URLs) so multi-host/subdirectory environments never collide.
+                        $footerSlugMap = app()->runningUnitTests()
+                            ? $fetchFooterSlugMap()
+                            : \Illuminate\Support\Facades\Cache::remember('mlbs_footer_guide_slugs:' . $currentLocale, 600, $fetchFooterSlugMap);
+                        $footerGuideUrls = [];
+                        foreach ($footerGuideSlugs as $idSlug => $fallbackUrl) {
+                            $resolvedSlug = $footerSlugMap[$idSlug] ?? null;
+                            $footerGuideUrls[$idSlug] = is_string($resolvedSlug) && $resolvedSlug !== ''
+                                ? ($currentLocale === 'id' ? route('docs.show', ['slug' => $resolvedSlug]) : lroute('docs.show', ['slug' => $resolvedSlug], $currentLocale))
+                                : $fallbackUrl;
+                        }
+                    @endphp
                     <div class="arc-footer-column">
                         <h2>{{ __('footer.col_docs') }}</h2>
                         <ul>
-                            <li><a href="{{ lroute('docs') }}" class="arc-footer-link">{{ __('footer.quickstart') }}</a></li>
-                            <li><a href="{{ lroute('docs') }}#byok" class="arc-footer-link">{{ __('footer.byok_setup') }}</a></li>
-                            <li><a href="{{ lroute('docs') }}#seo" class="arc-footer-link">{{ __('footer.seo_rtl') }}</a></li>
-                            <li><a href="{{ lroute('docs') }}#gettext" class="arc-footer-link">{{ __('footer.gettext_compile') }}</a></li>
+                            <li><a href="{{ $footerGuideUrls['quickstart-instalasi'] }}" class="arc-footer-link">{{ __('footer.quickstart') }}</a></li>
+                            <li><a href="{{ $footerGuideUrls['byok-konfigurasi-ai'] }}" class="arc-footer-link">{{ __('footer.byok_setup') }}</a></li>
+                            <li><a href="{{ $footerGuideUrls['seo-hreflang-sitemaps'] }}" class="arc-footer-link">{{ __('footer.seo_rtl') }}</a></li>
+                            <li><a href="{{ $footerGuideUrls['gettext-theme-plugin'] }}" class="arc-footer-link">{{ __('footer.gettext_compile') }}</a></li>
                         </ul>
                     </div>
 
@@ -686,8 +726,8 @@
                         <ul>
                             <li><a href="{{ lroute('privacy') }}" class="arc-footer-link">{{ __('footer.privacy_policy') }}</a></li>
                             <li><a href="{{ lroute('terms') }}" class="arc-footer-link">{{ __('footer.terms_of_service') }}</a></li>
-                            <li><a href="{{ lroute('docs') }}#security" class="arc-footer-link">{{ __('footer.privacy_security') }}</a></li>
-                            <li><a href="{{ lroute('about') }}" class="arc-footer-link">{{ __('footer.wp_compliance') }}</a></li>
+                            <li><a href="{{ lroute('privacy') }}#security" class="arc-footer-link">{{ __('footer.privacy_security') }}</a></li>
+                            <li><a href="{{ lroute('terms') }}#license" class="arc-footer-link">{{ __('footer.wp_compliance') }}</a></li>
                             @if($seoSvc->isHtmlSitemapEnabled($seoSettings))
                                 <li><a href="{{ lroute('seo.html-sitemap') }}" class="arc-footer-link">{{ __('footer.html_sitemap') }}</a></li>
                             @endif

@@ -1,0 +1,9 @@
+# 11 — Remaining Issues & Blockers
+
+| # | Isu | Prioritas | Status | Alasan & Langkah Lanjutan |
+|---:|---|---|---|---|
+| 1 | **Deploy Branch `improvement/multibasa-v3` ke Production** | P1 | `BLOCKED` (Otorisasi) | Perubahan V3 diisolasi di branch `improvement/multibasa-v3` sesuai aturan; belum live di `https://multibasa.com` sebelum Anda mengotorisasi merge & `git pull` di cPanel. |
+| 2 | **Pembaruan Model AI pada Artikel Panduan #2 (`byok-konfigurasi-ai`) di DB Production** | P2 | `BLOCKED` (Otorisasi DB Prod) | `GuideSeeder.php` & `/fitur` sudah memakai `Gemini 4 Hydrogen` & `Gemini 3.5 Flash Lite` (Interactions API v1), namun baris database production Panduan #2 masih memuat teks `gemini-2.5-flash` / `gemini-3-flash`. Tidak diubah langsung selama pengerjaan branch agar tidak memutasi production tanpa izin; perbarui via `/admin/guides` atau MCP setelah deploy. |
+| 3 | **1 Meta Description Artikel Bahasa Prancis (`165` karakter) & 3 Artikel Berisi Em-Dash di DB Production** | P3 | `BLOCKED` (Otorisasi DB Prod) | `/fr/guides/comment-passer-a-multibasa-pro-et-activer-licence` (`165c`) dan `3` body artikel terjemahan lama masih memiliki em-dash di DB production (`crawl-v3-prod.json`). Dapat dirapikan 1 kali lewat `/admin/guides` atau MCP setelah izin. |
+| 4 | **Cloudflare Edge Link `/cdn-cgi/l/email-protection` (`404` saat di-crawl bot non-JS) & `CF-Cache-Status: DYNAMIC`** | P2 | `BLOCKED` (Akses Cloudflare) | Berasal dari pengaturan dashboard Cloudflare (*Email Address Obfuscation* & tidak adanya Cache Rule untuk halaman HTML publik). Nonaktifkan Email Obfuscation dan pertimbangkan Cloudflare Cache Rule / LiteSpeed Cache untuk meredam lonjakan concurrency shared hosting. |
+| 5 | **Verifikasi Status Indeksasi Google & Core Web Vitals Lapangan (CrUX)** | P2 | `BLOCKED` (Akses GSC) | Memerlukan akses Google Search Console & PageSpeed Insights eksternal; tidak diklaim terindeks tanpa bukti GSC. |

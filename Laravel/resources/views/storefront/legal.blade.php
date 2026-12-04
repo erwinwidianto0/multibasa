@@ -6,20 +6,20 @@
     $metaDesc = $isTerms ? __('legal.terms_meta_desc') : __('legal.privacy_meta_desc');
     $sections = $isTerms
         ? [
-            ['title' => __('legal.terms_s1_title'), 'body' => __('legal.terms_s1_body')],
-            ['title' => __('legal.terms_s2_title'), 'body' => __('legal.terms_s2_body')],
-            ['title' => __('legal.terms_s3_title'), 'body' => __('legal.terms_s3_body')],
-            ['title' => __('legal.terms_s4_title'), 'body' => __('legal.terms_s4_body')],
-            ['title' => __('legal.terms_s5_title'), 'body' => __('legal.terms_s5_body')],
-            ['title' => __('legal.terms_s6_title'), 'body' => __('legal.terms_s6_body')],
+            ['id' => 'license', 'title' => __('legal.terms_s1_title'), 'body' => __('legal.terms_s1_body')],
+            ['id' => 'byok-ai', 'title' => __('legal.terms_s2_title'), 'body' => __('legal.terms_s2_body')],
+            ['id' => 'telemetry', 'title' => __('legal.terms_s3_title'), 'body' => __('legal.terms_s3_body')],
+            ['id' => 'pro-plans', 'title' => __('legal.terms_s4_title'), 'body' => __('legal.terms_s4_body')],
+            ['id' => 'disclaimer', 'title' => __('legal.terms_s5_title'), 'body' => __('legal.terms_s5_body')],
+            ['id' => 'contact', 'title' => __('legal.terms_s6_title'), 'body' => __('legal.terms_s6_body')],
         ]
         : [
-            ['title' => __('legal.privacy_s1_title'), 'body' => __('legal.privacy_s1_body')],
-            ['title' => __('legal.privacy_s2_title'), 'body' => __('legal.privacy_s2_body')],
-            ['title' => __('legal.privacy_s3_title'), 'body' => __('legal.privacy_s3_body')],
-            ['title' => __('legal.privacy_s4_title'), 'body' => __('legal.privacy_s4_body')],
-            ['title' => __('legal.privacy_s5_title'), 'body' => __('legal.privacy_s5_body')],
-            ['title' => __('legal.privacy_s6_title'), 'body' => __('legal.privacy_s6_body')],
+            ['id' => 'local-storage', 'title' => __('legal.privacy_s1_title'), 'body' => __('legal.privacy_s1_body')],
+            ['id' => 'security', 'title' => __('legal.privacy_s2_title'), 'body' => __('legal.privacy_s2_body')],
+            ['id' => 'telemetry', 'title' => __('legal.privacy_s3_title'), 'body' => __('legal.privacy_s3_body')],
+            ['id' => 'analytics', 'title' => __('legal.privacy_s4_title'), 'body' => __('legal.privacy_s4_body')],
+            ['id' => 'account-billing', 'title' => __('legal.privacy_s5_title'), 'body' => __('legal.privacy_s5_body')],
+            ['id' => 'privacy-rights', 'title' => __('legal.privacy_s6_title'), 'body' => __('legal.privacy_s6_body')],
         ];
 @endphp
 
@@ -43,7 +43,7 @@
 
         <div class="space-y-8 text-zinc-700 dark:text-zinc-300 leading-relaxed">
             @foreach ($sections as $idx => $sec)
-                <article class="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/40 p-6 sm:p-7">
+                <article id="{{ $sec['id'] }}" class="scroll-mt-28 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/40 p-6 sm:p-7">
                     <h2 class="text-lg sm:text-xl font-semibold text-zinc-900 dark:text-white">
                         {{ $idx + 1 }}. {{ $sec['title'] }}
                     </h2>

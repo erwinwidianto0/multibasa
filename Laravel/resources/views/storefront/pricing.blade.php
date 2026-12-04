@@ -265,6 +265,10 @@
                     <div class="text-xs text-[var(--text-secondary)] font-normal" id="calc-savings-detail">{{ __('pricing.calc_50k_detail') }}</div>
                 </div>
             </div>
+
+            <p class="mt-5 pt-4 border-t border-[var(--border-subtle)] text-[11px] sm:text-xs text-[var(--text-muted)] leading-relaxed">
+                {{ __('pricing.calc_disclaimer') }}
+            </p>
         </div>
     </div>
 </section>

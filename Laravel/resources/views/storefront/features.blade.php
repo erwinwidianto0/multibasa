@@ -372,6 +372,9 @@
                 </table>
             </div>
         </div>
+        <p class="mt-4 text-xs text-[var(--text-muted)] leading-relaxed">
+            {{ __('features.matrix_disclaimer') }}
+        </p>
     </div>
 </section>
 

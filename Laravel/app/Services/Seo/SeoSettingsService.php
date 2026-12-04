@@ -15,11 +15,11 @@ use Illuminate\Support\Str;
 
 class SeoSettingsService
 {
-    public const DEFAULT_SITE_TITLE = 'MultiBasa | Plugin WordPress Multibahasa Gratis & Ramah SEO Google';
+    public const DEFAULT_SITE_TITLE = 'MultiBasa - Download Plugin WordPress Multibahasa Gratis';
 
     public const MAX_TITLE_LENGTH = 65;
 
-    public const DEFAULT_SITE_DESCRIPTION = 'Plugin WordPress Multibahasa Gratis dengan Semua Fitur Premium untuk 1 situs dan 1 bahasa tambahan. Kompatibel dengan semua tema & plugin serta siap diindeks Google.';
+    public const DEFAULT_SITE_DESCRIPTION = 'MultiBasa adalah plugin WordPress multibahasa gratis dengan AI BYOK, Custom Translate, Live Editor, serta SEO multilingual dengan slug URL terjemahan.';
 
     public const DEFAULT_ROBOTS_ADVANCED = 'max-snippet:-1, max-image-preview:large, max-video-preview:-1';
 
@@ -448,20 +448,20 @@ class SeoSettingsService
                 'en_label' => 'Home',
                 'path' => '/',
                 'en_path' => '/en',
-                'default_title' => 'MultiBasa | Plugin WordPress Multibahasa Gratis & Ramah SEO Google',
-                'default_desc' => 'Plugin WordPress Multibahasa Gratis dengan Semua Fitur Premium untuk 1 situs dan 1 bahasa tambahan. Kompatibel dengan semua tema & plugin serta siap diindeks Google.',
-                'default_en_title' => 'MultiBasa | Free WordPress Multilingual Plugin & Indexable SEO',
-                'default_en_desc' => 'Free WordPress Multilingual Plugin with All Premium Features for 1 website and 1 extra language. Compatible with all themes and plugins, Google-indexable SEO, and your own AI key.',
+                'default_title' => 'MultiBasa - Download Plugin WordPress Multibahasa Gratis',
+                'default_desc' => 'MultiBasa adalah plugin WordPress multibahasa gratis dengan AI BYOK, Custom Translate, Live Editor, serta SEO multilingual dengan slug URL terjemahan.',
+                'default_en_title' => 'MultiBasa - Free WordPress Multilingual Plugin Download',
+                'default_en_desc' => 'MultiBasa is a free WordPress multilingual plugin with AI BYOK, Custom Translate, Live Editor, and multilingual SEO with translated URL slugs.',
             ],
             'about' => [
                 'label' => __('seo_svc.page_about'),
                 'en_label' => 'About',
                 'path' => '/tentang',
                 'en_path' => '/en/about',
-                'default_title' => 'Tentang MultiBasa | Apa Itu, Kegunaan & Keunggulan Plugin WordPress Multibahasa',
-                'default_desc' => 'Pelajari apa itu MultiBasa, kegunaannya untuk konten, WooCommerce, Elementor, dan SEO Google, serta keunggulan arsitektur BYOK di server WordPress Anda sendiri.',
-                'default_en_title' => 'About MultiBasa | What It Is, Use Cases & Architectural Advantages',
-                'default_en_desc' => 'Learn what MultiBasa does for WordPress content, WooCommerce, Elementor, and Google Search SEO, and why its BYOK local-database architecture stands out.',
+                'default_title' => 'Tentang MultiBasa: Plugin WordPress Multibahasa Berbasis AI',
+                'default_desc' => 'Kenali MultiBasa: masalah yang diselesaikan, alasan dibuat, siapa penggunanya, dan prinsip produk plugin WordPress multibahasa dengan AI milik Anda.',
+                'default_en_title' => 'About MultiBasa: AI-Powered WordPress Multilingual Plugin',
+                'default_en_desc' => 'Get to know MultiBasa: the problem it solves, why it was built, who it is for, and the product principles behind this bring-your-own-AI WordPress plugin.',
             ],
             'features' => [
                 'label' => __('seo_svc.page_features'),
@@ -469,39 +469,39 @@ class SeoSettingsService
                 'path' => '/fitur',
                 'en_path' => '/en/features',
                 'default_title' => 'Fitur Lengkap Plugin WordPress Multibahasa Gratis | MultiBasa',
-                'default_desc' => 'Semua fitur aktif sejak edisi gratis: terjemah semua tema & plugin WordPress, SEO indexable Google (URL, hreflang, sitemap XML), glosarium, dan API AI sendiri.',
-                'default_en_title' => 'All Features Included Free | WordPress Multilingual Plugin | MultiBasa',
-                'default_en_desc' => 'Every feature works free out of the box: translate any WordPress theme or plugin, Google-indexable SEO (URLs, hreflang, XML sitemaps), glossary protection, and BYOK AI.',
+                'default_desc' => 'Fitur MultiBasa: AI Translation & BYOK, Automatic Translation, Custom Translate, Live Editor, Multilingual SEO, slug URL terjemahan, Elementor & WooCommerce.',
+                'default_en_title' => 'All Features Free | WordPress Multilingual Plugin | MultiBasa',
+                'default_en_desc' => 'MultiBasa features: AI Translation & BYOK, Automatic Translation, Custom Translate, Live Editor, Multilingual SEO, translated slugs, Elementor and WooCommerce.',
             ],
             'pricing' => [
                 'label' => __('seo_svc.page_pricing'),
                 'en_label' => 'Pricing',
                 'path' => '/harga',
                 'en_path' => '/en/pricing',
-                'default_title' => 'Gratis Fitur Penuh, Upgrade Hanya untuk Banyak Situs & Bahasa | MultiBasa',
-                'default_desc' => 'Gunakan semua fitur plugin WordPress multibahasa ini gratis selamanya (1 situs & 1 bahasa switch). Upgrade ke Pro hanya saat butuh banyak bahasa atau banyak website.',
-                'default_en_title' => 'Free Full-Featured Plugin, Pay Only for More Sites & Languages | MultiBasa',
-                'default_en_desc' => 'Use every translation and indexable SEO feature free forever (1 website & 1 switch language). Upgrade only when scaling to unlimited languages or multiple sites.',
+                'default_title' => 'Harga MultiBasa: Gratis Fitur Penuh & Paket Pro',
+                'default_desc' => 'Bandingkan paket MultiBasa: Free untuk 1 situs dan 1 bahasa tambahan, lalu Personal, Business, dan Agency untuk bahasa tanpa batas dan lebih banyak situs.',
+                'default_en_title' => 'MultiBasa Pricing: Full-Featured Free Plan & Pro Plans',
+                'default_en_desc' => 'Compare MultiBasa plans: Free for 1 site and 1 extra language, then Personal, Business, and Agency for unlimited languages and more websites.',
             ],
             'docs' => [
                 'label' => __('seo_svc.page_docs'),
                 'en_label' => 'Documentation',
                 'path' => '/panduan',
                 'en_path' => '/en/docs',
-                'default_title' => 'Panduan & Tutorial Lengkap MultiBasa WordPress',
-                'default_desc' => 'Panduan langkah demi langkah memasang plugin, mengklaim API key Gemini gratis, mengatur SEO multibahasa, dan menerjemahkan toko WooCommerce serta Elementor.',
-                'default_en_title' => 'Guides & Documentation | Setup, Free AI Keys & Multilingual SEO | MultiBasa',
-                'default_en_desc' => 'Step-by-step guides to install MultiBasa, claim a free Google Gemini API key, translate WooCommerce and Elementor safely, and rank on global search.',
+                'default_title' => 'Panduan & Tutorial MultiBasa',
+                'default_desc' => 'Panduan MultiBasa langkah demi langkah: instalasi, Setup Wizard, kunci API AI, SEO hreflang, WooCommerce, Elementor, serta upgrade dan aktivasi lisensi Pro.',
+                'default_en_title' => 'Guides & Tutorials: MultiBasa',
+                'default_en_desc' => 'Step-by-step MultiBasa guides: installation, Setup Wizard, AI API keys, hreflang SEO, WooCommerce, Elementor, plus Pro upgrade and license activation.',
             ],
             'contact' => [
                 'label' => __('seo_svc.page_contact'),
                 'en_label' => 'Contact',
                 'path' => '/kontak',
                 'en_path' => '/en/contact',
-                'default_title' => 'Kontak & Bantuan Tim MultiBasa',
-                'default_desc' => 'Butuh bantuan instalasi, konsultasi paket lisensi, atau pertanyaan teknis WordPress? Hubungi tim MultiBasa lewat formulir kontak, email, atau WhatsApp.',
-                'default_en_title' => 'Contact MultiBasa Support & Pre-Sales Team',
-                'default_en_desc' => 'Need help choosing a plan, setting up your site, or migrating to MultiBasa? Reach our support team directly via our contact form, email, or WhatsApp.',
+                'default_title' => 'Kontak & Bantuan: MultiBasa',
+                'default_desc' => 'Hubungi tim MultiBasa untuk pertanyaan paket, bantuan instalasi, kunci API AI, lisensi agensi, atau kendala teknis. Pesan dibalas langsung oleh tim kami.',
+                'default_en_title' => 'Contact & Support: MultiBasa',
+                'default_en_desc' => 'Contact the MultiBasa team about plans, installation help, AI API keys, agency licensing, or technical issues. Every message is answered by our team.',
             ],
         ];
     }
@@ -1044,10 +1044,10 @@ class SeoSettingsService
         }
         $logo = $this->normalizeCanonicalUrlScheme($logo);
         $desc = $isId
-            ? trim((string) ($settings['seo_schema_description'] ?? ($settings['meta_description'] ?? 'Plugin AI translate WordPress yang memakai API key sendiri untuk halaman, toko WooCommerce, Elementor, SEO multibahasa, dan teks tema.')))
+            ? trim((string) ($settings['seo_schema_description'] ?? ($settings['meta_description'] ?? self::DEFAULT_SITE_DESCRIPTION)))
             : ($isEn
-                ? trim((string) ($settings['seo_meta_description_en'] ?? 'Self-hosted WordPress AI translation plugin for pages, WooCommerce stores, Elementor designs, international SEO, and theme strings with your own API key.'))
-                : trim((string) __('home.hero_subtitle', [], $targetLocale)));
+                ? trim((string) ($settings['seo_meta_description_en'] ?? __('home.meta_description', [], 'en')))
+                : trim((string) __('home.meta_description', [], $targetLocale)));
 
         $orgNode = [
             '@context' => 'https://schema.org',
@@ -1165,7 +1165,7 @@ class SeoSettingsService
                 '@type' => 'SoftwareApplication',
                 'name' => $name.' WordPress Plugin',
                 'applicationCategory' => 'DeveloperApplication',
-                'operatingSystem' => 'WordPress 6.5+, PHP 8.0+',
+                'operatingSystem' => 'WordPress 6.4+, PHP 8.0+',
                 'inLanguage' => $inLanguage,
                 'softwareVersion' => $pluginVersion,
                 'url' => $localizedHomeUrl,
@@ -2163,12 +2163,12 @@ XSL;
             'contact' => 'nav.contact',
         ];
         $pageDescKeys = [
-            'home' => 'home.hero_subtitle',
-            'features' => 'features.hero_subtitle',
-            'pricing' => 'pricing.hero_subtitle',
-            'about' => 'about.hero_subtitle',
-            'docs' => 'docs.hero_subtitle',
-            'contact' => 'contact.hero_subtitle',
+            'home' => 'home.meta_description',
+            'features' => 'features.meta_description',
+            'pricing' => 'pricing.meta_description',
+            'about' => 'about.meta_description',
+            'docs' => 'docs.index_meta_description',
+            'contact' => 'contact.meta_description',
         ];
 
         $pages = [];
@@ -2183,9 +2183,10 @@ XSL;
                 $label = $isId
                     ? ($def['label'] ?? ucfirst($item['key']))
                     : ($isEn ? ($def['en_label'] ?? $def['label'] ?? ucfirst($item['key'])) : (string) __($pageLabelKeys[$item['key']] ?? 'nav.home', [], $targetLocale));
-                $description = $isId
-                    ? ($def['default_desc'] ?? '')
-                    : ($isEn ? ($def['default_en_desc'] ?? $def['default_desc'] ?? '') : (string) __($pageDescKeys[$item['key']] ?? 'home.hero_subtitle', [], $targetLocale));
+                $descKey = $pageDescKeys[$item['key']] ?? null;
+                $description = $descKey !== null
+                    ? (string) __($descKey, [], $targetLocale)
+                    : ($isId ? ($def['default_desc'] ?? '') : ($def['default_en_desc'] ?? $def['default_desc'] ?? ''));
                 $pages[] = [
                     'key' => $item['key'],
                     'label' => $label,

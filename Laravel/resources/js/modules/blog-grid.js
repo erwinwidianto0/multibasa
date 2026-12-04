@@ -5,46 +5,47 @@ export function initArcBlogGrid() {
     if (!root) return;
 
     const dataEl = document.getElementById('arcBlogPostsData');
-    if (!dataEl) return;
-
     let posts = [];
-    try {
-        posts = JSON.parse(dataEl.textContent);
-    } catch (e) {
-        console.error('Failed to parse blog posts data', e);
-        return;
+    if (dataEl) {
+        try {
+            posts = JSON.parse(dataEl.textContent) || [];
+        } catch (e) {
+            console.error('Failed to parse blog posts data', e);
+            posts = [];
+        }
     }
 
     const indexEl = root.querySelector('.arc-blog-index');
     const readerEl = root.querySelector('.arc-blog-reader');
-    const backBtn = root.querySelector('.arc-blog-back');
-    const gridContainer = root.querySelector('.arc-blog-grid');
-    const featuredContainer = root.querySelector('.arc-blog-featured-slot');
-    const emptyEl = root.querySelector('.arc-blog-empty');
-    const paginationEl = root.querySelector('.arc-blog-pagination');
-    const pageNumbersEl = root.querySelector('.arc-blog-page-numbers');
-    const prevBtn = root.querySelector('.arc-blog-page-step[data-step="prev"]');
-    const nextBtn = root.querySelector('.arc-blog-page-step[data-step="next"]');
-    const filterButtons = root.querySelectorAll('.arc-blog-filter');
+    if (!indexEl && !readerEl) return;
 
-    // Reader elements
-    const readerCategory = readerEl.querySelector('.arc-blog-meta-category');
-    const readerDate = readerEl.querySelector('.arc-blog-meta-date');
-    const readerTitle = readerEl.querySelector('.arc-blog-reader-title');
-    const readerAvatar = readerEl.querySelector('.arc-blog-avatar');
-    const readerAuthor = readerEl.querySelector('.arc-blog-author-name');
-    const readerReadTime = readerEl.querySelector('.arc-blog-read-time');
-    const readerImgWrap = readerEl.querySelector('.arc-blog-reader-image');
-    const readerImg = readerEl.querySelector('.arc-blog-image');
-    const readerLead = readerEl.querySelector('.arc-blog-lead');
-    const readerBody = readerEl.querySelector('.arc-blog-reader-content');
-    const readerBreadcrumbCat = readerEl.querySelector('.arc-breadcrumb-category');
-    const readerUpdatedSep = readerEl.querySelector('.arc-blog-meta-updated-sep');
-    const readerUpdated = readerEl.querySelector('.arc-blog-meta-updated');
+    const gridContainer = indexEl ? indexEl.querySelector('.arc-blog-grid') : null;
+    const featuredContainer = indexEl ? indexEl.querySelector('.arc-blog-featured-slot') : null;
+    const emptyEl = indexEl ? indexEl.querySelector('.arc-blog-empty') : null;
+    const paginationEl = indexEl ? indexEl.querySelector('.arc-blog-pagination') : null;
+    const pageNumbersEl = indexEl ? indexEl.querySelector('.arc-blog-page-numbers') : null;
+    const prevBtn = indexEl ? indexEl.querySelector('.arc-blog-page-step[data-step="prev"]') : null;
+    const nextBtn = indexEl ? indexEl.querySelector('.arc-blog-page-step[data-step="next"]') : null;
+    const filterButtons = indexEl ? indexEl.querySelectorAll('.arc-blog-filter') : [];
+
+    // Reader elements (present ONLY on single article detail pages)
+    const readerCategory = readerEl ? readerEl.querySelector('.arc-blog-meta-category') : null;
+    const readerDate = readerEl ? readerEl.querySelector('.arc-blog-meta-date') : null;
+    const readerTitle = readerEl ? readerEl.querySelector('.arc-blog-reader-title') : null;
+    const readerAvatar = readerEl ? readerEl.querySelector('.arc-blog-avatar') : null;
+    const readerAuthor = readerEl ? readerEl.querySelector('.arc-blog-author-name') : null;
+    const readerReadTime = readerEl ? readerEl.querySelector('.arc-blog-read-time') : null;
+    const readerImgWrap = readerEl ? readerEl.querySelector('.arc-blog-reader-image') : null;
+    const readerImg = readerEl ? readerEl.querySelector('.arc-blog-image') : null;
+    const readerLead = readerEl ? readerEl.querySelector('.arc-blog-lead') : null;
+    const readerBody = readerEl ? readerEl.querySelector('.arc-blog-reader-content') : null;
+    const readerBreadcrumbCat = readerEl ? readerEl.querySelector('.arc-breadcrumb-category') : null;
+    const readerUpdatedSep = readerEl ? readerEl.querySelector('.arc-blog-meta-updated-sep') : null;
+    const readerUpdated = readerEl ? readerEl.querySelector('.arc-blog-meta-updated') : null;
     const defaultDocsTitle = getMlbsI18n().docsDefaultTitle || 'Panduan Instalasi dan Dokumentasi Teknis: MultiBasa';
 
     // Reader UX Enhancements: Feedback Widget & Image Lightbox
-    const feedbackRoot = readerEl.querySelector('[data-feedback-root]');
+    const feedbackRoot = readerEl ? readerEl.querySelector('[data-feedback-root]') : null;
     const feedbackPrompt = feedbackRoot ? feedbackRoot.querySelector('[data-feedback-prompt]') : null;
     const feedbackThanks = feedbackRoot ? feedbackRoot.querySelector('[data-feedback-thanks]') : null;
     const lightboxEl = document.getElementById('arcImageLightbox');
@@ -54,7 +55,7 @@ export function initArcBlogGrid() {
     let lightboxOpener = null;
 
     // Auto Table of Contents Progress elements (@uiarc/toc-progress aesthetic)
-    const tocAside = readerEl.querySelector('.arc-blog-toc');
+    const tocAside = readerEl ? readerEl.querySelector('.arc-blog-toc') : null;
     const tocToggle = tocAside ? tocAside.querySelector('.arc-toc-toggle') : null;
     const tocTimeLeft = tocAside ? tocAside.querySelector('.arc-toc-time-left') : null;
     const tocList = tocAside ? tocAside.querySelector('.arc-toc-list') : null;
@@ -86,10 +87,10 @@ export function initArcBlogGrid() {
         snapToCurrent: () => {},
     };
 
-    // Share & Adjacent Navigation elements
-    const shareBtns = readerEl.querySelectorAll('.arc-share-btn');
-    const adjacentPrev = readerEl.querySelector('.arc-adjacent-prev');
-    const adjacentNext = readerEl.querySelector('.arc-adjacent-next');
+    // Share & Adjacent Navigation elements (present ONLY on single article detail pages)
+    const shareBtns = readerEl ? readerEl.querySelectorAll('.arc-share-btn') : [];
+    const adjacentPrev = readerEl ? readerEl.querySelector('.arc-adjacent-prev') : null;
+    const adjacentNext = readerEl ? readerEl.querySelector('.arc-adjacent-next') : null;
 
     // Related Section elements
     const relatedSection = document.getElementById('related-guides');
@@ -100,12 +101,16 @@ export function initArcBlogGrid() {
     const troubleshootingSection = document.getElementById('troubleshooting-section');
 
     const allCategoryLabel = getMlbsI18n().allCategory || 'Semua';
-    let currentCategory = allCategoryLabel;
+    const urlParams = new URLSearchParams(window.location.search);
+    const activePressedFilter = indexEl ? indexEl.querySelector('.arc-blog-filter[aria-pressed="true"]') : null;
+    let currentCategory = activePressedFilter
+        ? (activePressedFilter.getAttribute('data-category') || allCategoryLabel)
+        : allCategoryLabel;
+    let searchQuery = (urlParams.get('q') || '').trim().toLowerCase();
     let currentPage = 1;
     const pageSize = 6;
-    let lastOpenedPostId = null;
-
     const initialActiveSlug = (root.getAttribute('data-active-slug') || '').trim();
+    let lastOpenedPostId = initialActiveSlug || null;
     const docsBaseUrl = (root.getAttribute('data-docs-base-url') || window.location.pathname).replace(/\/+$/, '');
     const rawDocsBasePath = (root.getAttribute('data-docs-base-path') || '').trim();
     const docsBasePath = (rawDocsBasePath || (() => {
@@ -179,10 +184,16 @@ export function initArcBlogGrid() {
     }
 
     function updateView() {
+        if (!indexEl || !gridContainer || !featuredContainer || !emptyEl) return;
         const sorted = [...posts].sort((a, b) => b.date.localeCompare(a.date));
-        const filtered = currentCategory === allCategoryLabel 
-            ? sorted 
+        let filtered = currentCategory === allCategoryLabel
+            ? sorted
             : sorted.filter(p => p.category.toLowerCase() === currentCategory.toLowerCase());
+        if (searchQuery) {
+            filtered = filtered.filter(p =>
+                `${p.title || ''} ${p.excerpt || ''} ${p.category || ''}`.toLowerCase().includes(searchQuery)
+            );
+        }
 
         const featured = filtered.find(p => p.featured) || (filtered.length > 1 ? filtered[0] : null);
         const rest = featured ? filtered.filter(p => p.id !== featured.id) : filtered;
@@ -251,17 +262,7 @@ export function initArcBlogGrid() {
             paginationEl.style.display = 'none';
         }
 
-        // Re-attach card click listeners in index view
-        indexEl.querySelectorAll('[data-post-id]').forEach(card => {
-            card.addEventListener('click', (e) => {
-                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
-                    return;
-                }
-                e.preventDefault();
-                const postId = card.getAttribute('data-post-id');
-                openReader(postId);
-            });
-        });
+        // Real multi-page navigation: each card is a native <a href="..."> link to its article URL.
     }
 
     function resolveAbsUrl(urlOrPath) {
@@ -1182,10 +1183,7 @@ export function initArcBlogGrid() {
         });
     }
 
-    // Back Buttons in Reader (Top and Bottom)
-    root.querySelectorAll('.arc-blog-back').forEach((btn) => {
-        btn.addEventListener('click', closeReader);
-    });
+    // Back links, adjacent guide cards, and related guide cards use native <a href="..."> navigation.
 
     // Social Share buttons
     shareBtns.forEach((btn) => {
@@ -1221,40 +1219,7 @@ export function initArcBlogGrid() {
         });
     });
 
-    // Adjacent Nav cards
-    [adjacentPrev, adjacentNext].forEach((card) => {
-        if (!card) return;
-        card.addEventListener('click', (e) => {
-            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
-                return;
-            }
-            e.preventDefault();
-            e.stopPropagation();
-            if (card.classList.contains('arc-adjacent-disabled')) {
-                return;
-            }
-            const targetId = card.getAttribute('data-post-id');
-            if (!targetId) return;
-            openReader(targetId, { scroll: true, pushUrl: true });
-        });
-    });
-
-    // Delegated click handler on Related Posts cards
-    if (relatedGrid) {
-        relatedGrid.addEventListener('click', (e) => {
-            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
-                return;
-            }
-            const card = e.target.closest('[data-post-id]');
-            if (!card || !relatedGrid.contains(card)) return;
-            e.preventDefault();
-            e.stopPropagation();
-            const id = card.getAttribute('data-post-id');
-            if (id) {
-                openReader(id, { scroll: true, pushUrl: true });
-            }
-        });
-    }
+    // Adjacent Nav and Related Guide cards navigate directly via their native <a href="..."> URLs.
 
     // Auto TOC mobile collapsible toggle (re-measures SVG bent rail when expanded)
     if (tocToggle && tocAside) {
@@ -1380,10 +1345,39 @@ export function initArcBlogGrid() {
         }
     }
 
-    updateView();
-    checkRoute({ initial: true });
-    window.addEventListener('hashchange', () => checkRoute({ initial: false }));
-    window.addEventListener('popstate', () => checkRoute({ initial: false }));
+    if (indexEl && !readerEl) {
+        updateView();
+    } else if (readerEl) {
+        const activeSlug = initialActiveSlug || resolveCurrentSlugFromUrl();
+        const readMins = Math.max(1, parseInt(tocAside?.getAttribute('data-read-time') || '1', 10) || 1);
+        const activePost = {
+            id: activeSlug,
+            url: window.location.href.split('#')[0],
+            title: readerTitle ? readerTitle.textContent.trim() : document.title,
+            readTime: readMins,
+        };
+        lastOpenedPostId = activeSlug || null;
+        syncFeedbackWidget(activePost);
+        enhanceReaderBlocks(activePost);
+
+        if (tocAside && tocList) {
+            const domItems = extractDomFallbackToc();
+            if (domItems.length >= 2) {
+                initTocScrollSpy(domItems, readMins);
+            }
+        }
+
+        const hash = safeDecodePath(window.location.hash.replace(/^#/, '')).trim();
+        if (hash) {
+            const targetEl = document.getElementById(hash);
+            if (targetEl) {
+                requestAnimationFrame(() => {
+                    targetEl.scrollIntoView({ behavior: 'auto', block: 'start' });
+                    setActiveTocLink(hash);
+                });
+            }
+        }
+    }
 }
 
 /**

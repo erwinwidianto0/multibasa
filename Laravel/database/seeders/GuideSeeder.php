@@ -139,7 +139,7 @@ class GuideSeeder extends Seeder
                     .'<li><strong>Google Gemini (Disarankan untuk mayoritas website):</strong> Tersedia kuota gratis resmi. Jika memakai paket berbayar untuk katalog besar, estimasinya hanya sekitar Rp 1.500 hingga Rp 2.000 per 1 juta karakter.</li>'
                     .'<li><strong>DeepL API:</strong> Memberikan kuota gratis hingga 500.000 karakter setiap bulan. Sangat kuat untuk gaya bahasa Eropa yang halus seperti Inggris, Jerman, Prancis, dan Spanyol.</li>'
                     .'<li><strong>OpenAI, Groq &amp; OpenRouter:</strong> Cocok jika Anda sudah memiliki saldo di akun tersebut atau ingin menyesuaikan gaya bahasa pemasaran secara sangat spesifik.</li>'
-                    .'<li><strong>LibreTranslate (Server Pribadi):</strong> 100% gratis tanpa batas bagi perusahaan atau instansi yang ingin menerjemahkan data di server internal sendiri.</li>'
+                    .'<li><strong>LibreTranslate (Server Pribadi):</strong> Tanpa biaya API pihak ketiga bagi perusahaan atau instansi yang menjalankan server terjemahan di infrastruktur internal sendiri.</li>'
                     .'</ul>'
                     .'<h3>Apakah Kunci API Saya Aman di WordPress?</h3>'
                     .'<p>Ya. Begitu Anda menyimpan kunci API, MultiBasa langsung mengenkripsinya dengan standar keamanan tinggi (AES-256-GCM) di dalam database website Anda. Kunci asli tidak pernah ditampilkan kembali di kode HTML halaman depan, tidak dikirim ke server MultiBasa, dan tidak bisa dibaca oleh pengunjung biasa.</p>'
@@ -147,8 +147,8 @@ class GuideSeeder extends Seeder
             ],
             [
                 'slug' => 'seo-hreflang-sitemaps',
-                'title' => 'Panduan SEO Website Multibahasa: Agar Halaman Bahasa Asing Cepat Masuk Halaman 1 Google',
-                'excerpt' => 'Pelajari mengapa banyak website multibahasa gagal mendapat trafik dari luar negeri, serta cara MultiBasa mengatur URL lokal, tag hreflang, dan XML Sitemap agar cepat terindeks Google.',
+                'title' => 'Panduan SEO Website Multibahasa: Struktur URL, Hreflang & XML Sitemap',
+                'excerpt' => 'Pelajari mengapa banyak website multibahasa sulit ditemukan secara global, serta cara MultiBasa mengatur URL lokal, tag hreflang, canonical, dan XML Sitemap untuk membantu mesin pencari.',
                 'category' => 'SEO & URL',
                 'published_at' => '2026-11-15 09:00:00',
                 'read_time' => 6,
@@ -158,7 +158,7 @@ class GuideSeeder extends Seeder
                 'image_path' => 'images/guides/guide-seo-hreflang.svg',
                 'image_alt' => 'Panduan SEO internasional WordPress dengan URL bahasa lokal, hreflang, dan XML Sitemap',
                 'meta_title' => 'Panduan SEO Website Multibahasa WordPress: URL, Hreflang & Sitemap',
-                'meta_description' => 'Cara mengoptimalkan SEO website WordPress multibahasa agar cepat terindeks Google luar negeri menggunakan folder URL per bahasa, hreflang, dan XML Sitemap.',
+                'meta_description' => 'Cara mengoptimalkan SEO website WordPress multibahasa menggunakan folder URL per bahasa, slug terjemahan, hreflang, canonical, dan XML Sitemap.',
                 'focus_keywords' => 'seo website multibahasa wordpress, cara setting hreflang wordpress, sitemap multibahasa google',
                 'is_featured' => false,
                 'content_html' => '<p>Menerjemahkan isi website baru setengah perjalanan. Tujuan akhirnya tentu agar calon pembeli dari luar negeri benar-benar menemukan halaman Anda saat mengetik kata kunci di Google. Sayangnya, banyak plugin penerjemah yang hanya mengganti teks lewat JavaScript di browser sehingga Google tetap menganggap halaman Anda berbahasa Indonesia.</p>'
@@ -188,7 +188,7 @@ class GuideSeeder extends Seeder
             [
                 'slug' => 'woocommerce-hpos',
                 'title' => 'Cara Membuat Toko Online WooCommerce Multibahasa Tanpa Menggandakan Stok Produk',
-                'excerpt' => 'Panduan lengkap menerjemahkan katalog produk, variasi ukuran dan warna, halaman toko, keranjang, hingga checkout WooCommerce modern (HPOS) dengan stok tetap 100% sinkron.',
+                'excerpt' => 'Panduan lengkap menerjemahkan katalog produk, variasi ukuran dan warna, halaman toko, keranjang, hingga checkout WooCommerce modern (HPOS) dengan stok tetap sinkron.',
                 'category' => 'WooCommerce & Elementor',
                 'published_at' => '2026-11-12 09:00:00',
                 'read_time' => 5,
@@ -219,7 +219,7 @@ class GuideSeeder extends Seeder
                     .'<li>Masuk ke <strong>MultiBasa &rarr; Terjemah Massal</strong>, pilih tipe konten <strong>Produk WooCommerce</strong> dan <strong>Kategori Produk</strong>, lalu klik <strong>Terjemahkan Semua</strong>.</li>'
                     .'<li>Buka halaman produk dari jendela samaran (Incognito), coba pindah bahasa, lalu tes menambahkan produk ke keranjang untuk memastikan alur belanja terasa mulus.</li>'
                     .'</ol>'
-                    .'<div class="arc-blog-reader-callout"><div><strong>Pakai Elementor untuk halaman produk?</strong> Baca <a href="/panduan/elementor-zero-breakage">panduan Elementor multibahasa</a> untuk melihat cara menjaga desain halaman toko Anda tetap rapi 100%.</div></div>',
+                    .'<div class="arc-blog-reader-callout"><div><strong>Pakai Elementor untuk halaman produk?</strong> Baca <a href="/panduan/elementor-zero-breakage">panduan Elementor multibahasa</a> untuk melihat cara menjaga desain halaman toko Anda tetap terjaga rapi.</div></div>',
             ],
             [
                 'slug' => 'elementor-zero-breakage',
