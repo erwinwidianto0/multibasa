@@ -31,14 +31,50 @@ class AppServiceProvider extends ServiceProvider
             URL::forceScheme('https');
         }
 
-        // Auto-heal stale route cache in production if new critical routes are missing
-        if ($this->app->routesAreCached() && (!\Illuminate\Support\Facades\Route::has('admin.seo') || !\Illuminate\Support\Facades\Route::has('admin.seo.meta') || !\Illuminate\Support\Facades\Route::has('admin.seo.llms') || !\Illuminate\Support\Facades\Route::has('admin.seo.robots') || !\Illuminate\Support\Facades\Route::has('admin.seo.redirects') || !\Illuminate\Support\Facades\Route::has('admin.seo.analyzer') || !\Illuminate\Support\Facades\Route::has('seo.sitemap-css') || !\Illuminate\Support\Facades\Route::has('admin.users') || !\Illuminate\Support\Facades\Route::has('admin.smtp') || !\Illuminate\Support\Facades\Route::has('admin.cache') || !\Illuminate\Support\Facades\Route::has('admin.mcp') || !\Illuminate\Support\Facades\Route::has('portal.profile') || !\Illuminate\Support\Facades\Route::has('notifications.feed') || !\Illuminate\Support\Facades\Route::has('admin.licenses.free.delete') || !\Illuminate\Support\Facades\Route::has('admin.messages') || !\Illuminate\Support\Facades\Route::has('auth.google.callback') || !\Illuminate\Support\Facades\Route::has('portal.profile.google.connect') || !\Illuminate\Support\Facades\Route::has('admin.users.my-google.connect'))) {
-            try {
-                \Illuminate\Support\Facades\Artisan::call('route:clear');
-            } catch (\Throwable) {
-                // Silently ignore if permissions do not allow deleting cache
+        // Auto-heal stale route cache in production ONLY AFTER RouteServiceProvider has loaded cached routes.
+        // Running Route::has() directly inside boot() executes before RouteServiceProvider's booted() callback
+        // requires bootstrap/cache/routes-v7.php, which caused route:clear to delete the file mid-boot.
+        $this->app->booted(function (): void {
+            if (! $this->app->routesAreCached()) {
+                return;
             }
-        }
+
+            $routes = \Illuminate\Support\Facades\Route::getRoutes();
+            if ($routes->count() === 0) {
+                return;
+            }
+
+            $criticalRoutes = [
+                'admin.seo',
+                'admin.seo.meta',
+                'admin.seo.llms',
+                'admin.seo.robots',
+                'admin.seo.redirects',
+                'admin.seo.analyzer',
+                'seo.sitemap-css',
+                'admin.users',
+                'admin.smtp',
+                'admin.cache',
+                'admin.mcp',
+                'portal.profile',
+                'notifications.feed',
+                'admin.licenses.free.delete',
+                'admin.messages',
+                'auth.google.callback',
+                'portal.profile.google.connect',
+                'admin.users.my-google.connect',
+            ];
+
+            foreach ($criticalRoutes as $routeName) {
+                if (! \Illuminate\Support\Facades\Route::has($routeName)) {
+                    $cachedPath = $this->app->getCachedRoutesPath();
+                    if (is_file($cachedPath)) {
+                        @unlink($cachedPath);
+                    }
+                    break;
+                }
+            }
+        });
 
         $this->commands([
             HousekeepingCommand::class,

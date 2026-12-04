@@ -218,4 +218,38 @@ class WebsiteAuditRegressionTest extends TestCase
         $status = $this->get('/media/guides/guide_media:does-not-exist.webp')->getStatusCode();
         $this->assertSame(404, $status);
     }
+
+    public function test_route_cache_remains_intact_across_subsequent_artisan_boots(): void
+    {
+        $tmpRoutes = sys_get_temp_dir().'/mlbs_test_routes_'.getmypid().'_'.bin2hex(random_bytes(4)).'.php';
+        $env = array_merge($_ENV, [
+            'APP_ROUTES_CACHE' => $tmpRoutes,
+        ]);
+
+        try {
+            $cacheProcess = new \Symfony\Component\Process\Process([PHP_BINARY, 'artisan', 'route:cache'], base_path(), $env);
+            $cacheProcess->setTimeout(30);
+            $cacheProcess->run();
+
+            $this->assertTrue(
+                $cacheProcess->isSuccessful(),
+                'artisan route:cache failed: '.$cacheProcess->getOutput().$cacheProcess->getErrorOutput()
+            );
+            $this->assertFileExists($tmpRoutes);
+
+            $bootProcess = new \Symfony\Component\Process\Process([PHP_BINARY, 'artisan', 'view:cache'], base_path(), $env);
+            $bootProcess->setTimeout(30);
+            $bootProcess->run();
+
+            $this->assertTrue(
+                $bootProcess->isSuccessful(),
+                'artisan view:cache failed after route:cache: '.$bootProcess->getOutput().$bootProcess->getErrorOutput()
+            );
+            $this->assertFileExists($tmpRoutes, 'AppServiceProvider must not delete a fresh routes-v7.php during boot.');
+        } finally {
+            if (is_file($tmpRoutes)) {
+                @unlink($tmpRoutes);
+            }
+        }
+    }
 }
