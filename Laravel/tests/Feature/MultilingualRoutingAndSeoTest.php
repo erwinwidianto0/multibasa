@@ -374,7 +374,60 @@ class MultilingualRoutingAndSeoTest extends TestCase
 
     public function test_all_faq_pages_emit_valid_faqpage_json_ld_matching_visible_dom(): void
     {
-        // 1. Homepage (/, /en, /ja, /hi) emits FAQPage JSON-LD (6 Q&As) and keeps all 6 answers in accessible DOM panels
+        // 1. All 15 localized homepages & pricing pages emit full SoftwareApplication (with 4 concrete Offers) + FAQPage JSON-LD in native BCP-47
+        $this->seed(\Database\Seeders\PlanSeeder::class);
+        $this->seed(\Database\Seeders\MultilingualContentSeeder::class);
+        $localeMgr = locale_manager();
+        foreach ($localeMgr->supportedLocales() as $code) {
+            $bcp47 = $localeMgr->bcp47($code);
+            $expectedCurrency = $code === 'id' ? 'IDR' : 'USD';
+            $expectedPrices = $code === 'id' ? ['0', '199000', '499000', '999000'] : ['0', '19', '49', '99'];
+            $pricingUrl = $localeMgr->route('pricing', [], $code, false);
+
+            foreach ([$localeMgr->route('home', [], $code, false), $pricingUrl] as $targetUrl) {
+                $resp = $this->get($targetUrl)->assertOk();
+                $schemas = collect($this->extractJsonLdSchemas((string) $resp->getContent()));
+
+                $swSchema = $schemas->firstWhere('@type', 'SoftwareApplication');
+                $this->assertIsArray($swSchema, "Missing SoftwareApplication JSON-LD on {$targetUrl}");
+                $this->assertSame($bcp47, $swSchema['inLanguage'] ?? null);
+                $this->assertSame('DeveloperApplication', $swSchema['applicationCategory'] ?? null);
+                $this->assertNotEmpty($swSchema['description'] ?? null);
+
+                $agg = $swSchema['offers'] ?? [];
+                $this->assertSame('AggregateOffer', $agg['@type'] ?? null);
+                $this->assertSame($expectedCurrency, $agg['priceCurrency'] ?? null);
+                $this->assertSame('0', $agg['lowPrice'] ?? null);
+                $this->assertSame($expectedPrices[3], $agg['highPrice'] ?? null);
+                $this->assertSame(4, $agg['offerCount'] ?? null);
+                $this->assertCount(4, $agg['offers'] ?? []);
+                $this->assertSame(
+                    $expectedPrices,
+                    array_map(static fn (array $o): string => (string) ($o['price'] ?? ''), $agg['offers']),
+                    "Offer prices mismatch on {$targetUrl}"
+                );
+                if (! in_array($code, ['id', 'en'], true)) {
+                    $this->assertStringNotContainsString('starting at $', (string) ($agg['description'] ?? ''), "AggregateOffer description leaked English on {$code}");
+                }
+                foreach ($agg['offers'] as $offer) {
+                    $this->assertSame('Offer', $offer['@type'] ?? null);
+                    $this->assertSame($expectedCurrency, $offer['priceCurrency'] ?? null);
+                    $this->assertSame('https://schema.org/InStock', $offer['availability'] ?? null);
+                    $this->assertNotEmpty($offer['name'] ?? null);
+                    $this->assertNotEmpty($offer['description'] ?? null);
+                    $this->assertNotEmpty($offer['url'] ?? null);
+                }
+
+                $faqSchema = $schemas->firstWhere('@type', 'FAQPage');
+                $this->assertIsArray($faqSchema, "Missing FAQPage JSON-LD on {$targetUrl}");
+                $this->assertSame('https://schema.org', $faqSchema['@context'] ?? null);
+                $this->assertSame($bcp47, $faqSchema['inLanguage'] ?? null);
+                $this->assertStringEndsWith('#faq', (string) ($faqSchema['@id'] ?? ''));
+                $this->assertCount(6, $faqSchema['mainEntity'] ?? []);
+            }
+        }
+
+        // 1b. Homepage (/, /en, /ja, /hi) FAQPage JSON-LD (6 Q&As) matches accessible DOM panels verbatim
         foreach ([
             '/' => ['loc' => 'id', 'bcp47' => 'id-ID'],
             '/en' => ['loc' => 'en', 'bcp47' => 'en-US'],
@@ -413,17 +466,23 @@ class MultilingualRoutingAndSeoTest extends TestCase
             $this->assertSame('Answer', $faqSchema['mainEntity'][0]['acceptedAnswer']['@type'] ?? null);
         }
 
-        // 3. Contact (/kontak & /en/contact) emits FAQPage JSON-LD (3 Q&As) with #faq landmark
-        foreach (['/kontak' => 'id-ID', '/en/contact' => 'en-US'] as $url => $bcp47) {
-            $resp = $this->get($url)->assertOk()->assertSee('id="faq"', false);
-            $faqSchema = collect($this->extractJsonLdSchemas((string) $resp->getContent()))->firstWhere('@type', 'FAQPage');
-
-            $this->assertIsArray($faqSchema, "Missing FAQPage JSON-LD on {$url}");
-            $this->assertSame($bcp47, $faqSchema['inLanguage'] ?? null);
-            $this->assertCount(3, $faqSchema['mainEntity'] ?? []);
+        // 3. Contact & Docs index emit FAQPage JSON-LD across all 15 locales
+        foreach ($localeMgr->supportedLocales() as $code) {
+            $bcp47 = $localeMgr->bcp47($code);
+            foreach ([
+                $localeMgr->route('contact', [], $code, false) => '#faq',
+                $localeMgr->route('docs', [], $code, false) => '#troubleshooting-section',
+            ] as $url => $suffix) {
+                $resp = $this->get($url)->assertOk();
+                $faqSchema = collect($this->extractJsonLdSchemas((string) $resp->getContent()))->firstWhere('@type', 'FAQPage');
+                $this->assertIsArray($faqSchema, "Missing FAQPage JSON-LD on {$url}");
+                $this->assertSame($bcp47, $faqSchema['inLanguage'] ?? null);
+                $this->assertStringEndsWith($suffix, (string) ($faqSchema['@id'] ?? ''));
+                $this->assertCount(3, $faqSchema['mainEntity'] ?? []);
+            }
         }
 
-        // 4. Docs index (/panduan & /en/docs) emits FAQPage JSON-LD (3 Troubleshooting Q&As, clean text without HTML tags)
+        // 4. Docs index (/panduan & /en/docs) Troubleshooting answers are stripped of raw HTML tags
         foreach (['/panduan' => 'id-ID', '/en/docs' => 'en-US'] as $url => $bcp47) {
             $resp = $this->get($url)->assertOk()->assertSee('id="docs-faq-title"', false);
             $faqSchema = collect($this->extractJsonLdSchemas((string) $resp->getContent()))->firstWhere('@type', 'FAQPage');

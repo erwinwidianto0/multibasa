@@ -1163,49 +1163,124 @@ class SeoSettingsService
             || in_array((string) $settings['seo_schema_software_app'], ['1', 'true', 'yes', 'on'], true);
 
         if ($includeSoftware && in_array($baseRoute, ['home', 'pricing', 'features'], true)) {
-            $minPrice = 0;
-            $maxPrice = 0;
-            $minUsd = 0;
-            $maxUsd = 0;
-            $offerCount = 1;
+            $currencyCode = $isId ? 'IDR' : 'USD';
+            $minPaidPrice = 0;
+            $maxPaidPrice = 0;
             $pluginVersion = '1.0.0';
+            $freeName = trim((string) __('seo_schema.offer_free_name', [], $targetLocale)) ?: 'Free Edition';
+            $freeDesc = trim((string) __('home.free_desc', [], $targetLocale));
+            $individualOffers = [
+                [
+                    '@type' => 'Offer',
+                    'name' => $freeName,
+                    'description' => $freeDesc !== '' ? $freeDesc : (string) __('pricing.free_tagline', [], $targetLocale),
+                    'price' => '0',
+                    'priceCurrency' => $currencyCode,
+                    'availability' => 'https://schema.org/InStock',
+                    'url' => $base . '/download',
+                ],
+            ];
+
             try {
-                $activePlans = Plan::query()->where('is_active', true)->where('price_idr', '>', 0)->get(['price_idr', 'price_usd']);
-                if ($activePlans->isNotEmpty()) {
-                    $minPrice = (int) $activePlans->min('price_idr');
-                    $maxPrice = (int) $activePlans->max('price_idr');
-                    $minUsd = (int) round(((int) $activePlans->min('price_usd')) / 100);
-                    $maxUsd = (int) round(((int) $activePlans->max('price_usd')) / 100);
-                    $offerCount = $activePlans->count() + 1;
+                Plan::ensureTranslationsReady();
+                $paidPlans = Plan::query()
+                    ->where('is_active', true)
+                    ->where('price_idr', '>', 0)
+                    ->with(Plan::translationRelations())
+                    ->orderBy('sort_order')
+                    ->orderBy('price_idr')
+                    ->get(['id', 'slug', 'name', 'tagline', 'price_idr', 'price_usd', 'billing_cycle', 'max_activations', 'is_active']);
+
+                foreach ($paidPlans as $plan) {
+                    $unitPrice = $isId
+                        ? (int) $plan->price_idr
+                        : (int) round(((int) $plan->price_usd) / 100);
+                    if ($unitPrice <= 0) {
+                        continue;
+                    }
+                    if ($minPaidPrice === 0 || $unitPrice < $minPaidPrice) {
+                        $minPaidPrice = $unitPrice;
+                    }
+                    if ($unitPrice > $maxPaidPrice) {
+                        $maxPaidPrice = $unitPrice;
+                    }
+
+                    $exactTrans = $targetLocale === 'id' ? null : $plan->translations->firstWhere('locale', $targetLocale);
+                    $planDesc = '';
+                    if ($targetLocale === 'id') {
+                        $planDesc = trim((string) ($plan->tagline ?? ''));
+                    } elseif ($exactTrans && trim((string) ($exactTrans->tagline ?? '')) !== '') {
+                        $planDesc = trim((string) $exactTrans->tagline);
+                    }
+                    if ($planDesc === '') {
+                        $fallbackDescKey = match ($plan->slug) {
+                            'personal' => 'home.personal_desc',
+                            'business' => 'home.business_desc',
+                            'agency' => 'home.agency_desc',
+                            default => 'pricing.hero_subtitle',
+                        };
+                        $planDesc = trim((string) __($fallbackDescKey, [], $targetLocale));
+                    }
+
+                    $checkoutRel = $localeMgr->route('checkout.show', ['plan' => $plan->slug], $targetLocale, false);
+                    $individualOffers[] = [
+                        '@type' => 'Offer',
+                        'name' => $plan->localizedName($targetLocale),
+                        'description' => $planDesc,
+                        'price' => (string) $unitPrice,
+                        'priceCurrency' => $currencyCode,
+                        'availability' => 'https://schema.org/InStock',
+                        'url' => $base . $checkoutRel,
+                    ];
                 }
+
                 $latestVer = PluginRelease::query()->where('is_published', true)->orderByDesc('published_at')->value('version');
                 if (is_string($latestVer) && trim($latestVer) !== '') {
                     $pluginVersion = trim($latestVer);
                 }
             } catch (\Throwable) {
-                $minPrice = 0;
+                $minPaidPrice = 0;
+                $maxPaidPrice = 0;
             }
 
-            $offerDesc = $isId
-                ? ($minPrice > 0 ? 'Tersedia Free Edition (Rp 0) dan paket Pro mulai Rp '.number_format($minPrice, 0, ',', '.') : 'Tersedia Free Edition dan Lisensi Pro')
-                : ($minUsd > 0 ? 'Free Edition ($0) and Pro licenses starting at $'.$minUsd : 'Free Edition ($0) and Pro Licenses');
+            $freeFormatted = $isId ? 'Rp 0' : '$0';
+            $minFormatted = $minPaidPrice > 0
+                ? ($isId ? 'Rp ' . number_format($minPaidPrice, 0, ',', '.') : '$' . number_format($minPaidPrice, 0))
+                : $freeFormatted;
+            $offerDesc = trim((string) __('seo_schema.offer_summary', [
+                'free' => $freeFormatted,
+                'min' => $minFormatted,
+            ], $targetLocale));
+            $softwareId = ($isId ? $base : $localizedHomeUrl) . '/#software';
+            $screenshotUrl = $this->normalizeCanonicalUrlScheme(
+                ! empty($settings['og_image_url'])
+                    ? (string) $settings['og_image_url']
+                    : (is_file(public_path('images/og-multibasa.png')) ? asset('images/og-multibasa.png') : $logo)
+            );
 
             $schemas[] = [
                 '@context' => 'https://schema.org',
                 '@type' => 'SoftwareApplication',
-                'name' => $name.' WordPress Plugin',
+                '@id' => $softwareId,
+                'name' => $name . ' WordPress Plugin',
+                'description' => $desc,
                 'applicationCategory' => 'DeveloperApplication',
                 'operatingSystem' => 'WordPress 6.4+, PHP 8.0+',
+                'softwareRequirements' => 'WordPress 6.4+, PHP 8.0+',
                 'inLanguage' => $inLanguage,
                 'softwareVersion' => $pluginVersion,
                 'url' => $localizedHomeUrl,
+                'downloadUrl' => $base . '/download',
+                'screenshot' => $screenshotUrl,
+                'publisher' => ['@id' => $base . '/#organization'],
                 'offers' => [
                     '@type' => 'AggregateOffer',
                     'lowPrice' => '0',
-                    'highPrice' => (string) max(0, $isId ? $maxPrice : $maxUsd),
-                    'offerCount' => $offerCount,
-                    'priceCurrency' => $isId ? 'IDR' : 'USD',
+                    'highPrice' => (string) max(0, $maxPaidPrice),
+                    'offerCount' => count($individualOffers),
+                    'priceCurrency' => $currencyCode,
                     'description' => $offerDesc,
+                    'offers' => $individualOffers,
                 ],
             ];
         }
