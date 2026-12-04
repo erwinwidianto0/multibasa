@@ -26,6 +26,22 @@ class HandleSeoRedirects
             return $next($request);
         }
 
+        // Enforce single no-trailing-slash URL convention across all non-root GET/HEAD routes with HTTP 301.
+        $rawPath = $request->getPathInfo();
+        if ($rawPath !== '/' && str_ends_with($rawPath, '/')) {
+            $trimmedPath = rtrim($rawPath, '/');
+            $trimmedPath = $trimmedPath === '' ? '/' : $trimmedPath;
+            $base = rtrim($request->getBaseUrl(), '/');
+            $target = ($base !== '' ? $base : '') . $trimmedPath;
+            $rawQs = trim((string) $request->server->get('QUERY_STRING', ''));
+            $qs = $rawQs !== '' ? $rawQs : (string) ($request->getQueryString() ?? '');
+            if ($qs !== '') {
+                $target .= '?' . $qs;
+            }
+
+            return redirect($target, 301);
+        }
+
         $this->rulesCache = null;
         $path = SeoRedirect::comparablePath($request->getPathInfo());
 

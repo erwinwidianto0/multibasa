@@ -266,6 +266,32 @@ class StorefrontNavigationTest extends TestCase
         $this->get('/masuk')->assertRedirect('/login');
         $this->get('/en/daftar')->assertRedirect('/en/register');
         $this->get('/en/masuk')->assertRedirect('/en/login');
+
+        // Locked single no-trailing-slash URL convention with HTTP 301 across app middleware & .htaccess
+        $kernel = $this->app->make(\Illuminate\Contracts\Http\Kernel::class);
+        foreach ([
+            '/en/' => 'http://localhost/en',
+            '/en///' => 'http://localhost/en',
+            '/fitur/' => 'http://localhost/fitur',
+            '/en/features/' => 'http://localhost/en/features',
+            '/en/?utm_source=audit' => 'http://localhost/en?utm_source=audit',
+        ] as $rawUri => $expectedLocation) {
+            $resp = $kernel->handle(\Illuminate\Http\Request::create($rawUri, 'GET'));
+            $this->assertSame(301, $resp->getStatusCode(), "Expected 301 for {$rawUri}");
+            $this->assertSame($expectedLocation, $resp->headers->get('Location'), "Unexpected redirect target for {$rawUri}");
+        }
+
+        $rootResp = $kernel->handle(\Illuminate\Http\Request::create('/', 'GET'));
+        $this->assertSame(200, $rootResp->getStatusCode());
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('/en/wireless-headphones', false)
+            ->assertDontSee('/en/wireless-headphones/', false)
+            ->assertDontSee('(/en/,', false);
+
+        $htaccess = (string) file_get_contents(public_path('.htaccess'));
+        $this->assertStringContainsString('RewriteRule ^ %1 [L,R=301]', $htaccess);
     }
 
     public function test_active_route_is_highlighted_in_navigation(): void
