@@ -26,7 +26,7 @@ Route::get('/panduan/{slug}', [StorefrontController::class, 'showDoc'])
     ->where('slug', '[^/\s?#]+')
     ->name('docs.show');
 Route::get('/media/guides/{filename}', [StorefrontController::class, 'guideMedia'])
-    ->where('filename', '[a-zA-Z0-9._-]+')
+    ->where('filename', '(?:guide_media:)?[a-zA-Z0-9._-]+')
     ->name('media.guides');
 Route::get('/kontak', [StorefrontController::class, 'contact'])->name('contact');
 Route::post('/kontak', [StorefrontController::class, 'submitContact'])
@@ -61,7 +61,7 @@ Route::withoutMiddleware([
     Route::get('/llms-full.txt', [SeoPublicController::class, 'llmsFullTxt'])->name('seo.llms-full-txt');
     Route::get('/locations.kml', [SeoPublicController::class, 'locationsKml'])->name('seo.locations-kml');
     Route::get('/og-image/{slug}.png', [SeoPublicController::class, 'ogImage'])
-        ->where('slug', '[^/\s.?#]+')
+        ->where('slug', '[^/\s?#]+')
         ->name('seo.og-image');
 });
 

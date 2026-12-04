@@ -165,7 +165,19 @@ class StorefrontController extends Controller
             ->first();
 
         if (! $guide && Schema::hasTable('guide_translations')) {
-            $translatedId = GuideTranslation::query()->where('slug', $slug)->value('guide_id');
+            $translatedId = GuideTranslation::query()
+                ->where('slug', $slug)
+                ->whereHas('guide', static fn ($q) => $q->where('status', Guide::STATUS_PUBLISHED)->whereNull('deleted_at'))
+                ->orderByRaw('CASE WHEN locale = ? THEN 0 ELSE 1 END', [$locale])
+                ->value('guide_id');
+
+            if (! $translatedId && $request->boolean('preview') && ((bool) $request->user()?->is_admin)) {
+                $translatedId = GuideTranslation::query()
+                    ->where('slug', $slug)
+                    ->whereHas('guide', static fn ($q) => $q->whereNull('deleted_at'))
+                    ->value('guide_id');
+            }
+
             if ($translatedId) {
                 $guide = Guide::query()
                     ->with(Guide::translationRelations())
@@ -255,8 +267,23 @@ class StorefrontController extends Controller
         ]);
     }
 
-    public function guideMedia(string $filename): StreamedResponse
+    public function guideMedia(string $filename): StreamedResponse|RedirectResponse
     {
+        if (str_starts_with($filename, 'guide_media:')) {
+            $clean = substr($filename, strlen('guide_media:'));
+            $cleanExt = strtolower(pathinfo($clean, PATHINFO_EXTENSION));
+            if (
+                $clean !== ''
+                && preg_match('/^[a-zA-Z0-9._-]+$/', $clean) === 1
+                && in_array($cleanExt, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true)
+                && Storage::disk('guide_media')->exists($clean)
+            ) {
+                return redirect()->route('media.guides', ['filename' => $clean], 301);
+            }
+
+            abort(404);
+        }
+
         if (preg_match('/^[a-zA-Z0-9._-]+$/', $filename) !== 1) {
             abort(404);
         }
@@ -267,6 +294,7 @@ class StorefrontController extends Controller
             'jpeg' => 'image/jpeg',
             'png' => 'image/png',
             'webp' => 'image/webp',
+            'gif' => 'image/gif',
         ];
 
         if (!array_key_exists($ext, $mimeMap) || !Storage::disk('guide_media')->exists($filename)) {

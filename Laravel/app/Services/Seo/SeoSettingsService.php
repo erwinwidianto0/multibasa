@@ -10,6 +10,7 @@ use App\Models\Plan;
 use App\Models\PluginRelease;
 use App\Models\SiteSetting;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class SeoSettingsService
@@ -3311,21 +3312,55 @@ XSL;
 
     private function resolveGuideImageUrl(Guide $guide, string $base): string
     {
-        $path = ltrim((string) ($guide->image_path ?? ''), '/');
+        $path = ltrim(trim((string) ($guide->image_path ?? '')), '/');
+        $fallback = is_file(public_path('images/guides/guide-quickstart.svg'))
+            ? $base.'/images/guides/guide-quickstart.svg'
+            : $base.'/images/multibasa-logo.png';
+
         if ($path === '') {
-            return $base.'/images/multibasa-logo.png';
+            return is_file(public_path('images/multibasa-logo.png'))
+                ? $base.'/images/multibasa-logo.png'
+                : $fallback;
         }
         if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
-            return $path;
-        }
-        if (str_starts_with($path, 'media/')) {
-            return $base.'/'.$path;
-        }
-        if (str_starts_with($path, 'images/')) {
-            return $base.'/'.$path;
+            return (string) (preg_replace('#(/media/guides/)guide_media:([a-zA-Z0-9._-]+)$#i', '$1$2', $path) ?? $path);
         }
 
-        return $base.'/media/guides/'.basename($path);
+        $resolveUploaded = static function (string $rawName) use ($base, $fallback): string {
+            $filename = basename($rawName);
+            if (str_starts_with($filename, 'guide_media:')) {
+                $filename = substr($filename, strlen('guide_media:'));
+            }
+            $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+            $allowed = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
+            if (
+                $filename !== ''
+                && preg_match('/^[a-zA-Z0-9._-]+$/', $filename) === 1
+                && in_array($ext, $allowed, true)
+                && Storage::disk('guide_media')->exists($filename)
+            ) {
+                return $base.'/media/guides/'.$filename;
+            }
+
+            return $fallback;
+        };
+
+        if (str_starts_with($path, 'guide_media:')) {
+            return $resolveUploaded(substr($path, strlen('guide_media:')));
+        }
+        if (str_starts_with($path, 'media/guides/') || str_starts_with($path, 'media/')) {
+            return $resolveUploaded($path);
+        }
+        if (str_starts_with($path, 'images/')) {
+            return is_file(public_path($path)) ? $base.'/'.$path : $fallback;
+        }
+
+        $candidate = basename($path);
+        if (preg_match('/^[a-zA-Z0-9._-]+$/', $candidate) === 1 && Storage::disk('guide_media')->exists($candidate)) {
+            return $resolveUploaded($candidate);
+        }
+
+        return is_file(public_path($path)) ? $base.'/'.$path : $fallback;
     }
 
     /**

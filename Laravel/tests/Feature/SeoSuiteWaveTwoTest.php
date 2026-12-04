@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Mail\SeoPerformanceReportMail;
 use App\Models\Guide;
+use App\Models\GuideTranslation;
 use App\Models\Seo404Log;
 use App\Models\SeoRedirect;
 use App\Models\SiteSetting;
@@ -15,6 +16,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class SeoSuiteWaveTwoTest extends TestCase
@@ -491,5 +493,99 @@ class SeoSuiteWaveTwoTest extends TestCase
         $prodHome->assertSee('<link rel="canonical" href="https://multibasa.com/">', false)
             ->assertSee('<meta property="og:url" content="https://multibasa.com/">', false)
             ->assertSee('<meta property="og:image" content="https://multibasa.com/images/og-multibasa.png">', false);
+    }
+
+    public function test_sitemap_guide_media_images_never_emit_prefix_or_404_and_all_sitemap_urls_resolve(): void
+    {
+        Storage::fake('guide_media');
+        SiteSetting::set('seo_sitemap_include_categories', '1');
+
+        $filename = 'guide-01m8bz2bnyjzpkrj4ym99cam2.webp';
+        Storage::disk('guide_media')->put($filename, 'fake-webp-binary-content');
+
+        // 1. Uploaded cover image stored with guide_media: prefix resolves cleanly without guide_media: in sitemap & frontend
+        $uploadedGuide = Guide::query()->create([
+            'title' => 'Panduan Upload Sampul WebP',
+            'slug' => 'panduan-upload-sampul-webp',
+            'excerpt' => 'Panduan dengan gambar upload custom.',
+            'content_html' => '<p>Konten panduan dengan gambar upload.</p>',
+            'image_path' => 'guide_media:' . $filename,
+            'status' => Guide::STATUS_PUBLISHED,
+            'published_at' => now(),
+        ]);
+
+        // 2. Soft-deleted guide with colliding slug in another locale must NOT hijack the live guide
+        $trashedGuide = Guide::query()->create([
+            'title' => 'Panduan Lama Terhapus',
+            'slug' => 'panduan-lama-terhapus',
+            'excerpt' => 'Terhapus.',
+            'content_html' => '<p>Lama.</p>',
+            'status' => Guide::STATUS_PUBLISHED,
+            'published_at' => now()->subDays(5),
+        ]);
+        GuideTranslation::query()->create([
+            'guide_id' => $trashedGuide->id,
+            'locale' => 'en',
+            'title' => 'Legacy Uploaded Cover Guide',
+            'slug' => 'webpカバー-アップロード',
+            'excerpt' => 'Legacy.',
+            'content_html' => '<p>Legacy.</p>',
+        ]);
+        $trashedGuide->delete();
+
+        GuideTranslation::query()->create([
+            'guide_id' => $uploadedGuide->id,
+            'locale' => 'ja',
+            'title' => 'WebPカバー画像のアップロードガイド',
+            'slug' => 'webpカバー-アップロード',
+            'excerpt' => 'カスタムカバー画像の設定方法。',
+            'content_html' => '<p>アップロード画像の表示確認。</p>',
+        ]);
+
+        // 3. Guide referencing a missing uploaded cover falls back safely instead of emitting 404 image:loc
+        $missingFileGuide = Guide::query()->create([
+            'title' => 'Panduan Sampul Hilang',
+            'slug' => 'panduan-sampul-hilang',
+            'excerpt' => 'Fallback aman saat berkas hilang.',
+            'content_html' => '<p>Isi panduan fallback.</p>',
+            'image_path' => 'guide_media:guide-missing-on-disk-9999.webp',
+            'status' => Guide::STATUS_PUBLISHED,
+            'published_at' => now(),
+        ]);
+
+        $this->assertStringContainsString('/images/guides/guide-quickstart.svg', $missingFileGuide->resolveImageUrl());
+
+        $guideXml = $this->get(route('seo.guide-sitemap'))->assertOk()->getContent();
+        $this->assertStringNotContainsString('guide_media:', $guideXml);
+        $this->assertStringContainsString('/media/guides/' . $filename, $guideXml);
+        $this->assertStringNotContainsString('guide-missing-on-disk-9999.webp', $guideXml);
+
+        // 4. Legacy broken URL with guide_media: prefix heals via 301 permanent redirect to clean 200 image
+        $this->get('/media/guides/guide_media:' . $filename)
+            ->assertStatus(301)
+            ->assertRedirect(route('media.guides', ['filename' => $filename]));
+
+        $this->get('/media/guides/' . $filename)
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/webp');
+
+        // 5. Full URL & image sweep across page, guide & category XML sitemaps: zero 404s
+        foreach (['seo.page-sitemap', 'seo.guide-sitemap', 'seo.category-sitemap'] as $sitemapRoute) {
+            $xml = $this->get(route($sitemapRoute))->assertOk()->getContent();
+            preg_match_all('/<(?:image:)?loc>([^<]+)<\/(?:image:)?loc>/', $xml, $matches);
+            $urls = array_unique($matches[1] ?? []);
+            $this->assertNotEmpty($urls);
+
+            foreach ($urls as $fullUrl) {
+                $parsed = parse_url(html_entity_decode($fullUrl, ENT_QUOTES | ENT_XML1, 'UTF-8'));
+                $reqUri = ($parsed['path'] ?? '/') . (isset($parsed['query']) ? ('?' . $parsed['query']) : '');
+
+                if (str_starts_with($reqUri, '/images/')) {
+                    $this->assertFileExists(public_path(ltrim($parsed['path'], '/')), "Static image missing on disk: {$reqUri}");
+                } else {
+                    $this->get($reqUri)->assertOk();
+                }
+            }
+        }
     }
 }

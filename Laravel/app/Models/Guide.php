@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class Guide extends Model
@@ -316,6 +317,7 @@ class Guide extends Model
         if (self::hasTranslationsTable()) {
             $guideId = GuideTranslation::query()
                 ->where('slug', $clean)
+                ->whereHas('guide', static fn ($q) => $q->where('status', self::STATUS_PUBLISHED)->whereNull('deleted_at'))
                 ->value('guide_id');
 
             if ($guideId) {
@@ -531,9 +533,28 @@ class Guide extends Model
 
         if (str_starts_with($path, 'guide_media:')) {
             $filename = substr($path, strlen('guide_media:'));
-            if ($filename !== '' && preg_match('/^[a-zA-Z0-9._-]+$/', $filename) === 1) {
+            if (
+                $filename !== ''
+                && preg_match('/^[a-zA-Z0-9._-]+$/', $filename) === 1
+                && Storage::disk('guide_media')->exists($filename)
+            ) {
                 return route('media.guides', ['filename' => $filename]);
             }
+
+            return asset('images/guides/guide-quickstart.svg');
+        }
+
+        if (str_starts_with(ltrim($path, '/'), 'media/guides/')) {
+            $filename = basename(ltrim($path, '/'));
+            if (
+                $filename !== ''
+                && preg_match('/^[a-zA-Z0-9._-]+$/', $filename) === 1
+                && Storage::disk('guide_media')->exists($filename)
+            ) {
+                return route('media.guides', ['filename' => $filename]);
+            }
+
+            return asset('images/guides/guide-quickstart.svg');
         }
 
         if (array_key_exists($path, self::PRESET_IMAGES)) {
@@ -544,7 +565,12 @@ class Guide extends Model
             return $path;
         }
 
-        return asset(ltrim($path, '/'));
+        $relative = ltrim($path, '/');
+        if ($relative !== '' && is_file(public_path($relative))) {
+            return asset($relative);
+        }
+
+        return asset('images/guides/guide-quickstart.svg');
     }
 
     public function resolveAvatarUrl(): string
