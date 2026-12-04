@@ -91,6 +91,57 @@ class SeoRedirect extends Model
         return $trimmed !== '/' ? rtrim($trimmed, '/') : '/';
     }
 
+    /**
+     * Normalized + percent-decoded path used for rule comparisons, so Unicode slugs
+     * (`/ja/ガイド/...`) match whether the request/rule is stored encoded or decoded.
+     */
+    public static function comparablePath(string $raw): string
+    {
+        return self::normalizePath(rawurldecode($raw));
+    }
+
+    /**
+     * Loop-safe auto-redirect writer used whenever a published guide slug changes.
+     *
+     * Guarantees: (1) the NEW live URL is never the source of an active exact rule
+     * (prevents A->B + B->A infinite 301 loops after reverting a slug), and
+     * (2) older rules pointing at the OLD path are re-pointed to the NEW path (no chains).
+     */
+    public static function upsertSlugRedirect(string $oldPath, string $newPath, string $notes): void
+    {
+        $old = self::comparablePath($oldPath);
+        $new = self::comparablePath($newPath);
+        if ($old === $new || self::isProtectedPath($old)) {
+            return;
+        }
+
+        $exactRules = self::query()->where('match_type', self::MATCH_EXACT)->get();
+        foreach ($exactRules as $rule) {
+            $src = self::comparablePath((string) $rule->source_path);
+            $dest = str_starts_with(trim((string) $rule->destination_url), '/')
+                ? self::comparablePath((string) $rule->destination_url)
+                : null;
+
+            if ($src === $new) {
+                $rule->delete();
+                continue;
+            }
+            if ($dest === $old && $src !== $old) {
+                $rule->forceFill(['destination_url' => $new])->save();
+            }
+        }
+
+        self::query()->updateOrCreate(
+            ['source_path' => $old, 'match_type' => self::MATCH_EXACT],
+            [
+                'destination_url' => $new,
+                'status_code' => 301,
+                'is_active' => true,
+                'notes' => $notes,
+            ]
+        );
+    }
+
     public static function isProtectedPath(string $path): bool
     {
         $norm = self::normalizePath($path);

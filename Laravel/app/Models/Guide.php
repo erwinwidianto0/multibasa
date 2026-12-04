@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -29,6 +30,8 @@ class Guide extends Model
     private static ?bool $hasTranslationsTableCache = null;
 
     private static bool $migrateAttemptedInProcess = false;
+
+    private static bool $bootstrapVerifiedInProcess = false;
 
     /**
      * Per-instance cache of processed TOC HTML & extracted headings keyed by locale.
@@ -441,6 +444,7 @@ class Guide extends Model
     {
         self::$hasTranslationsTableCache = null;
         self::$migrateAttemptedInProcess = false;
+        self::$bootstrapVerifiedInProcess = false;
     }
 
     public static function hasTranslationsTable(): bool
@@ -751,8 +755,47 @@ class Guide extends Model
     /**
      * Auto-migrate tables if missing and seed initial 7 guides once on first boot.
      * Never resurrects guides if Admin intentionally deleted them later.
+     *
+     * Performance (Website Audit 2026-12): the full check issues ~15 information_schema queries,
+     * which previously ran on EVERY public request and amplified load on shared hosting. Once the
+     * schema + seed flags are confirmed, the result is memoized per process and cached for 10 minutes,
+     * keyed by the migration-file count so a deploy that adds migrations re-checks immediately.
      */
     public static function ensureBootstrapped(): void
+    {
+        $testing = app()->runningUnitTests();
+        $cacheKey = null;
+
+        if (! $testing) {
+            if (self::$bootstrapVerifiedInProcess) {
+                return;
+            }
+            $cacheKey = 'mlbs_guides_bootstrap_ok:' . count(glob(database_path('migrations/*.php')) ?: []);
+            try {
+                if (Cache::get($cacheKey) === true) {
+                    self::$bootstrapVerifiedInProcess = true;
+
+                    return;
+                }
+            } catch (\Throwable) {
+                // Cache store unavailable: fall through to the full check.
+            }
+        }
+
+        if (self::runBootstrapChecks() && $cacheKey !== null) {
+            self::$bootstrapVerifiedInProcess = true;
+            try {
+                Cache::put($cacheKey, true, now()->addMinutes(10));
+            } catch (\Throwable) {
+                // Non-fatal.
+            }
+        }
+    }
+
+    /**
+     * @return bool True when schema exists and both seed flags are confirmed (safe to cache).
+     */
+    private static function runBootstrapChecks(): bool
     {
         try {
             $missingSchema = ! Schema::hasTable('guide_categories')
@@ -774,7 +817,7 @@ class Guide extends Model
             }
 
             if (! Schema::hasTable('guides') || ! Schema::hasTable('guide_categories')) {
-                return;
+                return false;
             }
 
             if (SiteSetting::get(self::SEED_FLAG_KEY) !== '1') {
@@ -800,8 +843,12 @@ class Guide extends Model
                     SiteSetting::set(self::SEED_EN_FLAG_KEY, '1');
                 }
             }
+
+            return SiteSetting::get(self::SEED_FLAG_KEY) === '1'
+                && SiteSetting::get(self::SEED_EN_FLAG_KEY) === '1';
         } catch (\Throwable) {
             // Fail-safe: avoid crashing storefront if DB is unavailable or lacks DDL privileges.
+            return false;
         }
     }
 }

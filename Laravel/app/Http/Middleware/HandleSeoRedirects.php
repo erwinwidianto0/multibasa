@@ -13,6 +13,9 @@ use Symfony\Component\HttpFoundation\Response;
 
 class HandleSeoRedirects
 {
+    /** @var \Illuminate\Support\Collection<int, SeoRedirect>|null */
+    private ?\Illuminate\Support\Collection $rulesCache = null;
+
     public function __construct(
         private readonly SeoSettingsService $seo,
     ) {}
@@ -23,7 +26,8 @@ class HandleSeoRedirects
             return $next($request);
         }
 
-        $path = SeoRedirect::normalizePath($request->getPathInfo());
+        $this->rulesCache = null;
+        $path = SeoRedirect::comparablePath($request->getPathInfo());
 
         if (SeoRedirect::isProtectedPath($path)) {
             return $next($request);
@@ -59,9 +63,28 @@ class HandleSeoRedirects
                     }
                 }
 
-                $destNorm = str_starts_with($dest, '/') ? SeoRedirect::normalizePath($dest) : '';
+                $destNorm = str_starts_with($dest, '/') ? SeoRedirect::comparablePath($dest) : '';
                 if ($destNorm === '' || $destNorm !== $path) {
                     $code = in_array((int) $match->status_code, [301, 302, 307], true) ? (int) $match->status_code : 301;
+
+                    // Loop guard: if the destination redirects straight back to this path (A->B + B->A left
+                    // behind by a reverted slug), let the application decide. A live page wins (200);
+                    // only fall back to the redirect when this path is genuinely gone (404).
+                    if ($destNorm !== '' && $this->redirectsBackTo($destNorm, $path)) {
+                        $response = $next($request);
+                        if ($response->getStatusCode() !== 404) {
+                            if ($response->getStatusCode() === 200) {
+                                // Self-heal: the live URL must never be a redirect source.
+                                $match->forceFill([
+                                    'is_active' => false,
+                                    'notes' => mb_substr(trim((string) $match->notes . ' [auto-disabled: redirect loop, live page]'), 0, 255),
+                                ])->save();
+                                $this->rulesCache = null;
+                            }
+
+                            return $response;
+                        }
+                    }
 
                     return redirect($dest, $code);
                 }
@@ -108,17 +131,28 @@ class HandleSeoRedirects
         return $response;
     }
 
+    private function redirectsBackTo(string $fromPath, string $originPath): bool
+    {
+        $back = $this->findMatchingRedirect($fromPath);
+        if ($back === null) {
+            return false;
+        }
+        $backDest = trim((string) ($back->destination_url ?? ''));
+
+        return str_starts_with($backDest, '/') && SeoRedirect::comparablePath($backDest) === $originPath;
+    }
+
     private function findMatchingRedirect(string $path): ?SeoRedirect
     {
         try {
-            $rules = SeoRedirect::query()->where('is_active', true)->orderBy('id')->get();
+            $rules = $this->rulesCache ??= SeoRedirect::query()->where('is_active', true)->orderBy('id')->get();
         } catch (\Throwable) {
             return null;
         }
 
         foreach ($rules as $rule) {
             if ($rule->match_type === SeoRedirect::MATCH_EXACT) {
-                if (SeoRedirect::normalizePath($rule->source_path) === $path) {
+                if (SeoRedirect::comparablePath((string) $rule->source_path) === $path) {
                     return $rule;
                 }
             }
@@ -126,7 +160,7 @@ class HandleSeoRedirects
 
         foreach ($rules as $rule) {
             if ($rule->match_type === SeoRedirect::MATCH_PREFIX) {
-                $prefix = SeoRedirect::normalizePath($rule->source_path);
+                $prefix = SeoRedirect::comparablePath((string) $rule->source_path);
                 if ($prefix !== '/' && ($path === $prefix || str_starts_with($path, $prefix.'/'))) {
                     return $rule;
                 }

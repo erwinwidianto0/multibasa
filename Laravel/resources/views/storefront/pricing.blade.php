@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', __('pricing.page_title'))
-@section('meta_description', __('pricing.hero_subtitle'))
+@section('meta_description', __('pricing.meta_description'))
 @section('footer_from', 'background')
 
 @section('content')

@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', __('features.page_title'))
-@section('meta_description', __('features.hero_subtitle'))
+@section('meta_description', __('features.meta_description'))
 @section('footer_from', 'background')
 
 @section('content')
@@ -119,59 +119,68 @@
     </div>
 </section>
 
-{{-- Band 3: 10 Complete Modules (Balanced 2x5 Matrix, Zero Eyebrow Kickers) --}}
+{{-- Band 3: 11 Official Feature Modules (Website Audit 2026-12: official names, real screenshots, guide links & pricing CTA) --}}
 @php
+    $docLocale = current_locale();
+    $guideUrlFor = static function (string $idSlug) use ($docLocale): ?string {
+        static $cache = [];
+        if (array_key_exists($idSlug, $cache)) {
+            return $cache[$idSlug];
+        }
+        try {
+            $g = \App\Models\Guide::query()
+                ->with(\App\Models\Guide::translationRelations())
+                ->where('slug', $idSlug)
+                ->where('status', \App\Models\Guide::STATUS_PUBLISHED)
+                ->first();
+        } catch (\Throwable) {
+            $g = null;
+        }
+        if (! $g) {
+            return $cache[$idSlug] = null;
+        }
+        if ($docLocale === 'id') {
+            return $cache[$idSlug] = route('docs.show', ['slug' => $g->slug]);
+        }
+
+        return $cache[$idSlug] = $g->hasCompleteTranslation($docLocale)
+            ? lroute('docs.show', ['slug' => $g->localizedSlug($docLocale)], $docLocale)
+            : null;
+    };
     $featureModules = [
-        [
-            'title' => __('features.mod1_title'),
-            'desc' => __('features.mod1_desc'),
-            'points' => [__('features.mod1_pt1'), __('features.mod1_pt2'), __('features.mod1_pt3')],
-        ],
-        [
-            'title' => __('features.mod2_title'),
-            'desc' => __('features.mod2_desc'),
-            'points' => [__('features.mod2_pt1'), __('features.mod2_pt2'), __('features.mod2_pt3')],
-        ],
-        [
-            'title' => __('features.mod3_title'),
-            'desc' => __('features.mod3_desc'),
-            'points' => [__('features.mod3_pt1'), __('features.mod3_pt2'), __('features.mod3_pt3')],
-        ],
-        [
-            'title' => __('features.mod4_title'),
-            'desc' => __('features.mod4_desc'),
-            'points' => [__('features.mod4_pt1'), __('features.mod4_pt2'), __('features.mod4_pt3')],
-        ],
-        [
-            'title' => __('features.mod5_title'),
-            'desc' => __('features.mod5_desc'),
-            'points' => [__('features.mod5_pt1'), __('features.mod5_pt2'), __('features.mod5_pt3')],
-        ],
-        [
-            'title' => __('features.mod6_title'),
-            'desc' => __('features.mod6_desc'),
-            'points' => [__('features.mod6_pt1'), __('features.mod6_pt2'), __('features.mod6_pt3')],
-        ],
-        [
-            'title' => __('features.mod7_title'),
-            'desc' => __('features.mod7_desc'),
-            'points' => [__('features.mod7_pt1'), __('features.mod7_pt2'), __('features.mod7_pt3')],
-        ],
-        [
-            'title' => __('features.mod8_title'),
-            'desc' => __('features.mod8_desc'),
+        ['anchor' => 'ai-translation', 'name' => 'AI Translation & BYOK', 'title' => __('features.mod1_title'), 'desc' => __('features.mod1_desc'),
+            'points' => [__('features.mod1_pt1'), __('features.mod1_pt2'), __('features.mod1_pt3'), __('features.mod9_pt2')],
+            'guide' => 'byok-konfigurasi-ai', 'shot' => 'providers-ai.png'],
+        ['anchor' => 'automatic-translation', 'name' => 'Automatic Translation', 'title' => __('features.mod8_title'), 'desc' => __('features.mod8_desc'),
             'points' => [__('features.mod8_pt1'), __('features.mod8_pt2'), __('features.mod8_pt3')],
-        ],
-        [
-            'title' => __('features.mod9_title'),
-            'desc' => __('features.mod9_desc'),
-            'points' => [__('features.mod9_pt1'), __('features.mod9_pt2'), __('features.mod9_pt3')],
-        ],
-        [
-            'title' => __('features.mod10_title'),
-            'desc' => __('features.mod10_desc'),
-            'points' => [__('features.mod10_pt1'), __('features.mod10_pt2'), __('features.mod10_pt3')],
-        ],
+            'guide' => 'panduan-lengkap-setup-wizard-multibasa', 'shot' => 'wizard-oneclick.png'],
+        ['anchor' => 'custom-translate', 'name' => 'Custom Translate', 'title' => __('features.mod6_title'), 'desc' => __('features.mod6_desc'),
+            'points' => [__('features.mod6_pt1'), __('features.mod6_pt2'), __('features.mod6_pt3')],
+            'guide' => null, 'shot' => 'glossary-rules.png'],
+        ['anchor' => 'live-editor', 'name' => 'Live Editor', 'title' => __('features.mod_live_title'), 'desc' => __('features.mod_live_desc'),
+            'points' => [__('features.mod_live_pt1'), __('features.mod_live_pt2'), __('features.mod_live_pt3')],
+            'guide' => null, 'shot' => 'live-editor.png'],
+        ['anchor' => 'multilingual-seo', 'name' => 'Multilingual SEO', 'title' => __('features.mod4_title'), 'desc' => __('features.mod4_desc'),
+            'points' => [__('features.mod4_pt1'), __('features.mod4_pt2'), __('features.mod4_pt3')],
+            'guide' => 'seo-hreflang-sitemaps', 'shot' => null],
+        ['anchor' => 'translated-url-slugs', 'name' => 'Translated URL Slugs', 'title' => __('features.mod_slugs_title'), 'desc' => __('features.mod_slugs_desc'),
+            'points' => [__('features.mod_slugs_pt1'), __('features.mod_slugs_pt2'), __('features.mod_slugs_pt3')],
+            'guide' => 'seo-hreflang-sitemaps', 'shot' => 'seo-slugs.png'],
+        ['anchor' => 'elementor', 'name' => 'Elementor Integration', 'title' => __('features.mod2_title'), 'desc' => __('features.mod2_desc'),
+            'points' => [__('features.mod2_pt1'), __('features.mod2_pt2'), __('features.mod2_pt3')],
+            'guide' => 'elementor-zero-breakage', 'shot' => null],
+        ['anchor' => 'woocommerce', 'name' => 'WooCommerce Integration', 'title' => __('features.mod3_title'), 'desc' => __('features.mod3_desc'),
+            'points' => [__('features.mod3_pt1'), __('features.mod3_pt2'), __('features.mod3_pt3')],
+            'guide' => 'woocommerce-hpos', 'shot' => null],
+        ['anchor' => 'theme-plugin-translation', 'name' => 'Theme & Plugin Translation', 'title' => __('features.mod5_title'), 'desc' => __('features.mod5_desc'),
+            'points' => [__('features.mod5_pt1'), __('features.mod5_pt2'), __('features.mod5_pt3')],
+            'guide' => 'gettext-theme-plugin', 'shot' => 'themes-plugins.png'],
+        ['anchor' => 'translation-analytics', 'name' => 'Translation Analytics', 'title' => __('features.mod7_title'), 'desc' => __('features.mod7_desc'),
+            'points' => [__('features.mod7_pt1'), __('features.mod7_pt2'), __('features.mod7_pt3')],
+            'guide' => null, 'shot' => null],
+        ['anchor' => 'developer-tools', 'name' => 'Team & Developer Tools', 'title' => __('features.mod10_title'), 'desc' => __('features.mod10_desc'),
+            'points' => [__('features.mod10_pt1'), __('features.mod10_pt2'), __('features.mod10_pt3'), __('features.mod9_pt3')],
+            'guide' => 'performance-token-shielding', 'shot' => null],
     ];
 @endphp
 <section class="arc-band py-16 lg:py-24" aria-labelledby="features-modules-title" data-hm-reveal>
@@ -185,20 +194,41 @@
             </p>
         </div>
 
+        <nav class="flex flex-wrap gap-2 mb-8" aria-label="{{ __('features.modules_title') }}">
+            @foreach($featureModules as $module)
+                <a href="#{{ $module['anchor'] }}" class="arc-badge hover:text-[var(--foreground)] transition-colors">{{ $module['name'] }}</a>
+            @endforeach
+        </nav>
+
         <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
             @foreach($featureModules as $idx => $module)
-                <article class="hm-card p-6 sm:p-7 flex flex-col justify-between gap-5" data-hm-tilt>
+                @php
+                    $guideUrl = $module['guide'] ? $guideUrlFor($module['guide']) : null;
+                    $shotPath = $module['shot'] ? 'images/plugin-screens/' . $module['shot'] : null;
+                    $hasShot = $shotPath && is_file(public_path($shotPath));
+                    $shotDims = $hasShot ? (@getimagesize(public_path($shotPath)) ?: [1600, 1000]) : [1600, 1000];
+                @endphp
+                <article id="{{ $module['anchor'] }}" class="hm-card p-6 sm:p-7 flex flex-col justify-between gap-5 scroll-mt-28 {{ $loop->last && $loop->count % 2 === 1 ? 'md:col-span-2' : '' }}" data-hm-tilt>
                     <div class="space-y-2">
                         <div class="flex items-baseline gap-3">
                             <span class="font-mono text-xs text-[var(--hm-accent)] tabular-nums shrink-0">{{ sprintf('%02d', $idx + 1) }}</span>
                             <h3 class="text-base sm:text-lg font-medium text-[var(--foreground)] leading-snug">
-                                {{ $module['title'] }}
+                                {{ $module['name'] }}
                             </h3>
                         </div>
+                        <p class="text-sm font-medium text-[var(--foreground)] pl-7">{{ $module['title'] }}</p>
                         <p class="text-sm text-[var(--text-secondary)] leading-relaxed font-normal pl-7">
                             {{ $module['desc'] }}
                         </p>
                     </div>
+
+                    @if($hasShot)
+                        <figure class="pl-7 space-y-1.5">
+                            <img src="{{ asset($shotPath) }}" alt="{{ $module['name'] }}: {{ $module['title'] }}" loading="lazy" decoding="async"
+                                 class="w-full h-auto rounded-lg border border-[var(--border-subtle)]" width="{{ (int) $shotDims[0] }}" height="{{ (int) $shotDims[1] }}">
+                            <figcaption class="text-xs text-[var(--text-muted)]">{{ __('features.mod_screenshot_label') }}</figcaption>
+                        </figure>
+                    @endif
 
                     <ul class="pt-4 border-t border-[var(--border-subtle)] space-y-2 pl-7">
                         @foreach($module['points'] as $point)
@@ -208,8 +238,23 @@
                             </li>
                         @endforeach
                     </ul>
+
+                    @if($guideUrl)
+                        <a href="{{ $guideUrl }}" class="hm-quiet-link !mt-0 text-sm pl-7 w-fit">
+                            <span>{{ __('features.mod_guide_link') }}</span>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+                        </a>
+                    @endif
                 </article>
             @endforeach
+        </div>
+
+        <div class="mt-10 hm-card p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <p class="text-sm sm:text-base text-[var(--foreground)] leading-relaxed max-w-2xl">{{ __('features.modules_cta_title') }}</p>
+            <div class="flex flex-wrap gap-3 shrink-0">
+                <a href="{{ route('download.free') }}" class="arc-btn-primary !px-5 !py-2.5 !text-sm">{{ __('features.modules_cta_download') }}</a>
+                <a href="{{ lroute('pricing') }}" class="arc-btn-secondary !px-5 !py-2.5 !text-sm">{{ __('features.modules_cta_pricing') }}</a>
+            </div>
         </div>
     </div>
 </section>

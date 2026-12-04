@@ -27,7 +27,7 @@ class ContentSeoTransformer
 
         if ($this->seo->isModuleEnabled('seo_mod_image_seo', $all)) {
             $autoAlt = ! array_key_exists('seo_img_auto_alt', $all) || $all['seo_img_auto_alt'] === '1';
-            $altTpl = trim((string) ($all['seo_img_alt_template'] ?? '%title% — %filename%')) ?: '%title%';
+            $altTpl = trim((string) ($all['seo_img_alt_template'] ?? '%title% - %filename%')) ?: '%title%';
             $autoTitle = ! empty($all['seo_img_auto_title']) && $all['seo_img_auto_title'] === '1';
             $autoLazy = ! empty($all['seo_img_lazy']) && $all['seo_img_lazy'] === '1';
 
@@ -42,6 +42,7 @@ class ContentSeoTransformer
                 }
 
                 $computedAlt = trim(str_replace(['%title%', '%filename%'], [$guideTitle, $filename], $altTpl), " -\t\n\r");
+                $computedAlt = (string) preg_replace('/\s*[\x{2014}\x{2013}]\s*/u', ' - ', $computedAlt);
                 $safeAlt = htmlspecialchars($computedAlt !== '' ? $computedAlt : $guideTitle, ENT_QUOTES, 'UTF-8');
 
                 if ($autoAlt) {
