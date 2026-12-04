@@ -153,7 +153,7 @@
             'guide' => 'byok-konfigurasi-ai', 'shot' => 'providers-ai.png'],
         ['anchor' => 'automatic-translation', 'name' => 'Automatic Translation', 'title' => __('features.mod8_title'), 'desc' => __('features.mod8_desc'),
             'points' => [__('features.mod8_pt1'), __('features.mod8_pt2'), __('features.mod8_pt3')],
-            'guide' => 'panduan-lengkap-setup-wizard-multibasa', 'shot' => 'wizard-oneclick.png'],
+            'guide' => 'panduan-lengkap-setup-wizard-multibasa', 'shot' => 'auto-translate-wizard.png'],
         ['anchor' => 'custom-translate', 'name' => 'Custom Translate', 'title' => __('features.mod6_title'), 'desc' => __('features.mod6_desc'),
             'points' => [__('features.mod6_pt1'), __('features.mod6_pt2'), __('features.mod6_pt3')],
             'guide' => null, 'shot' => 'glossary-rules.png'],
@@ -162,25 +162,25 @@
             'guide' => null, 'shot' => 'live-editor.png'],
         ['anchor' => 'multilingual-seo', 'name' => 'Multilingual SEO', 'title' => __('features.mod4_title'), 'desc' => __('features.mod4_desc'),
             'points' => [__('features.mod4_pt1'), __('features.mod4_pt2'), __('features.mod4_pt3')],
-            'guide' => 'seo-hreflang-sitemaps', 'shot' => null],
+            'guide' => 'seo-hreflang-sitemaps', 'shot' => 'multilingual-seo.png'],
         ['anchor' => 'translated-url-slugs', 'name' => 'Translated URL Slugs', 'title' => __('features.mod_slugs_title'), 'desc' => __('features.mod_slugs_desc'),
             'points' => [__('features.mod_slugs_pt1'), __('features.mod_slugs_pt2'), __('features.mod_slugs_pt3')],
             'guide' => 'seo-hreflang-sitemaps', 'shot' => 'seo-slugs.png'],
         ['anchor' => 'elementor', 'name' => 'Elementor Integration', 'title' => __('features.mod2_title'), 'desc' => __('features.mod2_desc'),
             'points' => [__('features.mod2_pt1'), __('features.mod2_pt2'), __('features.mod2_pt3')],
-            'guide' => 'elementor-zero-breakage', 'shot' => null],
+            'guide' => 'elementor-zero-breakage', 'shot' => 'elementor-integration.png'],
         ['anchor' => 'woocommerce', 'name' => 'WooCommerce Integration', 'title' => __('features.mod3_title'), 'desc' => __('features.mod3_desc'),
             'points' => [__('features.mod3_pt1'), __('features.mod3_pt2'), __('features.mod3_pt3')],
-            'guide' => 'woocommerce-hpos', 'shot' => null],
+            'guide' => 'woocommerce-hpos', 'shot' => 'woocommerce-integration.png'],
         ['anchor' => 'theme-plugin-translation', 'name' => 'Theme & Plugin Translation', 'title' => __('features.mod5_title'), 'desc' => __('features.mod5_desc'),
             'points' => [__('features.mod5_pt1'), __('features.mod5_pt2'), __('features.mod5_pt3')],
             'guide' => 'gettext-theme-plugin', 'shot' => 'themes-plugins.png'],
         ['anchor' => 'translation-analytics', 'name' => 'Translation Analytics', 'title' => __('features.mod7_title'), 'desc' => __('features.mod7_desc'),
             'points' => [__('features.mod7_pt1'), __('features.mod7_pt2'), __('features.mod7_pt3')],
-            'guide' => null, 'shot' => null],
+            'guide' => null, 'shot' => 'translation-analytics.png'],
         ['anchor' => 'developer-tools', 'name' => 'Team & Developer Tools', 'title' => __('features.mod10_title'), 'desc' => __('features.mod10_desc'),
             'points' => [__('features.mod10_pt1'), __('features.mod10_pt2'), __('features.mod10_pt3'), __('features.mod9_pt3')],
-            'guide' => 'performance-token-shielding', 'shot' => null],
+            'guide' => 'performance-token-shielding', 'shot' => 'developer-tools.png'],
     ];
 @endphp
 <section class="arc-band py-16 lg:py-24" aria-labelledby="features-modules-title" data-hm-reveal>
@@ -200,52 +200,100 @@
             @endforeach
         </nav>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
             @foreach($featureModules as $idx => $module)
                 @php
                     $guideUrl = $module['guide'] ? $guideUrlFor($module['guide']) : null;
                     $shotPath = $module['shot'] ? 'images/plugin-screens/' . $module['shot'] : null;
                     $hasShot = $shotPath && is_file(public_path($shotPath));
                     $shotDims = $hasShot ? (@getimagesize(public_path($shotPath)) ?: [1600, 1000]) : [1600, 1000];
+                    $isWideLast = $loop->last && $loop->count % 2 === 1;
                 @endphp
-                <article id="{{ $module['anchor'] }}" class="hm-card p-6 sm:p-7 flex flex-col justify-between gap-5 scroll-mt-28 {{ $loop->last && $loop->count % 2 === 1 ? 'md:col-span-2' : '' }}" data-hm-tilt>
-                    <div class="space-y-2">
-                        <div class="flex items-baseline gap-3">
-                            <span class="font-mono text-xs text-[var(--hm-accent)] tabular-nums shrink-0">{{ sprintf('%02d', $idx + 1) }}</span>
-                            <h3 class="text-base sm:text-lg font-medium text-[var(--foreground)] leading-snug">
-                                {{ $module['name'] }}
-                            </h3>
+                @if($isWideLast)
+                    <article id="{{ $module['anchor'] }}" class="hm-card group p-6 sm:p-7 md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8 md:items-center scroll-mt-28" data-hm-tilt>
+                        <div class="flex flex-col justify-between gap-5 order-2 md:order-1">
+                            <div class="space-y-2">
+                                <div class="flex items-baseline gap-2.5">
+                                    <span class="font-mono text-xs text-[var(--hm-accent)] tabular-nums shrink-0">{{ sprintf('%02d', $idx + 1) }}</span>
+                                    <h3 class="text-base sm:text-lg font-medium text-[var(--foreground)] leading-snug">
+                                        {{ $module['name'] }}
+                                    </h3>
+                                </div>
+                                <p class="text-sm font-medium text-[var(--foreground)]">{{ $module['title'] }}</p>
+                                <p class="text-sm text-[var(--text-secondary)] leading-relaxed font-normal">
+                                    {{ $module['desc'] }}
+                                </p>
+                            </div>
+
+                            <ul class="pt-4 border-t border-[var(--border-subtle)] space-y-2">
+                                @foreach($module['points'] as $point)
+                                    <li class="flex items-start gap-2.5 text-xs sm:text-sm text-[var(--foreground)] leading-relaxed">
+                                        <span class="text-[var(--hm-accent)] select-none shrink-0" aria-hidden="true">&#10003;</span>
+                                        <span>{{ $point }}</span>
+                                    </li>
+                                @endforeach
+                            </ul>
+
+                            <div class="pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
+                                <span class="text-xs text-[var(--text-muted)]">{{ __('features.mod_screenshot_label') }}</span>
+                                @if($guideUrl)
+                                    <a href="{{ $guideUrl }}" class="hm-quiet-link !mt-0 text-sm w-fit">
+                                        <span>{{ __('features.mod_guide_link') }}</span>
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+                                    </a>
+                                @endif
+                            </div>
                         </div>
-                        <p class="text-sm font-medium text-[var(--foreground)] pl-7">{{ $module['title'] }}</p>
-                        <p class="text-sm text-[var(--text-secondary)] leading-relaxed font-normal pl-7">
-                            {{ $module['desc'] }}
-                        </p>
-                    </div>
 
-                    @if($hasShot)
-                        <figure class="pl-7 space-y-1.5">
-                            <img src="{{ asset($shotPath) }}" alt="{{ $module['name'] }}: {{ $module['title'] }}" loading="lazy" decoding="async"
-                                 class="w-full h-auto rounded-lg border border-[var(--border-subtle)]" width="{{ (int) $shotDims[0] }}" height="{{ (int) $shotDims[1] }}">
-                            <figcaption class="text-xs text-[var(--text-muted)]">{{ __('features.mod_screenshot_label') }}</figcaption>
-                        </figure>
-                    @endif
+                        @if($hasShot)
+                            <figure class="order-1 md:order-2 overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-muted)] aspect-[16/10]">
+                                <img src="{{ asset($shotPath) }}" alt="{{ $module['name'] }}: {{ $module['title'] }}" loading="lazy" decoding="async"
+                                     class="w-full h-full object-cover object-top transition-transform duration-500 ease-out group-hover:scale-[1.02]" width="{{ (int) $shotDims[0] }}" height="{{ (int) $shotDims[1] }}">
+                            </figure>
+                        @endif
+                    </article>
+                @else
+                    <article id="{{ $module['anchor'] }}" class="hm-card group p-5 sm:p-6 flex flex-col gap-5 scroll-mt-28" data-hm-tilt>
+                        @if($hasShot)
+                            <figure class="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-muted)] aspect-[16/10]">
+                                <img src="{{ asset($shotPath) }}" alt="{{ $module['name'] }}: {{ $module['title'] }}" loading="lazy" decoding="async"
+                                     class="w-full h-full object-cover object-top transition-transform duration-500 ease-out group-hover:scale-[1.02]" width="{{ (int) $shotDims[0] }}" height="{{ (int) $shotDims[1] }}">
+                            </figure>
+                        @endif
 
-                    <ul class="pt-4 border-t border-[var(--border-subtle)] space-y-2 pl-7">
-                        @foreach($module['points'] as $point)
-                            <li class="flex items-start gap-2.5 text-xs sm:text-sm text-[var(--foreground)] leading-relaxed">
-                                <span class="text-[var(--hm-accent)] select-none shrink-0" aria-hidden="true">&#10003;</span>
-                                <span>{{ $point }}</span>
-                            </li>
-                        @endforeach
-                    </ul>
+                        <div class="space-y-2">
+                            <div class="flex items-baseline gap-2.5">
+                                <span class="font-mono text-xs text-[var(--hm-accent)] tabular-nums shrink-0">{{ sprintf('%02d', $idx + 1) }}</span>
+                                <h3 class="text-base sm:text-lg font-medium text-[var(--foreground)] leading-snug">
+                                    {{ $module['name'] }}
+                                </h3>
+                            </div>
+                            <p class="text-sm font-medium text-[var(--foreground)]">{{ $module['title'] }}</p>
+                            <p class="text-sm text-[var(--text-secondary)] leading-relaxed font-normal">
+                                {{ $module['desc'] }}
+                            </p>
+                        </div>
 
-                    @if($guideUrl)
-                        <a href="{{ $guideUrl }}" class="hm-quiet-link !mt-0 text-sm pl-7 w-fit">
-                            <span>{{ __('features.mod_guide_link') }}</span>
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
-                        </a>
-                    @endif
-                </article>
+                        <ul class="flex-1 pt-4 border-t border-[var(--border-subtle)] space-y-2">
+                            @foreach($module['points'] as $point)
+                                <li class="flex items-start gap-2.5 text-xs sm:text-sm text-[var(--foreground)] leading-relaxed">
+                                    <span class="text-[var(--hm-accent)] select-none shrink-0" aria-hidden="true">&#10003;</span>
+                                    <span>{{ $point }}</span>
+                                </li>
+                            @endforeach
+                        </ul>
+
+                        <div class="pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
+                            <span class="text-xs text-[var(--text-muted)]">{{ __('features.mod_screenshot_label') }}</span>
+                            @if($guideUrl)
+                                <a href="{{ $guideUrl }}" class="hm-quiet-link !mt-0 text-sm w-fit">
+                                    <span>{{ __('features.mod_guide_link') }}</span>
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+                                </a>
+                            @endif
+                        </div>
+                    </article>
+                @endif
             @endforeach
         </div>
 

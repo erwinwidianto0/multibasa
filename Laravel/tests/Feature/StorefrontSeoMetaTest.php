@@ -131,11 +131,15 @@ class StorefrontSeoMetaTest extends TestCase
         $names = ['AI Translation &amp; BYOK', 'Automatic Translation', 'Custom Translate', 'Live Editor', 'Multilingual SEO', 'Translated URL Slugs', 'Elementor Integration', 'WooCommerce Integration', 'Theme &amp; Plugin Translation', 'Translation Analytics', 'Team &amp; Developer Tools'];
         $pos = -1;
         foreach ($names as $name) {
-            $p = strpos($html, '<h3 class="text-base sm:text-lg font-medium text-[var(--foreground)] leading-snug">'."\n                                {$name}");
-            $this->assertNotFalse($p, "Missing module heading: {$name}");
+            $pattern = '/<h3\b[^>]*>\s*'.preg_quote($name, '/').'\s*<\/h3>/';
+            $matched = preg_match($pattern, $html, $m, PREG_OFFSET_CAPTURE);
+            $this->assertSame(1, $matched, "Missing module heading: {$name}");
+            $p = (int) $m[0][1];
             $this->assertGreaterThan($pos, $p, "Module out of order: {$name}");
             $pos = $p;
         }
+        // Every single one of the 11 feature cards renders its real plugin screenshot
+        $this->assertSame(11, preg_match_all('/images\/plugin-screens\/[a-z0-9-]+\.png/', $html), 'All 11 feature module cards must render a real screenshot.');
         $this->assertStringNotContainsString('Custom Bahasa', $html);
         $this->assertStringContainsString(route('download.free'), $html);
     }
