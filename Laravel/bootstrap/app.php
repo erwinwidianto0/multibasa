@@ -12,6 +12,10 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
+// Always load global localization helpers even when routes are cached (routes-v7.php)
+// and Composer autoload_files.php on shared hosting has not yet been dumped.
+require_once dirname(__DIR__).'/app/Support/LocaleHelper.php';
+
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
