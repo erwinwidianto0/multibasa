@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -30,6 +31,12 @@ class AppServiceProvider extends ServiceProvider
         if (config('app.env') === 'production' || str_starts_with((string) config('app.url'), 'https://')) {
             URL::forceScheme('https');
         }
+
+        // Prevent Cloudflare Rocket Loader from deferring ES module Vite scripts
+        // (avoids "<link rel=modulepreload> not used within a few seconds" warnings).
+        Vite::useScriptTagAttributes([
+            'data-cfasync' => 'false',
+        ]);
 
         // Auto-heal stale route cache in production ONLY AFTER RouteServiceProvider has loaded cached routes.
         // Running Route::has() directly inside boot() executes before RouteServiceProvider's booted() callback
