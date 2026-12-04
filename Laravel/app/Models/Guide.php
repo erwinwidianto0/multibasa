@@ -299,7 +299,7 @@ class Guide extends Model
 
     public static function findByAnySlug(string $slug): ?self
     {
-        $clean = trim($slug);
+        $clean = trim(rawurldecode($slug));
         if ($clean === '') {
             return null;
         }
@@ -329,9 +329,89 @@ class Guide extends Model
         return null;
     }
 
+    public static function sanitizeUnicodeSlug(string $raw, int $maxChars = 120): string
+    {
+        $clean = trim(html_entity_decode(strip_tags($raw), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        if ($clean === '') {
+            return '';
+        }
+
+        if (class_exists(\Normalizer::class)) {
+            $normalized = \Normalizer::normalize($clean, \Normalizer::FORM_C);
+            if (is_string($normalized) && $normalized !== '') {
+                $clean = $normalized;
+            }
+        }
+
+        $clean = mb_strtolower($clean, 'UTF-8');
+        $clean = preg_replace('/[^\p{L}\p{N}\p{M}-]+/u', '-', $clean) ?? '';
+        $clean = preg_replace('/-+/u', '-', $clean) ?? '';
+        $clean = trim($clean, '-');
+
+        if ($clean === '') {
+            return '';
+        }
+
+        if ($maxChars > 0 && mb_strlen($clean, 'UTF-8') > $maxChars) {
+            $clean = trim(mb_substr($clean, 0, $maxChars, 'UTF-8'), '-');
+        }
+
+        return $clean;
+    }
+
+    public static function sanitizeLocalizedSlug(string $raw, string $locale = 'en', int $maxChars = 120): string
+    {
+        $latinLocales = ['id', 'en', 'es', 'de', 'fr', 'pt', 'it', 'tr'];
+        if (in_array($locale, $latinLocales, true)) {
+            $ascii = Str::slug($raw);
+            if ($ascii !== '') {
+                return $maxChars > 0 ? trim(substr($ascii, 0, $maxChars), '-') : $ascii;
+            }
+        }
+
+        return self::sanitizeUnicodeSlug($raw, $maxChars);
+    }
+
+    public static function needsSlugTranslation(self $guide, string $locale): bool
+    {
+        if ($locale === 'id' || ! self::hasTranslationsTable()) {
+            return false;
+        }
+
+        $trans = $guide->relationLoaded('translations')
+            ? $guide->translations->firstWhere('locale', $locale)
+            : $guide->translations()->where('locale', $locale)->first();
+
+        if (! $trans) {
+            return false;
+        }
+
+        $locSlug = mb_strtolower(trim((string) ($trans->slug ?? '')), 'UTF-8');
+        if ($locSlug === '') {
+            return true;
+        }
+
+        $srcSlug = mb_strtolower(trim((string) $guide->slug), 'UTF-8');
+        if ($srcSlug !== '' && $locSlug === $srcSlug) {
+            return true;
+        }
+
+        if ($locale !== 'en') {
+            $enTrans = $guide->relationLoaded('translations')
+                ? $guide->translations->firstWhere('locale', 'en')
+                : $guide->translations()->where('locale', 'en')->first();
+            $enSlug = mb_strtolower(trim((string) ($enTrans?->slug ?? '')), 'UTF-8');
+            if ($enSlug !== '' && $locSlug === $enSlug) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public static function generateUniqueTranslationSlug(string $title, string $locale = 'en', ?int $ignoreGuideId = null): string
     {
-        $base = Str::slug($title);
+        $base = self::sanitizeLocalizedSlug($title, $locale, 120);
         if ($base === '') {
             $base = 'guide';
         }

@@ -225,8 +225,8 @@ class SeoPublicController extends Controller
     public function ogImage(string $slug): Response
     {
         $settings = $this->seo->allSettings();
-        $cleanSlug = preg_replace('/\.png$/i', '', trim($slug)) ?? '';
-        $guide = $cleanSlug !== '' ? Guide::published()->with('category')->where('slug', $cleanSlug)->first() : null;
+        $cleanSlug = preg_replace('/\.png$/i', '', trim(rawurldecode($slug))) ?? '';
+        $guide = $cleanSlug !== '' ? Guide::findByAnySlug($cleanSlug) : null;
 
         $title = $guide !== null ? (string) ($guide->og_title ?: $guide->meta_title ?: $guide->title) : (string) ($settings['meta_title'] ?? SeoSettingsService::DEFAULT_SITE_TITLE);
         $category = $guide?->category?->name ?? 'PANDUAN RESMI';

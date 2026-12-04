@@ -77,7 +77,7 @@ class TranslateMissingGuideLocalesJob implements ShouldQueue
                         break 2;
                     }
 
-                    if ($guide->hasCompleteTranslation($locale)) {
+                    if ($guide->hasCompleteTranslation($locale) && ! Guide::needsSlugTranslation($guide, $locale)) {
                         continue;
                     }
 
@@ -98,7 +98,10 @@ class TranslateMissingGuideLocalesJob implements ShouldQueue
 
                         $tr = $res['translation'];
                         $slugCandidate = trim((string) ($tr['slug'] ?? ''));
-                        if ($slugCandidate === '' || Str::slug($slugCandidate) === '') {
+                        if ($slugCandidate === '' || Guide::sanitizeLocalizedSlug($slugCandidate, $locale) === '') {
+                            $slugCandidate = Guide::sanitizeLocalizedSlug((string) ($tr['title'] ?? ''), $locale);
+                        }
+                        if ($slugCandidate === '') {
                             $slugCandidate = Str::slug((string) ($guide->slug ?: $guide->title)) . '-' . $locale;
                         }
                         $uniqueSlug = Guide::generateUniqueTranslationSlug($slugCandidate, $locale, $guide->id);

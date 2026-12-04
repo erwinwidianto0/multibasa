@@ -157,6 +157,7 @@ class StorefrontController extends Controller
     {
         Guide::ensureBootstrapped();
         $locale = current_locale();
+        $slug = trim(rawurldecode($slug));
 
         $guide = Guide::query()
             ->with(Guide::translationRelations())

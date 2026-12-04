@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Ai;
 
+use App\Models\Guide;
 use App\Models\SiteSetting;
 use App\Services\GuideHtmlSanitizer;
 use Illuminate\Support\Facades\Crypt;
@@ -538,12 +539,26 @@ class AiTranslatorService
         }
 
         $outTitle = trim((string) ($translated['title'] ?? ($sourceFields['title'] ?? '')));
+        $srcSlugRaw = trim((string) ($sourceFields['slug'] ?? ''));
         $rawSlug = trim((string) ($translated['slug_hint'] ?? ''));
-        $baseSlugCandidate = $rawSlug !== '' ? $rawSlug : ($outTitle !== '' ? $outTitle : (string) ($sourceFields['slug'] ?? ''));
-        // Guide routes constrain {slug} to [a-z0-9-]+, so ensure ASCII URL-safe slug (romanized or fallback).
-        $asciiSlug = Str::slug($baseSlugCandidate);
-        if ($asciiSlug === '') {
-            $asciiSlug = Str::slug((string) ($sourceFields['slug'] ?? $sourceFields['title'] ?? 'guide')) . '-' . $target;
+        if (
+            $rawSlug !== ''
+            && $srcSlugRaw !== ''
+            && mb_strtolower($rawSlug, 'UTF-8') === mb_strtolower($srcSlugRaw, 'UTF-8')
+            && $outTitle !== ''
+            && mb_strtolower($outTitle, 'UTF-8') !== mb_strtolower(trim((string) ($sourceFields['title'] ?? '')), 'UTF-8')
+        ) {
+            $rawSlug = '';
+        }
+
+        $baseSlugCandidate = $rawSlug !== '' ? $rawSlug : ($outTitle !== '' ? $outTitle : $srcSlugRaw);
+        $localizedSlug = Guide::sanitizeLocalizedSlug($baseSlugCandidate, $target, 120);
+        if ($localizedSlug === '' && $outTitle !== '') {
+            $localizedSlug = Guide::sanitizeLocalizedSlug($outTitle, $target, 120);
+        }
+        if ($localizedSlug === '') {
+            $fallbackAscii = Str::slug($srcSlugRaw !== '' ? $srcSlugRaw : (string) ($sourceFields['title'] ?? 'guide'));
+            $localizedSlug = ($fallbackAscii !== '' ? $fallbackAscii : 'guide') . '-' . $target;
         }
 
         $outExcerpt = trim((string) ($translated['excerpt'] ?? ''));
@@ -553,7 +568,7 @@ class AiTranslatorService
 
         $result = [
             'title' => Str::limit($outTitle, 200, ''),
-            'slug' => Str::limit($asciiSlug, 180, ''),
+            'slug' => Str::limit($localizedSlug, 180, ''),
             'excerpt' => Str::limit($outExcerpt, 600, ''),
             'content_html' => $restoredHtml,
             'meta_title' => Str::limit(trim((string) ($translated['meta_title'] ?? '')), 200, ''),
@@ -626,11 +641,22 @@ class AiTranslatorService
         }
 
         $rawSlug = trim((string) ($translated['slug_hint'] ?? ''));
+        if (
+            $rawSlug !== ''
+            && $sourceSlug !== ''
+            && mb_strtolower($rawSlug, 'UTF-8') === mb_strtolower($sourceSlug, 'UTF-8')
+            && mb_strtolower($outName, 'UTF-8') !== mb_strtolower($sourceName, 'UTF-8')
+        ) {
+            $rawSlug = '';
+        }
         $slugCandidate = $rawSlug !== '' ? $rawSlug : ($outName !== '' ? $outName : $sourceSlug);
-        $asciiSlug = Str::slug($slugCandidate);
-        if ($asciiSlug === '') {
+        $localizedSlug = Guide::sanitizeLocalizedSlug($slugCandidate, $target, 100);
+        if ($localizedSlug === '' && $outName !== '') {
+            $localizedSlug = Guide::sanitizeLocalizedSlug($outName, $target, 100);
+        }
+        if ($localizedSlug === '') {
             $baseFallback = Str::slug($sourceSlug !== '' ? $sourceSlug : $sourceName);
-            $asciiSlug = ($baseFallback !== '' ? $baseFallback : 'category') . '-' . $target;
+            $localizedSlug = ($baseFallback !== '' ? $baseFallback : 'category') . '-' . $target;
         }
 
         $outDesc = $sourceDesc !== ''
@@ -640,7 +666,7 @@ class AiTranslatorService
         return [
             'translation' => [
                 'name' => $outName,
-                'slug' => Str::limit($asciiSlug, 120, ''),
+                'slug' => Str::limit($localizedSlug, 120, ''),
                 'description' => $outDesc,
             ],
             'provider' => $this->lastUsedProviderLabel ?? $cfg['provider_label'],
@@ -678,6 +704,21 @@ class AiTranslatorService
         }
         if (mb_strlen($srcPlain) >= 120 && mb_strtolower($outPlain) === mb_strtolower($srcPlain)) {
             throw new \RuntimeException('AI returned untranslated source content for ' . strtoupper($targetLocale) . '.');
+        }
+
+        // Auto-repair untranslated verbatim slug echo when title itself was translated cleanly
+        $outSlug = trim((string) ($result['slug'] ?? ''));
+        $srcSlug = trim((string) ($sourceFields['slug'] ?? ''));
+        if (
+            $targetLocale !== 'id'
+            && $srcSlug !== ''
+            && mb_strtolower($outSlug, 'UTF-8') === mb_strtolower($srcSlug, 'UTF-8')
+            && mb_strtolower($outTitle, 'UTF-8') !== mb_strtolower($srcTitle, 'UTF-8')
+        ) {
+            $repairedSlug = Guide::sanitizeLocalizedSlug($outTitle, $targetLocale, 120);
+            if ($repairedSlug !== '') {
+                $result['slug'] = $repairedSlug;
+            }
         }
 
         // Non-Latin script verification: ensure ja/ar/zh/ko/hi/ru/th actually contains target script characters.
@@ -1531,7 +1572,7 @@ class AiTranslatorService
             : '';
 
         $slugRule = isset($fields['slug_hint'])
-            ? '- For key "slug_hint": return a concise, SEO-friendly lowercase ASCII URL slug (only a-z, 0-9, and hyphens; romanize or translate to English-ASCII keywords for non-Latin scripts like Japanese/Arabic/Chinese/Korean/Hindi/Russian/Thai).'
+            ? "- For key \"slug_hint\": ALWAYS translate the URL slug into natural lowercase {$targetName} ({$targetLocale}) words joined by hyphens \"-\" (NEVER keep the English or Indonesian source slug!). Use native {$targetName} script characters for non-Latin languages such as Japanese, Arabic, Chinese, Korean, Hindi, Russian, and Thai (for example クイックスタート-インストール), and lowercase ASCII a-z0-9 hyphens for Latin languages."
             : '';
         $seoLengthRule = (isset($fields['meta_title']) || isset($fields['meta_description']))
             ? "\n- Keep \"meta_title\" concise (<= 65 characters) and \"meta_description\" clear and compelling (90-160 characters) for Google SERP display."

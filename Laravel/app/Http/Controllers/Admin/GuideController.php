@@ -105,6 +105,8 @@ class GuideController extends Controller
             'categories' => $categories->count(),
         ];
 
+        $ai = app(AiTranslatorService::class);
+
         return view('admin.guides.index', [
             'guides' => $guides,
             'categories' => $categories,
@@ -115,6 +117,8 @@ class GuideController extends Controller
             'search' => $search,
             'sort' => $sort,
             'dir' => $dir,
+            'aiConfigured' => $ai->isConfigured(),
+            'aiSettings' => $ai->getPublicSettings(),
         ]);
     }
 
@@ -290,7 +294,10 @@ class GuideController extends Controller
 
             $translation = $res['translation'];
             $slugCandidate = trim((string) ($translation['slug'] ?? ''));
-            if ($slugCandidate === '' || Str::slug($slugCandidate) === '') {
+            if ($slugCandidate === '' || Guide::sanitizeLocalizedSlug($slugCandidate, $targetLocale) === '') {
+                $slugCandidate = Guide::sanitizeLocalizedSlug((string) ($translation['title'] ?? ''), $targetLocale);
+            }
+            if ($slugCandidate === '') {
                 $slugCandidate = Str::slug((string) (($data['slug'] ?? '') ?: $data['title'])) . '-' . $targetLocale;
             }
             $translation['slug'] = Guide::generateUniqueTranslationSlug($slugCandidate, $targetLocale, $guideId);
@@ -323,6 +330,226 @@ class GuideController extends Controller
                 'message' => Str::limit($e->getMessage(), 400),
             ], 422);
         }
+    }
+
+    public function bulkTranslateManifest(Request $request, AiTranslatorService $ai): JsonResponse
+    {
+        Guide::ensureBootstrapped();
+
+        if (! $ai->isConfigured()) {
+            return response()->json([
+                'ok' => false,
+                'message' => (string) __('admin_ai.err_not_configured'),
+            ], 422);
+        }
+
+        $status = (string) $request->input('status', 'all');
+        $rawIds = $request->input('guide_ids', []);
+        if (is_string($rawIds)) {
+            $rawIds = array_filter(array_map('trim', explode(',', $rawIds)));
+        }
+        $selectedIds = array_values(array_filter(array_map('intval', is_array($rawIds) ? $rawIds : []), static fn (int $id): bool => $id > 0));
+
+        $query = Guide::query()
+            ->with(Guide::translationRelations())
+            ->orderByDesc('is_featured')
+            ->orderByRaw('COALESCE(published_at, created_at) DESC')
+            ->orderByDesc('id');
+
+        if (in_array($status, [Guide::STATUS_PUBLISHED, Guide::STATUS_DRAFT], true)) {
+            $query->where('status', $status);
+        }
+
+        if ($selectedIds !== []) {
+            $query->whereIn('id', $selectedIds);
+        }
+
+        $targetLocales = locale_manager()->prefixedLocales();
+        $guides = $query->get();
+        $items = [];
+
+        foreach ($guides as $guide) {
+            $hasSource = $guide->hasCompleteTranslation('id');
+            $readyLocales = [];
+            $pendingLocales = [];
+
+            foreach ($targetLocales as $loc) {
+                $isReady = $guide->hasCompleteTranslation($loc);
+                $needsSlugFix = $isReady && Guide::needsSlugTranslation($guide, $loc);
+                if ($isReady && ! $needsSlugFix) {
+                    $readyLocales[] = $loc;
+                } else {
+                    $pendingLocales[] = $loc;
+                }
+            }
+
+            $items[] = [
+                'id' => (int) $guide->id,
+                'title' => (string) $guide->title,
+                'slug' => (string) $guide->slug,
+                'status' => (string) $guide->status,
+                'has_source' => $hasSource,
+                'ready_locales' => $readyLocales,
+                'pending_locales' => $pendingLocales,
+                'all_locales' => $targetLocales,
+                'endpoint' => lroute('admin.guides.auto-translate-guide', $guide),
+            ];
+        }
+
+        $pub = $ai->getPublicSettings();
+
+        return response()->json([
+            'ok' => true,
+            'target_locales' => $targetLocales,
+            'total_guides' => count($items),
+            'concurrency' => ($pub['provider'] ?? 'gemini') === 'gemini' ? 1 : 2,
+            'guides' => $items,
+        ]);
+    }
+
+    public function autoTranslateGuide(
+        Request $request,
+        Guide $guide,
+        AiTranslatorService $ai,
+        SeoSettingsService $seo
+    ): JsonResponse {
+        @set_time_limit(300);
+
+        $allowedTargets = array_merge(['all'], locale_manager()->prefixedLocales());
+        $data = $request->validate([
+            'target_locale' => ['required', 'string', Rule::in($allowedTargets)],
+            'force' => ['nullable', 'boolean'],
+        ]);
+
+        if (! $ai->isConfigured()) {
+            return response()->json([
+                'ok' => false,
+                'message' => (string) __('admin_ai.err_not_configured'),
+            ], 422);
+        }
+
+        if (! $guide->hasCompleteTranslation('id')) {
+            return response()->json([
+                'ok' => false,
+                'message' => (string) __('admin_guides.trans_err_no_source'),
+            ], 422);
+        }
+
+        if (! Guide::hasTranslationsTable()) {
+            Guide::ensureBootstrapped();
+            Guide::resetSchemaCache();
+        }
+
+        $targetParam = (string) $data['target_locale'];
+        $targets = $targetParam === 'all' ? locale_manager()->prefixedLocales() : [$targetParam];
+        $force = $targetParam === 'all'
+            ? $request->boolean('force', false)
+            : $request->boolean('force', true);
+
+        $sourceFields = [
+            'title' => (string) $guide->title,
+            'slug' => (string) $guide->slug,
+            'excerpt' => (string) $guide->excerpt,
+            'content_html' => (string) $guide->content_html,
+            'meta_title' => (string) ($guide->meta_title ?? ''),
+            'meta_description' => (string) ($guide->meta_description ?? ''),
+            'focus_keywords' => (string) ($guide->focus_keywords ?? ''),
+            'image_alt' => (string) ($guide->image_alt ?? ''),
+            'author_role' => (string) ($guide->author_role ?? ''),
+            'og_title' => (string) ($guide->og_title ?? ''),
+            'og_description' => (string) ($guide->og_description ?? ''),
+        ];
+
+        $translated = [];
+        $skipped = [];
+        $errors = [];
+        $lastProvider = null;
+        $lastModel = null;
+        $isFatal = false;
+
+        foreach ($targets as $loc) {
+            $isComplete = $guide->hasCompleteTranslation($loc);
+            $needsSlugFix = $isComplete && Guide::needsSlugTranslation($guide, $loc);
+
+            if (! $force && $isComplete && ! $needsSlugFix) {
+                $skipped[] = $loc;
+                continue;
+            }
+
+            try {
+                $res = $ai->translateGuidePayload($sourceFields, $loc, 'id');
+                $tr = $res['translation'];
+
+                $slugCandidate = trim((string) ($tr['slug'] ?? ''));
+                if ($slugCandidate === '' || Guide::sanitizeLocalizedSlug($slugCandidate, $loc) === '') {
+                    $slugCandidate = Guide::sanitizeLocalizedSlug((string) ($tr['title'] ?? ''), $loc);
+                }
+                if ($slugCandidate === '') {
+                    $slugCandidate = Str::slug((string) ($guide->slug ?: $guide->title)) . '-' . $loc;
+                }
+                $tr['slug'] = Guide::generateUniqueTranslationSlug($slugCandidate, $loc, $guide->id);
+
+                $this->editorial->persistTranslation($guide, $loc, $tr);
+
+                $translated[$loc] = [
+                    'title' => (string) ($tr['title'] ?? ''),
+                    'slug' => (string) $tr['slug'],
+                ];
+                $lastProvider = $res['provider'];
+                $lastModel = $res['model'];
+            } catch (\Throwable $e) {
+                report($e);
+                $errors[$loc] = Str::limit($e->getMessage(), 350);
+                if (
+                    $e instanceof \App\Services\Ai\AiProviderException
+                    && ! $e->isRetryable()
+                    && in_array($e->statusCode(), [401, 403], true)
+                ) {
+                    $isFatal = true;
+                    break;
+                }
+            }
+        }
+
+        $guide->load('translations');
+        if ($translated !== [] && $guide->status === Guide::STATUS_PUBLISHED) {
+            try {
+                $seo->autoPingGuideIfEnabled($guide);
+            } catch (\Throwable) {
+                // Non-blocking IndexNow ping
+            }
+        }
+
+        $readyCodes = [];
+        foreach (locale_manager()->prefixedLocales() as $pLoc) {
+            if ($guide->hasCompleteTranslation($pLoc)) {
+                $readyCodes[] = strtoupper($pLoc);
+            }
+        }
+
+        if ($translated === [] && $errors !== []) {
+            return response()->json([
+                'ok' => false,
+                'guide_id' => $guide->id,
+                'message' => (string) reset($errors),
+                'errors' => $errors,
+                'fatal' => $isFatal,
+            ], 422);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'guide_id' => $guide->id,
+            'translated' => $translated,
+            'skipped' => $skipped,
+            'errors' => $errors,
+            'translated_count' => count($translated),
+            'coverage_done' => count($readyCodes),
+            'coverage_total' => count(locale_manager()->prefixedLocales()),
+            'ready_codes' => $readyCodes,
+            'provider' => $lastProvider,
+            'model' => $lastModel,
+        ]);
     }
 
     public function uploadImage(Request $request): JsonResponse

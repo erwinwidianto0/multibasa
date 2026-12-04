@@ -155,7 +155,7 @@ class GuideCategory extends Model
 
     public static function generateUniqueTranslationSlug(string $name, string $locale = 'en', ?int $ignoreCategoryId = null): string
     {
-        $base = Str::slug($name);
+        $base = Guide::sanitizeLocalizedSlug($name, $locale, 100);
         if ($base === '') {
             $base = 'category';
         }

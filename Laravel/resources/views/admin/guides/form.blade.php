@@ -596,9 +596,9 @@
                                            name="translations[{{ $tCode }}][slug]"
                                            value="{{ $valSlug }}"
                                            maxlength="200"
-                                           dir="ltr"
+                                           dir="{{ $tDir }}"
                                            data-trans-field="{{ $tCode }}.slug"
-                                           placeholder="ascii-url-slug"
+                                           placeholder="localized-url-slug"
                                            class="arc-input !text-xs font-mono-clean">
                                 </div>
                             </div>

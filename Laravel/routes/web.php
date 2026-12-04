@@ -23,7 +23,7 @@ Route::get('/harga', [StorefrontController::class, 'pricing'])->name('pricing');
 Route::get('/tentang', [StorefrontController::class, 'about'])->name('about');
 Route::get('/panduan', [StorefrontController::class, 'docs'])->name('docs');
 Route::get('/panduan/{slug}', [StorefrontController::class, 'showDoc'])
-    ->where('slug', '[a-z0-9-]+')
+    ->where('slug', '[^/\s?#]+')
     ->name('docs.show');
 Route::get('/media/guides/{filename}', [StorefrontController::class, 'guideMedia'])
     ->where('filename', '[a-zA-Z0-9._-]+')
@@ -61,7 +61,7 @@ Route::withoutMiddleware([
     Route::get('/llms-full.txt', [SeoPublicController::class, 'llmsFullTxt'])->name('seo.llms-full-txt');
     Route::get('/locations.kml', [SeoPublicController::class, 'locationsKml'])->name('seo.locations-kml');
     Route::get('/og-image/{slug}.png', [SeoPublicController::class, 'ogImage'])
-        ->where('slug', '[a-z0-9-]+')
+        ->where('slug', '[^/\s.?#]+')
         ->name('seo.og-image');
 });
 
@@ -261,6 +261,8 @@ $registerAdminRoutes = static function (): void {
         Route::post('/auto-translate', [GuideController::class, 'autoTranslate'])
             ->middleware('throttle:30,1')
             ->name('auto-translate');
+        Route::get('/auto-translate-manifest', [GuideController::class, 'bulkTranslateManifest'])
+            ->name('auto-translate-manifest');
 
         // Category management (static routes registered before wildcard /{guide})
         Route::get('/categories', [GuideController::class, 'categories'])->name('categories');
@@ -274,6 +276,9 @@ $registerAdminRoutes = static function (): void {
         // Individual guide actions
         Route::get('/{guide}/edit', [GuideController::class, 'edit'])->name('edit');
         Route::put('/{guide}', [GuideController::class, 'update'])->name('update');
+        Route::post('/{guide}/auto-translate-all', [GuideController::class, 'autoTranslateGuide'])
+            ->middleware('throttle:60,1')
+            ->name('auto-translate-guide');
         Route::post('/{guide}/duplicate', [GuideController::class, 'duplicate'])->name('duplicate');
         Route::post('/{guide}/toggle-status', [GuideController::class, 'toggleStatus'])->name('toggle-status');
         Route::post('/{guide}/toggle-featured', [GuideController::class, 'toggleFeatured'])->name('toggle-featured');
@@ -318,7 +323,7 @@ foreach ($prefixedLocales as $localePrefix) {
         Route::get('/' . $slugAbout, [StorefrontController::class, 'about'])->name('about');
         Route::get('/' . $slugDocs, [StorefrontController::class, 'docs'])->name('docs');
         Route::get('/' . $slugDocs . '/{slug}', [StorefrontController::class, 'showDoc'])
-            ->where('slug', '[a-z0-9-]+')
+            ->where('slug', '[^/\s?#]+')
             ->name('docs.show');
         Route::get('/' . $slugContact, [StorefrontController::class, 'contact'])->name('contact');
         Route::post('/' . $slugContact, [StorefrontController::class, 'submitContact'])
@@ -348,7 +353,7 @@ foreach ($prefixedLocales as $localePrefix) {
             Route::get('/docs/{slug}', static fn (string $slug) => redirect()->to(
                 '/' . $localePrefix . '/' . rawurlencode($slugDocs) . '/' . rawurlencode($slug),
                 301
-            ))->where('slug', '[a-z0-9-]+');
+            ))->where('slug', '[^/\s?#]+');
         }
 
         // Checkout & Orders

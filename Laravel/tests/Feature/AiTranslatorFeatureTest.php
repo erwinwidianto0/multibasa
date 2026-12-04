@@ -1117,4 +1117,277 @@ class AiTranslatorFeatureTest extends TestCase
             ->assertSee('btnTranslateAllCategories')
             ->assertSee($totalTargets . '/' . $totalTargets);
     }
+
+    public function test_unicode_localized_guide_slugs_are_translated_echo_repaired_and_routable(): void
+    {
+        // 1. Guide::sanitizeLocalizedSlug preserves non-Latin Unicode scripts and lowercases Latin slugs
+        $this->assertSame('クイックスタート-インストール', Guide::sanitizeLocalizedSlug('クイックスタート-インストール', 'ja'));
+        $this->assertSame('دليل-التثبيت-السريع', Guide::sanitizeLocalizedSlug('دليل التثبيت السريع', 'ar'));
+        $this->assertSame('त्वरित-स्थापना-गाइड', Guide::sanitizeLocalizedSlug('त्वरित स्थापना गाइड', 'hi'));
+        $this->assertSame('quickstart-installation', Guide::sanitizeLocalizedSlug('Quickstart Installation!', 'en'));
+
+        $service = app(AiTranslatorService::class);
+        $service->saveSettings([
+            'provider' => 'openai',
+            'model' => 'gpt-4o-mini',
+            'api_key' => 'sk-openai-unicode-slug-test',
+            'tone' => 'professional',
+            'auto_slug' => true,
+        ]);
+
+        // 2. When AI echoes the English/source slug verbatim while translating the title,
+        //    assertSeoAndTranslationQuality / translateGuidePayload repairs it into the target-language slug.
+        Http::fake([
+            'https://api.openai.com/v1/chat/completions' => function () {
+                return Http::response([
+                    'choices' => [[
+                        'message' => [
+                            'content' => json_encode([
+                                'title' => 'クイックスタート インストール',
+                                'slug_hint' => 'quickstart-installation',
+                                'excerpt' => 'MultiBasaのクイックスタート導入手順。',
+                                'content_html' => '<p>MultiBasaのインストール手順を解説します。</p>',
+                                'meta_title' => 'クイックスタート インストールガイド',
+                                'meta_description' => 'MultiBasaを素早く導入するための日本語ガイド。',
+                                'focus_keywords' => 'クイックスタート, インストール',
+                                'image_alt' => 'インストール画面のスクリーンショット',
+                                'author_role' => 'リードエンジニア',
+                                'og_title' => 'クイックスタート インストール',
+                                'og_description' => 'MultiBasa導入のクイックガイド。',
+                            ], JSON_UNESCAPED_UNICODE),
+                        ],
+                    ]],
+                ], 200);
+            },
+        ]);
+
+        $autoResp = $this->actingAs($this->admin)
+            ->postJson('/admin/guides/auto-translate', [
+                'target_locale' => 'ja',
+                'title' => 'Quickstart Installation',
+                'slug' => 'quickstart-installation',
+                'excerpt' => 'Fast quickstart guide for MultiBasa.',
+                'content_html' => '<p>Install MultiBasa in minutes.</p>',
+                'meta_title' => 'Quickstart Installation Guide',
+                'meta_description' => 'Step-by-step quickstart installation tutorial.',
+                'focus_keywords' => 'quickstart, installation',
+                'image_alt' => 'Installation screenshot',
+                'author_role' => 'Lead Engineer',
+            ])
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+
+        $this->assertSame('クイックスタート-インストール', $autoResp->json('translation.slug'));
+
+        // 3. Stale untranslated English slug copied into Japanese translation is detected by needsSlugTranslation
+        $guide = Guide::query()->create([
+            'title' => 'Instalasi Cepat MultiBasa',
+            'slug' => 'instalasi-cepat-multibasa',
+            'excerpt' => 'Panduan instalasi cepat.',
+            'content_html' => '<p>Langkah instalasi cepat MultiBasa.</p>',
+            'status' => Guide::STATUS_PUBLISHED,
+            'published_at' => now(),
+            'author_name' => 'Tim MultiBasa',
+        ]);
+
+        GuideTranslation::query()->create([
+            'guide_id' => $guide->id,
+            'locale' => 'en',
+            'title' => 'Quickstart Installation',
+            'slug' => 'quickstart-installation',
+            'excerpt' => 'Quickstart overview.',
+            'content_html' => '<p>Quickstart content.</p>',
+        ]);
+
+        $jaTranslation = GuideTranslation::query()->create([
+            'guide_id' => $guide->id,
+            'locale' => 'ja',
+            'title' => 'クイックスタート インストール',
+            'slug' => 'quickstart-installation',
+            'excerpt' => 'クイックスタート概要。',
+            'content_html' => '<p>日本語のクイックスタート本文です。</p>',
+        ]);
+
+        $guide->load('translations');
+        $this->assertTrue(Guide::needsSlugTranslation($guide, 'ja'));
+
+        // Update to genuine Japanese slug -> clean & routable on /ja/ガイド/{slug} + /guide-sitemap.xml
+        $jaTranslation->update(['slug' => 'クイックスタート-インストール']);
+        $guide->load('translations');
+        $this->assertFalse(Guide::needsSlugTranslation($guide, 'ja'));
+
+        $jaUrl = route('ja.docs.show', ['slug' => 'クイックスタート-インストール'], false);
+        $this->get($jaUrl)
+            ->assertOk()
+            ->assertSee('クイックスタート インストール')
+            ->assertSee('日本語のクイックスタート本文です。');
+
+        $sitemap = $this->get('/guide-sitemap.xml')->assertOk()->getContent();
+        $this->assertStringContainsString(rawurlencode('クイックスタート-インストール'), $sitemap);
+    }
+
+    public function test_admin_guides_index_bulk_auto_translate_translates_posts_slugs_and_seo(): void
+    {
+        $customer = User::factory()->create(['is_admin' => false]);
+
+        $guide = Guide::query()->create([
+            'title' => 'Konfigurasi Lisensi Otomatis',
+            'slug' => 'konfigurasi-lisensi-otomatis',
+            'excerpt' => 'Panduan lengkap aktivasi lisensi dan SEO otomatis.',
+            'content_html' => '<h2>Aktivasi</h2><p>Hubungkan situs WordPress Anda dengan aman.</p>',
+            'meta_title' => 'Konfigurasi Lisensi Otomatis MultiBasa',
+            'meta_description' => 'Cara mengatur lisensi dan auto-updater Pro di WordPress.',
+            'focus_keywords' => 'lisensi multibasa, auto-updater',
+            'image_alt' => 'Dashboard lisensi MultiBasa',
+            'author_role' => 'Arsitek Sistem',
+            'og_title' => 'Setup Lisensi Otomatis',
+            'og_description' => 'Aktifkan lisensi MultiBasa Pro dalam hitungan detik.',
+            'status' => Guide::STATUS_PUBLISHED,
+            'published_at' => now(),
+            'author_name' => 'Tim MultiBasa',
+        ]);
+
+        // Stale Japanese entry echoing source slug should be flagged in bulk manifest
+        GuideTranslation::query()->create([
+            'guide_id' => $guide->id,
+            'locale' => 'ja',
+            'title' => '自動ライセンス設定',
+            'slug' => 'konfigurasi-lisensi-otomatis',
+            'excerpt' => '設定の概要。',
+            'content_html' => '<p>古いスラグの日本語記事。</p>',
+        ]);
+
+        // 1. Non-admin guard
+        $this->actingAs($customer)
+            ->getJson('/admin/guides/auto-translate-manifest')
+            ->assertForbidden();
+        $this->actingAs($customer)
+            ->postJson('/admin/guides/' . $guide->id . '/auto-translate-all', ['target_locale' => 'ja'])
+            ->assertForbidden();
+
+        // 2. Admin /admin/guides renders cleanly before AI config, and shows 1-click Bulk Auto Translate button once AI is configured
+        $this->actingAs($this->admin)
+            ->get('/admin/guides')
+            ->assertOk()
+            ->assertDontSee('btnTranslateAllGuides');
+
+        $service = app(AiTranslatorService::class);
+        $service->saveSettings([
+            'provider' => 'openai',
+            'model' => 'gpt-4o-mini',
+            'api_key' => 'sk-openai-bulk-guides-test',
+            'tone' => 'professional',
+            'auto_slug' => true,
+        ]);
+
+        $this->actingAs($this->admin)
+            ->get('/admin/guides')
+            ->assertOk()
+            ->assertSee('btnTranslateAllGuides')
+            ->assertSee('guidesBulkAiPanel');
+
+        // 3. Manifest flags this guide for JA (because slug echoed source) plus missing locales
+        $manifestResp = $this->actingAs($this->admin)
+            ->getJson('/admin/guides/auto-translate-manifest')
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+
+        $guides = collect($manifestResp->json('guides'));
+        $entry = $guides->firstWhere('id', $guide->id);
+        $this->assertNotNull($entry);
+        $this->assertContains('ja', $entry['pending_locales']);
+
+        Http::fake([
+            'https://api.openai.com/v1/chat/completions' => function ($request) {
+                $body = (string) json_encode($request->data(), JSON_UNESCAPED_UNICODE);
+                preg_match('/locale code:\s*([a-z]{2})/i', $body, $lm);
+                $loc = strtolower((string) ($lm[1] ?? (str_contains($body, '日本語') ? 'ja' : 'en')));
+                $scriptMeta = match ($loc) {
+                    'ja' => ['prefix' => '日本語 ', 'slug' => '自動ライセンス-設定'],
+                    'ar' => ['prefix' => 'العربية ', 'slug' => 'إعداد-الترخيص-التلقائي'],
+                    'zh' => ['prefix' => '中文 ', 'slug' => '自动许可证-配置指南'],
+                    'ko' => ['prefix' => '한국어 ', 'slug' => '자동-라이선스-설정'],
+                    'hi' => ['prefix' => 'हिन्दी ', 'slug' => 'स्वचालित-लाइसेंस-सेटिंग'],
+                    'ru' => ['prefix' => 'Русский ', 'slug' => 'авто-настройка-лицензии'],
+                    'th' => ['prefix' => 'ไทย ', 'slug' => 'ตั้งค่าไลเซนส์อัตโนมัติ'],
+                    default => ['prefix' => '[' . strtoupper($loc) . '] ', 'slug' => 'automatic-license-configuration-' . $loc],
+                };
+                $payload = $loc === 'ja'
+                    ? [
+                        'title' => '自動ライセンス設定ガイド',
+                        'slug_hint' => '自動ライセンス-設定',
+                        'excerpt' => 'ライセンス認証とPro自動更新の手順。',
+                        'content_html' => '<h2>有効化</h2><p>WordPressサイトを安全に接続します。</p>',
+                        'meta_title' => '自動ライセンス設定 | MultiBasa',
+                        'meta_description' => 'WordPressでProライセンスと自動更新を設定する方法。',
+                        'focus_keywords' => 'ライセンス, 自動更新',
+                        'image_alt' => 'MultiBasaライセンス画面',
+                        'author_role' => 'システム設計者',
+                        'og_title' => '自動ライセンス設定',
+                        'og_description' => '数秒でMultiBasa Proライセンスを有効化。',
+                    ]
+                    : [
+                        'title' => $scriptMeta['prefix'] . 'Automatic License Configuration Guide',
+                        'slug_hint' => $scriptMeta['slug'],
+                        'excerpt' => $scriptMeta['prefix'] . 'Complete guide for license activation and Pro updates.',
+                        'content_html' => '<h2>' . $scriptMeta['prefix'] . 'Activation</h2><p>' . $scriptMeta['prefix'] . 'Connect your WordPress site securely.</p>',
+                        'meta_title' => $scriptMeta['prefix'] . 'Automatic License Configuration',
+                        'meta_description' => $scriptMeta['prefix'] . 'How to configure license keys and Pro auto-updater.',
+                        'focus_keywords' => 'license key, auto-updater',
+                        'image_alt' => $scriptMeta['prefix'] . 'MultiBasa license dashboard',
+                        'author_role' => $scriptMeta['prefix'] . 'Systems Architect',
+                        'og_title' => $scriptMeta['prefix'] . 'Automatic License Setup',
+                        'og_description' => $scriptMeta['prefix'] . 'Activate MultiBasa Pro licenses in seconds.',
+                    ];
+
+                return Http::response([
+                    'choices' => [[
+                        'message' => [
+                            'content' => json_encode($payload, JSON_UNESCAPED_UNICODE),
+                        ],
+                    ]],
+                ], 200);
+            },
+        ]);
+
+        // 4. Bulk endpoint translates single locale (JA) repairing slug, content, excerpt, SEO & OG
+        $this->actingAs($this->admin)
+            ->postJson('/admin/guides/' . $guide->id . '/auto-translate-all', [
+                'target_locale' => 'ja',
+                'force' => false,
+            ])
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('guide_id', $guide->id)
+            ->assertJsonPath('translated_count', 1);
+
+        $this->assertDatabaseHas('guide_translations', [
+            'guide_id' => $guide->id,
+            'locale' => 'ja',
+            'title' => '自動ライセンス設定ガイド',
+            'slug' => '自動ライセンス-設定',
+            'excerpt' => 'ライセンス認証とPro自動更新の手順。',
+            'meta_title' => '自動ライセンス設定 | MultiBasa',
+            'meta_description' => 'WordPressでProライセンスと自動更新を設定する方法。',
+            'focus_keywords' => 'ライセンス, 自動更新',
+            'image_alt' => 'MultiBasaライセンス画面',
+            'author_role' => 'システム設計者',
+            'og_title' => '自動ライセンス設定',
+            'og_description' => '数秒でMultiBasa Proライセンスを有効化。',
+        ]);
+
+        // 5. All-locales call finishes remaining missing locales (skipping already-valid JA)
+        $totalTargets = count(locale_manager()->prefixedLocales());
+        $allResp = $this->actingAs($this->admin)
+            ->postJson('/admin/guides/' . $guide->id . '/auto-translate-all', [
+                'target_locale' => 'all',
+                'force' => false,
+            ])
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('coverage_done', $totalTargets)
+            ->assertJsonPath('coverage_total', $totalTargets);
+
+        $this->assertGreaterThanOrEqual($totalTargets - 1, (int) $allResp->json('translated_count'));
+    }
 }

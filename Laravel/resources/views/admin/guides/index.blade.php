@@ -32,6 +32,22 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2 shrink-0">
+            @if(! empty($aiConfigured) && $status !== 'trashed')
+                <button type="button"
+                        id="btnTranslateAllGuides"
+                        data-manifest-url="{{ lroute('admin.guides.auto-translate-manifest') }}"
+                        data-status-filter="{{ $status }}"
+                        class="arc-btn-secondary !py-2 !px-3.5 !text-xs inline-flex items-center gap-1.5 border-teal-300 dark:border-teal-800 text-teal-800 dark:text-teal-300">
+                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>
+                    </svg>
+                    <span data-bulk-ai-btn-label>{{ __('admin_guides.bulk_ai_btn_all') }}</span>
+                </button>
+            @elseif(empty($aiConfigured) && $status !== 'trashed')
+                <a href="{{ lroute('admin.ai-translator') }}" class="arc-btn-secondary !py-2 !px-3.5 !text-xs inline-flex items-center gap-1.5">
+                    <span>{{ __('admin_guides.cat_ai_configure_link') }}</span>
+                </a>
+            @endif
             <a href="{{ lroute('docs') }}" target="_blank" rel="noopener" class="arc-btn-secondary !py-2 !px-3.5 !text-xs inline-flex items-center gap-1.5">
                 <span>{{ __('admin_guides.view_docs_page') }}</span>
                 <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
@@ -73,6 +89,36 @@
             <div class="text-xs text-slate-500 dark:text-slate-400 font-normal">{{ __('admin_guides.trash_sub') }}</div>
         </a>
     </div>
+
+    {{-- Live Bulk AI Auto-Translate Progress Panel --}}
+    @if(! empty($aiConfigured) && $status !== 'trashed')
+        <div id="guidesBulkAiPanel"
+             class="hidden arc-bento-card p-4 sm:p-5 bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200/80 dark:border-teal-800/70 space-y-3"
+             role="status"
+             aria-live="polite">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="space-y-0.5 min-w-0">
+                    <div id="guidesBulkAiStatusText" class="text-xs font-medium text-teal-950 dark:text-teal-100"></div>
+                    <label class="inline-flex items-center gap-1.5 text-[11px] text-teal-800 dark:text-teal-300 cursor-pointer select-none pt-0.5">
+                        <input type="checkbox" id="guidesBulkSkipFilled" class="arc-checkbox !w-3.5 !h-3.5" checked>
+                        <span>{{ __('admin_guides.bulk_ai_skip_filled') }}</span>
+                    </label>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <span id="guidesBulkAiCounter" class="font-mono-clean text-[11px] font-medium text-teal-800 dark:text-teal-200 tabular-nums"></span>
+                    <button type="button" id="btnForceTranslateAllGuides" class="hidden arc-btn-secondary !py-1.5 !px-3 !text-[11px]">
+                        {{ __('admin_guides.bulk_ai_force_btn') }}
+                    </button>
+                    <button type="button" id="btnCancelBulkTranslateGuides" class="hidden arc-btn-secondary !py-1.5 !px-3 !text-[11px] text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800">
+                        {{ __('admin_guides.bulk_ai_cancel') }}
+                    </button>
+                </div>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-teal-200/70 dark:bg-teal-900/70 overflow-hidden">
+                <div id="guidesBulkAiBar" class="h-full bg-teal-600 dark:bg-teal-400 transition-all duration-200" style="width: 0%"></div>
+            </div>
+        </div>
+    @endif
 
     {{-- Main Collection Card (Segmented Control + Filter Toolbar + Bulk Bar + Sortable Data Table) --}}
     <div class="arc-bento-card p-5 sm:p-6 bg-white dark:bg-[#121620] space-y-4">
@@ -288,7 +334,7 @@
                                 $dispSlug = $guide->localizedSlug(current_locale());
                                 $docsBasePath = rtrim(rawurldecode(locale_manager()->route('docs', [], current_locale(), false)), '/') . '/';
                             @endphp
-                            <tr class="group align-top">
+                            <tr class="group align-top" data-guide-row="{{ $guide->id }}" data-guide-ai-url="{{ lroute('admin.guides.auto-translate-guide', $guide) }}">
                                 <td class="w-10">
                                     <input type="checkbox"
                                            class="arc-checkbox"
@@ -328,15 +374,15 @@
                                                 $readyTransCount = count($readyTransCodes);
                                             @endphp
                                             <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono-clean text-slate-400 dark:text-slate-500 truncate">
-                                                <span>{{ $docsBasePath }}{{ $dispSlug }}</span>
+                                                <span data-guide-slug-preview="{{ $guide->id }}">{{ $docsBasePath }}{{ $dispSlug }}</span>
                                                 @if($readyTransCount > 1)
-                                                    <span class="arc-badge arc-badge-ok !py-0 !px-1.5 !text-[10px]" title="{{ implode(', ', $readyTransCodes) }}">
+                                                    <span class="arc-badge arc-badge-ok !py-0 !px-1.5 !text-[10px]" data-guide-badge="{{ $guide->id }}" title="{{ implode(', ', $readyTransCodes) }}">
                                                         ID + {{ $readyTransCount }} {{ __('admin_guides.badge_langs_suffix') }}
                                                     </span>
                                                 @elseif($readyTransCount === 1)
-                                                    <span class="arc-badge arc-badge-ok !py-0 !px-1.5 !text-[10px]">ID + {{ $readyTransCodes[0] }}</span>
+                                                    <span class="arc-badge arc-badge-ok !py-0 !px-1.5 !text-[10px]" data-guide-badge="{{ $guide->id }}">ID + {{ $readyTransCodes[0] }}</span>
                                                 @else
-                                                    <span class="arc-badge !py-0 !px-1.5 !text-[10px] bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">{{ __('admin_guides.badge_id_only') }}</span>
+                                                    <span class="arc-badge !py-0 !px-1.5 !text-[10px] bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400" data-guide-badge="{{ $guide->id }}">{{ __('admin_guides.badge_id_only') }}</span>
                                                 @endif
                                             </div>
 
@@ -378,6 +424,15 @@
                                                         </a>
                                                     @endif
                                                     <span class="text-slate-300 dark:text-slate-700" aria-hidden="true">|</span>
+                                                    @if(! empty($aiConfigured))
+                                                        <button type="button"
+                                                                class="text-teal-700 dark:text-teal-400 hover:underline font-medium"
+                                                                data-guide-ai-one="{{ $guide->id }}"
+                                                                data-guide-title="{{ $dispTitle }}">
+                                                            {{ __('admin_guides.bulk_ai_one_btn') }}
+                                                        </button>
+                                                        <span class="text-slate-300 dark:text-slate-700" aria-hidden="true">|</span>
+                                                    @endif
                                                     <form method="POST" action="{{ lroute('admin.guides.duplicate', $guide) }}" class="inline">
                                                         @csrf
                                                         <button type="submit" class="text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:underline">
@@ -471,4 +526,286 @@
         @endif
     </div>
 </div>
+
+@if(! empty($aiConfigured) && $status !== 'trashed')
+@php
+    $adminDocsBasePath = rtrim(rawurldecode(locale_manager()->route('docs', [], current_locale(), false)), '/') . '/';
+@endphp
+<script>
+(function () {
+    const btnAll = document.getElementById('btnTranslateAllGuides');
+    const panel = document.getElementById('guidesBulkAiPanel');
+    const statusText = document.getElementById('guidesBulkAiStatusText');
+    const counterEl = document.getElementById('guidesBulkAiCounter');
+    const barEl = document.getElementById('guidesBulkAiBar');
+    const btnCancel = document.getElementById('btnCancelBulkTranslateGuides');
+    const btnForceAll = document.getElementById('btnForceTranslateAllGuides');
+    const skipFilledChk = document.getElementById('guidesBulkSkipFilled');
+    const btnLabel = document.querySelector('[data-bulk-ai-btn-label]');
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    const adminLocale = @json(current_locale());
+    const docsBasePath = @json($adminDocsBasePath);
+
+    const i18n = {
+        btnAll: @json(__('admin_guides.bulk_ai_btn_all')),
+        btnSelectedTpl: @json(__('admin_guides.bulk_ai_btn_selected')),
+        loading: @json(__('admin_guides.bulk_ai_loading')),
+        workingTpl: @json(__('admin_guides.bulk_ai_working')),
+        doneTpl: @json(__('admin_guides.bulk_ai_done')),
+        nothing: @json(__('admin_guides.bulk_ai_nothing')),
+        cancelled: @json(__('admin_guides.bulk_ai_cancelled')),
+        noGuides: @json(__('admin_guides.bulk_ai_no_guides')),
+        errTpl: @json(__('admin_guides.bulk_ai_err')),
+        langsSuffix: @json(__('admin_guides.badge_langs_suffix')),
+        badgeIdOnly: @json(__('admin_guides.badge_id_only')),
+    };
+
+    let running = false;
+    let cancelled = false;
+    let activeController = null;
+
+    function selectedGuideIds() {
+        return Array.from(document.querySelectorAll('[data-bulk-row]:checked'))
+            .map((cb) => parseInt(cb.value, 10))
+            .filter((n) => Number.isFinite(n) && n > 0);
+    }
+
+    function syncButtonLabel() {
+        if (!btnLabel) return;
+        const count = selectedGuideIds().length;
+        btnLabel.textContent = count > 0
+            ? i18n.btnSelectedTpl.replace(':count', String(count))
+            : i18n.btnAll;
+    }
+
+    document.addEventListener('change', function (e) {
+        if (e.target && (e.target.matches('[data-bulk-row]') || e.target.matches('[data-bulk-select-all]'))) {
+            syncButtonLabel();
+        }
+    });
+    syncButtonLabel();
+
+    function updateRowBadge(guideId, data) {
+        const badge = document.querySelector('[data-guide-badge="' + guideId + '"]');
+        if (badge && Array.isArray(data.ready_codes)) {
+            const codes = data.ready_codes;
+            if (codes.length > 1) {
+                badge.className = 'arc-badge arc-badge-ok !py-0 !px-1.5 !text-[10px]';
+                badge.textContent = 'ID + ' + codes.length + ' ' + i18n.langsSuffix;
+                badge.setAttribute('title', codes.join(', '));
+            } else if (codes.length === 1) {
+                badge.className = 'arc-badge arc-badge-ok !py-0 !px-1.5 !text-[10px]';
+                badge.textContent = 'ID + ' + codes[0];
+            } else {
+                badge.className = 'arc-badge !py-0 !px-1.5 !text-[10px] bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400';
+                badge.textContent = i18n.badgeIdOnly;
+            }
+        }
+        if (data.translated && adminLocale !== 'id' && data.translated[adminLocale] && data.translated[adminLocale].slug) {
+            const slugEl = document.querySelector('[data-guide-slug-preview="' + guideId + '"]');
+            if (slugEl) {
+                slugEl.textContent = docsBasePath + data.translated[adminLocale].slug;
+            }
+        }
+    }
+
+    function setUiBusy(busy, showForcePrompt) {
+        running = busy;
+        if (btnAll) btnAll.disabled = busy;
+        document.querySelectorAll('[data-guide-ai-one]').forEach((b) => { b.disabled = busy; });
+        if (btnCancel) btnCancel.classList.toggle('hidden', !busy);
+        if (btnForceAll) btnForceAll.classList.toggle('hidden', busy || !showForcePrompt);
+    }
+
+    function setProgress(done, total, text, isError) {
+        if (!panel) return;
+        panel.classList.remove('hidden');
+        if (statusText) {
+            statusText.textContent = text || '';
+            statusText.className = isError
+                ? 'text-xs font-medium text-rose-700 dark:text-rose-300'
+                : 'text-xs font-medium text-teal-950 dark:text-teal-100';
+        }
+        const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
+        if (counterEl) {
+            counterEl.textContent = total > 0 ? (done + ' / ' + total + ' (' + pct + '%)') : '';
+        }
+        if (barEl) {
+            barEl.style.width = pct + '%';
+        }
+    }
+
+    async function runBulk(onlyGuideIds, forceOverride) {
+        if (running) return;
+        cancelled = false;
+        setUiBusy(true, false);
+        setProgress(0, 0, i18n.loading, false);
+
+        try {
+            const manifestBase = btnAll?.getAttribute('data-manifest-url') || '';
+            const statusFilter = btnAll?.getAttribute('data-status-filter') || 'all';
+            const params = new URLSearchParams();
+            if (statusFilter && statusFilter !== 'all' && !onlyGuideIds.length) {
+                params.set('status', statusFilter);
+            }
+            if (onlyGuideIds.length) {
+                params.set('guide_ids', onlyGuideIds.join(','));
+            }
+            const manifestUrl = manifestBase + (params.toString() ? ('?' + params.toString()) : '');
+
+            const mResp = await fetch(manifestUrl, {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            const mData = await mResp.json().catch(() => ({ ok: false, message: 'Invalid JSON response' }));
+            if (!mResp.ok || !mData.ok) {
+                throw new Error(mData.message || ('HTTP ' + mResp.status));
+            }
+
+            const guides = (mData.guides || []).filter((g) => g.has_source);
+            if (!guides.length) {
+                setUiBusy(false, false);
+                setProgress(0, 0, i18n.noGuides, true);
+                return;
+            }
+
+            const force = typeof forceOverride === 'boolean'
+                ? forceOverride
+                : (skipFilledChk ? !skipFilledChk.checked : false);
+
+            const jobs = [];
+            guides.forEach((g) => {
+                const locales = force ? (g.all_locales || []) : (g.pending_locales || []);
+                locales.forEach((loc) => {
+                    jobs.push({ guide: g, locale: loc });
+                });
+            });
+
+            if (!jobs.length) {
+                setUiBusy(false, true);
+                setProgress(1, 1, i18n.nothing, false);
+                return;
+            }
+
+            const total = jobs.length;
+            let cursor = 0;
+            let done = 0;
+            let okCount = 0;
+            let failCount = 0;
+            let fatalMsg = '';
+            const touchedGuides = new Set();
+            const concurrency = Math.max(1, Math.min(2, Number(mData.concurrency || 1)));
+
+            setProgress(0, total, i18n.workingTpl
+                .replace(':done', '1')
+                .replace(':total', String(total))
+                .replace(':title', jobs[0].guide.title)
+                .replace(':lang', jobs[0].locale.toUpperCase()), false);
+
+            async function worker() {
+                while (cursor < jobs.length && !cancelled && !fatalMsg) {
+                    const job = jobs[cursor++];
+                    activeController = new AbortController();
+                    setProgress(done, total, i18n.workingTpl
+                        .replace(':done', String(Math.min(done + 1, total)))
+                        .replace(':total', String(total))
+                        .replace(':title', job.guide.title)
+                        .replace(':lang', job.locale.toUpperCase()), false);
+
+                    try {
+                        const resp = await fetch(job.guide.endpoint, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': csrf,
+                                'X-Requested-With': 'XMLHttpRequest',
+                            },
+                            body: JSON.stringify({
+                                target_locale: job.locale,
+                                force: force,
+                            }),
+                            signal: activeController.signal,
+                        });
+                        const data = await resp.json().catch(() => ({ ok: false, message: 'HTTP ' + resp.status }));
+                        if (!resp.ok || !data.ok) {
+                            failCount++;
+                            if (data.fatal) {
+                                fatalMsg = data.message || ('HTTP ' + resp.status);
+                            }
+                        } else {
+                            okCount += Number(data.translated_count || 1);
+                            touchedGuides.add(job.guide.id);
+                            updateRowBadge(job.guide.id, data);
+                        }
+                    } catch (err) {
+                        if (err && err.name === 'AbortError') {
+                            break;
+                        }
+                        failCount++;
+                    } finally {
+                        done++;
+                    }
+                }
+            }
+
+            const workers = [];
+            for (let w = 0; w < Math.min(concurrency, total); w++) {
+                workers.push(worker());
+            }
+            await Promise.all(workers);
+
+            setUiBusy(false, false);
+
+            if (cancelled) {
+                setProgress(done, total, i18n.cancelled, false);
+            } else if (fatalMsg) {
+                setProgress(done, total, i18n.errTpl.replace(':error', fatalMsg), true);
+            } else {
+                const msg = i18n.doneTpl
+                    .replace(':ok', String(okCount))
+                    .replace(':guides', String(touchedGuides.size || guides.length))
+                    .replace(':failed', String(failCount));
+                setProgress(total, total, msg, okCount === 0 && failCount > 0);
+            }
+        } catch (err) {
+            setUiBusy(false, false);
+            setProgress(0, 0, i18n.errTpl.replace(':error', err.message || 'Unknown error'), true);
+        } finally {
+            activeController = null;
+        }
+    }
+
+    if (btnAll) {
+        btnAll.addEventListener('click', function () {
+            runBulk(selectedGuideIds(), undefined);
+        });
+    }
+
+    if (btnForceAll) {
+        btnForceAll.addEventListener('click', function () {
+            if (skipFilledChk) skipFilledChk.checked = false;
+            runBulk(selectedGuideIds(), true);
+        });
+    }
+
+    if (btnCancel) {
+        btnCancel.addEventListener('click', function () {
+            cancelled = true;
+            if (activeController) {
+                activeController.abort();
+            }
+        });
+    }
+
+    document.addEventListener('click', function (e) {
+        const oneBtn = e.target.closest('[data-guide-ai-one]');
+        if (!oneBtn || running) return;
+        const gid = parseInt(oneBtn.getAttribute('data-guide-ai-one') || '0', 10);
+        if (gid > 0) {
+            runBulk([gid], skipFilledChk ? !skipFilledChk.checked : false);
+        }
+    });
+})();
+</script>
+@endif
 @endsection

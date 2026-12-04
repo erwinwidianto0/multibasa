@@ -179,7 +179,7 @@ class ContentSeoTransformer
                 $isInternalHost = $host === '' || in_array($host, $internalHosts, true);
                 if ($isInternalHost) {
                     $internalOut++;
-                    if (preg_match('#^/panduan/([a-z0-9-]+)$#i', rtrim($path, '/'), $slugM)) {
+                    if (preg_match('~^/panduan/([^/\s?#]+)$~iu', rawurldecode(rtrim($path, '/')), $slugM)) {
                         $targetSlug = $slugM[1];
                         if (isset($publishedSlugs[$targetSlug])) {
                             if ($targetSlug !== $g->slug) {

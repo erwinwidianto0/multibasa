@@ -404,8 +404,9 @@ export function initArcBlogGrid() {
 
         if (pushUrl) {
             const targetPath = post.path || `${docsBasePath}/${encodeURIComponent(postId)}`;
-            const currentNorm = window.location.pathname.replace(/\/+$/, '');
-            const targetNorm = targetPath.replace(/\/+$/, '');
+            const safeDecode = (val) => { try { return decodeURIComponent(val); } catch { return val; } };
+            const currentNorm = safeDecode(window.location.pathname).replace(/\/+$/, '');
+            const targetNorm = safeDecode(targetPath).replace(/\/+$/, '');
             if (currentNorm !== targetNorm) {
                 try {
                     history.pushState({ guideSlug: postId }, '', targetPath);
@@ -1315,20 +1316,29 @@ export function initArcBlogGrid() {
         });
     }
 
-    // Handle initial path/hash routing & popstate (supporting #section-anchor deep links across ID & EN)
+    // Handle initial path/hash routing & popstate (supporting #section-anchor deep links across all locales & Unicode slugs)
+    function safeDecodePath(val) {
+        try {
+            return decodeURIComponent(val);
+        } catch {
+            return val;
+        }
+    }
+
     function resolveCurrentSlugFromUrl() {
-        const cleanPath = window.location.pathname.replace(/\/+$/, '');
-        if (docsBasePath && cleanPath.toLowerCase().startsWith(docsBasePath.toLowerCase() + '/')) {
-            const remainder = cleanPath.slice(docsBasePath.length + 1);
-            if (/^[a-z0-9-]+$/i.test(remainder)) {
+        const cleanPath = safeDecodePath(window.location.pathname).replace(/\/+$/, '');
+        const normBase = safeDecodePath(docsBasePath).replace(/\/+$/, '');
+        if (normBase && cleanPath.toLowerCase().startsWith(normBase.toLowerCase() + '/')) {
+            const remainder = cleanPath.slice(normBase.length + 1);
+            if (remainder && !remainder.includes('/')) {
                 return remainder;
             }
         }
 
-        const match = cleanPath.match(/\/(?:panduan|en\/docs|docs)\/([a-z0-9-]+)$/i);
+        const match = cleanPath.match(/\/(?:panduan|en\/docs|docs)\/([^/?#]+)$/i);
         if (match && match[1]) return match[1];
 
-        const hash = window.location.hash.replace(/^#/, '').trim();
+        const hash = safeDecodePath(window.location.hash.replace(/^#/, '')).trim();
         if (hash && posts.some(p => p.id === hash)) return hash;
 
         return '';

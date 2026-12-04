@@ -282,7 +282,7 @@ class GuideEditorialService
             $effectiveTitle = $locTitle !== '' ? $locTitle : (string) $guide->title;
             $slugInput = trim((string) ($row['slug'] ?? ''));
             $slugCandidate = $slugInput !== '' ? $slugInput : $effectiveTitle;
-            if (Str::slug($slugCandidate) === '') {
+            if (Guide::sanitizeLocalizedSlug($slugCandidate, $locale) === '') {
                 $slugCandidate = (string) $guide->slug . '-' . $locale;
             }
             $locSlug = Guide::generateUniqueTranslationSlug($slugCandidate, $locale, $guide->id);
@@ -361,10 +361,10 @@ class GuideEditorialService
         $oldLocSlug = (string) ($existing?->slug ?? '');
 
         $slugCandidate = trim((string) ($t['slug'] ?? ''));
-        if ($slugCandidate === '' || Str::slug($slugCandidate) === '') {
+        if ($slugCandidate === '' || Guide::sanitizeLocalizedSlug($slugCandidate, $locale) === '') {
             $slugCandidate = $title;
         }
-        if (Str::slug($slugCandidate) === '') {
+        if (Guide::sanitizeLocalizedSlug($slugCandidate, $locale) === '') {
             $slugCandidate = (string) $guide->slug . '-' . $locale;
         }
         $uniqueSlug = Guide::generateUniqueTranslationSlug($slugCandidate, $locale, $guide->id);
