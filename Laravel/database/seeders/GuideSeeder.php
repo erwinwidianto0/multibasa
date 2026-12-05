@@ -95,7 +95,7 @@ class GuideSeeder extends Seeder
                     .'<h4>Lima Bagian Pengaturan Awal</h4>'
                     .'<p>Klik menu <strong>MultiBasa</strong> di sidebar WordPress untuk membuka halaman pengaturan awal. Anda hanya perlu mengisi lima bagian singkat:</p>'
                     .'<ol>'
-                    .'<li><strong>Status Edisi:</strong> Langsung pakai MultiBasa Free (bahasa target tanpa batas &amp; fitur inti WordPress gratis) atau pasang plugin add-on MultiBasa Pro untuk WooCommerce, Elementor, SEO Meta/Slug, Bulk Queue &amp; Analytics.</li>'
+                    .'<li><strong>Status Edisi:</strong> Langsung pakai MultiBasa Free (bahasa target tanpa batas, WooCommerce HPOS, Elementor v3/v4 Atomic, editor .po/.mo, &amp; fitur inti WordPress gratis) atau pasang plugin add-on MultiBasa Pro untuk SEO Meta/Slug UTF-8 + XML Sitemap, Bulk Queue &amp; Analytics.</li>'
                     .'<li><strong>Pilih Bahasa:</strong> Tentukan bahasa utama website Anda saat ini (misalnya Bahasa Indonesia) dan bahasa tujuan yang ingin ditambahkan (misalnya Inggris, Arab, atau Jepang).</li>'
                     .'<li><strong>Sambungkan Kunci AI:</strong> Pilih layanan AI seperti Google Gemini, DeepL, atau OpenAI, tempel kunci API Anda, lalu klik tombol uji koneksi. Belum punya kunci API? Ikuti <a href="/panduan/byok-konfigurasi-ai">panduan membuat kunci API gratis di sini</a>.</li>'
                     .'<li><strong>Atur Tombol Ganti Bahasa:</strong> Pilih tampilan tombol bahasa yang paling cocok dengan desain website Anda, baik di menu atas, sudut layar melayang, maupun widget Elementor.</li>'

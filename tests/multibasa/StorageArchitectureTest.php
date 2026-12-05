@@ -497,6 +497,207 @@ final class StorageArchitectureTest {
 		}
 	}
 
+	public function test_legacy_storage_protection_conflicts_disk_full_symlinks_and_multisite(): void {
+		$orig_uploads = $GLOBALS['mlbs_test_uploads'];
+		$orig_url     = $GLOBALS['mlbs_test_uploads_url'] ?? 'https://example.com/wp-content/uploads';
+		$root_tmp     = sys_get_temp_dir() . '/mlbs-t3-' . bin2hex( random_bytes( 4 ) );
+		mkdir( $root_tmp, 0755, true );
+
+		try {
+			// 1. Legacy directory absent -> not_needed & clean.
+			$u_absent                     = $root_tmp . '/absent';
+			mkdir( $u_absent, 0755, true );
+			$GLOBALS['mlbs_test_uploads'] = $u_absent;
+			$GLOBALS['mlbs_test_uploads_url'] = 'https://example.com/wp-content/uploads';
+			$GLOBALS['mlbs_test_transients']  = array();
+			$st_absent                    = ( new LanguageStorage( static fn(): array => array( 'status' => 'blocked', 'code' => 403 ) ) )->ensure_protected_storage( true, true );
+			$this->assertTrue( empty( $st_absent['legacy_protection']['exists'] ), 'Missing legacy dir must report exists=false.' );
+			$this->assertSame( 'not_needed', $st_absent['legacy_protection']['status'] ?? '', 'Missing legacy dir must report not_needed.' );
+			$this->assertTrue( ! empty( $st_absent['legacy_protection']['is_effectively_protected'] ), 'Missing legacy dir check must not fail protection.' );
+
+			// 2. Destination protected (403), legacy dir HTTP-exposed (200 OK):
+			// Must protect legacy markers, NEVER mark legacy safe, halt auto-migration, offer explicit opt-in migration, and keep readers isolated from legacy!
+			$u_exp                         = $root_tmp . '/legacy-exposed';
+			$u_exp_leg                     = $u_exp . '/multibasa-languages';
+			mkdir( $u_exp_leg, 0755, true );
+			file_put_contents( $u_exp_leg . '/theme-id_ID.po', "msgid \"Home\"\nmsgstr \"Beranda\"\n" );
+			file_put_contents( $u_exp_leg . '/short-id_ID.mo', 'TOO_SHORT' );
+			file_put_contents( $u_exp_leg . '/php-id_ID.po', "<?php echo 1;\nmsgid \"X\"\nmsgstr \"Y\"\n" );
+			$GLOBALS['mlbs_test_uploads']    = $u_exp;
+			$GLOBALS['mlbs_test_uploads_url'] = 'https://example.com/wp-content/uploads';
+			$GLOBALS['mlbs_test_transients']  = array();
+			if ( function_exists( 'delete_option' ) ) {
+				delete_option( LanguageStorage::MIGRATION_OPTION );
+			}
+
+			$split_storage = new LanguageStorage(
+				static fn(): array => array( 'status' => 'blocked', 'code' => 403 ),
+				static fn(): array => array( 'status' => 'exposed', 'code' => 200 )
+			);
+			$st_split = $split_storage->ensure_protected_storage( true, true );
+			$this->assertTrue( ! empty( $st_split['ok'] ) && ! empty( $st_split['is_effectively_protected'] ), 'Protected primary dir must verify ok.' );
+			$this->assertTrue( ! empty( $st_split['legacy_protection']['exists'] ), 'Legacy folder existence must be detected.' );
+			$this->assertSame( 'exposed', $st_split['legacy_protection']['status'] ?? '', 'HTTP 200 legacy dir must report exposed.' );
+			$this->assertTrue( empty( $st_split['legacy_protection']['is_effectively_protected'] ), 'Exposed legacy dir must NEVER report is_effectively_protected=true.' );
+			$this->assertTrue( file_exists( $u_exp_leg . '/.htaccess' ) && file_exists( $u_exp_leg . '/web.config' ) && file_exists( $u_exp_leg . '/index.php' ), 'Legacy folder must also receive server deny markers.' );
+			$this->assertTrue( ! empty( $st_split['can_migrate_to_protected'] ), 'Protected primary dir must expose explicit migration option for exposed legacy.' );
+			$this->assertSame( 'legacy_unprotected', $st_split['migration']['status'] ?? '', 'Automatic migration must halt when legacy source is unprotected.' );
+			$this->assertTrue( ! file_exists( $u_exp . '/multibasa/languages/theme-id_ID.po' ), 'Auto-migration must not proceed silently while legacy is exposed.' );
+			$this->assertSame( '', $split_storage->resolve_override_file( 'theme-id_ID.po' ), 'Readers must never read directly from legacy directory.' );
+
+			// Explicit admin opt-in migration ($allow_exposed_source=true) copies valid files & rejects <28B .mo + PHP-in-.po without deleting source.
+			$exp_mig = $split_storage->migrate_legacy_files( $u_exp_leg, (string) $st_split['dir'], true, true );
+			$this->assertSame( 'partial', $exp_mig['status'] ?? '', 'Valid .po migrates while invalid .mo/.po fail cleanly.' );
+			$this->assertSame( 1, (int) ( $exp_mig['migrated_count'] ?? 0 ), 'Exactly 1 valid .po file must migrate.' );
+			$this->assertSame( 2, (int) ( $exp_mig['failed_count'] ?? 0 ), 'Truncated .mo and PHP-tagged .po must both be rejected.' );
+			$this->assertTrue( file_exists( $u_exp . '/multibasa/languages/theme-id_ID.po' ) && ! file_exists( $u_exp . '/multibasa/languages/short-id_ID.mo' ) && ! file_exists( $u_exp . '/multibasa/languages/php-id_ID.po' ), 'Only validated catalog copies may exist in canonical target.' );
+
+			// 3. First migration -> Second idempotent run -> Conflict preservation & corrupt-target repair -> Symlink rejection -> Oversize / Disk-full fail-safe.
+			$u_mig     = $root_tmp . '/mig-matrix';
+			$u_mig_leg = $u_mig . '/multibasa-languages';
+			mkdir( $u_mig_leg, 0755, true );
+			$mo_valid  = ( new MoCompiler() )->compile_mo( array( array( 'original' => 'Yes', 'translation' => 'Ya' ) ) );
+			$po_first  = "msgid \"Open\"\nmsgstr \"Buka\"\n";
+			file_put_contents( $u_mig_leg . '/app-id_ID.po', $po_first );
+			file_put_contents( $u_mig_leg . '/app-id_ID.mo', $mo_valid );
+			$GLOBALS['mlbs_test_uploads']    = $u_mig;
+			$GLOBALS['mlbs_test_transients'] = array();
+			if ( function_exists( 'delete_option' ) ) {
+				delete_option( LanguageStorage::MIGRATION_OPTION );
+			}
+
+			$mig_storage = new LanguageStorage( static fn(): array => array( 'status' => 'blocked', 'code' => 403 ) );
+			$first_res   = $mig_storage->ensure_protected_storage( true, true );
+			$this->assertSame( 'completed', $first_res['migration']['status'] ?? '', 'First verified migration must succeed cleanly.' );
+			$this->assertSame( 2, (int) ( $first_res['migration']['migrated_count'] ?? 0 ), 'Both .po and valid >=28B .mo must migrate on first run.' );
+
+			// Idempotent second run.
+			$second_res = $mig_storage->migrate_legacy_files( $u_mig_leg, (string) $first_res['dir'], false, false );
+			$this->assertSame( 'completed', $second_res['status'] ?? '', 'Second unforced migration must remain idempotent.' );
+
+			// Conflict test: target edited to newer valid catalog -> preserve_target keeps edited version; corrupt target -> repaired!
+			$edited_po = "msgid \"Open\"\nmsgstr \"Buka Editor Baru\"\n";
+			file_put_contents( $first_res['dir'] . '/app-id_ID.po', $edited_po );
+			file_put_contents( $first_res['dir'] . '/app-id_ID.mo', 'CORRUPT' );
+			$conflict_res = $mig_storage->migrate_legacy_files( $u_mig_leg, (string) $first_res['dir'], true, false, 'preserve_target' );
+			$this->assertSame( 'completed', $conflict_res['status'] ?? '', 'Conflict preservation + corrupt target repair must complete cleanly.' );
+			$this->assertSame( $edited_po, file_get_contents( $first_res['dir'] . '/app-id_ID.po' ), 'Conflict preserve_target must keep newer valid edits.' );
+			$this->assertSame( $mo_valid, file_get_contents( $first_res['dir'] . '/app-id_ID.mo' ), 'Corrupt canonical .mo must be repaired from verified legacy.' );
+
+			// Symlink file inside legacy dir must fail & never copy target content.
+			$outside_secret = $root_tmp . '/secret-outside.txt';
+			file_put_contents( $outside_secret, "msgid \"Secret\"\nmsgstr \"Bocor\"\n" );
+			if ( function_exists( 'symlink' ) && @symlink( $outside_secret, $u_mig_leg . '/sym-id_ID.po' ) ) {
+				$sym_res = $mig_storage->migrate_legacy_files( $u_mig_leg, (string) $first_res['dir'], true, false );
+				$this->assertTrue( (int) ( $sym_res['failed_count'] ?? 0 ) >= 1 && ! file_exists( $first_res['dir'] . '/sym-id_ID.po' ), 'Symlink file in legacy directory must be rejected and logged.' );
+				@unlink( $u_mig_leg . '/sym-id_ID.po' );
+			}
+
+			// Simulate oversized file limit + disk-full truncated copy failure + read-only destination.
+			$oversize_po = "msgid \"Oversize\"\nmsgstr \"" . str_repeat( 'X', 2048 ) . "\"\n";
+			file_put_contents( $u_mig_leg . '/oversize-id_ID.po', $oversize_po );
+			$size_cap_cb = static fn(): int => 1024;
+			if ( function_exists( 'add_filter' ) ) {
+				add_filter( 'multibasa_max_catalog_file_bytes', $size_cap_cb );
+			}
+			$cap_res = $mig_storage->migrate_legacy_files( $u_mig_leg, (string) $first_res['dir'], true, false );
+			if ( function_exists( 'remove_filter' ) ) {
+				remove_filter( 'multibasa_max_catalog_file_bytes', $size_cap_cb );
+			}
+			$this->assertTrue( (int) ( $cap_res['failed_count'] ?? 0 ) >= 1 && ! file_exists( $first_res['dir'] . '/oversize-id_ID.po' ), 'Oversized legacy file must be rejected cleanly without deletion.' );
+			@unlink( $u_mig_leg . '/oversize-id_ID.po' );
+
+			$orig_wp_fs = $GLOBALS['wp_filesystem'] ?? null;
+			file_put_contents( $u_mig_leg . '/diskfull-id_ID.po', "msgid \"Full\"\nmsgstr \"Penuh\"\n" );
+			$GLOBALS['wp_filesystem'] = new class() {
+				public function put_contents( string $p, string $c, int $m = 0644 ): bool {
+					return false !== file_put_contents( $p, $c );
+				}
+				public function get_contents( string $p ): string|false {
+					return file_get_contents( $p );
+				}
+				public function copy( string $s, string $d, bool $o = false, int $m = 0644 ): bool {
+					if ( str_contains( $s, 'diskfull-id_ID.po' ) ) {
+						// Simulate ENOSPC truncated write on stage.
+						file_put_contents( $d, 'PARTIAL' );
+						return true;
+					}
+					return copy( $s, $d );
+				}
+				public function move( string $s, string $d, bool $o = false ): bool {
+					return rename( $s, $d );
+				}
+				public function delete( string $p ): bool {
+					return is_file( $p ) ? unlink( $p ) : true;
+				}
+			};
+			$diskfull_res = $mig_storage->migrate_legacy_files( $u_mig_leg, (string) $first_res['dir'], true, false );
+			$GLOBALS['wp_filesystem'] = $orig_wp_fs;
+			$this->assertTrue( (int) ( $diskfull_res['failed_count'] ?? 0 ) >= 1, 'Disk-full truncated copy must fail checksum/length verification.' );
+			$this->assertTrue( ! file_exists( $first_res['dir'] . '/diskfull-id_ID.po' ), 'Broken target must never be promoted on disk-full copy.' );
+			$this->assertTrue( empty( glob( $first_res['dir'] . '/.mlbs-migrate-*' ) ), 'Temporary staging files must be cleaned up after disk-full failure.' );
+			$this->assertTrue( file_exists( $u_mig_leg . '/diskfull-id_ID.po' ), 'Legacy file must remain intact after disk-full failure.' );
+			@unlink( $u_mig_leg . '/diskfull-id_ID.po' );
+
+			@chmod( $first_res['dir'], 0555 );
+			if ( ! is_writable( $first_res['dir'] ) ) {
+				$ro_mig = $mig_storage->migrate_legacy_files( $u_mig_leg, (string) $first_res['dir'], true, false );
+				$this->assertSame( 'failed', $ro_mig['status'] ?? '', 'Read-only destination during migration must fail closed.' );
+				$this->assertTrue( file_exists( $u_mig_leg . '/app-id_ID.po' ), 'Legacy files must never be lost on permission-denied failure.' );
+				@chmod( $first_res['dir'], 0755 );
+			}
+
+			// Symlink legacy directory + `..` traversal spoof on outside-docroot.
+			$u_sym = $root_tmp . '/sym-parent';
+			mkdir( $u_sym, 0755, true );
+			$real_sub = $root_tmp . '/sym-target';
+			mkdir( $real_sub, 0755, true );
+			if ( function_exists( 'symlink' ) && @symlink( $real_sub, $u_sym . '/multibasa-languages' ) ) {
+				$GLOBALS['mlbs_test_uploads']    = $u_sym;
+				$GLOBALS['mlbs_test_transients'] = array();
+				$st_sym                          = ( new LanguageStorage( static fn(): array => array( 'status' => 'blocked', 'code' => 403 ) ) )->ensure_protected_storage( true, true );
+				$this->assertSame( 'unsafe_path', $st_sym['legacy_protection']['status'] ?? '', 'Symlinked legacy directory must fail as unsafe_path.' );
+				@unlink( $u_sym . '/multibasa-languages' );
+			}
+			$spoof_dir = $root_tmp . '/mlbs-outside-docroot-' . bin2hex( random_bytes( 2 ) ) . '/../inside-docroot';
+			mkdir( $root_tmp . '/inside-docroot', 0755, true );
+			$GLOBALS['mlbs_test_uploads']    = $spoof_dir;
+			$GLOBALS['mlbs_test_transients'] = array();
+			$st_spoof                        = ( new LanguageStorage( static fn(): array => array( 'status' => 'inconclusive', 'code' => 0 ) ) )->ensure_protected_storage( true, false );
+			$this->assertTrue( empty( $st_spoof['outside_docroot'] ) && empty( $st_spoof['ok'] ), 'Traversal spoof inside-docroot must never pass outside_docroot check.' );
+
+			// 4. Outside document root legacy + destination migration.
+			$u_out_leg = $root_tmp . '/mlbs-outside-docroot-' . bin2hex( random_bytes( 3 ) );
+			mkdir( $u_out_leg . '/multibasa-languages', 0755, true );
+			file_put_contents( $u_out_leg . '/multibasa-languages/out-id_ID.po', "msgid \"Out\"\nmsgstr \"Luar\"\n" );
+			$GLOBALS['mlbs_test_uploads']    = $u_out_leg;
+			$GLOBALS['mlbs_test_transients'] = array();
+			if ( function_exists( 'delete_option' ) ) {
+				delete_option( LanguageStorage::MIGRATION_OPTION );
+			}
+			$st_out_mig = ( new LanguageStorage() )->ensure_protected_storage( false, true );
+			$this->assertTrue( ! empty( $st_out_mig['legacy_protection']['outside_docroot'] ) && ! empty( $st_out_mig['legacy_protection']['is_effectively_protected'] ), 'Legacy dir outside docroot must verify cleanly.' );
+			$this->assertTrue( file_exists( $u_out_leg . '/multibasa/languages/out-id_ID.po' ), 'Outside-docroot legacy migration must copy verified files cleanly.' );
+
+			// 5. Multisite blog uploads isolation (`sites/2/multibasa-languages` -> `sites/2/multibasa/languages`).
+			$u_site2 = $root_tmp . '/uploads/sites/2';
+			mkdir( $u_site2 . '/multibasa-languages', 0755, true );
+			file_put_contents( $u_site2 . '/multibasa-languages/blog2-ja.po', "msgid \"Hi\"\nmsgstr \"こんにちは\"\n" );
+			$GLOBALS['mlbs_test_uploads']     = $u_site2;
+			$GLOBALS['mlbs_test_uploads_url'] = 'https://example.com/wp-content/uploads/sites/2';
+			$GLOBALS['mlbs_test_transients']  = array();
+			if ( function_exists( 'delete_option' ) ) {
+				delete_option( LanguageStorage::MIGRATION_OPTION );
+			}
+			$st_ms2 = ( new LanguageStorage( static fn(): array => array( 'status' => 'blocked', 'code' => 403 ) ) )->ensure_protected_storage( true, true );
+			$this->assertTrue( str_ends_with( str_replace( '\\', '/', (string) $st_ms2['dir'] ), '/sites/2/multibasa/languages' ), 'Multisite site 2 storage path must stay isolated.' );
+			$this->assertTrue( file_exists( $u_site2 . '/multibasa/languages/blog2-ja.po' ), 'Multisite site 2 legacy catalog must migrate into site 2 storage.' );
+		} finally {
+			$GLOBALS['mlbs_test_uploads']     = $orig_uploads;
+			$GLOBALS['mlbs_test_uploads_url'] = $orig_url;
+		}
+	}
+
 	private function assertTrue( bool $cond, string $msg ): void {
 		if ( ! $cond ) {
 			throw new \RuntimeException( $msg );

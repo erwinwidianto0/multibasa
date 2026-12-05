@@ -50,6 +50,61 @@
                     <p class="mt-3 text-sm sm:text-base leading-relaxed text-zinc-700 dark:text-zinc-300">
                         {{ $sec['body'] }}
                     </p>
+                    @if ($isTerms && $sec['id'] === 'license')
+                        <div class="mt-5 overflow-x-auto rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950/70">
+                            <table class="w-full text-start text-xs sm:text-sm border-collapse">
+                                <thead>
+                                    <tr class="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-100/80 dark:bg-zinc-900">
+                                        <th class="px-4 py-2.5 font-semibold text-zinc-900 dark:text-white">{{ __('legal.matrix_col_feature') }}</th>
+                                        <th class="px-4 py-2.5 font-semibold text-teal-700 dark:text-teal-300">{{ __('legal.matrix_col_free') }}</th>
+                                        <th class="px-4 py-2.5 font-semibold text-zinc-900 dark:text-white">{{ __('legal.matrix_col_pro') }}</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-zinc-200/70 dark:divide-zinc-800/80 text-zinc-700 dark:text-zinc-300">
+                                    <tr>
+                                        <td class="px-4 py-2.5 font-medium">{{ __('legal.matrix_r1_label') }}</td>
+                                        <td class="px-4 py-2.5">{{ __('legal.matrix_included') }}</td>
+                                        <td class="px-4 py-2.5">{{ __('legal.matrix_included') }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-4 py-2.5 font-medium">{{ __('legal.matrix_r2_label') }}</td>
+                                        <td class="px-4 py-2.5">{{ __('legal.matrix_included') }}</td>
+                                        <td class="px-4 py-2.5">{{ __('legal.matrix_included') }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-4 py-2.5 font-medium">{{ __('legal.matrix_r3_label') }}</td>
+                                        <td class="px-4 py-2.5">{{ __('legal.matrix_included') }}</td>
+                                        <td class="px-4 py-2.5">{{ __('legal.matrix_included') }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-4 py-2.5 font-medium">{{ __('legal.matrix_r4_label') }}</td>
+                                        <td class="px-4 py-2.5">{{ __('legal.matrix_included') }}</td>
+                                        <td class="px-4 py-2.5">{{ __('legal.matrix_included') }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-4 py-2.5 font-medium">{{ __('legal.matrix_r5_label') }}</td>
+                                        <td class="px-4 py-2.5">{{ __('legal.matrix_core_only') }}</td>
+                                        <td class="px-4 py-2.5">{{ __('legal.matrix_pro_addon') }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-4 py-2.5 font-medium">{{ __('legal.matrix_r6_label') }}</td>
+                                        <td class="px-4 py-2.5">{{ __('legal.matrix_manual_sync') }}</td>
+                                        <td class="px-4 py-2.5">{{ __('legal.matrix_pro_addon') }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-4 py-2.5 font-medium">{{ __('legal.matrix_r7_label') }}</td>
+                                        <td class="px-4 py-2.5">{{ __('legal.matrix_not_in_free') }}</td>
+                                        <td class="px-4 py-2.5">{{ __('legal.matrix_pro_addon') }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-4 py-2.5 font-medium">{{ __('legal.matrix_r8_label') }}</td>
+                                        <td class="px-4 py-2.5">{{ __('legal.matrix_not_in_free') }}</td>
+                                        <td class="px-4 py-2.5">{{ __('legal.matrix_pro_addon') }}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
                 </article>
             @endforeach
         </div>

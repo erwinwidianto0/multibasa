@@ -73,13 +73,17 @@ final class AdminMenu {
 			return;
 		}
 		$probe     = function_exists( 'get_transient' ) ? get_transient( LanguageStorage::PROBE_TRANSIENT ) : false;
+		$leg_probe = function_exists( 'get_transient' ) ? get_transient( LanguageStorage::LEGACY_PROBE_TRANSIENT ) : false;
 		$blocked   = function_exists( 'get_option' ) ? get_option( LanguageStorage::BLOCKED_NOTICE_OPTION, array() ) : array();
+		$leg_block = function_exists( 'get_option' ) ? get_option( LanguageStorage::LEGACY_BLOCKED_NOTICE_OPTION, array() ) : array();
 		$migration = function_exists( 'get_option' ) ? get_option( LanguageStorage::MIGRATION_OPTION, array() ) : array();
 		$exposed   = is_array( $probe ) && 'exposed' === ( $probe['status'] ?? '' );
 		$unprot    = ! $exposed && is_array( $blocked ) && ! empty( $blocked['status'] );
-		$mig_bad   = is_array( $migration ) && in_array( (string) ( $migration['status'] ?? '' ), array( 'partial', 'failed' ), true );
+		$leg_exp   = ( is_array( $leg_probe ) && 'exposed' === ( $leg_probe['status'] ?? '' ) )
+			|| ( is_array( $leg_block ) && ! empty( $leg_block['status'] ) );
+		$mig_bad   = is_array( $migration ) && in_array( (string) ( $migration['status'] ?? '' ), array( 'partial', 'failed', 'legacy_unprotected' ), true );
 
-		if ( ! $exposed && ! $unprot && ! $mig_bad ) {
+		if ( ! $exposed && ! $unprot && ! $leg_exp && ! $mig_bad ) {
 			return;
 		}
 
@@ -99,13 +103,22 @@ final class AdminMenu {
 				. esc_html__( 'Konfigurasikan aturan deny server web atau pindahkan UPLOADS ke luar document root lalu uji ulang.', 'multibasa' )
 				. ' <a href="' . esc_url( $gettext_url ) . '">' . esc_html__( 'Buka Instruksi & Verifikasi', 'multibasa' ) . '</a></p></div>';
 		}
+		if ( $leg_exp ) {
+			$leg_msg = ( is_array( $leg_block ) && ! empty( $leg_block['error'] ) )
+				? (string) $leg_block['error']
+				: __( 'Direktori lama wp-content/uploads/multibasa-languages/ masih terdeteksi belum terlindungi dari akses HTTP langsung. Terapkan aturan blokir HTTP atau migrasikan berkas ke direktori terlindungi dan hapus salinan lama yang terbuka.', 'multibasa' );
+			echo '<div class="notice notice-error"><p>'
+				. esc_html__( 'MultiBasa Direktori Legacy: ', 'multibasa' )
+				. esc_html( $leg_msg )
+				. ' <a href="' . esc_url( $gettext_url ) . '">' . esc_html__( 'Tinjau & Migrasikan', 'multibasa' ) . '</a></p></div>';
+		}
 		if ( $mig_bad ) {
 			$failed_n = (int) ( $migration['failed_count'] ?? 0 );
 			echo '<div class="notice notice-warning"><p>'
 				. esc_html(
 					sprintf(
 						/* translators: %d: number of files that failed migration verification */
-						__( 'MultiBasa Migrasi Penyimpanan: %d berkas di folder lama multibasa-languages/ gagal diverifikasi saat disalin ke multibasa/languages/. Berkas lama tetap aman dan tidak dihapus.', 'multibasa' ),
+						__( 'MultiBasa Migrasi Penyimpanan: %d berkas di folder lama multibasa-languages/ memerlukan verifikasi sebelum/saat disalin ke multibasa/languages/. Berkas lama tetap aman dan tidak dihapus.', 'multibasa' ),
 						$failed_n
 					)
 				)

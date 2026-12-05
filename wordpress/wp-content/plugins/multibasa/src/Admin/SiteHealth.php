@@ -148,7 +148,34 @@ final class SiteHealth {
 			);
 		}
 
-		if ( in_array( (string) ( $mig['status'] ?? 'none' ), array( 'partial', 'failed' ), true ) ) {
+		$leg_prot = is_array( $storage['legacy_protection'] ?? null ) ? $storage['legacy_protection'] : array();
+		if ( ! empty( $leg_prot['exists'] ) && empty( $leg_prot['is_effectively_protected'] ) ) {
+			$leg_status  = (string) ( $leg_prot['status'] ?? 'unverified' );
+			$is_leg_exp  = 'exposed' === $leg_status || 'unsafe_path' === $leg_status;
+			$leg_err_msg = ! empty( $leg_prot['errors'] )
+				? implode( ' ', (array) $leg_prot['errors'] )
+				: __( 'Direktori legacy multibasa-languages/ belum terbukti aman dari akses HTTP langsung.', 'multibasa' );
+			$desc        = '<p>' . esc_html( $leg_err_msg ) . '</p>'
+				. '<p>' . esc_html__( 'Blokir akses HTTP ke wp-content/uploads/multibasa-languages/, migrasikan berkas ke multibasa/languages/ yang terlindungi (atau pindahkan UPLOADS ke luar document root), lalu hapus direktori lama bila tidak lagi dibutuhkan.', 'multibasa' ) . '</p>';
+			if ( empty( $leg_prot['outside_docroot'] ) && ! empty( $leg_prot['nginx_snippet'] ) ) {
+				$desc .= '<pre><code>' . esc_html( (string) $leg_prot['nginx_snippet'] ) . '</code></pre>';
+			}
+			return array(
+				'label'       => $is_leg_exp
+					? __( 'Direktori legacy multibasa-languages/ MultiBasa berisiko terpapar HTTP', 'multibasa' )
+					: __( 'Direktori legacy multibasa-languages/ MultiBasa belum terverifikasi aman', 'multibasa' ),
+				'status'      => $is_leg_exp ? 'critical' : 'recommended',
+				'badge'       => array(
+					'label' => 'MultiBasa',
+					'color' => $is_leg_exp ? 'red' : 'orange',
+				),
+				'description' => $desc,
+				'actions'     => '<p><a href="' . esc_url( $gettext ) . '">' . esc_html__( 'Tinjau & Migrasikan Penyimpanan Legacy', 'multibasa' ) . '</a></p>',
+				'test'        => 'multibasa_storage',
+			);
+		}
+
+		if ( in_array( (string) ( $mig['status'] ?? 'none' ), array( 'partial', 'failed', 'legacy_unprotected' ), true ) ) {
 			return array(
 				'label'       => __( 'Migrasi katalog bahasa lama MultiBasa perlu ditinjau', 'multibasa' ),
 				'status'      => 'recommended',

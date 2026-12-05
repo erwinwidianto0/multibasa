@@ -732,16 +732,19 @@ final class GettextTranslator {
 	/**
 	 * Re-run protection verification and copy-verified legacy migration on demand.
 	 *
+	 * @param bool $force_migration        Re-verify even identical legacy counts.
+	 * @param bool $migrate_exposed_legacy Allow copying into verified protected storage even when legacy dir itself is still exposed.
 	 * @return array<string, mixed>
 	 */
-	public function verify_and_migrate_storage( bool $force_migration = true ): array {
+	public function verify_and_migrate_storage( bool $force_migration = true, bool $migrate_exposed_legacy = false ): array {
 		$storage = $this->compiler->storage();
 		$status  = $storage->ensure_protected_storage( true, false );
 		if ( $force_migration && $storage->is_status_writable_and_protected( $status ) && ! empty( $status['legacy_dir'] ) ) {
 			$status['migration'] = $storage->migrate_legacy_files(
 				(string) $status['legacy_dir'],
 				(string) $status['dir'],
-				true
+				true,
+				$migrate_exposed_legacy
 			);
 		}
 		return $status;

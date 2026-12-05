@@ -70,13 +70,30 @@ export default function GettextTab({ settings, catalog, uiLang = 'id', canManage
 			.catch((e) => onNotify(e.message || t('Gagal memindai sistem, tema, dan plugin.', 'Failed to scan core, themes, and plugins.'), 'err'));
 	}, []);
 
-	const verifyStorage = () => {
+	const verifyStorage = (migrateExposedLegacy = false) => {
 		setCheckingStorage(true);
-		api.checkGettextStorage()
+		api.checkGettextStorage(migrateExposedLegacy)
 			.then((res) => {
 				if (res.storage) setStorageStatus(res.storage);
 				if (res.storage?.is_effectively_protected) {
-					onNotify(t('Proteksi direktori katalog bahasa terverifikasi aman.', 'Language catalog directory protection verified.'));
+					if (migrateExposedLegacy) {
+						onNotify(
+							t(
+								'Berkas disalin & diverifikasi ke multibasa/languages/. Segera blokir atau hapus folder lama multibasa-languages/ jika masih dapat diakses HTTP.',
+								'Catalogs copied and checksum-verified into multibasa/languages/. Enforce HTTP block or remove the old multibasa-languages/ directory.'
+							)
+						);
+					} else if (res.storage?.legacy_protection?.exists && !res.storage?.legacy_protection?.is_effectively_protected) {
+						onNotify(
+							t(
+								'Direktori utama terlindungi, namun folder lama multibasa-languages/ masih terpapar atau belum terverifikasi aman.',
+								'Primary storage is protected, but legacy multibasa-languages/ remains exposed or unverified.'
+							),
+							'err'
+						);
+					} else {
+						onNotify(t('Proteksi direktori katalog bahasa terverifikasi aman.', 'Language catalog directory protection verified.'));
+					}
 				} else if (res.storage?.status === 'exposed') {
 					onNotify(
 						t('Peringatan: direktori katalog masih dapat diakses langsung melalui HTTP!', 'Warning: language directory is still directly accessible over HTTP!'),
@@ -358,7 +375,7 @@ export default function GettextTab({ settings, catalog, uiLang = 'id', canManage
 								<code>{storageStatus.nginx_snippet}</code>
 							</pre>
 						)}
-						<Button variant="secondary" size="sm" loading={checkingStorage} onClick={verifyStorage}>
+						<Button variant="secondary" size="sm" loading={checkingStorage} onClick={() => verifyStorage(false)}>
 							<RefreshCw size={13} strokeWidth={1.75} aria-hidden="true" />
 							{t('Verifikasi & migrasi ulang', 'Verify & re-run migration')}
 						</Button>
@@ -366,7 +383,44 @@ export default function GettextTab({ settings, catalog, uiLang = 'id', canManage
 				</Alert>
 			)}
 
-			{storageStatus?.migration && ['partial', 'failed'].includes(storageStatus.migration.status) && (
+			{storageStatus?.legacy_protection?.exists && !storageStatus.legacy_protection.is_effectively_protected && (
+				<Alert
+					tone={storageStatus.legacy_protection.status === 'exposed' || storageStatus.legacy_protection.status === 'unsafe_path' ? 'danger' : 'warning'}
+					title={
+						storageStatus.legacy_protection.status === 'exposed'
+							? t('Direktori lama multibasa-languages/ masih dapat diakses publik via HTTP!', 'Legacy multibasa-languages/ directory is directly accessible via HTTP!')
+							: t('Direktori lama multibasa-languages/ belum terverifikasi aman', 'Legacy multibasa-languages/ directory could not be verified as protected')
+					}
+				>
+					<div>
+						<p style={{ margin: '0 0 8px' }}>
+							{(storageStatus.legacy_protection.errors && storageStatus.legacy_protection.errors[0]) ||
+								t(
+									'Terapkan aturan blokir HTTP untuk folder lama multibasa-languages/, pindahkan katalog ke penyimpanan terlindungi (atau UPLOADS di luar document root), lalu hapus berkas lama yang terbuka setelah verifikasi checksum.',
+									'Block direct HTTP access on legacy multibasa-languages/, migrate files into verified protected storage (or move UPLOADS outside document root), and delete exposed legacy files once verified.'
+								)}
+						</p>
+						{storageStatus.legacy_protection.nginx_snippet && !storageStatus.legacy_protection.outside_docroot && (
+							<pre style={{ margin: '8px 0', padding: '8px 10px', borderRadius: '6px', overflowX: 'auto', fontSize: '12px' }}>
+								<code>{storageStatus.legacy_protection.nginx_snippet}</code>
+							</pre>
+						)}
+						<div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+							<Button variant="secondary" size="sm" loading={checkingStorage} onClick={() => verifyStorage(false)}>
+								<RefreshCw size={13} strokeWidth={1.75} aria-hidden="true" />
+								{t('Verifikasi ulang proteksi legacy', 'Re-verify legacy protection')}
+							</Button>
+							{storageStatus.can_migrate_to_protected && (
+								<Button size="sm" loading={checkingStorage} onClick={() => verifyStorage(true)}>
+									{t('Migrasi Sekarang ke Penyimpanan Terlindungi', 'Migrate Now to Protected Storage')}
+								</Button>
+							)}
+						</div>
+					</div>
+				</Alert>
+			)}
+
+			{storageStatus?.migration && ['partial', 'failed', 'legacy_unprotected'].includes(storageStatus.migration.status) && (
 				<Alert
 					tone="warning"
 					title={t('Migrasi katalog lama multibasa-languages/ memerlukan perhatian', 'Legacy multibasa-languages/ migration needs attention')}
@@ -385,7 +439,7 @@ export default function GettextTab({ settings, catalog, uiLang = 'id', canManage
 								))}
 							</ul>
 						)}
-						<Button variant="secondary" size="sm" loading={checkingStorage} onClick={verifyStorage}>
+						<Button variant="secondary" size="sm" loading={checkingStorage} onClick={() => verifyStorage(false)}>
 							<RefreshCw size={13} strokeWidth={1.75} aria-hidden="true" />
 							{t('Jalankan ulang migrasi', 'Retry migration')}
 						</Button>

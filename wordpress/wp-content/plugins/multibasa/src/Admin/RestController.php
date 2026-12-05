@@ -3302,8 +3302,10 @@ final class RestController {
 		);
 	}
 
-	public function check_gettext_storage(): \WP_REST_Response {
-		$status = $this->plugin->gettext()->verify_and_migrate_storage( true );
+	public function check_gettext_storage( ?\WP_REST_Request $request = null ): \WP_REST_Response {
+		$body           = $request instanceof \WP_REST_Request ? $request->get_json_params() : array();
+		$migrate_expose = is_array( $body ) && ! empty( $body['migrate_exposed_legacy'] );
+		$status         = $this->plugin->gettext()->verify_and_migrate_storage( true, $migrate_expose );
 		return rest_ensure_response(
 			array(
 				'ok'      => ! empty( $status['ok'] ),
@@ -3317,6 +3319,7 @@ final class RestController {
 	 * @return array<string, mixed>
 	 */
 	private function format_storage_snapshot( array $status ): array {
+		$leg = is_array( $status['legacy_protection'] ?? null ) ? $status['legacy_protection'] : array();
 		return array(
 			'ok'                       => ! empty( $status['ok'] ),
 			'writable'                 => ! empty( $status['writable'] ),
@@ -3330,6 +3333,20 @@ final class RestController {
 			'status'                   => (string) ( $status['status'] ?? 'unknown' ),
 			'errors'                   => is_array( $status['errors'] ?? null ) ? $status['errors'] : array(),
 			'migration'                => is_array( $status['migration'] ?? null ) ? $status['migration'] : array(),
+			'can_migrate_to_protected' => ! empty( $status['can_migrate_to_protected'] ),
+			'legacy_protection'        => array(
+				'exists'                   => ! empty( $leg['exists'] ),
+				'required'                 => ! empty( $leg['required'] ),
+				'status'                   => (string) ( $leg['status'] ?? 'not_needed' ),
+				'is_effectively_protected' => array_key_exists( 'is_effectively_protected', $leg ) ? ! empty( $leg['is_effectively_protected'] ) : true,
+				'outside_docroot'          => ! empty( $leg['outside_docroot'] ),
+				'http_probe_status'        => (string) ( $leg['http_probe_status'] ?? 'not_needed' ),
+				'http_probe_code'          => (int) ( $leg['http_probe_code'] ?? 0 ),
+				'protection_files'         => is_array( $leg['protection_files'] ?? null ) ? $leg['protection_files'] : array(),
+				'errors'                   => is_array( $leg['errors'] ?? null ) ? $leg['errors'] : array(),
+				'nginx_snippet'            => (string) ( $leg['nginx_snippet'] ?? '' ),
+				'display_path'             => (string) ( $leg['display_path'] ?? 'wp-content/uploads/multibasa-languages/' ),
+			),
 			'nginx_snippet'            => (string) ( $status['nginx_snippet'] ?? \MultiBasa\Core\LanguageStorage::NGINX_DENY_SNIPPET ),
 		);
 	}

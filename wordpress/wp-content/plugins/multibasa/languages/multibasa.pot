@@ -3,7 +3,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: multibasa\n"
-"POT-Creation-Date: 2026-12-05 20:56+0000\n"
+"POT-Creation-Date: 2026-12-05 21:32+0000\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -112,55 +112,67 @@ msgstr ""
 msgid "Buka Visual Editor"
 msgstr ""
 
-#: src/Admin/AdminMenu.php:89
+#: src/Admin/AdminMenu.php:93
 msgid "MultiBasa Keamanan Penyimpanan: Direktori katalog bahasa merespons HTTP publik. Penulisan katalog dihentikan sampai aturan deny server web (atau UPLOADS di luar document root) aktif."
 msgstr ""
 
-#: src/Admin/AdminMenu.php:90
+#: src/Admin/AdminMenu.php:94
 msgid "Periksa Tema & Plugin"
 msgstr ""
 
-#: src/Admin/AdminMenu.php:94
+#: src/Admin/AdminMenu.php:98
 msgid "Proteksi HTTP langsung pada direktori katalog bahasa belum terverifikasi, sehingga penulisan katalog dihentikan."
 msgstr ""
 
-#: src/Admin/AdminMenu.php:96
+#: src/Admin/AdminMenu.php:100
 msgid "MultiBasa Keamanan Penyimpanan: "
 msgstr ""
 
-#: src/Admin/AdminMenu.php:99
+#: src/Admin/AdminMenu.php:103
 msgid "Konfigurasikan aturan deny server web atau pindahkan UPLOADS ke luar document root lalu uji ulang."
 msgstr ""
 
-#: src/Admin/AdminMenu.php:100
+#: src/Admin/AdminMenu.php:104
 msgid "Buka Instruksi & Verifikasi"
 msgstr ""
 
-#: src/Admin/AdminMenu.php:108
-msgid "MultiBasa Migrasi Penyimpanan: %d berkas di folder lama multibasa-languages/ gagal diverifikasi saat disalin ke multibasa/languages/. Berkas lama tetap aman dan tidak dihapus."
+#: src/Admin/AdminMenu.php:109
+msgid "Direktori lama wp-content/uploads/multibasa-languages/ masih terdeteksi belum terlindungi dari akses HTTP langsung. Terapkan aturan blokir HTTP atau migrasikan berkas ke direktori terlindungi dan hapus salinan lama yang terbuka."
 msgstr ""
 
-#: src/Admin/AdminMenu.php:112
+#: src/Admin/AdminMenu.php:111
+msgid "MultiBasa Direktori Legacy: "
+msgstr ""
+
+#: src/Admin/AdminMenu.php:113
+msgid "Tinjau & Migrasikan"
+msgstr ""
+
+#: src/Admin/AdminMenu.php:121
+msgid "MultiBasa Migrasi Penyimpanan: %d berkas di folder lama multibasa-languages/ memerlukan verifikasi sebelum/saat disalin ke multibasa/languages/. Berkas lama tetap aman dan tidak dihapus."
+msgstr ""
+
+#: src/Admin/AdminMenu.php:125
 msgid "Verifikasi Ulang"
 msgstr ""
 
-#: src/Admin/AdminMenu.php:165
+#: src/Admin/AdminMenu.php:178
 msgid "Settings"
 msgstr ""
 
-#: src/Admin/AdminMenu.php:171
+#: src/Admin/AdminMenu.php:184
 msgid "Get MultiBasa Pro"
 msgstr ""
 
-#: src/Admin/AdminMenu.php:188
+#: src/Admin/AdminMenu.php:201
 msgid "Docs & FAQs"
 msgstr ""
 
-#: src/Admin/AdminMenu.php:279
+#: src/Admin/AdminMenu.php:292
 msgid "Anda tidak memiliki izin mengakses halaman ini."
 msgstr ""
 
-#: src/Admin/AdminMenu.php:287
+#: src/Admin/AdminMenu.php:300
 msgid "Hanya Administrator yang dapat mengakses pengaturan ini."
 msgstr ""
 
@@ -224,91 +236,111 @@ msgstr ""
 msgid "Periksa Status Penyimpanan"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:153
-msgid "Migrasi katalog bahasa lama MultiBasa perlu ditinjau"
+#: src/Admin/SiteHealth.php:157
+msgid "Direktori legacy multibasa-languages/ belum terbukti aman dari akses HTTP langsung."
 msgstr ""
 
 #: src/Admin/SiteHealth.php:159
-msgid "Sebagian berkas di folder lama multibasa-languages/ gagal disalin atau diverifikasi ke multibasa/languages/. Berkas lama tetap dipertahankan tanpa dihapus."
+msgid "Blokir akses HTTP ke wp-content/uploads/multibasa-languages/, migrasikan berkas ke multibasa/languages/ yang terlindungi (atau pindahkan UPLOADS ke luar document root), lalu hapus direktori lama bila tidak lagi dibutuhkan."
 msgstr ""
 
-#: src/Admin/SiteHealth.php:160
-msgid "Jalankan Verifikasi Ulang Migrasi"
+#: src/Admin/SiteHealth.php:165
+msgid "Direktori legacy multibasa-languages/ MultiBasa berisiko terpapar HTTP"
 msgstr ""
 
 #: src/Admin/SiteHealth.php:166
+msgid "Direktori legacy multibasa-languages/ MultiBasa belum terverifikasi aman"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:173
+msgid "Tinjau & Migrasikan Penyimpanan Legacy"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:180
+msgid "Migrasi katalog bahasa lama MultiBasa perlu ditinjau"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:186
+msgid "Sebagian berkas di folder lama multibasa-languages/ gagal disalin atau diverifikasi ke multibasa/languages/. Berkas lama tetap dipertahankan tanpa dihapus."
+msgstr ""
+
+#: src/Admin/SiteHealth.php:187
+msgid "Jalankan Verifikasi Ulang Migrasi"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:193
 msgid "Penyimpanan katalog bahasa MultiBasa terlindungi dengan aman"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:175
+#: src/Admin/SiteHealth.php:202
 msgid "Katalog .po/.mo/.json tersimpan di %1$s (%2$s, status proteksi: %3$s)."
 msgstr ""
 
-#: src/Admin/SiteHealth.php:201
+#: src/Admin/SiteHealth.php:228
 msgid " Failover otomatis aktif ke provider cadangan (%s)."
 msgstr ""
 
-#: src/Admin/SiteHealth.php:204
+#: src/Admin/SiteHealth.php:231
 msgid "Provider AI utama (%s) terenkripsi dan siap digunakan."
 msgstr ""
 
-#: src/Admin/SiteHealth.php:206
+#: src/Admin/SiteHealth.php:233
 msgid "Provider AI BYOK MultiBasa telah terkonfigurasi"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:220
+#: src/Admin/SiteHealth.php:247
 msgid "Provider AI aktif (%s) belum memiliki API key atau endpoint. Terjemahan manual tetap berfungsi, namun terjemahan otomatis AI membutuhkan kredensial BYOK Anda."
 msgstr ""
 
-#: src/Admin/SiteHealth.php:222
+#: src/Admin/SiteHealth.php:249
 msgid "API key Provider AI MultiBasa belum diatur"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:229
+#: src/Admin/SiteHealth.php:256
 msgid "Atur Provider AI MultiBasa"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:262
+#: src/Admin/SiteHealth.php:289
 msgid "Versi Plugin"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:266
+#: src/Admin/SiteHealth.php:293
 msgid "Versi Skema DB"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:270
+#: src/Admin/SiteHealth.php:297
 msgid "Mode Routing URL"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:274
+#: src/Admin/SiteHealth.php:301
 msgid "Bahasa Aktif"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:283
+#: src/Admin/SiteHealth.php:310
 msgid "Provider AI & Failover"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:292
+#: src/Admin/SiteHealth.php:319
 msgid "Entri Terjemahan Tersimpan"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:300
+#: src/Admin/SiteHealth.php:327
 msgid "Integrasi Aktif"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:310
+#: src/Admin/SiteHealth.php:337
 msgid "Plugin Cache Terdeteksi"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:311
+#: src/Admin/SiteHealth.php:338
 msgid "Tidak ada"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:314
+#: src/Admin/SiteHealth.php:341
 msgid "Peran Tim Penerjemah"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:318
+#: src/Admin/SiteHealth.php:345
 msgid "Direktori Katalog Bahasa"
 msgstr ""
 

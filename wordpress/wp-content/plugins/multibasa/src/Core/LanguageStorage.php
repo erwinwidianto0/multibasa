@@ -28,9 +28,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class LanguageStorage {
 
-	public const MIGRATION_OPTION      = 'mlbs_storage_migration_state';
-	public const PROBE_TRANSIENT       = 'mlbs_storage_http_probe_v1';
-	public const BLOCKED_NOTICE_OPTION = 'mlbs_storage_blocked_notice';
+	public const MIGRATION_OPTION             = 'mlbs_storage_migration_state';
+	public const PROBE_TRANSIENT              = 'mlbs_storage_http_probe_v1';
+	public const LEGACY_PROBE_TRANSIENT       = 'mlbs_legacy_storage_http_probe_v1';
+	public const BLOCKED_NOTICE_OPTION        = 'mlbs_storage_blocked_notice';
+	public const LEGACY_BLOCKED_NOTICE_OPTION = 'mlbs_storage_legacy_blocked_notice';
+	public const MAX_CATALOG_FILE_BYTES       = 16777216; // 16 MB safety ceiling per catalog file.
 
 	/**
 	 * Nginx deny configuration snippet shown to administrators when running Nginx.
@@ -43,6 +46,13 @@ final class LanguageStorage {
 	 * @var callable|null
 	 */
 	private $http_probe_handler = null;
+
+	/**
+	 * Optional separate test HTTP probe callback for legacy `multibasa-languages/` directory.
+	 *
+	 * @var callable|null
+	 */
+	private $legacy_http_probe_handler = null;
 
 	/**
 	 * Last storage status snapshot recorded during a write or protection check.
@@ -66,10 +76,19 @@ final class LanguageStorage {
 	private static array $ephemeral_blocked_notices = array();
 
 	/**
-	 * @param callable|null $http_probe_handler Optional probe override `fn(string $url, string $token): array{status: string, code: int}`.
+	 * Ephemeral legacy-storage notice state used when WordPress options API is absent (CLI unit tests).
+	 *
+	 * @var array<string, array<string, mixed>>
 	 */
-	public function __construct( ?callable $http_probe_handler = null ) {
-		$this->http_probe_handler = $http_probe_handler;
+	private static array $ephemeral_legacy_notices = array();
+
+	/**
+	 * @param callable|null $http_probe_handler        Optional probe override `fn(string $url, string $token, string $path): array{status: string, code: int}`.
+	 * @param callable|null $legacy_http_probe_handler Optional probe override specifically for legacy directory URL.
+	 */
+	public function __construct( ?callable $http_probe_handler = null, ?callable $legacy_http_probe_handler = null ) {
+		$this->http_probe_handler        = $http_probe_handler;
+		$this->legacy_http_probe_handler = $legacy_http_probe_handler;
 	}
 
 	/**
@@ -95,6 +114,7 @@ final class LanguageStorage {
 			'lang_dir'        => '',
 			'lang_url'        => '',
 			'legacy_dir'      => '',
+			'legacy_url'      => '',
 			'display_path'    => 'wp-content/uploads/multibasa/languages/',
 			'outside_docroot' => false,
 			'error'           => '',
@@ -140,7 +160,11 @@ final class LanguageStorage {
 				$uploads_url = $scheme . '://' . $host . ( $port ? ':' . (int) $port : '' ) . $uploads_url;
 			}
 		}
-		$lang_url    = '' !== $uploads_url ? $uploads_url . '/multibasa/languages' : '';
+		if ( '' !== $uploads_url && function_exists( 'is_ssl' ) && is_ssl() && str_starts_with( strtolower( $uploads_url ), 'http://' ) ) {
+			$uploads_url = 'https://' . substr( $uploads_url, 7 );
+		}
+		$lang_url   = '' !== $uploads_url ? $uploads_url . '/multibasa/languages' : '';
+		$legacy_url = '' !== $uploads_url ? $uploads_url . '/multibasa-languages' : '';
 
 		$display_path = 'wp-content/uploads/multibasa/languages/';
 		if ( defined( 'ABSPATH' ) ) {
@@ -152,7 +176,7 @@ final class LanguageStorage {
 					$rel          = str_replace( '\\', '/', substr( $real_up, strlen( $abs_norm ) ) );
 					$display_path = rtrim( $rel, '/' ) . '/multibasa/languages/';
 				} elseif ( '' === $lang_url ) {
-					$display_path = $lang_dir . '/';
+					$display_path = '[outside-docroot]/multibasa/languages/';
 				}
 			}
 		}
@@ -167,6 +191,7 @@ final class LanguageStorage {
 			'lang_dir'        => $lang_dir,
 			'lang_url'        => $lang_url,
 			'legacy_dir'      => $legacy_dir,
+			'legacy_url'      => $legacy_url,
 			'display_path'    => $display_path,
 			'outside_docroot' => $outside_docroot,
 			'error'           => '',
@@ -184,12 +209,15 @@ final class LanguageStorage {
 	public function ensure_protected_storage( bool $force_http_probe = false, bool $run_migration = true ): array {
 		$paths       = $this->resolve_storage_paths();
 		$server_type = $this->detect_server_software();
+		$legacy_base = (string) ( $paths['legacy_dir'] ?? '' );
+		$legacy_url  = (string) ( $paths['legacy_url'] ?? '' );
 		$status      = array(
 			'ok'                       => false,
 			'writable'                 => false,
 			'dir'                      => (string) ( $paths['lang_dir'] ?? '' ),
 			'parent_dir'               => (string) ( $paths['root_dir'] ?? '' ),
-			'legacy_dir'               => (string) ( $paths['legacy_dir'] ?? '' ),
+			'legacy_dir'               => $legacy_base,
+			'legacy_url'               => $legacy_url,
 			'display_path'             => (string) ( $paths['display_path'] ?? 'wp-content/uploads/multibasa/languages/' ),
 			'server_type'              => $server_type,
 			'outside_docroot'          => ! empty( $paths['outside_docroot'] ),
@@ -205,6 +233,19 @@ final class LanguageStorage {
 			'status'                   => 'unsafe_path',
 			'errors'                   => array(),
 			'migration'                => $this->get_migration_state(),
+			'legacy_protection'        => array(
+				'exists'                   => false,
+				'required'                 => false,
+				'status'                   => 'not_needed',
+				'is_effectively_protected' => true,
+				'outside_docroot'          => false,
+				'http_probe_status'        => 'not_needed',
+				'http_probe_code'          => 0,
+				'protection_files'         => array(),
+				'errors'                   => array(),
+				'nginx_snippet'            => $this->build_nginx_snippet( $legacy_url, '/multibasa-languages' ),
+			),
+			'can_migrate_to_protected' => false,
 			'nginx_snippet'            => $this->build_nginx_snippet( (string) ( $paths['lang_url'] ?? '' ) ),
 		);
 
@@ -214,12 +255,21 @@ final class LanguageStorage {
 			return $status;
 		}
 
+		// Always inspect & protect legacy `multibasa-languages/` directory independently when it exists.
+		$legacy_prot                 = $this->inspect_and_protect_legacy_storage(
+			$legacy_base,
+			$legacy_url,
+			(string) $paths['uploads_basedir'],
+			$force_http_probe
+		);
+		$status['legacy_protection'] = $legacy_prot;
+
 		$root_dir = (string) $paths['root_dir'];
 		$lang_dir = (string) $paths['lang_dir'];
 
 		if ( ! $this->ensure_directory( $root_dir ) || ! $this->ensure_directory( $lang_dir ) ) {
 			$status['status']   = 'not_writable';
-			$status['errors'][] = sprintf( 'Directory is missing or not writable: %s', $lang_dir );
+			$status['errors'][] = sprintf( 'Directory is missing or not writable (%s).', $status['display_path'] );
 			$this->last_status  = $status;
 			return $status;
 		}
@@ -246,7 +296,7 @@ final class LanguageStorage {
 
 		if ( ! $status['writable'] ) {
 			$status['status']   = 'not_writable';
-			$status['errors'][] = sprintf( 'Storage directory is not writable: %s', $real_lang );
+			$status['errors'][] = sprintf( 'Storage directory is not writable (%s).', $status['display_path'] );
 			$this->last_status  = $status;
 			return $status;
 		}
@@ -343,10 +393,15 @@ final class LanguageStorage {
 			return $status;
 		}
 
+		// Destination is verified protected; signal optional admin migration availability if legacy is unverified/exposed.
+		$status['can_migrate_to_protected'] = ! empty( $legacy_prot['exists'] )
+			&& empty( $legacy_prot['is_effectively_protected'] )
+			&& 'unsafe_path' !== (string) ( $legacy_prot['status'] ?? '' );
+
 		$this->last_status = $status;
 
 		if ( $run_migration ) {
-			$status['migration'] = $this->migrate_legacy_files( (string) $paths['legacy_dir'], $real_lang, false );
+			$status['migration'] = $this->migrate_legacy_files( (string) $paths['legacy_dir'], $real_lang, false, false );
 			$this->last_status   = $status;
 		}
 
@@ -467,10 +522,19 @@ final class LanguageStorage {
 			return '';
 		}
 
-		if ( is_link( $lang_dir ) ) {
+		if ( is_link( $lang_dir ) || is_link( (string) $paths['root_dir'] ) ) {
 			return '';
 		}
-		return $lang_dir;
+		$real_root = realpath( (string) $paths['root_dir'] );
+		$real_lang = realpath( $lang_dir );
+		if (
+			false === $real_root
+			|| false === $real_lang
+			|| ! str_starts_with( $real_lang, $real_root . DIRECTORY_SEPARATOR )
+		) {
+			return '';
+		}
+		return $real_lang;
 	}
 
 	/**
@@ -664,7 +728,13 @@ final class LanguageStorage {
 	 *
 	 * @return array<string, mixed>
 	 */
-	public function migrate_legacy_files( string $legacy_dir, string $new_dir, bool $force = false ): array {
+	public function migrate_legacy_files(
+		string $legacy_dir,
+		string $new_dir,
+		bool $force = false,
+		bool $allow_exposed_source = false,
+		string $conflict_policy = 'preserve_target'
+	): array {
 		$existing_state = $this->get_migration_state();
 
 		if ( '' === $legacy_dir ) {
@@ -698,14 +768,15 @@ final class LanguageStorage {
 
 		$canonical_dir         = (string) ( $verified_status['dir'] ?? '' );
 		$canonical_legacy      = (string) ( $verified_status['legacy_dir'] ?? '' );
-		$real_canonical_new    = '' !== $canonical_dir && is_dir( $canonical_dir ) && ! is_link( $canonical_dir ) ? realpath( $canonical_dir ) : false;
-		$real_canonical_legacy = '' !== $canonical_legacy && is_dir( $canonical_legacy ) && ! is_link( $canonical_legacy ) ? realpath( $canonical_legacy ) : false;
-		$real_new              = '' !== $new_dir && is_dir( $new_dir ) && ! is_link( $new_dir ) ? realpath( $new_dir ) : false;
+		$real_canonical_new    = '' !== $canonical_dir && is_dir( $canonical_dir ) && ! is_link( $canonical_dir ) && ! is_link( dirname( $canonical_dir ) ) ? realpath( $canonical_dir ) : false;
+		$real_canonical_legacy = '' !== $canonical_legacy && is_dir( $canonical_legacy ) && ! is_link( $canonical_legacy ) && ! is_link( dirname( $canonical_legacy ) ) ? realpath( $canonical_legacy ) : false;
+		$real_new              = '' !== $new_dir && is_dir( $new_dir ) && ! is_link( $new_dir ) && ! is_link( dirname( $new_dir ) ) ? realpath( $new_dir ) : false;
 
 		if (
 			false === $real_canonical_new
 			|| false === $real_new
 			|| $real_new !== $real_canonical_new
+			|| ! $this->is_dir_writable( $real_new )
 		) {
 			return array(
 				'status'            => 'failed',
@@ -713,7 +784,7 @@ final class LanguageStorage {
 				'verified_existing' => 0,
 				'failed_count'      => 1,
 				'legacy_present'    => 0,
-				'errors'            => array( 'Legacy migration rejected: destination directory does not match verified canonical storage.' ),
+				'errors'            => array( 'Legacy migration rejected: destination directory is missing, not writable, a symlink, or not canonical storage.' ),
 				'verified_at'       => gmdate( 'c' ),
 			);
 		}
@@ -723,7 +794,7 @@ final class LanguageStorage {
 			return $existing_state;
 		}
 
-		$real_legacy = is_dir( $legacy_dir ) && ! is_link( $legacy_dir ) ? realpath( $legacy_dir ) : false;
+		$real_legacy = is_dir( $legacy_dir ) && ! is_link( $legacy_dir ) && ! is_link( dirname( $legacy_dir ) ) ? realpath( $legacy_dir ) : false;
 
 		if (
 			false === $real_canonical_legacy
@@ -737,7 +808,7 @@ final class LanguageStorage {
 				'verified_existing' => 0,
 				'failed_count'      => 1,
 				'legacy_present'    => 0,
-				'errors'            => array( 'Legacy migration rejected: source directory does not match verified canonical storage.' ),
+				'errors'            => array( 'Legacy migration rejected: source directory is unsafe, a symlink, or does not match canonical legacy storage.' ),
 				'verified_at'       => gmdate( 'c' ),
 			);
 		}
@@ -747,49 +818,95 @@ final class LanguageStorage {
 			return $existing_state;
 		}
 
-		$candidates = array();
+		$candidates      = array();
+		$symlink_errors  = array();
 		foreach ( $files as $source ) {
-			$src_str  = (string) $source;
-			$name     = basename( $src_str );
-			$real_src = is_file( $src_str ) && ! is_link( $src_str ) ? realpath( $src_str ) : false;
+			$src_str = (string) $source;
+			$name    = basename( $src_str );
+			if ( ! $this->is_valid_catalog_filename( $name ) ) {
+				continue;
+			}
+			if ( is_link( $src_str ) ) {
+				$symlink_errors[] = sprintf( 'Refused symlink legacy catalog file: %s', $name );
+				continue;
+			}
+			$real_src = is_file( $src_str ) ? realpath( $src_str ) : false;
 			if (
 				false !== $real_src
 				&& dirname( $real_src ) === $real_legacy
-				&& $this->is_valid_catalog_filename( $name )
 			) {
 				$candidates[] = $real_src;
+			} else {
+				$symlink_errors[] = sprintf( 'Refused unsafe legacy catalog entry: %s', $name );
 			}
 		}
 
-		if ( empty( $candidates ) ) {
+		if ( empty( $candidates ) && empty( $symlink_errors ) ) {
 			return $existing_state;
+		}
+
+		// Verify legacy protection before automatic migration unless administrator explicitly requested moving exposed legacy files into verified protected storage.
+		$legacy_prot = is_array( $verified_status['legacy_protection'] ?? null ) ? $verified_status['legacy_protection'] : array();
+		if ( empty( $legacy_prot['exists'] ) ) {
+			$legacy_prot = $this->inspect_and_protect_legacy_storage(
+				$real_legacy,
+				(string) ( $current_paths['legacy_url'] ?? '' ),
+				(string) ( $current_paths['uploads_basedir'] ?? '' ),
+				true
+			);
+		}
+		if ( ! $allow_exposed_source && empty( $legacy_prot['is_effectively_protected'] ) ) {
+			$unprot_state = array(
+				'status'            => 'legacy_unprotected',
+				'migrated_count'    => (int) ( $existing_state['migrated_count'] ?? 0 ),
+				'verified_existing' => (int) ( $existing_state['verified_existing'] ?? 0 ),
+				'failed_count'      => max( 1, count( $candidates ) ),
+				'legacy_present'    => count( $candidates ),
+				'errors'            => ! empty( $legacy_prot['errors'] )
+					? array_values( (array) $legacy_prot['errors'] )
+					: array( 'Legacy directory multibasa-languages/ is HTTP-exposed or unverified. Enforce server deny rules or trigger explicit migration to verified multibasa/languages/.' ),
+				'verified_at'       => gmdate( 'c' ),
+			);
+			$this->save_migration_state( $unprot_state );
+			return $unprot_state;
 		}
 
 		// Short-circuit if previously verified with identical file count and not forced.
 		if (
 			! $force
+			&& empty( $symlink_errors )
 			&& 'completed' === ( $existing_state['status'] ?? '' )
 			&& (int) ( $existing_state['legacy_present'] ?? -1 ) === count( $candidates )
 		) {
 			return $existing_state;
 		}
 
+		$max_bytes         = function_exists( 'apply_filters' )
+			? max( 1024, min( self::MAX_CATALOG_FILE_BYTES, (int) apply_filters( 'multibasa_max_catalog_file_bytes', self::MAX_CATALOG_FILE_BYTES ) ) )
+			: self::MAX_CATALOG_FILE_BYTES;
+		$policy            = in_array( $conflict_policy, array( 'preserve_target', 'skip', 'overwrite' ), true )
+			? $conflict_policy
+			: 'preserve_target';
 		$migrated          = 0;
 		$verified_existing = 0;
-		$failed            = 0;
-		$errors            = array();
+		$failed            = count( $symlink_errors );
+		$errors            = $symlink_errors;
 
 		foreach ( $candidates as $source ) {
 			$name    = basename( $source );
 			$target  = $real_new . DIRECTORY_SEPARATOR . $name;
 			$src_len = is_readable( $source ) ? filesize( $source ) : false;
-			$src_raw = false !== $src_len && $src_len > 0 ? $this->read_file_bytes( $source ) : null;
+			if ( false === $src_len || $src_len <= 0 || $src_len > $max_bytes ) {
+				++$failed;
+				$errors[] = sprintf( 'Invalid or oversized legacy catalog file: %s (legacy file preserved).', $name );
+				continue;
+			}
+			$src_raw = $this->read_file_bytes( $source );
 			$src_sha = is_string( $src_raw ) ? hash( 'sha256', $src_raw ) : false;
 
 			if (
-				false === $src_len
-				|| $src_len <= 0
-				|| ! is_string( $src_raw )
+				! is_string( $src_raw )
+				|| strlen( $src_raw ) !== $src_len
 				|| false === $src_sha
 				|| ! $this->validate_catalog_bytes( $name, $src_raw )
 			) {
@@ -798,8 +915,14 @@ final class LanguageStorage {
 				continue;
 			}
 
+			if ( is_link( $target ) ) {
+				++$failed;
+				$errors[] = sprintf( 'Refused symlink target during migration: %s', $name );
+				continue;
+			}
+
 			$target_existed_before = file_exists( $target );
-			if ( $target_existed_before && ! is_link( $target ) ) {
+			if ( $target_existed_before ) {
 				$dst_raw = $this->read_file_bytes( $target );
 				$dst_len = is_string( $dst_raw ) ? strlen( $dst_raw ) : 0;
 				$dst_sha = is_string( $dst_raw ) ? hash( 'sha256', $dst_raw ) : false;
@@ -807,17 +930,15 @@ final class LanguageStorage {
 					++$verified_existing;
 					continue;
 				}
-				// Preserve newer valid catalogs already edited in canonical storage even when re-running migration.
-				if ( is_string( $dst_raw ) && $dst_len > 0 && $this->validate_catalog_bytes( $name, $dst_raw ) ) {
+				if ( 'skip' === $policy ) {
 					++$verified_existing;
 					continue;
 				}
-			}
-
-			if ( is_link( $target ) ) {
-				++$failed;
-				$errors[] = sprintf( 'Refused symlink target during migration: %s', $name );
-				continue;
+				// Default 'preserve_target': preserve newer valid catalogs already edited in canonical storage; only 'overwrite' or invalid targets get replaced cleanly.
+				if ( 'overwrite' !== $policy && is_string( $dst_raw ) && $dst_len > 0 && $this->validate_catalog_bytes( $name, $dst_raw ) ) {
+					++$verified_existing;
+					continue;
+				}
 			}
 
 			$stage = $real_new . DIRECTORY_SEPARATOR . '.mlbs-migrate-' . bin2hex( random_bytes( 5 ) ) . '-' . $name . '.tmp';
@@ -933,8 +1054,12 @@ final class LanguageStorage {
 		$tmp_zip = function_exists( 'wp_tempnam' )
 			? wp_tempnam( $safe_prefix . '.zip' )
 			: '';
-		if ( ! is_string( $tmp_zip ) || '' === $tmp_zip ) {
+		if ( ! is_string( $tmp_zip ) || '' === $tmp_zip || is_link( $tmp_zip ) ) {
 			return false;
+		}
+		$fs_perm = $this->get_wp_filesystem();
+		if ( is_object( $fs_perm ) && method_exists( $fs_perm, 'chmod' ) ) {
+			$fs_perm->chmod( $tmp_zip, 0600 );
 		}
 
 		$zip_opened = false;
@@ -1063,7 +1188,7 @@ final class LanguageStorage {
 	 * Validate catalog payload integrity by extension after read/copy operations.
 	 */
 	private function validate_catalog_bytes( string $filename, string $bytes ): bool {
-		if ( '' === $bytes || ! $this->is_valid_catalog_filename( $filename ) ) {
+		if ( '' === $bytes || strlen( $bytes ) > self::MAX_CATALOG_FILE_BYTES || ! $this->is_valid_catalog_filename( $filename ) ) {
 			return false;
 		}
 		$ext = strtolower( pathinfo( $filename, PATHINFO_EXTENSION ) );
@@ -1072,14 +1197,14 @@ final class LanguageStorage {
 			return JSON_ERROR_NONE === json_last_error() && is_array( $decoded );
 		}
 		if ( 'po' === $ext ) {
-			return ! str_contains( $bytes, "\x00" );
+			return ! str_contains( $bytes, "\x00" ) && 1 !== preg_match( '/<\?(?:php|=)/i', $bytes );
 		}
 		if ( 'mo' === $ext ) {
-			if ( strlen( $bytes ) >= 28 ) {
-				$magic = substr( $bytes, 0, 4 );
-				return "\xde\x12\x04\x95" === $magic || "\x95\x04\x12\xde" === $magic;
+			if ( strlen( $bytes ) < 28 ) {
+				return false;
 			}
-			return true;
+			$magic = substr( $bytes, 0, 4 );
+			return "\xde\x12\x04\x95" === $magic || "\x95\x04\x12\xde" === $magic;
 		}
 		return false;
 	}
@@ -1106,7 +1231,7 @@ final class LanguageStorage {
 		foreach ( $markers as $name => $expected_content ) {
 			$path = $dir . DIRECTORY_SEPARATOR . $name;
 			if ( is_link( $path ) ) {
-				$errors[] = sprintf( 'Symlink rejected in protection file: %s', $path );
+				$errors[] = sprintf( 'Symlink rejected in protection file: %s', basename( $dir ) . '/' . $name );
 				continue;
 			}
 
@@ -1131,7 +1256,7 @@ final class LanguageStorage {
 
 			$results[ $name ] = $this->verify_protection_marker( $path, $name );
 			if ( ! $results[ $name ] ) {
-				$errors[] = sprintf( 'Protection marker verification failed: %s', $path );
+				$errors[] = sprintf( 'Protection marker verification failed: %s', basename( $dir ) . '/' . $name );
 			}
 		}
 
@@ -1162,14 +1287,131 @@ final class LanguageStorage {
 	}
 
 	/**
-	 * Verify whether an HTTP request can download files from the storage URL directly.
+	 * Detect, protect, and verify direct HTTP access to the legacy `uploads/multibasa-languages/` folder.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function inspect_and_protect_legacy_storage(
+		string $legacy_dir,
+		string $legacy_url,
+		string $uploads_base,
+		bool $force_http_probe
+	): array {
+		$snippet = $this->build_nginx_snippet( $legacy_url, '/multibasa-languages' );
+		$base    = array(
+			'exists'                   => false,
+			'required'                 => false,
+			'status'                   => 'not_needed',
+			'is_effectively_protected' => true,
+			'outside_docroot'          => false,
+			'protection_files'         => array(
+				'.htaccess'  => false,
+				'web.config' => false,
+				'index.php'  => false,
+				'index.html' => false,
+			),
+			'http_probe_status'        => 'not_needed',
+			'http_probe_code'          => 0,
+			'errors'                   => array(),
+			'nginx_snippet'            => $snippet,
+			'display_path'             => 'wp-content/uploads/multibasa-languages/',
+		);
+
+		if ( '' === $legacy_dir || ( ! file_exists( $legacy_dir ) && ! is_link( $legacy_dir ) ) ) {
+			$this->clear_legacy_notice_state( $legacy_dir );
+			return $base;
+		}
+
+		$base['exists']                   = true;
+		$base['required']                 = true;
+		$base['is_effectively_protected'] = false;
+
+		$real_legacy = is_dir( $legacy_dir ) && ! is_link( $legacy_dir ) && ! is_link( dirname( $legacy_dir ) )
+			? realpath( $legacy_dir )
+			: false;
+		if ( false === $real_legacy ) {
+			$base['status']   = 'unsafe_path';
+			$base['errors'][] = 'Legacy directory multibasa-languages/ is a symlink or failed realpath verification.';
+			$this->save_legacy_notice_state( $base, $legacy_dir );
+			return $base;
+		}
+
+		$base['outside_docroot'] = $this->is_path_outside_docroot( $real_legacy, $uploads_base );
+
+		if ( $this->is_dir_writable( $real_legacy ) ) {
+			$prot                     = $this->protect_directory( $real_legacy );
+			$base['protection_files'] = $prot['files'];
+			if ( ! empty( $prot['errors'] ) ) {
+				$base['errors'] = array_merge( $base['errors'], $prot['errors'] );
+			}
+			// Protect any nested subdirectories inside legacy folder against HTTP directory listing / direct access.
+			$subdirs = glob( $real_legacy . DIRECTORY_SEPARATOR . '*', GLOB_ONLYDIR );
+			if ( is_array( $subdirs ) ) {
+				foreach ( $subdirs as $subdir ) {
+					$sub_str = (string) $subdir;
+					$real_sd = ! is_link( $sub_str ) ? realpath( $sub_str ) : false;
+					if ( false !== $real_sd && dirname( $real_sd ) === $real_legacy && $this->is_dir_writable( $real_sd ) ) {
+						$this->protect_directory( $real_sd );
+					}
+				}
+			}
+		} else {
+			$base['errors'][] = 'Legacy directory multibasa-languages/ is not writable; unable to update local deny markers.';
+		}
+
+		$probe                     = $this->resolve_http_probe_result(
+			$real_legacy,
+			$legacy_url,
+			$force_http_probe,
+			self::LEGACY_PROBE_TRANSIENT,
+			$this->legacy_http_probe_handler
+		);
+		$base['http_probe_status'] = $probe['status'];
+		$base['http_probe_code']   = $probe['code'];
+
+		if ( 'exposed' === $probe['status'] ) {
+			$base['status']                   = 'exposed';
+			$base['is_effectively_protected'] = false;
+			$base['errors'][]                 = sprintf(
+				'Legacy directory multibasa-languages/ returned HTTP %d publicly! Configure web server deny rules or migrate files to verified multibasa/languages/ and delete the exposed legacy directory.',
+				(int) $probe['code']
+			);
+			$this->save_legacy_notice_state( $base, $legacy_dir );
+			return $base;
+		}
+
+		if ( $base['outside_docroot'] || 'blocked' === $probe['status'] ) {
+			$base['status']                   = 'protected';
+			$base['is_effectively_protected'] = true;
+			$this->clear_legacy_notice_state( $legacy_dir );
+			return $base;
+		}
+
+		$base['status']                   = 'error' === $probe['status'] ? 'probe_error' : 'unverified';
+		$base['is_effectively_protected'] = false;
+		$detail                           = ! empty( $probe['error'] ) ? ' (' . (string) $probe['error'] . ')' : '';
+		$base['errors'][]                 = 'Legacy directory multibasa-languages/ could not be verified as HTTP-blocked' . $detail . '. Protect or migrate it before trusting legacy files.';
+		$this->save_legacy_notice_state( $base, $legacy_dir );
+		return $base;
+	}
+
+	/**
+	 * Verify whether an HTTP request can download files from a directory URL directly.
 	 * Uses a harmless ephemeral probe file inside `$lang_dir` and always removes it in `finally`.
 	 *
-	 * @return array{status: string, code: int}
+	 * @return array{status: string, code: int, error: string}
 	 */
-	private function resolve_http_probe_result( string $lang_dir, string $lang_url, bool $force_probe ): array {
-		if ( ! $force_probe && ! is_callable( $this->http_probe_handler ) && function_exists( 'get_transient' ) ) {
-			$cached = get_transient( self::PROBE_TRANSIENT );
+	private function resolve_http_probe_result(
+		string $lang_dir,
+		string $lang_url,
+		bool $force_probe,
+		string $transient_key = self::PROBE_TRANSIENT,
+		?callable $handler_override = null
+	): array {
+		$active_handler = $handler_override ?? $this->http_probe_handler;
+
+		if ( ! $force_probe && ! is_callable( $active_handler ) && function_exists( 'get_transient' ) ) {
+			$cached = get_transient( $transient_key );
 			if ( is_array( $cached ) && isset( $cached['status'], $cached['code'] ) ) {
 				return array(
 					'status' => (string) $cached['status'],
@@ -1192,9 +1434,9 @@ final class LanguageStorage {
 		$probe_path = $lang_dir . DIRECTORY_SEPARATOR . $probe_name;
 		$probe_url  = '' !== $lang_url ? rtrim( $lang_url, '/' ) . '/' . $probe_name : '';
 
-		if ( is_callable( $this->http_probe_handler ) ) {
+		if ( is_callable( $active_handler ) ) {
 			try {
-				$res = (array) call_user_func( $this->http_probe_handler, $probe_url, $token, $probe_path );
+				$res = (array) call_user_func( $active_handler, $probe_url, $token, $probe_path );
 			} catch ( \Throwable $e ) {
 				$res = array(
 					'status' => 'error',
@@ -1286,6 +1528,12 @@ final class LanguageStorage {
 						'code'   => 200,
 						'error'  => '',
 					);
+				} elseif ( $code >= 300 && $code < 400 ) {
+					$result = array(
+						'status' => 'inconclusive',
+						'code'   => $code,
+						'error'  => sprintf( 'HTTP %d redirect during storage probe is ambiguous.', $code ),
+					);
 				} elseif ( 0 === $code || $code >= 500 ) {
 					$result = array(
 						'status' => 'error',
@@ -1308,19 +1556,25 @@ final class LanguageStorage {
 		}
 
 		if ( function_exists( 'set_transient' ) && in_array( $result['status'], array( 'blocked', 'exposed' ), true ) ) {
-			set_transient( self::PROBE_TRANSIENT, $result, 300 );
+			set_transient( $transient_key, $result, 300 );
 		} elseif ( function_exists( 'delete_transient' ) && in_array( $result['status'], array( 'error', 'inconclusive' ), true ) ) {
-			delete_transient( self::PROBE_TRANSIENT );
+			delete_transient( $transient_key );
 		}
 		return $result;
 	}
 
 	private function is_path_outside_docroot( string $path, string $uploads_base ): bool {
+		if ( is_link( $path ) || is_link( $uploads_base ) || str_contains( $path, '..' ) || str_contains( $uploads_base, '..' ) ) {
+			return false;
+		}
 		if ( defined( 'MLBS_TESTING' ) && MLBS_TESTING ) {
-			$test_norm = rtrim( str_replace( '\\', '/', $path ), '/' ) . '/';
-			$outside   = str_contains( $test_norm, 'mlbs-outside-docroot-' );
+			$real_test = realpath( $path );
+			if ( false === $real_test ) {
+				$real_test = realpath( $uploads_base );
+			}
+			$outside = is_string( $real_test ) && str_contains( rtrim( str_replace( '\\', '/', $real_test ), '/' ) . '/', 'mlbs-outside-docroot-' );
 			return function_exists( 'apply_filters' )
-				? (bool) apply_filters( 'multibasa_storage_outside_docroot', $outside, $path, defined( 'ABSPATH' ) ? ABSPATH : '' )
+				? (bool) apply_filters( 'multibasa_storage_outside_docroot', $outside, is_string( $real_test ) ? $real_test : $path, defined( 'ABSPATH' ) ? ABSPATH : '' )
 				: $outside;
 		}
 		if ( ! defined( 'ABSPATH' ) ) {
@@ -1355,9 +1609,9 @@ final class LanguageStorage {
 			: $outside;
 	}
 
-	private function build_nginx_snippet( string $lang_url ): string {
-		$path = '' !== $lang_url && function_exists( 'wp_parse_url' )
-			? (string) wp_parse_url( $lang_url, PHP_URL_PATH )
+	private function build_nginx_snippet( string $dir_url, string $default_suffix = '/multibasa' ): string {
+		$path = '' !== $dir_url && function_exists( 'wp_parse_url' )
+			? (string) wp_parse_url( $dir_url, PHP_URL_PATH )
 			: '';
 		$path = rtrim( $path, '/' );
 		if ( '' !== $path && str_ends_with( $path, '/multibasa/languages' ) ) {
@@ -1366,6 +1620,13 @@ final class LanguageStorage {
 				$escaped = str_replace( '\-', '-', preg_quote( $prefix, '~' ) );
 				return "location ~* ^{$escaped}/ {\n    deny all;\n    return 403;\n}";
 			}
+		}
+		if ( '' !== $path && str_ends_with( $path, '/multibasa-languages' ) ) {
+			$escaped = str_replace( '\-', '-', preg_quote( $path, '~' ) );
+			return "location ~* ^{$escaped}/ {\n    deny all;\n    return 403;\n}";
+		}
+		if ( '/multibasa-languages' === $default_suffix ) {
+			return "location ~* ^/wp-content/uploads/(?:sites/[0-9]+/)?multibasa-languages/ {\n    deny all;\n    return 403;\n}";
 		}
 		return self::NGINX_DENY_SNIPPET;
 	}
@@ -1603,6 +1864,32 @@ final class LanguageStorage {
 		unset( self::$ephemeral_blocked_notices[ $lang_dir ] );
 		if ( function_exists( 'delete_option' ) ) {
 			delete_option( self::BLOCKED_NOTICE_OPTION );
+		}
+	}
+
+	/**
+	 * @param array<string, mixed> $legacy_status
+	 */
+	private function save_legacy_notice_state( array $legacy_status, string $legacy_dir = 'default' ): void {
+		$key     = '' !== $legacy_dir ? $legacy_dir : 'default';
+		$payload = array(
+			'status'            => (string) ( $legacy_status['status'] ?? 'unverified' ),
+			'http_probe_status' => (string) ( $legacy_status['http_probe_status'] ?? 'not_checked' ),
+			'http_probe_code'   => (int) ( $legacy_status['http_probe_code'] ?? 0 ),
+			'error'             => ! empty( $legacy_status['errors'] ) ? (string) $legacy_status['errors'][0] : '',
+			'nginx_snippet'     => (string) ( $legacy_status['nginx_snippet'] ?? '' ),
+			'updated_at'        => gmdate( 'c' ),
+		);
+		self::$ephemeral_legacy_notices[ $key ] = $payload;
+		if ( function_exists( 'update_option' ) ) {
+			update_option( self::LEGACY_BLOCKED_NOTICE_OPTION, $payload, false );
+		}
+	}
+
+	private function clear_legacy_notice_state( string $legacy_dir = 'default' ): void {
+		unset( self::$ephemeral_legacy_notices[ '' !== $legacy_dir ? $legacy_dir : 'default' ] );
+		if ( function_exists( 'delete_option' ) ) {
+			delete_option( self::LEGACY_BLOCKED_NOTICE_OPTION );
 		}
 	}
 }

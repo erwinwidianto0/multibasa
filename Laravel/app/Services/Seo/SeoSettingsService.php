@@ -936,20 +936,20 @@ class SeoSettingsService
             if ($plans->isNotEmpty()) {
                 $md .= $isIntl ? "\n## Plans & Licensing\n\n" : "\n## Paket & Lisensi\n\n";
                 if ($isIntl) {
-                    $md .= "- **Free Edition ($0 / Free Forever):** Unlimited target languages, Posts/Pages/CPTs/Gutenberg/Menus/Widgets, Live Visual Editor, BYOK AI, Glossary, Switcher, and core hreflang/RTL SEO.\n";
+                    $md .= "- **Free Edition ($0 / Free Forever):** Unlimited target languages, Posts/Pages/CPTs/Gutenberg/Menus/Widgets, WooCommerce HPOS, Elementor v3/v4 Atomic, Theme/Plugin/Core .po/.mo/.json Gettext Editor, Live Visual Editor, Custom Translate, BYOK AI + Failover, Glossary, Switcher < 5 KB, Team RBAC, Export/Import, WP-CLI, and core hreflang/RTL SEO.\n";
                     foreach ($plans as $plan) {
                         $price = $plan->formattedPriceUsd();
                         $cycle = $plan->billing_cycle === 'lifetime' ? 'One-time (Lifetime)' : 'Per year';
                         $sites = (int) $plan->max_activations === 0 ? 'Unlimited domains' : ((int) $plan->max_activations.' domain(s)');
-                        $md .= "- **{$plan->localizedName($targetLocale)} ({$price}, {$cycle}):** {$sites}, Pro companion add-on (WooCommerce HPOS, Elementor v3/v4, SEO Meta & Slugs, Bulk Queue, .po/.mo Editor, Cookieless Analytics), 1-click updates.\n";
+                        $md .= "- **{$plan->localizedName($targetLocale)} ({$price}, {$cycle}):** {$sites}, Pro companion add-on (SEO Meta & UTF-8 Slugs + XML Sitemaps, Async Bulk Queue & Auto-Translate, Cookieless Local Analytics, Agency White-Label), 1-click updates.\n";
                     }
                 } else {
-                    $md .= "- **Free Edition (Rp 0 / Gratis Selamanya):** Bahasa target tanpa batas, Post/Halaman/CPT/Gutenberg/Menu/Widget, Live Visual Editor, AI BYOK, Glosarium, Switcher, dan SEO inti hreflang/RTL.\n";
+                    $md .= "- **Free Edition (Rp 0 / Gratis Selamanya):** Bahasa target tanpa batas, Post/Halaman/CPT/Gutenberg/Menu/Widget, WooCommerce HPOS, Elementor v3/v4 Atomic, Editor .po/.mo/.json Tema/Plugin/WP Core, Live Visual Editor, Custom Translate, AI BYOK + Failover, Glosarium, Switcher < 5 KB, RBAC Tim, Ekspor/Impor, WP-CLI, dan SEO inti hreflang/RTL.\n";
                     foreach ($plans as $plan) {
                         $price = 'Rp '.number_format((int) $plan->price_idr, 0, ',', '.');
                         $cycle = $plan->billing_cycle === 'lifetime' ? 'Sekali bayar (Lifetime)' : 'Per tahun';
                         $sites = (int) $plan->max_activations === 0 ? 'Unlimited domain' : ((int) $plan->max_activations.' domain');
-                        $md .= "- **{$plan->name} ({$price}, {$cycle}):** {$sites}, add-on Pro (WooCommerce HPOS, Elementor v3/v4, SEO Meta & Slug, Antrean Massal, Editor .po/.mo, Analytics lokal), auto-update 1-klik.\n";
+                        $md .= "- **{$plan->name} ({$price}, {$cycle}):** {$sites}, add-on Pro (SEO Meta & Slug UTF-8 + XML Sitemap, Antrean Bulk & Auto-Translate, Analytics Lokal Tanpa Cookie, Agency White-Label), auto-update 1-klik.\n";
                     }
                 }
             }

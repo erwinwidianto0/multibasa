@@ -702,4 +702,35 @@ class StorefrontNavigationTest extends TestCase
             $this->assertStringContainsString('hm-footer-watermark', $orderHtml);
         }
     }
+
+    public function test_terms_privacy_and_llms_accurately_reflect_free_features_and_canonical_storage(): void
+    {
+        $termsId = $this->get('/terms')->assertOk()->getContent();
+        $this->assertStringContainsString('WooCommerce HPOS', $termsId);
+        $this->assertStringContainsString('Elementor v3/v4 Atomic', $termsId);
+        $this->assertStringContainsString('.po/.mo/.json', $termsId);
+        $this->assertStringContainsString('MultiBasa Free (WordPress.org)', $termsId);
+        $this->assertStringContainsString('MultiBasa Pro (Add-on Terpisah)', $termsId);
+        $this->assertStringContainsString('tidak pernah menghapus hasil terjemahan', $termsId);
+
+        $termsEn = $this->get('/en/terms')->assertOk()->getContent();
+        $this->assertStringContainsString('WooCommerce HPOS integration', $termsEn);
+        $this->assertStringContainsString('Elementor v3/v4 Atomic', $termsEn);
+        $this->assertStringContainsString('.po/.mo/.json', $termsEn);
+        $this->assertStringContainsString('MultiBasa Free (WordPress.org)', $termsEn);
+        $this->assertStringContainsString('MultiBasa Pro (Separate Add-on)', $termsEn);
+        $this->assertStringContainsString('never deletes translations and never disables built-in Free features', $termsEn);
+
+        foreach (['/privacy', '/en/privacy'] as $privacyUrl) {
+            $privacyHtml = $this->get($privacyUrl)->assertOk()->getContent();
+            $this->assertStringContainsString('wp-content/uploads/multibasa/languages/', $privacyHtml);
+            $this->assertStringNotContainsString('multibasa-languages', $privacyHtml);
+        }
+
+        $llms = $this->get('/llms.txt')->assertOk()->getContent();
+        $this->assertStringContainsString('WooCommerce HPOS', $llms);
+        $this->assertStringContainsString('Elementor v3/v4 Atomic', $llms);
+        $this->assertStringContainsString('.po/.mo/.json', $llms);
+        $this->assertStringNotContainsString('multibasa-languages', $llms);
+    }
 }
