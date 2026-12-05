@@ -1,6 +1,6 @@
 === MultiBasa ===
 Contributors: multibasa
-Tags: translate, multilingual, ai translator, hreflang, rtl
+Tags: translate, multilingual, woocommerce, elementor, ai translator
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.0
@@ -8,7 +8,7 @@ Stable tag: 1.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-BYOK AI multilingual plugin for WordPress with unlimited target languages, Live Visual Editor, SEO hreflang/RTL routing, and local caching.
+BYOK AI multilingual plugin for WordPress with unlimited languages, WooCommerce HPOS, Elementor v3/v4, .po/.mo editor, Live Visual Editor & SEO.
 
 == Description ==
 
@@ -18,15 +18,18 @@ MultiBasa lets you translate your WordPress website into unlimited target langua
 
 * **Unlimited Target Languages:** Translate your WordPress site into as many languages as you need, including automatic Right-to-Left (`dir="rtl"`) layout support for Arabic, Hebrew, Persian, and Urdu.
 * **Core WordPress Content Coverage:** Translate Posts, Pages, Custom Post Types, Gutenberg blocks, Navigation Menus, Widgets, Categories/Tags & custom taxonomies, Site Title & Tagline, approved Comments, Author Biographies, and CPT Archives.
+* **WooCommerce Multilingual (HPOS Compatible):** Translate products, variations, attributes, product categories/tags, Shop archive routing, cart, checkout, My Account endpoints, and localized customer order emails without altering prices, SKUs, stock, or payment webhooks.
+* **Elementor v3 & v4 Atomic Integration:** Non-destructive render-time text overlay for Classic, Pro, and v4 Atomic widgets that keeps layouts and CSS 100% intact, plus a native Elementor Language Switcher widget.
+* **Theme, Plugin & WordPress Core Gettext (`.po`/`.mo`) Editor:** Scan, edit, and compile sanitized `.po`/`.mo`/`.json` translation catalogs to `wp-content/uploads/multibasa-languages/` (restricted to Administrators with strict HTML/script/style sanitization), install official WordPress.org Core language packs, and translate missing strings with AI.
 * **Live Visual Page Translator:** Hover and click any text, link, or image directly on your frontend pages to translate manually or with 1-click AI, with strict per-page scoping and manual edit locks.
 * **BYOK Multi-Provider AI:** Connect Google Gemini, DeepL Free (`:fx`) / Pro, OpenAI / OpenRouter / Groq, or self-hosted LibreTranslate. API keys are encrypted at rest with AES-256-GCM.
 * **HTML, Gutenberg & Shortcode Shield:** Protects Gutenberg block comments, shortcodes, URLs, `printf` placeholders (`%s`, `%1$d`), and locked glossary terms so page markup never breaks.
 * **SEO Subdirectory & Query Routing:** Clean ISO 639-1 `/en/`, `/ja/`, `/ar/` URLs compatible with page caches, automatic `<link rel="alternate" hreflang="...">` + `x-default`, self-referencing canonicals, OpenGraph `og:locale`, and multilingual frontend search.
 * **Glossary, Brand Voice & Team Roles:** Lock brand names and terminology across all languages, configure tone presets, and delegate translation work to scoped WordPress roles (`MultiBasa Translator`).
-* **Zero-Bloat Language Switcher (`< 5 KB`):** Gutenberg block (`multibasa/language-switcher`), classic WP Menu switcher, shortcode `[mlbs_switcher]`, conditional `[mlbs_lang]` shortcode & block visibility, and optional floating pill with bundled local SVG flags (zero jQuery, zero external CDN requests).
+* **Zero-Bloat Language Switcher (`< 5 KB`):** Gutenberg block (`multibasa/language-switcher`), Elementor widget, classic WP Menu switcher, shortcode `[mlbs_switcher]`, conditional `[mlbs_lang]` shortcode & block visibility, and optional floating pill with bundled local SVG flags (zero jQuery, zero external CDN requests).
 * **Export / Import (JSON, CSV, XLIFF 1.2):** Export and import translation catalogs cleanly for offline review or backups.
 
-Looking for WooCommerce HPOS, Elementor v3/v4 Atomic, Yoast/Rank Math/AIOSEO SEO metadata & translated URL slugs + XML Sitemaps, async bulk queues with auto-translate on publish, Theme/Plugin `.po`/`.mo` catalogs, cookieless local analytics, or Agency White-Label? Those additional modules are available in the separate **MultiBasa Pro** companion add-on plugin.
+Looking for Yoast/Rank Math/AIOSEO SEO metadata & translated UTF-8 URL slugs + Multilingual XML Sitemaps, async background bulk queues with auto-translate on publish/update, cookieless local & realtime visitor analytics, or Agency White-Label & 1-click updates? Those 4 specialized automation & analytics modules are available in the separate **MultiBasa Pro** companion add-on plugin.
 
 == Third-Party Services ==
 
@@ -80,4 +83,4 @@ By default, your translation tables are kept safe on uninstall. You can opt in t
 == Changelog ==
 
 = 1.0.0 =
-* Initial release with unlimited target languages, BYOK multi-provider AI engine, HTML/Shortcode Shield, SEO subdirectory & RTL routing, Live Visual Page Translator, Gutenberg editor sidebar, glossary & team roles, and zero-jQuery SVG switcher.
+* Initial release with unlimited target languages, WooCommerce HPOS, Elementor v3/v4 Atomic + switcher widget, sanitized Theme/Plugin/Core `.po`/`.mo` editor, BYOK multi-provider AI engine, HTML/Shortcode Shield, SEO subdirectory & RTL routing, Live Visual Page Translator, Gutenberg editor sidebar, glossary & team roles, and zero-jQuery SVG switcher.

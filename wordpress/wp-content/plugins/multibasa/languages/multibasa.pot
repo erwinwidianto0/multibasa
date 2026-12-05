@@ -3,7 +3,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: multibasa\n"
-"POT-Creation-Date: 2026-12-05 15:15+0000\n"
+"POT-Creation-Date: 2026-12-05 15:47+0000\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -112,19 +112,19 @@ msgstr ""
 msgid "Buka Visual Editor"
 msgstr ""
 
-#: src/Admin/AdminMenu.php:120
+#: src/Admin/AdminMenu.php:121
 msgid "Get MultiBasa Pro"
 msgstr ""
 
-#: src/Admin/AdminMenu.php:137
+#: src/Admin/AdminMenu.php:138
 msgid "Docs & FAQs"
 msgstr ""
 
-#: src/Admin/AdminMenu.php:226
+#: src/Admin/AdminMenu.php:229
 msgid "Anda tidak memiliki izin mengakses halaman ini."
 msgstr ""
 
-#: src/Admin/AdminMenu.php:234
+#: src/Admin/AdminMenu.php:237
 msgid "Hanya Administrator yang dapat mengakses pengaturan ini."
 msgstr ""
 
@@ -205,18 +205,135 @@ msgid "Entri Terjemahan Tersimpan"
 msgstr ""
 
 #: src/Admin/SiteHealth.php:213
-msgid "Fitur Inti Aktif"
+msgid "Integrasi Aktif"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:221
+#: src/Admin/SiteHealth.php:223
 msgid "Plugin Cache Terdeteksi"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:222
+#: src/Admin/SiteHealth.php:224
 msgid "Tidak ada"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:225
+#: src/Admin/SiteHealth.php:227
 msgid "Peran Tim Penerjemah"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:96
+msgid "Pengaturan Pemilih Bahasa"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:104
+msgid "Gaya Tampilan"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:108
+msgid "Ikuti Pengaturan MultiBasa"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:109
+msgid "Dropdown Pill (Ringkas)"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:110
+msgid "Baris Teks (Inline)"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:111
+msgid "Bendera Minimalis"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:119
+msgid "Tampilkan Bendera SVG"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:121
+#: src/Integrations/ElementorSwitcherWidget.php:133
+msgid "Ya"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:122
+msgid "Tidak"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:131
+msgid "Tampilkan Nama Bahasa"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:134
+msgid "Kode"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:146
+msgid "Perataan"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:150
+msgid "Kiri"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:154
+msgid "Tengah"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:158
+msgid "Kanan"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:175
+msgid "Tombol & Item Bahasa"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:191
+msgid "Warna Teks"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:202
+msgid "Warna Latar"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:213
+msgid "Warna Teks (Hover / Aktif)"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:224
+msgid "Warna Latar (Hover / Aktif)"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:243
+msgid "Radius Sudut"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:255
+msgid "Padding"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:267
+msgid "Ukuran Bendera (px)"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:296
+msgid "Menu Dropdown"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:304
+msgid "Warna Latar Dropdown"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:315
+msgid "Warna Teks Item"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:326
+msgid "Warna Hover Item"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:337
+msgid "Warna Teks Aktif"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:375
+msgid "Tambahkan minimal 1 bahasa target di MultiBasa → Bahasa & URL."
 msgstr ""
 

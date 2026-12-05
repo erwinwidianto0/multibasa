@@ -4,7 +4,6 @@
  * - Local & Realtime Analytics (`/analytics*`)
  * - Async Bulk Translation Queue (`/jobs*`, `/wizard/site-inventory`, `/live-editor/auto-translate-page`)
  * - Translated URL Slugs & SEO Meta (`/slugs*`, `/seo-meta*`)
- * - Gettext `.po`/`.mo`/`.json` Catalog Editor & AI Batch (`/gettext*`)
  * - License Management (`/license*`)
  *
  * All endpoints enforce strict object-level RBAC authorization.
@@ -237,53 +236,6 @@ final class ProRestController {
 				'methods'             => 'POST',
 				'callback'            => array( $this, 'auto_translate_live_page' ),
 				'permission_callback' => array( $this, 'can_auto_translate_live_page' ),
-			)
-		);
-
-		// Theme & Plugin .po / .mo / .json Gettext Translator (Administrator capability for catalog writes).
-		register_rest_route(
-			$namespace,
-			'/gettext/domains',
-			array(
-				'methods'             => 'GET',
-				'callback'            => array( $this, 'list_gettext_domains' ),
-				'permission_callback' => $admin_perm,
-			)
-		);
-		register_rest_route(
-			$namespace,
-			'/gettext/strings',
-			array(
-				'methods'             => 'GET',
-				'callback'            => array( $this, 'get_gettext_strings' ),
-				'permission_callback' => $admin_perm,
-			)
-		);
-		register_rest_route(
-			$namespace,
-			'/gettext/save',
-			array(
-				'methods'             => 'POST',
-				'callback'            => array( $this, 'save_gettext_strings' ),
-				'permission_callback' => $admin_perm,
-			)
-		);
-		register_rest_route(
-			$namespace,
-			'/gettext/ai-batch',
-			array(
-				'methods'             => 'POST',
-				'callback'            => array( $this, 'start_gettext_ai_batch' ),
-				'permission_callback' => $admin_perm,
-			)
-		);
-		register_rest_route(
-			$namespace,
-			'/gettext/install-core-packs',
-			array(
-				'methods'             => 'POST',
-				'callback'            => array( $this, 'install_core_language_packs' ),
-				'permission_callback' => $admin_perm,
 			)
 		);
 	}
@@ -520,7 +472,7 @@ final class ProRestController {
 		);
 		$comment_ids = array_values( array_filter( array_map( 'intval', is_array( $comment_ids ) ? $comment_ids : array() ) ) );
 
-		$domains       = $this->pro->gettext()->scan_domains();
+		$domains        = $this->plugin->gettext()->scan_domains();
 		$active_domains = array();
 		foreach ( $domains as $d ) {
 			if ( ! empty( $d['is_active'] ) ) {
@@ -970,79 +922,6 @@ final class ProRestController {
 		);
 	}
 
-	public function list_gettext_domains(): \WP_REST_Response {
-		return rest_ensure_response(
-			array(
-				'domains'                => $this->pro->gettext()->scan_domains(),
-				'installed_core_locales' => $this->pro->gettext()->get_installed_core_locales(),
-			)
-		);
-	}
-
-	public function install_core_language_packs( \WP_REST_Request $request ): \WP_REST_Response {
-		$body    = $request->get_json_params();
-		$locales = is_array( $body['locales'] ?? null ) ? array_map( 'strval', $body['locales'] ) : array();
-		if ( empty( $locales ) ) {
-			$locales = array_values(
-				array_unique(
-					array_merge(
-						array( (string) $this->plugin->settings()->get( 'source_locale', 'id_ID' ) ),
-						(array) $this->plugin->settings()->get( 'target_locales', array() )
-					)
-				)
-			);
-		}
-
-		$results = $this->pro->gettext()->install_core_language_packs( $locales );
-		return rest_ensure_response(
-			array(
-				'ok'                     => true,
-				'results'                => $results,
-				'installed_core_locales' => $this->pro->gettext()->get_installed_core_locales(),
-			)
-		);
-	}
-
-	public function get_gettext_strings( \WP_REST_Request $request ): \WP_REST_Response {
-		$domain = sanitize_key( (string) ( $request->get_param( 'domain' ) ?: '' ) );
-		$locale = sanitize_text_field( (string) ( $request->get_param( 'locale' ) ?: 'id_ID' ) );
-		$rescan = (bool) $request->get_param( 'rescan' );
-		if ( '' === $domain ) {
-			return new \WP_REST_Response( array( 'message' => 'Domain wajib dipilih.' ), 400 );
-		}
-		return rest_ensure_response( $this->pro->gettext()->load_catalog( $domain, $locale, $rescan ) );
-	}
-
-	public function save_gettext_strings( \WP_REST_Request $request ): \WP_REST_Response {
-		$body    = $request->get_json_params();
-		$domain  = sanitize_key( (string) ( $body['domain'] ?? '' ) );
-		$locale  = sanitize_text_field( (string) ( $body['locale'] ?? 'id_ID' ) );
-		$entries = is_array( $body['entries'] ?? null ) ? $body['entries'] : array();
-		$headers = is_array( $body['headers'] ?? null ) ? $body['headers'] : array();
-
-		if ( '' === $domain ) {
-			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Domain tidak valid.' ), 400 );
-		}
-
-		$res = $this->pro->gettext()->save_and_compile( $domain, $locale, $entries, $headers );
-		return rest_ensure_response( $res );
-	}
-
-	public function start_gettext_ai_batch( \WP_REST_Request $request ): \WP_REST_Response {
-		$body   = $request->get_json_params();
-		$domain = sanitize_key( (string) ( $body['domain'] ?? '' ) );
-		$locale = sanitize_text_field( (string) ( $body['locale'] ?? 'id_ID' ) );
-		$job_id = $this->pro->gettext_ai()->enqueue_missing( $this->pro->queue(), $domain, $locale, true );
-
-		return rest_ensure_response(
-			array(
-				'ok'     => $job_id > 0,
-				'job_id' => $job_id,
-				'job'    => $job_id > 0 ? $this->pro->jobs()->find( $job_id ) : null,
-			)
-		);
-	}
-
 	public function auto_translate_live_page( \WP_REST_Request $request ): \WP_REST_Response {
 		$body                  = $request->get_json_params();
 		$post_id               = absint( $body['post_id'] ?? 0 );
@@ -1097,7 +976,7 @@ final class ProRestController {
 				if ( $post instanceof \WP_Post ) {
 					if ( $include_content ) {
 						if ( 'product' === $post->post_type && class_exists( 'WooCommerce' ) ) {
-							$this->pro->woocommerce()->translate_product( $post_id, $target_locale, $overwrite_manual );
+							$this->plugin->woocommerce()->translate_product( $post_id, $target_locale, $overwrite_manual );
 						} else {
 							$this->plugin->content()->translate_post( $post_id, $target_locale, $overwrite_manual );
 						}

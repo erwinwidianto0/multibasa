@@ -19,7 +19,7 @@
 
 declare(strict_types=1);
 
-namespace MultiBasa\Pro\Integrations;
+namespace MultiBasa\Integrations;
 
 use MultiBasa\Core\Settings;
 use MultiBasa\Database\TranslationRepo;

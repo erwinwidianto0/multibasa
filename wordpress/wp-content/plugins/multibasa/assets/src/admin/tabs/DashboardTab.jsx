@@ -870,25 +870,44 @@ export default function DashboardTab({
 							</dd>
 						</div>
 
+						<div className={styles.statusRow}>
+							<dt className={styles.statusTerm}>
+								<span className={styles.statusLabel}>{t('Paket WP Core', 'WP Core packs')}</span>
+								<span className={styles.statusDetail}>
+									{health.core_packs_installed || 0} / {health.core_packs_needed || 0} {t('paket terpasang', 'packs installed')}
+								</span>
+							</dt>
+							<dd className={styles.statusDesc}>
+								<Badge tone={packsComplete ? 'success' : 'warning'} size="sm" dot>
+									{packsComplete ? t('Lengkap', 'Complete') : t('Sebagian', 'Partial')}
+								</Badge>
+								{canManage && (
+									<Button variant="ghost" size="sm" onClick={() => onNavigate('gettext')}>
+										{t('Kelola', 'Manage')}
+									</Button>
+								)}
+							</dd>
+						</div>
+
+						<div className={styles.statusRow}>
+							<dt className={styles.statusTerm}>
+								<span className={styles.statusLabel}>{t('Integrasi ekosistem', 'Ecosystem integrations')}</span>
+								<span className={styles.statusDetail}>WooCommerce, Elementor</span>
+							</dt>
+							<dd className={styles.statusDesc}>
+								<div className={styles.integrationBadges}>
+									<Badge tone={stats.woocommerce ? 'success' : 'neutral'} size="sm" dot>
+										Woo {stats.woocommerce ? t('aktif', 'on') : t('nonaktif', 'off')}
+									</Badge>
+									<Badge tone={stats.elementor ? 'success' : 'neutral'} size="sm" dot>
+										Elementor {stats.elementor ? t('aktif', 'on') : t('nonaktif', 'off')}
+									</Badge>
+								</div>
+							</dd>
+						</div>
+
 						{hasProAddon && (
 							<>
-								<div className={styles.statusRow}>
-									<dt className={styles.statusTerm}>
-										<span className={styles.statusLabel}>{t('Paket WP Core', 'WP Core packs')}</span>
-										<span className={styles.statusDetail}>
-											{health.core_packs_installed || 0} / {health.core_packs_needed || 0} {t('paket terpasang', 'packs installed')}
-										</span>
-									</dt>
-									<dd className={styles.statusDesc}>
-										<Badge tone={packsComplete ? 'success' : 'warning'} size="sm" dot>
-											{packsComplete ? t('Lengkap', 'Complete') : t('Sebagian', 'Partial')}
-										</Badge>
-										<Button variant="ghost" size="sm" onClick={() => onNavigate('gettext')}>
-											{t('Kelola', 'Manage')}
-										</Button>
-									</dd>
-								</div>
-
 								<div className={styles.statusRow}>
 									<dt className={styles.statusTerm}>
 										<span className={styles.statusLabel}>{t('Mesin antrean', 'Queue engine')}</span>
@@ -898,23 +917,6 @@ export default function DashboardTab({
 										<Badge tone={health.wp_cron_disabled ? 'warning' : 'success'} size="sm" dot>
 											{health.wp_cron_disabled ? 'DISABLE_WP_CRON' : t('Normal', 'Ready')}
 										</Badge>
-									</dd>
-								</div>
-
-								<div className={styles.statusRow}>
-									<dt className={styles.statusTerm}>
-										<span className={styles.statusLabel}>{t('Integrasi Pro', 'Pro integrations')}</span>
-										<span className={styles.statusDetail}>WooCommerce, Elementor</span>
-									</dt>
-									<dd className={styles.statusDesc}>
-										<div className={styles.integrationBadges}>
-											<Badge tone={stats.woocommerce ? 'success' : 'neutral'} size="sm" dot>
-												Woo {stats.woocommerce ? t('aktif', 'on') : t('nonaktif', 'off')}
-											</Badge>
-											<Badge tone={stats.elementor ? 'success' : 'neutral'} size="sm" dot>
-												Elementor {stats.elementor ? t('aktif', 'on') : t('nonaktif', 'off')}
-											</Badge>
-										</div>
 									</dd>
 								</div>
 

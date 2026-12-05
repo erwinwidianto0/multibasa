@@ -11,13 +11,10 @@
 
 declare(strict_types=1);
 
-namespace MultiBasa\Pro\Integrations;
-
-use MultiBasa\Integrations\ContentTranslator;
+namespace MultiBasa\Integrations;
 
 use MultiBasa\Core\Settings;
 use MultiBasa\Database\TranslationRepo;
-use MultiBasa\Pro\Engine\QueueWorker;
 use MultiBasa\Engine\TranslationService;
 use MultiBasa\Frontend\Router;
 
@@ -50,26 +47,14 @@ final class WooCommerceTranslator {
 	}
 
 	/**
-	 * Register WooCommerce queue handler and frontend translation filters.
+	 * Register WooCommerce frontend and email translation filters.
 	 *
-	 * @param QueueWorker $queue Async queue worker.
 	 * @return void
 	 */
-	public function register_hooks( QueueWorker $queue ): void {
+	public function register_hooks(): void {
 		if ( ! $this->settings->get( 'enable_woocommerce', true ) ) {
 			return;
 		}
-
-		$queue->register_handler(
-			'woocommerce',
-			function ( mixed $product_id, string $target_locale, array $options ): void {
-				$this->translate_product(
-					(int) $product_id,
-					$target_locale,
-					! empty( $options['overwrite_manual'] )
-				);
-			}
-		);
 
 		if ( ! class_exists( 'WooCommerce' ) ) {
 			return;

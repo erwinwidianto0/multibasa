@@ -33,14 +33,4 @@ export const api = {
 	controlJob: (id, action) => apiFetch({ path: `${BASE}/jobs/${id}/control`, method: 'POST', data: { action } }),
 	retryJob: (id) => apiFetch({ path: `${BASE}/jobs/${id}/retry`, method: 'POST' }),
 	clearJobHistory: () => apiFetch({ path: `${BASE}/jobs/clear-history`, method: 'POST' }),
-	listGettextDomains: () => apiFetch({ path: `${BASE}/gettext/domains` }),
-	getGettextStrings: (domain, locale, rescan = false) =>
-		apiFetch({
-			path: `${BASE}/gettext/strings?domain=${encodeURIComponent(domain)}&locale=${encodeURIComponent(locale)}${rescan ? '&rescan=1' : ''}`,
-		}),
-	saveGettextStrings: (data) => apiFetch({ path: `${BASE}/gettext/save`, method: 'POST', data }),
-	startGettextAiBatch: (domain, locale) =>
-		apiFetch({ path: `${BASE}/gettext/ai-batch`, method: 'POST', data: { domain, locale } }),
-	installCoreLanguagePacks: (locales = []) =>
-		apiFetch({ path: `${BASE}/gettext/install-core-packs`, method: 'POST', data: { locales } }),
 };

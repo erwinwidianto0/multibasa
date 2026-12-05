@@ -86,4 +86,15 @@ export const api = {
 	deleteGlossaryTerm: (id) => apiFetch({ path: `${BASE}/glossary/${id}`, method: 'DELETE' }),
 	exportGlossaryCsv: () => apiFetch({ path: `${BASE}/glossary/export-csv` }),
 	importGlossaryCsv: (csv) => apiFetch({ path: `${BASE}/glossary/import-csv`, method: 'POST', data: { csv } }),
+
+	listGettextDomains: () => apiFetch({ path: `${BASE}/gettext/domains` }),
+	getGettextStrings: (domain, locale, rescan = false) =>
+		apiFetch({
+			path: `${BASE}/gettext/strings?domain=${encodeURIComponent(domain)}&locale=${encodeURIComponent(locale)}${rescan ? '&rescan=1' : ''}`,
+		}),
+	saveGettextStrings: (data) => apiFetch({ path: `${BASE}/gettext/save`, method: 'POST', data }),
+	startGettextAiBatch: (domain, locale) =>
+		apiFetch({ path: `${BASE}/gettext/ai-batch`, method: 'POST', data: { domain, locale } }),
+	installCoreLanguagePacks: (locales = []) =>
+		apiFetch({ path: `${BASE}/gettext/install-core-packs`, method: 'POST', data: { locales } }),
 };

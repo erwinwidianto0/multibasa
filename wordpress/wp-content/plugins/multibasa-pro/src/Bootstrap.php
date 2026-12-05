@@ -3,12 +3,9 @@
  * Companion Pro Add-on Bootstrap for MultiBasa.
  *
  * Hooks cleanly into MultiBasa (Free) via standard WordPress actions/filters to provide
- * separate Pro-only modules:
- * - WooCommerce Multilingual (HPOS)
- * - Elementor v3 & v4 Atomic Integration + Elementor Switcher Widget
- * - SEO Meta (Yoast/Rank Math/AIOSEO), Translated URL Slugs & Multilingual XML Sitemaps
+ * 4 separate Pro-only modules:
+ * - SEO Meta (Yoast/Rank Math/AIOSEO), Translated UTF-8 URL Slugs & Multilingual XML Sitemaps
  * - Async Bulk Queue & Auto-Translate on Publish / Update
- * - Theme, Plugin & WordPress Core Gettext (.po/.mo/.json) Editor + AI Batch
  * - Privacy-First Local & Realtime Translation Analytics
  * - Agency White-Label, License Manager & 1-Click Self-Hosted Auto-Updates
  *
@@ -28,12 +25,7 @@ use MultiBasa\Pro\Engine\AutoTranslateHooks;
 use MultiBasa\Pro\Engine\QueueWorker;
 use MultiBasa\Pro\Frontend\AnalyticsTracker;
 use MultiBasa\Pro\Frontend\MultilingualSitemapProvider;
-use MultiBasa\Pro\Integrations\ElementorSwitcherWidget;
-use MultiBasa\Pro\Integrations\ElementorTranslator;
-use MultiBasa\Pro\Integrations\GettextAiBatch;
-use MultiBasa\Pro\Integrations\GettextTranslator;
 use MultiBasa\Pro\Integrations\SeoTranslator;
-use MultiBasa\Pro\Integrations\WooCommerceTranslator;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -52,11 +44,7 @@ final class Bootstrap {
 	private QueueWorker $queue;
 	private AutoTranslateHooks $auto_hooks;
 	private AnalyticsTracker $analytics_tracker;
-	private ElementorTranslator $elementor;
-	private WooCommerceTranslator $woocommerce;
 	private SeoTranslator $seo;
-	private GettextTranslator $gettext;
-	private GettextAiBatch $gettext_ai;
 	private ProRestController $rest;
 
 	private function __construct( Plugin $plugin ) {
@@ -71,11 +59,7 @@ final class Bootstrap {
 		$this->queue             = new QueueWorker( $this->jobs );
 		$this->auto_hooks        = new AutoTranslateHooks( $plugin->settings(), $plugin->content() );
 		$this->analytics_tracker = new AnalyticsTracker( $plugin->settings(), $plugin->router(), $this->analytics );
-		$this->elementor         = new ElementorTranslator( $plugin->settings(), $plugin->translations(), $plugin->translator(), $plugin->router() );
-		$this->woocommerce       = new WooCommerceTranslator( $plugin->settings(), $plugin->translations(), $plugin->translator(), $plugin->content(), $plugin->router() );
 		$this->seo               = new SeoTranslator( $plugin->settings(), $plugin->translations(), $plugin->translator(), $plugin->router() );
-		$this->gettext           = new GettextTranslator( $plugin->settings() );
-		$this->gettext_ai        = new GettextAiBatch( $this->gettext, $plugin->translator() );
 		$this->rest              = new ProRestController( $plugin, $this );
 	}
 
@@ -115,6 +99,7 @@ final class Bootstrap {
 		add_filter( 'multibasa_import_settings_guard', array( $this, 'filter_import_settings_guard' ), 10, 2 );
 
 		// Admin Shell & UI hooks.
+		add_filter( 'multibasa_has_pro_addon', '__return_true' );
 		add_filter( 'multibasa_show_upgrade_menu', '__return_false' );
 		add_filter( 'multibasa_admin_brand_label', array( $this, 'filter_admin_brand_label' ) );
 		add_filter( 'multibasa_plugin_list_entry', array( $this, 'filter_plugin_list_entry' ) );
@@ -126,50 +111,39 @@ final class Bootstrap {
 		add_filter( 'multibasa_admin_stats', array( $this, 'filter_admin_stats' ) );
 		add_action( 'multibasa_register_rest_routes', array( $this->rest, 'register_routes' ), 10, 3 );
 
-		// Boot all Pro modules cleanly.
+		// Boot all 4 Pro-only modules cleanly.
 		$this->queue->register_hooks();
 		$this->auto_hooks->register_queue_handlers( $this->queue );
 		$this->auto_hooks->register_auto_translate_hooks( $this->queue );
-		$this->elementor->register_hooks();
-		$this->woocommerce->register_hooks( $this->queue );
 		$this->seo->register_hooks();
 		$this->seo->register_queue_handlers( $this->queue );
-		$this->gettext->register_hooks();
-		$this->gettext_ai->register_queue_handler( $this->queue );
 		$this->analytics_tracker->register_hooks();
 
-		// Register Elementor Switcher Widget & assets.
-		add_action( 'elementor/frontend/after_register_styles', array( $this->plugin->switcher(), 'register_assets' ) );
-		add_action( 'elementor/frontend/after_register_scripts', array( $this->plugin->switcher(), 'register_assets' ) );
-		add_action( 'elementor/widgets/register', array( $this, 'register_elementor_widget' ) );
+		// Register async queue handlers for Free's built-in WooCommerce & Gettext services.
+		$this->queue->register_handler(
+			'woocommerce',
+			function ( mixed $item, string $target_locale, array $options ): bool {
+				return $this->plugin->woocommerce()->translate_product(
+					(int) $item,
+					$target_locale,
+					! empty( $options['overwrite_manual'] )
+				);
+			}
+		);
+		$this->plugin->gettext_ai()->register_queue_handler( $this->queue );
+		add_filter( 'multibasa_gettext_ai_batch', array( $this, 'filter_gettext_ai_batch_async' ), 10, 4 );
 
 		// Register Multilingual XML Sitemap provider.
 		add_action( 'init', array( $this, 'register_multilingual_sitemap' ), 25 );
 
-		// Hook Translated URL Slugs, WooCommerce routing, Elementor frontend & REST enrichers, and Live Editor Pro fields.
+		// Hook Translated URL Slugs, SEO Meta enrichers, and Live Editor Pro fields (priority 10 after Free's priority 5).
 		add_filter( 'multibasa_enable_translated_slugs', array( $this, 'filter_enable_translated_slugs' ) );
-		add_filter( 'multibasa_translated_endpoints', array( $this, 'filter_translated_endpoints' ) );
-		add_filter( 'multibasa_resolved_post_query_vars', array( $this, 'filter_resolved_post_query_vars' ), 10, 3 );
-		add_filter( 'multibasa_should_filter_post_content', array( $this, 'filter_should_filter_post_content' ), 10, 2 );
-		add_filter( 'multibasa_derived_excerpt_source', array( $this, 'filter_derived_excerpt_source' ), 10, 3 );
-		add_filter( 'multibasa_post_locale_status', array( $this, 'filter_post_locale_status' ), 10, 3 );
-		add_action( 'multibasa_before_reload_core_locale', array( $this, 'on_before_reload_core_locale' ), 10, 1 );
 		add_action( 'multibasa_translate_post_extra', array( $this, 'on_translate_post_extra' ), 10, 5 );
-		add_filter( 'multibasa_list_posts_query_args', array( $this, 'filter_list_posts_query_args' ), 10, 3 );
-		add_filter( 'multibasa_list_posts_item', array( $this, 'filter_list_posts_item' ), 10, 3 );
-		add_filter( 'multibasa_list_posts_response', array( $this, 'filter_list_posts_response' ), 10, 3 );
 		add_filter( 'multibasa_post_editor_extra_fields', array( $this, 'filter_post_editor_extra_fields' ), 10, 3 );
 		add_action( 'multibasa_save_manual_post_extra', array( $this, 'on_save_manual_post_extra' ), 10, 4 );
 		add_filter( 'multibasa_live_editor_config', array( $this, 'filter_live_editor_config' ), 10, 2 );
-		add_filter( 'multibasa_live_editor_page_context', array( $this, 'filter_live_editor_page_context' ), 10, 2 );
-		add_filter( 'multibasa_live_editor_queried_post_id', array( $this, 'filter_live_editor_queried_post_id' ) );
 		add_filter( 'multibasa_live_editor_context_extra', array( $this, 'filter_live_editor_context_extra' ), 10, 3 );
 		add_filter( 'multibasa_live_editor_save_extra', array( $this, 'filter_live_editor_save_extra' ), 10, 4 );
-
-		if ( $this->plugin->router()->is_secondary_language() && ! is_admin() ) {
-			add_filter( 'elementor/frontend/the_content', array( $this->plugin->output(), 'rewrite_internal_links_in_html' ), 99 );
-			add_filter( 'elementor/frontend/the_content', array( $this->plugin->output(), 'filter_visual_strings_in_fragment' ), 999 );
-		}
 
 		// Prune analytics table on MultiBasa daily log prune cron.
 		add_action(
@@ -215,34 +189,30 @@ final class Bootstrap {
 		return $this->analytics_tracker;
 	}
 
-	public function elementor(): ElementorTranslator {
-		return $this->elementor;
-	}
-
-	public function woocommerce(): WooCommerceTranslator {
-		return $this->woocommerce;
-	}
-
 	public function seo(): SeoTranslator {
 		return $this->seo;
 	}
 
-	public function gettext(): GettextTranslator {
-		return $this->gettext;
-	}
-
-	public function gettext_ai(): GettextAiBatch {
-		return $this->gettext_ai;
-	}
-
-	public function register_elementor_widget( mixed $widgets_manager ): void {
-		if ( ! is_object( $widgets_manager ) || ! method_exists( $widgets_manager, 'register' ) ) {
-			return;
+	/**
+	 * Upgrade Free's Gettext AI Batch endpoint to async background queue when Pro is active.
+	 *
+	 * @param mixed                $result Existing response or null.
+	 * @param string               $domain Text domain.
+	 * @param string               $locale Target locale.
+	 * @param array<string, mixed> $body   Request payload.
+	 * @return mixed
+	 */
+	public function filter_gettext_ai_batch_async( mixed $result, string $domain, string $locale, array $body = array() ): mixed {
+		if ( null !== $result ) {
+			return $result;
 		}
-		if ( ! class_exists( '\Elementor\Widget_Base' ) ) {
-			return;
-		}
-		$widgets_manager->register( new ElementorSwitcherWidget() );
+		$job_id = $this->plugin->gettext_ai()->enqueue_missing( $this->queue, $domain, $locale, true );
+		return array(
+			'ok'     => $job_id > 0,
+			'mode'   => 'async',
+			'job_id' => $job_id,
+			'job'    => $job_id > 0 ? $this->jobs->find( $job_id ) : null,
+		);
 	}
 
 	public function register_multilingual_sitemap(): void {
@@ -262,28 +232,10 @@ final class Bootstrap {
 		return ! empty( $this->plugin->settings()->get( 'auto_translate_slugs', true ) );
 	}
 
-	public function filter_should_filter_post_content( bool $should, int $post_id ): bool {
-		if ( ! $should || $post_id <= 0 ) {
-			return $should;
-		}
-		return 'builder' !== (string) get_post_meta( $post_id, '_elementor_edit_mode', true );
-	}
-
-	public function on_before_reload_core_locale( string $locale ): void {
-		$override_mo = $this->gettext->get_override_dir() . '/default-' . $locale . '.mo';
-		if ( file_exists( $override_mo ) && is_readable( $override_mo ) ) {
-			unload_textdomain( 'default' );
-			load_textdomain( 'default', $override_mo, $locale );
-		}
-	}
-
 	public function on_translate_post_extra( int $post_id, string $target_locale, bool $overwrite_manual, \WP_Post $post, array $body = array() ): void {
 		$all         = $this->plugin->settings()->all();
 		$include_seo = ! array_key_exists( 'include_seo', $body ) || ! empty( $body['include_seo'] );
 
-		if ( ! empty( $all['enable_woocommerce'] ) && 'product' === $post->post_type && class_exists( 'WooCommerce' ) ) {
-			$this->woocommerce->translate_product_extras( $post_id, $target_locale, $overwrite_manual );
-		}
 		if ( $include_seo && ! empty( $all['auto_translate_slugs'] ) ) {
 			$this->seo->translate_post_slug( $post_id, $target_locale, $overwrite_manual );
 		}
@@ -312,10 +264,7 @@ final class Bootstrap {
 	 */
 	public function filter_translator_safe_settings( array $safe_settings, array $all ): array {
 		$safe_settings['auto_translate_slugs'] = ! empty( $all['auto_translate_slugs'] );
-		$safe_settings['enable_woocommerce']   = ! empty( $all['enable_woocommerce'] );
-		$safe_settings['enable_elementor']     = ! empty( $all['enable_elementor'] );
 		$safe_settings['enable_seo']           = ! empty( $all['enable_seo'] );
-		$safe_settings['enable_gettext']       = ! empty( $all['enable_gettext'] );
 		return $safe_settings;
 	}
 
@@ -334,194 +283,13 @@ final class Bootstrap {
 	}
 
 	/**
-	 * @param array<string, string> $endpoints Existing custom endpoints.
-	 * @return array<string, string>
-	 */
-	public function filter_translated_endpoints( array $endpoints ): array {
-		$defaults = array(
-			'order-pay'                  => 'order-pay',
-			'order-received'             => 'order-received',
-			'orders'                     => 'orders',
-			'view-order'                 => 'view-order',
-			'downloads'                  => 'downloads',
-			'edit-account'               => 'edit-account',
-			'edit-address'               => 'edit-address',
-			'payment-methods'            => 'payment-methods',
-			'lost-password'              => 'lost-password',
-			'customer-logout'            => 'customer-logout',
-			'add-payment-method'         => 'add-payment-method',
-			'delete-payment-method'      => 'delete-payment-method',
-			'set-default-payment-method' => 'set-default-payment-method',
-		);
-		if ( function_exists( 'WC' ) && is_object( WC() ) && isset( WC()->query ) && is_object( WC()->query ) && method_exists( WC()->query, 'get_query_vars' ) ) {
-			foreach ( (array) WC()->query->get_query_vars() as $qvar => $ep_slug ) {
-				$ep_str = trim( (string) $ep_slug );
-				if ( '' !== $ep_str ) {
-					$defaults[ $ep_str ] = (string) $qvar;
-				}
-			}
-		}
-		return array_merge( $defaults, $endpoints );
-	}
-
-	/**
-	 * Resolve WooCommerce Shop page translated slugs to the `product` post type archive.
-	 *
-	 * @param mixed                $custom     Existing override.
-	 * @param array<string, mixed> $query_vars WP query vars.
-	 * @param \WP_Post             $post       Resolved post.
-	 * @return mixed
-	 */
-	public function filter_resolved_post_query_vars( mixed $custom, array $query_vars, \WP_Post $post ): mixed {
-		if (
-			'page' === $post->post_type &&
-			function_exists( 'wc_get_page_id' ) &&
-			(int) $post->ID > 0 &&
-			(int) $post->ID === (int) wc_get_page_id( 'shop' )
-		) {
-			unset( $query_vars['page'], $query_vars['pagename'] );
-			$query_vars['post_type'] = 'product';
-			return $query_vars;
-		}
-		return $custom;
-	}
-
-	public function filter_derived_excerpt_source( string $source, int $post_id, string $locale ): string {
-		if ( '' !== trim( $source ) || 'builder' !== (string) get_post_meta( $post_id, '_elementor_edit_mode', true ) ) {
-			return $source;
-		}
-		$el_rows = $this->plugin->translations()->get_for_object( 'elementor', $post_id, $locale );
-		if ( ! empty( $el_rows['strings_map']['translated_text'] ) ) {
-			$decoded = json_decode( (string) $el_rows['strings_map']['translated_text'], true );
-			if ( is_array( $decoded ) ) {
-				return implode( ' ', array_map( 'strval', array_values( $decoded ) ) );
-			}
-		}
-		return $source;
-	}
-
-	/**
-	 * Update post translation status map for Elementor builder posts.
-	 *
-	 * @param array{status: string, updated_at: ?string, is_manual: bool} $entry Status entry.
-	 * @return array{status: string, updated_at: ?string, is_manual: bool}
-	 */
-	public function filter_post_locale_status( array $entry, \WP_Post $post, string $locale ): array {
-		$post_id = (int) $post->ID;
-		if ( 'builder' !== (string) get_post_meta( $post_id, '_elementor_edit_mode', true ) ) {
-			return $entry;
-		}
-		$elementor_raw = (string) get_post_meta( $post_id, '_elementor_data', true );
-		if ( '' === trim( $elementor_raw ) ) {
-			return $entry;
-		}
-		$el_hash = $this->plugin->translations()->hash_text( $elementor_raw );
-		$el_rows = $this->plugin->translations()->get_for_object( 'elementor', $post_id, $locale );
-		$el_row  = $el_rows['strings_map'] ?? $el_rows['_elementor_data'] ?? null;
-
-		if ( 'untranslated' === $entry['status'] && is_array( $el_row ) ) {
-			$entry['status']     = (string) ( $el_row['source_hash'] ?? '' ) !== $el_hash ? 'outdated' : ( 1 === (int) ( $el_row['is_manual'] ?? 0 ) ? 'manual' : 'translated' );
-			$entry['updated_at'] = ! empty( $el_row['updated_at'] ) ? (string) $el_row['updated_at'] : null;
-			$entry['is_manual']  = 1 === (int) ( $el_row['is_manual'] ?? 0 );
-			return $entry;
-		}
-
-		if ( 'untranslated' !== $entry['status'] && ( ! is_array( $el_row ) || (string) ( $el_row['source_hash'] ?? '' ) !== $el_hash ) ) {
-			$entry['status'] = 'outdated';
-		}
-		return $entry;
-	}
-
-	/**
-	 * @param array<string, mixed> $query_args WP_Query args.
-	 * @return array<string, mixed>
-	 */
-	public function filter_list_posts_query_args( array $query_args, string $post_type, \WP_REST_Request $request ): array {
-		if ( 'product' !== $post_type ) {
-			return $query_args;
-		}
-		$wc_cat   = absint( $request->get_param( 'wc_cat' ) ?: 0 );
-		$wc_stock = sanitize_key( (string) ( $request->get_param( 'wc_stock' ) ?: '' ) );
-		if ( $wc_cat > 0 ) {
-			$query_args['tax_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
-				array(
-					'taxonomy' => 'product_cat',
-					'field'    => 'term_id',
-					'terms'    => array( $wc_cat ),
-				),
-			);
-		}
-		if ( in_array( $wc_stock, array( 'instock', 'outofstock' ), true ) ) {
-			$query_args['meta_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
-				array(
-					'key'   => '_stock_status',
-					'value' => $wc_stock,
-				),
-			);
-		}
-		return $query_args;
-	}
-
-	/**
-	 * @param array<string, mixed> $item Serialized post list item.
-	 * @return array<string, mixed>
-	 */
-	public function filter_list_posts_item( array $item, \WP_Post $post ): array {
-		$is_elementor    = 'builder' === (string) get_post_meta( (int) $post->ID, '_elementor_edit_mode', true );
-		$el_widget_count = 0;
-		if ( $is_elementor ) {
-			$raw_el = (string) get_post_meta( (int) $post->ID, '_elementor_data', true );
-			if ( '' !== trim( $raw_el ) ) {
-				$el_tree = json_decode( $raw_el, true );
-				if ( is_array( $el_tree ) ) {
-					$el_widget_count = count( $this->elementor->extract_strings( $el_tree ) );
-				}
-			}
-		}
-		$item['is_elementor']      = $is_elementor;
-		$item['elementor_widgets'] = $el_widget_count;
-		return $item;
-	}
-
-	/**
-	 * @param array<string, mixed> $response REST response payload.
-	 * @return array<string, mixed>
-	 */
-	public function filter_list_posts_response( array $response, string $post_type ): array {
-		if ( 'product' !== $post_type ) {
-			return $response;
-		}
-		$response['job_type'] = 'woocommerce';
-		if ( taxonomy_exists( 'product_cat' ) ) {
-			$product_cats = array();
-			$raw_cats     = get_terms( array( 'taxonomy' => 'product_cat', 'hide_empty' => false ) );
-			if ( is_array( $raw_cats ) ) {
-				foreach ( $raw_cats as $t ) {
-					if ( $t instanceof \WP_Term ) {
-						$product_cats[] = array(
-							'id'   => (int) $t->term_id,
-							'name' => (string) $t->name,
-						);
-					}
-				}
-			}
-			$response['product_categories'] = $product_cats;
-		}
-		return $response;
-	}
-
-	/**
 	 * @param array<string, mixed> $payload Editor payload.
 	 * @return array<string, mixed>
 	 */
 	public function filter_post_editor_extra_fields( array $payload, \WP_Post $post, string $locale ): array {
-		$pid          = (int) $post->ID;
-		$is_elementor = 'builder' === (string) get_post_meta( $pid, '_elementor_edit_mode', true );
-		$rows         = '' !== $locale ? $this->plugin->translations()->get_for_object( 'post', $pid, $locale ) : array();
-
-		$payload['is_elementor']     = $is_elementor;
-		$payload['elementor_fields'] = $is_elementor ? $this->elementor->get_editor_fields( $pid, $locale ) : array();
-		$payload['source']['slug']   = rawurldecode( (string) $post->post_name );
+		$pid                             = (int) $post->ID;
+		$rows                            = '' !== $locale ? $this->plugin->translations()->get_for_object( 'post', $pid, $locale ) : array();
+		$payload['source']['slug']       = rawurldecode( (string) $post->post_name );
 		$payload['translations']['slug'] = \MultiBasa\Core\Settings::sanitize_unicode_slug( (string) ( $rows['slug']['translated_text'] ?? '' ) );
 		$payload['is_manual']['slug']    = 1 === (int) ( $rows['slug']['is_manual'] ?? 0 );
 
@@ -537,10 +305,6 @@ final class Bootstrap {
 	 * @param array<string, mixed> $body Raw POST body.
 	 */
 	public function on_save_manual_post_extra( int $post_id, string $locale, array $body, string $source_locale ): void {
-		$el_edits = is_array( $body['elementor_fields'] ?? null ) ? $body['elementor_fields'] : array();
-		if ( ! empty( $el_edits ) ) {
-			$this->elementor->save_manual_fields( $post_id, $locale, $el_edits );
-		}
 		$fields = is_array( $body['translations'] ?? null ) ? $body['translations'] : array();
 		if ( array_key_exists( 'slug', $fields ) || isset( $body['slug'] ) ) {
 			$post       = get_post( $post_id );
@@ -577,27 +341,7 @@ final class Bootstrap {
 	}
 
 	/**
-	 * @param array<string, mixed> $ctx Live Editor page context.
-	 * @return array<string, mixed>
-	 */
-	public function filter_live_editor_page_context( array $ctx, int $post_id ): array {
-		$ctx['isElementor'] = $post_id > 0 && 'builder' === (string) get_post_meta( $post_id, '_elementor_edit_mode', true );
-		$ctx['isProduct']   = 'product' === (string) ( $ctx['postType'] ?? '' );
-		return $ctx;
-	}
-
-	public function filter_live_editor_queried_post_id( int $post_id ): int {
-		if ( $post_id > 0 ) {
-			return $post_id;
-		}
-		if ( function_exists( 'is_shop' ) && is_shop() && function_exists( 'wc_get_page_id' ) ) {
-			return max( 0, (int) wc_get_page_id( 'shop' ) );
-		}
-		return 0;
-	}
-
-	/**
-	 * Enrich Live Visual Page Translator context with URL Slug, Elementor blocks, and SEO Meta fields.
+	 * Enrich Live Visual Page Translator context with UTF-8 URL Slug and SEO Meta fields.
 	 *
 	 * @param array<string, mixed> $extra Extra context bundle.
 	 * @return array<string, mixed>
@@ -611,20 +355,12 @@ final class Bootstrap {
 			return $extra;
 		}
 
-		$rows             = $this->plugin->translations()->get_for_object( 'post', $post_id, $locale );
-		$is_elementor     = 'builder' === (string) get_post_meta( $post_id, '_elementor_edit_mode', true );
-		$elementor_fields = $is_elementor ? $this->elementor->get_editor_fields( $post_id, $locale ) : array();
-
+		$rows        = $this->plugin->translations()->get_for_object( 'post', $post_id, $locale );
 		$post_fields = is_array( $extra['post_fields'] ?? null ) ? $extra['post_fields'] : array();
-		// Insert UTF-8 URL Slug right after post_title, and hide raw post_content when Elementor fields are present.
-		$rebuilt = array();
+		$rebuilt     = array();
 		foreach ( $post_fields as $pf ) {
-			$key = (string) ( $pf['key'] ?? '' );
-			if ( 'post_content' === $key && $is_elementor && ! empty( $elementor_fields ) ) {
-				continue;
-			}
 			$rebuilt[] = $pf;
-			if ( 'post_title' === $key ) {
+			if ( 'post_title' === (string) ( $pf['key'] ?? '' ) ) {
 				$rebuilt[] = array(
 					'key'        => 'slug',
 					'label'      => 'URL Slug (UTF-8)',
@@ -676,32 +412,13 @@ final class Bootstrap {
 			),
 		);
 
-		$rev_entries = is_array( $extra['reverse_entries'] ?? null ) ? $extra['reverse_entries'] : array();
-		foreach ( $elementor_fields as $ef ) {
-			$tr_el  = (string) ( $ef['translated'] ?? '' );
-			$src_el = (string) ( $ef['source'] ?? '' );
-			if ( '' !== trim( $tr_el ) && '' !== trim( $src_el ) ) {
-				$rev_entries[] = array(
-					'source'     => trim( wp_strip_all_tags( $src_el ) ),
-					'translated' => $tr_el,
-					'kind'       => 'elementor',
-					'object_id'  => $post_id,
-					'field_key'  => (string) ( $ef['path'] ?? '' ),
-					'is_manual'  => false,
-					'is_global'  => false,
-				);
-			}
-		}
-
-		$extra['post_fields']      = $rebuilt;
-		$extra['elementor_fields'] = $elementor_fields;
-		$extra['seo_fields']       = $seo_fields;
-		$extra['reverse_entries']  = $rev_entries;
+		$extra['post_fields'] = $rebuilt;
+		$extra['seo_fields']  = $seo_fields;
 		return $extra;
 	}
 
 	/**
-	 * Handle Pro field saves (`elementor`, `seo`, and `post_field` `slug`) inside Live Visual Page Translator.
+	 * Handle Pro field saves (`seo`, and `post_field` `slug`) inside Live Visual Page Translator.
 	 *
 	 * @param mixed                $response      Existing response or null.
 	 * @param string               $kind          Save kind.
@@ -748,15 +465,6 @@ final class Bootstrap {
 			return rest_ensure_response( array( 'ok' => true, 'translated_text' => $clean ) );
 		}
 
-		if ( 'elementor' === $kind && $target_id > 0 && '' !== $field_key ) {
-			if ( ! \MultiBasa\Core\Roles::can_translate_post( $target_id ) ) {
-				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Akses ditolak.' ), 403 );
-			}
-			$clean = wp_kses_post( $translated );
-			$this->elementor->save_manual_fields( $target_id, $locale, array( $field_key => $clean ) );
-			return rest_ensure_response( array( 'ok' => true, 'translated_text' => $clean ) );
-		}
-
 		if ( 'seo' === $kind && $target_id > 0 && '' !== $field_key ) {
 			if ( ! \MultiBasa\Core\Roles::can_translate_post( $target_id ) ) {
 				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Akses ditolak.' ), 403 );
@@ -800,10 +508,7 @@ final class Bootstrap {
 			$defaults,
 			array(
 				'auto_translate_slugs'      => true,
-				'enable_woocommerce'        => true,
-				'enable_elementor'          => true,
 				'enable_seo'                => true,
-				'enable_gettext'            => true,
 				'auto_translate_on_publish' => false,
 				'auto_translate_on_update'  => false,
 				'auto_translate_post_types' => array( 'post', 'page', 'product' ),
@@ -852,10 +557,7 @@ final class Bootstrap {
 			$sanitized,
 			array(
 				'auto_translate_slugs'      => ! array_key_exists( 'auto_translate_slugs', $raw ) || ! empty( $raw['auto_translate_slugs'] ),
-				'enable_woocommerce'        => ! array_key_exists( 'enable_woocommerce', $raw ) || ! empty( $raw['enable_woocommerce'] ),
-				'enable_elementor'          => ! array_key_exists( 'enable_elementor', $raw ) || ! empty( $raw['enable_elementor'] ),
 				'enable_seo'                => ! array_key_exists( 'enable_seo', $raw ) || ! empty( $raw['enable_seo'] ),
-				'enable_gettext'            => ! array_key_exists( 'enable_gettext', $raw ) || ! empty( $raw['enable_gettext'] ),
 				'auto_translate_on_publish' => ! empty( $raw['auto_translate_on_publish'] ),
 				'auto_translate_on_update'  => ! empty( $raw['auto_translate_on_update'] ),
 				'auto_translate_post_types' => array_values( array_unique( $clean_pt ) ),
@@ -913,8 +615,7 @@ final class Bootstrap {
 				$out['analytics'] = 'Analytics';
 			}
 			if ( 'content' === $key ) {
-				$out['bulk']    = 'en' === $admin_lang ? 'Bulk & SEO' : 'Massal & SEO';
-				$out['gettext'] = 'en' === $admin_lang ? 'Theme & Plugins' : 'Tema & Plugin';
+				$out['bulk'] = 'en' === $admin_lang ? 'Bulk & SEO' : 'Massal & SEO';
 			}
 		}
 		$out['license'] = 'en' === $admin_lang ? 'License & Pro' : 'Lisensi & Pro';
@@ -928,7 +629,6 @@ final class Bootstrap {
 	public function filter_admin_tab_slugs( array $slugs ): array {
 		$slugs['analytics'] = 'multibasa-analytics';
 		$slugs['bulk']      = 'multibasa-bulk';
-		$slugs['gettext']   = 'multibasa-gettext';
 		$slugs['license']   = 'multibasa-license';
 		return $slugs;
 	}

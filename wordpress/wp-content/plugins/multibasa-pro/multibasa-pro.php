@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       MultiBasa Pro
  * Plugin URI:        https://multibasa.com/
- * Description:       Companion Pro add-on for MultiBasa: WooCommerce Multilingual (HPOS), Elementor v3/v4 Atomic, SEO Meta & Translated URL Slugs, Async Bulk & Auto-Translate Queue, Gettext .po/.mo Translator + AI Batch, Cookieless Local Analytics, and Agency White-Label. Requires MultiBasa (Free).
+ * Description:       Companion Pro add-on for MultiBasa: SEO Meta (Yoast/Rank Math/AIOSEO), Translated UTF-8 URL Slugs & Multilingual XML Sitemaps, Async Bulk & Auto-Translate Queue, Cookieless Local & Realtime Analytics, Agency White-Label, and 1-Click Self-Hosted Auto-Updates. Requires MultiBasa (Free).
  * Version:           1.0.0
  * Requires at least: 6.4
  * Requires PHP:      8.0

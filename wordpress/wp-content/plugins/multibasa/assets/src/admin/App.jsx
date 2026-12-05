@@ -19,6 +19,7 @@ import { Badge } from './components/arc/badge/badge';
 import { Skeleton } from './components/arc/skeleton/skeleton';
 import ContentManagerTab from './tabs/ContentManagerTab';
 import DashboardTab from './tabs/DashboardTab';
+import GettextTab from './tabs/GettextTab';
 import GlossaryTab from './tabs/GlossaryTab';
 import LanguagesTab from './tabs/LanguagesTab';
 import ProvidersTab from './tabs/ProvidersTab';
@@ -52,6 +53,7 @@ const DEFAULT_TAB_SLUGS = {
 	languages: 'multibasa-languages',
 	providers: 'multibasa-providers',
 	content: 'multibasa-content',
+	gettext: 'multibasa-gettext',
 	glossary: 'multibasa-glossary',
 	switcher: 'multibasa-switcher',
 	upgrade: 'multibasa-upgrade',
@@ -102,7 +104,6 @@ export default function App({ config }) {
 	const ProActiveProgressCard = proComponents.ActiveProgressCard || null;
 	const ProAnalyticsTab = proComponents.AnalyticsTab || null;
 	const ProBulkTranslateTab = proComponents.BulkTranslateTab || null;
-	const ProGettextTab = proComponents.GettextTab || null;
 	const ProLicenseTab = proComponents.LicenseTab || null;
 	const runFullSiteTranslation = proComponents.runFullSiteTranslation || null;
 
@@ -344,7 +345,7 @@ export default function App({ config }) {
 				{ id: 'providers', label: navLabels.providers },
 				{ id: 'content', label: navLabels.content },
 				...(hasProAddon && ProBulkTranslateTab ? [{ id: 'bulk', label: navLabels.bulk }] : []),
-				...(hasProAddon && ProGettextTab ? [{ id: 'gettext', label: navLabels.gettext }] : []),
+				{ id: 'gettext', label: navLabels.gettext },
 				{ id: 'glossary', label: navLabels.glossary },
 				{ id: 'switcher', label: navLabels.switcher },
 				...(config.showUpgradeMenu && !hasProAddon ? [{ id: 'upgrade', label: navLabels.upgrade }] : []),
@@ -547,8 +548,8 @@ export default function App({ config }) {
 										onNotify={notify}
 									/>
 								)}
-								{canManage && tab === 'gettext' && ProGettextTab && (
-									<ProGettextTab
+								{canManage && tab === 'gettext' && (
+									<GettextTab
 										settings={settings}
 										catalog={catalog}
 										uiLang={uiLang}

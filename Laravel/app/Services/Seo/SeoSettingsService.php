@@ -19,7 +19,7 @@ class SeoSettingsService
 
     public const MAX_TITLE_LENGTH = 65;
 
-    public const DEFAULT_SITE_DESCRIPTION = 'MultiBasa adalah plugin WordPress multibahasa gratis dengan bahasa target tanpa batas, AI BYOK, Live Editor, Custom Translate, serta SEO hreflang & RTL.';
+    public const DEFAULT_SITE_DESCRIPTION = 'MultiBasa adalah plugin WordPress multibahasa gratis dengan bahasa tanpa batas, WooCommerce, Elementor, editor .po/.mo, AI BYOK, dan Live Editor.';
 
     public const DEFAULT_ROBOTS_ADVANCED = 'max-snippet:-1, max-image-preview:large, max-video-preview:-1';
 
@@ -470,9 +470,9 @@ class SeoSettingsService
                 'path' => '/fitur',
                 'en_path' => '/en/features',
                 'default_title' => 'Fitur MultiBasa: Free Core & Add-on Pro WordPress',
-                'default_desc' => 'Fitur MultiBasa Free (bahasa tanpa batas, AI BYOK, Live Editor, hreflang & RTL) dan add-on Pro (WooCommerce, Elementor, SEO Meta, Bulk & Analytics).',
+                'default_desc' => 'Fitur MultiBasa Free (bahasa tanpa batas, WooCommerce, Elementor, .po/.mo, AI BYOK) & Pro (SEO Meta, Slug UTF-8, Bulk Auto-Translate & Analytics).',
                 'default_en_title' => 'MultiBasa Features: Free Core & Pro Add-on for WordPress',
-                'default_en_desc' => 'MultiBasa Free (unlimited languages, BYOK AI, Live Editor, hreflang & RTL) plus Pro add-on (WooCommerce, Elementor, SEO Meta, Slugs, Bulk & Analytics).',
+                'default_en_desc' => 'MultiBasa Free (unlimited languages, WooCommerce, Elementor, .po/.mo, BYOK AI) plus Pro (SEO Meta, UTF-8 Slugs, Bulk Auto-Translate & Analytics).',
             ],
             'pricing' => [
                 'label' => __('seo_svc.page_pricing'),
@@ -480,9 +480,9 @@ class SeoSettingsService
                 'path' => '/harga',
                 'en_path' => '/en/pricing',
                 'default_title' => 'Harga MultiBasa: Edisi Gratis & Add-on Pro WordPress',
-                'default_desc' => 'Bandingkan MultiBasa Free (bahasa tanpa batas & inti WP) dengan paket add-on Pro untuk WooCommerce, Elementor, SEO Meta/Slug, Bulk & Analytics.',
+                'default_desc' => 'Bandingkan MultiBasa Free (bahasa tanpa batas, WooCommerce, Elementor, .po/.mo) dengan add-on Pro untuk SEO Meta/Slug, Bulk Queue & Analytics.',
                 'default_en_title' => 'MultiBasa Pricing: Free Core & Pro Add-on Plans',
-                'default_en_desc' => 'Compare MultiBasa Free (unlimited languages & core WP) with Pro add-on plans for WooCommerce, Elementor, SEO Meta/Slugs, Bulk Queue & Analytics.',
+                'default_en_desc' => 'Compare MultiBasa Free (unlimited languages, WooCommerce, Elementor, .po/.mo) with Pro plans for SEO Meta/Slugs, Bulk Queue, Analytics & White-Label.',
             ],
             'docs' => [
                 'label' => __('seo_svc.page_docs'),

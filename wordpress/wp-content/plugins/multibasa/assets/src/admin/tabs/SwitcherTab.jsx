@@ -37,12 +37,12 @@ export default function SwitcherTab({
 		translator_roles: Array.isArray(settings.translator_roles) ? settings.translator_roles : [],
 		telemetry_opt_in: Boolean(settings.telemetry_opt_in),
 		delete_data_on_uninstall: Boolean(settings.delete_data_on_uninstall),
+		enable_woocommerce: settings.enable_woocommerce !== false,
+		enable_elementor: settings.enable_elementor !== false,
+		enable_gettext: settings.enable_gettext !== false,
 		...(ProSettingsPanel
 			? {
-					enable_woocommerce: settings.enable_woocommerce !== false,
-					enable_elementor: settings.enable_elementor !== false,
 					enable_seo: settings.enable_seo !== false,
-					enable_gettext: settings.enable_gettext !== false,
 					enable_analytics: Boolean(settings.enable_analytics),
 					analytics_exclude_admins:
 						settings.analytics_exclude_admins !== undefined ? Boolean(settings.analytics_exclude_admins) : true,
@@ -612,6 +612,79 @@ export default function SwitcherTab({
 							</div>
 						</div>
 					</div>
+				</div>
+			</section>
+
+			<section className={ui.surfaceCard} aria-labelledby={`${id}-integrations`}>
+				<div className={ui.surfaceHead}>
+					<div className={ui.surfaceTitleGroup}>
+						<h3 id={`${id}-integrations`} className={ui.surfaceTitle}>
+							{t('Integrasi ekosistem WordPress', 'WordPress ecosystem integrations')}
+						</h3>
+						<p className={ui.surfaceMeta}>
+							{t('Aktifkan integrasi bawaan MultiBasa untuk WooCommerce, Elementor, dan katalog tema/plugin', 'Enable built-in MultiBasa integrations for WooCommerce, Elementor, and theme/plugin catalogs')}
+						</p>
+					</div>
+				</div>
+				<div className={ui.rowList}>
+					<div className={ui.settingRowCompact}>
+						<div className={ui.settingCopy}>
+							<span id={`${id}-woo`} className={ui.settingTitle}>
+								{t('WooCommerce (HPOS)', 'WooCommerce (HPOS)')}
+							</span>
+							<p id={`${id}-woo-hint`} className={ui.settingHint}>
+								{t('Produk, variasi, atribut, kategori, keranjang, checkout, endpoint akun, dan email pesanan.', 'Products, variations, attributes, categories, cart, checkout, account endpoints, and order emails.')}
+							</p>
+						</div>
+						<Switch
+							aria-labelledby={`${id}-woo`}
+							aria-describedby={`${id}-woo-hint`}
+							checked={form.enable_woocommerce !== false}
+							onCheckedChange={(enable_woocommerce) => patchForm({ enable_woocommerce })}
+						/>
+					</div>
+
+					<div className={ui.settingRowCompact}>
+						<div className={ui.settingCopy}>
+							<span id={`${id}-el`} className={ui.settingTitle}>
+								{t('Elementor v3 dan v4 Atomic', 'Elementor v3 and v4 Atomic')}
+							</span>
+							<p id={`${id}-el-hint`} className={ui.settingHint}>
+								{t('Overlay teks non-destruktif menjaga tata letak dan style 100% utuh plus widget Language Switcher.', 'Non-destructive text overlay keeps layouts and styles 100% intact plus the Elementor Language Switcher widget.')}
+							</p>
+						</div>
+						<Switch
+							aria-labelledby={`${id}-el`}
+							aria-describedby={`${id}-el-hint`}
+							checked={form.enable_elementor !== false}
+							onCheckedChange={(enable_elementor) => patchForm({ enable_elementor })}
+						/>
+					</div>
+
+					<div className={ui.settingRowCompact}>
+						<div className={ui.settingCopy}>
+							<span id={`${id}-gettext`} className={ui.settingTitle}>
+								{t('Override sistem, tema, dan plugin (.po/.mo)', 'Core, theme, and plugin overrides (.po/.mo)')}
+							</span>
+							<p id={`${id}-gettext-hint`} className={ui.settingHint}>
+								{t('Kompilasi berkas .po/.mo/.json tervalidasi dan paket bahasa resmi WordPress.org.', 'Compiles sanitized .po/.mo/.json catalogs and official WordPress.org language packs.')}
+							</p>
+						</div>
+						<Switch
+							aria-labelledby={`${id}-gettext`}
+							aria-describedby={`${id}-gettext-hint`}
+							checked={form.enable_gettext !== false}
+							onCheckedChange={(enable_gettext) => patchForm({ enable_gettext })}
+						/>
+					</div>
+				</div>
+				<div className={`${ui.surfaceFooter} ${ui.surfaceFooterEnd}`}>
+					<Button loading={saving} onClick={save}>
+						{saved && <Check size={15} strokeWidth={1.75} aria-hidden="true" />}
+						{saved
+							? t('Tersimpan', 'Saved')
+							: t('Simpan pengaturan switcher dan sistem', 'Save switcher and system settings')}
+					</Button>
 				</div>
 			</section>
 

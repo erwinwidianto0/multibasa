@@ -19,7 +19,8 @@ use MultiBasa\Database\TranslationRepo;
 use MultiBasa\Frontend\OutputFilter;
 use MultiBasa\Frontend\Router;
 use MultiBasa\Frontend\Switcher;
-use MultiBasa\Pro\Integrations\GettextTranslator;
+use MultiBasa\Integrations\GettextTranslator;
+use MultiBasa\Integrations\MoCompiler;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -49,20 +50,31 @@ final class SecurityReviewRegressionTest {
 			'src/Engine/QueueWorker.php',
 			'src/Frontend/AnalyticsTracker.php',
 			'src/Frontend/MultilingualSitemapProvider.php',
-			'src/Integrations/WooCommerceTranslator.php',
-			'src/Integrations/ElementorTranslator.php',
-			'src/Integrations/ElementorSwitcherWidget.php',
 			'src/Integrations/SeoTranslator.php',
-			'src/Integrations/GettextTranslator.php',
-			'src/Integrations/GettextAiBatch.php',
-			'src/Integrations/PoParser.php',
-			'src/Integrations/MoCompiler.php',
-			'src/Integrations/SourceStringExtractor.php',
+			'src/LicenseClient.php',
+			'src/SelfHostedUpdater.php',
 			'assets/frontend/analytics.js',
 		);
 		foreach ( $forbidden_files as $rel ) {
 			if ( file_exists( ABSPATH . $rel ) ) {
 				throw new \RuntimeException( "Pro-only file must not exist inside Free plugin: {$rel}" );
+			}
+		}
+
+		// Verify Free plugin includes core WooCommerce, Elementor, and hardened Gettext modules.
+		$required_free_files = array(
+			'src/Integrations/WooCommerceTranslator.php',
+			'src/Integrations/ElementorTranslator.php',
+			'src/Integrations/ElementorSwitcherWidget.php',
+			'src/Integrations/GettextTranslator.php',
+			'src/Integrations/GettextAiBatch.php',
+			'src/Integrations/PoParser.php',
+			'src/Integrations/MoCompiler.php',
+			'src/Integrations/SourceStringExtractor.php',
+		);
+		foreach ( $required_free_files as $rel ) {
+			if ( ! file_exists( ABSPATH . $rel ) ) {
+				throw new \RuntimeException( "Required Free ecosystem file missing: {$rel}" );
 			}
 		}
 
@@ -133,24 +145,48 @@ final class SecurityReviewRegressionTest {
 		}
 	}
 
-	public function test_pro_gettext_sanitizer_blocks_arbitrary_js_css_and_event_handlers(): void {
+	public function test_gettext_sanitizer_blocks_arbitrary_js_css_php_and_event_handlers(): void {
 		$entries = array(
 			array(
 				'original'    => 'Add to cart',
-				'translation' => 'Tambah <script>alert(1)</script><style>body{display:none}</style><img src=x onerror=alert(1)>',
+				'translation' => 'Tambah <?php echo 1; ?><script>alert(1)</script><style>body{display:none}</style><img src=x onerror=alert(1)>',
 			),
 			array(
 				'original'    => 'Read <a href="%s">terms</a>',
-				'translation' => 'Baca <a href="javascript:alert(1)" onclick="evil()">syarat</a><script>x()</script>',
+				'translation' => 'Baca <a href="javascript:alert(1)" style="color:red" onclick="evil()">syarat</a><script>x()</script><style>.a{color:red}</style>',
 			),
 		);
 
 		$clean = GettextTranslator::sanitize_gettext_entries( $entries );
-		if ( str_contains( strtolower( $clean[0]['translation'] ), '<script' ) || str_contains( strtolower( $clean[0]['translation'] ), '<style' ) || str_contains( strtolower( $clean[0]['translation'] ), 'onerror' ) ) {
-			throw new \RuntimeException( 'Plain-text gettext entry must strip all HTML/JS/CSS: ' . $clean[0]['translation'] );
+		if (
+			str_contains( strtolower( $clean[0]['translation'] ), '<script' ) ||
+			str_contains( strtolower( $clean[0]['translation'] ), '<style' ) ||
+			str_contains( strtolower( $clean[0]['translation'] ), 'onerror' ) ||
+			str_contains( $clean[0]['translation'], '<?php' )
+		) {
+			throw new \RuntimeException( 'Plain-text gettext entry must strip all HTML/JS/CSS/PHP: ' . $clean[0]['translation'] );
 		}
-		if ( str_contains( strtolower( $clean[1]['translation'] ), '<script' ) || str_contains( strtolower( $clean[1]['translation'] ), 'javascript:' ) || str_contains( strtolower( $clean[1]['translation'] ), 'onclick' ) ) {
-			throw new \RuntimeException( 'HTML gettext entry must strip script/onclick/javascript: URI: ' . $clean[1]['translation'] );
+		if (
+			str_contains( strtolower( $clean[1]['translation'] ), '<script' ) ||
+			str_contains( strtolower( $clean[1]['translation'] ), '<style' ) ||
+			str_contains( strtolower( $clean[1]['translation'] ), 'style=' ) ||
+			str_contains( strtolower( $clean[1]['translation'] ), 'javascript:' ) ||
+			str_contains( strtolower( $clean[1]['translation'] ), 'onclick' )
+		) {
+			throw new \RuntimeException( 'HTML gettext entry must strip script/style/onclick/javascript: URI: ' . $clean[1]['translation'] );
+		}
+
+		// Defense-in-depth: MoCompiler must also sanitize directly if called with unsanitized entries.
+		$compiler = new MoCompiler();
+		$jed_raw  = $compiler->compile_jed_json( $entries, 'demo', 'id_ID' );
+		if ( str_contains( strtolower( $jed_raw ), '<script' ) || str_contains( strtolower( $jed_raw ), '<style' ) || str_contains( strtolower( $jed_raw ), 'javascript:' ) ) {
+			throw new \RuntimeException( 'MoCompiler::compile_jed_json must sanitize dangerous HTML/JS/CSS: ' . $jed_raw );
+		}
+
+		// Verify RestController protects all /gettext/* routes with $admin_perm and sanitizes before save_and_compile.
+		$rest_code = (string) file_get_contents( ABSPATH . 'src/Admin/RestController.php' );
+		if ( ! str_contains( $rest_code, 'GettextTranslator::sanitize_gettext_entries' ) ) {
+			throw new \RuntimeException( 'RestController::save_gettext_strings must explicitly sanitize gettext entries.' );
 		}
 	}
 

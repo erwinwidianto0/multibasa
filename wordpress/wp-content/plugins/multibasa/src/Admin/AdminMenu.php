@@ -42,6 +42,7 @@ final class AdminMenu {
 		'languages' => 'multibasa-languages',
 		'providers' => 'multibasa-providers',
 		'content'   => 'multibasa-content',
+		'gettext'   => 'multibasa-gettext',
 		'glossary'  => 'multibasa-glossary',
 		'switcher'  => 'multibasa-switcher',
 		'upgrade'   => 'multibasa-upgrade',
@@ -180,6 +181,7 @@ final class AdminMenu {
 				'languages' => 'Languages & URLs',
 				'providers' => 'AI Providers',
 				'content'   => 'Content & Editor',
+				'gettext'   => 'Theme & Plugins',
 				'glossary'  => 'Glossary',
 				'switcher'  => 'Switcher & Settings',
 			)
@@ -189,6 +191,7 @@ final class AdminMenu {
 				'languages' => 'Bahasa & URL',
 				'providers' => 'Provider AI',
 				'content'   => 'Konten & Editor',
+				'gettext'   => 'Tema & Plugin',
 				'glossary'  => 'Glosarium',
 				'switcher'  => 'Switcher & Sistem',
 			);

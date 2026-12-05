@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       MultiBasa
  * Plugin URI:        https://multibasa.com/en/features
- * Description:       Bring-Your-Own-Key (BYOK) AI multilingual translation plugin for WordPress posts, pages, menus, Gutenberg blocks, live visual editor, and SEO hreflang.
+ * Description:       Bring-Your-Own-Key (BYOK) AI multilingual plugin for WordPress with unlimited target languages, WooCommerce HPOS, Elementor v3/v4, Theme & Plugin .po/.mo editor, Live Visual Editor, and SEO hreflang/RTL.
  * Version:           1.0.0
  * Requires at least: 6.4
  * Requires PHP:      8.0
@@ -69,6 +69,16 @@ register_deactivation_hook(
 );
 
 // WordPress 4.6+ automatically loads plugin translations from WordPress.org for the `multibasa` text domain.
+
+// Declare WooCommerce HPOS (High-Performance Order Storage) compatibility early.
+add_action(
+	'before_woocommerce_init',
+	static function (): void {
+		if ( class_exists( '\Automattic\WooCommerce\Utilities\FeaturesUtil' ) ) {
+			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', __FILE__, true );
+		}
+	}
+);
 
 add_action(
 	'plugins_loaded',

@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from '@wordpress/element';
 import { Check, Download, Languages, RefreshCw, Sparkles } from 'lucide-react';
-import { api } from '../api/proClient';
-import { pickText } from '../../../../multibasa/assets/src/admin/i18n/ui';
-import { Badge } from '../../../../multibasa/assets/src/admin/components/arc/badge/badge';
-import { Button } from '../../../../multibasa/assets/src/admin/components/arc/button/button';
-import { EmptyState } from '../../../../multibasa/assets/src/admin/components/arc/empty-state/empty-state';
-import { Progress } from '../../../../multibasa/assets/src/admin/components/arc/progress/progress';
-import { SearchField } from '../../../../multibasa/assets/src/admin/components/arc/search-field/search-field';
-import SegmentedControl from '../../../../multibasa/assets/src/admin/components/arc/segmented-control/segmented-control';
-import { Skeleton } from '../../../../multibasa/assets/src/admin/components/arc/skeleton/skeleton';
-import ui from '../../../../multibasa/assets/src/admin/styles/ArcPage.module.css';
+import { api } from '../api/client';
+import { pickText } from '../i18n/ui';
+import { Badge } from '../components/arc/badge/badge';
+import { Button } from '../components/arc/button/button';
+import { EmptyState } from '../components/arc/empty-state/empty-state';
+import { Progress } from '../components/arc/progress/progress';
+import { SearchField } from '../components/arc/search-field/search-field';
+import SegmentedControl from '../components/arc/segmented-control/segmented-control';
+import { Skeleton } from '../components/arc/skeleton/skeleton';
+import ui from '../styles/ArcPage.module.css';
 
 function HighlightPlaceholders({ text }) {
 	const parts = String(text || '').split(/(%(?:\d+\$)?[sdfu%])/g);
@@ -164,15 +164,15 @@ export default function GettextTab({ settings, catalog, uiLang = 'id', canManage
 					setSaved(true);
 					onNotify(
 						t(
-							`Berhasil dikompilasi ke ${(res.files || []).length} berkas (.po, .mo, .l10n.php, .json).`,
-							`Compiled successfully to ${(res.files || []).length} files (.po, .mo, .l10n.php, .json).`
+							`Berhasil dikompilasi ke ${(res.files || []).length} berkas (.po, .mo, .json).`,
+							`Compiled successfully to ${(res.files || []).length} files (.po, .mo, .json).`
 						)
 					);
 				} else {
 					onNotify(
 						t(
-							'Sebagian berkas gagal ditulis. Periksa izin direktori wp-content/languages/multibasa/.',
-							'Some files failed to write. Check permissions for wp-content/languages/multibasa/.'
+							'Sebagian berkas gagal ditulis. Periksa izin direktori wp-content/uploads/multibasa-languages/.',
+							'Some files failed to write. Check permissions for wp-content/uploads/multibasa-languages/.'
 						),
 						'err'
 					);
@@ -195,6 +195,20 @@ export default function GettextTab({ settings, catalog, uiLang = 'id', canManage
 							`AI string job #${res.job.id} started for domain ${domain}.`
 						)
 					);
+				} else if (res.ok && Number(res.translated || 0) > 0) {
+					const rem = Number(res.remaining || 0);
+					onNotify(
+						rem > 0
+							? t(
+									`${res.translated} string berhasil diterjemahkan & dikompilasi (${rem} tersisa — klik lagi untuk batch berikutnya).`,
+									`${res.translated} strings translated & compiled (${rem} remaining — click again for the next batch).`
+								)
+							: t(
+									`Seluruh ${res.translated} string kosong pada domain ${domain} selesai diterjemahkan & dikompilasi.`,
+									`All ${res.translated} missing strings for ${domain} have been translated & compiled.`
+								)
+					);
+					loadCatalog(domain, locale, false);
 				} else {
 					onNotify(t('Tidak ada string kosong yang perlu diterjemahkan pada domain ini.', 'No untranslated strings remaining for this domain.'));
 				}
@@ -246,7 +260,7 @@ export default function GettextTab({ settings, catalog, uiLang = 'id', canManage
 					<h2 className={ui.title}>{t('Terjemahan sistem, tema, dan plugin', 'Core, theme, and plugin strings')}</h2>
 					<p className={ui.subtitle}>
 						{t('Edit string WordPress Core, Tema, dan Plugin langsung di sini. Berkas dikompilasi ke', 'Edit WordPress Core, Theme, and Plugin strings directly. Files compile to')}{' '}
-						<code className={ui.codeChip}>wp-content/languages/multibasa/</code>{' '}
+						<code className={ui.codeChip}>wp-content/uploads/multibasa-languages/</code>{' '}
 						{t('agar aman saat update.', 'so overrides survive updates.')}
 					</p>
 				</div>

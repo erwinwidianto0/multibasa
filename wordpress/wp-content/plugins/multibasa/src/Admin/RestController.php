@@ -16,6 +16,7 @@ use MultiBasa\Core\Plugin;
 use MultiBasa\Core\Roles;
 use MultiBasa\Core\Settings;
 use MultiBasa\Integrations\ContentTranslator;
+use MultiBasa\Integrations\GettextTranslator;
 use MultiBasa\Providers\ProviderException;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -393,6 +394,53 @@ final class RestController {
 			)
 		);
 
+		// Theme, Plugin & WP Core Gettext (.po / .mo / .json) Editor — strictly Administrator (`manage_options`) only.
+		register_rest_route(
+			self::NAMESPACE,
+			'/gettext/domains',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'list_gettext_domains' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+		register_rest_route(
+			self::NAMESPACE,
+			'/gettext/strings',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'get_gettext_strings' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+		register_rest_route(
+			self::NAMESPACE,
+			'/gettext/save',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'save_gettext_strings' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+		register_rest_route(
+			self::NAMESPACE,
+			'/gettext/ai-batch',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'start_gettext_ai_batch' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+		register_rest_route(
+			self::NAMESPACE,
+			'/gettext/install-core-packs',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'install_core_language_packs' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
+
 		// Allow companion add-on plugins to register additional REST routes cleanly.
 		do_action( 'multibasa_register_rest_routes', self::NAMESPACE, $admin_perm, $translate_perm, $this );
 	}
@@ -657,6 +705,9 @@ final class RestController {
 				'url_mode'              => $all['url_mode'] ?? 'subdirectory',
 				'prefix_default_locale' => ! empty( $all['prefix_default_locale'] ),
 				'admin_language'        => $all['admin_language'] ?? 'auto',
+				'enable_woocommerce'    => ! empty( $all['enable_woocommerce'] ),
+				'enable_elementor'      => ! empty( $all['enable_elementor'] ),
+				'enable_gettext'        => ! empty( $all['enable_gettext'] ),
 			);
 			return rest_ensure_response(
 				array(
@@ -2640,5 +2691,97 @@ final class RestController {
 				'translated_text' => $source_text,
 			)
 		);
+	}
+
+	public function list_gettext_domains(): \WP_REST_Response {
+		return rest_ensure_response(
+			array(
+				'domains'                => $this->plugin->gettext()->scan_domains(),
+				'installed_core_locales' => $this->plugin->gettext()->get_installed_core_locales(),
+			)
+		);
+	}
+
+	public function install_core_language_packs( \WP_REST_Request $request ): \WP_REST_Response {
+		$body    = $request->get_json_params();
+		$locales = is_array( $body['locales'] ?? null ) ? array_map( 'strval', $body['locales'] ) : array();
+		if ( empty( $locales ) ) {
+			$locales = array_values(
+				array_unique(
+					array_merge(
+						array( (string) $this->plugin->settings()->get( 'source_locale', 'id_ID' ) ),
+						(array) $this->plugin->settings()->get( 'target_locales', array() )
+					)
+				)
+			);
+		}
+
+		$results = $this->plugin->gettext()->install_core_language_packs( $locales );
+		return rest_ensure_response(
+			array(
+				'ok'                     => true,
+				'results'                => $results,
+				'installed_core_locales' => $this->plugin->gettext()->get_installed_core_locales(),
+			)
+		);
+	}
+
+	public function get_gettext_strings( \WP_REST_Request $request ): \WP_REST_Response {
+		$domain = sanitize_key( (string) ( $request->get_param( 'domain' ) ?: '' ) );
+		$locale = sanitize_text_field( (string) ( $request->get_param( 'locale' ) ?: 'id_ID' ) );
+		$rescan = (bool) $request->get_param( 'rescan' );
+		if ( '' === $domain ) {
+			return new \WP_REST_Response( array( 'message' => 'Domain wajib dipilih.' ), 400 );
+		}
+		return rest_ensure_response( $this->plugin->gettext()->load_catalog( $domain, $locale, $rescan ) );
+	}
+
+	public function save_gettext_strings( \WP_REST_Request $request ): \WP_REST_Response {
+		$body    = $request->get_json_params();
+		$domain  = sanitize_key( (string) ( $body['domain'] ?? '' ) );
+		$locale  = sanitize_text_field( (string) ( $body['locale'] ?? 'id_ID' ) );
+		$entries = is_array( $body['entries'] ?? null ) ? $body['entries'] : array();
+		$headers = is_array( $body['headers'] ?? null ) ? $body['headers'] : array();
+
+		if ( '' === $domain ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Domain tidak valid.' ), 400 );
+		}
+
+		// Explicitly sanitize every gettext entry at the REST boundary (defense-in-depth with save_and_compile & MoCompiler).
+		$sanitized_entries = GettextTranslator::sanitize_gettext_entries( $entries );
+		$res               = $this->plugin->gettext()->save_and_compile( $domain, $locale, $sanitized_entries, $headers );
+		return rest_ensure_response( $res );
+	}
+
+	public function start_gettext_ai_batch( \WP_REST_Request $request ): \WP_REST_Response {
+		$body   = $request->get_json_params();
+		$domain = sanitize_key( (string) ( $body['domain'] ?? '' ) );
+		$locale = sanitize_text_field( (string) ( $body['locale'] ?? 'id_ID' ) );
+
+		if ( '' === $domain || '' === $locale ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Domain dan bahasa target wajib dipilih.' ), 400 );
+		}
+
+		// Allow Pro companion add-on to handle async background queue when active.
+		$async_result = apply_filters( 'multibasa_gettext_ai_batch', null, $domain, $locale, is_array( $body ) ? $body : array() );
+		if ( $async_result instanceof \WP_REST_Response ) {
+			return $async_result;
+		}
+		if ( is_array( $async_result ) ) {
+			return rest_ensure_response( $async_result );
+		}
+
+		try {
+			$res = $this->plugin->gettext_ai()->translate_missing_batch( $domain, $locale, 40, true );
+			return rest_ensure_response( $res );
+		} catch ( ProviderException $e ) {
+			return new \WP_REST_Response(
+				array(
+					'ok'      => false,
+					'message' => $e->getMessage(),
+				),
+				$e->get_http_status() >= 400 ? $e->get_http_status() : 502
+			);
+		}
 	}
 }

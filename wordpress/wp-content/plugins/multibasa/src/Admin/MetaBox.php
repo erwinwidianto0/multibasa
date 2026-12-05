@@ -139,7 +139,7 @@ final class MetaBox {
 					'restUrl'          => esc_url_raw( rest_url( RestController::NAMESPACE ) ),
 					'nonce'            => wp_create_nonce( 'wp_rest' ),
 					'flagsUrl'         => esc_url_raw( MLBS_URL . 'assets/flags/' ),
-					'hasProAddon'      => Plugin::has_pro_addon(),
+					'hasProAddon'      => (bool) apply_filters( 'multibasa_has_pro_addon', false ),
 					'contentPageUrl'   => esc_url_raw( admin_url( 'admin.php?page=multibasa-content' ) ),
 					'bulkPageUrl'      => esc_url_raw( admin_url( 'admin.php?page=multibasa-bulk' ) ),
 					'languagesPageUrl' => esc_url_raw( admin_url( 'admin.php?page=multibasa-languages' ) ),

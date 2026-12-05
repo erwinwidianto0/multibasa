@@ -16,7 +16,7 @@ use MultiBasa\Engine\HtmlTokenizer;
 use MultiBasa\Engine\PromptBuilder;
 use MultiBasa\Engine\TranslationService;
 use MultiBasa\Frontend\Router;
-use MultiBasa\Pro\Integrations\ElementorTranslator;
+use MultiBasa\Integrations\ElementorTranslator;
 use MultiBasa\Providers\ProviderFactory;
 
 if ( ! defined( 'ABSPATH' ) ) {

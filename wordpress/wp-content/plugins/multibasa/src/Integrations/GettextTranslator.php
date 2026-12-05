@@ -12,7 +12,7 @@
 
 declare(strict_types=1);
 
-namespace MultiBasa\Pro\Integrations;
+namespace MultiBasa\Integrations;
 
 use MultiBasa\Core\Settings;
 
@@ -686,7 +686,9 @@ final class GettextTranslator {
 			if ( '' === $val ) {
 				return '';
 			}
-			// Always strip <script> and <style> blocks completely first.
+			// Always strip PHP tags and <script> / <style> blocks completely first (never permit arbitrary PHP/JS/CSS).
+			$val = (string) preg_replace( '/<\?(?:php|=)?.*?\?>/is', '', $val );
+			$val = str_ireplace( array( '<?php', '<?=', '<?' ), '', $val );
 			$val = (string) preg_replace( '#<(script|style)\b[^>]*>.*?</\1>#is', '', $val );
 			$has_source_html = (bool) preg_match( '/<[a-z][^>]*>/i', $source_ref );
 			if ( ! $has_source_html ) {
@@ -698,7 +700,7 @@ final class GettextTranslator {
 				return wp_kses( $val, $allowed_html, array( 'http', 'https', 'mailto' ) );
 			}
 			$stripped = strip_tags( $val, '<a><strong><b><em><i><span><br><code><small><abbr>' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
-			$stripped = (string) preg_replace( '/\son[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $stripped );
+			$stripped = (string) preg_replace( '/\s(?:on[a-z]+|style)\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $stripped );
 			$stripped = (string) preg_replace( '/\b(href|src)\s*=\s*(["\'])\s*(?:javascript|vbscript|data):[^"\']*\2/i', '$1=$2#$2', $stripped );
 			return $stripped;
 		};

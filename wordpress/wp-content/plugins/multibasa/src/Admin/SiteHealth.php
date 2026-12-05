@@ -210,11 +210,13 @@ final class SiteHealth {
 					),
 				),
 				'integrations'     => array(
-					'label' => __( 'Fitur Inti Aktif', 'multibasa' ),
+					'label' => __( 'Integrasi Aktif', 'multibasa' ),
 					'value' => sprintf(
-						'Multilingual Search: %s | URL Mode: %s',
-						! empty( $settings['enable_multilingual_search'] ) ? 'Aktif' : 'Nonaktif',
-						(string) ( $settings['url_mode'] ?? 'subdirectory' )
+						'WooCommerce: %s | Elementor: %s | Gettext: %s | Search: %s',
+						class_exists( 'WooCommerce' ) ? ( ! empty( $settings['enable_woocommerce'] ) ? 'Aktif' : 'Nonaktif' ) : 'Tidak terpasang',
+						defined( 'ELEMENTOR_VERSION' ) ? ( ! empty( $settings['enable_elementor'] ) ? 'Aktif' : 'Nonaktif' ) : 'Tidak terpasang',
+						! empty( $settings['enable_gettext'] ) ? 'Aktif' : 'Nonaktif',
+						! empty( $settings['enable_multilingual_search'] ) ? 'Aktif' : 'Nonaktif'
 					),
 				),
 				'cache_plugins'    => array(

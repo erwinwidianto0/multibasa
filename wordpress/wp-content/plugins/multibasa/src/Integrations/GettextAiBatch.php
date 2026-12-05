@@ -11,9 +11,8 @@
 
 declare(strict_types=1);
 
-namespace MultiBasa\Pro\Integrations;
+namespace MultiBasa\Integrations;
 
-use MultiBasa\Pro\Engine\QueueWorker;
 use MultiBasa\Engine\TranslationService;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -30,7 +29,10 @@ final class GettextAiBatch {
 		$this->service = $service;
 	}
 
-	public function register_queue_handler( QueueWorker $queue ): void {
+	public function register_queue_handler( object $queue ): void {
+		if ( ! method_exists( $queue, 'register_handler' ) ) {
+			return;
+		}
 		$queue->register_handler(
 			'gettext',
 			function ( mixed $chunk_descriptor, string $target_locale, array $options ): void {
@@ -47,7 +49,12 @@ final class GettextAiBatch {
 		);
 	}
 
-	public function enqueue_missing( QueueWorker $queue, string $domain, string $target_locale, bool $include_fuzzy = true ): int {
+	/**
+	 * Find all untranslated (and optionally fuzzy) entry indices for a domain/locale.
+	 *
+	 * @return array<int, int>
+	 */
+	public function find_missing_indices( string $domain, string $target_locale, bool $include_fuzzy = true ): array {
 		$catalog = $this->gettext->load_catalog( $domain, $target_locale );
 		$indices = array();
 
@@ -63,6 +70,41 @@ final class GettextAiBatch {
 			}
 		}
 
+		return $indices;
+	}
+
+	/**
+	 * Translate up to `$limit` untranslated/fuzzy strings synchronously for standalone usage.
+	 *
+	 * @return array{ok: bool, translated: int, remaining: int}
+	 */
+	public function translate_missing_batch( string $domain, string $target_locale, int $limit = 40, bool $include_fuzzy = true ): array {
+		$missing = $this->find_missing_indices( $domain, $target_locale, $include_fuzzy );
+		if ( empty( $missing ) ) {
+			return array(
+				'ok'         => true,
+				'translated' => 0,
+				'remaining'  => 0,
+			);
+		}
+
+		$batch_size = max( 1, min( 60, $limit ) );
+		$slice      = array_slice( $missing, 0, $batch_size );
+		$res        = $this->translate_indices( $domain, $target_locale, $slice );
+
+		return array(
+			'ok'         => (bool) $res['ok'],
+			'translated' => (int) $res['translated'],
+			'remaining'  => max( 0, count( $missing ) - count( $slice ) ),
+		);
+	}
+
+	public function enqueue_missing( object $queue, string $domain, string $target_locale, bool $include_fuzzy = true ): int {
+		if ( ! method_exists( $queue, 'enqueue' ) ) {
+			return 0;
+		}
+		$indices = $this->find_missing_indices( $domain, $target_locale, $include_fuzzy );
+
 		if ( empty( $indices ) ) {
 			return 0;
 		}
@@ -75,7 +117,7 @@ final class GettextAiBatch {
 			);
 		}
 
-		return $queue->enqueue( 'gettext', $target_locale, $chunks, array( 'batch_size' => 1 ) );
+		return (int) $queue->enqueue( 'gettext', $target_locale, $chunks, array( 'batch_size' => 1 ) );
 	}
 
 	/**

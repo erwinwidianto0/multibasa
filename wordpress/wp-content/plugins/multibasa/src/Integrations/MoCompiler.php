@@ -10,7 +10,7 @@
 
 declare(strict_types=1);
 
-namespace MultiBasa\Pro\Integrations;
+namespace MultiBasa\Integrations;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -26,7 +26,8 @@ final class MoCompiler {
 	 * @return string Raw binary .mo bytes.
 	 */
 	public function compile_mo( array $entries, array $headers = array() ): string {
-		$map = array();
+		$entries = GettextTranslator::sanitize_gettext_entries( $entries );
+		$map     = array();
 
 		$merged_headers = array_merge(
 			array(
@@ -124,6 +125,7 @@ final class MoCompiler {
 	 * @return string JSON payload.
 	 */
 	public function compile_jed_json( array $entries, string $domain, string $locale ): string {
+		$entries  = GettextTranslator::sanitize_gettext_entries( $entries );
 		$messages = array(
 			'' => array(
 				'domain' => $domain,

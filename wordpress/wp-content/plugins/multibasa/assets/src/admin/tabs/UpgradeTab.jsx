@@ -1,4 +1,4 @@
-import { ArrowUpRight, BarChart3, Check, Globe2, Languages, Layers, Search, ShieldCheck, ShoppingBag, Sparkles } from 'lucide-react';
+import { ArrowUpRight, BarChart3, Check, Search, ShieldCheck, Sparkles } from 'lucide-react';
 import { pickText } from '../i18n/ui';
 import { Badge } from '../components/arc/badge/badge';
 import ui from '../styles/ArcPage.module.css';
@@ -8,22 +8,6 @@ export default function UpgradeTab({ uiLang = 'id' }) {
 	const pricingUrl = 'https://multibasa.com/en/pricing';
 
 	const proModules = [
-		{
-			icon: ShoppingBag,
-			title: t('WooCommerce Multilingual (HPOS)', 'WooCommerce Multilingual (HPOS)'),
-			desc: t(
-				'Terjemahkan produk, variasi, atribut, kategori, keranjang, checkout, halaman Akun Saya, hingga email transaksi pelanggan.',
-				'Translate products, variations, attributes, categories, cart, checkout, My Account endpoints, and customer order emails.'
-			),
-		},
-		{
-			icon: Layers,
-			title: t('Integrasi Elementor v3 & v4 Atomic', 'Elementor v3 & v4 Atomic Integration'),
-			desc: t(
-				'Overlay teks non-destruktif untuk widget Elementor klasik, Pro, dan v4 Atomic beserta widget Language Switcher khusus Elementor.',
-				'Non-destructive text overlay for Classic, Pro, and v4 Atomic widgets plus a dedicated Elementor Language Switcher widget.'
-			),
-		},
 		{
 			icon: Search,
 			title: t('SEO Meta, Slug URL UTF-8 & XML Sitemap', 'SEO Meta, UTF-8 URL Slugs & XML Sitemaps'),
@@ -36,29 +20,21 @@ export default function UpgradeTab({ uiLang = 'id' }) {
 			icon: Sparkles,
 			title: t('Antrean Massal & Auto-Translate Otomatis', 'Async Bulk Queue & Auto-Translate'),
 			desc: t(
-				'Terjemahkan ratusan konten sekaligus lewat antrean latar belakang dengan cooldown kuota otomatis, serta terjemahan otomatis saat publikasi.',
-				'Translate hundreds of items in background queues with automatic rate-limit cooldowns plus auto-translate on publish or update.'
-			),
-		},
-		{
-			icon: Languages,
-			title: t('Editor Tema, Plugin & WP Core (.po/.mo)', 'Theme, Plugin & WP Core Editor (.po/.mo)'),
-			desc: t(
-				'Pindai dan terjemahkan string antarmuka tema dan plugin WordPress (termasuk kompilasi .mo dan paket bahasa resmi WordPress.org).',
-				'Scan and translate theme and plugin interface strings with .mo compilation and official WordPress.org language pack downloads.'
+				'Terjemahkan ratusan konten sekaligus lewat antrean latar belakang (Action Scheduler / WP-Cron) dengan cooldown kuota otomatis, terjemahan 1-klik seluruh situs, dan auto-translate saat publikasi.',
+				'Translate hundreds of items in background queues (Action Scheduler / WP-Cron) with automatic rate-limit cooldowns, 1-click full-site translation, and auto-translate on publish.'
 			),
 		},
 		{
 			icon: BarChart3,
 			title: t('Analytics Pengunjung Tanpa Cookie & Realtime', 'Cookieless Local & Realtime Analytics'),
 			desc: t(
-				'Pantau distribusi bahasa pengunjung, klik switcher, sumber trafik, dan pengunjung aktif secara realtime 100% di database lokal.',
+				'Pantau distribusi bahasa pengunjung, klik switcher, sumber trafik, dan pengunjung aktif secara realtime 100% di database lokal Anda.',
 				'Track language traffic distribution, switcher clicks, referrers, and realtime active visitors 100% inside your local WordPress database.'
 			),
 		},
 		{
 			icon: ShieldCheck,
-			title: t('Agency White-Label & Pembaruan 1-Klik', 'Agency White-Label & 1-Click Updates'),
+			title: t('Agency White-Label, Pembaruan 1-Klik & Prioritas', 'Agency White-Label, 1-Click Updates & Priority Support'),
 			desc: t(
 				'Ganti nama merek plugin dan label menu untuk situs klien (paket Agency) beserta pembaruan 1-klik langsung dari dashboard WP Admin.',
 				'Rebrand the plugin name and admin menu for client sites (Agency plan) with 1-click updates right inside WP Admin.'
@@ -73,8 +49,8 @@ export default function UpgradeTab({ uiLang = 'id' }) {
 					<h2 className={ui.title}>{t('MultiBasa Pro (Add-on Pendamping)', 'MultiBasa Pro (Companion Add-on)')}</h2>
 					<p className={ui.subtitle}>
 						{t(
-							'MultiBasa Free sudah mendukung bahasa target tanpa batas, routing SEO hreflang/RTL, Visual Live Editor, Glosarium, dan AI BYOK. Pasang add-on terpisah MultiBasa Pro ketika Anda membutuhkan modul lanjutan di bawah ini.',
-							'MultiBasa Free already includes unlimited target languages, hreflang/RTL SEO routing, Live Visual Editor, Glossary, and BYOK AI. Install the separate MultiBasa Pro companion add-on when you need the advanced modules below.'
+							'MultiBasa Free sudah mencakup bahasa target tanpa batas, WooCommerce HPOS, Elementor v3/v4 Atomic, Editor .po/.mo Tema & Plugin, Visual Live Editor, Glosarium, dan AI BYOK. Pasang add-on terpisah MultiBasa Pro ketika Anda membutuhkan 4 modul otomatisasi & SEO lanjutan di bawah ini.',
+							'MultiBasa Free already includes unlimited target languages, WooCommerce HPOS, Elementor v3/v4 Atomic, Theme & Plugin .po/.mo Editor, Live Visual Editor, Glossary, and BYOK AI. Install the separate MultiBasa Pro companion add-on when you need the 4 automation & SEO modules below.'
 						)}
 					</p>
 				</div>

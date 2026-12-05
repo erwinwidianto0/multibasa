@@ -12,24 +12,9 @@ export default function ProSettingsPanel({ form, patchForm, saving, saved, onSav
 
 	const integrationRows = [
 		{
-			key: 'enable_woocommerce',
-			title: t('WooCommerce (HPOS)', 'WooCommerce (HPOS)'),
-			hint: t('Produk, variasi, atribut, keranjang, dan endpoint akun.', 'Products, variations, attributes, cart, and account endpoints.'),
-		},
-		{
-			key: 'enable_elementor',
-			title: t('Elementor v3 dan v4 Atomic', 'Elementor v3 and v4 Atomic'),
-			hint: t('Overlay non-destruktif menjaga tata letak dan style 100% utuh.', 'Non-destructive text overlay keeps layout and styles 100% intact.'),
-		},
-		{
 			key: 'enable_seo',
 			title: t('SEO metadata, slug URL, dan sitemap XML', 'SEO metadata, URL slugs, and XML sitemaps'),
 			hint: t('Yoast, Rank Math, AIOSEO, slug UTF-8, dan XML sitemap per bahasa.', 'Yoast, Rank Math, AIOSEO, UTF-8 slugs, and per-language XML sitemaps.'),
-		},
-		{
-			key: 'enable_gettext',
-			title: t('Override sistem, tema, dan plugin (.po/.mo)', 'Core, theme, and plugin overrides (.po/.mo)'),
-			hint: t('Kompilasi berkas .mo dan paket bahasa resmi WordPress.', 'Compiles .mo catalogs and official WordPress language packs.'),
 		},
 	];
 

@@ -11,7 +11,7 @@
 
 declare(strict_types=1);
 
-namespace MultiBasa\Pro\Integrations;
+namespace MultiBasa\Integrations;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
