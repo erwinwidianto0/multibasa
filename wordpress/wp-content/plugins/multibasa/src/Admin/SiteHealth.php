@@ -2,9 +2,8 @@
 /**
  * WordPress Core Site Health Integration (Tools -> Site Health -> Status & Info).
  *
- * Adds 4 live status checks (Permalinks, WP_LANG_DIR writability, AI Provider
- * readiness + failover, Queue/Cron engine) and a safe debug info section with
- * zero sensitive credentials exposed.
+ * Adds live status checks (Permalinks, Protected Language Storage, AI Provider
+ * readiness + failover) and a safe debug info section with zero sensitive credentials exposed.
  *
  * @package MultiBasa\Admin
  */
@@ -13,9 +12,9 @@ declare(strict_types=1);
 
 namespace MultiBasa\Admin;
 
+use MultiBasa\Core\LanguageStorage;
 use MultiBasa\Core\Plugin;
 use MultiBasa\Core\Roles;
-use MultiBasa\Integrations\MoCompiler;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -51,6 +50,10 @@ final class SiteHealth {
 		$tests['direct']['multibasa_permalinks'] = array(
 			'label' => __( 'MultiBasa — Permalink & URL Routing', 'multibasa' ),
 			'test'  => array( $this, 'test_permalinks' ),
+		);
+		$tests['direct']['multibasa_storage']    = array(
+			'label' => __( 'MultiBasa — Keamanan Penyimpanan Katalog Bahasa', 'multibasa' ),
+			'test'  => array( $this, 'test_storage_protection' ),
 		);
 		$tests['direct']['multibasa_provider']   = array(
 			'label' => __( 'MultiBasa — Konfigurasi Provider AI BYOK', 'multibasa' ),
@@ -99,7 +102,96 @@ final class SiteHealth {
 	}
 
 	/**
-	 * Test 2: Verify primary BYOK AI provider is configured (and report fallback failover status).
+	 * Test 2: Verify private language catalog directory writability, server deny guards,
+	 * HTTP direct-access protection, and legacy migration integrity.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function test_storage_protection(): array {
+		$storage = $this->plugin->gettext()->get_storage_status( true, true );
+		$mig     = is_array( $storage['migration'] ?? null ) ? $storage['migration'] : array();
+		$gettext = function_exists( 'admin_url' ) ? admin_url( 'admin.php?page=multibasa-gettext' ) : 'admin.php?page=multibasa-gettext';
+
+		if ( 'exposed' === ( $storage['status'] ?? '' ) ) {
+			return array(
+				'label'       => __( 'Direktori katalog bahasa MultiBasa dapat diakses publik via HTTP', 'multibasa' ),
+				'status'      => 'critical',
+				'badge'       => array(
+					'label' => 'MultiBasa',
+					'color' => 'red',
+				),
+				'description' => '<p>' . esc_html__( 'Uji HTTP langsung berhasil membaca berkas uji dari direktori katalog bahasa. Server Anda tidak menerapkan aturan blokir .htaccess/web.config (mis. Nginx atau AllowOverride None), sehingga MultiBasa menolak penulisan katalog baru hingga akses langsung diblokir.', 'multibasa' ) . '</p><pre><code>' . esc_html( (string) ( $storage['nginx_snippet'] ?? LanguageStorage::NGINX_DENY_SNIPPET ) ) . '</code></pre>',
+				'actions'     => '<p><a href="' . esc_url( $gettext ) . '">' . esc_html__( 'Buka Pengelola Katalog Bahasa', 'multibasa' ) . '</a></p>',
+				'test'        => 'multibasa_storage',
+			);
+		}
+
+		if ( empty( $storage['ok'] ) || empty( $storage['writable'] ) ) {
+			$err = ! empty( $storage['errors'] ) ? implode( ' ', (array) $storage['errors'] ) : __( 'Direktori penyimpanan tidak dapat ditulis atau file proteksi gagal dibuat.', 'multibasa' );
+			return array(
+				'label'       => __( 'Penyimpanan katalog bahasa MultiBasa gagal proteksi atau tidak dapat ditulis', 'multibasa' ),
+				'status'      => 'critical',
+				'badge'       => array(
+					'label' => 'MultiBasa',
+					'color' => 'red',
+				),
+				'description' => '<p>' . esc_html( $err ) . '</p>',
+				'actions'     => '<p><a href="' . esc_url( $gettext ) . '">' . esc_html__( 'Periksa Status Penyimpanan', 'multibasa' ) . '</a></p>',
+				'test'        => 'multibasa_storage',
+			);
+		}
+
+		if ( in_array( (string) ( $mig['status'] ?? 'none' ), array( 'partial', 'failed' ), true ) ) {
+			return array(
+				'label'       => __( 'Migrasi katalog bahasa lama MultiBasa perlu ditinjau', 'multibasa' ),
+				'status'      => 'recommended',
+				'badge'       => array(
+					'label' => 'MultiBasa',
+					'color' => 'orange',
+				),
+				'description' => '<p>' . esc_html__( 'Sebagian berkas di folder lama multibasa-languages/ gagal disalin atau diverifikasi ke multibasa/languages/. Berkas lama tetap dipertahankan tanpa dihapus.', 'multibasa' ) . '</p>',
+				'actions'     => '<p><a href="' . esc_url( $gettext ) . '">' . esc_html__( 'Jalankan Verifikasi Ulang Migrasi', 'multibasa' ) . '</a></p>',
+				'test'        => 'multibasa_storage',
+			);
+		}
+
+		if ( ! empty( $storage['is_effectively_protected'] ) ) {
+			return array(
+				'label'       => __( 'Penyimpanan katalog bahasa MultiBasa terlindungi dengan aman', 'multibasa' ),
+				'status'      => 'good',
+				'badge'       => array(
+					'label' => 'MultiBasa',
+					'color' => 'green',
+				),
+				'description' => '<p>' . esc_html(
+					sprintf(
+						/* translators: 1: storage path, 2: server type, 3: protection result */
+						__( 'Katalog .po/.mo/.json tersimpan di %1$s (%2$s, status proteksi: %3$s).', 'multibasa' ),
+						(string) ( $storage['display_path'] ?? 'wp-content/uploads/multibasa/languages/' ),
+						(string) ( $storage['server_type'] ?? 'unknown' ),
+						! empty( $storage['outside_docroot'] ) ? 'outside document root' : (string) ( $storage['http_probe_status'] ?? 'verified' )
+					)
+				) . '</p>',
+				'actions'     => '',
+				'test'        => 'multibasa_storage',
+			);
+		}
+
+		return array(
+			'label'       => __( 'Aturan blokir server web diperlukan untuk direktori katalog MultiBasa (Nginx)', 'multibasa' ),
+			'status'      => 'recommended',
+			'badge'       => array(
+				'label' => 'MultiBasa',
+				'color' => 'orange',
+			),
+			'description' => '<p>' . esc_html__( 'Server Nginx atau proxy Anda tidak membaca berkas .htaccess, sehingga perlindungan akses HTTP langsung belum dapat dipastikan secara otomatis. Tambahkan aturan deny berikut pada konfigurasi Nginx Anda atau pindahkan uploads ke luar document root:', 'multibasa' ) . '</p><pre><code>' . esc_html( (string) ( $storage['nginx_snippet'] ?? LanguageStorage::NGINX_DENY_SNIPPET ) ) . '</code></pre>',
+			'actions'     => '<p><a href="' . esc_url( $gettext ) . '">' . esc_html__( 'Verifikasi di Halaman Tema & Plugin', 'multibasa' ) . '</a></p>',
+			'test'        => 'multibasa_storage',
+		);
+	}
+
+	/**
+	 * Test 3: Verify primary BYOK AI provider is configured (and report fallback failover status).
 	 *
 	 * @return array<string, mixed>
 	 */
@@ -167,6 +259,8 @@ final class SiteHealth {
 
 		$cache_plugins = self::detect_cache_plugins();
 		$seo_plugin    = self::detect_seo_plugin();
+		$storage       = $this->plugin->gettext()->get_storage_status( false, false );
+		$mig           = is_array( $storage['migration'] ?? null ) ? $storage['migration'] : array();
 
 		$info['multibasa'] = array(
 			'label'  => 'MultiBasa',
@@ -226,6 +320,18 @@ final class SiteHealth {
 				'translator_roles' => array(
 					'label' => __( 'Peran Tim Penerjemah', 'multibasa' ),
 					'value' => implode( ', ', array_unique( $roles ) ),
+				),
+				'catalog_storage'  => array(
+					'label' => __( 'Direktori Katalog Bahasa', 'multibasa' ),
+					'value' => sprintf(
+						'%s (server: %s, protected: %s, outside_docroot: %s, probe: %s, migration: %s)',
+						(string) ( $storage['display_path'] ?? 'wp-content/uploads/multibasa/languages/' ),
+						(string) ( $storage['server_type'] ?? 'unknown' ),
+						! empty( $storage['is_effectively_protected'] ) ? 'yes' : 'no',
+						! empty( $storage['outside_docroot'] ) ? 'yes' : 'no',
+						(string) ( $storage['http_probe_status'] ?? 'not_checked' ),
+						(string) ( $mig['status'] ?? 'none' )
+					),
 				),
 			),
 		);

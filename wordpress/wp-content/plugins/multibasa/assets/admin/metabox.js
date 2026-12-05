@@ -31,7 +31,6 @@
 				body: JSON.stringify({
 					post_id: Number(btn.dataset.post),
 					target_locale: btn.dataset.locale,
-					include_seo: true,
 				}),
 			})
 				.then(function (r) {

@@ -3,7 +3,7 @@
  * WP-CLI Command Suite for MultiBasa (`wp multibasa ...`).
  *
  * Enables timeout-free large-scale translations (5,000+ WooCommerce products / CPTs),
- * server-cron queue processing, .mo/.l10n.php recompilation, JSON/CSV/XLIFF 1.2
+ * server-cron queue processing, .mo/.json recompilation, JSON/CSV/XLIFF 1.2
  * backup/import, and diagnostics directly from the terminal.
  *
  * @package MultiBasa\Cli
@@ -83,7 +83,7 @@ final class MultiBasaCommand {
 			),
 			array(
 				'metric' => 'Cached Translations',
-				'value'  => sprintf( '%d total (%d manual locked)', (int) ( $stats['total'] ?? 0 ), (int) ( $stats['manual'] ?? 0 ) ),
+				'value'  => sprintf( '%d total (%d manual locked)', (int) ( $stats['total_entries'] ?? 0 ), (int) ( $stats['manual_entries'] ?? 0 ) ),
 			),
 			array(
 				'metric' => 'Translator Roles',
@@ -184,15 +184,12 @@ final class MultiBasaCommand {
 	 * [--overwrite-manual]
 	 * : Overwrite manually edited translations (default: false).
 	 *
-	 * [--include-seo]
-	 * : Also translate URL slug and SEO metadata (Yoast/Rank Math/AIOSEO).
-	 *
 	 * [--dry-run]
 	 * : Preview matching posts and target locales without calling any AI provider.
 	 *
 	 * ## EXAMPLES
 	 *
-	 *     wp multibasa translate --post-type=product --locale=en_US --limit=500 --include-seo
+	 *     wp multibasa translate --post-type=product --locale=en_US --limit=500
 	 *     wp multibasa translate --ids=12,18 --locale=all --dry-run
 	 *
 	 * @param array<int, string>   $args       Positional arguments.
@@ -205,10 +202,9 @@ final class MultiBasaCommand {
 			\WP_CLI::error( 'No active target locales matched. Configure target languages in MultiBasa first.' );
 		}
 
-		$overwrite   = ! empty( $assoc_args['overwrite-manual'] );
-		$include_seo = ! empty( $assoc_args['include-seo'] );
-		$dry_run     = ! empty( $assoc_args['dry-run'] );
-		$limit       = isset( $assoc_args['limit'] ) ? max( 0, (int) $assoc_args['limit'] ) : 100;
+		$overwrite = ! empty( $assoc_args['overwrite-manual'] );
+		$dry_run   = ! empty( $assoc_args['dry-run'] );
+		$limit     = isset( $assoc_args['limit'] ) ? max( 0, (int) $assoc_args['limit'] ) : 100;
 
 		if ( ! empty( $assoc_args['ids'] ) ) {
 			$post_ids = array_values( array_filter( array_map( 'absint', explode( ',', (string) $assoc_args['ids'] ) ) ) );
@@ -273,6 +269,7 @@ final class MultiBasaCommand {
 				}
 				try {
 					$this->plugin->content()->translate_post( $pid, $locale, $overwrite );
+					do_action( 'multibasa_cli_translated_post', $pid, $locale, $overwrite, $assoc_args );
 					++$ok_count;
 					\WP_CLI::log( sprintf( 'OK #%d (%s) -> %s', $pid, $post->post_type, $locale ) );
 				} catch ( ProviderException $e ) {

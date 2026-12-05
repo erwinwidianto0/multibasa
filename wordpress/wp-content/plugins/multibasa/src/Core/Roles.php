@@ -102,6 +102,9 @@ final class Roles {
 				return false;
 			}
 			$parent_id = (int) $post->post_parent;
+			if ( $parent_id === $post_id ) {
+				return false;
+			}
 			return 0 === $parent_id || self::can_translate_post( $parent_id );
 		}
 		if ( 'publish' !== $post->post_status || '' !== (string) $post->post_password ) {

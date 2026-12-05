@@ -106,8 +106,8 @@ final class ContentTranslator {
 		}
 
 		/**
-		 * Fires after core post fields have been translated so Pro modules
-		 * (Elementor, WooCommerce, SEO/Slugs) can translate their extended data.
+		 * Fires after core post fields have been translated so integrations
+		 * and companion add-ons can translate their extended data.
 		 *
 		 * @param \WP_Post $post             WordPress post object.
 		 * @param string   $target_locale    Target WP locale.

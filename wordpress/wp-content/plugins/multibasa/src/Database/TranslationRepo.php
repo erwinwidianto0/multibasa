@@ -36,9 +36,9 @@ final class TranslationRepo {
 	 *
 	 * @param string $source_text   Original source text.
 	 * @param string $target_locale Target locale (e.g., 'en_US').
-	 * @param string $object_type   Object type ('post', 'term', 'menu_item', 'elementor', 'seo', 'string').
+	 * @param string $object_type   Object type ('post', 'term', 'menu_item', 'elementor', 'string').
 	 * @param int    $object_id     WordPress object ID (0 for generic strings).
-	 * @param string $field_key     Field identifier (e.g., 'post_title', 'post_content', 'slug').
+	 * @param string $field_key     Field identifier (e.g., 'post_title', 'post_content').
 	 * @return ?array<string, mixed> Row associative array or null if miss.
 	 */
 	public function find_by_source(
@@ -87,7 +87,7 @@ final class TranslationRepo {
 	/**
 	 * Fetch all stored translations for a given object and locale, keyed by field_key.
 	 *
-	 * @param string $object_type   Object type (e.g., 'post', 'term', 'seo', 'elementor').
+	 * @param string $object_type   Object type (e.g., 'post', 'term', 'elementor').
 	 * @param int    $object_id     Object ID.
 	 * @param string $target_locale Target locale.
 	 * @return array<string, array<string, mixed>>
@@ -122,67 +122,11 @@ final class TranslationRepo {
 	}
 
 	/**
-	 * Reverse-lookup an object ID from a translated SEO URL slug.
-	 *
-	 * @param string $translated_slug Sanitized translated slug.
-	 * @param string $target_locale   Target locale.
-	 * @param string $object_type     Object type ('post' or 'term').
-	 * @return ?int Matching WordPress object ID or null.
-	 */
-	public function find_object_by_slug( string $translated_slug, string $target_locale, string $object_type = 'post' ): ?int {
-		global $wpdb;
-		$table   = Schema::translations_table();
-		$decoded = \MultiBasa\Core\Settings::sanitize_unicode_slug( $translated_slug );
-		$encoded = strtolower( rawurlencode( $decoded ) );
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$id = $wpdb->get_var(
-			$wpdb->prepare(
-				"SELECT object_id FROM %i WHERE object_type = %s AND field_key = 'slug' AND target_locale = %s AND (translated_text = %s OR translated_text = %s) AND status = 'published' ORDER BY id DESC LIMIT 1",
-				$table,
-				$object_type,
-				$target_locale,
-				$decoded,
-				$encoded
-			)
-		);
-
-		return null !== $id ? (int) $id : null;
-	}
-
-	/**
-	 * Reverse-lookup an object ID from a translated slug across ANY locale (404 prevention fallback).
-	 *
-	 * @param string $translated_slug Sanitized slug.
-	 * @param string $object_type     Object type ('post' or 'term').
-	 * @return ?int Matching WordPress object ID or null.
-	 */
-	public function find_object_by_slug_any_locale( string $translated_slug, string $object_type = 'post' ): ?int {
-		global $wpdb;
-		$table   = Schema::translations_table();
-		$decoded = \MultiBasa\Core\Settings::sanitize_unicode_slug( $translated_slug );
-		$encoded = strtolower( rawurlencode( $decoded ) );
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$id = $wpdb->get_var(
-			$wpdb->prepare(
-				"SELECT object_id FROM %i WHERE object_type = %s AND field_key = 'slug' AND (translated_text = %s OR translated_text = %s) AND status = 'published' ORDER BY id DESC LIMIT 1",
-				$table,
-				$object_type,
-				$decoded,
-				$encoded
-			)
-		);
-
-		return null !== $id ? (int) $id : null;
-	}
-
-	/**
-	 * Delete a specific field translation (e.g., stale slug) for an object and optional locale.
+	 * Delete a specific field translation for an object and optional locale.
 	 *
 	 * @param string  $object_type   Object type.
 	 * @param int     $object_id     Object ID.
-	 * @param string  $field_key     Field key (e.g., 'slug').
+	 * @param string  $field_key     Field key (e.g., 'post_title').
 	 * @param ?string $target_locale Optional locale filter.
 	 * @return int Deleted row count.
 	 */
@@ -219,108 +163,6 @@ final class TranslationRepo {
 			wp_cache_flush_group( self::CACHE_GROUP );
 		}
 		return is_int( $deleted ) ? $deleted : 0;
-	}
-
-	/**
-	 * Normalize legacy percent-encoded `%xx` slugs to clean UTF-8 and backfill missing translated slugs
-	 * from existing `post_title` translations so Arabic/Korean/Japanese/Chinese posts have readable native slugs.
-	 *
-	 * @param bool $auto_generate_missing Whether to backfill missing `slug` rows from translated `post_title`.
-	 * @return int Count of normalized/created slug rows.
-	 */
-	public function normalize_and_backfill_unicode_slugs( bool $auto_generate_missing = true ): int {
-		global $wpdb;
-		$table   = Schema::translations_table();
-		$changed = 0;
-
-		// 1. Decode any legacy percent-encoded `%xx` slugs in place.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$slug_rows = $wpdb->get_results(
-			$wpdb->prepare(
-				'SELECT id, translated_text FROM %i WHERE field_key = %s',
-				$table,
-				'slug'
-			),
-			ARRAY_A
-		);
-		if ( is_array( $slug_rows ) ) {
-			foreach ( $slug_rows as $row ) {
-				$raw   = (string) ( $row['translated_text'] ?? '' );
-				$clean = \MultiBasa\Core\Settings::sanitize_unicode_slug( $raw );
-				if ( '' !== $clean && $clean !== $raw ) {
-					// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-					$wpdb->update(
-						$table,
-						array( 'translated_text' => $clean ),
-						array( 'id' => (int) $row['id'] ),
-						array( '%s' ),
-						array( '%d' )
-					);
-					++$changed;
-				}
-			}
-		}
-
-		// 2. Backfill missing `slug` rows for already-translated posts from their `post_title`.
-		if ( $auto_generate_missing && function_exists( 'get_post' ) ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-			$title_rows = $wpdb->get_results(
-				$wpdb->prepare(
-					'SELECT object_id, source_locale, target_locale, translated_text FROM %i WHERE object_type = %s AND field_key = %s AND status = %s',
-					$table,
-					'post',
-					'post_title',
-					'published'
-				),
-				ARRAY_A
-			);
-			if ( is_array( $title_rows ) ) {
-				foreach ( $title_rows as $tr ) {
-					$pid = (int) ( $tr['object_id'] ?? 0 );
-					$loc = (string) ( $tr['target_locale'] ?? '' );
-					if ( $pid <= 0 || '' === $loc ) {
-						continue;
-					}
-					$existing = $this->get_for_object( 'post', $pid, $loc );
-					if ( ! empty( $existing['slug']['translated_text'] ) ) {
-						continue;
-					}
-					$post = get_post( $pid );
-					if ( ! ( $post instanceof \WP_Post ) || '' === trim( (string) $post->post_name ) ) {
-						continue;
-					}
-					$candidate = \MultiBasa\Core\Settings::sanitize_unicode_slug( (string) ( $tr['translated_text'] ?? '' ) );
-					if ( '' === $candidate ) {
-						continue;
-					}
-					$collision = $this->find_object_by_slug( $candidate, $loc, 'post' );
-					if ( null !== $collision && $collision !== $pid ) {
-						$candidate .= '-' . $pid;
-					}
-					$this->upsert(
-						array(
-							'object_type'     => 'post',
-							'object_id'       => $pid,
-							'field_key'       => 'slug',
-							'source_locale'   => (string) ( $tr['source_locale'] ?? 'id_ID' ),
-							'target_locale'   => $loc,
-							'source_text'     => (string) $post->post_name,
-							'translated_text' => $candidate,
-							'status'          => 'published',
-							'is_manual'       => 0,
-							'provider'        => 'slug',
-						),
-						false
-					);
-					++$changed;
-				}
-			}
-		}
-
-		if ( $changed > 0 && function_exists( 'wp_cache_flush_group' ) ) {
-			wp_cache_flush_group( self::CACHE_GROUP );
-		}
-		return $changed;
 	}
 
 	/**
@@ -849,7 +691,7 @@ final class TranslationRepo {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$row = $wpdb->get_row(
 			$wpdb->prepare(
-				"SELECT id, target_locale FROM %i WHERE id = %d AND object_type = 'visual_string' LIMIT 1",
+				"SELECT id, target_locale, source_text FROM %i WHERE id = %d AND object_type = 'visual_string' LIMIT 1",
 				$table,
 				$id
 			),
@@ -859,12 +701,22 @@ final class TranslationRepo {
 			return false;
 		}
 
+		$clean_text = self::sanitize_translation_text(
+			'visual_string',
+			'',
+			(string) ( $row['source_text'] ?? '' ),
+			$translated_text
+		);
+		if ( '' === trim( $clean_text ) ) {
+			return false;
+		}
+
 		$now = function_exists( 'current_time' ) ? current_time( 'mysql', true ) : gmdate( 'Y-m-d H:i:s' );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$updated = $wpdb->update(
 			$table,
 			array(
-				'translated_text' => $translated_text,
+				'translated_text' => $clean_text,
 				'is_manual'       => 1,
 				'provider'        => 'manual',
 				'status'          => 'published',
@@ -1304,9 +1156,12 @@ final class TranslationRepo {
 		bool $lock_manual = true
 	): array {
 		$allowed_types = array(
-			'post', 'term', 'seo', 'elementor', 'media', 'menu', 'site', 'widget',
+			'post', 'term', 'elementor', 'media', 'menu', 'site', 'widget',
 			'comment', 'user', 'archive', 'post_meta', 'wc_attr', 'wc_variation', 'visual_string', 'string',
 		);
+		if ( function_exists( 'apply_filters' ) ) {
+			$allowed_types = (array) apply_filters( 'multibasa_import_allowed_object_types', $allowed_types );
+		}
 		$catalog       = Settings::locale_catalog();
 		$imported      = 0;
 		$skipped       = 0;
@@ -1348,8 +1203,11 @@ final class TranslationRepo {
 				continue;
 			}
 
-			if ( 'slug' === $fkey ) {
-				$tr = Settings::sanitize_unicode_slug( $tr );
+			$filtered_tr = function_exists( 'apply_filters' )
+				? apply_filters( 'multibasa_import_translated_text', null, $tr, $otype, $fkey, $entry )
+				: null;
+			if ( is_string( $filtered_tr ) ) {
+				$tr = $filtered_tr;
 				if ( '' === $tr ) {
 					++$skipped;
 					continue;

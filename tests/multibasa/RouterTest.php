@@ -10,6 +10,7 @@ declare(strict_types=1);
 use MultiBasa\Core\Settings;
 use MultiBasa\Database\TranslationRepo;
 use MultiBasa\Frontend\Router;
+use MultiBasa\Pro\Frontend\SlugRouter;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -149,17 +150,17 @@ final class RouterTest {
 		);
 
 		foreach ( $cases as $input => $expected ) {
-			$got = Settings::sanitize_unicode_slug( $input );
+			$got = SlugRouter::sanitize_unicode_slug( $input );
 			if ( $expected !== $got ) {
 				throw new \RuntimeException( "Unicode slug mismatch for '{$input}': expected '{$expected}', got '{$got}'" );
 			}
-			if ( ! Settings::is_clean_unicode_slug( $got ) ) {
+			if ( ! SlugRouter::is_clean_unicode_slug( $got ) ) {
 				throw new \RuntimeException( "Sanitized Unicode slug failed cleanliness check: {$got}" );
 			}
 		}
 
 		// Percent-encoded strings MUST fail cleanliness check.
-		if ( Settings::is_clean_unicode_slug( '%d8%b5%d9%81%d8%ad%d8%a9' ) || Settings::is_clean_unicode_slug( '' ) ) {
+		if ( SlugRouter::is_clean_unicode_slug( '%d8%b5%d9%81%d8%ad%d8%a9' ) || SlugRouter::is_clean_unicode_slug( '' ) ) {
 			throw new \RuntimeException( 'Percent-encoded or empty slug should be rejected.' );
 		}
 
@@ -169,8 +170,10 @@ final class RouterTest {
 		$page->post_type = 'page';
 		$page->post_name = 'sample-page';
 
-		$router = new Router( new Settings(), new TranslationRepo() );
-		$fixed  = $router->apply_resolved_post_query_vars(
+		$slug_settings = new Settings();
+		$slug_repo     = new TranslationRepo();
+		$slug_router   = new SlugRouter( $slug_settings, $slug_repo, new Router( $slug_settings, $slug_repo ) );
+		$fixed         = $slug_router->apply_resolved_post_query_vars(
 			array(
 				'page'       => '',
 				'name'       => 'صفحة-نموذجية',
@@ -277,8 +280,8 @@ final class RouterTest {
 			throw new \RuntimeException( 'Tracking parameter stripping failed: ' . $cleaned );
 		}
 
-		// SEO Unicode slug cap <= 80 characters.
-		$long_slug = Settings::sanitize_unicode_slug( str_repeat( '日本語テスト-', 25 ) );
+		// SEO Unicode slug cap <= 80 characters (handled in Pro companion SlugRouter).
+		$long_slug = SlugRouter::sanitize_unicode_slug( str_repeat( '日本語テスト-', 25 ) );
 		if ( mb_strlen( $long_slug, 'UTF-8' ) > 80 ) {
 			throw new \RuntimeException( 'SEO slug exceeded 80-character limit: ' . mb_strlen( $long_slug, 'UTF-8' ) );
 		}

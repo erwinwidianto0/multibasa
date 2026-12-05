@@ -21,8 +21,8 @@ $mlbs_pro_cleanup = static function (): void {
 		}
 		delete_option( 'mlbs_pro_db_version' );
 		delete_option( 'mlbs_license_state' );
+		delete_option( 'mlbs_pro_license_key' );
 		delete_option( 'mlbs_slug_unicode_v2' );
-		delete_option( 'mlbs_official_packs' );
 	}
 	wp_clear_scheduled_hook( 'mlbs_process_queue' );
 	wp_clear_scheduled_hook( 'mlbs_daily_license_check' );

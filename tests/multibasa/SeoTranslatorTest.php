@@ -8,6 +8,7 @@
 declare(strict_types=1);
 
 use MultiBasa\Core\Settings;
+use MultiBasa\Pro\Frontend\SlugRouter;
 use MultiBasa\Pro\Integrations\SeoTranslator;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -172,7 +173,7 @@ final class SeoTranslatorTest {
 		$this->assert_true( mb_strlen( $trimmed_ja, 'UTF-8' ) <= 30, 'CJK SEO text must honor multibyte limit.' );
 		$this->assert_true( mb_check_encoding( $trimmed_ja, 'UTF-8' ), 'CJK SEO trim must preserve valid UTF-8 characters.' );
 
-		$unicode_slug = Settings::sanitize_unicode_slug( 'こんにちは 世界 2026!' );
+		$unicode_slug = SlugRouter::sanitize_unicode_slug( 'こんにちは 世界 2026!' );
 		$this->assert_same( 'こんにちは-世界-2026', $unicode_slug, 'Unicode slug sanitizer must retain clean UTF-8 script slugs.' );
 	}
 }

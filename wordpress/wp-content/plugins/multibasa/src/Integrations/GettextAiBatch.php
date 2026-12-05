@@ -1,10 +1,10 @@
 <?php
 /**
- * 1-Click AI Batch Translator for WordPress Core, Theme & Plugin .po/.mo/.l10n.php Strings.
+ * 1-Click AI Batch Translator for WordPress Core, Theme & Plugin .po/.mo Strings.
  *
  * Included in BOTH Free and Pro editions. Translates untranslated & fuzzy gettext strings
  * using BYOK AI while preserving %s / %1$d / plural placeholders, then automatically
- * compiles .po + .mo + WP 6.5+ .l10n.php + Jed .json.
+ * compiles .po + .mo + Jed .json inside protected MultiBasa storage.
  *
  * @package MultiBasa\Integrations
  */

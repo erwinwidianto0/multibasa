@@ -47,6 +47,16 @@ if ( ! function_exists( 'sanitize_key' ) ) {
 		return (string) preg_replace( '/[^a-z0-9_\-]/', '', strtolower( $key ) );
 	}
 }
+if ( ! function_exists( 'wp_parse_url' ) ) {
+	function wp_parse_url( string $url, int $component = -1 ): mixed {
+		return parse_url( $url, $component );
+	}
+}
+if ( ! function_exists( 'esc_attr' ) ) {
+	function esc_attr( string $text ): string {
+		return htmlspecialchars( $text, ENT_QUOTES, 'UTF-8' );
+	}
+}
 
 // Convert every Warning, Notice, and E_DEPRECATED into an exception.
 set_error_handler(

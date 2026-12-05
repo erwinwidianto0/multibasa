@@ -17,6 +17,7 @@ declare(strict_types=1);
 namespace MultiBasa\Pro;
 
 use MultiBasa\Core\Plugin;
+use MultiBasa\Core\Roles;
 use MultiBasa\Pro\Admin\ProRestController;
 use MultiBasa\Pro\Database\AnalyticsRepo;
 use MultiBasa\Pro\Database\JobRepo;
@@ -25,6 +26,7 @@ use MultiBasa\Pro\Engine\AutoTranslateHooks;
 use MultiBasa\Pro\Engine\QueueWorker;
 use MultiBasa\Pro\Frontend\AnalyticsTracker;
 use MultiBasa\Pro\Frontend\MultilingualSitemapProvider;
+use MultiBasa\Pro\Frontend\SlugRouter;
 use MultiBasa\Pro\Integrations\SeoTranslator;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -44,6 +46,7 @@ final class Bootstrap {
 	private QueueWorker $queue;
 	private AutoTranslateHooks $auto_hooks;
 	private AnalyticsTracker $analytics_tracker;
+	private SlugRouter $slug_router;
 	private SeoTranslator $seo;
 	private ProRestController $rest;
 
@@ -59,7 +62,8 @@ final class Bootstrap {
 		$this->queue             = new QueueWorker( $this->jobs );
 		$this->auto_hooks        = new AutoTranslateHooks( $plugin->settings(), $plugin->content() );
 		$this->analytics_tracker = new AnalyticsTracker( $plugin->settings(), $plugin->router(), $this->analytics );
-		$this->seo               = new SeoTranslator( $plugin->settings(), $plugin->translations(), $plugin->translator(), $plugin->router() );
+		$this->slug_router       = new SlugRouter( $plugin->settings(), $plugin->translations(), $plugin->router() );
+		$this->seo               = new SeoTranslator( $plugin->settings(), $plugin->translations(), $plugin->translator(), $plugin->router(), $this->slug_router );
 		$this->rest              = new ProRestController( $plugin, $this );
 	}
 
@@ -91,17 +95,20 @@ final class Bootstrap {
 			}
 		);
 
-		// Register Pro settings keys cleanly via Free's Settings extension filters.
+		// Register Pro settings & catalog import filters cleanly via Free's extension points.
 		add_filter( 'multibasa_settings_defaults', array( $this, 'filter_settings_defaults' ) );
 		add_filter( 'multibasa_settings_all', array( $this, 'filter_settings_all' ), 10, 3 );
 		add_filter( 'multibasa_sanitize_settings', array( $this, 'filter_sanitize_settings' ), 10, 2 );
 		add_filter( 'multibasa_translator_safe_settings', array( $this, 'filter_translator_safe_settings' ), 10, 2 );
 		add_filter( 'multibasa_import_settings_guard', array( $this, 'filter_import_settings_guard' ), 10, 2 );
+		add_filter( 'multibasa_import_allowed_object_types', array( $this, 'filter_import_allowed_object_types' ) );
+		add_filter( 'multibasa_import_translated_text', array( $this, 'filter_import_translated_text' ), 10, 5 );
+		add_filter( 'multibasa_telemetry_edition', static fn(): string => 'pro' );
 
-		// Admin Shell & UI hooks.
-		add_filter( 'multibasa_has_pro_addon', '__return_true' );
+		// Admin Shell & UI hooks (all neutral extension points — Free holds zero Pro logic).
 		add_filter( 'multibasa_show_upgrade_menu', '__return_false' );
 		add_filter( 'multibasa_admin_brand_label', array( $this, 'filter_admin_brand_label' ) );
+		add_filter( 'multibasa_admin_logo_url', array( $this, 'filter_admin_logo_url' ) );
 		add_filter( 'multibasa_plugin_list_entry', array( $this, 'filter_plugin_list_entry' ) );
 		add_filter( 'multibasa_admin_submenus', array( $this, 'filter_admin_submenus' ), 10, 2 );
 		add_filter( 'multibasa_admin_tab_slugs', array( $this, 'filter_admin_tab_slugs' ) );
@@ -109,9 +116,12 @@ final class Bootstrap {
 		add_filter( 'multibasa_enqueue_addon_assets', array( $this, 'enqueue_admin_assets' ), 10, 2 );
 		add_filter( 'multibasa_admin_config', array( $this, 'filter_admin_config' ) );
 		add_filter( 'multibasa_admin_stats', array( $this, 'filter_admin_stats' ) );
+		add_filter( 'multibasa_post_list_config', array( $this, 'filter_post_list_config' ), 10, 2 );
+		add_action( 'multibasa_enqueue_post_list_assets', array( $this, 'enqueue_post_list_addon_assets' ), 10, 2 );
 		add_action( 'multibasa_register_rest_routes', array( $this->rest, 'register_routes' ), 10, 3 );
 
-		// Boot all 4 Pro-only modules cleanly.
+		// Boot all 4 Pro-only modules cleanly (including translated slug resolution).
+		$this->slug_router->register_hooks();
 		$this->queue->register_hooks();
 		$this->auto_hooks->register_queue_handlers( $this->queue );
 		$this->auto_hooks->register_auto_translate_hooks( $this->queue );
@@ -136,14 +146,17 @@ final class Bootstrap {
 		// Register Multilingual XML Sitemap provider.
 		add_action( 'init', array( $this, 'register_multilingual_sitemap' ), 25 );
 
-		// Hook Translated URL Slugs, SEO Meta enrichers, and Live Editor Pro fields (priority 10 after Free's priority 5).
-		add_filter( 'multibasa_enable_translated_slugs', array( $this, 'filter_enable_translated_slugs' ) );
+		// Hook SEO Meta enrichers, Live Editor Pro assets/fields, and Slug migrations (priority 10 after Free's priority 5).
 		add_action( 'multibasa_translate_post_extra', array( $this, 'on_translate_post_extra' ), 10, 5 );
 		add_filter( 'multibasa_post_editor_extra_fields', array( $this, 'filter_post_editor_extra_fields' ), 10, 3 );
 		add_action( 'multibasa_save_manual_post_extra', array( $this, 'on_save_manual_post_extra' ), 10, 4 );
 		add_filter( 'multibasa_live_editor_config', array( $this, 'filter_live_editor_config' ), 10, 2 );
+		add_filter( 'multibasa_live_editor_enqueue_assets', array( $this, 'filter_live_editor_enqueue_assets' ), 10, 3 );
 		add_filter( 'multibasa_live_editor_context_extra', array( $this, 'filter_live_editor_context_extra' ), 10, 3 );
+		add_filter( 'multibasa_live_editor_can_save_item', array( $this, 'filter_live_editor_can_save_item' ), 10, 3 );
+		add_filter( 'multibasa_live_editor_save_authorize', array( $this, 'filter_live_editor_save_authorize' ), 10, 3 );
 		add_filter( 'multibasa_live_editor_save_extra', array( $this, 'filter_live_editor_save_extra' ), 10, 4 );
+		add_filter( 'multibasa_live_editor_translated_string', array( $this, 'filter_live_editor_translated_string' ), 10, 3 );
 
 		// Prune analytics table on MultiBasa daily log prune cron.
 		add_action(
@@ -156,7 +169,7 @@ final class Bootstrap {
 
 		// One-time Unicode slug normalization for Pro sites.
 		if ( function_exists( 'get_option' ) && ! get_option( 'mlbs_slug_unicode_v2' ) ) {
-			$this->plugin->translations()->normalize_and_backfill_unicode_slugs( ! empty( $this->plugin->settings()->get( 'auto_translate_slugs', true ) ) );
+			$this->slug_router->normalize_and_backfill_unicode_slugs( ! empty( $this->plugin->settings()->get( 'auto_translate_slugs', true ) ) );
 			update_option( 'mlbs_slug_unicode_v2', 1, false );
 		}
 
@@ -191,6 +204,10 @@ final class Bootstrap {
 
 	public function seo(): SeoTranslator {
 		return $this->seo;
+	}
+
+	public function slug_router(): SlugRouter {
+		return $this->slug_router;
 	}
 
 	/**
@@ -228,8 +245,33 @@ final class Bootstrap {
 		);
 	}
 
-	public function filter_enable_translated_slugs( bool $enabled ): bool {
-		return ! empty( $this->plugin->settings()->get( 'auto_translate_slugs', true ) );
+	/**
+	 * @param array<int, string> $types Existing allowed import object types.
+	 * @return array<int, string>
+	 */
+	public function filter_import_allowed_object_types( array $types ): array {
+		$types[] = 'seo';
+		return array_values( array_unique( $types ) );
+	}
+
+	/**
+	 * Sanitize Pro slug rows during catalog import without placing slug logic in Free.
+	 *
+	 * @param mixed                $value Already filtered value or null.
+	 * @param string               $tr    Raw translated text.
+	 * @param string               $otype Object type.
+	 * @param string               $fkey  Field key.
+	 * @param array<string, mixed> $entry Raw import row.
+	 * @return mixed
+	 */
+	public function filter_import_translated_text( mixed $value, string $tr, string $otype, string $fkey, array $entry = array() ): mixed {
+		if ( null !== $value ) {
+			return $value;
+		}
+		if ( 'slug' === $fkey ) {
+			return SlugRouter::sanitize_unicode_slug( $tr );
+		}
+		return null;
 	}
 
 	public function on_translate_post_extra( int $post_id, string $target_locale, bool $overwrite_manual, \WP_Post $post, array $body = array() ): void {
@@ -290,13 +332,19 @@ final class Bootstrap {
 		$pid                             = (int) $post->ID;
 		$rows                            = '' !== $locale ? $this->plugin->translations()->get_for_object( 'post', $pid, $locale ) : array();
 		$payload['source']['slug']       = rawurldecode( (string) $post->post_name );
-		$payload['translations']['slug'] = \MultiBasa\Core\Settings::sanitize_unicode_slug( (string) ( $rows['slug']['translated_text'] ?? '' ) );
+		$payload['translations']['slug'] = SlugRouter::sanitize_unicode_slug( (string) ( $rows['slug']['translated_text'] ?? '' ) );
 		$payload['is_manual']['slug']    = 1 === (int) ( $rows['slug']['is_manual'] ?? 0 );
 
 		$seo_rows       = '' !== $locale ? $this->plugin->translations()->get_for_object( 'seo', $pid, $locale ) : array();
 		$payload['seo'] = array(
 			'title'            => (string) ( $seo_rows['_mlbs_seo_title']['translated_text'] ?? $seo_rows['_yoast_wpseo_title']['translated_text'] ?? $seo_rows['rank_math_title']['translated_text'] ?? '' ),
 			'meta_description' => (string) ( $seo_rows['_mlbs_meta_desc']['translated_text'] ?? $seo_rows['_yoast_wpseo_metadesc']['translated_text'] ?? $seo_rows['rank_math_description']['translated_text'] ?? '' ),
+		);
+		$payload['extra_fields'] = array(
+			array(
+				'key'   => 'slug',
+				'label' => 'URL Slug',
+			),
 		);
 		return $payload;
 	}
@@ -309,7 +357,7 @@ final class Bootstrap {
 		if ( array_key_exists( 'slug', $fields ) || isset( $body['slug'] ) ) {
 			$post       = get_post( $post_id );
 			$raw_slug   = (string) ( $fields['slug'] ?? $body['slug'] ?? '' );
-			$clean_slug = \MultiBasa\Core\Settings::sanitize_unicode_slug( $raw_slug );
+			$clean_slug = SlugRouter::sanitize_unicode_slug( $raw_slug );
 			if ( $post instanceof \WP_Post && '' !== trim( (string) $post->post_name ) ) {
 				$this->plugin->translations()->upsert(
 					array(
@@ -331,90 +379,261 @@ final class Bootstrap {
 	}
 
 	/**
+	 * @param array<string, mixed> $config Post list modal config.
+	 * @return array<string, mixed>
+	 */
+	public function filter_post_list_config( array $config ): array {
+		$config['bulkPageUrl'] = esc_url_raw( admin_url( 'admin.php?page=multibasa-bulk' ) );
+		return $config;
+	}
+
+	public function enqueue_post_list_addon_assets(): void {
+		if ( ! defined( 'MLBS_PRO_DIR' ) || ! defined( 'MLBS_PRO_URL' ) ) {
+			return;
+		}
+		$js_path = MLBS_PRO_DIR . 'assets/admin/post-list-addon.js';
+		if ( file_exists( $js_path ) ) {
+			wp_enqueue_script(
+				'mlbs-pro-post-list-addon',
+				MLBS_PRO_URL . 'assets/admin/post-list-addon.js',
+				array( 'mlbs-post-list-translate' ),
+				MLBS_PRO_VERSION . '.' . (string) filemtime( $js_path ),
+				true
+			);
+		}
+	}
+
+	/**
 	 * @param array<string, mixed> $config Live Editor boot config.
 	 * @return array<string, mixed>
 	 */
 	public function filter_live_editor_config( array $config ): array {
-		$config['hasProAddon']  = true;
 		$config['adminBulkUrl'] = esc_url_raw( admin_url( 'admin.php?page=multibasa-bulk' ) );
 		return $config;
 	}
 
 	/**
-	 * Enrich Live Visual Page Translator context with UTF-8 URL Slug and SEO Meta fields.
+	 * Enqueue Pro Live Visual Translator add-on assets (Auto Translation Builder & SEO/Slug UI).
+	 *
+	 * @param array{styles: array<int, string>, scripts: array<int, string>} $handles Registered asset handles.
+	 * @return array{styles: array<int, string>, scripts: array<int, string>}
+	 */
+	public function filter_live_editor_enqueue_assets( array $handles ): array {
+		if ( ! defined( 'MLBS_PRO_DIR' ) || ! defined( 'MLBS_PRO_URL' ) ) {
+			return $handles;
+		}
+		$css_path = MLBS_PRO_DIR . 'assets/live-editor/live-editor-pro.css';
+		if ( file_exists( $css_path ) ) {
+			wp_register_style(
+				'mlbs-live-editor-pro',
+				MLBS_PRO_URL . 'assets/live-editor/live-editor-pro.css',
+				array( 'mlbs-live-editor-shell' ),
+				MLBS_PRO_VERSION . '.' . (string) filemtime( $css_path )
+			);
+			$handles['styles'][] = 'mlbs-live-editor-pro';
+		}
+		$js_path = MLBS_PRO_DIR . 'assets/live-editor/live-editor-pro.js';
+		if ( file_exists( $js_path ) ) {
+			wp_register_script(
+				'mlbs-live-editor-pro',
+				MLBS_PRO_URL . 'assets/live-editor/live-editor-pro.js',
+				array( 'mlbs-live-editor-shell' ),
+				MLBS_PRO_VERSION . '.' . (string) filemtime( $js_path ),
+				true
+			);
+			$handles['scripts'][] = 'mlbs-live-editor-pro';
+		}
+		return $handles;
+	}
+
+	/**
+	 * Enrich Live Visual Page Translator context with UTF-8 URL Slug, SEO Meta fields,
+	 * and Pro SEO reverse lookup entries via Free's generic extension container.
 	 *
 	 * @param array<string, mixed> $extra Extra context bundle.
 	 * @return array<string, mixed>
 	 */
 	public function filter_live_editor_context_extra( array $extra, int $post_id, string $locale ): array {
-		if ( $post_id <= 0 ) {
-			return $extra;
-		}
-		$post = get_post( $post_id );
-		if ( ! ( $post instanceof \WP_Post ) ) {
-			return $extra;
-		}
+		$rev_entries  = is_array( $extra['reverse_entries'] ?? null ) ? $extra['reverse_entries'] : array();
+		$extra_fields = is_array( $extra['extra_fields'] ?? null ) ? $extra['extra_fields'] : array();
 
-		$rows        = $this->plugin->translations()->get_for_object( 'post', $post_id, $locale );
-		$post_fields = is_array( $extra['post_fields'] ?? null ) ? $extra['post_fields'] : array();
-		$rebuilt     = array();
-		foreach ( $post_fields as $pf ) {
-			$rebuilt[] = $pf;
-			if ( 'post_title' === (string) ( $pf['key'] ?? '' ) ) {
-				$rebuilt[] = array(
-					'key'        => 'slug',
-					'label'      => 'URL Slug (UTF-8)',
-					'multiline'  => false,
-					'source'     => rawurldecode( (string) $post->post_name ),
-					'translated' => \MultiBasa\Core\Settings::sanitize_unicode_slug( (string) ( $rows['slug']['translated_text'] ?? '' ) ),
-					'is_manual'  => 1 === (int) ( $rows['slug']['is_manual'] ?? 0 ),
+		// Add SEO reverse entries safely scoped to posts the current user can translate.
+		global $wpdb;
+		if ( $wpdb instanceof \wpdb ) {
+			$t_table        = \MultiBasa\Database\Schema::translations_table();
+			$is_full_editor = Roles::can_translate();
+			if ( $is_full_editor ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+				$seo_db = $wpdb->get_results(
+					$wpdb->prepare(
+						"SELECT object_id, field_key, source_text, translated_text, is_manual FROM %i WHERE target_locale = %s AND status = 'published' AND object_type = 'seo' ORDER BY is_manual DESC, id DESC LIMIT 400",
+						$t_table,
+						$locale
+					),
+					ARRAY_A
 				);
+			} elseif ( $post_id > 0 ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+				$seo_db = $wpdb->get_results(
+					$wpdb->prepare(
+						"SELECT object_id, field_key, source_text, translated_text, is_manual FROM %i WHERE target_locale = %s AND status = 'published' AND object_type = 'seo' AND object_id = %d ORDER BY is_manual DESC, id DESC LIMIT 50",
+						$t_table,
+						$locale,
+						$post_id
+					),
+					ARRAY_A
+				);
+			} else {
+				$seo_db = array();
+			}
+			if ( is_array( $seo_db ) ) {
+				foreach ( $seo_db as $sr ) {
+					$oid = (int) ( $sr['object_id'] ?? 0 );
+					if ( $oid > 0 && ! Roles::can_translate_post( $oid ) ) {
+						continue;
+					}
+					$src_p = trim( wp_strip_all_tags( (string) ( $sr['source_text'] ?? '' ) ) );
+					$tr_p  = trim( wp_strip_all_tags( (string) ( $sr['translated_text'] ?? '' ) ) );
+					if ( '' === $src_p || '' === $tr_p || mb_strlen( $tr_p, 'UTF-8' ) > 500 ) {
+						continue;
+					}
+					$rev_entries[] = array(
+						'source'     => $src_p,
+						'translated' => $tr_p,
+						'kind'       => 'seo',
+						'object_id'  => $oid,
+						'field_key'  => (string) ( $sr['field_key'] ?? '' ),
+						'is_manual'  => 1 === (int) ( $sr['is_manual'] ?? 0 ),
+						'is_global'  => false,
+					);
+				}
 			}
 		}
 
-		$seo_rows  = $this->plugin->translations()->get_for_object( 'seo', $post_id, $locale );
-		$src_title = (string) ( get_post_meta( $post_id, '_yoast_wpseo_title', true )
-			?: get_post_meta( $post_id, 'rank_math_title', true )
-			?: get_post_meta( $post_id, '_aioseo_title', true )
-			?: $post->post_title );
-		$src_desc  = (string) ( get_post_meta( $post_id, '_yoast_wpseo_metadesc', true )
-			?: get_post_meta( $post_id, 'rank_math_description', true )
-			?: get_post_meta( $post_id, '_aioseo_description', true )
-			?: ( '' !== trim( (string) $post->post_excerpt ) ? $post->post_excerpt : wp_trim_words( wp_strip_all_tags( strip_shortcodes( (string) $post->post_content ) ), 24, '' ) ) );
-		$src_kw    = (string) ( get_post_meta( $post_id, '_yoast_wpseo_focuskw', true )
-			?: get_post_meta( $post_id, 'rank_math_focus_keyword', true )
-			?: '' );
+		if ( $post_id > 0 ) {
+			$post = get_post( $post_id );
+			if ( $post instanceof \WP_Post ) {
+				$rows         = $this->plugin->translations()->get_for_object( 'post', $post_id, $locale );
+				$extra_fields[] = array(
+					'uid'        => 'post:slug',
+					'kind'       => 'post_field',
+					'key'        => 'slug',
+					'label'      => 'URL Slug (UTF-8)',
+					'typeLabel'  => 'URL Slug (UTF-8)',
+					'region'     => 'meta',
+					'multiline'  => false,
+					'isSlug'     => true,
+					'source'     => rawurldecode( (string) $post->post_name ),
+					'translated' => SlugRouter::sanitize_unicode_slug( (string) ( $rows['slug']['translated_text'] ?? '' ) ),
+					'is_manual'  => 1 === (int) ( $rows['slug']['is_manual'] ?? 0 ),
+				);
 
-		$seo_fields = array(
-			array(
-				'key'        => 'seo_title',
-				'label'      => 'SEO Title',
-				'multiline'  => false,
-				'source'     => $src_title,
-				'translated' => (string) ( $seo_rows['_mlbs_seo_title']['translated_text'] ?? $seo_rows['_yoast_wpseo_title']['translated_text'] ?? $seo_rows['rank_math_title']['translated_text'] ?? $seo_rows['_aioseo_title']['translated_text'] ?? '' ),
-				'is_manual'  => 1 === (int) ( $seo_rows['_mlbs_seo_title']['is_manual'] ?? 0 ),
-			),
-			array(
-				'key'        => 'meta_description',
-				'label'      => 'Meta Description',
-				'multiline'  => true,
-				'source'     => $src_desc,
-				'translated' => (string) ( $seo_rows['_mlbs_meta_desc']['translated_text'] ?? $seo_rows['_yoast_wpseo_metadesc']['translated_text'] ?? $seo_rows['rank_math_description']['translated_text'] ?? $seo_rows['_aioseo_description']['translated_text'] ?? '' ),
-				'is_manual'  => 1 === (int) ( $seo_rows['_mlbs_meta_desc']['is_manual'] ?? 0 ),
-			),
-			array(
-				'key'        => 'focus_keyword',
-				'label'      => 'Focus Keyword',
-				'multiline'  => false,
-				'source'     => $src_kw,
-				'translated' => (string) ( $seo_rows['_mlbs_focus_kw']['translated_text'] ?? $seo_rows['_yoast_wpseo_focuskw']['translated_text'] ?? $seo_rows['rank_math_focus_keyword']['translated_text'] ?? '' ),
-				'is_manual'  => 1 === (int) ( $seo_rows['_mlbs_focus_kw']['is_manual'] ?? 0 ),
-			),
-		);
+				$seo_rows  = $this->plugin->translations()->get_for_object( 'seo', $post_id, $locale );
+				$src_title = (string) ( get_post_meta( $post_id, '_yoast_wpseo_title', true )
+					?: get_post_meta( $post_id, 'rank_math_title', true )
+					?: get_post_meta( $post_id, '_aioseo_title', true )
+					?: $post->post_title );
+				$src_desc  = (string) ( get_post_meta( $post_id, '_yoast_wpseo_metadesc', true )
+					?: get_post_meta( $post_id, 'rank_math_description', true )
+					?: get_post_meta( $post_id, '_aioseo_description', true )
+					?: ( '' !== trim( (string) $post->post_excerpt ) ? $post->post_excerpt : wp_trim_words( wp_strip_all_tags( strip_shortcodes( (string) $post->post_content ) ), 24, '' ) ) );
+				$src_kw    = (string) ( get_post_meta( $post_id, '_yoast_wpseo_focuskw', true )
+					?: get_post_meta( $post_id, 'rank_math_focus_keyword', true )
+					?: '' );
 
-		$extra['post_fields'] = $rebuilt;
-		$extra['seo_fields']  = $seo_fields;
+				$seo_items = array(
+					array(
+						'key'        => 'seo_title',
+						'label'      => 'SEO Title',
+						'multiline'  => false,
+						'source'     => $src_title,
+						'translated' => (string) ( $seo_rows['_mlbs_seo_title']['translated_text'] ?? $seo_rows['_yoast_wpseo_title']['translated_text'] ?? $seo_rows['rank_math_title']['translated_text'] ?? $seo_rows['_aioseo_title']['translated_text'] ?? '' ),
+						'is_manual'  => 1 === (int) ( $seo_rows['_mlbs_seo_title']['is_manual'] ?? 0 ),
+					),
+					array(
+						'key'        => 'meta_description',
+						'label'      => 'Meta Description',
+						'multiline'  => true,
+						'source'     => $src_desc,
+						'translated' => (string) ( $seo_rows['_mlbs_meta_desc']['translated_text'] ?? $seo_rows['_yoast_wpseo_metadesc']['translated_text'] ?? $seo_rows['rank_math_description']['translated_text'] ?? $seo_rows['_aioseo_description']['translated_text'] ?? '' ),
+						'is_manual'  => 1 === (int) ( $seo_rows['_mlbs_meta_desc']['is_manual'] ?? 0 ),
+					),
+					array(
+						'key'        => 'focus_keyword',
+						'label'      => 'Focus Keyword',
+						'multiline'  => false,
+						'source'     => $src_kw,
+						'translated' => (string) ( $seo_rows['_mlbs_focus_kw']['translated_text'] ?? $seo_rows['_yoast_wpseo_focuskw']['translated_text'] ?? $seo_rows['rank_math_focus_keyword']['translated_text'] ?? '' ),
+						'is_manual'  => 1 === (int) ( $seo_rows['_mlbs_focus_kw']['is_manual'] ?? 0 ),
+					),
+				);
+				foreach ( $seo_items as $sf ) {
+					$extra_fields[] = array(
+						'uid'        => 'seo:' . $sf['key'],
+						'kind'       => 'seo',
+						'key'        => $sf['key'],
+						'label'      => $sf['label'],
+						'typeLabel'  => 'SEO · ' . $sf['label'],
+						'region'     => 'meta',
+						'multiline'  => $sf['multiline'],
+						'isSlug'     => false,
+						'source'     => $sf['source'],
+						'translated' => $sf['translated'],
+						'is_manual'  => $sf['is_manual'],
+					);
+				}
+			}
+		}
+
+		$extra['extra_fields']    = $extra_fields;
+		$extra['reverse_entries'] = $rev_entries;
 		return $extra;
+	}
+
+	/**
+	 * @param mixed                $allowed Existing permission boolean or null.
+	 * @param string               $kind    Save kind.
+	 * @param array<string, mixed> $body    Request JSON body.
+	 * @return mixed
+	 */
+	public function filter_live_editor_can_save_item( mixed $allowed, string $kind, array $body ): mixed {
+		if ( null !== $allowed || 'seo' !== $kind ) {
+			return $allowed;
+		}
+		$post_id   = absint( $body['post_id'] ?? 0 );
+		$object_id = absint( $body['object_id'] ?? $post_id );
+		$target_id = $object_id > 0 ? $object_id : $post_id;
+		return $target_id > 0 && Roles::can_translate_post( $target_id );
+	}
+
+	/**
+	 * @param mixed                $authorized Existing authorization boolean or null.
+	 * @param string               $kind       Save kind.
+	 * @param array<string, mixed> $body       Request JSON body.
+	 * @return mixed
+	 */
+	public function filter_live_editor_save_authorize( mixed $authorized, string $kind, array $body ): mixed {
+		if ( null !== $authorized || 'seo' !== $kind ) {
+			return $authorized;
+		}
+		$post_id   = absint( $body['post_id'] ?? 0 );
+		$object_id = absint( $body['object_id'] ?? $post_id );
+		$target_id = $object_id > 0 ? $object_id : $post_id;
+		return $target_id > 0 && Roles::can_translate_post( $target_id );
+	}
+
+	/**
+	 * Format translated string when Live Editor requests slug normalization.
+	 *
+	 * @param string               $translated Raw translated string.
+	 * @param array<string, mixed> $body       Request payload.
+	 * @return string
+	 */
+	public function filter_live_editor_translated_string( string $translated, array $body ): string {
+		if ( ! empty( $body['is_slug'] ) ) {
+			return SlugRouter::sanitize_unicode_slug( $translated );
+		}
+		return $translated;
 	}
 
 	/**
@@ -439,14 +658,14 @@ final class Bootstrap {
 		$translated  = (string) ( $body['translated_text'] ?? '' );
 
 		if ( 'post_field' === $kind && 'slug' === $field_key && $target_id > 0 ) {
-			if ( ! \MultiBasa\Core\Roles::can_translate_post( $target_id ) ) {
+			if ( ! Roles::can_translate_post( $target_id ) ) {
 				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Akses ditolak.' ), 403 );
 			}
 			$post = get_post( $target_id );
 			if ( ! ( $post instanceof \WP_Post ) ) {
 				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Konten tidak ditemukan.' ), 404 );
 			}
-			$clean = \MultiBasa\Core\Settings::sanitize_unicode_slug( $translated );
+			$clean = SlugRouter::sanitize_unicode_slug( $translated );
 			$this->plugin->translations()->upsert(
 				array(
 					'object_type'     => 'post',
@@ -582,6 +801,14 @@ final class Bootstrap {
 		return $label;
 	}
 
+	public function filter_admin_logo_url( string $url ): string {
+		$wl = $this->plugin->settings()->get( 'white_label', array() );
+		if ( is_array( $wl ) && ! empty( $wl['enabled'] ) && $this->license->is_active( 'white_label' ) ) {
+			return '';
+		}
+		return $url;
+	}
+
 	/**
 	 * @param array<string, mixed> $entry Plugin list metadata row.
 	 * @return array<string, mixed>
@@ -677,9 +904,14 @@ final class Bootstrap {
 	 * @return array<string, mixed>
 	 */
 	public function filter_admin_config( array $config ): array {
-		$config['hasProAddon'] = true;
-		$config['isProActive'] = $this->license->is_active();
-		$config['proVersion']  = defined( 'MLBS_PRO_VERSION' ) ? MLBS_PRO_VERSION : '1.0.0';
+		$is_pro_active                    = $this->license->is_active();
+		$admin_lang                       = (string) ( $config['adminLang'] ?? 'id' );
+		$config['isProActive']            = $is_pro_active;
+		$config['proVersion']             = defined( 'MLBS_PRO_VERSION' ) ? MLBS_PRO_VERSION : '1.0.0';
+		$config['editionBadge']           = $is_pro_active ? 'Pro' : 'Pro Add-on';
+		$config['editionTone']            = $is_pro_active ? 'info' : 'neutral';
+		$config['primaryTranslateTab']    = 'bulk';
+		$config['primaryTranslateLabel']  = 'en' === $admin_lang ? 'Bulk translate' : 'Terjemahkan massal';
 		return $config;
 	}
 

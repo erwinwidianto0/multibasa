@@ -3,9 +3,9 @@
  * Multilingual SEO Metadata (Yoast SEO, Rank Math, AIOSEO),
  * Translated URL Slugs, and Multilingual XML Sitemaps.
  *
- * Included in BOTH Free and Pro editions.
+ * Strictly included in MultiBasa Pro companion add-on.
  *
- * @package MultiBasa\Integrations
+ * @package MultiBasa\Pro\Integrations
  */
 
 declare(strict_types=1);
@@ -15,6 +15,7 @@ namespace MultiBasa\Pro\Integrations;
 use MultiBasa\Core\Settings;
 use MultiBasa\Database\TranslationRepo;
 use MultiBasa\Pro\Engine\QueueWorker;
+use MultiBasa\Pro\Frontend\SlugRouter;
 use MultiBasa\Engine\TranslationService;
 use MultiBasa\Frontend\Router;
 
@@ -28,6 +29,7 @@ final class SeoTranslator {
 	private TranslationRepo $translations;
 	private TranslationService $service;
 	private Router $router;
+	private SlugRouter $slug_router;
 
 	/**
 	 * Google SERP best-practice character limits for SEO titles and meta descriptions.
@@ -68,12 +70,14 @@ final class SeoTranslator {
 		Settings $settings,
 		TranslationRepo $translations,
 		TranslationService $service,
-		Router $router
+		Router $router,
+		?SlugRouter $slug_router = null
 	) {
 		$this->settings     = $settings;
 		$this->translations = $translations;
 		$this->service      = $service;
 		$this->router       = $router;
+		$this->slug_router  = $slug_router ?? new SlugRouter( $settings, $translations, $router );
 	}
 
 	/**
@@ -174,9 +178,9 @@ final class SeoTranslator {
 		$rows      = $this->translations->get_for_object( 'post', $post_id, $target_locale );
 		$slug_hash = $this->translations->hash_text( (string) $post->post_name );
 		if ( ! $overwrite_manual && isset( $rows['slug'] ) ) {
-			$existing = Settings::sanitize_unicode_slug( (string) ( $rows['slug']['translated_text'] ?? '' ) );
+			$existing = SlugRouter::sanitize_unicode_slug( (string) ( $rows['slug']['translated_text'] ?? '' ) );
 			$same_src = (string) ( $rows['slug']['source_hash'] ?? '' ) === $slug_hash;
-			if ( 1 === (int) ( $rows['slug']['is_manual'] ?? 0 ) || ( $same_src && '' !== $existing && Settings::is_clean_unicode_slug( $existing ) ) ) {
+			if ( 1 === (int) ( $rows['slug']['is_manual'] ?? 0 ) || ( $same_src && '' !== $existing && SlugRouter::is_clean_unicode_slug( $existing ) ) ) {
 				return true;
 			}
 		}
@@ -190,15 +194,15 @@ final class SeoTranslator {
 			$base_title = trim( (string) ( $batch['translations']['slug_title'] ?? $src_label ) );
 		}
 
-		$candidate = Settings::sanitize_unicode_slug( $base_title );
-		if ( '' === $candidate || ! Settings::is_clean_unicode_slug( $candidate ) ) {
-			$candidate = Settings::sanitize_unicode_slug( (string) $post->post_name );
+		$candidate = SlugRouter::sanitize_unicode_slug( $base_title );
+		if ( '' === $candidate || ! SlugRouter::is_clean_unicode_slug( $candidate ) ) {
+			$candidate = SlugRouter::sanitize_unicode_slug( (string) $post->post_name );
 		}
 		if ( '' === $candidate ) {
 			return false;
 		}
 
-		$collision = $this->translations->find_object_by_slug( $candidate, $target_locale, 'post' );
+		$collision = $this->slug_router->find_object_by_slug( $candidate, $target_locale, 'post' );
 		if ( null !== $collision && $collision !== $post_id ) {
 			$candidate .= '-' . $post_id;
 		}
@@ -625,8 +629,8 @@ final class SeoTranslator {
 			return $url;
 		}
 		$rows = $this->translations->get_for_object( 'post', $post_id, $locale );
-		$slug = Settings::sanitize_unicode_slug( (string) ( $rows['slug']['translated_text'] ?? '' ) );
-		if ( '' === $slug || $slug === rawurldecode( $orig_slug ) || ! Settings::is_clean_unicode_slug( $slug ) ) {
+		$slug = SlugRouter::sanitize_unicode_slug( (string) ( $rows['slug']['translated_text'] ?? '' ) );
+		if ( '' === $slug || $slug === rawurldecode( $orig_slug ) || ! SlugRouter::is_clean_unicode_slug( $slug ) ) {
 			return $url;
 		}
 		$wire_slug = rawurlencode( $slug );

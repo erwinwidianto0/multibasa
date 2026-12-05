@@ -120,7 +120,7 @@
 	}
 
 	function regionLabel(region) {
-		if (region === 'meta') return 'Meta & SEO';
+		if (region === 'meta') return 'Meta Tag';
 		if (region === 'header') return 'Header & Navigasi';
 		if (region === 'footer') return 'Footer';
 		if (region === 'sidebar') return 'Sidebar & Widget';

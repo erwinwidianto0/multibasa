@@ -97,4 +97,5 @@ export const api = {
 		apiFetch({ path: `${BASE}/gettext/ai-batch`, method: 'POST', data: { domain, locale } }),
 	installCoreLanguagePacks: (locales = []) =>
 		apiFetch({ path: `${BASE}/gettext/install-core-packs`, method: 'POST', data: { locales } }),
+	checkGettextStorage: () => apiFetch({ path: `${BASE}/gettext/storage/check`, method: 'POST' }),
 };

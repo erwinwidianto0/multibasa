@@ -36,13 +36,6 @@ final class Router {
 	private bool $is_secondary = false;
 
 	/**
-	 * Per-request in-memory cache mapping normalized relative paths to resolved WP Post IDs.
-	 *
-	 * @var array<string, int>
-	 */
-	private array $url_post_id_cache = array();
-
-	/**
 	 * Static file extensions that must bypass language routing.
 	 *
 	 * @var array<int, string>
@@ -97,7 +90,7 @@ final class Router {
 		add_filter( 'locale', array( $this, 'filter_locale' ), 1 );
 		add_filter( 'language_attributes', array( $this, 'filter_language_attributes' ), 20, 1 );
 		add_action( 'init', array( $this, 'register_rewrite_tags' ), 2 );
-		add_filter( 'request', array( $this, 'resolve_translated_slug_query' ), 10, 1 );
+		add_filter( 'request', array( $this, 'filter_request_query_vars' ), 10, 1 );
 		add_action( 'wp_head', array( $this, 'render_seo_head_tags' ), 2 );
 
 		// Rewrite internal generated links & reload WP Core locale cleanly when viewing a secondary language.
@@ -656,59 +649,21 @@ final class Router {
 	/**
 	 * Build an accurate localized permalink for a singular Post/Page/CPT across any target locale.
 	 *
-	 * - Normalizes any currently active translated slug (Latin or Unicode Arabic/Korean/Japanese) back to `post_name`.
-	 * - Applies the target locale's translated slug encoded once (RFC 3986) so browsers render native Arabic/Korean/Japanese URLs cleanly with zero 404s.
-	 *
 	 * @param \WP_Post $post          Current singular post object.
 	 * @param string   $target_locale Target locale.
 	 * @param string   $current_url   Current request URL.
 	 * @return string
 	 */
 	public function get_post_url_for_locale( \WP_Post $post, string $target_locale, string $current_url ): string {
-		$orig_slug = (string) $post->post_name;
-		$base_url  = $current_url;
-
-		// If the current URL uses a translated slug for the active locale, restore canonical `post_name` first.
-		if ( '' !== $orig_slug && $this->is_secondary ) {
-			$cur_rows = $this->translations->get_for_object( 'post', (int) $post->ID, $this->current_locale );
-			$cur_slug = Settings::sanitize_unicode_slug( (string) ( $cur_rows['slug']['translated_text'] ?? '' ) );
-			if ( '' !== $cur_slug && $cur_slug !== rawurldecode( $orig_slug ) ) {
-				$decoded_base = rawurldecode( $base_url );
-				$pattern      = '#/' . preg_quote( $cur_slug, '#' ) . '(?=/|$|\?|\#)#u';
-				$restored     = preg_replace( $pattern, '/' . $orig_slug, $decoded_base, 1 );
-				if ( is_string( $restored ) ) {
-					$base_url = $restored;
-				}
-			}
+		$localized = $this->get_url_for_locale( $current_url, $target_locale );
+		if ( function_exists( 'apply_filters' ) ) {
+			return (string) apply_filters( 'multibasa_localized_post_url', $localized, $post, $target_locale, $current_url, $this );
 		}
-
-		$localized = $this->get_url_for_locale( $base_url, $target_locale );
-
-		// Apply translated UTF-8 slug when a companion add-on enables translated URL slugs.
-		if (
-			'' !== $orig_slug &&
-			$target_locale !== $this->default_locale &&
-			function_exists( 'apply_filters' ) &&
-			(bool) apply_filters( 'multibasa_enable_translated_slugs', false )
-		) {
-			$target_rows = $this->translations->get_for_object( 'post', (int) $post->ID, $target_locale );
-			$target_slug = Settings::sanitize_unicode_slug( (string) ( $target_rows['slug']['translated_text'] ?? '' ) );
-			if ( '' !== $target_slug && $target_slug !== rawurldecode( $orig_slug ) && Settings::is_clean_unicode_slug( $target_slug ) ) {
-				$wire_slug = rawurlencode( $target_slug );
-				$pattern   = '#/' . preg_quote( $orig_slug, '#' ) . '(?=/|$|\?|\#)#';
-				$swapped   = preg_replace( $pattern, '/' . $wire_slug, $localized, 1 );
-				if ( is_string( $swapped ) ) {
-					return $swapped;
-				}
-			}
-		}
-
 		return $localized;
 	}
 
 	/**
-	 * Dynamically localize ANY internal URL (absolute or root-relative) to `$target_locale`,
-	 * including resolving its target Post/Page/CPT and swapping in that language's translated UTF-8 slug.
+	 * Dynamically localize ANY internal URL (absolute or root-relative) to `$target_locale`.
 	 *
 	 * Safely skips external domains, `#anchors`, `mailto:`, `tel:`, `javascript:`, admin/REST/AJAX/wc-api,
 	 * and static media files.
@@ -764,150 +719,14 @@ final class Router {
 			return $url;
 		}
 
-		// Attempt to resolve the target Post/Page/CPT so its translated slug updates dynamically too!
-		$post_id = $this->resolve_post_id_from_path( $path_only, $home_path );
-		if ( $post_id > 0 && function_exists( 'get_post' ) ) {
-			$post = get_post( $post_id );
-			if ( $post instanceof \WP_Post && '' !== (string) $post->post_name ) {
-				$canonical_url = $this->restore_canonical_slug_in_url( $abs_url, $post );
-				$localized     = $this->get_url_for_locale( $canonical_url, $target_locale, $home_base_url );
-
-				if (
-					$target_locale !== $this->default_locale &&
-					function_exists( 'apply_filters' ) &&
-					(bool) apply_filters( 'multibasa_enable_translated_slugs', false )
-				) {
-					$target_rows = $this->translations->get_for_object( 'post', $post_id, $target_locale );
-					$target_slug = Settings::sanitize_unicode_slug( (string) ( $target_rows['slug']['translated_text'] ?? '' ) );
-					if ( '' !== $target_slug && $target_slug !== rawurldecode( (string) $post->post_name ) && Settings::is_clean_unicode_slug( $target_slug ) ) {
-						$pattern = '#/' . preg_quote( (string) $post->post_name, '#' ) . '(?=/|$|\?|\#)#';
-						$swapped = preg_replace( $pattern, '/' . rawurlencode( $target_slug ), $localized, 1 );
-						if ( is_string( $swapped ) ) {
-							$localized = $swapped;
-						}
-					}
-				}
-
-				return $is_relative && str_starts_with( $localized, $origin )
-					? substr( $localized, strlen( $origin ) )
-					: $localized;
-			}
+		$localized = $this->get_url_for_locale( $abs_url, $target_locale, $home_base_url );
+		if ( function_exists( 'apply_filters' ) ) {
+			$localized = (string) apply_filters( 'multibasa_localized_internal_url', $localized, $abs_url, $target_locale, $home_base_url, $this );
 		}
 
-		$localized = $this->get_url_for_locale( $abs_url, $target_locale, $home_base_url );
 		return $is_relative && str_starts_with( $localized, $origin )
 			? substr( $localized, strlen( $origin ) )
 			: $localized;
-	}
-
-	/**
-	 * Restore a post's canonical `post_name` inside an internal URL if it currently contains any translated slug.
-	 */
-	private function restore_canonical_slug_in_url( string $abs_url, \WP_Post $post ): string {
-		$orig_slug = (string) $post->post_name;
-		if ( '' === $orig_slug ) {
-			return $abs_url;
-		}
-		$decoded = rawurldecode( $abs_url );
-		if ( str_contains( $decoded, '/' . $orig_slug ) ) {
-			return $abs_url;
-		}
-
-		$parsed = wp_parse_url( $decoded );
-		$path   = trim( (string) ( $parsed['path'] ?? '' ), '/' );
-		if ( '' === $path ) {
-			return $abs_url;
-		}
-		$parts    = explode( '/', $path );
-		$target_s = (string) end( $parts );
-		$wc_eps   = $this->get_custom_endpoints();
-		// Preserve WooCommerce endpoint suffixes (/my-account/orders/, /내-계정/orders/) & /page/N/ pagination!
-		$n_parts = count( $parts );
-		if ( $n_parts >= 2 && isset( $wc_eps[ $parts[ $n_parts - 1 ] ] ) ) {
-			$target_s = (string) $parts[ $n_parts - 2 ];
-		} elseif ( $n_parts >= 3 && isset( $wc_eps[ $parts[ $n_parts - 2 ] ] ) ) {
-			$target_s = (string) $parts[ $n_parts - 3 ];
-		} elseif ( $n_parts >= 3 && 'page' === $parts[ $n_parts - 2 ] && ctype_digit( (string) $parts[ $n_parts - 1 ] ) ) {
-			$target_s = (string) $parts[ $n_parts - 3 ];
-		}
-		if ( '' !== $target_s && $target_s !== $orig_slug ) {
-			$u_flag   = ( function_exists( 'mb_check_encoding' ) && mb_check_encoding( $target_s, 'UTF-8' ) && mb_check_encoding( $decoded, 'UTF-8' ) ) ? 'u' : '';
-			$pattern  = '#/' . preg_quote( $target_s, '#' ) . '(?=/|$|\?|\#)#' . $u_flag;
-			$restored = preg_replace( $pattern, '/' . $orig_slug, $decoded, 1 );
-			if ( is_string( $restored ) ) {
-				return $restored;
-			}
-		}
-
-		return $abs_url;
-	}
-
-	/**
-	 * Resolve a WordPress Post/Page/CPT ID from an internal URL path with per-request caching.
-	 */
-	private function resolve_post_id_from_path( string $path, string $home_path ): int {
-		$rel = $path;
-		if ( '' !== $home_path && str_starts_with( $rel, $home_path ) ) {
-			$rel = substr( $rel, strlen( $home_path ) );
-		}
-		$rel = '/' . ltrim( $rel, '/' );
-
-		$all_codes = array_keys( $this->get_active_language_map() );
-		if ( preg_match( '#^/([a-z]{2,3}(?:-[a-z0-9]{2,4})?)(?:/(.*))?$#', $rel, $m ) && in_array( $m[1], $all_codes, true ) ) {
-			$rel = '/' . ltrim( (string) ( $m[2] ?? '' ), '/' );
-		}
-
-		$clean_rel = trim( $rel, '/' );
-		if ( '' === $clean_rel ) {
-			return 0;
-		}
-
-		if ( array_key_exists( $clean_rel, $this->url_post_id_cache ) ) {
-			return $this->url_post_id_cache[ $clean_rel ];
-		}
-
-		$parts    = explode( '/', $clean_rel );
-		$last_seg = Settings::sanitize_unicode_slug( (string) end( $parts ) );
-		// Handle WooCommerce My Account / Checkout endpoints (e.g. /my-account/orders/ or /내-계정/orders/) by resolving the parent page segment!
-		$wc_ep_map = $this->get_custom_endpoints();
-		if ( count( $parts ) >= 2 ) {
-			if ( isset( $wc_ep_map[ $parts[1] ] ) ) {
-				$last_seg = Settings::sanitize_unicode_slug( (string) $parts[0] );
-			} elseif ( 'page' === $parts[ count( $parts ) - 2 ] && ctype_digit( (string) end( $parts ) ) && count( $parts ) >= 3 ) {
-				$last_seg = Settings::sanitize_unicode_slug( (string) $parts[ count( $parts ) - 3 ] );
-			}
-		}
-		if ( '' === $last_seg ) {
-			$this->url_post_id_cache[ $clean_rel ] = 0;
-			return 0;
-		}
-
-		$found_id = 0;
-		global $wpdb;
-		if ( $wpdb instanceof \wpdb ) {
-			$raw_encoded = strtolower( rawurlencode( $last_seg ) );
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-			$native_id = $wpdb->get_var(
-				$wpdb->prepare(
-					"SELECT ID FROM {$wpdb->posts} WHERE (post_name = %s OR post_name = %s) AND post_status = 'publish' AND post_type NOT IN ('revision','nav_menu_item','attachment') LIMIT 1",
-					$last_seg,
-					$raw_encoded
-				)
-			);
-			if ( null !== $native_id ) {
-				$found_id = (int) $native_id;
-			}
-		}
-
-		if ( 0 === $found_id && $wpdb instanceof \wpdb ) {
-			$trans_id = $this->translations->find_object_by_slug_any_locale( $last_seg, 'post' );
-			if ( null !== $trans_id && $trans_id > 0 ) {
-				$found_id = $trans_id;
-			}
-		}
-
-		$this->url_post_id_cache[ $clean_rel ] = $found_id;
-		return $found_id;
 	}
 
 	/**
@@ -1060,154 +879,20 @@ final class Router {
 	}
 
 	/**
-	 * Resolve translated post/page/CPT slugs back to their canonical WordPress query vars without 404s.
-	 *
-	 * Handles Posts, Pages (including child pages where `/%postname%/` places unknown slugs in `name`),
-	 * Attachments fallback, and Custom Post Types / WooCommerce products cleanly by unsetting conflicting vars.
+	 * Allow companion add-ons to filter incoming WordPress request query vars cleanly.
 	 *
 	 * @param array<string, mixed> $query_vars WP main query vars.
 	 * @return array<string, mixed>
 	 */
-	public function resolve_translated_slug_query( array $query_vars ): array {
-		// 1. Handle multi-segment WooCommerce endpoints & pagination on translated page slugs:
-		//    e.g., /ko/내-계정/orders/, /ko/내-계정/view-order/42/, /ko/결제하기/order-received/42/, /ko/쇼핑하기/page/2/
-		$endpoint_resolved = $this->resolve_custom_or_paged_translated_route( $query_vars );
-		if ( null !== $endpoint_resolved ) {
-			return $endpoint_resolved;
+	public function filter_request_query_vars( array $query_vars ): array {
+		if ( function_exists( 'apply_filters' ) ) {
+			return (array) apply_filters( 'multibasa_request_query_vars', $query_vars, $this );
 		}
-
-		$raw_slug = '';
-		if ( ! empty( $query_vars['name'] ) ) {
-			$raw_slug = (string) $query_vars['name'];
-		} elseif ( ! empty( $query_vars['pagename'] ) ) {
-			$parts    = explode( '/', (string) $query_vars['pagename'] );
-			$raw_slug = (string) end( $parts );
-		} elseif ( ! empty( $query_vars['attachment'] ) ) {
-			$raw_slug = (string) $query_vars['attachment'];
-		} elseif ( ! empty( $query_vars['post_type'] ) && is_string( $query_vars['post_type'] ) && ! empty( $query_vars[ $query_vars['post_type'] ] ) ) {
-			$raw_slug = (string) $query_vars[ $query_vars['post_type'] ];
-		}
-
-		if ( '' === $raw_slug ) {
-			return $query_vars;
-		}
-
-		$slug = Settings::sanitize_unicode_slug( $raw_slug );
-		if ( '' === $slug ) {
-			return $query_vars;
-		}
-
-		$post_id = $this->find_post_id_for_translated_slug( $slug );
-		if ( null !== $post_id && $post_id > 0 ) {
-			$post = get_post( $post_id );
-			if ( $post instanceof \WP_Post ) {
-				return $this->apply_resolved_post_query_vars( $query_vars, $post );
-			}
-		}
-
 		return $query_vars;
 	}
 
 	/**
-	 * Lookup a Post/Page/CPT ID matching a translated slug (active locale first, then cross-locale 404-prevention fallback).
-	 */
-	private function find_post_id_for_translated_slug( string $slug ): ?int {
-		$post_id = null;
-		if ( $this->is_secondary ) {
-			$post_id = $this->translations->find_object_by_slug( $slug, $this->current_locale, 'post' );
-		}
-		if ( null === $post_id ) {
-			$any_id = $this->translations->find_object_by_slug_any_locale( $slug, 'post' );
-			if ( null !== $any_id && ! $this->native_post_slug_exists( $slug ) ) {
-				$post_id = $any_id;
-			}
-		}
-		return ( null !== $post_id && $post_id > 0 ) ? $post_id : null;
-	}
-
-	/**
-	 * Return map of custom endpoint slugs => query_var keys provided by companion add-ons.
-	 *
-	 * @return array<string, string>
-	 */
-	private function get_custom_endpoints(): array {
-		return function_exists( 'apply_filters' )
-			? (array) apply_filters( 'multibasa_translated_endpoints', array() )
-			: array();
-	}
-
-	/**
-	 * Resolve multi-segment endpoints and `/page/N/` pagination when the parent page uses a translated slug.
-	 *
-	 * @param array<string, mixed> $query_vars WP query vars.
-	 * @return ?array<string, mixed> Resolved query vars or null if not matched.
-	 */
-	private function resolve_custom_or_paged_translated_route( array $query_vars ): ?array {
-		$rel_path = '';
-		if ( ! empty( $query_vars['pagename'] ) && str_contains( (string) $query_vars['pagename'], '/' ) ) {
-			$rel_path = trim( (string) $query_vars['pagename'], '/' );
-		} elseif ( isset( $_SERVER['REQUEST_URI'] ) ) {
-			$req_path  = rawurldecode( (string) ( wp_parse_url( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ), PHP_URL_PATH ) ?? '' ) );
-			$home_path = rtrim( (string) ( wp_parse_url( $this->raw_home_url(), PHP_URL_PATH ) ?? '' ), '/' );
-			if ( '' !== $home_path && str_starts_with( $req_path, $home_path ) ) {
-				$req_path = substr( $req_path, strlen( $home_path ) );
-			}
-			$req_path  = '/' . ltrim( $req_path, '/' );
-			$all_codes = array_keys( $this->get_active_language_map() );
-			if ( preg_match( '#^/([a-z]{2,3}(?:-[a-z0-9]{2,4})?)(?:/(.*))?$#', $req_path, $m ) && in_array( $m[1], $all_codes, true ) ) {
-				$req_path = (string) ( $m[2] ?? '' );
-			}
-			$rel_path = trim( $req_path, '/' );
-		}
-
-		if ( '' === $rel_path || ! str_contains( $rel_path, '/' ) ) {
-			return null;
-		}
-
-		$segments = array_values( array_filter( explode( '/', $rel_path ), static fn( string $s ): bool => '' !== $s ) );
-		if ( count( $segments ) < 2 ) {
-			return null;
-		}
-
-		$first_slug = Settings::sanitize_unicode_slug( $segments[0] );
-		if ( '' === $first_slug ) {
-			return null;
-		}
-
-		// Case A: /{translated-page}/{custom-endpoint}[/{value}]
-		$custom_endpoints = $this->get_custom_endpoints();
-		$ep_segment       = $segments[1];
-		if ( isset( $custom_endpoints[ $ep_segment ] ) ) {
-			$post_id = $this->find_post_id_for_translated_slug( $first_slug );
-			if ( null !== $post_id ) {
-				$post = get_post( $post_id );
-				if ( $post instanceof \WP_Post && 'page' === $post->post_type ) {
-					$resolved             = $this->apply_resolved_post_query_vars( $query_vars, $post );
-					$ep_qvar              = (string) $custom_endpoints[ $ep_segment ];
-					$resolved[ $ep_qvar ] = count( $segments ) > 2 ? implode( '/', array_slice( $segments, 2 ) ) : '';
-					return $resolved;
-				}
-			}
-		}
-
-		// Case B: /{translated-page}/page/{N}/
-		if ( 'page' === $segments[1] && isset( $segments[2] ) && ctype_digit( $segments[2] ) ) {
-			$post_id = $this->find_post_id_for_translated_slug( $first_slug );
-			if ( null !== $post_id ) {
-				$post = get_post( $post_id );
-				if ( $post instanceof \WP_Post ) {
-					$resolved          = $this->apply_resolved_post_query_vars( $query_vars, $post );
-					$resolved['paged'] = max( 1, (int) $segments[2] );
-					return $resolved;
-				}
-			}
-		}
-
-		return null;
-	}
-
-	/**
-	 * Prevent `redirect_canonical` from stripping the active secondary language prefix or looping on UTF-8 Unicode slugs.
+	 * Prevent `redirect_canonical` from stripping the active secondary language prefix.
 	 *
 	 * @param mixed $redirect_url  Proposed canonical redirect URL.
 	 * @param mixed $requested_url Original requested URL.
@@ -1221,7 +906,7 @@ final class Router {
 		$localized = $this->get_url_for_locale( $redirect_url, $this->current_locale );
 		$req_str   = is_string( $requested_url ) ? $requested_url : '';
 
-		// Compare decoded UTF-8 URLs so uppercase/lowercase percent-hex (`%D9%85` vs `%d9%85`) never causes redirect loops.
+		// Compare decoded UTF-8 URLs so uppercase/lowercase percent-hex never causes redirect loops.
 		if (
 			'' !== $req_str &&
 			rawurldecode( rtrim( $localized, '/' ) ) === rawurldecode( rtrim( $req_str, '/' ) ) &&
@@ -1231,65 +916,6 @@ final class Router {
 		}
 
 		return $localized;
-	}
-
-	/**
-	 * Normalize WP query_vars for a resolved post/page/CPT while stripping conflicting keys that would cause 404s.
-	 *
-	 * @param array<string, mixed> $query_vars Existing query vars.
-	 * @param \WP_Post             $post       Resolved post object.
-	 * @return array<string, mixed>
-	 */
-	public function apply_resolved_post_query_vars( array $query_vars, \WP_Post $post ): array {
-		unset(
-			$query_vars['name'],
-			$query_vars['pagename'],
-			$query_vars['attachment'],
-			$query_vars['error'],
-			$query_vars['category_name']
-		);
-
-		// Allow companion add-ons (e.g. WooCommerce Shop page -> product archive) to customize resolved query vars.
-		if ( function_exists( 'apply_filters' ) ) {
-			$custom = apply_filters( 'multibasa_resolved_post_query_vars', null, $query_vars, $post );
-			if ( is_array( $custom ) ) {
-				return $custom;
-			}
-		}
-
-		if ( 'page' === $post->post_type ) {
-			unset( $query_vars['post_type'] );
-			$query_vars['pagename'] = function_exists( 'get_page_uri' ) ? get_page_uri( $post ) : $post->post_name;
-		} else {
-			$query_vars['name'] = $post->post_name;
-			if ( 'post' !== $post->post_type ) {
-				$query_vars['post_type'] = $post->post_type;
-				$pto                     = function_exists( 'get_post_type_object' ) ? get_post_type_object( $post->post_type ) : null;
-				if ( is_object( $pto ) && ! empty( $pto->query_var ) && is_string( $pto->query_var ) ) {
-					$query_vars[ $pto->query_var ] = $post->post_name;
-				}
-			}
-		}
-
-		return $query_vars;
-	}
-
-	/**
-	 * Check whether any published native post/page/CPT already owns `$slug` as its canonical `post_name`.
-	 */
-	private function native_post_slug_exists( string $slug ): bool {
-		global $wpdb;
-		if ( ! ( $wpdb instanceof \wpdb ) ) {
-			return false;
-		}
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		$exists = $wpdb->get_var(
-			$wpdb->prepare(
-				"SELECT ID FROM {$wpdb->posts} WHERE post_name = %s AND post_status = 'publish' LIMIT 1",
-				$slug
-			)
-		);
-		return null !== $exists;
 	}
 
 	/**

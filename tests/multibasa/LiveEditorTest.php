@@ -121,9 +121,13 @@ final class LiveEditorTest {
 		);
 
 		$editor_js = (string) file_get_contents( ABSPATH . 'assets/live-editor/live-editor.js' );
-		$this->assertTrue( str_contains( $editor_js, 'visualChunks' ), 'Live Editor Auto Translate must chunk large Elementor pages safely.' );
 		$this->assertTrue( str_contains( $editor_js, 'domByText' ), 'Structured items must link to rendered domId for preview scroll/patch.' );
-		$this->assertTrue( str_contains( $editor_js, '!state.autoScopes.overwrite' ), 'Auto Translate visual filter must honor overwrite_manual toggle.' );
+		$this->assertTrue( ! str_contains( $editor_js, 'auto-translate-page' ), 'Free Live Editor JS must not contain Pro auto-translate implementation.' );
+		$this->assertTrue( ! str_contains( $editor_js, 'hasProAddon' ), 'Free Live Editor JS must not contain hasProAddon gating flags.' );
+
+		$pro_editor_js = (string) file_get_contents( dirname( ABSPATH ) . '/multibasa-pro/assets/live-editor/live-editor-pro.js' );
+		$this->assertTrue( str_contains( $pro_editor_js, 'visualChunks' ), 'Pro Live Editor Auto Translate must chunk large Elementor pages safely.' );
+		$this->assertTrue( str_contains( $pro_editor_js, '!localState.autoScopes.overwrite' ), 'Pro Auto Translate visual filter must honor overwrite_manual toggle.' );
 
 		$pro_rest = (string) file_get_contents( dirname( ABSPATH ) . '/multibasa-pro/src/Admin/ProRestController.php' );
 		$this->assertTrue( str_contains( $pro_rest, 'count( $to_translate ) >= 400' ), 'Pro REST auto-translate-page must not truncate at 60 strings.' );

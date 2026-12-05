@@ -27,6 +27,24 @@ final class RestController {
 
 	public const NAMESPACE = 'multibasa/v1';
 
+	private const MEDIA_DEFAULT_PER_PAGE = 24;
+	private const MEDIA_MAX_PER_PAGE     = 48;
+	private const MEDIA_MAX_PAGE         = 1000;
+	private const MEDIA_MAX_BATCHES      = 25;
+
+	/**
+	 * Strictly allowlisted raster image MIME types for Live Editor Media Picker & Uploads.
+	 *
+	 * @var array<int, string>
+	 */
+	private const ALLOWED_MEDIA_MIME_TYPES = array(
+		'image/jpeg',
+		'image/png',
+		'image/webp',
+		'image/gif',
+		'image/avif',
+	);
+
 	private Plugin $plugin;
 
 	public function __construct( Plugin $plugin ) {
@@ -440,6 +458,15 @@ final class RestController {
 				'permission_callback' => $admin_perm,
 			)
 		);
+		register_rest_route(
+			self::NAMESPACE,
+			'/gettext/storage/check',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'check_gettext_storage' ),
+				'permission_callback' => $admin_perm,
+			)
+		);
 
 		// Allow companion add-on plugins to register additional REST routes cleanly.
 		do_action( 'multibasa_register_rest_routes', self::NAMESPACE, $admin_perm, $translate_perm, $this );
@@ -682,7 +709,6 @@ final class RestController {
 			'outdated_total'    => $outdated_total,
 			'language_coverage' => $language_coverage,
 			'system_health'     => $system_health,
-			'recent_jobs'       => array(),
 			'recent_logs'       => $recent_logs,
 			'onboarding'        => $onboarding,
 		);
@@ -1249,16 +1275,21 @@ final class RestController {
 		}
 
 		// 2. Media Library images (Alt Text & Caption — skip attachments bound to inaccessible private/draft posts).
-		$media_posts = get_posts(
+		$media_query = new \WP_Query(
 			array(
-				'post_type'      => 'attachment',
-				'post_mime_type' => 'image',
-				'post_status'    => 'inherit',
-				'posts_per_page' => 40,
-				'orderby'        => 'date',
-				'order'          => 'DESC',
+				'post_type'              => 'attachment',
+				'post_mime_type'         => 'image',
+				'post_status'            => 'inherit',
+				'posts_per_page'         => 40,
+				'orderby'                => 'date',
+				'order'                  => 'DESC',
+				'no_found_rows'          => true,
+				'update_post_term_cache' => false,
+				'update_post_meta_cache' => true,
 			)
 		);
+		$media_posts = is_array( $media_query->posts ) ? $media_query->posts : array();
+		$this->prime_attachment_parents( $media_posts );
 
 		$media_out = array();
 		foreach ( $media_posts as $att ) {
@@ -1627,8 +1658,17 @@ final class RestController {
 		if ( '' === trim( $text ) ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Teks terjemahan tidak boleh kosong.' ), 400 );
 		}
-		// Reject dangerous URI schemes that could be stored for link/media visual replacements.
-		if ( 1 === preg_match( '/^\s*(javascript|vbscript|data)\s*:/i', html_entity_decode( trim( $raw ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) ) {
+		// Reject dangerous URI schemes (including whitespace/control/encoded obfuscation) for link/media visual replacements.
+		$scheme_probe = strtolower(
+			rawurldecode(
+				preg_replace(
+					'/[\x00-\x20\x7f]+/',
+					'',
+					html_entity_decode( trim( $raw ), ENT_QUOTES | ENT_HTML5, 'UTF-8' )
+				) ?? ''
+			)
+		);
+		if ( 1 === preg_match( '/^(?:javascript|vbscript|data|file|filesystem|blob):/i', $scheme_probe ) ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Protokol URL tidak diperbolehkan.' ), 400 );
 		}
 
@@ -2037,7 +2077,11 @@ final class RestController {
 		if ( 'site' === $kind || $is_global ) {
 			return Roles::can_translate();
 		}
-		if ( in_array( $kind, array( 'post_field', 'elementor', 'seo' ), true ) ) {
+		$addon_perm = apply_filters( 'multibasa_live_editor_can_save_item', null, $kind, $body );
+		if ( is_bool( $addon_perm ) ) {
+			return $addon_perm;
+		}
+		if ( in_array( $kind, array( 'post_field', 'elementor' ), true ) ) {
 			$target_post_id = $object_id > 0 ? $object_id : $post_id;
 			return $target_post_id > 0 && Roles::can_translate_post( $target_post_id );
 		}
@@ -2135,13 +2179,13 @@ final class RestController {
 			}
 		}
 
-		// Allow companion add-ons (e.g. Elementor / SEO / Slugs) to enrich Live Editor structured fields.
+		// Allow companion add-ons (e.g., Elementor) to enrich Live Editor structured fields cleanly.
 		$extra = (array) apply_filters(
 			'multibasa_live_editor_context_extra',
 			array(
 				'post_fields'      => $post_fields,
 				'elementor_fields' => array(),
-				'seo_fields'       => array(),
+				'extra_fields'     => array(),
 				'reverse_entries'  => array(),
 			),
 			$post_id,
@@ -2149,7 +2193,7 @@ final class RestController {
 		);
 		$post_fields      = is_array( $extra['post_fields'] ?? null ) ? $extra['post_fields'] : $post_fields;
 		$elementor_fields = is_array( $extra['elementor_fields'] ?? null ) ? $extra['elementor_fields'] : array();
-		$seo_fields       = is_array( $extra['seo_fields'] ?? null ) ? $extra['seo_fields'] : array();
+		$extra_fields     = is_array( $extra['extra_fields'] ?? null ) ? $extra['extra_fields'] : array();
 
 		// Site identity (header brand & tagline — only exposed to translators/admins).
 		$site_fields = array();
@@ -2197,7 +2241,7 @@ final class RestController {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$db_rows = $wpdb->get_results(
 				$wpdb->prepare(
-					"SELECT object_type, object_id, field_key, source_text, translated_text, is_manual FROM %i WHERE target_locale = %s AND status = 'published' AND object_type IN ('post','term','comment','user','archive','site','widget','seo') ORDER BY is_manual DESC, id DESC LIMIT 1500",
+					"SELECT object_type, object_id, field_key, source_text, translated_text, is_manual FROM %i WHERE target_locale = %s AND status = 'published' AND object_type IN ('post','term','comment','user','archive','site','widget') ORDER BY is_manual DESC, id DESC LIMIT 1500",
 					$t_table,
 					$locale
 				),
@@ -2207,7 +2251,7 @@ final class RestController {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$db_rows = $wpdb->get_results(
 				$wpdb->prepare(
-					"SELECT object_type, object_id, field_key, source_text, translated_text, is_manual FROM %i WHERE target_locale = %s AND status = 'published' AND object_type IN ('post','seo') AND object_id = %d ORDER BY is_manual DESC, id DESC LIMIT 500",
+					"SELECT object_type, object_id, field_key, source_text, translated_text, is_manual FROM %i WHERE target_locale = %s AND status = 'published' AND object_type = 'post' AND object_id = %d ORDER BY is_manual DESC, id DESC LIMIT 500",
 					$t_table,
 					$locale,
 					$post_id
@@ -2220,11 +2264,8 @@ final class RestController {
 				$otype = (string) ( $r['object_type'] ?? '' );
 				$oid   = (int) ( $r['object_id'] ?? 0 );
 				$fk    = (string) ( $r['field_key'] ?? '' );
-				if ( 'slug' === $fk ) {
-					continue;
-				}
 				// Enforce per-object access checks so inaccessible drafts/private posts/unapproved comments never leak.
-				if ( in_array( $otype, array( 'post', 'seo' ), true ) && $oid > 0 && ! Roles::can_translate_post( $oid ) ) {
+				if ( 'post' === $otype && $oid > 0 && ! Roles::can_translate_post( $oid ) ) {
 					continue;
 				}
 				if ( 'comment' === $otype && $oid > 0 && ! Roles::can_translate_comment( $oid ) ) {
@@ -2244,7 +2285,6 @@ final class RestController {
 				$kind = match ( $otype ) {
 					'post'  => 'post_field',
 					'site'  => 'site',
-					'seo'   => 'seo',
 					default => $otype,
 				};
 				$add_rev(
@@ -2297,7 +2337,7 @@ final class RestController {
 				'term_id'          => $term_id,
 				'post_fields'      => $post_fields,
 				'elementor_fields' => $elementor_fields,
-				'seo_fields'       => $seo_fields,
+				'extra_fields'     => $extra_fields,
 				'site_fields'      => $site_fields,
 				'visual_map'       => $visual_bundle['map'],
 				'visual_rows'      => $visual_bundle['rows'],
@@ -2337,18 +2377,24 @@ final class RestController {
 			if ( in_array( $kind, array( 'term', 'comment', 'user', 'archive', 'widget' ), true ) ) {
 				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengedit elemen ini.' ), 403 );
 			}
-			$target_post_id = in_array( $kind, array( 'post_field', 'elementor', 'seo' ), true ) && $object_id > 0 ? $object_id : $post_id;
-			if ( $target_post_id <= 0 || ! Roles::can_translate_post( $target_post_id ) ) {
+			$addon_auth = apply_filters( 'multibasa_live_editor_save_authorize', null, $kind, is_array( $body ) ? $body : array() );
+			if ( false === $addon_auth ) {
 				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengedit konten ini.' ), 403 );
 			}
+			if ( true !== $addon_auth ) {
+				$target_post_id = in_array( $kind, array( 'post_field', 'elementor' ), true ) && $object_id > 0 ? $object_id : $post_id;
+				if ( $target_post_id <= 0 || ! Roles::can_translate_post( $target_post_id ) ) {
+					return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengedit konten ini.' ), 403 );
+				}
+			}
 			if ( 'visual_string' === $kind ) {
-				$post_link = get_permalink( $target_post_id );
+				$post_link = get_permalink( $post_id );
 				$rel       = is_string( $post_link ) && '' !== $post_link ? $this->plugin->router()->get_canonical_relative_path( $post_link ) : '/';
-				$page_key  = \MultiBasa\Database\TranslationRepo::build_page_key( $rel, $target_post_id, 0 );
+				$page_key  = \MultiBasa\Database\TranslationRepo::build_page_key( $rel, $post_id, 0 );
 			}
 		}
 
-		// Allow companion add-ons (Elementor, SEO, Translated Slugs) to handle their own field kinds cleanly.
+		// Allow companion add-ons (e.g., Elementor) to handle extended field kinds cleanly.
 		$addon_response = apply_filters( 'multibasa_live_editor_save_extra', null, $kind, is_array( $body ) ? $body : array(), $source_locale );
 		if ( $addon_response instanceof \WP_REST_Response ) {
 			return $addon_response;
@@ -2492,8 +2538,8 @@ final class RestController {
 	/**
 	 * Permission callback for listing images inside Live Translate.
 	 *
-	 * Listing is intentionally separate from uploading: a translator may need to
-	 * select readable media without having the capability to create new uploads.
+	 * Listing policy is intentionally distinct from upload: authenticated translators
+	 * and editors may browse readable attachments without possessing `upload_files`.
 	 */
 	public function can_list_live_editor_media( ?\WP_REST_Request $request = null ): bool {
 		if ( ! is_user_logged_in() ) {
@@ -2504,20 +2550,24 @@ final class RestController {
 
 	/**
 	 * Permission callback for uploading images inside Live Translate.
+	 *
+	 * Independent upload policy: requires `upload_files` directly rather than
+	 * delegating or reusing the GET listing capability as an upload grant.
 	 */
 	public function can_upload_live_editor_media( ?\WP_REST_Request $request = null ): bool {
-		if ( ! $this->can_list_live_editor_media( $request ) || ! current_user_can( 'upload_files' ) ) {
+		if ( ! is_user_logged_in() || ! current_user_can( 'upload_files' ) ) {
 			return false;
 		}
-		return true;
+		return Roles::can_translate() || current_user_can( 'edit_posts' );
 	}
 
 	/**
 	 * Check object-level read access for an attachment and its parent post.
 	 *
-	 * Attachment URLs, thumbnails, and titles are all treated as protected
-	 * object data. `read_post` is checked for both objects so private/draft
-	 * parents cannot be reached through an inherited attachment or pagination.
+	 * Attachment URLs, thumbnails, and titles are all treated as protected object
+	 * data. `read_post` is checked on both attachment and parent (including
+	 * password-protected and missing/trashed parent guards) so private/draft/trashed
+	 * parents cannot be reached through an inherited attachment, search, or pagination.
 	 */
 	private function can_read_live_editor_attachment( \WP_Post $attachment ): bool {
 		$attachment_id = (int) $attachment->ID;
@@ -2531,43 +2581,429 @@ final class RestController {
 		}
 
 		$parent_id = (int) $attachment->post_parent;
-		return $parent_id <= 0 || current_user_can( 'read_post', $parent_id );
+		if ( $parent_id <= 0 ) {
+			return true;
+		}
+		if ( $parent_id === $attachment_id ) {
+			return false;
+		}
+
+		$parent = get_post( $parent_id );
+		if ( ! ( $parent instanceof \WP_Post ) ) {
+			return false;
+		}
+		if ( in_array( (string) $parent->post_status, array( 'trash', 'auto-draft' ), true ) ) {
+			return false;
+		}
+		if ( ! current_user_can( 'read_post', $parent_id ) ) {
+			return false;
+		}
+		if ( '' !== (string) $parent->post_password && ! current_user_can( 'edit_post', $parent_id ) ) {
+			return false;
+		}
+
+		return true;
 	}
 
 	/**
-	 * List WordPress Media Library images for the Live Translate Image Picker modal.
+	 * Sanitize and strictly bound pagination, search, sorting, and cursor parameters
+	 * for Live Editor Media Library listing.
+	 *
+	 * @return array<string, mixed>
 	 */
-	public function list_live_editor_media( \WP_REST_Request $request ): \WP_REST_Response {
-		$search = sanitize_text_field( (string) ( $request->get_param( 'search' ) ?: '' ) );
-		$page   = max( 1, absint( $request->get_param( 'page' ) ?: 1 ) );
-		$allowed_mimes = array( 'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif' );
+	private function sanitize_media_list_params( \WP_REST_Request $request ): array {
+		$raw_search = trim( sanitize_text_field( (string) ( $request->get_param( 'search' ) ?: '' ) ) );
+		$search     = function_exists( 'mb_substr' )
+			? (string) mb_substr( $raw_search, 0, 120, 'UTF-8' )
+			: substr( $raw_search, 0, 120 );
 
-		$query = new \WP_Query(
-			array(
-				'post_type'      => 'attachment',
-				'post_status'    => 'inherit',
-				'post_mime_type' => $allowed_mimes,
-				'posts_per_page' => -1,
-				'no_found_rows'  => true,
-				's'              => $search,
-				'orderby'        => 'date',
-				'order'          => 'DESC',
-			)
+		$raw_page     = $request->get_param( 'page' );
+		$page_int     = ( null === $raw_page || '' === (string) $raw_page ) ? 1 : (int) $raw_page;
+		$page         = $page_int <= 0 ? 1 : min( self::MEDIA_MAX_PAGE, $page_int );
+		$raw_per_page = $request->get_param( 'per_page' );
+		$per_page     = ( null === $raw_per_page || '' === (string) $raw_per_page )
+			? self::MEDIA_DEFAULT_PER_PAGE
+			: max( 1, min( self::MEDIA_MAX_PER_PAGE, (int) $raw_per_page ) );
+
+		$raw_orderby = sanitize_key( (string) ( $request->get_param( 'orderby' ) ?: 'date' ) );
+		$orderby     = in_array( $raw_orderby, array( 'date', 'title', 'id' ), true ) ? $raw_orderby : 'date';
+		$raw_order   = strtoupper( sanitize_key( (string) ( $request->get_param( 'order' ) ?: 'DESC' ) ) );
+		$order       = 'ASC' === $raw_order ? 'ASC' : 'DESC';
+
+		return array(
+			'search'   => $search,
+			'page'     => $page,
+			'per_page' => $per_page,
+			'orderby'  => $orderby,
+			'order'    => $order,
+			'cursor'   => trim( (string) ( $request->get_param( 'cursor' ) ?: '' ) ),
 		);
+	}
 
-		$accessible = array();
-		foreach ( $query->posts as $att ) {
-			if ( ! ( $att instanceof \WP_Post ) || ! $this->can_read_live_editor_attachment( $att ) ) {
-				continue;
+	/**
+	 * Determine whether the current user holds a specific post-type meta capability
+	 * (`read_private_posts` or `edit_others_posts`) for any public post type.
+	 */
+	private function current_user_can_any_parent_cap( string $cap_key ): bool {
+		if ( current_user_can( $cap_key ) ) {
+			return true;
+		}
+		if ( ! function_exists( 'get_post_types' ) ) {
+			return false;
+		}
+		$post_types = get_post_types( array( 'public' => true ), 'objects' );
+		if ( ! is_array( $post_types ) ) {
+			return false;
+		}
+		foreach ( $post_types as $pto ) {
+			if ( is_object( $pto ) && isset( $pto->cap->$cap_key ) && is_string( $pto->cap->$cap_key ) && '' !== $pto->cap->$cap_key ) {
+				if ( current_user_can( $pto->cap->$cap_key ) ) {
+					return true;
+				}
 			}
-			$accessible[] = $att;
+		}
+		return false;
+	}
+
+	/**
+	 * Pre-prime parent post objects in one batch to eliminate N+1 parent lookups.
+	 *
+	 * @param array<int, \WP_Post> $attachments Attachment objects.
+	 */
+	private function prime_attachment_parents( array $attachments ): void {
+		if ( empty( $attachments ) || ! function_exists( '_prime_post_caches' ) ) {
+			return;
+		}
+		$parent_ids = array();
+		foreach ( $attachments as $att ) {
+			if ( $att instanceof \WP_Post && (int) $att->post_parent > 0 ) {
+				$parent_ids[] = (int) $att->post_parent;
+			}
+		}
+		$parent_ids = array_values( array_unique( $parent_ids ) );
+		if ( ! empty( $parent_ids ) ) {
+			_prime_post_caches( $parent_ids, false, false );
+		}
+	}
+
+	/**
+	 * Sign an opaque keyset cursor bound to user, sort order, and search string.
+	 */
+	private function build_media_cursor( \WP_Post $last_att, string $orderby, string $order, string $search ): string {
+		$val = match ( $orderby ) {
+			'title' => (string) $last_att->post_title,
+			'id'    => (string) (int) $last_att->ID,
+			default => (string) $last_att->post_date,
+		};
+		$payload_data = array(
+			'v'   => 1,
+			'u'   => get_current_user_id(),
+			'ob'  => $orderby,
+			'o'   => $order,
+			'sh'  => hash( 'sha256', $search ),
+			'val' => $val,
+			'id'  => (int) $last_att->ID,
+		);
+		$encoded      = rtrim( strtr( base64_encode( (string) wp_json_encode( $payload_data ) ), '+/', '-_' ), '=' );
+		$sig          = function_exists( 'wp_hash' )
+			? wp_hash( 'mlbs_media_cursor:' . $encoded, 'nonce' )
+			: hash_hmac( 'sha256', 'mlbs_media_cursor:' . $encoded, defined( 'AUTH_KEY' ) ? (string) AUTH_KEY : 'mlbs' );
+		return $encoded . '.' . $sig;
+	}
+
+	/**
+	 * Verify and decode a caller-supplied keyset cursor.
+	 *
+	 * @return array<string, mixed>|null Null when empty, `['invalid' => true]` if tampered/mismatched.
+	 */
+	private function parse_media_cursor( string $cursor, string $orderby, string $order, string $search ): ?array {
+		if ( '' === $cursor ) {
+			return null;
+		}
+		$parts = explode( '.', $cursor, 2 );
+		if ( 2 !== count( $parts ) || '' === $parts[0] || '' === $parts[1] ) {
+			return array( 'invalid' => true );
+		}
+		$expected = function_exists( 'wp_hash' )
+			? wp_hash( 'mlbs_media_cursor:' . $parts[0], 'nonce' )
+			: hash_hmac( 'sha256', 'mlbs_media_cursor:' . $parts[0], defined( 'AUTH_KEY' ) ? (string) AUTH_KEY : 'mlbs' );
+		if ( ! hash_equals( $expected, $parts[1] ) ) {
+			return array( 'invalid' => true );
+		}
+		$padded = strtr( $parts[0], '-_', '+/' );
+		$mod    = strlen( $padded ) % 4;
+		if ( $mod > 0 ) {
+			$padded .= str_repeat( '=', 4 - $mod );
+		}
+		$decoded = json_decode( (string) base64_decode( $padded, true ), true );
+		if (
+			! is_array( $decoded )
+			|| 1 !== (int) ( $decoded['v'] ?? 0 )
+			|| (int) ( $decoded['u'] ?? -1 ) !== get_current_user_id()
+			|| (string) ( $decoded['ob'] ?? '' ) !== $orderby
+			|| (string) ( $decoded['o'] ?? '' ) !== $order
+			|| (string) ( $decoded['sh'] ?? '' ) !== hash( 'sha256', $search )
+			|| (int) ( $decoded['id'] ?? 0 ) <= 0
+		) {
+			return array( 'invalid' => true );
 		}
 
-		$total       = count( $accessible );
-		$total_pages = max( 1, (int) ceil( $total / 24 ) );
-		$offset      = ( $page - 1 ) * 24;
-		$items       = array();
-		foreach ( array_slice( $accessible, $offset, 24 ) as $att ) {
+		return array(
+			'val' => (string) ( $decoded['val'] ?? '' ),
+			'id'  => (int) $decoded['id'],
+		);
+	}
+
+	/**
+	 * Fetch one bounded candidate batch `(attachment_id => parent_id)` pushed down
+	 * with SQL parent visibility and optional keyset seek constraints.
+	 *
+	 * @param array<string, mixed>|null $cursor Decoded keyset cursor.
+	 * @return array<int, int> Map of attachment ID => parent post ID in sort order.
+	 */
+	private function fetch_media_candidate_batch(
+		string $search,
+		string $orderby,
+		string $order,
+		int $offset,
+		int $batch_limit,
+		?array $cursor = null
+	): array {
+		global $wpdb;
+
+		$user_id          = (int) get_current_user_id();
+		$can_edit_others  = $this->current_user_can_any_parent_cap( 'edit_others_posts' ) ? 1 : 0;
+		$can_read_private = $this->current_user_can_any_parent_cap( 'read_private_posts' ) ? 1 : 0;
+		$batch_limit      = max( 1, min( 96, $batch_limit ) );
+		$offset           = max( 0, $offset );
+		$wp_orderby       = 'id' === $orderby ? 'ID' : $orderby;
+
+		$join_filter = static function ( string $join, \WP_Query $q ) use ( $wpdb ): string {
+			if ( empty( $q->query_vars['mlbs_media_auth_filter'] ) ) {
+				return $join;
+			}
+			return $join . $wpdb->prepare(
+				' LEFT JOIN %i AS mlbs_p ON ( %i.post_parent = mlbs_p.ID )',
+				$wpdb->posts,
+				$wpdb->posts
+			);
+		};
+
+		$where_filter = static function ( string $where, \WP_Query $q ) use (
+			$wpdb,
+			$user_id,
+			$can_edit_others,
+			$can_read_private,
+			$orderby,
+			$order,
+			$cursor
+		): string {
+			if ( empty( $q->query_vars['mlbs_media_auth_filter'] ) ) {
+				return $where;
+			}
+
+			// Push parent-post visibility down into SQL while still honoring WordPress
+			// capabilities (unattached inherit, published non-passworded, own, private/others caps).
+			$where .= $wpdb->prepare(
+				" AND (
+					%i.post_parent = 0
+					OR (
+						mlbs_p.ID IS NOT NULL
+						AND mlbs_p.post_status NOT IN ('trash', 'auto-draft')
+						AND (
+							( mlbs_p.post_status = 'publish' AND ( mlbs_p.post_password = '' OR %d = 1 OR ( %d > 0 AND mlbs_p.post_author = %d ) ) )
+							OR ( mlbs_p.post_status = 'private' AND ( %d = 1 OR ( %d > 0 AND mlbs_p.post_author = %d ) ) )
+							OR ( mlbs_p.post_status NOT IN ('publish', 'private') AND ( %d = 1 OR ( %d > 0 AND mlbs_p.post_author = %d ) ) )
+						)
+					)
+				)",
+				$wpdb->posts,
+				$can_edit_others,
+				$user_id,
+				$user_id,
+				$can_read_private,
+				$user_id,
+				$user_id,
+				$can_edit_others,
+				$user_id,
+				$user_id
+			);
+
+			if ( is_array( $cursor ) && ! empty( $cursor['id'] ) ) {
+				$cid = (int) $cursor['id'];
+				$val = (string) ( $cursor['val'] ?? '' );
+				if ( 'id' === $orderby ) {
+					$where .= 'ASC' === $order
+						? $wpdb->prepare( ' AND %i.ID > %d', $wpdb->posts, $cid )
+						: $wpdb->prepare( ' AND %i.ID < %d', $wpdb->posts, $cid );
+				} elseif ( 'title' === $orderby ) {
+					$where .= 'ASC' === $order
+						? $wpdb->prepare( ' AND ( %i.post_title > %s OR ( %i.post_title = %s AND %i.ID > %d ) )', $wpdb->posts, $val, $wpdb->posts, $val, $wpdb->posts, $cid )
+						: $wpdb->prepare( ' AND ( %i.post_title < %s OR ( %i.post_title = %s AND %i.ID < %d ) )', $wpdb->posts, $val, $wpdb->posts, $val, $wpdb->posts, $cid );
+				} else {
+					$where .= 'ASC' === $order
+						? $wpdb->prepare( ' AND ( %i.post_date > %s OR ( %i.post_date = %s AND %i.ID > %d ) )', $wpdb->posts, $val, $wpdb->posts, $val, $wpdb->posts, $cid )
+						: $wpdb->prepare( ' AND ( %i.post_date < %s OR ( %i.post_date = %s AND %i.ID < %d ) )', $wpdb->posts, $val, $wpdb->posts, $val, $wpdb->posts, $cid );
+				}
+			}
+
+			return $where;
+		};
+
+		add_filter( 'posts_join', $join_filter, 10, 2 );
+		add_filter( 'posts_where', $where_filter, 10, 2 );
+		try {
+			$query = new \WP_Query(
+				array(
+					'post_type'              => 'attachment',
+					'post_status'            => 'inherit',
+					'post_mime_type'         => self::ALLOWED_MEDIA_MIME_TYPES,
+					'posts_per_page'         => $batch_limit,
+					'offset'                 => is_array( $cursor ) ? 0 : $offset,
+					's'                      => $search,
+					'orderby'                => array(
+						$wp_orderby => $order,
+						'ID'        => $order,
+					),
+					'fields'                 => 'id=>parent',
+					'no_found_rows'          => true,
+					'cache_results'          => false,
+					'update_post_meta_cache' => false,
+					'update_post_term_cache' => false,
+					'lazy_load_term_meta'    => false,
+					'mlbs_media_auth_filter' => true,
+				)
+			);
+		} finally {
+			remove_filter( 'posts_join', $join_filter, 10 );
+			remove_filter( 'posts_where', $where_filter, 10 );
+		}
+
+		$map = array();
+		if ( is_array( $query->posts ) ) {
+			foreach ( $query->posts as $key => $row ) {
+				if ( is_object( $row ) && isset( $row->ID ) ) {
+					$map[ (int) $row->ID ] = (int) ( $row->post_parent ?? 0 );
+				} elseif ( is_int( $key ) && $key > 0 ) {
+					$map[ $key ] = (int) $row;
+				}
+			}
+		}
+		return $map;
+	}
+
+	/**
+	 * List readable WordPress Media Library images for the Live Translate Image Picker modal.
+	 *
+	 * Uses strictly bounded SQL batches, bulk cache priming (zero N+1), object-level
+	 * attachment + parent capability filtering, and leak-free pagination metadata.
+	 */
+	public function list_live_editor_media( \WP_REST_Request $request ): \WP_REST_Response {
+		$params   = $this->sanitize_media_list_params( $request );
+		$search   = (string) $params['search'];
+		$page     = (int) $params['page'];
+		$per_page = (int) $params['per_page'];
+		$orderby  = (string) $params['orderby'];
+		$order    = (string) $params['order'];
+
+		$cursor = $this->parse_media_cursor( (string) $params['cursor'], $orderby, $order, $search );
+		if ( is_array( $cursor ) && ! empty( $cursor['invalid'] ) ) {
+			return new \WP_REST_Response(
+				array(
+					'ok'      => false,
+					'message' => 'Parameter cursor media tidak valid.',
+				),
+				400
+			);
+		}
+
+		$using_cursor         = is_array( $cursor );
+		$skip_remaining       = $using_cursor ? 0 : ( $page - 1 ) * $per_page;
+		$target_collect       = $per_page + 1; // +1 lookahead determines has_more without counting restricted items.
+		$batch_limit          = min( 96, max( 48, $per_page * 2 ) );
+		$sql_offset           = 0;
+		$batches_run          = 0;
+		$authorized_page_atts = array();
+		$authorized_seen      = 0;
+		$has_more             = false;
+
+		while ( $batches_run < self::MEDIA_MAX_BATCHES && count( $authorized_page_atts ) < $target_collect ) {
+			++$batches_run;
+			$batch_map = $this->fetch_media_candidate_batch(
+				$search,
+				$orderby,
+				$order,
+				$sql_offset,
+				$batch_limit,
+				$using_cursor ? $cursor : null
+			);
+			$raw_count = count( $batch_map );
+			if ( 0 === $raw_count ) {
+				break;
+			}
+
+			$att_ids    = array_map( 'intval', array_keys( $batch_map ) );
+			$parent_ids = array_values( array_filter( array_map( 'intval', array_values( $batch_map ) ) ) );
+			if ( function_exists( '_prime_post_caches' ) ) {
+				_prime_post_caches( array_values( array_unique( array_merge( $att_ids, $parent_ids ) ) ), false, false );
+			}
+
+			$last_raw_att = null;
+			foreach ( $att_ids as $att_id ) {
+				$att = get_post( $att_id );
+				if ( ! ( $att instanceof \WP_Post ) ) {
+					continue;
+				}
+				$last_raw_att = $att;
+				if ( ! in_array( (string) $att->post_mime_type, self::ALLOWED_MEDIA_MIME_TYPES, true ) ) {
+					continue;
+				}
+				if ( ! $this->can_read_live_editor_attachment( $att ) ) {
+					continue;
+				}
+
+				++$authorized_seen;
+				if ( $skip_remaining > 0 ) {
+					--$skip_remaining;
+					continue;
+				}
+
+				$authorized_page_atts[] = $att;
+				if ( count( $authorized_page_atts ) >= $target_collect ) {
+					$has_more = true;
+					break;
+				}
+			}
+
+			if ( $has_more || $raw_count < $batch_limit ) {
+				break;
+			}
+
+			if ( $using_cursor ) {
+				if ( ! ( $last_raw_att instanceof \WP_Post ) ) {
+					break;
+				}
+				$cursor = array(
+					'val' => match ( $orderby ) {
+						'title' => (string) $last_raw_att->post_title,
+						'id'    => (string) (int) $last_raw_att->ID,
+						default => (string) $last_raw_att->post_date,
+					},
+					'id'  => (int) $last_raw_att->ID,
+				);
+			} else {
+				$sql_offset += $raw_count;
+			}
+		}
+
+		$page_atts = array_slice( $authorized_page_atts, 0, $per_page );
+		if ( ! empty( $page_atts ) && function_exists( 'update_meta_cache' ) ) {
+			$page_ids = array_map( static fn( \WP_Post $p ): int => (int) $p->ID, $page_atts );
+			update_meta_cache( 'post', $page_ids );
+		}
+
+		$items = array();
+		foreach ( $page_atts as $att ) {
 			$full_url  = (string) wp_get_attachment_url( (int) $att->ID );
 			$thumb_arr = wp_get_attachment_image_src( (int) $att->ID, 'medium' );
 			$thumb_url = is_array( $thumb_arr ) && ! empty( $thumb_arr[0] ) ? (string) $thumb_arr[0] : $full_url;
@@ -2582,11 +3018,33 @@ final class RestController {
 			);
 		}
 
+		$next_cursor = '';
+		if ( $has_more && ! empty( $page_atts ) ) {
+			$last_item   = end( $page_atts );
+			$next_cursor = $last_item instanceof \WP_Post
+				? $this->build_media_cursor( $last_item, $orderby, $order, $search )
+				: '';
+		}
+
+		if ( $using_cursor ) {
+			$total_pages = $has_more
+				? ( $page + 1 )
+				: ( empty( $items ) ? max( 1, $page - 1 ) : $page );
+		} else {
+			$total_pages = $has_more
+				? ( $page + 1 )
+				: max( 1, (int) ceil( max( 1, $authorized_seen ) / $per_page ) );
+		}
+
 		return rest_ensure_response(
 			array(
 				'ok'          => true,
 				'items'       => $items,
+				'page'        => $page,
+				'per_page'    => $per_page,
+				'has_more'    => $has_more,
 				'total_pages' => $total_pages,
+				'next_cursor' => $next_cursor,
 			)
 		);
 	}
@@ -2643,7 +3101,9 @@ final class RestController {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => $att_id->get_error_message() ), 400 );
 		}
 
-		$url = (string) wp_get_attachment_url( (int) $att_id );
+		$url       = (string) wp_get_attachment_url( (int) $att_id );
+		$thumb_arr = wp_get_attachment_image_src( (int) $att_id, 'medium' );
+		$thumb_url = is_array( $thumb_arr ) && ! empty( $thumb_arr[0] ) ? (string) $thumb_arr[0] : $url;
 		return rest_ensure_response(
 			array(
 				'ok'   => true,
@@ -2651,7 +3111,7 @@ final class RestController {
 					'id'    => (int) $att_id,
 					'title' => (string) get_the_title( (int) $att_id ),
 					'url'   => esc_url_raw( $url ),
-					'thumb' => esc_url_raw( $url ),
+					'thumb' => esc_url_raw( $thumb_url ),
 				),
 			)
 		);
@@ -2664,7 +3124,6 @@ final class RestController {
 		$body    = $request->get_json_params();
 		$text    = (string) ( $body['text'] ?? '' );
 		$locale  = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
-		$is_slug = ! empty( $body['is_slug'] );
 		$is_html = ! empty( $body['is_html'] );
 
 		if ( '' === trim( $text ) || '' === $locale ) {
@@ -2679,8 +3138,8 @@ final class RestController {
 				$res = $this->plugin->translator()->translate_plain_batch( array( 'item' => $text ), $locale );
 				$out = (string) ( $res['translations']['item'] ?? '' );
 			}
-			if ( $is_slug ) {
-				$out = Settings::sanitize_unicode_slug( $out );
+			if ( function_exists( 'apply_filters' ) ) {
+				$out = (string) apply_filters( 'multibasa_live_editor_translated_string', $out, is_array( $body ) ? $body : array(), $locale );
 			}
 			return rest_ensure_response(
 				array(
@@ -2761,7 +3220,40 @@ final class RestController {
 			array(
 				'domains'                => $this->plugin->gettext()->scan_domains(),
 				'installed_core_locales' => $this->plugin->gettext()->get_installed_core_locales(),
+				'storage'                => $this->format_storage_snapshot( $this->plugin->gettext()->get_storage_status( true, true ) ),
 			)
+		);
+	}
+
+	public function check_gettext_storage(): \WP_REST_Response {
+		$status = $this->plugin->gettext()->verify_and_migrate_storage( true );
+		return rest_ensure_response(
+			array(
+				'ok'      => ! empty( $status['ok'] ),
+				'storage' => $this->format_storage_snapshot( $status ),
+			)
+		);
+	}
+
+	/**
+	 * @param array<string, mixed> $status Raw LanguageStorage status payload.
+	 * @return array<string, mixed>
+	 */
+	private function format_storage_snapshot( array $status ): array {
+		return array(
+			'ok'                       => ! empty( $status['ok'] ),
+			'writable'                 => ! empty( $status['writable'] ),
+			'display_path'             => (string) ( $status['display_path'] ?? 'wp-content/uploads/multibasa/languages/' ),
+			'server_type'              => (string) ( $status['server_type'] ?? 'unknown' ),
+			'outside_docroot'          => ! empty( $status['outside_docroot'] ),
+			'protection_files'         => is_array( $status['protection_files'] ?? null ) ? $status['protection_files'] : array(),
+			'http_probe_status'        => (string) ( $status['http_probe_status'] ?? 'not_checked' ),
+			'http_probe_code'          => (int) ( $status['http_probe_code'] ?? 0 ),
+			'is_effectively_protected' => ! empty( $status['is_effectively_protected'] ),
+			'status'                   => (string) ( $status['status'] ?? 'unknown' ),
+			'errors'                   => is_array( $status['errors'] ?? null ) ? $status['errors'] : array(),
+			'migration'                => is_array( $status['migration'] ?? null ) ? $status['migration'] : array(),
+			'nginx_snippet'            => (string) ( $status['nginx_snippet'] ?? \MultiBasa\Core\LanguageStorage::NGINX_DENY_SNIPPET ),
 		);
 	}
 
@@ -2813,6 +3305,9 @@ final class RestController {
 		// Explicitly sanitize every gettext entry at the REST boundary (defense-in-depth with save_and_compile & MoCompiler).
 		$sanitized_entries = GettextTranslator::sanitize_gettext_entries( $entries );
 		$res               = $this->plugin->gettext()->save_and_compile( $domain, $locale, $sanitized_entries, $headers );
+		if ( ! empty( $res['storage'] ) && is_array( $res['storage'] ) ) {
+			$res['storage'] = $this->format_storage_snapshot( $res['storage'] );
+		}
 		return rest_ensure_response( $res );
 	}
 

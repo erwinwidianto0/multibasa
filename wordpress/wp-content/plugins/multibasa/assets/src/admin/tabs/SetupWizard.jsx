@@ -4,6 +4,7 @@ import { pickText } from '../i18n/ui';
 import LanguagePicker from '../components/LanguagePicker';
 import ProviderGuideLinks from '../components/ProviderGuideLinks';
 import SwitcherPreview from '../components/SwitcherPreview';
+import SwitcherStylePicker from '../components/SwitcherStylePicker';
 import { DEPRECATED_GEMINI_MODELS, GEMINI_MODELS, WIZARD_PROVIDERS as PROVIDERS } from '../utils/aiProviders';
 import { groupCatalogByRegion, resolveLocaleCode } from '../utils/localeCatalog';
 
@@ -41,6 +42,7 @@ export default function SetupWizard({
 	flagsUrl,
 	uiLang = 'id',
 	brandName = 'MultiBasa',
+	primaryTab = 'content',
 	onUpdated,
 	onKeysUpdated,
 	onNavigate,
@@ -75,6 +77,7 @@ export default function SetupWizard({
 		libretranslate_url: settings.libretranslate_url || '',
 		brand_voice: settings.brand_voice || 'natural_professional',
 		switcher_style: settings.switcher_style || 'dropdown',
+		switcher_theme: settings.switcher_theme || 'clean_light',
 		switcher_show_flags: Boolean(settings.switcher_show_flags ?? true),
 		switcher_show_native: Boolean(settings.switcher_show_native ?? true),
 		switcher_floating: Boolean(settings.switcher_floating ?? true),
@@ -172,8 +175,8 @@ export default function SetupWizard({
 	};
 
 	const currentGeminiModel = form.provider_models?.gemini || 'gemini-4-hydrogen';
-	const deprecatedGeminiNote = DEPRECATED_GEMINI_MODELS[currentGeminiModel] || '';
-	const hasProAddon = Boolean(window.mlbsProComponents?.LicenseTab);
+	const deprecatedGeminiMeta = DEPRECATED_GEMINI_MODELS[String(currentGeminiModel || '').trim().toLowerCase()] || null;
+	const deprecatedGeminiNote = deprecatedGeminiMeta ? (uiLang === 'en' ? deprecatedGeminiMeta.enNote : deprecatedGeminiMeta.idNote) : '';
 	const liveEditorHomeUrl = `${window.location.origin}/?mlbs_live_editor=1`;
 
 	return (
@@ -333,13 +336,23 @@ export default function SetupWizard({
 											textAlign: 'left',
 											padding: '12px 14px',
 											borderRadius: '10px',
+											fontFamily: 'inherit',
+											color: 'var(--foreground)',
 											border: form.provider === p.id ? '2px solid #0f766e' : '1px solid var(--ui-border)',
 											background: form.provider === p.id ? 'rgba(15, 118, 110, 0.06)' : 'var(--ui-surface)',
 											cursor: 'pointer',
+											display: 'flex',
+											flexDirection: 'column',
+											gap: '5px',
 										}}
 									>
-										<div style={{ fontWeight: 600, fontSize: '13.5px' }}>{p.name}</div>
-										<div style={{ fontSize: '12px', color: 'var(--ui-ink-muted)', marginTop: '3px' }}>{p.note}</div>
+										<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+											<span style={{ fontWeight: 600, fontSize: '13.5px', color: 'var(--foreground)' }}>{p.label}</span>
+											<span className="mlbs-badge" style={{ fontSize: '11px' }}>{uiLang === 'en' ? (p.enTag || p.tag) : p.tag}</span>
+										</div>
+										<div style={{ fontSize: '12px', color: 'var(--ui-ink-muted)', lineHeight: 1.4 }}>
+											{uiLang === 'en' ? (p.enDesc || p.desc) : p.desc}
+										</div>
 									</button>
 								))}
 							</div>
@@ -370,7 +383,7 @@ export default function SetupWizard({
 								>
 									{GEMINI_MODELS.map((m) => (
 										<option key={m.id} value={m.id}>
-											{m.label}
+											{uiLang === 'en' ? m.enLabel : m.idLabel} ({m.id})
 										</option>
 									))}
 									<option value="__custom__">{t('Model Kustom...', 'Custom Model ID...')}</option>
@@ -490,7 +503,7 @@ export default function SetupWizard({
 								catalog={catalog}
 								flagsUrl={flagsUrl}
 								style={form.switcher_style}
-								theme={settings.switcher_theme || 'clean_light'}
+								theme={form.switcher_theme}
 								showFlags={form.switcher_show_flags}
 								showNative={form.switcher_show_native}
 								floating={form.switcher_floating}
@@ -498,6 +511,36 @@ export default function SetupWizard({
 								uiLang={uiLang}
 							/>
 						</div>
+
+						<SwitcherStylePicker
+							locales={Array.from(new Set([form.source_locale, ...(form.target_locales.length ? form.target_locales : ['en_US'])]))}
+							catalog={catalog}
+							flagsUrl={flagsUrl}
+							style={form.switcher_style}
+							theme={form.switcher_theme}
+							showFlags={form.switcher_show_flags}
+							showNative={form.switcher_show_native}
+							uiLang={uiLang}
+							onChangeStyle={(switcher_style) => setForm((prev) => ({ ...prev, switcher_style }))}
+							onChangeTheme={(switcher_theme) => setForm((prev) => ({ ...prev, switcher_theme }))}
+						/>
+
+						{form.switcher_floating && (
+							<div className="mlbs-field" style={{ marginTop: '16px' }}>
+								<label className="mlbs-label" htmlFor="mlbs-wiz-float-pos">
+									{t('Posisi tombol mengambang (Floating Pill)', 'Floating Pill Position')}
+								</label>
+								<select
+									id="mlbs-wiz-float-pos"
+									className="mlbs-select"
+									value={form.switcher_floating_pos}
+									onChange={(e) => setForm((prev) => ({ ...prev, switcher_floating_pos: e.target.value }))}
+								>
+									<option value="bottom-end">{t('Pojok kanan bawah', 'Bottom end')}</option>
+									<option value="bottom-start">{t('Pojok kiri bawah', 'Bottom start')}</option>
+								</select>
+							</div>
+						)}
 
 						<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', marginTop: '16px' }}>
 							<label className="mlbs-check-card">
@@ -611,7 +654,7 @@ export default function SetupWizard({
 								<button
 									type="button"
 									className="mlbs-btn mlbs-btn-primary"
-									onClick={() => onNavigate(hasProAddon ? 'bulk' : 'content')}
+									onClick={() => onNavigate(primaryTab)}
 								>
 									{t('Mulai Terjemahkan Konten', 'Start Translating Content')}
 								</button>

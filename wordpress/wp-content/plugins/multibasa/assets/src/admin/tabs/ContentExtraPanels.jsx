@@ -818,7 +818,7 @@ export function ImportExportPanel({ targetLocale, targets = [], catalog, uiLang 
 							onChange={(e) => setExportScope(e.target.value)}
 						>
 							<option value="all">{t('Semua terjemahan tersimpan', 'All saved translations')}</option>
-							<option value="posts">{t('Konten, Produk, Slug, SEO & Elementor', 'Content, Products, Slugs, SEO & Elementor')}</option>
+							<option value="posts">{t('Konten, Produk & Elementor', 'Content, Products & Elementor')}</option>
 							<option value="visual_strings">{t('Hanya String Visual (Live Editor)', 'Visual Strings Only (Live Editor)')}</option>
 							<option value="manual_only">{t('Hanya Editan Manual Terkunci', 'Manual Locked Edits Only')}</option>
 						</select>

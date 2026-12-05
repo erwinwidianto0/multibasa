@@ -28,8 +28,8 @@ $mlbs_cleanup_site = static function (): void {
 	);
 
 	foreach ( $tables as $table ) {
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
-		$wpdb->query( "DROP TABLE IF EXISTS {$table}" );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange
+		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table ) );
 	}
 
 	$options = array(
@@ -39,9 +39,20 @@ $mlbs_cleanup_site = static function (): void {
 		'mlbs_telemetry_state',
 		'mlbs_flush_rewrite_rules',
 		'mlbs_roles_version',
+		'mlbs_official_packs',
+		'mlbs_storage_migration_state',
 	);
 	foreach ( $options as $opt ) {
 		delete_option( $opt );
+	}
+	delete_transient( 'mlbs_storage_http_probe_v1' );
+
+	// Safely remove compiled files strictly inside verified `uploads/multibasa` root only.
+	if ( file_exists( __DIR__ . '/src/Core/LanguageStorage.php' ) ) {
+		require_once __DIR__ . '/src/Core/LanguageStorage.php';
+	}
+	if ( class_exists( '\MultiBasa\Core\LanguageStorage' ) ) {
+		( new \MultiBasa\Core\LanguageStorage() )->uninstall_cleanup_storage();
 	}
 
 	// Remove custom MultiBasa Translator role & delegated capabilities cleanly.

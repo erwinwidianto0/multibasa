@@ -493,6 +493,11 @@
 	gap: 0;
 }
 
+.mlbs-switcher.mlbs-style-slash_links ul.mlbs-switcher-inline > li {
+	display: inline-flex;
+	align-items: center;
+}
+
 .mlbs-switcher.mlbs-style-slash_links ul.mlbs-switcher-inline > li + li::before {
 	content: "/";
 	display: inline-block;

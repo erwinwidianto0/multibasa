@@ -2,6 +2,12 @@ import { useId, useMemo, useState } from '@wordpress/element';
 import { ArrowRight, Check } from 'lucide-react';
 import { api } from '../api/client';
 import { pickText } from '../i18n/ui';
+import {
+	getExtensionDefaults,
+	getExtensionSavePayload,
+	renderExtensionSlots,
+	useAdminExtensions,
+} from '../utils/extensions';
 import LanguagePicker from '../components/LanguagePicker';
 import { groupCatalogByRegion } from '../utils/localeCatalog';
 import { Badge } from '../components/arc/badge/badge';
@@ -20,13 +26,13 @@ export default function LanguagesTab({
 }) {
 	const id = useId();
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
-	const ProLanguageSettings = window.mlbsProComponents?.ProLanguageSettings || null;
+	const extensions = useAdminExtensions();
 	const [form, setForm] = useState({
 		source_locale: settings.source_locale || 'id_ID',
 		target_locales: Array.isArray(settings.target_locales) ? settings.target_locales : [],
 		url_mode: settings.url_mode || 'subdirectory',
 		prefix_default_locale: Boolean(settings.prefix_default_locale),
-		...(ProLanguageSettings ? { auto_translate_slugs: Boolean(settings.auto_translate_slugs ?? true) } : {}),
+		...getExtensionDefaults(extensions, 'languagesSettings', settings),
 		enable_multilingual_search: settings.enable_multilingual_search !== false,
 		excluded_paths_text: Array.isArray(settings.excluded_paths) ? settings.excluded_paths.join('\n') : '',
 		excluded_selectors_text: Array.isArray(settings.excluded_selectors)
@@ -59,7 +65,7 @@ export default function LanguagesTab({
 			target_locales: form.target_locales,
 			url_mode: form.url_mode,
 			prefix_default_locale: form.prefix_default_locale,
-			...(ProLanguageSettings ? { auto_translate_slugs: Boolean(form.auto_translate_slugs) } : {}),
+			...getExtensionSavePayload(extensions, 'languagesSettings', form),
 			enable_multilingual_search: form.enable_multilingual_search,
 			excluded_paths: String(form.excluded_paths_text || '')
 				.split(/\r?\n/)
@@ -197,7 +203,14 @@ export default function LanguagesTab({
 						</div>
 					</div>
 
-					{ProLanguageSettings && <ProLanguageSettings form={form} patchForm={patchForm} uiLang={uiLang} />}
+					{renderExtensionSlots(extensions, 'languagesSettings', {
+						form,
+						patchForm,
+						settings,
+						uiLang,
+						catalog,
+						onNotify,
+					})}
 
 					<div className={ui.settingRowCompact}>
 						<div className={ui.settingCopy}>

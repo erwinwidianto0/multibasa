@@ -13,12 +13,10 @@ export function resolveAdminLang(adminLanguage, wpAdminLocale = 'en_US') {
 export const NAV_LABELS = {
 	id: {
 		dashboard: 'Ringkasan',
-		analytics: 'Analytics',
 		wizard: 'Mulai Setup',
 		languages: 'Bahasa & URL',
 		providers: 'Provider AI',
 		content: 'Terjemahan Konten',
-		bulk: 'Massal & SEO',
 		gettext: 'Tema & Plugin',
 		glossary: 'Glosarium',
 		switcher: 'Switcher & Sistem',
@@ -26,12 +24,10 @@ export const NAV_LABELS = {
 	},
 	en: {
 		dashboard: 'Overview',
-		analytics: 'Analytics',
 		wizard: 'Setup Wizard',
 		languages: 'Languages & URLs',
 		providers: 'AI Providers',
 		content: 'Content Translations',
-		bulk: 'Bulk & SEO',
 		gettext: 'Theme & Plugins',
 		glossary: 'Glossary',
 		switcher: 'Switcher & Settings',
@@ -39,10 +35,13 @@ export const NAV_LABELS = {
 	},
 };
 
-export function syncWpSubmenuLabels(lang, tabSlugs) {
+export function syncWpSubmenuLabels(lang, tabSlugs, extraLabels = {}) {
 	const menu = document.getElementById('toplevel_page_multibasa');
 	if (!menu) return;
-	const labels = NAV_LABELS[lang] || NAV_LABELS.en;
+	const labels = {
+		...(NAV_LABELS[lang] || NAV_LABELS.en),
+		...(extraLabels || {}),
+	};
 	const slugToTab = {};
 	Object.entries(tabSlugs || {}).forEach(([tabId, slug]) => {
 		slugToTab[slug] = tabId;

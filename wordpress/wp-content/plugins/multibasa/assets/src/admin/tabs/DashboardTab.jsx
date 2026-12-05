@@ -3,15 +3,13 @@ import {
 	ArrowUpRight,
 	ExternalLink,
 	Globe,
-	History,
 	Languages,
 	RefreshCw,
-	RotateCcw,
 	ScrollText,
-	Trash2,
 } from 'lucide-react';
 import { api } from '../api/client';
 import { pickText } from '../i18n/ui';
+import { collectExtensionItems, renderExtensionSlots, useAdminExtensions } from '../utils/extensions';
 import { Alert } from '../components/arc/alert/alert';
 import { Badge } from '../components/arc/badge/badge';
 import { Button } from '../components/arc/button/button';
@@ -22,37 +20,6 @@ import SegmentedControl from '../components/arc/segmented-control/segmented-cont
 import { Skeleton } from '../components/arc/skeleton/skeleton';
 import { SortableDataTable } from '../components/arc/sortable-data-table/sortable-data-table';
 import styles from './DashboardTab.module.css';
-
-const JOB_TYPE_LABELS = {
-	id: {
-		posts: 'Konten dan halaman',
-		woocommerce: 'Produk WooCommerce',
-		terms: 'Kategori dan tag',
-		menus: 'Menu navigasi',
-		media: 'Media',
-		site: 'Identitas situs',
-		slugs: 'Slug URL',
-		seo: 'SEO dan meta',
-		comments: 'Komentar',
-		users: 'Profil penulis',
-		archives: 'Arsip',
-		gettext: 'Tema dan plugin',
-	},
-	en: {
-		posts: 'Posts and pages',
-		woocommerce: 'WooCommerce products',
-		terms: 'Categories and tags',
-		menus: 'Navigation menus',
-		media: 'Media',
-		site: 'Site identity',
-		slugs: 'URL slugs',
-		seo: 'SEO and meta',
-		comments: 'Comments',
-		users: 'Author profiles',
-		archives: 'Archives',
-		gettext: 'Theme and plugins',
-	},
-};
 
 const PROVIDER_LABELS = {
 	gemini: 'Google Gemini',
@@ -66,25 +33,23 @@ export default function DashboardTab({
 	flagsUrl = '',
 	uiLang = 'id',
 	canManage = true,
-	hasProAddon = false,
-	proApi = null,
 	jobCompletedTick = 0,
-	onTrackJob,
+	primaryTab = 'content',
+	primaryLabel = '',
 	onSettingsUpdated,
 	onNavigate,
 	onNotify,
 }) {
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
 	const numLocale = uiLang === 'en' ? 'en-US' : 'id-ID';
+	const extensions = useAdminExtensions();
 	const [stats, setStats] = useState(null);
 	const [loading, setLoading] = useState(true);
 	const [refreshing, setRefreshing] = useState(false);
 	const [loadError, setLoadError] = useState('');
 	const [testingAi, setTestingAi] = useState(false);
 	const [flushingPerma, setFlushingPerma] = useState(false);
-	const [retryingId, setRetryingId] = useState(0);
-	const [clearingJobs, setClearingJobs] = useState(false);
-	const [activityTab, setActivityTab] = useState(hasProAddon ? 'jobs' : 'logs');
+	const [activityTab, setActivityTab] = useState(null);
 
 	const load = (silent = false) => {
 		if (silent && stats) {
@@ -149,89 +114,7 @@ export default function DashboardTab({
 			.finally(() => setFlushingPerma(false));
 	};
 
-	const handleRetryJob = (jobId) => {
-		if (!proApi?.retryJob) return;
-		setRetryingId(jobId);
-		proApi.retryJob(jobId)
-			.then((res) => {
-				if (res.job) {
-					onTrackJob?.(res.job);
-					onNotify(t(`Antrean #${res.job.id} dimulai untuk mencoba ulang #${jobId}.`, `Queue #${res.job.id} started to retry #${jobId}.`));
-					load(true);
-				}
-			})
-			.catch((e) => onNotify(e.message || t('Gagal mengulang antrean.', 'Failed to retry job.'), 'err'))
-			.finally(() => setRetryingId(0));
-	};
-
-	const handleClearHistory = () => {
-		if (!proApi?.clearJobHistory) return;
-		setClearingJobs(true);
-		proApi.clearJobHistory()
-			.then((res) => {
-				onNotify(
-					t(
-						`${res.deleted || 0} riwayat antrean dibersihkan.`,
-						`Cleared ${res.deleted || 0} finished queue entries.`
-					)
-				);
-				load(true);
-			})
-			.catch((e) => onNotify(e.message || t('Gagal membersihkan riwayat.', 'Failed to clear history.'), 'err'))
-			.finally(() => setClearingJobs(false));
-	};
-
-	const renderJobType = (type) => {
-		const map = JOB_TYPE_LABELS[uiLang] || JOB_TYPE_LABELS.id;
-		return map[type] || type;
-	};
-
-	const renderJobBadge = (job) => {
-		const failed = Number(job.failed_items || 0);
-		if (job.status === 'completed' && failed > 0) {
-			return (
-				<Badge tone="warning" size="sm" dot>
-					{t(`Parsial (${failed} gagal)`, `Partial (${failed} failed)`)}
-				</Badge>
-			);
-		}
-		if (job.status === 'completed') {
-			return (
-				<Badge tone="success" size="sm" dot>
-					{t('Selesai', 'Done')}
-				</Badge>
-			);
-		}
-		if (job.status === 'failed') {
-			return (
-				<Badge tone="danger" size="sm" dot>
-					{t('Gagal', 'Failed')}
-				</Badge>
-			);
-		}
-		if (job.status === 'cancelled') {
-			return (
-				<Badge tone="neutral" size="sm" dot>
-					{t('Dibatalkan', 'Cancelled')}
-				</Badge>
-			);
-		}
-		if (job.status === 'paused') {
-			return (
-				<Badge tone="warning" size="sm" dot>
-					{t('Dijeda', 'Paused')}
-				</Badge>
-			);
-		}
-		return (
-			<Badge tone="info" size="sm" dot>
-				{job.status === 'running' ? t('Berjalan', 'Running') : t('Menunggu', 'Queued')}
-			</Badge>
-		);
-	};
-
 	const coverage = Array.isArray(stats?.language_coverage) ? stats.language_coverage : [];
-	const recentJobs = Array.isArray(stats?.recent_jobs) ? stats.recent_jobs : [];
 	const recentLogs = Array.isArray(stats?.recent_logs) ? stats.recent_logs : [];
 	const reqErrors = Number(stats?.usage?.requests_error || 0);
 
@@ -330,91 +213,6 @@ export default function DashboardTab({
 			},
 		],
 		[flagsUrl, numLocale, uiLang]
-	);
-
-	const jobColumns = useMemo(
-		() => [
-			{
-				key: 'id',
-				label: 'ID',
-				sortable: true,
-				width: 78,
-				render: (val) => <span className={styles.monoSub}>#{val}</span>,
-			},
-			{
-				key: 'job_type',
-				label: t('Cakupan', 'Scope'),
-				sortable: true,
-				render: (_val, row) => (
-					<div className={styles.scopeCell}>
-						<span className={styles.scopeTitle}>{renderJobType(row.job_type)}</span>
-						{row.last_error && (
-							<span className={styles.errorNote} title={row.last_error}>
-								{row.last_error}
-							</span>
-						)}
-					</div>
-				),
-			},
-			{
-				key: 'target_locale',
-				label: t('Bahasa', 'Language'),
-				sortable: true,
-				render: (_val, row) => (
-					<div className={styles.langText}>
-						<span className={styles.langName}>{row.target_native || row.target_locale}</span>
-						<span className={styles.monoSub}>{row.target_locale}</span>
-					</div>
-				),
-			},
-			{
-				key: 'processed_items',
-				label: t('Progres', 'Progress'),
-				numeric: true,
-				sortable: true,
-				width: 100,
-				render: (_val, row) => (
-					<span className={styles.numPrimary}>
-						{row.processed_items}/{row.total_items}
-					</span>
-				),
-			},
-			{
-				key: 'status',
-				label: t('Status', 'Status'),
-				sortable: true,
-				width: 150,
-				render: (_val, row) => renderJobBadge(row),
-			},
-			{
-				key: 'updated_at',
-				label: t('Waktu', 'Updated'),
-				sortable: true,
-				width: 156,
-				render: (val) => <span className={styles.monoSub}>{val}</span>,
-			},
-			{
-				key: 'can_retry',
-				label: t('Aksi', 'Action'),
-				numeric: true,
-				width: 118,
-				render: (_val, row) =>
-					row.can_retry ? (
-						<Button
-							variant="ghost"
-							size="sm"
-							loading={retryingId === row.id}
-							onClick={() => handleRetryJob(row.id)}
-						>
-							<RotateCcw size={14} strokeWidth={1.75} aria-hidden="true" />
-							{t('Coba ulang', 'Retry')}
-						</Button>
-					) : (
-						<span className={styles.mutedDash}>-</span>
-					),
-			},
-		],
-		[retryingId, uiLang]
 	);
 
 	const logColumns = useMemo(
@@ -546,31 +344,61 @@ export default function DashboardTab({
 	const showOnboarding = !ob.dismissed && !(ob.step_languages && ob.step_provider && ob.step_translation);
 	const health = stats.system_health || {};
 	const outdatedTotal = Number(stats.outdated_total || 0);
-	const hasFinishedJobs = recentJobs.some((j) => ['completed', 'failed', 'cancelled'].includes(j.status));
 	const providerName = PROVIDER_LABELS[health.provider] || health.provider || 'AI';
 	const packsComplete = (health.core_packs_needed || 0) === 0 || (health.core_packs_installed || 0) >= (health.core_packs_needed || 0);
 	const windowDays = Number(stats.usage?.window_days || 30);
+	const ctaLabel = primaryLabel || t('Terjemahkan konten', 'Translate content');
 
-	const activityOptions = [
-		...(hasProAddon
-			? [
-					{
-						value: 'jobs',
-						label: t('Riwayat antrean', 'Queue history'),
-						accessory: <span className={styles.segmentCount}>{recentJobs.length}</span>,
-					},
-				]
-			: []),
-		{
-			value: 'logs',
-			label: t('Log API', 'API logs'),
-			accessory: (
-				<span className={`${styles.segmentCount} ${reqErrors > 0 ? styles.segmentCountDanger : ''}`}>
-					{reqErrors > 0 ? `${reqErrors} err` : recentLogs.length}
-				</span>
+	const extraActivityTabs = collectExtensionItems(extensions, 'dashboardActivityTabs', {
+		stats,
+		uiLang,
+		canManage,
+		onNavigate,
+		onNotify,
+		onReload: () => load(true),
+	});
+	const logsActivityTab = {
+		id: 'logs',
+		label: t('Log API', 'API logs'),
+		accessory: (
+			<span className={`${styles.segmentCount} ${reqErrors > 0 ? styles.segmentCountDanger : ''}`}>
+				{reqErrors > 0 ? `${reqErrors} err` : recentLogs.length}
+			</span>
+		),
+		render: () =>
+			recentLogs.length === 0 ? (
+				<div className={styles.emptyWrap}>
+					<EmptyState
+						icon={<ScrollText size={24} strokeWidth={1.75} />}
+						title={t('Belum ada log API', 'No API logs yet')}
+						description={t(
+							'Catatan permintaan ke provider AI dan pesan error akan muncul di sini secara otomatis.',
+							'Requests sent to your AI provider and diagnostic errors appear here automatically.'
+						)}
+					/>
+				</div>
+			) : (
+				<div className={styles.tableBody}>
+					<SortableDataTable
+						rows={recentLogs}
+						columns={logColumns}
+						rowKey="id"
+						caption={t('Log permintaan API terbaru', 'Recent AI API request logs')}
+						defaultSort={{ key: 'created_at', direction: 'desc' }}
+					/>
+				</div>
 			),
-		},
-	];
+	};
+	const allActivityTabs = [...extraActivityTabs, logsActivityTab];
+	const resolvedActivityId = allActivityTabs.some((item) => item.id === activityTab)
+		? activityTab
+		: allActivityTabs[0].id;
+	const currentActivityTab = allActivityTabs.find((item) => item.id === resolvedActivityId) || logsActivityTab;
+	const activityOptions = allActivityTabs.map((item) => ({
+		value: item.id,
+		label: item.label,
+		accessory: item.accessory,
+	}));
 
 	return (
 		<div className={styles.page}>
@@ -602,13 +430,11 @@ export default function DashboardTab({
 							{t('Buka Live Translator', 'Open Live Translator')}
 						</a>
 					)}
-					<Button size="sm" onClick={() => onNavigate(hasProAddon ? 'bulk' : 'content')}>
+					<Button size="sm" onClick={() => onNavigate(primaryTab)}>
 						<Languages size={15} strokeWidth={1.75} aria-hidden="true" />
 						{outdatedTotal > 0
 							? t(`Perbarui ${outdatedTotal} konten`, `Update ${outdatedTotal} outdated`)
-							: hasProAddon
-								? t('Terjemahkan massal', 'Bulk translate')
-								: t('Terjemahkan konten', 'Translate content')}
+							: ctaLabel}
 					</Button>
 				</div>
 			</header>
@@ -695,7 +521,7 @@ export default function DashboardTab({
 								<Badge tone={ob.step_translation ? 'success' : 'neutral'} size="sm" dot>
 									{ob.step_translation ? t('Selesai', 'Done') : t('Belum', 'Pending')}
 								</Badge>
-								<Button variant="secondary" size="sm" onClick={() => onNavigate(hasProAddon ? 'bulk' : 'content')}>
+								<Button variant="secondary" size="sm" onClick={() => onNavigate(primaryTab)}>
 									{t('Mulai terjemahkan', 'Start translating')}
 								</Button>
 							</div>
@@ -891,22 +717,13 @@ export default function DashboardTab({
 							</dd>
 						</div>
 
-						{hasProAddon && (
-							<>
-								<div className={styles.statusRow}>
-									<dt className={styles.statusTerm}>
-										<span className={styles.statusLabel}>{t('Mesin antrean', 'Queue engine')}</span>
-										<span className={styles.statusDetail}>{health.cron_engine || 'WP-Cron'}</span>
-									</dt>
-									<dd className={styles.statusDesc}>
-										<Badge tone={health.wp_cron_disabled ? 'warning' : 'success'} size="sm" dot>
-											{health.wp_cron_disabled ? 'DISABLE_WP_CRON' : t('Normal', 'Ready')}
-										</Badge>
-									</dd>
-								</div>
-
-							</>
-						)}
+						{renderExtensionSlots(extensions, 'dashboardHealthRows', {
+							stats,
+							health,
+							uiLang,
+							onNavigate,
+							onNotify,
+						})}
 					</dl>
 				</section>
 			</div>
@@ -915,28 +732,22 @@ export default function DashboardTab({
 				<div className={styles.surfaceHead}>
 					<div className={styles.activityHeaderLeft}>
 						<h3 id="mlbs-activity-heading" className={styles.surfaceTitle}>
-							{t('Aktivitas', 'Activity')}
+							{allActivityTabs.length > 1 ? t('Aktivitas', 'Activity') : t('Log API', 'API logs')}
 						</h3>
-						<SegmentedControl
-							label={t('Pilih tampilan aktivitas', 'Select activity view')}
-							options={activityOptions}
-							value={activityTab}
-							onValueChange={setActivityTab}
-						/>
+						{allActivityTabs.length > 1 ? (
+							<SegmentedControl
+								label={t('Pilih tampilan aktivitas', 'Select activity view')}
+								options={activityOptions}
+								value={currentActivityTab.id}
+								onValueChange={setActivityTab}
+							/>
+						) : (
+							logsActivityTab.accessory
+						)}
 					</div>
 
 					<div className={styles.surfaceTools}>
-						{canManage && activityTab === 'jobs' && hasFinishedJobs && (
-							<Button
-								variant="ghost"
-								size="sm"
-								loading={clearingJobs}
-								onClick={handleClearHistory}
-							>
-								<Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
-								{t('Bersihkan riwayat', 'Clear history')}
-							</Button>
-						)}
+						{currentActivityTab.headerActions}
 						<Button
 							variant="secondary"
 							size="sm"
@@ -949,56 +760,7 @@ export default function DashboardTab({
 					</div>
 				</div>
 
-				{activityTab === 'jobs' ? (
-					recentJobs.length === 0 ? (
-						<div className={styles.emptyWrap}>
-							<EmptyState
-								icon={<History size={24} strokeWidth={1.75} />}
-								title={t('Belum ada riwayat antrean', 'No queue jobs yet')}
-								description={t(
-									'Antrean terjemahan massal yang Anda jalankan akan tercatat di sini beserta status dan progresnya.',
-									'Bulk translation jobs you run appear here with live progress and status.'
-								)}
-								action={
-									<Button variant="secondary" size="sm" onClick={() => onNavigate('bulk')}>
-										{t('Buka terjemahan massal', 'Open bulk translate')}
-									</Button>
-								}
-							/>
-						</div>
-					) : (
-						<div className={styles.tableBody}>
-							<SortableDataTable
-								rows={recentJobs}
-								columns={jobColumns}
-								rowKey="id"
-								caption={t('Riwayat antrean terjemahan terbaru', 'Recent translation queue history')}
-								defaultSort={{ key: 'id', direction: 'desc' }}
-							/>
-						</div>
-					)
-				) : recentLogs.length === 0 ? (
-					<div className={styles.emptyWrap}>
-						<EmptyState
-							icon={<ScrollText size={24} strokeWidth={1.75} />}
-							title={t('Belum ada log API', 'No API logs yet')}
-							description={t(
-								'Catatan permintaan ke provider AI dan pesan error akan muncul di sini secara otomatis.',
-								'Requests sent to your AI provider and diagnostic errors appear here automatically.'
-							)}
-						/>
-					</div>
-				) : (
-					<div className={styles.tableBody}>
-						<SortableDataTable
-							rows={recentLogs}
-							columns={logColumns}
-							rowKey="id"
-							caption={t('Log permintaan API terbaru', 'Recent AI API request logs')}
-							defaultSort={{ key: 'created_at', direction: 'desc' }}
-						/>
-					</div>
-				)}
+				{currentActivityTab.render()}
 			</section>
 		</div>
 	);

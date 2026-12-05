@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace MultiBasa\Admin;
 
+use MultiBasa\Core\LanguageStorage;
 use MultiBasa\Core\Plugin;
 use MultiBasa\Core\Roles;
 use MultiBasa\Core\Settings;
@@ -54,12 +55,49 @@ final class AdminMenu {
 
 	public function register_hooks(): void {
 		add_action( 'admin_menu', array( $this, 'register_menu' ) );
+		add_action( 'admin_notices', array( $this, 'render_storage_notice' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_upgrade_menu_style' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 		add_filter( 'all_plugins', array( $this, 'filter_plugin_list_name' ), 20, 1 );
 		if ( defined( 'MLBS_BASENAME' ) ) {
 			add_filter( 'plugin_action_links_' . MLBS_BASENAME, array( $this, 'filter_plugin_action_links' ) );
 			add_filter( 'plugin_row_meta', array( $this, 'filter_plugin_row_meta' ), 10, 2 );
+		}
+	}
+
+	/**
+	 * Alert administrators when language storage migration fails or direct HTTP exposure is detected.
+	 */
+	public function render_storage_notice(): void {
+		if ( ! Roles::can_manage() ) {
+			return;
+		}
+		$probe     = function_exists( 'get_transient' ) ? get_transient( LanguageStorage::PROBE_TRANSIENT ) : false;
+		$migration = function_exists( 'get_option' ) ? get_option( LanguageStorage::MIGRATION_OPTION, array() ) : array();
+		$exposed   = is_array( $probe ) && 'exposed' === ( $probe['status'] ?? '' );
+		$mig_bad   = is_array( $migration ) && in_array( (string) ( $migration['status'] ?? '' ), array( 'partial', 'failed' ), true );
+
+		if ( ! $exposed && ! $mig_bad ) {
+			return;
+		}
+
+		$gettext_url = admin_url( 'admin.php?page=multibasa-gettext' );
+		if ( $exposed ) {
+			echo '<div class="notice notice-error"><p>'
+				. esc_html__( 'MultiBasa Keamanan Penyimpanan: Direktori katalog bahasa merespons HTTP publik. Tambahkan aturan deny server web sebelum menulis katalog baru.', 'multibasa' )
+				. ' <a href="' . esc_url( $gettext_url ) . '">' . esc_html__( 'Periksa Tema & Plugin', 'multibasa' ) . '</a></p></div>';
+		}
+		if ( $mig_bad ) {
+			$failed_n = (int) ( $migration['failed_count'] ?? 0 );
+			echo '<div class="notice notice-warning"><p>'
+				. esc_html(
+					sprintf(
+						/* translators: %d: number of files that failed migration verification */
+						__( 'MultiBasa Migrasi Penyimpanan: %d berkas di folder lama multibasa-languages/ gagal diverifikasi saat disalin ke multibasa/languages/. Berkas lama tetap aman dan tidak dihapus.', 'multibasa' ),
+						$failed_n
+					)
+				)
+				. ' <a href="' . esc_url( $gettext_url ) . '">' . esc_html__( 'Verifikasi Ulang', 'multibasa' ) . '</a></p></div>';
 		}
 	}
 
@@ -112,7 +150,7 @@ final class AdminMenu {
 	 */
 	public function filter_plugin_action_links( mixed $links ): array {
 		$out   = is_array( $links ) ? $links : array();
-		$label = 'en' === $this->plugin->settings()->resolve_admin_language() ? 'Settings' : 'Pengaturan';
+		$label = __( 'Settings', 'multibasa' );
 		array_unshift(
 			$out,
 			'<a href="' . esc_url( admin_url( 'admin.php?page=' . self::TAB_SLUGS['dashboard'] ) ) . '">' . esc_html( $label ) . '</a>'
@@ -275,12 +313,16 @@ final class AdminMenu {
 
 		wp_enqueue_style( 'wp-components' );
 
-		if ( file_exists( MLBS_DIR . 'assets/build/admin/index.css' ) ) {
-			wp_enqueue_style( 'mlbs-admin-spa', MLBS_URL . 'assets/build/admin/index.css', array( 'wp-components' ), $ver );
+		$admin_css_path = MLBS_DIR . 'assets/build/admin/index.css';
+		if ( file_exists( $admin_css_path ) ) {
+			$css_ver = $ver . '.' . (string) filemtime( $admin_css_path );
+			wp_enqueue_style( 'mlbs-admin-spa', MLBS_URL . 'assets/build/admin/index.css', array( 'wp-components' ), $css_ver );
 		}
 		// Load the exact frontend switcher stylesheet so Admin Live Preview matches the real frontend 1:1.
-		if ( file_exists( MLBS_DIR . 'assets/frontend/switcher.css' ) ) {
-			wp_enqueue_style( 'mlbs-switcher-preview', MLBS_URL . 'assets/frontend/switcher.css', array( 'mlbs-admin-spa' ), $ver );
+		$switcher_css_path = MLBS_DIR . 'assets/frontend/switcher.css';
+		if ( file_exists( $switcher_css_path ) ) {
+			$sw_ver = $ver . '.' . (string) filemtime( $switcher_css_path );
+			wp_enqueue_style( 'mlbs-switcher-preview', MLBS_URL . 'assets/frontend/switcher.css', array( 'mlbs-admin-spa' ), $sw_ver );
 		}
 
 		// Allow companion add-on plugins to enqueue their own admin tab scripts cleanly.
@@ -291,34 +333,36 @@ final class AdminMenu {
 			}
 		}
 
-		if ( file_exists( MLBS_DIR . 'assets/build/admin/index.js' ) ) {
-			wp_enqueue_script( 'mlbs-admin-spa', MLBS_URL . 'assets/build/admin/index.js', $deps, $ver, true );
+		$admin_js_path = MLBS_DIR . 'assets/build/admin/index.js';
+		if ( file_exists( $admin_js_path ) ) {
+			$js_ver = $ver . '.' . (string) filemtime( $admin_js_path );
+			wp_enqueue_script( 'mlbs-admin-spa', MLBS_URL . 'assets/build/admin/index.js', $deps, $js_ver, true );
 			wp_set_script_translations( 'mlbs-admin-spa', 'multibasa', MLBS_DIR . 'languages' );
 
 			// Pass ONLY non-sensitive boot config — NEVER pass BYOK API keys or entitlement data.
 			$brand_label = $this->resolve_brand_label();
 			$tab_slugs   = (array) apply_filters( 'multibasa_admin_tab_slugs', self::TAB_SLUGS );
+			$logo_url    = (string) apply_filters( 'multibasa_admin_logo_url', esc_url_raw( MLBS_URL . 'assets/images/logo.svg' ) );
 			$boot_config = (array) apply_filters(
 				'multibasa_admin_config',
 				array(
-					'restUrl'                   => esc_url_raw( rest_url( RestController::NAMESPACE ) ),
-					'nonce'                     => wp_create_nonce( 'wp_rest' ),
-					'flagsUrl'                  => esc_url_raw( MLBS_URL . 'assets/flags/' ),
-					'logoUrl'                   => esc_url_raw( MLBS_URL . 'assets/images/logo.svg' ),
-					'isWhiteLabel'              => 'MultiBasa' !== $brand_label,
-					'adminBaseUrl'              => esc_url_raw( admin_url( 'admin.php' ) ),
-					'profileUrl'                => esc_url_raw( admin_url( 'profile.php' ) ),
-					'initialTab'                => $initial_tab,
-					'tabSlugs'                  => $tab_slugs,
-					'siteLocale'                => (string) get_locale(),
-					'wpAdminLocale'             => function_exists( 'determine_locale' ) ? (string) determine_locale() : (string) get_locale(),
-					'adminLang'                 => $this->plugin->settings()->resolve_admin_language(),
+					'restUrl'           => esc_url_raw( rest_url( RestController::NAMESPACE ) ),
+					'nonce'             => wp_create_nonce( 'wp_rest' ),
+					'flagsUrl'          => esc_url_raw( MLBS_URL . 'assets/flags/' ),
+					'logoUrl'           => '' !== $logo_url ? esc_url_raw( $logo_url ) : '',
+					'adminBaseUrl'      => esc_url_raw( admin_url( 'admin.php' ) ),
+					'profileUrl'        => esc_url_raw( admin_url( 'profile.php' ) ),
+					'initialTab'        => $initial_tab,
+					'tabSlugs'          => $tab_slugs,
+					'siteLocale'        => (string) get_locale(),
+					'wpAdminLocale'     => function_exists( 'determine_locale' ) ? (string) determine_locale() : (string) get_locale(),
+					'adminLang'         => $this->plugin->settings()->resolve_admin_language(),
 					'version'           => MLBS_VERSION,
 					'showUpgradeMenu'   => (bool) apply_filters( 'multibasa_show_upgrade_menu', true ),
-					'canManageSettings'         => $can_manage,
-					'canTranslate'              => Roles::can_translate(),
-					'brandName'                 => $brand_label,
-					'catalog'                   => Settings::locale_catalog(),
+					'canManageSettings' => $can_manage,
+					'canTranslate'      => Roles::can_translate(),
+					'brandName'         => $brand_label,
+					'catalog'           => Settings::locale_catalog(),
 				)
 			);
 			wp_localize_script( 'mlbs-admin-spa', 'mlbsAdminConfig', $boot_config );

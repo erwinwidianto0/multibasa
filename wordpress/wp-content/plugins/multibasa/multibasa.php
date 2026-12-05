@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       MultiBasa
  * Plugin URI:        https://multibasa.com/en/features
- * Description:       Bring-Your-Own-Key (BYOK) AI multilingual plugin for WordPress with unlimited target languages, WooCommerce HPOS, Elementor v3/v4, Theme & Plugin .po/.mo editor, Live Visual Editor, and SEO hreflang/RTL.
+ * Description:       BYOK AI multilingual plugin for WordPress with unlimited target languages, Live Visual Editor, Theme & Plugin .po/.mo editor, hreflang & RTL, and WooCommerce HPOS & Elementor compatibility.
  * Version:           1.0.0
  * Requires at least: 6.4
  * Requires PHP:      8.0

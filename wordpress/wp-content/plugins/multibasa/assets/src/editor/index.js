@@ -73,7 +73,7 @@ function MultiBasaSidebarPanel() {
 			const res = await apiFetch({
 				path: '/multibasa/v1/translate/post',
 				method: 'POST',
-				data: { post_id: postId, target_locale: locale, include_seo: true },
+				data: { post_id: postId, target_locale: locale },
 			});
 
 			if (res?.ok) {
@@ -82,7 +82,7 @@ function MultiBasaSidebarPanel() {
 				} else {
 					setStatuses((prev) => ({ ...prev, [locale]: { status: 'translated' } }));
 				}
-				setMessage('Terjemahan konten & SEO selesai disimpan.');
+				setMessage('Terjemahan selesai disimpan.');
 			} else {
 				setMessage(res?.message || 'Terjemahan gagal.');
 			}

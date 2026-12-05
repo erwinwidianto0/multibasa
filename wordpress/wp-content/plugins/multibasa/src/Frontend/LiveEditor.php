@@ -301,8 +301,6 @@ final class LiveEditor {
 			'languageUrls'  => $lang_urls_map,
 			'previewUrl'    => esc_url_raw( $preview_url ),
 			'exitUrl'       => esc_url_raw( $exit_url ),
-			'adminBulkUrl'  => esc_url_raw( admin_url( 'admin.php?page=multibasa-content' ) ),
-			'hasProAddon'   => false,
 			'pageContext'   => $ctx,
 		);
 		$boot_config = (array) apply_filters( 'multibasa_live_editor_config', $boot_config, $post_id );
@@ -322,6 +320,19 @@ final class LiveEditor {
 			'before'
 		);
 
+		$script_handles = array( 'mlbs-live-editor-shell' );
+		$addon_assets   = (array) apply_filters(
+			'multibasa_live_editor_enqueue_assets',
+			array(
+				'styles'  => $style_handles,
+				'scripts' => $script_handles,
+			),
+			$post_id,
+			$boot_config
+		);
+		$style_handles  = is_array( $addon_assets['styles'] ?? null ) ? $addon_assets['styles'] : $style_handles;
+		$script_handles = is_array( $addon_assets['scripts'] ?? null ) ? $addon_assets['scripts'] : $script_handles;
+
 		status_header( 200 );
 		header( 'Content-Type: text/html; charset=UTF-8' );
 		?>
@@ -336,7 +347,7 @@ final class LiveEditor {
 </head>
 <body class="mlbs-le-body">
 	<div id="mlbs-le-app" class="mlbs-le-shell"></div>
-<?php wp_print_scripts( array( 'mlbs-live-editor-shell' ) ); ?>
+<?php wp_print_scripts( $script_handles ); ?>
 </body>
 </html>
 		<?php

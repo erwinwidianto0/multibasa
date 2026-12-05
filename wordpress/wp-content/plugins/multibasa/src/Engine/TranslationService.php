@@ -77,7 +77,7 @@ final class TranslationService {
 	 *
 	 * @param string $source_text            Original source text or HTML.
 	 * @param string $target_locale          Target WP locale (e.g., 'en_US').
-	 * @param string $object_type            Object type ('post', 'term', 'seo', 'elementor', 'string').
+	 * @param string $object_type            Object type ('post', 'term', 'elementor', 'string').
 	 * @param int    $object_id              WordPress object ID (0 for generic strings).
 	 * @param string $field_key              Field identifier (e.g., 'post_title', 'post_content').
 	 * @param bool   $force_overwrite_manual Whether to overwrite human-edited translations.
@@ -184,7 +184,7 @@ final class TranslationService {
 	}
 
 	/**
-	 * Translate an associative map of plain/inline strings in chunked batches (used by .po, Elementor, SEO).
+	 * Translate an associative map of plain/inline strings in chunked batches (used by .po and Elementor).
 	 *
 	 * @param array<string, string> $items         Map of key => source text.
 	 * @param string                $target_locale Target locale.

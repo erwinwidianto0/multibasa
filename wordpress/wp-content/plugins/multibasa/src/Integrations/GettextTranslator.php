@@ -1,11 +1,14 @@
 <?php
 /**
- * Theme & Plugin Gettext (.po / .mo / .l10n.php / .json + Live PHP Source Extractor).
+ * Theme & Plugin Gettext (.po / .mo / .json + Live PHP Source Extractor).
  *
  * Hooks BOTH `load_translation_file` (WP 6.5+ Performant Translations) AND
  * `load_textdomain_mofile`, preloads compiled MultiBasa overrides on `init`, and
  * automatically extracts translatable strings from PHP source files for themes/plugins
  * that do not bundle `.pot` files (including modern WordPress.org block themes).
+ *
+ * All generated catalogs (`.po`, `.mo`, `.json`) are saved exclusively via
+ * `MoCompiler` / `LanguageStorage` with zero executable PHP output.
  *
  * @package MultiBasa\Integrations
  */
@@ -58,11 +61,11 @@ final class GettextTranslator {
 	}
 
 	/**
-	 * Preload compiled `.l10n.php` / `.mo` overrides matching the current active locale.
+	 * Preload compiled `.mo` overrides matching the current active locale.
 	 */
 	public function preload_compiled_overrides(): void {
-		$dir = $this->get_override_dir();
-		if ( ! is_dir( $dir ) || ! function_exists( 'load_textdomain' ) ) {
+		$dir = $this->get_read_dir();
+		if ( '' === $dir || ! is_dir( $dir ) || ! function_exists( 'load_textdomain' ) ) {
 			return;
 		}
 
@@ -361,6 +364,11 @@ final class GettextTranslator {
 			return array();
 		}
 
+		$storage = $this->compiler->storage()->ensure_protected_storage( false, false );
+		if ( empty( $storage['ok'] ) || empty( $storage['writable'] ) || empty( $storage['dir'] ) ) {
+			return array();
+		}
+
 		$domains = $this->scan_domains();
 		$counts  = array();
 
@@ -374,16 +382,7 @@ final class GettextTranslator {
 			}
 
 			$api_type   = 'theme' === $dom['type'] ? 'themes' : 'plugins';
-			$target_dir = $this->get_override_dir();
-			if ( '' === $target_dir ) {
-				continue;
-			}
-			if ( ! is_dir( $target_dir ) ) {
-				wp_mkdir_p( $target_dir );
-			}
-			if ( ! is_dir( $target_dir ) || ! wp_is_writable( $target_dir ) ) {
-				continue;
-			}
+			$target_dir = (string) $storage['dir'];
 
 			$installed_packs = get_option( 'mlbs_official_packs', array() );
 			if ( ! is_array( $installed_packs ) ) {
@@ -432,55 +431,10 @@ final class GettextTranslator {
 					continue;
 				}
 
-				$tmp_zip = wp_tempnam( $slug . '-' . $lang . '.zip' );
-				if ( ! is_string( $tmp_zip ) || '' === $tmp_zip ) {
-					continue;
-				}
-
-				if ( ! function_exists( 'WP_Filesystem' ) && defined( 'ABSPATH' ) && file_exists( ABSPATH . 'wp-admin/includes/file.php' ) ) {
-					require_once ABSPATH . 'wp-admin/includes/file.php';
-				}
-				global $wp_filesystem;
-				if ( ! is_object( $wp_filesystem ) && function_exists( 'WP_Filesystem' ) ) {
-					WP_Filesystem();
-				}
-				$fs_mode = defined( 'FS_CHMOD_FILE' ) ? FS_CHMOD_FILE : 0644;
-				$use_fs  = is_object( $wp_filesystem ) && method_exists( $wp_filesystem, 'put_contents' );
-				if ( ! $use_fs ) {
-					if ( file_exists( $tmp_zip ) ) {
-						wp_delete_file( $tmp_zip );
-					}
-					continue;
-				}
-
-				$wp_filesystem->put_contents( $tmp_zip, $zip_body, $fs_mode );
-				$zip = new \ZipArchive();
-				if ( true === $zip->open( $tmp_zip ) ) {
-					$real_target = realpath( $target_dir );
-					if ( false !== $real_target ) {
-						for ( $i = 0; $i < $zip->numFiles; $i++ ) {
-							$entry_name = (string) $zip->getNameIndex( $i );
-							$base_name  = basename( $entry_name );
-							if ( '' === $base_name || str_contains( $entry_name, '..' ) || str_contains( $entry_name, '/' ) ) {
-								continue;
-							}
-							if ( ! preg_match( '/\.(po|mo)$/i', $base_name ) ) {
-								continue;
-							}
-							$stream = $zip->getFromIndex( $i );
-							$dest   = $real_target . DIRECTORY_SEPARATOR . $base_name;
-							if ( is_string( $stream ) && wp_is_writable( $real_target ) && ( ! file_exists( $dest ) || wp_is_writable( $dest ) ) ) {
-								$wp_filesystem->put_contents( $dest, $stream, $fs_mode );
-							}
-						}
-						$installed_packs[ $slug . '-' . $lang ] = gmdate( 'c' );
-						update_option( 'mlbs_official_packs', $installed_packs, false );
-						$counts[ $lang ] = ( $counts[ $lang ] ?? 0 ) + 1;
-					}
-					$zip->close();
-				}
-				if ( file_exists( $tmp_zip ) ) {
-					wp_delete_file( $tmp_zip );
+				if ( $this->compiler->storage()->extract_official_pack_zip( $zip_body, $slug, $lang ) ) {
+					$installed_packs[ $slug . '-' . $lang ] = gmdate( 'c' );
+					update_option( 'mlbs_official_packs', $installed_packs, false );
+					$counts[ $lang ] = ( $counts[ $lang ] ?? 0 ) + 1;
 				}
 			}
 		}
@@ -626,13 +580,13 @@ final class GettextTranslator {
 	}
 
 	/**
-	 * Save edited entries and compile .po + .mo + WP 6.5+ .l10n.php + Jed .json atomically.
+	 * Save edited entries and compile .po + .mo + Jed .json atomically inside protected storage.
 	 *
 	 * @param string                           $domain  Text domain.
 	 * @param string                           $locale  Target locale.
 	 * @param array<int, array<string, mixed>> $entries Entries list.
 	 * @param array<string, string>            $headers Optional headers.
-	 * @return array{ok: bool, files: array<int, string>}
+	 * @return array{ok: bool, files: array<int, string>, error: string, storage: array<string, mixed>|null}
 	 */
 	public function save_and_compile( string $domain, string $locale, array $entries, array $headers = array() ): array {
 		$safe_domain         = sanitize_key( $domain );
@@ -645,17 +599,12 @@ final class GettextTranslator {
 		$mo_bin   = $this->compiler->compile_mo( $clean_entries, $headers );
 		$jed_json = $this->compiler->compile_jed_json( $clean_entries, $safe_domain, $safe_locale );
 
-		$ok_po   = $this->compiler->write_override_file( $prefix . '.po', $po_str );
-		$ok_mo   = $this->compiler->write_override_file( $prefix . '.mo', $mo_bin );
-		$ok_json = $this->compiler->write_override_file( $prefix . '.json', $jed_json );
-
-		return array(
-			'ok'    => ( $ok_po && $ok_mo && $ok_json ),
-			'files' => array(
-				$prefix . '.po',
-				$prefix . '.mo',
-				$prefix . '.json',
-			),
+		return $this->compiler->write_bundle_atomically(
+			array(
+				$prefix . '.po'   => $po_str,
+				$prefix . '.mo'   => $mo_bin,
+				$prefix . '.json' => $jed_json,
+			)
 		);
 	}
 
@@ -753,8 +702,49 @@ final class GettextTranslator {
 		return $sanitized;
 	}
 
-	public function get_override_dir(): string {
-		return $this->compiler->resolve_override_base_dir();
+	public function get_override_dir( bool $force_http_probe = false ): string {
+		return $this->compiler->resolve_override_base_dir( $force_http_probe );
+	}
+
+	/**
+	 * Resolve read-only storage base directory through the shared storage boundary.
+	 */
+	public function get_read_dir(): string {
+		return $this->compiler->resolve_read_base_dir();
+	}
+
+	/**
+	 * Inspect full storage protection, server rule & legacy migration status.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function get_storage_status( bool $force_http_probe = false, bool $run_migration = true ): array {
+		return $this->compiler->storage()->ensure_protected_storage( $force_http_probe, $run_migration );
+	}
+
+	/**
+	 * Re-run protection verification and copy-verified legacy migration on demand.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function verify_and_migrate_storage( bool $force_migration = true ): array {
+		$storage = $this->compiler->storage();
+		$status  = $storage->ensure_protected_storage( true, false );
+		if ( $force_migration && ! empty( $status['ok'] ) && ! empty( $status['dir'] ) && ! empty( $status['legacy_dir'] ) && ! empty( $status['writable'] ) ) {
+			$status['migration'] = $storage->migrate_legacy_files(
+				(string) $status['legacy_dir'],
+				(string) $status['dir'],
+				true
+			);
+		}
+		return $status;
+	}
+
+	/**
+	 * Access underlying MoCompiler instance cleanly.
+	 */
+	public function compiler(): MoCompiler {
+		return $this->compiler;
 	}
 
 	/**
@@ -921,7 +911,7 @@ final class GettextTranslator {
 			realpath( WP_PLUGIN_DIR ),
 			realpath( get_theme_root() ),
 			realpath( WP_LANG_DIR ),
-			realpath( $this->get_override_dir() ),
+			realpath( $this->get_read_dir() ),
 			realpath( $wpinc ),
 		);
 		if ( defined( 'WPMU_PLUGIN_DIR' ) ) {

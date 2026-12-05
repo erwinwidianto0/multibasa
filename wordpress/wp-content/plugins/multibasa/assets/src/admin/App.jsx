@@ -1,20 +1,24 @@
-import { useEffect, useRef, useState } from '@wordpress/element';
+import { useEffect, useState } from '@wordpress/element';
 import {
-	BarChart3,
 	BookOpen,
 	Compass,
 	FileText,
 	Globe,
 	KeyRound,
 	Languages,
-	Layers,
 	LayoutGrid,
-	ShieldCheck,
+	Puzzle,
 	SlidersHorizontal,
 	Sparkles,
 } from 'lucide-react';
 import { api } from './api/client';
 import { NAV_LABELS, pickText, resolveAdminLang, syncWpSubmenuLabels } from './i18n/ui';
+import {
+	getExtensionNavLabels,
+	getRegisteredTabs,
+	renderExtensionSlots,
+	useAdminExtensions,
+} from './utils/extensions';
 import { Badge } from './components/arc/badge/badge';
 import { Skeleton } from './components/arc/skeleton/skeleton';
 import ContentManagerTab from './tabs/ContentManagerTab';
@@ -29,21 +33,18 @@ import UpgradeTab from './tabs/UpgradeTab';
 
 const NAV_ICONS = {
 	dashboard: LayoutGrid,
-	analytics: BarChart3,
 	wizard: Compass,
 	languages: Globe,
 	providers: KeyRound,
 	content: FileText,
-	bulk: Layers,
 	gettext: Languages,
 	glossary: BookOpen,
 	switcher: SlidersHorizontal,
 	upgrade: Sparkles,
-	license: ShieldCheck,
 };
 
-function NavIcon({ name }) {
-	const Icon = NAV_ICONS[name] || ShieldCheck;
+function NavIcon({ name, icon: CustomIcon }) {
+	const Icon = CustomIcon || NAV_ICONS[name] || Puzzle;
 	return <Icon size={16} strokeWidth={1.75} className="mlbs-nav-icon" aria-hidden="true" />;
 }
 
@@ -58,6 +59,26 @@ const DEFAULT_TAB_SLUGS = {
 	switcher: 'multibasa-switcher',
 	upgrade: 'multibasa-upgrade',
 };
+
+function mergeNavExtensions(baseItems, extensionTabs) {
+	const items = [...baseItems];
+	(extensionTabs || []).forEach((et) => {
+		const entry = {
+			id: et.id,
+			label: et.resolvedLabel,
+			icon: et.icon,
+		};
+		if (et.after) {
+			const idx = items.findIndex((it) => it.id === et.after);
+			if (idx >= 0) {
+				items.splice(idx + 1, 0, entry);
+				return;
+			}
+		}
+		items.push(entry);
+	});
+	return items;
+}
 
 function resolveTabFromUrl(tabSlugs, fallbackTab = 'dashboard') {
 	try {
@@ -95,39 +116,32 @@ function syncWpSubmenuHighlight(pageSlug) {
 }
 
 export default function App({ config }) {
-	const tabSlugs = config.tabSlugs || DEFAULT_TAB_SLUGS;
 	const canManage = config.canManageSettings !== false;
 	const adminBaseUrl = config.adminBaseUrl || 'admin.php';
-	const proComponents = window.mlbsProComponents || {};
-	// The companion add-on explicitly declares its presence in boot config. A UI
-	// component (especially a license panel) must never be treated as entitlement.
-	const hasProAddon = Boolean(config.hasProAddon);
-	const proApi = proComponents.proApi || null;
-	const ProActiveProgressCard = proComponents.ActiveProgressCard || null;
-	const ProAnalyticsTab = proComponents.AnalyticsTab || null;
-	const ProBulkTranslateTab = proComponents.BulkTranslateTab || null;
-	const ProLicenseTab = proComponents.LicenseTab || null;
-	const runFullSiteTranslation = proComponents.runFullSiteTranslation || null;
+	const extensions = useAdminExtensions();
 
-	const [tab, setTab] = useState(() => resolveTabFromUrl(tabSlugs, config.initialTab || 'dashboard'));
 	const [settings, setSettings] = useState(null);
 	const [keys, setKeys] = useState({});
 	const [assignableRoles, setAssignableRoles] = useState([]);
 	const [catalog, setCatalog] = useState(config.catalog || {});
-	const [isProActive, setIsProActive] = useState(Boolean(config.isProActive));
+	const [badgeLabel, setBadgeLabel] = useState(config.editionBadge || 'MultiBasa');
+	const [badgeTone, setBadgeTone] = useState(config.editionTone || 'neutral');
+	const [refreshTick, setRefreshTick] = useState(0);
 	const [toast, setToast] = useState(null);
 
-	// Optional Pro queue state (ONLY active when MultiBasa Pro companion add-on is installed)
-	const [activeJob, setActiveJob] = useState(null);
-	const [waitSeconds, setWaitSeconds] = useState(0);
-	const [remainingLocales, setRemainingLocales] = useState(0);
-	const [localProgress, setLocalProgress] = useState(null);
-	const [jobCompletedTick, setJobCompletedTick] = useState(0);
-	const [fullSiteRunning, setFullSiteRunning] = useState(false);
-	const fullSiteCancelRef = useRef(false);
-	const multiQueueRef = useRef({ locales: [], jobType: 'posts', ids: [] });
-	const pollRef = useRef(null);
-	const countdownRef = useRef(null);
+	const wpAdminLocale = config.wpAdminLocale || config.siteLocale || 'en_US';
+	const uiLang = settings
+		? resolveAdminLang(settings.admin_language || 'auto', wpAdminLocale)
+		: config.adminLang || resolveAdminLang('auto', wpAdminLocale);
+	const t = (idText, enText) => pickText(uiLang, idText, enText);
+	const extensionTabs = getRegisteredTabs(extensions, { canManage, uiLang });
+	const tabSlugs = { ...DEFAULT_TAB_SLUGS, ...(config.tabSlugs || {}) };
+	extensionTabs.forEach((et) => {
+		if (et.slug && !tabSlugs[et.id]) {
+			tabSlugs[et.id] = et.slug;
+		}
+	});
+	const [tab, setTab] = useState(() => resolveTabFromUrl(tabSlugs, config.initialTab || 'dashboard'));
 
 	const getTabUrl = (tabId) => {
 		const slug = tabSlugs[tabId] || 'multibasa';
@@ -177,157 +191,24 @@ export default function App({ config }) {
 			})
 			.catch((e) => notify(e.message || 'Gagal memuat konfigurasi MultiBasa.', 'err'));
 
-		if (hasProAddon && proApi?.listJobs) {
-			proApi
-				.listJobs()
-				.then((res) => {
-					const list = Array.isArray(res?.jobs) ? res.jobs : [];
-					const live = list.find((j) => ['queued', 'running', 'paused'].includes(j.status));
-					if (live) setActiveJob(live);
-				})
-				.catch(() => {});
-		}
+		const onJobsUpdated = () => setRefreshTick((n) => n + 1);
+		const onEditionBadge = (e) => {
+			const detail = e?.detail || {};
+			if (detail.label) setBadgeLabel(detail.label);
+			if (detail.tone) setBadgeTone(detail.tone);
+		};
+		window.addEventListener('mlbs:jobs-updated', onJobsUpdated);
+		window.addEventListener('mlbs:edition-badge', onEditionBadge);
+		return () => {
+			window.removeEventListener('mlbs:jobs-updated', onJobsUpdated);
+			window.removeEventListener('mlbs:edition-badge', onEditionBadge);
+		};
 	}, []);
 
-	useEffect(() => {
-		if (countdownRef.current) clearInterval(countdownRef.current);
-		if (waitSeconds <= 0) return undefined;
-		countdownRef.current = setInterval(() => {
-			setWaitSeconds((prev) => (prev > 1 ? prev - 1 : 0));
-		}, 1000);
-		return () => clearInterval(countdownRef.current);
-	}, [waitSeconds > 0]);
-
-	useEffect(() => {
-		if (pollRef.current) clearTimeout(pollRef.current);
-		if (!hasProAddon || !proApi?.tickJob) return undefined;
-		if (!activeJob || ['completed', 'failed', 'cancelled', 'paused'].includes(activeJob.status)) {
-			setWaitSeconds(0);
-			return undefined;
-		}
-		if (waitSeconds > 0) return undefined;
-
-		let cancelled = false;
-		pollRef.current = setTimeout(() => {
-			proApi
-				.tickJob(activeJob.id)
-				.then((res) => {
-					if (cancelled) return;
-					if (res.job) {
-						setActiveJob(res.job);
-						if (res.waiting && Number(res.wait_seconds || 0) > 0) {
-							setWaitSeconds(Number(res.wait_seconds));
-							return;
-						}
-						if (res.job.status === 'completed') {
-							setWaitSeconds(0);
-							if (multiQueueRef.current.locales.length > 0 && proApi.startJob) {
-								const [nextLocale, ...restLocales] = multiQueueRef.current.locales;
-								multiQueueRef.current.locales = restLocales;
-								setRemainingLocales(restLocales.length);
-								proApi
-									.startJob({
-										job_type: multiQueueRef.current.jobType,
-										target_locale: nextLocale,
-										ids: multiQueueRef.current.ids,
-									})
-									.then((nextRes) => {
-										if (nextRes.job) setActiveJob(nextRes.job);
-									})
-									.catch((err) => notify(err.message || `Gagal memulai antrean untuk ${nextLocale}.`, 'err'));
-							} else {
-								setJobCompletedTick((n) => n + 1);
-								notify(
-									pickText(
-										uiLang,
-										`Antrean #${res.job.id} (${res.job.target_locale}) selesai.`,
-										`Queue #${res.job.id} (${res.job.target_locale}) completed.`
-									)
-								);
-							}
-						}
-					}
-				})
-				.catch(() => {
-					if (!cancelled) setWaitSeconds(5);
-				});
-		}, 1800);
-
-		return () => {
-			cancelled = true;
-			clearTimeout(pollRef.current);
-		};
-	}, [activeJob?.id, activeJob?.status, activeJob?.processed_items, activeJob?.retry_count, waitSeconds]);
-
-	const handleTrackJob = (job, multiMeta = null) => {
-		if (!job) return;
-		if (multiMeta && Array.isArray(multiMeta.locales)) {
-			multiQueueRef.current = {
-				locales: [...multiMeta.locales],
-				jobType: multiMeta.jobType || 'posts',
-				ids: [...(multiMeta.ids || [])],
-			};
-			setRemainingLocales(multiMeta.locales.length);
-		} else {
-			multiQueueRef.current = { locales: [], jobType: 'posts', ids: [] };
-			setRemainingLocales(0);
-		}
-		setWaitSeconds(0);
-		setActiveJob(job);
-	};
-
-	const handleControlJob = (action) => {
-		if (!activeJob || !proApi?.controlJob) return;
-		if (action === 'cancel') {
-			multiQueueRef.current = { locales: [], jobType: 'posts', ids: [] };
-			setRemainingLocales(0);
-			setWaitSeconds(0);
-		}
-		if (action === 'resume') setWaitSeconds(0);
-		proApi.controlJob(activeJob.id, action).then((res) => {
-			if (res.job) setActiveJob(res.job);
-		});
-	};
-
-	const handleStartFullSiteAll = async (options = null) => {
-		if (fullSiteRunning || !runFullSiteTranslation) return;
-		const configuredLocales = settings?.target_locales || [];
-		const locales = options && Array.isArray(options.locales) && options.locales.length > 0 ? options.locales : configuredLocales;
-		const scopes = options && options.scopes ? options.scopes : null;
-		if (locales.length === 0) {
-			notify(t('Pilih minimal 1 bahasa target terlebih dahulu di tab Bahasa & URL.', 'Configure at least 1 target language first.'), 'err');
-			return;
-		}
-		setFullSiteRunning(true);
-		try {
-			await runFullSiteTranslation({
-				locales,
-				catalog,
-				uiLang,
-				scopes,
-				cancelRef: fullSiteCancelRef,
-				onProgress: setLocalProgress,
-				onNotify: notify,
-			});
-			setJobCompletedTick((n) => n + 1);
-		} catch (err) {
-			notify(err?.message || t('Gagal menjalankan Auto Translate ALL.', 'Failed to run Auto Translate ALL.'), 'err');
-		} finally {
-			setFullSiteRunning(false);
-		}
-	};
-
-	const handleStopFullSiteAll = () => {
-		fullSiteCancelRef.current = true;
-	};
-
-	const wpAdminLocale = config.wpAdminLocale || config.siteLocale || 'en_US';
-	const uiLang = settings
-		? resolveAdminLang(settings.admin_language || 'auto', wpAdminLocale)
-		: config.adminLang || resolveAdminLang('auto', wpAdminLocale);
-	const t = (idText, enText) => pickText(uiLang, idText, enText);
 	const navLabels = NAV_LABELS[uiLang] || NAV_LABELS.en;
 	const brandName = config.brandName || 'MultiBasa';
+	const primaryTab = config.primaryTranslateTab || 'content';
+	const primaryLabel = config.primaryTranslateLabel || t('Terjemahkan konten', 'Translate content');
 	const monogram = brandName
 		.split(/\s+/)
 		.map((w) => w[0] || '')
@@ -335,36 +216,34 @@ export default function App({ config }) {
 		.slice(0, 2);
 
 	useEffect(() => {
-		syncWpSubmenuLabels(uiLang, tabSlugs);
-	}, [uiLang]);
+		syncWpSubmenuLabels(uiLang, tabSlugs, getExtensionNavLabels(extensions, uiLang));
+	}, [uiLang, extensions.length]);
 
-	const navItems = canManage
+	const baseNavItems = canManage
 		? [
 				{ id: 'dashboard', label: navLabels.dashboard },
-				...(hasProAddon && ProAnalyticsTab ? [{ id: 'analytics', label: navLabels.analytics }] : []),
 				{ id: 'wizard', label: navLabels.wizard },
 				{ id: 'languages', label: navLabels.languages },
 				{ id: 'providers', label: navLabels.providers },
 				{ id: 'content', label: navLabels.content },
-				...(hasProAddon && ProBulkTranslateTab ? [{ id: 'bulk', label: navLabels.bulk }] : []),
 				{ id: 'gettext', label: navLabels.gettext },
 				{ id: 'glossary', label: navLabels.glossary },
 				{ id: 'switcher', label: navLabels.switcher },
-				...(config.showUpgradeMenu && !hasProAddon ? [{ id: 'upgrade', label: navLabels.upgrade }] : []),
-				...(hasProAddon && ProLicenseTab ? [{ id: 'license', label: navLabels.license }] : []),
+				...(config.showUpgradeMenu ? [{ id: 'upgrade', label: navLabels.upgrade }] : []),
 			]
 		: [
 				{ id: 'dashboard', label: navLabels.dashboard },
 				{ id: 'content', label: navLabels.content },
-				...(hasProAddon && ProBulkTranslateTab ? [{ id: 'bulk', label: navLabels.bulk }] : []),
 				{ id: 'glossary', label: navLabels.glossary },
 			];
+	const navItems = mergeNavExtensions(baseNavItems, extensionTabs);
+	const activeExtensionTab = extensionTabs.find((et) => et.id === tab) || null;
 
 	return (
 		<div className="mlbs-admin">
 			<header className="mlbs-topbar">
 				<div className="mlbs-brand">
-					{!config.isWhiteLabel && config.logoUrl ? (
+					{config.logoUrl ? (
 						<img src={config.logoUrl} alt={brandName} className="mlbs-brand-logo" width="36" height="36" />
 					) : (
 						<span className="mlbs-brand-mark" aria-hidden="true">
@@ -393,27 +272,23 @@ export default function App({ config }) {
 							{navLabels.wizard}
 						</a>
 					)}
-					<Badge tone={isProActive ? 'info' : 'neutral'} size="md" dot pill>
-						{hasProAddon ? (isProActive ? 'Pro' : 'Pro Add-on') : 'MultiBasa'} v{config.version || '1.0.0'}
+					<Badge tone={badgeTone} size="md" dot pill>
+						{badgeLabel} v{config.version || '1.0.0'}
 					</Badge>
 				</div>
 			</header>
 
 			{canManage && tab === 'wizard' ? (
 				<main className="mlbs-main">
-					{ProActiveProgressCard && (
-						<ProActiveProgressCard
-							job={activeJob}
-							localProgress={localProgress}
-							waitSeconds={waitSeconds}
-							remainingLocales={remainingLocales}
-							uiLang={uiLang}
-							onControlJob={handleControlJob}
-							onDismissJob={() => setActiveJob(null)}
-							onCancelLocal={handleStopFullSiteAll}
-							onDismissLocal={() => setLocalProgress(null)}
-						/>
-					)}
+					{renderExtensionSlots(extensions, 'shellBanner', {
+						settings,
+						catalog,
+						flagsUrl: config.flagsUrl || '',
+						uiLang,
+						canManage,
+						onNotify: notify,
+						onNavigate: navigateTab,
+					})}
 					{!settings ? (
 						<div className="mlbs-card">
 							<Skeleton lines={4} label={t(`Menyiapkan panduan ${brandName}`, `Preparing ${brandName} setup wizard`)} />
@@ -426,6 +301,7 @@ export default function App({ config }) {
 							flagsUrl={config.flagsUrl || ''}
 							uiLang={uiLang}
 							brandName={brandName}
+							primaryTab={primaryTab}
 							onUpdated={setSettings}
 							onKeysUpdated={setKeys}
 							onNavigate={navigateTab}
@@ -451,26 +327,22 @@ export default function App({ config }) {
 									navigateTab(item.id);
 								}}
 							>
-								<NavIcon name={item.id} />
+								<NavIcon name={item.id} icon={item.icon} />
 								<span>{item.label}</span>
 							</a>
 						))}
 					</nav>
 
 					<main className="mlbs-main">
-						{ProActiveProgressCard && (
-							<ProActiveProgressCard
-								job={activeJob}
-								localProgress={localProgress}
-								waitSeconds={waitSeconds}
-								remainingLocales={remainingLocales}
-								uiLang={uiLang}
-								onControlJob={handleControlJob}
-								onDismissJob={() => setActiveJob(null)}
-								onCancelLocal={handleStopFullSiteAll}
-								onDismissLocal={() => setLocalProgress(null)}
-							/>
-						)}
+						{renderExtensionSlots(extensions, 'shellBanner', {
+							settings,
+							catalog,
+							flagsUrl: config.flagsUrl || '',
+							uiLang,
+							canManage,
+							onNotify: notify,
+							onNavigate: navigateTab,
+						})}
 						{!settings ? (
 							<div className="mlbs-card">
 								<Skeleton
@@ -486,20 +358,10 @@ export default function App({ config }) {
 										flagsUrl={config.flagsUrl || ''}
 										uiLang={uiLang}
 										canManage={canManage}
-										hasProAddon={hasProAddon}
-										proApi={proApi}
-										jobCompletedTick={jobCompletedTick}
-										onTrackJob={handleTrackJob}
+										jobCompletedTick={refreshTick}
+										primaryTab={primaryTab}
+										primaryLabel={primaryLabel}
 										onSettingsUpdated={setSettings}
-										onNavigate={navigateTab}
-										onNotify={notify}
-									/>
-								)}
-								{canManage && tab === 'analytics' && ProAnalyticsTab && (
-									<ProAnalyticsTab
-										settings={settings}
-										flagsUrl={config.flagsUrl || ''}
-										uiLang={uiLang}
 										onNavigate={navigateTab}
 										onNotify={notify}
 									/>
@@ -534,30 +396,13 @@ export default function App({ config }) {
 										onNotify={notify}
 									/>
 								)}
-								{tab === 'bulk' && ProBulkTranslateTab && (
-									<ProBulkTranslateTab
-										settings={settings}
-										catalog={catalog}
-										uiLang={uiLang}
-										canManage={canManage}
-										jobCompletedTick={jobCompletedTick}
-										fullSiteRunning={fullSiteRunning}
-										onStartFullSiteAll={handleStartFullSiteAll}
-										onStopFullSiteAll={handleStopFullSiteAll}
-										onTrackJob={handleTrackJob}
-										onLocalProgress={setLocalProgress}
-										onSettingsUpdated={setSettings}
-										onNotify={notify}
-									/>
-								)}
 								{canManage && tab === 'gettext' && (
 									<GettextTab
 										settings={settings}
 										catalog={catalog}
 										uiLang={uiLang}
 										canManage={canManage}
-										jobCompletedTick={jobCompletedTick}
-										onTrackJob={handleTrackJob}
+										jobCompletedTick={refreshTick}
 										onNotify={notify}
 									/>
 								)}
@@ -577,18 +422,22 @@ export default function App({ config }) {
 										onNotify={notify}
 									/>
 								)}
-								{canManage && tab === 'upgrade' && config.showUpgradeMenu && !hasProAddon && (
+								{canManage && tab === 'upgrade' && config.showUpgradeMenu && (
 									<UpgradeTab uiLang={uiLang} />
 								)}
-								{canManage && tab === 'license' && hasProAddon && ProLicenseTab && (
-									<ProLicenseTab
-										settings={settings}
-										uiLang={uiLang}
-										onUpdated={setSettings}
-										onLicenseChanged={(active) => setIsProActive(Boolean(active))}
-										onNotify={notify}
-									/>
-								)}
+								{activeExtensionTab &&
+									activeExtensionTab.render({
+										settings,
+										catalog,
+										flagsUrl: config.flagsUrl || '',
+										uiLang,
+										wpAdminLocale,
+										canManage,
+										jobCompletedTick: refreshTick,
+										onUpdated: setSettings,
+										onNavigate: navigateTab,
+										onNotify: notify,
+									})}
 							</>
 						)}
 					</main>

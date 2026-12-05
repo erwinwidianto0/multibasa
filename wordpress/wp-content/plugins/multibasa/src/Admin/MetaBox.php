@@ -131,24 +131,28 @@ final class MetaBox {
 			wp_enqueue_style( 'mlbs-post-list-translate', MLBS_URL . 'assets/admin/post-list-translate.css', array(), MLBS_VERSION );
 		}
 		if ( file_exists( MLBS_DIR . 'assets/admin/post-list-translate.js' ) ) {
-			wp_enqueue_script( 'mlbs-post-list-translate', MLBS_URL . 'assets/admin/post-list-translate.js', array(), MLBS_VERSION, true );
-			wp_localize_script(
-				'mlbs-post-list-translate',
-				'mlbsPostListConfig',
+			$post_list_config = (array) apply_filters(
+				'multibasa_post_list_config',
 				array(
 					'restUrl'          => esc_url_raw( rest_url( RestController::NAMESPACE ) ),
 					'nonce'            => wp_create_nonce( 'wp_rest' ),
 					'flagsUrl'         => esc_url_raw( MLBS_URL . 'assets/flags/' ),
-					'hasProAddon'      => (bool) apply_filters( 'multibasa_has_pro_addon', false ),
 					'contentPageUrl'   => esc_url_raw( admin_url( 'admin.php?page=multibasa-content' ) ),
-					'bulkPageUrl'      => esc_url_raw( admin_url( 'admin.php?page=multibasa-bulk' ) ),
 					'languagesPageUrl' => esc_url_raw( admin_url( 'admin.php?page=multibasa-languages' ) ),
 					'targetLocales'    => $this->get_active_target_locales(),
 					'catalog'          => Settings::locale_catalog(),
 					'uiLang'           => $this->plugin->settings()->resolve_admin_language(),
 					'currentPostType'  => $pt,
-				)
+				),
+				$pt
 			);
+			wp_enqueue_script( 'mlbs-post-list-translate', MLBS_URL . 'assets/admin/post-list-translate.js', array(), MLBS_VERSION, true );
+			wp_localize_script(
+				'mlbs-post-list-translate',
+				'mlbsPostListConfig',
+				$post_list_config
+			);
+			do_action( 'multibasa_enqueue_post_list_assets', $hook_suffix, $pt );
 		}
 	}
 

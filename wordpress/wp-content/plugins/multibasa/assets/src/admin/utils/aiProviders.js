@@ -10,25 +10,33 @@ export const WIZARD_PROVIDERS = [
 		id: 'gemini',
 		label: 'Google AI Studio (Gemini)',
 		tag: 'Direkomendasikan',
+		enTag: 'Recommended',
 		desc: 'Interactions API v1: Gemini 4 Hydrogen, Gemini 3.5 Flash-Lite, Gemini 3.8 Flash, Neon/Carbon, dan Gemma 4.',
+		enDesc: 'Interactions API v1: Gemini 4 Hydrogen, Gemini 3.5 Flash-Lite, Gemini 3.8 Flash, Neon/Carbon, and Gemma 4.',
 	},
 	{
 		id: 'deepl',
 		label: 'DeepL API',
 		tag: '500rb/bln Free',
+		enTag: '500k/mo Free',
 		desc: 'Otomatis mendeteksi API Free (:fx) atau Pro dengan akurasi tinggi.',
+		enDesc: 'Automatically detects Free (:fx) or Pro API with high accuracy.',
 	},
 	{
 		id: 'openai',
 		label: 'OpenAI / Compatible',
 		tag: 'OpenRouter · Groq',
+		enTag: 'OpenRouter · Groq',
 		desc: 'Gunakan GPT-4o mini, OpenRouter, Groq, atau endpoint OpenAI-compatible.',
+		enDesc: 'Use GPT-4o mini, OpenRouter, Groq, or any OpenAI-compatible endpoint.',
 	},
 	{
 		id: 'libretranslate',
 		label: 'LibreTranslate',
 		tag: 'Self-Hosted',
+		enTag: 'Self-Hosted',
 		desc: 'Open-source mandiri di server Anda tanpa ketergantungan pihak ketiga.',
+		enDesc: 'Self-hosted open-source translation on your own server without third-party limits.',
 	},
 ];
 

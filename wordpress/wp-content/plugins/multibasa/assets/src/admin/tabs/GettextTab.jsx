@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from '@wordpress/element';
 import { Check, Download, Languages, RefreshCw, Sparkles } from 'lucide-react';
 import { api } from '../api/client';
 import { pickText } from '../i18n/ui';
+import { Alert } from '../components/arc/alert/alert';
 import { Badge } from '../components/arc/badge/badge';
 import { Button } from '../components/arc/button/button';
 import { EmptyState } from '../components/arc/empty-state/empty-state';
@@ -28,7 +29,7 @@ function HighlightPlaceholders({ text }) {
 	);
 }
 
-export default function GettextTab({ settings, catalog, uiLang = 'id', canManage = true, jobCompletedTick = 0, onTrackJob, onNotify }) {
+export default function GettextTab({ settings, catalog, uiLang = 'id', canManage = true, jobCompletedTick = 0, onNotify }) {
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
 	const locales = useMemo(() => {
 		const list = [settings.source_locale || 'id_ID', ...(settings.target_locales || [])];
@@ -51,6 +52,8 @@ export default function GettextTab({ settings, catalog, uiLang = 'id', canManage
 	const [saving, setSaving] = useState(false);
 	const [saved, setSaved] = useState(false);
 	const [startingAi, setStartingAi] = useState(false);
+	const [storageStatus, setStorageStatus] = useState(null);
+	const [checkingStorage, setCheckingStorage] = useState(false);
 
 	useEffect(() => {
 		api.listGettextDomains()
@@ -58,6 +61,7 @@ export default function GettextTab({ settings, catalog, uiLang = 'id', canManage
 				const list = res.domains || [];
 				setDomains(list);
 				setInstalledCoreLocales(res.installed_core_locales || []);
+				if (res.storage) setStorageStatus(res.storage);
 				if (list.length > 0 && !domain) {
 					const preferred = list.find((d) => d.is_active) || list[0];
 					setDomain(preferred.domain);
@@ -65,6 +69,26 @@ export default function GettextTab({ settings, catalog, uiLang = 'id', canManage
 			})
 			.catch((e) => onNotify(e.message || t('Gagal memindai sistem, tema, dan plugin.', 'Failed to scan core, themes, and plugins.'), 'err'));
 	}, []);
+
+	const verifyStorage = () => {
+		setCheckingStorage(true);
+		api.checkGettextStorage()
+			.then((res) => {
+				if (res.storage) setStorageStatus(res.storage);
+				if (res.storage?.is_effectively_protected) {
+					onNotify(t('Proteksi direktori katalog bahasa terverifikasi aman.', 'Language catalog directory protection verified.'));
+				} else if (res.storage?.status === 'exposed') {
+					onNotify(
+						t('Peringatan: direktori katalog masih dapat diakses langsung melalui HTTP!', 'Warning: language directory is still directly accessible over HTTP!'),
+						'err'
+					);
+				} else {
+					onNotify(t('Pemeriksaan proteksi dan migrasi penyimpanan selesai.', 'Storage protection and migration check completed.'));
+				}
+			})
+			.catch((e) => onNotify(e.message || t('Gagal memeriksa status penyimpanan.', 'Failed to verify storage status.'), 'err'))
+			.finally(() => setCheckingStorage(false));
+	};
 
 	const installCorePacks = () => {
 		setInstallingPacks(true);
@@ -160,6 +184,7 @@ export default function GettextTab({ settings, catalog, uiLang = 'id', canManage
 		setSaving(true);
 		api.saveGettextStrings({ domain, locale, entries, headers })
 			.then((res) => {
+				if (res.storage) setStorageStatus(res.storage);
 				if (res.ok) {
 					setSaved(true);
 					onNotify(
@@ -169,11 +194,13 @@ export default function GettextTab({ settings, catalog, uiLang = 'id', canManage
 						)
 					);
 				} else {
+					const displayPath = res.storage?.display_path || storageStatus?.display_path || 'wp-content/uploads/multibasa/languages/';
 					onNotify(
-						t(
-							'Sebagian berkas gagal ditulis. Periksa izin direktori wp-content/uploads/multibasa-languages/.',
-							'Some files failed to write. Check permissions for wp-content/uploads/multibasa-languages/.'
-						),
+						res.error ||
+							t(
+								`Berkas gagal ditulis. Periksa izin & aturan proteksi untuk ${displayPath}.`,
+								`Failed writing files. Check permissions and access protection for ${displayPath}.`
+							),
 						'err'
 					);
 				}
@@ -188,7 +215,7 @@ export default function GettextTab({ settings, catalog, uiLang = 'id', canManage
 		api.startGettextAiBatch(domain, locale)
 			.then((res) => {
 				if (res.ok && res.job) {
-					onTrackJob?.(res.job);
+					window.dispatchEvent(new CustomEvent('mlbs:job-started', { detail: { job: res.job } }));
 					onNotify(
 						t(
 							`Antrean AI string #${res.job.id} dimulai untuk domain ${domain}.`,
@@ -260,7 +287,7 @@ export default function GettextTab({ settings, catalog, uiLang = 'id', canManage
 					<h2 className={ui.title}>{t('Terjemahan sistem, tema, dan plugin', 'Core, theme, and plugin strings')}</h2>
 					<p className={ui.subtitle}>
 						{t('Edit string WordPress Core, Tema, dan Plugin langsung di sini. Berkas dikompilasi ke', 'Edit WordPress Core, Theme, and Plugin strings directly. Files compile to')}{' '}
-						<code className={ui.codeChip}>wp-content/uploads/multibasa-languages/</code>{' '}
+						<code className={ui.codeChip}>{storageStatus?.display_path || 'wp-content/uploads/multibasa/languages/'}</code>{' '}
 						{t('agar aman saat update.', 'so overrides survive updates.')}
 					</p>
 				</div>
@@ -301,6 +328,95 @@ export default function GettextTab({ settings, catalog, uiLang = 'id', canManage
 					</Button>
 				</div>
 			</header>
+
+			{storageStatus && (storageStatus.status === 'exposed' || !storageStatus.ok || !storageStatus.writable) && (
+				<Alert
+					tone="danger"
+					title={
+						storageStatus.status === 'exposed'
+							? t('Direktori katalog bahasa dapat diunduh langsung via HTTP', 'Language catalog directory is directly accessible via HTTP')
+							: t('Direktori katalog bahasa tidak terlindungi atau gagal ditulis', 'Language catalog storage is unprotected or not writable')
+					}
+				>
+					<div>
+						<p style={{ margin: '0 0 8px' }}>
+							{(storageStatus.errors && storageStatus.errors[0]) ||
+								t(
+									'Penulisan katalog baru diblokir demi mencegah kebocoran file terjemahan. Pastikan izin direktori dan aturan blokir web server aktif.',
+									'Saving new catalogs is blocked to prevent public file exposure. Ensure directory permissions and web server deny rules are active.'
+								)}
+						</p>
+						{storageStatus.nginx_snippet && (
+							<pre style={{ margin: '8px 0', padding: '8px 10px', borderRadius: '6px', overflowX: 'auto', fontSize: '12px' }}>
+								<code>{storageStatus.nginx_snippet}</code>
+							</pre>
+						)}
+						<Button variant="secondary" size="sm" loading={checkingStorage} onClick={verifyStorage}>
+							<RefreshCw size={13} strokeWidth={1.75} aria-hidden="true" />
+							{t('Verifikasi & migrasi ulang', 'Verify & re-run migration')}
+						</Button>
+					</div>
+				</Alert>
+			)}
+
+			{storageStatus &&
+				storageStatus.ok &&
+				storageStatus.writable &&
+				!storageStatus.is_effectively_protected &&
+				storageStatus.status !== 'exposed' && (
+					<Alert
+						tone="warning"
+						title={t(
+							'Server Anda memerlukan aturan blokir eksplisit untuk folder privat MultiBasa',
+							'Explicit web server deny rule recommended for MultiBasa private storage'
+						)}
+					>
+						<div>
+							<p style={{ margin: '0 0 8px' }}>
+								{t(
+									'Berkas .htaccess dan index.html tidak melindungi server Nginx secara otomatis. Tambahkan blok aturan berikut di konfigurasi Nginx Anda atau pindahkan wp-content/uploads ke luar document root:',
+									'.htaccess and index.html do not protect Nginx servers. Add this location block to your Nginx server configuration or move uploads outside document root:'
+								)}
+							</p>
+							{storageStatus.nginx_snippet && (
+								<pre style={{ margin: '8px 0', padding: '8px 10px', borderRadius: '6px', overflowX: 'auto', fontSize: '12px' }}>
+									<code>{storageStatus.nginx_snippet}</code>
+								</pre>
+							)}
+							<Button variant="secondary" size="sm" loading={checkingStorage} onClick={verifyStorage}>
+								<RefreshCw size={13} strokeWidth={1.75} aria-hidden="true" />
+								{t('Uji proteksi HTTP', 'Test HTTP protection')}
+							</Button>
+						</div>
+					</Alert>
+				)}
+
+			{storageStatus?.migration && ['partial', 'failed'].includes(storageStatus.migration.status) && (
+				<Alert
+					tone="warning"
+					title={t('Migrasi katalog lama multibasa-languages/ memerlukan perhatian', 'Legacy multibasa-languages/ migration needs attention')}
+				>
+					<div>
+						<p style={{ margin: '0 0 8px' }}>
+							{t(
+								`${storageStatus.migration.failed_count || 0} berkas gagal diverifikasi saat disalin ke ${storageStatus.display_path || 'wp-content/uploads/multibasa/languages/'}. Berkas lama Anda tetap aman dan tidak dihapus.`,
+								`${storageStatus.migration.failed_count || 0} file(s) failed verification when copying to ${storageStatus.display_path || 'wp-content/uploads/multibasa/languages/'}. Legacy files remain preserved safely.`
+							)}
+						</p>
+						{Array.isArray(storageStatus.migration.errors) && storageStatus.migration.errors.length > 0 && (
+							<ul style={{ margin: '0 0 10px', paddingInlineStart: '18px', fontSize: '12px' }}>
+								{storageStatus.migration.errors.slice(0, 5).map((errText, idx) => (
+									<li key={idx}>{errText}</li>
+								))}
+							</ul>
+						)}
+						<Button variant="secondary" size="sm" loading={checkingStorage} onClick={verifyStorage}>
+							<RefreshCw size={13} strokeWidth={1.75} aria-hidden="true" />
+							{t('Jalankan ulang migrasi', 'Retry migration')}
+						</Button>
+					</div>
+				</Alert>
+			)}
 
 			<section className={ui.surfaceCard} aria-label={t('Editor katalog string', 'String catalog editor')}>
 				<div className={ui.toolbar}>

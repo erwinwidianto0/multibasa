@@ -292,14 +292,26 @@ final class SecurityReviewRegressionTest {
 		if ( ! str_contains( $rest_code, "'permission_callback' => array( \$this, 'can_upload_live_editor_media' )" ) ) {
 			throw new \RuntimeException( 'Live Editor media POST must use the upload permission callback.' );
 		}
+		if ( str_contains( $rest_code, "'posts_per_page' => -1" ) || str_contains( $rest_code, "'posts_per_page'=>-1" ) ) {
+			throw new \RuntimeException( 'RestController must never execute unbounded posts_per_page => -1 media queries.' );
+		}
+		if ( str_contains( $rest_code, 'can_list_live_editor_media( $request )' ) ) {
+			throw new \RuntimeException( 'POST upload permission callback must not delegate directly to GET listing policy.' );
+		}
 		if ( ! str_contains( $rest_code, "current_user_can( 'read_post', \$attachment_id )" ) ) {
 			throw new \RuntimeException( 'Every listed attachment must pass current_user_can(read_post).' );
 		}
 		if ( ! str_contains( $rest_code, "current_user_can( 'read_post', \$parent_id )" ) ) {
 			throw new \RuntimeException( 'Every attachment parent must pass current_user_can(read_post).' );
 		}
-		if ( ! str_contains( $rest_code, '$accessible = array();' ) || ! str_contains( $rest_code, 'array_slice( $accessible, $offset, 24 )' ) ) {
-			throw new \RuntimeException( 'Media pagination must be calculated after object-level filtering.' );
+		if ( ! str_contains( $rest_code, 'MEDIA_MAX_PER_PAGE' ) || ! str_contains( $rest_code, 'MEDIA_MAX_BATCHES' ) ) {
+			throw new \RuntimeException( 'Media pagination must enforce explicit bounded per_page and scan batch caps.' );
+		}
+		if ( ! str_contains( $rest_code, "'no_found_rows'          => true" ) || ! str_contains( $rest_code, "'cache_results'          => false" ) ) {
+			throw new \RuntimeException( 'Media candidate batch query must disable SQL_CALC_FOUND_ROWS and cross-user query cache sharing.' );
+		}
+		if ( ! str_contains( $rest_code, 'can_read_live_editor_attachment( $att )' ) || ! str_contains( $rest_code, 'update_meta_cache' ) ) {
+			throw new \RuntimeException( 'Media picker must filter objects first and prime metadata only for authorized page items.' );
 		}
 		if ( str_contains( $rest_code, "'total_pages' => max( 1, (int) \$query->max_num_pages )" ) ) {
 			throw new \RuntimeException( 'Media pagination must not expose the unfiltered WP_Query page count.' );
@@ -324,6 +336,18 @@ final class SecurityReviewRegressionTest {
 		);
 		if ( 6 !== count( $matrix ) || false !== $matrix['subscriber']['list'] || false !== $matrix['anonymous']['list'] ) {
 			throw new \RuntimeException( 'Live Editor media authorization matrix is incomplete.' );
+		}
+
+		// Runtime verification of cursor HMAC tampering rejection cleanly via Reflection.
+		if ( class_exists( '\\MultiBasa\\Admin\\RestController' ) ) {
+			$ref_rest   = new \ReflectionClass( '\\MultiBasa\\Admin\\RestController' );
+			$rest_inst  = $ref_rest->newInstanceWithoutConstructor();
+			$parse_cur  = $ref_rest->getMethod( 'parse_media_cursor' );
+			$parse_cur->setAccessible( true );
+			$tampered   = $parse_cur->invoke( $rest_inst, 'invalid.cursor', 'date', 'DESC', '' );
+			if ( ! is_array( $tampered ) || empty( $tampered['invalid'] ) ) {
+				throw new \RuntimeException( 'Tampered media cursor must be flagged as invalid.' );
+			}
 		}
 	}
 }

@@ -83,13 +83,19 @@
 		});
 	}
 
+	var addons = window.mlbsPostListAddons = window.mlbsPostListAddons || {
+		options: [],
+		footerLinks: [],
+		extraEditorFields: [],
+	};
+
 	var state = {
 		open: false,
 		mode: 'list', // list | edit
 		posts: [], // [{ id, title, type }]
 		statuses: {}, // { [locale]: { status } } for single post
 		selectedLocales: {},
-		includeSeo: true,
+		extraOptions: {},
 		includeComments: true,
 		overwriteManual: false,
 		running: false,
@@ -191,6 +197,16 @@
 		}
 
 		var chosenCount = getSelectedLocalesList().length;
+		var addonOptHtml = (addons.options || []).map(function (opt) {
+			var curVal = Object.prototype.hasOwnProperty.call(state.extraOptions, opt.key)
+				? Boolean(state.extraOptions[opt.key])
+				: Boolean(opt.defaultValue);
+			state.extraOptions[opt.key] = curVal;
+			return '<label><input type="checkbox" data-action="opt-addon" data-opt-key="' + escHtml(opt.key) + '" ' + (curVal ? 'checked' : '') + ' ' + (state.running ? 'disabled' : '') + ' /> ' + escHtml(t(opt.labelId, opt.labelEn)) + '</label>';
+		}).join('');
+		var customFooterLink = (addons.footerLinks && addons.footerLinks.length > 0) ? addons.footerLinks[0] : null;
+		var footerHref = customFooterLink && customFooterLink.href ? customFooterLink.href : (cfg.contentPageUrl || '#');
+		var footerLabel = customFooterLink ? t(customFooterLink.labelId, customFooterLink.labelEn) : t('Buka Pengelola Konten', 'Open Content Manager');
 
 		var html =
 			'<div class="mlbs-pl-modal">' +
@@ -223,15 +239,13 @@
 						: '') +
 					rowsHtml +
 					'<div class="mlbs-pl-options">' +
-						(cfg.hasProAddon
-							? '<label><input type="checkbox" data-action="opt-seo" ' + (state.includeSeo ? 'checked' : '') + ' ' + (state.running ? 'disabled' : '') + ' /> ' + escHtml(t('Sertakan Slug URL (UTF-8) & SEO Meta', 'Include URL Slug (UTF-8) & SEO Meta')) + '</label>'
-							: '') +
+						addonOptHtml +
 						'<label><input type="checkbox" data-action="opt-comments" ' + (state.includeComments ? 'checked' : '') + ' ' + (state.running ? 'disabled' : '') + ' /> ' + escHtml(t('Sertakan Komentar / Ulasan', 'Include Comments / Reviews')) + '</label>' +
 						'<label><input type="checkbox" data-action="opt-overwrite" ' + (state.overwriteManual ? 'checked' : '') + ' ' + (state.running ? 'disabled' : '') + ' /> ' + escHtml(t('Timpa Edit Manual', 'Overwrite Manual Edits')) + '</label>' +
 					'</div>' +
 				'</div>' +
 				'<div class="mlbs-pl-foot">' +
-					'<a class="mlbs-pl-btn mlbs-pl-btn-sm" href="' + escHtml((cfg.hasProAddon ? cfg.bulkPageUrl : cfg.contentPageUrl) || '#') + '">' + escHtml(cfg.hasProAddon ? t('Buka Terjemahan Massal', 'Open Bulk Translate') : t('Buka Pengelola Konten', 'Open Content Manager')) + '</a>' +
+					'<a class="mlbs-pl-btn mlbs-pl-btn-sm" href="' + escHtml(footerHref) + '">' + escHtml(footerLabel) + '</a>' +
 					'<div style="display:flex;gap:8px;">' +
 						(state.running
 							? '<button type="button" class="mlbs-pl-btn mlbs-pl-btn-danger" data-action="stop">' + escHtml(t('Hentikan', 'Stop')) + '</button>'
@@ -251,17 +265,27 @@
 		var ed = state.editorData;
 		var meta = (cfg.catalog && cfg.catalog[ed.locale]) || { native: ed.locale, dir: 'ltr' };
 		var dir = meta.dir === 'rtl' ? 'rtl' : 'ltr';
-		var hasSlugField = Boolean(cfg.hasProAddon) && ed.source && Object.prototype.hasOwnProperty.call(ed.source, 'slug');
 		var baseFields = (ed.is_elementor && Array.isArray(ed.elementor_fields) && ed.elementor_fields.length > 0)
-			? (hasSlugField ? ['post_title', 'slug', 'post_excerpt'] : ['post_title', 'post_excerpt'])
-			: (hasSlugField ? ['post_title', 'slug', 'post_excerpt', 'post_content'] : ['post_title', 'post_excerpt', 'post_content']);
+			? ['post_title', 'post_excerpt']
+			: ['post_title', 'post_excerpt', 'post_content'];
 
 		var fieldLabels = {
 			post_title: t('Judul', 'Title'),
-			slug: 'URL Slug',
 			post_excerpt: t('Ringkasan (Excerpt)', 'Excerpt'),
 			post_content: t('Konten Utama', 'Main Content'),
 		};
+
+		(addons.extraEditorFields || []).forEach(function (ef) {
+			if (ef && ef.key && ed.source && Object.prototype.hasOwnProperty.call(ed.source, ef.key)) {
+				var idx = ef.afterKey ? baseFields.indexOf(ef.afterKey) : -1;
+				if (idx >= 0) {
+					baseFields.splice(idx + 1, 0, ef.key);
+				} else {
+					baseFields.push(ef.key);
+				}
+				fieldLabels[ef.key] = ef.label || ef.key;
+			}
+		});
 
 		var fieldsHtml = baseFields.map(function (fk) {
 			var srcVal = (ed.source && ed.source[fk]) || '';
@@ -335,8 +359,9 @@
 						var loc = el.getAttribute('data-locale');
 						state.selectedLocales[loc] = el.checked;
 						renderModal();
-					} else if (action === 'opt-seo') {
-						state.includeSeo = el.checked;
+					} else if (action === 'opt-addon') {
+						var optKey = el.getAttribute('data-opt-key');
+						if (optKey) state.extraOptions[optKey] = el.checked;
 					} else if (action === 'opt-comments') {
 						state.includeComments = el.checked;
 					} else if (action === 'opt-overwrite') {
@@ -455,15 +480,18 @@
 			}
 			renderModal();
 
-			apiRequest('/translate/post', {
-				method: 'POST',
-				body: {
+			var postBody = Object.assign(
+				{
 					post_id: cur.post.id,
 					target_locale: cur.locale,
 					overwrite_manual: state.overwriteManual,
-					include_seo: state.includeSeo,
 					include_comments: state.includeComments,
 				},
+				state.extraOptions || {}
+			);
+			apiRequest('/translate/post', {
+				method: 'POST',
+				body: postBody,
 			})
 				.then(function (res) {
 					okCount += 1;

@@ -21,6 +21,7 @@ use MultiBasa\Core\Settings;
 use MultiBasa\Database\TranslationRepo;
 use MultiBasa\Integrations\ContentTranslator;
 use MultiBasa\Pro\Bootstrap;
+use MultiBasa\Pro\Frontend\SlugRouter;
 use MultiBasa\Providers\ProviderException;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -537,7 +538,7 @@ final class ProRestController {
 				'title'           => (string) $post->post_title,
 				'type'            => (string) $post->post_type,
 				'source_slug'     => rawurldecode( (string) $post->post_name ),
-				'translated_slug' => Settings::sanitize_unicode_slug( (string) ( $rows['slug']['translated_text'] ?? '' ) ),
+				'translated_slug' => SlugRouter::sanitize_unicode_slug( (string) ( $rows['slug']['translated_text'] ?? '' ) ),
 				'is_manual'       => 1 === (int) ( $rows['slug']['is_manual'] ?? 0 ),
 			);
 		}
@@ -571,11 +572,11 @@ final class ProRestController {
 			try {
 				$title_src = '' !== trim( (string) $post->post_title ) ? (string) $post->post_title : str_replace( '-', ' ', rawurldecode( (string) $post->post_name ) );
 				$tr        = $this->plugin->translator()->translate_field( $title_src, $locale, 'post', $post_id, 'post_title', false, true );
-				$candidate = Settings::sanitize_unicode_slug( (string) ( $tr['text'] ?? '' ) );
+				$candidate = SlugRouter::sanitize_unicode_slug( (string) ( $tr['text'] ?? '' ) );
 				if ( '' === $candidate ) {
-					$candidate = Settings::sanitize_unicode_slug( (string) $post->post_name );
+					$candidate = SlugRouter::sanitize_unicode_slug( (string) $post->post_name );
 				}
-				$collision = $this->plugin->translations()->find_object_by_slug( $candidate, $locale, 'post' );
+				$collision = $this->pro->slug_router()->find_object_by_slug( $candidate, $locale, 'post' );
 				if ( null !== $collision && $collision !== $post_id ) {
 					$candidate .= '-' . $post_id;
 				}
@@ -600,9 +601,9 @@ final class ProRestController {
 			}
 		}
 
-		$clean_slug = Settings::sanitize_unicode_slug( (string) ( $body['slug'] ?? '' ) );
+		$clean_slug = SlugRouter::sanitize_unicode_slug( (string) ( $body['slug'] ?? '' ) );
 		if ( '' !== $clean_slug ) {
-			$collision = $this->plugin->translations()->find_object_by_slug( $clean_slug, $locale, 'post' );
+			$collision = $this->pro->slug_router()->find_object_by_slug( $clean_slug, $locale, 'post' );
 			if ( null !== $collision && $collision !== $post_id ) {
 				$clean_slug .= '-' . $post_id;
 			}
