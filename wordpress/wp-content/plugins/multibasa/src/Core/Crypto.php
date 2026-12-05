@@ -28,7 +28,7 @@ final class Crypto {
 	 *
 	 * @var array<int, string>
 	 */
-	private const ALLOWED_PROVIDERS = array( 'gemini', 'deepl', 'openai', 'libretranslate', 'license' );
+	private const ALLOWED_PROVIDERS = array( 'gemini', 'deepl', 'openai', 'libretranslate' );
 
 	/**
 	 * Encrypt a plaintext secret string.
@@ -38,7 +38,7 @@ final class Crypto {
 	 */
 	public function encrypt( string $plaintext ): string {
 		$plaintext = trim( $plaintext );
-		if ( '' === $plaintext ) {
+		if ( '' === $plaintext || ! function_exists( 'openssl_encrypt' ) || ! function_exists( 'openssl_get_cipher_methods' ) ) {
 			return '';
 		}
 
@@ -72,7 +72,7 @@ final class Crypto {
 	 * @return string Plaintext secret, or empty string on failure/tamper.
 	 */
 	public function decrypt( string $stored ): string {
-		if ( '' === $stored ) {
+		if ( '' === $stored || ! function_exists( 'openssl_decrypt' ) ) {
 			return '';
 		}
 
@@ -132,7 +132,7 @@ final class Crypto {
 	/**
 	 * Persist an encrypted BYOK key for a provider. Passing empty string deletes it.
 	 *
-	 * @param string $provider Provider slug (gemini|deepl|openai|libretranslate|license).
+	 * @param string $provider Provider slug (gemini|deepl|openai|libretranslate).
 	 * @param string $raw_key  Plaintext key.
 	 * @return bool
 	 */
@@ -187,9 +187,6 @@ final class Crypto {
 	public function get_masked_status(): array {
 		$result = array();
 		foreach ( self::ALLOWED_PROVIDERS as $provider ) {
-			if ( 'license' === $provider ) {
-				continue;
-			}
 			$plain               = $this->get_provider_key( $provider );
 			$result[ $provider ] = array(
 				'has_key' => '' !== $plain,

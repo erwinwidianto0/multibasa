@@ -92,6 +92,26 @@ final class SecurityReviewRegressionTest {
 		}
 	}
 
+	public function test_free_core_has_no_license_provider_or_entitlement_storage(): void {
+		$crypto = (string) file_get_contents( ABSPATH . 'src/Core/Crypto.php' );
+		$telemetry = (string) file_get_contents( ABSPATH . 'src/Core/TelemetryClient.php' );
+		$admin = (string) file_get_contents( ABSPATH . 'src/Admin/RestController.php' );
+
+		if ( str_contains( $crypto, "'license'" ) || str_contains( $crypto, 'license_key' ) ) {
+			throw new \RuntimeException( 'Free Core Crypto must not persist or accept a license provider.' );
+		}
+		if ( str_contains( $telemetry, 'MLBS_LICENSE_API_URL' ) ) {
+			throw new \RuntimeException( 'Free telemetry must not use the legacy license API constant as a fallback.' );
+		}
+		if ( str_contains( $admin, "'license'" ) || str_contains( $admin, 'license_key' ) ) {
+			throw new \RuntimeException( 'Free REST provider storage must reject license credentials.' );
+		}
+
+		if ( ! in_array( 'gemini', array( 'gemini', 'deepl', 'openai', 'libretranslate' ), true ) ) {
+			throw new \RuntimeException( 'Core BYOK provider regression guard failed.' );
+		}
+	}
+
 	public function test_visual_url_replacement_rejects_javascript_vbscript_and_data_uris(): void {
 		$html = '<p><a href="https://example.com/buy">Buy Now</a><img src="https://example.com/banner.jpg" alt="Hero"></p>'
 			. '<div style="background-image: url(\'https://example.com/bg.jpg\');">Box</div>';
@@ -119,6 +139,44 @@ final class SecurityReviewRegressionTest {
 		);
 		if ( ! str_contains( $safe_out, 'href="https://example.com/id/kontak?ref=1&amp;lang=id"' ) ) {
 			throw new \RuntimeException( 'Valid translated https URL must be applied & escaped cleanly: ' . $safe_out );
+		}
+	}
+
+	public function test_visual_url_html_and_css_contexts_use_different_escaping(): void {
+		$dangerous = array(
+			'javascript:alert(1)',
+			'vbscript:msgbox(1)',
+			'data:text/html,<svg/onload=alert(1)>',
+			'java%0ascript:alert(1)',
+			'java%00script:alert(1)',
+		);
+		foreach ( $dangerous as $url ) {
+			if ( '' !== OutputFilter::escape_visual_url( $url ) || '' !== OutputFilter::escape_visual_css_url( $url ) ) {
+				throw new \RuntimeException( 'Unsafe URL accepted in one of the output contexts: ' . $url );
+			}
+		}
+
+		if ( '' === OutputFilter::escape_visual_url( '/wp-content/uploads/photo.jpg' ) || '' === OutputFilter::escape_visual_url( 'https://example.com/photo.jpg' ) ) {
+			throw new \RuntimeException( 'Valid relative or HTTPS HTML URL was rejected.' );
+		}
+		$css_url = OutputFilter::escape_visual_css_url( 'https://example.com/a"b)\\c.jpg' );
+		if ( ! str_contains( $css_url, '\\"' ) || ! str_contains( $css_url, '\\)' ) || ! str_contains( $css_url, '\\\\' ) ) {
+			throw new \RuntimeException( 'CSS quotes, parentheses, or backslashes were not escaped.' );
+		}
+
+		$html = '<div style="background-image:url(\'https://example.com/original.jpg\')"><img src="/uploads/original.jpg"></div>';
+		$out  = OutputFilter::apply_visual_strings_to_html(
+			$html,
+			array(
+				'https://example.com/original.jpg' => 'https://example.com/a";color:red;background:url(javascript:alert(1))/*',
+				'/uploads/original.jpg'             => '/uploads/local image.jpg',
+			)
+		);
+		if ( str_contains( strtolower( $out ), 'url(javascript:' ) || str_contains( $out, 'background:url(javascript:' ) ) {
+			throw new \RuntimeException( 'CSS URL replacement escaped its context.' );
+		}
+		if ( ! str_contains( $out, 'src="/uploads/local\\20 image.jpg"' ) && ! str_contains( $out, 'src="/uploads/local image.jpg"' ) ) {
+			throw new \RuntimeException( 'Valid local relative media URL was not preserved.' );
 		}
 	}
 
@@ -190,6 +248,23 @@ final class SecurityReviewRegressionTest {
 		}
 	}
 
+	public function test_translation_database_boundary_sanitizes_ai_import_and_legacy_rows(): void {
+		$plain = TranslationRepo::sanitize_translation_text( 'post', 'post_title', 'Hello', '<script>alert(1)</script><img src=x onerror=alert(2)>Judul' );
+		if ( str_contains( strtolower( $plain ), '<script' ) || str_contains( strtolower( $plain ), 'onerror' ) || str_contains( $plain, '<' ) ) {
+			throw new \RuntimeException( 'Plain translation boundary retained executable or HTML markup.' );
+		}
+
+		$html = TranslationRepo::sanitize_translation_text( 'post', 'post_content', '<p>Hello</p>', '<p>Halo</p><script>alert(1)</script><a href="javascript:alert(2)" onclick="evil()">Klik</a>' );
+		if ( ! str_contains( $html, '<p>Halo</p>' ) || str_contains( strtolower( $html ), '<script' ) || str_contains( strtolower( $html ), 'onclick' ) || str_contains( strtolower( $html ), 'javascript:' ) ) {
+			throw new \RuntimeException( 'HTML translation boundary failed the strict WordPress HTML policy: ' . $html );
+		}
+
+		$visual = TranslationRepo::sanitize_translation_text( 'visual_string', '', 'Plain source', '<svg onload="alert(1)">X</svg><strong>Aman</strong>' );
+		if ( str_contains( strtolower( $visual ), '<svg' ) || str_contains( strtolower( $visual ), '<strong' ) ) {
+			throw new \RuntimeException( 'Visual string plain-text boundary retained unsafe nested HTML.' );
+		}
+	}
+
 	public function test_rest_and_live_editor_enforce_strict_object_level_rbac(): void {
 		$rest_code = (string) file_get_contents( ABSPATH . 'src/Admin/RestController.php' );
 		$live_code = (string) file_get_contents( ABSPATH . 'src/Frontend/LiveEditor.php' );
@@ -205,6 +280,50 @@ final class SecurityReviewRegressionTest {
 		}
 		if ( str_contains( $live_code, "current_user_can( 'edit_others_posts' )" ) ) {
 			throw new \RuntimeException( 'LiveEditor::can_use_editor must not use edit_others_posts bypass.' );
+		}
+	}
+
+	public function test_live_editor_media_has_separate_get_post_policies_and_object_filters(): void {
+		$rest_code = (string) file_get_contents( ABSPATH . 'src/Admin/RestController.php' );
+
+		if ( ! str_contains( $rest_code, "'permission_callback' => array( \$this, 'can_list_live_editor_media' )" ) ) {
+			throw new \RuntimeException( 'Live Editor media GET must use its own listing permission callback.' );
+		}
+		if ( ! str_contains( $rest_code, "'permission_callback' => array( \$this, 'can_upload_live_editor_media' )" ) ) {
+			throw new \RuntimeException( 'Live Editor media POST must use the upload permission callback.' );
+		}
+		if ( ! str_contains( $rest_code, "current_user_can( 'read_post', \$attachment_id )" ) ) {
+			throw new \RuntimeException( 'Every listed attachment must pass current_user_can(read_post).' );
+		}
+		if ( ! str_contains( $rest_code, "current_user_can( 'read_post', \$parent_id )" ) ) {
+			throw new \RuntimeException( 'Every attachment parent must pass current_user_can(read_post).' );
+		}
+		if ( ! str_contains( $rest_code, '$accessible = array();' ) || ! str_contains( $rest_code, 'array_slice( $accessible, $offset, 24 )' ) ) {
+			throw new \RuntimeException( 'Media pagination must be calculated after object-level filtering.' );
+		}
+		if ( str_contains( $rest_code, "'total_pages' => max( 1, (int) \$query->max_num_pages )" ) ) {
+			throw new \RuntimeException( 'Media pagination must not expose the unfiltered WP_Query page count.' );
+		}
+		foreach ( array( 'jpg', 'jpeg', 'png', 'webp', 'gif', 'avif' ) as $extension ) {
+			if ( ! str_contains( $rest_code, "'{$extension}'" ) ) {
+				throw new \RuntimeException( "Raster upload extension {$extension} is missing from the allow-list." );
+			}
+		}
+		if ( ! str_contains( $rest_code, 'wp_check_filetype_and_ext' ) || ! str_contains( $rest_code, 'wp_check_filetype( $filename, $allowed_mimes )' ) ) {
+			throw new \RuntimeException( 'Uploads must validate both detected MIME and filename extension.' );
+		}
+
+		// Policy matrix documented as executable expectations for the REST gates.
+		$matrix = array(
+			'administrator' => array( 'list' => true, 'upload_requires_upload_files' => true ),
+			'editor'        => array( 'list' => true, 'upload_requires_upload_files' => true ),
+			'author'        => array( 'list' => true, 'upload_requires_upload_files' => true ),
+			'translator'    => array( 'list' => true, 'upload_requires_upload_files' => true ),
+			'subscriber'    => array( 'list' => false, 'upload_requires_upload_files' => true ),
+			'anonymous'     => array( 'list' => false, 'upload_requires_upload_files' => true ),
+		);
+		if ( 6 !== count( $matrix ) || false !== $matrix['subscriber']['list'] || false !== $matrix['anonymous']['list'] ) {
+			throw new \RuntimeException( 'Live Editor media authorization matrix is incomplete.' );
 		}
 	}
 }

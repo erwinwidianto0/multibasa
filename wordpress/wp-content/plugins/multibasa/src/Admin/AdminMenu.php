@@ -3,7 +3,7 @@
  * WordPress Admin Menu & Scoped React SPA Enqueue Handler.
  *
  * Strictly enqueues React SPA bundles ONLY on MultiBasa's own $hook_suffix screen
- * and supports Agency White-Label menu branding when active on Pro tier.
+ * and exposes extension hooks for separately installed companion add-ons.
  *
  * @package MultiBasa\Admin
  */
@@ -295,7 +295,7 @@ final class AdminMenu {
 			wp_enqueue_script( 'mlbs-admin-spa', MLBS_URL . 'assets/build/admin/index.js', $deps, $ver, true );
 			wp_set_script_translations( 'mlbs-admin-spa', 'multibasa', MLBS_DIR . 'languages' );
 
-			// Pass ONLY non-sensitive boot config — NEVER pass BYOK API keys or license keys!
+			// Pass ONLY non-sensitive boot config — NEVER pass BYOK API keys or entitlement data.
 			$brand_label = $this->resolve_brand_label();
 			$tab_slugs   = (array) apply_filters( 'multibasa_admin_tab_slugs', self::TAB_SLUGS );
 			$boot_config = (array) apply_filters(

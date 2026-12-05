@@ -41,16 +41,12 @@ final class TelemetryClient {
 	}
 
 	/**
-	 * Resolve default API base URL (overridable via MLBS_TELEMETRY_API_URL / MLBS_LICENSE_API_URL).
+	 * Resolve default API base URL (overridable via MLBS_TELEMETRY_API_URL).
 	 */
 	private function resolve_default_api_url(): string {
 		if ( defined( 'MLBS_TELEMETRY_API_URL' ) && '' !== trim( (string) MLBS_TELEMETRY_API_URL ) ) {
 			return (string) MLBS_TELEMETRY_API_URL;
 		}
-		if ( defined( 'MLBS_LICENSE_API_URL' ) && '' !== trim( (string) MLBS_LICENSE_API_URL ) ) {
-			return (string) MLBS_LICENSE_API_URL;
-		}
-
 		return 'https://multibasa.com';
 	}
 

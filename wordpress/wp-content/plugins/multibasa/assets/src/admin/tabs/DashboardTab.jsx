@@ -61,20 +61,6 @@ const PROVIDER_LABELS = {
 	libretranslate: 'LibreTranslate',
 };
 
-const PLAN_LABELS = {
-	personal: 'Personal',
-	business: 'Business',
-	agency: 'Agency',
-	free: 'Free',
-	pro: 'Pro',
-};
-
-function formatPlanName(plan) {
-	const key = String(plan || '').trim().toLowerCase();
-	if (!key) return '';
-	return PLAN_LABELS[key] || key;
-}
-
 export default function DashboardTab({
 	settings,
 	flagsUrl = '',
@@ -563,7 +549,6 @@ export default function DashboardTab({
 	const hasFinishedJobs = recentJobs.some((j) => ['completed', 'failed', 'cancelled'].includes(j.status));
 	const providerName = PROVIDER_LABELS[health.provider] || health.provider || 'AI';
 	const packsComplete = (health.core_packs_needed || 0) === 0 || (health.core_packs_installed || 0) >= (health.core_packs_needed || 0);
-	const planLabel = formatPlanName(health.license_plan);
 	const windowDays = Number(stats.usage?.window_days || 30);
 
 	const activityOptions = [
@@ -750,7 +735,7 @@ export default function DashboardTab({
 					label={t('Cakupan rata-rata', 'Average coverage')}
 					value={avgCoverage}
 					suffix="%"
-					change={stats.is_pro_active ? planLabel || 'Pro' : t('Multibahasa', 'Multilingual')}
+					change={t('Multibahasa', 'Multilingual')}
 					context={t(
 						`${coverage.length} bahasa target aktif`,
 						`${coverage.length} active target languages`
@@ -920,26 +905,6 @@ export default function DashboardTab({
 									</dd>
 								</div>
 
-								<div className={styles.statusRow}>
-									<dt className={styles.statusTerm}>
-										<span className={styles.statusLabel}>{t('Lisensi Pro', 'Pro license')}</span>
-										<span className={styles.statusDetail}>
-											{stats.is_pro_active
-												? `${planLabel || 'Pro'}${health.license_expires_at === null ? ', Lifetime' : ''}`
-												: t('Belum diaktifkan', 'Not activated')}
-										</span>
-									</dt>
-									<dd className={styles.statusDesc}>
-										<Badge tone={stats.is_pro_active ? 'info' : 'neutral'} size="sm" dot>
-											{stats.is_pro_active ? 'Pro' : t('Nonaktif', 'Inactive')}
-										</Badge>
-										{canManage && (
-											<Button variant="ghost" size="sm" onClick={() => onNavigate('license')}>
-												{t('Lisensi', 'License')}
-											</Button>
-										)}
-									</dd>
-								</div>
 							</>
 						)}
 					</dl>

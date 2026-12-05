@@ -6,7 +6,7 @@
  * Pairs 1:1 with Laravel /api/v1/licenses/* REST API.
  * Features: 24h validation cache, 7-day outage grace period, graceful expiration
  * (existing translations never break!), strict per-domain quota tracking, and
- * encrypted license key storage via Core\Crypto.
+ * encrypted license key storage isolated inside this companion add-on.
  *
  * @package MultiBasa\Pro
  */
@@ -24,6 +24,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class LicenseClient {
 
 	public const STATE_OPTION          = 'mlbs_license_state';
+	private const KEY_OPTION            = 'mlbs_pro_license_key';
 	private const CACHE_TTL_SECONDS    = 86400;  // 24 hours.
 	private const GRACE_PERIOD_SECONDS = 604800; // 7 days if license server is temporarily offline.
 
@@ -184,7 +185,7 @@ final class LicenseClient {
 			);
 		}
 
-		$this->crypto->save_provider_key( 'license', $key );
+		$this->save_license_key( $key );
 
 		$state = array(
 			'key_masked'       => $this->crypto->mask( $key ),
@@ -214,7 +215,7 @@ final class LicenseClient {
 	 * @return array{ok: bool, message: string}
 	 */
 	public function deactivate(): array {
-		$key = $this->crypto->get_provider_key( 'license' );
+		$key = $this->get_license_key();
 		if ( '' !== $key ) {
 			$this->post_json(
 				'/api/v1/licenses/deactivate',
@@ -226,7 +227,7 @@ final class LicenseClient {
 			);
 		}
 
-		$this->crypto->save_provider_key( 'license', '' );
+		delete_option( self::KEY_OPTION );
 		delete_option( self::STATE_OPTION );
 
 		return array(
@@ -243,7 +244,7 @@ final class LicenseClient {
 	 */
 	public function validate( bool $force = false ): array {
 		$state = $this->get_state();
-		$key   = $this->crypto->get_provider_key( 'license' );
+		$key   = $this->get_license_key();
 
 		if ( '' === $key || empty( $state ) ) {
 			return $state;
@@ -302,7 +303,50 @@ final class LicenseClient {
 	 * Internal helper returning decrypted license key for updater requests only.
 	 */
 	public function get_decrypted_key(): string {
-		return $this->crypto->get_provider_key( 'license' );
+		return $this->get_license_key();
+	}
+
+	/** Read the add-on secret, migrating the legacy core key once. */
+	private function get_license_key(): string {
+		$stored = function_exists( 'get_option' ) ? (string) get_option( self::KEY_OPTION, '' ) : '';
+		if ( '' !== $stored ) {
+			return $this->decrypt_license_key( $stored );
+		}
+		$legacy = function_exists( 'get_option' ) ? get_option( Crypto::KEYS_OPTION, array() ) : array();
+		if ( ! is_array( $legacy ) || empty( $legacy['license'] ) ) {
+			return '';
+		}
+		$key = $this->crypto->decrypt( (string) $legacy['license'] );
+		if ( '' !== $key ) {
+			$this->save_license_key( $key );
+			unset( $legacy['license'] );
+			update_option( Crypto::KEYS_OPTION, $legacy, false );
+		}
+		return $key;
+	}
+
+	private function save_license_key( string $key ): bool {
+		return update_option( self::KEY_OPTION, $this->encrypt_license_key( $key ), false );
+	}
+
+	private function crypto_key(): string {
+		return hash( 'sha256', (string) ( defined( 'AUTH_KEY' ) ? AUTH_KEY : '' ) . '|' . (string) ( defined( 'SECURE_AUTH_KEY' ) ? SECURE_AUTH_KEY : '' ) . '|' . (string) ( defined( 'AUTH_SALT' ) ? AUTH_SALT : '' ), true );
+	}
+
+	private function encrypt_license_key( string $plaintext ): string {
+		$iv = random_bytes( 12 );
+		$tag = '';
+		$enc = openssl_encrypt( $plaintext, 'aes-256-gcm', $this->crypto_key(), OPENSSL_RAW_DATA, $iv, $tag, '', 16 );
+		return false === $enc ? '' : 'v1:gcm:' . base64_encode( $iv . $tag . $enc );
+	}
+
+	private function decrypt_license_key( string $stored ): string {
+		$raw = str_starts_with( $stored, 'v1:gcm:' ) ? base64_decode( substr( $stored, 7 ), true ) : false;
+		if ( false === $raw || strlen( $raw ) < 29 ) {
+			return '';
+		}
+		$plain = openssl_decrypt( substr( $raw, 28 ), 'aes-256-gcm', $this->crypto_key(), OPENSSL_RAW_DATA, substr( $raw, 0, 12 ), substr( $raw, 12, 16 ) );
+		return false === $plain ? '' : $plain;
 	}
 
 	public function get_api_base_url(): string {

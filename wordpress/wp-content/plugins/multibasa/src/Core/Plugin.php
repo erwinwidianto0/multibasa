@@ -366,8 +366,8 @@ final class Plugin {
 	}
 
 	public function on_before_reload_core_locale( string $locale ): void {
-		$override_mo = $this->gettext->get_override_dir() . '/default-' . $locale . '.mo';
-		if ( file_exists( $override_mo ) && is_readable( $override_mo ) ) {
+		$override_mo = $this->gettext->get_override_file( 'default-' . $locale . '.mo' );
+		if ( '' !== $override_mo ) {
 			unload_textdomain( 'default' );
 			load_textdomain( 'default', $override_mo, $locale );
 		}

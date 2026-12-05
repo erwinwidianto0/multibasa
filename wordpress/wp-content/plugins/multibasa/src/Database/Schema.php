@@ -101,9 +101,16 @@ final class Schema {
 			KEY idx_provider_status (provider, status)
 		) {$charset_collate};";
 
-		dbDelta( $sql_translations );
-		dbDelta( $sql_glossary );
-		dbDelta( $sql_logs );
+		// dbDelta() returns planned changes, not a reliable success flag. Reset and
+		// inspect wpdb's error state after every statement so a failed upgrade never
+		// advances the schema version marker.
+		foreach ( array( $sql_translations, $sql_glossary, $sql_logs ) as $sql ) {
+			$wpdb->last_error = '';
+			dbDelta( $sql );
+			if ( '' !== (string) $wpdb->last_error ) {
+				return;
+			}
+		}
 
 		$all_exist = true;
 		foreach ( array( $t_trans, $t_glossary, $t_logs ) as $tbl ) {

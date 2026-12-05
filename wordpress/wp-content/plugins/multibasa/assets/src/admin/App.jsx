@@ -99,7 +99,9 @@ export default function App({ config }) {
 	const canManage = config.canManageSettings !== false;
 	const adminBaseUrl = config.adminBaseUrl || 'admin.php';
 	const proComponents = window.mlbsProComponents || {};
-	const hasProAddon = Boolean(config.hasProAddon || proComponents.LicenseTab);
+	// The companion add-on explicitly declares its presence in boot config. A UI
+	// component (especially a license panel) must never be treated as entitlement.
+	const hasProAddon = Boolean(config.hasProAddon);
 	const proApi = proComponents.proApi || null;
 	const ProActiveProgressCard = proComponents.ActiveProgressCard || null;
 	const ProAnalyticsTab = proComponents.AnalyticsTab || null;

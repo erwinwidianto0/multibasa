@@ -2,8 +2,8 @@
 /**
  * Pure-PHP GNU Gettext (.mo), WordPress 6.5+ (.l10n.php), and Jed (.json) Compiler.
  *
- * Security: All file writes are strictly confined to wp_upload_dir()['basedir'] . '/multibasa-languages/'
- * verified via realpath() to completely prevent path traversal.
+ * Security: All language artifacts are strictly confined to
+ * wp_upload_dir()['basedir'] . '/multibasa/languages/' and verified via realpath().
  *
  * @package MultiBasa\Integrations
  */
@@ -172,8 +172,9 @@ final class MoCompiler {
 	}
 
 	/**
-	 * Safely write a compiled file (.po, .mo, or .json) strictly inside
-	 * wp_upload_dir()['basedir'] . '/multibasa-languages/' with realpath() anti-traversal checks.
+	 * Safely write a compiled file (.po, .mo, or .json) strictly inside the
+	 * site uploads storage. Explicit base directories are test-only and require
+	 * MLBS_TESTING; production never falls back to a temporary directory.
 	 *
 	 * @param string  $filename File name like 'woocommerce-id_ID.mo'.
 	 * @param string  $contents Raw file contents.
@@ -181,6 +182,9 @@ final class MoCompiler {
 	 * @return bool True on success.
 	 */
 	public function write_override_file( string $filename, string $contents, ?string $base_override = null ): bool {
+		if ( null !== $base_override && ( ! defined( 'MLBS_TESTING' ) || ! MLBS_TESTING ) ) {
+			return false;
+		}
 		// Reject any path separator or directory traversal attempt immediately.
 		if (
 			str_contains( $filename, '/' ) ||
@@ -202,28 +206,26 @@ final class MoCompiler {
 			return false;
 		}
 
-		$base_dir = null !== $base_override
-			? rtrim( $base_override, '/\\' )
-			: $this->resolve_override_base_dir();
+		$base_dir = null !== $base_override ? rtrim( $base_override, '/\\' ) : $this->resolve_override_base_dir();
 
 		if ( '' === $base_dir ) {
 			return false;
 		}
 
 		if ( ! is_dir( $base_dir ) ) {
-			$made = function_exists( 'wp_mkdir_p' ) ? wp_mkdir_p( $base_dir ) : mkdir( $base_dir, 0755, true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Non-WP CLI unit test fallback only.
+			$made = function_exists( 'wp_mkdir_p' ) ? wp_mkdir_p( $base_dir ) : ( defined( 'MLBS_TESTING' ) && MLBS_TESTING && mkdir( $base_dir, 0755, true ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Explicit unit-test directory only.
 			if ( ! $made ) {
 				return false;
 			}
 		}
 
 		$real_base = realpath( $base_dir );
-		if ( false === $real_base ) {
+		if ( false === $real_base || is_link( $base_dir ) ) {
 			return false;
 		}
 
 		$target = $real_base . DIRECTORY_SEPARATOR . $safe_name;
-		if ( dirname( $target ) !== $real_base ) {
+		if ( dirname( $target ) !== $real_base || ( file_exists( $target ) && is_link( $target ) ) ) {
 			return false;
 		}
 
@@ -250,20 +252,118 @@ final class MoCompiler {
 				}
 			}
 		}
+		if ( defined( 'MLBS_TESTING' ) && MLBS_TESTING ) {
+			return false !== file_put_contents( $target, $contents ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Explicit isolated unit-test directory only.
+		}
 
 		return false;
 	}
 
 	/**
-	 * Resolve override language output directory inside `wp_upload_dir()['basedir'] . '/multibasa-languages'`.
+	 * Resolve the canonical language output directory.
+	 *
+	 * The legacy directory is copied into this location, never deleted.
 	 */
-	private function resolve_override_base_dir(): string {
+	public function resolve_override_base_dir(): string {
 		if ( function_exists( 'wp_upload_dir' ) ) {
 			$uploads = wp_upload_dir( null, false );
 			if ( is_array( $uploads ) && ! empty( $uploads['basedir'] ) ) {
-				return rtrim( (string) $uploads['basedir'], '/\\' ) . '/multibasa-languages';
+				$base = rtrim( (string) $uploads['basedir'], '/\\' );
+				$dir  = $base . '/multibasa/languages';
+				if ( is_link( $base ) || is_link( $base . '/multibasa' ) ) {
+					return '';
+				}
+				if ( ! is_dir( $dir ) && function_exists( 'wp_mkdir_p' ) ) {
+					wp_mkdir_p( $dir );
+				}
+				if ( is_dir( $dir ) && ! is_link( $dir ) ) {
+					$this->protect_storage_directory( $base . '/multibasa' );
+					$this->protect_storage_directory( $dir );
+					$this->migrate_legacy_files( $base . '/multibasa-languages', $dir );
+					return $dir;
+				}
 			}
 		}
 		return '';
+	}
+
+	/**
+	 * Return a safe path to a compiled override file, or an empty string.
+	 */
+	public function resolve_override_file( string $filename ): string {
+		if ( '' === $filename || basename( $filename ) !== $filename || str_contains( $filename, '..' ) ) {
+			return '';
+		}
+		if ( ! preg_match( '/\.(?:mo|po|json)$/', $filename ) ) {
+			return '';
+		}
+		$dir = $this->resolve_override_base_dir();
+		$real = realpath( $dir );
+		$path = $real ? $real . DIRECTORY_SEPARATOR . $filename : '';
+		if ( '' === $path || dirname( $path ) !== $real || ! is_file( $path ) || is_link( $path ) || ! is_readable( $path ) ) {
+			return '';
+		}
+		$canonical = realpath( $path );
+		return false !== $canonical && $canonical === $path ? $path : '';
+	}
+
+	private function protect_storage_directory( string $dir ): void {
+		if ( ! is_dir( $dir ) || is_link( $dir ) ) {
+			return;
+		}
+		$files = array(
+			'.htaccess' => "<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nOrder allow,deny\nDeny from all\n</IfModule>\n",
+			'web.config' => "<?xml version=\"1.0\" encoding=\"UTF-8\"?><configuration><system.webServer><authorization><deny users=\"*\" /></authorization></system.webServer></configuration>",
+			'index.html' => "<!-- MultiBasa private storage. -->\n",
+		);
+		foreach ( $files as $name => $contents ) {
+			$path = $dir . DIRECTORY_SEPARATOR . $name;
+			if ( file_exists( $path ) || is_link( $path ) ) {
+				continue;
+			}
+			if ( function_exists( 'WP_Filesystem' ) && defined( 'ABSPATH' ) && file_exists( ABSPATH . 'wp-admin/includes/file.php' ) ) {
+				require_once ABSPATH . 'wp-admin/includes/file.php';
+				global $wp_filesystem;
+				if ( ! is_object( $wp_filesystem ) ) {
+					WP_Filesystem();
+				}
+				if ( is_object( $wp_filesystem ) && method_exists( $wp_filesystem, 'put_contents' ) ) {
+					$wp_filesystem->put_contents( $path, $contents, defined( 'FS_CHMOD_FILE' ) ? FS_CHMOD_FILE : 0644 );
+				}
+			}
+		}
+	}
+
+	private function migrate_legacy_files( string $legacy_dir, string $new_dir ): void {
+		if ( ! is_dir( $legacy_dir ) || is_link( $legacy_dir ) ) {
+			return;
+		}
+		$files = glob( $legacy_dir . '/*' );
+		if ( ! is_array( $files ) ) {
+			return;
+		}
+		foreach ( $files as $source ) {
+			$name = basename( $source );
+			if ( ! is_file( $source ) || is_link( $source ) || ! preg_match( '/\.(?:mo|po|json)$/', $name ) ) {
+				continue;
+			}
+			$target = $new_dir . DIRECTORY_SEPARATOR . $name;
+			if ( file_exists( $target ) || is_link( $target ) ) {
+				continue;
+			}
+			if ( function_exists( 'WP_Filesystem' ) && defined( 'ABSPATH' ) && file_exists( ABSPATH . 'wp-admin/includes/file.php' ) ) {
+				require_once ABSPATH . 'wp-admin/includes/file.php';
+				global $wp_filesystem;
+				if ( ! is_object( $wp_filesystem ) ) {
+					WP_Filesystem();
+				}
+				if ( is_object( $wp_filesystem ) && method_exists( $wp_filesystem, 'copy' ) ) {
+					$wp_filesystem->copy( $source, $target, false, defined( 'FS_CHMOD_FILE' ) ? FS_CHMOD_FILE : 0644 );
+				}
+			}
+			if ( defined( 'MLBS_TESTING' ) && MLBS_TESTING && ! file_exists( $target ) ) {
+				copy( $source, $target ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_copy -- Explicit isolated unit-test migration only.
+			}
+		}
 	}
 }

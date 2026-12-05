@@ -3,7 +3,7 @@
  * Role-Based Access Control (RBAC) manager for MultiBasa Translators.
  *
  * Isolates translation workflows (`mlbs_translate_content`) from sensitive
- * site/API/license settings (`manage_options`), and registers the dedicated
+ * site/API settings (`manage_options`), and registers the dedicated
  * `mlbs_translator` WordPress role cleanly.
  *
  * @package MultiBasa\Core
@@ -57,7 +57,7 @@ final class Roles {
 	}
 
 	/**
-	 * Check whether the current user can manage full MultiBasa settings (API keys, license, languages).
+	 * Check whether the current user can manage full MultiBasa settings (API keys and languages).
 	 */
 	public static function can_manage(): bool {
 		return function_exists( 'current_user_can' ) && current_user_can( 'manage_options' );

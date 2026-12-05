@@ -584,7 +584,7 @@ final class ElementorTranslator {
 			$full_path = $path . '.' . $key_str;
 
 			if ( is_string( $val ) && isset( $translations[ $full_path ] ) && is_string( $translations[ $full_path ] ) ) {
-				$val = $translations[ $full_path ];
+				$val = self::sanitize_rendered_value( $translations[ $full_path ], $val );
 				continue;
 			}
 
@@ -597,9 +597,9 @@ final class ElementorTranslator {
 				$content_path = $full_path . '.value.content';
 
 				if ( is_string( $val['value'] ) && isset( $translations[ $val_path ] ) && is_string( $translations[ $val_path ] ) ) {
-					$val['value'] = $translations[ $val_path ];
+					$val['value'] = self::sanitize_rendered_value( $translations[ $val_path ], $val['value'], in_array( (string) $val['$$type'], self::ATOMIC_HTML_TYPES, true ) );
 				} elseif ( is_array( $val['value'] ) && isset( $val['value']['content'] ) && is_string( $val['value']['content'] ) && isset( $translations[ $content_path ] ) && is_string( $translations[ $content_path ] ) ) {
-					$val['value']['content'] = $translations[ $content_path ];
+					$val['value']['content'] = self::sanitize_rendered_value( $translations[ $content_path ], $val['value']['content'], in_array( (string) $val['$$type'], self::ATOMIC_HTML_TYPES, true ) );
 				}
 				continue;
 			}
@@ -614,5 +614,13 @@ final class ElementorTranslator {
 			}
 		}
 		unset( $val );
+	}
+
+	private static function sanitize_rendered_value( string $translated, string $source, bool $allow_html = false ): string {
+		$allow_html = $allow_html || (bool) preg_match( '/<\/?[a-z][^>]*>/i', $source );
+		if ( $allow_html ) {
+			return function_exists( 'wp_kses_post' ) ? wp_kses_post( $translated ) : strip_tags( $translated ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
+		}
+		return function_exists( 'sanitize_textarea_field' ) ? sanitize_textarea_field( $translated ) : strip_tags( $translated ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
 	}
 }

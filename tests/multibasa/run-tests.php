@@ -17,6 +17,7 @@ $mlbs_plugin_dir = dirname( __DIR__, 2 ) . '/wordpress/wp-content/plugins/multib
 if ( ! defined( 'ABSPATH' ) ) {
 	define( 'ABSPATH', $mlbs_plugin_dir );
 }
+define( 'MLBS_TESTING', true );
 
 if ( ! function_exists( 'wp_strip_all_tags' ) ) {
 	function wp_strip_all_tags( string $text, bool $remove_breaks = false ): string {
@@ -31,6 +32,14 @@ if ( ! function_exists( 'wp_strip_all_tags' ) ) {
 if ( ! function_exists( 'sanitize_text_field' ) ) {
 	function sanitize_text_field( string $str ): string {
 		return wp_strip_all_tags( $str, true );
+	}
+}
+if ( ! function_exists( 'wp_kses_post' ) ) {
+	function wp_kses_post( string $text ): string {
+		$clean = strip_tags( $text, '<a><strong><b><em><i><span><br><code><small><abbr><p><div><ul><ol><li>' );
+		$clean = (string) preg_replace( '/\s(?:on[a-z]+|style)\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $clean );
+		$clean = (string) preg_replace( '/\b(href|src)\s*=\s*("|\')\s*(?:javascript|vbscript|data):[^"\']*\2/i', '$1=$2#$2', $clean );
+		return $clean;
 	}
 }
 if ( ! function_exists( 'sanitize_key' ) ) {

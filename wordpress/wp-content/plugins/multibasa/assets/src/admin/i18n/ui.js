@@ -23,7 +23,6 @@ export const NAV_LABELS = {
 		glossary: 'Glosarium',
 		switcher: 'Switcher & Sistem',
 		upgrade: 'MultiBasa Pro',
-		license: 'Lisensi & Pro',
 	},
 	en: {
 		dashboard: 'Overview',
@@ -37,7 +36,6 @@ export const NAV_LABELS = {
 		glossary: 'Glossary',
 		switcher: 'Switcher & Settings',
 		upgrade: 'MultiBasa Pro',
-		license: 'License & Pro',
 	},
 };
 

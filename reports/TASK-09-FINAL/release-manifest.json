@@ -1,0 +1,11 @@
+{
+  "plugin_slug": "multibasa-pro",
+  "core_slug": "multibasa",
+  "edition": "pro",
+  "version": "1.0.0",
+  "zip_file": "multibasa-pro-1.0.0.zip",
+  "sha256": "47849a42185bbad4c98bfd9f411827a4b3cfc1238616d154a3396bfcd40c7e71",
+  "requires_wp": "6.4",
+  "requires_php": "8.0",
+  "built_at": "2026-12-05T17:06:31Z"
+}

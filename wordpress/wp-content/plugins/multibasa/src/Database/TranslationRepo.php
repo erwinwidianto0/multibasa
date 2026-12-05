@@ -344,6 +344,7 @@ final class TranslationRepo {
 		$target_locale   = substr( (string) ( $data['target_locale'] ?? '' ), 0, 16 );
 		$source_text     = (string) ( $data['source_text'] ?? '' );
 		$translated_text = (string) ( $data['translated_text'] ?? '' );
+		$translated_text = self::sanitize_translation_text( $object_type, $field_key, $source_text, $translated_text );
 		$status          = in_array( (string) ( $data['status'] ?? 'published' ), array( 'published', 'draft', 'outdated' ), true )
 			? (string) ( $data['status'] ?? 'published' )
 			: 'published';
@@ -462,6 +463,33 @@ final class TranslationRepo {
 		$this->invalidate_cache_entry( $source_hash, $target_locale, $object_type, $object_id, $field_key );
 
 		return false !== $inserted;
+	}
+
+	/**
+	 * Sanitize every value before it crosses into the translations table.
+	 * This protects rows written by AI providers, imports, and future callers,
+	 * not only the current REST editor boundary.
+	 */
+	public static function sanitize_translation_text( string $object_type, string $field_key, string $source_text, string $translated_text ): string {
+		if ( '' === $translated_text || 'elementor' === $object_type ) {
+			return $translated_text;
+		}
+
+		$html_fields = array(
+			'post_content', 'post_excerpt', 'comment_content', 'description', 'content',
+			'variation_description', 'body',
+		);
+		$is_html = in_array( $field_key, $html_fields, true )
+			|| 'post_meta' === $object_type
+			|| ( 'visual_string' === $object_type && (bool) preg_match( '/<\/?[a-z][^>]*>/i', $source_text ) );
+
+		if ( $is_html ) {
+			return function_exists( 'wp_kses_post' ) ? wp_kses_post( $translated_text ) : strip_tags( $translated_text ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
+		}
+
+		return function_exists( 'wp_strip_all_tags' )
+			? wp_strip_all_tags( $translated_text )
+			: strip_tags( $translated_text ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
 	}
 
 	/**

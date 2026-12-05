@@ -326,7 +326,7 @@ final class RestController {
 				array(
 					'methods'             => 'GET',
 					'callback'            => array( $this, 'list_live_editor_media' ),
-					'permission_callback' => array( $this, 'can_upload_live_editor_media' ),
+					'permission_callback' => array( $this, 'can_list_live_editor_media' ),
 				),
 				array(
 					'methods'             => 'POST',
@@ -513,11 +513,7 @@ final class RestController {
 		if ( 'attachment' !== $post->post_type ) {
 			return false;
 		}
-		if ( current_user_can( 'edit_post', $id ) ) {
-			return true;
-		}
-		$parent_id = (int) $post->post_parent;
-		return 0 === $parent_id || Roles::can_translate_post( $parent_id );
+		return $this->can_read_live_editor_attachment( $post ) && Roles::can_translate_post( $id );
 	}
 
 	public function get_stats(): \WP_REST_Response {
@@ -1269,11 +1265,10 @@ final class RestController {
 			if ( ! ( $att instanceof \WP_Post ) ) {
 				continue;
 			}
-			$aid       = (int) $att->ID;
-			$parent_id = (int) $att->post_parent;
-			if ( ! current_user_can( 'edit_post', $aid ) && $parent_id > 0 && ! Roles::can_translate_post( $parent_id ) ) {
+			if ( ! $this->can_read_live_editor_attachment( $att ) ) {
 				continue;
 			}
+			$aid       = (int) $att->ID;
 			$rows        = '' !== $locale ? $this->plugin->translations()->get_for_object( 'post', $aid, $locale ) : array();
 			$thumb       = wp_get_attachment_image_url( $aid, 'thumbnail' );
 			$media_out[] = array(
@@ -2495,13 +2490,48 @@ final class RestController {
 	}
 
 	/**
-	 * Permission callback for listing/uploading images inside Live Translate.
+	 * Permission callback for listing images inside Live Translate.
+	 *
+	 * Listing is intentionally separate from uploading: a translator may need to
+	 * select readable media without having the capability to create new uploads.
 	 */
-	public function can_upload_live_editor_media( ?\WP_REST_Request $request = null ): bool {
-		if ( ! is_user_logged_in() || ! current_user_can( 'upload_files' ) ) {
+	public function can_list_live_editor_media( ?\WP_REST_Request $request = null ): bool {
+		if ( ! is_user_logged_in() ) {
 			return false;
 		}
 		return Roles::can_translate() || current_user_can( 'edit_posts' );
+	}
+
+	/**
+	 * Permission callback for uploading images inside Live Translate.
+	 */
+	public function can_upload_live_editor_media( ?\WP_REST_Request $request = null ): bool {
+		if ( ! $this->can_list_live_editor_media( $request ) || ! current_user_can( 'upload_files' ) ) {
+			return false;
+		}
+		return true;
+	}
+
+	/**
+	 * Check object-level read access for an attachment and its parent post.
+	 *
+	 * Attachment URLs, thumbnails, and titles are all treated as protected
+	 * object data. `read_post` is checked for both objects so private/draft
+	 * parents cannot be reached through an inherited attachment or pagination.
+	 */
+	private function can_read_live_editor_attachment( \WP_Post $attachment ): bool {
+		$attachment_id = (int) $attachment->ID;
+		if (
+			$attachment_id <= 0
+			|| 'attachment' !== $attachment->post_type
+			|| 'inherit' !== $attachment->post_status
+			|| ! current_user_can( 'read_post', $attachment_id )
+		) {
+			return false;
+		}
+
+		$parent_id = (int) $attachment->post_parent;
+		return $parent_id <= 0 || current_user_can( 'read_post', $parent_id );
 	}
 
 	/**
@@ -2510,25 +2540,34 @@ final class RestController {
 	public function list_live_editor_media( \WP_REST_Request $request ): \WP_REST_Response {
 		$search = sanitize_text_field( (string) ( $request->get_param( 'search' ) ?: '' ) );
 		$page   = max( 1, absint( $request->get_param( 'page' ) ?: 1 ) );
+		$allowed_mimes = array( 'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif' );
 
 		$query = new \WP_Query(
 			array(
 				'post_type'      => 'attachment',
 				'post_status'    => 'inherit',
-				'post_mime_type' => array( 'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif' ),
-				'posts_per_page' => 24,
-				'paged'          => $page,
+				'post_mime_type' => $allowed_mimes,
+				'posts_per_page' => -1,
+				'no_found_rows'  => true,
 				's'              => $search,
 				'orderby'        => 'date',
 				'order'          => 'DESC',
 			)
 		);
 
-		$items = array();
+		$accessible = array();
 		foreach ( $query->posts as $att ) {
-			if ( ! ( $att instanceof \WP_Post ) ) {
+			if ( ! ( $att instanceof \WP_Post ) || ! $this->can_read_live_editor_attachment( $att ) ) {
 				continue;
 			}
+			$accessible[] = $att;
+		}
+
+		$total       = count( $accessible );
+		$total_pages = max( 1, (int) ceil( $total / 24 ) );
+		$offset      = ( $page - 1 ) * 24;
+		$items       = array();
+		foreach ( array_slice( $accessible, $offset, 24 ) as $att ) {
 			$full_url  = (string) wp_get_attachment_url( (int) $att->ID );
 			$thumb_arr = wp_get_attachment_image_src( (int) $att->ID, 'medium' );
 			$thumb_url = is_array( $thumb_arr ) && ! empty( $thumb_arr[0] ) ? (string) $thumb_arr[0] : $full_url;
@@ -2547,7 +2586,7 @@ final class RestController {
 			array(
 				'ok'          => true,
 				'items'       => $items,
-				'total_pages' => max( 1, (int) $query->max_num_pages ),
+				'total_pages' => $total_pages,
 			)
 		);
 	}
@@ -2557,15 +2596,39 @@ final class RestController {
 	 * Strictly rejects SVG or non-raster uploads to prevent stored XSS.
 	 */
 	public function upload_live_editor_media( \WP_REST_Request $request ): \WP_REST_Response {
+		if ( ! $this->can_upload_live_editor_media( $request ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Tidak memiliki izin upload media.' ), 403 );
+		}
+
 		$files = $request->get_file_params();
 		if ( empty( $files['file'] ) || ! is_array( $files['file'] ) || empty( $files['file']['name'] ) ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'File gambar wajib dipilih.' ), 400 );
 		}
 
-		$allowed_mimes = array( 'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif' );
-		$check         = wp_check_filetype_and_ext( (string) ( $files['file']['tmp_name'] ?? '' ), (string) $files['file']['name'] );
-		$mime          = (string) ( $check['type'] ?? '' );
-		if ( '' === $mime || ! in_array( $mime, $allowed_mimes, true ) ) {
+		$file           = $files['file'];
+		if ( isset( $file['error'] ) && UPLOAD_ERR_OK !== (int) $file['error'] ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Upload gambar gagal.' ), 400 );
+		}
+		$allowed_mimes  = array(
+			'jpg'  => 'image/jpeg',
+			'jpeg' => 'image/jpeg',
+			'png'  => 'image/png',
+			'webp' => 'image/webp',
+			'gif'  => 'image/gif',
+			'avif' => 'image/avif',
+		);
+		$filename       = sanitize_file_name( (string) $file['name'] );
+		$extension      = strtolower( (string) pathinfo( $filename, PATHINFO_EXTENSION ) );
+		$name_check     = wp_check_filetype( $filename, $allowed_mimes );
+		$content_check  = wp_check_filetype_and_ext( (string) ( $file['tmp_name'] ?? '' ), $filename, $allowed_mimes );
+		$mime           = (string) ( $content_check['type'] ?? '' );
+		$detected_ext   = strtolower( (string) ( $content_check['ext'] ?? '' ) );
+		if (
+			! isset( $allowed_mimes[ $extension ] )
+			|| (string) ( $name_check['type'] ?? '' ) !== $allowed_mimes[ $extension ]
+			|| $mime !== $allowed_mimes[ $extension ]
+			|| $detected_ext !== $extension
+		) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Hanya file gambar (JPG, PNG, WebP, GIF, AVIF) yang diperbolehkan.' ), 400 );
 		}
 

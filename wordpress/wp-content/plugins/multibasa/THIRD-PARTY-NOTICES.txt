@@ -1,0 +1,19 @@
+MultiBasa third-party notices
+=============================
+
+MultiBasa is distributed under GPL-2.0-or-later. The following direct JavaScript
+runtime/build dependencies are bundled or used to produce the compiled assets:
+
+* @wordpress/scripts and WordPress JavaScript packages — GPL-2.0-or-later
+* @radix-ui/react-switch — MIT
+* lucide-react — ISC
+* motion — MIT
+* React and React DOM — MIT
+
+The exact versions are pinned by package-lock.json in the public source
+repository. Transitive package notices and license metadata remain available in
+that lockfile and the corresponding npm package metadata. The release ZIP does
+not include node_modules, package manifests, or development-only source.
+
+MultiBasa does not bundle a PHP Composer library; composer.json only declares
+the PHP platform requirement and PSR-4 autoloading for the plugin's own GPL code.

@@ -253,7 +253,7 @@ final class WooCommerceTranslator {
 			return $str;
 		}
 		$row = $this->translations->find_by_source( $str, $this->router->get_current_locale(), 'wc_attr', 0, sanitize_key( $str ) );
-		return is_array( $row ) && '' !== (string) $row['translated_text'] ? (string) $row['translated_text'] : $str;
+		return is_array( $row ) && '' !== (string) $row['translated_text'] ? sanitize_text_field( (string) $row['translated_text'] ) : $str;
 	}
 
 	/**
@@ -274,7 +274,7 @@ final class WooCommerceTranslator {
 		if ( $queried instanceof \WP_Term ) {
 			$rows = $this->translations->get_for_object( 'term', (int) $queried->term_id, $locale );
 			if ( ! empty( $rows['name']['translated_text'] ) ) {
-				return (string) $rows['name']['translated_text'];
+				return sanitize_text_field( (string) $rows['name']['translated_text'] );
 			}
 		}
 
@@ -392,11 +392,11 @@ final class WooCommerceTranslator {
 		$locale = '' !== $this->active_email_locale ? $this->active_email_locale : $this->router->get_current_locale();
 		$exact  = $this->translations->find_by_source( $source_text, $locale, 'post', $post_id, $field_key );
 		if ( is_array( $exact ) && '' !== (string) $exact['translated_text'] ) {
-			return (string) $exact['translated_text'];
+			return 'post_title' === $field_key ? sanitize_text_field( (string) $exact['translated_text'] ) : wp_kses_post( (string) $exact['translated_text'] );
 		}
 		$all = $this->translations->get_for_object( 'post', $post_id, $locale );
 		if ( isset( $all[ $field_key ]['translated_text'] ) && '' !== (string) $all[ $field_key ]['translated_text'] ) {
-			return (string) $all[ $field_key ]['translated_text'];
+			return 'post_title' === $field_key ? sanitize_text_field( (string) $all[ $field_key ]['translated_text'] ) : wp_kses_post( (string) $all[ $field_key ]['translated_text'] );
 		}
 		return $source_text;
 	}

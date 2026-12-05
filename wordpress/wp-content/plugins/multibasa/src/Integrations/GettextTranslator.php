@@ -79,6 +79,10 @@ final class GettextTranslator {
 
 		$suffix = '-' . $safe . '.mo';
 		foreach ( $files as $mo_file ) {
+			$mo_file = $this->compiler->resolve_override_file( basename( $mo_file ) );
+			if ( '' === $mo_file ) {
+				continue;
+			}
 			$base   = basename( $mo_file );
 			$domain = substr( $base, 0, -strlen( $suffix ) );
 			if ( '' === $domain || 'default' === $domain ) {
@@ -126,10 +130,9 @@ final class GettextTranslator {
 			return $file;
 		}
 
-		$base = $this->get_override_dir();
-		$mo   = $base . '/' . $safe_domain . '-' . $safe_locale . '.mo';
+		$mo = $this->compiler->resolve_override_file( $safe_domain . '-' . $safe_locale . '.mo' );
 
-		if ( file_exists( $mo ) ) {
+		if ( '' !== $mo ) {
 			return $mo;
 		}
 
@@ -149,8 +152,9 @@ final class GettextTranslator {
 			return $mo_str;
 		}
 		$locale = function_exists( 'determine_locale' ) ? determine_locale() : get_locale();
-		$mo     = $this->get_override_dir() . '/' . $safe_domain . '-' . $locale . '.mo';
-		return file_exists( $mo ) ? $mo : $mo_str;
+		$safe_locale = preg_replace( '/[^a-zA-Z0-9_-]/', '', (string) $locale ) ?? '';
+		$mo = $this->compiler->resolve_override_file( $safe_domain . '-' . $safe_locale . '.mo' );
+		return '' !== $mo ? $mo : $mo_str;
 	}
 
 	/**
@@ -504,7 +508,7 @@ final class GettextTranslator {
 		$domain_meta = $this->find_domain_meta( $safe_domain );
 
 		$is_core     = ( 'default' === $safe_domain );
-		$override_po = $this->get_override_dir() . '/' . $safe_domain . '-' . $safe_locale . '.po';
+		$override_po = $this->compiler->resolve_override_file( $safe_domain . '-' . $safe_locale . '.po' );
 		$wp_lang_po  = $is_core
 			? array( WP_LANG_DIR . '/' . $safe_locale . '.po' )
 			: array(
@@ -524,7 +528,7 @@ final class GettextTranslator {
 		$source_mode = 'empty';
 
 		// Step A: Load base template entries (.pot / .po OR live PHP source extraction).
-		if ( ! $force_rescan && $this->is_allowed_read_path( $override_po ) && is_readable( $override_po ) ) {
+		if ( ! $force_rescan && '' !== $override_po && $this->is_allowed_read_path( $override_po ) && is_readable( $override_po ) ) {
 			$parsed      = $this->parser->parse( (string) file_get_contents( $override_po ) );
 			$headers     = array_merge( $headers, $parsed['headers'] );
 			$base_map    = $this->index_entries( $parsed['entries'] );
@@ -607,7 +611,7 @@ final class GettextTranslator {
 				$this->merge_po_translations( $base_map, $parsed['entries'], $is_core && ! empty( $base_map ), $only_fill_empty );
 			}
 		}
-		if ( $override_po !== $source_used && $this->is_allowed_read_path( $override_po ) && is_readable( $override_po ) ) {
+		if ( '' !== $override_po && $override_po !== $source_used && $this->is_allowed_read_path( $override_po ) && is_readable( $override_po ) ) {
 			$parsed  = $this->parser->parse( (string) file_get_contents( $override_po ) );
 			$headers = array_merge( $headers, $parsed['headers'] );
 			$this->merge_po_translations( $base_map, $parsed['entries'] );
@@ -750,13 +754,14 @@ final class GettextTranslator {
 	}
 
 	public function get_override_dir(): string {
-		if ( function_exists( 'wp_upload_dir' ) ) {
-			$uploads = wp_upload_dir( null, false );
-			if ( is_array( $uploads ) && ! empty( $uploads['basedir'] ) ) {
-				return rtrim( (string) $uploads['basedir'], '/\\' ) . '/multibasa-languages';
-			}
-		}
-		return rtrim( sys_get_temp_dir(), '/\\' ) . '/multibasa-languages';
+		return $this->compiler->resolve_override_base_dir();
+	}
+
+	/**
+	 * Resolve a compiled catalog through the same canonical storage boundary used by writers.
+	 */
+	public function get_override_file( string $filename ): string {
+		return $this->compiler->resolve_override_file( $filename );
 	}
 
 	/**
