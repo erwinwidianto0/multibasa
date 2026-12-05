@@ -177,7 +177,9 @@ final class GettextAiBatch {
 
 		return array(
 			'ok'         => $saved['ok'],
-			'translated' => $count,
+			'translated' => ! empty( $saved['ok'] ) ? $count : 0,
+			'error'      => (string) ( $saved['error'] ?? '' ),
+			'storage'    => $saved['storage'] ?? null,
 		);
 	}
 }

@@ -73,19 +73,31 @@ final class AdminMenu {
 			return;
 		}
 		$probe     = function_exists( 'get_transient' ) ? get_transient( LanguageStorage::PROBE_TRANSIENT ) : false;
+		$blocked   = function_exists( 'get_option' ) ? get_option( LanguageStorage::BLOCKED_NOTICE_OPTION, array() ) : array();
 		$migration = function_exists( 'get_option' ) ? get_option( LanguageStorage::MIGRATION_OPTION, array() ) : array();
 		$exposed   = is_array( $probe ) && 'exposed' === ( $probe['status'] ?? '' );
+		$unprot    = ! $exposed && is_array( $blocked ) && ! empty( $blocked['status'] );
 		$mig_bad   = is_array( $migration ) && in_array( (string) ( $migration['status'] ?? '' ), array( 'partial', 'failed' ), true );
 
-		if ( ! $exposed && ! $mig_bad ) {
+		if ( ! $exposed && ! $unprot && ! $mig_bad ) {
 			return;
 		}
 
 		$gettext_url = admin_url( 'admin.php?page=multibasa-gettext' );
 		if ( $exposed ) {
 			echo '<div class="notice notice-error"><p>'
-				. esc_html__( 'MultiBasa Keamanan Penyimpanan: Direktori katalog bahasa merespons HTTP publik. Tambahkan aturan deny server web sebelum menulis katalog baru.', 'multibasa' )
+				. esc_html__( 'MultiBasa Keamanan Penyimpanan: Direktori katalog bahasa merespons HTTP publik. Penulisan katalog dihentikan sampai aturan deny server web (atau UPLOADS di luar document root) aktif.', 'multibasa' )
 				. ' <a href="' . esc_url( $gettext_url ) . '">' . esc_html__( 'Periksa Tema & Plugin', 'multibasa' ) . '</a></p></div>';
+		} elseif ( $unprot ) {
+			$detail = '' !== (string) ( $blocked['error'] ?? '' )
+				? (string) $blocked['error']
+				: __( 'Proteksi HTTP langsung pada direktori katalog bahasa belum terverifikasi, sehingga penulisan katalog dihentikan.', 'multibasa' );
+			echo '<div class="notice notice-error"><p>'
+				. esc_html__( 'MultiBasa Keamanan Penyimpanan: ', 'multibasa' )
+				. esc_html( $detail )
+				. ' '
+				. esc_html__( 'Konfigurasikan aturan deny server web atau pindahkan UPLOADS ke luar document root lalu uji ulang.', 'multibasa' )
+				. ' <a href="' . esc_url( $gettext_url ) . '">' . esc_html__( 'Buka Instruksi & Verifikasi', 'multibasa' ) . '</a></p></div>';
 		}
 		if ( $mig_bad ) {
 			$failed_n = (int) ( $migration['failed_count'] ?? 0 );

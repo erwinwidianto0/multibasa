@@ -83,7 +83,11 @@ export default function GettextTab({ settings, catalog, uiLang = 'id', canManage
 						'err'
 					);
 				} else {
-					onNotify(t('Pemeriksaan proteksi dan migrasi penyimpanan selesai.', 'Storage protection and migration check completed.'));
+					onNotify(
+						(res.storage?.errors && res.storage.errors[0]) ||
+							t('Proteksi direktori belum terverifikasi. Penulisan katalog dihentikan hingga akses langsung diblokir.', 'Storage protection could not be verified. Writing catalogs is paused until direct access is blocked.'),
+						'err'
+					);
 				}
 			})
 			.catch((e) => onNotify(e.message || t('Gagal memeriksa status penyimpanan.', 'Failed to verify storage status.'), 'err'))
@@ -236,6 +240,9 @@ export default function GettextTab({ settings, catalog, uiLang = 'id', canManage
 								)
 					);
 					loadCatalog(domain, locale, false);
+				} else if (res.ok === false && res.error) {
+					if (res.storage) setStorageStatus(res.storage);
+					onNotify(res.error, 'err');
 				} else {
 					onNotify(t('Tidak ada string kosong yang perlu diterjemahkan pada domain ini.', 'No untranslated strings remaining for this domain.'));
 				}
@@ -329,24 +336,24 @@ export default function GettextTab({ settings, catalog, uiLang = 'id', canManage
 				</div>
 			</header>
 
-			{storageStatus && (storageStatus.status === 'exposed' || !storageStatus.ok || !storageStatus.writable) && (
+			{storageStatus && (storageStatus.status === 'exposed' || !storageStatus.ok || !storageStatus.writable || !storageStatus.is_effectively_protected) && (
 				<Alert
 					tone="danger"
 					title={
 						storageStatus.status === 'exposed'
 							? t('Direktori katalog bahasa dapat diunduh langsung via HTTP', 'Language catalog directory is directly accessible via HTTP')
-							: t('Direktori katalog bahasa tidak terlindungi atau gagal ditulis', 'Language catalog storage is unprotected or not writable')
+							: t('Direktori katalog bahasa belum terverifikasi aman atau gagal ditulis', 'Language catalog storage is unverified or not writable')
 					}
 				>
 					<div>
 						<p style={{ margin: '0 0 8px' }}>
 							{(storageStatus.errors && storageStatus.errors[0]) ||
 								t(
-									'Penulisan katalog baru diblokir demi mencegah kebocoran file terjemahan. Pastikan izin direktori dan aturan blokir web server aktif.',
-									'Saving new catalogs is blocked to prevent public file exposure. Ensure directory permissions and web server deny rules are active.'
+									'Penulisan katalog baru dihentikan (fail-closed) hingga UPLOADS dipindahkan ke luar document root atau blokir HTTP langsung terverifikasi aktif.',
+									'Saving new catalogs is halted (fail-closed) until UPLOADS is moved outside the document root or direct HTTP blocking is actively verified.'
 								)}
 						</p>
-						{storageStatus.nginx_snippet && (
+						{storageStatus.nginx_snippet && !storageStatus.outside_docroot && (
 							<pre style={{ margin: '8px 0', padding: '8px 10px', borderRadius: '6px', overflowX: 'auto', fontSize: '12px' }}>
 								<code>{storageStatus.nginx_snippet}</code>
 							</pre>
@@ -358,38 +365,6 @@ export default function GettextTab({ settings, catalog, uiLang = 'id', canManage
 					</div>
 				</Alert>
 			)}
-
-			{storageStatus &&
-				storageStatus.ok &&
-				storageStatus.writable &&
-				!storageStatus.is_effectively_protected &&
-				storageStatus.status !== 'exposed' && (
-					<Alert
-						tone="warning"
-						title={t(
-							'Server Anda memerlukan aturan blokir eksplisit untuk folder privat MultiBasa',
-							'Explicit web server deny rule recommended for MultiBasa private storage'
-						)}
-					>
-						<div>
-							<p style={{ margin: '0 0 8px' }}>
-								{t(
-									'Berkas .htaccess dan index.html tidak melindungi server Nginx secara otomatis. Tambahkan blok aturan berikut di konfigurasi Nginx Anda atau pindahkan wp-content/uploads ke luar document root:',
-									'.htaccess and index.html do not protect Nginx servers. Add this location block to your Nginx server configuration or move uploads outside document root:'
-								)}
-							</p>
-							{storageStatus.nginx_snippet && (
-								<pre style={{ margin: '8px 0', padding: '8px 10px', borderRadius: '6px', overflowX: 'auto', fontSize: '12px' }}>
-									<code>{storageStatus.nginx_snippet}</code>
-								</pre>
-							)}
-							<Button variant="secondary" size="sm" loading={checkingStorage} onClick={verifyStorage}>
-								<RefreshCw size={13} strokeWidth={1.75} aria-hidden="true" />
-								{t('Uji proteksi HTTP', 'Test HTTP protection')}
-							</Button>
-						</div>
-					</Alert>
-				)}
 
 			{storageStatus?.migration && ['partial', 'failed'].includes(storageStatus.migration.status) && (
 				<Alert

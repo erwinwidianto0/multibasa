@@ -94,13 +94,15 @@ final class StorageArchitectureTest {
 		}
 
 		try {
-			$compiler = new MoCompiler();
+			$storage  = new LanguageStorage( static fn(): array => array( 'status' => 'blocked', 'code' => 403 ) );
+			$compiler = new MoCompiler( $storage );
 			$legacy   = $uploads . '/multibasa-languages';
 			mkdir( $legacy, 0755, true );
 			$po_body = "msgid \"Hello\"\nmsgstr \"Halo\"\n";
 			file_put_contents( $legacy . '/shop-id_ID.po', $po_body );
 
-			$dir = $compiler->resolve_override_base_dir();
+			$dir = $compiler->resolve_override_base_dir( true );
+			$this->assertTrue( '' !== $dir, 'Verified HTTP blocked storage must resolve override base dir.' );
 			$this->assertSame( realpath( $uploads ) . '/multibasa/languages', realpath( $dir ), 'Canonical storage path mismatch.' );
 
 			// Legacy source MUST be copied, verified by hash, recorded in option, and NEVER deleted.
@@ -196,8 +198,20 @@ final class StorageArchitectureTest {
 		$orig_url     = $GLOBALS['mlbs_test_uploads_url'] ?? 'https://example.com/wp-content/uploads';
 		$orig_server  = $_SERVER['SERVER_SOFTWARE'] ?? null;
 
+		$assert_writers_blocked = function ( LanguageStorage $st, string $context ): void {
+			$compiler = new MoCompiler( $st );
+			$gettext  = new GettextTranslator( new Settings(), null, $compiler );
+			$this->assertSame( '', $st->resolve_override_base_dir( false ), "{$context}: resolve_override_base_dir(false) must return ''." );
+			$this->assertSame( '', $st->resolve_override_base_dir( true ), "{$context}: resolve_override_base_dir(true) must return ''." );
+			$this->assertTrue( ! $st->write_override_file( 'blocked-id_ID.po', "msgid \"A\"\nmsgstr \"B\"\n" ), "{$context}: write_override_file must fail closed." );
+			$bundle = $compiler->write_bundle_atomically( array( 'blocked-id_ID.po' => "msgid \"A\"\nmsgstr \"B\"\n" ) );
+			$this->assertTrue( empty( $bundle['ok'] ), "{$context}: write_bundle_atomically must fail closed." );
+			$save = $gettext->save_and_compile( 'blocked-dom', 'id_ID', array( array( 'original' => 'Hi', 'translation' => 'Hai' ) ) );
+			$this->assertTrue( empty( $save['ok'] ), "{$context}: save_and_compile must fail closed." );
+		};
+
 		try {
-			// 1. Apache with blocked HTTP 403 -> protected; Apache with HTTP 200 (AllowOverride None) -> exposed & blocked from writing!
+			// 1. Apache blocked (HTTP 403) -> protected & writable.
 			$apache_dir                       = sys_get_temp_dir() . '/mlbs-apache-' . bin2hex( random_bytes( 4 ) );
 			mkdir( $apache_dir, 0755, true );
 			$GLOBALS['mlbs_test_uploads']     = $apache_dir;
@@ -207,15 +221,34 @@ final class StorageArchitectureTest {
 
 			$apache_ok = new LanguageStorage( static fn( string $u, string $t ): array => array( 'status' => 'blocked', 'code' => 403 ) );
 			$st_ok     = $apache_ok->ensure_protected_storage( true, false );
-			$this->assertTrue( ! empty( $st_ok['ok'] ) && ! empty( $st_ok['is_effectively_protected'] ), 'Apache + 403 probe must be marked protected.' );
+			$this->assertTrue( ! empty( $st_ok['ok'] ) && ! empty( $st_ok['is_effectively_protected'] ) && 'protected' === $st_ok['status'], 'Apache + 403 probe must be marked protected.' );
+			$this->assertTrue( $apache_ok->write_override_file( 'apache-id_ID.po', "msgid \"Hello\"\nmsgstr \"Halo\"\n" ), 'Apache blocked storage must permit verified write.' );
 
+			// 2. Apache exposed (HTTP 200) -> fail closed + legacy untouched.
+			$apache_legacy = $apache_dir . '/multibasa-languages';
+			mkdir( $apache_legacy, 0755, true );
+			file_put_contents( $apache_legacy . '/secret-id_ID.po', "msgid \"Secret\"\nmsgstr \"Rahasia\"\n" );
+			@unlink( $apache_dir . '/multibasa/languages/apache-id_ID.po' );
 			$GLOBALS['mlbs_test_transients'] = array();
-			$apache_exposed                  = new LanguageStorage( static fn( string $u, string $t ): array => array( 'status' => 'exposed', 'code' => 200 ) );
-			$st_exp                          = $apache_exposed->ensure_protected_storage( true, false );
+			$apache_exposed                  = new LanguageStorage( static fn(): array => array( 'status' => 'exposed', 'code' => 200 ) );
+			$st_exp                          = $apache_exposed->ensure_protected_storage( true, true );
 			$this->assertSame( 'exposed', $st_exp['status'] ?? '', 'Apache serving 200 OK must report exposed.' );
 			$this->assertTrue( empty( $st_exp['ok'] ) && empty( $st_exp['is_effectively_protected'] ), 'Exposed Apache directory must fail closed.' );
+			$this->assertTrue( ! file_exists( $apache_dir . '/multibasa/languages/secret-id_ID.po' ), 'Exposed storage must not run legacy migration.' );
+			$this->assertTrue( file_exists( $apache_legacy . '/secret-id_ID.po' ), 'Legacy file must remain intact when migration is blocked.' );
+			$assert_writers_blocked( $apache_exposed, 'Apache exposed' );
 
-			// 2. Nginx MUST NEVER claim protected from .htaccess alone; unverified until blocked probe or outside_docroot!
+			// 3. Apache inconclusive (markers exist, HTTP probe 302/0 inconclusive) -> MUST FAIL CLOSED (never trust .htaccess alone).
+			$GLOBALS['mlbs_test_transients'] = array();
+			$apache_inconclusive             = new LanguageStorage( static fn(): array => array( 'status' => 'inconclusive', 'code' => 302 ) );
+			$st_ap_inc                       = $apache_inconclusive->ensure_protected_storage( true, true );
+			$this->assertSame( 'unverified_apache', $st_ap_inc['status'] ?? '', 'Apache inconclusive probe must report unverified_apache.' );
+			$this->assertTrue( empty( $st_ap_inc['ok'] ) && empty( $st_ap_inc['is_effectively_protected'] ), 'Apache inconclusive probe must fail closed.' );
+			$this->assertTrue( ! file_exists( $apache_dir . '/multibasa/languages/secret-id_ID.po' ), 'Inconclusive storage must block migration.' );
+			$this->assertTrue( file_exists( $apache_legacy . '/secret-id_ID.po' ), 'Legacy file must stay intact on inconclusive Apache probe.' );
+			$assert_writers_blocked( $apache_inconclusive, 'Apache inconclusive' );
+
+			// 4. Nginx unverified (inconclusive / not_checked, even if MULTIBASA_NGINX_DENY_CONFIGURED were ignored) -> FAIL CLOSED + snippet instructions.
 			$nginx_dir                        = sys_get_temp_dir() . '/mlbs-nginx-site/wp-content/media-' . bin2hex( random_bytes( 4 ) );
 			mkdir( $nginx_dir, 0755, true );
 			$GLOBALS['mlbs_test_uploads']     = $nginx_dir;
@@ -225,29 +258,155 @@ final class StorageArchitectureTest {
 
 			$nginx_unverified = new LanguageStorage( static fn(): array => array( 'status' => 'inconclusive', 'code' => 0 ) );
 			$st_ng_unv        = $nginx_unverified->ensure_protected_storage( true, false );
-			$this->assertTrue( empty( $st_ng_unv['is_effectively_protected'] ), 'Nginx must NEVER falsely claim protected when HTTP deny is unverified.' );
+			$this->assertTrue( empty( $st_ng_unv['ok'] ) && empty( $st_ng_unv['is_effectively_protected'] ), 'Nginx unverified MUST fail closed (ok=false, is_effectively_protected=false).' );
 			$this->assertSame( 'unverified_nginx', $st_ng_unv['status'] ?? '', 'Must report unverified_nginx status.' );
 			$this->assertTrue( str_contains( (string) $st_ng_unv['nginx_snippet'], 'wp-content/media/sites/3/multibasa' ), 'Nginx snippet must honor custom uploads & multisite URL path.' );
+			$assert_writers_blocked( $nginx_unverified, 'Nginx unverified' );
 
+			// 4b. Defining MULTIBASA_NGINX_DENY_CONFIGURED without HTTP probe block must STILL fail closed!
+			$nginx_ack_cmd = escapeshellarg( PHP_BINARY ) . ' -r ' . escapeshellarg(
+				'define("ABSPATH", ' . var_export( ABSPATH, true ) . ');'
+				. 'define("MLBS_TESTING", true);'
+				. 'define("MULTIBASA_NGINX_DENY_CONFIGURED", true);'
+				. 'function wp_upload_dir(){ return ["basedir" => ' . var_export( $nginx_dir, true ) . ', "baseurl" => "https://example.com/wp-content/media/sites/3"]; }'
+				. 'require ABSPATH . "src/Core/LanguageStorage.php";'
+				. '$_SERVER["SERVER_SOFTWARE"] = "nginx/1.26.2";'
+				. '$st = (new MultiBasa\\Core\\LanguageStorage(fn() => ["status" => "inconclusive", "code" => 0]))->ensure_protected_storage(true, false);'
+				. 'echo (empty($st["ok"]) && empty($st["is_effectively_protected"])) ? "NGINX_ACK_BLOCKED" : "NGINX_ACK_BYPASS";'
+			);
+			$this->assertSame( 'NGINX_ACK_BLOCKED', trim( (string) shell_exec( $nginx_ack_cmd ) ), 'Nginx constant acknowledgement must NEVER bypass fail-closed HTTP verification.' );
+
+			// 5. Nginx exposed -> fail closed.
 			$GLOBALS['mlbs_test_transients'] = array();
 			$nginx_exposed                   = new LanguageStorage( static fn(): array => array( 'status' => 'exposed', 'code' => 200 ) );
 			$st_ng_exp                       = $nginx_exposed->ensure_protected_storage( true, false );
-			$this->assertTrue( empty( $st_ng_exp['ok'] ) && 'exposed' === $st_ng_exp['status'], 'Exposed Nginx must refuse writing private files.' );
+			$this->assertTrue( empty( $st_ng_exp['ok'] ) && empty( $st_ng_exp['is_effectively_protected'] ) && 'exposed' === $st_ng_exp['status'], 'Exposed Nginx must refuse writing private files.' );
+			$assert_writers_blocked( $nginx_exposed, 'Nginx exposed' );
 
+			// 6. Nginx blocked (HTTP 403 verified) -> ok=true & is_effectively_protected=true.
 			$GLOBALS['mlbs_test_transients'] = array();
 			$nginx_blocked                   = new LanguageStorage( static fn(): array => array( 'status' => 'blocked', 'code' => 403 ) );
 			$st_ng_blk                       = $nginx_blocked->ensure_protected_storage( true, false );
-			$this->assertTrue( ! empty( $st_ng_blk['ok'] ) && ! empty( $st_ng_blk['is_effectively_protected'] ), 'Nginx verified with 403 HTTP probe is effectively protected.' );
+			$this->assertTrue( ! empty( $st_ng_blk['ok'] ) && ! empty( $st_ng_blk['is_effectively_protected'] ) && 'protected' === $st_ng_blk['status'], 'Nginx verified with 403 HTTP probe is effectively protected.' );
+			$this->assertTrue( $nginx_blocked->write_override_file( 'nginx-id_ID.po', "msgid \"Hi\"\nmsgstr \"Hai\"\n" ), 'Verified Nginx storage must allow write.' );
 
-			// 3. IIS web.config verification
+			// 7. IIS blocked & IIS unverified.
 			$_SERVER['SERVER_SOFTWARE']      = 'Microsoft-IIS/10.0';
 			$GLOBALS['mlbs_test_transients'] = array();
 			$iis_storage                     = new LanguageStorage( static fn(): array => array( 'status' => 'blocked', 'code' => 403 ) );
 			$st_iis                          = $iis_storage->ensure_protected_storage( true, false );
 			$this->assertSame( 'iis', $st_iis['server_type'] ?? '', 'IIS server detection mismatch.' );
-			$this->assertTrue( ! empty( $st_iis['protection_files']['web.config'] ) && ! empty( $st_iis['is_effectively_protected'] ), 'IIS web.config must verify cleanly.' );
+			$this->assertTrue( ! empty( $st_iis['ok'] ) && ! empty( $st_iis['protection_files']['web.config'] ) && ! empty( $st_iis['is_effectively_protected'] ), 'IIS blocked with web.config must verify cleanly.' );
 
-			// 4. Outside document root uploads directory (safe even on Nginx without HTTP probe!)
+			$GLOBALS['mlbs_test_transients'] = array();
+			$iis_unverified                  = new LanguageStorage( static fn(): array => array( 'status' => 'inconclusive', 'code' => 0 ) );
+			$st_iis_unv                      = $iis_unverified->ensure_protected_storage( true, false );
+			$this->assertTrue( empty( $st_iis_unv['ok'] ) && empty( $st_iis_unv['is_effectively_protected'] ) && 'unverified_iis' === ( $st_iis_unv['status'] ?? '' ), 'IIS with inconclusive probe must fail closed.' );
+
+			// 8. Unknown server -> fail closed (ok=false, is_effectively_protected=false).
+			$_SERVER['SERVER_SOFTWARE']      = 'CustomReverseProxy/9.0';
+			$GLOBALS['mlbs_test_transients'] = array();
+			$unk_storage                     = new LanguageStorage( static fn(): array => array( 'status' => 'inconclusive', 'code' => 0 ) );
+			$st_unk                          = $unk_storage->ensure_protected_storage( true, false );
+			$this->assertSame( 'unknown', $st_unk['server_type'] ?? '', 'Unknown server type mismatch.' );
+			$this->assertSame( 'unverified_server', $st_unk['status'] ?? '', 'Unknown server status mismatch.' );
+			$this->assertTrue( empty( $st_unk['ok'] ) && empty( $st_unk['is_effectively_protected'] ), 'Unknown server without HTTP block must fail closed.' );
+			$assert_writers_blocked( $unk_storage, 'Unknown server' );
+
+			// 9. CLI without HTTP block and inside docroot -> fail closed.
+			unset( $_SERVER['SERVER_SOFTWARE'] );
+			$GLOBALS['mlbs_test_transients'] = array();
+			$cli_storage                     = new LanguageStorage();
+			$st_cli                          = $cli_storage->ensure_protected_storage( false, false );
+			$this->assertSame( 'cli', $st_cli['server_type'] ?? '', 'CLI SAPI detection mismatch.' );
+			$this->assertSame( 'unverified_cli', $st_cli['status'] ?? '', 'CLI inside docroot without probe must report unverified_cli.' );
+			$this->assertTrue( empty( $st_cli['ok'] ) && empty( $st_cli['is_effectively_protected'] ), 'CLI without outside-docroot or blocked probe must fail closed.' );
+			$assert_writers_blocked( $cli_storage, 'CLI unverified' );
+
+			// 10. Probe not_checked -> fail closed across status & writers.
+			$_SERVER['SERVER_SOFTWARE']      = 'Apache/2.4.58 (Unix)';
+			$GLOBALS['mlbs_test_transients'] = array();
+			$nc_storage                      = new LanguageStorage( static fn(): array => array( 'status' => 'not_checked', 'code' => 0 ) );
+			$st_nc                           = $nc_storage->ensure_protected_storage( false, false );
+			$this->assertSame( 'not_checked', $st_nc['http_probe_status'] ?? '', 'Probe status must be not_checked.' );
+			$this->assertSame( 'not_checked', $st_nc['status'] ?? '', 'Unprobed Apache status must be not_checked.' );
+			$this->assertTrue( empty( $st_nc['ok'] ) && empty( $st_nc['is_effectively_protected'] ), 'Probe not_checked must fail closed.' );
+			$assert_writers_blocked( $nc_storage, 'Probe not checked' );
+
+			// 11. Probe error (network timeout / WP_Error / HTTP 5xx / handler exception) -> fail closed.
+			$GLOBALS['mlbs_test_transients'] = array();
+			$err_storage                     = new LanguageStorage( static fn(): array => array( 'status' => 'error', 'code' => 502, 'error' => 'Bad Gateway timeout' ) );
+			$st_err                          = $err_storage->ensure_protected_storage( true, false );
+			$this->assertSame( 'error', $st_err['http_probe_status'] ?? '', 'Probe status must be error.' );
+			$this->assertSame( 'probe_error', $st_err['status'] ?? '', 'Status must be probe_error.' );
+			$this->assertTrue( empty( $st_err['ok'] ) && empty( $st_err['is_effectively_protected'] ) && ! empty( $st_err['errors'] ), 'Probe error must fail closed with clear admin instructions.' );
+			$assert_writers_blocked( $err_storage, 'Probe error' );
+
+			$GLOBALS['mlbs_test_transients'] = array();
+			$throw_storage                   = new LanguageStorage( static function (): array {
+				throw new \RuntimeException( 'Loopback socket failure' );
+			} );
+			$st_throw                        = $throw_storage->ensure_protected_storage( true, false );
+			$this->assertSame( 'error', $st_throw['http_probe_status'] ?? '', 'Thrown probe exception must record error status.' );
+			$this->assertTrue( empty( $st_throw['ok'] ) && empty( $st_throw['is_effectively_protected'] ), 'Thrown probe exception must fail closed.' );
+
+			// 12. Direct call to migrate_legacy_files() without verified storage protection must fail closed & preserve legacy files!
+			$GLOBALS['mlbs_test_transients'] = array();
+			$direct_mig                      = $err_storage->migrate_legacy_files( $apache_legacy, $apache_dir . '/multibasa/languages', true );
+			$this->assertSame( 'failed', $direct_mig['status'] ?? '', 'Direct migrate_legacy_files must refuse unverified target.' );
+			$this->assertTrue( file_exists( $apache_legacy . '/secret-id_ID.po' ), 'Direct blocked migration must preserve legacy files.' );
+
+			// 12b. Canonical migration consistency: even when storage is VERIFIED, reject arbitrary target or arbitrary source dirs!
+			$GLOBALS['mlbs_test_uploads']     = $apache_dir;
+			$GLOBALS['mlbs_test_uploads_url'] = 'https://example.com/wp-content/uploads';
+			$GLOBALS['mlbs_test_transients']  = array();
+			$_SERVER['SERVER_SOFTWARE']       = 'Apache/2.4.58 (Unix)';
+			$canon_ok                         = new LanguageStorage( static fn(): array => array( 'status' => 'blocked', 'code' => 403 ) );
+			$st_canon                         = $canon_ok->ensure_protected_storage( true, false );
+			$this->assertTrue( ! empty( $st_canon['is_effectively_protected'] ), 'Canonical storage must verify before migration checks.' );
+			$arb_target = $apache_dir . '/arbitrary-mig-target';
+			$arb_source = $apache_dir . '/arbitrary-mig-source';
+			mkdir( $arb_target, 0755, true );
+			mkdir( $arb_source, 0755, true );
+			file_put_contents( $arb_source . '/arb-id_ID.po', "msgid \"Arb\"\nmsgstr \"Arb\"\n" );
+
+			$rej_target = $canon_ok->migrate_legacy_files( $apache_legacy, $arb_target, true );
+			$this->assertSame( 'failed', $rej_target['status'] ?? '', 'Arbitrary destination directory must be rejected by migrate_legacy_files().' );
+			$this->assertTrue( ! file_exists( $arb_target . '/secret-id_ID.po' ), 'Arbitrary target must remain untouched.' );
+			$this->assertTrue( file_exists( $apache_legacy . '/secret-id_ID.po' ), 'Legacy source must stay preserved when arbitrary target rejected.' );
+
+			$rej_source = $canon_ok->migrate_legacy_files( $arb_source, (string) $st_canon['dir'], true );
+			$this->assertSame( 'failed', $rej_source['status'] ?? '', 'Arbitrary source directory must be rejected by migrate_legacy_files().' );
+			$this->assertTrue( ! file_exists( (string) $st_canon['dir'] . '/arb-id_ID.po' ), 'Canonical target must not ingest arbitrary source.' );
+
+			// 12c. LiteSpeed detection & HTTP probe TLS validation (sslverify=true, TLS failure fails closed, 404 non-WP allowed).
+			$src_storage = (string) file_get_contents( ABSPATH . 'src/Core/LanguageStorage.php' );
+			$this->assertTrue(
+				str_contains( $src_storage, "'sslverify'   => true" ) && ! str_contains( $src_storage, "'sslverify'   => false" ) && ! str_contains( $src_storage, "'sslverify' => false" ),
+				'LanguageStorage HTTP probe must enforce sslverify => true.'
+			);
+
+			$_SERVER['SERVER_SOFTWARE']      = 'LiteSpeed';
+			$GLOBALS['mlbs_test_transients'] = array();
+			$ls_inconclusive                 = new LanguageStorage( static fn(): array => array( 'status' => 'inconclusive', 'code' => 0 ) );
+			$st_ls_inc                       = $ls_inconclusive->ensure_protected_storage( true, false );
+			$this->assertSame( 'litespeed', $st_ls_inc['server_type'] ?? '', 'LiteSpeed detection mismatch.' );
+			$this->assertSame( 'unverified_litespeed', $st_ls_inc['status'] ?? '', 'LiteSpeed inconclusive must fail closed.' );
+			$this->assertTrue( empty( $st_ls_inc['ok'] ) && empty( $st_ls_inc['is_effectively_protected'] ), 'Unverified LiteSpeed must fail closed.' );
+
+			$GLOBALS['mlbs_test_transients'] = array();
+			$ls_ok                           = new LanguageStorage( static fn(): array => array( 'status' => 'blocked', 'code' => 404 ) );
+			$st_ls_ok                        = $ls_ok->ensure_protected_storage( true, false );
+			$this->assertTrue( ! empty( $st_ls_ok['ok'] ) && ! empty( $st_ls_ok['is_effectively_protected'] ), 'LiteSpeed with verified 404 HTTP block must pass.' );
+
+			$GLOBALS['mlbs_test_transients'] = array();
+			$tls_unverified                  = new LanguageStorage( static fn(): array => array( 'status' => 'blocked', 'code' => 403, 'ssl_verified' => false ) );
+			$st_tls_fail                     = $tls_unverified->ensure_protected_storage( true, false );
+			$this->assertSame( 'probe_error', $st_tls_fail['status'] ?? '', 'Unverified TLS probe must fail as probe_error even if HTTP 403 payload claims blocked.' );
+			$this->assertTrue( empty( $st_tls_fail['ok'] ) && empty( $st_tls_fail['is_effectively_protected'] ), 'Unverified TLS response must never grant storage access.' );
+			$assert_writers_blocked( $tls_unverified, 'Unverified TLS' );
+
+			// 13. Outside document root uploads directory (safe even on Nginx / CLI without HTTP probe!).
 			$outside_dir                     = sys_get_temp_dir() . '/mlbs-outside-docroot-' . bin2hex( random_bytes( 4 ) );
 			mkdir( $outside_dir, 0755, true );
 			$GLOBALS['mlbs_test_uploads']    = $outside_dir;
@@ -255,7 +414,8 @@ final class StorageArchitectureTest {
 			$_SERVER['SERVER_SOFTWARE']      = 'nginx/1.26.2';
 			$out_storage                     = new LanguageStorage();
 			$st_out                          = $out_storage->ensure_protected_storage( false, false );
-			$this->assertTrue( ! empty( $st_out['outside_docroot'] ) && ! empty( $st_out['is_effectively_protected'] ), 'Outside-docroot uploads must be recognized as protected.' );
+			$this->assertTrue( ! empty( $st_out['ok'] ) && ! empty( $st_out['outside_docroot'] ) && ! empty( $st_out['is_effectively_protected'] ), 'Outside-docroot uploads must be recognized as protected.' );
+			$this->assertTrue( $out_storage->write_override_file( 'outside-id_ID.po', "msgid \"Out\"\nmsgstr \"Luar\"\n" ), 'Outside-docroot storage must allow verified writes.' );
 		} finally {
 			$GLOBALS['mlbs_test_uploads']     = $orig_uploads;
 			$GLOBALS['mlbs_test_uploads_url'] = $orig_url;
@@ -275,7 +435,7 @@ final class StorageArchitectureTest {
 		mkdir( $base_tmp, 0755, true );
 
 		try {
-			$storage = new LanguageStorage();
+			$storage  = new LanguageStorage( static fn(): array => array( 'status' => 'blocked', 'code' => 403 ) );
 			$compiler = new MoCompiler( $storage );
 			$gettext  = new GettextTranslator( new Settings(), null, $compiler );
 

@@ -126,16 +126,23 @@ final class SiteHealth {
 			);
 		}
 
-		if ( empty( $storage['ok'] ) || empty( $storage['writable'] ) ) {
-			$err = ! empty( $storage['errors'] ) ? implode( ' ', (array) $storage['errors'] ) : __( 'Direktori penyimpanan tidak dapat ditulis atau file proteksi gagal dibuat.', 'multibasa' );
+		if ( empty( $storage['ok'] ) || empty( $storage['writable'] ) || empty( $storage['is_effectively_protected'] ) ) {
+			$err  = ! empty( $storage['errors'] )
+				? implode( ' ', (array) $storage['errors'] )
+				: __( 'Direktori penyimpanan belum terbukti terlindungi dari akses HTTP langsung atau tidak dapat ditulis.', 'multibasa' );
+			$desc = '<p>' . esc_html( $err ) . '</p>'
+				. '<p>' . esc_html__( 'MultiBasa menerapkan kebijakan fail-closed: penulisan katalog dan migrasi dihentikan hingga UPLOADS berada di luar document root atau server web terbukti memblokir akses HTTP langsung (HTTP 403/401/410).', 'multibasa' ) . '</p>';
+			if ( empty( $storage['outside_docroot'] ) ) {
+				$desc .= '<pre><code>' . esc_html( (string) ( $storage['nginx_snippet'] ?? LanguageStorage::NGINX_DENY_SNIPPET ) ) . '</code></pre>';
+			}
 			return array(
-				'label'       => __( 'Penyimpanan katalog bahasa MultiBasa gagal proteksi atau tidak dapat ditulis', 'multibasa' ),
+				'label'       => __( 'Penyimpanan katalog bahasa MultiBasa belum terverifikasi aman (penulisan dihentikan)', 'multibasa' ),
 				'status'      => 'critical',
 				'badge'       => array(
 					'label' => 'MultiBasa',
 					'color' => 'red',
 				),
-				'description' => '<p>' . esc_html( $err ) . '</p>',
+				'description' => $desc,
 				'actions'     => '<p><a href="' . esc_url( $gettext ) . '">' . esc_html__( 'Periksa Status Penyimpanan', 'multibasa' ) . '</a></p>',
 				'test'        => 'multibasa_storage',
 			);
@@ -155,37 +162,23 @@ final class SiteHealth {
 			);
 		}
 
-		if ( ! empty( $storage['is_effectively_protected'] ) ) {
-			return array(
-				'label'       => __( 'Penyimpanan katalog bahasa MultiBasa terlindungi dengan aman', 'multibasa' ),
-				'status'      => 'good',
-				'badge'       => array(
-					'label' => 'MultiBasa',
-					'color' => 'green',
-				),
-				'description' => '<p>' . esc_html(
-					sprintf(
-						/* translators: 1: storage path, 2: server type, 3: protection result */
-						__( 'Katalog .po/.mo/.json tersimpan di %1$s (%2$s, status proteksi: %3$s).', 'multibasa' ),
-						(string) ( $storage['display_path'] ?? 'wp-content/uploads/multibasa/languages/' ),
-						(string) ( $storage['server_type'] ?? 'unknown' ),
-						! empty( $storage['outside_docroot'] ) ? 'outside document root' : (string) ( $storage['http_probe_status'] ?? 'verified' )
-					)
-				) . '</p>',
-				'actions'     => '',
-				'test'        => 'multibasa_storage',
-			);
-		}
-
 		return array(
-			'label'       => __( 'Aturan blokir server web diperlukan untuk direktori katalog MultiBasa (Nginx)', 'multibasa' ),
-			'status'      => 'recommended',
+			'label'       => __( 'Penyimpanan katalog bahasa MultiBasa terlindungi dengan aman', 'multibasa' ),
+			'status'      => 'good',
 			'badge'       => array(
 				'label' => 'MultiBasa',
-				'color' => 'orange',
+				'color' => 'green',
 			),
-			'description' => '<p>' . esc_html__( 'Server Nginx atau proxy Anda tidak membaca berkas .htaccess, sehingga perlindungan akses HTTP langsung belum dapat dipastikan secara otomatis. Tambahkan aturan deny berikut pada konfigurasi Nginx Anda atau pindahkan uploads ke luar document root:', 'multibasa' ) . '</p><pre><code>' . esc_html( (string) ( $storage['nginx_snippet'] ?? LanguageStorage::NGINX_DENY_SNIPPET ) ) . '</code></pre>',
-			'actions'     => '<p><a href="' . esc_url( $gettext ) . '">' . esc_html__( 'Verifikasi di Halaman Tema & Plugin', 'multibasa' ) . '</a></p>',
+			'description' => '<p>' . esc_html(
+				sprintf(
+					/* translators: 1: storage path, 2: server type, 3: protection result */
+					__( 'Katalog .po/.mo/.json tersimpan di %1$s (%2$s, status proteksi: %3$s).', 'multibasa' ),
+					(string) ( $storage['display_path'] ?? 'wp-content/uploads/multibasa/languages/' ),
+					(string) ( $storage['server_type'] ?? 'unknown' ),
+					! empty( $storage['outside_docroot'] ) ? 'outside document root' : (string) ( $storage['http_probe_status'] ?? 'verified' )
+				)
+			) . '</p>',
+			'actions'     => '',
 			'test'        => 'multibasa_storage',
 		);
 	}

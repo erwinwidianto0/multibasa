@@ -342,11 +342,14 @@ final class SecurityReviewRegressionTest {
 		if ( class_exists( '\\MultiBasa\\Admin\\RestController' ) ) {
 			$ref_rest   = new \ReflectionClass( '\\MultiBasa\\Admin\\RestController' );
 			$rest_inst  = $ref_rest->newInstanceWithoutConstructor();
-			$parse_cur  = $ref_rest->getMethod( 'parse_media_cursor' );
+			$parse_cur = $ref_rest->getMethod( 'parse_media_cursor' );
 			$parse_cur->setAccessible( true );
-			$tampered   = $parse_cur->invoke( $rest_inst, 'invalid.cursor', 'date', 'DESC', '' );
+			$tampered  = $parse_cur->invoke( $rest_inst, 'invalid.cursor', 'date', 'DESC', '' );
 			if ( ! is_array( $tampered ) || empty( $tampered['invalid'] ) ) {
 				throw new \RuntimeException( 'Tampered media cursor must be flagged as invalid.' );
+			}
+			if ( ! str_contains( $rest_code, 'aes-256-gcm' ) || ! str_contains( $rest_code, 'db_has_more' ) || ! str_contains( $rest_code, '$hit_batch_cap' ) ) {
+				throw new \RuntimeException( 'Media pagination must use opaque encrypted cursors and preserve continuation when MEDIA_MAX_BATCHES is reached.' );
 			}
 		}
 	}

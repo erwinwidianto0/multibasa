@@ -2687,7 +2687,8 @@ final class RestController {
 	}
 
 	/**
-	 * Sign an opaque keyset cursor bound to user, sort order, and search string.
+	 * Seal an opaque authenticated keyset cursor bound to user, sort order, and search string
+	 * without exposing underlying attachment IDs, titles, or dates to base64 inspection.
 	 */
 	private function build_media_cursor( \WP_Post $last_att, string $orderby, string $order, string $search ): string {
 		$val = match ( $orderby ) {
@@ -2695,24 +2696,46 @@ final class RestController {
 			'id'    => (string) (int) $last_att->ID,
 			default => (string) $last_att->post_date,
 		};
+		$uid          = function_exists( 'get_current_user_id' ) ? (int) get_current_user_id() : 0;
+		$search_hash  = hash( 'sha256', $search );
 		$payload_data = array(
-			'v'   => 1,
-			'u'   => get_current_user_id(),
+			'v'   => 2,
+			'u'   => $uid,
 			'ob'  => $orderby,
 			'o'   => $order,
-			'sh'  => hash( 'sha256', $search ),
+			'sh'  => $search_hash,
 			'val' => $val,
 			'id'  => (int) $last_att->ID,
 		);
-		$encoded      = rtrim( strtr( base64_encode( (string) wp_json_encode( $payload_data ) ), '+/', '-_' ), '=' );
-		$sig          = function_exists( 'wp_hash' )
-			? wp_hash( 'mlbs_media_cursor:' . $encoded, 'nonce' )
-			: hash_hmac( 'sha256', 'mlbs_media_cursor:' . $encoded, defined( 'AUTH_KEY' ) ? (string) AUTH_KEY : 'mlbs' );
-		return $encoded . '.' . $sig;
+		$json   = (string) wp_json_encode( $payload_data );
+		$secret = function_exists( 'wp_salt' ) ? (string) wp_salt( 'auth' ) : ( defined( 'AUTH_KEY' ) ? (string) AUTH_KEY : 'mlbs' );
+
+		if (
+			function_exists( 'openssl_encrypt' )
+			&& function_exists( 'openssl_get_cipher_methods' )
+			&& in_array( 'aes-256-gcm', openssl_get_cipher_methods(), true )
+		) {
+			$key = hash( 'sha256', $secret . '|mlbs_media_cursor_v2', true );
+			$iv  = random_bytes( 12 );
+			$aad = $uid . '|' . $orderby . '|' . $order . '|' . $search_hash;
+			$tag = '';
+			$ct  = openssl_encrypt( $json, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag, $aad, 16 );
+			if ( false !== $ct && 16 === strlen( $tag ) ) {
+				return 'v2.' . bin2hex( $iv ) . '.' . bin2hex( $tag ) . '.' . bin2hex( $ct );
+			}
+		}
+
+		// Fallback if OpenSSL AES-GCM is absent: store payload server-side in a short-lived transient keyed by HMAC token.
+		$nonce = bin2hex( random_bytes( 16 ) );
+		if ( function_exists( 'set_transient' ) ) {
+			set_transient( 'mlbs_mc_' . $nonce, $payload_data, HOUR_IN_SECONDS );
+		}
+		$sig = hash_hmac( 'sha256', 't2:' . $nonce . ':' . $uid . ':' . $orderby . ':' . $order . ':' . $search_hash, $secret );
+		return 't2.' . $nonce . '.' . $sig;
 	}
 
 	/**
-	 * Verify and decode a caller-supplied keyset cursor.
+	 * Verify and decode a caller-supplied opaque keyset cursor.
 	 *
 	 * @return array<string, mixed>|null Null when empty, `['invalid' => true]` if tampered/mismatched.
 	 */
@@ -2720,29 +2743,61 @@ final class RestController {
 		if ( '' === $cursor ) {
 			return null;
 		}
-		$parts = explode( '.', $cursor, 2 );
-		if ( 2 !== count( $parts ) || '' === $parts[0] || '' === $parts[1] ) {
+		$uid         = function_exists( 'get_current_user_id' ) ? (int) get_current_user_id() : 0;
+		$search_hash = hash( 'sha256', $search );
+		$secret      = function_exists( 'wp_salt' ) ? (string) wp_salt( 'auth' ) : ( defined( 'AUTH_KEY' ) ? (string) AUTH_KEY : 'mlbs' );
+		$hex_decode  = static function ( string $encoded ): string|false {
+			if ( '' === $encoded || 0 !== ( strlen( $encoded ) % 2 ) || 1 !== preg_match( '/^[a-f0-9]+$/', $encoded ) ) {
+				return false;
+			}
+			return hex2bin( $encoded );
+		};
+
+		$decoded = null;
+		if ( str_starts_with( $cursor, 'v2.' ) ) {
+			$parts = explode( '.', $cursor, 4 );
+			if (
+				4 !== count( $parts )
+				|| ! function_exists( 'openssl_decrypt' )
+				|| ! function_exists( 'openssl_get_cipher_methods' )
+				|| ! in_array( 'aes-256-gcm', openssl_get_cipher_methods(), true )
+			) {
+				return array( 'invalid' => true );
+			}
+			$iv  = $hex_decode( $parts[1] );
+			$tag = $hex_decode( $parts[2] );
+			$ct  = $hex_decode( $parts[3] );
+			if ( false === $iv || false === $tag || false === $ct || 12 !== strlen( $iv ) || 16 !== strlen( $tag ) ) {
+				return array( 'invalid' => true );
+			}
+			$key       = hash( 'sha256', $secret . '|mlbs_media_cursor_v2', true );
+			$aad       = $uid . '|' . $orderby . '|' . $order . '|' . $search_hash;
+			$plaintext = openssl_decrypt( $ct, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag, $aad );
+			if ( false === $plaintext ) {
+				return array( 'invalid' => true );
+			}
+			$decoded = json_decode( $plaintext, true );
+		} elseif ( str_starts_with( $cursor, 't2.' ) ) {
+			$parts = explode( '.', $cursor, 3 );
+			if ( 3 !== count( $parts ) || 1 !== preg_match( '/^[a-f0-9]{32}$/', $parts[1] ) ) {
+				return array( 'invalid' => true );
+			}
+			$expected = hash_hmac( 'sha256', 't2:' . $parts[1] . ':' . $uid . ':' . $orderby . ':' . $order . ':' . $search_hash, $secret );
+			if ( ! hash_equals( $expected, $parts[2] ) ) {
+				return array( 'invalid' => true );
+			}
+			$decoded = function_exists( 'get_transient' ) ? get_transient( 'mlbs_mc_' . $parts[1] ) : false;
+		} else {
 			return array( 'invalid' => true );
 		}
-		$expected = function_exists( 'wp_hash' )
-			? wp_hash( 'mlbs_media_cursor:' . $parts[0], 'nonce' )
-			: hash_hmac( 'sha256', 'mlbs_media_cursor:' . $parts[0], defined( 'AUTH_KEY' ) ? (string) AUTH_KEY : 'mlbs' );
-		if ( ! hash_equals( $expected, $parts[1] ) ) {
-			return array( 'invalid' => true );
-		}
-		$padded = strtr( $parts[0], '-_', '+/' );
-		$mod    = strlen( $padded ) % 4;
-		if ( $mod > 0 ) {
-			$padded .= str_repeat( '=', 4 - $mod );
-		}
-		$decoded = json_decode( (string) base64_decode( $padded, true ), true );
+
 		if (
 			! is_array( $decoded )
-			|| 1 !== (int) ( $decoded['v'] ?? 0 )
-			|| (int) ( $decoded['u'] ?? -1 ) !== get_current_user_id()
+			|| 2 !== (int) ( $decoded['v'] ?? 0 )
+			|| (int) ( $decoded['u'] ?? -1 ) !== $uid
 			|| (string) ( $decoded['ob'] ?? '' ) !== $orderby
 			|| (string) ( $decoded['o'] ?? '' ) !== $order
-			|| (string) ( $decoded['sh'] ?? '' ) !== hash( 'sha256', $search )
+			|| (string) ( $decoded['sh'] ?? '' ) !== $search_hash
 			|| (int) ( $decoded['id'] ?? 0 ) <= 0
 		) {
 			return array( 'invalid' => true );
@@ -2756,10 +2811,11 @@ final class RestController {
 
 	/**
 	 * Fetch one bounded candidate batch `(attachment_id => parent_id)` pushed down
-	 * with SQL parent visibility and optional keyset seek constraints.
+	 * with SQL parent visibility and optional keyset seek constraints (+1 lookahead
+	 * row detects whether DB candidates continue beyond this batch without counting restricted items).
 	 *
 	 * @param array<string, mixed>|null $cursor Decoded keyset cursor.
-	 * @return array<int, int> Map of attachment ID => parent post ID in sort order.
+	 * @return array{items: array<int, int>, db_has_more: bool}
 	 */
 	private function fetch_media_candidate_batch(
 		string $search,
@@ -2771,7 +2827,7 @@ final class RestController {
 	): array {
 		global $wpdb;
 
-		$user_id          = (int) get_current_user_id();
+		$user_id          = function_exists( 'get_current_user_id' ) ? (int) get_current_user_id() : 0;
 		$can_edit_others  = $this->current_user_can_any_parent_cap( 'edit_others_posts' ) ? 1 : 0;
 		$can_read_private = $this->current_user_can_any_parent_cap( 'read_private_posts' ) ? 1 : 0;
 		$batch_limit      = max( 1, min( 96, $batch_limit ) );
@@ -2858,7 +2914,7 @@ final class RestController {
 					'post_type'              => 'attachment',
 					'post_status'            => 'inherit',
 					'post_mime_type'         => self::ALLOWED_MEDIA_MIME_TYPES,
-					'posts_per_page'         => $batch_limit,
+					'posts_per_page'         => $batch_limit + 1,
 					'offset'                 => is_array( $cursor ) ? 0 : $offset,
 					's'                      => $search,
 					'orderby'                => array(
@@ -2889,14 +2945,20 @@ final class RestController {
 				}
 			}
 		}
-		return $map;
+
+		$db_has_more = count( $map ) > $batch_limit;
+		return array(
+			'items'       => $db_has_more ? array_slice( $map, 0, $batch_limit, true ) : $map,
+			'db_has_more' => $db_has_more,
+		);
 	}
 
 	/**
 	 * List readable WordPress Media Library images for the Live Translate Image Picker modal.
 	 *
 	 * Uses strictly bounded SQL batches, bulk cache priming (zero N+1), object-level
-	 * attachment + parent capability filtering, and leak-free pagination metadata.
+	 * attachment + parent capability filtering, and leak-free continuation pagination
+	 * even when `MEDIA_MAX_BATCHES` is reached before filling `$per_page`.
 	 */
 	public function list_live_editor_media( \WP_REST_Request $request ): \WP_REST_Response {
 		$params   = $this->sanitize_media_list_params( $request );
@@ -2918,26 +2980,34 @@ final class RestController {
 		}
 
 		$using_cursor         = is_array( $cursor );
+		$seek_cursor          = $using_cursor ? $cursor : null;
 		$skip_remaining       = $using_cursor ? 0 : ( $page - 1 ) * $per_page;
 		$target_collect       = $per_page + 1; // +1 lookahead determines has_more without counting restricted items.
 		$batch_limit          = min( 96, max( 48, $per_page * 2 ) );
-		$sql_offset           = 0;
+		$max_batches          = function_exists( 'apply_filters' )
+			? max( 1, min( self::MEDIA_MAX_BATCHES, (int) apply_filters( 'multibasa_live_editor_media_max_batches', self::MEDIA_MAX_BATCHES ) ) )
+			: self::MEDIA_MAX_BATCHES;
 		$batches_run          = 0;
 		$authorized_page_atts = array();
+		$authorized_collected = 0;
 		$authorized_seen      = 0;
 		$has_more             = false;
+		$hit_batch_cap        = false;
+		$last_scanned_att     = null;
 
-		while ( $batches_run < self::MEDIA_MAX_BATCHES && count( $authorized_page_atts ) < $target_collect ) {
+		while ( $batches_run < $max_batches && $authorized_collected < $target_collect ) {
 			++$batches_run;
-			$batch_map = $this->fetch_media_candidate_batch(
+			$batch_res   = $this->fetch_media_candidate_batch(
 				$search,
 				$orderby,
 				$order,
-				$sql_offset,
+				0,
 				$batch_limit,
-				$using_cursor ? $cursor : null
+				$seek_cursor
 			);
-			$raw_count = count( $batch_map );
+			$batch_map   = is_array( $batch_res['items'] ?? null ) ? $batch_res['items'] : array();
+			$db_has_more = ! empty( $batch_res['db_has_more'] );
+			$raw_count   = count( $batch_map );
 			if ( 0 === $raw_count ) {
 				break;
 			}
@@ -2954,7 +3024,8 @@ final class RestController {
 				if ( ! ( $att instanceof \WP_Post ) ) {
 					continue;
 				}
-				$last_raw_att = $att;
+				$last_raw_att     = $att;
+				$last_scanned_att = $att;
 				if ( ! in_array( (string) $att->post_mime_type, self::ALLOWED_MEDIA_MIME_TYPES, true ) ) {
 					continue;
 				}
@@ -2969,31 +3040,30 @@ final class RestController {
 				}
 
 				$authorized_page_atts[] = $att;
-				if ( count( $authorized_page_atts ) >= $target_collect ) {
+				++$authorized_collected;
+				if ( $authorized_collected >= $target_collect ) {
 					$has_more = true;
 					break;
 				}
 			}
 
-			if ( $has_more || $raw_count < $batch_limit ) {
+			if ( $has_more || ! $db_has_more || ! ( $last_raw_att instanceof \WP_Post ) ) {
 				break;
 			}
 
-			if ( $using_cursor ) {
-				if ( ! ( $last_raw_att instanceof \WP_Post ) ) {
-					break;
-				}
-				$cursor = array(
-					'val' => match ( $orderby ) {
-						'title' => (string) $last_raw_att->post_title,
-						'id'    => (string) (int) $last_raw_att->ID,
-						default => (string) $last_raw_att->post_date,
-					},
-					'id'  => (int) $last_raw_att->ID,
-				);
-			} else {
-				$sql_offset += $raw_count;
+			if ( $batches_run >= $max_batches ) {
+				$hit_batch_cap = true;
+				break;
 			}
+
+			$seek_cursor = array(
+				'val' => match ( $orderby ) {
+					'title' => (string) $last_raw_att->post_title,
+					'id'    => (string) (int) $last_raw_att->ID,
+					default => (string) $last_raw_att->post_date,
+				},
+				'id'  => (int) $last_raw_att->ID,
+			);
 		}
 
 		$page_atts = array_slice( $authorized_page_atts, 0, $per_page );
@@ -3018,13 +3088,20 @@ final class RestController {
 			);
 		}
 
-		$next_cursor = '';
-		if ( $has_more && ! empty( $page_atts ) ) {
-			$last_item   = end( $page_atts );
-			$next_cursor = $last_item instanceof \WP_Post
-				? $this->build_media_cursor( $last_item, $orderby, $order, $search )
-				: '';
+		// Preserve continuation when MEDIA_MAX_BATCHES was hit while DB candidates still exist beyond $last_scanned_att.
+		if ( ! $has_more && $hit_batch_cap && $last_scanned_att instanceof \WP_Post ) {
+			$has_more      = true;
+			$cursor_anchor = $last_scanned_att;
+		} elseif ( $has_more && ! empty( $page_atts ) ) {
+			$last_item     = end( $page_atts );
+			$cursor_anchor = $last_item instanceof \WP_Post ? $last_item : null;
+		} else {
+			$cursor_anchor = null;
 		}
+
+		$next_cursor = ( $has_more && $cursor_anchor instanceof \WP_Post )
+			? $this->build_media_cursor( $cursor_anchor, $orderby, $order, $search )
+			: '';
 
 		if ( $using_cursor ) {
 			$total_pages = $has_more
@@ -3331,6 +3408,9 @@ final class RestController {
 
 		try {
 			$res = $this->plugin->gettext_ai()->translate_missing_batch( $domain, $locale, 40, true );
+			if ( ! empty( $res['storage'] ) && is_array( $res['storage'] ) ) {
+				$res['storage'] = $this->format_storage_snapshot( $res['storage'] );
+			}
 			return rest_ensure_response( $res );
 		} catch ( ProviderException $e ) {
 			return new \WP_REST_Response(

@@ -41,6 +41,7 @@ $mlbs_cleanup_site = static function (): void {
 		'mlbs_roles_version',
 		'mlbs_official_packs',
 		'mlbs_storage_migration_state',
+		'mlbs_storage_blocked_notice',
 	);
 	foreach ( $options as $opt ) {
 		delete_option( $opt );

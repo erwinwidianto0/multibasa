@@ -364,8 +364,8 @@ final class GettextTranslator {
 			return array();
 		}
 
-		$storage = $this->compiler->storage()->ensure_protected_storage( false, false );
-		if ( empty( $storage['ok'] ) || empty( $storage['writable'] ) || empty( $storage['dir'] ) ) {
+		$storage = $this->compiler->storage()->ensure_writable_storage( false, false );
+		if ( ! $this->compiler->storage()->is_status_writable_and_protected( $storage ) ) {
 			return array();
 		}
 
@@ -599,12 +599,19 @@ final class GettextTranslator {
 		$mo_bin   = $this->compiler->compile_mo( $clean_entries, $headers );
 		$jed_json = $this->compiler->compile_jed_json( $clean_entries, $safe_domain, $safe_locale );
 
-		return $this->compiler->write_bundle_atomically(
+		$written = $this->compiler->write_bundle_atomically(
 			array(
 				$prefix . '.po'   => $po_str,
 				$prefix . '.mo'   => $mo_bin,
 				$prefix . '.json' => $jed_json,
 			)
+		);
+
+		return array(
+			'ok'      => ! empty( $written['ok'] ),
+			'files'   => is_array( $written['files'] ?? null ) ? $written['files'] : array(),
+			'error'   => (string) ( $written['error'] ?? '' ),
+			'storage' => is_array( $written['status'] ?? null ) ? $written['status'] : null,
 		);
 	}
 
@@ -730,7 +737,7 @@ final class GettextTranslator {
 	public function verify_and_migrate_storage( bool $force_migration = true ): array {
 		$storage = $this->compiler->storage();
 		$status  = $storage->ensure_protected_storage( true, false );
-		if ( $force_migration && ! empty( $status['ok'] ) && ! empty( $status['dir'] ) && ! empty( $status['legacy_dir'] ) && ! empty( $status['writable'] ) ) {
+		if ( $force_migration && $storage->is_status_writable_and_protected( $status ) && ! empty( $status['legacy_dir'] ) ) {
 			$status['migration'] = $storage->migrate_legacy_files(
 				(string) $status['legacy_dir'],
 				(string) $status['dir'],

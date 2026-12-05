@@ -136,12 +136,34 @@ open(path, "w", encoding="utf-8").write(txt)
 PY
   fi
 
+  # Normalize release package permissions strictly: 0755 for directories, 0644 for files (never 0666/0777).
+  chmod 0755 "$stage_plugin"
+  find "$stage_plugin" -type d -exec chmod 0755 {} +
+  find "$stage_plugin" -type f -exec chmod 0644 {} +
+
   local zip_name="${dist_slug}-${VERSION}.zip"
   local zip_path="${OUT_DIR%/}/${zip_name}"
   rm -f "$zip_path"
 
   (cd "$stage_root" && zip -rq "$zip_path" "$dist_slug")
   unzip -t "$zip_path" >/dev/null
+  python3 - "$zip_path" <<'PY'
+import stat, sys, zipfile
+zip_path = sys.argv[1]
+bad = []
+with zipfile.ZipFile(zip_path, "r") as zf:
+    for info in zf.infolist():
+        mode = stat.S_IMODE(info.external_attr >> 16)
+        expected = 0o755 if info.is_dir() else 0o644
+        if mode != expected:
+            bad.append((info.filename, oct(mode), oct(expected)))
+if bad:
+    for row in bad[:20]:
+        sys.stderr.write(f"BAD_ZIP_PERM: {row[0]} got {row[1]} expected {row[2]}\n")
+    sys.stderr.write(f"Total invalid ZIP permissions: {len(bad)}\n")
+    sys.exit(1)
+print(f"VERIFIED_ZIP_PERMS: {zip_path} (all dirs=0755, all files=0644)")
+PY
 
   local sha256
   sha256="$(shasum -a 256 "$zip_path" | awk '{print $1}')"

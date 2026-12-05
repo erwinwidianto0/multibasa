@@ -20,17 +20,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class OutputFilter {
 
-	private const LEGACY_OB_HANDLER_NAME = __CLASS__ . '::filter_legacy_output_buffer';
-
 	private Router $router;
 	private TranslationRepo $translations;
-	private bool $filtering                   = false;
-	private int $pre_ob_level                 = 0;
-	private int $opened_ob_level              = 0;
-	private bool $legacy_buffer_active        = false;
+	private bool $filtering                    = false;
+	private bool $redirect_detected            = false;
 	private bool $core_enhancement_buffer_used = false;
-	private bool $component_fallback_hooked   = false;
-	private bool $applying_visual_buffer      = false;
+	private bool $component_fallback_hooked    = false;
+	private bool $applying_visual_buffer       = false;
 
 	/** @var array<string, string> */
 	private array $active_excluded_selectors = array();
@@ -88,6 +84,7 @@ final class OutputFilter {
 		add_filter( 'widget_block_content', array( $this, 'filter_widget_content' ), 20, 1 );
 		add_filter( 'widget_block_content', array( $this, 'rewrite_internal_links_in_html' ), 99 );
 		add_filter( 'get_post_metadata', array( $this, 'filter_custom_post_meta' ), 20, 4 );
+		add_filter( 'wp_redirect', array( $this, 'on_wp_redirect' ), 1, 1 );
 		add_action( 'template_redirect', array( $this, 'maybe_start_visual_string_buffer' ), 2 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_dynamic_dom_script' ), 99 );
 	}
@@ -685,26 +682,26 @@ final class OutputFilter {
 		add_filter( 'ngettext', array( $this, 'filter_visual_ngettext' ), 999, 5 );
 		add_filter( 'ngettext_with_context', array( $this, 'filter_visual_ngettext_ctx' ), 999, 6 );
 
-		$force_legacy = function_exists( 'apply_filters' )
-			&& (bool) apply_filters( 'multibasa_force_legacy_output_buffer', false );
+		$prefer_components = function_exists( 'apply_filters' )
+			&& (bool) apply_filters( 'multibasa_prefer_component_visual_filters', false );
+
+		if ( $this->redirect_detected || self::has_fatal_shutdown_error() || ! $this->is_html_response_context() ) {
+			return;
+		}
 
 		// WordPress 6.9+ native template enhancement output buffer strategy:
-		// Only rely on wp_template_enhancement_output_buffer when core actually supports
-		// and hooks it; verify execution before template inclusion and degrade gracefully if opted out.
-		if ( ! $force_legacy && $this->supports_core_template_enhancement_buffer() ) {
+		// Let WordPress Core own the output buffer lifecycle completely; never open a global
+		// ob_start() from plugin code. If Core opts out (e.g. Elementor), fall back cleanly
+		// to granular WordPress component filters before template inclusion.
+		if ( ! $prefer_components && $this->supports_core_template_enhancement_buffer() ) {
 			add_filter( 'wp_template_enhancement_output_buffer', array( $this, 'filter_template_enhancement_output_buffer' ), 20, 2 );
 			add_action( 'wp_template_enhancement_output_buffer_started', array( $this, 'on_core_enhancement_buffer_started' ) );
 			add_action( 'wp_before_include_template', array( $this, 'ensure_visual_strategy_before_include_template' ), 1001 );
 			return;
 		}
 
-		// WordPress 6.4–6.8 (and fallback mode): attempt request-scoped whole-response buffer
-		// unless disabled by site filter, otherwise degrade transparently to component filters.
-		$allow_legacy = ! function_exists( 'apply_filters' )
-			|| (bool) apply_filters( 'multibasa_enable_legacy_output_buffer', true );
-		if ( ! $allow_legacy || ! $this->start_legacy_output_buffer() ) {
-			$this->register_component_visual_fallbacks();
-		}
+		// WordPress 6.4–6.8 (and fallback mode): use granular component filters with zero global ob_start().
+		$this->register_component_visual_fallbacks();
 	}
 
 	/**
@@ -740,17 +737,13 @@ final class OutputFilter {
 	/**
 	 * Verify right after Core priority 1000 on `wp_before_include_template` whether Core
 	 * started its enhancement buffer; if disabled (for instance by Elementor on WP 6.9+)
-	 * fall back cleanly to our request-scoped non-hoisting buffer or component filters.
+	 * fall back cleanly to granular component filters without opening any global ob_start().
 	 */
 	public function ensure_visual_strategy_before_include_template(): void {
-		if ( $this->core_enhancement_buffer_used || $this->legacy_buffer_active ) {
+		if ( $this->core_enhancement_buffer_used || ! $this->is_html_response_context() ) {
 			return;
 		}
-		$allow_legacy = ! function_exists( 'apply_filters' )
-			|| (bool) apply_filters( 'multibasa_enable_legacy_output_buffer', true );
-		if ( ! $allow_legacy || ! $this->start_legacy_output_buffer() ) {
-			$this->register_component_visual_fallbacks();
-		}
+		$this->register_component_visual_fallbacks();
 	}
 
 	/**
@@ -765,124 +758,155 @@ final class OutputFilter {
 	}
 
 	/**
-	 * Fallback callback for the request-scoped response buffer on WordPress 6.4–6.8.
-	 *
-	 * Respects PHP output handler clean/discard phases, non-HTML headers, redirects,
-	 * fatal shutdown errors, and exceptions so responses are never corrupted or dropped.
-	 */
-	public function filter_legacy_output_buffer( string $html, int $phase = 0 ): string {
-		$is_final = defined( 'PHP_OUTPUT_HANDLER_FINAL' ) && ( $phase & PHP_OUTPUT_HANDLER_FINAL ) !== 0;
-		if ( $is_final ) {
-			$this->legacy_buffer_active = false;
-			$this->opened_ob_level      = 0;
-		}
-		if ( defined( 'PHP_OUTPUT_HANDLER_CLEAN' ) && ( $phase & PHP_OUTPUT_HANDLER_CLEAN ) !== 0 ) {
-			return $html;
-		}
-		if ( self::has_fatal_shutdown_error() || ! self::is_html_response_context() ) {
-			return $html;
-		}
-		$filtered = $this->apply_visual_buffer_safely( $html );
-		return is_string( $filtered ) ? $filtered : $html;
-	}
-
-	/**
-	 * Flush only the exact buffer opened by this OutputFilter instance during `shutdown`
-	 * (priority 0, before core `wp_ob_end_flush_all()` at priority 1), never closing or
-	 * corrupting a parent cache/core/theme buffer or mismatched child buffer.
-	 */
-	public function flush_legacy_output_buffer(): void {
-		if ( ! $this->legacy_buffer_active || $this->opened_ob_level <= 0 ) {
-			return;
-		}
-
-		$current_level = ob_get_level();
-		if ( $current_level === $this->opened_ob_level && $this->is_own_top_output_buffer() ) {
-			$this->legacy_buffer_active = false;
-			$this->opened_ob_level      = 0;
-			$this->pre_ob_level         = 0;
-			ob_end_flush();
-			return;
-		}
-
-		// If our buffer was already closed/cleaned externally below opened_ob_level, clear state
-		// without touching any parent/core/theme buffer. If a child buffer sits above us (> opened_ob_level),
-		// keep legacy_buffer_active cleared only after WP's wp_ob_end_flush_all() invokes filter_legacy_output_buffer.
-		if ( $current_level < $this->opened_ob_level ) {
-			$this->legacy_buffer_active = false;
-			$this->opened_ob_level      = 0;
-			$this->pre_ob_level         = 0;
-		}
-	}
-
-	/**
-	 * Expose internal buffer lifecycle state for deterministic verification tests.
+	 * Expose visual-filtering strategy and buffer diagnostics (MultiBasa never opens
+	 * cross-hook output buffers of its own).
 	 *
 	 * @return array<string, mixed>
 	 */
 	public function get_output_buffer_state(): array {
+		$ob_level = function_exists( 'ob_get_level' ) ? ob_get_level() : 0;
 		return array(
-			'pre_ob_level'               => $this->pre_ob_level,
-			'opened_ob_level'            => $this->opened_ob_level,
-			'legacy_buffer_active'       => $this->legacy_buffer_active,
-			'core_enhancement_used'      => $this->core_enhancement_buffer_used,
-			'component_fallback_hooked'  => $this->component_fallback_hooked,
-			'current_ob_level'           => function_exists( 'ob_get_level' ) ? ob_get_level() : 0,
+			'strategy'                  => $this->core_enhancement_buffer_used
+				? 'wp_core_enhancement'
+				: ( $this->component_fallback_hooked ? 'component_filters' : 'none' ),
+			'pre_ob_level'              => $ob_level,
+			'opened_ob_level'           => 0,
+			'legacy_buffer_active'      => false,
+			'core_enhancement_used'     => $this->core_enhancement_buffer_used,
+			'component_fallback_hooked' => $this->component_fallback_hooked,
+			'current_ob_level'          => $ob_level,
 		);
 	}
 
 	/**
-	 * Open one non-flushable, removable, cleanable legacy output buffer when absent.
-	 */
-	private function start_legacy_output_buffer(): bool {
-		if ( $this->legacy_buffer_active || ! function_exists( 'ob_start' ) ) {
-			return $this->legacy_buffer_active;
-		}
-		if ( self::is_redirect_or_non_html_headers() ) {
-			return false;
-		}
-
-		$flags = ( defined( 'PHP_OUTPUT_HANDLER_STDFLAGS' ) && defined( 'PHP_OUTPUT_HANDLER_FLUSHABLE' ) )
-			? ( PHP_OUTPUT_HANDLER_STDFLAGS ^ PHP_OUTPUT_HANDLER_FLUSHABLE )
-			: 0;
-
-		$pre_level = ob_get_level();
-		$started   = ob_start( array( $this, 'filter_legacy_output_buffer' ), 0, $flags );
-		if ( ! $started ) {
-			return false;
-		}
-
-		$this->pre_ob_level         = $pre_level;
-		$this->opened_ob_level      = ob_get_level();
-		$this->legacy_buffer_active = true;
-		if ( function_exists( 'add_action' ) ) {
-			add_action( 'shutdown', array( $this, 'flush_legacy_output_buffer' ), 0 );
-		}
-		return true;
-	}
-
-	/**
-	 * Register granular WordPress component filters when full-response buffering is
-	 * skipped or disabled (transparent graceful degradation for Gutenberg, content,
-	 * menus, and widgets without global `ob_start()`).
+	 * Register granular WordPress component filters on WordPress 6.4–6.8 and whenever Core
+	 * template enhancement buffering is skipped/disabled (zero global `ob_start()`).
 	 */
 	private function register_component_visual_fallbacks(): void {
-		if ( $this->component_fallback_hooked ) {
+		if ( $this->component_fallback_hooked || $this->core_enhancement_buffer_used ) {
 			return;
 		}
 		$this->component_fallback_hooked = true;
 		$apply_visual                    = fn( mixed $html ): mixed => $this->apply_visual_buffer_safely( $html );
+		$apply_plain                     = fn( mixed $text ): mixed => $this->apply_visual_plain_text_safely( $text );
 
 		add_filter( 'the_content', $apply_visual, 999 );
-		add_filter( 'render_block', $apply_visual, 999 );
+		add_filter( 'the_excerpt', $apply_visual, 999 );
+		add_filter( 'render_block', array( $this, 'filter_block_visual_strings' ), 999, 2 );
 		add_filter( 'widget_text', $apply_visual, 999 );
 		add_filter( 'widget_block_content', $apply_visual, 999 );
 		add_filter( 'wp_nav_menu', $apply_visual, 999 );
+		add_filter( 'elementor/frontend/the_content', array( $this, 'filter_visual_strings_in_fragment' ), 999 );
+		add_filter( 'comment_text', $apply_visual, 999 );
+		add_filter( 'term_description', $apply_visual, 999 );
+		add_filter( 'wp_list_categories', $apply_visual, 999 );
+		add_filter( 'the_category', $apply_visual, 999 );
+
+		// Plain-text & document-title visual filters for Classic themes, Gutenberg titles, and archives.
+		add_filter( 'document_title_parts', array( $this, 'filter_visual_document_title_parts' ), 999, 1 );
+		add_filter( 'the_title', $apply_plain, 999 );
+		add_filter( 'single_post_title', $apply_plain, 999 );
+		add_filter( 'widget_title', $apply_plain, 999 );
+		add_filter( 'get_the_archive_title', $apply_plain, 999 );
+		add_filter( 'get_the_excerpt', $apply_plain, 999 );
+		add_filter( 'nav_menu_item_title', $apply_plain, 999 );
+		add_filter( 'wp_get_attachment_image_attributes', array( $this, 'filter_visual_image_attributes' ), 999, 1 );
+	}
+
+	/**
+	 * Apply visual string replacements to rendered Gutenberg / FSE blocks while preserving switchers.
+	 *
+	 * @param mixed $block_content Rendered block HTML.
+	 * @param mixed $block         Parsed block metadata.
+	 * @return mixed
+	 */
+	public function filter_block_visual_strings( mixed $block_content, mixed $block = null ): mixed {
+		if ( is_array( $block ) && 'multibasa/language-switcher' === (string) ( $block['blockName'] ?? '' ) ) {
+			return $block_content;
+		}
+		return $this->apply_visual_buffer_safely( $block_content );
+	}
+
+	/**
+	 * Apply visual string replacements to plain-text titles/labels without modifying markup structure.
+	 */
+	private function apply_visual_plain_text_safely( mixed $value ): mixed {
+		if (
+			$this->applying_visual_buffer
+			|| self::has_fatal_shutdown_error()
+			|| ! $this->is_html_response_context()
+			|| ! is_string( $value )
+			|| empty( $this->active_visual_map )
+		) {
+			return $value;
+		}
+		$trimmed = trim( $value );
+		if ( '' === $trimmed ) {
+			return $value;
+		}
+		if ( str_contains( $value, '<' ) ) {
+			return $this->apply_visual_buffer_safely( $value );
+		}
+
+		$this->applying_visual_buffer = true;
+		try {
+			$decoded = html_entity_decode( $trimmed, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+			$hit     = null;
+			foreach ( array( $trimmed, $decoded, preg_replace( '/\s+/u', ' ', $decoded ) ?? $decoded ) as $cand ) {
+				if ( '' !== $cand && isset( $this->active_visual_map[ $cand ] ) && '' !== trim( (string) $this->active_visual_map[ $cand ] ) ) {
+					$hit = (string) $this->active_visual_map[ $cand ];
+					break;
+				}
+			}
+			if ( null === $hit ) {
+				return $value;
+			}
+			$safe = TranslationRepo::sanitize_translation_text( 'visual_string', '', $decoded, $hit );
+			preg_match( '/^(\s*)/u', $value, $lm );
+			preg_match( '/(\s*)$/u', $value, $tm );
+			return ( $lm[1] ?? '' ) . $safe . ( $tm[1] ?? '' );
+		} catch ( \Throwable $e ) {
+			return $value;
+		} finally {
+			$this->applying_visual_buffer = false;
+		}
+	}
+
+	/**
+	 * Apply visual string overrides cleanly to document `<title>` parts.
+	 */
+	public function filter_visual_document_title_parts( mixed $parts ): mixed {
+		if ( ! is_array( $parts ) || empty( $this->active_visual_map ) ) {
+			return $parts;
+		}
+		foreach ( array( 'title', 'tagline', 'site' ) as $key ) {
+			if ( isset( $parts[ $key ] ) && is_string( $parts[ $key ] ) ) {
+				$parts[ $key ] = $this->apply_visual_plain_text_safely( $parts[ $key ] );
+			}
+		}
+		return $parts;
+	}
+
+	/**
+	 * Apply visual string overrides cleanly to image `alt` / `title` / `src` attributes in component mode.
+	 */
+	public function filter_visual_image_attributes( mixed $attr ): mixed {
+		if ( ! is_array( $attr ) || empty( $this->active_visual_map ) || self::has_fatal_shutdown_error() || ! $this->is_html_response_context() ) {
+			return $attr;
+		}
+		foreach ( array( 'alt', 'title' ) as $key ) {
+			if ( isset( $attr[ $key ] ) && is_string( $attr[ $key ] ) ) {
+				$attr[ $key ] = $this->apply_visual_plain_text_safely( $attr[ $key ] );
+			}
+		}
+		return $attr;
 	}
 
 	private function apply_visual_buffer_safely( mixed $html ): mixed {
 		if (
 			$this->applying_visual_buffer
+			|| self::has_fatal_shutdown_error()
+			|| ! $this->is_html_response_context()
 			|| ! is_string( $html )
 			|| '' === trim( $html )
 			|| ! str_contains( $html, '<' )
@@ -901,16 +925,15 @@ final class OutputFilter {
 		}
 	}
 
-	private function is_own_top_output_buffer(): bool {
-		if ( ! function_exists( 'ob_get_status' ) ) {
-			return false;
-		}
-		$stack = ob_get_status( true );
-		if ( ! is_array( $stack ) || empty( $stack ) ) {
-			return false;
-		}
-		$top = end( $stack );
-		return is_array( $top ) && self::LEGACY_OB_HANDLER_NAME === (string) ( $top['name'] ?? '' );
+	/**
+	 * Mark redirect responses cleanly so visual filters never rewrite redirect bodies/headers.
+	 *
+	 * @param mixed $location Redirect destination URL.
+	 * @return mixed
+	 */
+	public function on_wp_redirect( mixed $location ): mixed {
+		$this->redirect_detected = true;
+		return $location;
 	}
 
 	private static function has_fatal_shutdown_error(): bool {
@@ -925,17 +948,33 @@ final class OutputFilter {
 		);
 	}
 
-	private static function is_redirect_or_non_html_headers(): bool {
+	private function is_redirect_or_non_html_headers(): bool {
+		if ( $this->redirect_detected ) {
+			return true;
+		}
+		if (
+			( function_exists( 'is_feed' ) && is_feed() )
+			|| ( function_exists( 'is_robots' ) && is_robots() )
+			|| ( function_exists( 'is_trackback' ) && is_trackback() )
+			|| ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() )
+			|| ( function_exists( 'wp_is_json_request' ) && wp_is_json_request() )
+			|| ( function_exists( 'wp_is_xml_request' ) && wp_is_xml_request() )
+			|| ( defined( 'REST_REQUEST' ) && REST_REQUEST )
+			|| ( defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST )
+		) {
+			return true;
+		}
 		if ( function_exists( 'http_response_code' ) ) {
 			$code = http_response_code();
 			if ( is_int( $code ) && $code >= 300 && $code < 400 ) {
 				return true;
 			}
 		}
-		if ( ! function_exists( 'headers_list' ) ) {
-			return false;
+		$headers = function_exists( 'headers_list' ) ? headers_list() : array();
+		if ( function_exists( 'apply_filters' ) ) {
+			$headers = (array) apply_filters( 'multibasa_visual_response_headers', $headers );
 		}
-		foreach ( headers_list() as $header ) {
+		foreach ( $headers as $header ) {
 			$parts = explode( ':', strtolower( (string) $header ), 2 );
 			if ( 2 !== count( $parts ) ) {
 				continue;
@@ -952,8 +991,8 @@ final class OutputFilter {
 		return false;
 	}
 
-	private static function is_html_response_context(): bool {
-		return ! self::is_redirect_or_non_html_headers();
+	private function is_html_response_context(): bool {
+		return ! $this->is_redirect_or_non_html_headers();
 	}
 
 	/**
@@ -973,7 +1012,8 @@ final class OutputFilter {
 			return $html_string;
 		}
 
-		return self::apply_visual_strings_to_html( $html_string, $this->active_visual_map, $this->active_excluded_selectors );
+		$filtered = $this->apply_visual_buffer_safely( $html_string );
+		return is_string( $filtered ) ? $filtered : $html_string;
 	}
 
 	/**

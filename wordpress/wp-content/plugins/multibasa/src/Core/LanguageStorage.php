@@ -28,13 +28,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class LanguageStorage {
 
-	public const MIGRATION_OPTION = 'mlbs_storage_migration_state';
-	public const PROBE_TRANSIENT  = 'mlbs_storage_http_probe_v1';
+	public const MIGRATION_OPTION      = 'mlbs_storage_migration_state';
+	public const PROBE_TRANSIENT       = 'mlbs_storage_http_probe_v1';
+	public const BLOCKED_NOTICE_OPTION = 'mlbs_storage_blocked_notice';
 
 	/**
 	 * Nginx deny configuration snippet shown to administrators when running Nginx.
 	 */
-	public const NGINX_DENY_SNIPPET = "location ~* ^/wp-content/uploads/(?:sites/[0-9]+/)?multibasa/ {\n    deny all;\n    return 403;\n}";
+	public const NGINX_DENY_SNIPPET    = "location ~* ^/wp-content/uploads/(?:sites/[0-9]+/)?multibasa/ {\n    deny all;\n    return 403;\n}";
 
 	/**
 	 * Optional test/diagnostic HTTP probe callback for deterministic unit testing.
@@ -56,6 +57,13 @@ final class LanguageStorage {
 	 * @var array<string, array<string, mixed>>
 	 */
 	private static array $ephemeral_migration_states = array();
+
+	/**
+	 * Ephemeral blocked-storage notice state used when WordPress options API is absent (CLI unit tests).
+	 *
+	 * @var array<string, array<string, mixed>>
+	 */
+	private static array $ephemeral_blocked_notices = array();
 
 	/**
 	 * @param callable|null $http_probe_handler Optional probe override `fn(string $url, string $token): array{status: string, code: int}`.
@@ -266,15 +274,12 @@ final class LanguageStorage {
 		if ( ! $required_markers_ok ) {
 			$status['status']   = 'protection_write_failed';
 			$status['errors'][] = 'Failed writing or verifying mandatory access protection files (.htaccess / web.config / index.php).';
-			$this->last_status  = $status;
+			$this->save_blocked_notice_state( $status );
+			$this->last_status = $status;
 			return $status;
 		}
 
-		if ( $run_migration ) {
-			$status['migration'] = $this->migrate_legacy_files( (string) $paths['legacy_dir'], $real_lang, false );
-		}
-
-		// Determine direct HTTP accessibility (or outside-docroot safety) without false claims.
+		// Determine direct HTTP accessibility (or outside-docroot safety) strictly fail-closed BEFORE any migration.
 		$probe = $this->resolve_http_probe_result( $real_lang, (string) $paths['lang_url'], $force_http_probe );
 		$status['http_probe_status'] = $probe['status'];
 		$status['http_probe_code']   = $probe['code'];
@@ -284,9 +289,10 @@ final class LanguageStorage {
 			$status['is_effectively_protected'] = false;
 			$status['status']                   = 'exposed';
 			$status['errors'][]                 = sprintf(
-				'Direct HTTP access probe returned HTTP %d. Server is serving private language files publicly!',
+				'Direct HTTP access probe returned HTTP %d. Server is serving private language files publicly! Configure web server deny rules or move UPLOADS outside document root.',
 				(int) $probe['code']
 			);
+			$this->save_blocked_notice_state( $status );
 			$this->last_status = $status;
 			return $status;
 		}
@@ -295,40 +301,118 @@ final class LanguageStorage {
 			$status['ok']                       = true;
 			$status['is_effectively_protected'] = true;
 			$status['status']                   = 'protected';
-		} elseif ( in_array( $server_type, array( 'apache', 'litespeed' ), true ) ) {
-			$status['ok']                       = true;
-			$status['is_effectively_protected'] = true;
-			$status['status']                   = 'protected';
-		} elseif ( 'iis' === $server_type ) {
-			$status['ok']                       = true;
-			$status['is_effectively_protected'] = true;
-			$status['status']                   = 'protected';
-		} elseif ( 'nginx' === $server_type ) {
-			// NEVER claim Nginx is protected just because .htaccess exists.
-			$nginx_acknowledged                 = defined( 'MULTIBASA_NGINX_DENY_CONFIGURED' ) && MULTIBASA_NGINX_DENY_CONFIGURED;
-			$status['is_effectively_protected'] = $nginx_acknowledged;
-			$status['status']                   = $nginx_acknowledged ? 'protected' : 'unverified_nginx';
-			$status['ok']                       = $nginx_acknowledged || 'inconclusive' === $probe['status'] || 'not_checked' === $probe['status'];
-			if ( ! $nginx_acknowledged ) {
-				$status['errors'][] = 'Nginx does not honor .htaccess. Configure an explicit Nginx location deny rule for uploads/multibasa/ and verify.';
-			}
+			$this->clear_blocked_notice_state( (string) $paths['lang_dir'] );
 		} else {
-			// Unknown or CLI runtime without live HTTP probe: deny rule files are written, HTTP block still unverified unless probed.
+			// STRICT FAIL-CLOSED: Marker files, SERVER_SOFTWARE heuristics, and constants never prove HTTP denial.
+			$status['ok']                       = false;
 			$status['is_effectively_protected'] = false;
-			$status['status']                   = 'unverified_server';
-			$status['ok']                       = true;
+
+			if ( 'nginx' === $server_type ) {
+				$status['status']   = 'unverified_nginx';
+				$status['errors'][] = 'Nginx does not honor .htaccess and direct HTTP denial has not been verified. Configure the Nginx deny rule below (or move UPLOADS outside document root), then re-verify.';
+			} elseif ( 'error' === $probe['status'] ) {
+				$status['status']   = 'probe_error';
+				$detail             = ! empty( $probe['error'] ) ? ' (' . (string) $probe['error'] . ')' : '';
+				$status['errors'][] = 'HTTP access verification request failed' . $detail . '. Catalog writes are blocked until direct HTTP denial is verified or UPLOADS is moved outside document root.';
+			} elseif ( 'not_checked' === $probe['status'] ) {
+				$status['status']   = 'cli' === $server_type
+					? 'unverified_cli'
+					: ( 'unknown' === $server_type ? 'unverified_server' : 'not_checked' );
+				$status['errors'][] = 'Direct HTTP access has not been verified yet and storage is inside document root. Verify HTTP denial or move UPLOADS outside document root before writing.';
+			} elseif ( in_array( $server_type, array( 'apache', 'litespeed', 'iis' ), true ) ) {
+				$status['status']   = 'unverified_' . $server_type;
+				$status['errors'][] = sprintf(
+					'Server (%s) did not confirm direct HTTP denial (probe: %s). Marker files alone do not prove server enforcement; verify AllowOverride/IIS authorization or move UPLOADS outside document root.',
+					$server_type,
+					(string) $probe['status']
+				);
+			} elseif ( 'cli' === $server_type ) {
+				$status['status']   = 'unverified_cli';
+				$status['errors'][] = 'CLI runtime cannot verify web HTTP denial inside document root. Verify HTTP denial over the site URL or move UPLOADS outside document root.';
+			} else {
+				$status['status']   = 'unverified_server';
+				$status['errors'][] = sprintf(
+					'Unrecognized server (%s) did not confirm direct HTTP denial (probe: %s). Configure explicit deny rules or move UPLOADS outside document root.',
+					$server_type,
+					(string) $probe['status']
+				);
+			}
+
+			$this->save_blocked_notice_state( $status );
+			$this->last_status = $status;
+			return $status;
 		}
 
 		$this->last_status = $status;
+
+		if ( $run_migration ) {
+			$status['migration'] = $this->migrate_legacy_files( (string) $paths['legacy_dir'], $real_lang, false );
+			$this->last_status   = $status;
+		}
+
 		return $status;
 	}
 
 	/**
-	 * Resolve canonical writable base directory if storage & protection checks pass; empty string otherwise.
+	 * Verify whether a status payload proves the directory is writable and effectively protected.
+	 *
+	 * @param array<string, mixed>|null $status Status snapshot from ensure_protected_storage().
+	 */
+	public function is_status_writable_and_protected( ?array $status ): bool {
+		if ( ! is_array( $status ) ) {
+			return false;
+		}
+		if (
+			empty( $status['ok'] )
+			|| empty( $status['writable'] )
+			|| empty( $status['is_effectively_protected'] )
+			|| empty( $status['dir'] )
+		) {
+			return false;
+		}
+		$probe_status = (string) ( $status['http_probe_status'] ?? 'not_checked' );
+		if ( 'exposed' === $probe_status ) {
+			return false;
+		}
+		return ! empty( $status['outside_docroot'] ) || 'blocked' === $probe_status;
+	}
+
+	/**
+	 * Single canonical write gate for all storage writers, compilers, importers, and migrators.
+	 * Runs a live verification check when no valid cached HTTP probe exists, and fails closed
+	 * whenever protection is unverified.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function ensure_writable_storage( bool $force_http_probe = false, bool $run_migration = true ): array {
+		$probe_needed = $force_http_probe;
+		if ( ! $probe_needed ) {
+			if ( is_callable( $this->http_probe_handler ) ) {
+				$probe_needed = true;
+			} elseif ( function_exists( 'get_transient' ) ) {
+				$cached       = get_transient( self::PROBE_TRANSIENT );
+				$probe_needed = ! is_array( $cached ) || ! isset( $cached['status'] );
+			} else {
+				$probe_needed = true;
+			}
+		}
+
+		$status = $this->ensure_protected_storage( $probe_needed, $run_migration );
+		if ( ! $this->is_status_writable_and_protected( $status ) ) {
+			$status['ok']                       = false;
+			$status['is_effectively_protected'] = false;
+			$this->save_blocked_notice_state( $status );
+			$this->last_status = $status;
+		}
+		return $status;
+	}
+
+	/**
+	 * Resolve canonical writable base directory strictly through fail-closed verification; empty string otherwise.
 	 */
 	public function resolve_override_base_dir( bool $force_http_probe = false ): string {
 		$status = $this->ensure_protected_storage( $force_http_probe, true );
-		if ( empty( $status['ok'] ) || empty( $status['writable'] ) || empty( $status['dir'] ) ) {
+		if ( ! $this->is_status_writable_and_protected( $status ) ) {
 			return '';
 		}
 		return (string) $status['dir'];
@@ -409,9 +493,12 @@ final class LanguageStorage {
 			return false;
 		}
 
-		$base_dir = null !== $base_override
-			? rtrim( $base_override, '/\\' )
-			: $this->resolve_override_base_dir( false );
+		if ( null !== $base_override ) {
+			$base_dir = rtrim( $base_override, '/\\' );
+		} else {
+			$storage  = $this->ensure_writable_storage( false, true );
+			$base_dir = $this->is_status_writable_and_protected( $storage ) ? (string) $storage['dir'] : '';
+		}
 		if ( '' === $base_dir ) {
 			return false;
 		}
@@ -460,10 +547,8 @@ final class LanguageStorage {
 		}
 
 		if ( null === $base_override ) {
-			// Force live verification when an administrator commits a catalog bundle if probe has not run recently.
-			$cached_probe = function_exists( 'get_transient' ) ? get_transient( self::PROBE_TRANSIENT ) : false;
-			$storage      = $this->ensure_protected_storage( false === $cached_probe, true );
-			if ( empty( $storage['ok'] ) || empty( $storage['writable'] ) || empty( $storage['dir'] ) ) {
+			$storage = $this->ensure_writable_storage( false, true );
+			if ( ! $this->is_status_writable_and_protected( $storage ) ) {
 				return array(
 					'ok'     => false,
 					'files'  => array(),
@@ -582,33 +667,97 @@ final class LanguageStorage {
 	public function migrate_legacy_files( string $legacy_dir, string $new_dir, bool $force = false ): array {
 		$existing_state = $this->get_migration_state();
 
-		if ( '' === $legacy_dir || ! is_dir( $legacy_dir ) || is_link( $legacy_dir ) ) {
+		if ( '' === $legacy_dir ) {
 			return $existing_state;
 		}
-		if ( '' === $new_dir || ! is_dir( $new_dir ) || is_link( $new_dir ) ) {
-			$state = array(
+
+		// Fail closed: never migrate files unless the canonical storage boundary has verified effective protection.
+		$current_paths   = $this->resolve_storage_paths();
+		$verified_status = $this->last_status;
+		$same_root       = is_array( $verified_status )
+			&& ! empty( $current_paths['ok'] )
+			&& rtrim( str_replace( '\\', '/', (string) ( $verified_status['legacy_dir'] ?? '' ) ), '/' ) === rtrim( str_replace( '\\', '/', (string) ( $current_paths['legacy_dir'] ?? '' ) ), '/' );
+		if ( ! $same_root || ! $this->is_status_writable_and_protected( $verified_status ) ) {
+			$verified_status = $this->ensure_protected_storage( false, false );
+		}
+		if ( ! $this->is_status_writable_and_protected( $verified_status ) ) {
+			$blocked_state = array(
+				'status'            => 'failed',
+				'migrated_count'    => (int) ( $existing_state['migrated_count'] ?? 0 ),
+				'verified_existing' => (int) ( $existing_state['verified_existing'] ?? 0 ),
+				'failed_count'      => 1,
+				'legacy_present'    => (int) ( $existing_state['legacy_present'] ?? 0 ),
+				'errors'            => ! empty( $verified_status['errors'] )
+					? array_values( (array) $verified_status['errors'] )
+					: array( 'Legacy migration halted: target storage protection is unverified.' ),
+				'verified_at'       => gmdate( 'c' ),
+			);
+			$this->save_migration_state( $blocked_state );
+			return $blocked_state;
+		}
+
+		$canonical_dir         = (string) ( $verified_status['dir'] ?? '' );
+		$canonical_legacy      = (string) ( $verified_status['legacy_dir'] ?? '' );
+		$real_canonical_new    = '' !== $canonical_dir && is_dir( $canonical_dir ) && ! is_link( $canonical_dir ) ? realpath( $canonical_dir ) : false;
+		$real_canonical_legacy = '' !== $canonical_legacy && is_dir( $canonical_legacy ) && ! is_link( $canonical_legacy ) ? realpath( $canonical_legacy ) : false;
+		$real_new              = '' !== $new_dir && is_dir( $new_dir ) && ! is_link( $new_dir ) ? realpath( $new_dir ) : false;
+
+		if (
+			false === $real_canonical_new
+			|| false === $real_new
+			|| $real_new !== $real_canonical_new
+		) {
+			return array(
 				'status'            => 'failed',
 				'migrated_count'    => 0,
 				'verified_existing' => 0,
 				'failed_count'      => 1,
 				'legacy_present'    => 0,
-				'errors'            => array( 'Target directory unavailable for legacy migration.' ),
+				'errors'            => array( 'Legacy migration rejected: destination directory does not match verified canonical storage.' ),
 				'verified_at'       => gmdate( 'c' ),
 			);
-			$this->save_migration_state( $state );
-			return $state;
 		}
 
-		$files = glob( rtrim( $legacy_dir, '/\\' ) . '/*' );
+		// When canonical legacy dir does not exist yet and caller passed that same non-existent canonical path, no migration is needed.
+		if ( ! is_dir( $legacy_dir ) && ! is_link( $legacy_dir ) && false === $real_canonical_legacy && rtrim( str_replace( '\\', '/', $legacy_dir ), '/' ) === rtrim( str_replace( '\\', '/', $canonical_legacy ), '/' ) ) {
+			return $existing_state;
+		}
+
+		$real_legacy = is_dir( $legacy_dir ) && ! is_link( $legacy_dir ) ? realpath( $legacy_dir ) : false;
+
+		if (
+			false === $real_canonical_legacy
+			|| false === $real_legacy
+			|| $real_legacy !== $real_canonical_legacy
+			|| $real_legacy === $real_new
+		) {
+			return array(
+				'status'            => 'failed',
+				'migrated_count'    => 0,
+				'verified_existing' => 0,
+				'failed_count'      => 1,
+				'legacy_present'    => 0,
+				'errors'            => array( 'Legacy migration rejected: source directory does not match verified canonical storage.' ),
+				'verified_at'       => gmdate( 'c' ),
+			);
+		}
+
+		$files = glob( $real_legacy . DIRECTORY_SEPARATOR . '*' );
 		if ( ! is_array( $files ) ) {
 			return $existing_state;
 		}
 
 		$candidates = array();
 		foreach ( $files as $source ) {
-			$name = basename( (string) $source );
-			if ( is_file( (string) $source ) && ! is_link( (string) $source ) && $this->is_valid_catalog_filename( $name ) ) {
-				$candidates[] = (string) $source;
+			$src_str  = (string) $source;
+			$name     = basename( $src_str );
+			$real_src = is_file( $src_str ) && ! is_link( $src_str ) ? realpath( $src_str ) : false;
+			if (
+				false !== $real_src
+				&& dirname( $real_src ) === $real_legacy
+				&& $this->is_valid_catalog_filename( $name )
+			) {
+				$candidates[] = $real_src;
 			}
 		}
 
@@ -629,10 +778,6 @@ final class LanguageStorage {
 		$verified_existing = 0;
 		$failed            = 0;
 		$errors            = array();
-		$real_new          = realpath( $new_dir );
-		if ( false === $real_new ) {
-			return $existing_state;
-		}
 
 		foreach ( $candidates as $source ) {
 			$name    = basename( $source );
@@ -773,8 +918,8 @@ final class LanguageStorage {
 			return false;
 		}
 
-		$storage = $this->ensure_protected_storage( false, false );
-		if ( empty( $storage['ok'] ) || empty( $storage['writable'] ) || empty( $storage['dir'] ) ) {
+		$storage = $this->ensure_writable_storage( false, false );
+		if ( ! $this->is_status_writable_and_protected( $storage ) ) {
 			return false;
 		}
 		$real_target = realpath( (string) $storage['dir'] );
@@ -1023,12 +1168,13 @@ final class LanguageStorage {
 	 * @return array{status: string, code: int}
 	 */
 	private function resolve_http_probe_result( string $lang_dir, string $lang_url, bool $force_probe ): array {
-		if ( ! $force_probe && function_exists( 'get_transient' ) ) {
+		if ( ! $force_probe && ! is_callable( $this->http_probe_handler ) && function_exists( 'get_transient' ) ) {
 			$cached = get_transient( self::PROBE_TRANSIENT );
 			if ( is_array( $cached ) && isset( $cached['status'], $cached['code'] ) ) {
 				return array(
 					'status' => (string) $cached['status'],
 					'code'   => (int) $cached['code'],
+					'error'  => (string) ( $cached['error'] ?? '' ),
 				);
 			}
 		}
@@ -1037,6 +1183,7 @@ final class LanguageStorage {
 			return array(
 				'status' => 'not_checked',
 				'code'   => 0,
+				'error'  => '',
 			);
 		}
 
@@ -1046,13 +1193,26 @@ final class LanguageStorage {
 		$probe_url  = '' !== $lang_url ? rtrim( $lang_url, '/' ) . '/' . $probe_name : '';
 
 		if ( is_callable( $this->http_probe_handler ) ) {
-			$res = (array) call_user_func( $this->http_probe_handler, $probe_url, $token, $probe_path );
+			try {
+				$res = (array) call_user_func( $this->http_probe_handler, $probe_url, $token, $probe_path );
+			} catch ( \Throwable $e ) {
+				$res = array(
+					'status' => 'error',
+					'code'   => 0,
+					'error'  => $e->getMessage(),
+				);
+			}
 			$out = array(
 				'status' => (string) ( $res['status'] ?? 'inconclusive' ),
 				'code'   => (int) ( $res['code'] ?? 0 ),
+				'error'  => (string) ( $res['error'] ?? '' ),
 			);
-			if ( function_exists( 'set_transient' ) ) {
-				set_transient( self::PROBE_TRANSIENT, $out, 300 );
+			if ( array_key_exists( 'ssl_verified', $res ) && false === (bool) $res['ssl_verified'] ) {
+				$out = array(
+					'status' => 'error',
+					'code'   => 0,
+					'error'  => '' !== $out['error'] ? $out['error'] : 'TLS certificate verification failed for storage HTTP probe.',
+				);
 			}
 			return $out;
 		}
@@ -1061,12 +1221,14 @@ final class LanguageStorage {
 			return array(
 				'status' => 'inconclusive',
 				'code'   => 0,
+				'error'  => '',
 			);
 		}
 
 		$result = array(
 			'status' => 'inconclusive',
 			'code'   => 0,
+			'error'  => '',
 		);
 
 		// Temporarily permit same-host loopback lookup on localhost/LAN WordPress installs only.
@@ -1079,7 +1241,11 @@ final class LanguageStorage {
 
 		try {
 			if ( ! $this->put_file_bytes( $probe_path, $token ) ) {
-				return $result;
+				return array(
+					'status' => 'error',
+					'code'   => 0,
+					'error'  => 'Unable to stage ephemeral probe file.',
+				);
 			}
 
 			add_filter( 'http_request_host_is_external', $loopback_allow, 10, 2 );
@@ -1088,21 +1254,49 @@ final class LanguageStorage {
 				array(
 					'timeout'     => 3,
 					'redirection' => 0,
-					'sslverify'   => false,
+					'sslverify'   => true,
 				)
 			);
-			if ( ! is_wp_error( $response ) ) {
+			if ( is_wp_error( $response ) ) {
+				$result = array(
+					'status' => 'error',
+					'code'   => 0,
+					'error'  => $response->get_error_message(),
+				);
+			} else {
 				$code = (int) wp_remote_retrieve_response_code( $response );
 				$body = (string) wp_remote_retrieve_body( $response );
-				if ( in_array( $code, array( 401, 403, 404, 410 ), true ) ) {
+				if ( in_array( $code, array( 401, 403, 410 ), true ) ) {
 					$result = array(
 						'status' => 'blocked',
 						'code'   => $code,
+						'error'  => '',
+					);
+				} elseif ( 404 === $code ) {
+					$lower               = strtolower( $body );
+					$looks_like_wp_theme = str_contains( $lower, 'wp-content/themes/' ) || str_contains( $lower, 'wp-block-' );
+					$result              = array(
+						'status' => $looks_like_wp_theme ? 'inconclusive' : 'blocked',
+						'code'   => 404,
+						'error'  => '',
 					);
 				} elseif ( 200 === $code && str_contains( $body, $token ) ) {
 					$result = array(
 						'status' => 'exposed',
 						'code'   => 200,
+						'error'  => '',
+					);
+				} elseif ( 0 === $code || $code >= 500 ) {
+					$result = array(
+						'status' => 'error',
+						'code'   => $code,
+						'error'  => sprintf( 'HTTP %d during storage probe.', $code ),
+					);
+				} else {
+					$result = array(
+						'status' => 'inconclusive',
+						'code'   => $code,
+						'error'  => '',
 					);
 				}
 			}
@@ -1113,13 +1307,22 @@ final class LanguageStorage {
 			}
 		}
 
-		if ( function_exists( 'set_transient' ) && 'inconclusive' !== $result['status'] ) {
+		if ( function_exists( 'set_transient' ) && in_array( $result['status'], array( 'blocked', 'exposed' ), true ) ) {
 			set_transient( self::PROBE_TRANSIENT, $result, 300 );
+		} elseif ( function_exists( 'delete_transient' ) && in_array( $result['status'], array( 'error', 'inconclusive' ), true ) ) {
+			delete_transient( self::PROBE_TRANSIENT );
 		}
 		return $result;
 	}
 
 	private function is_path_outside_docroot( string $path, string $uploads_base ): bool {
+		if ( defined( 'MLBS_TESTING' ) && MLBS_TESTING ) {
+			$test_norm = rtrim( str_replace( '\\', '/', $path ), '/' ) . '/';
+			$outside   = str_contains( $test_norm, 'mlbs-outside-docroot-' );
+			return function_exists( 'apply_filters' )
+				? (bool) apply_filters( 'multibasa_storage_outside_docroot', $outside, $path, defined( 'ABSPATH' ) ? ABSPATH : '' )
+				: $outside;
+		}
 		if ( ! defined( 'ABSPATH' ) ) {
 			return false;
 		}
@@ -1135,8 +1338,16 @@ final class LanguageStorage {
 		$dir_norm = rtrim( $real_dir, '/\\' ) . DIRECTORY_SEPARATOR;
 		$outside  = ! str_starts_with( $dir_norm, $abs_norm );
 
-		if ( defined( 'MLBS_TESTING' ) && MLBS_TESTING ) {
-			$outside = str_contains( $dir_norm, 'mlbs-outside-docroot-' );
+		// Guard subdirectory installs: uploads outside ABSPATH may still sit inside DOCUMENT_ROOT.
+		if ( $outside && ! empty( $_SERVER['DOCUMENT_ROOT'] ) && function_exists( 'wp_unslash' ) && function_exists( 'sanitize_text_field' ) ) {
+			$raw_docroot  = (string) sanitize_text_field( wp_unslash( $_SERVER['DOCUMENT_ROOT'] ) );
+			$real_docroot = '' !== trim( $raw_docroot ) ? realpath( trim( $raw_docroot ) ) : false;
+			if ( is_string( $real_docroot ) ) {
+				$doc_norm = rtrim( $real_docroot, '/\\' ) . DIRECTORY_SEPARATOR;
+				if ( str_starts_with( $dir_norm, $doc_norm ) ) {
+					$outside = false;
+				}
+			}
 		}
 
 		return function_exists( 'apply_filters' )
@@ -1367,6 +1578,31 @@ final class LanguageStorage {
 		self::$ephemeral_migration_states[ $key ] = $state;
 		if ( function_exists( 'update_option' ) ) {
 			update_option( self::MIGRATION_OPTION, $state, false );
+		}
+	}
+
+	/**
+	 * @param array<string, mixed> $status
+	 */
+	private function save_blocked_notice_state( array $status ): void {
+		$key     = (string) ( $status['dir'] ?? 'default' );
+		$payload = array(
+			'status'            => (string) ( $status['status'] ?? 'unverified' ),
+			'server_type'       => (string) ( $status['server_type'] ?? 'unknown' ),
+			'http_probe_status' => (string) ( $status['http_probe_status'] ?? 'not_checked' ),
+			'error'             => ! empty( $status['errors'] ) ? (string) $status['errors'][0] : '',
+			'updated_at'        => gmdate( 'c' ),
+		);
+		self::$ephemeral_blocked_notices[ $key ] = $payload;
+		if ( function_exists( 'update_option' ) ) {
+			update_option( self::BLOCKED_NOTICE_OPTION, $payload, false );
+		}
+	}
+
+	private function clear_blocked_notice_state( string $lang_dir = 'default' ): void {
+		unset( self::$ephemeral_blocked_notices[ $lang_dir ] );
+		if ( function_exists( 'delete_option' ) ) {
+			delete_option( self::BLOCKED_NOTICE_OPTION );
 		}
 	}
 }
