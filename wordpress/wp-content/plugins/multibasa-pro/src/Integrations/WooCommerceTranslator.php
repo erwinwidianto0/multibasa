@@ -11,11 +11,13 @@
 
 declare(strict_types=1);
 
-namespace MultiBasa\Integrations;
+namespace MultiBasa\Pro\Integrations;
+
+use MultiBasa\Integrations\ContentTranslator;
 
 use MultiBasa\Core\Settings;
 use MultiBasa\Database\TranslationRepo;
-use MultiBasa\Engine\QueueWorker;
+use MultiBasa\Pro\Engine\QueueWorker;
 use MultiBasa\Engine\TranslationService;
 use MultiBasa\Frontend\Router;
 
@@ -123,7 +125,15 @@ final class WooCommerceTranslator {
 		if ( empty( $res['ok'] ) ) {
 			return false;
 		}
+		$this->translate_product_extras( $product_id, $target_locale, $overwrite_manual );
+		return true;
+	}
 
+	/**
+	 * Translate WooCommerce product taxonomies, attribute labels, and variation descriptions
+	 * without re-translating core post fields.
+	 */
+	public function translate_product_extras( int $product_id, string $target_locale, bool $overwrite_manual = false ): void {
 		$taxonomies = array( 'product_cat', 'product_tag' );
 		if ( function_exists( 'wc_get_attribute_taxonomy_names' ) ) {
 			$taxonomies = array_merge( $taxonomies, (array) wc_get_attribute_taxonomy_names() );
@@ -164,8 +174,6 @@ final class WooCommerceTranslator {
 				}
 			}
 		}
-
-		return true;
 	}
 
 	public function filter_product_name( mixed $name, mixed $product ): string {

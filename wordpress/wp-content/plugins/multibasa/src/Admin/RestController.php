@@ -51,58 +51,6 @@ final class RestController {
 			)
 		);
 
-		// Local Visitor & Language-Switch Analytics (100% authenticated & local DB).
-		register_rest_route(
-			self::NAMESPACE,
-			'/analytics',
-			array(
-				'methods'             => 'GET',
-				'callback'            => array( $this, 'get_analytics' ),
-				'permission_callback' => $admin_perm,
-			)
-		);
-
-		register_rest_route(
-			self::NAMESPACE,
-			'/analytics/realtime',
-			array(
-				'methods'             => 'GET',
-				'callback'            => array( $this, 'get_analytics_realtime' ),
-				'permission_callback' => $admin_perm,
-			)
-		);
-
-		register_rest_route(
-			self::NAMESPACE,
-			'/analytics/export-csv',
-			array(
-				'methods'             => 'GET',
-				'callback'            => array( $this, 'export_analytics_csv' ),
-				'permission_callback' => $admin_perm,
-			)
-		);
-
-		register_rest_route(
-			self::NAMESPACE,
-			'/analytics/clear',
-			array(
-				'methods'             => 'POST',
-				'callback'            => array( $this, 'clear_analytics' ),
-				'permission_callback' => $admin_perm,
-			)
-		);
-
-		// Setup Wizard full-site inventory for One-Click Translate All Languages.
-		register_rest_route(
-			self::NAMESPACE,
-			'/wizard/site-inventory',
-			array(
-				'methods'             => 'GET',
-				'callback'            => array( $this, 'get_wizard_site_inventory' ),
-				'permission_callback' => $admin_perm,
-			)
-		);
-
 		// Settings + Export/Import + Cache Purge.
 		register_rest_route(
 			self::NAMESPACE,
@@ -183,43 +131,7 @@ final class RestController {
 			)
 		);
 
-		// Dedicated URL Slugs, SEO Meta Description & Menus/Media management tabs.
-		register_rest_route(
-			self::NAMESPACE,
-			'/slugs',
-			array(
-				'methods'             => 'GET',
-				'callback'            => array( $this, 'list_slugs' ),
-				'permission_callback' => $translate_perm,
-			)
-		);
-		register_rest_route(
-			self::NAMESPACE,
-			'/slugs/save',
-			array(
-				'methods'             => 'POST',
-				'callback'            => array( $this, 'save_or_translate_slug' ),
-				'permission_callback' => $translate_perm,
-			)
-		);
-		register_rest_route(
-			self::NAMESPACE,
-			'/seo-meta',
-			array(
-				'methods'             => 'GET',
-				'callback'            => array( $this, 'list_seo_meta' ),
-				'permission_callback' => $translate_perm,
-			)
-		);
-		register_rest_route(
-			self::NAMESPACE,
-			'/seo-meta/save',
-			array(
-				'methods'             => 'POST',
-				'callback'            => array( $this, 'save_or_translate_seo_meta' ),
-				'permission_callback' => $translate_perm,
-			)
-		);
+		// Menus & Media management.
 		register_rest_route(
 			self::NAMESPACE,
 			'/menus-media',
@@ -235,7 +147,7 @@ final class RestController {
 			array(
 				'methods'             => 'POST',
 				'callback'            => array( $this, 'save_or_translate_menu_media' ),
-				'permission_callback' => $translate_perm,
+				'permission_callback' => array( $this, 'can_edit_menu_or_media' ),
 			)
 		);
 
@@ -268,14 +180,14 @@ final class RestController {
 			)
 		);
 
-		// Bulk Translation Export & Import (JSON, CSV, XLIFF 1.2).
+		// Translation Export & Import (JSON, CSV, XLIFF 1.2) — Administrator only.
 		register_rest_route(
 			self::NAMESPACE,
 			'/translations/export',
 			array(
 				'methods'             => 'GET',
 				'callback'            => array( $this, 'export_translations' ),
-				'permission_callback' => $translate_perm,
+				'permission_callback' => $admin_perm,
 			)
 		);
 		register_rest_route(
@@ -284,7 +196,7 @@ final class RestController {
 			array(
 				'methods'             => 'POST',
 				'callback'            => array( $this, 'import_translations' ),
-				'permission_callback' => $translate_perm,
+				'permission_callback' => $admin_perm,
 			)
 		);
 
@@ -315,12 +227,12 @@ final class RestController {
 				array(
 					'methods'             => 'GET',
 					'callback'            => array( $this, 'get_item_translations' ),
-					'permission_callback' => $translate_perm,
+					'permission_callback' => array( $this, 'can_access_requested_item' ),
 				),
 				array(
 					'methods'             => 'POST',
 					'callback'            => array( $this, 'save_item_translations' ),
-					'permission_callback' => $translate_perm,
+					'permission_callback' => array( $this, 'can_access_requested_item' ),
 				),
 			)
 		);
@@ -372,7 +284,7 @@ final class RestController {
 			array(
 				'methods'             => 'GET',
 				'callback'            => array( $this, 'get_live_editor_context' ),
-				'permission_callback' => array( $this, 'can_use_live_editor' ),
+				'permission_callback' => array( $this, 'can_view_live_editor_context' ),
 			)
 		);
 
@@ -382,7 +294,7 @@ final class RestController {
 			array(
 				'methods'             => 'POST',
 				'callback'            => array( $this, 'save_live_editor_item' ),
-				'permission_callback' => array( $this, 'can_use_live_editor' ),
+				'permission_callback' => array( $this, 'can_save_live_editor_item' ),
 			)
 		);
 
@@ -402,17 +314,7 @@ final class RestController {
 			array(
 				'methods'             => 'POST',
 				'callback'            => array( $this, 'lock_live_editor_term' ),
-				'permission_callback' => array( $this, 'can_use_live_editor' ),
-			)
-		);
-
-		register_rest_route(
-			self::NAMESPACE,
-			'/live-editor/auto-translate-page',
-			array(
-				'methods'             => 'POST',
-				'callback'            => array( $this, 'auto_translate_live_page' ),
-				'permission_callback' => array( $this, 'can_use_live_editor' ),
+				'permission_callback' => $translate_perm,
 			)
 		);
 
@@ -433,134 +335,12 @@ final class RestController {
 			)
 		);
 
-		// Async Jobs Queue (Start, Poll, AJAX Tick Heartbeat, Pause/Resume/Cancel).
-		register_rest_route(
-			self::NAMESPACE,
-			'/jobs',
-			array(
-				'methods'             => 'GET',
-				'callback'            => array( $this, 'list_jobs' ),
-				'permission_callback' => $translate_perm,
-			)
-		);
-
-		register_rest_route(
-			self::NAMESPACE,
-			'/jobs/start',
-			array(
-				'methods'             => 'POST',
-				'callback'            => array( $this, 'start_job' ),
-				'permission_callback' => $translate_perm,
-			)
-		);
-
-		register_rest_route(
-			self::NAMESPACE,
-			'/jobs/(?P<id>\d+)',
-			array(
-				'methods'             => 'GET',
-				'callback'            => array( $this, 'get_job' ),
-				'permission_callback' => $translate_perm,
-			)
-		);
-
-		register_rest_route(
-			self::NAMESPACE,
-			'/jobs/(?P<id>\d+)/tick',
-			array(
-				'methods'             => 'POST',
-				'callback'            => array( $this, 'tick_job' ),
-				'permission_callback' => $translate_perm,
-			)
-		);
-
-		register_rest_route(
-			self::NAMESPACE,
-			'/jobs/(?P<id>\d+)/control',
-			array(
-				'methods'             => 'POST',
-				'callback'            => array( $this, 'control_job' ),
-				'permission_callback' => $translate_perm,
-			)
-		);
-
-		register_rest_route(
-			self::NAMESPACE,
-			'/jobs/(?P<id>\d+)/retry',
-			array(
-				'methods'             => 'POST',
-				'callback'            => array( $this, 'retry_job' ),
-				'permission_callback' => $translate_perm,
-			)
-		);
-
-		register_rest_route(
-			self::NAMESPACE,
-			'/jobs/clear-history',
-			array(
-				'methods'             => 'POST',
-				'callback'            => array( $this, 'clear_job_history' ),
-				'permission_callback' => $admin_perm,
-			)
-		);
-
 		register_rest_route(
 			self::NAMESPACE,
 			'/system/flush-permalinks',
 			array(
 				'methods'             => 'POST',
 				'callback'            => array( $this, 'flush_permalinks' ),
-				'permission_callback' => $admin_perm,
-			)
-		);
-
-		// Theme & Plugin .po / .mo / .l10n.php Translator.
-		register_rest_route(
-			self::NAMESPACE,
-			'/gettext/domains',
-			array(
-				'methods'             => 'GET',
-				'callback'            => array( $this, 'list_gettext_domains' ),
-				'permission_callback' => $translate_perm,
-			)
-		);
-
-		register_rest_route(
-			self::NAMESPACE,
-			'/gettext/strings',
-			array(
-				'methods'             => 'GET',
-				'callback'            => array( $this, 'get_gettext_strings' ),
-				'permission_callback' => $translate_perm,
-			)
-		);
-
-		register_rest_route(
-			self::NAMESPACE,
-			'/gettext/save',
-			array(
-				'methods'             => 'POST',
-				'callback'            => array( $this, 'save_gettext_strings' ),
-				'permission_callback' => $translate_perm,
-			)
-		);
-
-		register_rest_route(
-			self::NAMESPACE,
-			'/gettext/ai-batch',
-			array(
-				'methods'             => 'POST',
-				'callback'            => array( $this, 'start_gettext_ai_batch' ),
-				'permission_callback' => $translate_perm,
-			)
-		);
-
-		register_rest_route(
-			self::NAMESPACE,
-			'/gettext/install-core-packs',
-			array(
-				'methods'             => 'POST',
-				'callback'            => array( $this, 'install_core_language_packs' ),
 				'permission_callback' => $admin_perm,
 			)
 		);
@@ -626,14 +406,70 @@ final class RestController {
 	}
 
 	public function can_edit_requested_post( \WP_REST_Request $request ): bool {
-		if ( Roles::can_translate() ) {
+		$body    = $request->get_json_params();
+		$post_id = absint( $request->get_param( 'id' ) ?: ( $request->get_param( 'post_id' ) ?: ( is_array( $body ) ? ( $body['post_id'] ?? 0 ) : 0 ) ) );
+		if ( $post_id <= 0 ) {
+			return false;
+		}
+		return Roles::can_translate_post( $post_id );
+	}
+
+	public function can_access_requested_item( \WP_REST_Request $request ): bool {
+		if ( ! Roles::can_translate() ) {
+			return false;
+		}
+		$body   = $request->get_json_params();
+		$kind   = sanitize_key( (string) ( $request->get_param( 'kind' ) ?: ( is_array( $body ) ? ( $body['item_kind'] ?? '' ) : '' ) ) );
+		$raw_id = trim( (string) ( $request->get_param( 'id' ) ?: ( is_array( $body ) ? ( $body['item_id'] ?? '' ) : '' ) ) );
+
+		if ( '' === $kind || '' === $raw_id ) {
+			return false;
+		}
+
+		if ( 'term' === $kind ) {
+			return Roles::can_translate_term( absint( $raw_id ) );
+		}
+		if ( 'comment' === $kind ) {
+			return Roles::can_translate_comment( absint( $raw_id ) );
+		}
+		if ( 'user' === $kind ) {
+			return Roles::can_translate_user( absint( $raw_id ) );
+		}
+		if ( 'archive' === $kind ) {
+			$pto = get_post_type_object( sanitize_key( $raw_id ) );
+			return is_object( $pto ) && is_post_type_viewable( $pto );
+		}
+
+		return false;
+	}
+
+	public function can_edit_menu_or_media( \WP_REST_Request $request ): bool {
+		if ( ! Roles::can_translate() ) {
+			return false;
+		}
+		$body = $request->get_json_params();
+		if ( ! is_array( $body ) ) {
+			return false;
+		}
+		$kind = sanitize_key( (string) ( $body['kind'] ?? 'menu' ) );
+		$id   = absint( $body['id'] ?? 0 );
+		$post = $id > 0 ? get_post( $id ) : null;
+		if ( ! ( $post instanceof \WP_Post ) ) {
+			return false;
+		}
+
+		if ( 'menu' === $kind ) {
+			return 'nav_menu_item' === $post->post_type;
+		}
+
+		if ( 'attachment' !== $post->post_type ) {
+			return false;
+		}
+		if ( current_user_can( 'edit_post', $id ) ) {
 			return true;
 		}
-		$post_id = absint( $request->get_param( 'id' ) ?: $request->get_param( 'post_id' ) );
-		if ( $post_id > 0 ) {
-			return current_user_can( 'edit_post', $post_id );
-		}
-		return false;
+		$parent_id = (int) $post->post_parent;
+		return 0 === $parent_id || Roles::can_translate_post( $parent_id );
 	}
 
 	public function get_stats(): \WP_REST_Response {
@@ -641,7 +477,6 @@ final class RestController {
 		$keys            = $this->plugin->crypto()->get_masked_status();
 		$trans           = $this->plugin->translations()->get_stats();
 		$usage           = $this->plugin->logs()->get_summary( 30 );
-		$raw_jobs        = $this->plugin->jobs()->list_recent( 10 );
 		$catalog         = Settings::locale_catalog();
 		$active_provider = (string) ( $settings['provider'] ?? 'gemini' );
 		$provider_models = is_array( $settings['provider_models'] ?? null ) ? $settings['provider_models'] : array();
@@ -653,12 +488,9 @@ final class RestController {
 			: ! empty( $keys[ $active_provider ]['has_key'] );
 
 		$targets = array_values( (array) ( $settings['target_locales'] ?? array() ) );
-		if ( ! $this->plugin->supports_multiple_languages() && count( $targets ) > 1 ) {
-			$targets = array_slice( $targets, 0, 1 );
-		}
 
-		// Compute per-language coverage matrix across all published public posts, pages, products & CPTs.
-		$public_types  = \MultiBasa\Integrations\ContentTranslator::get_public_post_types();
+		// Compute per-language coverage matrix across all published public posts, pages & CPTs.
+		$public_types  = ContentTranslator::get_public_post_types();
 		$published_ids = get_posts(
 			array(
 				'post_type'      => $public_types,
@@ -696,8 +528,8 @@ final class RestController {
 
 		// Count manual entries per locale via prepared SQL.
 		global $wpdb;
-		$t_table        = \MultiBasa\Database\Schema::translations_table();
-		$manual_by_loc  = array();
+		$t_table       = \MultiBasa\Database\Schema::translations_table();
+		$manual_by_loc = array();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$manual_rows = $wpdb->get_results(
 			$wpdb->prepare(
@@ -744,33 +576,11 @@ final class RestController {
 			);
 		}
 
-		// Slim recent_jobs (omit bulky payload array while keeping can_retry, failed_items, and last_error).
-		$recent_jobs = array();
-		foreach ( $raw_jobs as $j ) {
-			$items_list = is_array( $j['payload']['items'] ?? null ) ? $j['payload']['items'] : array();
-			$j_status   = (string) ( $j['status'] ?? 'queued' );
-			$j_failed   = (int) ( $j['failed_items'] ?? 0 );
-			$updated_ts = strtotime( (string) ( $j['updated_at'] ?? '' ) . ' UTC' );
-			$recent_jobs[] = array(
-				'id'              => (int) ( $j['id'] ?? 0 ),
-				'job_type'        => (string) ( $j['job_type'] ?? 'posts' ),
-				'target_locale'   => (string) ( $j['target_locale'] ?? '' ),
-				'target_native'   => (string) ( $catalog[ (string) ( $j['target_locale'] ?? '' ) ]['native'] ?? (string) ( $j['target_locale'] ?? '' ) ),
-				'total_items'     => (int) ( $j['total_items'] ?? 0 ),
-				'processed_items' => (int) ( $j['processed_items'] ?? 0 ),
-				'failed_items'    => $j_failed,
-				'status'          => $j_status,
-				'last_error'      => $j['last_error'] ?? null,
-				'can_retry'       => ! empty( $items_list ) && ( 'failed' === $j_status || 'cancelled' === $j_status || ( 'completed' === $j_status && $j_failed > 0 ) ),
-				'updated_at'      => $updated_ts ? wp_date( 'Y-m-d H:i', $updated_ts ) : (string) ( $j['updated_at'] ?? '' ),
-			);
-		}
-
 		// Recent API logs & diagnostics (10 latest entries — never contains API keys).
 		$raw_logs    = $this->plugin->logs()->list_recent( 10 );
 		$recent_logs = array();
 		foreach ( $raw_logs as $lg ) {
-			$ts = strtotime( (string) ( $lg['created_at'] ?? '' ) . ' UTC' );
+			$ts            = strtotime( (string) ( $lg['created_at'] ?? '' ) . ' UTC' );
 			$recent_logs[] = array(
 				'id'            => (int) ( $lg['id'] ?? 0 ),
 				'provider'      => (string) ( $lg['provider'] ?? '' ),
@@ -788,21 +598,13 @@ final class RestController {
 		$url_mode         = (string) ( $settings['url_mode'] ?? 'subdirectory' );
 		$permalink_ok     = 'query' === $url_mode || '' !== trim( $permalink_struct );
 
-		$installed_core      = function_exists( 'get_available_languages' ) ? (array) get_available_languages() : array();
-		$non_en_targets      = array_values( array_filter( $targets, static fn( string $l ): bool => 'en_US' !== $l ) );
+		$installed_core       = function_exists( 'get_available_languages' ) ? (array) get_available_languages() : array();
+		$non_en_targets       = array_values( array_filter( $targets, static fn( string $l ): bool => 'en_US' !== $l ) );
 		$core_packs_installed = 0;
 		foreach ( $non_en_targets as $nl ) {
 			if ( in_array( $nl, $installed_core, true ) ) {
 				++$core_packs_installed;
 			}
-		}
-
-		$license_plan       = '';
-		$license_expires_at = null;
-		if ( class_exists( '\MultiBasa\Pro\Bootstrap' ) ) {
-			$lic_state          = \MultiBasa\Pro\Bootstrap::instance( $this->plugin )->license()->get_state();
-			$license_plan       = (string) ( $lic_state['plan'] ?? '' );
-			$license_expires_at = $lic_state['expires_at'] ?? null;
 		}
 
 		$first_live_url = ! empty( $language_coverage[0]['live_editor_url'] )
@@ -815,12 +617,9 @@ final class RestController {
 			'has_active_key'       => $has_active_key,
 			'url_mode'             => $url_mode,
 			'permalink_ok'         => $permalink_ok,
-			'cron_engine'          => function_exists( 'as_enqueue_async_action' ) ? 'Action Scheduler' : 'WP-Cron',
 			'wp_cron_disabled'     => defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON,
 			'core_packs_installed' => $core_packs_installed,
 			'core_packs_needed'    => count( $non_en_targets ),
-			'license_plan'         => $license_plan,
-			'license_expires_at'   => $license_expires_at,
 			'php_version'          => PHP_VERSION,
 			'wp_version'           => function_exists( 'get_bloginfo' ) ? (string) get_bloginfo( 'version' ) : '',
 			'home_live_editor_url' => $first_live_url,
@@ -834,308 +633,17 @@ final class RestController {
 		);
 
 		$stats_payload = array(
-			'translations'                => $trans,
-			'usage'                       => $usage,
-			'outdated_total'              => $outdated_total,
-			'language_coverage'           => $language_coverage,
-			'system_health'               => $system_health,
-			'recent_jobs'                 => $recent_jobs,
-			'recent_logs'                 => $recent_logs,
-			'onboarding'                  => $onboarding,
-			'supports_multiple_languages' => $this->plugin->supports_multiple_languages(),
-			'woocommerce'                 => class_exists( 'WooCommerce' ),
-			'elementor'                   => defined( 'ELEMENTOR_VERSION' ),
+			'translations'      => $trans,
+			'usage'             => $usage,
+			'outdated_total'    => $outdated_total,
+			'language_coverage' => $language_coverage,
+			'system_health'     => $system_health,
+			'recent_jobs'       => array(),
+			'recent_logs'       => $recent_logs,
+			'onboarding'        => $onboarding,
 		);
 
 		return rest_ensure_response( (array) apply_filters( 'multibasa_admin_stats', $stats_payload ) );
-	}
-
-	/**
-	 * Return full site inventory (all published public posts/pages/CPTs, WooCommerce products,
-	 * and public taxonomy terms) for the Setup Wizard One-Click Translate All Languages workflow.
-	 */
-	public function get_wizard_site_inventory(): \WP_REST_Response {
-		$excluded_types = array(
-			'attachment',
-			'revision',
-			'nav_menu_item',
-			'e-floating-buttons',
-			'wp_block',
-			'wp_navigation',
-			'wp_template',
-			'wp_template_part',
-			'oembed_cache',
-		);
-
-		$public_types = get_post_types( array( 'public' => true ), 'names' );
-		$public_types = array_values( array_diff( $public_types, $excluded_types ) );
-
-		$has_wc           = class_exists( 'WooCommerce' );
-		$can_translate_wc = $has_wc;
-
-		$product_ids = array();
-		if ( $can_translate_wc && in_array( 'product', $public_types, true ) ) {
-			$product_ids = get_posts(
-				array(
-					'post_type'      => 'product',
-					'post_status'    => 'publish',
-					'posts_per_page' => 250,
-					'fields'         => 'ids',
-					'orderby'        => 'ID',
-					'order'          => 'ASC',
-				)
-			);
-			$product_ids = array_values( array_map( 'intval', is_array( $product_ids ) ? $product_ids : array() ) );
-		}
-
-		$content_types = array_values( array_diff( $public_types, array( 'product' ) ) );
-		$post_ids      = array();
-		$post_count    = 0;
-		$page_count    = 0;
-		$cpt_count     = 0;
-
-		if ( ! empty( $content_types ) ) {
-			$posts = get_posts(
-				array(
-					'post_type'      => $content_types,
-					'post_status'    => 'publish',
-					'posts_per_page' => 250,
-					'orderby'        => 'ID',
-					'order'          => 'ASC',
-				)
-			);
-			foreach ( $posts as $p ) {
-				if ( ! ( $p instanceof \WP_Post ) ) {
-					continue;
-				}
-				if ( 'elementor_library' === $p->post_type && 'kit' === (string) get_post_meta( (int) $p->ID, '_elementor_template_type', true ) ) {
-					continue;
-				}
-				$post_ids[] = (int) $p->ID;
-				if ( 'post' === $p->post_type ) {
-					++$post_count;
-				} elseif ( 'page' === $p->post_type ) {
-					++$page_count;
-				} else {
-					++$cpt_count;
-				}
-			}
-		}
-
-		$taxonomies = get_taxonomies( array( 'public' => true ), 'names' );
-		unset( $taxonomies['post_format'] );
-		$term_ids = array();
-		if ( ! empty( $taxonomies ) ) {
-			$raw_terms = get_terms(
-				array(
-					'taxonomy'   => array_values( $taxonomies ),
-					'hide_empty' => false,
-					'fields'     => 'ids',
-					'number'     => 250,
-				)
-			);
-			if ( is_array( $raw_terms ) ) {
-				$term_ids = array_values( array_map( 'intval', $raw_terms ) );
-			}
-		}
-
-		$active_theme = wp_get_theme();
-		$theme_domain = sanitize_key( (string) $active_theme->get( 'TextDomain' ) );
-
-		// Navigation Menu items (excluding MultiBasa switcher placeholder).
-		$menu_item_ids = array();
-		$nav_menus     = wp_get_nav_menus();
-		if ( is_array( $nav_menus ) ) {
-			foreach ( $nav_menus as $menu ) {
-				$m_items = wp_get_nav_menu_items( $menu->term_id );
-				if ( ! is_array( $m_items ) ) {
-					continue;
-				}
-				foreach ( $m_items as $mi ) {
-					if ( '#mlbs-language-switcher' === (string) ( $mi->url ?? '' ) ) {
-						continue;
-					}
-					if ( '' !== trim( (string) ( $mi->title ?? '' ) ) ) {
-						$menu_item_ids[] = (int) $mi->ID;
-					}
-				}
-			}
-		}
-		$menu_item_ids = array_values( array_unique( $menu_item_ids ) );
-
-		// Media Library images with translatable Alt Text or Caption.
-		$media_ids   = array();
-		$attachments = get_posts(
-			array(
-				'post_type'      => 'attachment',
-				'post_mime_type' => 'image',
-				'post_status'    => 'inherit',
-				'posts_per_page' => 200,
-				'orderby'        => 'ID',
-				'order'          => 'ASC',
-			)
-		);
-		foreach ( $attachments as $att ) {
-			if ( ! ( $att instanceof \WP_Post ) ) {
-				continue;
-			}
-			$alt = trim( (string) get_post_meta( (int) $att->ID, '_wp_attachment_image_alt', true ) );
-			$cap = trim( (string) $att->post_excerpt );
-			if ( '' !== $alt || '' !== $cap ) {
-				$media_ids[] = (int) $att->ID;
-			}
-		}
-
-		// Active Gettext domains: WordPress Core (default) + Active Theme + Active Plugins.
-		$gettext_domains = array();
-		$scanned         = $this->plugin->gettext()->scan_domains();
-		foreach ( $scanned as $dom ) {
-			if ( empty( $dom['is_active'] ) ) {
-				continue;
-			}
-			$d_key = sanitize_key( (string) ( $dom['domain'] ?? '' ) );
-			if ( '' === $d_key || 'multibasa' === $d_key ) {
-				continue;
-			}
-			$gettext_domains[] = array(
-				'domain' => $d_key,
-				'name'   => (string) ( $dom['name'] ?? $d_key ),
-				'type'   => (string) ( $dom['type'] ?? 'plugin' ),
-			);
-		}
-
-		// Approved WordPress Comments & WooCommerce Product Reviews.
-		$raw_comments = get_comments(
-			array(
-				'status' => 'approve',
-				'number' => 250,
-				'fields' => 'ids',
-			)
-		);
-		$comment_ids  = array_values( array_map( 'intval', is_array( $raw_comments ) ? $raw_comments : array() ) );
-
-		// WordPress Users with non-empty author biographies.
-		$user_ids  = array();
-		$raw_users = get_users( array( 'number' => 200 ) );
-		if ( is_array( $raw_users ) ) {
-			foreach ( $raw_users as $u ) {
-				if ( $u instanceof \WP_User && '' !== trim( (string) get_user_meta( (int) $u->ID, 'description', true ) ) ) {
-					$user_ids[] = (int) $u->ID;
-				}
-			}
-		}
-
-		// Public Post Type Archives (Blog, Shop/Product, CPTs).
-		$archive_slugs = array_values( array_map( static fn( array $a ): string => (string) $a['slug'], ContentTranslator::get_translatable_archives() ) );
-
-		return rest_ensure_response(
-			array(
-				'post_ids'                  => $post_ids,
-				'product_ids'               => $product_ids,
-				'term_ids'                  => $term_ids,
-				'menu_item_ids'             => $menu_item_ids,
-				'media_ids'                 => $media_ids,
-				'comment_ids'               => $comment_ids,
-				'user_ids'                  => $user_ids,
-				'archive_slugs'             => $archive_slugs,
-				'gettext_domains'           => $gettext_domains,
-				'active_theme_domain'       => $theme_domain,
-				'can_translate_woocommerce' => $can_translate_wc,
-				'can_translate_gettext_ai'  => true,
-				'counts'                    => array(
-					'posts'           => $post_count,
-					'pages'           => $page_count,
-					'products'        => count( $product_ids ),
-					'other_cpts'      => $cpt_count,
-					'terms'           => count( $term_ids ),
-					'menu_items'      => count( $menu_item_ids ),
-					'media'           => count( $media_ids ),
-					'comments'        => count( $comment_ids ),
-					'users'           => count( $user_ids ),
-					'archives'        => count( $archive_slugs ),
-					'gettext_domains' => count( $gettext_domains ),
-					'total_items'     => count( $post_ids ) + count( $product_ids ) + count( $term_ids ) + count( $menu_item_ids ) + count( $media_ids ) + count( $comment_ids ) + count( $user_ids ) + count( $archive_slugs ),
-				),
-			)
-		);
-	}
-
-	public function get_analytics( \WP_REST_Request $request ): \WP_REST_Response {
-		$settings       = $this->plugin->settings()->all();
-		$catalog        = Settings::locale_catalog();
-		$default_locale = (string) ( $settings['source_locale'] ?? 'id_ID' );
-
-		$filters = array(
-			'days'       => absint( $request->get_param( 'days' ) ?: 30 ),
-			'event_type' => sanitize_key( (string) ( $request->get_param( 'event_type' ) ?? 'all' ) ),
-			'locale'     => sanitize_text_field( (string) ( $request->get_param( 'locale' ) ?? '' ) ),
-			'source'     => sanitize_key( (string) ( $request->get_param( 'source' ) ?? '' ) ),
-			'visitor'    => sanitize_key( (string) ( $request->get_param( 'visitor' ) ?? '' ) ),
-			'search'     => sanitize_text_field( (string) ( $request->get_param( 'search' ) ?? '' ) ),
-			'page'       => absint( $request->get_param( 'page' ) ?: 1 ),
-			'per_page'   => absint( $request->get_param( 'per_page' ) ?: 20 ),
-		);
-
-		$report    = $this->plugin->analytics()->get_dashboard_report( $filters, $catalog, $default_locale );
-		$languages = array();
-		foreach ( $this->plugin->router()->get_active_language_map() as $code => $loc ) {
-			$meta        = $catalog[ $loc ] ?? array();
-			$languages[] = array(
-				'locale'     => $loc,
-				'code'       => (string) ( $meta['code'] ?? $code ),
-				'native'     => (string) ( $meta['native'] ?? $loc ),
-				'flag'       => (string) ( $meta['flag'] ?? 'un' ),
-				'is_default' => ( $loc === $default_locale ),
-			);
-		}
-
-		$report['realtime']         = $this->plugin->analytics()->get_realtime_snapshot( $catalog, $default_locale );
-		$report['languages']        = $languages;
-		$report['default_locale']   = $default_locale;
-		$report['enable_analytics'] = ! empty( $settings['enable_analytics'] );
-		$report['exclude_admins']   = ! array_key_exists( 'analytics_exclude_admins', $settings ) || ! empty( $settings['analytics_exclude_admins'] );
-		$report['home_url']         = esc_url_raw( home_url( '/' ) );
-
-		return rest_ensure_response( $report );
-	}
-
-	public function get_analytics_realtime(): \WP_REST_Response {
-		$settings       = $this->plugin->settings()->all();
-		$catalog        = Settings::locale_catalog();
-		$default_locale = (string) ( $settings['source_locale'] ?? 'id_ID' );
-		$snapshot       = $this->plugin->analytics()->get_realtime_snapshot( $catalog, $default_locale );
-
-		$snapshot['enable_analytics'] = ! empty( $settings['enable_analytics'] );
-		$snapshot['exclude_admins']   = ! array_key_exists( 'analytics_exclude_admins', $settings ) || ! empty( $settings['analytics_exclude_admins'] );
-
-		return rest_ensure_response( $snapshot );
-	}
-
-	public function export_analytics_csv( \WP_REST_Request $request ): \WP_REST_Response {
-		$catalog = Settings::locale_catalog();
-		$filters = array(
-			'days'       => absint( $request->get_param( 'days' ) ?: 30 ),
-			'event_type' => sanitize_key( (string) ( $request->get_param( 'event_type' ) ?? 'all' ) ),
-			'locale'     => sanitize_text_field( (string) ( $request->get_param( 'locale' ) ?? '' ) ),
-			'visitor'    => sanitize_key( (string) ( $request->get_param( 'visitor' ) ?? '' ) ),
-		);
-
-		return rest_ensure_response(
-			array(
-				'ok'  => true,
-				'csv' => $this->plugin->analytics()->export_csv( $filters, $catalog ),
-			)
-		);
-	}
-
-	public function clear_analytics(): \WP_REST_Response {
-		$deleted = $this->plugin->analytics()->clear_all();
-		return rest_ensure_response(
-			array(
-				'ok'      => true,
-				'deleted' => $deleted,
-			)
-		);
 	}
 
 	public function get_settings(): \WP_REST_Response {
@@ -1149,32 +657,25 @@ final class RestController {
 				'url_mode'              => $all['url_mode'] ?? 'subdirectory',
 				'prefix_default_locale' => ! empty( $all['prefix_default_locale'] ),
 				'admin_language'        => $all['admin_language'] ?? 'auto',
-				'auto_translate_slugs'  => ! empty( $all['auto_translate_slugs'] ),
-				'enable_woocommerce'    => ! empty( $all['enable_woocommerce'] ),
-				'enable_elementor'      => ! empty( $all['enable_elementor'] ),
-				'enable_seo'            => ! empty( $all['enable_seo'] ),
-				'enable_gettext'        => ! empty( $all['enable_gettext'] ),
 			);
 			return rest_ensure_response(
 				array(
-					'settings'                    => $safe_settings,
-					'keys'                        => array(),
-					'catalog'                     => Settings::locale_catalog(),
-					'supports_multiple_languages' => $this->plugin->supports_multiple_languages(),
-					'can_manage'                  => false,
-					'assignable_roles'            => array(),
+					'settings'         => (array) apply_filters( 'multibasa_translator_safe_settings', $safe_settings, $all ),
+					'keys'             => array(),
+					'catalog'          => Settings::locale_catalog(),
+					'can_manage'       => false,
+					'assignable_roles' => array(),
 				)
 			);
 		}
 
 		return rest_ensure_response(
 			array(
-				'settings'                    => $all,
-				'keys'                        => $this->plugin->crypto()->get_masked_status(),
-				'catalog'                     => Settings::locale_catalog(),
-				'supports_multiple_languages' => $this->plugin->supports_multiple_languages(),
-				'can_manage'                  => true,
-				'assignable_roles'            => Roles::get_assignable_roles( (array) ( $all['translator_roles'] ?? array() ) ),
+				'settings'         => $all,
+				'keys'             => $this->plugin->crypto()->get_masked_status(),
+				'catalog'          => Settings::locale_catalog(),
+				'can_manage'       => true,
+				'assignable_roles' => Roles::get_assignable_roles( (array) ( $all['translator_roles'] ?? array() ) ),
 			)
 		);
 	}
@@ -1192,10 +693,9 @@ final class RestController {
 
 		return rest_ensure_response(
 			array(
-				'ok'                          => true,
-				'settings'                    => $saved,
-				'supports_multiple_languages' => $this->plugin->supports_multiple_languages(),
-				'assignable_roles'            => Roles::get_assignable_roles( (array) ( $saved['translator_roles'] ?? array() ) ),
+				'ok'               => true,
+				'settings'         => $saved,
+				'assignable_roles' => Roles::get_assignable_roles( (array) ( $saved['translator_roles'] ?? array() ) ),
 			)
 		);
 	}
@@ -1208,12 +708,10 @@ final class RestController {
 
 		$import_data = $body['settings'];
 
-		// WordPress.org Guideline #7: never silently enable telemetry, tracking, or role escalation when importing settings from another site.
-		$import_data['telemetry_opt_in']         = ! empty( $this->plugin->settings()->get( 'telemetry_opt_in', false ) );
-		$import_data['enable_analytics']         = ! empty( $this->plugin->settings()->get( 'enable_analytics', false ) );
-		$import_data['translator_roles']         = (array) $this->plugin->settings()->get( 'translator_roles', array() );
-		$import_data['analytics_identify_users'] = ! empty( $this->plugin->settings()->get( 'analytics_identify_users', false ) );
-		$import_data['analytics_respect_dnt']    = ! empty( $this->plugin->settings()->get( 'analytics_respect_dnt', false ) );
+		// WordPress.org Guideline #7: never silently enable telemetry or role escalation when importing settings from another site.
+		$import_data['telemetry_opt_in'] = ! empty( $this->plugin->settings()->get( 'telemetry_opt_in', false ) );
+		$import_data['translator_roles'] = (array) $this->plugin->settings()->get( 'translator_roles', array() );
+		$import_data                     = (array) apply_filters( 'multibasa_import_settings_guard', $import_data, $this->plugin->settings()->all() );
 
 		$saved = $this->plugin->settings()->update( $import_data );
 		return rest_ensure_response(
@@ -1282,12 +780,10 @@ final class RestController {
 		$per_page     = 25;
 		$trans_status = sanitize_key( (string) ( $request->get_param( 'trans_status' ) ?: 'all' ) );
 		$filter_loc   = sanitize_text_field( (string) ( $request->get_param( 'locale' ) ?: '' ) );
-		$wc_cat       = absint( $request->get_param( 'wc_cat' ) ?: 0 );
-		$wc_stock     = sanitize_key( (string) ( $request->get_param( 'wc_stock' ) ?: '' ) );
 
-		// Support ALL WordPress content types directly inside the Content & Products dropdown:
-		// 1) Taxonomies (`tax:category`, `tax:post_tag`, `tax:product_cat`, `tax:product_tag`, custom)
-		// 2) Comments & WooCommerce Reviews (`comments`)
+		// Support WordPress non-post content types directly inside the Content dropdown:
+		// 1) Taxonomies (`tax:category`, `tax:post_tag`, custom)
+		// 2) Approved Comments (`comments`)
 		// 3) Users / Author Profiles (`users`)
 		// 4) Post Type Archives (`archives`)
 		if ( str_starts_with( $raw_type, 'tax:' ) || in_array( $raw_type, array( 'comments', 'users', 'archives' ), true ) ) {
@@ -1299,41 +795,30 @@ final class RestController {
 			$post_type = 'post';
 		}
 
-		$query_args = array(
+		// Delegated translators without edit_others_posts may only access published, non-password-protected posts.
+		$can_edit_all = current_user_can( 'edit_others_posts' );
+		$query_args   = array(
 			'post_type'      => $post_type,
-			'post_status'    => array( 'publish', 'draft', 'private' ),
+			'post_status'    => $can_edit_all ? array( 'publish', 'draft', 'private' ) : array( 'publish' ),
 			's'              => $search,
 			'orderby'        => 'modified',
 			'order'          => 'DESC',
 			'posts_per_page' => 'all' === $trans_status ? $per_page : 250,
 			'paged'          => 'all' === $trans_status ? $page : 1,
 		);
-
-		if ( 'product' === $post_type ) {
-			if ( $wc_cat > 0 ) {
-				$query_args['tax_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
-					array(
-						'taxonomy' => 'product_cat',
-						'field'    => 'term_id',
-						'terms'    => array( $wc_cat ),
-					),
-				);
-			}
-			if ( in_array( $wc_stock, array( 'instock', 'outofstock' ), true ) ) {
-				$query_args['meta_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
-					array(
-						'key'   => '_stock_status',
-						'value' => $wc_stock,
-					),
-				);
-			}
+		if ( ! $can_edit_all ) {
+			$query_args['has_password'] = false;
 		}
+		$query_args = (array) apply_filters( 'multibasa_list_posts_query_args', $query_args, $post_type, $request );
 
 		$query = new \WP_Query( $query_args );
 		$items = array();
 
 		foreach ( $query->posts as $post ) {
 			if ( ! ( $post instanceof \WP_Post ) ) {
+				continue;
+			}
+			if ( ! Roles::can_translate_post( (int) $post->ID ) ) {
 				continue;
 			}
 			$locales_map = $this->plugin->content()->get_post_status_map( (int) $post->ID );
@@ -1344,34 +829,21 @@ final class RestController {
 				}
 			}
 
-			$is_elementor    = 'builder' === (string) get_post_meta( (int) $post->ID, '_elementor_edit_mode', true );
-			$el_widget_count = 0;
-			if ( $is_elementor ) {
-				$raw_el = (string) get_post_meta( (int) $post->ID, '_elementor_data', true );
-				if ( '' !== trim( $raw_el ) ) {
-					$el_tree = json_decode( $raw_el, true );
-					if ( is_array( $el_tree ) ) {
-						$el_widget_count = count( $this->plugin->elementor()->extract_strings( $el_tree ) );
-					}
-				}
-			}
-
 			$permalink = get_permalink( (int) $post->ID );
-			$items[]   = array(
-				'id'                => (int) $post->ID,
-				'title'             => (string) $post->post_title,
-				'type'              => (string) $post->post_type,
-				'status'            => (string) $post->post_status,
-				'modified'          => (string) $post->post_modified,
-				'edit_link'         => (string) get_edit_post_link( (int) $post->ID, 'raw' ),
-				'live_editor_url'   => ( 'publish' === $post->post_status && is_string( $permalink ) && '' !== $permalink )
+			$item      = array(
+				'id'              => (int) $post->ID,
+				'title'           => (string) $post->post_title,
+				'type'            => (string) $post->post_type,
+				'status'          => (string) $post->post_status,
+				'modified'        => (string) $post->post_modified,
+				'edit_link'       => current_user_can( 'edit_post', (int) $post->ID ) ? (string) get_edit_post_link( (int) $post->ID, 'raw' ) : '',
+				'live_editor_url' => ( 'publish' === $post->post_status && is_string( $permalink ) && '' !== $permalink )
 					? add_query_arg( 'mlbs_live_editor', '1', $permalink )
 					: '',
-				'excluded'          => $this->plugin->router()->is_post_excluded( (int) $post->ID ),
-				'is_elementor'      => $is_elementor,
-				'elementor_widgets' => $el_widget_count,
-				'locales'           => $locales_map,
+				'excluded'        => $this->plugin->router()->is_post_excluded( (int) $post->ID ),
+				'locales'         => $locales_map,
 			);
+			$items[]   = (array) apply_filters( 'multibasa_list_posts_item', $item, $post, $request );
 		}
 
 		if ( 'all' !== $trans_status ) {
@@ -1384,34 +856,19 @@ final class RestController {
 			$pages = max( 1, (int) $query->max_num_pages );
 		}
 
-		$product_cats = array();
-		if ( 'product' === $post_type && taxonomy_exists( 'product_cat' ) ) {
-			$raw_cats = get_terms( array( 'taxonomy' => 'product_cat', 'hide_empty' => false ) );
-			if ( is_array( $raw_cats ) ) {
-				foreach ( $raw_cats as $t ) {
-					if ( $t instanceof \WP_Term ) {
-						$product_cats[] = array(
-							'id'   => (int) $t->term_id,
-							'name' => (string) $t->name,
-						);
-					}
-				}
-			}
-		}
-
-		return rest_ensure_response(
-			array(
-				'items'              => $items,
-				'page'               => $page,
-				'total'              => $total,
-				'pages'              => $pages,
-				'post_types'         => $allowed,
-				'taxonomies'         => $taxonomies,
-				'item_kind'          => 'post',
-				'job_type'           => 'product' === $post_type ? 'woocommerce' : 'posts',
-				'product_categories' => $product_cats,
-			)
+		$response = array(
+			'items'              => $items,
+			'page'               => $page,
+			'total'              => $total,
+			'pages'              => $pages,
+			'post_types'         => $allowed,
+			'taxonomies'         => $taxonomies,
+			'item_kind'          => 'post',
+			'job_type'           => 'posts',
+			'product_categories' => array(),
 		);
+
+		return rest_ensure_response( (array) apply_filters( 'multibasa_list_posts_response', $response, $post_type, $request ) );
 	}
 
 	/**
@@ -1448,7 +905,7 @@ final class RestController {
 			) : array();
 			if ( is_array( $raw_terms ) ) {
 				foreach ( $raw_terms as $term ) {
-					if ( ! ( $term instanceof \WP_Term ) ) {
+					if ( ! ( $term instanceof \WP_Term ) || ! Roles::can_translate_term( (int) $term->term_id ) ) {
 						continue;
 					}
 					$locales_map = $this->plugin->content()->get_term_status_map( $term );
@@ -1478,7 +935,7 @@ final class RestController {
 			);
 			if ( is_array( $raw_comments ) ) {
 				foreach ( $raw_comments as $c ) {
-					if ( ! ( $c instanceof \WP_Comment ) ) {
+					if ( ! ( $c instanceof \WP_Comment ) || ! Roles::can_translate_comment( (int) $c->comment_ID ) ) {
 						continue;
 					}
 					$locales_map = $this->plugin->content()->get_comment_status_map( $c );
@@ -1507,7 +964,7 @@ final class RestController {
 			$raw_users = get_users( $args );
 			if ( is_array( $raw_users ) ) {
 				foreach ( $raw_users as $u ) {
-					if ( ! ( $u instanceof \WP_User ) ) {
+					if ( ! ( $u instanceof \WP_User ) || ! Roles::can_translate_user( (int) $u->ID ) ) {
 						continue;
 					}
 					$locales_map = $this->plugin->content()->get_user_status_map( $u );
@@ -1706,323 +1163,6 @@ final class RestController {
 	}
 
 	/**
-	 * List published content URL slugs & their translated UTF-8 slugs for the dedicated URL Slugs sub-tab.
-	 */
-	public function list_slugs( \WP_REST_Request $request ): \WP_REST_Response {
-		$locale    = sanitize_text_field( (string) ( $request->get_param( 'locale' ) ?: '' ) );
-		$post_type = sanitize_key( (string) ( $request->get_param( 'post_type' ) ?: 'all' ) );
-		$search    = sanitize_text_field( (string) ( $request->get_param( 'search' ) ?: '' ) );
-
-		$public_types = get_post_types( array( 'public' => true ), 'names' );
-		unset( $public_types['attachment'], $public_types['elementor_library'], $public_types['e-floating-buttons'] );
-		$allowed = array_values( $public_types );
-		$types   = ( 'all' === $post_type || ! in_array( $post_type, $allowed, true ) ) ? $allowed : array( $post_type );
-
-		$query = new \WP_Query(
-			array(
-				'post_type'      => $types,
-				'post_status'    => array( 'publish', 'draft' ),
-				'posts_per_page' => 60,
-				's'              => $search,
-				'orderby'        => 'modified',
-				'order'          => 'DESC',
-			)
-		);
-
-		$catalog   = Settings::locale_catalog();
-		$lang_code = (string) ( $catalog[ $locale ]['code'] ?? strtolower( explode( '_', str_replace( '-', '_', $locale ) )[0] ) );
-		$items     = array();
-
-		foreach ( $query->posts as $post ) {
-			if ( ! ( $post instanceof \WP_Post ) ) {
-				continue;
-			}
-			$rows = '' !== $locale ? $this->plugin->translations()->get_for_object( 'post', (int) $post->ID, $locale ) : array();
-			$items[] = array(
-				'id'              => (int) $post->ID,
-				'title'           => (string) $post->post_title,
-				'type'            => (string) $post->post_type,
-				'source_slug'     => rawurldecode( (string) $post->post_name ),
-				'translated_slug' => Settings::sanitize_unicode_slug( (string) ( $rows['slug']['translated_text'] ?? '' ) ),
-				'is_manual'       => 1 === (int) ( $rows['slug']['is_manual'] ?? 0 ),
-			);
-		}
-
-		return rest_ensure_response(
-			array(
-				'items'      => $items,
-				'post_types' => $allowed,
-				'lang_code'  => $lang_code,
-			)
-		);
-	}
-
-	/**
-	 * Save manual UTF-8 slug or AI-translate a post's URL slug in 1 click.
-	 */
-	public function save_or_translate_slug( \WP_REST_Request $request ): \WP_REST_Response {
-		$body    = $request->get_json_params();
-		$post_id = absint( $body['post_id'] ?? 0 );
-		$locale  = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
-		$action  = sanitize_key( (string) ( $body['action'] ?? 'manual' ) );
-		$post    = get_post( $post_id );
-
-		if ( ! ( $post instanceof \WP_Post ) || '' === $locale ) {
-			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Parameter tidak valid.' ), 400 );
-		}
-
-		$source_locale = (string) $this->plugin->settings()->get( 'source_locale', 'id_ID' );
-
-		if ( 'ai' === $action ) {
-			try {
-				$title_src = '' !== trim( (string) $post->post_title ) ? (string) $post->post_title : str_replace( '-', ' ', rawurldecode( (string) $post->post_name ) );
-				$tr        = $this->plugin->translator()->translate_field( $title_src, $locale, 'post', $post_id, 'post_title', false, true );
-				$candidate = Settings::sanitize_unicode_slug( (string) ( $tr['text'] ?? '' ) );
-				if ( '' === $candidate ) {
-					$candidate = Settings::sanitize_unicode_slug( (string) $post->post_name );
-				}
-				$collision = $this->plugin->translations()->find_object_by_slug( $candidate, $locale, 'post' );
-				if ( null !== $collision && $collision !== $post_id ) {
-					$candidate .= '-' . $post_id;
-				}
-				$this->plugin->translations()->upsert(
-					array(
-						'object_type'     => 'post',
-						'object_id'       => $post_id,
-						'field_key'       => 'slug',
-						'source_locale'   => $source_locale,
-						'target_locale'   => $locale,
-						'source_text'     => (string) $post->post_name,
-						'translated_text' => $candidate,
-						'status'          => 'published',
-						'is_manual'       => 0,
-						'provider'        => 'slug',
-					),
-					true
-				);
-				return rest_ensure_response( array( 'ok' => true, 'slug' => $candidate, 'is_manual' => false ) );
-			} catch ( ProviderException $e ) {
-				return new \WP_REST_Response( array( 'ok' => false, 'message' => $e->getMessage() ), $e->get_http_status() >= 400 ? $e->get_http_status() : 502 );
-			}
-		}
-
-		$clean_slug = Settings::sanitize_unicode_slug( (string) ( $body['slug'] ?? '' ) );
-		if ( '' !== $clean_slug ) {
-			$collision = $this->plugin->translations()->find_object_by_slug( $clean_slug, $locale, 'post' );
-			if ( null !== $collision && $collision !== $post_id ) {
-				$clean_slug .= '-' . $post_id;
-			}
-		}
-
-		$this->plugin->translations()->upsert(
-			array(
-				'object_type'     => 'post',
-				'object_id'       => $post_id,
-				'field_key'       => 'slug',
-				'source_locale'   => $source_locale,
-				'target_locale'   => $locale,
-				'source_text'     => (string) $post->post_name,
-				'translated_text' => $clean_slug,
-				'status'          => 'published',
-				'is_manual'       => 1,
-				'provider'        => 'manual',
-			),
-			true
-		);
-
-		return rest_ensure_response( array( 'ok' => true, 'slug' => $clean_slug, 'is_manual' => true ) );
-	}
-
-	/**
-	 * Detect active SEO plugin and list SEO Title, Meta Description & Focus Keyword for all published content.
-	 */
-	public function list_seo_meta( \WP_REST_Request $request ): \WP_REST_Response {
-		$locale    = sanitize_text_field( (string) ( $request->get_param( 'locale' ) ?: '' ) );
-		$post_type = sanitize_key( (string) ( $request->get_param( 'post_type' ) ?: 'all' ) );
-		$search    = sanitize_text_field( (string) ( $request->get_param( 'search' ) ?: '' ) );
-
-		$public_types = get_post_types( array( 'public' => true ), 'names' );
-		unset( $public_types['attachment'], $public_types['elementor_library'], $public_types['e-floating-buttons'] );
-		$allowed = array_values( $public_types );
-		$types   = ( 'all' === $post_type || ! in_array( $post_type, $allowed, true ) ) ? $allowed : array( $post_type );
-
-		$seo_plugin = defined( 'WPSEO_VERSION' )
-			? 'yoast'
-			: ( defined( 'RANK_MATH_VERSION' )
-				? 'rankmath'
-				: ( defined( 'AIOSEO_VERSION' ) ? 'aioseo' : 'core' ) );
-
-		$query = new \WP_Query(
-			array(
-				'post_type'      => $types,
-				'post_status'    => array( 'publish', 'draft' ),
-				'posts_per_page' => 50,
-				's'              => $search,
-				'orderby'        => 'modified',
-				'order'          => 'DESC',
-			)
-		);
-
-		$items = array();
-		foreach ( $query->posts as $post ) {
-			if ( ! ( $post instanceof \WP_Post ) ) {
-				continue;
-			}
-			$pid  = (int) $post->ID;
-			$rows = '' !== $locale ? $this->plugin->translations()->get_for_object( 'seo', $pid, $locale ) : array();
-
-			$src_title = (string) ( get_post_meta( $pid, '_yoast_wpseo_title', true )
-				?: get_post_meta( $pid, 'rank_math_title', true )
-				?: get_post_meta( $pid, '_aioseo_title', true )
-				?: $post->post_title );
-			$src_desc  = (string) ( get_post_meta( $pid, '_yoast_wpseo_metadesc', true )
-				?: get_post_meta( $pid, 'rank_math_description', true )
-				?: get_post_meta( $pid, '_aioseo_description', true )
-				?: ( '' !== trim( (string) $post->post_excerpt ) ? $post->post_excerpt : wp_trim_words( wp_strip_all_tags( strip_shortcodes( (string) $post->post_content ) ), 24, '' ) ) );
-			$src_kw    = (string) ( get_post_meta( $pid, '_yoast_wpseo_focuskw', true )
-				?: get_post_meta( $pid, 'rank_math_focus_keyword', true )
-				?: '' );
-
-			$tr_title = (string) ( $rows['_mlbs_seo_title']['translated_text']
-				?? $rows['_yoast_wpseo_title']['translated_text']
-				?? $rows['rank_math_title']['translated_text']
-				?? $rows['_aioseo_title']['translated_text']
-				?? '' );
-			$tr_desc  = (string) ( $rows['_mlbs_meta_desc']['translated_text']
-				?? $rows['_yoast_wpseo_metadesc']['translated_text']
-				?? $rows['rank_math_description']['translated_text']
-				?? $rows['_aioseo_description']['translated_text']
-				?? '' );
-			$tr_kw    = (string) ( $rows['_mlbs_focus_kw']['translated_text']
-				?? $rows['_yoast_wpseo_focuskw']['translated_text']
-				?? $rows['rank_math_focus_keyword']['translated_text']
-				?? '' );
-
-			$items[] = array(
-				'id'         => $pid,
-				'title'      => (string) $post->post_title,
-				'type'       => (string) $post->post_type,
-				'source'     => array(
-					'seo_title'        => $src_title,
-					'meta_description' => $src_desc,
-					'focus_keyword'    => $src_kw,
-				),
-				'translated' => array(
-					'seo_title'        => $tr_title,
-					'meta_description' => $tr_desc,
-					'focus_keyword'    => $tr_kw,
-				),
-				'is_manual'  => 1 === (int) ( $rows['_mlbs_meta_desc']['is_manual'] ?? $rows['_mlbs_seo_title']['is_manual'] ?? 0 ),
-			);
-		}
-
-		return rest_ensure_response(
-			array(
-				'items'      => $items,
-				'post_types' => $allowed,
-				'seo_plugin' => $seo_plugin,
-			)
-		);
-	}
-
-	/**
-	 * Save manual SEO Title / Meta Description / Focus Keyword or AI-translate them in 1 click.
-	 */
-	public function save_or_translate_seo_meta( \WP_REST_Request $request ): \WP_REST_Response {
-		$body    = $request->get_json_params();
-		$post_id = absint( $body['post_id'] ?? 0 );
-		$locale  = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
-		$action  = sanitize_key( (string) ( $body['action'] ?? 'manual' ) );
-		$post    = get_post( $post_id );
-
-		if ( ! ( $post instanceof \WP_Post ) || '' === $locale ) {
-			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Parameter tidak valid.' ), 400 );
-		}
-
-		$source_locale = (string) $this->plugin->settings()->get( 'source_locale', 'id_ID' );
-		$src_title     = (string) ( get_post_meta( $post_id, '_yoast_wpseo_title', true )
-			?: get_post_meta( $post_id, 'rank_math_title', true )
-			?: get_post_meta( $post_id, '_aioseo_title', true )
-			?: $post->post_title );
-		$src_desc      = (string) ( get_post_meta( $post_id, '_yoast_wpseo_metadesc', true )
-			?: get_post_meta( $post_id, 'rank_math_description', true )
-			?: get_post_meta( $post_id, '_aioseo_description', true )
-			?: ( '' !== trim( (string) $post->post_excerpt ) ? $post->post_excerpt : wp_trim_words( wp_strip_all_tags( strip_shortcodes( (string) $post->post_content ) ), 24, '' ) ) );
-		$src_kw        = (string) ( get_post_meta( $post_id, '_yoast_wpseo_focuskw', true )
-			?: get_post_meta( $post_id, 'rank_math_focus_keyword', true )
-			?: '' );
-
-		$is_manual = 'ai' !== $action;
-		$provider  = $is_manual ? 'manual' : 'ai';
-
-		if ( 'ai' === $action ) {
-			try {
-				$batch_in = array();
-				if ( '' !== trim( $src_title ) ) {
-					$batch_in['seo_title'] = $src_title;
-				}
-				if ( '' !== trim( $src_desc ) ) {
-					$batch_in['meta_description'] = $src_desc;
-				}
-				if ( '' !== trim( $src_kw ) ) {
-					$batch_in['focus_keyword'] = $src_kw;
-				}
-				$res        = ! empty( $batch_in ) ? $this->plugin->translator()->translate_plain_batch( $batch_in, $locale ) : array( 'translations' => array(), 'provider' => 'ai' );
-				$tr_map     = $res['translations'] ?? array();
-				$provider   = (string) ( $res['provider'] ?? 'ai' );
-				$seo_title  = sanitize_text_field( (string) ( $tr_map['seo_title'] ?? '' ) );
-				$meta_desc  = sanitize_textarea_field( (string) ( $tr_map['meta_description'] ?? '' ) );
-				$focus_kw   = sanitize_text_field( (string) ( $tr_map['focus_keyword'] ?? '' ) );
-			} catch ( ProviderException $e ) {
-				return new \WP_REST_Response( array( 'ok' => false, 'message' => $e->getMessage() ), $e->get_http_status() >= 400 ? $e->get_http_status() : 502 );
-			}
-		} else {
-			$seo_title = sanitize_text_field( (string) ( $body['seo_title'] ?? '' ) );
-			$meta_desc = sanitize_textarea_field( (string) ( $body['meta_description'] ?? '' ) );
-			$focus_kw  = sanitize_text_field( (string) ( $body['focus_keyword'] ?? '' ) );
-		}
-
-		$writes = array(
-			array( 'keys' => array( '_mlbs_seo_title', '_yoast_wpseo_title', 'rank_math_title', '_aioseo_title' ), 'src' => $src_title, 'val' => $seo_title ),
-			array( 'keys' => array( '_mlbs_meta_desc', '_yoast_wpseo_metadesc', 'rank_math_description', '_aioseo_description' ), 'src' => $src_desc, 'val' => $meta_desc ),
-			array( 'keys' => array( '_mlbs_focus_kw', '_yoast_wpseo_focuskw', 'rank_math_focus_keyword' ), 'src' => $src_kw, 'val' => $focus_kw ),
-		);
-
-		foreach ( $writes as $w ) {
-			if ( '' === trim( $w['val'] ) && '' === trim( $w['src'] ) ) {
-				continue;
-			}
-			foreach ( $w['keys'] as $fk ) {
-				$this->plugin->translations()->upsert(
-					array(
-						'object_type'     => 'seo',
-						'object_id'       => $post_id,
-						'field_key'       => $fk,
-						'source_locale'   => $source_locale,
-						'target_locale'   => $locale,
-						'source_text'     => '' !== trim( $w['src'] ) ? $w['src'] : $w['val'],
-						'translated_text' => $w['val'],
-						'status'          => 'published',
-						'is_manual'       => $is_manual ? 1 : 0,
-						'provider'        => $provider,
-					),
-					true
-				);
-			}
-		}
-
-		return rest_ensure_response(
-			array(
-				'ok'               => true,
-				'seo_title'        => $seo_title,
-				'meta_description' => $meta_desc,
-				'focus_keyword'    => $focus_kw,
-				'is_manual'        => $is_manual,
-			)
-		);
-	}
-
-	/**
 	 * List WordPress Navigation Menu items and Media Library image alt/caption entries for inline translation.
 	 */
 	public function list_menus_and_media( \WP_REST_Request $request ): \WP_REST_Response {
@@ -2043,8 +1183,8 @@ final class RestController {
 						if ( ! is_object( $it ) || '#mlbs-language-switcher' === (string) ( $it->url ?? '' ) ) {
 							continue;
 						}
-						$mid  = (int) ( $it->ID ?? 0 );
-						$rows = '' !== $locale ? $this->plugin->translations()->get_for_object( 'post', $mid, $locale ) : array();
+						$mid       = (int) ( $it->ID ?? 0 );
+						$rows      = '' !== $locale ? $this->plugin->translations()->get_for_object( 'post', $mid, $locale ) : array();
 						$m_items[] = array(
 							'id'               => $mid,
 							'title'            => (string) ( $it->title ?? '' ),
@@ -2061,7 +1201,7 @@ final class RestController {
 			}
 		}
 
-		// 2. Media Library images (Alt Text & Caption).
+		// 2. Media Library images (Alt Text & Caption — skip attachments bound to inaccessible private/draft posts).
 		$media_posts = get_posts(
 			array(
 				'post_type'      => 'attachment',
@@ -2078,9 +1218,13 @@ final class RestController {
 			if ( ! ( $att instanceof \WP_Post ) ) {
 				continue;
 			}
-			$aid   = (int) $att->ID;
-			$rows  = '' !== $locale ? $this->plugin->translations()->get_for_object( 'post', $aid, $locale ) : array();
-			$thumb = wp_get_attachment_image_url( $aid, 'thumbnail' );
+			$aid       = (int) $att->ID;
+			$parent_id = (int) $att->post_parent;
+			if ( ! current_user_can( 'edit_post', $aid ) && $parent_id > 0 && ! Roles::can_translate_post( $parent_id ) ) {
+				continue;
+			}
+			$rows        = '' !== $locale ? $this->plugin->translations()->get_for_object( 'post', $aid, $locale ) : array();
+			$thumb       = wp_get_attachment_image_url( $aid, 'thumbnail' );
 			$media_out[] = array(
 				'id'                 => $aid,
 				'title'              => (string) $att->post_title,
@@ -2105,12 +1249,12 @@ final class RestController {
 	 * Save manual translation or 1-click AI-translate a Nav Menu item or Media Library image Alt/Caption.
 	 */
 	public function save_or_translate_menu_media( \WP_REST_Request $request ): \WP_REST_Response {
-		$body    = $request->get_json_params();
-		$kind    = sanitize_key( (string) ( $body['kind'] ?? 'menu' ) );
-		$id      = absint( $body['id'] ?? 0 );
-		$locale  = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
-		$action  = sanitize_key( (string) ( $body['action'] ?? 'manual' ) );
-		$post    = get_post( $id );
+		$body   = $request->get_json_params();
+		$kind   = sanitize_key( (string) ( $body['kind'] ?? 'menu' ) );
+		$id     = absint( $body['id'] ?? 0 );
+		$locale = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
+		$action = sanitize_key( (string) ( $body['action'] ?? 'manual' ) );
+		$post   = get_post( $id );
 
 		if ( ! ( $post instanceof \WP_Post ) || '' === $locale ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Parameter tidak valid.' ), 400 );
@@ -2230,14 +1374,13 @@ final class RestController {
 		$post_id          = absint( $body['post_id'] ?? 0 );
 		$target_locale    = sanitize_text_field( (string) ( $body['target_locale'] ?? '' ) );
 		$overwrite_manual = ! empty( $body['overwrite_manual'] );
-		$include_seo      = ! array_key_exists( 'include_seo', is_array( $body ) ? $body : array() ) || ! empty( $body['include_seo'] );
 		$include_comments = ! empty( $body['include_comments'] );
 
 		if ( $post_id <= 0 || '' === $target_locale ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'post_id dan target_locale wajib diisi.' ), 400 );
 		}
 
-		if ( ! Roles::can_translate() && ! current_user_can( 'edit_post', $post_id ) ) {
+		if ( ! Roles::can_translate_post( $post_id ) ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin menerjemahkan konten ini.' ), 403 );
 		}
 
@@ -2247,21 +1390,8 @@ final class RestController {
 		}
 
 		try {
-			if ( 'product' === $post->post_type && class_exists( 'WooCommerce' ) ) {
-				$ok  = $this->plugin->woocommerce()->translate_product( $post_id, $target_locale, $overwrite_manual );
-				$res = array(
-					'ok'      => $ok,
-					'post_id' => $post_id,
-					'locale'  => $target_locale,
-				);
-			} else {
-				$res = $this->plugin->content()->translate_post( $post_id, $target_locale, $overwrite_manual );
-			}
-
-			if ( $include_seo ) {
-				$this->plugin->seo()->translate_post_slug( $post_id, $target_locale, $overwrite_manual );
-				$this->plugin->seo()->translate_post_seo_full( $post_id, $target_locale, $overwrite_manual );
-			}
+			$res = $this->plugin->content()->translate_post( $post_id, $target_locale, $overwrite_manual );
+			do_action( 'multibasa_translate_post_extra', $post_id, $target_locale, $overwrite_manual, $post, is_array( $body ) ? $body : array() );
 
 			if ( $include_comments ) {
 				$comments = get_comments(
@@ -2274,7 +1404,9 @@ final class RestController {
 				);
 				if ( is_array( $comments ) ) {
 					foreach ( $comments as $cid ) {
-						$this->plugin->content()->translate_comment( (int) $cid, $target_locale, $overwrite_manual );
+						if ( Roles::can_translate_comment( (int) $cid ) ) {
+							$this->plugin->content()->translate_comment( (int) $cid, $target_locale, $overwrite_manual );
+						}
 					}
 				}
 			}
@@ -2300,40 +1432,37 @@ final class RestController {
 		if ( ! ( $post instanceof \WP_Post ) ) {
 			return new \WP_REST_Response( array( 'message' => 'Post tidak ditemukan.' ), 404 );
 		}
+		if ( ! Roles::can_translate_post( $post_id ) ) {
+			return new \WP_REST_Response( array( 'message' => 'Anda tidak memiliki izin mengakses konten ini.' ), 403 );
+		}
 
-		$rows             = '' !== $locale ? $this->plugin->translations()->get_for_object( 'post', $post_id, $locale ) : array();
-		$is_elementor     = 'builder' === (string) get_post_meta( $post_id, '_elementor_edit_mode', true );
-		$elementor_fields = $is_elementor ? $this->plugin->elementor()->get_editor_fields( $post_id, $locale ) : array();
-
-		return rest_ensure_response(
-			array(
-				'post_id'          => $post_id,
-				'locale'           => $locale,
-				'is_elementor'     => $is_elementor,
-				'elementor_fields' => $elementor_fields,
-				'source'           => array(
-					'post_title'   => (string) $post->post_title,
-					'post_excerpt' => (string) $post->post_excerpt,
-					'post_content' => (string) $post->post_content,
-					'slug'         => rawurldecode( (string) $post->post_name ),
-				),
-				'translations'     => array(
-					'post_title'   => (string) ( $rows['post_title']['translated_text'] ?? '' ),
-					'post_excerpt' => (string) ( $rows['post_excerpt']['translated_text'] ?? '' ),
-					'post_content' => (string) ( $rows['post_content']['translated_text'] ?? '' ),
-					'slug'         => Settings::sanitize_unicode_slug( (string) ( $rows['slug']['translated_text'] ?? '' ) ),
-				),
-				'is_manual'        => array(
-					'post_title'   => 1 === (int) ( $rows['post_title']['is_manual'] ?? 0 ),
-					'post_excerpt' => 1 === (int) ( $rows['post_excerpt']['is_manual'] ?? 0 ),
-					'post_content' => 1 === (int) ( $rows['post_content']['is_manual'] ?? 0 ),
-					'slug'         => 1 === (int) ( $rows['slug']['is_manual'] ?? 0 ),
-				),
-				'statuses'         => $this->plugin->content()->get_post_status_map( $post_id ),
-				'excluded'         => $this->plugin->router()->is_post_excluded( $post_id ),
-				'live_editor_url'  => 'publish' === $post->post_status ? add_query_arg( 'mlbs_live_editor', '1', (string) get_permalink( $post_id ) ) : '',
-			)
+		$rows    = '' !== $locale ? $this->plugin->translations()->get_for_object( 'post', $post_id, $locale ) : array();
+		$payload = array(
+			'post_id'          => $post_id,
+			'locale'           => $locale,
+			'is_elementor'     => false,
+			'elementor_fields' => array(),
+			'source'           => array(
+				'post_title'   => (string) $post->post_title,
+				'post_excerpt' => (string) $post->post_excerpt,
+				'post_content' => (string) $post->post_content,
+			),
+			'translations'     => array(
+				'post_title'   => (string) ( $rows['post_title']['translated_text'] ?? '' ),
+				'post_excerpt' => (string) ( $rows['post_excerpt']['translated_text'] ?? '' ),
+				'post_content' => (string) ( $rows['post_content']['translated_text'] ?? '' ),
+			),
+			'is_manual'        => array(
+				'post_title'   => 1 === (int) ( $rows['post_title']['is_manual'] ?? 0 ),
+				'post_excerpt' => 1 === (int) ( $rows['post_excerpt']['is_manual'] ?? 0 ),
+				'post_content' => 1 === (int) ( $rows['post_content']['is_manual'] ?? 0 ),
+			),
+			'statuses'         => $this->plugin->content()->get_post_status_map( $post_id ),
+			'excluded'         => $this->plugin->router()->is_post_excluded( $post_id ),
+			'live_editor_url'  => 'publish' === $post->post_status ? add_query_arg( 'mlbs_live_editor', '1', (string) get_permalink( $post_id ) ) : '',
 		);
+
+		return rest_ensure_response( (array) apply_filters( 'multibasa_post_editor_extra_fields', $payload, $post, $locale ) );
 	}
 
 	public function save_post_exclusion( \WP_REST_Request $request ): \WP_REST_Response {
@@ -2341,6 +1470,9 @@ final class RestController {
 		$post    = get_post( $post_id );
 		if ( ! ( $post instanceof \WP_Post ) ) {
 			return new \WP_REST_Response( array( 'message' => 'Post tidak ditemukan.' ), 404 );
+		}
+		if ( ! Roles::can_translate_post( $post_id ) ) {
+			return new \WP_REST_Response( array( 'message' => 'Anda tidak memiliki izin mengubah konten ini.' ), 403 );
 		}
 		$body     = $request->get_json_params();
 		$excluded = ! empty( $body['excluded'] );
@@ -2440,13 +1572,18 @@ final class RestController {
 	public function save_visual_string( \WP_REST_Request $request ): \WP_REST_Response {
 		$body = $request->get_json_params();
 		$id   = absint( $body['id'] ?? 0 );
-		$text = isset( $body['translated_text'] ) ? wp_kses_post( (string) $body['translated_text'] ) : '';
+		$raw  = isset( $body['translated_text'] ) ? (string) $body['translated_text'] : '';
+		$text = wp_kses_post( $raw );
 
 		if ( $id <= 0 ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'ID string visual tidak valid.' ), 400 );
 		}
 		if ( '' === trim( $text ) ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Teks terjemahan tidak boleh kosong.' ), 400 );
+		}
+		// Reject dangerous URI schemes that could be stored for link/media visual replacements.
+		if ( 1 === preg_match( '/^\s*(javascript|vbscript|data)\s*:/i', html_entity_decode( trim( $raw ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Protokol URL tidak diperbolehkan.' ), 400 );
 		}
 
 		$ok = $this->plugin->translations()->update_visual_string_by_id( $id, $text );
@@ -2531,15 +1668,17 @@ final class RestController {
 	}
 
 	public function save_manual_post_translation( \WP_REST_Request $request ): \WP_REST_Response {
-		$post_id          = absint( $request->get_param( 'id' ) );
-		$body             = $request->get_json_params();
-		$locale           = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
-		$fields           = is_array( $body['translations'] ?? null ) ? $body['translations'] : array();
-		$elementor_edits  = is_array( $body['elementor_fields'] ?? null ) ? $body['elementor_fields'] : array();
-		$post             = get_post( $post_id );
+		$post_id = absint( $request->get_param( 'id' ) );
+		$body    = $request->get_json_params();
+		$locale  = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
+		$fields  = is_array( $body['translations'] ?? null ) ? $body['translations'] : array();
+		$post    = get_post( $post_id );
 
 		if ( ! ( $post instanceof \WP_Post ) || '' === $locale ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Parameter tidak valid.' ), 400 );
+		}
+		if ( ! Roles::can_translate_post( $post_id ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengubah konten ini.' ), 403 );
 		}
 
 		$source_locale = (string) $this->plugin->settings()->get( 'source_locale', 'id_ID' );
@@ -2547,7 +1686,6 @@ final class RestController {
 			'post_title'   => array( 'src' => (string) $post->post_title, 'sanitize' => 'text' ),
 			'post_excerpt' => array( 'src' => (string) $post->post_excerpt, 'sanitize' => 'kses' ),
 			'post_content' => array( 'src' => (string) $post->post_content, 'sanitize' => 'kses' ),
-			'slug'         => array( 'src' => (string) $post->post_name, 'sanitize' => 'slug' ),
 		);
 
 		foreach ( $map as $key => $meta ) {
@@ -2555,11 +1693,7 @@ final class RestController {
 				continue;
 			}
 			$raw = (string) $fields[ $key ];
-			$val = match ( $meta['sanitize'] ) {
-				'slug'  => Settings::sanitize_unicode_slug( $raw ),
-				'text'  => sanitize_text_field( $raw ),
-				default => wp_kses_post( $raw ),
-			};
+			$val = 'text' === $meta['sanitize'] ? sanitize_text_field( $raw ) : wp_kses_post( $raw );
 			if ( '' === trim( $meta['src'] ) ) {
 				continue;
 			}
@@ -2580,9 +1714,7 @@ final class RestController {
 			);
 		}
 
-		if ( ! empty( $elementor_edits ) ) {
-			$this->plugin->elementor()->save_manual_fields( $post_id, $locale, $elementor_edits );
-		}
+		do_action( 'multibasa_save_manual_post_extra', $post_id, $locale, is_array( $body ) ? $body : array(), $source_locale );
 
 		return rest_ensure_response( array( 'ok' => true ) );
 	}
@@ -2600,7 +1732,10 @@ final class RestController {
 		}
 
 		if ( 'term' === $kind ) {
-			$tid  = absint( $raw_id );
+			$tid = absint( $raw_id );
+			if ( ! Roles::can_translate_term( $tid ) ) {
+				return new \WP_REST_Response( array( 'message' => 'Anda tidak memiliki izin mengakses istilah ini.' ), 403 );
+			}
 			$term = get_term( $tid );
 			if ( ! ( $term instanceof \WP_Term ) ) {
 				return new \WP_REST_Response( array( 'message' => 'Istilah tidak ditemukan.' ), 404 );
@@ -2608,10 +1743,10 @@ final class RestController {
 			$rows = $this->plugin->translations()->get_for_object( 'term', $tid, $locale );
 			return rest_ensure_response(
 				array(
-					'item_kind'    => 'term',
-					'item_id'      => $tid,
-					'locale'       => $locale,
-					'fields'       => array(
+					'item_kind' => 'term',
+					'item_id'   => $tid,
+					'locale'    => $locale,
+					'fields'    => array(
 						array( 'key' => 'name', 'label' => 'Nama Istilah', 'multiline' => false, 'source' => (string) $term->name, 'translated' => (string) ( $rows['name']['translated_text'] ?? '' ) ),
 						array( 'key' => 'description', 'label' => 'Deskripsi', 'multiline' => true, 'source' => (string) $term->description, 'translated' => (string) ( $rows['description']['translated_text'] ?? '' ) ),
 					),
@@ -2620,7 +1755,10 @@ final class RestController {
 		}
 
 		if ( 'comment' === $kind ) {
-			$cid     = absint( $raw_id );
+			$cid = absint( $raw_id );
+			if ( ! Roles::can_translate_comment( $cid ) ) {
+				return new \WP_REST_Response( array( 'message' => 'Anda tidak memiliki izin mengakses komentar ini.' ), 403 );
+			}
 			$comment = get_comment( $cid );
 			if ( ! ( $comment instanceof \WP_Comment ) ) {
 				return new \WP_REST_Response( array( 'message' => 'Komentar tidak ditemukan.' ), 404 );
@@ -2639,7 +1777,10 @@ final class RestController {
 		}
 
 		if ( 'user' === $kind ) {
-			$uid  = absint( $raw_id );
+			$uid = absint( $raw_id );
+			if ( ! Roles::can_translate_user( $uid ) ) {
+				return new \WP_REST_Response( array( 'message' => 'Anda tidak memiliki izin mengakses profil ini.' ), 403 );
+			}
 			$user = get_userdata( $uid );
 			if ( ! ( $user instanceof \WP_User ) ) {
 				return new \WP_REST_Response( array( 'message' => 'Pengguna tidak ditemukan.' ), 404 );
@@ -2661,7 +1802,7 @@ final class RestController {
 		if ( 'archive' === $kind ) {
 			$slug = sanitize_key( $raw_id );
 			$pto  = get_post_type_object( $slug );
-			if ( ! is_object( $pto ) ) {
+			if ( ! is_object( $pto ) || ! is_post_type_viewable( $pto ) ) {
 				return new \WP_REST_Response( array( 'message' => 'Arsip tidak ditemukan.' ), 404 );
 			}
 			$rows  = $this->plugin->translations()->get_for_object( 'archive', 0, $locale );
@@ -2699,6 +1840,16 @@ final class RestController {
 		}
 
 		$obj_id = 'archive' === $kind ? 0 : absint( $raw_id );
+		if ( 'term' === $kind && ! Roles::can_translate_term( $obj_id ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengubah istilah ini.' ), 403 );
+		}
+		if ( 'comment' === $kind && ! Roles::can_translate_comment( $obj_id ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengubah komentar ini.' ), 403 );
+		}
+		if ( 'user' === $kind && ! Roles::can_translate_user( $obj_id ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengubah profil ini.' ), 403 );
+		}
+
 		foreach ( $fields as $f ) {
 			if ( ! is_array( $f ) || empty( $f['key'] ) ) {
 				continue;
@@ -2729,115 +1880,6 @@ final class RestController {
 		return rest_ensure_response( array( 'ok' => true ) );
 	}
 
-	public function list_jobs(): \WP_REST_Response {
-		return rest_ensure_response( array( 'jobs' => $this->plugin->jobs()->list_recent( 20 ) ) );
-	}
-
-	public function start_job( \WP_REST_Request $request ): \WP_REST_Response {
-		$body             = $request->get_json_params();
-		$job_type         = sanitize_key( (string) ( $body['job_type'] ?? 'posts' ) );
-		$target_locale    = sanitize_text_field( (string) ( $body['target_locale'] ?? '' ) );
-		$raw_ids          = is_array( $body['ids'] ?? null ) ? $body['ids'] : array();
-		$ids              = 'archives' === $job_type
-			? array_values( array_filter( array_map( static fn( mixed $v ): string => sanitize_key( (string) $v ), $raw_ids ) ) )
-			: array_values( array_filter( array_map( 'absint', $raw_ids ) ) );
-		$overwrite_manual = ! empty( $body['overwrite_manual'] );
-
-		if ( '' === $target_locale || empty( $ids ) ) {
-			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Pilih minimal 1 item dan bahasa target.' ), 400 );
-		}
-
-		$job_id = $this->plugin->queue()->enqueue(
-			$job_type,
-			$target_locale,
-			$ids,
-			array(
-				'overwrite_manual' => $overwrite_manual,
-				'batch_size'       => 3,
-			)
-		);
-
-		return rest_ensure_response(
-			array(
-				'ok'     => $job_id > 0,
-				'job_id' => $job_id,
-				'job'    => $this->plugin->jobs()->find( $job_id ),
-			)
-		);
-	}
-
-	public function get_job( \WP_REST_Request $request ): \WP_REST_Response {
-		$job = $this->plugin->jobs()->find( absint( $request->get_param( 'id' ) ) );
-		if ( null === $job ) {
-			return new \WP_REST_Response( array( 'message' => 'Job tidak ditemukan.' ), 404 );
-		}
-		return rest_ensure_response( array( 'job' => $job ) );
-	}
-
-	public function tick_job( \WP_REST_Request $request ): \WP_REST_Response {
-		$res = $this->plugin->queue()->tick( absint( $request->get_param( 'id' ) ), 3 );
-		return rest_ensure_response( $res );
-	}
-
-	public function control_job( \WP_REST_Request $request ): \WP_REST_Response {
-		$body   = $request->get_json_params();
-		$action = sanitize_key( (string) ( $body['action'] ?? '' ) );
-		$id     = absint( $request->get_param( 'id' ) );
-		$ok     = $this->plugin->queue()->control( $id, $action );
-
-		return rest_ensure_response(
-			array(
-				'ok'  => $ok,
-				'job' => $this->plugin->jobs()->find( $id ),
-			)
-		);
-	}
-
-	/**
-	 * Re-enqueue a failed, cancelled, or partially failed background translation job.
-	 */
-	public function retry_job( \WP_REST_Request $request ): \WP_REST_Response {
-		$job_id = absint( $request->get_param( 'id' ) );
-		$orig   = $this->plugin->jobs()->find( $job_id );
-		if ( null === $orig ) {
-			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Antrean tidak ditemukan.' ), 404 );
-		}
-
-		$items = is_array( $orig['payload']['items'] ?? null ) ? $orig['payload']['items'] : array();
-		if ( empty( $items ) ) {
-			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Daftar item pada antrean ini kosong.' ), 400 );
-		}
-
-		$options = is_array( $orig['payload']['options'] ?? null ) ? $orig['payload']['options'] : array();
-		$new_id  = $this->plugin->queue()->enqueue(
-			(string) $orig['job_type'],
-			(string) $orig['target_locale'],
-			$items,
-			$options
-		);
-
-		return rest_ensure_response(
-			array(
-				'ok'     => $new_id > 0,
-				'job_id' => $new_id,
-				'job'    => $new_id > 0 ? $this->plugin->jobs()->find( $new_id ) : null,
-			)
-		);
-	}
-
-	/**
-	 * Clear finished (completed / failed / cancelled) jobs from the queue history table.
-	 */
-	public function clear_job_history(): \WP_REST_Response {
-		$deleted = $this->plugin->jobs()->clear_finished();
-		return rest_ensure_response(
-			array(
-				'ok'      => true,
-				'deleted' => $deleted,
-			)
-		);
-	}
-
 	/**
 	 * Flush WordPress rewrite rules on demand from the Dashboard System Health panel.
 	 */
@@ -2847,79 +1889,6 @@ final class RestController {
 			array(
 				'ok'      => true,
 				'message' => 'Aturan permalink & rewrite WordPress berhasil disegarkan.',
-			)
-		);
-	}
-
-	public function list_gettext_domains(): \WP_REST_Response {
-		return rest_ensure_response(
-			array(
-				'domains'                => $this->plugin->gettext()->scan_domains(),
-				'installed_core_locales' => $this->plugin->gettext()->get_installed_core_locales(),
-			)
-		);
-	}
-
-	public function install_core_language_packs( \WP_REST_Request $request ): \WP_REST_Response {
-		$body    = $request->get_json_params();
-		$locales = is_array( $body['locales'] ?? null ) ? array_map( 'strval', $body['locales'] ) : array();
-		if ( empty( $locales ) ) {
-			$locales = array_values(
-				array_unique(
-					array_merge(
-						array( (string) $this->plugin->settings()->get( 'source_locale', 'id_ID' ) ),
-						(array) $this->plugin->settings()->get( 'target_locales', array() )
-					)
-				)
-			);
-		}
-
-		$results = $this->plugin->gettext()->install_core_language_packs( $locales );
-		return rest_ensure_response(
-			array(
-				'ok'                     => true,
-				'results'                => $results,
-				'installed_core_locales' => $this->plugin->gettext()->get_installed_core_locales(),
-			)
-		);
-	}
-
-	public function get_gettext_strings( \WP_REST_Request $request ): \WP_REST_Response {
-		$domain = sanitize_key( (string) ( $request->get_param( 'domain' ) ?: '' ) );
-		$locale = sanitize_text_field( (string) ( $request->get_param( 'locale' ) ?: 'id_ID' ) );
-		$rescan = (bool) $request->get_param( 'rescan' );
-		if ( '' === $domain ) {
-			return new \WP_REST_Response( array( 'message' => 'Domain wajib dipilih.' ), 400 );
-		}
-		return rest_ensure_response( $this->plugin->gettext()->load_catalog( $domain, $locale, $rescan ) );
-	}
-
-	public function save_gettext_strings( \WP_REST_Request $request ): \WP_REST_Response {
-		$body    = $request->get_json_params();
-		$domain  = sanitize_key( (string) ( $body['domain'] ?? '' ) );
-		$locale  = sanitize_text_field( (string) ( $body['locale'] ?? 'id_ID' ) );
-		$entries = is_array( $body['entries'] ?? null ) ? $body['entries'] : array();
-		$headers = is_array( $body['headers'] ?? null ) ? $body['headers'] : array();
-
-		if ( '' === $domain ) {
-			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Domain tidak valid.' ), 400 );
-		}
-
-		$res = $this->plugin->gettext()->save_and_compile( $domain, $locale, $entries, $headers );
-		return rest_ensure_response( $res );
-	}
-
-	public function start_gettext_ai_batch( \WP_REST_Request $request ): \WP_REST_Response {
-		$body   = $request->get_json_params();
-		$domain = sanitize_key( (string) ( $body['domain'] ?? '' ) );
-		$locale = sanitize_text_field( (string) ( $body['locale'] ?? 'id_ID' ) );
-		$job_id = $this->plugin->gettext_ai()->enqueue_missing( $this->plugin->queue(), $domain, $locale, true );
-
-		return rest_ensure_response(
-			array(
-				'ok'     => $job_id > 0,
-				'job_id' => $job_id,
-				'job'    => $job_id > 0 ? $this->plugin->jobs()->find( $job_id ) : null,
 			)
 		);
 	}
@@ -2961,8 +1930,8 @@ final class RestController {
 	}
 
 	/**
-	 * Permission callback for Live Visual Page Translator REST routes.
-	 * Enforces strict per-object capability checks to prevent Contributor/Author IDOR or site-wide escalation.
+	 * Permission callback for general Live Visual Page Translator helper endpoints (AI translate-string).
+	 * Strictly requires translator capability OR edit_post on the requested post_id (never bare edit_others_posts).
 	 */
 	public function can_use_live_editor( ?\WP_REST_Request $request = null ): bool {
 		if ( ! is_user_logged_in() ) {
@@ -2972,14 +1941,80 @@ final class RestController {
 			return true;
 		}
 		if ( $request instanceof \WP_REST_Request ) {
-			$body      = $request->get_json_params();
-			$post_id   = absint( $request->get_param( 'post_id' ) ?: ( is_array( $body ) ? ( $body['post_id'] ?? 0 ) : 0 ) );
-			$object_id = absint( is_array( $body ) ? ( $body['object_id'] ?? $post_id ) : $post_id );
-			if ( $object_id > 0 ) {
-				return current_user_can( 'edit_post', $object_id );
+			$body    = $request->get_json_params();
+			$post_id = absint( $request->get_param( 'post_id' ) ?: ( is_array( $body ) ? ( $body['post_id'] ?? 0 ) : 0 ) );
+			if ( $post_id > 0 ) {
+				return Roles::can_translate_post( $post_id );
 			}
 		}
-		return current_user_can( 'edit_others_posts' );
+		return false;
+	}
+
+	/**
+	 * Strict object-level permission callback for `GET /live-editor/context`.
+	 * Validates the exact requested `post_id` or `term_id` (never trusts a mismatched `object_id`).
+	 */
+	public function can_view_live_editor_context( \WP_REST_Request $request ): bool {
+		if ( ! is_user_logged_in() ) {
+			return false;
+		}
+		$post_id = absint( $request->get_param( 'post_id' ) ?: 0 );
+		$term_id = absint( $request->get_param( 'term_id' ) ?: 0 );
+
+		if ( $post_id > 0 ) {
+			return Roles::can_translate_post( $post_id );
+		}
+		if ( $term_id > 0 ) {
+			return Roles::can_translate_term( $term_id );
+		}
+
+		return Roles::can_translate();
+	}
+
+	/**
+	 * Strict object-level permission callback for `POST /live-editor/save`.
+	 * Eliminates `edit_others_posts` bypasses for global/site edits and enforces per-object checks.
+	 */
+	public function can_save_live_editor_item( \WP_REST_Request $request ): bool {
+		if ( ! is_user_logged_in() ) {
+			return false;
+		}
+		$body = $request->get_json_params();
+		if ( ! is_array( $body ) ) {
+			return false;
+		}
+		$kind      = sanitize_key( (string) ( $body['kind'] ?? 'visual_string' ) );
+		$post_id   = absint( $body['post_id'] ?? 0 );
+		$object_id = absint( $body['object_id'] ?? $post_id );
+		$is_global = ! empty( $body['is_global'] );
+
+		if ( 'site' === $kind || $is_global ) {
+			return Roles::can_translate();
+		}
+		if ( in_array( $kind, array( 'post_field', 'elementor', 'seo' ), true ) ) {
+			$target_post_id = $object_id > 0 ? $object_id : $post_id;
+			return $target_post_id > 0 && Roles::can_translate_post( $target_post_id );
+		}
+		if ( 'term' === $kind ) {
+			return $object_id > 0 && Roles::can_translate_term( $object_id );
+		}
+		if ( 'comment' === $kind ) {
+			return $object_id > 0 && Roles::can_translate_comment( $object_id );
+		}
+		if ( 'user' === $kind ) {
+			return $object_id > 0 && Roles::can_translate_user( $object_id );
+		}
+		if ( in_array( $kind, array( 'archive', 'widget' ), true ) ) {
+			return Roles::can_translate();
+		}
+		if ( 'visual_string' === $kind ) {
+			if ( $post_id > 0 ) {
+				return Roles::can_translate_post( $post_id );
+			}
+			return Roles::can_translate();
+		}
+
+		return false;
 	}
 
 	/**
@@ -2992,7 +2027,10 @@ final class RestController {
 		$page_key = sanitize_key( (string) ( $request->get_param( 'page_key' ) ?: '' ) );
 		$url      = esc_url_raw( (string) ( $request->get_param( 'url' ) ?: '' ) );
 
-		$is_full_editor = Roles::can_translate() || current_user_can( 'edit_others_posts' );
+		$is_full_editor = Roles::can_translate();
+		if ( $post_id > 0 && ! Roles::can_translate_post( $post_id ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengedit halaman ini.' ), 403 );
+		}
 		if ( ! $is_full_editor ) {
 			if ( $post_id <= 0 || ! current_user_can( 'edit_post', $post_id ) ) {
 				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengedit halaman ini.' ), 403 );
@@ -3013,18 +2051,14 @@ final class RestController {
 			$page_key = \MultiBasa\Database\TranslationRepo::build_page_key( $rel, $post_id, $term_id );
 		}
 
-		$post_fields      = array();
-		$elementor_fields = array();
-		$seo_fields       = array();
-		$statuses         = array();
+		$post_fields = array();
+		$statuses    = array();
 
 		if ( $post_id > 0 ) {
 			$post = get_post( $post_id );
 			if ( $post instanceof \WP_Post ) {
-				$rows             = $this->plugin->translations()->get_for_object( 'post', $post_id, $locale );
-				$is_elementor     = 'builder' === (string) get_post_meta( $post_id, '_elementor_edit_mode', true );
-				$elementor_fields = $is_elementor ? $this->plugin->elementor()->get_editor_fields( $post_id, $locale ) : array();
-				$statuses         = $this->plugin->content()->get_post_status_map( $post_id );
+				$rows     = $this->plugin->translations()->get_for_object( 'post', $post_id, $locale );
+				$statuses = $this->plugin->content()->get_post_status_map( $post_id );
 
 				$post_fields = array(
 					array(
@@ -3036,14 +2070,6 @@ final class RestController {
 						'is_manual'  => 1 === (int) ( $rows['post_title']['is_manual'] ?? 0 ),
 					),
 					array(
-						'key'        => 'slug',
-						'label'      => 'URL Slug (UTF-8)',
-						'multiline'  => false,
-						'source'     => rawurldecode( (string) $post->post_name ),
-						'translated' => Settings::sanitize_unicode_slug( (string) ( $rows['slug']['translated_text'] ?? '' ) ),
-						'is_manual'  => 1 === (int) ( $rows['slug']['is_manual'] ?? 0 ),
-					),
-					array(
 						'key'        => 'post_excerpt',
 						'label'      => 'Ringkasan (Excerpt)',
 						'multiline'  => true,
@@ -3051,86 +2077,61 @@ final class RestController {
 						'translated' => (string) ( $rows['post_excerpt']['translated_text'] ?? '' ),
 						'is_manual'  => 1 === (int) ( $rows['post_excerpt']['is_manual'] ?? 0 ),
 					),
-				);
-				if ( ! $is_elementor || empty( $elementor_fields ) ) {
-					$post_fields[] = array(
+					array(
 						'key'        => 'post_content',
 						'label'      => 'Konten Utama',
 						'multiline'  => true,
 						'source'     => (string) $post->post_content,
 						'translated' => (string) ( $rows['post_content']['translated_text'] ?? '' ),
 						'is_manual'  => 1 === (int) ( $rows['post_content']['is_manual'] ?? 0 ),
-					);
-				}
-
-				$seo_rows  = $this->plugin->translations()->get_for_object( 'seo', $post_id, $locale );
-				$src_title = (string) ( get_post_meta( $post_id, '_yoast_wpseo_title', true )
-					?: get_post_meta( $post_id, 'rank_math_title', true )
-					?: get_post_meta( $post_id, '_aioseo_title', true )
-					?: $post->post_title );
-				$src_desc  = (string) ( get_post_meta( $post_id, '_yoast_wpseo_metadesc', true )
-					?: get_post_meta( $post_id, 'rank_math_description', true )
-					?: get_post_meta( $post_id, '_aioseo_description', true )
-					?: ( '' !== trim( (string) $post->post_excerpt ) ? $post->post_excerpt : wp_trim_words( wp_strip_all_tags( strip_shortcodes( (string) $post->post_content ) ), 24, '' ) ) );
-				$src_kw    = (string) ( get_post_meta( $post_id, '_yoast_wpseo_focuskw', true )
-					?: get_post_meta( $post_id, 'rank_math_focus_keyword', true )
-					?: '' );
-
-				$seo_fields = array(
-					array(
-						'key'        => 'seo_title',
-						'label'      => 'SEO Title',
-						'multiline'  => false,
-						'source'     => $src_title,
-						'translated' => (string) ( $seo_rows['_mlbs_seo_title']['translated_text'] ?? $seo_rows['_yoast_wpseo_title']['translated_text'] ?? $seo_rows['rank_math_title']['translated_text'] ?? $seo_rows['_aioseo_title']['translated_text'] ?? '' ),
-						'is_manual'  => 1 === (int) ( $seo_rows['_mlbs_seo_title']['is_manual'] ?? 0 ),
-					),
-					array(
-						'key'        => 'meta_description',
-						'label'      => 'Meta Description',
-						'multiline'  => true,
-						'source'     => $src_desc,
-						'translated' => (string) ( $seo_rows['_mlbs_meta_desc']['translated_text'] ?? $seo_rows['_yoast_wpseo_metadesc']['translated_text'] ?? $seo_rows['rank_math_description']['translated_text'] ?? $seo_rows['_aioseo_description']['translated_text'] ?? '' ),
-						'is_manual'  => 1 === (int) ( $seo_rows['_mlbs_meta_desc']['is_manual'] ?? 0 ),
-					),
-					array(
-						'key'        => 'focus_keyword',
-						'label'      => 'Focus Keyword',
-						'multiline'  => false,
-						'source'     => $src_kw,
-						'translated' => (string) ( $seo_rows['_mlbs_focus_kw']['translated_text'] ?? $seo_rows['_yoast_wpseo_focuskw']['translated_text'] ?? $seo_rows['rank_math_focus_keyword']['translated_text'] ?? '' ),
-						'is_manual'  => 1 === (int) ( $seo_rows['_mlbs_focus_kw']['is_manual'] ?? 0 ),
 					),
 				);
 			}
 		}
 
-		// Site identity (header brand & tagline).
-		$site_rows   = $this->plugin->translations()->get_for_object( 'site', 0, $locale );
-		$site_fields = array(
+		// Allow companion add-ons (e.g. Elementor / SEO / Slugs) to enrich Live Editor structured fields.
+		$extra = (array) apply_filters(
+			'multibasa_live_editor_context_extra',
 			array(
-				'key'        => 'blogname',
-				'label'      => 'Judul Situs (Site Title)',
-				'multiline'  => false,
-				'source'     => (string) get_option( 'blogname', '' ),
-				'translated' => (string) ( $site_rows['blogname']['translated_text'] ?? '' ),
-				'is_manual'  => 1 === (int) ( $site_rows['blogname']['is_manual'] ?? 0 ),
+				'post_fields'      => $post_fields,
+				'elementor_fields' => array(),
+				'seo_fields'       => array(),
+				'reverse_entries'  => array(),
 			),
-			array(
-				'key'        => 'blogdescription',
-				'label'      => 'Slogan Situs (Tagline)',
-				'multiline'  => false,
-				'source'     => (string) get_option( 'blogdescription', '' ),
-				'translated' => (string) ( $site_rows['blogdescription']['translated_text'] ?? '' ),
-				'is_manual'  => 1 === (int) ( $site_rows['blogdescription']['is_manual'] ?? 0 ),
-			),
+			$post_id,
+			$locale
 		);
+		$post_fields      = is_array( $extra['post_fields'] ?? null ) ? $extra['post_fields'] : $post_fields;
+		$elementor_fields = is_array( $extra['elementor_fields'] ?? null ) ? $extra['elementor_fields'] : array();
+		$seo_fields       = is_array( $extra['seo_fields'] ?? null ) ? $extra['seo_fields'] : array();
+
+		// Site identity (header brand & tagline — only exposed to translators/admins).
+		$site_fields = array();
+		if ( $is_full_editor ) {
+			$site_rows   = $this->plugin->translations()->get_for_object( 'site', 0, $locale );
+			$site_fields = array(
+				array(
+					'key'        => 'blogname',
+					'label'      => 'Judul Situs (Site Title)',
+					'multiline'  => false,
+					'source'     => (string) get_option( 'blogname', '' ),
+					'translated' => (string) ( $site_rows['blogname']['translated_text'] ?? '' ),
+					'is_manual'  => 1 === (int) ( $site_rows['blogname']['is_manual'] ?? 0 ),
+				),
+				array(
+					'key'        => 'blogdescription',
+					'label'      => 'Slogan Situs (Tagline)',
+					'multiline'  => false,
+					'source'     => (string) get_option( 'blogdescription', '' ),
+					'translated' => (string) ( $site_rows['blogdescription']['translated_text'] ?? '' ),
+					'is_manual'  => 1 === (int) ( $site_rows['blogdescription']['is_manual'] ?? 0 ),
+				),
+			);
+		}
 
 		$visual_bundle = $this->plugin->translations()->get_visual_strings( $locale, $page_key );
 
-		// Build deterministic reverse lookup map (`rendered translated text => true default-language source + native target`)
-		// so clicking ANY translated element on a secondary-language preview ALWAYS displays the default-language source text
-		// and pre-fills the current translation in the editor!
+		// Build deterministic reverse lookup map strictly from objects the current user is authorized to access.
 		$reverse_map = array();
 		$add_rev     = static function ( string $translated_val, array $entry ) use ( &$reverse_map ): void {
 			$tr_plain = trim( wp_strip_all_tags( $translated_val ) );
@@ -3144,7 +2145,6 @@ final class RestController {
 			}
 		};
 
-		// 1. Stored DB translations for this locale (full editors see sitewide cache; single-post authors see only their own post).
 		global $wpdb;
 		$t_table = \MultiBasa\Database\Schema::translations_table();
 		if ( $is_full_editor ) {
@@ -3177,6 +2177,19 @@ final class RestController {
 				if ( 'slug' === $fk ) {
 					continue;
 				}
+				// Enforce per-object access checks so inaccessible drafts/private posts/unapproved comments never leak.
+				if ( in_array( $otype, array( 'post', 'seo' ), true ) && $oid > 0 && ! Roles::can_translate_post( $oid ) ) {
+					continue;
+				}
+				if ( 'comment' === $otype && $oid > 0 && ! Roles::can_translate_comment( $oid ) ) {
+					continue;
+				}
+				if ( 'term' === $otype && $oid > 0 && ! Roles::can_translate_term( $oid ) ) {
+					continue;
+				}
+				if ( 'user' === $otype && $oid > 0 && ! Roles::can_translate_user( $oid ) ) {
+					continue;
+				}
 				$src_plain = trim( wp_strip_all_tags( (string) ( $r['source_text'] ?? '' ) ) );
 				$tr_plain  = trim( wp_strip_all_tags( (string) ( $r['translated_text'] ?? '' ) ) );
 				if ( '' === $src_plain || '' === $tr_plain || mb_strlen( $tr_plain, 'UTF-8' ) > 500 ) {
@@ -3203,27 +2216,16 @@ final class RestController {
 			}
 		}
 
-		// 2. Current page Elementor blocks (`strings_map`).
-		foreach ( $elementor_fields as $ef ) {
-			$tr_el  = (string) ( $ef['translated'] ?? '' );
-			$src_el = (string) ( $ef['source'] ?? '' );
-			if ( '' !== trim( $tr_el ) && '' !== trim( $src_el ) ) {
-				$add_rev(
-					$tr_el,
-					array(
-						'source'     => trim( wp_strip_all_tags( $src_el ) ),
-						'translated' => $tr_el,
-						'kind'       => 'elementor',
-						'object_id'  => $post_id,
-						'field_key'  => (string) ( $ef['path'] ?? '' ),
-						'is_manual'  => false,
-						'is_global'  => false,
-					)
-				);
+		// Add-on reverse lookup entries (e.g., Elementor blocks).
+		if ( is_array( $extra['reverse_entries'] ?? null ) ) {
+			foreach ( $extra['reverse_entries'] as $rev ) {
+				if ( is_array( $rev ) && ! empty( $rev['translated'] ) && ! empty( $rev['source'] ) ) {
+					$add_rev( (string) $rev['translated'], $rev );
+				}
 			}
 		}
 
-		// 3. Per-page (and opt-in global) visual_string rows for this exact page (highest priority!).
+		// Per-page (and opt-in global) visual_string rows for this exact page (highest priority).
 		foreach ( $visual_bundle['rows'] as $vr ) {
 			$add_rev(
 				(string) $vr['translated_text'],
@@ -3261,7 +2263,8 @@ final class RestController {
 
 	/**
 	 * Save manual translation from the Live Visual Page Translator (`is_manual = 1`).
-	 * Supports structured fields (`post_field`, `elementor`, `seo`, `site`) AND strict per-page `visual_string`.
+	 * Supports structured fields (`post_field`, `site`, `term`, `comment`, `user`, `archive`, `widget`)
+	 * AND strict per-page `visual_string` (plus companion add-on handlers via `multibasa_live_editor_save_extra`).
 	 */
 	public function save_live_editor_item( \WP_REST_Request $request ): \WP_REST_Response {
 		$body          = $request->get_json_params();
@@ -3280,8 +2283,8 @@ final class RestController {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Bahasa target wajib diisi.' ), 400 );
 		}
 
-		// Strict authorization guard against horizontal/vertical privilege escalation.
-		if ( ! Roles::can_translate() && ! current_user_can( 'edit_others_posts' ) ) {
+		// Defense-in-depth authorization guard mirroring `can_save_live_editor_item()` (no edit_others_posts bypass).
+		if ( ! Roles::can_translate() ) {
 			if ( 'site' === $kind || $is_global ) {
 				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Hanya Administrator atau Penerjemah yang dapat mengubah elemen global.' ), 403 );
 			}
@@ -3289,7 +2292,7 @@ final class RestController {
 				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengedit elemen ini.' ), 403 );
 			}
 			$target_post_id = in_array( $kind, array( 'post_field', 'elementor', 'seo' ), true ) && $object_id > 0 ? $object_id : $post_id;
-			if ( $target_post_id <= 0 || ! current_user_can( 'edit_post', $target_post_id ) ) {
+			if ( $target_post_id <= 0 || ! Roles::can_translate_post( $target_post_id ) ) {
 				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengedit konten ini.' ), 403 );
 			}
 			if ( 'visual_string' === $kind ) {
@@ -3299,18 +2302,25 @@ final class RestController {
 			}
 		}
 
+		// Allow companion add-ons (Elementor, SEO, Translated Slugs) to handle their own field kinds cleanly.
+		$addon_response = apply_filters( 'multibasa_live_editor_save_extra', null, $kind, is_array( $body ) ? $body : array(), $source_locale );
+		if ( $addon_response instanceof \WP_REST_Response ) {
+			return $addon_response;
+		}
+
 		if ( 'post_field' === $kind && $object_id > 0 && '' !== $field_key ) {
+			if ( ! Roles::can_translate_post( $object_id ) ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengedit konten ini.' ), 403 );
+			}
 			$post = get_post( $object_id );
 			if ( ! ( $post instanceof \WP_Post ) ) {
 				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Konten tidak ditemukan.' ), 404 );
 			}
-			$clean = match ( $field_key ) {
-				'slug'         => Settings::sanitize_unicode_slug( $translated ),
-				'post_title'   => sanitize_text_field( $translated ),
-				default        => wp_kses_post( $translated ),
-			};
-			$src = match ( $field_key ) {
-				'slug'         => (string) $post->post_name,
+			if ( ! in_array( $field_key, array( 'post_title', 'post_excerpt', 'post_content' ), true ) ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Kolom konten tidak didukung.' ), 400 );
+			}
+			$clean = 'post_title' === $field_key ? sanitize_text_field( $translated ) : wp_kses_post( $translated );
+			$src   = match ( $field_key ) {
 				'post_title'   => (string) $post->post_title,
 				'post_excerpt' => (string) $post->post_excerpt,
 				'post_content' => (string) $post->post_content,
@@ -3335,6 +2345,15 @@ final class RestController {
 		}
 
 		if ( in_array( $kind, array( 'term', 'comment', 'user', 'archive', 'widget' ), true ) && '' !== $field_key ) {
+			if ( 'term' === $kind && ! Roles::can_translate_term( $object_id ) ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Akses ditolak.' ), 403 );
+			}
+			if ( 'comment' === $kind && ! Roles::can_translate_comment( $object_id ) ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Akses ditolak.' ), 403 );
+			}
+			if ( 'user' === $kind && ! Roles::can_translate_user( $object_id ) ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Akses ditolak.' ), 403 );
+			}
 			$clean = in_array( $field_key, array( 'name', 'title' ), true )
 				? sanitize_text_field( $translated )
 				: wp_kses_post( $translated );
@@ -3353,40 +2372,6 @@ final class RestController {
 				),
 				true
 			);
-			return rest_ensure_response( array( 'ok' => true, 'translated_text' => $clean ) );
-		}
-
-		if ( 'elementor' === $kind && $post_id > 0 && '' !== $field_key ) {
-			$clean = wp_kses_post( $translated );
-			$this->plugin->elementor()->save_manual_fields( $post_id, $locale, array( $field_key => $clean ) );
-			return rest_ensure_response( array( 'ok' => true, 'translated_text' => $clean ) );
-		}
-
-		if ( 'seo' === $kind && $post_id > 0 && '' !== $field_key ) {
-			$clean = 'meta_description' === $field_key ? sanitize_textarea_field( $translated ) : sanitize_text_field( $translated );
-			$keys  = match ( $field_key ) {
-				'seo_title'        => array( '_mlbs_seo_title', '_yoast_wpseo_title', 'rank_math_title', '_aioseo_title' ),
-				'meta_description' => array( '_mlbs_meta_desc', '_yoast_wpseo_metadesc', 'rank_math_description', '_aioseo_description' ),
-				'focus_keyword'    => array( '_mlbs_focus_kw', '_yoast_wpseo_focuskw', 'rank_math_focus_keyword' ),
-				default            => array( $field_key ),
-			};
-			foreach ( $keys as $fk ) {
-				$this->plugin->translations()->upsert(
-					array(
-						'object_type'     => 'seo',
-						'object_id'       => $post_id,
-						'field_key'       => $fk,
-						'source_locale'   => $source_locale,
-						'target_locale'   => $locale,
-						'source_text'     => '' !== trim( $source_text ) ? $source_text : $clean,
-						'translated_text' => $clean,
-						'status'          => 'published',
-						'is_manual'       => 1,
-						'provider'        => 'manual',
-					),
-					true
-				);
-			}
 			return rest_ensure_response( array( 'ok' => true, 'translated_text' => $clean ) );
 		}
 
@@ -3411,13 +2396,17 @@ final class RestController {
 			return rest_ensure_response( array( 'ok' => true, 'translated_text' => $clean ) );
 		}
 
-		// Default: strict per-page `visual_string` (global only when explicitly checked by admin).
-		$is_image  = ! empty( $body['is_image'] );
-		$is_url    = ! empty( $body['is_url'] );
-		$is_html   = ! empty( $body['is_html'] );
+		// Default: strict per-page `visual_string` (global only when explicitly checked by admin/translator).
+		$is_image = ! empty( $body['is_image'] );
+		$is_url   = ! empty( $body['is_url'] );
+		$is_html  = ! empty( $body['is_html'] );
 		if ( $is_image || $is_url ) {
-			$clean_src = esc_url_raw( trim( $source_text ) );
-			$clean_tr  = esc_url_raw( trim( $translated ) );
+			$allowed_protocols = $is_image ? array( 'http', 'https' ) : array( 'http', 'https', 'mailto', 'tel' );
+			$clean_src         = esc_url_raw( trim( $source_text ), $allowed_protocols );
+			$clean_tr          = '' !== trim( $translated ) ? esc_url_raw( trim( $translated ), $allowed_protocols ) : '';
+			if ( '' !== trim( $translated ) && '' === $clean_tr ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'URL tujuan harus menggunakan protokol aman (http/https/mailto/tel).' ), 400 );
+			}
 		} elseif ( $is_html ) {
 			$clean_src = trim( wp_kses_post( $source_text ) );
 			$clean_tr  = trim( wp_kses_post( $translated ) );
@@ -3455,10 +2444,13 @@ final class RestController {
 	}
 
 	/**
-	 * Permission callback for uploading images inside Live Translate.
+	 * Permission callback for listing/uploading images inside Live Translate.
 	 */
-	public function can_upload_live_editor_media(): bool {
-		return $this->can_use_live_editor() && current_user_can( 'upload_files' );
+	public function can_upload_live_editor_media( ?\WP_REST_Request $request = null ): bool {
+		if ( ! is_user_logged_in() || ! current_user_can( 'upload_files' ) ) {
+			return false;
+		}
+		return Roles::can_translate() || current_user_can( 'edit_posts' );
 	}
 
 	/**
@@ -3472,7 +2464,7 @@ final class RestController {
 			array(
 				'post_type'      => 'attachment',
 				'post_status'    => 'inherit',
-				'post_mime_type' => 'image',
+				'post_mime_type' => array( 'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif' ),
 				'posts_per_page' => 24,
 				'paged'          => $page,
 				's'              => $search,
@@ -3510,7 +2502,8 @@ final class RestController {
 	}
 
 	/**
-	 * Handle direct image upload from Live Translate into WordPress Media Library.
+	 * Handle direct raster image upload from Live Translate into WordPress Media Library.
+	 * Strictly rejects SVG or non-raster uploads to prevent stored XSS.
 	 */
 	public function upload_live_editor_media( \WP_REST_Request $request ): \WP_REST_Response {
 		$files = $request->get_file_params();
@@ -3518,10 +2511,11 @@ final class RestController {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'File gambar wajib dipilih.' ), 400 );
 		}
 
-		$check = wp_check_filetype_and_ext( (string) ( $files['file']['tmp_name'] ?? '' ), (string) $files['file']['name'] );
-		$mime  = (string) ( $check['type'] ?? '' );
-		if ( '' === $mime || ! str_starts_with( $mime, 'image/' ) ) {
-			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Hanya file gambar (JPG, PNG, WebP, GIF, SVG) yang diperbolehkan.' ), 400 );
+		$allowed_mimes = array( 'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif' );
+		$check         = wp_check_filetype_and_ext( (string) ( $files['file']['tmp_name'] ?? '' ), (string) $files['file']['name'] );
+		$mime          = (string) ( $check['type'] ?? '' );
+		if ( '' === $mime || ! in_array( $mime, $allowed_mimes, true ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Hanya file gambar (JPG, PNG, WebP, GIF, AVIF) yang diperbolehkan.' ), 400 );
 		}
 
 		if ( ! function_exists( 'media_handle_upload' ) ) {
@@ -3646,177 +2640,5 @@ final class RestController {
 				'translated_text' => $source_text,
 			)
 		);
-	}
-
-	/**
-	 * Run Auto Translate Builder for the active rendered page:
-	 * Translates structured content (Post/Page/Product/Elementor), Slug + SEO Meta, Comments,
-	 * Site Identity, AND all detected per-page DOM strings (Header, Meta, Alt, Placeholder, Sidebar, Footer).
-	 */
-	public function auto_translate_live_page( \WP_REST_Request $request ): \WP_REST_Response {
-		$body             = $request->get_json_params();
-		$post_id          = absint( $body['post_id'] ?? 0 );
-		$term_id          = absint( $body['term_id'] ?? 0 );
-		$page_key         = sanitize_key( (string) ( $body['page_key'] ?? '' ) );
-		$target_locale    = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
-		$include_content  = ! array_key_exists( 'include_content', is_array( $body ) ? $body : array() ) || ! empty( $body['include_content'] );
-		$include_seo      = ! array_key_exists( 'include_seo', is_array( $body ) ? $body : array() ) || ! empty( $body['include_seo'] );
-		$include_comments = ! empty( $body['include_comments'] );
-		$include_visual   = ! array_key_exists( 'include_visual', is_array( $body ) ? $body : array() ) || ! empty( $body['include_visual'] );
-		$include_site     = ! empty( $body['include_site'] );
-		$overwrite_manual      = ! empty( $body['overwrite_manual'] );
-		$global_shared_ui      = ! empty( $body['global_shared_ui'] ) && Roles::can_translate();
-		$shared_visual_strings = is_array( $body['shared_visual_strings'] ?? null ) ? $body['shared_visual_strings'] : array();
-		$shared_lookup         = array();
-		foreach ( $shared_visual_strings as $svs ) {
-			$c_svs = trim( wp_strip_all_tags( (string) $svs ) );
-			if ( '' !== $c_svs ) {
-				$shared_lookup[ $c_svs ] = true;
-			}
-		}
-		$visual_strings   = is_array( $body['visual_strings'] ?? null ) ? $body['visual_strings'] : array();
-		$source_locale    = (string) $this->plugin->settings()->get( 'source_locale', 'id_ID' );
-
-		if ( '' === $target_locale ) {
-			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Bahasa target wajib diisi.' ), 400 );
-		}
-		if ( ! current_user_can( 'manage_options' ) ) {
-			$include_site = false;
-			if ( $post_id > 0 && ! current_user_can( 'edit_post', $post_id ) ) {
-				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin menerjemahkan konten ini.' ), 403 );
-			}
-			if ( $post_id <= 0 && ! current_user_can( 'edit_others_posts' ) ) {
-				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin menerjemahkan halaman arsip ini.' ), 403 );
-			}
-		}
-		if ( '' === $page_key ) {
-			$page_key = \MultiBasa\Database\TranslationRepo::build_page_key( '/', $post_id, 0 );
-		}
-
-		$summary = array(
-			'content_translated' => false,
-			'seo_translated'     => false,
-			'site_translated'    => false,
-			'comments_count'     => 0,
-			'visual_count'       => 0,
-			'visual_map'         => array(),
-		);
-
-		try {
-			if ( $include_site ) {
-				$this->plugin->content()->translate_site_identity( $target_locale, $overwrite_manual );
-				$summary['site_translated'] = true;
-			}
-
-			if ( $post_id > 0 ) {
-				$post = get_post( $post_id );
-				if ( $post instanceof \WP_Post ) {
-					if ( $include_content ) {
-						if ( 'product' === $post->post_type && class_exists( 'WooCommerce' ) ) {
-							$this->plugin->woocommerce()->translate_product( $post_id, $target_locale, $overwrite_manual );
-						} else {
-							$this->plugin->content()->translate_post( $post_id, $target_locale, $overwrite_manual );
-						}
-						$summary['content_translated'] = true;
-					}
-
-					if ( $include_seo ) {
-						$this->plugin->seo()->translate_post_slug( $post_id, $target_locale, $overwrite_manual );
-						$this->plugin->seo()->translate_post_seo_full( $post_id, $target_locale, $overwrite_manual );
-						$summary['seo_translated'] = true;
-					}
-
-					if ( $include_comments ) {
-						$comments = get_comments(
-							array(
-								'post_id' => $post_id,
-								'status'  => 'approve',
-								'fields'  => 'ids',
-								'number'  => 100,
-							)
-						);
-						if ( is_array( $comments ) ) {
-							foreach ( $comments as $cid ) {
-								$this->plugin->content()->translate_comment( (int) $cid, $target_locale, $overwrite_manual );
-								++$summary['comments_count'];
-							}
-						}
-					}
-				}
-			} elseif ( $term_id > 0 && $include_content ) {
-				$this->plugin->content()->translate_term( $term_id, $target_locale, $overwrite_manual );
-				$summary['content_translated'] = true;
-			}
-
-			// Batch-translate all detected per-page DOM strings (Header, Meta, Alt, Placeholder, Sidebar, Footer) strictly scoped to $page_key!
-			if ( $include_visual && ! empty( $visual_strings ) ) {
-				$existing = $this->plugin->translations()->get_visual_strings( $target_locale, $page_key );
-				$exist_map = $existing['map'];
-				$to_translate = array();
-				$idx = 0;
-
-				foreach ( $visual_strings as $raw_str ) {
-					$clean = trim( wp_strip_all_tags( (string) $raw_str ) );
-					if ( '' === $clean || mb_strlen( $clean, 'UTF-8' ) > 4000 ) {
-						continue;
-					}
-					if ( ! $overwrite_manual && isset( $exist_map[ $clean ] ) && '' !== trim( (string) $exist_map[ $clean ] ) ) {
-						continue;
-					}
-					$k = 'v_' . $idx++;
-					$to_translate[ $k ] = $clean;
-					if ( count( $to_translate ) >= 400 ) {
-						break;
-					}
-				}
-
-				if ( ! empty( $to_translate ) ) {
-					// Chunk into safe batches of 20 strings so token limits & response times stay fast.
-					$chunks = array_chunk( $to_translate, 20, true );
-					foreach ( $chunks as $chunk ) {
-						$batch    = $this->plugin->translator()->translate_plain_batch( $chunk, $target_locale );
-						$provider = (string) ( $batch['provider'] ?? 'ai' );
-						foreach ( $chunk as $k => $src_text ) {
-							$tr_text = trim( (string) ( $batch['translations'][ $k ] ?? '' ) );
-							if ( '' === $tr_text ) {
-								continue;
-							}
-							$is_shared_global = $global_shared_ui && isset( $shared_lookup[ $src_text ] );
-							$this->plugin->translations()->upsert_visual_string(
-								$src_text,
-								$tr_text,
-								$target_locale,
-								$source_locale,
-								$page_key,
-								$is_shared_global,
-								false,
-								$provider,
-								$overwrite_manual
-							);
-							++$summary['visual_count'];
-						}
-					}
-				}
-
-				$fresh                 = $this->plugin->translations()->get_visual_strings( $target_locale, $page_key );
-				$summary['visual_map'] = $fresh['map'];
-			}
-
-			return rest_ensure_response(
-				array(
-					'ok'      => true,
-					'locale'  => $target_locale,
-					'summary' => $summary,
-				)
-			);
-		} catch ( ProviderException $e ) {
-			return new \WP_REST_Response(
-				array(
-					'ok'      => false,
-					'message' => $e->getMessage(),
-				),
-				$e->get_http_status() >= 400 ? $e->get_http_status() : 502
-			);
-		}
 	}
 }

@@ -35,60 +35,45 @@ final class Settings {
 			$site_locale = 'id_ID';
 		}
 
-		return array(
-			'source_locale'            => $site_locale,
-			'target_locales'           => array(),
-			'url_mode'                 => 'subdirectory', // subdirectory | query
-			'prefix_default_locale'    => false,
-			'provider'                 => 'gemini',       // gemini | deepl | openai | libretranslate
-			'fallback_provider'        => '',             // '' | gemini | deepl | openai | libretranslate
-			'provider_models'          => array(
+		$defaults = array(
+			'source_locale'              => $site_locale,
+			'target_locales'             => array(),
+			'url_mode'                   => 'subdirectory', // subdirectory | query
+			'prefix_default_locale'      => false,
+			'provider'                   => 'gemini',       // gemini | deepl | openai | libretranslate
+			'fallback_provider'          => '',             // '' | gemini | deepl | openai | libretranslate
+			'provider_models'            => array(
 				'gemini'         => 'gemini-4-hydrogen',
 				'deepl'          => 'default',
 				'openai'         => 'gpt-4o-mini',
 				'libretranslate' => 'default',
 			),
 			// phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- Dedicated BYOK multi-provider translator supporting WP 6.4+.
-			'openai_base_url'          => 'https://api.openai.com/v1',
-			'libretranslate_url'       => '',
-			'brand_voice'              => 'natural_professional', // natural_professional | friendly_umkm | formal_business | casual | academic | hospitality
-			'custom_instructions'      => '',
-			'auto_translate_slugs'     => true,
-			'auto_detect_banner'       => false,
-			'switcher_style'           => 'dropdown',     // dropdown | dropdown_minimal | dropdown_card | segmented | underline_tabs | inline | pill_chips | compact_code | slash_links | flags
-			'switcher_theme'           => 'clean_light',  // clean_light | midnight_dark | obsidian_gold | glassmorphism | glass_dark | teal_brand | ocean_blue | emerald_mint | warm_editorial | royal_indigo
-			'switcher_show_flags'      => true,
-			'switcher_show_native'     => true,
-			'switcher_floating'        => false,
-			'switcher_floating_pos'    => 'bottom-end',   // bottom-end | bottom-start
-			'admin_language'           => 'auto',         // auto (follow WP) | id_ID | en_US
-			'enable_woocommerce'       => true,
-			'enable_elementor'         => true,
-			'enable_seo'               => true,
-			'enable_gettext'             => true,
+			'openai_base_url'            => 'https://api.openai.com/v1',
+			'libretranslate_url'         => '',
+			'brand_voice'                => 'natural_professional', // natural_professional | friendly_umkm | formal_business | casual | academic | hospitality
+			'custom_instructions'        => '',
+			'auto_detect_banner'         => false,
+			'switcher_style'             => 'dropdown',     // dropdown | dropdown_minimal | dropdown_card | segmented | underline_tabs | inline | pill_chips | compact_code | slash_links | flags
+			'switcher_theme'             => 'clean_light',  // clean_light | midnight_dark | obsidian_gold | glassmorphism | glass_dark | teal_brand | ocean_blue | emerald_mint | warm_editorial | royal_indigo
+			'switcher_show_flags'        => true,
+			'switcher_show_native'       => true,
+			'switcher_floating'          => false,
+			'switcher_floating_pos'      => 'bottom-end',   // bottom-end | bottom-start
+			'admin_language'             => 'auto',         // auto (follow WP) | id_ID | en_US
 			'enable_dynamic_dom'         => true,
-			'auto_translate_on_publish'  => false,
-			'auto_translate_on_update'   => false,
-			'auto_translate_post_types'  => array( 'post', 'page', 'product' ),
 			'enable_multilingual_search' => true,
 			'excluded_paths'             => array(),
 			'excluded_selectors'         => array( '.notranslate', '[data-no-translation]' ),
 			'translator_roles'           => array(),
 			'onboarding_dismissed'       => false,
-			'telemetry_opt_in'         => false,
-			'enable_analytics'         => false,
-			'analytics_exclude_admins' => true,
-			'analytics_identify_users' => false,
-			'analytics_respect_dnt'    => false,
-			'analytics_retention_days' => 90,
-			'delete_data_on_uninstall' => false,
-			'white_label'              => array(
-				'enabled'     => false,
-				'plugin_name' => 'MultiBasa',
-				'menu_label'  => 'MultiBasa',
-				'hide_links'  => false,
-			),
+			'telemetry_opt_in'           => false,
+			'delete_data_on_uninstall'   => false,
 		);
+
+		return function_exists( 'apply_filters' )
+			? (array) apply_filters( 'multibasa_settings_defaults', $defaults )
+			: $defaults;
 	}
 
 	/**
@@ -398,8 +383,9 @@ final class Settings {
 		if ( isset( $defaults['provider_models'], $saved['provider_models'] ) && is_array( $saved['provider_models'] ) ) {
 			$merged['provider_models'] = array_merge( $defaults['provider_models'], $saved['provider_models'] );
 		}
-		if ( isset( $defaults['white_label'], $saved['white_label'] ) && is_array( $saved['white_label'] ) ) {
-			$merged['white_label'] = array_merge( $defaults['white_label'], $saved['white_label'] );
+
+		if ( function_exists( 'apply_filters' ) ) {
+			$merged = (array) apply_filters( 'multibasa_settings_all', $merged, $saved, $defaults );
 		}
 
 		$this->cache = $merged;
@@ -421,13 +407,12 @@ final class Settings {
 	/**
 	 * Sanitize and persist updated settings.
 	 *
-	 * @param array<string, mixed> $input       Raw partial or full settings array.
-	 * @param int                  $max_targets Optional cap on target locales (1 for Free mode, 0 for unlimited).
+	 * @param array<string, mixed> $input Raw partial or full settings array.
 	 * @return array<string, mixed> Sanitized persisted settings.
 	 */
-	public function update( array $input, int $max_targets = 0 ): array {
+	public function update( array $input ): array {
 		$current   = $this->all();
-		$sanitized = $this->sanitize( array_merge( $current, $input ), $max_targets );
+		$sanitized = $this->sanitize( array_merge( $current, $input ) );
 
 		if ( function_exists( 'update_option' ) ) {
 			update_option( self::OPTION_KEY, $sanitized, false );
@@ -456,11 +441,10 @@ final class Settings {
 	/**
 	 * Sanitize settings strictly against allowed schemas and enums.
 	 *
-	 * @param array<string, mixed> $raw         Raw input array.
-	 * @param int                  $max_targets Optional cap on target locales (1 for Free mode, 0 for unlimited).
+	 * @param array<string, mixed> $raw Raw input array.
 	 * @return array<string, mixed>
 	 */
-	public function sanitize( array $raw, int $max_targets = 0 ): array {
+	public function sanitize( array $raw ): array {
 		$defaults = $this->defaults();
 		$catalog  = self::locale_catalog();
 
@@ -478,15 +462,6 @@ final class Settings {
 			}
 		}
 		$targets = array_values( array_unique( $targets ) );
-		if ( function_exists( 'apply_filters' ) ) {
-			$supports_multi = (bool) apply_filters( 'multibasa_supports_multiple_languages', false );
-			if ( ! $supports_multi && count( $targets ) > 1 ) {
-				$targets = array_slice( $targets, 0, 1 );
-			}
-			$targets = array_values( (array) apply_filters( 'multibasa_target_locales', $targets, $source_locale ) );
-		} elseif ( $max_targets > 0 && count( $targets ) > $max_targets ) {
-			$targets = array_slice( $targets, 0, $max_targets );
-		}
 
 		$url_mode = in_array( (string) ( $raw['url_mode'] ?? '' ), array( 'subdirectory', 'query' ), true )
 			? (string) $raw['url_mode']
@@ -533,21 +508,6 @@ final class Settings {
 			$models_out[ $prov_key ] = '' !== $val ? $val : $def_model;
 		}
 
-		$wl_in  = is_array( $raw['white_label'] ?? null ) ? $raw['white_label'] : array();
-		$wl_out = array(
-			'enabled'     => ! empty( $wl_in['enabled'] ),
-			'plugin_name' => $this->clean_text( (string) ( $wl_in['plugin_name'] ?? 'MultiBasa' ) ) ?: 'MultiBasa',
-			'menu_label'  => $this->clean_text( (string) ( $wl_in['menu_label'] ?? 'MultiBasa' ) ) ?: 'MultiBasa',
-			'hide_links'  => ! empty( $wl_in['hide_links'] ),
-		);
-
-		$retention_raw  = (int) ( $raw['analytics_retention_days'] ?? 90 );
-		$retention_days = in_array( $retention_raw, array( 30, 90, 180 ), true ) ? $retention_raw : 90;
-
-		$auto_post_types = array_key_exists( 'auto_translate_post_types', $raw )
-			? $this->clean_post_type_list( $raw['auto_translate_post_types'] )
-			: $defaults['auto_translate_post_types'];
-
 		$excluded_paths = array_key_exists( 'excluded_paths', $raw )
 			? $this->clean_path_list( $raw['excluded_paths'] )
 			: array();
@@ -560,7 +520,7 @@ final class Settings {
 			? Roles::sanitize_role_list( $raw['translator_roles'] )
 			: array();
 
-		return array(
+		$sanitized = array(
 			'source_locale'              => $source_locale,
 			'target_locales'             => $targets,
 			'url_mode'                   => $url_mode,
@@ -572,7 +532,6 @@ final class Settings {
 			'libretranslate_url'         => $this->clean_url( (string) ( $raw['libretranslate_url'] ?? '' ) ),
 			'brand_voice'                => $brand_voice,
 			'custom_instructions'        => substr( $this->clean_textarea( (string) ( $raw['custom_instructions'] ?? '' ) ), 0, 1000 ),
-			'auto_translate_slugs'       => ! empty( $raw['auto_translate_slugs'] ),
 			'auto_detect_banner'         => ! empty( $raw['auto_detect_banner'] ),
 			'switcher_style'             => $switcher_style,
 			'switcher_theme'             => $switcher_theme,
@@ -581,28 +540,19 @@ final class Settings {
 			'switcher_floating'          => ! empty( $raw['switcher_floating'] ),
 			'switcher_floating_pos'      => $floating_pos,
 			'admin_language'             => $admin_language,
-			'enable_woocommerce'         => ! empty( $raw['enable_woocommerce'] ),
-			'enable_elementor'           => ! empty( $raw['enable_elementor'] ),
-			'enable_seo'                 => ! empty( $raw['enable_seo'] ),
-			'enable_gettext'             => ! empty( $raw['enable_gettext'] ),
 			'enable_dynamic_dom'         => ! array_key_exists( 'enable_dynamic_dom', $raw ) || ! empty( $raw['enable_dynamic_dom'] ),
-			'auto_translate_on_publish'  => ! empty( $raw['auto_translate_on_publish'] ),
-			'auto_translate_on_update'   => ! empty( $raw['auto_translate_on_update'] ),
-			'auto_translate_post_types'  => $auto_post_types,
 			'enable_multilingual_search' => ! array_key_exists( 'enable_multilingual_search', $raw ) || ! empty( $raw['enable_multilingual_search'] ),
 			'excluded_paths'             => $excluded_paths,
 			'excluded_selectors'         => $excluded_selectors,
 			'translator_roles'           => $translator_roles,
 			'onboarding_dismissed'       => ! empty( $raw['onboarding_dismissed'] ),
 			'telemetry_opt_in'           => ! empty( $raw['telemetry_opt_in'] ),
-			'enable_analytics'           => ! empty( $raw['enable_analytics'] ),
-			'analytics_exclude_admins'   => ! array_key_exists( 'analytics_exclude_admins', $raw ) || ! empty( $raw['analytics_exclude_admins'] ),
-			'analytics_identify_users'   => ! empty( $raw['analytics_identify_users'] ),
-			'analytics_respect_dnt'      => ! empty( $raw['analytics_respect_dnt'] ),
-			'analytics_retention_days'   => $retention_days,
 			'delete_data_on_uninstall'   => ! empty( $raw['delete_data_on_uninstall'] ),
-			'white_label'                => $wl_out,
 		);
+
+		return function_exists( 'apply_filters' )
+			? (array) apply_filters( 'multibasa_sanitize_settings', $sanitized, $raw )
+			: $sanitized;
 	}
 
 	/**

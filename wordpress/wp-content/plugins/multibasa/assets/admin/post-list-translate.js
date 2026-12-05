@@ -223,13 +223,15 @@
 						: '') +
 					rowsHtml +
 					'<div class="mlbs-pl-options">' +
-						'<label><input type="checkbox" data-action="opt-seo" ' + (state.includeSeo ? 'checked' : '') + ' ' + (state.running ? 'disabled' : '') + ' /> ' + escHtml(t('Sertakan Slug URL (UTF-8) & SEO Meta', 'Include URL Slug (UTF-8) & SEO Meta')) + '</label>' +
+						(cfg.hasProAddon
+							? '<label><input type="checkbox" data-action="opt-seo" ' + (state.includeSeo ? 'checked' : '') + ' ' + (state.running ? 'disabled' : '') + ' /> ' + escHtml(t('Sertakan Slug URL (UTF-8) & SEO Meta', 'Include URL Slug (UTF-8) & SEO Meta')) + '</label>'
+							: '') +
 						'<label><input type="checkbox" data-action="opt-comments" ' + (state.includeComments ? 'checked' : '') + ' ' + (state.running ? 'disabled' : '') + ' /> ' + escHtml(t('Sertakan Komentar / Ulasan', 'Include Comments / Reviews')) + '</label>' +
 						'<label><input type="checkbox" data-action="opt-overwrite" ' + (state.overwriteManual ? 'checked' : '') + ' ' + (state.running ? 'disabled' : '') + ' /> ' + escHtml(t('Timpa Edit Manual', 'Overwrite Manual Edits')) + '</label>' +
 					'</div>' +
 				'</div>' +
 				'<div class="mlbs-pl-foot">' +
-					'<a class="mlbs-pl-btn mlbs-pl-btn-sm" href="' + escHtml(cfg.bulkPageUrl || '#') + '">' + escHtml(t('Buka Terjemahan Massal', 'Open Bulk Translate')) + '</a>' +
+					'<a class="mlbs-pl-btn mlbs-pl-btn-sm" href="' + escHtml((cfg.hasProAddon ? cfg.bulkPageUrl : cfg.contentPageUrl) || '#') + '">' + escHtml(cfg.hasProAddon ? t('Buka Terjemahan Massal', 'Open Bulk Translate') : t('Buka Pengelola Konten', 'Open Content Manager')) + '</a>' +
 					'<div style="display:flex;gap:8px;">' +
 						(state.running
 							? '<button type="button" class="mlbs-pl-btn mlbs-pl-btn-danger" data-action="stop">' + escHtml(t('Hentikan', 'Stop')) + '</button>'
@@ -249,9 +251,10 @@
 		var ed = state.editorData;
 		var meta = (cfg.catalog && cfg.catalog[ed.locale]) || { native: ed.locale, dir: 'ltr' };
 		var dir = meta.dir === 'rtl' ? 'rtl' : 'ltr';
+		var hasSlugField = Boolean(cfg.hasProAddon) && ed.source && Object.prototype.hasOwnProperty.call(ed.source, 'slug');
 		var baseFields = (ed.is_elementor && Array.isArray(ed.elementor_fields) && ed.elementor_fields.length > 0)
-			? ['post_title', 'slug', 'post_excerpt']
-			: ['post_title', 'slug', 'post_excerpt', 'post_content'];
+			? (hasSlugField ? ['post_title', 'slug', 'post_excerpt'] : ['post_title', 'post_excerpt'])
+			: (hasSlugField ? ['post_title', 'slug', 'post_excerpt', 'post_content'] : ['post_title', 'post_excerpt', 'post_content']);
 
 		var fieldLabels = {
 			post_title: t('Judul', 'Title'),

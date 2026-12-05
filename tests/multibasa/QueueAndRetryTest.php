@@ -14,7 +14,7 @@ use MultiBasa\Database\LogRepo;
 use MultiBasa\Database\TranslationRepo;
 use MultiBasa\Engine\HtmlTokenizer;
 use MultiBasa\Engine\PromptBuilder;
-use MultiBasa\Engine\QueueWorker;
+use MultiBasa\Pro\Engine\QueueWorker;
 use MultiBasa\Engine\TranslationService;
 use MultiBasa\Providers\ProviderException;
 use MultiBasa\Providers\ProviderFactory;

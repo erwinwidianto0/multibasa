@@ -24,6 +24,7 @@ export default function SwitcherTab({
 }) {
 	const id = useId();
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
+	const ProSettingsPanel = window.mlbsProComponents?.ProSettingsPanel || null;
 	const [form, setForm] = useState({
 		admin_language: settings.admin_language || 'auto',
 		switcher_style: settings.switcher_style || 'dropdown',
@@ -33,19 +34,23 @@ export default function SwitcherTab({
 		switcher_floating: Boolean(settings.switcher_floating),
 		switcher_floating_pos: settings.switcher_floating_pos || 'bottom-end',
 		auto_detect_banner: Boolean(settings.auto_detect_banner),
-		enable_woocommerce: Boolean(settings.enable_woocommerce),
-		enable_elementor: Boolean(settings.enable_elementor),
-		enable_seo: Boolean(settings.enable_seo),
-		enable_gettext: Boolean(settings.enable_gettext),
 		translator_roles: Array.isArray(settings.translator_roles) ? settings.translator_roles : [],
-		enable_analytics: Boolean(settings.enable_analytics),
-		analytics_exclude_admins:
-			settings.analytics_exclude_admins !== undefined ? Boolean(settings.analytics_exclude_admins) : true,
-		analytics_identify_users: Boolean(settings.analytics_identify_users),
-		analytics_respect_dnt: Boolean(settings.analytics_respect_dnt),
-		analytics_retention_days: Number(settings.analytics_retention_days || 90),
 		telemetry_opt_in: Boolean(settings.telemetry_opt_in),
 		delete_data_on_uninstall: Boolean(settings.delete_data_on_uninstall),
+		...(ProSettingsPanel
+			? {
+					enable_woocommerce: settings.enable_woocommerce !== false,
+					enable_elementor: settings.enable_elementor !== false,
+					enable_seo: settings.enable_seo !== false,
+					enable_gettext: settings.enable_gettext !== false,
+					enable_analytics: Boolean(settings.enable_analytics),
+					analytics_exclude_admins:
+						settings.analytics_exclude_admins !== undefined ? Boolean(settings.analytics_exclude_admins) : true,
+					analytics_identify_users: Boolean(settings.analytics_identify_users),
+					analytics_respect_dnt: Boolean(settings.analytics_respect_dnt),
+					analytics_retention_days: Number(settings.analytics_retention_days || 90),
+				}
+			: {}),
 	});
 	const [saving, setSaving] = useState(false);
 	const [saved, setSaved] = useState(false);
@@ -309,29 +314,6 @@ export default function SwitcherTab({
 	const floatingPosOptions = [
 		{ value: 'bottom-end', label: t('Pojok kanan bawah', 'Bottom end') },
 		{ value: 'bottom-start', label: t('Pojok kiri bawah', 'Bottom start') },
-	];
-
-	const integrationRows = [
-		{
-			key: 'enable_woocommerce',
-			title: t('WooCommerce (HPOS)', 'WooCommerce (HPOS)'),
-			hint: t('Produk, variasi, atribut, keranjang, dan endpoint akun.', 'Products, variations, attributes, cart, and account endpoints.'),
-		},
-		{
-			key: 'enable_elementor',
-			title: t('Elementor v3 dan v4 Atomic', 'Elementor v3 and v4 Atomic'),
-			hint: t('Overlay non-destruktif menjaga tata letak dan style 100% utuh.', 'Non-destructive text overlay keeps layout and styles 100% intact.'),
-		},
-		{
-			key: 'enable_seo',
-			title: t('SEO metadata dan sitemap', 'SEO metadata and sitemaps'),
-			hint: t('Yoast, Rank Math, AIOSEO, tag hreflang, dan XML sitemap per bahasa.', 'Yoast, Rank Math, AIOSEO, hreflang tags, and per-language XML sitemaps.'),
-		},
-		{
-			key: 'enable_gettext',
-			title: t('Override sistem, tema, dan plugin', 'Core, theme, and plugin overrides'),
-			hint: t('Kompilasi berkas .mo dan .l10n.php untuk WordPress 6.5+.', 'Compiles .mo and .l10n.php files for WordPress 6.5+.'),
-		},
 	];
 
 	return (
@@ -633,166 +615,29 @@ export default function SwitcherTab({
 				</div>
 			</section>
 
-			<section className={ui.surfaceCard} aria-labelledby={`${id}-analytics`}>
+			{ProSettingsPanel && (
+				<ProSettingsPanel
+					form={form}
+					patchForm={patchForm}
+					saving={saving}
+					saved={saved}
+					onSave={save}
+					uiLang={uiLang}
+				/>
+			)}
+
+			<section className={ui.surfaceCard} aria-labelledby={`${id}-system`}>
 				<div className={ui.surfaceHead}>
 					<div className={ui.surfaceTitleGroup}>
-						<h3 id={`${id}-analytics`} className={ui.surfaceTitle}>
-							{t('Analytics pengunjung dan privasi', 'Visitor analytics and privacy')}
+						<h3 id={`${id}-system`} className={ui.surfaceTitle}>
+							{t('Akses tim, privasi, dan uninstall', 'Team access, privacy, and uninstall')}
 						</h3>
 						<p className={ui.surfaceMeta}>
-							{t(
-								'100% lokal tanpa cookie, tanpa IP mentah, dan menghormati DNT/GPC otomatis',
-								'100% local, cookieless, zero raw IP storage, and auto-honors DNT/GPC'
-							)}
+							{t('Kelola peran tim penerjemah, telemetri opt-in, dan pembersihan data', 'Manage translator roles, opt-in diagnostics, and uninstall cleanup')}
 						</p>
 					</div>
 				</div>
 				<div className={ui.rowList}>
-					<div className={ui.settingRowCompact}>
-						<div className={ui.settingCopy}>
-							<span id={`${id}-analytics-enable`} className={ui.settingTitle}>
-								{t('Aktifkan analytics pengunjung lokal', 'Enable local visitor & realtime analytics')}
-							</span>
-							<p id={`${id}-analytics-enable-hint`} className={ui.settingHint}>
-								{t(
-									'Menjalankan beacon < 3 KB untuk mencatat kunjungan bahasa, klik switcher, dan pengunjung realtime.',
-									'Runs a < 3 KB beacon to track language views, switcher clicks, and realtime visitors.'
-								)}
-							</p>
-						</div>
-						<Switch
-							aria-labelledby={`${id}-analytics-enable`}
-							aria-describedby={`${id}-analytics-enable-hint`}
-							checked={form.enable_analytics}
-							onCheckedChange={(enable_analytics) => patchForm({ enable_analytics })}
-						/>
-					</div>
-
-					<div className={ui.settingRowCompact}>
-						<div className={ui.settingCopy}>
-							<span id={`${id}-analytics-admins`} className={ui.settingTitle}>
-								{t('Abaikan Administrator WP', 'Exclude WP Administrators')}
-							</span>
-							<p id={`${id}-analytics-admins-hint`} className={ui.settingHint}>
-								{t(
-									'Kunjungan admin saat login tidak masuk laporan. Matikan sementara bila ingin menguji tracking sebagai admin.',
-									'Logged-in admin visits are excluded. Temporarily disable if you want to test tracking while logged in.'
-								)}
-							</p>
-						</div>
-						<Switch
-							aria-labelledby={`${id}-analytics-admins`}
-							aria-describedby={`${id}-analytics-admins-hint`}
-							checked={form.analytics_exclude_admins}
-							onCheckedChange={(analytics_exclude_admins) => patchForm({ analytics_exclude_admins })}
-						/>
-					</div>
-
-					<div className={ui.settingRowCompact}>
-						<div className={ui.settingCopy}>
-							<span id={`${id}-analytics-users`} className={ui.settingTitle}>
-								{t('Identifikasi user login (Opsional GDPR)', 'Identify logged-in users (Optional GDPR)')}
-							</span>
-							<p id={`${id}-analytics-users-hint`} className={ui.settingHint}>
-								{t(
-									'Nonaktif = seluruh pengunjung anonim. Terhubung otomatis ke alat Export/Hapus Privasi WordPress.',
-									'Off = full anonymity. Integrated with WordPress Personal Data Exporter and Eraser.'
-								)}
-							</p>
-						</div>
-						<Switch
-							aria-labelledby={`${id}-analytics-users`}
-							aria-describedby={`${id}-analytics-users-hint`}
-							checked={form.analytics_identify_users}
-							onCheckedChange={(analytics_identify_users) => patchForm({ analytics_identify_users })}
-						/>
-					</div>
-
-					<div className={ui.settingRowCompact}>
-						<div className={ui.settingCopy}>
-							<span id={`${id}-analytics-dnt`} className={ui.settingTitle}>
-								{t('Abaikan pengunjung DNT / GPC (Opsional)', 'Skip DNT / GPC browsers (Optional)')}
-							</span>
-							<p id={`${id}-analytics-dnt-hint`} className={ui.settingHint}>
-								{t(
-									'Nonaktif = pengunjung Mode Penyamaran / Firefox / Brave tetap dihitung secara anonim tanpa cookie. Aktif = abaikan semua kunjungan dengan header Do Not Track / GPC.',
-									'Off = Private Window / Firefox / Brave visits still count anonymously without cookies. On = drop all visits sending DNT / GPC headers.'
-								)}
-							</p>
-						</div>
-						<Switch
-							aria-labelledby={`${id}-analytics-dnt`}
-							aria-describedby={`${id}-analytics-dnt-hint`}
-							checked={form.analytics_respect_dnt}
-							onCheckedChange={(analytics_respect_dnt) => patchForm({ analytics_respect_dnt })}
-						/>
-					</div>
-
-					<div className={ui.settingRow}>
-						<div className={ui.settingCopy}>
-							<span className={ui.settingTitle}>{t('Retensi riwayat otomatis', 'Auto-prune retention')}</span>
-							<p className={ui.settingHint}>
-								{t(
-									'Data lebih lama dihapus otomatis setiap hari agar database tetap ringan.',
-									'Older records prune daily to keep your database lightweight.'
-								)}
-							</p>
-						</div>
-						<div className={ui.settingControl}>
-							<SegmentedControl
-								label={t('Retensi analytics', 'Analytics retention')}
-								value={String(form.analytics_retention_days || 90)}
-								onValueChange={(val) => patchForm({ analytics_retention_days: Number(val) })}
-								options={[
-									{ value: '30', label: t('30 Hari', '30 Days') },
-									{ value: '90', label: t('90 Hari', '90 Days') },
-									{ value: '180', label: t('180 Hari', '180 Days') },
-								]}
-							/>
-						</div>
-					</div>
-				</div>
-				<div className={`${ui.surfaceFooter} ${ui.surfaceFooterEnd}`}>
-					<Button loading={saving} onClick={save}>
-						{saved && <Check size={15} strokeWidth={1.75} aria-hidden="true" />}
-						{saved
-							? t('Tersimpan', 'Saved')
-							: t('Simpan pengaturan switcher dan sistem', 'Save switcher and system settings')}
-					</Button>
-				</div>
-			</section>
-
-			<section className={ui.surfaceCard} aria-labelledby={`${id}-integrations`}>
-				<div className={ui.surfaceHead}>
-					<div className={ui.surfaceTitleGroup}>
-						<h3 id={`${id}-integrations`} className={ui.surfaceTitle}>
-							{t('Integrasi modul dan uninstall', 'Module integrations and uninstall')}
-						</h3>
-						<p className={ui.surfaceMeta}>
-							{t('Aktifkan integrasi otomatis untuk ekosistem WordPress Anda', 'Enable automatic integrations for your WordPress stack')}
-						</p>
-					</div>
-				</div>
-				<div className={ui.rowList}>
-					{integrationRows.map((item) => (
-						<div key={item.key} className={ui.settingRowCompact}>
-							<div className={ui.settingCopy}>
-								<span id={`${id}-${item.key}`} className={ui.settingTitle}>
-									{item.title}
-								</span>
-								<p id={`${id}-${item.key}-hint`} className={ui.settingHint}>
-									{item.hint}
-								</p>
-							</div>
-							<Switch
-								aria-labelledby={`${id}-${item.key}`}
-								aria-describedby={`${id}-${item.key}-hint`}
-								checked={form[item.key]}
-								onCheckedChange={(val) => patchForm({ [item.key]: val })}
-							/>
-						</div>
-					))}
-
 					<div className={ui.settingRow}>
 						<div className={ui.settingCopy}>
 							<span className={ui.settingTitle}>
@@ -800,8 +645,8 @@ export default function SwitcherTab({
 							</span>
 							<p className={ui.settingHint}>
 								{t(
-									'Beri akses khusus ke Terjemahan Massal, Tema & Plugin, Glosarium, dan Live Visual Editor tanpa membuka API Key, Lisensi, atau pengaturan situs. Peran khusus "MultiBasa Translator" tersedia otomatis di Pengguna → Tambah Baru.',
-									'Grant scoped access to Bulk Translate, Theme & Plugins, Glossary, and Live Visual Editor without exposing API keys, License, or site settings. The dedicated "MultiBasa Translator" role is available automatically under Users → Add New.'
+									'Beri akses khusus ke Terjemahan Konten, Glosarium, dan Live Visual Editor tanpa membuka API Key atau pengaturan situs. Peran khusus "MultiBasa Translator" tersedia otomatis di Pengguna → Tambah Baru.',
+									'Grant scoped access to Content Translations, Glossary, and Live Visual Editor without exposing API keys or site settings. The dedicated "MultiBasa Translator" role is available automatically under Users → Add New.'
 								)}
 							</p>
 						</div>

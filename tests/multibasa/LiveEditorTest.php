@@ -125,8 +125,8 @@ final class LiveEditorTest {
 		$this->assertTrue( str_contains( $editor_js, 'domByText' ), 'Structured items must link to rendered domId for preview scroll/patch.' );
 		$this->assertTrue( str_contains( $editor_js, '!state.autoScopes.overwrite' ), 'Auto Translate visual filter must honor overwrite_manual toggle.' );
 
-		$rest = (string) file_get_contents( ABSPATH . 'src/Admin/RestController.php' );
-		$this->assertTrue( str_contains( $rest, 'count( $to_translate ) >= 400' ), 'REST auto-translate-page must not truncate at 60 strings.' );
+		$pro_rest = (string) file_get_contents( dirname( ABSPATH ) . '/multibasa-pro/src/Admin/ProRestController.php' );
+		$this->assertTrue( str_contains( $pro_rest, 'count( $to_translate ) >= 400' ), 'Pro REST auto-translate-page must not truncate at 60 strings.' );
 
 		// HTML5 wptexturize entities (&rsquo;, &ndash;) must match plain UTF-8 visual strings
 		$tex_html = '<p>Toko&rsquo;s Best &ndash; Coffee</p>';

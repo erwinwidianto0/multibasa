@@ -21,9 +21,7 @@ final class Deactivator {
 	 * @return void
 	 */
 	public static function deactivate(): void {
-		wp_clear_scheduled_hook( 'mlbs_process_queue' );
 		wp_clear_scheduled_hook( 'mlbs_prune_logs' );
-		wp_clear_scheduled_hook( 'mlbs_daily_license_check' );
 		wp_clear_scheduled_hook( TelemetryClient::CRON_HOOK );
 
 		if ( class_exists( Plugin::class ) ) {

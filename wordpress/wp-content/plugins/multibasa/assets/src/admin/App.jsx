@@ -3,6 +3,7 @@ import {
 	BarChart3,
 	BookOpen,
 	Compass,
+	FileText,
 	Globe,
 	KeyRound,
 	Languages,
@@ -14,18 +15,14 @@ import {
 } from 'lucide-react';
 import { api } from './api/client';
 import { NAV_LABELS, pickText, resolveAdminLang, syncWpSubmenuLabels } from './i18n/ui';
-import ActiveProgressCard from './components/ActiveProgressCard';
 import { Badge } from './components/arc/badge/badge';
 import { Skeleton } from './components/arc/skeleton/skeleton';
-import { runFullSiteTranslation } from './utils/fullSiteTranslator';
+import ContentManagerTab from './tabs/ContentManagerTab';
 import DashboardTab from './tabs/DashboardTab';
-import AnalyticsTab from './tabs/AnalyticsTab';
-import SetupWizard from './tabs/SetupWizard';
+import GlossaryTab from './tabs/GlossaryTab';
 import LanguagesTab from './tabs/LanguagesTab';
 import ProvidersTab from './tabs/ProvidersTab';
-import BulkTranslateTab from './tabs/BulkTranslateTab';
-import GettextTab from './tabs/GettextTab';
-import GlossaryTab from './tabs/GlossaryTab';
+import SetupWizard from './tabs/SetupWizard';
 import SwitcherTab from './tabs/SwitcherTab';
 import UpgradeTab from './tabs/UpgradeTab';
 
@@ -35,6 +32,7 @@ const NAV_ICONS = {
 	wizard: Compass,
 	languages: Globe,
 	providers: KeyRound,
+	content: FileText,
 	bulk: Layers,
 	gettext: Languages,
 	glossary: BookOpen,
@@ -50,16 +48,13 @@ function NavIcon({ name }) {
 
 const DEFAULT_TAB_SLUGS = {
 	dashboard: 'multibasa',
-	analytics: 'multibasa-analytics',
 	wizard: 'multibasa-wizard',
 	languages: 'multibasa-languages',
 	providers: 'multibasa-providers',
-	bulk: 'multibasa-bulk',
-	gettext: 'multibasa-gettext',
+	content: 'multibasa-content',
 	glossary: 'multibasa-glossary',
 	switcher: 'multibasa-switcher',
 	upgrade: 'multibasa-upgrade',
-	license: 'multibasa-license',
 };
 
 function resolveTabFromUrl(tabSlugs, fallbackTab = 'dashboard') {
@@ -101,17 +96,25 @@ export default function App({ config }) {
 	const tabSlugs = config.tabSlugs || DEFAULT_TAB_SLUGS;
 	const canManage = config.canManageSettings !== false;
 	const adminBaseUrl = config.adminBaseUrl || 'admin.php';
+	const proComponents = window.mlbsProComponents || {};
+	const hasProAddon = Boolean(config.hasProAddon || proComponents.LicenseTab);
+	const proApi = proComponents.proApi || null;
+	const ProActiveProgressCard = proComponents.ActiveProgressCard || null;
+	const ProAnalyticsTab = proComponents.AnalyticsTab || null;
+	const ProBulkTranslateTab = proComponents.BulkTranslateTab || null;
+	const ProGettextTab = proComponents.GettextTab || null;
+	const ProLicenseTab = proComponents.LicenseTab || null;
+	const runFullSiteTranslation = proComponents.runFullSiteTranslation || null;
+
 	const [tab, setTab] = useState(() => resolveTabFromUrl(tabSlugs, config.initialTab || 'dashboard'));
 	const [settings, setSettings] = useState(null);
 	const [keys, setKeys] = useState({});
 	const [assignableRoles, setAssignableRoles] = useState([]);
 	const [catalog, setCatalog] = useState(config.catalog || {});
-	const [supportsMultipleLanguages, setSupportsMultipleLanguages] = useState(
-		Boolean(config.supportsMultipleLanguages)
-	);
+	const [isProActive, setIsProActive] = useState(Boolean(config.isProActive));
 	const [toast, setToast] = useState(null);
 
-	// Persistent global queue & batch progress state (visible & running across ALL tabs)
+	// Optional Pro queue state (ONLY active when MultiBasa Pro companion add-on is installed)
 	const [activeJob, setActiveJob] = useState(null);
 	const [waitSeconds, setWaitSeconds] = useState(0);
 	const [remainingLocales, setRemainingLocales] = useState(0);
@@ -168,25 +171,21 @@ export default function App({ config }) {
 				setKeys(res.keys || {});
 				if (Array.isArray(res.assignable_roles)) setAssignableRoles(res.assignable_roles);
 				if (res.catalog) setCatalog(res.catalog);
-				if (typeof res.supports_multiple_languages === 'boolean') {
-					setSupportsMultipleLanguages(res.supports_multiple_languages);
-				}
 			})
 			.catch((e) => notify(e.message || 'Gagal memuat konfigurasi MultiBasa.', 'err'));
 
-		// Restore any active background job so progress stays visible on every tab after reload
-		api.listJobs()
-			.then((res) => {
-				const list = Array.isArray(res?.jobs) ? res.jobs : [];
-				const live = list.find((j) => ['queued', 'running', 'paused'].includes(j.status));
-				if (live) {
-					setActiveJob(live);
-				}
-			})
-			.catch(() => {});
+		if (hasProAddon && proApi?.listJobs) {
+			proApi
+				.listJobs()
+				.then((res) => {
+					const list = Array.isArray(res?.jobs) ? res.jobs : [];
+					const live = list.find((j) => ['queued', 'running', 'paused'].includes(j.status));
+					if (live) setActiveJob(live);
+				})
+				.catch(() => {});
+		}
 	}, []);
 
-	// Live 1-second countdown while waiting for token/rate-limit cooldown
 	useEffect(() => {
 		if (countdownRef.current) clearInterval(countdownRef.current);
 		if (waitSeconds <= 0) return undefined;
@@ -196,20 +195,19 @@ export default function App({ config }) {
 		return () => clearInterval(countdownRef.current);
 	}, [waitSeconds > 0]);
 
-	// Global AJAX tick heartbeat for active queue job (continues uninterrupted across ALL tabs)
 	useEffect(() => {
 		if (pollRef.current) clearTimeout(pollRef.current);
+		if (!hasProAddon || !proApi?.tickJob) return undefined;
 		if (!activeJob || ['completed', 'failed', 'cancelled', 'paused'].includes(activeJob.status)) {
 			setWaitSeconds(0);
 			return undefined;
 		}
-		if (waitSeconds > 0) {
-			return undefined;
-		}
+		if (waitSeconds > 0) return undefined;
 
 		let cancelled = false;
 		pollRef.current = setTimeout(() => {
-			api.tickJob(activeJob.id)
+			proApi
+				.tickJob(activeJob.id)
 				.then((res) => {
 					if (cancelled) return;
 					if (res.job) {
@@ -220,19 +218,18 @@ export default function App({ config }) {
 						}
 						if (res.job.status === 'completed') {
 							setWaitSeconds(0);
-							if (multiQueueRef.current.locales.length > 0) {
+							if (multiQueueRef.current.locales.length > 0 && proApi.startJob) {
 								const [nextLocale, ...restLocales] = multiQueueRef.current.locales;
 								multiQueueRef.current.locales = restLocales;
 								setRemainingLocales(restLocales.length);
-								api.startJob({
-									job_type: multiQueueRef.current.jobType,
-									target_locale: nextLocale,
-									ids: multiQueueRef.current.ids,
-								})
+								proApi
+									.startJob({
+										job_type: multiQueueRef.current.jobType,
+										target_locale: nextLocale,
+										ids: multiQueueRef.current.ids,
+									})
 									.then((nextRes) => {
-										if (nextRes.job) {
-											setActiveJob(nextRes.job);
-										}
+										if (nextRes.job) setActiveJob(nextRes.job);
 									})
 									.catch((err) => notify(err.message || `Gagal memulai antrean untuk ${nextLocale}.`, 'err'));
 							} else {
@@ -249,9 +246,7 @@ export default function App({ config }) {
 					}
 				})
 				.catch(() => {
-					if (!cancelled) {
-						setWaitSeconds(5);
-					}
+					if (!cancelled) setWaitSeconds(5);
 				});
 		}, 1800);
 
@@ -279,27 +274,22 @@ export default function App({ config }) {
 	};
 
 	const handleControlJob = (action) => {
-		if (!activeJob) return;
+		if (!activeJob || !proApi?.controlJob) return;
 		if (action === 'cancel') {
 			multiQueueRef.current = { locales: [], jobType: 'posts', ids: [] };
 			setRemainingLocales(0);
 			setWaitSeconds(0);
 		}
-		if (action === 'resume') {
-			setWaitSeconds(0);
-		}
-		api.controlJob(activeJob.id, action).then((res) => {
+		if (action === 'resume') setWaitSeconds(0);
+		proApi.controlJob(activeJob.id, action).then((res) => {
 			if (res.job) setActiveJob(res.job);
 		});
 	};
 
 	const handleStartFullSiteAll = async (options = null) => {
-		if (fullSiteRunning) return;
+		if (fullSiteRunning || !runFullSiteTranslation) return;
 		const configuredLocales = settings?.target_locales || [];
-		const locales =
-			options && Array.isArray(options.locales) && options.locales.length > 0
-				? options.locales
-				: configuredLocales;
+		const locales = options && Array.isArray(options.locales) && options.locales.length > 0 ? options.locales : configuredLocales;
 		const scopes = options && options.scopes ? options.scopes : null;
 		if (locales.length === 0) {
 			notify(t('Pilih minimal 1 bahasa target terlebih dahulu di tab Bahasa & URL.', 'Configure at least 1 target language first.'), 'err');
@@ -328,12 +318,6 @@ export default function App({ config }) {
 		fullSiteCancelRef.current = true;
 	};
 
-	const handleLicenseChanged = (active) => {
-		setSupportsMultipleLanguages(Boolean(active));
-	};
-
-	const hasProModule = Boolean(window.mlbsProComponents?.LicenseTab);
-	const ProLicenseTab = window.mlbsProComponents?.LicenseTab || null;
 	const wpAdminLocale = config.wpAdminLocale || config.siteLocale || 'en_US';
 	const uiLang = settings
 		? resolveAdminLang(settings.admin_language || 'auto', wpAdminLocale)
@@ -354,21 +338,22 @@ export default function App({ config }) {
 	const navItems = canManage
 		? [
 				{ id: 'dashboard', label: navLabels.dashboard },
-				{ id: 'analytics', label: navLabels.analytics },
+				...(hasProAddon && ProAnalyticsTab ? [{ id: 'analytics', label: navLabels.analytics }] : []),
 				{ id: 'wizard', label: navLabels.wizard },
 				{ id: 'languages', label: navLabels.languages },
 				{ id: 'providers', label: navLabels.providers },
-				{ id: 'bulk', label: navLabels.bulk },
-				{ id: 'gettext', label: navLabels.gettext },
+				{ id: 'content', label: navLabels.content },
+				...(hasProAddon && ProBulkTranslateTab ? [{ id: 'bulk', label: navLabels.bulk }] : []),
+				...(hasProAddon && ProGettextTab ? [{ id: 'gettext', label: navLabels.gettext }] : []),
 				{ id: 'glossary', label: navLabels.glossary },
 				{ id: 'switcher', label: navLabels.switcher },
-				...(config.showUpgradeMenu && !hasProModule ? [{ id: 'upgrade', label: navLabels.upgrade }] : []),
-				...(hasProModule ? [{ id: 'license', label: navLabels.license }] : []),
+				...(config.showUpgradeMenu && !hasProAddon ? [{ id: 'upgrade', label: navLabels.upgrade }] : []),
+				...(hasProAddon && ProLicenseTab ? [{ id: 'license', label: navLabels.license }] : []),
 			]
 		: [
 				{ id: 'dashboard', label: navLabels.dashboard },
-				{ id: 'bulk', label: navLabels.bulk },
-				{ id: 'gettext', label: navLabels.gettext },
+				{ id: 'content', label: navLabels.content },
+				...(hasProAddon && ProBulkTranslateTab ? [{ id: 'bulk', label: navLabels.bulk }] : []),
 				{ id: 'glossary', label: navLabels.glossary },
 			];
 
@@ -405,25 +390,27 @@ export default function App({ config }) {
 							{navLabels.wizard}
 						</a>
 					)}
-					<Badge tone={supportsMultipleLanguages ? 'info' : 'neutral'} size="md" dot pill>
-						{supportsMultipleLanguages ? 'Pro' : 'Bilingual'} v{config.version || '1.0.0'}
+					<Badge tone={isProActive ? 'info' : 'neutral'} size="md" dot pill>
+						{hasProAddon ? (isProActive ? 'Pro' : 'Pro Add-on') : 'MultiBasa'} v{config.version || '1.0.0'}
 					</Badge>
 				</div>
 			</header>
 
 			{canManage && tab === 'wizard' ? (
 				<main className="mlbs-main">
-					<ActiveProgressCard
-						job={activeJob}
-						localProgress={localProgress}
-						waitSeconds={waitSeconds}
-						remainingLocales={remainingLocales}
-						uiLang={uiLang}
-						onControlJob={handleControlJob}
-						onDismissJob={() => setActiveJob(null)}
-						onCancelLocal={handleStopFullSiteAll}
-						onDismissLocal={() => setLocalProgress(null)}
-					/>
+					{ProActiveProgressCard && (
+						<ProActiveProgressCard
+							job={activeJob}
+							localProgress={localProgress}
+							waitSeconds={waitSeconds}
+							remainingLocales={remainingLocales}
+							uiLang={uiLang}
+							onControlJob={handleControlJob}
+							onDismissJob={() => setActiveJob(null)}
+							onCancelLocal={handleStopFullSiteAll}
+							onDismissLocal={() => setLocalProgress(null)}
+						/>
+					)}
 					{!settings ? (
 						<div className="mlbs-card">
 							<Skeleton lines={4} label={t(`Menyiapkan panduan ${brandName}`, `Preparing ${brandName} setup wizard`)} />
@@ -435,11 +422,9 @@ export default function App({ config }) {
 							catalog={catalog}
 							flagsUrl={config.flagsUrl || ''}
 							uiLang={uiLang}
-							supportsMultipleLanguages={supportsMultipleLanguages}
 							brandName={brandName}
 							onUpdated={setSettings}
 							onKeysUpdated={setKeys}
-							onLocalProgress={setLocalProgress}
 							onNavigate={navigateTab}
 							onNotify={notify}
 						/>
@@ -470,17 +455,19 @@ export default function App({ config }) {
 					</nav>
 
 					<main className="mlbs-main">
-						<ActiveProgressCard
-							job={activeJob}
-							localProgress={localProgress}
-							waitSeconds={waitSeconds}
-							remainingLocales={remainingLocales}
-							uiLang={uiLang}
-							onControlJob={handleControlJob}
-							onDismissJob={() => setActiveJob(null)}
-							onCancelLocal={handleStopFullSiteAll}
-							onDismissLocal={() => setLocalProgress(null)}
-						/>
+						{ProActiveProgressCard && (
+							<ProActiveProgressCard
+								job={activeJob}
+								localProgress={localProgress}
+								waitSeconds={waitSeconds}
+								remainingLocales={remainingLocales}
+								uiLang={uiLang}
+								onControlJob={handleControlJob}
+								onDismissJob={() => setActiveJob(null)}
+								onCancelLocal={handleStopFullSiteAll}
+								onDismissLocal={() => setLocalProgress(null)}
+							/>
+						)}
 						{!settings ? (
 							<div className="mlbs-card">
 								<Skeleton
@@ -496,6 +483,8 @@ export default function App({ config }) {
 										flagsUrl={config.flagsUrl || ''}
 										uiLang={uiLang}
 										canManage={canManage}
+										hasProAddon={hasProAddon}
+										proApi={proApi}
 										jobCompletedTick={jobCompletedTick}
 										onTrackJob={handleTrackJob}
 										onSettingsUpdated={setSettings}
@@ -503,8 +492,8 @@ export default function App({ config }) {
 										onNotify={notify}
 									/>
 								)}
-								{canManage && tab === 'analytics' && (
-									<AnalyticsTab
+								{canManage && tab === 'analytics' && ProAnalyticsTab && (
+									<ProAnalyticsTab
 										settings={settings}
 										flagsUrl={config.flagsUrl || ''}
 										uiLang={uiLang}
@@ -518,7 +507,6 @@ export default function App({ config }) {
 										catalog={catalog}
 										flagsUrl={config.flagsUrl || ''}
 										uiLang={uiLang}
-										supportsMultipleLanguages={supportsMultipleLanguages}
 										onUpdated={setSettings}
 										onNavigate={navigateTab}
 										onNotify={notify}
@@ -534,8 +522,17 @@ export default function App({ config }) {
 										onNotify={notify}
 									/>
 								)}
-								{tab === 'bulk' && (
-									<BulkTranslateTab
+								{tab === 'content' && (
+									<ContentManagerTab
+										settings={settings}
+										catalog={catalog}
+										uiLang={uiLang}
+										canManage={canManage}
+										onNotify={notify}
+									/>
+								)}
+								{tab === 'bulk' && ProBulkTranslateTab && (
+									<ProBulkTranslateTab
 										settings={settings}
 										catalog={catalog}
 										uiLang={uiLang}
@@ -550,8 +547,8 @@ export default function App({ config }) {
 										onNotify={notify}
 									/>
 								)}
-								{tab === 'gettext' && (
-									<GettextTab
+								{canManage && tab === 'gettext' && ProGettextTab && (
+									<ProGettextTab
 										settings={settings}
 										catalog={catalog}
 										uiLang={uiLang}
@@ -577,15 +574,15 @@ export default function App({ config }) {
 										onNotify={notify}
 									/>
 								)}
-								{canManage && tab === 'upgrade' && config.showUpgradeMenu && !hasProModule && (
+								{canManage && tab === 'upgrade' && config.showUpgradeMenu && !hasProAddon && (
 									<UpgradeTab uiLang={uiLang} />
 								)}
-								{canManage && tab === 'license' && hasProModule && ProLicenseTab && (
+								{canManage && tab === 'license' && hasProAddon && ProLicenseTab && (
 									<ProLicenseTab
 										settings={settings}
 										uiLang={uiLang}
 										onUpdated={setSettings}
-										onLicenseChanged={handleLicenseChanged}
+										onLicenseChanged={(active) => setIsProActive(Boolean(active))}
 										onNotify={notify}
 									/>
 								)}

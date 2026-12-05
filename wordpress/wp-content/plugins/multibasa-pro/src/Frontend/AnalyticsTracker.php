@@ -14,10 +14,12 @@
 
 declare(strict_types=1);
 
-namespace MultiBasa\Frontend;
+namespace MultiBasa\Pro\Frontend;
+
+use MultiBasa\Frontend\Router;
 
 use MultiBasa\Core\Settings;
-use MultiBasa\Database\AnalyticsRepo;
+use MultiBasa\Pro\Database\AnalyticsRepo;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -231,7 +233,7 @@ final class AnalyticsTracker {
 			return;
 		}
 
-		if ( ! function_exists( 'wp_enqueue_script' ) || ! defined( 'MLBS_URL' ) ) {
+		if ( ! function_exists( 'wp_enqueue_script' ) || ! defined( 'MLBS_PRO_URL' ) ) {
 			return;
 		}
 
@@ -256,7 +258,7 @@ final class AnalyticsTracker {
 			'respectDnt'    => $respect_dnt,
 		);
 
-		wp_enqueue_script( 'mlbs-analytics', MLBS_URL . 'assets/frontend/analytics.js', array(), $ver, true );
+		wp_enqueue_script( 'mlbs-analytics', MLBS_PRO_URL . 'assets/frontend/analytics.js', array(), $ver, true );
 		wp_add_inline_script(
 			'mlbs-analytics',
 			'window.mlbsAnalyticsConfig = ' . wp_json_encode( $config ) . ';',

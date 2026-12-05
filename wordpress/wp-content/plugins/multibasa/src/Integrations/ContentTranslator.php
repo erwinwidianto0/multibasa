@@ -13,10 +13,8 @@ declare(strict_types=1);
 
 namespace MultiBasa\Integrations;
 
-use MultiBasa\Core\Plugin;
 use MultiBasa\Core\Settings;
 use MultiBasa\Database\TranslationRepo;
-use MultiBasa\Engine\QueueWorker;
 use MultiBasa\Engine\TranslationService;
 use MultiBasa\Frontend\Router;
 
@@ -30,246 +28,10 @@ final class ContentTranslator {
 	private TranslationRepo $translations;
 	private TranslationService $service;
 
-	/**
-	 * Per-request deduplication map for auto-queued post IDs.
-	 *
-	 * @var array<int, bool>
-	 */
-	private array $auto_queued_posts = array();
-
 	public function __construct( Settings $settings, TranslationRepo $translations, TranslationService $service ) {
 		$this->settings     = $settings;
 		$this->translations = $translations;
 		$this->service      = $service;
-	}
-
-	/**
-	 * Register async queue handlers for bulk post & term translation.
-	 *
-	 * @param QueueWorker $queue Queue worker instance.
-	 * @return void
-	 */
-	public function register_queue_handlers( QueueWorker $queue ): void {
-		$queue->register_handler(
-			'posts',
-			function ( mixed $post_id, string $target_locale, array $options ): void {
-				$this->translate_post(
-					(int) $post_id,
-					$target_locale,
-					! empty( $options['overwrite_manual'] )
-				);
-			}
-		);
-
-		$queue->register_handler(
-			'terms',
-			function ( mixed $term_id, string $target_locale, array $options ): void {
-				$this->translate_term(
-					(int) $term_id,
-					$target_locale,
-					! empty( $options['overwrite_manual'] )
-				);
-			}
-		);
-
-		$queue->register_handler(
-			'site',
-			function ( mixed $item_id, string $target_locale, array $options ): void {
-				$this->translate_site_identity(
-					$target_locale,
-					! empty( $options['overwrite_manual'] )
-				);
-			}
-		);
-
-		$queue->register_handler(
-			'menus',
-			function ( mixed $menu_item_id, string $target_locale, array $options ): void {
-				$this->translate_menu_item(
-					(int) $menu_item_id,
-					$target_locale,
-					! empty( $options['overwrite_manual'] )
-				);
-			}
-		);
-
-		$queue->register_handler(
-			'media',
-			function ( mixed $attachment_id, string $target_locale, array $options ): void {
-				$this->translate_media_item(
-					(int) $attachment_id,
-					$target_locale,
-					! empty( $options['overwrite_manual'] )
-				);
-			}
-		);
-
-		$queue->register_handler(
-			'comments',
-			function ( mixed $comment_id, string $target_locale, array $options ): void {
-				$this->translate_comment(
-					(int) $comment_id,
-					$target_locale,
-					! empty( $options['overwrite_manual'] )
-				);
-			}
-		);
-
-		$queue->register_handler(
-			'users',
-			function ( mixed $user_id, string $target_locale, array $options ): void {
-				$this->translate_user(
-					(int) $user_id,
-					$target_locale,
-					! empty( $options['overwrite_manual'] )
-				);
-			}
-		);
-
-		$queue->register_handler(
-			'archives',
-			function ( mixed $archive_slug, string $target_locale, array $options ): void {
-				$this->translate_archive(
-					sanitize_key( (string) $archive_slug ),
-					$target_locale,
-					! empty( $options['overwrite_manual'] )
-				);
-			}
-		);
-	}
-
-	/**
-	 * Register WordPress publish/update transition hook to automatically enqueue background
-	 * translations when opted in by the administrator (`auto_translate_on_publish` / `auto_translate_on_update`).
-	 *
-	 * @param QueueWorker $queue Async queue worker.
-	 * @return void
-	 */
-	public function register_auto_translate_hooks( QueueWorker $queue ): void {
-		if ( ! function_exists( 'add_action' ) ) {
-			return;
-		}
-		add_action(
-			'transition_post_status',
-			function ( string $new_status, string $old_status, mixed $post ) use ( $queue ): void {
-				$this->maybe_enqueue_post_on_transition( $new_status, $old_status, $post, $queue );
-			},
-			20,
-			3
-		);
-	}
-
-	/**
-	 * Determine whether a post status transition qualifies for automatic background translation.
-	 *
-	 * @param string $new_status Target post status.
-	 * @param string $old_status Previous post status.
-	 * @param string $post_type  Post type slug.
-	 * @param int    $post_id    Optional post ID for revision/autosave/exclusion guards.
-	 * @return bool
-	 */
-	public function should_auto_translate_transition( string $new_status, string $old_status, string $post_type, int $post_id = 0 ): bool {
-		if ( 'publish' !== $new_status ) {
-			return false;
-		}
-		if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
-			return false;
-		}
-		if ( $post_id > 0 ) {
-			if ( function_exists( 'wp_is_post_revision' ) && wp_is_post_revision( $post_id ) ) {
-				return false;
-			}
-			if ( function_exists( 'wp_is_post_autosave' ) && wp_is_post_autosave( $post_id ) ) {
-				return false;
-			}
-			if ( function_exists( 'get_post_meta' ) && '1' === (string) get_post_meta( $post_id, Router::EXCLUDE_POST_META_KEY, true ) ) {
-				return false;
-			}
-		}
-
-		$all = $this->settings->all();
-		if ( 'publish' === $old_status ) {
-			if ( empty( $all['auto_translate_on_update'] ) ) {
-				return false;
-			}
-		} elseif ( empty( $all['auto_translate_on_publish'] ) ) {
-			return false;
-		}
-
-		$allowed_types = (array) ( $all['auto_translate_post_types'] ?? array( 'post', 'page', 'product' ) );
-		if ( ! in_array( $post_type, $allowed_types, true ) ) {
-			return false;
-		}
-
-		return true;
-	}
-
-	/**
-	 * Enqueue non-blocking translation jobs for all active target locales on qualifying post transitions.
-	 *
-	 * @param string      $new_status New status.
-	 * @param string      $old_status Old status.
-	 * @param mixed       $post       WP_Post object.
-	 * @param QueueWorker $queue      Queue worker.
-	 * @return array<int, int> Created job IDs.
-	 */
-	public function maybe_enqueue_post_on_transition( string $new_status, string $old_status, mixed $post, QueueWorker $queue ): array {
-		if ( ! ( $post instanceof \WP_Post ) ) {
-			return array();
-		}
-		$post_id = (int) $post->ID;
-		if ( $post_id <= 0 || isset( $this->auto_queued_posts[ $post_id ] ) ) {
-			return array();
-		}
-		if ( ! $this->should_auto_translate_transition( $new_status, $old_status, (string) $post->post_type, $post_id ) ) {
-			return array();
-		}
-
-		$all     = $this->settings->all();
-		$targets = (array) ( $all['target_locales'] ?? array() );
-		if ( function_exists( 'apply_filters' ) && ! apply_filters( 'multibasa_supports_multiple_languages', false ) && count( $targets ) > 1 ) {
-			$targets = array_slice( $targets, 0, 1 );
-		}
-		if ( empty( $targets ) ) {
-			return array();
-		}
-
-		// Ensure active AI provider is configured before creating background jobs.
-		$provider_id = (string) ( $all['provider'] ?? 'gemini' );
-		if ( 'libretranslate' === $provider_id ) {
-			if ( '' === trim( (string) ( $all['libretranslate_url'] ?? '' ) ) ) {
-				return array();
-			}
-		} elseif ( class_exists( Plugin::class ) && '' === Plugin::instance()->crypto()->get_provider_key( $provider_id ) ) {
-			return array();
-		}
-
-		$this->auto_queued_posts[ $post_id ] = true;
-		$job_type                            = ( 'product' === $post->post_type && ! empty( $all['enable_woocommerce'] ) && class_exists( 'WooCommerce' ) )
-			? 'woocommerce'
-			: 'posts';
-
-		$job_ids = array();
-		foreach ( $targets as $loc ) {
-			$loc_str = trim( (string) $loc );
-			if ( '' === $loc_str ) {
-				continue;
-			}
-			$jid = $queue->enqueue(
-				$job_type,
-				$loc_str,
-				array( $post_id ),
-				array(
-					'overwrite_manual' => false,
-					'trigger'          => 'publish' === $old_status ? 'auto_update' : 'auto_publish',
-				)
-			);
-			if ( $jid > 0 ) {
-				$job_ids[] = $jid;
-			}
-		}
-
-		return $job_ids;
 	}
 
 	/**
@@ -751,33 +513,31 @@ final class ContentTranslator {
 			return array();
 		}
 
-		$targets       = (array) $this->settings->get( 'target_locales', array() );
-		$title_hash    = $this->translations->hash_text( (string) $post->post_title );
-		$is_elementor  = 'builder' === (string) get_post_meta( $post_id, '_elementor_edit_mode', true );
-		$elementor_raw = $is_elementor ? (string) get_post_meta( $post_id, '_elementor_data', true ) : '';
-		$el_hash       = '' !== trim( $elementor_raw ) ? $this->translations->hash_text( $elementor_raw ) : '';
-		$content_hash  = ! $is_elementor && '' !== trim( (string) $post->post_content )
+		$targets      = (array) $this->settings->get( 'target_locales', array() );
+		$title_hash   = $this->translations->hash_text( (string) $post->post_title );
+		$content_hash = '' !== trim( (string) $post->post_content )
 			? $this->translations->hash_text( (string) $post->post_content )
 			: '';
 
 		$statuses = array();
 		foreach ( $targets as $locale ) {
-			$loc     = (string) $locale;
-			$rows    = $this->translations->get_for_object( 'post', $post_id, $loc );
-			$el_rows = '' !== $el_hash ? $this->translations->get_for_object( 'elementor', $post_id, $loc ) : array();
+			$loc  = (string) $locale;
+			$rows = $this->translations->get_for_object( 'post', $post_id, $loc );
 
-			if ( empty( $rows ) && empty( $el_rows ) ) {
-				$statuses[ $loc ] = array(
+			if ( empty( $rows ) ) {
+				$entry = array(
 					'status'     => 'untranslated',
 					'updated_at' => null,
 					'is_manual'  => false,
 				);
+				$statuses[ $loc ] = function_exists( 'apply_filters' )
+					? (array) apply_filters( 'multibasa_post_locale_status', $entry, $post, $loc )
+					: $entry;
 				continue;
 			}
 
 			$title_row   = $rows['post_title'] ?? null;
 			$content_row = $rows['post_content'] ?? null;
-			$el_row      = $el_rows['strings_map'] ?? $el_rows['_elementor_data'] ?? null;
 
 			$is_manual = ( is_array( $title_row ) && 1 === (int) $title_row['is_manual'] )
 				|| ( is_array( $content_row ) && 1 === (int) $content_row['is_manual'] );
@@ -789,17 +549,17 @@ final class ContentTranslator {
 			if ( '' !== $content_hash && is_array( $content_row ) && (string) $content_row['source_hash'] !== $content_hash ) {
 				$outdated = true;
 			}
-			if ( '' !== $el_hash && ( ! is_array( $el_row ) || (string) ( $el_row['source_hash'] ?? '' ) !== $el_hash ) ) {
-				$outdated = true;
-			}
 
-			$updated_at = (string) ( $el_row['updated_at'] ?? ( $content_row['updated_at'] ?? ( $title_row['updated_at'] ?? '' ) ) );
+			$updated_at = (string) ( $content_row['updated_at'] ?? ( $title_row['updated_at'] ?? '' ) );
 
-			$statuses[ $loc ] = array(
+			$entry = array(
 				'status'     => $outdated ? 'outdated' : ( $is_manual ? 'manual' : 'translated' ),
 				'updated_at' => '' !== $updated_at ? $updated_at : null,
 				'is_manual'  => $is_manual,
 			);
+			$statuses[ $loc ] = function_exists( 'apply_filters' )
+				? (array) apply_filters( 'multibasa_post_locale_status', $entry, $post, $loc )
+				: $entry;
 		}
 
 		return $statuses;

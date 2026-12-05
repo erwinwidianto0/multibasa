@@ -51,18 +51,6 @@ final class MultiBasaCommand {
 	public function build_status_rows(): array {
 		$settings = $this->plugin->settings()->all();
 		$stats    = $this->plugin->translations()->get_stats();
-		$jobs     = $this->plugin->jobs()->list_recent( 25 );
-		$pending  = 0;
-		$failed   = 0;
-		foreach ( $jobs as $j ) {
-			$st = (string) ( $j['status'] ?? '' );
-			if ( in_array( $st, array( 'queued', 'running', 'paused' ), true ) ) {
-				++$pending;
-			} elseif ( 'failed' === $st ) {
-				++$failed;
-			}
-		}
-
 		$provider = (string) ( $settings['provider'] ?? 'gemini' );
 		$fallback = (string) ( $settings['fallback_provider'] ?? '' );
 		$targets  = array_values( (array) ( $settings['target_locales'] ?? array() ) );
@@ -70,8 +58,8 @@ final class MultiBasaCommand {
 
 		return array(
 			array(
-				'metric' => 'Mode & Version',
-				'value'  => ( $this->plugin->supports_multiple_languages() ? 'Multi-Language' : 'Bilingual' ) . ' v' . ( defined( 'MLBS_VERSION' ) ? MLBS_VERSION : '1.0.0' ),
+				'metric' => 'Version',
+				'value'  => 'MultiBasa v' . ( defined( 'MLBS_VERSION' ) ? MLBS_VERSION : '1.0.0' ),
 			),
 			array(
 				'metric' => 'Source Locale',
@@ -98,16 +86,12 @@ final class MultiBasaCommand {
 				'value'  => sprintf( '%d total (%d manual locked)', (int) ( $stats['total'] ?? 0 ), (int) ( $stats['manual'] ?? 0 ) ),
 			),
 			array(
-				'metric' => 'Background Jobs',
-				'value'  => sprintf( '%d active/queued, %d failed (last 25)', $pending, $failed ),
-			),
-			array(
 				'metric' => 'Translator Roles',
 				'value'  => implode( ', ', $roles ),
 			),
 			array(
-				'metric' => 'SEO / Cache Detected',
-				'value'  => SiteHealth::detect_seo_plugin() . ' / ' . ( implode( ', ', SiteHealth::detect_cache_plugins() ) ?: 'None' ),
+				'metric' => 'Cache Detected',
+				'value'  => implode( ', ', SiteHealth::detect_cache_plugins() ) ?: 'None',
 			),
 		);
 	}
@@ -120,9 +104,6 @@ final class MultiBasaCommand {
 	 */
 	public function resolve_target_locales( string $locale_arg = 'all' ): array {
 		$active_targets = array_values( (array) $this->plugin->settings()->get( 'target_locales', array() ) );
-		if ( ! $this->plugin->supports_multiple_languages() && count( $active_targets ) > 1 ) {
-			$active_targets = array_slice( $active_targets, 0, 1 );
-		}
 
 		$arg = trim( $locale_arg );
 		if ( '' === $arg || 'all' === strtolower( $arg ) ) {
@@ -291,15 +272,7 @@ final class MultiBasaCommand {
 					continue;
 				}
 				try {
-					if ( 'product' === $post->post_type && class_exists( 'WooCommerce' ) ) {
-						$this->plugin->woocommerce()->translate_product( $pid, $locale, $overwrite );
-					} else {
-						$this->plugin->content()->translate_post( $pid, $locale, $overwrite );
-					}
-					if ( $include_seo ) {
-						$this->plugin->seo()->translate_post_slug( $pid, $locale, $overwrite );
-						$this->plugin->seo()->translate_post_seo_full( $pid, $locale, $overwrite );
-					}
+					$this->plugin->content()->translate_post( $pid, $locale, $overwrite );
 					++$ok_count;
 					\WP_CLI::log( sprintf( 'OK #%d (%s) -> %s', $pid, $post->post_type, $locale ) );
 				} catch ( ProviderException $e ) {
@@ -310,178 +283,6 @@ final class MultiBasaCommand {
 		}
 
 		\WP_CLI::success( sprintf( 'Completed: %d translated, %d skipped, %d failed.', $ok_count, $skip_count, $err_count ) );
-	}
-
-	/**
-	 * Run, inspect, or clear MultiBasa background translation queue jobs.
-	 *
-	 * ## OPTIONS
-	 *
-	 * <action>
-	 * : Queue action to perform.
-	 * ---
-	 * options:
-	 *   - run
-	 *   - status
-	 *   - clear
-	 * ---
-	 *
-	 * [--job-id=<id>]
-	 * : Optional specific Job ID to process during `run`.
-	 *
-	 * [--batch-size=<number>]
-	 * : Items processed per tick during `run` (1-25, default 5).
-	 *
-	 * [--max-ticks=<number>]
-	 * : Maximum ticks to execute in one CLI invocation (default 100).
-	 *
-	 * ## EXAMPLES
-	 *
-	 *     wp multibasa queue run --batch-size=10
-	 *     wp multibasa queue status
-	 *     wp multibasa queue clear
-	 *
-	 * @param array<int, string>   $args       Positional arguments.
-	 * @param array<string, mixed> $assoc_args Associative flags.
-	 * @return void
-	 */
-	public function queue( array $args = array(), array $assoc_args = array() ): void {
-		$action = sanitize_key( (string) ( $args[0] ?? 'status' ) );
-
-		if ( 'clear' === $action ) {
-			$deleted = $this->plugin->jobs()->clear_finished();
-			\WP_CLI::success( sprintf( 'Cleared %d finished queue job(s).', $deleted ) );
-			return;
-		}
-
-		if ( 'status' === $action ) {
-			$jobs = $this->plugin->jobs()->list_recent( 25 );
-			if ( empty( $jobs ) ) {
-				\WP_CLI::line( 'No MultiBasa queue jobs found.' );
-				return;
-			}
-			$rows = array();
-			foreach ( $jobs as $j ) {
-				$rows[] = array(
-					'id'        => (int) ( $j['id'] ?? 0 ),
-					'type'      => (string) ( $j['job_type'] ?? '' ),
-					'locale'    => (string) ( $j['target_locale'] ?? '' ),
-					'status'    => (string) ( $j['status'] ?? '' ),
-					'progress'  => sprintf( '%d/%d', (int) ( $j['processed_items'] ?? 0 ), (int) ( $j['total_items'] ?? 0 ) ),
-					'failed'    => (int) ( $j['failed_items'] ?? 0 ),
-					'error'     => substr( (string) ( $j['last_error'] ?? '' ), 0, 80 ),
-				);
-			}
-			if ( function_exists( '\WP_CLI\Utils\format_items' ) ) {
-				\WP_CLI\Utils\format_items( 'table', $rows, array( 'id', 'type', 'locale', 'status', 'progress', 'failed', 'error' ) );
-			}
-			return;
-		}
-
-		if ( 'run' !== $action ) {
-			\WP_CLI::error( 'Invalid queue action. Use run, status, or clear.' );
-		}
-
-		$explicit_id = absint( $assoc_args['job-id'] ?? 0 );
-		$batch_size  = max( 1, min( 25, (int) ( $assoc_args['batch-size'] ?? 5 ) ) );
-		$max_ticks   = max( 1, min( 500, (int) ( $assoc_args['max-ticks'] ?? 100 ) ) );
-		$ticks_done  = 0;
-
-		for ( $i = 0; $i < $max_ticks; $i++ ) {
-			if ( $explicit_id > 0 ) {
-				$job = $this->plugin->jobs()->find( $explicit_id );
-				if ( null === $job || ! in_array( (string) ( $job['status'] ?? '' ), array( 'queued', 'running' ), true ) ) {
-					break;
-				}
-				$job_id = $explicit_id;
-			} else {
-				$next = $this->plugin->jobs()->get_next_runnable();
-				if ( null === $next ) {
-					break;
-				}
-				$job_id = (int) $next['id'];
-			}
-
-			$res = $this->plugin->queue()->tick( $job_id, $batch_size );
-			++$ticks_done;
-
-			$job_state = is_array( $res['job'] ?? null ) ? $res['job'] : array();
-			if ( ! empty( $res['waiting'] ) ) {
-				\WP_CLI::warning( sprintf( 'Job #%d is in rate-limit cooldown (%ds remaining). Re-run after cooldown.', $job_id, (int) ( $res['wait_seconds'] ?? 30 ) ) );
-				break;
-			}
-			\WP_CLI::log(
-				sprintf(
-					'Tick %d | Job #%d (%s -> %s): %d/%d [%s]',
-					$ticks_done,
-					$job_id,
-					(string) ( $job_state['job_type'] ?? '' ),
-					(string) ( $job_state['target_locale'] ?? '' ),
-					(int) ( $job_state['processed_items'] ?? 0 ),
-					(int) ( $job_state['total_items'] ?? 0 ),
-					(string) ( $job_state['status'] ?? '' )
-				)
-			);
-		}
-
-		\WP_CLI::success( sprintf( 'Queue run finished after %d tick(s).', $ticks_done ) );
-	}
-
-	/**
-	 * Recompile MultiBasa .po overrides into binary .mo, WP 6.5+ .l10n.php, and Jed .json files.
-	 *
-	 * ## OPTIONS
-	 *
-	 * [--locale=<locale>]
-	 * : Target locale or 'all'. Default 'all'.
-	 *
-	 * [--domain=<domain>]
-	 * : Optional specific text domain (e.g., woocommerce, default). Defaults to all active domains.
-	 *
-	 * ## EXAMPLES
-	 *
-	 *     wp multibasa compile-mo --locale=all
-	 *     wp multibasa compile-mo --domain=woocommerce --locale=id_ID
-	 *
-	 * @subcommand compile-mo
-	 * @param array<int, string>   $args       Positional arguments.
-	 * @param array<string, mixed> $assoc_args Associative flags.
-	 * @return void
-	 */
-	public function compile_mo( array $args = array(), array $assoc_args = array() ): void {
-		$locales = $this->resolve_target_locales( (string) ( $assoc_args['locale'] ?? 'all' ) );
-		if ( empty( $locales ) ) {
-			\WP_CLI::error( 'No active target locales found.' );
-		}
-
-		$domain_filter = sanitize_key( (string) ( $assoc_args['domain'] ?? '' ) );
-		$domains       = array();
-		if ( '' !== $domain_filter ) {
-			$domains[] = $domain_filter;
-		} else {
-			foreach ( $this->plugin->gettext()->scan_domains() as $d ) {
-				if ( ! empty( $d['is_active'] ) && ! empty( $d['domain'] ) ) {
-					$domains[] = sanitize_key( (string) $d['domain'] );
-				}
-			}
-		}
-
-		$compiled = 0;
-		foreach ( array_unique( $domains ) as $dom ) {
-			foreach ( $locales as $loc ) {
-				$cat = $this->plugin->gettext()->load_entries( $dom, $loc, false );
-				if ( empty( $cat['entries'] ) ) {
-					continue;
-				}
-				$res = $this->plugin->gettext()->save_and_compile( $dom, $loc, $cat['entries'], $cat['headers'] );
-				if ( ! empty( $res['ok'] ) ) {
-					++$compiled;
-					\WP_CLI::log( sprintf( 'Compiled %s (%s): %d entries', $dom, $loc, count( $cat['entries'] ) ) );
-				}
-			}
-		}
-
-		\WP_CLI::success( sprintf( 'Compiled %d domain/locale catalog(s) to .po/.mo/.l10n.php/.json.', $compiled ) );
 	}
 
 	/**

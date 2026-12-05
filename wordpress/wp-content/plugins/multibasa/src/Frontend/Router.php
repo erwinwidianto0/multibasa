@@ -65,10 +65,6 @@ final class Router {
 	 * @return void
 	 */
 	public function register_hooks(): void {
-		// Always register Multilingual Core XML Sitemaps (/wp-sitemap.xml -> /wp-sitemap-multibasa-{lang}-1.xml),
-		// even though `.xml` requests bypass frontend locale rewriting below.
-		add_action( 'wp_sitemaps_init', array( $this, 'register_multilingual_sitemap' ) );
-
 		$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '/';
 
 		if ( $this->should_bypass_request( $request_uri ) ) {
@@ -140,21 +136,9 @@ final class Router {
 			unload_textdomain( 'default', true );
 		}
 
-		// 1. Load MultiBasa custom WordPress Core override first so user/AI edits win over stock strings.
-		if ( function_exists( 'load_textdomain' ) ) {
-			$override_dir = '';
-			if ( function_exists( 'wp_upload_dir' ) ) {
-				$uploads = wp_upload_dir( null, false );
-				if ( is_array( $uploads ) && ! empty( $uploads['basedir'] ) ) {
-					$override_dir = rtrim( (string) $uploads['basedir'], '/\\' ) . '/multibasa-languages';
-				}
-			}
-			if ( '' !== $override_dir ) {
-				$override_mo = $override_dir . '/default-' . $safe_locale . '.mo';
-				if ( file_exists( $override_mo ) ) {
-					load_textdomain( 'default', $override_mo, $safe_locale );
-				}
-			}
+		// 1. Allow companion add-on plugins to layer custom core catalog overrides first.
+		if ( function_exists( 'do_action' ) ) {
+			do_action( 'multibasa_before_reload_core_locale', $safe_locale );
 		}
 
 		// 2. Load official WordPress Core language pack (WP_LANG_DIR/{locale}.l10n.php or .mo).
@@ -198,11 +182,6 @@ final class Router {
 	public function get_active_language_map(): array {
 		$catalog = Settings::locale_catalog();
 		$targets = (array) $this->settings->get( 'target_locales', array() );
-
-		// Bilingual by default (1 default + 1 target); companion add-ons may extend via filter.
-		if ( function_exists( 'apply_filters' ) && ! apply_filters( 'multibasa_supports_multiple_languages', false ) && count( $targets ) > 1 ) {
-			$targets = array_slice( $targets, 0, 1 );
-		}
 
 		$locales = array_merge(
 			array( $this->default_locale ),
@@ -705,11 +684,12 @@ final class Router {
 
 		$localized = $this->get_url_for_locale( $base_url, $target_locale );
 
-		// Apply clean UTF-8 translated slug (encoded once for RFC 3986 HTTP wire format) for secondary locales.
+		// Apply translated UTF-8 slug when a companion add-on enables translated URL slugs.
 		if (
 			'' !== $orig_slug &&
 			$target_locale !== $this->default_locale &&
-			! empty( $this->settings->get( 'auto_translate_slugs', true ) )
+			function_exists( 'apply_filters' ) &&
+			(bool) apply_filters( 'multibasa_enable_translated_slugs', false )
 		) {
 			$target_rows = $this->translations->get_for_object( 'post', (int) $post->ID, $target_locale );
 			$target_slug = Settings::sanitize_unicode_slug( (string) ( $target_rows['slug']['translated_text'] ?? '' ) );
@@ -794,7 +774,8 @@ final class Router {
 
 				if (
 					$target_locale !== $this->default_locale &&
-					! empty( $this->settings->get( 'auto_translate_slugs', true ) )
+					function_exists( 'apply_filters' ) &&
+					(bool) apply_filters( 'multibasa_enable_translated_slugs', false )
 				) {
 					$target_rows = $this->translations->get_for_object( 'post', $post_id, $target_locale );
 					$target_slug = Settings::sanitize_unicode_slug( (string) ( $target_rows['slug']['translated_text'] ?? '' ) );
@@ -839,7 +820,7 @@ final class Router {
 		}
 		$parts    = explode( '/', $path );
 		$target_s = (string) end( $parts );
-		$wc_eps   = $this->get_woocommerce_endpoints();
+		$wc_eps   = $this->get_custom_endpoints();
 		// Preserve WooCommerce endpoint suffixes (/my-account/orders/, /내-계정/orders/) & /page/N/ pagination!
 		$n_parts = count( $parts );
 		if ( $n_parts >= 2 && isset( $wc_eps[ $parts[ $n_parts - 1 ] ] ) ) {
@@ -888,7 +869,7 @@ final class Router {
 		$parts    = explode( '/', $clean_rel );
 		$last_seg = Settings::sanitize_unicode_slug( (string) end( $parts ) );
 		// Handle WooCommerce My Account / Checkout endpoints (e.g. /my-account/orders/ or /내-계정/orders/) by resolving the parent page segment!
-		$wc_ep_map = $this->get_woocommerce_endpoints();
+		$wc_ep_map = $this->get_custom_endpoints();
 		if ( count( $parts ) >= 2 ) {
 			if ( isset( $wc_ep_map[ $parts[1] ] ) ) {
 				$last_seg = Settings::sanitize_unicode_slug( (string) $parts[0] );
@@ -1009,24 +990,6 @@ final class Router {
 	}
 
 	/**
-	 * Register MultiBasa's per-language XML sitemap provider with WordPress Core Sitemaps (`/wp-sitemap.xml`).
-	 *
-	 * @return void
-	 */
-	public function register_multilingual_sitemap(): void {
-		if ( ! function_exists( 'wp_register_sitemap_provider' ) || ! class_exists( '\WP_Sitemaps_Provider' ) ) {
-			return;
-		}
-		if ( count( $this->get_active_language_map() ) < 2 ) {
-			return;
-		}
-		wp_register_sitemap_provider(
-			'multibasa',
-			new MultilingualSitemapProvider( $this->settings, $this->translations, $this )
-		);
-	}
-
-	/**
 	 * Check whether a locale is Right-to-Left (RTL).
 	 *
 	 * @param string $locale WP locale.
@@ -1108,7 +1071,7 @@ final class Router {
 	public function resolve_translated_slug_query( array $query_vars ): array {
 		// 1. Handle multi-segment WooCommerce endpoints & pagination on translated page slugs:
 		//    e.g., /ko/내-계정/orders/, /ko/내-계정/view-order/42/, /ko/결제하기/order-received/42/, /ko/쇼핑하기/page/2/
-		$endpoint_resolved = $this->resolve_woocommerce_or_paged_translated_route( $query_vars );
+		$endpoint_resolved = $this->resolve_custom_or_paged_translated_route( $query_vars );
 		if ( null !== $endpoint_resolved ) {
 			return $endpoint_resolved;
 		}
@@ -1163,48 +1126,23 @@ final class Router {
 	}
 
 	/**
-	 * Return map of WooCommerce endpoint slug => query_var key (e.g., ['orders' => 'orders', 'edit-account' => 'edit-account']).
+	 * Return map of custom endpoint slugs => query_var keys provided by companion add-ons.
 	 *
 	 * @return array<string, string>
 	 */
-	private function get_woocommerce_endpoints(): array {
-		$defaults = array(
-			'order-pay'                  => 'order-pay',
-			'order-received'             => 'order-received',
-			'orders'                     => 'orders',
-			'view-order'                 => 'view-order',
-			'downloads'                  => 'downloads',
-			'edit-account'               => 'edit-account',
-			'edit-address'               => 'edit-address',
-			'payment-methods'            => 'payment-methods',
-			'lost-password'              => 'lost-password',
-			'customer-logout'            => 'customer-logout',
-			'add-payment-method'         => 'add-payment-method',
-			'delete-payment-method'      => 'delete-payment-method',
-			'set-default-payment-method' => 'set-default-payment-method',
-		);
-
-		if ( function_exists( 'WC' ) && is_object( WC() ) && isset( WC()->query ) && is_object( WC()->query ) && method_exists( WC()->query, 'get_query_vars' ) ) {
-			foreach ( (array) WC()->query->get_query_vars() as $qvar => $ep_slug ) {
-				$ep_str = trim( (string) $ep_slug );
-				if ( '' !== $ep_str ) {
-					$defaults[ $ep_str ] = (string) $qvar;
-				}
-			}
-		}
-
-		return $defaults;
+	private function get_custom_endpoints(): array {
+		return function_exists( 'apply_filters' )
+			? (array) apply_filters( 'multibasa_translated_endpoints', array() )
+			: array();
 	}
 
 	/**
-	 * Resolve WooCommerce My Account / Checkout endpoints and `/page/N/` pagination when the parent page uses a translated slug.
-	 *
-	 * Prevents 404s on URLs such as `/ko/내-계정/orders/`, `/ko/결제하기/order-received/123/`, or `/ko/쇼핑하기/page/2/`.
+	 * Resolve multi-segment endpoints and `/page/N/` pagination when the parent page uses a translated slug.
 	 *
 	 * @param array<string, mixed> $query_vars WP query vars.
 	 * @return ?array<string, mixed> Resolved query vars or null if not matched.
 	 */
-	private function resolve_woocommerce_or_paged_translated_route( array $query_vars ): ?array {
+	private function resolve_custom_or_paged_translated_route( array $query_vars ): ?array {
 		$rel_path = '';
 		if ( ! empty( $query_vars['pagename'] ) && str_contains( (string) $query_vars['pagename'], '/' ) ) {
 			$rel_path = trim( (string) $query_vars['pagename'], '/' );
@@ -1236,23 +1174,23 @@ final class Router {
 			return null;
 		}
 
-		// Case A: /{translated-page}/{wc-endpoint}[/{value}] (e.g. /ko/내-계정/orders/ or /ko/내-계정/edit-address/billing/)
-		$wc_endpoints = $this->get_woocommerce_endpoints();
-		$ep_segment   = $segments[1];
-		if ( isset( $wc_endpoints[ $ep_segment ] ) ) {
+		// Case A: /{translated-page}/{custom-endpoint}[/{value}]
+		$custom_endpoints = $this->get_custom_endpoints();
+		$ep_segment       = $segments[1];
+		if ( isset( $custom_endpoints[ $ep_segment ] ) ) {
 			$post_id = $this->find_post_id_for_translated_slug( $first_slug );
 			if ( null !== $post_id ) {
 				$post = get_post( $post_id );
 				if ( $post instanceof \WP_Post && 'page' === $post->post_type ) {
-					$resolved                       = $this->apply_resolved_post_query_vars( $query_vars, $post );
-					$ep_qvar                        = $wc_endpoints[ $ep_segment ];
-					$resolved[ $ep_qvar ]           = count( $segments ) > 2 ? implode( '/', array_slice( $segments, 2 ) ) : '';
+					$resolved             = $this->apply_resolved_post_query_vars( $query_vars, $post );
+					$ep_qvar              = (string) $custom_endpoints[ $ep_segment ];
+					$resolved[ $ep_qvar ] = count( $segments ) > 2 ? implode( '/', array_slice( $segments, 2 ) ) : '';
 					return $resolved;
 				}
 			}
 		}
 
-		// Case B: /{translated-shop-or-page}/page/{N}/
+		// Case B: /{translated-page}/page/{N}/
 		if ( 'page' === $segments[1] && isset( $segments[2] ) && ctype_digit( $segments[2] ) ) {
 			$post_id = $this->find_post_id_for_translated_slug( $first_slug );
 			if ( null !== $post_id ) {
@@ -1311,16 +1249,12 @@ final class Router {
 			$query_vars['category_name']
 		);
 
-		// WooCommerce Shop Page must resolve to the `product` post type archive (not a blank `pagename=shop` page!).
-		if (
-			'page' === $post->post_type &&
-			function_exists( 'wc_get_page_id' ) &&
-			(int) $post->ID > 0 &&
-			(int) $post->ID === (int) wc_get_page_id( 'shop' )
-		) {
-			unset( $query_vars['page'], $query_vars['pagename'] );
-			$query_vars['post_type'] = 'product';
-			return $query_vars;
+		// Allow companion add-ons (e.g. WooCommerce Shop page -> product archive) to customize resolved query vars.
+		if ( function_exists( 'apply_filters' ) ) {
+			$custom = apply_filters( 'multibasa_resolved_post_query_vars', null, $query_vars, $post );
+			if ( is_array( $custom ) ) {
+				return $custom;
+			}
 		}
 
 		if ( 'page' === $post->post_type ) {

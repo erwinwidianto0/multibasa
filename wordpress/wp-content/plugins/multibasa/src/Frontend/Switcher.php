@@ -52,9 +52,6 @@ final class Switcher {
 		add_action( 'init', array( $this, 'register_block' ) );
 		add_filter( 'render_block', array( $this, 'filter_conditional_block_render' ), 5, 2 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'register_assets' ), 5 );
-		add_action( 'elementor/frontend/after_register_styles', array( $this, 'register_assets' ) );
-		add_action( 'elementor/frontend/after_register_scripts', array( $this, 'register_assets' ) );
-		add_action( 'elementor/widgets/register', array( $this, 'register_elementor_widget' ) );
 		add_action( 'wp_footer', array( $this, 'render_floating_if_enabled' ) );
 		add_action( 'wp_footer', array( $this, 'render_auto_detect_banner_if_enabled' ) );
 		add_action( 'admin_head-nav-menus.php', array( $this, 'register_nav_menu_metabox' ) );
@@ -74,24 +71,6 @@ final class Switcher {
 		$ver = defined( 'MLBS_VERSION' ) ? MLBS_VERSION : '1.0.0';
 		wp_register_style( 'mlbs-switcher', MLBS_URL . 'assets/frontend/switcher.css', array(), $ver );
 		wp_register_script( 'mlbs-switcher', MLBS_URL . 'assets/frontend/switcher.js', array(), $ver, true );
-	}
-
-	/**
-	 * Register native Elementor Widget ("MultiBasa") for both Elementor Free and Elementor Pro.
-	 *
-	 * @param mixed $widgets_manager Elementor Widgets_Manager instance.
-	 */
-	public function register_elementor_widget( mixed $widgets_manager ): void {
-		if ( ! is_object( $widgets_manager ) || ! method_exists( $widgets_manager, 'register' ) ) {
-			return;
-		}
-		if ( ! class_exists( '\Elementor\Widget_Base' ) ) {
-			return;
-		}
-		if ( ! class_exists( '\MultiBasa\Integrations\ElementorSwitcherWidget' ) ) {
-			return;
-		}
-		$widgets_manager->register( new \MultiBasa\Integrations\ElementorSwitcherWidget() );
 	}
 
 	/**
@@ -345,7 +324,8 @@ final class Switcher {
 			}
 		}
 
-		return function_exists( 'do_shortcode' ) ? do_shortcode( $content ) : $content;
+		$rendered = function_exists( 'do_shortcode' ) ? do_shortcode( $content ) : $content;
+		return function_exists( 'wp_kses_post' ) ? wp_kses_post( $rendered ) : htmlspecialchars( $rendered, ENT_QUOTES, 'UTF-8' );
 	}
 
 	/**

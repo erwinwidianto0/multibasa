@@ -63,13 +63,10 @@ final class LiveEditor {
 		if ( ! is_user_logged_in() ) {
 			return false;
 		}
-		if ( Roles::can_translate() ) {
-			return true;
-		}
 		if ( $post_id > 0 ) {
-			return current_user_can( 'edit_post', $post_id );
+			return Roles::can_translate_post( $post_id );
 		}
-		return current_user_can( 'edit_others_posts' );
+		return Roles::can_translate();
 	}
 
 	/**
@@ -261,9 +258,6 @@ final class LiveEditor {
 		$default_loc = $router->get_default_locale();
 		$current_loc = $router->get_current_locale();
 		$targets = array_values( (array) $settings->get( 'target_locales', array() ) );
-		if ( ! $this->plugin->supports_multiple_languages() && count( $targets ) > 1 ) {
-			$targets = array_slice( $targets, 0, 1 );
-		}
 
 		// If opened on the default source language, default the editor target to the first target locale!
 		$edit_locale = ( $current_loc !== $default_loc && in_array( $current_loc, $targets, true ) )
@@ -307,9 +301,11 @@ final class LiveEditor {
 			'languageUrls'  => $lang_urls_map,
 			'previewUrl'    => esc_url_raw( $preview_url ),
 			'exitUrl'       => esc_url_raw( $exit_url ),
-			'adminBulkUrl'  => esc_url_raw( admin_url( 'admin.php?page=multibasa-bulk' ) ),
+			'adminBulkUrl'  => esc_url_raw( admin_url( 'admin.php?page=multibasa-content' ) ),
+			'hasProAddon'   => false,
 			'pageContext'   => $ctx,
 		);
+		$boot_config = (array) apply_filters( 'multibasa_live_editor_config', $boot_config, $post_id );
 
 		$style_handles = array();
 		if ( '' !== $admin_css_url ) {
@@ -384,7 +380,7 @@ final class LiveEditor {
 			}
 		}
 
-		return array(
+		$ctx = array(
 			'postId'        => $post_id,
 			'postType'      => $post_type,
 			'termId'        => $term_id,
@@ -395,17 +391,20 @@ final class LiveEditor {
 			'canonicalPath' => $rel_path,
 			'currentLocale' => $router->get_current_locale(),
 			'defaultLocale' => $default_loc,
-			'isElementor'   => $post_id > 0 && 'builder' === (string) get_post_meta( $post_id, '_elementor_edit_mode', true ),
-			'isProduct'     => 'product' === $post_type,
+			'isElementor'   => false,
+			'isProduct'     => false,
 		);
+
+		return (array) apply_filters( 'multibasa_live_editor_page_context', $ctx, $post_id );
 	}
 
 	private function detect_queried_post_id(): int {
 		if ( function_exists( 'is_singular' ) && is_singular() && function_exists( 'get_queried_object_id' ) ) {
 			return (int) get_queried_object_id();
 		}
-		if ( function_exists( 'is_shop' ) && is_shop() && function_exists( 'wc_get_page_id' ) ) {
-			return max( 0, (int) wc_get_page_id( 'shop' ) );
+		$addon_id = (int) apply_filters( 'multibasa_live_editor_queried_post_id', 0 );
+		if ( $addon_id > 0 ) {
+			return $addon_id;
 		}
 		if ( function_exists( 'is_home' ) && is_home() && ! is_front_page() ) {
 			return max( 0, (int) get_option( 'page_for_posts', 0 ) );

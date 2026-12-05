@@ -8,7 +8,7 @@
 declare(strict_types=1);
 
 use MultiBasa\Core\Settings;
-use MultiBasa\Integrations\SeoTranslator;
+use MultiBasa\Pro\Integrations\SeoTranslator;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;

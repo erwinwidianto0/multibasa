@@ -57,7 +57,6 @@ final class OutputFilter {
 		add_filter( 'render_block_core/navigation-link', array( $this, 'filter_navigation_link_block' ), 20, 2 );
 		add_filter( 'render_block_core/navigation-submenu', array( $this, 'filter_navigation_link_block' ), 20, 2 );
 		add_filter( 'render_block', array( $this, 'filter_block_internal_links' ), 25, 2 );
-		add_filter( 'elementor/frontend/the_content', array( $this, 'rewrite_internal_links_in_html' ), 99 );
 		add_filter( 'get_term', array( $this, 'filter_term' ), 20, 1 );
 		add_filter( 'single_term_title', array( $this, 'filter_single_term_title' ), 20, 1 );
 		add_filter( 'single_cat_title', array( $this, 'filter_single_term_title' ), 20, 1 );
@@ -276,14 +275,9 @@ final class OutputFilter {
 			return $content_str;
 		}
 
-		// Never replace `the_content` on singular Elementor-built documents; Elementor renders directly
-		// via `apply_builder_in_content()` and `ElementorTranslator::filter_builder_content_data()`.
-		// On archive cards / excerpt generation (`! is_singular()` or `doing_filter('get_the_excerpt')`),
-		// Elementor does NOT run its builder renderer, so allow translated content for excerpts/cards!
-		$is_elementor_doc = 'builder' === (string) get_post_meta( $post_id, '_elementor_edit_mode', true );
-		$is_excerpt_ctx   = ( function_exists( 'doing_filter' ) && ( doing_filter( 'get_the_excerpt' ) || doing_filter( 'the_excerpt' ) ) )
+		$is_excerpt_ctx = ( function_exists( 'doing_filter' ) && ( doing_filter( 'get_the_excerpt' ) || doing_filter( 'the_excerpt' ) ) )
 			|| ( function_exists( 'is_singular' ) && ! is_singular() );
-		if ( $is_elementor_doc && ! $is_excerpt_ctx ) {
+		if ( ! $is_excerpt_ctx && function_exists( 'apply_filters' ) && ! (bool) apply_filters( 'multibasa_should_filter_post_content', true, $post_id ) ) {
 			return $content_str;
 		}
 
@@ -318,27 +312,10 @@ final class OutputFilter {
 			}
 		}
 
-		// 2. When `post_excerpt` is empty (standard WP & Elementor posts), derive localized excerpt from
-		//    translated Elementor `strings_map` or translated `post_content` so archive cards never fall back to source language!
-		$plain_source = '';
-		$locale       = $this->router->get_current_locale();
-		if ( 'builder' === (string) get_post_meta( $post_id, '_elementor_edit_mode', true ) ) {
-			$el_rows = $this->translations->get_for_object( 'elementor', $post_id, $locale );
-			if ( ! empty( $el_rows['strings_map']['translated_text'] ) ) {
-				$decoded = json_decode( (string) $el_rows['strings_map']['translated_text'], true );
-				if ( is_array( $decoded ) && ! empty( $decoded ) ) {
-					$parts = array();
-					foreach ( $decoded as $val ) {
-						$spaced = (string) preg_replace( '/<\/?(?:p|div|h[1-6]|li|br|tr|td|blockquote|section)\b[^>]*>/i', ' ', (string) $val );
-						$clean  = trim( wp_strip_all_tags( strip_shortcodes( $spaced ) ) );
-						if ( '' !== $clean ) {
-							$parts[] = $clean;
-						}
-					}
-					$plain_source = implode( ' ', $parts );
-				}
-			}
-		}
+		// 2. When `post_excerpt` is empty, derive localized excerpt from translated `post_content` (or companion filters).
+		$plain_source = function_exists( 'apply_filters' )
+			? (string) apply_filters( 'multibasa_derived_excerpt_source', '', $post_id, $this->router->get_current_locale() )
+			: '';
 
 		if ( '' === $plain_source ) {
 			$tr_content = $this->lookup_post_field( $post_id, 'post_content', (string) $post->post_content );
@@ -705,7 +682,6 @@ final class OutputFilter {
 		add_filter( 'wp_template_enhancement_output_buffer', $apply_visual, 20 );
 		add_filter( 'the_content', $apply_visual, 999 );
 		add_filter( 'render_block', $apply_visual, 999 );
-		add_filter( 'elementor/frontend/the_content', $apply_visual, 999 );
 		add_filter( 'widget_text', $apply_visual, 999 );
 		add_filter( 'widget_block_content', $apply_visual, 999 );
 		add_filter( 'wp_nav_menu', $apply_visual, 999 );
@@ -1016,13 +992,15 @@ final class OutputFilter {
 						}
 					}
 					if ( null !== $img_hit ) {
-						$safe_img = htmlspecialchars( $img_hit, ENT_QUOTES, 'UTF-8' );
-						$attrs    = preg_replace( '/\b(src|data-src|data-lazy-src)=([\"\'])[\s\S]*?\2/i', '$1=$2' . $safe_img . '$2', $attrs ) ?? $attrs;
-						$attrs    = preg_replace( '/\s+\b(?:srcset|sizes)=([\"\'])[\s\S]*?\1/i', '', $attrs ) ?? $attrs;
+						$safe_img = self::escape_visual_url( $img_hit );
+						if ( '' !== $safe_img ) {
+							$attrs = preg_replace( '/\b(src|data-src|data-lazy-src)=([\"\'])[\s\S]*?\2/i', '$1=$2' . $safe_img . '$2', $attrs ) ?? $attrs;
+							$attrs = preg_replace( '/\s+\b(?:srcset|sizes)=([\"\'])[\s\S]*?\1/i', '', $attrs ) ?? $attrs;
+						}
 					}
 				}
 
-				// For <a>: replace localized href if a visual link override exists (checking clean preview/decoded variants).
+				// For <a>: replace localized href if a visual link override exists (strictly enforcing URL protocol escaping).
 				if ( 'a' === $tag_name && preg_match( '/\bhref=([\"\'])([\s\S]*?)\1/i', $attrs, $hm ) ) {
 					$raw_href = html_entity_decode( $hm[2], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 					$href_hit = $lookup( $raw_href );
@@ -1035,8 +1013,10 @@ final class OutputFilter {
 						$href_hit = $lookup( rawurldecode( $raw_href ) );
 					}
 					if ( null !== $href_hit ) {
-						$safe_href = htmlspecialchars( $href_hit, ENT_QUOTES, 'UTF-8' );
-						$attrs     = preg_replace( '/\bhref=([\"\'])[\s\S]*?\1/i', 'href=' . $hm[1] . $safe_href . $hm[1], $attrs, 1 ) ?? $attrs;
+						$safe_href = self::escape_visual_url( $href_hit );
+						if ( '' !== $safe_href ) {
+							$attrs = preg_replace( '/\bhref=([\"\'])[\s\S]*?\1/i', 'href=' . $hm[1] . $safe_href . $hm[1], $attrs, 1 ) ?? $attrs;
+						}
 					}
 				}
 
@@ -1057,7 +1037,10 @@ final class OutputFilter {
 										return $bm[0];
 									}
 									$inner_q = ( '"' === $sm[1] ) ? "'" : '"';
-									$safe_bg = function_exists( 'esc_url' ) ? esc_url( $hit ) : htmlspecialchars( $hit, ENT_QUOTES, 'UTF-8' );
+									$safe_bg = self::escape_visual_url( $hit );
+									if ( '' === $safe_bg ) {
+										return $bm[0];
+									}
 									return $bm[1] . $inner_q . $safe_bg . $inner_q . $bm[4];
 								},
 								$sm[2]
@@ -1410,5 +1393,31 @@ final class OutputFilter {
 		}
 
 		return $out;
+	}
+
+	/**
+	 * Safely escape a translated URL for output in HTML attributes (href / src / CSS url),
+	 * rejecting unsafe schemes such as `javascript:` or `data:`.
+	 *
+	 * @param string $raw_url Raw translated URL.
+	 * @return string Escaped safe URL, or empty string if rejected.
+	 */
+	public static function escape_visual_url( string $raw_url ): string {
+		$trimmed = trim( $raw_url );
+		if ( '' === $trimmed ) {
+			return '';
+		}
+		// Reject unsafe protocols even in pure-PHP unit test contexts without WordPress loaded.
+		$normalized = strtolower( preg_replace( '/[\x00-\x20\x7f]+/', '', $trimmed ) ?? '' );
+		if ( 1 === preg_match( '/^(?:javascript|vbscript|data):/i', $normalized ) ) {
+			return '';
+		}
+		if ( function_exists( 'esc_url' ) ) {
+			return (string) esc_url( $trimmed );
+		}
+		if ( str_starts_with( $trimmed, '/' ) || str_starts_with( $trimmed, '#' ) || str_starts_with( $trimmed, '?' ) || 1 === preg_match( '/^(?:https?|mailto|tel):/i', $trimmed ) ) {
+			return htmlspecialchars( $trimmed, ENT_QUOTES, 'UTF-8' );
+		}
+		return '';
 	}
 }

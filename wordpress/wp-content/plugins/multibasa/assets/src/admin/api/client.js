@@ -4,17 +4,6 @@ const BASE = '/multibasa/v1';
 
 export const api = {
 	getStats: () => apiFetch({ path: `${BASE}/stats` }),
-	getAnalytics: (params = {}) => {
-		const qs = new URLSearchParams(params).toString();
-		return apiFetch({ path: `${BASE}/analytics${qs ? `?${qs}` : ''}` });
-	},
-	getAnalyticsRealtime: () => apiFetch({ path: `${BASE}/analytics/realtime` }),
-	exportAnalyticsCsv: (params = {}) => {
-		const qs = new URLSearchParams(params).toString();
-		return apiFetch({ path: `${BASE}/analytics/export-csv${qs ? `?${qs}` : ''}` });
-	},
-	clearAnalytics: () => apiFetch({ path: `${BASE}/analytics/clear`, method: 'POST' }),
-	getWizardInventory: () => apiFetch({ path: `${BASE}/wizard/site-inventory` }),
 	getSettings: () => apiFetch({ path: `${BASE}/settings` }),
 	saveSettings: (data) => apiFetch({ path: `${BASE}/settings`, method: 'POST', data }),
 	importSettings: (settings) => apiFetch({ path: `${BASE}/settings/import`, method: 'POST', data: { settings } }),
@@ -34,16 +23,6 @@ export const api = {
 		const qs = new URLSearchParams(params).toString();
 		return apiFetch({ path: `${BASE}/taxonomies${qs ? `?${qs}` : ''}` });
 	},
-	listSlugs: (params = {}) => {
-		const qs = new URLSearchParams(params).toString();
-		return apiFetch({ path: `${BASE}/slugs${qs ? `?${qs}` : ''}` });
-	},
-	saveSlug: (data) => apiFetch({ path: `${BASE}/slugs/save`, method: 'POST', data }),
-	listSeoMeta: (params = {}) => {
-		const qs = new URLSearchParams(params).toString();
-		return apiFetch({ path: `${BASE}/seo-meta${qs ? `?${qs}` : ''}` });
-	},
-	saveSeoMeta: (data) => apiFetch({ path: `${BASE}/seo-meta/save`, method: 'POST', data }),
 	listMenusMedia: (params = {}) => {
 		const qs = new URLSearchParams(params).toString();
 		return apiFetch({ path: `${BASE}/menus-media${qs ? `?${qs}` : ''}` });
@@ -97,25 +76,7 @@ export const api = {
 	saveItemTranslations: (data) =>
 		apiFetch({ path: `${BASE}/translate/item`, method: 'POST', data }),
 
-	listJobs: () => apiFetch({ path: `${BASE}/jobs` }),
-	startJob: (data) => apiFetch({ path: `${BASE}/jobs/start`, method: 'POST', data }),
-	getJob: (id) => apiFetch({ path: `${BASE}/jobs/${id}` }),
-	tickJob: (id) => apiFetch({ path: `${BASE}/jobs/${id}/tick`, method: 'POST' }),
-	controlJob: (id, action) => apiFetch({ path: `${BASE}/jobs/${id}/control`, method: 'POST', data: { action } }),
-	retryJob: (id) => apiFetch({ path: `${BASE}/jobs/${id}/retry`, method: 'POST' }),
-	clearJobHistory: () => apiFetch({ path: `${BASE}/jobs/clear-history`, method: 'POST' }),
 	flushPermalinks: () => apiFetch({ path: `${BASE}/system/flush-permalinks`, method: 'POST' }),
-
-	listGettextDomains: () => apiFetch({ path: `${BASE}/gettext/domains` }),
-	getGettextStrings: (domain, locale, rescan = false) =>
-		apiFetch({
-			path: `${BASE}/gettext/strings?domain=${encodeURIComponent(domain)}&locale=${encodeURIComponent(locale)}${rescan ? '&rescan=1' : ''}`,
-		}),
-	saveGettextStrings: (data) => apiFetch({ path: `${BASE}/gettext/save`, method: 'POST', data }),
-	startGettextAiBatch: (domain, locale) =>
-		apiFetch({ path: `${BASE}/gettext/ai-batch`, method: 'POST', data: { domain, locale } }),
-	installCoreLanguagePacks: (locales = []) =>
-		apiFetch({ path: `${BASE}/gettext/install-core-packs`, method: 'POST', data: { locales } }),
 
 	listGlossary: (params = {}) => {
 		const qs = new URLSearchParams(params).toString();

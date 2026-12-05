@@ -24,9 +24,7 @@ $mlbs_cleanup_site = static function (): void {
 	$tables = array(
 		$wpdb->prefix . 'mlbs_translations',
 		$wpdb->prefix . 'mlbs_glossary',
-		$wpdb->prefix . 'mlbs_jobs',
 		$wpdb->prefix . 'mlbs_logs',
-		$wpdb->prefix . 'mlbs_analytics',
 	);
 
 	foreach ( $tables as $table ) {
@@ -38,9 +36,7 @@ $mlbs_cleanup_site = static function (): void {
 		'mlbs_settings',
 		'mlbs_db_version',
 		'mlbs_api_keys',
-		'mlbs_license_state',
 		'mlbs_telemetry_state',
-		'mlbs_slug_unicode_v2',
 		'mlbs_flush_rewrite_rules',
 		'mlbs_roles_version',
 	);
@@ -62,9 +58,7 @@ $mlbs_cleanup_site = static function (): void {
 		remove_role( 'mlbs_translator' );
 	}
 
-	wp_clear_scheduled_hook( 'mlbs_process_queue' );
 	wp_clear_scheduled_hook( 'mlbs_prune_logs' );
-	wp_clear_scheduled_hook( 'mlbs_daily_license_check' );
 	wp_clear_scheduled_hook( 'mlbs_weekly_telemetry_ping' );
 };
 

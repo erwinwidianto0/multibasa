@@ -80,6 +80,8 @@ export default function DashboardTab({
 	flagsUrl = '',
 	uiLang = 'id',
 	canManage = true,
+	hasProAddon = false,
+	proApi = null,
 	jobCompletedTick = 0,
 	onTrackJob,
 	onSettingsUpdated,
@@ -96,7 +98,7 @@ export default function DashboardTab({
 	const [flushingPerma, setFlushingPerma] = useState(false);
 	const [retryingId, setRetryingId] = useState(0);
 	const [clearingJobs, setClearingJobs] = useState(false);
-	const [activityTab, setActivityTab] = useState('jobs');
+	const [activityTab, setActivityTab] = useState(hasProAddon ? 'jobs' : 'logs');
 
 	const load = (silent = false) => {
 		if (silent && stats) {
@@ -162,8 +164,9 @@ export default function DashboardTab({
 	};
 
 	const handleRetryJob = (jobId) => {
+		if (!proApi?.retryJob) return;
 		setRetryingId(jobId);
-		api.retryJob(jobId)
+		proApi.retryJob(jobId)
 			.then((res) => {
 				if (res.job) {
 					onTrackJob?.(res.job);
@@ -176,8 +179,9 @@ export default function DashboardTab({
 	};
 
 	const handleClearHistory = () => {
+		if (!proApi?.clearJobHistory) return;
 		setClearingJobs(true);
-		api.clearJobHistory()
+		proApi.clearJobHistory()
 			.then((res) => {
 				onNotify(
 					t(
@@ -563,11 +567,15 @@ export default function DashboardTab({
 	const windowDays = Number(stats.usage?.window_days || 30);
 
 	const activityOptions = [
-		{
-			value: 'jobs',
-			label: t('Riwayat antrean', 'Queue history'),
-			accessory: <span className={styles.segmentCount}>{recentJobs.length}</span>,
-		},
+		...(hasProAddon
+			? [
+					{
+						value: 'jobs',
+						label: t('Riwayat antrean', 'Queue history'),
+						accessory: <span className={styles.segmentCount}>{recentJobs.length}</span>,
+					},
+				]
+			: []),
 		{
 			value: 'logs',
 			label: t('Log API', 'API logs'),
@@ -609,11 +617,13 @@ export default function DashboardTab({
 							{t('Buka Live Translator', 'Open Live Translator')}
 						</a>
 					)}
-					<Button size="sm" onClick={() => onNavigate('bulk')}>
+					<Button size="sm" onClick={() => onNavigate(hasProAddon ? 'bulk' : 'content')}>
 						<Languages size={15} strokeWidth={1.75} aria-hidden="true" />
 						{outdatedTotal > 0
 							? t(`Perbarui ${outdatedTotal} konten`, `Update ${outdatedTotal} outdated`)
-							: t('Terjemahkan massal', 'Bulk translate')}
+							: hasProAddon
+								? t('Terjemahkan massal', 'Bulk translate')
+								: t('Terjemahkan konten', 'Translate content')}
 					</Button>
 				</div>
 			</header>
@@ -691,14 +701,16 @@ export default function DashboardTab({
 								<span className={styles.stepIndex}>3</span>
 								<div className={styles.stepCopy}>
 									<span className={styles.stepName}>{t('Terjemahkan konten pertama', 'Translate first content')}</span>
-									<span className={styles.stepHint}>{t('Jalankan antrean massal atau Visual Translator', 'Run bulk queue or Visual Translator')}</span>
+									<span className={styles.stepHint}>
+										{t('Terjemahkan artikel, halaman, atau buka Live Visual Editor', 'Translate posts, pages, or open the Live Visual Editor')}
+									</span>
 								</div>
 							</div>
 							<div className={styles.surfaceTools}>
 								<Badge tone={ob.step_translation ? 'success' : 'neutral'} size="sm" dot>
 									{ob.step_translation ? t('Selesai', 'Done') : t('Belum', 'Pending')}
 								</Badge>
-								<Button variant="secondary" size="sm" onClick={() => onNavigate('bulk')}>
+								<Button variant="secondary" size="sm" onClick={() => onNavigate(hasProAddon ? 'bulk' : 'content')}>
 									{t('Mulai terjemahkan', 'Start translating')}
 								</Button>
 							</div>
@@ -738,15 +750,11 @@ export default function DashboardTab({
 					label={t('Cakupan rata-rata', 'Average coverage')}
 					value={avgCoverage}
 					suffix="%"
-					change={stats.is_pro_active ? planLabel || 'Pro' : t('Bilingual', 'Bilingual')}
-					context={
-						stats.supports_multiple_languages
-							? t(
-									`${coverage.length} bahasa aktif${health.license_expires_at === null ? ', Lifetime' : ''}`,
-									`${coverage.length} active languages${health.license_expires_at === null ? ', Lifetime' : ''}`
-								)
-							: t(`${coverage.length} bahasa target aktif`, `${coverage.length} active target language`)
-					}
+					change={stats.is_pro_active ? planLabel || 'Pro' : t('Multibahasa', 'Multilingual')}
+					context={t(
+						`${coverage.length} bahasa target aktif`,
+						`${coverage.length} active target languages`
+					)}
 				/>
 			</section>
 
@@ -862,72 +870,76 @@ export default function DashboardTab({
 							</dd>
 						</div>
 
-						<div className={styles.statusRow}>
-							<dt className={styles.statusTerm}>
-								<span className={styles.statusLabel}>{t('Paket WP Core', 'WP Core packs')}</span>
-								<span className={styles.statusDetail}>
-									{health.core_packs_installed || 0} / {health.core_packs_needed || 0} {t('paket terpasang', 'packs installed')}
-								</span>
-							</dt>
-							<dd className={styles.statusDesc}>
-								<Badge tone={packsComplete ? 'success' : 'warning'} size="sm" dot>
-									{packsComplete ? t('Lengkap', 'Complete') : t('Sebagian', 'Partial')}
-								</Badge>
-								<Button variant="ghost" size="sm" onClick={() => onNavigate('gettext')}>
-									{t('Kelola', 'Manage')}
-								</Button>
-							</dd>
-						</div>
-
-						<div className={styles.statusRow}>
-							<dt className={styles.statusTerm}>
-								<span className={styles.statusLabel}>{t('Mesin antrean', 'Queue engine')}</span>
-								<span className={styles.statusDetail}>{health.cron_engine || 'WP-Cron'}</span>
-							</dt>
-							<dd className={styles.statusDesc}>
-								<Badge tone={health.wp_cron_disabled ? 'warning' : 'success'} size="sm" dot>
-									{health.wp_cron_disabled ? 'DISABLE_WP_CRON' : t('Normal', 'Ready')}
-								</Badge>
-							</dd>
-						</div>
-
-						<div className={styles.statusRow}>
-							<dt className={styles.statusTerm}>
-								<span className={styles.statusLabel}>{t('Integrasi', 'Integrations')}</span>
-								<span className={styles.statusDetail}>WooCommerce, Elementor</span>
-							</dt>
-							<dd className={styles.statusDesc}>
-								<div className={styles.integrationBadges}>
-									<Badge tone={stats.woocommerce ? 'success' : 'neutral'} size="sm" dot>
-										Woo {stats.woocommerce ? t('aktif', 'on') : t('nonaktif', 'off')}
-									</Badge>
-									<Badge tone={stats.elementor ? 'success' : 'neutral'} size="sm" dot>
-										Elementor {stats.elementor ? t('aktif', 'on') : t('nonaktif', 'off')}
-									</Badge>
+						{hasProAddon && (
+							<>
+								<div className={styles.statusRow}>
+									<dt className={styles.statusTerm}>
+										<span className={styles.statusLabel}>{t('Paket WP Core', 'WP Core packs')}</span>
+										<span className={styles.statusDetail}>
+											{health.core_packs_installed || 0} / {health.core_packs_needed || 0} {t('paket terpasang', 'packs installed')}
+										</span>
+									</dt>
+									<dd className={styles.statusDesc}>
+										<Badge tone={packsComplete ? 'success' : 'warning'} size="sm" dot>
+											{packsComplete ? t('Lengkap', 'Complete') : t('Sebagian', 'Partial')}
+										</Badge>
+										<Button variant="ghost" size="sm" onClick={() => onNavigate('gettext')}>
+											{t('Kelola', 'Manage')}
+										</Button>
+									</dd>
 								</div>
-							</dd>
-						</div>
 
-						<div className={styles.statusRow}>
-							<dt className={styles.statusTerm}>
-								<span className={styles.statusLabel}>{t('Mode bahasa', 'Language mode')}</span>
-								<span className={styles.statusDetail}>
-									{stats.supports_multiple_languages
-										? `${planLabel || 'Multi-Bahasa'}${health.license_expires_at === null ? ', Lifetime' : ''}`
-										: t('Bilingual (2 Bahasa)', 'Bilingual (2 Languages)')}
-								</span>
-							</dt>
-							<dd className={styles.statusDesc}>
-								<Badge tone={stats.supports_multiple_languages ? 'info' : 'neutral'} size="sm" dot>
-									{stats.supports_multiple_languages ? 'Pro' : 'Bilingual'}
-								</Badge>
-								{canManage && stats.has_pro_addon && (
-									<Button variant="ghost" size="sm" onClick={() => onNavigate('license')}>
-										{t('Lisensi', 'License')}
-									</Button>
-								)}
-							</dd>
-						</div>
+								<div className={styles.statusRow}>
+									<dt className={styles.statusTerm}>
+										<span className={styles.statusLabel}>{t('Mesin antrean', 'Queue engine')}</span>
+										<span className={styles.statusDetail}>{health.cron_engine || 'WP-Cron'}</span>
+									</dt>
+									<dd className={styles.statusDesc}>
+										<Badge tone={health.wp_cron_disabled ? 'warning' : 'success'} size="sm" dot>
+											{health.wp_cron_disabled ? 'DISABLE_WP_CRON' : t('Normal', 'Ready')}
+										</Badge>
+									</dd>
+								</div>
+
+								<div className={styles.statusRow}>
+									<dt className={styles.statusTerm}>
+										<span className={styles.statusLabel}>{t('Integrasi Pro', 'Pro integrations')}</span>
+										<span className={styles.statusDetail}>WooCommerce, Elementor</span>
+									</dt>
+									<dd className={styles.statusDesc}>
+										<div className={styles.integrationBadges}>
+											<Badge tone={stats.woocommerce ? 'success' : 'neutral'} size="sm" dot>
+												Woo {stats.woocommerce ? t('aktif', 'on') : t('nonaktif', 'off')}
+											</Badge>
+											<Badge tone={stats.elementor ? 'success' : 'neutral'} size="sm" dot>
+												Elementor {stats.elementor ? t('aktif', 'on') : t('nonaktif', 'off')}
+											</Badge>
+										</div>
+									</dd>
+								</div>
+
+								<div className={styles.statusRow}>
+									<dt className={styles.statusTerm}>
+										<span className={styles.statusLabel}>{t('Lisensi Pro', 'Pro license')}</span>
+										<span className={styles.statusDetail}>
+											{stats.is_pro_active
+												? `${planLabel || 'Pro'}${health.license_expires_at === null ? ', Lifetime' : ''}`
+												: t('Belum diaktifkan', 'Not activated')}
+										</span>
+									</dt>
+									<dd className={styles.statusDesc}>
+										<Badge tone={stats.is_pro_active ? 'info' : 'neutral'} size="sm" dot>
+											{stats.is_pro_active ? 'Pro' : t('Nonaktif', 'Inactive')}
+										</Badge>
+										{canManage && (
+											<Button variant="ghost" size="sm" onClick={() => onNavigate('license')}>
+												{t('Lisensi', 'License')}
+											</Button>
+										)}
+									</dd>
+								</div>
+							</>
+						)}
 					</dl>
 				</section>
 			</div>

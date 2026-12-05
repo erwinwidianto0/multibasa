@@ -3,7 +3,6 @@ import { ArrowRight, Check } from 'lucide-react';
 import { api } from '../api/client';
 import { pickText } from '../i18n/ui';
 import LanguagePicker from '../components/LanguagePicker';
-import MultiLanguageProPreview from '../components/MultiLanguageProPreview';
 import { groupCatalogByRegion } from '../utils/localeCatalog';
 import { Badge } from '../components/arc/badge/badge';
 import { Button } from '../components/arc/button/button';
@@ -16,24 +15,18 @@ export default function LanguagesTab({
 	catalog,
 	flagsUrl,
 	uiLang = 'id',
-	supportsMultipleLanguages = false,
 	onUpdated,
-	onNavigate,
 	onNotify,
 }) {
 	const id = useId();
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
-	const initialTargets = Array.isArray(settings.target_locales)
-		? supportsMultipleLanguages
-			? settings.target_locales
-			: settings.target_locales.slice(0, 1)
-		: [];
+	const ProLanguageSettings = window.mlbsProComponents?.ProLanguageSettings || null;
 	const [form, setForm] = useState({
 		source_locale: settings.source_locale || 'id_ID',
-		target_locales: initialTargets,
+		target_locales: Array.isArray(settings.target_locales) ? settings.target_locales : [],
 		url_mode: settings.url_mode || 'subdirectory',
 		prefix_default_locale: Boolean(settings.prefix_default_locale),
-		auto_translate_slugs: Boolean(settings.auto_translate_slugs),
+		...(ProLanguageSettings ? { auto_translate_slugs: Boolean(settings.auto_translate_slugs ?? true) } : {}),
 		enable_multilingual_search: settings.enable_multilingual_search !== false,
 		excluded_paths_text: Array.isArray(settings.excluded_paths) ? settings.excluded_paths.join('\n') : '',
 		excluded_selectors_text: Array.isArray(settings.excluded_selectors)
@@ -51,13 +44,6 @@ export default function LanguagesTab({
 	const toggleTarget = (locale) => {
 		if (locale === form.source_locale) return;
 		const exists = form.target_locales.includes(locale);
-		if (!supportsMultipleLanguages) {
-			patchForm((prev) => ({
-				...prev,
-				target_locales: exists ? [] : [locale],
-			}));
-			return;
-		}
 		patchForm((prev) => ({
 			...prev,
 			target_locales: exists
@@ -73,7 +59,7 @@ export default function LanguagesTab({
 			target_locales: form.target_locales,
 			url_mode: form.url_mode,
 			prefix_default_locale: form.prefix_default_locale,
-			auto_translate_slugs: form.auto_translate_slugs,
+			...(ProLanguageSettings ? { auto_translate_slugs: Boolean(form.auto_translate_slugs) } : {}),
 			enable_multilingual_search: form.enable_multilingual_search,
 			excluded_paths: String(form.excluded_paths_text || '')
 				.split(/\r?\n/)
@@ -117,16 +103,14 @@ export default function LanguagesTab({
 					<h2 className={ui.title}>{t('Bahasa dan routing URL', 'Languages and URL routing')}</h2>
 					<p className={ui.subtitle}>
 						{t(
-							'Pilih bahasa asal website, bahasa target, dan format URL yang ramah SEO serta page cache.',
-							'Choose your site source language, target languages, and SEO and page-cache friendly URL structure.'
+							'Pilih bahasa asal website, bahasa target tanpa batas, dan format URL yang ramah SEO serta page cache.',
+							'Choose your site source language, unlimited target languages, and SEO and page-cache friendly URL structure.'
 						)}
 					</p>
 				</div>
 				<div className={ui.headerActions}>
-					<Badge tone={supportsMultipleLanguages ? 'info' : 'neutral'} size="md" dot>
-						{supportsMultipleLanguages
-							? t(`${form.target_locales.length} bahasa aktif`, `${form.target_locales.length} active languages`)
-							: t('Mode Bilingual (2 Bahasa)', 'Bilingual Mode (2 Languages)')}
+					<Badge tone="info" size="md" dot>
+						{t(`${form.target_locales.length} bahasa aktif`, `${form.target_locales.length} active languages`)}
 					</Badge>
 				</div>
 			</header>
@@ -171,72 +155,25 @@ export default function LanguagesTab({
 
 					<div className={ui.settingRow}>
 						<div className={ui.settingCopy}>
-							<label htmlFor={`${id}-target-single`} className={ui.settingTitle}>
-								{supportsMultipleLanguages
-									? t('Bahasa target aktif', 'Active target languages')
-									: t('Bahasa target (switch)', 'Target (switch) language')}
-							</label>
+							<span className={ui.settingTitle}>{t('Bahasa target aktif', 'Active target languages')}</span>
 							<p className={ui.settingHint}>
-								{supportsMultipleLanguages
-									? t(
-											`Terpilih ${form.target_locales.length} bahasa target. Bahasa RTL seperti Arab, Ibrani, Persia, dan Urdu otomatis mengaktifkan tata letak RTL.`,
-											`Selected ${form.target_locales.length} target languages. RTL languages like Arabic, Hebrew, Persian, and Urdu enable RTL automatically.`
-										)
-									: t(
-											'Pilih bahasa kedua untuk website bilingual Anda. Bahasa RTL seperti Arab, Ibrani, Persia, dan Urdu otomatis mengaktifkan tata letak RTL.',
-											'Choose the second language for your bilingual site. RTL languages like Arabic, Hebrew, Persian, and Urdu enable RTL automatically.'
-										)}
+								{t(
+									`Terpilih ${form.target_locales.length} bahasa target. Anda dapat memilih bahasa sebanyak yang dibutuhkan. Bahasa RTL (Arab, Ibrani, Persia, Urdu) otomatis mengaktifkan tata letak RTL.`,
+									`Selected ${form.target_locales.length} target languages. Add as many languages as your site needs. RTL languages (Arabic, Hebrew, Persian, Urdu) enable RTL layout automatically.`
+								)}
 							</p>
 						</div>
 						<div className={ui.settingControl} style={{ width: '100%' }}>
-							{supportsMultipleLanguages ? (
-								<LanguagePicker
-									catalog={catalog}
-									sourceLocale={form.source_locale}
-									targetLocales={form.target_locales}
-									limit={0}
-									flagsUrl={flagsUrl}
-									uiLang={uiLang}
-									variant="arc"
-									onToggleTarget={toggleTarget}
-								/>
-							) : (
-								<>
-									<select
-									id={`${id}-target-single`}
-									className={ui.select}
-									value={form.target_locales[0] || ''}
-									onChange={(e) => {
-										const val = e.target.value;
-										patchForm((prev) => ({
-											...prev,
-											target_locales: val && val !== prev.source_locale ? [val] : [],
-										}));
-									}}
-								>
-									<option value="">{t('-- Pilih bahasa target --', '-- Select target language --')}</option>
-									{groupedSourceEntries.map((grp) => (
-										<optgroup key={grp.region} label={grp.label}>
-											{grp.entries
-												.filter(([loc]) => loc !== form.source_locale)
-												.map(([loc, meta]) => (
-													<option key={loc} value={loc}>
-														{meta.native} — {uiLang === 'en' ? meta.name : meta.name_id || meta.name} ({loc})
-													</option>
-												))}
-										</optgroup>
-									))}
-								</select>
-								<MultiLanguageProPreview
-									catalog={catalog}
-									sourceLocale={form.source_locale}
-									selectedTarget={form.target_locales[0] || ''}
-									flagsUrl={flagsUrl}
-									uiLang={uiLang}
-									onNavigate={onNavigate}
-								/>
-								</>
-							)}
+							<LanguagePicker
+								catalog={catalog}
+								sourceLocale={form.source_locale}
+								targetLocales={form.target_locales}
+								limit={0}
+								flagsUrl={flagsUrl}
+								uiLang={uiLang}
+								variant="arc"
+								onToggleTarget={toggleTarget}
+							/>
 						</div>
 					</div>
 
@@ -245,8 +182,8 @@ export default function LanguagesTab({
 							<span className={ui.settingTitle}>{t('Mode URL multilingual', 'Multilingual URL mode')}</span>
 							<p className={ui.settingHint}>
 								{t(
-									'Subdirectory (/en/produk/) direkomendasikan untuk SEO dan kompatibel penuh dengan LiteSpeed serta WP Rocket.',
-									'Subdirectory (/en/product/) is recommended for SEO and fully compatible with LiteSpeed and WP Rocket.'
+									'Subdirectory (/en/page/) direkomendasikan untuk SEO dan kompatibel penuh dengan LiteSpeed serta WP Rocket.',
+									'Subdirectory (/en/page/) is recommended for SEO and fully compatible with LiteSpeed and WP Rocket.'
 								)}
 							</p>
 						</div>
@@ -260,25 +197,7 @@ export default function LanguagesTab({
 						</div>
 					</div>
 
-					<div className={ui.settingRowCompact}>
-						<div className={ui.settingCopy}>
-							<span id={`${id}-slugs`} className={ui.settingTitle}>
-								{t('Terjemahan slug URL otomatis', 'Automatic URL slug translation')}
-							</span>
-							<p id={`${id}-slugs-hint`} className={ui.settingHint}>
-								{t(
-									'Menerjemahkan slug artikel, halaman, dan produk ke format UTF-8 asli yang bersih (termasuk Arab, Korea, Jepang, Mandarin tanpa kode %d9%).',
-									'Translates post, page, and product URL slugs into clean native UTF-8 scripts (including Arabic, Korean, Japanese, and Chinese without percent-encoding).'
-								)}
-							</p>
-						</div>
-						<Switch
-							aria-labelledby={`${id}-slugs`}
-							aria-describedby={`${id}-slugs-hint`}
-							checked={form.auto_translate_slugs}
-							onCheckedChange={(checked) => patchForm((prev) => ({ ...prev, auto_translate_slugs: checked }))}
-						/>
-					</div>
+					{ProLanguageSettings && <ProLanguageSettings form={form} patchForm={patchForm} uiLang={uiLang} />}
 
 					<div className={ui.settingRowCompact}>
 						<div className={ui.settingCopy}>
@@ -287,8 +206,8 @@ export default function LanguagesTab({
 							</span>
 							<p id={`${id}-search-hint`} className={ui.settingHint}>
 								{t(
-									'Memungkinkan pengunjung di bahasa sekunder mencari artikel dan produk WooCommerce memakai kata kunci bahasa terjemahan.',
-									'Lets visitors on secondary languages search posts and WooCommerce products using translated keywords.'
+									'Memungkinkan pengunjung di bahasa sekunder mencari artikel dan halaman memakai kata kunci bahasa terjemahan.',
+									'Lets visitors on secondary languages search posts and pages using translated keywords.'
 								)}
 							</p>
 						</div>
@@ -353,10 +272,8 @@ export default function LanguagesTab({
 
 				<div className={`${ui.surfaceFooter} ${ui.surfaceFooterEnd}`}>
 					<Button loading={saving} onClick={save}>
-						{saved && <Check size={15} strokeWidth={1.75} aria-hidden="true" />}
-						{saved
-							? t('Tersimpan', 'Saved')
-							: t('Simpan pengaturan bahasa', 'Save language settings')}
+						{saved ? <Check size={15} strokeWidth={1.75} aria-hidden="true" /> : <ArrowRight size={15} strokeWidth={1.75} aria-hidden="true" />}
+						{saved ? t('Tersimpan', 'Saved') : t('Simpan pengaturan bahasa', 'Save language settings')}
 					</Button>
 				</div>
 			</section>

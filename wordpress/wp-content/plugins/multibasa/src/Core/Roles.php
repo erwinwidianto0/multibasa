@@ -64,13 +64,131 @@ final class Roles {
 	}
 
 	/**
-	 * Check whether the current user can translate content, glossary, visual strings, and .po/.mo strings.
+	 * Check whether the current user can translate content, glossary, visual strings, and site strings.
 	 */
 	public static function can_translate(): bool {
 		if ( ! function_exists( 'current_user_can' ) ) {
 			return false;
 		}
 		return current_user_can( 'manage_options' ) || current_user_can( self::CAP_TRANSLATE );
+	}
+
+	/**
+	 * Object-level permission check for accessing or translating a specific WordPress post/page/CPT/media.
+	 *
+	 * Prevents horizontal/vertical privilege escalation: delegated translators without `edit_post`
+	 * can only access publicly published, non-password-protected posts of viewable post types
+	 * (never drafts, private posts, password-protected posts, or non-public CPTs).
+	 */
+	public static function can_translate_post( int $post_id ): bool {
+		if ( $post_id <= 0 || ! function_exists( 'current_user_can' ) || ! function_exists( 'get_post' ) ) {
+			return false;
+		}
+		if ( function_exists( 'is_user_logged_in' ) && ! is_user_logged_in() ) {
+			return false;
+		}
+		$post = get_post( $post_id );
+		if ( ! ( $post instanceof \WP_Post ) ) {
+			return false;
+		}
+		if ( current_user_can( 'manage_options' ) || current_user_can( 'edit_post', $post_id ) ) {
+			return true;
+		}
+		if ( ! self::can_translate() ) {
+			return false;
+		}
+		if ( 'attachment' === $post->post_type ) {
+			if ( 'inherit' !== $post->post_status ) {
+				return false;
+			}
+			$parent_id = (int) $post->post_parent;
+			return 0 === $parent_id || self::can_translate_post( $parent_id );
+		}
+		if ( 'publish' !== $post->post_status || '' !== (string) $post->post_password ) {
+			return false;
+		}
+		return function_exists( 'is_post_type_viewable' ) && is_post_type_viewable( (string) $post->post_type );
+	}
+
+	/**
+	 * Object-level permission check for accessing or translating a specific WordPress comment.
+	 *
+	 * Blocks access to unapproved/spam/trashed comments and comments attached to inaccessible posts.
+	 */
+	public static function can_translate_comment( int $comment_id ): bool {
+		if ( $comment_id <= 0 || ! function_exists( 'current_user_can' ) || ! function_exists( 'get_comment' ) ) {
+			return false;
+		}
+		if ( function_exists( 'is_user_logged_in' ) && ! is_user_logged_in() ) {
+			return false;
+		}
+		$comment = get_comment( $comment_id );
+		if ( ! ( $comment instanceof \WP_Comment ) ) {
+			return false;
+		}
+		if ( current_user_can( 'manage_options' ) ) {
+			return true;
+		}
+		$parent_id = (int) $comment->comment_post_ID;
+		if ( current_user_can( 'edit_comment', $comment_id ) || current_user_can( 'moderate_comments' ) ) {
+			return $parent_id <= 0 || self::can_translate_post( $parent_id );
+		}
+		if ( ! self::can_translate() ) {
+			return false;
+		}
+		if ( '1' !== (string) $comment->comment_approved ) {
+			return false;
+		}
+		return $parent_id > 0 && self::can_translate_post( $parent_id );
+	}
+
+	/**
+	 * Object-level permission check for accessing or translating a taxonomy term.
+	 */
+	public static function can_translate_term( int $term_id ): bool {
+		if ( $term_id <= 0 || ! function_exists( 'current_user_can' ) || ! function_exists( 'get_term' ) ) {
+			return false;
+		}
+		if ( function_exists( 'is_user_logged_in' ) && ! is_user_logged_in() ) {
+			return false;
+		}
+		$term = get_term( $term_id );
+		if ( ! ( $term instanceof \WP_Term ) ) {
+			return false;
+		}
+		if ( current_user_can( 'manage_options' ) || current_user_can( 'edit_term', $term_id ) ) {
+			return true;
+		}
+		if ( ! self::can_translate() ) {
+			return false;
+		}
+		$tax = function_exists( 'get_taxonomy' ) ? get_taxonomy( (string) $term->taxonomy ) : null;
+		return is_object( $tax ) && ! empty( $tax->public );
+	}
+
+	/**
+	 * Object-level permission check for accessing or translating a public author bio.
+	 */
+	public static function can_translate_user( int $user_id ): bool {
+		if ( $user_id <= 0 || ! function_exists( 'current_user_can' ) || ! function_exists( 'get_userdata' ) ) {
+			return false;
+		}
+		if ( function_exists( 'is_user_logged_in' ) && ! is_user_logged_in() ) {
+			return false;
+		}
+		if ( ! ( get_userdata( $user_id ) instanceof \WP_User ) ) {
+			return false;
+		}
+		if ( current_user_can( 'manage_options' ) || current_user_can( 'edit_user', $user_id ) ) {
+			return true;
+		}
+		if ( ! self::can_translate() ) {
+			return false;
+		}
+		if ( function_exists( 'count_user_posts' ) ) {
+			return (int) count_user_posts( $user_id, array( 'post', 'page' ), true ) > 0;
+		}
+		return false;
 	}
 
 	/**

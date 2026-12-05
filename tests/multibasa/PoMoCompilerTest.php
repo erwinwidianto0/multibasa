@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-use MultiBasa\Integrations\MoCompiler;
-use MultiBasa\Integrations\PoParser;
-use MultiBasa\Integrations\SourceStringExtractor;
+use MultiBasa\Pro\Integrations\MoCompiler;
+use MultiBasa\Pro\Integrations\PoParser;
+use MultiBasa\Pro\Integrations\SourceStringExtractor;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;

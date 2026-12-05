@@ -10,7 +10,9 @@
 
 declare(strict_types=1);
 
-namespace MultiBasa\Frontend;
+namespace MultiBasa\Pro\Frontend;
+
+use MultiBasa\Frontend\Router;
 
 use MultiBasa\Core\Settings;
 use MultiBasa\Database\TranslationRepo;

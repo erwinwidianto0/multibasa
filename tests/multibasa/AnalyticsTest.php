@@ -8,9 +8,10 @@
 declare(strict_types=1);
 
 use MultiBasa\Core\Settings;
-use MultiBasa\Database\AnalyticsRepo;
-use MultiBasa\Frontend\AnalyticsTracker;
 use MultiBasa\Frontend\Router;
+use MultiBasa\Pro\Bootstrap;
+use MultiBasa\Pro\Database\AnalyticsRepo;
+use MultiBasa\Pro\Frontend\AnalyticsTracker;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -20,7 +21,13 @@ final class AnalyticsTest {
 
 	public function test_analytics_defaults_strictly_opt_in_and_sanitize_retention(): void {
 		$settings = new Settings();
-		$defaults = $settings->defaults();
+		$base_def = $settings->defaults();
+		if ( array_key_exists( 'enable_analytics', $base_def ) ) {
+			throw new \RuntimeException( 'Free Settings::defaults() must not bundle Pro analytics keys.' );
+		}
+		$ref      = new \ReflectionClass( Bootstrap::class );
+		$pro_boot = $ref->newInstanceWithoutConstructor();
+		$defaults = $pro_boot->filter_settings_defaults( $base_def );
 
 		if ( false !== $defaults['enable_analytics'] || false !== $defaults['analytics_identify_users'] || false !== $defaults['analytics_respect_dnt'] ) {
 			throw new \RuntimeException( 'Analytics, logged-in user identification, and optional DNT drop must default to false.' );
@@ -29,14 +36,13 @@ final class AnalyticsTest {
 			throw new \RuntimeException( 'Analytics exclude-admins and 90-day retention defaults mismatch.' );
 		}
 
-		$clean = $settings->sanitize(
-			array(
-				'enable_analytics'         => true,
-				'analytics_exclude_admins' => true,
-				'analytics_identify_users' => false,
-				'analytics_retention_days' => 999,
-			)
+		$raw   = array(
+			'enable_analytics'         => true,
+			'analytics_exclude_admins' => true,
+			'analytics_identify_users' => false,
+			'analytics_retention_days' => 999,
 		);
+		$clean = $pro_boot->filter_sanitize_settings( $settings->sanitize( $raw ), $raw );
 		if ( true !== $clean['enable_analytics'] || 90 !== $clean['analytics_retention_days'] ) {
 			throw new \RuntimeException( 'Invalid analytics_retention_days must safely revert to 90.' );
 		}

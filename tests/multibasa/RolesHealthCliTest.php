@@ -70,7 +70,7 @@ final class RolesHealthCliTest {
 		if ( ! class_exists( '\MultiBasa\Cli\MultiBasaCommand' ) ) {
 			throw new \RuntimeException( 'WP-CLI MultiBasaCommand class failed to autoload.' );
 		}
-		foreach ( array( 'status', 'translate', 'queue', 'compile_mo', 'export', 'import', 'flush_cache', 'build_status_rows', 'resolve_target_locales' ) as $method ) {
+		foreach ( array( 'status', 'translate', 'export', 'import', 'flush_cache', 'build_status_rows', 'resolve_target_locales' ) as $method ) {
 			if ( ! method_exists( '\MultiBasa\Cli\MultiBasaCommand', $method ) ) {
 				throw new \RuntimeException( "Missing MultiBasaCommand method: {$method}" );
 			}

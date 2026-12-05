@@ -17,9 +17,6 @@ final class Schema {
 
 	public const DB_VERSION_OPTION = 'mlbs_db_version';
 
-	/**
-	 * Table name helpers (always hardcoded prefix + constant suffix).
-	 */
 	public static function translations_table(): string {
 		global $wpdb;
 		return $wpdb->prefix . 'mlbs_translations';
@@ -30,23 +27,13 @@ final class Schema {
 		return $wpdb->prefix . 'mlbs_glossary';
 	}
 
-	public static function jobs_table(): string {
-		global $wpdb;
-		return $wpdb->prefix . 'mlbs_jobs';
-	}
-
 	public static function logs_table(): string {
 		global $wpdb;
 		return $wpdb->prefix . 'mlbs_logs';
 	}
 
-	public static function analytics_table(): string {
-		global $wpdb;
-		return $wpdb->prefix . 'mlbs_analytics';
-	}
-
 	/**
-	 * Create or upgrade all MultiBasa custom tables using dbDelta().
+	 * Create or upgrade core MultiBasa custom tables using dbDelta().
 	 *
 	 * @return void
 	 */
@@ -60,9 +47,7 @@ final class Schema {
 		$charset_collate = $wpdb->get_charset_collate();
 		$t_trans         = self::translations_table();
 		$t_glossary      = self::glossary_table();
-		$t_jobs          = self::jobs_table();
 		$t_logs          = self::logs_table();
-		$t_analytics     = self::analytics_table();
 
 		$sql_translations = "CREATE TABLE {$t_trans} (
 			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -101,24 +86,6 @@ final class Schema {
 			KEY idx_locale (target_locale)
 		) {$charset_collate};";
 
-		$sql_jobs = "CREATE TABLE {$t_jobs} (
-			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-			job_type VARCHAR(32) NOT NULL,
-			target_locale VARCHAR(16) NOT NULL,
-			total_items INT UNSIGNED NOT NULL DEFAULT 0,
-			processed_items INT UNSIGNED NOT NULL DEFAULT 0,
-			failed_items INT UNSIGNED NOT NULL DEFAULT 0,
-			status VARCHAR(20) NOT NULL DEFAULT 'queued',
-			payload LONGTEXT NULL,
-			last_error TEXT NULL,
-			retry_count TINYINT UNSIGNED NOT NULL DEFAULT 0,
-			next_run_at DATETIME NULL,
-			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-			PRIMARY KEY  (id),
-			KEY idx_status_next (status, next_run_at)
-		) {$charset_collate};";
-
 		$sql_logs = "CREATE TABLE {$t_logs} (
 			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
 			provider VARCHAR(32) NOT NULL DEFAULT '',
@@ -134,40 +101,12 @@ final class Schema {
 			KEY idx_provider_status (provider, status)
 		) {$charset_collate};";
 
-		$sql_analytics = "CREATE TABLE {$t_analytics} (
-			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-			visitor_hash CHAR(16) NOT NULL DEFAULT '',
-			user_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
-			visitor_role VARCHAR(16) NOT NULL DEFAULT 'guest',
-			event_type VARCHAR(16) NOT NULL DEFAULT 'view',
-			locale VARCHAR(16) NOT NULL DEFAULT '',
-			from_locale VARCHAR(16) NOT NULL DEFAULT '',
-			page_path VARCHAR(255) NOT NULL DEFAULT '/',
-			page_title VARCHAR(160) NOT NULL DEFAULT '',
-			object_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
-			switch_source VARCHAR(24) NOT NULL DEFAULT '',
-			browser_lang VARCHAR(16) NOT NULL DEFAULT '',
-			country_code VARCHAR(8) NOT NULL DEFAULT '',
-			device_type VARCHAR(16) NOT NULL DEFAULT 'desktop',
-			browser_name VARCHAR(24) NOT NULL DEFAULT '',
-			referrer_host VARCHAR(120) NOT NULL DEFAULT '',
-			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-			PRIMARY KEY  (id),
-			KEY idx_created_event (created_at, event_type),
-			KEY idx_locale_created (locale, created_at),
-			KEY idx_visitor_created (visitor_hash, created_at),
-			KEY idx_user_id (user_id),
-			KEY idx_path_created (page_path(100), created_at)
-		) {$charset_collate};";
-
 		dbDelta( $sql_translations );
 		dbDelta( $sql_glossary );
-		dbDelta( $sql_jobs );
 		dbDelta( $sql_logs );
-		dbDelta( $sql_analytics );
 
 		$all_exist = true;
-		foreach ( array( $t_trans, $t_glossary, $t_jobs, $t_logs, $t_analytics ) as $tbl ) {
+		foreach ( array( $t_trans, $t_glossary, $t_logs ) as $tbl ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Activation table-existence verification after dbDelta().
 			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $tbl ) ) !== $tbl ) {
 				$all_exist = false;

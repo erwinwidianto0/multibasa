@@ -28,6 +28,16 @@ if ( ! function_exists( 'wp_strip_all_tags' ) ) {
 		return trim( $text );
 	}
 }
+if ( ! function_exists( 'sanitize_text_field' ) ) {
+	function sanitize_text_field( string $str ): string {
+		return wp_strip_all_tags( $str, true );
+	}
+}
+if ( ! function_exists( 'sanitize_key' ) ) {
+	function sanitize_key( string $key ): string {
+		return (string) preg_replace( '/[^a-z0-9_\-]/', '', strtolower( $key ) );
+	}
+}
 
 // Convert every Warning, Notice, and E_DEPRECATED into an exception.
 set_error_handler(

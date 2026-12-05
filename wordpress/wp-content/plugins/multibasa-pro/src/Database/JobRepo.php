@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace MultiBasa\Database;
+namespace MultiBasa\Pro\Database;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -33,7 +33,7 @@ final class JobRepo {
 	 */
 	public function create( string $job_type, string $target_locale, array $payload, int $total_items ): int {
 		global $wpdb;
-		$table = Schema::jobs_table();
+		$table = ProSchema::jobs_table();
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$ok = $wpdb->insert(
@@ -63,7 +63,7 @@ final class JobRepo {
 	 */
 	public function find( int $job_id ): ?array {
 		global $wpdb;
-		$table = Schema::jobs_table();
+		$table = ProSchema::jobs_table();
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$row = $wpdb->get_row(
@@ -82,7 +82,7 @@ final class JobRepo {
 	 */
 	public function list_recent( int $limit = 20 ): array {
 		global $wpdb;
-		$table = Schema::jobs_table();
+		$table = ProSchema::jobs_table();
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
@@ -104,7 +104,7 @@ final class JobRepo {
 	 */
 	public function get_next_runnable(): ?array {
 		global $wpdb;
-		$table = Schema::jobs_table();
+		$table = ProSchema::jobs_table();
 		$now   = current_time( 'mysql', true );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
@@ -129,7 +129,7 @@ final class JobRepo {
 	 */
 	public function update( int $job_id, array $fields ): bool {
 		global $wpdb;
-		$table   = Schema::jobs_table();
+		$table   = ProSchema::jobs_table();
 		$data    = array();
 		$formats = array();
 
@@ -195,7 +195,7 @@ final class JobRepo {
 	 */
 	public function clear_finished(): int {
 		global $wpdb;
-		$table = Schema::jobs_table();
+		$table = ProSchema::jobs_table();
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$deleted = $wpdb->query(

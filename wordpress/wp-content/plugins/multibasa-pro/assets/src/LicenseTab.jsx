@@ -149,8 +149,8 @@ export default function LicenseTab({ settings, uiLang = 'id', onUpdated, onLicen
 					<h2 className={ui.title}>{t('Lisensi dan pembaruan Pro', 'Pro license and updates')}</h2>
 					<p className={ui.subtitle}>
 						{t(
-							'Tanpa lisensi aktif, MultiBasa berjalan dalam Mode Free (maksimal 1 bahasa target). Aktifkan License Key Pro untuk bahasa tanpa batas, Agency White-Label, dan pembaruan 1-klik.',
-							'Without an active license, MultiBasa runs in Free Mode (up to 1 target language). Activate a Pro License Key for unlimited languages, Agency White-Label, and 1-click updates.'
+							'Aktifkan License Key MultiBasa Pro untuk pembaruan 1-klik, dukungan prioritas, dan fitur Agency White-Label pada modul WooCommerce, Elementor, SEO & Slug, Antrean Massal, Tema & Plugin (.po/.mo), dan Analytics.',
+							'Activate your MultiBasa Pro License Key for 1-click updates, priority support, and Agency White-Label alongside WooCommerce, Elementor, SEO & Slugs, Bulk Queue, Theme & Plugin (.po/.mo), and Analytics modules.'
 						)}
 					</p>
 				</div>

@@ -992,8 +992,9 @@
 			return true;
 		});
 
+		var hasProAddon = Boolean(cfg.hasProAddon);
 		var autoHtml = '';
-		if (state.autoOpen) {
+		if (hasProAddon && state.autoOpen) {
 			autoHtml =
 				'<div class="mlbs-le-auto-box">' +
 					'<div class="mlbs-le-label"><span>' + esc(t('Pilihan auto translate builder', 'Auto translate builder options')) + '</span>' +
@@ -1249,7 +1250,9 @@
 							return '<option value="' + esc(loc) + '" ' + (loc === state.editLocale ? 'selected' : '') + '>' + esc((m.native || loc) + ' (' + loc + ')') + '</option>';
 						}).join('') +
 					'</select>' +
-					'<button type="button" class="mlbs-le-btn mlbs-le-btn-primary" data-act="toggle-auto">' + ICONS.auto + '<span>' + esc(t('Auto translate', 'Auto translate')) + '</span></button>' +
+					(hasProAddon
+						? '<button type="button" class="mlbs-le-btn mlbs-le-btn-primary" data-act="toggle-auto">' + ICONS.auto + '<span>' + esc(t('Auto translate', 'Auto translate')) + '</span></button>'
+						: '') +
 				'</div>' +
 				'<div class="mlbs-le-seg">' +
 					'<button type="button" class="mlbs-le-seg-btn ' + (state.mode === 'inspect' ? 'is-active' : '') + '" data-act="mode-inspect">' + ICONS.inspect + '<span>' + esc(t('Mode edit visual', 'Visual edit mode')) + '</span></button>' +
@@ -1436,7 +1439,7 @@
 				return;
 			}
 			el.addEventListener('click', function () {
-				if (act === 'toggle-auto') {
+				if (act === 'toggle-auto' && cfg.hasProAddon) {
 					state.autoOpen = !state.autoOpen;
 					renderSidebar();
 				} else if (act === 'open-media') {
@@ -1465,7 +1468,7 @@
 				} else if (act === 'auto-lang-all') {
 					state.autoLangMode = 'all';
 					renderSidebar();
-				} else if (act === 'run-auto') {
+				} else if (act === 'run-auto' && cfg.hasProAddon) {
 					runAutoTranslateBuilder();
 				} else if (act === 'mode-inspect') {
 					state.mode = 'inspect';

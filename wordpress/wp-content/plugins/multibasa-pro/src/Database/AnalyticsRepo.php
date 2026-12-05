@@ -11,7 +11,9 @@
 
 declare(strict_types=1);
 
-namespace MultiBasa\Database;
+namespace MultiBasa\Pro\Database;
+
+use MultiBasa\Core\Settings;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -292,7 +294,7 @@ final class AnalyticsRepo {
 			return false;
 		}
 
-		$table = Schema::analytics_table();
+		$table = ProSchema::analytics_table();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$ok = $wpdb->insert(
 			$table,
@@ -392,7 +394,7 @@ final class AnalyticsRepo {
 
 		$rows = array();
 		if ( $wpdb instanceof \wpdb ) {
-			$table = Schema::analytics_table();
+			$table = ProSchema::analytics_table();
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$db_rows = $wpdb->get_results(
 				$wpdb->prepare(
@@ -623,7 +625,7 @@ final class AnalyticsRepo {
 		$per_page       = max( 5, min( 50, (int) ( $filters['per_page'] ?? 20 ) ) );
 		$offset         = ( $page - 1 ) * $per_page;
 
-		$table = Schema::analytics_table();
+		$table = ProSchema::analytics_table();
 
 		// Total stored rows across all time (so Reset button remains accessible even if 24h window is empty).
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
@@ -1047,7 +1049,7 @@ final class AnalyticsRepo {
 		}
 		$locale_filter  = substr( preg_replace( '/[^a-zA-Z0-9_-]/', '', (string) ( $filters['locale'] ?? '' ) ) ?? '', 0, 16 );
 		$visitor_filter = substr( strtolower( preg_replace( '/[^a-f0-9]/i', '', (string) ( $filters['visitor'] ?? '' ) ) ?? '' ), 0, 16 );
-		$table          = Schema::analytics_table();
+		$table          = ProSchema::analytics_table();
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
@@ -1121,7 +1123,7 @@ final class AnalyticsRepo {
 			return array();
 		}
 
-		$table  = Schema::analytics_table();
+		$table  = ProSchema::analytics_table();
 		$offset = max( 0, ( $page - 1 ) * $per_page );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
@@ -1151,7 +1153,7 @@ final class AnalyticsRepo {
 			return 0;
 		}
 
-		$table = Schema::analytics_table();
+		$table = ProSchema::analytics_table();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$updated = $wpdb->query(
 			$wpdb->prepare(
@@ -1191,7 +1193,7 @@ final class AnalyticsRepo {
 			return 0;
 		}
 
-		$table  = Schema::analytics_table();
+		$table  = ProSchema::analytics_table();
 		$cutoff = gmdate( 'Y-m-d H:i:s', time() - ( max( 1, min( 365, $days ) ) * DAY_IN_SECONDS ) );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
@@ -1215,7 +1217,7 @@ final class AnalyticsRepo {
 			delete_transient( self::PRESENCE_TRANSIENT );
 		}
 
-		$table = Schema::analytics_table();
+		$table = ProSchema::analytics_table();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$deleted = $wpdb->query( $wpdb->prepare( 'DELETE FROM %i', $table ) );
 

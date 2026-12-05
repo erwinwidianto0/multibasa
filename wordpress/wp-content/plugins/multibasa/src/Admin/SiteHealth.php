@@ -52,17 +52,9 @@ final class SiteHealth {
 			'label' => __( 'MultiBasa — Permalink & URL Routing', 'multibasa' ),
 			'test'  => array( $this, 'test_permalinks' ),
 		);
-		$tests['direct']['multibasa_lang_dir']   = array(
-			'label' => __( 'MultiBasa — Direktori Override Bahasa (.mo/.l10n.php)', 'multibasa' ),
-			'test'  => array( $this, 'test_lang_directory' ),
-		);
 		$tests['direct']['multibasa_provider']   = array(
 			'label' => __( 'MultiBasa — Konfigurasi Provider AI BYOK', 'multibasa' ),
 			'test'  => array( $this, 'test_ai_provider' ),
-		);
-		$tests['direct']['multibasa_queue_cron'] = array(
-			'label' => __( 'MultiBasa — Antrean Latar Belakang & Cron', 'multibasa' ),
-			'test'  => array( $this, 'test_queue_and_cron' ),
 		);
 
 		return $tests;
@@ -107,48 +99,7 @@ final class SiteHealth {
 	}
 
 	/**
-	 * Test 2: Verify `wp_upload_dir()/multibasa-languages` is writable for `.po`/`.mo`/`.json`.
-	 *
-	 * @return array<string, mixed>
-	 */
-	public function test_lang_directory(): array {
-		$uploads   = function_exists( 'wp_upload_dir' ) ? wp_upload_dir( null, false ) : array();
-		$base_root = is_array( $uploads ) && ! empty( $uploads['basedir'] ) ? rtrim( (string) $uploads['basedir'], '/\\' ) : '';
-		$mlbs_dir  = '' !== $base_root ? $base_root . '/multibasa-languages' : '';
-		$target    = '' !== $mlbs_dir && is_dir( $mlbs_dir ) ? $mlbs_dir : $base_root;
-		$writable  = '' !== $target && ( function_exists( 'wp_is_writable' ) ? wp_is_writable( $target ) : is_writable( $target ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- Fallback for non-WP CLI unit test context.
-
-		if ( $writable ) {
-			/* translators: %s: Absolute path to the MultiBasa language override directory. */
-			$desc = sprintf( __( 'Direktori %s siap menyimpan kompilasi override tema, plugin, dan WordPress Core secara aman.', 'multibasa' ), $mlbs_dir ?: 'wp-content/uploads/multibasa-languages' );
-			return array(
-				'label'       => __( 'Direktori bahasa MultiBasa (.po / .mo) dapat ditulis', 'multibasa' ),
-				'status'      => 'good',
-				'badge'       => array(
-					'label' => 'MultiBasa',
-					'color' => 'green',
-				),
-				'description' => '<p>' . esc_html( $desc ) . '</p>',
-				'actions'     => '',
-				'test'        => 'multibasa_lang_dir',
-			);
-		}
-
-		return array(
-			'label'       => __( 'Direktori uploads WordPress tidak dapat ditulis', 'multibasa' ),
-			'status'      => 'critical',
-			'badge'       => array(
-				'label' => 'MultiBasa',
-				'color' => 'red',
-			),
-			'description' => '<p>' . esc_html__( 'MultiBasa tidak dapat menulis berkas .po, .mo, dan .json ke wp-content/uploads/multibasa-languages/. Periksa izin folder (chmod 755) di server hosting Anda.', 'multibasa' ) . '</p>',
-			'actions'     => '',
-			'test'        => 'multibasa_lang_dir',
-		);
-	}
-
-	/**
-	 * Test 3: Verify primary BYOK AI provider is configured (and report fallback failover status).
+	 * Test 2: Verify primary BYOK AI provider is configured (and report fallback failover status).
 	 *
 	 * @return array<string, mixed>
 	 */
@@ -196,69 +147,6 @@ final class SiteHealth {
 	}
 
 	/**
-	 * Test 4: Verify background translation queue & WP-Cron / Action Scheduler health.
-	 *
-	 * @return array<string, mixed>
-	 */
-	public function test_queue_and_cron(): array {
-		$has_as        = function_exists( 'as_enqueue_async_action' );
-		$cron_disabled = defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON;
-		$jobs          = $this->plugin->jobs()->list_recent( 20 );
-		$failed_count  = 0;
-		foreach ( $jobs as $j ) {
-			if ( 'failed' === (string) ( $j['status'] ?? '' ) ) {
-				++$failed_count;
-			}
-		}
-
-		if ( $failed_count > 0 ) {
-			$dash_url = function_exists( 'admin_url' ) ? admin_url( 'admin.php?page=multibasa' ) : 'admin.php?page=multibasa';
-			/* translators: %d: Number of failed background translation jobs. */
-			$fail_label = sprintf( __( 'Terdapat %d antrean terjemahan MultiBasa yang gagal baru-baru ini', 'multibasa' ), $failed_count );
-			return array(
-				'label'       => $fail_label,
-				'status'      => 'recommended',
-				'badge'       => array(
-					'label' => 'MultiBasa',
-					'color' => 'orange',
-				),
-				'description' => '<p>' . esc_html__( 'Periksa tab Ringkasan MultiBasa untuk melihat pesan error terakhir atau jalankan ulang antrean via tombol Coba Ulang / WP-CLI (wp multibasa queue run).', 'multibasa' ) . '</p>',
-				'actions'     => '<p><a href="' . esc_url( $dash_url ) . '">' . esc_html__( 'Buka Ringkasan MultiBasa', 'multibasa' ) . '</a></p>',
-				'test'        => 'multibasa_queue_cron',
-			);
-		}
-
-		if ( $cron_disabled && ! $has_as ) {
-			return array(
-				'label'       => __( 'WP-Cron dinonaktifkan (DISABLE_WP_CRON)', 'multibasa' ),
-				'status'      => 'recommended',
-				'badge'       => array(
-					'label' => 'MultiBasa',
-					'color' => 'orange',
-				),
-				'description' => '<p>' . esc_html__( 'Pastikan cron server memanggil wp-cron.php atau jalankan "wp multibasa queue run" secara terjadwal agar antrean terjemahan latar belakang tetap berjalan.', 'multibasa' ) . '</p>',
-				'actions'     => '',
-				'test'        => 'multibasa_queue_cron',
-			);
-		}
-
-		$engine = $has_as ? 'Action Scheduler' : 'WP-Cron';
-		/* translators: %s: Active background queue engine name (Action Scheduler or WP-Cron). */
-		$ok_desc = sprintf( __( 'Antrean asinkron aktif menggunakan %s tanpa antrean gagal.', 'multibasa' ), $engine );
-		return array(
-			'label'       => __( 'Mesin antrean latar belakang MultiBasa berjalan normal', 'multibasa' ),
-			'status'      => 'good',
-			'badge'       => array(
-				'label' => 'MultiBasa',
-				'color' => 'green',
-			),
-			'description' => '<p>' . esc_html( $ok_desc ) . '</p>',
-			'actions'     => '',
-			'test'        => 'multibasa_queue_cron',
-		);
-	}
-
-	/**
 	 * Add non-sensitive diagnostic snapshot to Tools -> Site Health -> Info.
 	 *
 	 * @param mixed $info Existing Site Health debug info sections.
@@ -284,8 +172,8 @@ final class SiteHealth {
 			'label'  => 'MultiBasa',
 			'fields' => array(
 				'edition'          => array(
-					'label' => __( 'Mode & Versi', 'multibasa' ),
-					'value' => ( $this->plugin->supports_multiple_languages() ? 'Multi-Language' : 'Bilingual' ) . ' v' . ( defined( 'MLBS_VERSION' ) ? MLBS_VERSION : '1.0.0' ),
+					'label' => __( 'Versi Plugin', 'multibasa' ),
+					'value' => 'MultiBasa v' . ( defined( 'MLBS_VERSION' ) ? MLBS_VERSION : '1.0.0' ),
 				),
 				'db_version'       => array(
 					'label' => __( 'Versi Skema DB', 'multibasa' ),
@@ -322,13 +210,11 @@ final class SiteHealth {
 					),
 				),
 				'integrations'     => array(
-					'label' => __( 'Integrasi Terdeteksi', 'multibasa' ),
+					'label' => __( 'Fitur Inti Aktif', 'multibasa' ),
 					'value' => sprintf(
-						'WooCommerce: %s | Elementor: %s | SEO: %s | Multilingual Search: %s',
-						class_exists( 'WooCommerce' ) ? 'Aktif' : 'Tidak ada',
-						defined( 'ELEMENTOR_VERSION' ) ? 'v' . ELEMENTOR_VERSION : 'Tidak ada',
-						$seo_plugin,
-						! empty( $settings['enable_multilingual_search'] ) ? 'Aktif' : 'Nonaktif'
+						'Multilingual Search: %s | URL Mode: %s',
+						! empty( $settings['enable_multilingual_search'] ) ? 'Aktif' : 'Nonaktif',
+						(string) ( $settings['url_mode'] ?? 'subdirectory' )
 					),
 				),
 				'cache_plugins'    => array(
@@ -338,12 +224,6 @@ final class SiteHealth {
 				'translator_roles' => array(
 					'label' => __( 'Peran Tim Penerjemah', 'multibasa' ),
 					'value' => implode( ', ', array_unique( $roles ) ),
-				),
-				'lang_dir'         => array(
-					'label' => __( 'Direktori Override Bahasa', 'multibasa' ),
-					'value' => ( function_exists( 'wp_upload_dir' ) && ! empty( ( $u = wp_upload_dir( null, false ) )['basedir'] ) )
-						? rtrim( (string) $u['basedir'], '/\\' ) . '/multibasa-languages'
-						: 'wp-content/uploads/multibasa-languages',
 				),
 			),
 		);

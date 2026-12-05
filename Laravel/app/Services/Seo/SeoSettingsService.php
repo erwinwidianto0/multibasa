@@ -19,7 +19,7 @@ class SeoSettingsService
 
     public const MAX_TITLE_LENGTH = 65;
 
-    public const DEFAULT_SITE_DESCRIPTION = 'MultiBasa adalah plugin WordPress multibahasa gratis dengan AI BYOK, Custom Translate, Live Editor, serta SEO multilingual dengan slug URL terjemahan.';
+    public const DEFAULT_SITE_DESCRIPTION = 'MultiBasa adalah plugin WordPress multibahasa gratis dengan bahasa target tanpa batas, AI BYOK, Live Editor, Custom Translate, serta SEO hreflang & RTL.';
 
     public const DEFAULT_ROBOTS_ADVANCED = 'max-snippet:-1, max-image-preview:large, max-video-preview:-1';
 
@@ -47,14 +47,14 @@ class SeoSettingsService
         $localPosterUrl = $this->normalizeCanonicalUrlScheme($base.'/images/multibasa-demo-poster.png');
 
         $videoTitle = $isId
-            ? 'Plugin WordPress Multibahasa Gratis dengan Semua Fitur Premium'
+            ? 'Plugin WordPress Multibahasa Gratis dengan Bahasa Tanpa Batas & AI BYOK'
             : ($isEn
-                ? 'Free WordPress Multilingual Plugin with All Premium Features Demo'
+                ? 'Free WordPress Multilingual Plugin with Unlimited Languages & BYOK AI'
                 : (string) __('home.page_title', [], $locale));
         $videoDesc = $isId
-            ? 'Video demonstrasi MultiBasa untuk WordPress: Setup Wizard 5 langkah, arsitektur API AI sendiri (BYOK), terjemahan slug UTF-8, dukungan Arab RTL, serta SEO multibahasa yang siap diindeks Google.'
+            ? 'Video demonstrasi MultiBasa untuk WordPress: bahasa target tanpa batas, arsitektur API AI sendiri (BYOK), Live Visual Editor, dukungan Arab RTL, serta SEO hreflang siap diindeks Google.'
             : ($isEn
-                ? 'Interactive demonstration of MultiBasa for WordPress: 5-step Setup Wizard, Bring-Your-Own-Key (BYOK) AI architecture, clean UTF-8 localized slugs, RTL Arabic support, and Google-indexable SEO.'
+                ? 'Interactive demonstration of MultiBasa for WordPress: unlimited target languages, Bring-Your-Own-Key (BYOK) AI architecture, Live Visual Editor, RTL Arabic support, and Google-indexable hreflang SEO.'
                 : (string) __('home.hero_subtitle', [], $locale));
 
         return [
@@ -469,20 +469,20 @@ class SeoSettingsService
                 'en_label' => 'Key Features',
                 'path' => '/fitur',
                 'en_path' => '/en/features',
-                'default_title' => 'Fitur Lengkap Plugin WordPress Multibahasa Gratis | MultiBasa',
-                'default_desc' => 'Fitur MultiBasa: AI Translation & BYOK, Automatic Translation, Custom Translate, Live Editor, Multilingual SEO, slug URL terjemahan, Elementor & WooCommerce.',
-                'default_en_title' => 'All Features Free | WordPress Multilingual Plugin | MultiBasa',
-                'default_en_desc' => 'MultiBasa features: AI Translation & BYOK, Automatic Translation, Custom Translate, Live Editor, Multilingual SEO, translated slugs, Elementor and WooCommerce.',
+                'default_title' => 'Fitur MultiBasa: Free Core & Add-on Pro WordPress',
+                'default_desc' => 'Fitur MultiBasa Free (bahasa tanpa batas, AI BYOK, Live Editor, hreflang & RTL) dan add-on Pro (WooCommerce, Elementor, SEO Meta, Bulk & Analytics).',
+                'default_en_title' => 'MultiBasa Features: Free Core & Pro Add-on for WordPress',
+                'default_en_desc' => 'MultiBasa Free (unlimited languages, BYOK AI, Live Editor, hreflang & RTL) plus Pro add-on (WooCommerce, Elementor, SEO Meta, Slugs, Bulk & Analytics).',
             ],
             'pricing' => [
                 'label' => __('seo_svc.page_pricing'),
                 'en_label' => 'Pricing',
                 'path' => '/harga',
                 'en_path' => '/en/pricing',
-                'default_title' => 'Harga MultiBasa: Gratis Fitur Penuh & Paket Pro',
-                'default_desc' => 'Bandingkan paket MultiBasa: Free untuk 1 situs dan 1 bahasa tambahan, lalu Personal, Business, dan Agency untuk bahasa tanpa batas dan lebih banyak situs.',
-                'default_en_title' => 'MultiBasa Pricing: Full-Featured Free Plan & Pro Plans',
-                'default_en_desc' => 'Compare MultiBasa plans: Free for 1 site and 1 extra language, then Personal, Business, and Agency for unlimited languages and more websites.',
+                'default_title' => 'Harga MultiBasa: Edisi Gratis & Add-on Pro WordPress',
+                'default_desc' => 'Bandingkan MultiBasa Free (bahasa tanpa batas & inti WP) dengan paket add-on Pro untuk WooCommerce, Elementor, SEO Meta/Slug, Bulk & Analytics.',
+                'default_en_title' => 'MultiBasa Pricing: Free Core & Pro Add-on Plans',
+                'default_en_desc' => 'Compare MultiBasa Free (unlimited languages & core WP) with Pro add-on plans for WooCommerce, Elementor, SEO Meta/Slugs, Bulk Queue & Analytics.',
             ],
             'docs' => [
                 'label' => __('seo_svc.page_docs'),
@@ -936,20 +936,20 @@ class SeoSettingsService
             if ($plans->isNotEmpty()) {
                 $md .= $isIntl ? "\n## Plans & Licensing\n\n" : "\n## Paket & Lisensi\n\n";
                 if ($isIntl) {
-                    $md .= "- **Free Edition ($0 / Free Forever):** All core modules included (Pages, WooCommerce, Elementor v3/v4, International SEO, Themes & Plugins), up to 1 target language.\n";
+                    $md .= "- **Free Edition ($0 / Free Forever):** Unlimited target languages, Posts/Pages/CPTs/Gutenberg/Menus/Widgets, Live Visual Editor, BYOK AI, Glossary, Switcher, and core hreflang/RTL SEO.\n";
                     foreach ($plans as $plan) {
                         $price = $plan->formattedPriceUsd();
                         $cycle = $plan->billing_cycle === 'lifetime' ? 'One-time (Lifetime)' : 'Per year';
                         $sites = (int) $plan->max_activations === 0 ? 'Unlimited domains' : ((int) $plan->max_activations.' domain(s)');
-                        $md .= "- **{$plan->localizedName($targetLocale)} ({$price}, {$cycle}):** {$sites}, unlimited target languages, 1-click Pro updates.\n";
+                        $md .= "- **{$plan->localizedName($targetLocale)} ({$price}, {$cycle}):** {$sites}, Pro companion add-on (WooCommerce HPOS, Elementor v3/v4, SEO Meta & Slugs, Bulk Queue, .po/.mo Editor, Cookieless Analytics), 1-click updates.\n";
                     }
                 } else {
-                    $md .= "- **Free Edition (Rp 0 / Gratis Selamanya):** Semua fitur inti aktif (Halaman, WooCommerce, Elementor v3/v4, SEO Internasional, Tema & Plugin), maks 1 bahasa target.\n";
+                    $md .= "- **Free Edition (Rp 0 / Gratis Selamanya):** Bahasa target tanpa batas, Post/Halaman/CPT/Gutenberg/Menu/Widget, Live Visual Editor, AI BYOK, Glosarium, Switcher, dan SEO inti hreflang/RTL.\n";
                     foreach ($plans as $plan) {
                         $price = 'Rp '.number_format((int) $plan->price_idr, 0, ',', '.');
                         $cycle = $plan->billing_cycle === 'lifetime' ? 'Sekali bayar (Lifetime)' : 'Per tahun';
                         $sites = (int) $plan->max_activations === 0 ? 'Unlimited domain' : ((int) $plan->max_activations.' domain');
-                        $md .= "- **{$plan->name} ({$price}, {$cycle}):** {$sites}, bahasa target tanpa batas, auto-update 1-klik.\n";
+                        $md .= "- **{$plan->name} ({$price}, {$cycle}):** {$sites}, add-on Pro (WooCommerce HPOS, Elementor v3/v4, SEO Meta & Slug, Antrean Massal, Editor .po/.mo, Analytics lokal), auto-update 1-klik.\n";
                     }
                 }
             }

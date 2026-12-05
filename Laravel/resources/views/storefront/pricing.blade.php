@@ -74,15 +74,15 @@
                 </li>
                 <li class="flex items-start gap-2">
                     <span class="text-[var(--accent-strong)] shrink-0">&#10003;</span>
-                    <span>{{ __('pricing.shared_feat_woo') }}</span>
+                    <span>{{ __('pricing.free_feat_3') }}</span>
                 </li>
                 <li class="flex items-start gap-2">
                     <span class="text-[var(--accent-strong)] shrink-0">&#10003;</span>
-                    <span>{{ __('pricing.shared_feat_seo') }}</span>
+                    <span>{{ __('pricing.free_feat_4') }}</span>
                 </li>
                 <li class="flex items-start gap-2">
                     <span class="text-[var(--accent-strong)] shrink-0">&#10003;</span>
-                    <span>{{ __('pricing.shared_feat_gettext') }}</span>
+                    <span>{{ __('pricing.free_feat_5') }}</span>
                 </li>
                 <li class="flex items-start gap-2 text-[var(--text-muted)]">
                     <span class="shrink-0">&minus;</span>
@@ -444,7 +444,7 @@
                                 <span class="arc-plan-hint">{{ __('pricing.r1_hint') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="free">
-                                <span class="arc-plan-val-text">{{ __('pricing.domain_1') }}</span>
+                                <span class="arc-plan-val-text">{{ __('pricing.unlimited') }} (GPL)</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="personal">
                                 <span class="arc-plan-val-text">{{ __('pricing.domain_1') }}</span>
@@ -558,13 +558,13 @@
                         </div>
 
                         {{-- Row 6: Bahasa Target --}}
-                        <div class="arc-plan-row" role="row" data-differs="true">
+                        <div class="arc-plan-row" role="row" data-differs="false">
                             <div class="arc-plan-feature" role="rowheader">
                                 <span>{{ __('pricing.r6_title') }}</span>
                                 <span class="arc-plan-hint">{{ __('pricing.r6_hint') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="free">
-                                <span class="arc-plan-val-text font-medium text-[var(--foreground)]">{{ __('pricing.one_target_lang') }}</span>
+                                <span class="arc-plan-val-text font-medium text-[var(--foreground)]">{{ __('pricing.unlimited') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="personal">
                                 <span class="arc-plan-val-text">{{ __('pricing.unlimited') }}</span>
@@ -577,7 +577,7 @@
                             </div>
                         </div>
 
-                        {{-- Row 7: Post, Page, CPT & Slug URL --}}
+                        {{-- Row 7: Post, Page, CPT, Gutenberg & Live Editor --}}
                         <div class="arc-plan-row" role="row" data-differs="false">
                             <div class="arc-plan-feature" role="rowheader">
                                 <span>{{ __('pricing.r7_title') }}</span>
@@ -609,16 +609,16 @@
                             </div>
                         </div>
 
-                        {{-- Row 8: WooCommerce HPOS --}}
-                        <div class="arc-plan-row" role="row" data-differs="false">
+                        {{-- Row 8: WooCommerce HPOS (Pro Add-on) --}}
+                        <div class="arc-plan-row" role="row" data-differs="true">
                             <div class="arc-plan-feature" role="rowheader">
                                 <span>{{ __('pricing.r8_title') }}</span>
                                 <span class="arc-plan-hint">{{ __('pricing.r8_hint') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="free">
                                 <span class="arc-plan-mark-wrap">
-                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
-                                    <span class="sr-only">{{ __('pricing.included') }}</span>
+                                    <svg class="arc-plan-cross" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12" /></svg>
+                                    <span class="sr-only">{{ __('pricing.not_included') }}</span>
                                 </span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="personal">
@@ -641,16 +641,16 @@
                             </div>
                         </div>
 
-                        {{-- Row 9: Elementor v3 & v4 --}}
-                        <div class="arc-plan-row" role="row" data-differs="false">
+                        {{-- Row 9: Elementor v3 & v4 Atomic (Pro Add-on) --}}
+                        <div class="arc-plan-row" role="row" data-differs="true">
                             <div class="arc-plan-feature" role="rowheader">
                                 <span>{{ __('pricing.r9_title') }}</span>
                                 <span class="arc-plan-hint">{{ __('pricing.r9_hint') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="free">
                                 <span class="arc-plan-mark-wrap">
-                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
-                                    <span class="sr-only">{{ __('pricing.included') }}</span>
+                                    <svg class="arc-plan-cross" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12" /></svg>
+                                    <span class="sr-only">{{ __('pricing.not_included') }}</span>
                                 </span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="personal">
@@ -673,17 +673,14 @@
                             </div>
                         </div>
 
-                        {{-- Row 10: SEO Multibahasa --}}
-                        <div class="arc-plan-row" role="row" data-differs="false">
+                        {{-- Row 10: SEO Multibahasa (Core URL/hreflang/RTL in Free; SEO Meta, UTF-8 Slugs & XML Sitemaps in Pro) --}}
+                        <div class="arc-plan-row" role="row" data-differs="true">
                             <div class="arc-plan-feature" role="rowheader">
                                 <span>{{ __('pricing.r10_title') }}</span>
                                 <span class="arc-plan-hint">{{ __('pricing.r10_hint') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="free">
-                                <span class="arc-plan-mark-wrap">
-                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
-                                    <span class="sr-only">{{ __('pricing.included') }}</span>
-                                </span>
+                                <span class="arc-plan-val-text text-xs text-[var(--text-muted)] font-normal">{{ __('pricing.seo_core_only') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="personal">
                                 <span class="arc-plan-mark-wrap">
@@ -705,16 +702,16 @@
                             </div>
                         </div>
 
-                        {{-- Row 11: Editor Gettext --}}
-                        <div class="arc-plan-row" role="row" data-differs="false">
+                        {{-- Row 11: Editor Gettext .po/.mo (Pro Add-on) --}}
+                        <div class="arc-plan-row" role="row" data-differs="true">
                             <div class="arc-plan-feature" role="rowheader">
                                 <span>{{ __('pricing.r11_title') }}</span>
                                 <span class="arc-plan-hint">{{ __('pricing.r11_hint') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="free">
                                 <span class="arc-plan-mark-wrap">
-                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
-                                    <span class="sr-only">{{ __('pricing.included') }}</span>
+                                    <svg class="arc-plan-cross" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12" /></svg>
+                                    <span class="sr-only">{{ __('pricing.not_included') }}</span>
                                 </span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="personal">
@@ -737,16 +734,16 @@
                             </div>
                         </div>
 
-                        {{-- Row 20: Analytics Pengunjung & Realtime Lokal --}}
-                        <div class="arc-plan-row" role="row" data-differs="false">
+                        {{-- Row 20: Analytics Pengunjung & Realtime Lokal (Pro Add-on) --}}
+                        <div class="arc-plan-row" role="row" data-differs="true">
                             <div class="arc-plan-feature" role="rowheader">
                                 <span>{{ __('pricing.r20_title') }}</span>
                                 <span class="arc-plan-hint">{{ __('pricing.r20_hint') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="free">
                                 <span class="arc-plan-mark-wrap">
-                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
-                                    <span class="sr-only">{{ __('pricing.included') }}</span>
+                                    <svg class="arc-plan-cross" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12" /></svg>
+                                    <span class="sr-only">{{ __('pricing.not_included') }}</span>
                                 </span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="personal">
@@ -769,16 +766,16 @@
                             </div>
                         </div>
 
-                        {{-- Row 21: Auto-Translate Publish/Update, Pencarian Multibahasa & Konten Kondisional --}}
-                        <div class="arc-plan-row" role="row" data-differs="false">
+                        {{-- Row 21: Antrean Terjemahan Massal & Auto-Translate Publish/Update (Pro Add-on) --}}
+                        <div class="arc-plan-row" role="row" data-differs="true">
                             <div class="arc-plan-feature" role="rowheader">
                                 <span>{{ __('pricing.r21_title') }}</span>
                                 <span class="arc-plan-hint">{{ __('pricing.r21_hint') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="free">
                                 <span class="arc-plan-mark-wrap">
-                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
-                                    <span class="sr-only">{{ __('pricing.included') }}</span>
+                                    <svg class="arc-plan-cross" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12" /></svg>
+                                    <span class="sr-only">{{ __('pricing.not_included') }}</span>
                                 </span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="personal">

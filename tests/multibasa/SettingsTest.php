@@ -89,28 +89,16 @@ final class SettingsTest {
 		}
 	}
 
-	public function test_free_mode_strictly_caps_target_locales_to_one(): void {
+	public function test_free_mode_supports_unlimited_target_locales(): void {
 		$settings = new Settings();
-		$free     = $settings->sanitize(
+		$clean    = $settings->sanitize(
 			array(
 				'source_locale'  => 'en_US',
-				'target_locales' => array( 'id_ID', 'ja', 'ar', 'ko_KR' ),
-			),
-			1
+				'target_locales' => array( 'id_ID', 'ja', 'ar', 'ko_KR', 'fr_FR', 'es_ES' ),
+			)
 		);
-		if ( array( 'id_ID' ) !== $free['target_locales'] ) {
-			throw new \RuntimeException( 'Free mode must cap target_locales to max 1 language, got: ' . json_encode( $free['target_locales'] ) );
-		}
-
-		$pro = $settings->sanitize(
-			array(
-				'source_locale'  => 'en_US',
-				'target_locales' => array( 'id_ID', 'ja', 'ar', 'ko_KR' ),
-			),
-			0
-		);
-		if ( 4 !== count( $pro['target_locales'] ) ) {
-			throw new \RuntimeException( 'Pro mode must allow unlimited target_locales.' );
+		if ( 6 !== count( $clean['target_locales'] ) ) {
+			throw new \RuntimeException( 'Free core must allow unlimited target_locales (WP.org Guideline 5), got: ' . json_encode( $clean['target_locales'] ) );
 		}
 	}
 
@@ -142,27 +130,21 @@ final class SettingsTest {
 	public function test_wave1_automation_search_and_exclusions_defaults_and_sanitize(): void {
 		$settings = new Settings();
 		$defaults = $settings->defaults();
-		if ( false !== $defaults['auto_translate_on_publish'] || false !== $defaults['auto_translate_on_update'] ) {
-			throw new \RuntimeException( 'Auto-translate on publish/update must default to false (opt-in).' );
-		}
 		if ( true !== $defaults['enable_multilingual_search'] ) {
 			throw new \RuntimeException( 'Multilingual search must default to true.' );
+		}
+		if ( array_key_exists( 'auto_translate_on_publish', $defaults ) ) {
+			throw new \RuntimeException( 'Pro auto_translate_on_publish key must not be bundled in Free Settings::defaults().' );
 		}
 
 		$clean = $settings->sanitize(
 			array(
-				'auto_translate_on_publish'  => true,
-				'auto_translate_on_update'   => false,
-				'auto_translate_post_types'  => array( 'post', 'Product', 'invalid space!', 'page' ),
 				'enable_multilingual_search' => false,
 				'excluded_paths'             => array( 'https://example.com/promo-lokal/*?utm=1', 'syarat-ketentuan/', '/promo-lokal/*' ),
 				'excluded_selectors'         => array( '.notranslate', '.sku-code', '<script>alert(1)</script>', '[data-no-translation]' ),
 			)
 		);
 
-		if ( true !== $clean['auto_translate_on_publish'] || false !== $clean['auto_translate_on_update'] ) {
-			throw new \RuntimeException( 'Auto-translate flags not sanitized accurately.' );
-		}
 		if ( false !== $clean['enable_multilingual_search'] ) {
 			throw new \RuntimeException( 'enable_multilingual_search false must persist.' );
 		}
@@ -173,14 +155,24 @@ final class SettingsTest {
 			throw new \RuntimeException( 'excluded_selectors sanitization failed: ' . json_encode( $clean['excluded_selectors'] ) );
 		}
 
-		// Verify ContentTranslator::should_auto_translate_transition() honor opt-in flags & allowed post types.
-		$settings->update(
-			array(
-				'auto_translate_on_publish' => false,
-				'auto_translate_on_update'  => false,
-				'auto_translate_post_types' => array( 'post', 'product' ),
-			)
+		// Verify Pro AutoTranslateHooks honors opt-in flags & allowed post types.
+		$ref      = new \ReflectionClass( \MultiBasa\Pro\Bootstrap::class );
+		$pro_boot = $ref->newInstanceWithoutConstructor();
+		$pro_def  = $pro_boot->filter_settings_defaults( $defaults );
+		if ( false !== $pro_def['auto_translate_on_publish'] || false !== $pro_def['auto_translate_on_update'] ) {
+			throw new \RuntimeException( 'Pro auto-translate on publish/update must default to false (opt-in).' );
+		}
+
+		$pro_raw   = array(
+			'auto_translate_on_publish' => true,
+			'auto_translate_on_update'  => false,
+			'auto_translate_post_types' => array( 'post', 'Product', 'invalid space!', 'page' ),
 		);
+		$pro_clean = $pro_boot->filter_sanitize_settings( $settings->sanitize( $pro_raw ), $pro_raw );
+		if ( true !== $pro_clean['auto_translate_on_publish'] || false !== $pro_clean['auto_translate_on_update'] ) {
+			throw new \RuntimeException( 'Pro auto-translate flags not sanitized accurately.' );
+		}
+
 		$tr_repo = new \MultiBasa\Database\TranslationRepo();
 		$service = new \MultiBasa\Engine\TranslationService(
 			$settings,
@@ -191,21 +183,46 @@ final class SettingsTest {
 			new \MultiBasa\Providers\ProviderFactory( $settings, new \MultiBasa\Core\Crypto() )
 		);
 		$content = new \MultiBasa\Integrations\ContentTranslator( $settings, $tr_repo, $service );
+		$auto    = new \MultiBasa\Pro\Engine\AutoTranslateHooks( $settings, $content );
 
-		if ( $content->should_auto_translate_transition( 'publish', 'draft', 'post', 0 ) ) {
+		$ref_cache = ( new \ReflectionClass( $settings ) )->getProperty( 'cache' );
+		$ref_cache->setAccessible( true );
+		$ref_cache->setValue(
+			$settings,
+			array_merge(
+				$pro_def,
+				array(
+					'auto_translate_on_publish' => false,
+					'auto_translate_on_update'  => false,
+					'auto_translate_post_types' => array( 'post', 'product' ),
+				)
+			)
+		);
+
+		if ( $auto->should_auto_translate_transition( 'publish', 'draft', 'post', 0 ) ) {
 			throw new \RuntimeException( 'Transition must not auto-translate when auto_translate_on_publish is false.' );
 		}
-		$settings->update( array( 'auto_translate_on_publish' => true, 'auto_translate_on_update' => false, 'auto_translate_post_types' => array( 'post', 'product' ) ) );
-		if ( ! $content->should_auto_translate_transition( 'publish', 'draft', 'post', 0 ) ) {
+		$ref_cache->setValue(
+			$settings,
+			array_merge(
+				$pro_def,
+				array(
+					'auto_translate_on_publish' => true,
+					'auto_translate_on_update'  => false,
+					'auto_translate_post_types' => array( 'post', 'product' ),
+				)
+			)
+		);
+		if ( ! $auto->should_auto_translate_transition( 'publish', 'draft', 'post', 0 ) ) {
 			throw new \RuntimeException( 'Draft -> publish must qualify when auto_translate_on_publish is true.' );
 		}
-		if ( $content->should_auto_translate_transition( 'publish', 'publish', 'post', 0 ) ) {
+		if ( $auto->should_auto_translate_transition( 'publish', 'publish', 'post', 0 ) ) {
 			throw new \RuntimeException( 'Publish -> publish must not qualify when auto_translate_on_update is false.' );
 		}
-		if ( $content->should_auto_translate_transition( 'publish', 'draft', 'page', 0 ) ) {
+		if ( $auto->should_auto_translate_transition( 'publish', 'draft', 'page', 0 ) ) {
 			throw new \RuntimeException( 'Disallowed post type page must not auto-translate.' );
 		}
-		if ( $content->should_auto_translate_transition( 'draft', 'new', 'post', 0 ) ) {
+		if ( $auto->should_auto_translate_transition( 'draft', 'new', 'post', 0 ) ) {
 			throw new \RuntimeException( 'Non-publish status must never auto-translate.' );
 		}
 	}

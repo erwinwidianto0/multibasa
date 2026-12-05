@@ -83,16 +83,12 @@ final class MetaBox {
 	}
 
 	/**
-	 * Return active target locales (bilingual by default; extensible by companion add-on).
+	 * Return all active target locales.
 	 *
 	 * @return array<int, string>
 	 */
 	private function get_active_target_locales(): array {
-		$targets = array_values( (array) $this->plugin->settings()->get( 'target_locales', array() ) );
-		if ( ! $this->plugin->supports_multiple_languages() && count( $targets ) > 1 ) {
-			$targets = array_slice( $targets, 0, 1 );
-		}
-		return $targets;
+		return array_values( (array) $this->plugin->settings()->get( 'target_locales', array() ) );
 	}
 
 	/**
@@ -143,6 +139,8 @@ final class MetaBox {
 					'restUrl'          => esc_url_raw( rest_url( RestController::NAMESPACE ) ),
 					'nonce'            => wp_create_nonce( 'wp_rest' ),
 					'flagsUrl'         => esc_url_raw( MLBS_URL . 'assets/flags/' ),
+					'hasProAddon'      => Plugin::has_pro_addon(),
+					'contentPageUrl'   => esc_url_raw( admin_url( 'admin.php?page=multibasa-content' ) ),
 					'bulkPageUrl'      => esc_url_raw( admin_url( 'admin.php?page=multibasa-bulk' ) ),
 					'languagesPageUrl' => esc_url_raw( admin_url( 'admin.php?page=multibasa-languages' ) ),
 					'targetLocales'    => $this->get_active_target_locales(),

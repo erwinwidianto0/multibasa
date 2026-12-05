@@ -12,7 +12,7 @@
 
 declare(strict_types=1);
 
-namespace MultiBasa\Integrations;
+namespace MultiBasa\Pro\Integrations;
 
 use MultiBasa\Core\Settings;
 
@@ -634,11 +634,12 @@ final class GettextTranslator {
 		$safe_domain         = sanitize_key( $domain );
 		$safe_locale         = preg_replace( '/[^a-zA-Z0-9_-]/', '', $locale ) ?? '';
 		$headers['Language'] = $safe_locale;
+		$clean_entries       = $this->sanitize_gettext_entries( $entries );
 
 		$prefix   = $safe_domain . '-' . $safe_locale;
-		$po_str   = $this->parser->serialize( $entries, $headers );
-		$mo_bin   = $this->compiler->compile_mo( $entries, $headers );
-		$jed_json = $this->compiler->compile_jed_json( $entries, $safe_domain, $safe_locale );
+		$po_str   = $this->parser->serialize( $clean_entries, $headers );
+		$mo_bin   = $this->compiler->compile_mo( $clean_entries, $headers );
+		$jed_json = $this->compiler->compile_jed_json( $clean_entries, $safe_domain, $safe_locale );
 
 		$ok_po   = $this->compiler->write_override_file( $prefix . '.po', $po_str );
 		$ok_mo   = $this->compiler->write_override_file( $prefix . '.mo', $mo_bin );
@@ -654,6 +655,98 @@ final class GettextTranslator {
 		);
 	}
 
+	/**
+	 * Strictly sanitize gettext translation entries before compiling into runtime catalogs
+	 * to prevent arbitrary JavaScript, CSS, or unsafe HTML injection.
+	 *
+	 * @param array<int, array<string, mixed>> $entries Raw entries payload.
+	 * @return array<int, array<string, mixed>>
+	 */
+	public static function sanitize_gettext_entries( array $entries ): array {
+		$allowed_html = array(
+			'a'      => array(
+				'href'   => true,
+				'title'  => true,
+				'target' => true,
+				'rel'    => true,
+				'class'  => true,
+			),
+			'strong' => array( 'class' => true ),
+			'b'      => array( 'class' => true ),
+			'em'     => array( 'class' => true ),
+			'i'      => array( 'class' => true ),
+			'span'   => array( 'class' => true ),
+			'br'     => array(),
+			'code'   => array( 'class' => true ),
+			'small'  => array( 'class' => true ),
+			'abbr'   => array( 'title' => true ),
+		);
+
+		$clean_value = static function ( string $val, string $source_ref ) use ( $allowed_html ): string {
+			if ( '' === $val ) {
+				return '';
+			}
+			// Always strip <script> and <style> blocks completely first.
+			$val = (string) preg_replace( '#<(script|style)\b[^>]*>.*?</\1>#is', '', $val );
+			$has_source_html = (bool) preg_match( '/<[a-z][^>]*>/i', $source_ref );
+			if ( ! $has_source_html ) {
+				return function_exists( 'wp_strip_all_tags' )
+					? wp_strip_all_tags( $val )
+					: strip_tags( $val ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
+			}
+			if ( function_exists( 'wp_kses' ) ) {
+				return wp_kses( $val, $allowed_html, array( 'http', 'https', 'mailto' ) );
+			}
+			$stripped = strip_tags( $val, '<a><strong><b><em><i><span><br><code><small><abbr>' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
+			$stripped = (string) preg_replace( '/\son[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $stripped );
+			$stripped = (string) preg_replace( '/\b(href|src)\s*=\s*(["\'])\s*(?:javascript|vbscript|data):[^"\']*\2/i', '$1=$2#$2', $stripped );
+			return $stripped;
+		};
+
+		$sanitized = array();
+		foreach ( $entries as $entry ) {
+			if ( ! is_array( $entry ) ) {
+				continue;
+			}
+			$orig        = (string) ( $entry['original'] ?? $entry['msgid'] ?? '' );
+			$orig_plural = (string) ( $entry['plural'] ?? $entry['msgid_plural'] ?? '' );
+			if ( '' === $orig ) {
+				continue;
+			}
+			$row = $entry;
+			if ( array_key_exists( 'original', $entry ) || ! array_key_exists( 'msgid', $entry ) ) {
+				$row['original'] = $orig;
+			}
+			if ( array_key_exists( 'msgid', $entry ) ) {
+				$row['msgid'] = $orig;
+			}
+			if ( array_key_exists( 'translation', $entry ) || ! array_key_exists( 'msgstr', $entry ) ) {
+				$row['translation'] = $clean_value( (string) ( $entry['translation'] ?? $entry['msgstr'] ?? '' ), $orig );
+			}
+			if ( array_key_exists( 'msgstr', $entry ) ) {
+				$row['msgstr'] = $clean_value( (string) ( $entry['msgstr'] ?? '' ), $orig );
+			}
+			$ref_plural = '' !== $orig_plural ? $orig_plural : $orig;
+			if ( is_array( $entry['translations'] ?? null ) ) {
+				$clean_plurals = array();
+				foreach ( $entry['translations'] as $idx => $pval ) {
+					$clean_plurals[ (int) $idx ] = $clean_value( (string) $pval, $ref_plural );
+				}
+				$row['translations'] = $clean_plurals;
+			}
+			if ( is_array( $entry['msgstr_plural'] ?? null ) ) {
+				$clean_plurals = array();
+				foreach ( $entry['msgstr_plural'] as $idx => $pval ) {
+					$clean_plurals[ (int) $idx ] = $clean_value( (string) $pval, $ref_plural );
+				}
+				$row['msgstr_plural'] = $clean_plurals;
+			}
+			$sanitized[] = $row;
+		}
+
+		return $sanitized;
+	}
+
 	public function get_override_dir(): string {
 		if ( function_exists( 'wp_upload_dir' ) ) {
 			$uploads = wp_upload_dir( null, false );
@@ -661,7 +754,7 @@ final class GettextTranslator {
 				return rtrim( (string) $uploads['basedir'], '/\\' ) . '/multibasa-languages';
 			}
 		}
-		return rtrim( (string) WP_CONTENT_DIR, '/\\' ) . '/uploads/multibasa-languages';
+		return rtrim( sys_get_temp_dir(), '/\\' ) . '/multibasa-languages';
 	}
 
 	/**

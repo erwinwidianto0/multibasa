@@ -148,37 +148,37 @@
             : null;
     };
     $featureModules = [
-        ['anchor' => 'ai-translation', 'name' => 'AI Translation & BYOK', 'title' => __('features.mod1_title'), 'desc' => __('features.mod1_desc'),
+        ['anchor' => 'ai-translation', 'edition' => 'free', 'name' => 'AI Translation & BYOK', 'title' => __('features.mod1_title'), 'desc' => __('features.mod1_desc'),
             'points' => [__('features.mod1_pt1'), __('features.mod1_pt2'), __('features.mod1_pt3'), __('features.mod9_pt2')],
             'guide' => 'byok-konfigurasi-ai', 'shot' => 'providers-ai.png'],
-        ['anchor' => 'automatic-translation', 'name' => 'Automatic Translation', 'title' => __('features.mod8_title'), 'desc' => __('features.mod8_desc'),
+        ['anchor' => 'automatic-translation', 'edition' => 'pro', 'name' => 'Automatic Translation', 'title' => __('features.mod8_title'), 'desc' => __('features.mod8_desc'),
             'points' => [__('features.mod8_pt1'), __('features.mod8_pt2'), __('features.mod8_pt3')],
             'guide' => 'panduan-lengkap-setup-wizard-multibasa', 'shot' => 'auto-translate-wizard.png'],
-        ['anchor' => 'custom-translate', 'name' => 'Custom Translate', 'title' => __('features.mod6_title'), 'desc' => __('features.mod6_desc'),
+        ['anchor' => 'custom-translate', 'edition' => 'free', 'name' => 'Custom Translate', 'title' => __('features.mod6_title'), 'desc' => __('features.mod6_desc'),
             'points' => [__('features.mod6_pt1'), __('features.mod6_pt2'), __('features.mod6_pt3')],
             'guide' => null, 'shot' => 'glossary-rules.png'],
-        ['anchor' => 'live-editor', 'name' => 'Live Editor', 'title' => __('features.mod_live_title'), 'desc' => __('features.mod_live_desc'),
+        ['anchor' => 'live-editor', 'edition' => 'free', 'name' => 'Live Editor', 'title' => __('features.mod_live_title'), 'desc' => __('features.mod_live_desc'),
             'points' => [__('features.mod_live_pt1'), __('features.mod_live_pt2'), __('features.mod_live_pt3')],
             'guide' => null, 'shot' => 'live-editor.png'],
-        ['anchor' => 'multilingual-seo', 'name' => 'Multilingual SEO', 'title' => __('features.mod4_title'), 'desc' => __('features.mod4_desc'),
+        ['anchor' => 'multilingual-seo', 'edition' => 'core_pro', 'name' => 'Multilingual SEO', 'title' => __('features.mod4_title'), 'desc' => __('features.mod4_desc'),
             'points' => [__('features.mod4_pt1'), __('features.mod4_pt2'), __('features.mod4_pt3')],
             'guide' => 'seo-hreflang-sitemaps', 'shot' => 'multilingual-seo.png'],
-        ['anchor' => 'translated-url-slugs', 'name' => 'Translated URL Slugs', 'title' => __('features.mod_slugs_title'), 'desc' => __('features.mod_slugs_desc'),
+        ['anchor' => 'translated-url-slugs', 'edition' => 'pro', 'name' => 'Translated URL Slugs', 'title' => __('features.mod_slugs_title'), 'desc' => __('features.mod_slugs_desc'),
             'points' => [__('features.mod_slugs_pt1'), __('features.mod_slugs_pt2'), __('features.mod_slugs_pt3')],
             'guide' => 'seo-hreflang-sitemaps', 'shot' => 'seo-slugs.png'],
-        ['anchor' => 'elementor', 'name' => 'Elementor Integration', 'title' => __('features.mod2_title'), 'desc' => __('features.mod2_desc'),
+        ['anchor' => 'elementor', 'edition' => 'pro', 'name' => 'Elementor Integration', 'title' => __('features.mod2_title'), 'desc' => __('features.mod2_desc'),
             'points' => [__('features.mod2_pt1'), __('features.mod2_pt2'), __('features.mod2_pt3')],
             'guide' => 'elementor-zero-breakage', 'shot' => 'elementor-integration.png'],
-        ['anchor' => 'woocommerce', 'name' => 'WooCommerce Integration', 'title' => __('features.mod3_title'), 'desc' => __('features.mod3_desc'),
+        ['anchor' => 'woocommerce', 'edition' => 'pro', 'name' => 'WooCommerce Integration', 'title' => __('features.mod3_title'), 'desc' => __('features.mod3_desc'),
             'points' => [__('features.mod3_pt1'), __('features.mod3_pt2'), __('features.mod3_pt3')],
             'guide' => 'woocommerce-hpos', 'shot' => 'woocommerce-integration.png'],
-        ['anchor' => 'theme-plugin-translation', 'name' => 'Theme & Plugin Translation', 'title' => __('features.mod5_title'), 'desc' => __('features.mod5_desc'),
+        ['anchor' => 'theme-plugin-translation', 'edition' => 'pro', 'name' => 'Theme & Plugin Translation', 'title' => __('features.mod5_title'), 'desc' => __('features.mod5_desc'),
             'points' => [__('features.mod5_pt1'), __('features.mod5_pt2'), __('features.mod5_pt3')],
             'guide' => 'gettext-theme-plugin', 'shot' => 'themes-plugins.png'],
-        ['anchor' => 'translation-analytics', 'name' => 'Translation Analytics', 'title' => __('features.mod7_title'), 'desc' => __('features.mod7_desc'),
+        ['anchor' => 'translation-analytics', 'edition' => 'pro', 'name' => 'Translation Analytics', 'title' => __('features.mod7_title'), 'desc' => __('features.mod7_desc'),
             'points' => [__('features.mod7_pt1'), __('features.mod7_pt2'), __('features.mod7_pt3')],
             'guide' => null, 'shot' => 'translation-analytics.png'],
-        ['anchor' => 'developer-tools', 'name' => 'Team & Developer Tools', 'title' => __('features.mod10_title'), 'desc' => __('features.mod10_desc'),
+        ['anchor' => 'developer-tools', 'edition' => 'free', 'name' => 'Team & Developer Tools', 'title' => __('features.mod10_title'), 'desc' => __('features.mod10_desc'),
             'points' => [__('features.mod10_pt1'), __('features.mod10_pt2'), __('features.mod10_pt3'), __('features.mod9_pt3')],
             'guide' => 'performance-token-shielding', 'shot' => 'developer-tools.png'],
     ];
@@ -208,16 +208,30 @@
                     $hasShot = $shotPath && is_file(public_path($shotPath));
                     $shotDims = $hasShot ? (@getimagesize(public_path($shotPath)) ?: [1600, 1000]) : [1600, 1000];
                     $isWideLast = $loop->last && $loop->count % 2 === 1;
+                    $editionType = $module['edition'] ?? 'free';
+                    $editionBadgeClass = match ($editionType) {
+                        'pro' => 'arc-badge arc-badge-accent',
+                        'core_pro' => 'arc-badge arc-badge-neutral',
+                        default => 'arc-badge arc-badge-ok',
+                    };
+                    $editionBadgeLabel = match ($editionType) {
+                        'pro' => __('features.badge_pro_addon'),
+                        'core_pro' => __('features.badge_free_and_pro'),
+                        default => __('features.badge_free_core'),
+                    };
                 @endphp
                 @if($isWideLast)
                     <article id="{{ $module['anchor'] }}" class="hm-card group p-6 sm:p-7 md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8 md:items-center scroll-mt-28" data-hm-tilt>
                         <div class="flex flex-col justify-between gap-5 order-2 md:order-1">
                             <div class="space-y-2">
-                                <div class="flex items-baseline gap-2.5">
-                                    <span class="font-mono text-xs text-[var(--hm-accent)] tabular-nums shrink-0">{{ sprintf('%02d', $idx + 1) }}</span>
-                                    <h3 class="text-base sm:text-lg font-medium text-[var(--foreground)] leading-snug">
-                                        {{ $module['name'] }}
-                                    </h3>
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div class="flex items-baseline gap-2.5">
+                                        <span class="font-mono text-xs text-[var(--hm-accent)] tabular-nums shrink-0">{{ sprintf('%02d', $idx + 1) }}</span>
+                                        <h3 class="text-base sm:text-lg font-medium text-[var(--foreground)] leading-snug">
+                                            {{ $module['name'] }}
+                                        </h3>
+                                    </div>
+                                    <span class="{{ $editionBadgeClass }} !text-[11px] whitespace-nowrap">{{ $editionBadgeLabel }}</span>
                                 </div>
                                 <p class="text-sm font-medium text-[var(--foreground)]">{{ $module['title'] }}</p>
                                 <p class="text-sm text-[var(--text-secondary)] leading-relaxed font-normal">
@@ -262,11 +276,14 @@
                         @endif
 
                         <div class="space-y-2">
-                            <div class="flex items-baseline gap-2.5">
-                                <span class="font-mono text-xs text-[var(--hm-accent)] tabular-nums shrink-0">{{ sprintf('%02d', $idx + 1) }}</span>
-                                <h3 class="text-base sm:text-lg font-medium text-[var(--foreground)] leading-snug">
-                                    {{ $module['name'] }}
-                                </h3>
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-baseline gap-2.5">
+                                    <span class="font-mono text-xs text-[var(--hm-accent)] tabular-nums shrink-0">{{ sprintf('%02d', $idx + 1) }}</span>
+                                    <h3 class="text-base sm:text-lg font-medium text-[var(--foreground)] leading-snug">
+                                        {{ $module['name'] }}
+                                    </h3>
+                                </div>
+                                <span class="{{ $editionBadgeClass }} !text-[11px] whitespace-nowrap">{{ $editionBadgeLabel }}</span>
                             </div>
                             <p class="text-sm font-medium text-[var(--foreground)]">{{ $module['title'] }}</p>
                             <p class="text-sm text-[var(--text-secondary)] leading-relaxed font-normal">

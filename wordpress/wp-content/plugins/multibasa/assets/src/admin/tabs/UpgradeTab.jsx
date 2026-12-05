@@ -1,4 +1,4 @@
-import { ArrowUpRight, Check, Globe2, Layers, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowUpRight, BarChart3, Check, Globe2, Languages, Layers, Search, ShieldCheck, ShoppingBag, Sparkles } from 'lucide-react';
 import { pickText } from '../i18n/ui';
 import { Badge } from '../components/arc/badge/badge';
 import ui from '../styles/ArcPage.module.css';
@@ -7,37 +7,61 @@ export default function UpgradeTab({ uiLang = 'id' }) {
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
 	const pricingUrl = 'https://multibasa.com/en/pricing';
 
-	const highlights = [
+	const proModules = [
 		{
-			icon: Globe2,
-			title: t('Bahasa Target Tanpa Batas', 'Unlimited Target Languages'),
+			icon: ShoppingBag,
+			title: t('WooCommerce Multilingual (HPOS)', 'WooCommerce Multilingual (HPOS)'),
 			desc: t(
-				'Tambahkan lebih dari 2 bahasa sekaligus (10, 50, hingga 100+ bahasa termasuk dukungan penuh RTL Arab, Ibrani, Persia, dan Urdu).',
-				'Translate your site into 10, 50, or 100+ languages simultaneously, including full RTL support for Arabic, Hebrew, Persian, and Urdu.'
+				'Terjemahkan produk, variasi, atribut, kategori, keranjang, checkout, halaman Akun Saya, hingga email transaksi pelanggan.',
+				'Translate products, variations, attributes, categories, cart, checkout, My Account endpoints, and customer order emails.'
 			),
 		},
 		{
 			icon: Layers,
-			title: t('Agency White-Label', 'Agency White-Label'),
+			title: t('Integrasi Elementor v3 & v4 Atomic', 'Elementor v3 & v4 Atomic Integration'),
 			desc: t(
-				'Sesuaikan nama plugin, label menu WP Admin, dan tautan penulis agar tampil dengan merek agensi Anda untuk website klien.',
-				'Customize the plugin name, WP Admin menu label, and author links to match your own agency branding on client sites.'
+				'Overlay teks non-destruktif untuk widget Elementor klasik, Pro, dan v4 Atomic beserta widget Language Switcher khusus Elementor.',
+				'Non-destructive text overlay for Classic, Pro, and v4 Atomic widgets plus a dedicated Elementor Language Switcher widget.'
 			),
 		},
 		{
-			icon: ShieldCheck,
-			title: t('Lisensi Multi-Domain & Lifetime', 'Multi-Domain & Lifetime Plans'),
+			icon: Search,
+			title: t('SEO Meta, Slug URL UTF-8 & XML Sitemap', 'SEO Meta, UTF-8 URL Slugs & XML Sitemaps'),
 			desc: t(
-				'Pilihan paket Personal (1 situs), Business (5 situs), hingga Agency (domain tanpa batas & lisensi seumur hidup tanpa biaya tahunan).',
-				'Flexible plans from Personal (1 site) and Business (5 sites) up to Agency (unlimited client domains & lifetime license).'
+				'Integrasi Yoast SEO, Rank Math, dan AIOSEO, terjemahan slug URL asli (termasuk Arab, Jepang, Korea, Mandarin), serta XML Sitemap per bahasa.',
+				'Yoast SEO, Rank Math, and AIOSEO metadata translation, native UTF-8 URL slugs, and dedicated per-language XML Sitemaps.'
 			),
 		},
 		{
 			icon: Sparkles,
-			title: t('Pembaruan 1-Klik & Dukungan Prioritas', '1-Click Updates & Priority Support'),
+			title: t('Antrean Massal & Auto-Translate Otomatis', 'Async Bulk Queue & Auto-Translate'),
 			desc: t(
-				'Add-on terpisah MultiBasa Pro terpasang berdampingan dengan versi Free dan menerima pembaruan langsung dari WP Admin.',
-				'Installed as a clean companion add-on alongside MultiBasa Free with 1-click updates directly inside WP Admin.'
+				'Terjemahkan ratusan konten sekaligus lewat antrean latar belakang dengan cooldown kuota otomatis, serta terjemahan otomatis saat publikasi.',
+				'Translate hundreds of items in background queues with automatic rate-limit cooldowns plus auto-translate on publish or update.'
+			),
+		},
+		{
+			icon: Languages,
+			title: t('Editor Tema, Plugin & WP Core (.po/.mo)', 'Theme, Plugin & WP Core Editor (.po/.mo)'),
+			desc: t(
+				'Pindai dan terjemahkan string antarmuka tema dan plugin WordPress (termasuk kompilasi .mo dan paket bahasa resmi WordPress.org).',
+				'Scan and translate theme and plugin interface strings with .mo compilation and official WordPress.org language pack downloads.'
+			),
+		},
+		{
+			icon: BarChart3,
+			title: t('Analytics Pengunjung Tanpa Cookie & Realtime', 'Cookieless Local & Realtime Analytics'),
+			desc: t(
+				'Pantau distribusi bahasa pengunjung, klik switcher, sumber trafik, dan pengunjung aktif secara realtime 100% di database lokal.',
+				'Track language traffic distribution, switcher clicks, referrers, and realtime active visitors 100% inside your local WordPress database.'
+			),
+		},
+		{
+			icon: ShieldCheck,
+			title: t('Agency White-Label & Pembaruan 1-Klik', 'Agency White-Label & 1-Click Updates'),
+			desc: t(
+				'Ganti nama merek plugin dan label menu untuk situs klien (paket Agency) beserta pembaruan 1-klik langsung dari dashboard WP Admin.',
+				'Rebrand the plugin name and admin menu for client sites (Agency plan) with 1-click updates right inside WP Admin.'
 			),
 		},
 	];
@@ -49,8 +73,8 @@ export default function UpgradeTab({ uiLang = 'id' }) {
 					<h2 className={ui.title}>{t('MultiBasa Pro (Add-on Pendamping)', 'MultiBasa Pro (Companion Add-on)')}</h2>
 					<p className={ui.subtitle}>
 						{t(
-							'MultiBasa Free sudah mencakup seluruh modul terjemahan untuk website bilingual (2 bahasa). Pasang plugin pendamping MultiBasa Pro ketika Anda membutuhkan banyak bahasa atau fitur agensi.',
-							'MultiBasa Free already includes every core translation module for bilingual sites (2 languages). Install the separate MultiBasa Pro companion add-on when you need unlimited languages or agency tools.'
+							'MultiBasa Free sudah mendukung bahasa target tanpa batas, routing SEO hreflang/RTL, Visual Live Editor, Glosarium, dan AI BYOK. Pasang add-on terpisah MultiBasa Pro ketika Anda membutuhkan modul lanjutan di bawah ini.',
+							'MultiBasa Free already includes unlimited target languages, hreflang/RTL SEO routing, Live Visual Editor, Glossary, and BYOK AI. Install the separate MultiBasa Pro companion add-on when you need the advanced modules below.'
 						)}
 					</p>
 				</div>
@@ -61,7 +85,7 @@ export default function UpgradeTab({ uiLang = 'id' }) {
 				</div>
 			</header>
 
-			<section className={ui.surfaceCard} aria-label={t('Keunggulan MultiBasa Pro', 'MultiBasa Pro highlights')}>
+			<section className={ui.surfaceCard} aria-label={t('Modul MultiBasa Pro', 'MultiBasa Pro modules')}>
 				<div className={ui.surfaceBody} style={{ padding: '24px' }}>
 					<div
 						style={{
@@ -71,7 +95,7 @@ export default function UpgradeTab({ uiLang = 'id' }) {
 							marginBottom: '24px',
 						}}
 					>
-						{highlights.map((item) => {
+						{proModules.map((item) => {
 							const Icon = item.icon;
 							return (
 								<div

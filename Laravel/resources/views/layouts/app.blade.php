@@ -47,7 +47,7 @@
             ? (trim((string) ($seoSettings['seo_meta_title_en'] ?? '')) ?: 'MultiBasa | Free WordPress Multilingual Plugin & Indexable SEO')
             : ($isNonId ? __('home.page_title') : ($seoSettings['meta_title'] ?? \App\Services\Seo\SeoSettingsService::DEFAULT_SITE_TITLE));
         $siteDesc = $isEn
-            ? (trim((string) ($seoSettings['seo_meta_description_en'] ?? '')) ?: 'Free WordPress Multilingual Plugin with All Premium Features for 1 website and 1 extra language. Compatible with all themes and plugins, Google-indexable SEO, and your own AI key.')
+            ? (trim((string) ($seoSettings['seo_meta_description_en'] ?? '')) ?: 'Free WordPress Multilingual Plugin with unlimited target languages, BYOK AI, Live Visual Editor, Custom Translate, and Google-indexable hreflang/RTL SEO.')
             : ($isNonId ? __('home.hero_subtitle') : ($seoSettings['meta_description'] ?? \App\Services\Seo\SeoSettingsService::DEFAULT_SITE_DESCRIPTION));
         $siteKeywords = $seoSettings['meta_keywords'] ?? 'plugin wordpress multibahasa gratis, free wordpress multilingual plugin, seo multibahasa google, indexable wordpress translation, hreflang wordpress, multibasa';
 

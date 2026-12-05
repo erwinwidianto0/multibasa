@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       MultiBasa Pro
  * Plugin URI:        https://multibasa.com/
- * Description:       Companion Pro add-on for MultiBasa: unlocks Unlimited Target Languages, Agency White-Label branding, and 1-click self-hosted auto-updates. Requires MultiBasa (Free).
+ * Description:       Companion Pro add-on for MultiBasa: WooCommerce Multilingual (HPOS), Elementor v3/v4 Atomic, SEO Meta & Translated URL Slugs, Async Bulk & Auto-Translate Queue, Gettext .po/.mo Translator + AI Batch, Cookieless Local Analytics, and Agency White-Label. Requires MultiBasa (Free).
  * Version:           1.0.0
  * Requires at least: 6.4
  * Requires PHP:      8.0
@@ -13,6 +13,8 @@
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       multibasa-pro
  * Update URI:        https://multibasa.com/
+ * WC requires at least: 8.0
+ * WC tested up to:      9.8
  *
  * @package MultiBasa\Pro
  */
@@ -46,6 +48,35 @@ spl_autoload_register(
 		$file           = $base_dir . str_replace( '\\', '/', $relative_class ) . '.php';
 		if ( file_exists( $file ) ) {
 			require $file;
+		}
+	}
+);
+
+register_activation_hook(
+	__FILE__,
+	static function (): void {
+		\MultiBasa\Pro\Database\ProSchema::install();
+	}
+);
+
+register_deactivation_hook(
+	__FILE__,
+	static function (): void {
+		wp_clear_scheduled_hook( 'mlbs_process_queue' );
+		wp_clear_scheduled_hook( 'mlbs_daily_license_check' );
+	}
+);
+
+// Declare WooCommerce High-Performance Order Storage (HPOS) compatibility.
+add_action(
+	'before_woocommerce_init',
+	static function (): void {
+		if ( class_exists( '\Automattic\WooCommerce\Utilities\FeaturesUtil' ) ) {
+			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility(
+				'custom_order_tables',
+				__FILE__,
+				true
+			);
 		}
 	}
 );

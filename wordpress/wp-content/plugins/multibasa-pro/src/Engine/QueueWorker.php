@@ -11,9 +11,9 @@
 
 declare(strict_types=1);
 
-namespace MultiBasa\Engine;
+namespace MultiBasa\Pro\Engine;
 
-use MultiBasa\Database\JobRepo;
+use MultiBasa\Pro\Database\JobRepo;
 use MultiBasa\Providers\ProviderException;
 
 if ( ! defined( 'ABSPATH' ) ) {

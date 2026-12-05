@@ -802,7 +802,7 @@ class MultilingualContentSeeder extends Seeder
 <h3 id="wizard-sections">Five Quick Setup Sections</h3>
 <p>Click <strong>MultiBasa</strong> in your WordPress sidebar to launch the guided setup. Complete five quick items:</p>
 <ol>
-  <li><strong>Choose Edition:</strong> Continue immediately with the Free Edition (1 target language with all core features active) or paste your Pro license key for unlimited languages.</li>
+  <li><strong>Choose Edition:</strong> Continue immediately with MultiBasa Free (unlimited target languages &amp; core WordPress translation) or install the separate MultiBasa Pro companion add-on for WooCommerce, Elementor, SEO Meta/Slugs, Bulk Queue &amp; Analytics.</li>
   <li><strong>Select Languages:</strong> Pick your site's original language and choose the target languages you want to offer visitors (such as English, Spanish, Japanese, or Arabic).</li>
   <li><strong>Connect Your AI Key:</strong> Choose Google Gemini, DeepL, or OpenAI, paste your API key, and click Test Connection. Need a free key first? Follow our <a href="/en/docs/byok-ai-provider-setup">free Google AI Studio API key guide</a>.</li>
   <li><strong>Preview Your Language Switcher:</strong> Choose where visitors switch languages, whether in your top menu, floating in a corner, or inside an Elementor header widget.</li>
