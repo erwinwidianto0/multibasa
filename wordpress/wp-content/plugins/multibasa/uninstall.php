@@ -55,7 +55,7 @@ $mlbs_cleanup_site = static function (): void {
 	delete_transient( 'mlbs_legacy_html_migration_lock' );
 
 	// Safely remove compiled files strictly inside verified `uploads/multibasa` root only.
-	if ( file_exists( __DIR__ . '/src/Core/LanguageStorage.php' ) ) {
+	if ( ! class_exists( '\MultiBasa\Core\LanguageStorage' ) && file_exists( __DIR__ . '/src/Core/LanguageStorage.php' ) ) {
 		require_once __DIR__ . '/src/Core/LanguageStorage.php';
 	}
 	if ( class_exists( '\MultiBasa\Core\LanguageStorage' ) ) {

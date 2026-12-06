@@ -56,9 +56,14 @@ final class ExternalServiceAuditTest {
 		$readme = (string) file_get_contents( ABSPATH . 'readme.txt' );
 		$notice = (string) file_get_contents( ABSPATH . 'THIRD-PARTY-NOTICES.txt' );
 
-		foreach ( array( 'Google Gemini API', 'DeepL API', 'OpenAI API', 'OpenRouter / Groq', 'LibreTranslate', 'Optional Diagnostic Telemetry', 'https://multibasa.com/terms', 'https://multibasa.com/privacy' ) as $disclosure ) {
+		foreach ( array( 'Google Gemini API', 'DeepL API', 'OpenAI API', 'OpenRouter / Groq', 'LibreTranslate', 'https://portal.libretranslate.com/privacy.html', 'WordPress.org Translations API', 'Optional Diagnostic Telemetry', 'https://multibasa.com/terms', 'https://multibasa.com/privacy' ) as $disclosure ) {
 			if ( ! str_contains( $readme, $disclosure ) ) {
 				throw new \RuntimeException( "README disclosure missing: {$disclosure}" );
+			}
+		}
+		foreach ( array( 'https://libretranslate.com/terms', 'https://libretranslate.com/privacy' ) as $broken_url ) {
+			if ( str_contains( $readme, $broken_url ) ) {
+				throw new \RuntimeException( "README must not contain 404 URL: {$broken_url}" );
 			}
 		}
 		foreach ( array( 'GPL-2.0-or-later', 'MIT', 'ISC', 'React', 'lucide-react' ) as $notice_item ) {
