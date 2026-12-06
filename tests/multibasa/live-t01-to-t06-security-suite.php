@@ -945,6 +945,166 @@ try {
 		update_option( 'mlbs_official_packs', $orig_packs, false );
 	}
 
+	// =========================================================================
+	// T-10: Final WordPress.org Deep Audit Regression Checks (RBAC, IDOR, KSES)
+	// =========================================================================
+	echo "\n--- T-10: Deep Audit RBAC, IDOR, Shortcode Author Cap & Switcher KSES ---\n";
+
+	// 1. Non-translator Author/Contributor cannot trigger BYOK AI quota via POST /translate/post even on own post.
+	foreach ( array( 'contributor', 'author', 'editor' ) as $no_ai_post_role ) {
+		wp_set_current_user( $users[ $no_ai_post_role ] );
+		$ai_post_res = $dispatch(
+			'POST',
+			'/translate/post',
+			array(),
+			array(
+				'post_id'       => $post_id,
+				'target_locale' => $test_locale,
+			)
+		);
+		$assert( 403 === $ai_post_res['status'], "T-10: Role '{$no_ai_post_role}' receives 403 on POST /translate/post without mlbs_translate_content" );
+	}
+
+	// 2. Translator without edit_post cannot mutate wp_postmeta via POST /translate/post/{id}/exclude.
+	wp_set_current_user( $users['translator'] );
+	$tr_excl = $dispatch( 'POST', "/translate/post/{$post_id}/exclude", array(), array( 'exclude' => true ) );
+	$assert( 403 === $tr_excl['status'], 'T-10: Translator without edit_post receives 403 on POST /translate/post/{id}/exclude' );
+
+	wp_set_current_user( $users['author'] );
+	$au_excl = $dispatch( 'POST', "/translate/post/{$post_id}/exclude", array(), array( 'exclude' => false ) );
+	$assert( 200 === $au_excl['status'], 'T-10: Post owner with edit_post receives 200 on POST /translate/post/{id}/exclude' );
+
+	// 3. Contributor without upload_files or mlbs_translate_content receives 403 on GET /live-editor/media.
+	wp_set_current_user( $users['contributor'] );
+	$contrib_media = $dispatch( 'GET', '/live-editor/media' );
+	$assert( 403 === $contrib_media['status'], 'T-10: Contributor without upload_files receives 403 on GET /live-editor/media' );
+
+	// 4. Attachment uploaded by Author but parented to Admin private post MUST be denied for Author.
+	wp_set_current_user( $users['admin'] );
+	$priv_parent_id = (int) wp_insert_post(
+		array(
+			'post_title'   => 'Admin Secret Private Post',
+			'post_content' => '<p>Confidential</p>',
+			'post_status'  => 'private',
+			'post_type'    => 'post',
+			'post_author'  => $users['admin'],
+		)
+	);
+	$created_posts[] = $priv_parent_id;
+
+	$priv_att_id = (int) wp_insert_post(
+		array(
+			'post_title'     => 'Author Attachment On Private Parent',
+			'post_status'    => 'inherit',
+			'post_type'      => 'attachment',
+			'post_mime_type' => 'image/jpeg',
+			'post_author'    => $users['author'],
+			'post_parent'    => $priv_parent_id,
+		)
+	);
+	$created_posts[] = $priv_att_id;
+	$assert( false === Roles::can_user_translate_post( $users['author'], $priv_att_id ), 'T-10: Author blocked from translating own attachment attached to unreadable private parent post' );
+	$assert( true === Roles::can_user_translate_post( $users['admin'], $priv_att_id ), 'T-10: Administrator allowed on attachment attached to private parent post' );
+
+	// 5. Non-viewable taxonomy (nav_menu) blocked in Roles::can_user_translate_term for non-admins.
+	$nav_menu_id = (int) wp_create_nav_menu( 'SecAuditMenu_' . getmypid() );
+	if ( $nav_menu_id > 0 ) {
+		$assert( false === Roles::can_user_translate_term( $users['translator'], $nav_menu_id ), 'T-10: Non-viewable nav_menu term rejected in Roles::can_user_translate_term for translator' );
+		$assert( false === Roles::can_user_translate_term( $users['editor'], $nav_menu_id ), 'T-10: Non-viewable nav_menu term rejected in Roles::can_user_translate_term for editor' );
+		wp_delete_nav_menu( $nav_menu_id );
+	}
+
+	// 6. User search boolean email oracle closed for non-list_users translator.
+	wp_set_current_user( $users['admin'] );
+	$secret_email_token = 'mlbsoracle' . bin2hex( random_bytes( 4 ) );
+	$oracle_uid         = (int) wp_insert_user(
+		array(
+			'user_login'   => 'publicauthor_' . getmypid(),
+			'user_nicename'=> 'public-author-' . getmypid(),
+			'display_name' => 'Public Author Bio',
+			'user_pass'    => wp_generate_password( 20, true ),
+			'user_email'   => $secret_email_token . '@private.example.test',
+			'role'         => 'author',
+		)
+	);
+	$created_users[] = $oracle_uid;
+	$oracle_post_id  = (int) wp_insert_post(
+		array(
+			'post_title'   => 'Published Post For Oracle Author',
+			'post_content' => '<p>Hello</p>',
+			'post_status'  => 'publish',
+			'post_type'    => 'post',
+			'post_author'  => $oracle_uid,
+		)
+	);
+	$created_posts[] = $oracle_post_id;
+
+	wp_set_current_user( $users['translator'] );
+	$u_search_email = $dispatch( 'GET', '/posts', array( 'post_type' => 'users', 'search' => $secret_email_token ) );
+	$assert( 200 === $u_search_email['status'] && 0 === count( (array) ( $u_search_email['data']['items'] ?? array() ) ), 'T-10: Translator user search does not match private user_email (oracle closed)' );
+	$u_search_name = $dispatch( 'GET', '/posts', array( 'post_type' => 'users', 'search' => 'Public Author Bio' ) );
+	$assert( 200 === $u_search_name['status'] && count( (array) ( $u_search_name['data']['items'] ?? array() ) ) >= 1, 'T-10: Translator user search still matches public display_name of published author' );
+
+	// 7. [mlbs_lang] shortcode respects post author unfiltered_html and strips sandbox-escaping tokens.
+	$sc_body = '[mlbs_lang]<p>Konten</p><iframe src="https://www.youtube.com/embed/abc123def45" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"></iframe><form action="https://evil.test"><input name="x"></form>[/mlbs_lang]';
+	$author_sc_post = (int) wp_insert_post(
+		array(
+			'post_title'   => 'Author Shortcode Post',
+			'post_content' => $sc_body,
+			'post_status'  => 'publish',
+			'post_type'    => 'post',
+			'post_author'  => $users['author'],
+		)
+	);
+	$created_posts[] = $author_sc_post;
+	$admin_sc_post   = (int) wp_insert_post(
+		array(
+			'post_title'   => 'Admin Shortcode Post',
+			'post_content' => $sc_body,
+			'post_status'  => 'publish',
+			'post_type'    => 'post',
+			'post_author'  => $users['admin'],
+		)
+	);
+	$created_posts[] = $admin_sc_post;
+
+	$prev_global_post = $GLOBALS['post'] ?? null;
+	wp_set_current_user( $users['admin'] ); // Even if an admin views an author's post, author's lack of unfiltered_html applies!
+	$GLOBALS['post'] = get_post( $author_sc_post );
+	setup_postdata( $GLOBALS['post'] );
+	$author_rendered = do_shortcode( $sc_body );
+	$assert(
+		str_contains( $author_rendered, 'Konten' )
+		&& ! str_contains( strtolower( $author_rendered ), '<iframe' )
+		&& ! str_contains( strtolower( $author_rendered ), '<form' ),
+		'T-10: [mlbs_lang] inside Author post strips <iframe> and <form> even when viewed by Administrator'
+	);
+
+	$GLOBALS['post'] = get_post( $admin_sc_post );
+	setup_postdata( $GLOBALS['post'] );
+	$admin_rendered = do_shortcode( $sc_body );
+	$assert(
+		str_contains( strtolower( $admin_rendered ), '<iframe' )
+		&& ! str_contains( strtolower( $admin_rendered ), 'allow-popups-to-escape-sandbox' ),
+		'T-10: [mlbs_lang] inside Admin post keeps https <iframe> and strips allow-popups-to-escape-sandbox'
+	);
+	$GLOBALS['post'] = $prev_global_post;
+	if ( $prev_global_post instanceof \WP_Post ) {
+		setup_postdata( $prev_global_post );
+	} else {
+		wp_reset_postdata();
+	}
+
+	// 8. Switcher::allowed_switcher_html() preserves valid switcher UI while stripping XSS attributes/tags.
+	$sw_html = $plugin->switcher()->render( array( 'style' => 'dropdown', 'show_flags' => true ) );
+	$sw_kses = wp_kses( $sw_html . '<script>alert(1)</script><a href="https://example.com" onmouseover="alert(2)">X</a>', \MultiBasa\Frontend\Switcher::allowed_switcher_html() );
+	$assert(
+		str_contains( $sw_kses, 'aria-expanded=' )
+		&& ! str_contains( strtolower( $sw_kses ), '<script' )
+		&& ! str_contains( strtolower( $sw_kses ), 'onmouseover' ),
+		'T-10: Switcher::allowed_switcher_html() preserves accessible switcher markup and strips script/event handlers'
+	);
+
 	$debug_log_end   = file_exists( $debug_log_path ) ? (int) filesize( $debug_log_path ) : 0;
 	$new_log_snippet = '';
 	if ( $debug_log_end > $debug_log_start && file_exists( $debug_log_path ) ) {

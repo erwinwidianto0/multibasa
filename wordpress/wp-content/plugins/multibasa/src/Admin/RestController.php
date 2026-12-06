@@ -263,7 +263,7 @@ final class RestController {
 			array(
 				'methods'             => 'POST',
 				'callback'            => array( $this, 'translate_single_post' ),
-				'permission_callback' => array( $this, 'can_edit_requested_post' ),
+				'permission_callback' => array( $this, 'can_ai_translate_requested_post' ),
 			)
 		);
 
@@ -293,7 +293,7 @@ final class RestController {
 			array(
 				'methods'             => 'POST',
 				'callback'            => array( $this, 'save_post_exclusion' ),
-				'permission_callback' => array( $this, 'can_edit_requested_post' ),
+				'permission_callback' => array( $this, 'can_exclude_requested_post' ),
 			)
 		);
 
@@ -530,6 +530,32 @@ final class RestController {
 		return Roles::can_translate_post( $post_id );
 	}
 
+	/**
+	 * Permission callback for `POST /translate/post` (external billed BYOK AI call).
+	 * Requires explicit translation capability (`manage_options` or `mlbs_translate_content`) AND object-level post access.
+	 */
+	public function can_ai_translate_requested_post( \WP_REST_Request $request ): bool {
+		if ( ! Roles::can_translate() ) {
+			return false;
+		}
+		return $this->can_edit_requested_post( $request );
+	}
+
+	/**
+	 * Permission callback for `POST /translate/post/{id}/exclude` (mutates `wp_postmeta`).
+	 * Requires `manage_options` or WordPress `edit_post` on the target post, plus viewable post checks.
+	 */
+	public function can_exclude_requested_post( \WP_REST_Request $request ): bool {
+		$post_id = $this->resolve_post_id( $request );
+		if ( $post_id <= 0 ) {
+			return false;
+		}
+		if ( ! Roles::can_manage() && ! current_user_can( 'edit_post', $post_id ) ) {
+			return false;
+		}
+		return Roles::can_translate_post( $post_id );
+	}
+
 	public function can_access_requested_item( \WP_REST_Request $request ): bool {
 		if ( ! Roles::can_translate() ) {
 			return false;
@@ -573,13 +599,21 @@ final class RestController {
 		}
 		$obj_type = (string) get_post_meta( $id, '_menu_item_type', true );
 		$obj_id   = (int) get_post_meta( $id, '_menu_item_object_id', true );
-		if ( 'post_type' === $obj_type && $obj_id > 0 ) {
-			return Roles::can_translate_post( $obj_id );
+		if ( 'post_type' === $obj_type ) {
+			return $obj_id > 0 && Roles::can_translate_post( $obj_id );
 		}
-		if ( 'taxonomy' === $obj_type && $obj_id > 0 ) {
-			return Roles::can_translate_term( $obj_id );
+		if ( 'taxonomy' === $obj_type ) {
+			return $obj_id > 0 && Roles::can_translate_term( $obj_id );
 		}
-		return Roles::can_translate();
+		if ( 'post_type_archive' === $obj_type ) {
+			$pt_slug = sanitize_key( (string) get_post_meta( $id, '_menu_item_object', true ) );
+			$pto     = '' !== $pt_slug ? get_post_type_object( $pt_slug ) : null;
+			return is_object( $pto ) && is_post_type_viewable( $pto ) && Roles::can_translate();
+		}
+		if ( 'custom' === $obj_type ) {
+			return Roles::can_translate();
+		}
+		return Roles::can_manage();
 	}
 
 	public function can_edit_menu_or_media( \WP_REST_Request $request ): bool {
@@ -711,21 +745,24 @@ final class RestController {
 			);
 		}
 
-		// Recent API logs & diagnostics (10 latest entries — never contains API keys).
-		$raw_logs    = $this->plugin->logs()->list_recent( 10 );
+		$can_manage  = Roles::can_manage();
 		$recent_logs = array();
-		foreach ( $raw_logs as $lg ) {
-			$ts            = strtotime( (string) ( $lg['created_at'] ?? '' ) . ' UTC' );
-			$recent_logs[] = array(
-				'id'            => (int) ( $lg['id'] ?? 0 ),
-				'provider'      => (string) ( $lg['provider'] ?? '' ),
-				'action'        => (string) ( $lg['action'] ?? '' ),
-				'target_locale' => (string) ( $lg['target_locale'] ?? '' ),
-				'chars_in'      => (int) ( $lg['chars_in'] ?? 0 ),
-				'status'        => (string) ( $lg['status'] ?? 'ok' ),
-				'message'       => (string) ( $lg['message'] ?? '' ),
-				'created_at'    => $ts ? wp_date( 'Y-m-d H:i', $ts ) : (string) ( $lg['created_at'] ?? '' ),
-			);
+		if ( $can_manage ) {
+			// Recent API logs & diagnostics (10 latest entries — never contains API keys; Administrator only).
+			$raw_logs = $this->plugin->logs()->list_recent( 10 );
+			foreach ( $raw_logs as $lg ) {
+				$ts            = strtotime( (string) ( $lg['created_at'] ?? '' ) . ' UTC' );
+				$recent_logs[] = array(
+					'id'            => (int) ( $lg['id'] ?? 0 ),
+					'provider'      => (string) ( $lg['provider'] ?? '' ),
+					'action'        => (string) ( $lg['action'] ?? '' ),
+					'target_locale' => (string) ( $lg['target_locale'] ?? '' ),
+					'chars_in'      => (int) ( $lg['chars_in'] ?? 0 ),
+					'status'        => (string) ( $lg['status'] ?? 'ok' ),
+					'message'       => (string) ( $lg['message'] ?? '' ),
+					'created_at'    => $ts ? wp_date( 'Y-m-d H:i', $ts ) : (string) ( $lg['created_at'] ?? '' ),
+				);
+			}
 		}
 
 		// System health & readiness diagnostics.
@@ -733,7 +770,7 @@ final class RestController {
 		$url_mode         = (string) ( $settings['url_mode'] ?? 'subdirectory' );
 		$permalink_ok     = 'query' === $url_mode || '' !== trim( $permalink_struct );
 
-		$installed_core       = function_exists( 'get_available_languages' ) ? (array) get_available_languages() : array();
+		$installed_core       = $this->plugin->gettext()->get_installed_core_locales();
 		$non_en_targets       = array_values( array_filter( $targets, static fn( string $l ): bool => 'en_US' !== $l ) );
 		$core_packs_installed = 0;
 		foreach ( $non_en_targets as $nl ) {
@@ -752,11 +789,11 @@ final class RestController {
 			'has_active_key'       => $has_active_key,
 			'url_mode'             => $url_mode,
 			'permalink_ok'         => $permalink_ok,
-			'wp_cron_disabled'     => defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON,
+			'wp_cron_disabled'     => $can_manage && defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON,
 			'core_packs_installed' => $core_packs_installed,
 			'core_packs_needed'    => count( $non_en_targets ),
-			'php_version'          => PHP_VERSION,
-			'wp_version'           => function_exists( 'get_bloginfo' ) ? (string) get_bloginfo( 'version' ) : '',
+			'php_version'          => $can_manage ? PHP_VERSION : '',
+			'wp_version'           => $can_manage && function_exists( 'get_bloginfo' ) ? (string) get_bloginfo( 'version' ) : '',
 			'home_live_editor_url' => $first_live_url,
 		);
 
@@ -1081,9 +1118,9 @@ final class RestController {
 				'type'            => (string) $post->post_type,
 				'status'          => (string) $post->post_status,
 				'modified'        => (string) $post->post_modified,
-				'edit_link'       => current_user_can( 'edit_post', (int) $post->ID ) ? (string) get_edit_post_link( (int) $post->ID, 'raw' ) : '',
+				'edit_link'       => current_user_can( 'edit_post', (int) $post->ID ) ? esc_url_raw( (string) get_edit_post_link( (int) $post->ID, 'raw' ) ) : '',
 				'live_editor_url' => ( 'publish' === $post->post_status && is_string( $permalink ) && '' !== $permalink )
-					? add_query_arg( 'mlbs_live_editor', '1', $permalink )
+					? esc_url_raw( add_query_arg( 'mlbs_live_editor', '1', $permalink ) )
 					: '',
 				'excluded'        => $this->plugin->router()->is_post_excluded( (int) $post->ID ),
 				'locales'         => $locales_map,
@@ -1109,7 +1146,6 @@ final class RestController {
 			'post_types'         => $allowed,
 			'taxonomies'         => $taxonomies,
 			'item_kind'          => 'post',
-			'job_type'           => 'posts',
 			'product_categories' => array(),
 		);
 
@@ -1134,13 +1170,11 @@ final class RestController {
 	): \WP_REST_Response {
 		$items     = array();
 		$item_kind = 'term';
-		$job_type  = 'terms';
 
 		if ( str_starts_with( $raw_type, 'tax:' ) ) {
 			$tax       = sanitize_key( substr( $raw_type, 4 ) );
 			$item_kind = 'term';
-			$job_type  = 'terms';
-			$raw_terms = taxonomy_exists( $tax ) ? get_terms(
+			$raw_terms = Roles::is_viewable_taxonomy( $tax ) ? get_terms(
 				array(
 					'taxonomy'   => $tax,
 					'hide_empty' => false,
@@ -1170,7 +1204,6 @@ final class RestController {
 			}
 		} elseif ( 'comments' === $raw_type ) {
 			$item_kind    = 'comment';
-			$job_type     = 'comments';
 			$raw_comments = get_comments(
 				array(
 					'status' => 'approve',
@@ -1200,11 +1233,17 @@ final class RestController {
 				}
 			}
 		} elseif ( 'users' === $raw_type ) {
-			$item_kind = 'user';
-			$job_type  = 'users';
-			$args      = array( 'number' => 200 );
+			$item_kind      = 'user';
+			$can_list_users = current_user_can( 'list_users' );
+			$args           = array( 'number' => 200 );
+			if ( ! $can_list_users ) {
+				$args['has_published_posts'] = ! empty( $allowed_post_types ) ? $allowed_post_types : array( 'post', 'page' );
+			}
 			if ( '' !== $search ) {
 				$args['search'] = '*' . $search . '*';
+				if ( ! $can_list_users ) {
+					$args['search_columns'] = array( 'display_name', 'user_nicename' );
+				}
 			}
 			$raw_users = get_users( $args );
 			if ( is_array( $raw_users ) ) {
@@ -1243,7 +1282,6 @@ final class RestController {
 			}
 		} elseif ( 'archives' === $raw_type ) {
 			$item_kind = 'archive';
-			$job_type  = 'archives';
 			foreach ( ContentTranslator::get_translatable_archives() as $arch ) {
 				if ( '' !== $search && false === stripos( $arch['label'] . ' ' . $arch['slug'], $search ) ) {
 					continue;
@@ -1278,7 +1316,6 @@ final class RestController {
 				'post_types'         => $allowed_post_types,
 				'taxonomies'         => $taxonomies,
 				'item_kind'          => $item_kind,
-				'job_type'           => $job_type,
 				'product_categories' => array(),
 			)
 		);
@@ -1290,18 +1327,18 @@ final class RestController {
 
 		$public_tax = get_taxonomies( array( 'public' => true, 'show_ui' => true ), 'names' );
 		unset( $public_tax['post_format'] );
-		$allowed_tax = array_values( $public_tax );
+		$allowed_tax = array_values( array_filter( $public_tax, static fn( $slug ): bool => Roles::is_viewable_taxonomy( (string) $slug ) ) );
 		if ( ! in_array( $tax, $allowed_tax, true ) ) {
 			$tax = $allowed_tax[0] ?? 'category';
 		}
 
-		$raw_terms = get_terms(
+		$raw_terms = Roles::is_viewable_taxonomy( $tax ) ? get_terms(
 			array(
 				'taxonomy'   => $tax,
 				'hide_empty' => false,
 				'number'     => 100,
 			)
-		);
+		) : array();
 
 		$terms = array();
 		if ( is_array( $raw_terms ) ) {
@@ -1319,9 +1356,10 @@ final class RestController {
 			}
 		}
 
-		$blogname        = (string) get_option( 'blogname', '' );
-		$blogdescription = (string) get_option( 'blogdescription', '' );
-		$site_rows       = '' !== $locale ? $this->plugin->translations()->get_for_object( 'site', 0, $locale ) : array();
+		$can_manage_site = Roles::can_manage();
+		$blogname        = $can_manage_site ? (string) get_option( 'blogname', '' ) : '';
+		$blogdescription = $can_manage_site ? (string) get_option( 'blogdescription', '' ) : '';
+		$site_rows       = ( $can_manage_site && '' !== $locale ) ? $this->plugin->translations()->get_for_object( 'site', 0, $locale ) : array();
 
 		return rest_ensure_response(
 			array(
@@ -1445,6 +1483,9 @@ final class RestController {
 						);
 					}
 				}
+				if ( empty( $m_items ) && ! current_user_can( 'edit_theme_options' ) ) {
+					continue;
+				}
 				$menus_out[] = array(
 					'id'    => (int) $menu->term_id,
 					'name'  => (string) $menu->name,
@@ -1484,7 +1525,7 @@ final class RestController {
 			$media_out[] = array(
 				'id'                 => $aid,
 				'title'              => (string) $att->post_title,
-				'thumb'              => is_string( $thumb ) ? $thumb : '',
+				'thumb'              => is_string( $thumb ) ? esc_url_raw( $thumb ) : '',
 				'source_alt'         => (string) get_post_meta( $aid, '_wp_attachment_image_alt', true ),
 				'source_caption'     => (string) $att->post_excerpt,
 				'translated_alt'     => (string) ( $rows['_wp_attachment_image_alt']['translated_text'] ?? '' ),
@@ -1649,7 +1690,7 @@ final class RestController {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'post_id dan target_locale wajib diisi.' ), 400 );
 		}
 
-		if ( ! Roles::can_translate_post( $post_id ) ) {
+		if ( ! Roles::can_translate() || ! Roles::can_translate_post( $post_id ) ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin menerjemahkan konten ini.' ), 403 );
 		}
 
@@ -1728,7 +1769,7 @@ final class RestController {
 			),
 			'statuses'         => $this->plugin->content()->get_post_status_map( $post_id ),
 			'excluded'         => $this->plugin->router()->is_post_excluded( $post_id ),
-			'live_editor_url'  => 'publish' === $post->post_status ? add_query_arg( 'mlbs_live_editor', '1', (string) get_permalink( $post_id ) ) : '',
+			'live_editor_url'  => 'publish' === $post->post_status ? esc_url_raw( add_query_arg( 'mlbs_live_editor', '1', (string) get_permalink( $post_id ) ) ) : '',
 		);
 
 		return rest_ensure_response( (array) apply_filters( 'multibasa_post_editor_extra_fields', $payload, $post, $locale ) );
@@ -1740,7 +1781,7 @@ final class RestController {
 		if ( ! ( $post instanceof \WP_Post ) ) {
 			return new \WP_REST_Response( array( 'message' => 'Post tidak ditemukan.' ), 404 );
 		}
-		if ( ! Roles::can_translate_post( $post_id ) ) {
+		if ( ( ! Roles::can_manage() && ! current_user_can( 'edit_post', $post_id ) ) || ! Roles::can_translate_post( $post_id ) ) {
 			return new \WP_REST_Response( array( 'message' => 'Anda tidak memiliki izin mengubah konten ini.' ), 403 );
 		}
 		$body     = $request->get_json_params();
@@ -1838,7 +1879,7 @@ final class RestController {
 		if ( 'global' === $parsed['type'] ) {
 			return array(
 				'label'    => 'Global (Semua Halaman)',
-				'live_url' => add_query_arg( 'mlbs_live_editor', '1', home_url( '/' ) ),
+				'live_url' => esc_url_raw( add_query_arg( 'mlbs_live_editor', '1', home_url( '/' ) ) ),
 			);
 		}
 		if ( 'post' === $parsed['type'] ) {
@@ -1850,7 +1891,7 @@ final class RestController {
 			$link  = get_permalink( $pid );
 			return array(
 				'label'    => '' !== trim( (string) $title ) ? (string) $title . " (#{$pid})" : "Halaman #{$pid}",
-				'live_url' => is_string( $link ) && '' !== $link ? add_query_arg( 'mlbs_live_editor', '1', $link ) : '',
+				'live_url' => is_string( $link ) && '' !== $link ? esc_url_raw( add_query_arg( 'mlbs_live_editor', '1', $link ) ) : '',
 			);
 		}
 		if ( 'term' === $parsed['type'] ) {
@@ -1865,7 +1906,7 @@ final class RestController {
 			$link = get_term_link( $term );
 			return array(
 				'label'    => (string) $term->name . " (Arsip #{$tid})",
-				'live_url' => is_string( $link ) && '' !== $link ? add_query_arg( 'mlbs_live_editor', '1', $link ) : '',
+				'live_url' => is_string( $link ) && '' !== $link ? esc_url_raw( add_query_arg( 'mlbs_live_editor', '1', $link ) ) : '',
 			);
 		}
 		if ( 'url_hash' === $parsed['type'] ) {
@@ -1874,7 +1915,7 @@ final class RestController {
 			}
 			return array(
 				'label'    => 'Halaman (' . $parsed['scope'] . ')',
-				'live_url' => add_query_arg( 'mlbs_live_editor', '1', home_url( '/' ) ),
+				'live_url' => esc_url_raw( add_query_arg( 'mlbs_live_editor', '1', home_url( '/' ) ) ),
 			);
 		}
 		return null;
@@ -1965,6 +2006,15 @@ final class RestController {
 		);
 		if ( 1 === preg_match( '/^(?:javascript|vbscript|data|file|filesystem|blob):/i', $scheme_probe ) ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Protokol URL tidak diperbolehkan.' ), 400 );
+		}
+		$existing_row = $this->plugin->translations()->get_visual_string_by_id( $id );
+		$existing_src = trim( (string) ( $existing_row['source_text'] ?? '' ) );
+		if ( 1 === preg_match( '#^(?:https?:|/|\./|\.\./)#i', $existing_src ) ) {
+			$clean_url = OutputFilter::validate_visual_url( $raw );
+			if ( '' === $clean_url ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Format atau protokol URL visual tidak valid.' ), 400 );
+			}
+			$text = $clean_url;
 		}
 
 		$ok = $this->plugin->translations()->update_visual_string_by_id( $id, $text );
@@ -2284,11 +2334,8 @@ final class RestController {
 			return Roles::can_translate_term( $term_id );
 		}
 		$trimmed = trim( $page_key );
-		if ( '' === $trimmed ) {
+		if ( '' === $trimmed || str_contains( $trimmed, '__' ) ) {
 			return false;
-		}
-		if ( str_contains( $trimmed, '__' ) ) {
-			return Roles::can_manage_visual_scope( $trimmed, true );
 		}
 		return Roles::can_manage_visual_scope( $trimmed, false );
 	}
@@ -3026,10 +3073,11 @@ final class RestController {
 	 * and editors may browse readable attachments without possessing `upload_files`.
 	 */
 	public function can_list_live_editor_media( ?\WP_REST_Request $request = null ): bool {
+		unset( $request );
 		if ( ! is_user_logged_in() ) {
 			return false;
 		}
-		return Roles::can_translate() || current_user_can( 'edit_posts' );
+		return Roles::can_translate() || current_user_can( 'upload_files' );
 	}
 
 	/**
@@ -3082,8 +3130,13 @@ final class RestController {
 		if ( ! current_user_can( 'read_post', $parent_id ) ) {
 			return false;
 		}
-		if ( '' !== (string) $parent->post_password && ! current_user_can( 'edit_post', $parent_id ) ) {
-			return false;
+		if ( ! current_user_can( 'edit_post', $parent_id ) ) {
+			if ( 'publish' !== (string) $parent->post_status || '' !== (string) $parent->post_password ) {
+				return false;
+			}
+			if ( function_exists( 'is_post_type_viewable' ) && ! is_post_type_viewable( (string) $parent->post_type ) ) {
+				return false;
+			}
 		}
 
 		return true;
@@ -3944,15 +3997,6 @@ final class RestController {
 
 		if ( '' === $domain || '' === $locale ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Domain dan bahasa target wajib dipilih.' ), 400 );
-		}
-
-		// Allow Pro companion add-on to handle async background queue when active.
-		$async_result = apply_filters( 'multibasa_gettext_ai_batch', null, $domain, $locale, is_array( $body ) ? $body : array() );
-		if ( $async_result instanceof \WP_REST_Response ) {
-			return $async_result;
-		}
-		if ( is_array( $async_result ) ) {
-			return rest_ensure_response( $async_result );
 		}
 
 		try {

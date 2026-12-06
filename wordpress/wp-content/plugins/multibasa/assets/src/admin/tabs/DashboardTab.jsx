@@ -33,7 +33,7 @@ export default function DashboardTab({
 	flagsUrl = '',
 	uiLang = 'id',
 	canManage = true,
-	jobCompletedTick = 0,
+	refreshTick = 0,
 	primaryTab = 'content',
 	primaryLabel = '',
 	onSettingsUpdated,
@@ -75,7 +75,7 @@ export default function DashboardTab({
 
 	useEffect(() => {
 		load(Boolean(stats));
-	}, [jobCompletedTick]);
+	}, [refreshTick]);
 
 	const dismissOnboarding = () => {
 		api.saveSettings({ onboarding_dismissed: true })

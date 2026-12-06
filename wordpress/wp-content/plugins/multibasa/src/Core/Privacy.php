@@ -101,23 +101,23 @@ final class Privacy {
 				'data'        => array(
 					array(
 						'name'  => __( 'Field', 'multibasa' ),
-						'value' => (string) ( $row['field_key'] ?? 'description' ),
+						'value' => esc_html( sanitize_text_field( (string) ( $row['field_key'] ?? 'description' ) ) ),
 					),
 					array(
 						'name'  => __( 'Source Language', 'multibasa' ),
-						'value' => (string) ( $row['source_locale'] ?? '' ),
+						'value' => esc_html( sanitize_text_field( (string) ( $row['source_locale'] ?? '' ) ) ),
 					),
 					array(
 						'name'  => __( 'Target Language', 'multibasa' ),
-						'value' => (string) ( $row['target_locale'] ?? '' ),
+						'value' => esc_html( sanitize_text_field( (string) ( $row['target_locale'] ?? '' ) ) ),
 					),
 					array(
 						'name'  => __( 'Translated Biography', 'multibasa' ),
-						'value' => (string) ( $row['translated_text'] ?? '' ),
+						'value' => esc_html( wp_strip_all_tags( (string) ( $row['translated_text'] ?? '' ) ) ),
 					),
 					array(
 						'name'  => __( 'Updated (UTC)', 'multibasa' ),
-						'value' => (string) ( $row['updated_at'] ?? '' ),
+						'value' => esc_html( sanitize_text_field( (string) ( $row['updated_at'] ?? '' ) ) ),
 					),
 				),
 			);

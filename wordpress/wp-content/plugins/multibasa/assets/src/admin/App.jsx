@@ -9,7 +9,6 @@ import {
 	LayoutGrid,
 	Puzzle,
 	SlidersHorizontal,
-	Sparkles,
 } from 'lucide-react';
 import { api } from './api/client';
 import { NAV_LABELS, pickText, resolveAdminLang, syncWpSubmenuLabels } from './i18n/ui';
@@ -29,7 +28,6 @@ import LanguagesTab from './tabs/LanguagesTab';
 import ProvidersTab from './tabs/ProvidersTab';
 import SetupWizard from './tabs/SetupWizard';
 import SwitcherTab from './tabs/SwitcherTab';
-import UpgradeTab from './tabs/UpgradeTab';
 
 const NAV_ICONS = {
 	dashboard: LayoutGrid,
@@ -40,7 +38,6 @@ const NAV_ICONS = {
 	gettext: Languages,
 	glossary: BookOpen,
 	switcher: SlidersHorizontal,
-	upgrade: Sparkles,
 };
 
 function NavIcon({ name, icon: CustomIcon }) {
@@ -57,7 +54,6 @@ const DEFAULT_TAB_SLUGS = {
 	gettext: 'multibasa-gettext',
 	glossary: 'multibasa-glossary',
 	switcher: 'multibasa-switcher',
-	upgrade: 'multibasa-upgrade',
 };
 
 function mergeNavExtensions(baseItems, extensionTabs) {
@@ -125,8 +121,6 @@ export default function App({ config }) {
 	const [assignableRoles, setAssignableRoles] = useState([]);
 	const [purgeSummary, setPurgeSummary] = useState(null);
 	const [catalog, setCatalog] = useState(config.catalog || {});
-	const [badgeLabel, setBadgeLabel] = useState(config.editionBadge || 'MultiBasa');
-	const [badgeTone, setBadgeTone] = useState(config.editionTone || 'neutral');
 	const [refreshTick, setRefreshTick] = useState(0);
 	const [toast, setToast] = useState(null);
 
@@ -199,29 +193,17 @@ export default function App({ config }) {
 			})
 			.catch((e) => notify(e.message || 'Gagal memuat konfigurasi MultiBasa.', 'err'));
 
-		const onJobsUpdated = () => setRefreshTick((n) => n + 1);
-		const onEditionBadge = (e) => {
-			const detail = e?.detail || {};
-			if (detail.label) setBadgeLabel(detail.label);
-			if (detail.tone) setBadgeTone(detail.tone);
-		};
-		window.addEventListener('mlbs:jobs-updated', onJobsUpdated);
-		window.addEventListener('mlbs:edition-badge', onEditionBadge);
+		const onRefresh = () => setRefreshTick((n) => n + 1);
+		window.addEventListener('mlbs:refresh', onRefresh);
 		return () => {
-			window.removeEventListener('mlbs:jobs-updated', onJobsUpdated);
-			window.removeEventListener('mlbs:edition-badge', onEditionBadge);
+			window.removeEventListener('mlbs:refresh', onRefresh);
 		};
 	}, []);
 
 	const navLabels = NAV_LABELS[uiLang] || NAV_LABELS.en;
-	const brandName = config.brandName || 'MultiBasa';
+	const brandName = 'MultiBasa';
 	const primaryTab = config.primaryTranslateTab || 'content';
 	const primaryLabel = config.primaryTranslateLabel || t('Terjemahkan konten', 'Translate content');
-	const monogram = brandName
-		.split(/\s+/)
-		.map((w) => w[0] || '')
-		.join('')
-		.slice(0, 2);
 
 	useEffect(() => {
 		syncWpSubmenuLabels(uiLang, tabSlugs, getExtensionNavLabels(extensions, uiLang));
@@ -237,7 +219,6 @@ export default function App({ config }) {
 				{ id: 'gettext', label: navLabels.gettext },
 				{ id: 'glossary', label: navLabels.glossary },
 				{ id: 'switcher', label: navLabels.switcher },
-				...(config.showUpgradeMenu ? [{ id: 'upgrade', label: navLabels.upgrade }] : []),
 			]
 		: [
 				{ id: 'dashboard', label: navLabels.dashboard },
@@ -252,14 +233,14 @@ export default function App({ config }) {
 			<header className="mlbs-topbar">
 				<div className="mlbs-brand">
 					{config.logoUrl ? (
-						<img src={config.logoUrl} alt={brandName} className="mlbs-brand-logo" width="36" height="36" />
+						<img src={config.logoUrl} alt="MultiBasa" className="mlbs-brand-logo" width="36" height="36" />
 					) : (
 						<span className="mlbs-brand-mark" aria-hidden="true">
-							{monogram || 'MB'}
+							MB
 						</span>
 					)}
 					<div>
-						<h1>{brandName}</h1>
+						<h1>MultiBasa</h1>
 						<div className="mlbs-brand-sub">
 							{t('Terjemahan AI WordPress BYOK, tanpa biaya per kata', 'BYOK WordPress AI translation, zero per-word fees')}
 						</div>
@@ -280,8 +261,8 @@ export default function App({ config }) {
 							{navLabels.wizard}
 						</a>
 					)}
-					<Badge tone={badgeTone} size="md" dot pill>
-						{badgeLabel} v{config.version || '1.0.0'}
+					<Badge tone="neutral" size="md" dot pill>
+						MultiBasa v{config.version || '1.0.0'}
 					</Badge>
 				</div>
 			</header>
@@ -365,7 +346,7 @@ export default function App({ config }) {
 										flagsUrl={config.flagsUrl || ''}
 										uiLang={uiLang}
 										canManage={canManage}
-										jobCompletedTick={refreshTick}
+										refreshTick={refreshTick}
 										primaryTab={primaryTab}
 										primaryLabel={primaryLabel}
 										onSettingsUpdated={setSettings}
@@ -409,7 +390,7 @@ export default function App({ config }) {
 										catalog={catalog}
 										uiLang={uiLang}
 										canManage={canManage}
-										jobCompletedTick={refreshTick}
+										refreshTick={refreshTick}
 										onNotify={notify}
 									/>
 								)}
@@ -431,9 +412,6 @@ export default function App({ config }) {
 										onNotify={notify}
 									/>
 								)}
-								{canManage && tab === 'upgrade' && config.showUpgradeMenu && (
-									<UpgradeTab uiLang={uiLang} />
-								)}
 								{activeExtensionTab &&
 									activeExtensionTab.render({
 										settings,
@@ -442,7 +420,7 @@ export default function App({ config }) {
 										uiLang,
 										wpAdminLocale,
 										canManage,
-										jobCompletedTick: refreshTick,
+										refreshTick,
 										onUpdated: setSettings,
 										onNavigate: navigateTab,
 										onNotify: notify,

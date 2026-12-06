@@ -782,8 +782,8 @@ final class LanguageStorage {
 			);
 		}
 
-		$files = glob( $real_legacy . DIRECTORY_SEPARATOR . '*' );
-		if ( ! is_array( $files ) ) {
+		$files = $this->list_directory_files( $real_legacy, '', true );
+		if ( empty( $files ) ) {
 			return $existing_state;
 		}
 
@@ -1002,9 +1002,9 @@ final class LanguageStorage {
 	 * @param string $locale   Target locale for temp naming.
 	 * @return bool True if archive parsed safely into verified protected storage.
 	 */
-	public function extract_official_pack_zip( string $zip_body, string $slug, string $locale ): bool {
+	public function extract_official_pack_zip( string $zip_body, string $slug, string $locale, bool $map_core_default = false ): bool {
 		// Reject empty or non-ZIP payloads before touching disk.
-		if ( strlen( $zip_body ) < 30 || ! str_starts_with( $zip_body, "PK\x03\x04" ) || ! class_exists( '\ZipArchive' ) ) {
+		if ( strlen( $zip_body ) < 30 || strlen( $zip_body ) > self::MAX_CATALOG_FILE_BYTES || ! str_starts_with( $zip_body, "PK\x03\x04" ) || ! class_exists( '\ZipArchive' ) ) {
 			return false;
 		}
 
@@ -1017,25 +1017,30 @@ final class LanguageStorage {
 			return false;
 		}
 
+		$safe_locale = preg_replace( '/[^a-zA-Z0-9_-]/', '', $locale ) ?? '';
 		$safe_prefix = function_exists( 'sanitize_file_name' )
-			? sanitize_file_name( $slug . '-' . $locale )
-			: (string) preg_replace( '/[^a-zA-Z0-9._-]/', '', $slug . '-' . $locale );
-		$tmp_zip = function_exists( 'wp_tempnam' )
-			? wp_tempnam( $safe_prefix . '.zip' )
-			: '';
-		if ( ! is_string( $tmp_zip ) || '' === $tmp_zip || is_link( $tmp_zip ) ) {
+			? sanitize_file_name( $slug . '-' . $safe_locale )
+			: (string) preg_replace( '/[^a-zA-Z0-9._-]/', '', $slug . '-' . $safe_locale );
+		if ( '' === $safe_locale || '' === $safe_prefix ) {
 			return false;
 		}
-		$fs_perm = $this->get_wp_filesystem();
-		if ( is_object( $fs_perm ) && method_exists( $fs_perm, 'chmod' ) ) {
-			$fs_perm->chmod( $tmp_zip, 0600 );
+
+		// Stage temporary archive strictly inside verified protected storage (never sys_get_temp_dir()).
+		$tmp_zip = $real_target . DIRECTORY_SEPARATOR . '.mlbs-pack-' . $safe_prefix . '-' . bin2hex( random_bytes( 6 ) ) . '.zip.tmp';
+		if ( dirname( $tmp_zip ) !== $real_target || is_link( $tmp_zip ) ) {
+			return false;
 		}
 
 		$zip_opened = false;
+		$wrote_any  = false;
 		$zip        = new \ZipArchive();
 		try {
 			if ( ! $this->put_file_bytes( $tmp_zip, $zip_body ) ) {
 				return false;
+			}
+			$fs_perm = $this->get_wp_filesystem();
+			if ( is_object( $fs_perm ) && method_exists( $fs_perm, 'chmod' ) ) {
+				$fs_perm->chmod( $tmp_zip, 0600 );
 			}
 			if ( true !== $zip->open( $tmp_zip ) ) {
 				return false;
@@ -1048,7 +1053,7 @@ final class LanguageStorage {
 				if ( '' === $base_name || str_contains( $entry_name, '..' ) || str_contains( $entry_name, '/' ) || str_contains( $entry_name, '\\' ) ) {
 					continue;
 				}
-				// Strictly accept .po / .mo only — never PHP or executable payloads.
+				// Strictly accept .po / .mo only — never PHP (.php / .l10n.php) or executable payloads.
 				if ( ! preg_match( '/^[a-zA-Z0-9._-]+\.(?:po|mo)$/i', $base_name ) ) {
 					continue;
 				}
@@ -1058,21 +1063,26 @@ final class LanguageStorage {
 				if ( '' === $safe_name || ! preg_match( '/\.(?:po|mo)$/i', $safe_name ) ) {
 					continue;
 				}
-				$stream = $zip->getFromIndex( $i );
-				if ( ! is_string( $stream ) || '' === $stream ) {
-					continue;
+				if ( $map_core_default ) {
+					$ext = strtolower( (string) pathinfo( $safe_name, PATHINFO_EXTENSION ) );
+					if ( $safe_name !== $safe_locale . '.' . $ext ) {
+						continue;
+					}
+					$safe_name = 'default-' . $safe_locale . '.' . $ext;
 				}
-				// Reject PHP tags embedded in downloaded .po text files.
-				if ( str_ends_with( strtolower( $safe_name ), '.po' ) && preg_match( '/<\?(?:php|=)/i', $stream ) ) {
+				$stream = $zip->getFromIndex( $i );
+				if ( ! is_string( $stream ) || '' === $stream || ! $this->validate_catalog_bytes( $safe_name, $stream ) ) {
 					continue;
 				}
 				$dest = $real_target . DIRECTORY_SEPARATOR . $safe_name;
 				if ( dirname( $dest ) !== $real_target || ( file_exists( $dest ) && is_link( $dest ) ) ) {
 					continue;
 				}
-				$this->atomic_write_staged_file( $real_target, $dest, $safe_name, $stream );
+				if ( $this->atomic_write_staged_file( $real_target, $dest, $safe_name, $stream ) ) {
+					$wrote_any = true;
+				}
 			}
-			return true;
+			return $wrote_any;
 		} finally {
 			if ( $zip_opened ) {
 				$zip->close();
@@ -1526,11 +1536,17 @@ final class LanguageStorage {
 				$base['errors'] = array_merge( $base['errors'], $prot['errors'] );
 			}
 			// Protect any nested subdirectories inside legacy folder against HTTP directory listing / direct access.
-			$subdirs = glob( $real_legacy . DIRECTORY_SEPARATOR . '*', GLOB_ONLYDIR );
-			if ( is_array( $subdirs ) ) {
-				foreach ( $subdirs as $subdir ) {
-					$sub_str = (string) $subdir;
-					$real_sd = ! is_link( $sub_str ) ? realpath( $sub_str ) : false;
+			$fs_legacy = $this->get_wp_filesystem();
+			$dir_items = ( is_object( $fs_legacy ) && method_exists( $fs_legacy, 'dirlist' ) )
+				? $fs_legacy->dirlist( $real_legacy, false, false )
+				: false;
+			if ( is_array( $dir_items ) ) {
+				foreach ( $dir_items as $sub_name => $sub_meta ) {
+					if ( is_array( $sub_meta ) && 'd' !== (string) ( $sub_meta['type'] ?? '' ) ) {
+						continue;
+					}
+					$sub_str = $real_legacy . DIRECTORY_SEPARATOR . (string) $sub_name;
+					$real_sd = ! is_link( $sub_str ) && is_dir( $sub_str ) ? realpath( $sub_str ) : false;
 					if ( false !== $real_sd && dirname( $real_sd ) === $real_legacy && $this->is_dir_writable( $real_sd ) ) {
 						$this->protect_directory( $real_sd );
 					}
@@ -1915,6 +1931,57 @@ final class LanguageStorage {
 		}
 		$mode = defined( 'FS_CHMOD_FILE' ) ? FS_CHMOD_FILE : 0644;
 		return (bool) $fs->put_contents( $path, $contents, $mode );
+	}
+
+	/**
+	 * Read file contents strictly via `WP_Filesystem` after rejecting symlinks.
+	 */
+	public function read_verified_file( string $path ): ?string {
+		return $this->read_file_bytes( $path );
+	}
+
+	/**
+	 * List files inside a directory strictly via `WP_Filesystem::dirlist()`.
+	 *
+	 * @param string $dir              Directory path.
+	 * @param string $suffix           Optional case-insensitive filename suffix filter (e.g. `.mo` or `-id_ID.mo`).
+	 * @param bool   $include_symlinks Include symlink entries (`'l'`) so migration callers can explicitly reject and log them.
+	 * @return array<int, string> Sorted full file paths.
+	 */
+	public function list_directory_files( string $dir, string $suffix = '', bool $include_symlinks = false ): array {
+		if ( '' === $dir || ! is_dir( $dir ) || is_link( $dir ) ) {
+			return array();
+		}
+		$real = realpath( $dir );
+		if ( false === $real ) {
+			return array();
+		}
+		$fs = $this->get_wp_filesystem();
+		if ( ! is_object( $fs ) || ! method_exists( $fs, 'dirlist' ) ) {
+			return array();
+		}
+		$entries = $fs->dirlist( $real, true, false );
+		if ( ! is_array( $entries ) ) {
+			return array();
+		}
+		$suffix_lc     = strtolower( $suffix );
+		$allowed_types = $include_symlinks ? array( 'f', 'l' ) : array( 'f' );
+		$out           = array();
+		foreach ( $entries as $entry_name => $entry_meta ) {
+			$name = (string) $entry_name;
+			if ( '' === $name || '.' === $name || '..' === $name ) {
+				continue;
+			}
+			if ( is_array( $entry_meta ) && isset( $entry_meta['type'] ) && ! in_array( (string) $entry_meta['type'], $allowed_types, true ) ) {
+				continue;
+			}
+			if ( '' !== $suffix_lc && ! str_ends_with( strtolower( $name ), $suffix_lc ) ) {
+				continue;
+			}
+			$out[] = $real . DIRECTORY_SEPARATOR . $name;
+		}
+		sort( $out, SORT_STRING );
+		return $out;
 	}
 
 	private function read_file_bytes( string $path ): ?string {

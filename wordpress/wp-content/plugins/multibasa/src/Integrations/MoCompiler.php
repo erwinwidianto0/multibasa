@@ -40,6 +40,7 @@ final class MoCompiler {
 	 */
 	public function compile_mo( array $entries, array $headers = array() ): string {
 		$entries = GettextTranslator::sanitize_gettext_entries( $entries );
+		$headers = GettextTranslator::sanitize_gettext_headers( $headers );
 		$map     = array();
 
 		$merged_headers = array_merge(
@@ -180,8 +181,8 @@ final class MoCompiler {
 		);
 
 		return function_exists( 'wp_json_encode' )
-			? (string) wp_json_encode( $payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES )
-			: (string) json_encode( $payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+			? (string) wp_json_encode( $payload, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP )
+			: (string) json_encode( $payload, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP );
 	}
 
 	/**

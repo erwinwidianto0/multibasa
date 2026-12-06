@@ -274,7 +274,6 @@ export default function SetupWizard({
 								catalog={catalog}
 								sourceLocale={form.source_locale}
 								targetLocales={form.target_locales}
-								limit={0}
 								flagsUrl={flagsUrl}
 								uiLang={uiLang}
 								onToggleTarget={toggleTargetLocale}

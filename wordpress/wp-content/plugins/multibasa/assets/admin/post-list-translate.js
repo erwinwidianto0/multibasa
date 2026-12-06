@@ -64,12 +64,24 @@
 		return '';
 	}
 
+	function safeUrl(raw) {
+		var s = String(raw == null ? '' : raw).trim();
+		if (!s || /[\x00-\x20\x7f"'`<>\\]/.test(s)) return '#';
+		if (/^https?:\/\//i.test(s) || (s.charAt(0) === '/' && s.charAt(1) !== '/') || s.indexOf('admin.php') === 0 || s === '#') {
+			return s;
+		}
+		return '#';
+	}
+
 	function updateTableRowBadges(postId, statuses) {
-		if (!postId || !statuses) return;
-		var container = document.querySelector('.mlbs-col-langs[data-post-id="' + postId + '"]');
+		var cleanPostId = Math.max(0, parseInt(postId, 10) || 0);
+		if (!cleanPostId || !statuses) return;
+		var container = document.querySelector('.mlbs-col-langs[data-post-id="' + cleanPostId + '"]');
 		if (!container) return;
 		Object.keys(statuses).forEach(function (loc) {
-			var pill = container.querySelector('.mlbs-col-pill[data-locale="' + loc + '"]');
+			var safeLoc = String(loc || '').replace(/[^a-zA-Z0-9_-]/g, '');
+			if (!safeLoc) return;
+			var pill = container.querySelector('.mlbs-col-pill[data-locale="' + safeLoc + '"]');
 			if (!pill) return;
 			var st = (statuses[loc] && statuses[loc].status) || 'untranslated';
 			pill.classList.remove('is-ok', 'is-warn');
@@ -167,13 +179,14 @@
 			rowsHtml =
 				'<div class="mlbs-pl-notice is-err">' +
 				escHtml(t('Belum ada bahasa target aktif. Tambahkan bahasa terlebih dahulu di pengaturan MultiBasa.', 'No target languages configured yet. Add languages in MultiBasa settings first.')) +
-				' <a href="' + escHtml(cfg.languagesPageUrl || '#') + '">' + escHtml(t('Atur Bahasa', 'Configure Languages')) + '</a></div>';
+				' <a href="' + escHtml(safeUrl(cfg.languagesPageUrl)) + '">' + escHtml(t('Atur Bahasa', 'Configure Languages')) + '</a></div>';
 		} else {
 			rowsHtml = '<div class="mlbs-pl-list">' + targets.map(function (loc) {
 				var meta = (cfg.catalog && cfg.catalog[loc]) || { native: loc, code: loc.slice(0, 2), flag: 'en' };
 				var checked = Boolean(state.selectedLocales[loc]);
 				var st = (state.statuses[loc] && state.statuses[loc].status) || 'untranslated';
-				var flagSrc = (cfg.flagsUrl || '') + (meta.flag || 'en') + '.svg';
+				var safeFlagSlug = String(meta.flag || 'en').replace(/[^a-z0-9_-]/gi, '') || 'en';
+				var flagSrc = safeUrl((cfg.flagsUrl || '') + safeFlagSlug + '.svg');
 				return (
 					'<div class="mlbs-pl-lang-row ' + (checked ? 'is-checked' : '') + '">' +
 						'<label class="mlbs-pl-lang-left">' +
@@ -205,7 +218,7 @@
 			return '<label><input type="checkbox" data-action="opt-addon" data-opt-key="' + escHtml(opt.key) + '" ' + (curVal ? 'checked' : '') + ' ' + (state.running ? 'disabled' : '') + ' /> ' + escHtml(t(opt.labelId, opt.labelEn)) + '</label>';
 		}).join('');
 		var customFooterLink = (addons.footerLinks && addons.footerLinks.length > 0) ? addons.footerLinks[0] : null;
-		var footerHref = customFooterLink && customFooterLink.href ? customFooterLink.href : (cfg.contentPageUrl || '#');
+		var footerHref = safeUrl(customFooterLink && customFooterLink.href ? customFooterLink.href : (cfg.contentPageUrl || '#'));
 		var footerLabel = customFooterLink ? t(customFooterLink.labelId, customFooterLink.labelEn) : t('Buka Pengelola Konten', 'Open Content Manager');
 
 		var html =

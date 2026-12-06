@@ -157,18 +157,23 @@ final class Roles {
 		if ( ! ( $post instanceof \WP_Post ) ) {
 			return false;
 		}
-		if ( 'trash' === $post->post_status || 'auto-draft' === $post->post_status ) {
+		if ( 'trash' === $post->post_status || 'auto-draft' === $post->post_status || 'revision' === $post->post_type ) {
 			return false;
 		}
-		if ( self::user_has_cap( $user_id, 'manage_options' ) || self::user_has_cap( $user_id, 'edit_post', $post_id ) ) {
+		if ( self::user_has_cap( $user_id, 'manage_options' ) ) {
 			return true;
 		}
+
 		$can_tr = $user_id > 0 ? self::can_user_translate( $user_id ) : self::can_translate();
-		if ( ! $can_tr ) {
-			return false;
-		}
+
 		if ( 'attachment' === $post->post_type ) {
 			if ( 'inherit' !== $post->post_status ) {
+				return false;
+			}
+			if ( ! $can_tr && ! self::user_has_cap( $user_id, 'edit_post', $post_id ) ) {
+				return false;
+			}
+			if ( ! self::user_has_cap( $user_id, 'read_post', $post_id ) ) {
 				return false;
 			}
 			$parent_id = (int) $post->post_parent;
@@ -177,10 +182,20 @@ final class Roles {
 			}
 			return 0 === $parent_id || self::can_user_translate_post( $user_id, $parent_id );
 		}
+
+		if ( function_exists( 'is_post_type_viewable' ) && ! is_post_type_viewable( (string) $post->post_type ) ) {
+			return false;
+		}
+		if ( self::user_has_cap( $user_id, 'edit_post', $post_id ) ) {
+			return true;
+		}
+		if ( ! $can_tr ) {
+			return false;
+		}
 		if ( 'publish' !== $post->post_status || '' !== (string) $post->post_password ) {
 			return false;
 		}
-		return function_exists( 'is_post_type_viewable' ) && is_post_type_viewable( (string) $post->post_type );
+		return true;
 	}
 
 	/**
@@ -245,6 +260,23 @@ final class Roles {
 	}
 
 	/**
+	 * Determine whether a taxonomy is publicly viewable on the frontend (excludes `nav_menu`, `link_category`, `wp_theme`, etc.).
+	 */
+	public static function is_viewable_taxonomy( string $taxonomy ): bool {
+		if ( '' === $taxonomy || 'post_format' === $taxonomy || ! function_exists( 'get_taxonomy' ) ) {
+			return false;
+		}
+		$tax = get_taxonomy( $taxonomy );
+		if ( ! is_object( $tax ) ) {
+			return false;
+		}
+		if ( function_exists( 'is_taxonomy_viewable' ) ) {
+			return (bool) is_taxonomy_viewable( $tax );
+		}
+		return ! empty( $tax->public );
+	}
+
+	/**
 	 * User-scoped taxonomy term translation authorization.
 	 */
 	public static function can_user_translate_term( int $user_id, int $term_id ): bool {
@@ -255,15 +287,16 @@ final class Roles {
 		if ( ! ( $term instanceof \WP_Term ) ) {
 			return false;
 		}
-		if ( self::user_has_cap( $user_id, 'manage_options' ) || self::user_has_cap( $user_id, 'edit_term', $term_id ) ) {
+		if ( self::user_has_cap( $user_id, 'manage_options' ) ) {
 			return true;
 		}
-		$can_tr = $user_id > 0 ? self::can_user_translate( $user_id ) : self::can_translate();
-		if ( ! $can_tr ) {
+		if ( ! self::is_viewable_taxonomy( (string) $term->taxonomy ) ) {
 			return false;
 		}
-		$tax = function_exists( 'get_taxonomy' ) ? get_taxonomy( (string) $term->taxonomy ) : null;
-		return is_object( $tax ) && ! empty( $tax->public );
+		if ( self::user_has_cap( $user_id, 'edit_term', $term_id ) ) {
+			return true;
+		}
+		return $user_id > 0 ? self::can_user_translate( $user_id ) : self::can_translate();
 	}
 
 	/**
@@ -298,7 +331,13 @@ final class Roles {
 			return false;
 		}
 		if ( function_exists( 'count_user_posts' ) ) {
-			return (int) count_user_posts( $target_user_id, array( 'post', 'page' ), true ) > 0;
+			$public_types = class_exists( '\MultiBasa\Integrations\ContentTranslator' ) && function_exists( 'get_post_types' )
+				? \MultiBasa\Integrations\ContentTranslator::get_public_post_types()
+				: array( 'post', 'page' );
+			if ( empty( $public_types ) ) {
+				$public_types = array( 'post', 'page' );
+			}
+			return (int) count_user_posts( $target_user_id, $public_types, true ) > 0;
 		}
 		return false;
 	}

@@ -29,26 +29,6 @@ final class GettextAiBatch {
 		$this->service = $service;
 	}
 
-	public function register_queue_handler( object $queue ): void {
-		if ( ! method_exists( $queue, 'register_handler' ) ) {
-			return;
-		}
-		$queue->register_handler(
-			'gettext',
-			function ( mixed $chunk_descriptor, string $target_locale, array $options ): void {
-				if ( ! is_array( $chunk_descriptor ) ) {
-					return;
-				}
-				$domain  = sanitize_key( (string) ( $chunk_descriptor['domain'] ?? '' ) );
-				$indices = is_array( $chunk_descriptor['indices'] ?? null ) ? $chunk_descriptor['indices'] : array();
-				if ( '' === $domain || empty( $indices ) ) {
-					return;
-				}
-				$this->translate_indices( $domain, $target_locale, $indices );
-			}
-		);
-	}
-
 	/**
 	 * Find all untranslated (and optionally fuzzy) entry indices for a domain/locale.
 	 *
@@ -99,27 +79,6 @@ final class GettextAiBatch {
 			'error'      => (string) ( $res['error'] ?? '' ),
 			'storage'    => $res['storage'] ?? null,
 		);
-	}
-
-	public function enqueue_missing( object $queue, string $domain, string $target_locale, bool $include_fuzzy = true ): int {
-		if ( ! method_exists( $queue, 'enqueue' ) ) {
-			return 0;
-		}
-		$indices = $this->find_missing_indices( $domain, $target_locale, $include_fuzzy );
-
-		if ( empty( $indices ) ) {
-			return 0;
-		}
-
-		$chunks = array();
-		foreach ( array_chunk( $indices, 40 ) as $group ) {
-			$chunks[] = array(
-				'domain'  => $domain,
-				'indices' => $group,
-			);
-		}
-
-		return (int) $queue->enqueue( 'gettext', $target_locale, $chunks, array( 'batch_size' => 1 ) );
 	}
 
 	/**

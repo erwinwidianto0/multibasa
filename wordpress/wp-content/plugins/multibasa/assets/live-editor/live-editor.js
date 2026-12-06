@@ -812,16 +812,24 @@
 		}
 	}
 
+	function safeHttpOrRelUrl(rawUrl) {
+		var s = String(rawUrl == null ? '' : rawUrl).trim();
+		if (!s || /[\x00-\x20\x7f"'`<>\\]/.test(s)) return '';
+		if (/^https?:\/\//i.test(s) || (s.charAt(0) === '/' && s.charAt(1) !== '/')) return s;
+		return '';
+	}
+
 	function reloadPreviewIframe() {
 		if (!iframeEl) return;
-		var reloadUrl = new URL(iframeEl.src || state.previewUrl, ORIGIN);
+		var reloadUrl = new URL(safeHttpOrRelUrl(iframeEl.src) || safeHttpOrRelUrl(state.previewUrl) || '/', ORIGIN);
 		reloadUrl.searchParams.set('mlbs_live_preview', '1');
 		reloadUrl.searchParams.set('_mlbs_r', String(Date.now()));
 		iframeEl.src = reloadUrl.toString();
 	}
 
 	function mountShell() {
-		var baseUrl = (cfg.languageUrls && cfg.languageUrls[state.editLocale]) || cfg.exitUrl || window.location.href;
+		var baseUrl = safeHttpOrRelUrl((cfg.languageUrls && cfg.languageUrls[state.editLocale]) || cfg.exitUrl) || window.location.href;
+		var safeFrameSrc = safeHttpOrRelUrl(state.previewUrl) || '/';
 		root.innerHTML =
 			'<aside id="mlbs-le-sidebar" class="mlbs-le-sidebar"></aside>' +
 			'<section class="mlbs-le-stage">' +
@@ -837,7 +845,7 @@
 					'</div>' +
 				'</div>' +
 				'<div id="mlbs-le-frame-wrap" class="mlbs-le-frame-wrap">' +
-					'<iframe id="mlbs-le-iframe" class="mlbs-le-iframe" src="' + esc(state.previewUrl) + '" title="Live Page Preview"></iframe>' +
+					'<iframe id="mlbs-le-iframe" class="mlbs-le-iframe" src="' + esc(safeFrameSrc) + '" title="Live Page Preview"></iframe>' +
 				'</div>' +
 			'</section>';
 
@@ -881,7 +889,8 @@
 		var defLocale = (state.contextData && state.contextData.default_locale) || cfg.defaultLocale || 'en_US';
 		var defMeta = (cfg.catalog && cfg.catalog[defLocale]) || { native: defLocale };
 		var dir = curMeta.dir === 'rtl' ? 'rtl' : 'ltr';
-		var exitHref = (cfg.languageUrls && cfg.languageUrls[state.editLocale]) || cfg.exitUrl || '/';
+		var exitHref = safeHttpOrRelUrl((cfg.languageUrls && cfg.languageUrls[state.editLocale]) || cfg.exitUrl) || '/';
+		var safeLogoUrl = safeHttpOrRelUrl(cfg.logoUrl);
 
 		var activeSourceList = state.tab === 'meta' ? metaItems : contentItems;
 		var filtered = activeSourceList.filter(function (it) {
@@ -1141,7 +1150,7 @@
 		sb.innerHTML =
 			'<div class="mlbs-le-topbar">' +
 				'<div class="mlbs-le-brand">' +
-					(cfg.logoUrl ? '<img src="' + esc(cfg.logoUrl) + '" alt="MultiBasa" />' : '') +
+					(safeLogoUrl ? '<img src="' + esc(safeLogoUrl) + '" alt="MultiBasa" />' : '') +
 					'<div>' +
 						'<div class="mlbs-le-brand-title">MultiBasa Live</div>' +
 						'<div class="mlbs-le-brand-sub" title="' + esc(state.pageContext.pageTitle || '') + '">' + esc(state.pageContext.pageTitle || state.pageContext.canonicalPath || '/') + '</div>' +
@@ -1208,8 +1217,11 @@
 									? '<div class="mlbs-le-help" style="text-align:center;padding:24px;">' + esc(t('Tidak ada gambar ditemukan.', 'No images found.')) + '</div>'
 									: '<div class="mlbs-le-media-grid">' +
 										state.mediaItems.map(function (mi) {
-											return '<button type="button" class="mlbs-le-media-tile" data-pick-media="' + esc(mi.url) + '" title="' + esc(mi.title) + '">' +
-												'<img src="' + esc(mi.thumb || mi.url) + '" alt="" />' +
+											var safeMediaUrl = safeHttpOrRelUrl(mi.url);
+											var safeMediaThumb = safeHttpOrRelUrl(mi.thumb) || safeMediaUrl;
+											if (!safeMediaUrl) return '';
+											return '<button type="button" class="mlbs-le-media-tile" data-pick-media="' + esc(safeMediaUrl) + '" title="' + esc(mi.title) + '">' +
+												'<img src="' + esc(safeMediaThumb) + '" alt="" />' +
 												'<span>' + esc(mi.title) + '</span>' +
 											'</button>';
 										}).join('') +

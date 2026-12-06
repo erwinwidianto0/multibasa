@@ -88,7 +88,7 @@ final class LiveEditor {
 			return;
 		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		if ( isset( $_GET['mlbs_live_preview'] ) && '1' === sanitize_text_field( wp_unslash( (string) $_GET['mlbs_live_preview'] ) ) ) {
+		if ( isset( $_GET['mlbs_live_preview'] ) && is_string( $_GET['mlbs_live_preview'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['mlbs_live_preview'] ) ) ) {
 			return;
 		}
 
@@ -135,9 +135,9 @@ final class LiveEditor {
 	 */
 	public function maybe_handle_live_mode(): void {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$is_editor = isset( $_GET['mlbs_live_editor'] ) && '1' === sanitize_text_field( wp_unslash( (string) $_GET['mlbs_live_editor'] ) );
+		$is_editor = isset( $_GET['mlbs_live_editor'] ) && is_string( $_GET['mlbs_live_editor'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['mlbs_live_editor'] ) );
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$is_preview = isset( $_GET['mlbs_live_preview'] ) && '1' === sanitize_text_field( wp_unslash( (string) $_GET['mlbs_live_preview'] ) );
+		$is_preview = isset( $_GET['mlbs_live_preview'] ) && is_string( $_GET['mlbs_live_preview'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['mlbs_live_preview'] ) );
 
 		if ( ! $is_editor && ! $is_preview ) {
 			return;
@@ -184,12 +184,13 @@ final class LiveEditor {
 			$b_js_ver  = $ver . ( defined( 'MLBS_DIR' ) && file_exists( MLBS_DIR . 'assets/live-editor/live-preview-bridge.js' ) ? '.' . (string) filemtime( MLBS_DIR . 'assets/live-editor/live-preview-bridge.js' ) : '' );
 			wp_enqueue_style( 'mlbs-live-preview-bridge', MLBS_URL . 'assets/live-editor/live-preview-bridge.css', array(), $b_css_ver );
 			wp_enqueue_script( 'mlbs-live-preview-bridge', MLBS_URL . 'assets/live-editor/live-preview-bridge.js', array(), $b_js_ver, true );
-			wp_localize_script(
+			$bridge_cfg = array(
+				'excludedSelectors' => $this->plugin->router()->get_excluded_selectors(),
+			);
+			wp_add_inline_script(
 				'mlbs-live-preview-bridge',
-				'mlbsPreviewBridgeConfig',
-				array(
-					'excludedSelectors' => $this->plugin->router()->get_excluded_selectors(),
-				)
+				'window.mlbsPreviewBridgeConfig = ' . wp_json_encode( $bridge_cfg, JSON_HEX_TAG | JSON_HEX_AMP ) . ';',
+				'before'
 			);
 		}
 	}

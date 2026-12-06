@@ -61,6 +61,17 @@ final class FreeProSeparationComplianceTest {
 			'mlbs-wiz-license',
 			'adminBulkUrl',
 			'bulkPageUrl',
+			'UpgradeTab',
+			'resolve_brand_label',
+			'filter_plugin_list_name',
+			'multibasa_admin_brand_label',
+			'multibasa_admin_logo_url',
+			'multibasa_telemetry_edition',
+			'multibasa_show_upgrade_menu',
+			'multibasa_gettext_ai_batch',
+			'langTileDisabled',
+			'editionBadge',
+			'jobCompletedTick',
 		);
 
 		$scan_roots = array(
@@ -137,16 +148,19 @@ final class FreeProSeparationComplianceTest {
 			}
 		}
 
+		if ( file_exists( ABSPATH . 'assets/src/admin/tabs/UpgradeTab.jsx' ) ) {
+			throw new \RuntimeException( 'UpgradeTab.jsx must not exist in Free plugin sources.' );
+		}
+
 		// Verify neutral extension hook files retain documented integration points.
 		$hook_expectations = array(
-			'src/Frontend/Router.php'        => array( 'multibasa_request_query_vars', 'multibasa_localized_post_url', 'multibasa_localized_internal_url' ),
-			'src/Database/TranslationRepo.php' => array( 'multibasa_import_allowed_object_types', 'multibasa_import_translated_text' ),
-			'src/Core/TelemetryClient.php'   => array( 'multibasa_telemetry_edition' ),
-			'src/Admin/AdminMenu.php'        => array( 'multibasa_admin_brand_label', 'multibasa_admin_logo_url', 'multibasa_admin_submenus', 'multibasa_admin_tab_slugs', 'multibasa_admin_config', 'multibasa_enqueue_addon_assets' ),
-			'src/Admin/MetaBox.php'          => array( 'multibasa_post_list_config', 'multibasa_enqueue_post_list_assets' ),
-			'src/Frontend/LiveEditor.php'    => array( 'multibasa_live_editor_enqueue_assets' ),
-			'src/Admin/RestController.php'   => array( 'multibasa_live_editor_can_save_item', 'multibasa_live_editor_save_authorize', 'multibasa_live_editor_translated_string', 'multibasa_register_rest_routes' ),
-			'src/Cli/MultiBasaCommand.php'   => array( 'multibasa_cli_translated_post' ),
+			'src/Frontend/Router.php'           => array( 'multibasa_request_query_vars', 'multibasa_excluded_query_vars', 'multibasa_localized_post_url', 'multibasa_localized_internal_url' ),
+			'src/Database/TranslationRepo.php'  => array( 'multibasa_import_allowed_object_types', 'multibasa_import_translated_text' ),
+			'src/Admin/AdminMenu.php'           => array( 'multibasa_admin_submenus', 'multibasa_admin_tab_slugs', 'multibasa_admin_config', 'multibasa_enqueue_addon_assets' ),
+			'src/Admin/MetaBox.php'             => array( 'multibasa_post_list_config', 'multibasa_enqueue_post_list_assets' ),
+			'src/Frontend/LiveEditor.php'       => array( 'multibasa_live_editor_enqueue_assets' ),
+			'src/Admin/RestController.php'      => array( 'multibasa_live_editor_can_save_item', 'multibasa_live_editor_save_authorize', 'multibasa_live_editor_translated_string', 'multibasa_register_rest_routes' ),
+			'src/Cli/MultiBasaCommand.php'      => array( 'multibasa_cli_translated_post' ),
 		);
 		foreach ( $hook_expectations as $rel => $hooks ) {
 			$src = (string) file_get_contents( ABSPATH . $rel );
@@ -201,6 +215,14 @@ final class FreeProSeparationComplianceTest {
 				'multibasa_enable_translated_slugs',
 				'find_object_by_slug',
 				'MLBS_PRO_LOADED',
+				'UpgradeTab',
+				'resolve_brand_label',
+				'multibasa_admin_brand_label',
+				'multibasa_telemetry_edition',
+				'multibasa_gettext_ai_batch',
+				'langTileDisabled',
+				'editionBadge',
+				'jobCompletedTick',
 			);
 
 			for ( $i = 0; $i < $zip->numFiles; ++$i ) {

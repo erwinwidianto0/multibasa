@@ -507,7 +507,6 @@ final class Plugin {
 		if ( 'product' !== $post_type ) {
 			return $response;
 		}
-		$response['job_type'] = 'woocommerce';
 		if ( taxonomy_exists( 'product_cat' ) ) {
 			$product_cats = array();
 			$raw_cats     = get_terms( array( 'taxonomy' => 'product_cat', 'hide_empty' => false ) );

@@ -87,9 +87,12 @@ final class ContentTranslator {
 		// Translate custom post meta / ACF text fields (opt-in via filter or ACF field objects).
 		$this->translate_custom_post_meta( $post_id, $post, $target_locale, $overwrite_manual );
 
-		// Translate featured image alt text if attached.
+		// Translate featured image alt text if attached and accessible to the acting user.
 		$thumb_id = (int) get_post_thumbnail_id( $post_id );
-		if ( $thumb_id > 0 ) {
+		if (
+			$thumb_id > 0
+			&& ( ! function_exists( 'is_user_logged_in' ) || ! is_user_logged_in() || \MultiBasa\Core\Roles::can_translate_post( $thumb_id ) )
+		) {
 			$alt = (string) get_post_meta( $thumb_id, '_wp_attachment_image_alt', true );
 			if ( '' !== trim( $alt ) ) {
 				$alt_res = $this->service->translate_field(
@@ -395,7 +398,7 @@ final class ContentTranslator {
 		unset( $taxes['post_format'] );
 		$list = array();
 		foreach ( $taxes as $slug => $obj ) {
-			if ( is_object( $obj ) ) {
+			if ( is_object( $obj ) && \MultiBasa\Core\Roles::is_viewable_taxonomy( (string) $slug ) ) {
 				$list[] = array(
 					'slug'  => (string) $slug,
 					'label' => (string) ( $obj->labels->name ?? $obj->label ?? $slug ),

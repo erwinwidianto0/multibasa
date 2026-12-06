@@ -603,27 +603,6 @@ final class Settings {
 	}
 
 	/**
-	 * Sanitize list of post type slugs for automatic publish/update translation.
-	 *
-	 * @param mixed $raw Array or comma/newline-separated string.
-	 * @return array<int, string>
-	 */
-	private function clean_post_type_list( mixed $raw ): array {
-		$items = is_array( $raw ) ? $raw : ( preg_split( '/[\r\n,]+/', (string) ( $raw ?? '' ) ) ?: array() );
-		$out   = array();
-		foreach ( $items as $item ) {
-			$slug = strtolower( preg_replace( '/[^a-zA-Z0-9_-]/', '', trim( (string) $item ) ) ?? '' );
-			if ( '' !== $slug && ! in_array( $slug, $out, true ) ) {
-				$out[] = substr( $slug, 0, 40 );
-				if ( count( $out ) >= 25 ) {
-					break;
-				}
-			}
-		}
-		return $out;
-	}
-
-	/**
 	 * Sanitize list of excluded relative URL paths (supports `*` wildcard).
 	 *
 	 * @param mixed $raw Array or newline-separated string.

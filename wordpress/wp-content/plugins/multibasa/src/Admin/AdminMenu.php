@@ -46,7 +46,6 @@ final class AdminMenu {
 		'gettext'   => 'multibasa-gettext',
 		'glossary'  => 'multibasa-glossary',
 		'switcher'  => 'multibasa-switcher',
-		'upgrade'   => 'multibasa-upgrade',
 	);
 
 	public function __construct( Plugin $plugin ) {
@@ -58,11 +57,40 @@ final class AdminMenu {
 		add_action( 'admin_notices', array( $this, 'render_storage_notice' ) );
 		add_action( 'admin_notices', array( $this, 'render_crypto_notice' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
-		add_filter( 'all_plugins', array( $this, 'filter_plugin_list_name' ), 20, 1 );
 		if ( defined( 'MLBS_BASENAME' ) ) {
 			add_filter( 'plugin_action_links_' . MLBS_BASENAME, array( $this, 'filter_plugin_action_links' ) );
 			add_filter( 'plugin_row_meta', array( $this, 'filter_plugin_row_meta' ), 10, 2 );
 		}
+	}
+
+	/**
+	 * Determine whether admin notices should render on the current screen.
+	 *
+	 * Non-exposure operational notices are scoped strictly to MultiBasa screens;
+	 * active HTTP exposure warnings also surface on Plugins and Site Health screens.
+	 *
+	 * @param bool $include_global_health_screens Allow Plugins / Site Health screens.
+	 * @return bool
+	 */
+	private function should_render_notice_on_current_screen( bool $include_global_health_screens = false ): bool {
+		if ( ! function_exists( 'get_current_screen' ) ) {
+			return true;
+		}
+		$screen = get_current_screen();
+		if ( ! is_object( $screen ) ) {
+			return false;
+		}
+		$screen_id = (string) ( $screen->id ?? '' );
+		if ( '' === $screen_id ) {
+			return false;
+		}
+		if ( isset( $this->page_hooks[ $screen_id ] ) || str_contains( $screen_id, 'multibasa' ) ) {
+			return true;
+		}
+		if ( $include_global_health_screens && in_array( $screen_id, array( 'plugins', 'plugins-network', 'site-health' ), true ) ) {
+			return true;
+		}
+		return false;
 	}
 
 	/**
@@ -86,17 +114,20 @@ final class AdminMenu {
 		if ( ! $exposed && ! $unprot && ! $leg_exp && ! $mig_bad ) {
 			return;
 		}
+		if ( ! $this->should_render_notice_on_current_screen( $exposed || ( is_array( $leg_probe ) && 'exposed' === ( $leg_probe['status'] ?? '' ) ) ) ) {
+			return;
+		}
 
 		$gettext_url = admin_url( 'admin.php?page=multibasa-gettext' );
 		if ( $exposed ) {
-			echo '<div class="notice notice-error"><p>'
+			echo '<div class="notice notice-error is-dismissible"><p>'
 				. esc_html__( 'MultiBasa Keamanan Penyimpanan: Direktori katalog bahasa merespons HTTP publik. Penulisan katalog dihentikan sampai aturan deny server web (atau UPLOADS di luar document root) aktif.', 'multibasa' )
 				. ' <a href="' . esc_url( $gettext_url ) . '">' . esc_html__( 'Periksa Tema & Plugin', 'multibasa' ) . '</a></p></div>';
 		} elseif ( $unprot ) {
 			$detail = '' !== (string) ( $blocked['error'] ?? '' )
 				? (string) $blocked['error']
 				: __( 'Proteksi HTTP langsung pada direktori katalog bahasa belum terverifikasi, sehingga penulisan katalog dihentikan.', 'multibasa' );
-			echo '<div class="notice notice-error"><p>'
+			echo '<div class="notice notice-warning is-dismissible"><p>'
 				. esc_html__( 'MultiBasa Keamanan Penyimpanan: ', 'multibasa' )
 				. esc_html( $detail )
 				. ' '
@@ -107,14 +138,14 @@ final class AdminMenu {
 			$leg_msg = ( is_array( $leg_block ) && ! empty( $leg_block['error'] ) )
 				? (string) $leg_block['error']
 				: __( 'Direktori lama wp-content/uploads/multibasa-languages/ masih terdeteksi belum terlindungi dari akses HTTP langsung. Terapkan aturan blokir HTTP atau migrasikan berkas ke direktori terlindungi dan hapus salinan lama yang terbuka.', 'multibasa' );
-			echo '<div class="notice notice-error"><p>'
+			echo '<div class="notice notice-warning is-dismissible"><p>'
 				. esc_html__( 'MultiBasa Direktori Legacy: ', 'multibasa' )
 				. esc_html( $leg_msg )
 				. ' <a href="' . esc_url( $gettext_url ) . '">' . esc_html__( 'Tinjau & Migrasikan', 'multibasa' ) . '</a></p></div>';
 		}
 		if ( $mig_bad ) {
 			$failed_n = (int) ( $migration['failed_count'] ?? 0 );
-			echo '<div class="notice notice-warning"><p>'
+			echo '<div class="notice notice-warning is-dismissible"><p>'
 				. esc_html(
 					sprintf(
 						/* translators: %d: number of files that failed migration verification */
@@ -130,7 +161,7 @@ final class AdminMenu {
 	 * Warn administrators when stored BYOK API keys can no longer be decrypted (e.g., WP salt rotation).
 	 */
 	public function render_crypto_notice(): void {
-		if ( ! Roles::can_manage() ) {
+		if ( ! Roles::can_manage() || ! $this->should_render_notice_on_current_screen( false ) ) {
 			return;
 		}
 		$failed = $this->plugin->crypto()->get_decryption_failed_providers();
@@ -138,7 +169,7 @@ final class AdminMenu {
 			return;
 		}
 		$prov_url = admin_url( 'admin.php?page=' . self::TAB_SLUGS['providers'] );
-		echo '<div class="notice notice-warning"><p>'
+		echo '<div class="notice notice-warning is-dismissible"><p>'
 			. esc_html(
 				sprintf(
 					/* translators: %s: comma-separated AI provider identifiers whose keys failed to decrypt */
@@ -181,23 +212,8 @@ final class AdminMenu {
 		return $out;
 	}
 
-	/**
-	 * Allow companion add-on plugins to filter plugin list metadata cleanly.
-	 *
-	 * @param mixed $plugins All installed plugins array.
-	 * @return mixed
-	 */
-	public function filter_plugin_list_name( mixed $plugins ): mixed {
-		if ( ! is_array( $plugins ) || ! defined( 'MLBS_BASENAME' ) || ! isset( $plugins[ MLBS_BASENAME ] ) ) {
-			return $plugins;
-		}
-
-		$plugins[ MLBS_BASENAME ] = apply_filters( 'multibasa_plugin_list_entry', $plugins[ MLBS_BASENAME ] );
-		return $plugins;
-	}
-
 	public function register_menu(): void {
-		$brand          = $this->resolve_brand_label();
+		$brand          = 'MultiBasa';
 		$can_manage     = Roles::can_manage();
 		$translate_cap  = $can_manage ? 'manage_options' : Roles::CAP_TRANSLATE;
 		$translator_set = (array) apply_filters( 'multibasa_translator_tabs', array( 'dashboard', 'content', 'glossary' ) );
@@ -237,10 +253,7 @@ final class AdminMenu {
 				'glossary'  => 'Glosarium',
 				'switcher'  => 'Switcher & Sistem',
 			);
-		if ( (bool) apply_filters( 'multibasa_show_upgrade_menu', false ) ) {
-			$submenus['upgrade'] = 'en' === $admin_lang ? 'MultiBasa Pro' : 'MultiBasa Pro';
-		}
-		$submenus = (array) apply_filters( 'multibasa_admin_submenus', $submenus, $admin_lang );
+		$submenus  = (array) apply_filters( 'multibasa_admin_submenus', $submenus, $admin_lang );
 		$tab_slugs = (array) apply_filters( 'multibasa_admin_tab_slugs', self::TAB_SLUGS );
 
 		foreach ( $submenus as $tab_id => $label ) {
@@ -341,16 +354,14 @@ final class AdminMenu {
 			wp_enqueue_script( 'mlbs-admin-spa', MLBS_URL . 'assets/build/admin/index.js', $deps, $js_ver, true );
 			wp_set_script_translations( 'mlbs-admin-spa', 'multibasa', MLBS_DIR . 'languages' );
 
-			// Pass ONLY non-sensitive boot config — NEVER pass BYOK API keys or entitlement data.
-			$brand_label = $this->resolve_brand_label();
-			$logo_url    = (string) apply_filters( 'multibasa_admin_logo_url', esc_url_raw( MLBS_URL . 'assets/images/logo.svg' ) );
+			// Pass ONLY non-sensitive boot config — NEVER pass BYOK API keys.
 			$boot_config = (array) apply_filters(
 				'multibasa_admin_config',
 				array(
 					'restUrl'           => esc_url_raw( rest_url( RestController::NAMESPACE ) ),
 					'nonce'             => wp_create_nonce( 'wp_rest' ),
 					'flagsUrl'          => esc_url_raw( MLBS_URL . 'assets/flags/' ),
-					'logoUrl'           => '' !== $logo_url ? esc_url_raw( $logo_url ) : '',
+					'logoUrl'           => esc_url_raw( MLBS_URL . 'assets/images/logo.svg' ),
 					'adminBaseUrl'      => esc_url_raw( admin_url( 'admin.php' ) ),
 					'profileUrl'        => esc_url_raw( admin_url( 'profile.php' ) ),
 					'initialTab'        => $initial_tab,
@@ -359,19 +370,16 @@ final class AdminMenu {
 					'wpAdminLocale'     => function_exists( 'determine_locale' ) ? (string) determine_locale() : (string) get_locale(),
 					'adminLang'         => $this->plugin->settings()->resolve_admin_language(),
 					'version'           => MLBS_VERSION,
-					'showUpgradeMenu'   => (bool) apply_filters( 'multibasa_show_upgrade_menu', false ),
 					'canManageSettings' => $can_manage,
 					'canTranslate'      => Roles::can_translate(),
-					'brandName'         => $brand_label,
 					'catalog'           => Settings::locale_catalog(),
 				)
 			);
-			wp_localize_script( 'mlbs-admin-spa', 'mlbsAdminConfig', $boot_config );
+			wp_add_inline_script(
+				'mlbs-admin-spa',
+				'window.mlbsAdminConfig = ' . wp_json_encode( $boot_config, JSON_HEX_TAG | JSON_HEX_AMP ) . ';',
+				'before'
+			);
 		}
-	}
-
-	private function resolve_brand_label(): string {
-		$label = (string) apply_filters( 'multibasa_admin_brand_label', 'MultiBasa' );
-		return '' !== trim( $label ) ? $label : 'MultiBasa';
 	}
 }

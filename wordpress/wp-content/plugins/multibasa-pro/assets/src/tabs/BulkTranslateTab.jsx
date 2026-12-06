@@ -156,8 +156,17 @@ export default function BulkTranslateTab({
 				setTotal(Number(res.total || 0));
 				if (res.post_types?.length) setPostTypes(res.post_types);
 				if (res.taxonomies?.length) setTaxonomies(res.taxonomies);
-				setItemKind(res.item_kind || 'post');
-				setCurrentJobType(res.job_type || (postType === 'product' ? 'woocommerce' : 'posts'));
+				const kind = res.item_kind || 'post';
+				setItemKind(kind);
+				const fallbackJobMap = {
+					term: 'terms',
+					comment: 'comments',
+					user: 'users',
+					archive: 'archives',
+				};
+				setCurrentJobType(
+					res.job_type || fallbackJobMap[kind] || (postType === 'product' ? 'woocommerce' : 'posts')
+				);
 				setProductCategories(res.product_categories || []);
 				setSelected([]);
 			})

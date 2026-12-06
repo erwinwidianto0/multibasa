@@ -29,7 +29,7 @@ function HighlightPlaceholders({ text }) {
 	);
 }
 
-export default function GettextTab({ settings, catalog, uiLang = 'id', canManage = true, jobCompletedTick = 0, onNotify }) {
+export default function GettextTab({ settings, catalog, uiLang = 'id', canManage = true, refreshTick = 0, onNotify }) {
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
 	const locales = useMemo(() => {
 		const list = [settings.source_locale || 'id_ID', ...(settings.target_locales || [])];
@@ -168,10 +168,10 @@ export default function GettextTab({ settings, catalog, uiLang = 'id', canManage
 	}, [domain, locale]);
 
 	useEffect(() => {
-		if (jobCompletedTick > 0 && domain && locale) {
+		if (refreshTick > 0 && domain && locale) {
 			loadCatalog(domain, locale);
 		}
-	}, [jobCompletedTick]);
+	}, [refreshTick]);
 
 	const updateEntry = (originalIdx, value, clearFuzzy = true) => {
 		setSaved(false);
@@ -235,15 +235,7 @@ export default function GettextTab({ settings, catalog, uiLang = 'id', canManage
 		setStartingAi(true);
 		api.startGettextAiBatch(domain, locale)
 			.then((res) => {
-				if (res.ok && res.job) {
-					window.dispatchEvent(new CustomEvent('mlbs:job-started', { detail: { job: res.job } }));
-					onNotify(
-						t(
-							`Antrean AI string #${res.job.id} dimulai untuk domain ${domain}.`,
-							`AI string job #${res.job.id} started for domain ${domain}.`
-						)
-					);
-				} else if (res.ok && Number(res.translated || 0) > 0) {
+				if (res.ok && Number(res.translated || 0) > 0) {
 					const rem = Number(res.remaining || 0);
 					onNotify(
 						rem > 0
@@ -257,6 +249,8 @@ export default function GettextTab({ settings, catalog, uiLang = 'id', canManage
 								)
 					);
 					loadCatalog(domain, locale, false);
+				} else if (res.ok && res.message) {
+					onNotify(res.message);
 				} else if (res.ok === false && res.error) {
 					if (res.storage) setStorageStatus(res.storage);
 					onNotify(res.error, 'err');

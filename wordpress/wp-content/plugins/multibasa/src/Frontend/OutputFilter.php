@@ -97,7 +97,7 @@ final class OutputFilter {
 		}
 
 		$row = $this->lookup_post_field( $id, 'post_title', $title_str );
-		return null !== $row ? sanitize_text_field( $row ) : $title_str;
+		return null !== $row ? self::escape_plain_display( sanitize_text_field( $row ) ) : $title_str;
 	}
 
 	public function filter_single_post_title( mixed $title, mixed $post = null ): string {
@@ -106,7 +106,7 @@ final class OutputFilter {
 			return $title_str;
 		}
 		$row = $this->lookup_post_field( (int) $post->ID, 'post_title', $title_str );
-		return null !== $row ? sanitize_text_field( $row ) : $title_str;
+		return null !== $row ? self::escape_plain_display( sanitize_text_field( $row ) ) : $title_str;
 	}
 
 	/**
@@ -261,7 +261,7 @@ final class OutputFilter {
 		if ( $queried instanceof \WP_Term ) {
 			$rows = $this->translations->get_for_object( 'term', (int) $queried->term_id, $this->router->get_current_locale() );
 			if ( ! empty( $rows['name']['translated_text'] ) ) {
-				return sanitize_text_field( (string) $rows['name']['translated_text'] );
+				return self::escape_plain_display( sanitize_text_field( (string) $rows['name']['translated_text'] ) );
 			}
 		}
 		return $title_str;
@@ -337,8 +337,9 @@ final class OutputFilter {
 			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core WordPress filter.
 			$length = (int) apply_filters( 'excerpt_length', 55 );
 			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core WordPress filter.
-			$more = (string) apply_filters( 'excerpt_more', ' [&hellip;]' );
-			return wp_trim_words( trim( $plain_source ), max( 10, $length ), $more );
+			$more    = (string) apply_filters( 'excerpt_more', ' [&hellip;]' );
+			$trimmed = wp_trim_words( trim( $plain_source ), max( 10, $length ), $more );
+			return function_exists( 'wp_kses_post' ) ? wp_kses_post( $trimmed ) : self::escape_plain_display( $trimmed );
 		}
 
 		return $excerpt_str;
@@ -465,7 +466,7 @@ final class OutputFilter {
 			return $title;
 		}
 		$row = $this->translations->find_by_source( $title, $this->router->get_current_locale(), 'widget', 0, 'title' );
-		return is_array( $row ) && '' !== (string) $row['translated_text'] ? sanitize_text_field( (string) $row['translated_text'] ) : $title;
+		return is_array( $row ) && '' !== (string) $row['translated_text'] ? self::escape_plain_display( sanitize_text_field( (string) $row['translated_text'] ) ) : $title;
 	}
 
 	/**
@@ -580,7 +581,7 @@ final class OutputFilter {
 		$rows = $this->translations->get_for_object( 'archive', 0, $this->router->get_current_locale() );
 		$key  = $slug . ':label';
 		if ( ! empty( $rows[ $key ]['translated_text'] ) ) {
-			return sanitize_text_field( (string) $rows[ $key ]['translated_text'] );
+			return self::escape_plain_display( sanitize_text_field( (string) $rows[ $key ]['translated_text'] ) );
 		}
 		return $str;
 	}
@@ -603,7 +604,7 @@ final class OutputFilter {
 				$rows = $this->translations->get_for_object( 'archive', 0, $this->router->get_current_locale() );
 				$key  = $slug . ':label';
 				if ( ! empty( $rows[ $key ]['translated_text'] ) ) {
-					return sanitize_text_field( (string) $rows[ $key ]['translated_text'] );
+					return self::escape_plain_display( sanitize_text_field( (string) $rows[ $key ]['translated_text'] ) );
 				}
 			}
 		}
@@ -651,7 +652,7 @@ final class OutputFilter {
 	public function maybe_start_visual_string_buffer(): void {
 		// Never buffer inside the Live Editor shell itself (allow live_preview so admins see live server overrides).
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		if ( isset( $_GET['mlbs_live_editor'] ) && '1' === sanitize_text_field( wp_unslash( (string) $_GET['mlbs_live_editor'] ) ) ) {
+		if ( isset( $_GET['mlbs_live_editor'] ) && is_string( $_GET['mlbs_live_editor'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['mlbs_live_editor'] ) ) ) {
 			return;
 		}
 		if (
@@ -834,7 +835,7 @@ final class OutputFilter {
 	/**
 	 * Apply visual string replacements to plain-text titles/labels without modifying markup structure.
 	 */
-	private function apply_visual_plain_text_safely( mixed $value ): mixed {
+	private function apply_visual_plain_text_safely( mixed $value, bool $escape_html = true ): mixed {
 		if (
 			$this->applying_visual_buffer
 			|| self::has_fatal_shutdown_error()
@@ -865,7 +866,11 @@ final class OutputFilter {
 			if ( null === $hit ) {
 				return $value;
 			}
-			$safe = TranslationRepo::sanitize_translation_text( 'visual_string', '', $decoded, $hit );
+			// Never pass entity-decoded HTML as $source_text so plain-text filters never switch into HTML-allow mode.
+			$safe = function_exists( 'wp_strip_all_tags' ) ? wp_strip_all_tags( $hit ) : strip_tags( $hit ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
+			if ( $escape_html ) {
+				$safe = self::escape_plain_display( $safe );
+			}
 			preg_match( '/^(\s*)/u', $value, $lm );
 			preg_match( '/(\s*)$/u', $value, $tm );
 			return ( $lm[1] ?? '' ) . $safe . ( $tm[1] ?? '' );
@@ -885,7 +890,7 @@ final class OutputFilter {
 		}
 		foreach ( array( 'title', 'tagline', 'site' ) as $key ) {
 			if ( isset( $parts[ $key ] ) && is_string( $parts[ $key ] ) ) {
-				$parts[ $key ] = $this->apply_visual_plain_text_safely( $parts[ $key ] );
+				$parts[ $key ] = $this->apply_visual_plain_text_safely( $parts[ $key ], false );
 			}
 		}
 		return $parts;
@@ -900,7 +905,7 @@ final class OutputFilter {
 		}
 		foreach ( array( 'alt', 'title' ) as $key ) {
 			if ( isset( $attr[ $key ] ) && is_string( $attr[ $key ] ) ) {
-				$attr[ $key ] = $this->apply_visual_plain_text_safely( $attr[ $key ] );
+				$attr[ $key ] = $this->apply_visual_plain_text_safely( $attr[ $key ], false );
 			}
 		}
 		return $attr;
@@ -1054,13 +1059,14 @@ final class OutputFilter {
 
 		$ver = defined( 'MLBS_VERSION' ) ? MLBS_VERSION : '1.0.0';
 		wp_enqueue_script( 'mlbs-dynamic-dom', MLBS_URL . 'assets/frontend/dynamic-dom.js', array(), $ver, true );
-		wp_localize_script(
+		$dyn_cfg = array(
+			'map'               => $plain_map,
+			'excludedSelectors' => $this->router->get_excluded_selectors(),
+		);
+		wp_add_inline_script(
 			'mlbs-dynamic-dom',
-			'mlbsDynamicDomConfig',
-			array(
-				'map'               => $plain_map,
-				'excludedSelectors' => $this->router->get_excluded_selectors(),
-			)
+			'window.mlbsDynamicDomConfig = ' . wp_json_encode( $dyn_cfg, JSON_HEX_TAG | JSON_HEX_AMP ) . ';',
+			'before'
 		);
 	}
 
@@ -1219,7 +1225,7 @@ final class OutputFilter {
 			'/(<title\b[^>]*>)([\s\S]*?)(<\/title>)/i',
 			function ( array $m ) use ( $lookup ): string {
 				$hit = $lookup( html_entity_decode( (string) $m[2], ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
-				return null !== $hit ? $m[1] . htmlspecialchars( $hit, ENT_NOQUOTES, 'UTF-8' ) . $m[3] : $m[0];
+				return null !== $hit ? $m[1] . self::escape_plain_display( $hit ) . $m[3] : $m[0];
 			},
 			$html
 		) ?? $html;
@@ -1234,7 +1240,7 @@ final class OutputFilter {
 					'/\bcontent=([\"\'])([\s\S]*?)\1/i',
 					function ( array $cm ) use ( $lookup ): string {
 						$hit = $lookup( html_entity_decode( $cm[2], ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
-						return null !== $hit ? 'content=' . $cm[1] . htmlspecialchars( $hit, ENT_QUOTES, 'UTF-8' ) . $cm[1] : $cm[0];
+						return null !== $hit ? 'content=' . $cm[1] . self::escape_attr_display( $hit ) . $cm[1] : $cm[0];
 					},
 					$tag
 				) ?? $tag;
@@ -1268,7 +1274,7 @@ final class OutputFilter {
 						$hit = $lookup( $decoded_text );
 					}
 					if ( null !== $hit ) {
-						$safe_hit = function_exists( 'wp_kses_post' ) ? wp_kses_post( $hit ) : $hit;
+						$safe_hit = function_exists( 'wp_kses_post' ) ? wp_kses_post( $hit ) : self::escape_plain_display( strip_tags( $hit ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
 						return '<' . $bm[1] . $bm[2] . '>' . $safe_hit . '</' . $bm[1] . '>';
 					}
 					return $bm[0];
@@ -1290,7 +1296,7 @@ final class OutputFilter {
 					function ( array $am ) use ( $lookup ): string {
 						$raw_val = html_entity_decode( $am[3], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 						$hit     = $lookup( $raw_val );
-						return null !== $hit ? $am[1] . '=' . $am[2] . htmlspecialchars( $hit, ENT_QUOTES, 'UTF-8' ) . $am[2] : $am[0];
+						return null !== $hit ? $am[1] . '=' . $am[2] . self::escape_attr_display( $hit ) . $am[2] : $am[0];
 					},
 					$attrs
 				) ?? $attrs;
@@ -1302,7 +1308,7 @@ final class OutputFilter {
 						function ( array $lm ) use ( $lookup ): string {
 							$raw_val = html_entity_decode( $lm[2], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 							$hit     = $lookup( $raw_val );
-							return null !== $hit ? 'label=' . $lm[1] . htmlspecialchars( $hit, ENT_QUOTES, 'UTF-8' ) . $lm[1] : $lm[0];
+							return null !== $hit ? 'label=' . $lm[1] . self::escape_attr_display( $hit ) . $lm[1] : $lm[0];
 						},
 						$attrs
 					) ?? $attrs;
@@ -1400,7 +1406,7 @@ final class OutputFilter {
 						function ( array $vm ) use ( $lookup ): string {
 							$raw_val = html_entity_decode( $vm[2], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 							$hit     = $lookup( $raw_val );
-							return null !== $hit ? 'value=' . $vm[1] . htmlspecialchars( $hit, ENT_QUOTES, 'UTF-8' ) . $vm[1] : $vm[0];
+							return null !== $hit ? 'value=' . $vm[1] . self::escape_attr_display( $hit ) . $vm[1] : $vm[0];
 						},
 						$attrs
 					) ?? $attrs;
@@ -1425,7 +1431,7 @@ final class OutputFilter {
 					preg_match( '/(\s*)$/u', $raw, $tm );
 					$lead  = $lm[1] ?? '';
 					$trail = $tm[1] ?? '';
-					return $m[1] . $lead . htmlspecialchars( $hit, ENT_NOQUOTES, 'UTF-8' ) . $trail . $m[3];
+					return $m[1] . $lead . self::escape_plain_display( $hit ) . $trail . $m[3];
 				}
 				return $m[0];
 			},
@@ -2201,11 +2207,9 @@ final class OutputFilter {
 			'allow-orientation-lock',
 			'allow-pointer-lock',
 			'allow-popups',
-			'allow-popups-to-escape-sandbox',
 			'allow-presentation',
 			'allow-same-origin',
 			'allow-scripts',
-			'allow-top-navigation-by-user-activation',
 		);
 
 		$tokens = array();
@@ -2265,5 +2269,17 @@ final class OutputFilter {
 
 		$prefix = ! empty( $kept_parts ) ? ' ' . implode( ' ', $kept_parts ) : '';
 		return $prefix . ' sandbox="' . $escaped . '"';
+	}
+
+	private static function escape_plain_display( string $text ): string {
+		return function_exists( 'esc_html' )
+			? esc_html( $text )
+			: htmlspecialchars( $text, ENT_QUOTES, 'UTF-8', false );
+	}
+
+	private static function escape_attr_display( string $text ): string {
+		return function_exists( 'esc_attr' )
+			? esc_attr( $text )
+			: htmlspecialchars( $text, ENT_QUOTES, 'UTF-8', false );
 	}
 }

@@ -20,7 +20,6 @@ export const NAV_LABELS = {
 		gettext: 'Tema & Plugin',
 		glossary: 'Glosarium',
 		switcher: 'Switcher & Sistem',
-		upgrade: 'MultiBasa Pro',
 	},
 	en: {
 		dashboard: 'Overview',
@@ -31,7 +30,6 @@ export const NAV_LABELS = {
 		gettext: 'Theme & Plugins',
 		glossary: 'Glossary',
 		switcher: 'Switcher & Settings',
-		upgrade: 'MultiBasa Pro',
 	},
 };
 
@@ -52,12 +50,7 @@ export function syncWpSubmenuLabels(lang, tabSlugs, extraLabels = {}) {
 		if (!match) return;
 		const tabId = slugToTab[match[1]];
 		if (tabId && labels[tabId]) {
-			const styledSpan = link.querySelector('.mlbs-wp-upgrade-label');
-			if (styledSpan) {
-				styledSpan.textContent = labels[tabId];
-			} else {
-				link.textContent = labels[tabId];
-			}
+			link.textContent = labels[tabId];
 		}
 	});
 }

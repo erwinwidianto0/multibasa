@@ -362,6 +362,7 @@ final class Router {
 		$posts_tbl  = $wpdb->posts;
 		$conditions = array();
 
+		$posts_id_col = (string) $wpdb->prepare( '%i.ID', $posts_tbl );
 		foreach ( $words as $word ) {
 			$like = '%' . $wpdb->esc_like( $word ) . '%';
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Subquery composed for WP_Query posts_search filter.
@@ -371,8 +372,8 @@ final class Router {
 				$this->current_locale,
 				$like
 			);
-			if ( is_string( $sub ) && '' !== $sub ) {
-				$conditions[] = "{$posts_tbl}.ID IN ({$sub})";
+			if ( is_string( $sub ) && '' !== $sub && '' !== $posts_id_col ) {
+				$conditions[] = "{$posts_id_col} IN ({$sub})";
 			}
 		}
 
@@ -442,7 +443,10 @@ final class Router {
 		if ( str_contains( $path, '/multibasa/v1/' ) || ( isset( $qvars['rest_route'] ) && str_contains( (string) $qvars['rest_route'], '/multibasa/v1/' ) ) ) {
 			return false;
 		}
-		if ( isset( $qvars['action'] ) && 'mlbs_track' === strtolower( trim( (string) $qvars['action'] ) ) ) {
+		$excluded_actions = function_exists( 'apply_filters' )
+			? array_map( 'strtolower', array_map( 'strval', (array) apply_filters( 'multibasa_excluded_query_vars', array() ) ) )
+			: array();
+		if ( isset( $qvars['action'] ) && in_array( strtolower( trim( (string) $qvars['action'] ) ), $excluded_actions, true ) ) {
 			return false;
 		}
 		if ( isset( $qvars['wc-ajax'] ) ) {
@@ -657,9 +661,9 @@ final class Router {
 	public function get_post_url_for_locale( \WP_Post $post, string $target_locale, string $current_url ): string {
 		$localized = $this->get_url_for_locale( $current_url, $target_locale );
 		if ( function_exists( 'apply_filters' ) ) {
-			return (string) apply_filters( 'multibasa_localized_post_url', $localized, $post, $target_locale, $current_url, $this );
+			$localized = (string) apply_filters( 'multibasa_localized_post_url', $localized, $post, $target_locale, $current_url, $this );
 		}
-		return $localized;
+		return $this->sanitize_output_url( $localized );
 	}
 
 	/**
@@ -724,6 +728,7 @@ final class Router {
 			$localized = (string) apply_filters( 'multibasa_localized_internal_url', $localized, $abs_url, $target_locale, $home_base_url, $this );
 		}
 
+		$localized = $this->sanitize_output_url( $localized );
 		return $is_relative && str_starts_with( $localized, $origin )
 			? substr( $localized, strlen( $origin ) )
 			: $localized;
@@ -915,7 +920,17 @@ final class Router {
 			return false;
 		}
 
-		return $localized;
+		return $this->sanitize_output_url( $localized );
+	}
+
+	/**
+	 * Sanitize URL output via `esc_url_raw()` when WordPress formatting functions are loaded.
+	 */
+	private function sanitize_output_url( string $url ): string {
+		if ( '' === $url ) {
+			return '';
+		}
+		return function_exists( 'esc_url_raw' ) ? esc_url_raw( $url ) : $url;
 	}
 
 	/**
@@ -1032,7 +1047,7 @@ final class Router {
 		if ( '' === $url_str || $this->should_bypass_request( $url_str ) ) {
 			return $url_str;
 		}
-		return $this->get_url_for_locale( $url_str, $this->current_locale );
+		return $this->sanitize_output_url( $this->get_url_for_locale( $url_str, $this->current_locale ) );
 	}
 
 	/**
@@ -1046,7 +1061,7 @@ final class Router {
 		if ( '' === $url_str || $this->should_bypass_request( $url_str ) ) {
 			return $url_str;
 		}
-		return $this->get_url_for_locale( $url_str, $this->current_locale );
+		return $this->sanitize_output_url( $this->get_url_for_locale( $url_str, $this->current_locale ) );
 	}
 
 	/**

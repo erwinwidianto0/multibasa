@@ -324,7 +324,12 @@ final class Switcher {
 			}
 		}
 
-		$rendered = function_exists( 'do_shortcode' ) ? do_shortcode( $content ) : $content;
+		$rendered  = function_exists( 'do_shortcode' ) ? do_shortcode( $content ) : $content;
+		$post_id   = function_exists( 'get_the_ID' ) ? (int) get_the_ID() : 0;
+		$author_id = ( $post_id > 0 && function_exists( 'get_post_field' ) ) ? (int) get_post_field( 'post_author', $post_id ) : 0;
+		if ( $author_id > 0 ) {
+			return OutputFilter::sanitize_secondary_html_for_user( $rendered, $author_id );
+		}
 		return OutputFilter::sanitize_secondary_html( $rendered );
 	}
 
@@ -418,16 +423,16 @@ final class Switcher {
 			return;
 		}
 		$nonce_key = 'mlbs_menu_vis_nonce_' . $id;
-		if ( ! isset( $_POST[ $nonce_key ] ) ) {
+		if ( ! isset( $_POST[ $nonce_key ] ) || ! is_string( $_POST[ $nonce_key ] ) ) {
 			return;
 		}
-		$nonce = sanitize_text_field( wp_unslash( (string) $_POST[ $nonce_key ] ) );
+		$nonce = sanitize_text_field( wp_unslash( $_POST[ $nonce_key ] ) );
 		if ( ! wp_verify_nonce( $nonce, 'mlbs_menu_vis_' . $id ) ) {
 			return;
 		}
 
-		$raw_mode = isset( $_POST['mlbs_menu_lang_mode'][ $id ] )
-			? sanitize_key( wp_unslash( (string) $_POST['mlbs_menu_lang_mode'][ $id ] ) )
+		$raw_mode = isset( $_POST['mlbs_menu_lang_mode'][ $id ] ) && is_string( $_POST['mlbs_menu_lang_mode'][ $id ] )
+			? sanitize_key( wp_unslash( $_POST['mlbs_menu_lang_mode'][ $id ] ) )
 			: 'all';
 
 		if ( ! in_array( $raw_mode, array( 'include', 'exclude' ), true ) ) {
@@ -484,7 +489,8 @@ final class Switcher {
 			);
 		}
 
-		$json = function_exists( 'wp_json_encode' ) ? (string) wp_json_encode( $payload ) : (string) json_encode( $payload );
+		$json_flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
+		$json       = function_exists( 'wp_json_encode' ) ? (string) wp_json_encode( $payload, $json_flags ) : (string) json_encode( $payload, $json_flags );
 
 		printf(
 			'<div class="mlbs-detect-banner" hidden data-current="%s" data-langs="%s" role="region" aria-label="%s"><span class="mlbs-detect-text"></span><div class="mlbs-detect-actions"><a class="mlbs-detect-go" href="#"></a><button type="button" class="mlbs-detect-close" aria-label="%s">&times;</button></div></div>',
@@ -586,9 +592,69 @@ final class Switcher {
 		);
 
 		if ( '' !== $html ) {
-			// Output is fully escaped inside render().
-			echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			echo wp_kses( $html, self::allowed_switcher_html() );
 		}
+	}
+
+	/**
+	 * Explicit `wp_kses` allowlist for language switcher markup (enforces output-time escaping).
+	 *
+	 * @return array<string, array<string, bool>>
+	 */
+	public static function allowed_switcher_html(): array {
+		return array(
+			'nav'    => array(
+				'class'      => true,
+				'aria-label' => true,
+			),
+			'ul'     => array(
+				'class' => true,
+			),
+			'li'     => array(
+				'class' => true,
+			),
+			'a'      => array(
+				'class'            => true,
+				'href'             => true,
+				'hreflang'         => true,
+				'lang'             => true,
+				'data-mlbs-locale' => true,
+				'data-mlbs-source' => true,
+				'aria-current'     => true,
+				'title'            => true,
+			),
+			'button' => array(
+				'type'          => true,
+				'class'         => true,
+				'aria-expanded' => true,
+			),
+			'span'   => array(
+				'class'       => true,
+				'aria-hidden' => true,
+			),
+			'img'    => array(
+				'class'       => true,
+				'src'         => true,
+				'alt'         => true,
+				'width'       => true,
+				'height'      => true,
+				'aria-hidden' => true,
+				'loading'     => true,
+			),
+			'svg'    => array(
+				'class'       => true,
+				'viewbox'     => true,
+				'fill'        => true,
+				'aria-hidden' => true,
+			),
+			'path'   => array(
+				'd'               => true,
+				'stroke'          => true,
+				'stroke-width'    => true,
+				'stroke-linecap'  => true,
+				'stroke-linejoin' => true,
+			),
+		);
 	}
 
 	/**

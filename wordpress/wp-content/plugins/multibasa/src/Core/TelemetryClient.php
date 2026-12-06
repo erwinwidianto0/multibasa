@@ -251,7 +251,7 @@ final class TelemetryClient {
 		return array(
 			'site_hash'            => $this->site_hash(),
 			'domain'               => '' !== $domain ? $domain : 'localhost',
-			'edition'              => function_exists( 'apply_filters' ) ? (string) apply_filters( 'multibasa_telemetry_edition', 'free' ) : 'free',
+			'edition'              => 'free',
 			'plugin_version'       => defined( 'MLBS_VERSION' ) ? (string) MLBS_VERSION : '1.0.0',
 			'wp_version'           => isset( $wp_version ) ? (string) $wp_version : '',
 			'php_version'          => PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION,

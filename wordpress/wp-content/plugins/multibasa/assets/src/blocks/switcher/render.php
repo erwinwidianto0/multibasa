@@ -26,6 +26,19 @@ $mlbs_html = \MultiBasa\Core\Plugin::instance()->switcher()->render(
 );
 
 if ( '' !== $mlbs_html ) {
-	// Output is fully escaped inside Switcher::render().
-	echo '<div ' . get_block_wrapper_attributes() . '>' . $mlbs_html . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	$mlbs_wrapper_html = '<div ' . get_block_wrapper_attributes() . '>' . $mlbs_html . '</div>';
+	echo wp_kses(
+		$mlbs_wrapper_html,
+		array_merge(
+			\MultiBasa\Frontend\Switcher::allowed_switcher_html(),
+			array(
+				'div' => array(
+					'id'    => true,
+					'class' => true,
+					'style' => true,
+					'align' => true,
+				),
+			)
+		)
+	);
 }

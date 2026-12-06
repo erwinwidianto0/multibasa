@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace MultiBasa\Admin;
 
 use MultiBasa\Core\Plugin;
+use MultiBasa\Core\Roles;
 use MultiBasa\Core\Settings;
 use MultiBasa\Frontend\Router;
 use MultiBasa\Integrations\ContentTranslator;
@@ -50,10 +51,10 @@ final class MetaBox {
 		if ( wp_is_post_revision( $post_id ) || ! current_user_can( 'edit_post', $post_id ) ) {
 			return;
 		}
-		if ( ! isset( $_POST['mlbs_exclusion_nonce'] ) ) {
+		if ( ! isset( $_POST['mlbs_exclusion_nonce'] ) || ! is_string( $_POST['mlbs_exclusion_nonce'] ) ) {
 			return;
 		}
-		$nonce = sanitize_text_field( wp_unslash( (string) $_POST['mlbs_exclusion_nonce'] ) );
+		$nonce = sanitize_text_field( wp_unslash( $_POST['mlbs_exclusion_nonce'] ) );
 		if ( ! wp_verify_nonce( $nonce, 'mlbs_save_post_exclusion' ) ) {
 			return;
 		}
@@ -98,20 +99,24 @@ final class MetaBox {
 	 * @return void
 	 */
 	public function enqueue_post_list_assets( string $hook_suffix ): void {
+		if ( ! Roles::can_translate() ) {
+			return;
+		}
 		if ( in_array( $hook_suffix, array( 'post.php', 'post-new.php' ), true ) ) {
 			if ( file_exists( MLBS_DIR . 'assets/admin/metabox.js' ) ) {
 				wp_enqueue_script( 'mlbs-metabox', MLBS_URL . 'assets/admin/metabox.js', array(), MLBS_VERSION, true );
-				wp_localize_script(
+				$metabox_cfg = array(
+					'restUrl'         => esc_url_raw( rest_url( RestController::NAMESPACE . '/translate/post' ) ),
+					'nonce'           => wp_create_nonce( 'wp_rest' ),
+					'labelProcessing' => __( 'Memproses...', 'multibasa' ),
+					'labelTranslate'  => __( 'Terjemahkan', 'multibasa' ),
+					'labelDone'       => __( 'Terjemahan selesai disimpan.', 'multibasa' ),
+					'labelFailed'     => __( 'Gagal menerjemahkan.', 'multibasa' ),
+				);
+				wp_add_inline_script(
 					'mlbs-metabox',
-					'mlbsMetaboxConfig',
-					array(
-						'restUrl'         => esc_url_raw( rest_url( RestController::NAMESPACE . '/translate/post' ) ),
-						'nonce'           => wp_create_nonce( 'wp_rest' ),
-						'labelProcessing' => __( 'Memproses...', 'multibasa' ),
-						'labelTranslate'  => __( 'Terjemahkan', 'multibasa' ),
-						'labelDone'       => __( 'Terjemahan selesai disimpan.', 'multibasa' ),
-						'labelFailed'     => __( 'Gagal menerjemahkan.', 'multibasa' ),
-					)
+					'window.mlbsMetaboxConfig = ' . wp_json_encode( $metabox_cfg, JSON_HEX_TAG | JSON_HEX_AMP ) . ';',
+					'before'
 				);
 			}
 			return;
@@ -147,10 +152,10 @@ final class MetaBox {
 				$pt
 			);
 			wp_enqueue_script( 'mlbs-post-list-translate', MLBS_URL . 'assets/admin/post-list-translate.js', array(), MLBS_VERSION, true );
-			wp_localize_script(
+			wp_add_inline_script(
 				'mlbs-post-list-translate',
-				'mlbsPostListConfig',
-				$post_list_config
+				'window.mlbsPostListConfig = ' . wp_json_encode( $post_list_config, JSON_HEX_TAG | JSON_HEX_AMP ) . ';',
+				'before'
 			);
 			do_action( 'multibasa_enqueue_post_list_assets', $hook_suffix, $pt );
 		}
@@ -164,7 +169,7 @@ final class MetaBox {
 	 * @return mixed
 	 */
 	public function add_row_translate_action( mixed $actions, mixed $post ): mixed {
-		if ( ! is_array( $actions ) || ! ( $post instanceof \WP_Post ) ) {
+		if ( ! Roles::can_translate() || ! is_array( $actions ) || ! ( $post instanceof \WP_Post ) ) {
 			return $actions;
 		}
 		if ( 'trash' === $post->post_status || ! current_user_can( 'edit_post', (int) $post->ID ) ) {
@@ -281,7 +286,7 @@ final class MetaBox {
 	 * @return mixed
 	 */
 	public function register_bulk_translate_action( mixed $actions ): mixed {
-		if ( ! is_array( $actions ) ) {
+		if ( ! Roles::can_translate() || ! is_array( $actions ) ) {
 			return $actions;
 		}
 		$ui_lang                            = $this->plugin->settings()->resolve_admin_language();
@@ -297,6 +302,9 @@ final class MetaBox {
 	 * @return void
 	 */
 	public function enqueue_editor_sidebar(): void {
+		if ( ! Roles::can_translate() ) {
+			return;
+		}
 		$js_path = MLBS_DIR . 'assets/build/editor/index.js';
 		if ( ! file_exists( $js_path ) ) {
 			return;
@@ -313,14 +321,15 @@ final class MetaBox {
 		$ver        = (string) ( $asset['version'] ?? MLBS_VERSION );
 
 		wp_enqueue_script( 'mlbs-editor-sidebar', MLBS_URL . 'assets/build/editor/index.js', $deps, $ver, true );
-		wp_localize_script(
+		$editor_cfg = array(
+			'sourceLocale'  => (string) $this->plugin->settings()->get( 'source_locale', 'id_ID' ),
+			'targetLocales' => $this->get_active_target_locales(),
+			'catalog'       => Settings::locale_catalog(),
+		);
+		wp_add_inline_script(
 			'mlbs-editor-sidebar',
-			'mlbsEditorConfig',
-			array(
-				'sourceLocale'  => (string) $this->plugin->settings()->get( 'source_locale', 'id_ID' ),
-				'targetLocales' => $this->get_active_target_locales(),
-				'catalog'       => Settings::locale_catalog(),
-			)
+			'window.mlbsEditorConfig = ' . wp_json_encode( $editor_cfg, JSON_HEX_TAG | JSON_HEX_AMP ) . ';',
+			'before'
 		);
 	}
 
@@ -395,22 +404,18 @@ final class MetaBox {
 				default                => '#f1f5f9;color:#475569;border:1px solid #e2e8f0',
 			};
 
-			printf(
-				'<div class="mlbs-mb-row" data-locale="%6$s" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;">
-					<div>
-						<div style="font-weight:600;color:#0f172a;">%1$s</div>
-						<span class="mlbs-mb-badge" style="display:inline-block;margin-top:3px;font-size:11px;padding:1px 6px;border-radius:999px;background:%2$s;">%3$s</span>
-					</div>
-					<button type="button" class="button button-small mlbs-mb-translate" data-post="%4$d" data-locale="%5$s">%7$s</button>
-				</div>',
-				esc_html( $label ),
-				esc_attr( $badge_bg ),
-				esc_html( $badge_text ),
-				(int) $post->ID,
-				esc_attr( $locale ),
-				esc_attr( $locale ),
-				esc_html__( 'Terjemahkan', 'multibasa' )
-			);
+			echo '<div class="mlbs-mb-row" data-locale="' . esc_attr( $locale ) . '" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;">';
+			echo '<div><div style="font-weight:600;color:#0f172a;">' . esc_html( $label ) . '</div>';
+			echo '<span class="mlbs-mb-badge" style="display:inline-block;margin-top:3px;font-size:11px;padding:1px 6px;border-radius:999px;background:' . esc_attr( $badge_bg ) . ';">' . esc_html( $badge_text ) . '</span></div>';
+			if ( Roles::can_translate() ) {
+				printf(
+					'<button type="button" class="button button-small mlbs-mb-translate" data-post="%1$d" data-locale="%2$s">%3$s</button>',
+					(int) $post->ID,
+					esc_attr( $locale ),
+					esc_html__( 'Terjemahkan', 'multibasa' )
+				);
+			}
+			echo '</div>';
 		}
 		if ( '' !== $live_url && 'publish' === $post->post_status ) {
 			printf(

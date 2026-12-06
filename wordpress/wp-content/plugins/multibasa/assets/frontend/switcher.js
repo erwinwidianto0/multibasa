@@ -78,7 +78,7 @@
 				}
 			}
 
-			if (hit && hit.url) {
+			if (hit && hit.url && (/^https?:\/\//i.test(String(hit.url)) || String(hit.url).indexOf('/') === 0)) {
 				var textEl = bar.querySelector('.mlbs-detect-text');
 				var goEl = bar.querySelector('.mlbs-detect-go');
 				var closeEl = bar.querySelector('.mlbs-detect-close');
@@ -87,7 +87,7 @@
 				}
 				if (goEl) {
 					goEl.textContent = hit.native;
-					goEl.href = hit.url;
+					goEl.href = String(hit.url);
 					goEl.setAttribute('data-mlbs-locale', hit.locale || '');
 					goEl.setAttribute('data-mlbs-source', 'detect_banner');
 				}

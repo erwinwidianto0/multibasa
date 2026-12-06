@@ -1,3 +1,4 @@
+import apiFetch from '@wordpress/api-fetch';
 import { BarChart3, Layers, ShieldCheck } from 'lucide-react';
 import LicenseTab from './LicenseTab';
 import ProLanguageSettings from './ProLanguageSettings';
@@ -8,6 +9,18 @@ import AnalyticsTab from './tabs/AnalyticsTab';
 import BulkTranslateTab from './tabs/BulkTranslateTab';
 import { setLocalProgress, startFullSiteAll, stopFullSiteAll, trackJob, useQueueStore } from './utils/queueStore';
 
+if (apiFetch && typeof apiFetch.use === 'function' && !window.__mlbsProApiMiddlewareRegistered) {
+	window.__mlbsProApiMiddlewareRegistered = true;
+	apiFetch.use((options, next) =>
+		next(options).then((res) => {
+			if (res && res.mode === 'async' && res.job && String(options?.path || '').includes('/gettext/ai-batch')) {
+				trackJob(res.job);
+			}
+			return res;
+		})
+	);
+}
+
 function BulkTranslateTabWrapper(ctx) {
 	const queue = useQueueStore();
 	return (
@@ -16,7 +29,7 @@ function BulkTranslateTabWrapper(ctx) {
 			catalog={ctx.catalog}
 			uiLang={ctx.uiLang}
 			canManage={ctx.canManage}
-			jobCompletedTick={ctx.jobCompletedTick}
+			jobCompletedTick={ctx.refreshTick || ctx.jobCompletedTick || 0}
 			fullSiteRunning={queue.fullSiteRunning}
 			onStartFullSiteAll={(options) =>
 				startFullSiteAll({
@@ -61,7 +74,7 @@ const extension = {
 		},
 	},
 	slots: {
-		shellBanner: (ctx) => <ProQueueShell uiLang={ctx.uiLang} onNotify={ctx.onNotify} />,
+		shellBanner: (ctx) => <ProQueueShell settings={ctx.settings} uiLang={ctx.uiLang} onNotify={ctx.onNotify} />,
 		languagesSettings: (ctx) => <ProLanguageSettings {...ctx} />,
 		generalSettings: (ctx) => <ProSettingsPanel {...ctx} />,
 		dashboardHealthRows: (ctx) => <ProHealthRows {...ctx} />,

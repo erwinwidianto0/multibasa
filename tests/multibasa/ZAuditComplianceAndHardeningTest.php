@@ -497,14 +497,13 @@ final class ZAuditComplianceAndHardeningTest {
 		$telemetry  = (string) file_get_contents( ABSPATH . 'src/Core/TelemetryClient.php' );
 		$foundation = (string) file_get_contents( ABSPATH . 'assets/src/admin/components/arc/foundation.css' );
 		$readme     = (string) file_get_contents( ABSPATH . 'readme.txt' );
-		$upgrade_ui = (string) file_get_contents( ABSPATH . 'assets/src/admin/tabs/UpgradeTab.jsx' );
 
+		$this->assertTrue( ! file_exists( ABSPATH . 'assets/src/admin/tabs/UpgradeTab.jsx' ), 'UpgradeTab.jsx must be absent from Free plugin.' );
 		$this->assertTrue( ! str_contains( $telemetry, 'wp_remote_post(' ) && str_contains( $telemetry, 'wp_safe_remote_post(' ), 'TelemetryClient must exclusively use wp_safe_remote_post().' );
 		$this->assertTrue( 0 === preg_match( '/^\s*:root\b/m', $foundation ), 'foundation.css must scope design tokens to .mlbs-admin rather than :root.' );
 
 		foreach ( array( '1-click update', '1-Click Update', 'pembaruan 1-klik', 'Pembaruan 1-Klik', 'white-label/updates' ) as $forbidden ) {
 			$this->assertTrue( false === stripos( $readme, $forbidden ), "readme.txt must not contain '{$forbidden}'." );
-			$this->assertTrue( false === stripos( $upgrade_ui, $forbidden ), "UpgradeTab.jsx must not contain '{$forbidden}'." );
 		}
 	}
 
@@ -567,5 +566,50 @@ final class ZAuditComplianceAndHardeningTest {
 				$GLOBALS['wp_filesystem']->rmdir( $tmp_uploads, true );
 			}
 		}
+	}
+
+	public function test_wporg_final_audit_invariants(): void {
+		$php_roots = array( ABSPATH . 'src', ABSPATH . 'assets/src/blocks' );
+		foreach ( $php_roots as $root ) {
+			$it = new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $root, \FilesystemIterator::SKIP_DOTS ) );
+			foreach ( $it as $file ) {
+				if ( ! $file->isFile() || 'php' !== strtolower( $file->getExtension() ) ) {
+					continue;
+				}
+				$path = $file->getPathname();
+				$code = (string) file_get_contents( $path );
+				$this->assertTrue( ! str_contains( $code, 'wp_localize_script(' ), "wp_localize_script must not appear in {$path}; use wp_add_inline_script." );
+				$this->assertTrue( ! str_contains( $code, 'OutputNotEscaped' ), "OutputNotEscaped phpcs suppression must not appear in {$path}." );
+				$this->assertTrue( ! str_contains( $code, 'wp_download_language_pack(' ), "wp_download_language_pack must not appear in {$path}." );
+				$this->assertTrue( 0 === preg_match( '/\binclude\s+\$/', $code ), "Dynamic PHP include must not appear in {$path}." );
+			}
+		}
+
+		$gettext_src = (string) file_get_contents( ABSPATH . 'src/Integrations/GettextTranslator.php' );
+		$this->assertTrue( str_contains( $gettext_src, 'WP_Translation_File::create' ), 'GettextTranslator must parse .l10n.php via WP_Translation_File::create.' );
+		$this->assertTrue( str_contains( $gettext_src, 'downloads.wordpress.org' ), 'GettextTranslator must pin language pack downloads to downloads.wordpress.org.' );
+
+		// Jed JSON compiler must hex-encode < and > so </script> never appears raw.
+		$compiler = new \MultiBasa\Integrations\MoCompiler();
+		$raw_json = $compiler->compile_jed_json(
+			array(
+				array(
+					'original'    => 'Click </script><script>alert(1)</script>',
+					'translation' => 'Klik </script><script>alert(2)</script>',
+				),
+			),
+			'testdom',
+			'id_ID'
+		);
+		$this->assertTrue( '' !== $raw_json && ! str_contains( strtolower( $raw_json ), '</script>' ), 'Jed JSON catalog must hex-encode </script> tags.' );
+
+		// Iframe sandbox attribute must drop sandbox-escaping tokens.
+		$ref = new \ReflectionMethod( \MultiBasa\Frontend\OutputFilter::class, 'enforce_iframe_sandbox_attribute' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$ref->setAccessible( true );
+		}
+		$escaped_test = (string) $ref->invoke( null, ' src="https://www.youtube.com/embed/xyz987" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"' );
+		$this->assertTrue( ! str_contains( $escaped_test, 'allow-popups-to-escape-sandbox' ), 'Iframe sandbox must strip allow-popups-to-escape-sandbox.' );
+		$this->assertTrue( ! str_contains( $escaped_test, 'allow-top-navigation-by-user-activation' ), 'Iframe sandbox must strip allow-top-navigation-by-user-activation.' );
 	}
 }

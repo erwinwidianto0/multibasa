@@ -103,13 +103,11 @@ final class Bootstrap {
 		add_filter( 'multibasa_import_settings_guard', array( $this, 'filter_import_settings_guard' ), 10, 2 );
 		add_filter( 'multibasa_import_allowed_object_types', array( $this, 'filter_import_allowed_object_types' ) );
 		add_filter( 'multibasa_import_translated_text', array( $this, 'filter_import_translated_text' ), 10, 5 );
-		add_filter( 'multibasa_telemetry_edition', static fn(): string => 'pro' );
+		add_filter( 'multibasa_excluded_query_vars', array( $this, 'filter_excluded_query_vars' ) );
 
-		// Admin Shell & UI hooks (all neutral extension points — Free holds zero Pro logic).
-		add_filter( 'multibasa_show_upgrade_menu', '__return_false' );
-		add_filter( 'multibasa_admin_brand_label', array( $this, 'filter_admin_brand_label' ) );
-		add_filter( 'multibasa_admin_logo_url', array( $this, 'filter_admin_logo_url' ) );
-		add_filter( 'multibasa_plugin_list_entry', array( $this, 'filter_plugin_list_entry' ) );
+		// Admin Shell & UI hooks (all WordPress Core or neutral extension points).
+		add_filter( 'all_plugins', array( $this, 'filter_all_plugins' ), 20 );
+		add_action( 'admin_menu', array( $this, 'apply_white_label_admin_menu' ), 999 );
 		add_filter( 'multibasa_admin_submenus', array( $this, 'filter_admin_submenus' ), 10, 2 );
 		add_filter( 'multibasa_admin_tab_slugs', array( $this, 'filter_admin_tab_slugs' ) );
 		add_filter( 'multibasa_translator_tabs', array( $this, 'filter_translator_tabs' ) );
@@ -130,7 +128,7 @@ final class Bootstrap {
 		$this->seo->register_queue_handlers( $this->queue );
 		$this->analytics_tracker->register_hooks();
 
-		// Register async queue handlers for Free's built-in WooCommerce & Gettext services.
+		// Register async queue handlers for WooCommerce & Gettext services.
 		$this->queue->register_handler(
 			'woocommerce',
 			function ( mixed $item, string $target_locale, array $options ): bool {
@@ -141,8 +139,21 @@ final class Bootstrap {
 				);
 			}
 		);
-		$this->plugin->gettext_ai()->register_queue_handler( $this->queue );
-		add_filter( 'multibasa_gettext_ai_batch', array( $this, 'filter_gettext_ai_batch_async' ), 10, 4 );
+		$this->queue->register_handler(
+			'gettext',
+			function ( mixed $item, string $target_locale ): bool {
+				if ( ! is_array( $item ) || empty( $item['domain'] ) || empty( $item['indices'] ) ) {
+					return false;
+				}
+				$res = $this->plugin->gettext_ai()->translate_indices(
+					(string) $item['domain'],
+					$target_locale,
+					(array) $item['indices']
+				);
+				return ! empty( $res['ok'] );
+			}
+		);
+		add_filter( 'rest_pre_dispatch', array( $this, 'intercept_gettext_ai_batch_rest' ), 10, 3 );
 
 		// Register Multilingual XML Sitemap provider.
 		add_action( 'init', array( $this, 'register_multilingual_sitemap' ), 25 );
@@ -300,25 +311,70 @@ final class Bootstrap {
 	}
 
 	/**
-	 * Upgrade Free's Gettext AI Batch endpoint to async background queue when Pro is active.
+	 * Upgrade Gettext AI Batch REST requests to async background queue when Pro is active.
 	 *
-	 * @param mixed                $result Existing response or null.
-	 * @param string               $domain Text domain.
-	 * @param string               $locale Target locale.
-	 * @param array<string, mixed> $body   Request payload.
+	 * @param mixed            $result  Response to replace the requested version with, or null.
+	 * @param \WP_REST_Server  $server  Server instance.
+	 * @param \WP_REST_Request $request Request used to generate the response.
 	 * @return mixed
 	 */
-	public function filter_gettext_ai_batch_async( mixed $result, string $domain, string $locale, array $body = array() ): mixed {
-		if ( null !== $result ) {
+	public function intercept_gettext_ai_batch_rest( mixed $result, \WP_REST_Server $server, \WP_REST_Request $request ): mixed {
+		unset( $server );
+		if ( null !== $result || 'POST' !== $request->get_method() || '/multibasa/v1/gettext/ai-batch' !== $request->get_route() ) {
 			return $result;
 		}
-		$job_id = $this->plugin->gettext_ai()->enqueue_missing( $this->queue, $domain, $locale, true );
-		return array(
-			'ok'     => $job_id > 0,
-			'mode'   => 'async',
-			'job_id' => $job_id,
-			'job'    => $job_id > 0 ? $this->jobs->find( $job_id ) : null,
+		if ( ! Roles::can_manage() ) {
+			return $result;
+		}
+		$body   = $request->get_json_params();
+		$domain = preg_replace( '/[^a-zA-Z0-9._-]/', '', (string) ( $body['domain'] ?? '' ) ) ?? '';
+		$locale = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
+		if ( '' === $domain || ! isset( \MultiBasa\Core\Settings::locale_catalog()[ $locale ] ) ) {
+			return $result;
+		}
+
+		$missing = $this->plugin->gettext_ai()->find_missing_indices( $domain, $locale, true );
+		if ( empty( $missing ) ) {
+			return rest_ensure_response(
+				array(
+					'ok'     => false,
+					'mode'   => 'async',
+					'job_id' => 0,
+					'job'    => null,
+				)
+			);
+		}
+		$chunks = array_chunk( $missing, 25 );
+		$items  = array();
+		foreach ( $chunks as $chunk ) {
+			$items[] = array(
+				'domain'  => $domain,
+				'indices' => $chunk,
+			);
+		}
+		$user_id = function_exists( 'get_current_user_id' ) ? (int) get_current_user_id() : 0;
+		$job_id  = $this->queue->enqueue( 'gettext', $locale, $items, array( 'domain' => $domain ), $user_id );
+		$job     = $job_id > 0 ? $this->jobs->find( $job_id ) : null;
+		return rest_ensure_response(
+			array(
+				'ok'      => $job_id > 0,
+				'mode'    => 'async',
+				'job_id'  => $job_id,
+				'job'     => $job,
+				'message' => $job_id > 0 ? sprintf( 'Antrean AI string #%d dimulai untuk domain %s.', $job_id, $domain ) : '',
+			)
 		);
+	}
+
+	/**
+	 * Exclude Pro analytics beacon query parameter from frontend HTML output filter.
+	 *
+	 * @param array<int, string> $vars Excluded query vars.
+	 * @return array<int, string>
+	 */
+	public function filter_excluded_query_vars( array $vars ): array {
+		$vars[] = 'mlbs_track';
+		return array_values( array_unique( $vars ) );
 	}
 
 	public function register_multilingual_sitemap(): void {
@@ -879,44 +935,65 @@ final class Bootstrap {
 		);
 	}
 
-	public function filter_admin_brand_label( string $label ): string {
+	/**
+	 * Apply Agency White-Label to WP Admin top-level menu directly via WordPress Core globals.
+	 */
+	public function apply_white_label_admin_menu(): void {
 		$wl = $this->plugin->settings()->get( 'white_label', array() );
-		if ( is_array( $wl ) && ! empty( $wl['enabled'] ) && $this->license->is_active( 'white_label' ) ) {
-			$custom = trim( (string) ( $wl['menu_label'] ?? '' ) );
-			if ( '' !== $custom ) {
-				return $custom;
+		if ( ! is_array( $wl ) || empty( $wl['enabled'] ) || ! $this->license->is_active( 'white_label' ) ) {
+			return;
+		}
+		$custom = trim( (string) ( $wl['menu_label'] ?? '' ) );
+		if ( '' === $custom || empty( $GLOBALS['menu'] ) || ! is_array( $GLOBALS['menu'] ) ) {
+			return;
+		}
+		foreach ( $GLOBALS['menu'] as $idx => $item ) {
+			if ( is_array( $item ) && 'multibasa' === ( $item[2] ?? '' ) ) {
+				// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+				$GLOBALS['menu'][ $idx ][0] = esc_html( $custom );
+				// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+				$GLOBALS['menu'][ $idx ][3] = esc_html( $custom );
 			}
 		}
-		return $label;
-	}
-
-	public function filter_admin_logo_url( string $url ): string {
-		$wl = $this->plugin->settings()->get( 'white_label', array() );
-		if ( is_array( $wl ) && ! empty( $wl['enabled'] ) && $this->license->is_active( 'white_label' ) ) {
-			return '';
-		}
-		return $url;
 	}
 
 	/**
-	 * @param array<string, mixed> $entry Plugin list metadata row.
-	 * @return array<string, mixed>
+	 * Apply Agency White-Label metadata directly via WordPress Core's `all_plugins` filter.
+	 *
+	 * @param mixed $plugins Installed plugins map.
+	 * @return mixed
 	 */
-	public function filter_plugin_list_entry( array $entry ): array {
+	public function filter_all_plugins( mixed $plugins ): mixed {
+		if ( ! is_array( $plugins ) ) {
+			return $plugins;
+		}
 		$wl = $this->plugin->settings()->get( 'white_label', array() );
-		if ( is_array( $wl ) && ! empty( $wl['enabled'] ) && $this->license->is_active( 'white_label' ) ) {
-			$custom_name = trim( (string) ( $wl['plugin_name'] ?? '' ) );
+		if ( ! is_array( $wl ) || empty( $wl['enabled'] ) || ! $this->license->is_active( 'white_label' ) ) {
+			return $plugins;
+		}
+		$custom_name = trim( (string) ( $wl['plugin_name'] ?? '' ) );
+		$targets     = array_filter(
+			array(
+				defined( 'MLBS_BASENAME' ) ? (string) MLBS_BASENAME : '',
+				defined( 'MLBS_PRO_BASENAME' ) ? (string) MLBS_PRO_BASENAME : '',
+			)
+		);
+		foreach ( $targets as $key ) {
+			if ( ! isset( $plugins[ $key ] ) || ! is_array( $plugins[ $key ] ) ) {
+				continue;
+			}
 			if ( '' !== $custom_name ) {
-				$entry['Name']  = $custom_name;
-				$entry['Title'] = $custom_name;
+				$suffix                  = ( defined( 'MLBS_PRO_BASENAME' ) && $key === MLBS_PRO_BASENAME ) ? ' Pro' : '';
+				$plugins[ $key ]['Name']  = $custom_name . $suffix;
+				$plugins[ $key ]['Title'] = $custom_name . $suffix;
 			}
 			if ( ! empty( $wl['hide_links'] ) ) {
-				$entry['Author']    = $custom_name ?: 'Agency';
-				$entry['AuthorURI'] = '';
-				$entry['PluginURI'] = '';
+				$plugins[ $key ]['Author']    = '' !== $custom_name ? $custom_name : 'Agency';
+				$plugins[ $key ]['AuthorURI'] = '';
+				$plugins[ $key ]['PluginURI'] = '';
 			}
 		}
-		return $entry;
+		return $plugins;
 	}
 
 	/**
@@ -994,13 +1071,19 @@ final class Bootstrap {
 	 */
 	public function filter_admin_config( array $config ): array {
 		$is_pro_active                    = $this->license->is_active();
+		$can_white_label                  = $this->license->is_active( 'white_label' );
+		$wl                               = $this->plugin->settings()->get( 'white_label', array() );
 		$admin_lang                       = (string) ( $config['adminLang'] ?? 'id' );
 		$config['isProActive']            = $is_pro_active;
+		$config['canWhiteLabel']          = $can_white_label;
 		$config['proVersion']             = defined( 'MLBS_PRO_VERSION' ) ? MLBS_PRO_VERSION : '1.0.0';
 		$config['editionBadge']           = $is_pro_active ? 'Pro' : 'Pro Add-on';
 		$config['editionTone']            = $is_pro_active ? 'info' : 'neutral';
 		$config['primaryTranslateTab']    = 'bulk';
 		$config['primaryTranslateLabel']  = 'en' === $admin_lang ? 'Bulk translate' : 'Terjemahkan massal';
+		if ( $can_white_label && is_array( $wl ) && ! empty( $wl['enabled'] ) ) {
+			$config['whiteLabelName'] = trim( (string) ( $wl['menu_label'] ?? '' ) );
+		}
 		return $config;
 	}
 

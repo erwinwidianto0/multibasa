@@ -13,7 +13,6 @@ export default function LanguagePicker({
 	catalog = {},
 	sourceLocale = 'id_ID',
 	targetLocales = [],
-	limit = 0,
 	flagsUrl = '',
 	uiLang = 'id',
 	variant = 'arc',
@@ -119,7 +118,6 @@ export default function LanguagePicker({
 					<div className={isWizard ? 'mlbs-lang-grid' : ui.langGrid}>
 						{filteredEntries.map(([loc, meta]) => {
 							const checked = targetLocales.includes(loc);
-							const atLimit = !checked && limit > 0 && targetLocales.length >= limit;
 							const code = resolveLocaleCode(loc, catalog);
 							const secondaryName = uiLang === 'en' ? meta.name : meta.name_id || meta.name;
 
@@ -128,7 +126,6 @@ export default function LanguagePicker({
 									<label
 										key={loc}
 										className={`mlbs-lang-item ${checked ? 'is-selected' : ''}`}
-										style={atLimit ? { opacity: 0.55 } : undefined}
 									>
 										<input type="checkbox" checked={checked} onChange={() => onToggleTarget(loc)} />
 										{flagsUrl && (
@@ -157,7 +154,6 @@ export default function LanguagePicker({
 									className={[
 										ui.langTile,
 										checked ? ui.langTileSelected : '',
-										atLimit ? ui.langTileDisabled : '',
 									]
 										.filter(Boolean)
 										.join(' ')}

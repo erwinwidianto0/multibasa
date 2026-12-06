@@ -66,7 +66,27 @@ if ( ! function_exists( 'wp_parse_url' ) ) {
 }
 if ( ! function_exists( 'esc_attr' ) ) {
 	function esc_attr( string $text ): string {
-		return htmlspecialchars( $text, ENT_QUOTES, 'UTF-8' );
+		return htmlspecialchars( $text, ENT_QUOTES, 'UTF-8', false );
+	}
+}
+if ( ! function_exists( 'esc_html' ) ) {
+	function esc_html( string $text ): string {
+		return htmlspecialchars( $text, ENT_QUOTES, 'UTF-8', false );
+	}
+}
+if ( ! function_exists( 'esc_url_raw' ) ) {
+	function esc_url_raw( string $url ): string {
+		$url = trim( $url );
+		if ( '' === $url || preg_match( '/^\s*(?:javascript|vbscript|data|file|filesystem|blob):/i', $url ) ) {
+			return '';
+		}
+		return $url;
+	}
+}
+if ( ! function_exists( 'wp_add_inline_script' ) ) {
+	function wp_add_inline_script( string $handle, string $data, string $position = 'after' ): bool {
+		$GLOBALS['mlbs_test_inline_scripts'][ $handle ][ $position ][] = $data;
+		return true;
 	}
 }
 

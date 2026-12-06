@@ -3,7 +3,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: multibasa\n"
-"POT-Creation-Date: 2026-12-06 12:51+0000\n"
+"POT-Creation-Date: 2026-12-06 14:33+0000\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -56,7 +56,7 @@ msgid "Deleted translated MultiBasa author biography entries for this user."
 msgstr ""
 
 #: src/Frontend/Switcher.php:85
-#: src/Frontend/Switcher.php:517
+#: src/Frontend/Switcher.php:523
 msgid "MultiBasa Language Switcher"
 msgstr ""
 
@@ -72,32 +72,32 @@ msgstr ""
 msgid "Tambahkan ke Menu"
 msgstr ""
 
-#: src/Frontend/Switcher.php:387
+#: src/Frontend/Switcher.php:392
 msgid "MultiBasa — Visibilitas Bahasa"
 msgstr ""
 
-#: src/Frontend/Switcher.php:389
+#: src/Frontend/Switcher.php:394
 msgid "Tampilkan di semua bahasa"
 msgstr ""
 
-#: src/Frontend/Switcher.php:390
+#: src/Frontend/Switcher.php:395
 msgid "Hanya tampil di bahasa terpilih"
 msgstr ""
 
-#: src/Frontend/Switcher.php:391
+#: src/Frontend/Switcher.php:396
 msgid "Sembunyikan di bahasa terpilih"
 msgstr ""
 
-#: src/Frontend/Switcher.php:493
+#: src/Frontend/Switcher.php:499
 msgid "Language Suggestion"
 msgstr ""
 
-#: src/Frontend/Switcher.php:494
+#: src/Frontend/Switcher.php:500
 msgid "Dismiss"
 msgstr ""
 
-#: src/Frontend/Switcher.php:670
-#: src/Frontend/Switcher.php:707
+#: src/Frontend/Switcher.php:736
+#: src/Frontend/Switcher.php:773
 msgid "Language Switcher"
 msgstr ""
 
@@ -105,124 +105,124 @@ msgstr ""
 msgid "Buka Live Visual Page Translator MultiBasa untuk halaman ini"
 msgstr ""
 
-#: src/Admin/MetaBox.php:110
+#: src/Admin/MetaBox.php:111
 msgid "Memproses..."
 msgstr ""
 
-#: src/Admin/MetaBox.php:111
-#: src/Admin/MetaBox.php:412
+#: src/Admin/MetaBox.php:112
+#: src/Admin/MetaBox.php:415
 msgid "Terjemahkan"
 msgstr ""
 
-#: src/Admin/MetaBox.php:112
+#: src/Admin/MetaBox.php:113
 msgid "Terjemahan selesai disimpan."
 msgstr ""
 
-#: src/Admin/MetaBox.php:113
+#: src/Admin/MetaBox.php:114
 msgid "Gagal menerjemahkan."
 msgstr ""
 
-#: src/Admin/MetaBox.php:339
+#: src/Admin/MetaBox.php:348
 msgid "MultiBasa — Status Terjemahan"
 msgstr ""
 
-#: src/Admin/MetaBox.php:354
+#: src/Admin/MetaBox.php:363
 msgid "Belum ada bahasa target aktif."
 msgstr ""
 
-#: src/Admin/MetaBox.php:356
+#: src/Admin/MetaBox.php:365
 msgid "Atur Bahasa"
 msgstr ""
 
-#: src/Admin/MetaBox.php:379
+#: src/Admin/MetaBox.php:388
 msgid "Kecualikan halaman ini dari terjemahan MultiBasa"
 msgstr ""
 
-#: src/Admin/MetaBox.php:387
+#: src/Admin/MetaBox.php:396
 msgid "Tersimpan (AI)"
 msgstr ""
 
-#: src/Admin/MetaBox.php:388
+#: src/Admin/MetaBox.php:397
 msgid "Edit Manual"
 msgstr ""
 
-#: src/Admin/MetaBox.php:389
+#: src/Admin/MetaBox.php:398
 msgid "Perlu Update"
 msgstr ""
 
-#: src/Admin/MetaBox.php:390
+#: src/Admin/MetaBox.php:399
 msgid "Belum"
 msgstr ""
 
-#: src/Admin/MetaBox.php:419
+#: src/Admin/MetaBox.php:424
 msgid "Buka Visual Editor"
 msgstr ""
 
-#: src/Admin/AdminMenu.php:93
+#: src/Admin/AdminMenu.php:124
 msgid "MultiBasa Keamanan Penyimpanan: Direktori katalog bahasa merespons HTTP publik. Penulisan katalog dihentikan sampai aturan deny server web (atau UPLOADS di luar document root) aktif."
 msgstr ""
 
-#: src/Admin/AdminMenu.php:94
+#: src/Admin/AdminMenu.php:125
 msgid "Periksa Tema & Plugin"
 msgstr ""
 
-#: src/Admin/AdminMenu.php:98
+#: src/Admin/AdminMenu.php:129
 msgid "Proteksi HTTP langsung pada direktori katalog bahasa belum terverifikasi, sehingga penulisan katalog dihentikan."
 msgstr ""
 
-#: src/Admin/AdminMenu.php:100
+#: src/Admin/AdminMenu.php:131
 msgid "MultiBasa Keamanan Penyimpanan: "
 msgstr ""
 
-#: src/Admin/AdminMenu.php:103
+#: src/Admin/AdminMenu.php:134
 msgid "Konfigurasikan aturan deny server web atau pindahkan UPLOADS ke luar document root lalu uji ulang."
 msgstr ""
 
-#: src/Admin/AdminMenu.php:104
+#: src/Admin/AdminMenu.php:135
 msgid "Buka Instruksi & Verifikasi"
 msgstr ""
 
-#: src/Admin/AdminMenu.php:109
+#: src/Admin/AdminMenu.php:140
 msgid "Direktori lama wp-content/uploads/multibasa-languages/ masih terdeteksi belum terlindungi dari akses HTTP langsung. Terapkan aturan blokir HTTP atau migrasikan berkas ke direktori terlindungi dan hapus salinan lama yang terbuka."
 msgstr ""
 
-#: src/Admin/AdminMenu.php:111
+#: src/Admin/AdminMenu.php:142
 msgid "MultiBasa Direktori Legacy: "
 msgstr ""
 
-#: src/Admin/AdminMenu.php:113
+#: src/Admin/AdminMenu.php:144
 msgid "Tinjau & Migrasikan"
 msgstr ""
 
-#: src/Admin/AdminMenu.php:121
+#: src/Admin/AdminMenu.php:152
 msgid "MultiBasa Migrasi Penyimpanan: %d berkas di folder lama multibasa-languages/ memerlukan verifikasi sebelum/saat disalin ke multibasa/languages/. Berkas lama tetap aman dan tidak dihapus."
 msgstr ""
 
-#: src/Admin/AdminMenu.php:125
+#: src/Admin/AdminMenu.php:156
 msgid "Verifikasi Ulang"
 msgstr ""
 
-#: src/Admin/AdminMenu.php:145
+#: src/Admin/AdminMenu.php:176
 msgid "MultiBasa Keamanan API Key: Kunci terenkripsi untuk provider (%s) tidak dapat didekripsi (kemungkinan AUTH_KEY/SALT WordPress berubah atau ekstensi OpenSSL tidak aktif). Silakan simpan ulang API key Anda di pengaturan Provider AI."
 msgstr ""
 
-#: src/Admin/AdminMenu.php:149
+#: src/Admin/AdminMenu.php:180
 msgid "Perbarui API Key"
 msgstr ""
 
-#: src/Admin/AdminMenu.php:160
+#: src/Admin/AdminMenu.php:191
 msgid "Settings"
 msgstr ""
 
-#: src/Admin/AdminMenu.php:180
+#: src/Admin/AdminMenu.php:211
 msgid "Docs & FAQs"
 msgstr ""
 
-#: src/Admin/AdminMenu.php:269
+#: src/Admin/AdminMenu.php:282
 msgid "Anda tidak memiliki izin mengakses halaman ini."
 msgstr ""
 
-#: src/Admin/AdminMenu.php:277
+#: src/Admin/AdminMenu.php:290
 msgid "Hanya Administrator yang dapat mengakses pengaturan ini."
 msgstr ""
 
@@ -523,7 +523,7 @@ msgstr ""
 msgid "Warna Teks Aktif"
 msgstr ""
 
-#: src/Integrations/ElementorSwitcherWidget.php:375
+#: src/Integrations/ElementorSwitcherWidget.php:374
 msgid "Tambahkan minimal 1 bahasa target di MultiBasa → Bahasa & URL."
 msgstr ""
 

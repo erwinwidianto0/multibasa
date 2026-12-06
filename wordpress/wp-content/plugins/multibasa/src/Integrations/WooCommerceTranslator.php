@@ -253,7 +253,7 @@ final class WooCommerceTranslator {
 			return $str;
 		}
 		$row = $this->translations->find_by_source( $str, $this->router->get_current_locale(), 'wc_attr', 0, sanitize_key( $str ) );
-		return is_array( $row ) && '' !== (string) $row['translated_text'] ? sanitize_text_field( (string) $row['translated_text'] ) : $str;
+		return is_array( $row ) && '' !== (string) $row['translated_text'] ? esc_html( sanitize_text_field( (string) $row['translated_text'] ) ) : $str;
 	}
 
 	/**
@@ -266,7 +266,7 @@ final class WooCommerceTranslator {
 		if ( function_exists( 'is_shop' ) && function_exists( 'wc_get_page_id' ) && is_shop() ) {
 			$shop_id = (int) wc_get_page_id( 'shop' );
 			if ( $shop_id > 0 ) {
-				return $this->lookup_product_field( $shop_id, 'post_title', $str );
+				return esc_html( $this->lookup_product_field( $shop_id, 'post_title', $str ) );
 			}
 		}
 
@@ -274,7 +274,7 @@ final class WooCommerceTranslator {
 		if ( $queried instanceof \WP_Term ) {
 			$rows = $this->translations->get_for_object( 'term', (int) $queried->term_id, $locale );
 			if ( ! empty( $rows['name']['translated_text'] ) ) {
-				return sanitize_text_field( (string) $rows['name']['translated_text'] );
+				return esc_html( sanitize_text_field( (string) $rows['name']['translated_text'] ) );
 			}
 		}
 

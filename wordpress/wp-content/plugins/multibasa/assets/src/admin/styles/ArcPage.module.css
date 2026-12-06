@@ -328,10 +328,6 @@ select.selectCompact {
 	background: var(--accent-subtle);
 }
 
-.langTileDisabled {
-	opacity: 0.5;
-}
-
 .langTile input {
 	margin: 0;
 	flex: 0 0 auto;

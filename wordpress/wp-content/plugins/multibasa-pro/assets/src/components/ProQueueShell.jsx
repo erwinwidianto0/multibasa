@@ -13,7 +13,7 @@ import {
 	useQueueStore,
 } from '../utils/queueStore';
 
-export default function ProQueueShell({ uiLang = 'id', onNotify }) {
+export default function ProQueueShell({ settings, uiLang = 'id', onNotify }) {
 	const queue = useQueueStore();
 	const uiLangRef = useRef(uiLang);
 	const notifyRef = useRef(onNotify);
@@ -38,9 +38,37 @@ export default function ProQueueShell({ uiLang = 'id', onNotify }) {
 				trackJob(e.detail.job, e.detail.multiMeta || null);
 			}
 		};
+		const syncTopbarBranding = (badgeOverride) => {
+			const cfg = window.mlbsAdminConfig || {};
+			const wl = settings?.white_label;
+			const wlName =
+				(cfg.canWhiteLabel && wl?.enabled && String(wl?.menu_label || '').trim()) ||
+				String(cfg.whiteLabelName || '').trim();
+			const brandTitle = document.querySelector('.mlbs-brand h1');
+			const brandLogo = document.querySelector('.mlbs-brand-logo');
+			if (brandTitle && wlName) {
+				brandTitle.textContent = wlName;
+				if (brandLogo) brandLogo.style.display = 'none';
+			} else if (brandTitle) {
+				brandTitle.textContent = 'MultiBasa';
+				if (brandLogo) brandLogo.style.display = '';
+			}
+			const badgeTextEl = document.querySelector('.mlbs-topbar-tools [class*="badge"] span:last-child, .mlbs-topbar-tools span');
+			const label = badgeOverride || cfg.editionBadge || 'Pro Add-on';
+			const ver = cfg.proVersion || cfg.version || '1.0.0';
+			if (badgeTextEl && badgeTextEl.textContent && badgeTextEl.textContent.includes('v')) {
+				badgeTextEl.textContent = `${wlName || label} v${ver}`;
+			}
+		};
+		syncTopbarBranding();
+		const onEditionBadge = (e) => syncTopbarBranding(e?.detail?.label);
 		window.addEventListener('mlbs:job-started', onJobStarted);
-		return () => window.removeEventListener('mlbs:job-started', onJobStarted);
-	}, []);
+		window.addEventListener('mlbs:edition-badge', onEditionBadge);
+		return () => {
+			window.removeEventListener('mlbs:job-started', onJobStarted);
+			window.removeEventListener('mlbs:edition-badge', onEditionBadge);
+		};
+	}, [settings?.white_label?.enabled, settings?.white_label?.menu_label]);
 
 	useEffect(() => {
 		if (countdownRef.current) clearInterval(countdownRef.current);
@@ -92,6 +120,7 @@ export default function ProQueueShell({ uiLang = 'id', onNotify }) {
 									.catch((err) => notifyRef.current?.(err.message || `Gagal memulai antrean untuk ${nextLocale}.`, 'err'));
 							} else {
 								window.dispatchEvent(new CustomEvent('mlbs:jobs-updated'));
+								window.dispatchEvent(new CustomEvent('mlbs:refresh'));
 								notifyRef.current?.(
 									pickText(
 										uiLangRef.current,

@@ -3,8 +3,8 @@
  * WP-CLI Command Suite for MultiBasa (`wp multibasa ...`).
  *
  * Enables timeout-free large-scale translations (5,000+ WooCommerce products / CPTs),
- * server-cron queue processing, .mo/.json recompilation, JSON/CSV/XLIFF 1.2
- * backup/import, and diagnostics directly from the terminal.
+ * .mo/.json recompilation, JSON/CSV/XLIFF 1.2 backup/import, and diagnostics
+ * directly from the terminal.
  *
  * @package MultiBasa\Cli
  */
@@ -132,7 +132,7 @@ final class MultiBasaCommand {
 	}
 
 	/**
-	 * Display MultiBasa installation status, languages, AI providers, and queue health.
+	 * Display MultiBasa installation status, languages, AI providers, and cache summary.
 	 *
 	 * ## OPTIONS
 	 *

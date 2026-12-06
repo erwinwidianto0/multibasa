@@ -9,6 +9,8 @@ runtime/build dependencies are bundled or used to produce the compiled assets:
 * lucide-react — ISC
 * motion — MIT
 * React and React DOM — MIT
+* Arc UI components (https://uiarc.dev) — MIT (source adapted in assets/src/admin/components/arc/)
+* flag-icons SVG country/language flags by Lipis (https://github.com/lipis/flag-icons) — MIT (bundled locally in assets/flags/*.svg)
 
 The exact versions are pinned by package-lock.json in the public source
 repository. Transitive package notices and license metadata remain available in

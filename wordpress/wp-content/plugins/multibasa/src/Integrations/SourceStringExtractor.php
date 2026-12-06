@@ -14,11 +14,19 @@ declare(strict_types=1);
 
 namespace MultiBasa\Integrations;
 
+use MultiBasa\Core\LanguageStorage;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
 final class SourceStringExtractor {
+
+	private LanguageStorage $storage;
+
+	public function __construct( ?LanguageStorage $storage = null ) {
+		$this->storage = $storage ?? new LanguageStorage();
+	}
 
 	/**
 	 * Directories skipped during recursive scanning for speed and safety.
@@ -201,10 +209,7 @@ final class SourceStringExtractor {
 	 * @param array<string, array<string, mixed>> $entries   Deduplicated entries map (by ref).
 	 */
 	private function extract_php_file( string $file_path, string $rel_path, string $domain, array &$entries ): void {
-		if ( ! is_readable( $file_path ) ) {
-			return;
-		}
-		$code = file_get_contents( $file_path );
+		$code = $this->storage->read_verified_file( $file_path );
 		if ( ! is_string( $code ) || '' === $code ) {
 			return;
 		}
@@ -283,10 +288,7 @@ final class SourceStringExtractor {
 	 * @param array<string, array<string, mixed>> $entries   Entries map (by ref).
 	 */
 	private function extract_block_json( string $file_path, string $rel_path, string $domain, array &$entries ): void {
-		if ( ! is_readable( $file_path ) ) {
-			return;
-		}
-		$raw = file_get_contents( $file_path );
+		$raw = $this->storage->read_verified_file( $file_path );
 		if ( ! is_string( $raw ) ) {
 			return;
 		}
@@ -313,10 +315,7 @@ final class SourceStringExtractor {
 	 * @param array<string, array<string, mixed>> $entries   Entries map (by ref).
 	 */
 	private function extract_theme_json( string $file_path, string $rel_path, array &$entries ): void {
-		if ( ! is_readable( $file_path ) ) {
-			return;
-		}
-		$raw = file_get_contents( $file_path );
+		$raw = $this->storage->read_verified_file( $file_path );
 		if ( ! is_string( $raw ) ) {
 			return;
 		}
