@@ -23,6 +23,11 @@ final class TranslationRepo {
 	private const CACHE_TTL              = 3600;
 	private const VISUAL_FIELD_KEY_REGEX = '^[a-z0-9]+__[a-zA-Z0-9_-]{1,64}$';
 
+	public const LEGACY_HTML_MIGRATION_OPTION         = 'mlbs_legacy_html_sanitized_version';
+	public const LEGACY_HTML_MIGRATION_CURSOR_OPTION  = 'mlbs_legacy_html_sanitized_cursor';
+	public const LEGACY_HTML_MIGRATION_LOCK_TRANSIENT = 'mlbs_legacy_html_migration_lock';
+	public const LEGACY_HTML_MIGRATION_VERSION        = '1.0.0';
+
 	/**
 	 * Deterministic SHA-256 content hash for cache lookups and outdated detection.
 	 *
@@ -134,18 +139,26 @@ final class TranslationRepo {
 	 */
 	public function delete_field_for_object( string $object_type, int $object_id, string $field_key, ?string $target_locale = null ): int {
 		global $wpdb;
-		$table = Schema::translations_table();
+		$table       = Schema::translations_table();
+		$clean_type  = sanitize_key( $object_type );
+		$clean_id    = absint( $object_id );
+		$clean_field = substr( (string) ( preg_replace( '/[^a-z0-9_:\-]/', '', strtolower( $field_key ) ) ?? '' ), 0, 100 );
+
+		if ( '' === $clean_type || '' === $clean_field ) {
+			return 0;
+		}
 
 		if ( null !== $target_locale && '' !== $target_locale ) {
+			$clean_locale = substr( trim( $target_locale ), 0, 16 );
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$deleted = $wpdb->query(
 				$wpdb->prepare(
 					'DELETE FROM %i WHERE object_type = %s AND object_id = %d AND field_key = %s AND target_locale = %s',
 					$table,
-					$object_type,
-					$object_id,
-					$field_key,
-					$target_locale
+					$clean_type,
+					$clean_id,
+					$clean_field,
+					$clean_locale
 				)
 			);
 		} else {
@@ -154,9 +167,9 @@ final class TranslationRepo {
 				$wpdb->prepare(
 					'DELETE FROM %i WHERE object_type = %s AND object_id = %d AND field_key = %s',
 					$table,
-					$object_type,
-					$object_id,
-					$field_key
+					$clean_type,
+					$clean_id,
+					$clean_field
 				)
 			);
 		}
@@ -191,13 +204,23 @@ final class TranslationRepo {
 		$target_locale   = substr( (string) ( $data['target_locale'] ?? '' ), 0, 16 );
 		$source_text     = (string) ( $data['source_text'] ?? '' );
 		$translated_text = (string) ( $data['translated_text'] ?? '' );
-		$translated_text = self::sanitize_translation_text( $object_type, $field_key, $source_text, $translated_text );
 		$status          = in_array( (string) ( $data['status'] ?? 'published' ), array( 'published', 'draft', 'outdated' ), true )
 			? (string) ( $data['status'] ?? 'published' )
 			: 'published';
 		$is_manual       = ! empty( $data['is_manual'] ) ? 1 : 0;
 		$provider        = substr( sanitize_key( (string) ( $data['provider'] ?? '' ) ), 0, 32 );
-		$source_hash     = $this->hash_text( $source_text );
+		$is_import       = ! empty( $data['is_import'] );
+		$author_uid      = array_key_exists( 'user_id', $data ) && null !== $data['user_id'] ? (int) $data['user_id'] : null;
+		// Expanded secondary-HTML allowlist (https sandboxed iframe/forms/SVG) is ONLY permitted for
+		// human manual saves authored by a user with `unfiltered_html` — NEVER for AI providers or imports.
+		$allow_unfiltered = (
+			1 === $is_manual
+			&& 'manual' === $provider
+			&& ! $is_import
+			&& \MultiBasa\Frontend\OutputFilter::user_can_unfiltered_html( $author_uid )
+		);
+		$translated_text  = self::sanitize_translation_text( $object_type, $field_key, $source_text, $translated_text, $allow_unfiltered );
+		$source_hash      = $this->hash_text( $source_text );
 
 		if ( '' === $target_locale || '' === $source_text ) {
 			return false;
@@ -316,8 +339,22 @@ final class TranslationRepo {
 	 * Sanitize every value before it crosses into the translations table.
 	 * This protects rows written by AI providers, imports, and future callers,
 	 * not only the current REST editor boundary.
+	 *
+	 * @param string $object_type           Object type (`post`, `term`, `elementor`, `visual_string`, etc.).
+	 * @param string $field_key             Field key (`post_content`, `post_excerpt`, `post_title`, etc.).
+	 * @param string $source_text           Original source text.
+	 * @param string $translated_text       Candidate translated text.
+	 * @param bool   $allow_unfiltered_html True ONLY for manual saves authored by a user holding `unfiltered_html`.
+	 *                                      Always false for AI API outputs, imports, and users without `unfiltered_html`.
+	 * @return string
 	 */
-	public static function sanitize_translation_text( string $object_type, string $field_key, string $source_text, string $translated_text ): string {
+	public static function sanitize_translation_text(
+		string $object_type,
+		string $field_key,
+		string $source_text,
+		string $translated_text,
+		bool $allow_unfiltered_html = false
+	): string {
 		if ( '' === $translated_text ) {
 			return $translated_text;
 		}
@@ -350,7 +387,12 @@ final class TranslationRepo {
 			'variation_description', 'body',
 		);
 		if ( 'post' === $object_type && in_array( $field_key, array( 'post_content', 'post_excerpt' ), true ) ) {
-			return \MultiBasa\Frontend\OutputFilter::sanitize_secondary_html( $translated_text );
+			if ( $allow_unfiltered_html ) {
+				return \MultiBasa\Frontend\OutputFilter::sanitize_secondary_html( $translated_text );
+			}
+			return function_exists( 'wp_kses_post' )
+				? wp_kses_post( $translated_text )
+				: strip_tags( $translated_text ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
 		}
 		$is_html = in_array( $field_key, $html_fields, true )
 			|| 'post_meta' === $object_type
@@ -363,6 +405,190 @@ final class TranslationRepo {
 		return function_exists( 'wp_strip_all_tags' )
 			? wp_strip_all_tags( $translated_text )
 			: strip_tags( $translated_text ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
+	}
+
+	/**
+	 * Trigger the one-time batched migration that re-sanitizes legacy stored translation rows
+	 * containing `<iframe`, `<form`, `<input`, `<select`, `<textarea`, `<button`, or `<svg`
+	 * with `wp_kses_post()` because historical rows did not record whether their author held `unfiltered_html`.
+	 *
+	 * Controlled by `mlbs_legacy_html_sanitized_version` so completed sites incur zero DB queries.
+	 *
+	 * @return void
+	 */
+	public function maybe_run_legacy_html_migration(): void {
+		if ( ! function_exists( 'get_option' ) || ! function_exists( 'update_option' ) || ! function_exists( 'wp_kses_post' ) ) {
+			return;
+		}
+		$done = (string) get_option( self::LEGACY_HTML_MIGRATION_OPTION, '' );
+		if ( '' !== $done && version_compare( $done, self::LEGACY_HTML_MIGRATION_VERSION, '>=' ) ) {
+			return;
+		}
+		$this->run_legacy_html_migration_batch( 200, 25 );
+	}
+
+	/**
+	 * Execute up to `$max_batches` sequential cursor-paginated batches of legacy HTML re-sanitization.
+	 *
+	 * @param int $batch_size  Maximum rows processed per SQL batch.
+	 * @param int $max_batches Maximum batches per call (prevents request timeouts on large tables).
+	 * @return array{completed: bool, scanned: int, updated: int, last_id: int}
+	 */
+	public function run_legacy_html_migration_batch( int $batch_size = 200, int $max_batches = 25 ): array {
+		global $wpdb;
+		$batch_size  = max( 1, min( 1000, $batch_size ) );
+		$max_batches = max( 1, min( 100, $max_batches ) );
+		$scanned     = 0;
+		$updated     = 0;
+		$last_id     = function_exists( 'get_option' ) ? max( 0, (int) get_option( self::LEGACY_HTML_MIGRATION_CURSOR_OPTION, 0 ) ) : 0;
+
+		if ( ! is_object( $wpdb ) || ! function_exists( 'wp_kses_post' ) ) {
+			return array(
+				'completed' => false,
+				'scanned'   => 0,
+				'updated'   => 0,
+				'last_id'   => $last_id,
+			);
+		}
+
+		if ( function_exists( 'get_transient' ) && get_transient( self::LEGACY_HTML_MIGRATION_LOCK_TRANSIENT ) ) {
+			return array(
+				'completed' => false,
+				'scanned'   => 0,
+				'updated'   => 0,
+				'last_id'   => $last_id,
+			);
+		}
+		if ( function_exists( 'set_transient' ) ) {
+			set_transient( self::LEGACY_HTML_MIGRATION_LOCK_TRANSIENT, 1, 60 );
+		}
+
+		$completed = false;
+		$table     = Schema::translations_table();
+		$like_tags = array(
+			'%' . $wpdb->esc_like( '<iframe' ) . '%',
+			'%' . $wpdb->esc_like( '<form' ) . '%',
+			'%' . $wpdb->esc_like( '<input' ) . '%',
+			'%' . $wpdb->esc_like( '<select' ) . '%',
+			'%' . $wpdb->esc_like( '<textarea' ) . '%',
+			'%' . $wpdb->esc_like( '<button' ) . '%',
+			'%' . $wpdb->esc_like( '<svg' ) . '%',
+		);
+
+		try {
+			// Verify table exists before querying (safe during early activation/multisite edge cases).
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) !== $table ) {
+				return array(
+					'completed' => false,
+					'scanned'   => 0,
+					'updated'   => 0,
+					'last_id'   => $last_id,
+				);
+			}
+
+			for ( $batch = 0; $batch < $max_batches; $batch++ ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+				$rows = $wpdb->get_results(
+					$wpdb->prepare(
+						"SELECT id, object_type, field_key, translated_text
+						FROM %i
+						WHERE id > %d
+						  AND object_type IN ('post','post_meta','comment','term','user','visual_string','archive','widget','elementor')
+						  AND (
+							LOWER(translated_text) LIKE %s
+							OR LOWER(translated_text) LIKE %s
+							OR LOWER(translated_text) LIKE %s
+							OR LOWER(translated_text) LIKE %s
+							OR LOWER(translated_text) LIKE %s
+							OR LOWER(translated_text) LIKE %s
+							OR LOWER(translated_text) LIKE %s
+						  )
+						ORDER BY id ASC
+						LIMIT %d",
+						$table,
+						$last_id,
+						$like_tags[0],
+						$like_tags[1],
+						$like_tags[2],
+						$like_tags[3],
+						$like_tags[4],
+						$like_tags[5],
+						$like_tags[6],
+						$batch_size
+					),
+					ARRAY_A
+				);
+
+				if ( ! is_array( $rows ) || empty( $rows ) ) {
+					$completed = true;
+					break;
+				}
+
+				foreach ( $rows as $row ) {
+					$row_id  = (int) ( $row['id'] ?? 0 );
+					$last_id = max( $last_id, $row_id );
+					++$scanned;
+
+					$otype = (string) ( $row['object_type'] ?? '' );
+					$fkey  = (string) ( $row['field_key'] ?? '' );
+					$raw   = (string) ( $row['translated_text'] ?? '' );
+
+					if ( 'elementor' === $otype && 'strings_map' === $fkey ) {
+						$clean = self::sanitize_translation_text( 'elementor', 'strings_map', '', $raw, false );
+					} else {
+						$clean = wp_kses_post( $raw );
+					}
+
+					if ( $clean !== $raw && $row_id > 0 ) {
+						// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+						$res = $wpdb->update(
+							$table,
+							array( 'translated_text' => $clean ),
+							array( 'id' => $row_id ),
+							array( '%s' ),
+							array( '%d' )
+						);
+						if ( false !== $res ) {
+							++$updated;
+						}
+					}
+				}
+
+				if ( function_exists( 'update_option' ) ) {
+					update_option( self::LEGACY_HTML_MIGRATION_CURSOR_OPTION, $last_id, false );
+				}
+
+				if ( count( $rows ) < $batch_size ) {
+					$completed = true;
+					break;
+				}
+			}
+
+			if ( $updated > 0 && function_exists( 'wp_cache_flush_group' ) ) {
+				wp_cache_flush_group( self::CACHE_GROUP );
+			}
+
+			if ( $completed ) {
+				if ( function_exists( 'update_option' ) ) {
+					update_option( self::LEGACY_HTML_MIGRATION_OPTION, self::LEGACY_HTML_MIGRATION_VERSION, false );
+				}
+				if ( function_exists( 'delete_option' ) ) {
+					delete_option( self::LEGACY_HTML_MIGRATION_CURSOR_OPTION );
+				}
+			}
+		} finally {
+			if ( function_exists( 'delete_transient' ) ) {
+				delete_transient( self::LEGACY_HTML_MIGRATION_LOCK_TRANSIENT );
+			}
+		}
+
+		return array(
+			'completed' => $completed,
+			'scanned'   => $scanned,
+			'updated'   => $updated,
+			'last_id'   => $last_id,
+		);
 	}
 
 	/**
@@ -1458,7 +1684,9 @@ final class TranslationRepo {
 					++$skipped;
 					continue;
 				}
-			} elseif ( function_exists( 'wp_kses_post' ) && str_contains( $tr, '<' ) ) {
+			}
+			// Imported catalogs ALWAYS pass through wp_kses_post() regardless of the importing user's role.
+			if ( function_exists( 'wp_kses_post' ) && str_contains( $tr, '<' ) ) {
 				$tr = wp_kses_post( $tr );
 			}
 
@@ -1474,6 +1702,7 @@ final class TranslationRepo {
 					'status'          => 'published',
 					'is_manual'       => $lock_manual ? 1 : 0,
 					'provider'        => $lock_manual ? 'manual' : 'import',
+					'is_import'       => true,
 				),
 				true
 			);

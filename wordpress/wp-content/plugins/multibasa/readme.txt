@@ -103,3 +103,8 @@ By default, your translation tables and language catalogs are kept safe on unins
 
 = 1.0.0 =
 * Initial release with unlimited target languages, WooCommerce HPOS, Elementor v3/v4 Atomic + switcher widget, fail-closed Theme/Plugin/Core `.po`/`.mo`/`.json` editor (`uploads/multibasa/languages/` with copy-verified legacy migration), BYOK multi-provider AI engine, HTML/Shortcode Shield, hreflang & RTL routing, Live Visual Page Translator, Gutenberg editor sidebar, glossary & team roles, and zero-jQuery SVG switcher.
+* Security hardening: Author and Contributor roles can no longer use AI translation in the Live Visual Editor without explicit translator delegation (`mlbs_translate_content`).
+* Security hardening: Embeds (`https://`-only `<iframe>` with enforced `sandbox`), HTML forms, and inline SVG in translations are now restricted exclusively to users with the `unfiltered_html` capability; external AI outputs and imported catalogs always pass through `wp_kses_post()`.
+* Migration note: A one-time batched migration re-sanitizes existing stored translations containing embeds, forms, or SVG with `wp_kses_post()`. Existing embeds or forms in translations must be re-entered by a user with `unfiltered_html`.
+* Security hardening: Site-level translation writes (site identity, widgets, and glossary create/delete/CSV import/lock-term) now require `manage_options`.
+* Bug fix: Clearing a translation field in the side-by-side item editor now deletes the stored translation row so the frontend falls back to the source text.

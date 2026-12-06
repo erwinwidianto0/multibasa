@@ -1842,18 +1842,75 @@ final class OutputFilter {
 	}
 
 	/**
+	 * Check whether the specified user (or current logged-in user when null) holds WordPress `unfiltered_html`.
+	 *
+	 * On single-site WordPress this reflects Administrators/Editors (unless `DISALLOW_UNFILTERED_HTML` is set).
+	 * On WordPress Multisite this returns true strictly for Super Admins and false for site admins / lower roles.
+	 *
+	 * @param ?int $user_id Optional explicit WordPress user ID (null = current authenticated user).
+	 * @return bool
+	 */
+	public static function user_can_unfiltered_html( ?int $user_id = null ): bool {
+		if ( null !== $user_id ) {
+			if ( $user_id <= 0 || ! function_exists( 'user_can' ) ) {
+				return false;
+			}
+			return user_can( $user_id, 'unfiltered_html' );
+		}
+		if ( ! function_exists( 'current_user_can' ) ) {
+			return false;
+		}
+		if ( function_exists( 'is_user_logged_in' ) && ! is_user_logged_in() ) {
+			return false;
+		}
+		return current_user_can( 'unfiltered_html' );
+	}
+
+	/**
+	 * Sanitize manually authored secondary-language post/excerpt HTML based on the saving user's `unfiltered_html` capability.
+	 *
+	 * - Users WITH `unfiltered_html` (single-site Administrators/Editors, Multisite Super Admins):
+	 *   sanitized with the expanded allowlist in `sanitize_secondary_html()` (`https://`-only sandboxed `<iframe>`,
+	 *   HTML form controls, and safe geometric SVG elements; `<script>`, `<style>`, `on*`, `srcdoc`, and `<foreignObject>` blocked).
+	 * - Users WITHOUT `unfiltered_html` (Translators, Authors, Contributors, Multisite Site Admins, anonymous):
+	 *   sanitized strictly with `wp_kses_post()` (strips `<iframe>`, `<form>`, `<input>`, `<select>`, `<textarea>`, `<button>`, `<svg>`).
+	 *
+	 * External AI API responses and imported catalogs MUST NEVER use this helper; they always pass through `wp_kses_post()`.
+	 *
+	 * @param string $html    Raw translated HTML supplied by a human editor.
+	 * @param ?int   $user_id Optional explicit saving user ID (null = current authenticated user).
+	 * @return string Sanitized HTML safe for persistence.
+	 */
+	public static function sanitize_secondary_html_for_user( string $html, ?int $user_id = null ): string {
+		if ( '' === $html ) {
+			return '';
+		}
+		if ( self::user_can_unfiltered_html( $user_id ) ) {
+			return self::sanitize_secondary_html( $html );
+		}
+		return function_exists( 'wp_kses_post' )
+			? wp_kses_post( $html )
+			: strip_tags( $html ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- Pre-WP unit test fallback only.
+	}
+
+	/**
 	 * Sanitize secondary-language post content, post excerpts, and `[mlbs_lang]` shortcodes
-	 * using an explicit expanded `wp_kses()` allowlist (`https://` iframes, HTML forms, and
-	 * safe geometric SVG elements) instead of bypassing `wp_kses` via `unfiltered_html`.
+	 * using an explicit expanded `wp_kses()` allowlist (`https://`-only sandboxed `<iframe>`,
+	 * HTML form controls, and safe geometric SVG elements).
 	 *
-	 * Security decision: Because translated content may be supplied by external AI APIs or
-	 * delegated translators without `unfiltered_html`, unconditionally enforcing an explicit
-	 * tag/attribute allowlist prevents Stored XSS (`<script>`, `<style>`, `on*`, `srcdoc`,
-	 * `<foreignObject>`) while keeping embeds, forms, and SVG icons functional on secondary
-	 * languages. Never used for Gettext catalogs or visual string replacements.
+	 * Security boundary:
+	 * - On write/save paths, call `sanitize_secondary_html_for_user()` so this expanded allowlist is
+	 *   granted ONLY to users who hold WordPress `unfiltered_html`; users without `unfiltered_html`,
+	 *   external AI API outputs, and imported translations ALWAYS use `wp_kses_post()`.
+	 * - On render paths (`filter_post_content`, `filter_post_excerpt`, `Switcher::conditional_lang_shortcode`),
+	 *   this method acts as a visitor-independent second defense-in-depth layer: it never inspects or
+	 *   expands allowlists based on the visitor's capabilities, strips `<script>`, `<style>`, `on*`,
+	 *   `srcdoc`, and `<foreignObject>`, enforces `https://`-only iframe sources, and guarantees a
+	 *   safe `sandbox` attribute (never pairing `allow-same-origin` with `allow-scripts`).
+	 * - Never used for Gettext catalogs or visual string replacements.
 	 *
-	 * @param string $html Raw translated post/shortcode HTML.
-	 * @return string Sanitized HTML safe for secondary-language storage and output.
+	 * @param string $html Translated post/excerpt/shortcode HTML.
+	 * @return string Sanitized HTML safe for storage (for `unfiltered_html` authors) and output.
 	 */
 	public static function sanitize_secondary_html( string $html ): string {
 		if ( '' === $html ) {
@@ -2047,23 +2104,98 @@ final class OutputFilter {
 
 		$cleaned = wp_kses( $html, $allowed, array( 'http', 'https', 'mailto', 'tel' ) );
 
-		// Strictly enforce HTTPS-only sources on <iframe> elements after WordPress attribute normalization.
+		// Strictly enforce HTTPS-only sources and a mandatory safe `sandbox` attribute on every <iframe>.
 		if ( str_contains( strtolower( $cleaned ), '<iframe' ) ) {
 			$cleaned = preg_replace_callback(
-				'/<iframe\b([^>]*)>(?:[\s\S]*?<\/iframe>)?/i',
+				'/<iframe\b([^>]*)>([\s\S]*?<\/iframe>)?/i',
 				static function ( array $m ): string {
-					if ( 1 === preg_match( '/\bsrc\s*=\s*([\"\'])([\s\S]*?)\1/i', $m[1], $sm ) ) {
-						$src = html_entity_decode( trim( $sm[2] ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-						if ( 1 === preg_match( '/^https:\/\/[^\s"\'<>]+$/i', $src ) ) {
-							return $m[0];
-						}
+					$attrs = (string) ( $m[1] ?? '' );
+					$tail  = (string) ( $m[2] ?? '' );
+					if ( 1 !== preg_match( '/\bsrc\s*=\s*([\"\'])([\s\S]*?)\1/i', $attrs, $sm ) ) {
+						return '';
 					}
-					return '';
+					$src = html_entity_decode( trim( $sm[2] ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+					if ( 1 !== preg_match( '/^https:\/\/[^\s"\'<>]+$/i', $src ) ) {
+						return '';
+					}
+					$safe_attrs = self::enforce_iframe_sandbox_attribute( $attrs );
+					return '<iframe' . $safe_attrs . '>' . ( '' !== $tail ? $tail : '</iframe>' );
 				},
 				$cleaned
 			) ?? $cleaned;
 		}
 
 		return $cleaned;
+	}
+
+	/**
+	 * Ensure every surviving `<iframe>` tag carries a safe `sandbox` attribute.
+	 *
+	 * - If missing, injects `sandbox="allow-scripts allow-popups allow-forms"`.
+	 * - If present, filters tokens against a safe allowlist and ALWAYS strips `allow-same-origin`
+	 *   whenever `allow-scripts` is also present to prevent iframe sandbox escape.
+	 * - Preserves empty/boolean `sandbox` (`sandbox=""`) as the strictest HTML5 sandbox.
+	 *
+	 * @param string $attrs Raw attribute string inside `<iframe ...>`.
+	 * @return string Normalized attribute string guaranteed to include a safe `sandbox="..."`.
+	 */
+	private static function enforce_iframe_sandbox_attribute( string $attrs ): string {
+		$default_sandbox = 'allow-scripts allow-popups allow-forms';
+		$allowed_tokens  = array(
+			'allow-downloads',
+			'allow-forms',
+			'allow-modals',
+			'allow-orientation-lock',
+			'allow-pointer-lock',
+			'allow-popups',
+			'allow-popups-to-escape-sandbox',
+			'allow-presentation',
+			'allow-same-origin',
+			'allow-scripts',
+			'allow-top-navigation-by-user-activation',
+		);
+
+		$has_sandbox = false;
+		$tokens      = array();
+		if ( preg_match_all( '/\bsandbox(?:\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'=<>`]+)))?/i', $attrs, $matches, PREG_SET_ORDER ) ) {
+			$has_sandbox = true;
+			foreach ( $matches as $match ) {
+				$raw_val = (string) ( $match[1] ?? $match[2] ?? $match[3] ?? '' );
+				$decoded = html_entity_decode( trim( $raw_val ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+				if ( '' === $decoded ) {
+					continue;
+				}
+				foreach ( preg_split( '/\s+/', strtolower( $decoded ) ) ?: array() as $tok ) {
+					if ( in_array( $tok, $allowed_tokens, true ) && ! in_array( $tok, $tokens, true ) ) {
+						$tokens[] = $tok;
+					}
+				}
+			}
+			// Strip all raw sandbox attributes before writing back one normalized safe attribute.
+			$attrs = preg_replace( '/\s*\bsandbox(?:\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s"\'=<>`]+))?/i', '', $attrs ) ?? $attrs;
+		}
+
+		// Strip any stray self-closing slash before appending the normalized attribute.
+		$attrs = rtrim( preg_replace( '/\/\s*$/', '', $attrs ) ?? $attrs );
+
+		if ( ! $has_sandbox ) {
+			$sandbox_val = $default_sandbox;
+		} else {
+			if ( in_array( 'allow-scripts', $tokens, true ) && in_array( 'allow-same-origin', $tokens, true ) ) {
+				$tokens = array_values(
+					array_filter(
+						$tokens,
+						static fn( string $t ): bool => 'allow-same-origin' !== $t
+					)
+				);
+			}
+			$sandbox_val = implode( ' ', $tokens );
+		}
+
+		$escaped = function_exists( 'esc_attr' )
+			? esc_attr( $sandbox_val )
+			: htmlspecialchars( $sandbox_val, ENT_QUOTES, 'UTF-8' );
+
+		return $attrs . ' sandbox="' . $escaped . '"';
 	}
 }

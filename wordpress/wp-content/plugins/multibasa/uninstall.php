@@ -43,6 +43,8 @@ $mlbs_cleanup_site = static function (): void {
 		'mlbs_storage_migration_state',
 		'mlbs_storage_blocked_notice',
 		'mlbs_storage_legacy_blocked_notice',
+		'mlbs_legacy_html_sanitized_version',
+		'mlbs_legacy_html_sanitized_cursor',
 	);
 	foreach ( $options as $opt ) {
 		delete_option( $opt );
@@ -50,6 +52,7 @@ $mlbs_cleanup_site = static function (): void {
 	delete_transient( 'mlbs_storage_http_probe_v1' );
 	delete_transient( 'mlbs_legacy_storage_http_probe_v1' );
 	delete_transient( 'mlbs_telemetry_opt_out_backoff' );
+	delete_transient( 'mlbs_legacy_html_migration_lock' );
 
 	// Safely remove compiled files strictly inside verified `uploads/multibasa` root only.
 	if ( file_exists( __DIR__ . '/src/Core/LanguageStorage.php' ) ) {

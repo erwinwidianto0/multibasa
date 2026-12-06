@@ -318,6 +318,22 @@ try {
 		'/live-editor/lock-term',
 		array(),
 		array(
+			'source_text' => 'PublicBrandBlockedForTranslator',
+			'locale'      => 'en_US',
+			'post_id'     => (int) $pub_post_id,
+			'page_key'    => 'p' . (int) $pub_post_id,
+			'is_global'   => false,
+		)
+	);
+	$assert( 403 === $r['status'], 'Translator blocked (403) locking site-wide glossary term via /live-editor/lock-term (manage_options required)' );
+
+	// Administrator with manage_options CAN lock a term, and canonical page_key is still enforced.
+	wp_set_current_user( (int) $admin_id );
+	$r = $dispatch(
+		'POST',
+		'/live-editor/lock-term',
+		array(),
+		array(
 			'source_text' => 'PublicBrandOk',
 			'locale'      => 'en_US',
 			'post_id'     => (int) $pub_post_id,
@@ -325,7 +341,7 @@ try {
 			'is_global'   => false,
 		)
 	);
-	$assert( 200 === $r['status'] && ! empty( $r['data']['ok'] ), 'Translator allowed (200) locking term on published post' );
+	$assert( 200 === $r['status'] && ! empty( $r['data']['ok'] ), 'Administrator allowed (200) locking term on published post' );
 	if ( ! empty( $r['data']['glossary_id'] ) ) {
 		$created_gl_ids[] = (int) $r['data']['glossary_id'];
 	}
@@ -338,6 +354,7 @@ try {
 		)
 	);
 	$assert( 0 === $spoof_cnt, 'Spoofed private page_key ignored; canonical published post key enforced' );
+	wp_set_current_user( (int) $tr_id );
 
 	// =========================================================================
 	// 2. POST /live-editor/save `$is_global` non-visual_string bypass prevention

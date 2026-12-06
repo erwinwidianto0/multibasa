@@ -169,6 +169,18 @@ final class Plugin {
 			5
 		);
 
+		// One-time batched migration: re-sanitize legacy stored translations containing embeds/forms/SVG via wp_kses_post().
+		add_action(
+			'init',
+			function (): void {
+				if ( function_exists( 'wp_installing' ) && wp_installing() ) {
+					return;
+				}
+				$this->translations->maybe_run_legacy_html_migration();
+			},
+			20
+		);
+
 		add_action(
 			'init',
 			static function (): void {

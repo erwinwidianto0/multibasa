@@ -44,6 +44,7 @@ final class Activator {
 	 */
 	public static function activate_site(): void {
 		Schema::install();
+		( new \MultiBasa\Database\TranslationRepo() )->maybe_run_legacy_html_migration();
 
 		$settings = new Settings();
 		$settings->ensure_defaults();

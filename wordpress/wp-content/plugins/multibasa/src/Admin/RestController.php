@@ -226,7 +226,7 @@ final class RestController {
 			array(
 				'methods'             => 'POST',
 				'callback'            => array( $this, 'translate_site_and_widgets' ),
-				'permission_callback' => $translate_perm,
+				'permission_callback' => $admin_perm,
 			)
 		);
 
@@ -236,7 +236,7 @@ final class RestController {
 			array(
 				'methods'             => 'POST',
 				'callback'            => array( $this, 'save_manual_site_identity' ),
-				'permission_callback' => $translate_perm,
+				'permission_callback' => $admin_perm,
 			)
 		);
 
@@ -365,7 +365,7 @@ final class RestController {
 			)
 		);
 
-		// Glossary CRUD + CSV Import/Export.
+		// Glossary CRUD + CSV Import/Export (read-only for translators; site-wide writes strictly manage_options).
 		register_rest_route(
 			self::NAMESPACE,
 			'/glossary',
@@ -378,7 +378,7 @@ final class RestController {
 				array(
 					'methods'             => 'POST',
 					'callback'            => array( $this, 'save_glossary_term' ),
-					'permission_callback' => $translate_perm,
+					'permission_callback' => $admin_perm,
 				),
 			)
 		);
@@ -389,7 +389,7 @@ final class RestController {
 			array(
 				'methods'             => 'DELETE',
 				'callback'            => array( $this, 'delete_glossary_term' ),
-				'permission_callback' => $translate_perm,
+				'permission_callback' => $admin_perm,
 			)
 		);
 
@@ -409,7 +409,7 @@ final class RestController {
 			array(
 				'methods'             => 'POST',
 				'callback'            => array( $this, 'import_glossary_csv' ),
-				'permission_callback' => $translate_perm,
+				'permission_callback' => $admin_perm,
 			)
 		);
 
@@ -1988,7 +1988,7 @@ final class RestController {
 				continue;
 			}
 			$raw = (string) $fields[ $key ];
-			$val = 'text' === $meta['sanitize'] ? sanitize_text_field( $raw ) : OutputFilter::sanitize_secondary_html( $raw );
+			$val = 'text' === $meta['sanitize'] ? sanitize_text_field( $raw ) : OutputFilter::sanitize_secondary_html_for_user( $raw );
 			if ( '' === trim( $meta['src'] ) ) {
 				continue;
 			}
@@ -2240,8 +2240,12 @@ final class RestController {
 			}
 			$key = sanitize_text_field( (string) $f['key'] );
 			$src = $source_map[ $key ];
+			if ( '' === trim( $src ) ) {
+				continue;
+			}
 			$val = ! empty( $f['multiline'] ) ? wp_kses_post( (string) ( $f['translated'] ?? '' ) ) : sanitize_text_field( (string) ( $f['translated'] ?? '' ) );
-			if ( '' === trim( $src ) || '' === trim( $val ) ) {
+			if ( '' === trim( $val ) ) {
+				$this->plugin->translations()->delete_field_for_object( $kind, $obj_id, $key, $locale );
 				continue;
 			}
 			$this->plugin->translations()->upsert(
@@ -2368,7 +2372,7 @@ final class RestController {
 		$is_global = ! empty( $body['is_global'] );
 
 		if ( 'site' === $kind ) {
-			return Roles::can_translate();
+			return Roles::can_manage();
 		}
 		$addon_perm = apply_filters( 'multibasa_live_editor_can_save_item', null, $kind, $body );
 		if ( is_bool( $addon_perm ) ) {
@@ -2397,7 +2401,7 @@ final class RestController {
 			return is_object( $pto ) && is_post_type_viewable( $pto );
 		}
 		if ( 'widget' === $kind ) {
-			return Roles::can_translate();
+			return Roles::can_manage();
 		}
 		if ( 'visual_string' === $kind ) {
 			if ( $is_global ) {
@@ -2509,9 +2513,9 @@ final class RestController {
 		$elementor_fields = is_array( $extra['elementor_fields'] ?? null ) ? $extra['elementor_fields'] : array();
 		$extra_fields     = is_array( $extra['extra_fields'] ?? null ) ? $extra['extra_fields'] : array();
 
-		// Site identity (header brand & tagline — only exposed to translators/admins).
+		// Site identity (header brand & tagline — strictly Administrators with manage_options).
 		$site_fields = array();
-		if ( $is_full_editor ) {
+		if ( Roles::can_manage() ) {
 			$site_rows   = $this->plugin->translations()->get_for_object( 'site', 0, $locale );
 			$site_fields = array(
 				array(
@@ -2733,7 +2737,7 @@ final class RestController {
 			if ( ! in_array( $field_key, array( 'post_title', 'post_excerpt', 'post_content' ), true ) ) {
 				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Kolom konten tidak didukung.' ), 400 );
 			}
-			$clean = 'post_title' === $field_key ? sanitize_text_field( $translated ) : OutputFilter::sanitize_secondary_html( $translated );
+			$clean = 'post_title' === $field_key ? sanitize_text_field( $translated ) : OutputFilter::sanitize_secondary_html_for_user( $translated );
 			$src   = match ( $field_key ) {
 				'post_title'   => (string) $post->post_title,
 				'post_excerpt' => (string) $post->post_excerpt,
@@ -2793,8 +2797,8 @@ final class RestController {
 		}
 
 		if ( 'widget' === $kind && in_array( $field_key, array( 'title', 'content' ), true ) ) {
-			if ( ! Roles::can_translate() ) {
-				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Akses ditolak.' ), 403 );
+			if ( ! Roles::can_manage() ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Hanya Administrator yang dapat mengubah terjemahan widget situs.' ), 403 );
 			}
 			$clean = 'title' === $field_key ? sanitize_text_field( $translated ) : wp_kses_post( $translated );
 			$src   = wp_kses_post( $source_text );
@@ -2820,6 +2824,9 @@ final class RestController {
 		}
 
 		if ( 'site' === $kind && in_array( $field_key, array( 'blogname', 'blogdescription' ), true ) ) {
+			if ( ! Roles::can_manage() ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Hanya Administrator yang dapat mengubah identitas situs.' ), 403 );
+			}
 			$clean = sanitize_text_field( $translated );
 			$src   = (string) get_option( $field_key, $source_text );
 			$this->plugin->translations()->upsert(
@@ -3577,13 +3584,14 @@ final class RestController {
 		try {
 			if ( $is_html ) {
 				$res = $this->plugin->translator()->translate_html_fragment( $text, $locale );
-				$out = (string) ( $res['text'] ?? '' );
+				$out = wp_kses_post( (string) ( $res['text'] ?? '' ) );
 			} else {
 				$res = $this->plugin->translator()->translate_plain_batch( array( 'item' => $text ), $locale );
-				$out = (string) ( $res['translations']['item'] ?? '' );
+				$out = wp_strip_all_tags( (string) ( $res['translations']['item'] ?? '' ) );
 			}
 			if ( function_exists( 'apply_filters' ) ) {
 				$out = (string) apply_filters( 'multibasa_live_editor_translated_string', $out, is_array( $body ) ? $body : array(), $locale );
+				$out = $is_html ? wp_kses_post( $out ) : wp_strip_all_tags( $out );
 			}
 			return rest_ensure_response(
 				array(
@@ -3604,12 +3612,13 @@ final class RestController {
 	}
 
 	/**
-	 * Object-level permission callback for `POST /live-editor/lock-term`.
-	 * Requires translator capability for glossary locking AND object-level scope authorization
+	 * Permission callback for `POST /live-editor/lock-term`.
+	 * Requires `manage_options` (`Roles::can_manage()`) because locking a term writes directly
+	 * to the site-wide glossary table (`wp_mlbs_glossary`), plus object-level scope authorization
 	 * whenever a per-page visual string lock is requested.
 	 */
 	public function can_lock_live_editor_term( \WP_REST_Request $request ): bool {
-		if ( ! is_user_logged_in() || ! Roles::can_translate() ) {
+		if ( ! is_user_logged_in() || ! Roles::can_manage() ) {
 			return false;
 		}
 		$body = $request->get_json_params();
@@ -3644,8 +3653,8 @@ final class RestController {
 		if ( '' === $source_text ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Teks sumber tidak boleh kosong.' ), 400 );
 		}
-		if ( ! Roles::can_translate() ) {
-			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Hanya Administrator atau Penerjemah yang dapat mengunci istilah ke Glosarium.' ), 403 );
+		if ( ! Roles::can_manage() ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Hanya Administrator yang dapat mengunci istilah ke Glosarium situs.' ), 403 );
 		}
 
 		// Defense-in-depth scope authorization BEFORE writing to Glossary or visual strings.

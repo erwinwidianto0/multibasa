@@ -1,0 +1,726 @@
+<?php
+/**
+ * Live WordPress End-to-End Verification Suite for T-01, T-02, T-03, T-04, T-05, T-06.
+ *
+ * Covers:
+ * - T-01: unfiltered_html gating, iframe sandbox enforcement (no allow-same-origin+allow-scripts),
+ *         https-only iframe src, AI/import always wp_kses_post(), visitor-independent render layer.
+ * - T-02: Batched one-time legacy HTML migration across all translation object types + Elementor JSON.
+ * - T-03: 6-role REST matrix (subscriber, contributor, author, translator, editor, administrator)
+ *         for site-level writes, glossary CRUD/import/lock-term, Live Editor AI, and per-object translation.
+ * - T-04: Emptying item translation field deletes stored row and restores source text on frontend.
+ * - T-06: OutputFilter XSS harness (generates HTML fixture for Playwright Chromium DOM check)
+ *         + WP_DEBUG/WP_DEBUG_LOG 0-notice check across save, live editor, shortcode, and AI batch.
+ *
+ * Run: /Applications/XAMPP/xamppfiles/bin/php tests/multibasa/live-t01-to-t06-security-suite.php
+ *
+ * @package MultiBasa\Tests
+ */
+
+declare(strict_types=1);
+
+error_reporting( E_ALL );
+ini_set( 'display_errors', '1' );
+
+$plugin_php_issues = array();
+set_error_handler(
+	static function ( int $severity, string $message, string $file, int $line ) use ( &$plugin_php_issues ): bool {
+		if ( 0 === ( error_reporting() & $severity ) ) {
+			return false;
+		}
+		if ( str_contains( $file, 'wp-content/plugins/multibasa/' ) ) {
+			$plugin_php_issues[] = sprintf( '[%d] %s in %s:%d', $severity, $message, $file, $line );
+		}
+		return false;
+	}
+);
+
+require_once dirname( __DIR__, 2 ) . '/wordpress/wp-load.php';
+
+use MultiBasa\Core\Plugin;
+use MultiBasa\Core\Roles;
+use MultiBasa\Database\Schema;
+use MultiBasa\Database\TranslationRepo;
+use MultiBasa\Frontend\OutputFilter;
+use MultiBasa\Providers\ProviderInterface;
+
+$pass_count = 0;
+$fail_count = 0;
+$assert     = static function ( bool $cond, string $msg ) use ( &$pass_count, &$fail_count ): void {
+	if ( $cond ) {
+		++$pass_count;
+		echo "  [PASS] {$msg}\n";
+	} else {
+		++$fail_count;
+		fwrite( STDERR, "  [FAIL] {$msg}\n" );
+	}
+};
+
+$dispatch = static function ( string $method, string $route, array $query = array(), ?array $json = null ): array {
+	$req = new \WP_REST_Request( $method, '/multibasa/v1' . $route );
+	foreach ( $query as $k => $v ) {
+		$req->set_param( $k, $v );
+	}
+	if ( null !== $json ) {
+		$req->set_header( 'Content-Type', 'application/json' );
+		$req->set_body( (string) wp_json_encode( $json ) );
+	}
+	$res = rest_do_request( $req );
+	return array(
+		'status' => $res->get_status(),
+		'data'   => $res->get_data(),
+	);
+};
+
+global $wpdb;
+$plugin  = Plugin::instance();
+$repo    = $plugin->translations();
+$t_table = Schema::translations_table();
+$g_table = Schema::glossary_table();
+
+$orig_user_id   = get_current_user_id();
+$orig_mig_ver   = get_option( TranslationRepo::LEGACY_HTML_MIGRATION_OPTION, null );
+$orig_mig_cur   = get_option( TranslationRepo::LEGACY_HTML_MIGRATION_CURSOR_OPTION, null );
+$created_users  = array();
+$created_posts  = array();
+$created_terms  = array();
+$created_cmts   = array();
+$created_tr_ids = array();
+$created_gl_ids = array();
+$test_locale    = 'zz_SEC_' . getmypid();
+
+$debug_log_path  = WP_CONTENT_DIR . '/debug.log';
+$debug_log_start = file_exists( $debug_log_path ) ? (int) filesize( $debug_log_path ) : 0;
+
+echo "=== MultiBasa T-01..T-06 Live Security & Regression Suite ===\n";
+
+try {
+	Roles::sync( array() );
+	rest_get_server();
+
+	// Create 6 single-site roles: subscriber, contributor, author, mlbs_translator, editor, administrator.
+	$roles_map = array(
+		'subscriber'  => 'subscriber',
+		'contributor' => 'contributor',
+		'author'      => 'author',
+		'translator'  => Roles::ROLE_TRANSLATOR,
+		'editor'      => 'editor',
+		'admin'       => 'administrator',
+	);
+	$users     = array();
+	foreach ( $roles_map as $key => $wp_role ) {
+		$uid = wp_insert_user(
+			array(
+				'user_login' => "mlbs_sec_{$key}_" . getmypid(),
+				'user_pass'  => wp_generate_password( 20, true ),
+				'user_email' => "mlbs_sec_{$key}_" . getmypid() . '@example.test',
+				'role'       => $wp_role,
+			)
+		);
+		$assert( ! is_wp_error( $uid ) && (int) $uid > 0, "Created test user ({$wp_role})" );
+		$users[ $key ]   = (int) $uid;
+		$created_users[] = (int) $uid;
+	}
+
+	wp_set_current_user( $users['admin'] );
+
+	// Create published post owned by author so author/translator/editor/admin can save it.
+	$post_id = (int) wp_insert_post(
+		array(
+			'post_title'   => 'Security Audit Source Post',
+			'post_content' => '<p>Source content paragraph</p>',
+			'post_excerpt' => '<p>Source excerpt</p>',
+			'post_status'  => 'publish',
+			'post_type'    => 'post',
+			'post_author'  => $users['author'],
+		)
+	);
+	$created_posts[] = $post_id;
+
+	$term_res = wp_insert_term( 'Sec Audit Cat ' . getmypid(), 'category', array( 'description' => 'Original Category Description' ) );
+	$assert( ! is_wp_error( $term_res ), 'Created public category term for T-04' );
+	$term_id         = (int) $term_res['term_id'];
+	$created_terms[] = $term_id;
+
+	$cmt_id = (int) wp_insert_comment(
+		array(
+			'comment_post_ID'  => $post_id,
+			'comment_author'   => 'SecTester',
+			'comment_content'  => 'Original approved comment text',
+			'comment_approved' => 1,
+		)
+	);
+	$created_cmts[] = $cmt_id;
+
+	// =========================================================================
+	// T-01: unfiltered_html gating, iframe sandbox, AI & import always wp_kses_post
+	// =========================================================================
+	echo "\n--- T-01: unfiltered_html gating, iframe sandbox, AI/import isolation ---\n";
+
+	$dangerous_payload = '<p>Teks aman</p>'
+		. '<iframe src="https://www.youtube.com/embed/abc123"></iframe>'
+		. '<iframe src="http://insecure.example/x"></iframe>'
+		. '<iframe src="javascript:alert(1)"></iframe>'
+		. '<form action="https://phish.example/steal" method="post"><input type="password" name="pw"><select><option>1</option></select><textarea></textarea><button type="submit">Login</button></form>'
+		. '<svg viewBox="0 0 10 10"><path d="M0 0 L10 10"/></svg>'
+		. '<script>alert("xss")</script>';
+
+	// 1a. Translator (NO unfiltered_html) saves via POST /translate/post/{id}/manual
+	wp_set_current_user( $users['translator'] );
+	$assert( ! OutputFilter::user_can_unfiltered_html(), 'T-01: Translator does NOT hold unfiltered_html' );
+	$r = $dispatch(
+		'POST',
+		"/translate/post/{$post_id}/manual",
+		array(),
+		array(
+			'locale'       => $test_locale,
+			'translations' => array(
+				'post_content' => $dangerous_payload,
+				'post_excerpt' => $dangerous_payload,
+			),
+		)
+	);
+	$assert( 200 === $r['status'] && ! empty( $r['data']['ok'] ), 'T-01: Translator manual post save returns 200' );
+	$stored_tr = $repo->get_for_object( 'post', $post_id, $test_locale );
+	$tr_body   = (string) ( $stored_tr['post_content']['translated_text'] ?? '' );
+	$tr_exc    = (string) ( $stored_tr['post_excerpt']['translated_text'] ?? '' );
+	$assert(
+		str_contains( $tr_body, 'Teks aman' )
+		&& ! str_contains( strtolower( $tr_body ), '<iframe' )
+		&& ! str_contains( strtolower( $tr_body ), '<form' )
+		&& ! str_contains( strtolower( $tr_body ), '<input' )
+		&& ! str_contains( strtolower( $tr_body ), '<svg' )
+		&& ! str_contains( strtolower( $tr_body ), '<script' ),
+		'T-01: Translator saved post_content strips iframe, form, input, svg, script'
+	);
+	$assert(
+		! str_contains( strtolower( $tr_exc ), '<iframe' ) && ! str_contains( strtolower( $tr_exc ), '<form' ),
+		'T-01: Translator saved post_excerpt strips iframe and form'
+	);
+
+	// 1b. Author (NO unfiltered_html) saves own post via POST /live-editor/save (post_field)
+	wp_set_current_user( $users['author'] );
+	$assert( ! OutputFilter::user_can_unfiltered_html(), 'T-01: Author does NOT hold unfiltered_html' );
+	$r_auth_le = $dispatch(
+		'POST',
+		'/live-editor/save',
+		array(),
+		array(
+			'kind'            => 'post_field',
+			'locale'          => $test_locale,
+			'post_id'         => $post_id,
+			'object_id'       => $post_id,
+			'field_key'       => 'post_content',
+			'source_text'     => '<p>Source content paragraph</p>',
+			'translated_text' => $dangerous_payload,
+		)
+	);
+	$assert( 200 === $r_auth_le['status'], 'T-01: Author live-editor post_field save on own post returns 200' );
+	$auth_out = (string) ( $r_auth_le['data']['translated_text'] ?? '' );
+	$assert(
+		! str_contains( strtolower( $auth_out ), '<iframe' )
+		&& ! str_contains( strtolower( $auth_out ), '<form' )
+		&& ! str_contains( strtolower( $auth_out ), '<svg' ),
+		'T-01: Author live-editor post_field strips iframe, form, svg'
+	);
+
+	// 1c. Administrator (single site — HAS unfiltered_html) saves https iframe, http iframe, javascript iframe, and dangerous sandbox combo.
+	wp_set_current_user( $users['admin'] );
+	$assert( OutputFilter::user_can_unfiltered_html(), 'T-01: Single-site Administrator holds unfiltered_html' );
+
+	$admin_payload = '<p>Admin embed</p>'
+		. '<iframe src="https://www.youtube.com/embed/valid123" width="560" height="315"></iframe>'
+		. '<iframe src="https://example.com/combo" sandbox="allow-scripts allow-same-origin allow-forms"></iframe>'
+		. '<iframe src="http://insecure.example/stripme"></iframe>'
+		. '<iframe src="javascript:alert(1)"></iframe>'
+		. '<script>evil()</script>';
+
+	$r_adm = $dispatch(
+		'POST',
+		"/translate/post/{$post_id}/manual",
+		array(),
+		array(
+			'locale'       => $test_locale,
+			'translations' => array(
+				'post_content' => $admin_payload,
+			),
+		)
+	);
+	$assert( 200 === $r_adm['status'], 'T-01: Admin manual post save returns 200' );
+	$stored_adm = $repo->get_for_object( 'post', $post_id, $test_locale );
+	$adm_body   = (string) ( $stored_adm['post_content']['translated_text'] ?? '' );
+	$assert(
+		str_contains( $adm_body, 'https://www.youtube.com/embed/valid123' )
+		&& str_contains( $adm_body, 'sandbox="allow-scripts allow-popups allow-forms"' ),
+		'T-01: Admin https iframe preserved with default sandbox="allow-scripts allow-popups allow-forms"'
+	);
+	$assert(
+		str_contains( $adm_body, 'https://example.com/combo' )
+		&& str_contains( $adm_body, 'sandbox="allow-scripts allow-forms"' )
+		&& ! str_contains( $adm_body, 'allow-same-origin' ),
+		'T-01: allow-same-origin stripped whenever allow-scripts is present'
+	);
+	$assert(
+		! str_contains( $adm_body, 'http://insecure.example' )
+		&& ! str_contains( strtolower( $adm_body ), 'javascript:' )
+		&& ! str_contains( strtolower( $adm_body ), '<script' ),
+		'T-01: http:// iframe, javascript: iframe, and <script> stripped even for Administrator'
+	);
+
+	// 1d. Render layer visitor-independence: anonymous visitor vs admin renders identical safe output (never widens by visitor cap).
+	wp_set_current_user( 0 );
+	$anon_rendered = OutputFilter::sanitize_secondary_html( $adm_body );
+	$sc_rendered   = $plugin->switcher()->conditional_lang_shortcode( array(), $admin_payload );
+	wp_set_current_user( $users['admin'] );
+	$admin_rendered = OutputFilter::sanitize_secondary_html( $adm_body );
+	$assert( $anon_rendered === $admin_rendered, 'T-01: Render sanitizer output is 100% visitor-cap independent' );
+	$assert(
+		str_contains( $sc_rendered, 'sandbox="allow-scripts allow-popups allow-forms"' )
+		&& ! str_contains( $sc_rendered, 'allow-same-origin' )
+		&& ! str_contains( $sc_rendered, 'http://insecure.example' )
+		&& ! str_contains( strtolower( $sc_rendered ), '<script' ),
+		'T-01: [mlbs_lang] shortcode render enforces https + safe sandbox + strips script without visitor cap check'
+	);
+
+	// 1e. External AI path ALWAYS uses wp_kses_post() even when triggered by Administrator!
+	wp_set_current_user( $users['admin'] );
+	$mock_ai = new class() implements ProviderInterface {
+		public function get_id(): string {
+			return 'mock_ai';
+		}
+		public function get_label(): string {
+			return 'Mock AI';
+		}
+		public function translate_batch( array $items, string $source_locale, string $target_locale, array $context = array() ): array {
+			$out = array();
+			foreach ( $items as $k => $v ) {
+				$out[ $k ] = 'AI Hasil <iframe src="https://evil-ai.example/x"></iframe><form action="https://phish.test"><input name="x"></form><script>alert(1)</script>';
+			}
+			return $out;
+		}
+		public function test_connection(): array {
+			return array( 'ok' => true, 'message' => 'ok', 'latency_ms' => 1 );
+		}
+	};
+	$plugin->translator()->set_provider_override( $mock_ai );
+	try {
+		$ai_res = $plugin->translator()->translate_field(
+			'<p>Hello AI Source</p>',
+			$test_locale,
+			'post',
+			$post_id,
+			'post_content',
+			true,
+			true
+		);
+		$ai_db  = (string) ( $repo->get_for_object( 'post', $post_id, $test_locale )['post_content']['translated_text'] ?? '' );
+		$assert(
+			! str_contains( strtolower( $ai_res['text'] ), '<iframe' )
+			&& ! str_contains( strtolower( $ai_res['text'] ), '<form' )
+			&& ! str_contains( strtolower( $ai_db ), '<iframe' )
+			&& ! str_contains( strtolower( $ai_db ), '<form' )
+			&& ! str_contains( strtolower( $ai_db ), '<input' ),
+			'T-01: External AI translation strips iframe/form/input even when run by Administrator'
+		);
+
+		// Also test POST /live-editor/translate-string (AI path) as Administrator.
+		$r_le_ai = $dispatch(
+			'POST',
+			'/live-editor/translate-string',
+			array(),
+			array(
+				'text'    => '<p>Fragment</p>',
+				'locale'  => $test_locale,
+				'is_html' => true,
+			)
+		);
+		$le_ai_txt = (string) ( $r_le_ai['data']['translated_text'] ?? '' );
+		$assert(
+			200 === $r_le_ai['status']
+			&& ! str_contains( strtolower( $le_ai_txt ), '<iframe' )
+			&& ! str_contains( strtolower( $le_ai_txt ), '<form' ),
+			'T-01: Live Editor AI single-string endpoint strips iframe/form even for Administrator'
+		);
+	} finally {
+		$plugin->translator()->set_provider_override( null );
+	}
+
+	// 1f. Import path ALWAYS uses wp_kses_post() even when triggered by Administrator with lock_manual=true!
+	// Use a real catalog locale ('fr_FR') scoped strictly to our test post_id (cleaned in finally).
+	wp_set_current_user( $users['admin'] );
+	$imp_res = $repo->import_entries(
+		array(
+			array(
+				'object_type'     => 'post',
+				'object_id'       => $post_id,
+				'field_key'       => 'post_content',
+				'source_locale'   => 'id_ID',
+				'target_locale'   => 'fr_FR',
+				'source_text'     => '<p>Source content paragraph</p>',
+				'translated_text' => '<p>Imported safe</p><iframe src="https://import-evil.test/x"></iframe><form action="https://phish.test"><input name="x"></form><svg><path d="M0 0"/></svg>',
+			),
+		),
+		'id_ID',
+		'fr_FR',
+		true
+	);
+	$imp_db = (string) ( $repo->get_for_object( 'post', $post_id, 'fr_FR' )['post_content']['translated_text'] ?? '' );
+	$assert(
+		! empty( $imp_res['ok'] )
+		&& 1 === (int) $imp_res['imported']
+		&& str_contains( $imp_db, 'Imported safe' )
+		&& ! str_contains( strtolower( $imp_db ), '<iframe' )
+		&& ! str_contains( strtolower( $imp_db ), '<form' )
+		&& ! str_contains( strtolower( $imp_db ), '<input' )
+		&& ! str_contains( strtolower( $imp_db ), '<svg' ),
+		'T-01: Import path strips iframe/form/input/svg even for Administrator with lock_manual=true'
+	);
+	// Clean imported fr_FR row for test post_id immediately.
+	$repo->delete_for_object( 'post', $post_id, 'fr_FR' );
+
+	// =========================================================================
+	// T-02: Batched one-time legacy HTML migration
+	// =========================================================================
+	echo "\n--- T-02: Batched legacy HTML data migration ---\n";
+
+	$insert_legacy = static function ( string $otype, int $oid, string $fkey, string $src, string $dirty ) use ( $wpdb, $t_table, $test_locale, &$created_tr_ids ): int {
+		$now = gmdate( 'Y-m-d H:i:s' );
+		$wpdb->insert(
+			$t_table,
+			array(
+				'object_type'     => $otype,
+				'object_id'       => $oid,
+				'field_key'       => $fkey,
+				'source_locale'   => 'id_ID',
+				'target_locale'   => $test_locale,
+				'source_hash'     => hash( 'sha256', $src ),
+				'source_text'     => $src,
+				'translated_text' => $dirty,
+				'status'          => 'published',
+				'is_manual'       => 1,
+				'provider'        => 'manual',
+				'created_at'      => $now,
+				'updated_at'      => $now,
+			)
+		);
+		$rid              = (int) $wpdb->insert_id;
+		$created_tr_ids[] = $rid;
+		return $rid;
+	};
+
+	$mig_ids = array(
+		'post'          => $insert_legacy( 'post', $post_id, 'post_excerpt', 'Legacy Post Excerpt', '<p>Keep</p><iframe src="https://old.test/embed"></iframe>' ),
+		'post_meta'     => $insert_legacy( 'post_meta', $post_id, 'custom_meta', 'Legacy Meta', '<p>Meta</p><form action="https://evil.test"><input name="a"><button>Go</button></form>' ),
+		'comment'       => $insert_legacy( 'comment', $cmt_id, 'comment_content', 'Legacy Comment', '<p>Cmt</p><select><option>X</option></select><textarea>Y</textarea>' ),
+		'term'          => $insert_legacy( 'term', $term_id, 'description', 'Legacy Term', '<p>Term</p><svg viewBox="0 0 10 10"><path d="M0 0"/></svg>' ),
+		'user'          => $insert_legacy( 'user', $users['author'], 'description', 'Legacy Bio', '<p>Bio</p><IFRAME src="https://UPPER.test/x"></IFRAME>' ),
+		'visual_string' => $insert_legacy( 'visual_string', 0, 'p' . $post_id . '__legacy123456', '<p>Visual</p>', '<p>Vis</p><form><input type="text"></form>' ),
+		'elementor'     => $insert_legacy( 'elementor', $post_id, 'strings_map', '[]', (string) wp_json_encode( array( '0.editor' => '<p>El OK</p><iframe src="https://el.test/x"></iframe><svg><circle r="1"/></svg>' ) ) ),
+	);
+
+	// Reset migration option & cursor to prove batched execution works cleanly.
+	delete_option( TranslationRepo::LEGACY_HTML_MIGRATION_OPTION );
+	delete_option( TranslationRepo::LEGACY_HTML_MIGRATION_CURSOR_OPTION );
+	delete_transient( TranslationRepo::LEGACY_HTML_MIGRATION_LOCK_TRANSIENT );
+
+	// Step 1: Run 1 small batch of 2 rows -> must NOT mark completed yet, must persist cursor.
+	$batch1 = $repo->run_legacy_html_migration_batch( 2, 1 );
+	$assert( false === $batch1['completed'] && 2 === $batch1['scanned'] && (int) get_option( TranslationRepo::LEGACY_HTML_MIGRATION_CURSOR_OPTION, 0 ) > 0, 'T-02: Partial batch processes 2 rows and advances cursor without marking completed' );
+
+	// Step 2: Finish remaining batches.
+	$batch2 = $repo->run_legacy_html_migration_batch( 2, 20 );
+	$assert( true === $batch2['completed'] && TranslationRepo::LEGACY_HTML_MIGRATION_VERSION === (string) get_option( TranslationRepo::LEGACY_HTML_MIGRATION_OPTION, '' ), 'T-02: Remaining batches complete and stamp version option' );
+	$assert( false === get_option( TranslationRepo::LEGACY_HTML_MIGRATION_CURSOR_OPTION, false ), 'T-02: Cursor option cleaned up upon completion' );
+
+	foreach ( $mig_ids as $label => $rid ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$val = (string) $wpdb->get_var( $wpdb->prepare( 'SELECT translated_text FROM %i WHERE id = %d', $t_table, $rid ) );
+		$low = strtolower( $val );
+		// Note: WP core wp_kses_post() strips iframe/form/input/select/svg while keeping standard allowed tags.
+		$ok  = ! str_contains( $low, '<iframe' )
+			&& ! str_contains( $low, '<form' )
+			&& ! str_contains( $low, '<input' )
+			&& ! str_contains( $low, '<select' )
+			&& ! str_contains( $low, '<svg' );
+		if ( 'elementor' === $label ) {
+			$dec = json_decode( $val, true );
+			$ok  = $ok && is_array( $dec ) && str_contains( (string) ( $dec['0.editor'] ?? '' ), 'El OK' );
+		} else {
+			$ok = $ok && wp_kses_post( $val ) === $val;
+		}
+		$assert( $ok, "T-02: Migrated legacy {$label} row stripped unsafe tags cleanly" );
+	}
+
+	// =========================================================================
+	// T-03: Site-level writes restricted to manage_options + 6-role REST matrix
+	// =========================================================================
+	echo "\n--- T-03 & T-06: 6-role REST matrix (subscriber..administrator) ---\n";
+
+	// Seed a glossary term as admin first so DELETE can be tested.
+	wp_set_current_user( $users['admin'] );
+	$g_create = $dispatch(
+		'POST',
+		'/glossary',
+		array(),
+		array(
+			'source_term'   => 'MultiBasaSecTerm_' . getmypid(),
+			'target_term'   => 'MultiBasaSecTerm_' . getmypid(),
+			'target_locale' => '*',
+			'lock_term'     => 1,
+		)
+	);
+	$assert( 200 === $g_create['status'] && ! empty( $g_create['data']['id'] ), 'T-03: Administrator POST /glossary returns 200' );
+	$gl_id            = (int) ( $g_create['data']['id'] ?? 0 );
+	$created_gl_ids[] = $gl_id;
+
+	$non_admin_roles = array( 'subscriber', 'contributor', 'author', 'translator', 'editor' );
+	foreach ( $non_admin_roles as $rname ) {
+		wp_set_current_user( $users[ $rname ] );
+		$s1 = $dispatch( 'POST', '/translate/site', array(), array( 'target_locale' => $test_locale ) )['status'];
+		$s2 = $dispatch( 'POST', '/translate/site/manual', array(), array( 'locale' => $test_locale, 'blogname' => 'Hacked' ) )['status'];
+		$s3 = $dispatch( 'POST', '/glossary', array(), array( 'source_term' => 'Hack_' . $rname, 'target_locale' => '*' ) )['status'];
+		$s4 = $dispatch( 'DELETE', "/glossary/{$gl_id}" )['status'];
+		$s5 = $dispatch( 'POST', '/glossary/import-csv', array(), array( 'csv' => "source_term,target_term,target_locale\nFoo,Bar,*" ) )['status'];
+		$s6 = $dispatch( 'POST', '/live-editor/lock-term', array(), array( 'source_text' => 'Lock_' . $rname, 'locale' => $test_locale, 'post_id' => $post_id ) )['status'];
+		$s7 = $dispatch( 'POST', '/live-editor/save', array(), array( 'kind' => 'site', 'field_key' => 'blogname', 'locale' => $test_locale, 'translated_text' => 'X' ) )['status'];
+		$s8 = $dispatch( 'POST', '/live-editor/save', array(), array( 'kind' => 'widget', 'field_key' => 'title', 'locale' => $test_locale, 'source_text' => 'W', 'translated_text' => 'X' ) )['status'];
+		$assert(
+			403 === $s1 && 403 === $s2 && 403 === $s3 && 403 === $s4 && 403 === $s5 && 403 === $s6 && 403 === $s7 && 403 === $s8,
+			"T-03: Role '{$rname}' receives 403 on all site-level & glossary write routes ({$s1},{$s2},{$s3},{$s4},{$s5},{$s6},{$s7},{$s8})"
+		);
+	}
+
+	// Verify Live Editor AI route (/live-editor/translate-string): blocked for subscriber/contributor/author/non-delegated editor, allowed for translator & admin.
+	foreach ( array( 'subscriber', 'contributor', 'author', 'editor' ) as $no_ai_role ) {
+		wp_set_current_user( $users[ $no_ai_role ] );
+		$st = $dispatch( 'POST', '/live-editor/translate-string', array(), array( 'text' => 'Hello', 'locale' => $test_locale ) )['status'];
+		$assert( 403 === $st, "T-06/T-07: Role '{$no_ai_role}' blocked (403) on /live-editor/translate-string" );
+	}
+	foreach ( array( 'translator', 'admin' ) as $ai_role ) {
+		wp_set_current_user( $users[ $ai_role ] );
+		$st = $dispatch( 'POST', '/live-editor/translate-string', array(), array( 'text' => '', 'locale' => '' ) )['status'];
+		$assert( 400 === $st, "T-06: Role '{$ai_role}' passes permission_callback on /live-editor/translate-string (returns 400 on empty params, not 403)" );
+	}
+
+	// Verify Administrator gets 200 on site-level & glossary writes (using mock provider for /translate/site).
+	wp_set_current_user( $users['admin'] );
+	$plugin->translator()->set_provider_override( $mock_ai );
+	try {
+		$adm_site = $dispatch( 'POST', '/translate/site', array(), array( 'target_locale' => $test_locale ) );
+		$assert( 200 === $adm_site['status'] && ! empty( $adm_site['data']['ok'] ), 'T-03: Administrator POST /translate/site returns 200' );
+	} finally {
+		$plugin->translator()->set_provider_override( null );
+	}
+	$adm_site_man = $dispatch( 'POST', '/translate/site/manual', array(), array( 'locale' => $test_locale, 'blogname' => 'Admin Site Name', 'blogdescription' => 'Admin Tagline' ) );
+	$assert( 200 === $adm_site_man['status'], 'T-03: Administrator POST /translate/site/manual returns 200' );
+	$adm_imp = $dispatch( 'POST', '/glossary/import-csv', array(), array( 'csv' => "source_term,target_term,target_locale,lock_term\nAdmImpTerm_" . getmypid() . ",AdmImpTerm,*,1" ) );
+	$assert( 200 === $adm_imp['status'] && ! empty( $adm_imp['data']['ok'] ), 'T-03: Administrator POST /glossary/import-csv returns 200' );
+	$adm_del = $dispatch( 'DELETE', "/glossary/{$gl_id}" );
+	$assert( 200 === $adm_del['status'] && ! empty( $adm_del['data']['ok'] ), 'T-03: Administrator DELETE /glossary/{id} returns 200' );
+
+	// Verify Translator STILL has read access to Glossary and full per-object translation access (post, term, item).
+	wp_set_current_user( $users['translator'] );
+	$assert( 200 === $dispatch( 'GET', '/glossary' )['status'], 'T-03: Translator retains GET /glossary (200)' );
+	$assert( 200 === $dispatch( 'GET', '/glossary/export-csv' )['status'], 'T-03: Translator retains GET /glossary/export-csv (200)' );
+	$assert( 200 === $dispatch( 'GET', '/translate/item', array( 'kind' => 'term', 'id' => $term_id, 'locale' => $test_locale ) )['status'], 'T-03: Translator retains GET /translate/item on public term (200)' );
+
+	// =========================================================================
+	// T-04: Emptying translation field in save_item_translations deletes DB row
+	// =========================================================================
+	echo "\n--- T-04: save_item_translations empty value deletes stored row ---\n";
+
+	wp_set_current_user( $users['translator'] );
+	// Step 1: Save both term name and description.
+	$t4_save = $dispatch(
+		'POST',
+		'/translate/item',
+		array(),
+		array(
+			'item_kind' => 'term',
+			'item_id'   => $term_id,
+			'locale'    => $test_locale,
+			'fields'    => array(
+				array( 'key' => 'name', 'multiline' => false, 'translated' => 'Kategori Terjemahan' ),
+				array( 'key' => 'description', 'multiline' => true, 'translated' => 'Deskripsi Terjemahan' ),
+			),
+		)
+	);
+	$assert( 200 === $t4_save['status'] && ! empty( $t4_save['data']['ok'] ), 'T-04: Saved initial term name & description translations' );
+	$rows_before = $repo->get_for_object( 'term', $term_id, $test_locale );
+	$assert( 'Deskripsi Terjemahan' === (string) ( $rows_before['description']['translated_text'] ?? '' ), 'T-04: Initial description row exists in DB' );
+
+	// Step 2: Clear description to empty string while keeping name intact.
+	$t4_clear = $dispatch(
+		'POST',
+		'/translate/item',
+		array(),
+		array(
+			'item_kind' => 'term',
+			'item_id'   => $term_id,
+			'locale'    => $test_locale,
+			'fields'    => array(
+				array( 'key' => 'name', 'multiline' => false, 'translated' => 'Kategori Terjemahan' ),
+				array( 'key' => 'description', 'multiline' => true, 'translated' => '   ' ),
+			),
+		)
+	);
+	$assert( 200 === $t4_clear['status'] && ! empty( $t4_clear['data']['ok'] ), 'T-04: Clearing description field returns 200' );
+	$rows_after = $repo->get_for_object( 'term', $term_id, $test_locale );
+	$assert( ! isset( $rows_after['description'] ), 'T-04: Cleared description row is deleted from DB' );
+	$assert( 'Kategori Terjemahan' === (string) ( $rows_after['name']['translated_text'] ?? '' ), 'T-04: Non-empty name row remains intact' );
+
+	// Verify frontend OutputFilter::filter_term_description() falls back to original source text when row is deleted!
+	$router_ref = new \ReflectionProperty( $plugin->router(), 'current_locale' );
+	$router_ref->setAccessible( true );
+	$orig_locale = $router_ref->getValue( $plugin->router() );
+	$router_ref->setValue( $plugin->router(), $test_locale );
+	try {
+		$rendered_desc = $plugin->output()->filter_term_description( 'Original Category Description', $term_id, 'category' );
+		$assert( 'Original Category Description' === $rendered_desc, 'T-04: Frontend OutputFilter reverts to original source text after deletion' );
+	} finally {
+		$router_ref->setValue( $plugin->router(), $orig_locale );
+	}
+
+	// Also verify archive key (`post:label`) deletion via save_item_translations!
+	$arch_save = $dispatch(
+		'POST',
+		'/translate/item',
+		array(),
+		array(
+			'item_kind' => 'archive',
+			'item_id'   => 'post',
+			'locale'    => $test_locale,
+			'fields'    => array(
+				array( 'key' => 'post:label', 'multiline' => false, 'translated' => 'Artikel' ),
+			),
+		)
+	);
+	$assert( 200 === $arch_save['status'] && isset( $repo->get_for_object( 'archive', 0, $test_locale )['post:label'] ), 'T-04: Archive post:label saved' );
+	$arch_clear = $dispatch(
+		'POST',
+		'/translate/item',
+		array(),
+		array(
+			'item_kind' => 'archive',
+			'item_id'   => 'post',
+			'locale'    => $test_locale,
+			'fields'    => array(
+				array( 'key' => 'post:label', 'multiline' => false, 'translated' => '' ),
+			),
+		)
+	);
+	$assert( 200 === $arch_clear['status'] && ! isset( $repo->get_for_object( 'archive', 0, $test_locale )['post:label'] ), 'T-04: Clearing archive post:label deletes row cleanly' );
+
+	// =========================================================================
+	// T-06: XSS Harness on OutputFilter.php + Playwright HTML Fixture
+	// =========================================================================
+	echo "\n--- T-06: OutputFilter XSS harness (attr breakout, javascript:, %22%20, $1) ---\n";
+
+	$xss_html_in = '<div id="xss-harness">'
+		. '<a id="a-breakout" href="https://site.test/link1">Link 1</a>'
+		. '<a id="a-js" href="https://site.test/link2">Link 2</a>'
+		. '<a id="a-encoded" href="https://site.test/link3">Link 3</a>'
+		. '<img id="img-dollar" src="https://site.test/orig.jpg" alt="Pic">'
+		. '<div id="bg-breakout" style="background-image:url(https://site.test/bg1.jpg)">BG 1</div>'
+		. '<div id="bg-js" style="background-image:url(https://site.test/bg2.jpg)">BG 2</div>'
+		. '</div>';
+
+	$xss_map = array(
+		'https://site.test/link1'  => '/a" onmouseover=alert(1) x="',
+		'https://site.test/link2'  => 'javascript:alert(1)',
+		'https://site.test/link3'  => '/a%22%20onx=1',
+		'https://site.test/orig.jpg' => '/img/a$1.jpg',
+		'https://site.test/bg1.jpg'  => '/a" onmouseover=alert(1) x="',
+		'https://site.test/bg2.jpg'  => 'javascript:alert(1)',
+	);
+
+	$xss_html_out = OutputFilter::apply_visual_strings_to_html( $xss_html_in, $xss_map );
+	$assert( ! preg_match( '/\sonmouseover\s*=/i', $xss_html_out ), 'T-06 XSS: No unescaped onmouseover= attribute injected' );
+	$assert( ! str_contains( strtolower( $xss_html_out ), 'javascript:alert' ), 'T-06 XSS: javascript: URL neutralized/rejected' );
+	$assert( str_contains( $xss_html_out, '/a%22%20onx=1' ), 'T-06 XSS: /a%22%20onx=1 preserved encoded without decoding quotes' );
+	$assert( str_contains( $xss_html_out, 'src="/img/a$1.jpg"' ), 'T-06 XSS: /img/a$1.jpg preserved literally without PCRE backreference corruption' );
+
+	// Write fixture HTML (combining visual XSS harness + sanitized admin iframe/sandbox output) for Chromium Playwright DOM check!
+	$fixture_path = '/Users/sfstore09/.gemini/antigravity/brain/c882474d-b8a6-4dc5-8812-885b1127bc9c/scratch/xss-playwright-fixture.html';
+	$fixture_html = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>XSS Audit</title></head><body>\n"
+		. $xss_html_out . "\n"
+		. '<section id="secondary-html">' . $adm_body . "</section>\n"
+		. "</body></html>\n";
+	file_put_contents( $fixture_path, $fixture_html );
+	echo "  [INFO] Wrote Chromium Playwright fixture: {$fixture_path}\n";
+
+	// =========================================================================
+	// T-06: Live Editor context + AI batch under WP_DEBUG (0 notices/warnings)
+	// =========================================================================
+	echo "\n--- T-06: WP_DEBUG runtime check (Live Editor, Shortcode, AI batch) ---\n";
+	wp_set_current_user( $users['admin'] );
+	$le_ctx = $dispatch( 'GET', '/live-editor/context', array( 'post_id' => $post_id, 'locale' => $test_locale ) );
+	$assert( 200 === $le_ctx['status'] && ! empty( $le_ctx['data']['ok'] ), 'T-06: Live Editor context runs cleanly under WP_DEBUG' );
+
+	$debug_log_end   = file_exists( $debug_log_path ) ? (int) filesize( $debug_log_path ) : 0;
+	$new_log_snippet = '';
+	if ( $debug_log_end > $debug_log_start && file_exists( $debug_log_path ) ) {
+		$fh = fopen( $debug_log_path, 'rb' );
+		if ( $fh ) {
+			fseek( $fh, $debug_log_start );
+			$new_log_snippet = (string) fread( $fh, $debug_log_end - $debug_log_start );
+			fclose( $fh );
+		}
+	}
+	$multibasa_log_hits = array();
+	foreach ( explode( "\n", $new_log_snippet ) as $line ) {
+		if ( '' !== trim( $line ) && str_contains( $line, 'wp-content/plugins/multibasa/' ) ) {
+			$multibasa_log_hits[] = $line;
+		}
+	}
+	$assert( empty( $plugin_php_issues ) && empty( $multibasa_log_hits ), 'T-06: Zero PHP notices/warnings from MultiBasa under WP_DEBUG=true & WP_DEBUG_LOG=true' );
+	if ( ! empty( $plugin_php_issues ) ) {
+		fwrite( STDERR, "CAPTURED PHP ISSUES:\n" . implode( "\n", $plugin_php_issues ) . "\n" );
+	}
+} finally {
+	wp_set_current_user( $users['admin'] ?? $orig_user_id );
+	// Clean all test rows for $test_locale and explicit IDs.
+	$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE target_locale = %s', $t_table, $test_locale ) );
+	foreach ( $created_tr_ids as $rid ) {
+		$wpdb->delete( $t_table, array( 'id' => $rid ), array( '%d' ) );
+	}
+	foreach ( $created_gl_ids as $gid ) {
+		$wpdb->delete( $g_table, array( 'id' => $gid ), array( '%d' ) );
+	}
+	$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE source_term LIKE %s', $g_table, 'AdmImpTerm_' . getmypid() . '%' ) );
+	foreach ( $created_cmts as $cid ) {
+		wp_delete_comment( $cid, true );
+	}
+	foreach ( $created_posts as $pid ) {
+		wp_delete_post( $pid, true );
+	}
+	foreach ( $created_terms as $tid ) {
+		wp_delete_term( $tid, 'category' );
+	}
+	require_once ABSPATH . 'wp-admin/includes/user.php';
+	foreach ( $created_users as $uid ) {
+		wp_delete_user( $uid );
+	}
+	// Restore original migration option state.
+	if ( null === $orig_mig_ver ) {
+		delete_option( TranslationRepo::LEGACY_HTML_MIGRATION_OPTION );
+	} else {
+		update_option( TranslationRepo::LEGACY_HTML_MIGRATION_OPTION, $orig_mig_ver, false );
+	}
+	if ( null === $orig_mig_cur ) {
+		delete_option( TranslationRepo::LEGACY_HTML_MIGRATION_CURSOR_OPTION );
+	} else {
+		update_option( TranslationRepo::LEGACY_HTML_MIGRATION_CURSOR_OPTION, $orig_mig_cur, false );
+	}
+	delete_transient( TranslationRepo::LEGACY_HTML_MIGRATION_LOCK_TRANSIENT );
+	wp_set_current_user( $orig_user_id );
+	if ( function_exists( 'wp_cache_flush' ) ) {
+		wp_cache_flush();
+	}
+}
+
+echo "\nSummary: {$pass_count} passed, {$fail_count} failed.\n";
+if ( $fail_count > 0 ) {
+	exit( 1 );
+}
+echo "LIVE_T01_TO_T06_SUITE=ALL_PASS\n";

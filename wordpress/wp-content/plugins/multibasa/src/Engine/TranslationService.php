@@ -156,6 +156,10 @@ final class TranslationService {
 			$used_prov  = (string) ( $batch['provider'] ?? $used_prov );
 		}
 
+		// 2b. External AI API output MUST ALWAYS be sanitized with wp_kses_post()/plain rules
+		// (never granted the `unfiltered_html` allowlist regardless of the triggering user's role).
+		$translated = TranslationRepo::sanitize_translation_text( $object_type, $field_key, $source_text, $translated, false );
+
 		// 3. Persist result cleanly (respects is_manual = 1 lock).
 		if ( $persist ) {
 			$this->translations->upsert(
