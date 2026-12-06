@@ -30,6 +30,17 @@ if ( ! function_exists( 'wp_strip_all_tags' ) ) {
 		return trim( $text );
 	}
 }
+if ( ! function_exists( 'wp_unslash' ) ) {
+	function wp_unslash( mixed $value ): mixed {
+		if ( is_string( $value ) ) {
+			return stripslashes( $value );
+		}
+		if ( is_array( $value ) ) {
+			return array_map( 'wp_unslash', $value );
+		}
+		return $value;
+	}
+}
 if ( ! function_exists( 'sanitize_text_field' ) ) {
 	function sanitize_text_field( string $str ): string {
 		return wp_strip_all_tags( $str, true );

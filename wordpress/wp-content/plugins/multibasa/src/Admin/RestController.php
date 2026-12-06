@@ -334,7 +334,7 @@ final class RestController {
 			array(
 				'methods'             => 'POST',
 				'callback'            => array( $this, 'lock_live_editor_term' ),
-				'permission_callback' => $translate_perm,
+				'permission_callback' => array( $this, 'can_lock_live_editor_term' ),
 			)
 		);
 
@@ -559,6 +559,29 @@ final class RestController {
 		return false;
 	}
 
+	/**
+	 * Object-level access guard for a WordPress navigation menu item (`nav_menu_item`).
+	 * Blocks menu items pointing to private/draft/inaccessible posts or private taxonomy terms.
+	 */
+	private function can_access_nav_menu_item( \WP_Post $item ): bool {
+		$id = (int) $item->ID;
+		if ( $id <= 0 || 'nav_menu_item' !== $item->post_type || 'publish' !== $item->post_status ) {
+			return false;
+		}
+		if ( '#mlbs-language-switcher' === (string) get_post_meta( $id, '_menu_item_url', true ) ) {
+			return false;
+		}
+		$obj_type = (string) get_post_meta( $id, '_menu_item_type', true );
+		$obj_id   = (int) get_post_meta( $id, '_menu_item_object_id', true );
+		if ( 'post_type' === $obj_type && $obj_id > 0 ) {
+			return Roles::can_translate_post( $obj_id );
+		}
+		if ( 'taxonomy' === $obj_type && $obj_id > 0 ) {
+			return Roles::can_translate_term( $obj_id );
+		}
+		return Roles::can_translate();
+	}
+
 	public function can_edit_menu_or_media( \WP_REST_Request $request ): bool {
 		if ( ! Roles::can_translate() ) {
 			return false;
@@ -575,7 +598,7 @@ final class RestController {
 		}
 
 		if ( 'menu' === $kind ) {
-			return 'nav_menu_item' === $post->post_type;
+			return $this->can_access_nav_menu_item( $post );
 		}
 
 		if ( 'attachment' !== $post->post_type ) {
@@ -909,30 +932,43 @@ final class RestController {
 			$post_type = 'post';
 		}
 
-		// Delegated translators without edit_others_posts may only access published, non-password-protected posts.
-		$can_edit_all = current_user_can( 'edit_others_posts' );
-		$query_args   = array(
+		// Enforce target post type capabilities so delegated translators only query accessible statuses.
+		$pto              = get_post_type_object( $post_type );
+		$edit_others_cap  = is_object( $pto ) && ! empty( $pto->cap->edit_others_posts ) ? (string) $pto->cap->edit_others_posts : 'edit_others_posts';
+		$read_private_cap = is_object( $pto ) && ! empty( $pto->cap->read_private_posts ) ? (string) $pto->cap->read_private_posts : 'read_private_posts';
+		$can_edit_others  = current_user_can( $edit_others_cap );
+		$can_read_private = current_user_can( $read_private_cap );
+		$query_statuses   = array( 'publish' );
+		if ( $can_edit_others ) {
+			$query_statuses[] = 'draft';
+		}
+		if ( $can_read_private ) {
+			$query_statuses[] = 'private';
+		}
+		$query_args = array(
 			'post_type'      => $post_type,
-			'post_status'    => $can_edit_all ? array( 'publish', 'draft', 'private' ) : array( 'publish' ),
+			'post_status'    => $query_statuses,
 			's'              => $search,
 			'orderby'        => 'modified',
 			'order'          => 'DESC',
 			'posts_per_page' => 'all' === $trans_status ? $per_page : 250,
 			'paged'          => 'all' === $trans_status ? $page : 1,
 		);
-		if ( ! $can_edit_all ) {
+		if ( ! $can_edit_others ) {
 			$query_args['has_password'] = false;
 		}
 		$query_args = (array) apply_filters( 'multibasa_list_posts_query_args', $query_args, $post_type, $request );
 
-		$query = new \WP_Query( $query_args );
-		$items = array();
+		$query                = new \WP_Query( $query_args );
+		$items                = array();
+		$skipped_unauthorized = 0;
 
 		foreach ( $query->posts as $post ) {
 			if ( ! ( $post instanceof \WP_Post ) ) {
 				continue;
 			}
 			if ( ! Roles::can_translate_post( (int) $post->ID ) ) {
+				++$skipped_unauthorized;
 				continue;
 			}
 			$locales_map = $this->plugin->content()->get_post_status_map( (int) $post->ID );
@@ -966,8 +1002,8 @@ final class RestController {
 			$page  = min( $page, $pages );
 			$items = array_slice( $items, ( $page - 1 ) * $per_page, $per_page );
 		} else {
-			$total = (int) $query->found_posts;
-			$pages = max( 1, (int) $query->max_num_pages );
+			$total = max( count( $items ), (int) $query->found_posts - $skipped_unauthorized );
+			$pages = max( 1, (int) ceil( max( 1, $total ) / $per_page ) );
 		}
 
 		$response = array(
@@ -1092,11 +1128,15 @@ final class RestController {
 							continue;
 						}
 					}
-					$bio     = trim( (string) get_user_meta( (int) $u->ID, 'description', true ) );
-					$roles   = is_array( $u->roles ) ? implode( ', ', $u->roles ) : 'user';
-					$items[] = array(
+					$bio            = trim( (string) get_user_meta( (int) $u->ID, 'description', true ) );
+					$can_list_users = current_user_can( 'list_users' );
+					$roles          = $can_list_users && is_array( $u->roles ) ? implode( ', ', $u->roles ) : 'author';
+					$display_title  = $can_list_users
+						? (string) $u->display_name . ' (' . (string) $u->user_login . ')'
+						: (string) $u->display_name;
+					$items[]        = array(
 						'id'          => (int) $u->ID,
-						'title'       => (string) $u->display_name . ' (' . (string) $u->user_login . ')',
+						'title'       => $display_title,
 						'subtitle'    => '' !== $bio ? wp_trim_words( wp_strip_all_tags( $bio ), 14 ) : 'Belum ada bio profil',
 						'type'        => 'user',
 						'status'      => $roles,
@@ -1171,7 +1211,7 @@ final class RestController {
 		$terms = array();
 		if ( is_array( $raw_terms ) ) {
 			foreach ( $raw_terms as $t ) {
-				if ( ! ( $t instanceof \WP_Term ) ) {
+				if ( ! ( $t instanceof \WP_Term ) || ! Roles::can_translate_term( (int) $t->term_id ) ) {
 					continue;
 				}
 				$terms[] = array(
@@ -1294,10 +1334,13 @@ final class RestController {
 				$m_items   = array();
 				if ( is_array( $raw_items ) ) {
 					foreach ( $raw_items as $it ) {
-						if ( ! is_object( $it ) || '#mlbs-language-switcher' === (string) ( $it->url ?? '' ) ) {
+						if ( ! ( $it instanceof \WP_Post ) || '#mlbs-language-switcher' === (string) ( $it->url ?? '' ) ) {
 							continue;
 						}
-						$mid       = (int) ( $it->ID ?? 0 );
+						if ( ! $this->can_access_nav_menu_item( $it ) ) {
+							continue;
+						}
+						$mid       = (int) $it->ID;
 						$rows      = '' !== $locale ? $this->plugin->translations()->get_for_object( 'post', $mid, $locale ) : array();
 						$m_items[] = array(
 							'id'               => $mid,
@@ -1381,7 +1424,20 @@ final class RestController {
 		$source_locale = (string) $this->plugin->settings()->get( 'source_locale', 'id_ID' );
 
 		if ( 'menu' === $kind ) {
-			$src_title = (string) ( '' !== trim( (string) $post->post_title ) ? $post->post_title : get_the_title( (int) get_post_meta( $id, '_menu_item_object_id', true ) ) );
+			if ( ! $this->can_access_nav_menu_item( $post ) ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengedit item menu ini.' ), 403 );
+			}
+			$src_title = trim( (string) $post->post_title );
+			if ( '' === $src_title ) {
+				$m_obj_type = (string) get_post_meta( $id, '_menu_item_type', true );
+				$m_obj_id   = (int) get_post_meta( $id, '_menu_item_object_id', true );
+				if ( 'post_type' === $m_obj_type && $m_obj_id > 0 ) {
+					$src_title = (string) get_the_title( $m_obj_id );
+				} elseif ( 'taxonomy' === $m_obj_type && $m_obj_id > 0 ) {
+					$m_term    = get_term( $m_obj_id );
+					$src_title = ( $m_term instanceof \WP_Term ) ? (string) $m_term->name : '';
+				}
+			}
 			if ( 'ai' === $action ) {
 				try {
 					$res = $this->plugin->translator()->translate_field( $src_title, $locale, 'post', $id, 'post_title', true, true );
@@ -2311,7 +2367,7 @@ final class RestController {
 		$page_key  = trim( (string) ( $body['page_key'] ?? '' ) );
 		$is_global = ! empty( $body['is_global'] );
 
-		if ( 'site' === $kind || $is_global ) {
+		if ( 'site' === $kind ) {
 			return Roles::can_translate();
 		}
 		$addon_perm = apply_filters( 'multibasa_live_editor_can_save_item', null, $kind, $body );
@@ -2331,10 +2387,22 @@ final class RestController {
 		if ( 'user' === $kind ) {
 			return $object_id > 0 && Roles::can_translate_user( $object_id );
 		}
-		if ( in_array( $kind, array( 'archive', 'widget' ), true ) ) {
+		if ( 'archive' === $kind ) {
+			if ( ! Roles::can_translate() ) {
+				return false;
+			}
+			$field_key = sanitize_text_field( (string) ( $body['field_key'] ?? '' ) );
+			$slug      = sanitize_key( explode( ':', $field_key, 2 )[0] );
+			$pto       = '' !== $slug ? get_post_type_object( $slug ) : null;
+			return is_object( $pto ) && is_post_type_viewable( $pto );
+		}
+		if ( 'widget' === $kind ) {
 			return Roles::can_translate();
 		}
 		if ( 'visual_string' === $kind ) {
+			if ( $is_global ) {
+				return Roles::can_translate();
+			}
 			if ( $post_id > 0 ) {
 				return Roles::can_translate_post( $post_id );
 			}
@@ -2511,18 +2579,25 @@ final class RestController {
 				$otype = (string) ( $r['object_type'] ?? '' );
 				$oid   = (int) ( $r['object_id'] ?? 0 );
 				$fk    = (string) ( $r['field_key'] ?? '' );
-				// Enforce per-object access checks so inaccessible drafts/private posts/unapproved comments never leak.
-				if ( 'post' === $otype && $oid > 0 && ! Roles::can_translate_post( $oid ) ) {
+				// Enforce strict fail-closed per-object access checks so inaccessible or malformed rows never leak.
+				if ( 'post' === $otype && ( $oid <= 0 || ! Roles::can_translate_post( $oid ) ) ) {
 					continue;
 				}
-				if ( 'comment' === $otype && $oid > 0 && ! Roles::can_translate_comment( $oid ) ) {
+				if ( 'comment' === $otype && ( $oid <= 0 || ! Roles::can_translate_comment( $oid ) ) ) {
 					continue;
 				}
-				if ( 'term' === $otype && $oid > 0 && ! Roles::can_translate_term( $oid ) ) {
+				if ( 'term' === $otype && ( $oid <= 0 || ! Roles::can_translate_term( $oid ) ) ) {
 					continue;
 				}
-				if ( 'user' === $otype && $oid > 0 && ! Roles::can_translate_user( $oid ) ) {
+				if ( 'user' === $otype && ( $oid <= 0 || ! Roles::can_translate_user( $oid ) ) ) {
 					continue;
+				}
+				if ( 'archive' === $otype ) {
+					$arch_slug = sanitize_key( explode( ':', $fk, 2 )[0] );
+					$arch_pto  = '' !== $arch_slug ? get_post_type_object( $arch_slug ) : null;
+					if ( ! is_object( $arch_pto ) || ! is_post_type_viewable( $arch_pto ) ) {
+						continue;
+					}
 				}
 				$src_plain = trim( wp_strip_all_tags( (string) ( $r['source_text'] ?? '' ) ) );
 				$tr_plain  = trim( wp_strip_all_tags( (string) ( $r['translated_text'] ?? '' ) ) );
@@ -2717,7 +2792,7 @@ final class RestController {
 			return rest_ensure_response( array( 'ok' => true, 'translated_text' => $clean ) );
 		}
 
-		if ( 'widget' === $kind && '' !== $field_key ) {
+		if ( 'widget' === $kind && in_array( $field_key, array( 'title', 'content' ), true ) ) {
 			if ( ! Roles::can_translate() ) {
 				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Akses ditolak.' ), 403 );
 			}
@@ -3529,6 +3604,32 @@ final class RestController {
 	}
 
 	/**
+	 * Object-level permission callback for `POST /live-editor/lock-term`.
+	 * Requires translator capability for glossary locking AND object-level scope authorization
+	 * whenever a per-page visual string lock is requested.
+	 */
+	public function can_lock_live_editor_term( \WP_REST_Request $request ): bool {
+		if ( ! is_user_logged_in() || ! Roles::can_translate() ) {
+			return false;
+		}
+		$body = $request->get_json_params();
+		if ( ! is_array( $body ) ) {
+			return false;
+		}
+		$locale    = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
+		$is_global = ! empty( $body['is_global'] );
+		if ( '' === $locale || $is_global ) {
+			return true;
+		}
+		$post_id  = absint( $body['post_id'] ?? 0 );
+		$page_key = trim( (string) ( $body['page_key'] ?? '' ) );
+		if ( $post_id > 0 ) {
+			return Roles::can_translate_post( $post_id );
+		}
+		return $this->is_page_key_authorized( 0, 0, $page_key );
+	}
+
+	/**
 	 * Lock a term/phrase from Live Translate so Auto AI never translates it (saved to Glossary + current page).
 	 */
 	public function lock_live_editor_term( \WP_REST_Request $request ): \WP_REST_Response {
@@ -3536,7 +3637,7 @@ final class RestController {
 		$source_text   = trim( wp_strip_all_tags( (string) ( $body['source_text'] ?? '' ) ) );
 		$locale        = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
 		$post_id       = absint( $body['post_id'] ?? 0 );
-		$page_key      = sanitize_key( (string) ( $body['page_key'] ?? '' ) );
+		$page_key      = trim( (string) ( $body['page_key'] ?? '' ) );
 		$is_global     = ! empty( $body['is_global'] );
 		$source_locale = (string) $this->plugin->settings()->get( 'source_locale', 'id_ID' );
 
@@ -3545,6 +3646,20 @@ final class RestController {
 		}
 		if ( ! Roles::can_translate() ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Hanya Administrator atau Penerjemah yang dapat mengunci istilah ke Glosarium.' ), 403 );
+		}
+
+		// Defense-in-depth scope authorization BEFORE writing to Glossary or visual strings.
+		if ( '' !== $locale && ! $is_global ) {
+			if ( $post_id > 0 ) {
+				if ( ! Roles::can_translate_post( $post_id ) ) {
+					return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengunci istilah pada halaman target tersebut.' ), 403 );
+				}
+				$post_link = get_permalink( $post_id );
+				$rel       = is_string( $post_link ) && '' !== $post_link ? $this->plugin->router()->get_canonical_relative_path( $post_link ) : '/';
+				$page_key  = \MultiBasa\Database\TranslationRepo::build_page_key( $rel, $post_id, 0 );
+			} elseif ( ! $this->is_page_key_authorized( 0, 0, $page_key ) ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengunci istilah pada target tersebut.' ), 403 );
+			}
 		}
 
 		$glossary_id = $this->plugin->glossary()->upsert(
@@ -3559,15 +3674,12 @@ final class RestController {
 		);
 
 		if ( '' !== $locale ) {
-			if ( '' === $page_key ) {
-				$page_key = \MultiBasa\Database\TranslationRepo::build_page_key( '/', $post_id, 0 );
-			}
 			$this->plugin->translations()->upsert_visual_string(
 				$source_text,
 				$source_text,
 				$locale,
 				$source_locale,
-				$page_key,
+				$is_global ? 'global' : $page_key,
 				$is_global,
 				true,
 				'manual',

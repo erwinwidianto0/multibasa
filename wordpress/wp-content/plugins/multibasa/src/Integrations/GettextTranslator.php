@@ -422,7 +422,13 @@ final class GettextTranslator {
 					continue;
 				}
 
-				$resp = wp_safe_remote_get( $pkg, array( 'timeout' => 25 ) );
+				$resp = wp_safe_remote_get(
+					$pkg,
+					array(
+						'timeout'   => 25,
+						'sslverify' => true,
+					)
+				);
 				if ( is_wp_error( $resp ) || 200 !== (int) wp_remote_retrieve_response_code( $resp ) ) {
 					continue;
 				}

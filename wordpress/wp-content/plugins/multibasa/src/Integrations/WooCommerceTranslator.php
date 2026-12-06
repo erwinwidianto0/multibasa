@@ -299,7 +299,13 @@ final class WooCommerceTranslator {
 		}
 		$translated = $this->lookup_product_field( $product_id, 'post_title', (string) $post->post_title );
 		if ( '' !== $translated && $translated !== $post->post_title ) {
-			$str = str_replace( $post->post_title, $translated, $str );
+			$safe_tr = esc_html( $translated );
+			$esc_src = esc_html( (string) $post->post_title );
+			if ( str_contains( $str, $esc_src ) ) {
+				$str = str_replace( $esc_src, $safe_tr, $str );
+			} else {
+				$str = str_replace( (string) $post->post_title, $safe_tr, $str );
+			}
 		}
 		return $str;
 	}
@@ -325,7 +331,13 @@ final class WooCommerceTranslator {
 		}
 		$translated = $this->lookup_product_field( $product_id, 'post_title', (string) $post->post_title );
 		if ( '' !== $translated && $translated !== $post->post_title ) {
-			$str = str_replace( $post->post_title, $translated, $str );
+			$safe_tr = esc_html( $translated );
+			$esc_src = esc_html( (string) $post->post_title );
+			if ( str_contains( $str, $esc_src ) ) {
+				$str = str_replace( $esc_src, $safe_tr, $str );
+			} else {
+				$str = str_replace( (string) $post->post_title, $safe_tr, $str );
+			}
 		}
 		return $str;
 	}

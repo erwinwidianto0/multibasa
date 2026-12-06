@@ -932,7 +932,15 @@
 				var isImageItem = sel.attr === 'src' || sel.attr === 'bg_image';
 				var isHrefItem = sel.attr === 'href';
 				if (isImageItem) {
-					var previewTrSrc = String(state.draftText || '').trim() || sel.source;
+					var safeImgUrl = function (u) {
+						var s = String(u == null ? '' : u).trim();
+						if (!s || /[\x00-\x1f\x7f"'`<>\\]/.test(s)) return '';
+						var p = s.replace(/[\x00-\x20\x7f]+/g, '').toLowerCase();
+						if (/^(?:javascript|vbscript|data|file|filesystem|blob|mailto|tel):/i.test(p)) return '';
+						return s;
+					};
+					var safeOrigImg = safeImgUrl(sel.source);
+					var previewTrSrc = safeImgUrl(state.draftText) || safeOrigImg;
 					bodyHtml =
 						'<div class="mlbs-le-card">' +
 							'<div class="mlbs-le-label">' +
@@ -942,7 +950,7 @@
 							'<div class="mlbs-le-img-compare">' +
 								'<div class="mlbs-le-img-box">' +
 									'<div class="mlbs-le-img-cap">' + esc(t('Gambar Asli (' + (defMeta.native || defLocale) + ')', 'Original (' + (defMeta.native || defLocale) + ')')) + '</div>' +
-									'<img src="' + esc(sel.source) + '" alt="" class="mlbs-le-img-thumb" />' +
+									'<img src="' + esc(safeOrigImg) + '" alt="" class="mlbs-le-img-thumb" />' +
 								'</div>' +
 								'<div class="mlbs-le-img-box">' +
 									'<div class="mlbs-le-img-cap">' + esc(t('Versi ' + (curMeta.native || state.editLocale), (curMeta.native || state.editLocale) + ' Version')) + '</div>' +

@@ -318,8 +318,31 @@ final class TranslationRepo {
 	 * not only the current REST editor boundary.
 	 */
 	public static function sanitize_translation_text( string $object_type, string $field_key, string $source_text, string $translated_text ): string {
-		if ( '' === $translated_text || 'elementor' === $object_type ) {
+		if ( '' === $translated_text ) {
 			return $translated_text;
+		}
+		if ( 'elementor' === $object_type ) {
+			if ( 'strings_map' === $field_key ) {
+				$decoded = json_decode( $translated_text, true );
+				if ( is_array( $decoded ) ) {
+					$sanitized_map = array();
+					foreach ( $decoded as $path => $val ) {
+						if ( ! is_scalar( $val ) ) {
+							continue;
+						}
+						$str_val                        = (string) $val;
+						$sanitized_map[ (string) $path ] = function_exists( 'wp_kses_post' )
+							? wp_kses_post( $str_val )
+							: strip_tags( $str_val ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
+					}
+					return function_exists( 'wp_json_encode' )
+						? (string) wp_json_encode( $sanitized_map, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES )
+						: (string) json_encode( $sanitized_map, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+				}
+			}
+			return function_exists( 'wp_kses_post' )
+				? wp_kses_post( $translated_text )
+				: strip_tags( $translated_text ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
 		}
 
 		$html_fields = array(
@@ -690,7 +713,7 @@ final class TranslationRepo {
 				"SELECT DISTINCT SUBSTRING_INDEX(field_key, '__', 1) AS scope_prefix
 				FROM %i
 				WHERE object_type = 'visual_string'
-				  AND CAST(field_key AS BINARY) REGEXP %s
+				  AND CONVERT(field_key USING utf8mb4) COLLATE utf8mb4_bin REGEXP CONVERT(%s USING utf8mb4) COLLATE utf8mb4_bin
 				  AND LOCATE('__', SUBSTRING(field_key, LOCATE('__', field_key) + 2)) = 0
 				ORDER BY scope_prefix ASC",
 				$table,
@@ -744,7 +767,7 @@ final class TranslationRepo {
 				"SELECT COUNT(*) FROM %i
 				WHERE object_type = 'visual_string'
 				  AND (%s = '' OR target_locale = %s)
-				  AND CAST(field_key AS BINARY) REGEXP %s
+				  AND CONVERT(field_key USING utf8mb4) COLLATE utf8mb4_bin REGEXP CONVERT(%s USING utf8mb4) COLLATE utf8mb4_bin
 				  AND LOCATE('__', SUBSTRING(field_key, LOCATE('__', field_key) + 2)) = 0
 				  AND FIND_IN_SET(SUBSTRING_INDEX(field_key, '__', 1), %s) > 0
 				  AND (%s = '' OR source_text LIKE %s OR translated_text LIKE %s)",
@@ -766,7 +789,7 @@ final class TranslationRepo {
 				FROM %i
 				WHERE object_type = 'visual_string'
 				  AND (%s = '' OR target_locale = %s)
-				  AND CAST(field_key AS BINARY) REGEXP %s
+				  AND CONVERT(field_key USING utf8mb4) COLLATE utf8mb4_bin REGEXP CONVERT(%s USING utf8mb4) COLLATE utf8mb4_bin
 				  AND LOCATE('__', SUBSTRING(field_key, LOCATE('__', field_key) + 2)) = 0
 				  AND FIND_IN_SET(SUBSTRING_INDEX(field_key, '__', 1), %s) > 0
 				  AND (%s = '' OR source_text LIKE %s OR translated_text LIKE %s)

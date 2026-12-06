@@ -135,7 +135,8 @@ final class VisualStringsAuthorizationTest {
 			throw new \RuntimeException( 'describe_visual_scope() must call Roles::can_translate_term() BEFORE get_term().' );
 		}
 
-		// 3. TranslationRepo visual-string methods MUST enforce scope-level RBAC internally as defense-in-depth.
+		// 3. TranslationRepo visual-string methods MUST enforce scope-level RBAC internally as defense-in-depth,
+		// and use MySQL 8.0.22+/8.4 & MariaDB compatible nonbinary utf8mb4_bin REGEXP (never CAST(... AS BINARY)).
 		foreach (
 			array(
 				'public function get_visual_string_by_id(',
@@ -148,6 +149,13 @@ final class VisualStringsAuthorizationTest {
 			if ( ! str_contains( $repo_src, $needle ) ) {
 				throw new \RuntimeException( "TranslationRepo.php missing expected RBAC guard: {$needle}" );
 			}
+		}
+		if ( str_contains( $repo_src, 'CAST(field_key AS BINARY)' ) ) {
+			throw new \RuntimeException( 'TranslationRepo.php must not use CAST(field_key AS BINARY) REGEXP (incompatible with MySQL 8.0.22+ / 8.4).' );
+		}
+		$compat_regexp = 'CONVERT(field_key USING utf8mb4) COLLATE utf8mb4_bin REGEXP CONVERT(%s USING utf8mb4) COLLATE utf8mb4_bin';
+		if ( 3 !== substr_count( $repo_src, $compat_regexp ) ) {
+			throw new \RuntimeException( 'TranslationRepo.php must use the utf8mb4_bin CONVERT REGEXP consistently in all 3 Visual Strings queries (distinct scope, COUNT, rows).' );
 		}
 
 		// 4. Visual scope authorization must fail closed when no user/WP capability helpers are active.

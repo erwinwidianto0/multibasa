@@ -258,13 +258,14 @@ try {
 	$assert( 0 === $baseline_fr, "Expected 0 pre-existing fr_FR visual_string rows for exact pagination check, got {$baseline_fr}" );
 
 	// Authorized for Translator A (total = 18):
-	// - 15 rows on post_public_a
+	// - 15 rows on post_public_a (including explicit `p<ID>__heading` valid case-sensitive scope)
 	$pub_a_ids = array();
 	for ( $i = 1; $i <= 15; $i++ ) {
+		$suffix      = 1 === $i ? 'heading' : substr( hash( 'sha256', "pub_a_{$i}" ), 0, 24 );
 		$pub_a_ids[] = $insert_raw_row(
 			'visual_string',
 			0,
-			'p' . $post_public_a . '__' . substr( hash( 'sha256', "pub_a_{$i}" ), 0, 24 ),
+			'p' . $post_public_a . '__' . $suffix,
 			"Allowed Public A String #{$i}",
 			"Chaine Publique A #{$i}"
 		);
@@ -340,13 +341,33 @@ try {
 		'Chaine Accueil Hash'
 	);
 
-	// Malformed & missing-object rows (must be denied for EVERYONE, including Administrator!):
-	$malformed_p0_id      = $insert_raw_row( 'visual_string', 0, 'p0__deadbeef1234567890abcd', 'MALFORMED_P0', 'MALFORMED_P0_TR' );
-	$malformed_unknown_id = $insert_raw_row( 'visual_string', 0, 'evilscope__deadbeef1234567890abcd', 'MALFORMED_EVIL', 'MALFORMED_EVIL_TR' );
-	$malformed_no_sep_id  = $insert_raw_row( 'visual_string', 0, 'p' . $post_public_a, 'MALFORMED_NOSEP', 'MALFORMED_NOSEP_TR' );
-	$malformed_dbl_sep_id = $insert_raw_row( 'visual_string', 0, 'p' . $post_public_a . '__bad__double', 'MALFORMED_DBL', 'MALFORMED_DBL_TR' );
-	$malformed_u123_id    = $insert_raw_row( 'visual_string', 0, 'u123__deadbeef1234567890abcd', 'MALFORMED_U123', 'MALFORMED_U123_TR' );
-	$missing_post_row_id  = $insert_raw_row( 'visual_string', 0, 'p99999999__deadbeef1234567890abcd', 'MISSING_POST_SRC', 'MISSING_POST_TR' );
+	// Malformed, uppercase-prefix, & missing-object rows (must be denied for EVERYONE, including Administrator!):
+	$malformed_p0_id        = $insert_raw_row( 'visual_string', 0, 'p0__deadbeef1234567890abcd', 'MALFORMED_P0', 'MALFORMED_P0_TR' );
+	$malformed_unknown_id   = $insert_raw_row( 'visual_string', 0, 'evilscope__deadbeef1234567890abcd', 'MALFORMED_EVIL', 'MALFORMED_EVIL_TR' );
+	$malformed_no_sep_id    = $insert_raw_row( 'visual_string', 0, 'p' . $post_public_a, 'MALFORMED_NOSEP', 'MALFORMED_NOSEP_TR' );
+	$malformed_dbl_sep_id   = $insert_raw_row( 'visual_string', 0, 'p' . $post_public_a . '__bad__double', 'MALFORMED_DBL', 'MALFORMED_DBL_TR' );
+	$malformed_u123_id      = $insert_raw_row( 'visual_string', 0, 'u123__deadbeef1234567890abcd', 'MALFORMED_U123', 'MALFORMED_U123_TR' );
+	$malformed_upper_p_id   = $insert_raw_row( 'visual_string', 0, 'P' . $post_public_a . '__heading', 'MALFORMED_UPPER_P', 'MALFORMED_UPPER_P_TR' );
+	$malformed_upper_t_id   = $insert_raw_row( 'visual_string', 0, 'T' . $term_public . '__heading', 'MALFORMED_UPPER_T', 'MALFORMED_UPPER_T_TR' );
+	$malformed_upper_glb_id = $insert_raw_row( 'visual_string', 0, 'GLOBAL__heading', 'MALFORMED_UPPER_GLOBAL', 'MALFORMED_UPPER_GLOBAL_TR' );
+	$missing_post_row_id    = $insert_raw_row( 'visual_string', 0, 'p99999999__deadbeef1234567890abcd', 'MISSING_POST_SRC', 'MISSING_POST_TR' );
+
+	// Direct SQL case-sensitivity verification of the nonbinary utf8mb4_bin REGEXP expression.
+	$rx_valid = (int) $wpdb->get_var(
+		$wpdb->prepare(
+			"SELECT (CONVERT(%s USING utf8mb4) COLLATE utf8mb4_bin REGEXP CONVERT(%s USING utf8mb4) COLLATE utf8mb4_bin)",
+			'p123__heading',
+			'^[a-z0-9]+__[a-zA-Z0-9_-]{1,64}$'
+		)
+	);
+	$rx_upper = (int) $wpdb->get_var(
+		$wpdb->prepare(
+			"SELECT (CONVERT(%s USING utf8mb4) COLLATE utf8mb4_bin REGEXP CONVERT(%s USING utf8mb4) COLLATE utf8mb4_bin)",
+			'P123__heading',
+			'^[a-z0-9]+__[a-zA-Z0-9_-]{1,64}$'
+		)
+	);
+	$assert( 1 === $rx_valid && 0 === $rx_upper, "SQL utf8mb4_bin REGEXP must accept p123__heading (got {$rx_valid}) and reject P123__heading (got {$rx_upper})" );
 
 	// Also insert a non-visual_string row ('post') to verify ID confusion cannot touch non-visual records.
 	$non_vs_row_id = $insert_raw_row( 'post', $post_public_a, 'post_title', 'VS Public Post A', 'Article Public A' );
@@ -362,7 +383,11 @@ try {
 	wp_set_current_user( $tr_a_id );
 	$r1_list = $dispatch( 'GET', '/multibasa/v1/visual-strings', array( 'locale' => $test_locale, 'scope' => 'p' . $post_public_a ) );
 	$assert( 200 === $r1_list->get_status(), 'S1: Translator A GET allowed public post scope returns 200' );
-	$assert( 15 === (int) $r1_list->get_data()['total'], 'S1: Translator A sees all 15 valid rows on post_public_a (excluding malformed p<id> rows)' );
+	$assert( 15 === (int) $r1_list->get_data()['total'], 'S1: Translator A sees all 15 valid rows on post_public_a (excluding malformed and uppercase P<id> rows)' );
+	// Verify valid `p<id>__heading` IS present and uppercase `P<id>__heading` / `T<id>__heading` / `GLOBAL__heading` are excluded!
+	$r1_fks = array_map( static fn( array $row ): string => (string) ( $row['field_key'] ?? '' ), (array) ( $r1_list->get_data()['items'] ?? array() ) );
+	$assert( in_array( 'p' . $post_public_a . '__heading', $r1_fks, true ), 'S1: Valid lowercase p<id>__heading must match and appear in rows' );
+	$assert( ! in_array( 'P' . $post_public_a . '__heading', $r1_fks, true ), 'S1: Invalid uppercase P<id>__heading must be rejected from rows' );
 
 	$r1_save = $dispatch(
 		'POST',
@@ -530,12 +555,12 @@ try {
 	// =========================================================================
 	foreach ( array( $tr_a_id, $admin_id ) as $actor ) {
 		wp_set_current_user( $actor );
-		foreach ( array( 'p0', 'p-1', 't0', 'evilscope', 'u123', '../p' . $post_public_a, 'p' . $post_public_a . '__abc', 'p99999999' ) as $bad_scope ) {
+		foreach ( array( 'p0', 'p-1', 't0', 'P' . $post_public_a, 'T' . $term_public, 'GLOBAL', 'evilscope', 'u123', '../p' . $post_public_a, 'p' . $post_public_a . '__abc', 'p99999999' ) as $bad_scope ) {
 			$r8_q = $dispatch( 'GET', '/multibasa/v1/visual-strings', array( 'locale' => $test_locale, 'scope' => $bad_scope ) );
 			$assert( 403 === $r8_q->get_status(), "S8: Malformed/missing scope '{$bad_scope}' must return 403 for actor #{$actor}" );
 			$assert( null === $desc_ref->invoke( $rest_ctrl, $bad_scope ), "S8: describe_visual_scope('{$bad_scope}') returns null" );
 		}
-		foreach ( array( $malformed_p0_id, $malformed_unknown_id, $malformed_no_sep_id, $malformed_dbl_sep_id, $malformed_u123_id, $missing_post_row_id ) as $bad_row_id ) {
+		foreach ( array( $malformed_p0_id, $malformed_unknown_id, $malformed_no_sep_id, $malformed_dbl_sep_id, $malformed_u123_id, $malformed_upper_p_id, $malformed_upper_t_id, $malformed_upper_glb_id, $missing_post_row_id ) as $bad_row_id ) {
 			$r8_s = $dispatch( 'POST', '/multibasa/v1/visual-strings/save', array(), array( 'id' => $bad_row_id, 'translated_text' => 'BAD_EDIT' ) );
 			$r8_d = $dispatch( 'DELETE', '/multibasa/v1/visual-strings/' . $bad_row_id );
 			$assert( 403 === $r8_s->get_status() && 403 === $r8_d->get_status(), "S8: Malformed/missing row #{$bad_row_id} blocked (save={$r8_s->get_status()}, del={$r8_d->get_status()})" );

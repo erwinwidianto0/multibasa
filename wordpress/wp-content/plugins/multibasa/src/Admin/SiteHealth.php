@@ -344,8 +344,8 @@ final class SiteHealth {
 					'label' => __( 'Entri Terjemahan Tersimpan', 'multibasa' ),
 					'value' => sprintf(
 						'Total: %d | Manual: %d',
-						(int) ( $stats['total'] ?? 0 ),
-						(int) ( $stats['manual'] ?? 0 )
+						(int) ( $stats['total_entries'] ?? 0 ),
+						(int) ( $stats['manual_entries'] ?? 0 )
 					),
 				),
 				'integrations'     => array(

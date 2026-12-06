@@ -23,6 +23,7 @@ final class Deactivator {
 	public static function deactivate(): void {
 		wp_clear_scheduled_hook( 'mlbs_prune_logs' );
 		wp_clear_scheduled_hook( TelemetryClient::CRON_HOOK );
+		wp_clear_scheduled_hook( TelemetryClient::OPT_OUT_RETRY_HOOK );
 
 		if ( class_exists( Plugin::class ) ) {
 			try {

@@ -66,6 +66,12 @@ final class LiveEditor {
 		if ( $post_id > 0 ) {
 			return Roles::can_translate_post( $post_id );
 		}
+		if ( function_exists( 'get_queried_object' ) ) {
+			$queried = get_queried_object();
+			if ( $queried instanceof \WP_Term && (int) $queried->term_id > 0 ) {
+				return Roles::can_translate_term( (int) $queried->term_id );
+			}
+		}
 		return Roles::can_translate();
 	}
 

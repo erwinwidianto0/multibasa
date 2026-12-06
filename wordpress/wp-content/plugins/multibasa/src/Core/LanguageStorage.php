@@ -1114,9 +1114,8 @@ final class LanguageStorage {
 	 */
 	public function detect_server_software(): string {
 		$raw = '';
-		if ( isset( $_SERVER['SERVER_SOFTWARE'] ) ) {
-			$val = function_exists( 'wp_unslash' ) ? wp_unslash( $_SERVER['SERVER_SOFTWARE'] ) : $_SERVER['SERVER_SOFTWARE']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized,WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Sanitized immediately below with sanitize_text_field(); wp_unslash() guarded for CLI tests.
-			$raw = strtolower( trim( function_exists( 'sanitize_text_field' ) ? sanitize_text_field( (string) $val ) : (string) $val ) );
+		if ( isset( $_SERVER['SERVER_SOFTWARE'] ) && function_exists( 'wp_unslash' ) && function_exists( 'sanitize_text_field' ) ) {
+			$raw = strtolower( trim( (string) sanitize_text_field( wp_unslash( $_SERVER['SERVER_SOFTWARE'] ) ) ) );
 		}
 		if ( '' === $raw ) {
 			return 'cli' === PHP_SAPI ? 'cli' : 'unknown';
