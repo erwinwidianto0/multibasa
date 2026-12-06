@@ -507,4 +507,65 @@ final class ZAuditComplianceAndHardeningTest {
 			$this->assertTrue( false === stripos( $upgrade_ui, $forbidden ), "UpgradeTab.jsx must not contain '{$forbidden}'." );
 		}
 	}
+
+	public function test_selective_catalog_locale_extraction_counts_and_deletion(): void {
+		$orig_uploads = $GLOBALS['mlbs_test_uploads'] ?? '';
+		$tmp_uploads  = sys_get_temp_dir() . '/mlbs-sel-purge-' . bin2hex( random_bytes( 4 ) );
+		mkdir( $tmp_uploads . '/multibasa/languages', 0755, true );
+		$GLOBALS['mlbs_test_uploads'] = $tmp_uploads;
+
+		try {
+			$storage = new \MultiBasa\Core\LanguageStorage();
+			$known   = array_keys( \MultiBasa\Core\Settings::locale_catalog() );
+
+			$this->assertTrue( 'en_US' === $storage->extract_catalog_locale( 'woocommerce-en_US.mo', $known ), 'Must resolve en_US from woocommerce-en_US.mo.' );
+			$this->assertTrue( 'ja' === $storage->extract_catalog_locale( 'my-en-plugin-ja.po', $known ), 'Must resolve trailing ja rather than mid-slug en.' );
+			$this->assertTrue( 'id_ID' === $storage->extract_catalog_locale( 'default-id_ID.json', $known ), 'Must resolve id_ID from default-id_ID.json.' );
+			$this->assertTrue( 'ar' === $storage->extract_catalog_locale( 'astra-ar-0123456789abcdef0123456789abcdef.json', $known ), 'Must strip 32-hex Jed script hash before resolving ar.' );
+			$this->assertTrue( 'es_MX' === $storage->extract_catalog_locale( 'shop-es_MX.po', $known ), 'Must resolve regional fallback es_MX.' );
+			$this->assertTrue( '' === $storage->extract_catalog_locale( '.htaccess', $known ), 'Protection marker .htaccess must never match as a catalog.' );
+			$this->assertTrue( '' === $storage->extract_catalog_locale( 'index.php', $known ), 'Protection marker index.php must never match as a catalog.' );
+
+			$lang_dir = $tmp_uploads . '/multibasa/languages';
+			$seed_files = array(
+				'.htaccess'            => "Deny from all\n",
+				'web.config'           => "<configuration/>\n",
+				'index.php'            => "<?php // Silence.\n",
+				'index.html'           => "<!doctype html><title></title>\n",
+				'woocommerce-en_US.po' => "msgid \"Shop\"\nmsgstr \"Shop\"\n",
+				'woocommerce-en_US.mo' => 'MO',
+				'woocommerce-en_US.json' => '{}',
+				'woocommerce-en_GB.mo' => 'MO',
+				'astra-ja.po'          => "msgid \"Home\"\nmsgstr \"ホーム\"\n",
+				'astra-ja.mo'          => 'MO',
+				'astra-fr_FR.po'       => "msgid \"Home\"\nmsgstr \"Accueil\"\n",
+				'astra-fr_FR.mo'       => 'MO',
+			);
+			foreach ( $seed_files as $fname => $body ) {
+				file_put_contents( $lang_dir . '/' . $fname, $body );
+			}
+
+			$counts_before = $storage->count_catalogs_by_locale( $known );
+			$this->assertTrue( 3 === ( $counts_before['en_US'] ?? 0 ), 'Expected 3 en_US catalog files before purge.' );
+			$this->assertTrue( 1 === ( $counts_before['en_GB'] ?? 0 ), 'Expected 1 en_GB catalog file before purge.' );
+			$this->assertTrue( 2 === ( $counts_before['ja'] ?? 0 ), 'Expected 2 ja catalog files before purge.' );
+			$this->assertTrue( 2 === ( $counts_before['fr_FR'] ?? 0 ), 'Expected 2 fr_FR catalog files before purge.' );
+
+			$deleted = $storage->delete_catalogs_for_locales( array( 'en_US', 'ja' ) );
+			$this->assertTrue( 5 === $deleted, "Expected 5 deleted catalog files for en_US + ja, got {$deleted}." );
+
+			$counts_after = $storage->count_catalogs_by_locale( $known );
+			$this->assertTrue( 0 === ( $counts_after['en_US'] ?? 0 ) && 0 === ( $counts_after['ja'] ?? 0 ), 'en_US and ja catalog files must be deleted.' );
+			$this->assertTrue( 1 === ( $counts_after['en_GB'] ?? 0 ) && 2 === ( $counts_after['fr_FR'] ?? 0 ), 'en_GB and fr_FR catalog files must remain untouched.' );
+
+			foreach ( array( '.htaccess', 'web.config', 'index.php', 'index.html', 'woocommerce-en_GB.mo', 'astra-fr_FR.po', 'astra-fr_FR.mo' ) as $keep ) {
+				$this->assertTrue( file_exists( $lang_dir . '/' . $keep ), "Expected preserved file missing after selective purge: {$keep}" );
+			}
+		} finally {
+			$GLOBALS['mlbs_test_uploads'] = $orig_uploads;
+			if ( isset( $GLOBALS['wp_filesystem'] ) && method_exists( $GLOBALS['wp_filesystem'], 'rmdir' ) ) {
+				$GLOBALS['wp_filesystem']->rmdir( $tmp_uploads, true );
+			}
+		}
+	}
 }

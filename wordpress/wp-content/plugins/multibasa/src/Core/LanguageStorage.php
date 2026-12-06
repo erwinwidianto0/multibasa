@@ -1110,6 +1110,219 @@ final class LanguageStorage {
 	}
 
 	/**
+	 * Extract the target locale code from a valid catalog filename (`{domain}-{locale}.{po,mo,json}`,
+	 * `{domain}-{locale}-{32hex}.json`, or `{locale}.{po,mo,json}`).
+	 *
+	 * @param string             $filename      Basename inside `multibasa/languages/`.
+	 * @param array<int, string> $known_locales Known locale codes (e.g. from `Settings::locale_catalog()`).
+	 * @return string Matched locale code or empty string.
+	 */
+	public function extract_catalog_locale( string $filename, array $known_locales = array() ): string {
+		if ( ! $this->is_valid_catalog_filename( $filename ) ) {
+			return '';
+		}
+
+		$ext  = strtolower( (string) pathinfo( $filename, PATHINFO_EXTENSION ) );
+		$stem = substr( $filename, 0, -( strlen( $ext ) + 1 ) );
+		if ( false === $stem || '' === $stem ) {
+			return '';
+		}
+
+		if ( 'json' === $ext && 1 === preg_match( '/^(.+)-[0-9a-f]{32}$/i', $stem, $m ) ) {
+			$stem = $m[1];
+		}
+
+		$clean_known = array();
+		foreach ( $known_locales as $raw_loc ) {
+			$loc = preg_replace( '/[^a-zA-Z0-9_-]/', '', trim( (string) $raw_loc ) ) ?? '';
+			if ( '' !== $loc ) {
+				$clean_known[ $loc ] = $loc;
+			}
+		}
+		$sorted = array_values( $clean_known );
+		usort(
+			$sorted,
+			static fn( string $a, string $b ): int => strlen( $b ) <=> strlen( $a )
+		);
+
+		foreach ( $sorted as $loc ) {
+			if ( $stem === $loc || str_ends_with( $stem, '-' . $loc ) ) {
+				return $loc;
+			}
+		}
+
+		if ( 1 === preg_match( '/(?:^|-)([a-z]{2,3}_[A-Z]{2}(?:_[a-zA-Z0-9]+)?)$/', $stem, $m ) ) {
+			return $m[1];
+		}
+
+		return '';
+	}
+
+	/**
+	 * Count compiled/downloaded `.po`, `.mo`, and `.json` catalog files per locale inside
+	 * canonical `uploads/multibasa/languages/` strictly via `WP_Filesystem`.
+	 *
+	 * @param array<int, string> $known_locales Known locale codes for exact suffix resolution.
+	 * @return array<string, int> Map of locale => file count.
+	 */
+	public function count_catalogs_by_locale( array $known_locales = array() ): array {
+		$paths = $this->resolve_storage_paths();
+		if ( empty( $paths['ok'] ) || empty( $paths['root_dir'] ) || empty( $paths['lang_dir'] ) ) {
+			return array();
+		}
+
+		$root_dir = (string) $paths['root_dir'];
+		$lang_dir = (string) $paths['lang_dir'];
+		if ( ! is_dir( $root_dir ) || ! is_dir( $lang_dir ) || is_link( $root_dir ) || is_link( $lang_dir ) ) {
+			return array();
+		}
+
+		$real_root = realpath( $root_dir );
+		$real_lang = realpath( $lang_dir );
+		if (
+			false === $real_root
+			|| false === $real_lang
+			|| 'multibasa' !== basename( $real_root )
+			|| ! str_starts_with( $real_lang, $real_root . DIRECTORY_SEPARATOR )
+		) {
+			return array();
+		}
+
+		$fs = $this->get_wp_filesystem();
+		if ( ! is_object( $fs ) || ! method_exists( $fs, 'dirlist' ) ) {
+			return array();
+		}
+
+		$entries = $fs->dirlist( $real_lang, false, false );
+		if ( ! is_array( $entries ) ) {
+			return array();
+		}
+
+		$counts = array();
+		foreach ( $entries as $entry_name => $entry_meta ) {
+			$name = (string) $entry_name;
+			if ( ! $this->is_valid_catalog_filename( $name ) ) {
+				continue;
+			}
+			if ( is_array( $entry_meta ) && isset( $entry_meta['type'] ) && 'f' !== (string) $entry_meta['type'] ) {
+				continue;
+			}
+			$child = $real_lang . DIRECTORY_SEPARATOR . $name;
+			if ( is_link( $child ) || ! is_file( $child ) ) {
+				continue;
+			}
+			$loc = $this->extract_catalog_locale( $name, $known_locales );
+			if ( '' !== $loc ) {
+				$counts[ $loc ] = ( $counts[ $loc ] ?? 0 ) + 1;
+			}
+		}
+
+		return $counts;
+	}
+
+	/**
+	 * Safely delete compiled/downloaded `.po`, `.mo`, and `.json` catalog files inside
+	 * canonical `uploads/multibasa/languages/` for the given locales (or all catalog files
+	 * when `$locales` is empty), strictly via `WP_Filesystem` while preserving all directory
+	 * protection markers (`.htaccess`, `web.config`, `index.php`, `index.html`) and rejecting symlinks.
+	 *
+	 * @param array<int, string> $locales Target WP locales to delete (empty = all locales).
+	 * @return int Number of catalog files deleted.
+	 */
+	public function delete_catalogs_for_locales( array $locales = array() ): int {
+		$paths = $this->resolve_storage_paths();
+		if ( empty( $paths['ok'] ) || empty( $paths['root_dir'] ) || empty( $paths['lang_dir'] ) ) {
+			return 0;
+		}
+
+		$root_dir = (string) $paths['root_dir'];
+		$lang_dir = (string) $paths['lang_dir'];
+		if ( ! is_dir( $root_dir ) || ! is_dir( $lang_dir ) || is_link( $root_dir ) || is_link( $lang_dir ) ) {
+			return 0;
+		}
+
+		$real_root = realpath( $root_dir );
+		$real_lang = realpath( $lang_dir );
+		if (
+			false === $real_root
+			|| false === $real_lang
+			|| 'multibasa' !== basename( $real_root )
+			|| ! str_starts_with( $real_lang, $real_root . DIRECTORY_SEPARATOR )
+			|| ! $this->is_dir_writable( $real_lang )
+		) {
+			return 0;
+		}
+
+		$clean_locales = array();
+		foreach ( $locales as $raw_loc ) {
+			$loc = preg_replace( '/[^a-zA-Z0-9_-]/', '', trim( (string) $raw_loc ) ) ?? '';
+			if ( '' !== $loc ) {
+				$clean_locales[ $loc ] = $loc;
+			}
+		}
+		$clean_locales = array_values( $clean_locales );
+
+		$fs = $this->get_wp_filesystem();
+		if ( ! is_object( $fs ) || ! method_exists( $fs, 'dirlist' ) ) {
+			return 0;
+		}
+
+		$entries = $fs->dirlist( $real_lang, false, false );
+		if ( ! is_array( $entries ) ) {
+			return 0;
+		}
+
+		$deleted = 0;
+		foreach ( $entries as $entry_name => $entry_meta ) {
+			$name = (string) $entry_name;
+			// Strictly accept valid .po / .mo / .json catalog filenames; protection markers (.htaccess, web.config, index.php, index.html) never match.
+			if ( ! $this->is_valid_catalog_filename( $name ) ) {
+				continue;
+			}
+			if ( is_array( $entry_meta ) && isset( $entry_meta['type'] ) && 'f' !== (string) $entry_meta['type'] ) {
+				continue;
+			}
+
+			if ( ! empty( $clean_locales ) ) {
+				$ext  = strtolower( (string) pathinfo( $name, PATHINFO_EXTENSION ) );
+				$stem = substr( $name, 0, -( strlen( $ext ) + 1 ) );
+				if ( false === $stem || '' === $stem ) {
+					continue;
+				}
+				if ( 'json' === $ext && 1 === preg_match( '/^(.+)-[0-9a-f]{32}$/i', $stem, $m ) ) {
+					$stem = $m[1];
+				}
+				$matched = false;
+				foreach ( $clean_locales as $loc ) {
+					if ( $stem === $loc || str_ends_with( $stem, '-' . $loc ) ) {
+						$matched = true;
+						break;
+					}
+				}
+				if ( ! $matched ) {
+					continue;
+				}
+			}
+
+			$child = $real_lang . DIRECTORY_SEPARATOR . $name;
+			if ( is_link( $child ) ) {
+				continue;
+			}
+			$real_child = is_file( $child ) ? realpath( $child ) : false;
+			if ( false === $real_child || dirname( $real_child ) !== $real_lang ) {
+				continue;
+			}
+
+			$this->delete_file_safe( $real_child );
+			if ( ! file_exists( $real_child ) ) {
+				++$deleted;
+			}
+		}
+
+		return $deleted;
+	}
+
+	/**
 	 * Detect server software identifier safely from `SERVER_SOFTWARE`.
 	 */
 	public function detect_server_software(): string {

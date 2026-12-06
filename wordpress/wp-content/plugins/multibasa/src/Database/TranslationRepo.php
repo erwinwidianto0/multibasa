@@ -631,16 +631,47 @@ final class TranslationRepo {
 	}
 
 	/**
-	 * Purge non-manual cached translations (or all when requested).
+	 * Purge cached translations globally or for specific target locales.
 	 *
-	 * @param bool $include_manual Whether to delete manually edited rows as well.
+	 * Deletes stored rows across all object types (`post`, `post_meta`, `visual_string`,
+	 * `elementor`, `term`, `comment`, `user`, `archive`, `site`, `widget`, `media`, etc.)
+	 * matching the requested target locales.
+	 *
+	 * @param bool               $include_manual Whether to delete manually edited rows and Live Editor meta tags as well.
+	 * @param array<int, string> $locales        Optional list of target WP locales to delete (empty = all locales).
 	 * @return int Deleted row count.
 	 */
-	public function purge( bool $include_manual = false ): int {
+	public function purge( bool $include_manual = false, array $locales = array() ): int {
 		global $wpdb;
 		$table = Schema::translations_table();
 
-		if ( $include_manual ) {
+		$clean_locales = array();
+		foreach ( $locales as $raw_loc ) {
+			$loc = preg_replace( '/[^a-zA-Z0-9_-]/', '', trim( (string) $raw_loc ) ) ?? '';
+			if ( '' !== $loc ) {
+				$clean_locales[ $loc ] = $loc;
+			}
+		}
+		$clean_locales = array_values( $clean_locales );
+
+		if ( ! empty( $clean_locales ) ) {
+			$deleted = 0;
+			foreach ( $clean_locales as $loc ) {
+				if ( $include_manual ) {
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+					$res = $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE target_locale = %s', $table, $loc ) );
+				} else {
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+					$res = $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE target_locale = %s AND is_manual = %d', $table, $loc, 0 ) );
+				}
+				if ( is_int( $res ) && $res > 0 ) {
+					$deleted += $res;
+				}
+				if ( function_exists( 'wp_cache_set' ) ) {
+					wp_cache_set( 'vs_ver_' . $loc, (string) microtime( true ), self::CACHE_GROUP, self::CACHE_TTL );
+				}
+			}
+		} elseif ( $include_manual ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$deleted = $wpdb->query( $wpdb->prepare( 'DELETE FROM %i', $table ) );
 		} else {
@@ -653,6 +684,48 @@ final class TranslationRepo {
 		}
 
 		return is_int( $deleted ) ? $deleted : 0;
+	}
+
+	/**
+	 * Return per-locale row breakdown (total, AI, and manual/Live Editor entries)
+	 * for selective translation deletion in Admin UI.
+	 *
+	 * @return array<string, array{total: int, ai: int, manual: int}>
+	 */
+	public function get_purge_locale_stats(): array {
+		global $wpdb;
+		if ( ! ( $wpdb instanceof \wpdb ) ) {
+			return array();
+		}
+		$table = Schema::translations_table();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT target_locale, COUNT(*) AS total_cnt, SUM(CASE WHEN is_manual = 1 THEN 1 ELSE 0 END) AS manual_cnt FROM %i GROUP BY target_locale',
+				$table
+			),
+			ARRAY_A
+		);
+
+		$out = array();
+		if ( is_array( $rows ) ) {
+			foreach ( $rows as $r ) {
+				$loc = (string) ( $r['target_locale'] ?? '' );
+				if ( '' === $loc ) {
+					continue;
+				}
+				$total       = (int) ( $r['total_cnt'] ?? 0 );
+				$manual      = (int) ( $r['manual_cnt'] ?? 0 );
+				$out[ $loc ] = array(
+					'total'  => $total,
+					'ai'     => max( 0, $total - $manual ),
+					'manual' => $manual,
+				);
+			}
+		}
+
+		return $out;
 	}
 
 	/**

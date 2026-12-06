@@ -7,8 +7,17 @@ export const api = {
 	getSettings: () => apiFetch({ path: `${BASE}/settings` }),
 	saveSettings: (data) => apiFetch({ path: `${BASE}/settings`, method: 'POST', data }),
 	importSettings: (settings) => apiFetch({ path: `${BASE}/settings/import`, method: 'POST', data: { settings } }),
-	purgeCache: (include_manual = false) =>
-		apiFetch({ path: `${BASE}/cache/purge`, method: 'POST', data: { include_manual } }),
+	purgeCache: (options = {}) => {
+		const data =
+			typeof options === 'boolean'
+				? { include_manual: options }
+				: {
+						include_manual: Boolean(options?.include_manual),
+						include_gettext: Boolean(options?.include_gettext),
+						...(Array.isArray(options?.locales) ? { locales: options.locales } : {}),
+					};
+		return apiFetch({ path: `${BASE}/cache/purge`, method: 'POST', data });
+	},
 
 	saveProviderKey: (provider, api_key) =>
 		apiFetch({ path: `${BASE}/providers/key`, method: 'POST', data: { provider, api_key } }),

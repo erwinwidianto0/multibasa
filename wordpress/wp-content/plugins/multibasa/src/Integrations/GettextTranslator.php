@@ -771,6 +771,62 @@ final class GettextTranslator {
 	}
 
 	/**
+	 * Count stored `.po`, `.mo`, and `.json` catalog files per locale inside `uploads/multibasa/languages/`.
+	 *
+	 * @return array<string, int>
+	 */
+	public function get_catalog_counts_by_locale(): array {
+		return $this->compiler->storage()->count_catalogs_by_locale( array_keys( Settings::locale_catalog() ) );
+	}
+
+	/**
+	 * Delete MultiBasa-compiled and downloaded theme/plugin/core `.po`, `.mo`, and `.json` catalogs
+	 * for the specified locales (or all locales when `$locales` is empty), and clear matching
+	 * entries in `mlbs_official_packs` so packs can be freshly reinstalled or retranslated.
+	 *
+	 * @param array<int, string> $locales Target WP locales to delete (empty = all locales).
+	 * @return int Number of deleted catalog files.
+	 */
+	public function purge_catalogs( array $locales = array() ): int {
+		$clean_locales = array();
+		foreach ( $locales as $raw_loc ) {
+			$loc = preg_replace( '/[^a-zA-Z0-9_-]/', '', trim( (string) $raw_loc ) ) ?? '';
+			if ( '' !== $loc ) {
+				$clean_locales[ $loc ] = $loc;
+			}
+		}
+		$clean_locales = array_values( $clean_locales );
+
+		$deleted = $this->compiler->storage()->delete_catalogs_for_locales( $clean_locales );
+
+		if ( empty( $clean_locales ) ) {
+			if ( function_exists( 'delete_option' ) ) {
+				delete_option( 'mlbs_official_packs' );
+			}
+		} elseif ( function_exists( 'get_option' ) && function_exists( 'update_option' ) ) {
+			$installed = get_option( 'mlbs_official_packs', array() );
+			if ( is_array( $installed ) && ! empty( $installed ) ) {
+				$changed = false;
+				foreach ( array_keys( $installed ) as $pack_key ) {
+					$key_str = (string) $pack_key;
+					foreach ( $clean_locales as $loc ) {
+						if ( str_ends_with( $key_str, '-' . $loc ) ) {
+							unset( $installed[ $pack_key ] );
+							$changed = true;
+							break;
+						}
+					}
+				}
+				if ( $changed ) {
+					update_option( 'mlbs_official_packs', $installed, false );
+				}
+			}
+		}
+
+		return $deleted;
+	}
+
+	/**
 	 * Locate domain metadata from scan_domains() cleanly.
 	 *
 	 * @return ?array{type: string, name: string, slug: string, domain: string, is_active: bool, has_pot: bool, source_path: string, source_dir: string}

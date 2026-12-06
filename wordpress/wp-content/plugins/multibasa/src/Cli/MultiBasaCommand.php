@@ -383,17 +383,24 @@ final class MultiBasaCommand {
 	}
 
 	/**
-	 * Flush cached AI translations from the database and WP Object Cache.
+	 * Delete stored translations from the database, WP Object Cache, and optionally
+	 * compiled theme/plugin `.po`/`.mo`/`.json` catalogs, globally or for selected locales.
 	 *
 	 * ## OPTIONS
 	 *
+	 * [--locale=<locale>]
+	 * : Optional comma-separated target locale(s) or URL code(s) (e.g., en_US,ja or 'all'). Defaults to 'all'.
+	 *
 	 * [--include-manual]
-	 * : Also remove manually locked translations (use with caution).
+	 * : Also remove manually edited translations and Live Editor meta tags.
+	 *
+	 * [--include-gettext]
+	 * : Also delete compiled theme/plugin/core `.po`, `.mo`, and `.json` files in MultiBasa storage.
 	 *
 	 * ## EXAMPLES
 	 *
 	 *     wp multibasa flush-cache
-	 *     wp multibasa flush-cache --include-manual
+	 *     wp multibasa flush-cache --locale=en_US,ja --include-manual --include-gettext
 	 *
 	 * @subcommand flush-cache
 	 * @param array<int, string>   $args       Positional arguments.
@@ -401,9 +408,53 @@ final class MultiBasaCommand {
 	 * @return void
 	 */
 	public function flush_cache( array $args = array(), array $assoc_args = array() ): void {
-		$include_manual = ! empty( $assoc_args['include-manual'] );
-		$deleted        = $this->plugin->translations()->purge( $include_manual );
-		\WP_CLI::success( sprintf( 'Flushed %d translation cache row(s).', $deleted ) );
+		$include_manual  = ! empty( $assoc_args['include-manual'] );
+		$include_gettext = ! empty( $assoc_args['include-gettext'] );
+		$locale_arg      = trim( (string) ( $assoc_args['locale'] ?? 'all' ) );
+		$clean_locales   = array();
+
+		if ( '' !== $locale_arg && 'all' !== strtolower( $locale_arg ) ) {
+			$catalog = Settings::locale_catalog();
+			foreach ( array_filter( array_map( 'trim', explode( ',', $locale_arg ) ) ) as $token ) {
+				$tok_norm  = preg_replace( '/[^a-zA-Z0-9_-]/', '', str_replace( '-', '_', $token ) ) ?? '';
+				$tok_lower = strtolower( str_replace( '_', '-', $token ) );
+				$matched   = '';
+				foreach ( $catalog as $cat_loc => $meta ) {
+					if (
+						strtolower( (string) $cat_loc ) === strtolower( $tok_norm )
+						|| strtolower( (string) ( $meta['code'] ?? '' ) ) === $tok_lower
+						|| strtolower( (string) ( $meta['hreflang'] ?? '' ) ) === $tok_lower
+					) {
+						$matched = (string) $cat_loc;
+						break;
+					}
+				}
+				if ( '' === $matched && '' !== $tok_norm ) {
+					$matched = $tok_norm;
+				}
+				if ( '' !== $matched ) {
+					$clean_locales[ $matched ] = $matched;
+				}
+			}
+			$clean_locales = array_values( $clean_locales );
+			if ( empty( $clean_locales ) ) {
+				\WP_CLI::error( 'No valid locale code matched --locale.' );
+			}
+		}
+
+		$deleted_db      = $this->plugin->translations()->purge( $include_manual, $clean_locales );
+		$deleted_gettext = $include_gettext ? $this->plugin->gettext()->purge_catalogs( $clean_locales ) : 0;
+		do_action( 'multibasa_after_purge_translations', $clean_locales, $include_manual, $include_gettext );
+
+		$scope_label = ! empty( $clean_locales ) ? implode( ', ', $clean_locales ) : 'all locales';
+		\WP_CLI::success(
+			sprintf(
+				'Deleted %d database translation row(s) and %d Gettext catalog file(s) (%s).',
+				$deleted_db,
+				$deleted_gettext,
+				$scope_label
+			)
+		);
 	}
 
 	/**

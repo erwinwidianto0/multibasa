@@ -221,6 +221,80 @@ final class JobRepo {
 	}
 
 	/**
+	 * Cancel active (`queued`, `running`, `paused`) jobs when translations are purged
+	 * globally or for selected target locales so background workers do not immediately
+	 * repopulate deleted translations.
+	 *
+	 * @param array<int, string> $locales         Target locales (empty = all locales).
+	 * @param bool               $include_gettext Whether to cancel `gettext` jobs as well.
+	 * @return int Number of cancelled job rows.
+	 */
+	public function cancel_active_for_locales( array $locales = array(), bool $include_gettext = true ): int {
+		global $wpdb;
+		if ( ! ( $wpdb instanceof \wpdb ) ) {
+			return 0;
+		}
+		$table = ProSchema::jobs_table();
+
+		$clean_locales = array();
+		foreach ( $locales as $raw_loc ) {
+			$loc = preg_replace( '/[^a-zA-Z0-9_-]/', '', trim( (string) $raw_loc ) ) ?? '';
+			if ( '' !== $loc ) {
+				$clean_locales[ $loc ] = $loc;
+			}
+		}
+		$clean_locales = array_values( $clean_locales );
+
+		$cancelled = 0;
+		if ( ! empty( $clean_locales ) ) {
+			foreach ( $clean_locales as $loc ) {
+				if ( $include_gettext ) {
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+					$res = $wpdb->query(
+						$wpdb->prepare(
+							"UPDATE %i SET status = 'cancelled' WHERE target_locale = %s AND status IN ('queued', 'running', 'paused')",
+							$table,
+							$loc
+						)
+					);
+				} else {
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+					$res = $wpdb->query(
+						$wpdb->prepare(
+							"UPDATE %i SET status = 'cancelled' WHERE target_locale = %s AND job_type <> 'gettext' AND status IN ('queued', 'running', 'paused')",
+							$table,
+							$loc
+						)
+					);
+				}
+				if ( is_int( $res ) && $res > 0 ) {
+					$cancelled += $res;
+				}
+			}
+		} elseif ( $include_gettext ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$res       = $wpdb->query(
+				$wpdb->prepare(
+					"UPDATE %i SET status = 'cancelled' WHERE status IN ('queued', 'running', 'paused')",
+					$table
+				)
+			);
+			$cancelled = is_int( $res ) ? $res : 0;
+		} else {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$res       = $wpdb->query(
+				$wpdb->prepare(
+					"UPDATE %i SET status = 'cancelled' WHERE job_type <> 'gettext' AND status IN ('queued', 'running', 'paused')",
+					$table
+				)
+			);
+			$cancelled = is_int( $res ) ? $res : 0;
+		}
+
+		return $cancelled;
+	}
+
+	/**
 	 * Decode JSON payload and cast numeric fields cleanly.
 	 *
 	 * @param array<string, mixed> $row Raw DB row.

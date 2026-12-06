@@ -1,4 +1,4 @@
-import { useId, useState } from '@wordpress/element';
+import { useEffect, useId, useMemo, useState } from '@wordpress/element';
 import { Check, Copy, Download, Trash2, Upload } from 'lucide-react';
 import { api } from '../api/client';
 import { pickText } from '../i18n/ui';
@@ -11,6 +11,7 @@ import {
 } from '../utils/extensions';
 import SwitcherPreview from '../components/SwitcherPreview';
 import SwitcherStylePicker from '../components/SwitcherStylePicker';
+import { Badge } from '../components/arc/badge/badge';
 import { Button } from '../components/arc/button/button';
 import { ConfirmMorph } from '../components/arc/confirm-morph/confirm-morph';
 import SegmentedControl from '../components/arc/segmented-control/segmented-control';
@@ -25,6 +26,8 @@ export default function SwitcherTab({
 	uiLang = 'id',
 	wpAdminLocale = 'en_US',
 	assignableRoles = [],
+	purgeSummary = null,
+	onPurgeSummaryUpdated,
 	onUpdated,
 	onRolesUpdated,
 	onNotify,
@@ -52,10 +55,78 @@ export default function SwitcherTab({
 	const [saving, setSaving] = useState(false);
 	const [saved, setSaved] = useState(false);
 
-	const [includeManual, setIncludeManual] = useState(false);
+	const [localPurgeSummary, setLocalPurgeSummary] = useState(purgeSummary);
+	const [selectedPurgeLocales, setSelectedPurgeLocales] = useState([]);
+	const [includeManual, setIncludeManual] = useState(true);
+	const [includeGettext, setIncludeGettext] = useState(true);
 	const [importJson, setImportJson] = useState('');
 	const [importing, setImporting] = useState(false);
 	const [copiedCode, setCopiedCode] = useState('');
+
+	useEffect(() => {
+		if (purgeSummary) {
+			setLocalPurgeSummary(purgeSummary);
+		}
+	}, [purgeSummary]);
+
+	useEffect(() => {
+		let active = true;
+		api.getSettings()
+			.then((res) => {
+				if (!active || !res?.purge_summary) return;
+				setLocalPurgeSummary(res.purge_summary);
+				onPurgeSummaryUpdated?.(res.purge_summary);
+			})
+			.catch(() => {});
+		return () => {
+			active = false;
+		};
+	}, []);
+
+	const availablePurgeLocales = useMemo(() => {
+		if (Array.isArray(localPurgeSummary?.locales)) {
+			return localPurgeSummary.locales;
+		}
+		const srcLoc = settings.source_locale || 'id_ID';
+		const targets = Array.isArray(settings.target_locales) ? settings.target_locales : [];
+		return targets
+			.filter((loc) => loc && loc !== srcLoc)
+			.map((loc) => {
+				const meta = catalog?.[loc] || {};
+				return {
+					locale: loc,
+					name: meta.name || loc,
+					native: meta.native || loc,
+					code: meta.code || String(loc).slice(0, 2).toLowerCase(),
+					flag: meta.flag || 'un',
+					rtl: Boolean(meta.rtl),
+					is_active: true,
+					db_total: 0,
+					db_ai: 0,
+					db_manual: 0,
+					gettext_files: 0,
+				};
+			});
+	}, [localPurgeSummary, settings.source_locale, settings.target_locales, catalog]);
+
+	useEffect(() => {
+		const validSet = new Set(availablePurgeLocales.map((item) => item.locale));
+		setSelectedPurgeLocales((prev) => prev.filter((loc) => validSet.has(loc)));
+	}, [availablePurgeLocales]);
+
+	const togglePurgeLocale = (locale) => {
+		setSelectedPurgeLocales((prev) =>
+			prev.includes(locale) ? prev.filter((l) => l !== locale) : [...prev, locale]
+		);
+	};
+
+	const selectAllPurgeLocales = () => {
+		setSelectedPurgeLocales(availablePurgeLocales.map((item) => item.locale));
+	};
+
+	const clearPurgeLocales = () => {
+		setSelectedPurgeLocales([]);
+	};
 
 	const copyShortcode = (text) => {
 		const done = () => {
@@ -122,6 +193,10 @@ export default function SwitcherTab({
 				if (Array.isArray(res.assignable_roles)) {
 					onRolesUpdated?.(res.assignable_roles);
 				}
+				if (res.purge_summary) {
+					setLocalPurgeSummary(res.purge_summary);
+					onPurgeSummaryUpdated?.(res.purge_summary);
+				}
 				setSaved(true);
 				onNotify(t('Pengaturan switcher dan sistem tersimpan.', 'Switcher and system settings saved.'));
 			})
@@ -155,6 +230,10 @@ export default function SwitcherTab({
 			api.importSettings(parsed)
 				.then((res) => {
 					onUpdated(res.settings);
+					if (res.purge_summary) {
+						setLocalPurgeSummary(res.purge_summary);
+						onPurgeSummaryUpdated?.(res.purge_summary);
+					}
 					setImportJson('');
 					onNotify(t('Pengaturan berhasil diimpor.', 'Settings imported successfully.'));
 				})
@@ -165,15 +244,68 @@ export default function SwitcherTab({
 		}
 	};
 
-	const runPurgeCache = () =>
-		api.purgeCache(includeManual).then((res) => {
+	const selectedPurgeItems = useMemo(
+		() => availablePurgeLocales.filter((item) => selectedPurgeLocales.includes(item.locale)),
+		[availablePurgeLocales, selectedPurgeLocales]
+	);
+
+	const selectedPurgeCounts = useMemo(() => {
+		return selectedPurgeItems.reduce(
+			(acc, item) => {
+				acc.db += includeManual ? Number(item.db_total || 0) : Number(item.db_ai || 0);
+				acc.gettext += includeGettext ? Number(item.gettext_files || 0) : 0;
+				return acc;
+			},
+			{ db: 0, gettext: 0 }
+		);
+	}, [selectedPurgeItems, includeManual, includeGettext]);
+
+	const selectedPurgeLabel = useMemo(() => {
+		if (selectedPurgeItems.length === 0) return '';
+		if (selectedPurgeItems.length <= 2) {
+			return selectedPurgeItems.map((it) => `${it.name} (${it.locale})`).join(', ');
+		}
+		return `${selectedPurgeItems
+			.slice(0, 2)
+			.map((it) => it.name)
+			.join(', ')} +${selectedPurgeItems.length - 2}`;
+	}, [selectedPurgeItems]);
+
+	const runPurgeCache = () => {
+		if (selectedPurgeLocales.length === 0) {
 			onNotify(
-				t(
-					`Cache terjemahan dibersihkan (${res.deleted || 0} entri dihapus).`,
-					`Translation cache cleared (${res.deleted || 0} entries deleted).`
-				)
+				t('Pilih minimal satu bahasa yang ingin dihapus terjemahannya.', 'Select at least one language to delete translations.'),
+				'err'
 			);
-		});
+			return Promise.reject(new Error('no_locale_selected'));
+		}
+		const targetLabel = selectedPurgeLabel;
+		return api
+			.purgeCache({
+				locales: selectedPurgeLocales,
+				include_manual: includeManual,
+				include_gettext: includeGettext,
+			})
+			.then((res) => {
+				if (res?.purge_summary) {
+					setLocalPurgeSummary(res.purge_summary);
+					onPurgeSummaryUpdated?.(res.purge_summary);
+				}
+				window.dispatchEvent(new CustomEvent('mlbs:jobs-updated'));
+				const dbCount = Number(res?.deleted_db ?? res?.deleted ?? 0);
+				const gtCount = Number(res?.deleted_gettext ?? 0);
+				onNotify(
+					t(
+						`Terjemahan ${targetLabel} dihapus (${dbCount} entri konten/meta & ${gtCount} berkas tema/plugin).`,
+						`Deleted translations for ${targetLabel} (${dbCount} content/meta entries & ${gtCount} theme/plugin files).`
+					)
+				);
+			})
+			.catch((e) => {
+				onNotify(e?.message || t('Gagal menghapus data terjemahan.', 'Failed to delete translation data.'), 'err');
+				throw e;
+			});
+	};
 
 	const floatingPosOptions = [
 		{ value: 'bottom-end', label: t('Pojok kanan bawah', 'Bottom end') },
@@ -599,39 +731,172 @@ export default function SwitcherTab({
 				<div className={ui.surfaceHead}>
 					<div className={ui.surfaceTitleGroup}>
 						<h3 id={`${id}-maintenance`} className={ui.surfaceTitle}>
-							{t('Pemeliharaan cache dan cadangan', 'Cache maintenance and backup')}
+							{t('Hapus terjemahan dan cadangan pengaturan', 'Delete translations and settings backup')}
 						</h3>
 						<p className={ui.surfaceMeta}>
-							{t('API key tidak pernah disertakan dalam berkas ekspor JSON', 'API keys are never included in exported JSON files')}
+							{t(
+								'Hapus data terjemahan berdasarkan bahasa tujuan yang dipilih; API key tidak pernah disertakan dalam ekspor JSON',
+								'Delete stored translations by selected target language; API keys are never included in exported JSON files'
+							)}
 						</p>
 					</div>
 				</div>
 				<div className={ui.rowList}>
 					<div className={ui.settingRow}>
 						<div className={ui.settingCopy}>
-							<span className={ui.settingTitle}>{t('Bersihkan cache terjemahan', 'Clear translation cache')}</span>
+							<span className={ui.settingTitle}>
+								{t('Hapus data terjemahan per bahasa', 'Delete translation data by language')}
+							</span>
 							<p className={ui.settingHint}>
-								{t('Menghapus hasil terjemahan AI tersimpan agar dapat diterjemahkan ulang dari awal.', 'Deletes stored AI translations so content can be freshly re-translated.')}
+								{t(
+									'Pilih satu atau beberapa bahasa tujuan (misalnya Bahasa Inggris saja atau beberapa bahasa sekaligus) untuk menghapus hasil terjemahan konten, meta tag halaman/SEO, string Live Editor, Elementor, serta berkas terjemahan tema & plugin (.po/.mo/.json) tanpa menghapus bahasa dari daftar konfigurasi.',
+									'Select one or more target languages (e.g. English only or multiple languages at once) to delete translated content, page/SEO meta tags, Live Editor strings, Elementor, and theme & plugin catalogs (.po/.mo/.json) without removing the language from your configuration.'
+								)}
 							</p>
 						</div>
-						<div className={ui.settingControl}>
+						<div className={ui.settingControl} style={{ width: '100%' }}>
+							{availablePurgeLocales.length === 0 ? (
+								<p className={ui.settingHint}>
+									{t(
+										'Belum ada bahasa tujuan atau data terjemahan tersimpan yang dapat dihapus.',
+										'No target languages or stored translation data available to delete yet.'
+									)}
+								</p>
+							) : (
+								<div style={{ width: '100%', display: 'grid', gap: '12px' }}>
+									<div
+										style={{
+											display: 'flex',
+											flexWrap: 'wrap',
+											alignItems: 'center',
+											justifyContent: 'space-between',
+											gap: '8px',
+										}}
+									>
+										<span className={ui.settingHint} style={{ fontWeight: 500 }}>
+											{t(
+												`${selectedPurgeLocales.length} dari ${availablePurgeLocales.length} bahasa dipilih`,
+												`${selectedPurgeLocales.length} of ${availablePurgeLocales.length} languages selected`
+											)}
+											{selectedPurgeLocales.length > 0 &&
+												` · ${t(
+													`${selectedPurgeCounts.db} entri konten/meta & ${selectedPurgeCounts.gettext} berkas tema/plugin`,
+													`${selectedPurgeCounts.db} content/meta entries & ${selectedPurgeCounts.gettext} theme/plugin files`
+												)}`}
+										</span>
+										<div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+											<Button
+												variant="secondary"
+												size="sm"
+												disabled={selectedPurgeLocales.length === availablePurgeLocales.length}
+												onClick={selectAllPurgeLocales}
+											>
+												{t('Pilih semua bahasa', 'Select all languages')}
+											</Button>
+											<Button
+												variant="secondary"
+												size="sm"
+												disabled={selectedPurgeLocales.length === 0}
+												onClick={clearPurgeLocales}
+											>
+												{t('Kosongkan pilihan', 'Clear selection')}
+											</Button>
+										</div>
+									</div>
+
+									<div
+										className={ui.langGrid}
+										role="group"
+										aria-label={t('Pilih bahasa yang ingin dihapus terjemahannya', 'Select languages whose translations will be deleted')}
+									>
+										{availablePurgeLocales.map((item) => {
+											const checked = selectedPurgeLocales.includes(item.locale);
+											const dbShown = includeManual ? Number(item.db_total || 0) : Number(item.db_ai || 0);
+											const gtShown = Number(item.gettext_files || 0);
+											return (
+												<label
+													key={item.locale}
+													className={`${ui.langTile} ${checked ? ui.langTileSelected : ''}`}
+												>
+													<input
+														type="checkbox"
+														checked={checked}
+														onChange={() => togglePurgeLocale(item.locale)}
+													/>
+													{flagsUrl && item.flag && (
+														<img
+															className={ui.flag}
+															src={`${flagsUrl}${item.flag}.svg`}
+															alt=""
+															aria-hidden="true"
+														/>
+													)}
+													<div className={ui.langTileCopy}>
+														<div className={ui.langTileMetaRow}>
+															<span className={ui.langTileName}>{item.name}</span>
+															<span className={ui.langTileSlug}>/{item.code}/</span>
+															{!item.is_active && (
+																<Badge tone="neutral" size="sm">
+																	{t('Nonaktif', 'Inactive')}
+																</Badge>
+															)}
+														</div>
+														<span className={ui.langTileSub}>
+															{t(
+																`${dbShown} teks/meta · ${gtShown} berkas tema/plugin`,
+																`${dbShown} text/meta · ${gtShown} theme/plugin files`
+															)}
+														</span>
+													</div>
+												</label>
+											);
+										})}
+									</div>
+								</div>
+							)}
+
 							<Switch
-								label={t('Ikut hapus entri edit manual (tidak disarankan)', 'Also delete manual edits (not recommended)')}
+								label={t(
+									'Ikut hapus terjemahan tema & plugin (.po, .mo, .json) sesuai bahasa terpilih',
+									'Also delete theme & plugin translations (.po, .mo, .json) for selected languages'
+								)}
+								checked={includeGettext}
+								onCheckedChange={setIncludeGettext}
+							/>
+
+							<Switch
+								label={t(
+									'Ikut hapus hasil edit manual, meta tag halaman/SEO, & Live Editor sesuai bahasa terpilih',
+									'Also delete manual edits, page/SEO meta tags, & Live Editor entries for selected languages'
+								)}
 								checked={includeManual}
 								onCheckedChange={setIncludeManual}
 							/>
+
 							<ConfirmMorph
-								label={t('Bersihkan cache terjemahan', 'Clear translation cache')}
-								icon={<Trash2 size={15} strokeWidth={1.75} aria-hidden="true" />}
-								prompt={
-									includeManual
-										? t('Hapus semua cache termasuk edit manual?', 'Clear all cache including manual edits?')
-										: t('Hapus seluruh cache terjemahan AI?', 'Clear all AI translation cache?')
+								disabled={selectedPurgeLocales.length === 0}
+								label={
+									selectedPurgeLocales.length === 0
+										? t('Pilih bahasa yang ingin dihapus', 'Select languages to delete')
+										: selectedPurgeItems.length === 1
+											? t(
+													`Hapus terjemahan ${selectedPurgeItems[0].name} (${selectedPurgeItems[0].locale})`,
+													`Delete ${selectedPurgeItems[0].name} (${selectedPurgeItems[0].locale}) translations`
+												)
+											: t(
+													`Hapus terjemahan terpilih (${selectedPurgeLocales.length} bahasa)`,
+													`Delete selected translations (${selectedPurgeLocales.length} languages)`
+												)
 								}
-								confirmLabel={t('Bersihkan', 'Clear')}
+								icon={<Trash2 size={15} strokeWidth={1.75} aria-hidden="true" />}
+								prompt={t(
+									`Hapus terjemahan untuk ${selectedPurgeLabel}?`,
+									`Delete translations for ${selectedPurgeLabel}?`
+								)}
+								confirmLabel={t('Hapus terjemahan', 'Delete translations')}
 								cancelLabel={t('Batal', 'Cancel')}
-								pendingLabel={t('Membersihkan', 'Clearing')}
-								doneLabel={t('Dibersihkan', 'Cleared')}
+								pendingLabel={t('Menghapus', 'Deleting')}
+								doneLabel={t('Terhapus', 'Deleted')}
 								onConfirm={runPurgeCache}
 							/>
 						</div>

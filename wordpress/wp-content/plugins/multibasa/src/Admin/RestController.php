@@ -813,6 +813,7 @@ final class RestController {
 				'catalog'          => Settings::locale_catalog(),
 				'can_manage'       => true,
 				'assignable_roles' => Roles::get_assignable_roles( (array) ( $all['translator_roles'] ?? array() ) ),
+				'purge_summary'    => $this->build_purge_summary( $all ),
 			)
 		);
 	}
@@ -833,6 +834,7 @@ final class RestController {
 				'ok'               => true,
 				'settings'         => $saved,
 				'assignable_roles' => Roles::get_assignable_roles( (array) ( $saved['translator_roles'] ?? array() ) ),
+				'purge_summary'    => $this->build_purge_summary( $saved ),
 			)
 		);
 	}
@@ -853,21 +855,114 @@ final class RestController {
 		$saved = $this->plugin->settings()->update( $import_data );
 		return rest_ensure_response(
 			array(
-				'ok'       => true,
-				'settings' => $saved,
+				'ok'            => true,
+				'settings'      => $saved,
+				'purge_summary' => $this->build_purge_summary( $saved ),
 			)
 		);
 	}
 
+	/**
+	 * Build per-language database row and Gettext catalog file summary for selective deletion.
+	 *
+	 * @param array<string, mixed> $settings Active settings array.
+	 * @return array{locales: array<int, array<string, mixed>>}
+	 */
+	private function build_purge_summary( array $settings ): array {
+		$source_locale  = (string) ( $settings['source_locale'] ?? 'id_ID' );
+		$target_locales = array_values( array_filter( array_map( 'strval', (array) ( $settings['target_locales'] ?? array() ) ) ) );
+		$db_stats       = $this->plugin->translations()->get_purge_locale_stats();
+		$catalog_counts = $this->plugin->gettext()->get_catalog_counts_by_locale();
+		$locale_catalog = Settings::locale_catalog();
+
+		$ordered_locales = array();
+		foreach ( $target_locales as $loc ) {
+			$safe = preg_replace( '/[^a-zA-Z0-9_-]/', '', $loc ) ?? '';
+			if ( '' !== $safe && $safe !== $source_locale ) {
+				$ordered_locales[ $safe ] = true;
+			}
+		}
+		foreach ( array_keys( $db_stats ) as $loc ) {
+			$safe = preg_replace( '/[^a-zA-Z0-9_-]/', '', (string) $loc ) ?? '';
+			if ( '' !== $safe && $safe !== $source_locale ) {
+				$ordered_locales[ $safe ] = true;
+			}
+		}
+		foreach ( array_keys( $catalog_counts ) as $loc ) {
+			$safe = preg_replace( '/[^a-zA-Z0-9_-]/', '', (string) $loc ) ?? '';
+			if ( '' !== $safe && $safe !== $source_locale ) {
+				$ordered_locales[ $safe ] = true;
+			}
+		}
+
+		$items = array();
+		foreach ( array_keys( $ordered_locales ) as $loc ) {
+			$meta = $locale_catalog[ $loc ] ?? array();
+			$db   = $db_stats[ $loc ] ?? array();
+
+			$items[] = array(
+				'locale'        => $loc,
+				'name'          => (string) ( $meta['name'] ?? $loc ),
+				'native'        => (string) ( $meta['native'] ?? $loc ),
+				'code'          => (string) ( $meta['code'] ?? strtolower( substr( $loc, 0, 2 ) ) ),
+				'flag'          => (string) ( $meta['flag'] ?? 'un' ),
+				'rtl'           => ! empty( $meta['rtl'] ),
+				'is_active'     => in_array( $loc, $target_locales, true ),
+				'db_total'      => (int) ( $db['total'] ?? 0 ),
+				'db_ai'         => (int) ( $db['ai'] ?? 0 ),
+				'db_manual'     => (int) ( $db['manual'] ?? 0 ),
+				'gettext_files' => (int) ( $catalog_counts[ $loc ] ?? 0 ),
+			);
+		}
+
+		return array(
+			'locales' => $items,
+		);
+	}
+
 	public function purge_cache( \WP_REST_Request $request ): \WP_REST_Response {
-		$body           = $request->get_json_params();
-		$include_manual = is_array( $body ) && ! empty( $body['include_manual'] );
-		$deleted        = $this->plugin->translations()->purge( $include_manual );
+		if ( ! Roles::can_manage() ) {
+			return new \WP_REST_Response( array( 'message' => 'Forbidden.' ), 403 );
+		}
+
+		$body            = $request->get_json_params();
+		$body            = is_array( $body ) ? $body : array();
+		$include_manual  = ! empty( $body['include_manual'] );
+		$include_gettext = ! empty( $body['include_gettext'] );
+		$clean_locales   = array();
+
+		if ( array_key_exists( 'locales', $body ) ) {
+			if ( ! is_array( $body['locales'] ) ) {
+				return new \WP_REST_Response( array( 'message' => 'Parameter locales harus berupa array.' ), 400 );
+			}
+			foreach ( $body['locales'] as $raw_loc ) {
+				if ( ! is_scalar( $raw_loc ) ) {
+					continue;
+				}
+				$loc = substr( preg_replace( '/[^a-zA-Z0-9_-]/', '', trim( (string) $raw_loc ) ) ?? '', 0, 32 );
+				if ( '' !== $loc ) {
+					$clean_locales[ $loc ] = $loc;
+				}
+			}
+			$clean_locales = array_values( $clean_locales );
+			if ( empty( $clean_locales ) ) {
+				return new \WP_REST_Response( array( 'message' => 'Pilih minimal satu bahasa yang ingin dihapus.' ), 400 );
+			}
+		}
+
+		$deleted_db      = $this->plugin->translations()->purge( $include_manual, $clean_locales );
+		$deleted_gettext = $include_gettext ? $this->plugin->gettext()->purge_catalogs( $clean_locales ) : 0;
+
+		do_action( 'multibasa_after_purge_translations', $clean_locales, $include_manual, $include_gettext );
 
 		return rest_ensure_response(
 			array(
-				'ok'      => true,
-				'deleted' => $deleted,
+				'ok'              => true,
+				'deleted'         => $deleted_db,
+				'deleted_db'      => $deleted_db,
+				'deleted_gettext' => $deleted_gettext,
+				'locales'         => $clean_locales,
+				'purge_summary'   => $this->build_purge_summary( $this->plugin->settings()->all() ),
 			)
 		);
 	}

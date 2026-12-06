@@ -780,6 +780,171 @@ try {
 		'OutputFilter::filter_image_alt resolves attachment alt saved under post/_wp_attachment_image_alt'
 	);
 
+	// =========================================================================
+	// T-09: Selective Per-Language Deletion (DB + Meta Tags + Theme/Plugin .po/.mo/.json + RBAC)
+	// =========================================================================
+	echo "\n--- T-09: Selective Per-Language Deletion (Content, Meta Tags, Theme/Plugin Catalogs & RBAC) ---\n";
+	foreach ( array( 'subscriber', 'contributor', 'author', 'translator', 'editor' ) as $rk ) {
+		wp_set_current_user( $users[ $rk ] );
+		$r_purge = $dispatch( 'POST', '/cache/purge', array(), array( 'locales' => array( 'es_MX' ), 'include_manual' => true, 'include_gettext' => true ) );
+		$assert( 403 === $r_purge['status'], "Role '{$rk}' gets 403 on POST /cache/purge" );
+	}
+	wp_set_current_user( $users['admin'] );
+	$r_empty_locs = $dispatch( 'POST', '/cache/purge', array(), array( 'locales' => array(), 'include_manual' => true, 'include_gettext' => true ) );
+	$assert( 400 === $r_empty_locs['status'], 'Admin gets 400 when locales=[] is empty (never wipes all languages accidentally)' );
+
+	$purge_loc_a = 'es_MX';
+	$purge_loc_b = 'pt_PT';
+	$keep_loc_c  = 'nl_BE';
+	// Simulate Apache .htaccess 403 on local loopback probe inside CLI sandbox so save_and_compile() writes real test catalogs.
+	$probe_mock = static function ( mixed $pre, array $args, string $url ): mixed {
+		unset( $args );
+		if ( str_contains( $url, '/wp-content/uploads/multibasa' ) ) {
+			return array(
+				'headers'  => array(),
+				'body'     => 'Forbidden',
+				'response' => array(
+					'code'    => 403,
+					'message' => 'Forbidden',
+				),
+				'cookies'  => array(),
+				'filename' => null,
+			);
+		}
+		return $pre;
+	};
+	add_filter( 'pre_http_request', $probe_mock, 10, 3 );
+	$plugin->gettext()->get_storage_status( true, false );
+	$seed_purge_locales = array( $purge_loc_a, $purge_loc_b, $keep_loc_c );
+	foreach ( $seed_purge_locales as $ploc ) {
+		// 1. Post content (AI)
+		$plugin->translations()->upsert(
+			array(
+				'object_type'     => 'post',
+				'object_id'       => $post_id,
+				'field_key'       => 'post_title',
+				'source_locale'   => 'id_ID',
+				'target_locale'   => $ploc,
+				'source_text'     => 'Judul Tes Purge',
+				'translated_text' => "Translated Title {$ploc}",
+				'status'          => 'published',
+				'is_manual'       => 0,
+				'provider'        => 'gemini',
+			),
+			true
+		);
+		// 2. SEO Meta tag (manual)
+		$plugin->translations()->upsert(
+			array(
+				'object_type'     => 'post_meta',
+				'object_id'       => $post_id,
+				'field_key'       => '_yoast_wpseo_metadesc',
+				'source_locale'   => 'id_ID',
+				'target_locale'   => $ploc,
+				'source_text'     => 'Deskripsi Meta Asli',
+				'translated_text' => "Translated Meta Desc {$ploc}",
+				'status'          => 'published',
+				'is_manual'       => 1,
+				'provider'        => 'manual',
+			),
+			true
+		);
+		// 3. Live Visual Editor <head> meta tag (is_manual = 1)
+		$plugin->translations()->upsert(
+			array(
+				'object_type'     => 'visual_string',
+				'object_id'       => 0,
+				'field_key'       => 'p' . $post_id . '__meta_og_title',
+				'source_locale'   => 'id_ID',
+				'target_locale'   => $ploc,
+				'source_text'     => 'Judul OG Asli',
+				'translated_text' => "Translated OG Title {$ploc}",
+				'status'          => 'published',
+				'is_manual'       => 1,
+				'provider'        => 'manual',
+			),
+			true
+		);
+		// 4. Theme/Plugin compiled Gettext .po/.mo/.json catalogs
+		$plugin->gettext()->save_and_compile(
+			'mlbspurgetheme',
+			$ploc,
+			array(
+				array(
+					'original'    => 'Read More',
+					'translation' => "Read More {$ploc}",
+				),
+			)
+		);
+	}
+	$orig_packs = get_option( 'mlbs_official_packs', null );
+	$test_packs = is_array( $orig_packs ) ? $orig_packs : array();
+	$test_packs[ 'mlbspurgetheme-' . $purge_loc_a ] = '1.0.0';
+	$test_packs[ 'mlbspurgetheme-' . $purge_loc_b ] = '1.0.0';
+	$test_packs[ 'mlbspurgetheme-' . $keep_loc_c ]  = '1.0.0';
+	update_option( 'mlbs_official_packs', $test_packs, false );
+
+	$r_set_sum = $dispatch( 'GET', '/settings' );
+	$sum_locs  = array();
+	foreach ( (array) ( $r_set_sum['data']['purge_summary']['locales'] ?? array() ) as $sitem ) {
+		$sum_locs[ (string) ( $sitem['locale'] ?? '' ) ] = $sitem;
+	}
+	$assert(
+		3 === (int) ( $sum_locs[ $purge_loc_a ]['db_total'] ?? 0 )
+		&& 2 === (int) ( $sum_locs[ $purge_loc_a ]['db_manual'] ?? 0 )
+		&& 3 === (int) ( $sum_locs[ $purge_loc_a ]['gettext_files'] ?? 0 ),
+		'GET /settings purge_summary reports exact DB + manual/meta + Gettext file counts per locale'
+	);
+
+	$r_sel_purge = $dispatch(
+		'POST',
+		'/cache/purge',
+		array(),
+		array(
+			'locales'         => array( $purge_loc_a, $purge_loc_b ),
+			'include_manual'  => true,
+			'include_gettext' => true,
+		)
+	);
+	$sel_data = $r_sel_purge['data'];
+	$assert(
+		200 === $r_sel_purge['status']
+		&& 6 === (int) ( $sel_data['deleted_db'] ?? 0 )
+		&& 6 === (int) ( $sel_data['deleted_gettext'] ?? 0 ),
+		'POST /cache/purge deletes 6 DB/meta rows and 6 .po/.mo/.json files across the 2 selected locales'
+	);
+
+	$rem_a = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE target_locale = %s', $t_table, $purge_loc_a ) );
+	$rem_b = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE target_locale = %s', $t_table, $purge_loc_b ) );
+	$rem_c = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE target_locale = %s', $t_table, $keep_loc_c ) );
+	$assert( 0 === $rem_a && 0 === $rem_b && 3 === $rem_c, 'Selected locales (including manual/Live Editor meta tags) are wiped while unselected locale remains intact' );
+
+	$assert(
+		'' === $plugin->gettext()->get_override_file( "mlbspurgetheme-{$purge_loc_a}.mo" )
+		&& '' === $plugin->gettext()->get_override_file( "mlbspurgetheme-{$purge_loc_b}.mo" )
+		&& '' !== $plugin->gettext()->get_override_file( "mlbspurgetheme-{$keep_loc_c}.mo" ),
+		'Theme/Plugin .po/.mo/.json catalogs deleted for selected locales while unselected locale catalog remains intact'
+	);
+	$packs_after = (array) get_option( 'mlbs_official_packs', array() );
+	$assert(
+		! isset( $packs_after[ 'mlbspurgetheme-' . $purge_loc_a ] )
+		&& ! isset( $packs_after[ 'mlbspurgetheme-' . $purge_loc_b ] )
+		&& isset( $packs_after[ 'mlbspurgetheme-' . $keep_loc_c ] ),
+		'mlbs_official_packs entries cleaned for selected locales only'
+	);
+
+	// Clean up remaining $keep_loc_c seeded artifacts immediately.
+	remove_filter( 'pre_http_request', $probe_mock, 10 );
+	delete_transient( \MultiBasa\Core\LanguageStorage::PROBE_TRANSIENT );
+	delete_transient( \MultiBasa\Core\LanguageStorage::LEGACY_PROBE_TRANSIENT );
+	$plugin->translations()->purge( true, array( $keep_loc_c ) );
+	$plugin->gettext()->purge_catalogs( array( $keep_loc_c ) );
+	if ( null === $orig_packs ) {
+		delete_option( 'mlbs_official_packs' );
+	} else {
+		update_option( 'mlbs_official_packs', $orig_packs, false );
+	}
+
 	$debug_log_end   = file_exists( $debug_log_path ) ? (int) filesize( $debug_log_path ) : 0;
 	$new_log_snippet = '';
 	if ( $debug_log_end > $debug_log_start && file_exists( $debug_log_path ) ) {

@@ -158,6 +158,14 @@ final class Bootstrap {
 		add_filter( 'multibasa_live_editor_save_authorize', array( $this, 'filter_live_editor_save_authorize' ), 10, 3 );
 		add_filter( 'multibasa_live_editor_save_extra', array( $this, 'filter_live_editor_save_extra' ), 10, 4 );
 		add_filter( 'multibasa_live_editor_translated_string', array( $this, 'filter_live_editor_translated_string' ), 10, 3 );
+		add_action(
+			'multibasa_after_purge_translations',
+			function ( array $locales = array(), bool $include_manual = false, bool $include_gettext = false ): void {
+				$this->jobs->cancel_active_for_locales( $locales, $include_gettext );
+			},
+			10,
+			3
+		);
 
 		// Prune analytics table on MultiBasa daily log prune cron.
 		add_action(

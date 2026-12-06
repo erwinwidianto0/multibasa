@@ -123,6 +123,7 @@ export default function App({ config }) {
 	const [settings, setSettings] = useState(null);
 	const [keys, setKeys] = useState({});
 	const [assignableRoles, setAssignableRoles] = useState([]);
+	const [purgeSummary, setPurgeSummary] = useState(null);
 	const [catalog, setCatalog] = useState(config.catalog || {});
 	const [badgeLabel, setBadgeLabel] = useState(config.editionBadge || 'MultiBasa');
 	const [badgeTone, setBadgeTone] = useState(config.editionTone || 'neutral');
@@ -193,6 +194,7 @@ export default function App({ config }) {
 				setSettings(res.settings || {});
 				setKeys(res.keys || {});
 				if (Array.isArray(res.assignable_roles)) setAssignableRoles(res.assignable_roles);
+				if (res.purge_summary) setPurgeSummary(res.purge_summary);
 				if (res.catalog) setCatalog(res.catalog);
 			})
 			.catch((e) => notify(e.message || 'Gagal memuat konfigurasi MultiBasa.', 'err'));
@@ -422,6 +424,8 @@ export default function App({ config }) {
 										uiLang={uiLang}
 										wpAdminLocale={wpAdminLocale}
 										assignableRoles={assignableRoles}
+										purgeSummary={purgeSummary}
+										onPurgeSummaryUpdated={setPurgeSummary}
 										onUpdated={setSettings}
 										onRolesUpdated={setAssignableRoles}
 										onNotify={notify}
