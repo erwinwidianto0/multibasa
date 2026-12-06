@@ -95,7 +95,9 @@ final class GettextAiBatch {
 		return array(
 			'ok'         => (bool) $res['ok'],
 			'translated' => (int) $res['translated'],
-			'remaining'  => max( 0, count( $missing ) - count( $slice ) ),
+			'remaining'  => ! empty( $res['ok'] ) ? max( 0, count( $missing ) - count( $slice ) ) : count( $missing ),
+			'error'      => (string) ( $res['error'] ?? '' ),
+			'storage'    => $res['storage'] ?? null,
 		);
 	}
 

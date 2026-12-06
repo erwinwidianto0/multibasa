@@ -121,7 +121,7 @@ final class Plugin {
 		}
 		$this->booted = true;
 
-		// Auto-run versioned DB schema migrations after 1-click plugin updates.
+		// Auto-run versioned DB schema migrations after plugin upgrades.
 		Schema::maybe_upgrade();
 
 		// Boot multilingual URL router, locale switching, RTL & SEO hreflang early.

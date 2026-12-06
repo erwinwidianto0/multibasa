@@ -474,4 +474,37 @@ final class ZAuditComplianceAndHardeningTest {
 		$GLOBALS['mlbs_test_current_user_id'] = $orig_uid;
 		$GLOBALS['wpdb']                      = $orig_wpdb;
 	}
+
+	public function test_iframe_sandbox_preserves_other_attributes_and_single_quotes(): void {
+		$ref_open = new \ReflectionMethod( \MultiBasa\Frontend\OutputFilter::class, 'sanitize_iframe_open_tag' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$ref_open->setAccessible( true );
+		}
+		$out_title = (string) $ref_open->invoke( null, ' src="https://www.youtube.com/embed/xyz987" title="Code sandbox preview"' );
+		$this->assertTrue( str_contains( $out_title, 'Code sandbox preview' ), 'Attribute values containing the word sandbox must remain intact.' );
+		$this->assertTrue( str_contains( $out_title, 'sandbox="allow-scripts allow-popups allow-forms"' ), 'Missing sandbox attribute must default to allow-scripts allow-popups allow-forms even when title mentions sandbox.' );
+
+		$ref = new \ReflectionMethod( \MultiBasa\Frontend\OutputFilter::class, 'enforce_iframe_sandbox_attribute' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$ref->setAccessible( true );
+		}
+		$parsed = (string) $ref->invoke( null, " src='https://www.youtube.com/embed/xyz987' title='Code sandbox preview' sandbox='allow-scripts allow-same-origin'" );
+		$this->assertTrue( str_contains( $parsed, "title='Code sandbox preview'" ), 'Fallback tokenizer must preserve single-quoted title containing sandbox.' );
+		$this->assertTrue( str_contains( $parsed, 'sandbox="allow-scripts"' ) && ! str_contains( $parsed, 'allow-same-origin' ), 'Fallback tokenizer must strip allow-same-origin from single-quoted sandbox when allow-scripts is present.' );
+	}
+
+	public function test_telemetry_safe_http_css_scoping_and_guideline8_copy(): void {
+		$telemetry  = (string) file_get_contents( ABSPATH . 'src/Core/TelemetryClient.php' );
+		$foundation = (string) file_get_contents( ABSPATH . 'assets/src/admin/components/arc/foundation.css' );
+		$readme     = (string) file_get_contents( ABSPATH . 'readme.txt' );
+		$upgrade_ui = (string) file_get_contents( ABSPATH . 'assets/src/admin/tabs/UpgradeTab.jsx' );
+
+		$this->assertTrue( ! str_contains( $telemetry, 'wp_remote_post(' ) && str_contains( $telemetry, 'wp_safe_remote_post(' ), 'TelemetryClient must exclusively use wp_safe_remote_post().' );
+		$this->assertTrue( 0 === preg_match( '/^\s*:root\b/m', $foundation ), 'foundation.css must scope design tokens to .mlbs-admin rather than :root.' );
+
+		foreach ( array( '1-click update', '1-Click Update', 'pembaruan 1-klik', 'Pembaruan 1-Klik', 'white-label/updates' ) as $forbidden ) {
+			$this->assertTrue( false === stripos( $readme, $forbidden ), "readme.txt must not contain '{$forbidden}'." );
+			$this->assertTrue( false === stripos( $upgrade_ui, $forbidden ), "UpgradeTab.jsx must not contain '{$forbidden}'." );
+		}
+	}
 }

@@ -300,7 +300,7 @@ final class TelemetryClient {
 	}
 
 	/**
-	 * Send JSON POST request reliably across both production TLS hosts and local dev loopback hosts.
+	 * Send JSON POST request strictly via `wp_safe_remote_post()` with SSRF & TLS verification.
 	 *
 	 * @param string               $path     Relative API path.
 	 * @param array<string, mixed> $body     JSON payload array.
@@ -308,14 +308,12 @@ final class TelemetryClient {
 	 * @param int                  $timeout  Timeout in seconds.
 	 */
 	private function post_json( string $path, array $body, bool $blocking = true, int $timeout = 4 ): bool {
-		$url          = $this->api_base_url . $path;
-		$is_local_dev = function_exists( 'wp_get_environment_type' ) && 'local' === wp_get_environment_type();
+		$url       = $this->api_base_url . $path;
+		$valid_url = function_exists( 'wp_http_validate_url' )
+			? (bool) wp_http_validate_url( $url )
+			: ( false !== filter_var( $url, FILTER_VALIDATE_URL ) );
 
-		$valid_url = $is_local_dev
-			? ( false !== filter_var( $url, FILTER_VALIDATE_URL ) )
-			: ( function_exists( 'wp_http_validate_url' ) ? (bool) wp_http_validate_url( $url ) : ( false !== filter_var( $url, FILTER_VALIDATE_URL ) ) );
-
-		if ( ! $valid_url ) {
+		if ( ! $valid_url || ! function_exists( 'wp_safe_remote_post' ) ) {
 			return false;
 		}
 
@@ -335,17 +333,7 @@ final class TelemetryClient {
 			'body'      => $json,
 		);
 
-		if ( $is_local_dev ) {
-			if ( ! function_exists( 'wp_remote_post' ) ) {
-				return false;
-			}
-			$response = wp_remote_post( $url, $args );
-		} else {
-			if ( ! function_exists( 'wp_safe_remote_post' ) ) {
-				return false;
-			}
-			$response = wp_safe_remote_post( $url, $args );
-		}
+		$response = wp_safe_remote_post( $url, $args );
 
 		if ( function_exists( 'is_wp_error' ) && is_wp_error( $response ) ) {
 			return false;

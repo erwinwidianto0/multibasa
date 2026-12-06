@@ -34,10 +34,10 @@ export default function UpgradeTab({ uiLang = 'id' }) {
 		},
 		{
 			icon: ShieldCheck,
-			title: t('Agency White-Label, Pembaruan 1-Klik & Prioritas', 'Agency White-Label, 1-Click Updates & Priority Support'),
+			title: t('Agency White-Label & Dukungan Prioritas', 'Agency White-Label & Priority Support'),
 			desc: t(
-				'Ganti nama merek plugin dan label menu untuk situs klien (paket Agency) beserta pembaruan 1-klik langsung dari dashboard WP Admin.',
-				'Rebrand the plugin name and admin menu for client sites (Agency plan) with 1-click updates right inside WP Admin.'
+				'Ganti nama merek plugin dan label menu untuk situs klien (paket Agency) beserta dukungan teknis prioritas.',
+				'Rebrand the plugin name and admin menu for client sites (Agency plan) with priority technical support.'
 			),
 		},
 	];

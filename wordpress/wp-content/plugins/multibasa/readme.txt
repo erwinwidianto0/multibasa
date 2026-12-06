@@ -77,7 +77,7 @@ The unminified source code for all compiled JavaScript and CSS assets (`assets/b
 Unlimited. MultiBasa does not cap the number of target languages or restrict any built-in feature with license checks.
 
 = Do I need MultiBasa Pro to use WooCommerce, Elementor, Gettext editing, or Live Visual Translation? =
-No. All core features — including unlimited languages, WooCommerce HPOS, Elementor v3/v4 Atomic, Theme/Plugin/Core `.po`/`.mo` editing, Live Visual Editor, BYOK AI providers, glossary, and hreflang/RTL routing — are included 100% unlocked in the free plugin. The optional **MultiBasa Pro** plugin is a separate standalone companion add-on distributed outside WordPress.org for SEO meta/translated UTF-8 slugs/XML sitemaps, async background queue/automation, cookieless analytics, and Agency white-label/updates.
+No. All core features — including unlimited languages, WooCommerce HPOS, Elementor v3/v4 Atomic, Theme/Plugin/Core `.po`/`.mo` editing, Live Visual Editor, BYOK AI providers, glossary, and hreflang/RTL routing — are included 100% unlocked in the free plugin. The optional **MultiBasa Pro** plugin is a separate standalone companion add-on distributed outside WordPress.org for SEO meta/translated UTF-8 slugs/XML sitemaps, async background queue/automation, cookieless analytics, and Agency White-Label.
 
 = Do I need to pay per translated word? =
 No. MultiBasa uses Bring-Your-Own-Key (BYOK), so you connect your own Gemini, DeepL Free (500,000 chars/month), OpenAI, or LibreTranslate endpoint directly.

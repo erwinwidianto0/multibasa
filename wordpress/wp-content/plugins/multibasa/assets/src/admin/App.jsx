@@ -135,7 +135,13 @@ export default function App({ config }) {
 		: config.adminLang || resolveAdminLang('auto', wpAdminLocale);
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
 	const extensionTabs = getRegisteredTabs(extensions, { canManage, uiLang });
-	const tabSlugs = { ...DEFAULT_TAB_SLUGS, ...(config.tabSlugs || {}) };
+	const tabSlugs = canManage
+		? { ...DEFAULT_TAB_SLUGS, ...(config.tabSlugs || {}) }
+		: config.tabSlugs || {
+				dashboard: 'multibasa',
+				content: 'multibasa-content',
+				glossary: 'multibasa-glossary',
+			};
 	extensionTabs.forEach((et) => {
 		if (et.slug && !tabSlugs[et.id]) {
 			tabSlugs[et.id] = et.slug;

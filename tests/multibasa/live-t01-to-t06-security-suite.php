@@ -657,6 +657,129 @@ try {
 	$le_ctx = $dispatch( 'GET', '/live-editor/context', array( 'post_id' => $post_id, 'locale' => $test_locale ) );
 	$assert( 200 === $le_ctx['status'] && ! empty( $le_ctx['data']['ok'] ), 'T-06: Live Editor context runs cleanly under WP_DEBUG' );
 
+	// Regression checks for pre-resubmission edge cases (#1, #2, #4, #8):
+	// (a) Iframe with title containing "sandbox" + single-quoted sandbox escape attempt via WP_HTML_Tag_Processor
+	$iframe_title_out = OutputFilter::sanitize_secondary_html( '<iframe src="https://www.youtube.com/embed/titletest" title="Code sandbox preview"></iframe>' );
+	$assert(
+		str_contains( $iframe_title_out, 'Code sandbox preview' ) && str_contains( $iframe_title_out, 'allow-scripts allow-popups allow-forms' ),
+		'T-01 edge: Iframe title="Code sandbox preview" preserved & default sandbox injected via WP_HTML_Tag_Processor'
+	);
+	$iframe_sq_out = OutputFilter::sanitize_secondary_html( "<iframe src='https://www.youtube.com/embed/sqtest' sandbox='allow-scripts allow-same-origin'></iframe>" );
+	$assert(
+		str_contains( $iframe_sq_out, 'allow-scripts' ) && ! str_contains( $iframe_sq_out, 'allow-same-origin' ),
+		'T-01 edge: Single-quoted sandbox strips allow-same-origin when paired with allow-scripts'
+	);
+
+	// (b) POST /live-editor/save fall-through prevention
+	wp_set_current_user( $users['translator'] );
+	$vs_before = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE target_locale = %s AND object_type = 'visual_string'", $t_table, $test_locale ) );
+	$le_pf_zero_oid = $dispatch(
+		'POST',
+		'/live-editor/save',
+		array(),
+		array(
+			'kind'            => 'post_field',
+			'object_id'       => 0,
+			'post_id'         => $post_id,
+			'field_key'       => 'post_title',
+			'locale'          => $test_locale,
+			'source_text'     => 'Security Audit Source Post',
+			'translated_text' => 'Judul Live Editor Post Fallback ID',
+		)
+	);
+	$vs_after_pf = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE target_locale = %s AND object_type = 'visual_string'", $t_table, $test_locale ) );
+	$assert(
+		200 === $le_pf_zero_oid['status'] && $vs_after_pf === $vs_before,
+		'Live Editor save: post_field with object_id=0 & post_id>0 updates post row without falling through to visual_string'
+	);
+
+	$le_term_empty_fk = $dispatch(
+		'POST',
+		'/live-editor/save',
+		array(),
+		array(
+			'kind'            => 'term',
+			'object_id'       => $term_id,
+			'field_key'       => '',
+			'is_global'       => true,
+			'locale'          => $test_locale,
+			'source_text'     => 'Should Not Become Global Visual String',
+			'translated_text' => 'Blocked Fallthrough',
+		)
+	);
+	$vs_after_term = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE target_locale = %s AND object_type = 'visual_string'", $t_table, $test_locale ) );
+	$assert(
+		400 === $le_term_empty_fk['status'] && $vs_after_term === $vs_before,
+		'Live Editor save: non-visual_string kind with empty field_key returns 400 and never falls through to visual_string'
+	);
+
+	// (c) Translator reverse_map excludes site & widget entries
+	wp_set_current_user( $users['admin'] );
+	$plugin->translations()->upsert(
+		array(
+			'object_type'     => 'site',
+			'object_id'       => 0,
+			'field_key'       => 'blogname',
+			'source_locale'   => 'id_ID',
+			'target_locale'   => $test_locale,
+			'source_text'     => (string) get_option( 'blogname', 'Site' ),
+			'translated_text' => 'SiteUniqueRevCheck_' . getmypid(),
+			'status'          => 'published',
+			'is_manual'       => 1,
+			'provider'        => 'manual',
+		),
+		true
+	);
+	$adm_ctx = $dispatch( 'GET', '/live-editor/context', array( 'post_id' => $post_id, 'locale' => $test_locale ) );
+	wp_set_current_user( $users['translator'] );
+	$tr_ctx  = $dispatch( 'GET', '/live-editor/context', array( 'post_id' => $post_id, 'locale' => $test_locale ) );
+	$assert(
+		isset( $adm_ctx['data']['reverse_map'][ 'SiteUniqueRevCheck_' . getmypid() ] )
+		&& ! isset( $tr_ctx['data']['reverse_map'][ 'SiteUniqueRevCheck_' . getmypid() ] ),
+		'T-03 edge: Live Editor reverse_map includes site/widget for Admin only and hides from Translator'
+	);
+
+	// (d) OutputFilter::filter_image_alt resolves ('post', $att_id, '_wp_attachment_image_alt')
+	wp_set_current_user( $users['admin'] );
+	$att_id = (int) wp_insert_attachment(
+		array(
+			'post_title'     => 'Alt Fallback Attachment',
+			'post_mime_type' => 'image/png',
+			'post_status'    => 'inherit',
+		)
+	);
+	$created_posts[] = $att_id;
+	update_post_meta( $att_id, '_wp_attachment_image_alt', 'Sumber Alt Gambar' );
+	$plugin->translations()->upsert(
+		array(
+			'object_type'     => 'post',
+			'object_id'       => $att_id,
+			'field_key'       => '_wp_attachment_image_alt',
+			'source_locale'   => 'id_ID',
+			'target_locale'   => 'en_US',
+			'source_text'     => 'Sumber Alt Gambar',
+			'translated_text' => 'Translated Image Alt Text',
+			'status'          => 'published',
+			'is_manual'       => 1,
+			'provider'        => 'manual',
+		),
+		true
+	);
+	$created_tr_Row = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM %i WHERE object_type = 'post' AND object_id = %d AND field_key = '_wp_attachment_image_alt' AND target_locale = 'en_US'", $t_table, $att_id ) );
+	if ( $created_tr_Row ) {
+		$created_tr_ids[] = (int) $created_tr_Row;
+	}
+	$ref_cur = new \ReflectionProperty( \MultiBasa\Frontend\Router::class, 'current_locale' );
+	$ref_cur->setAccessible( true );
+	$prev_loc = $ref_cur->getValue( $plugin->router() );
+	$ref_cur->setValue( $plugin->router(), 'en_US' );
+	$filtered_attr = $plugin->output()->filter_image_alt( array( 'alt' => 'Sumber Alt Gambar' ), $att_id );
+	$ref_cur->setValue( $plugin->router(), $prev_loc );
+	$assert(
+		'Translated Image Alt Text' === (string) ( $filtered_attr['alt'] ?? '' ),
+		'OutputFilter::filter_image_alt resolves attachment alt saved under post/_wp_attachment_image_alt'
+	);
+
 	$debug_log_end   = file_exists( $debug_log_path ) ? (int) filesize( $debug_log_path ) : 0;
 	$new_log_snippet = '';
 	if ( $debug_log_end > $debug_log_start && file_exists( $debug_log_path ) ) {

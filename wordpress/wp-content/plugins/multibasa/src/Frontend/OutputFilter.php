@@ -446,7 +446,11 @@ final class OutputFilter {
 		if ( $att_id <= 0 ) {
 			return $attr;
 		}
-		$row = $this->translations->find_by_source( $alt, $this->router->get_current_locale(), 'media', $att_id, 'alt' );
+		$locale = $this->router->get_current_locale();
+		$row    = $this->translations->find_by_source( $alt, $locale, 'media', $att_id, 'alt' );
+		if ( ! is_array( $row ) || '' === (string) ( $row['translated_text'] ?? '' ) ) {
+			$row = $this->translations->find_by_source( $alt, $locale, 'post', $att_id, '_wp_attachment_image_alt' );
+		}
 		if ( is_array( $row ) && '' !== (string) $row['translated_text'] ) {
 			$attr['alt'] = sanitize_text_field( (string) $row['translated_text'] );
 		}
@@ -2111,15 +2115,11 @@ final class OutputFilter {
 				static function ( array $m ): string {
 					$attrs = (string) ( $m[1] ?? '' );
 					$tail  = (string) ( $m[2] ?? '' );
-					if ( 1 !== preg_match( '/\bsrc\s*=\s*([\"\'])([\s\S]*?)\1/i', $attrs, $sm ) ) {
+					$open  = self::sanitize_iframe_open_tag( $attrs );
+					if ( '' === $open ) {
 						return '';
 					}
-					$src = html_entity_decode( trim( $sm[2] ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-					if ( 1 !== preg_match( '/^https:\/\/[^\s"\'<>]+$/i', $src ) ) {
-						return '';
-					}
-					$safe_attrs = self::enforce_iframe_sandbox_attribute( $attrs );
-					return '<iframe' . $safe_attrs . '>' . ( '' !== $tail ? $tail : '</iframe>' );
+					return $open . ( '' !== $tail ? $tail : '</iframe>' );
 				},
 				$cleaned
 			) ?? $cleaned;
@@ -2129,19 +2129,72 @@ final class OutputFilter {
 	}
 
 	/**
-	 * Ensure every surviving `<iframe>` tag carries a safe `sandbox` attribute.
+	 * Validate an `<iframe>` opening tag's `src` (`https://` only) and enforce a safe `sandbox` attribute.
 	 *
-	 * - If missing, injects `sandbox="allow-scripts allow-popups allow-forms"`.
-	 * - If present, filters tokens against a safe allowlist and ALWAYS strips `allow-same-origin`
-	 *   whenever `allow-scripts` is also present to prevent iframe sandbox escape.
-	 * - Preserves empty/boolean `sandbox` (`sandbox=""`) as the strictest HTML5 sandbox.
+	 * Uses WordPress Core's HTML5 `WP_HTML_Tag_Processor` when available so attribute values (such as
+	 * `title="Code sandbox preview"` or single-quoted attributes) are never misparsed as attribute names,
+	 * with a full attribute-tokenizer fallback (`PREG_UNMATCHED_AS_NULL`) for standalone unit test runs.
 	 *
 	 * @param string $attrs Raw attribute string inside `<iframe ...>`.
-	 * @return string Normalized attribute string guaranteed to include a safe `sandbox="..."`.
+	 * @return string Sanitized `<iframe ... sandbox="...">` opening tag, or empty string if rejected.
 	 */
-	private static function enforce_iframe_sandbox_attribute( string $attrs ): string {
-		$default_sandbox = 'allow-scripts allow-popups allow-forms';
-		$allowed_tokens  = array(
+	private static function sanitize_iframe_open_tag( string $attrs ): string {
+		if ( class_exists( '\WP_HTML_Tag_Processor' ) ) {
+			$proc = new \WP_HTML_Tag_Processor( '<iframe' . $attrs . '></iframe>' );
+			if ( ! $proc->next_tag( 'iframe' ) ) {
+				return '';
+			}
+			$src = $proc->get_attribute( 'src' );
+			if ( ! is_string( $src ) || 1 !== preg_match( '/^https:\/\/[^\s"\'<>]+$/i', trim( $src ) ) ) {
+				return '';
+			}
+			$raw_sandbox = $proc->get_attribute( 'sandbox' );
+			if ( null === $raw_sandbox ) {
+				$proc->set_attribute( 'sandbox', self::normalize_iframe_sandbox_tokens( null ) );
+			} elseif ( true === $raw_sandbox ) {
+				$proc->set_attribute( 'sandbox', '' );
+			} else {
+				$proc->set_attribute( 'sandbox', self::normalize_iframe_sandbox_tokens( (string) $raw_sandbox ) );
+			}
+			$updated = $proc->get_updated_html();
+			return str_ends_with( strtolower( $updated ), '</iframe>' )
+				? substr( $updated, 0, -9 )
+				: $updated;
+		}
+
+		if ( 1 !== preg_match( '/\bsrc\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'=<>`]+))/i', $attrs, $sm, PREG_UNMATCHED_AS_NULL ) ) {
+			return '';
+		}
+		$raw_src = (string) ( $sm[1] ?? $sm[2] ?? $sm[3] ?? '' );
+		$src     = html_entity_decode( trim( $raw_src ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		if ( 1 !== preg_match( '/^https:\/\/[^\s"\'<>]+$/i', $src ) ) {
+			return '';
+		}
+		$safe_attrs = self::enforce_iframe_sandbox_attribute( $attrs );
+		return '<iframe' . $safe_attrs . '>';
+	}
+
+	/**
+	 * Normalize an `<iframe>` `sandbox` attribute token string.
+	 *
+	 * - `null` (attribute absent): returns `'allow-scripts allow-popups allow-forms'`.
+	 * - `''` (boolean `sandbox` or `sandbox=""`): returns `''` (strictest HTML5 sandbox).
+	 * - Non-empty string: keeps only allowlisted HTML5 sandbox tokens and ALWAYS strips
+	 *   `allow-same-origin` whenever `allow-scripts` is also present.
+	 *
+	 * @param ?string $raw_value Decoded sandbox attribute value, or null when attribute was absent.
+	 * @return string Normalized safe sandbox attribute value.
+	 */
+	private static function normalize_iframe_sandbox_tokens( ?string $raw_value ): string {
+		if ( null === $raw_value ) {
+			return 'allow-scripts allow-popups allow-forms';
+		}
+		$trimmed = trim( $raw_value );
+		if ( '' === $trimmed ) {
+			return '';
+		}
+
+		$allowed_tokens = array(
 			'allow-downloads',
 			'allow-forms',
 			'allow-modals',
@@ -2155,47 +2208,62 @@ final class OutputFilter {
 			'allow-top-navigation-by-user-activation',
 		);
 
+		$tokens = array();
+		foreach ( preg_split( '/\s+/', strtolower( $trimmed ) ) ?: array() as $tok ) {
+			if ( in_array( $tok, $allowed_tokens, true ) && ! in_array( $tok, $tokens, true ) ) {
+				$tokens[] = $tok;
+			}
+		}
+
+		if ( in_array( 'allow-scripts', $tokens, true ) && in_array( 'allow-same-origin', $tokens, true ) ) {
+			$tokens = array_values(
+				array_filter(
+					$tokens,
+					static fn( string $t ): bool => 'allow-same-origin' !== $t
+				)
+			);
+		}
+
+		return implode( ' ', $tokens );
+	}
+
+	/**
+	 * Standalone attribute-tokenizing fallback when `WP_HTML_Tag_Processor` is unavailable.
+	 *
+	 * Tokenizes real HTML attributes sequentially so words inside other attribute values
+	 * (e.g. `title="Code sandbox preview"`) are never mistaken for a `sandbox` attribute.
+	 *
+	 * @param string $attrs Raw attribute string inside `<iframe ...>`.
+	 * @return string Normalized attribute string guaranteed to include a safe `sandbox="..."`.
+	 */
+	private static function enforce_iframe_sandbox_attribute( string $attrs ): string {
 		$has_sandbox = false;
-		$tokens      = array();
-		if ( preg_match_all( '/\bsandbox(?:\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'=<>`]+)))?/i', $attrs, $matches, PREG_SET_ORDER ) ) {
-			$has_sandbox = true;
+		$sandbox_raw = '';
+		$kept_parts  = array();
+
+		$clean_attrs = rtrim( preg_replace( '/\/\s*$/', '', $attrs ) ?? $attrs );
+		if ( preg_match_all( '/([a-zA-Z_:][a-zA-Z0-9_.:-]*)(?:\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'=<>`]+)))?/s', $clean_attrs, $matches, PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL ) ) {
 			foreach ( $matches as $match ) {
-				$raw_val = (string) ( $match[1] ?? $match[2] ?? $match[3] ?? '' );
-				$decoded = html_entity_decode( trim( $raw_val ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-				if ( '' === $decoded ) {
+				$name = strtolower( (string) $match[1] );
+				if ( 'sandbox' === $name ) {
+					$has_sandbox = true;
+					$val         = $match[2] ?? $match[3] ?? $match[4] ?? '';
+					$decoded     = html_entity_decode( trim( (string) $val ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+					if ( '' !== $decoded ) {
+						$sandbox_raw .= ( '' === $sandbox_raw ? '' : ' ' ) . $decoded;
+					}
 					continue;
 				}
-				foreach ( preg_split( '/\s+/', strtolower( $decoded ) ) ?: array() as $tok ) {
-					if ( in_array( $tok, $allowed_tokens, true ) && ! in_array( $tok, $tokens, true ) ) {
-						$tokens[] = $tok;
-					}
-				}
+				$kept_parts[] = (string) $match[0];
 			}
-			// Strip all raw sandbox attributes before writing back one normalized safe attribute.
-			$attrs = preg_replace( '/\s*\bsandbox(?:\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s"\'=<>`]+))?/i', '', $attrs ) ?? $attrs;
 		}
 
-		// Strip any stray self-closing slash before appending the normalized attribute.
-		$attrs = rtrim( preg_replace( '/\/\s*$/', '', $attrs ) ?? $attrs );
-
-		if ( ! $has_sandbox ) {
-			$sandbox_val = $default_sandbox;
-		} else {
-			if ( in_array( 'allow-scripts', $tokens, true ) && in_array( 'allow-same-origin', $tokens, true ) ) {
-				$tokens = array_values(
-					array_filter(
-						$tokens,
-						static fn( string $t ): bool => 'allow-same-origin' !== $t
-					)
-				);
-			}
-			$sandbox_val = implode( ' ', $tokens );
-		}
-
-		$escaped = function_exists( 'esc_attr' )
+		$sandbox_val = self::normalize_iframe_sandbox_tokens( $has_sandbox ? $sandbox_raw : null );
+		$escaped     = function_exists( 'esc_attr' )
 			? esc_attr( $sandbox_val )
 			: htmlspecialchars( $sandbox_val, ENT_QUOTES, 'UTF-8' );
 
-		return $attrs . ' sandbox="' . $escaped . '"';
+		$prefix = ! empty( $kept_parts ) ? ' ' . implode( ' ', $kept_parts ) : '';
+		return $prefix . ' sandbox="' . $escaped . '"';
 	}
 }

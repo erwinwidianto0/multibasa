@@ -343,7 +343,6 @@ final class AdminMenu {
 
 			// Pass ONLY non-sensitive boot config — NEVER pass BYOK API keys or entitlement data.
 			$brand_label = $this->resolve_brand_label();
-			$tab_slugs   = (array) apply_filters( 'multibasa_admin_tab_slugs', self::TAB_SLUGS );
 			$logo_url    = (string) apply_filters( 'multibasa_admin_logo_url', esc_url_raw( MLBS_URL . 'assets/images/logo.svg' ) );
 			$boot_config = (array) apply_filters(
 				'multibasa_admin_config',

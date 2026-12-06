@@ -2584,6 +2584,9 @@ final class RestController {
 				$oid   = (int) ( $r['object_id'] ?? 0 );
 				$fk    = (string) ( $r['field_key'] ?? '' );
 				// Enforce strict fail-closed per-object access checks so inaccessible or malformed rows never leak.
+				if ( in_array( $otype, array( 'site', 'widget' ), true ) && ! Roles::can_manage() ) {
+					continue;
+				}
 				if ( 'post' === $otype && ( $oid <= 0 || ! Roles::can_translate_post( $oid ) ) ) {
 					continue;
 				}
@@ -2726,11 +2729,15 @@ final class RestController {
 			return $addon_response;
 		}
 
-		if ( 'post_field' === $kind && $object_id > 0 && '' !== $field_key ) {
-			if ( ! Roles::can_translate_post( $object_id ) ) {
+		if ( 'post_field' === $kind ) {
+			$target_post_id = $object_id > 0 ? $object_id : $post_id;
+			if ( $target_post_id <= 0 || '' === $field_key ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Parameter konten tidak lengkap.' ), 400 );
+			}
+			if ( ! Roles::can_translate_post( $target_post_id ) ) {
 				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengedit konten ini.' ), 403 );
 			}
-			$post = get_post( $object_id );
+			$post = get_post( $target_post_id );
 			if ( ! ( $post instanceof \WP_Post ) ) {
 				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Konten tidak ditemukan.' ), 404 );
 			}
@@ -2747,7 +2754,7 @@ final class RestController {
 			$this->plugin->translations()->upsert(
 				array(
 					'object_type'     => 'post',
-					'object_id'       => $object_id,
+					'object_id'       => $target_post_id,
 					'field_key'       => $field_key,
 					'source_locale'   => $source_locale,
 					'target_locale'   => $locale,
@@ -2762,7 +2769,10 @@ final class RestController {
 			return rest_ensure_response( array( 'ok' => true, 'translated_text' => $clean ) );
 		}
 
-		if ( in_array( $kind, array( 'term', 'comment', 'user', 'archive' ), true ) && '' !== $field_key ) {
+		if ( in_array( $kind, array( 'term', 'comment', 'user', 'archive' ), true ) ) {
+			if ( '' === $field_key ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Kolom item wajib diisi.' ), 400 );
+			}
 			$raw_id     = 'archive' === $kind ? explode( ':', $field_key, 2 )[0] : (string) $object_id;
 			$source_map = $this->resolve_authoritative_item_source_map( $kind, $raw_id );
 			if ( $source_map instanceof \WP_REST_Response ) {
@@ -2796,9 +2806,12 @@ final class RestController {
 			return rest_ensure_response( array( 'ok' => true, 'translated_text' => $clean ) );
 		}
 
-		if ( 'widget' === $kind && in_array( $field_key, array( 'title', 'content' ), true ) ) {
+		if ( 'widget' === $kind ) {
 			if ( ! Roles::can_manage() ) {
 				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Hanya Administrator yang dapat mengubah terjemahan widget situs.' ), 403 );
+			}
+			if ( ! in_array( $field_key, array( 'title', 'content' ), true ) ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Kolom widget tidak didukung.' ), 400 );
 			}
 			$clean = 'title' === $field_key ? sanitize_text_field( $translated ) : wp_kses_post( $translated );
 			$src   = wp_kses_post( $source_text );
@@ -2823,9 +2836,12 @@ final class RestController {
 			return rest_ensure_response( array( 'ok' => true, 'translated_text' => $clean ) );
 		}
 
-		if ( 'site' === $kind && in_array( $field_key, array( 'blogname', 'blogdescription' ), true ) ) {
+		if ( 'site' === $kind ) {
 			if ( ! Roles::can_manage() ) {
 				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Hanya Administrator yang dapat mengubah identitas situs.' ), 403 );
+			}
+			if ( ! in_array( $field_key, array( 'blogname', 'blogdescription' ), true ) ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Kolom identitas situs tidak didukung.' ), 400 );
 			}
 			$clean = sanitize_text_field( $translated );
 			$src   = (string) get_option( $field_key, $source_text );
@@ -2847,7 +2863,15 @@ final class RestController {
 			return rest_ensure_response( array( 'ok' => true, 'translated_text' => $clean ) );
 		}
 
-		if ( 'visual_string' === $kind && ! $is_global && $post_id > 0 ) {
+		if ( 'visual_string' !== $kind ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Jenis elemen tidak didukung.' ), 400 );
+		}
+
+		if ( $is_global && ! Roles::can_translate() ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengubah elemen global.' ), 403 );
+		}
+
+		if ( ! $is_global && $post_id > 0 ) {
 			$post_link = get_permalink( $post_id );
 			$rel       = is_string( $post_link ) && '' !== $post_link ? $this->plugin->router()->get_canonical_relative_path( $post_link ) : '/';
 			$page_key  = \MultiBasa\Database\TranslationRepo::build_page_key( $rel, $post_id, 0 );
