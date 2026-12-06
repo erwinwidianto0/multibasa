@@ -53,9 +53,9 @@
             </a>
         </p>
 
-        {{-- WordPress Auto-Updater Hint --}}
+        {{-- Customer Portal Upgrade Guide --}}
         <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:12px 14px;font-size:12px;color:#1e40af;line-height:1.5;margin-top:20px;">
-            <strong>Tips Auto-Update:</strong> Jika situs WordPress Anda sudah terhubung dengan lisensi aktif, Anda dapat memperbarui plugin ini secara langsung dan otomatis melalui menu <strong>Dashboard WordPress &rarr; Plugin &rarr; Pembaruan Tersedia</strong> pada website Anda tanpa perlu mengunggah ulang file .zip secara manual.
+            <strong>Cara Memperbarui Plugin Pro:</strong> Unduh arsip `.zip` versi terbaru dari tombol <strong>Customer Portal</strong> di atas, lalu unggah melalui menu <strong>Dashboard WordPress &rarr; Plugin &rarr; Tambah Baru &rarr; Unggah Plugin</strong> (pilih timpa versi terpasang dengan aman). Seluruh pengaturan dan terjemahan Anda tetap utuh.
         </div>
 
         {{-- Footer --}}

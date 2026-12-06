@@ -187,24 +187,22 @@ final class MoCompiler {
 	/**
 	 * Safely write a compiled file (.po, .mo, or .json) via LanguageStorage.
 	 *
-	 * @param string  $filename      File name like 'woocommerce-id_ID.mo'.
-	 * @param string  $contents      Raw file contents.
-	 * @param ?string $base_override Optional base directory override (unit tests only via MLBS_TESTING).
+	 * @param string $filename File name like 'woocommerce-id_ID.mo'.
+	 * @param string $contents Raw file contents.
 	 * @return bool True on success.
 	 */
-	public function write_override_file( string $filename, string $contents, ?string $base_override = null ): bool {
-		return $this->storage->write_override_file( $filename, $contents, $base_override );
+	public function write_override_file( string $filename, string $contents ): bool {
+		return $this->storage->write_override_file( $filename, $contents );
 	}
 
 	/**
 	 * Atomically write multiple compiled files (.po, .mo, .json) through LanguageStorage.
 	 *
-	 * @param array<string, string> $file_map      Map of filename => contents.
-	 * @param ?string               $base_override Optional base directory override (MLBS_TESTING only).
+	 * @param array<string, string> $file_map Map of filename => contents.
 	 * @return array{ok: bool, files: array<int, string>, error: string, status: array<string, mixed>|null}
 	 */
-	public function write_bundle_atomically( array $file_map, ?string $base_override = null ): array {
-		return $this->storage->write_catalog_bundle_atomically( $file_map, $base_override );
+	public function write_bundle_atomically( array $file_map ): array {
+		return $this->storage->write_catalog_bundle_atomically( $file_map );
 	}
 
 	/**
@@ -224,7 +222,7 @@ final class MoCompiler {
 	/**
 	 * Return a safe path to a compiled override file, or an empty string.
 	 */
-	public function resolve_override_file( string $filename, ?string $base_override = null ): string {
-		return $this->storage->resolve_override_file( $filename, $base_override );
+	public function resolve_override_file( string $filename ): string {
+		return $this->storage->resolve_override_file( $filename );
 	}
 }

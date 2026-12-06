@@ -56,7 +56,7 @@ final class AdminMenu {
 	public function register_hooks(): void {
 		add_action( 'admin_menu', array( $this, 'register_menu' ) );
 		add_action( 'admin_notices', array( $this, 'render_storage_notice' ) );
-		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_upgrade_menu_style' ) );
+		add_action( 'admin_notices', array( $this, 'render_crypto_notice' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 		add_filter( 'all_plugins', array( $this, 'filter_plugin_list_name' ), 20, 1 );
 		if ( defined( 'MLBS_BASENAME' ) ) {
@@ -127,48 +127,30 @@ final class AdminMenu {
 	}
 
 	/**
-	 * Style only MultiBasa's own Upgrade submenu item as a clean pill button in the WP Admin sidebar.
-	 *
-	 * Scoped strictly to `#toplevel_page_multibasa` (WP.org Guideline #11 compliant).
-	 *
-	 * @return void
+	 * Warn administrators when stored BYOK API keys can no longer be decrypted (e.g., WP salt rotation).
 	 */
-	public function enqueue_upgrade_menu_style(): void {
-		if ( ! (bool) apply_filters( 'multibasa_show_upgrade_menu', true ) ) {
+	public function render_crypto_notice(): void {
+		if ( ! Roles::can_manage() ) {
 			return;
 		}
-
-		$css = '#toplevel_page_multibasa .wp-submenu li a[href="admin.php?page=multibasa-upgrade"]{'
-			. 'background:linear-gradient(135deg,#0d9488 0%,#059669 100%);'
-			. 'color:#ffffff !important;'
-			. 'font-weight:600;'
-			. 'margin:6px 10px 4px;'
-			. 'padding:6px 10px;'
-			. 'border-radius:5px;'
-			. 'text-align:center;'
-			. 'box-shadow:0 1px 2px rgba(0,0,0,0.25);'
-			. 'transition:filter 0.15s ease;'
-			. '}'
-			. '#toplevel_page_multibasa .wp-submenu li a[href="admin.php?page=multibasa-upgrade"]:hover,'
-			. '#toplevel_page_multibasa .wp-submenu li a[href="admin.php?page=multibasa-upgrade"]:focus,'
-			. '#toplevel_page_multibasa .wp-submenu li.current a[href="admin.php?page=multibasa-upgrade"]{'
-			. 'background:linear-gradient(135deg,#0f766e 0%,#047857 100%);'
-			. 'color:#ffffff !important;'
-			. 'box-shadow:0 2px 4px rgba(0,0,0,0.3);'
-			. '}'
-			. '#toplevel_page_multibasa .wp-submenu li a[href="admin.php?page=multibasa-upgrade"] .mlbs-wp-upgrade-label{'
-			. 'color:#ffffff !important;'
-			. 'display:inline-flex;'
-			. 'align-items:center;'
-			. 'justify-content:center;'
-			. 'gap:5px;'
-			. '}';
-
-		wp_add_inline_style( 'common', $css );
+		$failed = $this->plugin->crypto()->get_decryption_failed_providers();
+		if ( empty( $failed ) ) {
+			return;
+		}
+		$prov_url = admin_url( 'admin.php?page=' . self::TAB_SLUGS['providers'] );
+		echo '<div class="notice notice-warning"><p>'
+			. esc_html(
+				sprintf(
+					/* translators: %s: comma-separated AI provider identifiers whose keys failed to decrypt */
+					__( 'MultiBasa Keamanan API Key: Kunci terenkripsi untuk provider (%s) tidak dapat didekripsi (kemungkinan AUTH_KEY/SALT WordPress berubah atau ekstensi OpenSSL tidak aktif). Silakan simpan ulang API key Anda di pengaturan Provider AI.', 'multibasa' ),
+					implode( ', ', $failed )
+				)
+			)
+			. ' <a href="' . esc_url( $prov_url ) . '">' . esc_html__( 'Perbarui API Key', 'multibasa' ) . '</a></p></div>';
 	}
 
 	/**
-	 * Add clean Settings and optional Get MultiBasa Pro links on WP Admin -> Plugins.
+	 * Add Settings link on WP Admin -> Plugins.
 	 *
 	 * @param mixed $links Existing plugin action links.
 	 * @return array<int|string, string>
@@ -180,9 +162,6 @@ final class AdminMenu {
 			$out,
 			'<a href="' . esc_url( admin_url( 'admin.php?page=' . self::TAB_SLUGS['dashboard'] ) ) . '">' . esc_html( $label ) . '</a>'
 		);
-		if ( (bool) apply_filters( 'multibasa_show_upgrade_menu', true ) ) {
-			$out[] = '<a href="' . esc_url( 'https://multibasa.com/en/pricing' ) . '" target="_blank" rel="noopener noreferrer" style="color:#0f766e;font-weight:600;">' . esc_html__( 'Get MultiBasa Pro', 'multibasa' ) . '</a>';
-		}
 		return $out;
 	}
 
@@ -258,8 +237,8 @@ final class AdminMenu {
 				'glossary'  => 'Glosarium',
 				'switcher'  => 'Switcher & Sistem',
 			);
-		if ( (bool) apply_filters( 'multibasa_show_upgrade_menu', true ) ) {
-			$submenus['upgrade'] = 'en' === $admin_lang ? 'Go Pro' : 'MultiBasa Pro';
+		if ( (bool) apply_filters( 'multibasa_show_upgrade_menu', false ) ) {
+			$submenus['upgrade'] = 'en' === $admin_lang ? 'MultiBasa Pro' : 'MultiBasa Pro';
 		}
 		$submenus = (array) apply_filters( 'multibasa_admin_submenus', $submenus, $admin_lang );
 		$tab_slugs = (array) apply_filters( 'multibasa_admin_tab_slugs', self::TAB_SLUGS );
@@ -270,9 +249,7 @@ final class AdminMenu {
 			}
 			$slug       = $tab_slugs[ $tab_id ];
 			$cap        = in_array( $tab_id, $translator_set, true ) ? $translate_cap : 'manage_options';
-			$menu_label = 'upgrade' === $tab_id
-				? '<span class="mlbs-wp-upgrade-label">&#9733; ' . esc_html( $label ) . '</span>'
-				: $label;
+			$menu_label = $label;
 			$hook       = (string) add_submenu_page(
 				self::TAB_SLUGS['dashboard'],
 				$label . ' — ' . $brand,
@@ -383,7 +360,7 @@ final class AdminMenu {
 					'wpAdminLocale'     => function_exists( 'determine_locale' ) ? (string) determine_locale() : (string) get_locale(),
 					'adminLang'         => $this->plugin->settings()->resolve_admin_language(),
 					'version'           => MLBS_VERSION,
-					'showUpgradeMenu'   => (bool) apply_filters( 'multibasa_show_upgrade_menu', true ),
+					'showUpgradeMenu'   => (bool) apply_filters( 'multibasa_show_upgrade_menu', false ),
 					'canManageSettings' => $can_manage,
 					'canTranslate'      => Roles::can_translate(),
 					'brandName'         => $brand_label,

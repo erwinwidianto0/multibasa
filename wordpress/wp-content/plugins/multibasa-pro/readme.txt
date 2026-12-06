@@ -1,6 +1,6 @@
 === MultiBasa Pro ===
 Contributors: multibasa
-Tags: translate, multilingual, seo, bulk queue, analytics, white-label
+Tags: translate, multilingual, seo, analytics, white-label
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.0
@@ -17,15 +17,15 @@ MultiBasa Pro is a separate companion add-on plugin (`Requires Plugins: multibas
 1. **SEO Meta, Translated UTF-8 URL Slugs & Multilingual XML Sitemaps:** Deep integration with Yoast SEO, Rank Math, AIOSEO, and SEOPress plus clean native UTF-8 slugs and per-language XML Sitemaps.
 2. **Async Bulk Translation Queue & Auto-Translate:** Background batch queues with Action Scheduler / WP-Cron, automatic API rate-limit cooldowns, Full-Site 1-Click translation, auto-translate on publish/update, and Live Editor Auto Translate Page.
 3. **Cookieless Local & Realtime Translation Analytics:** Zero-cookie, zero-raw-IP local visitor & language-switch analytics with realtime active visitor insights and WordPress GDPR Privacy Exporter/Eraser hooks.
-4. **Agency White-Label, License Manager & 1-Click Auto-Updater:** Custom branding for agency client sites plus signed self-hosted updates via `multibasa.com`.
+4. **Agency White-Label & License Manager:** Custom branding for agency client sites with domain quota management and downloadable Pro releases inside the `multibasa.com` Customer Portal.
 
 == Installation ==
 
 1. Install and activate **MultiBasa** (Free core plugin).
 2. Upload and activate **MultiBasa Pro** (`multibasa-pro.zip`) via **Plugins → Add New → Upload Plugin**.
-3. Open **MultiBasa → License & Pro** to activate your License Key for 1-click updates and Agency White-Label.
+3. Open **MultiBasa → License & Pro** to activate your License Key and enable Agency White-Label. New Pro `.zip` releases can be downloaded anytime from your **Customer Portal** at `multibasa.com/dashboard`.
 
 == Changelog ==
 
 = 1.0.0 =
-* Initial companion add-on release bundling SEO Meta & Translated UTF-8 Slugs + XML Sitemaps, Async Bulk Queue & Auto-Translate, Cookieless Local & Realtime Analytics, and Agency White-Label & 1-Click Updates.
+* Initial companion add-on release bundling SEO Meta & Translated UTF-8 Slugs + XML Sitemaps, Async Bulk Queue & Auto-Translate, Cookieless Local & Realtime Analytics, and Agency White-Label.

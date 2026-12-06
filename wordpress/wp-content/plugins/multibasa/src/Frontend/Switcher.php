@@ -62,7 +62,7 @@ final class Switcher {
 	}
 
 	/**
-	 * Register switcher CSS/JS handles early so Elementor Free & Pro widgets can declare them as dependencies.
+	 * Register switcher CSS/JS handles early so Elementor widgets can declare them as dependencies.
 	 */
 	public function register_assets(): void {
 		if ( ! function_exists( 'wp_register_style' ) || ! defined( 'MLBS_URL' ) ) {
@@ -325,7 +325,7 @@ final class Switcher {
 		}
 
 		$rendered = function_exists( 'do_shortcode' ) ? do_shortcode( $content ) : $content;
-		return function_exists( 'wp_kses_post' ) ? wp_kses_post( $rendered ) : htmlspecialchars( $rendered, ENT_QUOTES, 'UTF-8' );
+		return OutputFilter::sanitize_secondary_html( $rendered );
 	}
 
 	/**

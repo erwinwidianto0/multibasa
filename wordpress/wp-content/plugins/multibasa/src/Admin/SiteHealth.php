@@ -216,16 +216,42 @@ final class SiteHealth {
 	 * @return array<string, mixed>
 	 */
 	public function test_ai_provider(): array {
-		$provider = (string) $this->plugin->settings()->get( 'provider', 'gemini' );
-		$fallback = (string) $this->plugin->settings()->get( 'fallback_provider', '' );
-		$ready    = $this->plugin->provider_factory()->is_configured( $provider );
-		$fb_ready = '' !== $fallback && $this->plugin->provider_factory()->is_configured( $fallback );
+		$provider       = (string) $this->plugin->settings()->get( 'provider', 'gemini' );
+		$fallback       = (string) $this->plugin->settings()->get( 'fallback_provider', '' );
+		$decrypt_failed = $this->plugin->crypto()->get_decryption_failed_providers();
+		$ready          = $this->plugin->provider_factory()->is_configured( $provider );
+		$fb_ready       = '' !== $fallback && $this->plugin->provider_factory()->is_configured( $fallback );
+		$prov_url       = function_exists( 'admin_url' ) ? admin_url( 'admin.php?page=multibasa-providers' ) : 'admin.php?page=multibasa-providers';
+
+		if ( in_array( $provider, $decrypt_failed, true ) ) {
+			return array(
+				'label'       => __( 'API key Provider AI MultiBasa tidak dapat didekripsi', 'multibasa' ),
+				'status'      => 'critical',
+				'badge'       => array(
+					'label' => 'MultiBasa',
+					'color' => 'red',
+				),
+				'description' => '<p>' . esc_html(
+					sprintf(
+						/* translators: %s: comma-separated provider slugs whose ciphertext failed to decrypt */
+						__( 'Kunci terenkripsi untuk provider (%s) gagal didekripsi karena AUTH_KEY/SALT WordPress berubah atau ekstensi OpenSSL tidak tersedia. Simpan ulang API key Anda di menu Provider AI.', 'multibasa' ),
+						implode( ', ', $decrypt_failed )
+					)
+				) . '</p>',
+				'actions'     => '<p><a href="' . esc_url( $prov_url ) . '">' . esc_html__( 'Simpan Ulang API Key MultiBasa', 'multibasa' ) . '</a></p>',
+				'test'        => 'multibasa_provider',
+			);
+		}
 
 		if ( $ready ) {
 			$extra = '';
 			if ( $fb_ready ) {
 				/* translators: %s: Fallback AI provider identifier. */
 				$extra = sprintf( __( ' Failover otomatis aktif ke provider cadangan (%s).', 'multibasa' ), $fallback );
+			}
+			if ( ! empty( $decrypt_failed ) ) {
+				/* translators: %s: Other provider identifiers failing decryption. */
+				$extra .= sprintf( __( ' Catatan: kunci tersimpan untuk (%s) gagal didekripsi dan perlu disimpan ulang.', 'multibasa' ), implode( ', ', $decrypt_failed ) );
 			}
 			/* translators: %s: Primary AI provider identifier. */
 			$desc = sprintf( __( 'Provider AI utama (%s) terenkripsi dan siap digunakan.', 'multibasa' ), $provider ) . $extra;
@@ -242,7 +268,6 @@ final class SiteHealth {
 			);
 		}
 
-		$prov_url = function_exists( 'admin_url' ) ? admin_url( 'admin.php?page=multibasa-providers' ) : 'admin.php?page=multibasa-providers';
 		/* translators: %s: Active AI provider identifier. */
 		$missing_desc = sprintf( __( 'Provider AI aktif (%s) belum memiliki API key atau endpoint. Terjemahan manual tetap berfungsi, namun terjemahan otomatis AI membutuhkan kredensial BYOK Anda.', 'multibasa' ), $provider );
 		return array(

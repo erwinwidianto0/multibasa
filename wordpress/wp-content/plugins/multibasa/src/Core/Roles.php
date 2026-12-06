@@ -64,6 +64,19 @@ final class Roles {
 	}
 
 	/**
+	 * Check whether a specific user ID can manage full MultiBasa settings.
+	 */
+	public static function can_user_manage( int $user_id ): bool {
+		if ( $user_id <= 0 ) {
+			return false;
+		}
+		if ( function_exists( 'get_current_user_id' ) && function_exists( 'is_user_logged_in' ) && is_user_logged_in() && (int) get_current_user_id() === $user_id ) {
+			return self::can_manage();
+		}
+		return function_exists( 'user_can' ) && user_can( $user_id, 'manage_options' );
+	}
+
+	/**
 	 * Check whether the current user can translate content, glossary, visual strings, and site strings.
 	 */
 	public static function can_translate(): bool {
@@ -71,6 +84,48 @@ final class Roles {
 			return false;
 		}
 		return current_user_can( 'manage_options' ) || current_user_can( self::CAP_TRANSLATE );
+	}
+
+	/**
+	 * Check whether a specific user ID holds translation capabilities.
+	 */
+	public static function can_user_translate( int $user_id ): bool {
+		if ( $user_id <= 0 ) {
+			return false;
+		}
+		if ( function_exists( 'get_current_user_id' ) && function_exists( 'is_user_logged_in' ) && is_user_logged_in() && (int) get_current_user_id() === $user_id ) {
+			return self::can_translate();
+		}
+		return function_exists( 'user_can' ) && ( user_can( $user_id, 'manage_options' ) || user_can( $user_id, self::CAP_TRANSLATE ) );
+	}
+
+	/**
+	 * Evaluate capability either against current logged-in request user or an explicit user ID (cron/worker safe).
+	 *
+	 * @param int        $user_id User ID (`0` resolves to current request user when logged in).
+	 * @param string     $cap     WordPress capability name.
+	 * @param int|null   $obj_id  Optional object ID argument.
+	 * @return bool
+	 */
+	private static function user_has_cap( int $user_id, string $cap, ?int $obj_id = null ): bool {
+		$use_current = ( $user_id <= 0 )
+			|| ( function_exists( 'get_current_user_id' ) && function_exists( 'is_user_logged_in' ) && is_user_logged_in() && (int) get_current_user_id() === $user_id );
+		if ( $use_current ) {
+			if ( ! function_exists( 'current_user_can' ) ) {
+				return false;
+			}
+			if ( function_exists( 'is_user_logged_in' ) && ! is_user_logged_in() ) {
+				return false;
+			}
+			return null !== $obj_id ? current_user_can( $cap, $obj_id ) : current_user_can( $cap );
+		}
+		if ( ! function_exists( 'user_can' ) ) {
+			return false;
+		}
+		if ( function_exists( 'get_userdata' ) && ! ( get_userdata( $user_id ) instanceof \WP_User ) ) {
+			return false;
+		}
+		return null !== $obj_id ? user_can( $user_id, $cap, $obj_id ) : user_can( $user_id, $cap );
 	}
 
 	/**
@@ -87,14 +142,29 @@ final class Roles {
 		if ( function_exists( 'is_user_logged_in' ) && ! is_user_logged_in() ) {
 			return false;
 		}
+		$uid = function_exists( 'get_current_user_id' ) ? (int) get_current_user_id() : 0;
+		return self::can_user_translate_post( $uid, $post_id );
+	}
+
+	/**
+	 * User-scoped post/media translation authorization (used by background queue workers with owner tracking).
+	 */
+	public static function can_user_translate_post( int $user_id, int $post_id ): bool {
+		if ( $post_id <= 0 || ! function_exists( 'get_post' ) ) {
+			return false;
+		}
 		$post = get_post( $post_id );
 		if ( ! ( $post instanceof \WP_Post ) ) {
 			return false;
 		}
-		if ( current_user_can( 'manage_options' ) || current_user_can( 'edit_post', $post_id ) ) {
+		if ( 'trash' === $post->post_status || 'auto-draft' === $post->post_status ) {
+			return false;
+		}
+		if ( self::user_has_cap( $user_id, 'manage_options' ) || self::user_has_cap( $user_id, 'edit_post', $post_id ) ) {
 			return true;
 		}
-		if ( ! self::can_translate() ) {
+		$can_tr = $user_id > 0 ? self::can_user_translate( $user_id ) : self::can_translate();
+		if ( ! $can_tr ) {
 			return false;
 		}
 		if ( 'attachment' === $post->post_type ) {
@@ -105,7 +175,7 @@ final class Roles {
 			if ( $parent_id === $post_id ) {
 				return false;
 			}
-			return 0 === $parent_id || self::can_translate_post( $parent_id );
+			return 0 === $parent_id || self::can_user_translate_post( $user_id, $parent_id );
 		}
 		if ( 'publish' !== $post->post_status || '' !== (string) $post->post_password ) {
 			return false;
@@ -125,24 +195,39 @@ final class Roles {
 		if ( function_exists( 'is_user_logged_in' ) && ! is_user_logged_in() ) {
 			return false;
 		}
+		$uid = function_exists( 'get_current_user_id' ) ? (int) get_current_user_id() : 0;
+		return self::can_user_translate_comment( $uid, $comment_id );
+	}
+
+	/**
+	 * User-scoped comment translation authorization.
+	 */
+	public static function can_user_translate_comment( int $user_id, int $comment_id ): bool {
+		if ( $comment_id <= 0 || ! function_exists( 'get_comment' ) ) {
+			return false;
+		}
 		$comment = get_comment( $comment_id );
 		if ( ! ( $comment instanceof \WP_Comment ) ) {
 			return false;
 		}
-		if ( current_user_can( 'manage_options' ) ) {
+		if ( in_array( (string) $comment->comment_approved, array( 'trash', 'spam', 'post-trashed' ), true ) ) {
+			return false;
+		}
+		if ( self::user_has_cap( $user_id, 'manage_options' ) ) {
 			return true;
 		}
 		$parent_id = (int) $comment->comment_post_ID;
-		if ( current_user_can( 'edit_comment', $comment_id ) || current_user_can( 'moderate_comments' ) ) {
-			return $parent_id <= 0 || self::can_translate_post( $parent_id );
+		if ( self::user_has_cap( $user_id, 'edit_comment', $comment_id ) || self::user_has_cap( $user_id, 'moderate_comments' ) ) {
+			return $parent_id <= 0 || self::can_user_translate_post( $user_id, $parent_id );
 		}
-		if ( ! self::can_translate() ) {
+		$can_tr = $user_id > 0 ? self::can_user_translate( $user_id ) : self::can_translate();
+		if ( ! $can_tr ) {
 			return false;
 		}
 		if ( '1' !== (string) $comment->comment_approved ) {
 			return false;
 		}
-		return $parent_id > 0 && self::can_translate_post( $parent_id );
+		return $parent_id > 0 && self::can_user_translate_post( $user_id, $parent_id );
 	}
 
 	/**
@@ -155,14 +240,26 @@ final class Roles {
 		if ( function_exists( 'is_user_logged_in' ) && ! is_user_logged_in() ) {
 			return false;
 		}
+		$uid = function_exists( 'get_current_user_id' ) ? (int) get_current_user_id() : 0;
+		return self::can_user_translate_term( $uid, $term_id );
+	}
+
+	/**
+	 * User-scoped taxonomy term translation authorization.
+	 */
+	public static function can_user_translate_term( int $user_id, int $term_id ): bool {
+		if ( $term_id <= 0 || ! function_exists( 'get_term' ) ) {
+			return false;
+		}
 		$term = get_term( $term_id );
 		if ( ! ( $term instanceof \WP_Term ) ) {
 			return false;
 		}
-		if ( current_user_can( 'manage_options' ) || current_user_can( 'edit_term', $term_id ) ) {
+		if ( self::user_has_cap( $user_id, 'manage_options' ) || self::user_has_cap( $user_id, 'edit_term', $term_id ) ) {
 			return true;
 		}
-		if ( ! self::can_translate() ) {
+		$can_tr = $user_id > 0 ? self::can_user_translate( $user_id ) : self::can_translate();
+		if ( ! $can_tr ) {
 			return false;
 		}
 		$tax = function_exists( 'get_taxonomy' ) ? get_taxonomy( (string) $term->taxonomy ) : null;
@@ -179,19 +276,157 @@ final class Roles {
 		if ( function_exists( 'is_user_logged_in' ) && ! is_user_logged_in() ) {
 			return false;
 		}
-		if ( ! ( get_userdata( $user_id ) instanceof \WP_User ) ) {
+		$uid = function_exists( 'get_current_user_id' ) ? (int) get_current_user_id() : 0;
+		return self::can_user_translate_user( $uid, $user_id );
+	}
+
+	/**
+	 * User-scoped author bio translation authorization.
+	 */
+	public static function can_user_translate_user( int $actor_id, int $target_user_id ): bool {
+		if ( $target_user_id <= 0 || ! function_exists( 'get_userdata' ) ) {
 			return false;
 		}
-		if ( current_user_can( 'manage_options' ) || current_user_can( 'edit_user', $user_id ) ) {
+		if ( ! ( get_userdata( $target_user_id ) instanceof \WP_User ) ) {
+			return false;
+		}
+		if ( self::user_has_cap( $actor_id, 'manage_options' ) || self::user_has_cap( $actor_id, 'edit_user', $target_user_id ) ) {
 			return true;
 		}
-		if ( ! self::can_translate() ) {
+		$can_tr = $actor_id > 0 ? self::can_user_translate( $actor_id ) : self::can_translate();
+		if ( ! $can_tr ) {
 			return false;
 		}
 		if ( function_exists( 'count_user_posts' ) ) {
-			return (int) count_user_posts( $user_id, array( 'post', 'page' ), true ) > 0;
+			return (int) count_user_posts( $target_user_id, array( 'post', 'page' ), true ) > 0;
 		}
 		return false;
+	}
+
+	/**
+	 * Strictly parse a `visual_string` scope key (`global`, `p<ID>`, `t<ID>`, or canonical `u<12-hex>` URL hash)
+	 * or full database `field_key` (`<scope>__<hash>`).
+	 *
+	 * Malformed, empty, non-positive ID, or unknown scopes return `null` (fail-closed).
+	 *
+	 * @param string $scope_or_field_key     Raw scope key or DB `field_key`.
+	 * @param bool   $require_field_key_format When true, requires `<scope>__<suffix>` DB `field_key` syntax.
+	 * @return ?array{type: string, scope: string, object_id: int}
+	 */
+	public static function parse_visual_scope( string $scope_or_field_key, bool $require_field_key_format = false ): ?array {
+		$raw = trim( $scope_or_field_key );
+		if ( '' === $raw ) {
+			return null;
+		}
+
+		if ( $require_field_key_format ) {
+			if ( 1 !== preg_match( '/^([a-z0-9]+)__([a-zA-Z0-9_-]{1,64})$/', $raw, $fm ) ) {
+				return null;
+			}
+			if ( str_contains( $fm[2], '__' ) ) {
+				return null;
+			}
+			$scope_key = $fm[1];
+		} else {
+			if ( 1 !== preg_match( '/^[a-z0-9]+$/', $raw ) ) {
+				return null;
+			}
+			$scope_key = $raw;
+		}
+
+		if ( 'global' === $scope_key ) {
+			return array(
+				'type'      => 'global',
+				'scope'     => 'global',
+				'object_id' => 0,
+			);
+		}
+
+		if ( 1 === preg_match( '/^p([1-9]\d*)$/', $scope_key, $m ) ) {
+			$post_id = (int) $m[1];
+			if ( $post_id <= 0 ) {
+				return null;
+			}
+			return array(
+				'type'      => 'post',
+				'scope'     => 'p' . $post_id,
+				'object_id' => $post_id,
+			);
+		}
+
+		if ( 1 === preg_match( '/^t([1-9]\d*)$/', $scope_key, $m ) ) {
+			$term_id = (int) $m[1];
+			if ( $term_id <= 0 ) {
+				return null;
+			}
+			return array(
+				'type'      => 'term',
+				'scope'     => 't' . $term_id,
+				'object_id' => $term_id,
+			);
+		}
+
+		if ( 1 === preg_match( '/^u([0-9a-f]{12})$/', $scope_key, $m ) ) {
+			return array(
+				'type'      => 'url_hash',
+				'scope'     => 'u' . $m[1],
+				'object_id' => 0,
+			);
+		}
+
+		return null;
+	}
+
+	/**
+	 * Object-level permission check for reading, editing, or deleting a `visual_string` scope or DB `field_key`.
+	 *
+	 * @param string $scope_or_field_key       Scope token or DB `field_key`.
+	 * @param bool   $require_field_key_format Require `<scope>__<hash>` format for DB rows.
+	 * @return bool
+	 */
+	public static function can_manage_visual_scope( string $scope_or_field_key, bool $require_field_key_format = false ): bool {
+		if ( ! function_exists( 'current_user_can' ) ) {
+			return false;
+		}
+		if ( function_exists( 'is_user_logged_in' ) && ! is_user_logged_in() ) {
+			return false;
+		}
+		$uid = function_exists( 'get_current_user_id' ) ? (int) get_current_user_id() : 0;
+		return self::can_user_manage_visual_scope( $uid, $scope_or_field_key, $require_field_key_format );
+	}
+
+	/**
+	 * User-scoped object-level authorization for a `visual_string` scope or DB `field_key`.
+	 *
+	 * Policy:
+	 * - `global`: requires plugin translation capability (`can_user_translate` / `can_translate`).
+	 * - `p<ID>`: requires `can_user_translate_post(user, ID)`.
+	 * - `t<ID>`: requires `can_user_translate_term(user, ID)`.
+	 * - `u<12-hex>`: opaque SHA-256 URL-path hash (cannot be inverted for object checks); restricted to Administrators (`can_user_manage`).
+	 * - Unknown, malformed, or missing target objects: denied fail-closed.
+	 *
+	 * @param int    $user_id                  WordPress user ID (`0` resolves to current request user when logged in).
+	 * @param string $scope_or_field_key       Scope token or DB `field_key`.
+	 * @param bool   $require_field_key_format Require `<scope>__<hash>` format for DB rows.
+	 * @return bool
+	 */
+	public static function can_user_manage_visual_scope(
+		int $user_id,
+		string $scope_or_field_key,
+		bool $require_field_key_format = false
+	): bool {
+		$parsed = self::parse_visual_scope( $scope_or_field_key, $require_field_key_format );
+		if ( null === $parsed ) {
+			return false;
+		}
+
+		return match ( $parsed['type'] ) {
+			'global'   => $user_id > 0 ? self::can_user_translate( $user_id ) : self::can_translate(),
+			'post'     => self::can_user_translate_post( $user_id, (int) $parsed['object_id'] ),
+			'term'     => self::can_user_translate_term( $user_id, (int) $parsed['object_id'] ),
+			'url_hash' => $user_id > 0 ? self::can_user_manage( $user_id ) : self::can_manage(),
+			default    => false,
+		};
 	}
 
 	/**

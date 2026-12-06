@@ -124,7 +124,7 @@ class LicenseApiTest extends TestCase
             'plugin_slug' => 'multibasa-pro',
         ])->assertOk();
 
-        // Check update -> gets temporary signed download URL
+        // Read-only release check returns version metadata without exposing WP auto-updater ZIP links
         $check = $this->postJson('/api/v1/releases/check', [
             'license_key' => $activeLicense->license_key,
             'domain' => 'tokosaya.id',
@@ -132,10 +132,15 @@ class LicenseApiTest extends TestCase
             'current_version' => '1.0.0',
         ]);
         $check->assertOk()
-            ->assertJsonPath('new_version', '1.1.0');
+            ->assertJsonPath('new_version', '1.1.0')
+            ->assertJsonPath('download_url', '');
 
-        $downloadUrl = (string) $check->json('download_url');
-        $this->assertNotEmpty($downloadUrl);
+        // Customer Portal generates temporary signed download URL for usable licenses
+        $downloadUrl = \Illuminate\Support\Facades\URL::temporarySignedRoute(
+            'api.releases.download',
+            now()->addMinutes(10),
+            ['release' => $release->id, 'lid' => $activeLicense->id]
+        );
 
         // Signed URL succeeds (200)
         $this->get($downloadUrl)->assertOk();

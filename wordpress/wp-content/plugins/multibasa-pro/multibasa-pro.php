@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       MultiBasa Pro
  * Plugin URI:        https://multibasa.com/
- * Description:       Companion Pro add-on for MultiBasa: SEO Meta (Yoast/Rank Math/AIOSEO), Translated UTF-8 URL Slugs & Multilingual XML Sitemaps, Async Bulk & Auto-Translate Queue, Cookieless Local & Realtime Analytics, Agency White-Label, and 1-Click Self-Hosted Auto-Updates. Requires MultiBasa (Free).
+ * Description:       Companion Pro add-on for MultiBasa: SEO Meta (Yoast/Rank Math/AIOSEO), Translated UTF-8 URL Slugs & Multilingual XML Sitemaps, Async Bulk & Auto-Translate Queue, Cookieless Local & Realtime Analytics, and Agency White-Label. Requires MultiBasa (Free).
  * Version:           1.0.0
  * Requires at least: 6.4
  * Requires PHP:      8.0
@@ -12,7 +12,6 @@
  * License:           GPLv2 or later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       multibasa-pro
- * Update URI:        https://multibasa.com/
  * WC requires at least: 8.0
  * WC tested up to:      9.8
  *

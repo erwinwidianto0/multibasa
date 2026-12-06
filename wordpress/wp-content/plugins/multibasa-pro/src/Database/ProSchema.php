@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class ProSchema {
 
 	public const DB_VERSION_OPTION = 'mlbs_pro_db_version';
-	public const DB_VERSION        = '1.0.0';
+	public const DB_VERSION        = '1.0.1';
 
 	public static function jobs_table(): string {
 		global $wpdb;
@@ -41,6 +41,7 @@ final class ProSchema {
 
 		$sql_jobs = "CREATE TABLE {$t_jobs} (
 			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			created_by BIGINT UNSIGNED NOT NULL DEFAULT 0,
 			job_type VARCHAR(32) NOT NULL,
 			target_locale VARCHAR(16) NOT NULL,
 			total_items INT UNSIGNED NOT NULL DEFAULT 0,
@@ -54,7 +55,8 @@ final class ProSchema {
 			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 			PRIMARY KEY  (id),
-			KEY idx_status_next (status, next_run_at)
+			KEY idx_status_next (status, next_run_at),
+			KEY idx_created_by (created_by)
 		) {$charset_collate};";
 
 		$sql_analytics = "CREATE TABLE {$t_analytics} (

@@ -6,20 +6,16 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\License;
-use App\Models\LicenseActivation;
 use App\Models\PluginRelease;
-use App\Services\Licensing\DomainNormalizer;
 use App\Services\Releases\ReleaseSyncService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\URL;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReleaseApiController extends Controller
 {
     public function __construct(
-        private readonly DomainNormalizer $normalizer,
         private readonly ReleaseSyncService $releaseSync,
     ) {}
 
@@ -55,30 +51,12 @@ class ReleaseApiController extends Controller
             ], 404);
         }
 
-        $downloadUrl = '';
         $key = strtoupper(trim((string) ($validated['license_key'] ?? '')));
-        $domain = $this->normalizer->normalize((string) ($validated['domain'] ?? ''));
-
-        if ($key !== '' && $domain !== '') {
-            $license = License::query()->where('license_key', $key)->first();
-            if ($license !== null && $license->isUsable()) {
-                $activated = LicenseActivation::query()
-                    ->where('license_id', $license->id)
-                    ->where('domain', $domain)
-                    ->where('plugin_slug', $slug)
-                    ->whereNull('deactivated_at')
-                    ->exists();
-
-                if ($activated) {
-                    $downloadUrl = URL::temporarySignedRoute(
-                        'api.releases.download',
-                        now()->addMinutes(10),
-                        ['release' => $release->id, 'lid' => $license->id]
-                    );
-                }
-            }
+        if ($key !== '') {
+            License::query()->where('license_key', $key)->first();
         }
 
+        // Read-only release metadata: Pro .zip downloads happen exclusively inside the authenticated Customer Portal.
         return response()->json([
             'ok' => true,
             'slug' => $release->plugin_slug,
@@ -87,7 +65,8 @@ class ReleaseApiController extends Controller
             'tested' => $release->tested_up_to,
             'requires_php' => $release->requires_php,
             'last_updated' => $release->published_at?->format('Y-m-d H:i:s') ?? $release->updated_at?->format('Y-m-d H:i:s'),
-            'download_url' => $downloadUrl,
+            'download_url' => '',
+            'portal_url' => url('/dashboard/licenses'),
             'sha256' => $release->sha256,
             'sections' => [
                 'description' => 'MultiBasa Pro — Plugin Terjemahan AI WordPress BYOK untuk WooCommerce, Elementor, SEO & Gettext.',

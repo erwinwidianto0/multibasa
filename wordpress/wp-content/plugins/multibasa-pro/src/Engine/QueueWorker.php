@@ -49,8 +49,22 @@ final class QueueWorker {
 	 */
 	private array $handlers = array();
 
+	/**
+	 * Optional per-item runtime authorization/validity callback executed right before processing each item.
+	 *
+	 * @var ?callable
+	 */
+	private $item_validator = null;
+
 	public function __construct( JobRepo $jobs ) {
 		$this->jobs = $jobs;
+	}
+
+	/**
+	 * Register a runtime validator callback (`fn(string $job_type, mixed $item, int $created_by): bool|string`).
+	 */
+	public function set_item_validator( callable $validator ): void {
+		$this->item_validator = $validator;
 	}
 
 	/**
@@ -82,17 +96,21 @@ final class QueueWorker {
 	 * @param string               $target_locale Target WP locale.
 	 * @param array<int, mixed>    $items         List of item IDs or string descriptors to process.
 	 * @param array<string, mixed> $options       Optional flags (e.g., 'overwrite_manual', 'batch_size').
+	 * @param ?int                 $created_by    Optional explicit creator user ID (defaults to current logged-in user).
 	 * @return int Created Job ID.
 	 */
-	public function enqueue( string $job_type, string $target_locale, array $items, array $options = array() ): int {
-		$items   = array_values( $items );
-		$payload = array(
+	public function enqueue( string $job_type, string $target_locale, array $items, array $options = array(), ?int $created_by = null ): int {
+		$items    = array_values( $items );
+		$owner_id = null !== $created_by
+			? max( 0, $created_by )
+			: ( function_exists( 'get_current_user_id' ) ? absint( get_current_user_id() ) : 0 );
+		$payload  = array(
 			'items'   => $items,
 			'cursor'  => 0,
 			'options' => $options,
 		);
 
-		$job_id = $this->jobs->create( $job_type, $target_locale, $payload, count( $items ) );
+		$job_id = $this->jobs->create( $job_type, $target_locale, $payload, count( $items ), $owner_id );
 		if ( $job_id > 0 ) {
 			$this->schedule_tick( $job_id, 0 );
 		}
@@ -211,6 +229,30 @@ final class QueueWorker {
 					'ok'  => true,
 					'job' => $fresh ?? $job,
 				);
+			}
+
+			$created_by = (int) ( $fresh['created_by'] ?? $job['created_by'] ?? 0 );
+			if ( null !== $this->item_validator ) {
+				$valid = ( $this->item_validator )( $job_type, $items[ $cursor ], $created_by );
+				if ( true !== $valid ) {
+					$reason = is_string( $valid ) && '' !== $valid
+						? $valid
+						: 'Item antrean dilewati karena tidak lagi tersedia atau tidak memiliki izin akses.';
+					++$cursor;
+					++$failed;
+					++$processed_in_tick;
+					$payload['cursor'] = $cursor;
+					$this->jobs->update(
+						$job_id,
+						array(
+							'failed_items' => $failed,
+							'retry_count'  => 0,
+							'payload'      => $payload,
+							'last_error'   => $reason,
+						)
+					);
+					continue;
+				}
 			}
 
 			try {

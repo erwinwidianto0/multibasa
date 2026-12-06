@@ -68,47 +68,59 @@ PO;
 			throw new \RuntimeException( 'Compiled .mo header invalid.' );
 		}
 
-		// Verify .po / .mo / .json writes succeed inside temp dir and executable .l10n.php writes are blocked.
-		$tmp_dir = sys_get_temp_dir() . '/mlbs-test-' . bin2hex( random_bytes( 4 ) );
+		// Verify .po / .mo / .json writes succeed inside protected canonical storage and executable .l10n.php writes are blocked.
+		$orig_uploads = $GLOBALS['mlbs_test_uploads'] ?? null;
+		$orig_docroot = $_SERVER['DOCUMENT_ROOT'] ?? null;
+		$tmp_dir      = sys_get_temp_dir() . '/mlbs-test-' . bin2hex( random_bytes( 4 ) );
 		mkdir( $tmp_dir, 0755, true );
+		$GLOBALS['mlbs_test_uploads']    = $tmp_dir;
+		$GLOBALS['mlbs_test_transients'] = array();
+		$_SERVER['DOCUMENT_ROOT']        = (string) ( realpath( sys_get_temp_dir() ) ?: sys_get_temp_dir() );
 
-		global $wp_filesystem;
-		$prev_fs       = $wp_filesystem ?? null;
-		$wp_filesystem = new class() {
-			public function put_contents( string $file, string $contents, int|false $mode = false ): bool {
-				return false !== file_put_contents( $file, $contents );
+		$storage  = new \MultiBasa\Core\LanguageStorage( static fn(): array => array( 'status' => 'blocked', 'code' => 403 ) );
+		$compiler = new MoCompiler( $storage );
+
+		try {
+			$ok_mo = $compiler->write_override_file( 'shop-id_ID.mo', $mo_bytes );
+			$out_dir = $compiler->resolve_read_base_dir();
+			if ( ! $ok_mo || '' === $out_dir || ! file_exists( $out_dir . '/shop-id_ID.mo' ) ) {
+				throw new \RuntimeException( 'write_override_file failed for valid .mo.' );
 			}
-		};
 
-		$ok_mo = $compiler->write_override_file( 'shop-id_ID.mo', $mo_bytes, $tmp_dir );
-		if ( ! $ok_mo || ! file_exists( $tmp_dir . '/shop-id_ID.mo' ) ) {
-			$wp_filesystem = $prev_fs;
-			throw new \RuntimeException( 'write_override_file failed for valid .mo.' );
-		}
+			if ( $compiler->write_override_file( 'shop-id_ID.l10n.php', '<?php return array();' ) ) {
+				throw new \RuntimeException( 'write_override_file must reject .l10n.php executable PHP writes.' );
+			}
 
-		if ( $compiler->write_override_file( 'shop-id_ID.l10n.php', '<?php return array();', $tmp_dir ) ) {
-			$wp_filesystem = $prev_fs;
-			throw new \RuntimeException( 'write_override_file must reject .l10n.php executable PHP writes.' );
-		}
-		$wp_filesystem = $prev_fs;
+			// Compile Jed JSON.
+			$jed = json_decode( $compiler->compile_jed_json( $parsed['entries'], 'shop', 'id_ID' ), true );
+			if ( ! is_array( $jed ) || 'Tambah ke Keranjang' !== ( $jed['locale_data']['shop']['Add to cart'][0] ?? '' ) ) {
+				throw new \RuntimeException( 'Compiled Jed JSON mismatch.' );
+			}
 
-		// Compile Jed JSON.
-		$jed = json_decode( $compiler->compile_jed_json( $parsed['entries'], 'shop', 'id_ID' ), true );
-		if ( ! is_array( $jed ) || 'Tambah ke Keranjang' !== ( $jed['locale_data']['shop']['Add to cart'][0] ?? '' ) ) {
-			throw new \RuntimeException( 'Compiled Jed JSON mismatch.' );
+			// Security: reject path traversal & disallowed extensions.
+			if ( $compiler->write_override_file( '../../wp-config.php', 'evil' ) ) {
+				throw new \RuntimeException( 'Path traversal MUST be rejected!' );
+			}
+			if ( $compiler->write_override_file( 'shell.php', 'evil' ) ) {
+				throw new \RuntimeException( 'Arbitrary .php extension MUST be rejected!' );
+			}
+			if ( '' !== $compiler->resolve_override_file( '../escape.mo' ) ) {
+				throw new \RuntimeException( 'Reader must reject traversal!' );
+			}
+		} finally {
+			$storage->uninstall_cleanup_storage();
+			if ( is_dir( $tmp_dir ) ) {
+				@rmdir( $tmp_dir );
+			}
+			if ( null !== $orig_uploads ) {
+				$GLOBALS['mlbs_test_uploads'] = $orig_uploads;
+			}
+			if ( null === $orig_docroot ) {
+				unset( $_SERVER['DOCUMENT_ROOT'] );
+			} else {
+				$_SERVER['DOCUMENT_ROOT'] = $orig_docroot;
+			}
 		}
-
-		// Security: reject path traversal & disallowed extensions.
-		if ( $compiler->write_override_file( '../../wp-config.php', 'evil', $tmp_dir ) ) {
-			throw new \RuntimeException( 'Path traversal MUST be rejected!' );
-		}
-		if ( $compiler->write_override_file( 'shell.php', 'evil', $tmp_dir ) ) {
-			throw new \RuntimeException( 'Arbitrary .php extension MUST be rejected!' );
-		}
-
-		// Cleanup temp folder.
-		unlink( $tmp_dir . '/shop-id_ID.mo' );
-		rmdir( $tmp_dir );
 	}
 
 	public function test_live_php_source_extractor_discovers_strings_without_pot(): void {

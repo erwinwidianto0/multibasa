@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 namespace MultiBasa\Database;
 
+use MultiBasa\Core\Roles;
 use MultiBasa\Core\Settings;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -18,8 +19,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class TranslationRepo {
 
-	private const CACHE_GROUP = 'mlbs_translations';
-	private const CACHE_TTL   = 3600;
+	private const CACHE_GROUP            = 'mlbs_translations';
+	private const CACHE_TTL              = 3600;
+	private const VISUAL_FIELD_KEY_REGEX = '^[a-z0-9]+__[a-zA-Z0-9_-]{1,64}$';
 
 	/**
 	 * Deterministic SHA-256 content hash for cache lookups and outdated detection.
@@ -179,9 +181,12 @@ final class TranslationRepo {
 		global $wpdb;
 		$table = Schema::translations_table();
 
-		$object_type     = sanitize_key( (string) ( $data['object_type'] ?? 'string' ) );
-		$object_id       = absint( $data['object_id'] ?? 0 );
-		$field_key       = substr( sanitize_key( (string) ( $data['field_key'] ?? '' ) ), 0, 100 );
+		$object_type   = sanitize_key( (string) ( $data['object_type'] ?? 'string' ) );
+		$object_id     = absint( $data['object_id'] ?? 0 );
+		$raw_field_key = (string) ( $data['field_key'] ?? '' );
+		// Preserve ':' delimiter for archive field keys (`{slug}:label` / `{slug}:description`),
+		// which WordPress `sanitize_key()` would otherwise strip.
+		$field_key       = substr( (string) ( preg_replace( '/[^a-z0-9_:\-]/', '', strtolower( $raw_field_key ) ) ?? '' ), 0, 100 );
 		$source_locale   = substr( (string) ( $data['source_locale'] ?? 'id_ID' ), 0, 16 );
 		$target_locale   = substr( (string) ( $data['target_locale'] ?? '' ), 0, 16 );
 		$source_text     = (string) ( $data['source_text'] ?? '' );
@@ -321,6 +326,9 @@ final class TranslationRepo {
 			'post_content', 'post_excerpt', 'comment_content', 'description', 'content',
 			'variation_description', 'body',
 		);
+		if ( 'post' === $object_type && in_array( $field_key, array( 'post_content', 'post_excerpt' ), true ) ) {
+			return \MultiBasa\Frontend\OutputFilter::sanitize_secondary_html( $translated_text );
+		}
 		$is_html = in_array( $field_key, $html_fields, true )
 			|| 'post_meta' === $object_type
 			|| ( 'visual_string' === $object_type && (bool) preg_match( '/<\/?[a-z][^>]*>/i', $source_text ) );
@@ -546,13 +554,107 @@ final class TranslationRepo {
 	}
 
 	/**
-	 * List saved visual strings (`object_type = 'visual_string'`) with filters & pagination for Admin SPA.
+	 * Fetch a single `visual_string` row by primary key ID.
+	 *
+	 * @param int $id Translation row ID.
+	 * @return ?array<string, mixed>
+	 */
+	public function get_visual_string_by_id( int $id ): ?array {
+		if ( $id <= 0 ) {
+			return null;
+		}
+		global $wpdb;
+		$table = Schema::translations_table();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT id, object_type, object_id, field_key, source_locale, target_locale, source_text, translated_text, is_manual, provider, updated_at
+				FROM %i
+				WHERE id = %d AND object_type = 'visual_string'
+				LIMIT 1",
+				$table,
+				$id
+			),
+			ARRAY_A
+		);
+		if ( ! is_array( $row ) || 'visual_string' !== (string) ( $row['object_type'] ?? '' ) ) {
+			return null;
+		}
+		return $row;
+	}
+
+	/**
+	 * Filter raw visual scope prefixes down to strictly valid, object-authorized scopes for the active/given user.
+	 * Bulk-primes WordPress post and term caches before per-object authorization checks to avoid N+1 queries.
+	 *
+	 * @param array<int, string> $raw_scopes Candidate scope prefixes from database.
+	 * @param ?int               $user_id    Optional explicit user ID (null = current request user).
+	 * @return array<int, string>
+	 */
+	private function filter_authorized_visual_scopes( array $raw_scopes, ?int $user_id = null ): array {
+		$parsed_scopes = array();
+		$post_ids      = array();
+		$term_ids      = array();
+
+		foreach ( $raw_scopes as $raw ) {
+			$parsed = Roles::parse_visual_scope( (string) $raw, false );
+			if ( null === $parsed ) {
+				continue;
+			}
+			$scope_key = $parsed['scope'];
+			if ( isset( $parsed_scopes[ $scope_key ] ) ) {
+				continue;
+			}
+			$parsed_scopes[ $scope_key ] = $parsed;
+			if ( 'post' === $parsed['type'] && $parsed['object_id'] > 0 ) {
+				$post_ids[] = (int) $parsed['object_id'];
+			} elseif ( 'term' === $parsed['type'] && $parsed['object_id'] > 0 ) {
+				$term_ids[] = (int) $parsed['object_id'];
+			}
+		}
+
+		if ( ! empty( $post_ids ) && function_exists( '_prime_post_caches' ) ) {
+			_prime_post_caches( array_values( array_unique( $post_ids ) ), false, false );
+		}
+		if ( ! empty( $term_ids ) && function_exists( '_prime_term_caches' ) ) {
+			_prime_term_caches( array_values( array_unique( $term_ids ) ), false );
+		}
+
+		$authorized = array();
+		$has_global = false;
+		foreach ( $parsed_scopes as $scope_key => $parsed ) {
+			$allowed = null !== $user_id
+				? Roles::can_user_manage_visual_scope( $user_id, $scope_key, false )
+				: Roles::can_manage_visual_scope( $scope_key, false );
+			if ( ! $allowed ) {
+				continue;
+			}
+			if ( 'global' === $scope_key ) {
+				$has_global = true;
+				continue;
+			}
+			$authorized[] = $scope_key;
+		}
+
+		sort( $authorized, SORT_STRING );
+		if ( $has_global ) {
+			array_unshift( $authorized, 'global' );
+		}
+
+		return $authorized;
+	}
+
+	/**
+	 * List saved visual strings (`object_type = 'visual_string'`) strictly filtered to scopes the user
+	 * is authorized to access, keeping items, total count, pages, and scope options 100% consistent.
 	 *
 	 * @param string $target_locale Optional target locale filter (empty = all).
 	 * @param string $search        Optional keyword filter matching source or translated text.
-	 * @param string $scope         'all' | 'global' | 'page' | specific page_key prefix (e.g. 'p12').
+	 * @param string $scope         'all' | 'global' | 'page' | specific authorized page_key prefix (e.g. 'p12').
 	 * @param int    $page          1-based page number.
 	 * @param int    $per_page      Items per page (max 100).
+	 * @param ?int   $user_id       Optional explicit user ID (null = current request user).
 	 * @return array{items: array<int, array<string, mixed>>, total: int, pages: int, page: int, scopes: array<int, string>}
 	 */
 	public function list_visual_strings_paginated(
@@ -560,24 +662,81 @@ final class TranslationRepo {
 		string $search = '',
 		string $scope = 'all',
 		int $page = 1,
-		int $per_page = 30
+		int $per_page = 30,
+		?int $user_id = null
 	): array {
-		global $wpdb;
-		$table    = Schema::translations_table();
 		$page     = max( 1, $page );
 		$per_page = max( 1, min( 100, $per_page ) );
-		$offset   = ( $page - 1 ) * $per_page;
 
-		$loc_filter   = trim( $target_locale );
-		$scope_clean  = preg_replace( '/[^a-zA-Z0-9_-]/', '', trim( $scope ) ) ?? 'all';
-		$scope_like   = match ( $scope_clean ) {
-			'global' => $wpdb->esc_like( 'global__' ) . '%',
-			'all', 'page', '' => '%',
-			default  => $wpdb->esc_like( strtolower( $scope_clean ) . '__' ) . '%',
-		};
-		$exclude_glob = 'page' === $scope_clean ? $wpdb->esc_like( 'global__' ) . '%' : '__MLBS_NO_MATCH__';
-		$search_raw   = trim( $search );
-		$search_like  = '' !== $search_raw ? '%' . $wpdb->esc_like( $search_raw ) . '%' : '%';
+		$has_base_cap = null !== $user_id ? Roles::can_user_translate( $user_id ) : Roles::can_translate();
+		if ( ! $has_base_cap ) {
+			return array(
+				'items'  => array(),
+				'total'  => 0,
+				'pages'  => 1,
+				'page'   => $page,
+				'scopes' => array(),
+			);
+		}
+
+		global $wpdb;
+		$table  = Schema::translations_table();
+		$offset = ( $page - 1 ) * $per_page;
+
+		// Discover distinct well-formed scope prefixes first, then enforce object-level RBAC before counting/querying rows.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$raw_keys = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT DISTINCT SUBSTRING_INDEX(field_key, '__', 1) AS scope_prefix
+				FROM %i
+				WHERE object_type = 'visual_string'
+				  AND CAST(field_key AS BINARY) REGEXP %s
+				  AND LOCATE('__', SUBSTRING(field_key, LOCATE('__', field_key) + 2)) = 0
+				ORDER BY scope_prefix ASC",
+				$table,
+				self::VISUAL_FIELD_KEY_REGEX
+			)
+		);
+
+		$authorized_scopes = $this->filter_authorized_visual_scopes(
+			is_array( $raw_keys ) ? $raw_keys : array(),
+			$user_id
+		);
+		$visible_scopes    = array_slice( $authorized_scopes, 0, 200 );
+
+		$raw_scope = trim( $scope );
+		if ( '' === $raw_scope || 'all' === $raw_scope ) {
+			$query_scopes = $authorized_scopes;
+		} elseif ( 'global' === $raw_scope ) {
+			$query_scopes = in_array( 'global', $authorized_scopes, true ) ? array( 'global' ) : array();
+		} elseif ( 'page' === $raw_scope ) {
+			$query_scopes = array_values(
+				array_filter(
+					$authorized_scopes,
+					static fn( string $s ): bool => 'global' !== $s
+				)
+			);
+		} else {
+			$parsed_req   = Roles::parse_visual_scope( $raw_scope, false );
+			$query_scopes = ( null !== $parsed_req && in_array( $parsed_req['scope'], $authorized_scopes, true ) )
+				? array( $parsed_req['scope'] )
+				: array();
+		}
+
+		if ( empty( $query_scopes ) ) {
+			return array(
+				'items'  => array(),
+				'total'  => 0,
+				'pages'  => 1,
+				'page'   => $page,
+				'scopes' => $visible_scopes,
+			);
+		}
+
+		$scopes_csv  = implode( ',', $query_scopes );
+		$loc_filter  = trim( $target_locale );
+		$search_raw  = trim( $search );
+		$search_like = '' !== $search_raw ? '%' . $wpdb->esc_like( $search_raw ) . '%' : '%';
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$total = (int) $wpdb->get_var(
@@ -585,14 +744,15 @@ final class TranslationRepo {
 				"SELECT COUNT(*) FROM %i
 				WHERE object_type = 'visual_string'
 				  AND (%s = '' OR target_locale = %s)
-				  AND field_key LIKE %s
-				  AND field_key NOT LIKE %s
+				  AND CAST(field_key AS BINARY) REGEXP %s
+				  AND LOCATE('__', SUBSTRING(field_key, LOCATE('__', field_key) + 2)) = 0
+				  AND FIND_IN_SET(SUBSTRING_INDEX(field_key, '__', 1), %s) > 0
 				  AND (%s = '' OR source_text LIKE %s OR translated_text LIKE %s)",
 				$table,
 				$loc_filter,
 				$loc_filter,
-				$scope_like,
-				$exclude_glob,
+				self::VISUAL_FIELD_KEY_REGEX,
+				$scopes_csv,
 				$search_raw,
 				$search_like,
 				$search_like
@@ -606,16 +766,17 @@ final class TranslationRepo {
 				FROM %i
 				WHERE object_type = 'visual_string'
 				  AND (%s = '' OR target_locale = %s)
-				  AND field_key LIKE %s
-				  AND field_key NOT LIKE %s
+				  AND CAST(field_key AS BINARY) REGEXP %s
+				  AND LOCATE('__', SUBSTRING(field_key, LOCATE('__', field_key) + 2)) = 0
+				  AND FIND_IN_SET(SUBSTRING_INDEX(field_key, '__', 1), %s) > 0
 				  AND (%s = '' OR source_text LIKE %s OR translated_text LIKE %s)
 				ORDER BY updated_at DESC, id DESC
 				LIMIT %d OFFSET %d",
 				$table,
 				$loc_filter,
 				$loc_filter,
-				$scope_like,
-				$exclude_glob,
+				self::VISUAL_FIELD_KEY_REGEX,
+				$scopes_csv,
 				$search_raw,
 				$search_like,
 				$search_like,
@@ -625,30 +786,21 @@ final class TranslationRepo {
 			ARRAY_A
 		);
 
-		// Collect distinct scope prefixes (`global`, `p12`, `t4`, `u...`) for dropdown filtering.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$raw_keys = $wpdb->get_col(
-			$wpdb->prepare(
-				"SELECT DISTINCT SUBSTRING_INDEX(field_key, '__', 1) FROM %i WHERE object_type = 'visual_string' ORDER BY field_key ASC LIMIT 200",
-				$table
-			)
-		);
-		$scopes = array();
-		if ( is_array( $raw_keys ) ) {
-			foreach ( $raw_keys as $rk ) {
-				$s = trim( (string) $rk );
-				if ( '' !== $s && ! in_array( $s, $scopes, true ) ) {
-					$scopes[] = $s;
-				}
-			}
-		}
-
 		$items = array();
 		if ( is_array( $rows ) ) {
 			foreach ( $rows as $r ) {
-				$fk    = (string) ( $r['field_key'] ?? '' );
-				$parts = explode( '__', $fk, 2 );
-				$skey  = (string) ( $parts[0] ?? 'global' );
+				$fk     = (string) ( $r['field_key'] ?? '' );
+				$parsed = Roles::parse_visual_scope( $fk, true );
+				if ( null === $parsed ) {
+					continue;
+				}
+				$allowed = null !== $user_id
+					? Roles::can_user_manage_visual_scope( $user_id, $fk, true )
+					: Roles::can_manage_visual_scope( $fk, true );
+				if ( ! $allowed ) {
+					continue;
+				}
+				$skey    = $parsed['scope'];
 				$items[] = array(
 					'id'              => (int) ( $r['id'] ?? 0 ),
 					'field_key'       => $fk,
@@ -670,34 +822,33 @@ final class TranslationRepo {
 			'total'  => $total,
 			'pages'  => max( 1, (int) ceil( $total / $per_page ) ),
 			'page'   => $page,
-			'scopes' => $scopes,
+			'scopes' => $visible_scopes,
 		);
 	}
 
 	/**
-	 * Update an existing visual string row by ID and invalidate visual-string caches cleanly.
+	 * Update an existing visual string row by ID after verifying record existence, `visual_string` type,
+	 * and object-level scope authorization from its stored database `field_key`.
 	 *
 	 * @param int    $id              Row ID.
 	 * @param string $translated_text New translated text.
+	 * @param ?int   $user_id         Optional explicit user ID (null = current request user).
 	 * @return bool
 	 */
-	public function update_visual_string_by_id( int $id, string $translated_text ): bool {
+	public function update_visual_string_by_id( int $id, string $translated_text, ?int $user_id = null ): bool {
 		if ( $id <= 0 ) {
 			return false;
 		}
-		global $wpdb;
-		$table = Schema::translations_table();
+		$row = $this->get_visual_string_by_id( $id );
+		if ( null === $row || 'visual_string' !== (string) ( $row['object_type'] ?? '' ) ) {
+			return false;
+		}
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$row = $wpdb->get_row(
-			$wpdb->prepare(
-				"SELECT id, target_locale, source_text FROM %i WHERE id = %d AND object_type = 'visual_string' LIMIT 1",
-				$table,
-				$id
-			),
-			ARRAY_A
-		);
-		if ( ! is_array( $row ) ) {
+		$field_key  = (string) ( $row['field_key'] ?? '' );
+		$authorized = null !== $user_id
+			? ( Roles::can_user_translate( $user_id ) && Roles::can_user_manage_visual_scope( $user_id, $field_key, true ) )
+			: ( Roles::can_translate() && Roles::can_manage_visual_scope( $field_key, true ) );
+		if ( ! $authorized ) {
 			return false;
 		}
 
@@ -711,7 +862,9 @@ final class TranslationRepo {
 			return false;
 		}
 
-		$now = function_exists( 'current_time' ) ? current_time( 'mysql', true ) : gmdate( 'Y-m-d H:i:s' );
+		global $wpdb;
+		$table = Schema::translations_table();
+		$now   = function_exists( 'current_time' ) ? current_time( 'mysql', true ) : gmdate( 'Y-m-d H:i:s' );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$updated = $wpdb->update(
 			$table,
@@ -722,9 +875,12 @@ final class TranslationRepo {
 				'status'          => 'published',
 				'updated_at'      => $now,
 			),
-			array( 'id' => $id ),
+			array(
+				'id'          => $id,
+				'object_type' => 'visual_string',
+			),
 			array( '%s', '%d', '%s', '%s', '%s' ),
-			array( '%d' )
+			array( '%d', '%s' )
 		);
 
 		$locale = (string) ( $row['target_locale'] ?? '' );
@@ -738,31 +894,32 @@ final class TranslationRepo {
 	}
 
 	/**
-	 * Delete a visual string override row by ID and invalidate visual-string caches cleanly.
+	 * Delete a visual string override row by ID after verifying record existence, `visual_string` type,
+	 * and object-level scope authorization from its stored database `field_key`.
 	 *
-	 * @param int $id Row ID.
+	 * @param int  $id      Row ID.
+	 * @param ?int $user_id Optional explicit user ID (null = current request user).
 	 * @return bool
 	 */
-	public function delete_visual_string_by_id( int $id ): bool {
+	public function delete_visual_string_by_id( int $id, ?int $user_id = null ): bool {
 		if ( $id <= 0 ) {
 			return false;
 		}
-		global $wpdb;
-		$table = Schema::translations_table();
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$row = $wpdb->get_row(
-			$wpdb->prepare(
-				"SELECT id, target_locale FROM %i WHERE id = %d AND object_type = 'visual_string' LIMIT 1",
-				$table,
-				$id
-			),
-			ARRAY_A
-		);
-		if ( ! is_array( $row ) ) {
+		$row = $this->get_visual_string_by_id( $id );
+		if ( null === $row || 'visual_string' !== (string) ( $row['object_type'] ?? '' ) ) {
 			return false;
 		}
 
+		$field_key  = (string) ( $row['field_key'] ?? '' );
+		$authorized = null !== $user_id
+			? ( Roles::can_user_translate( $user_id ) && Roles::can_user_manage_visual_scope( $user_id, $field_key, true ) )
+			: ( Roles::can_translate() && Roles::can_manage_visual_scope( $field_key, true ) );
+		if ( ! $authorized ) {
+			return false;
+		}
+
+		global $wpdb;
+		$table = Schema::translations_table();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$deleted = $wpdb->delete(
 			$table,
@@ -781,6 +938,72 @@ final class TranslationRepo {
 			wp_cache_flush_group( self::CACHE_GROUP );
 		}
 		return false !== $deleted && $deleted > 0;
+	}
+
+	/**
+	 * Fetch paginated author-biography translation rows owned by a WordPress user ID for GDPR Export.
+	 *
+	 * @param int $user_id  WordPress user ID.
+	 * @param int $page     One-based batch page number.
+	 * @param int $per_page Rows per page.
+	 * @return array<int, array<string, mixed>>
+	 */
+	public function get_user_translations_for_export( int $user_id, int $page = 1, int $per_page = 100 ): array {
+		if ( $user_id <= 0 ) {
+			return array();
+		}
+		global $wpdb;
+		$table  = Schema::translations_table();
+		$limit  = max( 1, min( 250, $per_page ) );
+		$offset = ( max( 1, $page ) - 1 ) * $limit;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT id, field_key, source_locale, target_locale, source_text, translated_text, updated_at
+				FROM %i
+				WHERE object_type = 'user' AND object_id = %d
+				ORDER BY id ASC
+				LIMIT %d OFFSET %d",
+				$table,
+				$user_id,
+				$limit,
+				$offset
+			),
+			ARRAY_A
+		);
+
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * Permanently delete translated author-biography rows belonging to a WordPress user ID for GDPR Erasure.
+	 *
+	 * @param int $user_id WordPress user ID.
+	 * @return int Number of deleted translation rows.
+	 */
+	public function delete_user_translations( int $user_id ): int {
+		if ( $user_id <= 0 ) {
+			return 0;
+		}
+		global $wpdb;
+		$table = Schema::translations_table();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$deleted = $wpdb->delete(
+			$table,
+			array(
+				'object_type' => 'user',
+				'object_id'   => $user_id,
+			),
+			array( '%s', '%d' )
+		);
+
+		if ( function_exists( 'wp_cache_flush_group' ) ) {
+			wp_cache_flush_group( self::CACHE_GROUP );
+		}
+
+		return is_int( $deleted ) ? $deleted : 0;
 	}
 
 	/**

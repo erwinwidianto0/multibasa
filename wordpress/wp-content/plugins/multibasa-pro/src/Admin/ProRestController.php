@@ -189,7 +189,7 @@ final class ProRestController {
 			array(
 				'methods'             => 'GET',
 				'callback'            => array( $this, 'get_job' ),
-				'permission_callback' => $translate_perm,
+				'permission_callback' => array( $this, 'can_access_job' ),
 			)
 		);
 		register_rest_route(
@@ -198,7 +198,7 @@ final class ProRestController {
 			array(
 				'methods'             => 'POST',
 				'callback'            => array( $this, 'tick_job' ),
-				'permission_callback' => $translate_perm,
+				'permission_callback' => array( $this, 'can_access_job' ),
 			)
 		);
 		register_rest_route(
@@ -207,7 +207,7 @@ final class ProRestController {
 			array(
 				'methods'             => 'POST',
 				'callback'            => array( $this, 'control_job' ),
-				'permission_callback' => $translate_perm,
+				'permission_callback' => array( $this, 'can_access_job' ),
 			)
 		);
 		register_rest_route(
@@ -216,7 +216,7 @@ final class ProRestController {
 			array(
 				'methods'             => 'POST',
 				'callback'            => array( $this, 'retry_job' ),
-				'permission_callback' => $admin_perm,
+				'permission_callback' => array( $this, 'can_retry_job' ),
 			)
 		);
 		register_rest_route(
@@ -254,14 +254,75 @@ final class ProRestController {
 		if ( ! Roles::can_translate() ) {
 			return false;
 		}
-		if ( Roles::can_manage() ) {
-			return true;
-		}
 		$body     = $request->get_json_params();
 		$job_type = sanitize_key( (string) ( is_array( $body ) ? ( $body['job_type'] ?? 'posts' ) : 'posts' ) );
 		$raw_ids  = is_array( $body ) && is_array( $body['ids'] ?? null ) ? $body['ids'] : array();
 		if ( empty( $raw_ids ) ) {
 			return false;
+		}
+		return $this->are_job_items_authorized( $job_type, $raw_ids );
+	}
+
+	/**
+	 * Enforce owner-level job isolation (`created_by === get_current_user_id()`, with admin override).
+	 */
+	public function can_access_job( \WP_REST_Request $request ): bool {
+		if ( ! Roles::can_translate() ) {
+			return false;
+		}
+		if ( Roles::can_manage() ) {
+			return true;
+		}
+		$job_id = absint( $request->get_param( 'id' ) );
+		if ( $job_id <= 0 ) {
+			return false;
+		}
+		$job = $this->pro->jobs()->find( $job_id );
+		if ( null === $job ) {
+			return false;
+		}
+		$uid = get_current_user_id();
+		return $uid > 0 && (int) ( $job['created_by'] ?? 0 ) === $uid;
+	}
+
+	/**
+	 * Enforce job ownership plus re-validation of queued items when retrying a finished/failed job.
+	 */
+	public function can_retry_job( \WP_REST_Request $request ): bool {
+		if ( ! $this->can_access_job( $request ) ) {
+			return false;
+		}
+		$job_id = absint( $request->get_param( 'id' ) );
+		$job    = $this->pro->jobs()->find( $job_id );
+		if ( null === $job ) {
+			return Roles::can_manage();
+		}
+		$items = is_array( $job['payload']['items'] ?? null ) ? $job['payload']['items'] : array();
+		return ! empty( $items ) && $this->are_job_items_authorized( (string) ( $job['job_type'] ?? '' ), $items );
+	}
+
+	/**
+	 * Validate every queued item identifier against its object-level permission rules (fail-closed).
+	 *
+	 * @param string            $job_type Sanitized job type.
+	 * @param array<int, mixed> $raw_ids  Candidate item IDs or slugs.
+	 */
+	private function are_job_items_authorized( string $job_type, array $raw_ids ): bool {
+		$known_types = array( 'posts', 'woocommerce', 'seo', 'slugs', 'media', 'menus', 'comments', 'terms', 'users', 'archives', 'site', 'gettext' );
+		if ( ! in_array( $job_type, $known_types, true ) || empty( $raw_ids ) ) {
+			return false;
+		}
+		if ( Roles::can_manage() ) {
+			if ( 'archives' === $job_type ) {
+				foreach ( $raw_ids as $raw_slug ) {
+					$slug = sanitize_key( (string) $raw_slug );
+					$pto  = '' !== $slug && function_exists( 'get_post_type_object' ) ? get_post_type_object( $slug ) : null;
+					if ( ! is_object( $pto ) || ! is_post_type_viewable( $pto ) ) {
+						return false;
+					}
+				}
+			}
+			return true;
 		}
 		foreach ( $raw_ids as $raw_id ) {
 			if ( in_array( $job_type, array( 'posts', 'woocommerce', 'seo', 'slugs', 'media', 'menus' ), true ) ) {
@@ -280,7 +341,13 @@ final class ProRestController {
 				if ( ! Roles::can_translate_user( absint( $raw_id ) ) ) {
 					return false;
 				}
-			} elseif ( in_array( $job_type, array( 'site', 'gettext' ), true ) ) {
+			} elseif ( 'archives' === $job_type ) {
+				$slug = sanitize_key( (string) $raw_id );
+				$pto  = '' !== $slug && function_exists( 'get_post_type_object' ) ? get_post_type_object( $slug ) : null;
+				if ( ! is_object( $pto ) || ! is_post_type_viewable( $pto ) ) {
+					return false;
+				}
+			} else {
 				return false;
 			}
 		}
@@ -291,9 +358,10 @@ final class ProRestController {
 		if ( ! is_user_logged_in() ) {
 			return false;
 		}
-		$body    = $request->get_json_params();
-		$post_id = absint( is_array( $body ) ? ( $body['post_id'] ?? 0 ) : 0 );
-		$term_id = absint( is_array( $body ) ? ( $body['term_id'] ?? 0 ) : 0 );
+		$body     = $request->get_json_params();
+		$post_id  = absint( is_array( $body ) ? ( $body['post_id'] ?? 0 ) : 0 );
+		$term_id  = absint( is_array( $body ) ? ( $body['term_id'] ?? 0 ) : 0 );
+		$page_key = sanitize_key( (string) ( is_array( $body ) ? ( $body['page_key'] ?? '' ) : '' ) );
 		if ( Roles::can_manage() ) {
 			return true;
 		}
@@ -303,7 +371,16 @@ final class ProRestController {
 		if ( $term_id > 0 ) {
 			return Roles::can_translate_term( $term_id );
 		}
-		return Roles::can_translate();
+		if ( ! Roles::can_translate() ) {
+			return false;
+		}
+		if ( preg_match( '/^p(\d+)(?:$|__)/i', $page_key, $m ) ) {
+			return Roles::can_translate_post( absint( $m[1] ) );
+		}
+		if ( preg_match( '/^t(\d+)(?:$|__)/i', $page_key, $m ) ) {
+			return Roles::can_translate_term( absint( $m[1] ) );
+		}
+		return true;
 	}
 
 	public function get_analytics( \WP_REST_Request $request ): \WP_REST_Response {
@@ -821,7 +898,8 @@ final class ProRestController {
 	}
 
 	public function list_jobs(): \WP_REST_Response {
-		return rest_ensure_response( array( 'jobs' => $this->pro->jobs()->list_recent( 20 ) ) );
+		$owner_filter = Roles::can_manage() ? null : get_current_user_id();
+		return rest_ensure_response( array( 'jobs' => $this->pro->jobs()->list_recent( 20, $owner_filter ) ) );
 	}
 
 	public function start_job( \WP_REST_Request $request ): \WP_REST_Response {
@@ -953,8 +1031,20 @@ final class ProRestController {
 		if ( $post_id > 0 && ! Roles::can_translate_post( $post_id ) ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin menerjemahkan konten ini.' ), 403 );
 		}
-		if ( '' === $page_key ) {
-			$page_key = TranslationRepo::build_page_key( '/', $post_id, 0 );
+		if ( $post_id > 0 ) {
+			$term_id   = 0;
+			$post_link = get_permalink( $post_id );
+			$rel       = is_string( $post_link ) && '' !== $post_link ? $this->plugin->router()->get_canonical_relative_path( $post_link ) : '/';
+			$page_key  = TranslationRepo::build_page_key( $rel, $post_id, 0 );
+		} elseif ( $term_id > 0 ) {
+			if ( ! Roles::can_translate_term( $term_id ) ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin menerjemahkan arsip istilah ini.' ), 403 );
+			}
+			$term_link = get_term_link( $term_id );
+			$rel       = is_string( $term_link ) && '' !== $term_link ? $this->plugin->router()->get_canonical_relative_path( $term_link ) : '/';
+			$page_key  = TranslationRepo::build_page_key( $rel, 0, $term_id );
+		} elseif ( '' === $page_key ) {
+			$page_key = TranslationRepo::build_page_key( '/', 0, 0 );
 		}
 
 		$summary = array(

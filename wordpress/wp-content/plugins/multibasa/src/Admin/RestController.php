@@ -15,6 +15,7 @@ namespace MultiBasa\Admin;
 use MultiBasa\Core\Plugin;
 use MultiBasa\Core\Roles;
 use MultiBasa\Core\Settings;
+use MultiBasa\Frontend\OutputFilter;
 use MultiBasa\Integrations\ContentTranslator;
 use MultiBasa\Integrations\GettextTranslator;
 use MultiBasa\Providers\ProviderException;
@@ -170,14 +171,14 @@ final class RestController {
 			)
 		);
 
-		// Admin Visual Strings Manager (list, inline edit, delete visual_string rows).
+		// Admin Visual Strings Manager (list, inline edit, delete visual_string rows — strict object-level RBAC).
 		register_rest_route(
 			self::NAMESPACE,
 			'/visual-strings',
 			array(
 				'methods'             => 'GET',
 				'callback'            => array( $this, 'list_visual_strings' ),
-				'permission_callback' => $translate_perm,
+				'permission_callback' => array( $this, 'can_list_visual_strings' ),
 			)
 		);
 		register_rest_route(
@@ -186,7 +187,7 @@ final class RestController {
 			array(
 				'methods'             => 'POST',
 				'callback'            => array( $this, 'save_visual_string' ),
-				'permission_callback' => $translate_perm,
+				'permission_callback' => array( $this, 'can_edit_visual_string' ),
 			)
 		);
 		register_rest_route(
@@ -195,7 +196,7 @@ final class RestController {
 			array(
 				'methods'             => 'DELETE',
 				'callback'            => array( $this, 'delete_visual_string' ),
-				'permission_callback' => $translate_perm,
+				'permission_callback' => array( $this, 'can_delete_visual_string' ),
 			)
 		);
 
@@ -480,9 +481,49 @@ final class RestController {
 		return Roles::can_translate();
 	}
 
+	/**
+	 * Resolve requested post ID identically for permission callbacks and REST handlers
+	 * across `/translate/post` and `/translate/post/(?P<id>\d+)/*`.
+	 */
+	private function resolve_post_id( \WP_REST_Request $request ): int {
+		$url_params = $request->get_url_params();
+		if ( isset( $url_params['id'] ) && absint( $url_params['id'] ) > 0 ) {
+			return absint( $url_params['id'] );
+		}
+		$body = $request->get_json_params();
+		if ( is_array( $body ) && isset( $body['post_id'] ) && absint( $body['post_id'] ) > 0 ) {
+			return absint( $body['post_id'] );
+		}
+		$param_post_id = absint( $request->get_param( 'post_id' ) );
+		if ( $param_post_id > 0 ) {
+			return $param_post_id;
+		}
+		return absint( $request->get_param( 'id' ) );
+	}
+
+	/**
+	 * Resolve requested item kind and identifier identically across permission checks and handlers for `/translate/item`.
+	 *
+	 * @return array{kind: string, raw_id: string}
+	 */
+	private function resolve_item_params( \WP_REST_Request $request ): array {
+		$body   = $request->get_json_params();
+		$kind   = sanitize_key( (string) $request->get_param( 'kind' ) );
+		$raw_id = trim( (string) $request->get_param( 'id' ) );
+		if ( '' === $kind && is_array( $body ) ) {
+			$kind = sanitize_key( (string) ( $body['item_kind'] ?? '' ) );
+		}
+		if ( '' === $raw_id && is_array( $body ) ) {
+			$raw_id = trim( (string) ( $body['item_id'] ?? '' ) );
+		}
+		return array(
+			'kind'   => $kind,
+			'raw_id' => $raw_id,
+		);
+	}
+
 	public function can_edit_requested_post( \WP_REST_Request $request ): bool {
-		$body    = $request->get_json_params();
-		$post_id = absint( $request->get_param( 'id' ) ?: ( $request->get_param( 'post_id' ) ?: ( is_array( $body ) ? ( $body['post_id'] ?? 0 ) : 0 ) ) );
+		$post_id = $this->resolve_post_id( $request );
 		if ( $post_id <= 0 ) {
 			return false;
 		}
@@ -493,9 +534,9 @@ final class RestController {
 		if ( ! Roles::can_translate() ) {
 			return false;
 		}
-		$body   = $request->get_json_params();
-		$kind   = sanitize_key( (string) ( $request->get_param( 'kind' ) ?: ( is_array( $body ) ? ( $body['item_kind'] ?? '' ) : '' ) ) );
-		$raw_id = trim( (string) ( $request->get_param( 'id' ) ?: ( is_array( $body ) ? ( $body['item_id'] ?? '' ) : '' ) ) );
+		$resolved = $this->resolve_item_params( $request );
+		$kind     = $resolved['kind'];
+		$raw_id   = $resolved['raw_id'];
 
 		if ( '' === $kind || '' === $raw_id ) {
 			return false;
@@ -1448,7 +1489,7 @@ final class RestController {
 
 	public function translate_single_post( \WP_REST_Request $request ): \WP_REST_Response {
 		$body             = $request->get_json_params();
-		$post_id          = absint( $body['post_id'] ?? 0 );
+		$post_id          = $this->resolve_post_id( $request );
 		$target_locale    = sanitize_text_field( (string) ( $body['target_locale'] ?? '' ) );
 		$overwrite_manual = ! empty( $body['overwrite_manual'] );
 		$include_comments = ! empty( $body['include_comments'] );
@@ -1502,7 +1543,7 @@ final class RestController {
 	}
 
 	public function get_post_translations( \WP_REST_Request $request ): \WP_REST_Response {
-		$post_id = absint( $request->get_param( 'id' ) );
+		$post_id = $this->resolve_post_id( $request );
 		$locale  = sanitize_text_field( (string) ( $request->get_param( 'locale' ) ?: '' ) );
 		$post    = get_post( $post_id );
 
@@ -1543,7 +1584,7 @@ final class RestController {
 	}
 
 	public function save_post_exclusion( \WP_REST_Request $request ): \WP_REST_Response {
-		$post_id = absint( $request->get_param( 'id' ) );
+		$post_id = $this->resolve_post_id( $request );
 		$post    = get_post( $post_id );
 		if ( ! ( $post instanceof \WP_Post ) ) {
 			return new \WP_REST_Response( array( 'message' => 'Post tidak ditemukan.' ), 404 );
@@ -1568,20 +1609,92 @@ final class RestController {
 	}
 
 	/**
-	 * Resolve human-readable label and optional Visual Editor launch URL for a `visual_string` scope key.
-	 *
-	 * @param string $page_key Scope key (`global`, `p12`, `t4`, `u...`).
-	 * @return array{label: string, live_url: string}
+	 * Verify object-level authorization for a specific `visual_string` DB row ID.
+	 * Always reads the authoritative `field_key` from the database (never trusts client `page_key`/`scope`).
 	 */
-	private function describe_visual_scope( string $page_key ): array {
-		if ( 'global' === $page_key ) {
+	private function can_access_visual_string_record( int $id ): bool {
+		if ( ! is_user_logged_in() || ! Roles::can_translate() || $id <= 0 ) {
+			return false;
+		}
+		$row = $this->plugin->translations()->get_visual_string_by_id( $id );
+		if ( null === $row || 'visual_string' !== (string) ( $row['object_type'] ?? '' ) ) {
+			return false;
+		}
+		return Roles::can_manage_visual_scope( (string) ( $row['field_key'] ?? '' ), true );
+	}
+
+	/**
+	 * Permission callback for `GET /visual-strings`.
+	 * Validates translator capability and rejects unauthorized or malformed explicit `scope` filters fail-closed.
+	 */
+	public function can_list_visual_strings( \WP_REST_Request $request ): bool {
+		if ( ! is_user_logged_in() || ! Roles::can_translate() ) {
+			return false;
+		}
+		$raw_scope = trim( (string) ( $request->get_param( 'scope' ) ?? 'all' ) );
+		if ( '' === $raw_scope || 'all' === $raw_scope || 'page' === $raw_scope ) {
+			return true;
+		}
+		if ( 'global' === $raw_scope ) {
+			return Roles::can_manage_visual_scope( 'global', false );
+		}
+		return Roles::can_manage_visual_scope( $raw_scope, false );
+	}
+
+	/**
+	 * Object-level permission callback for `POST /visual-strings/save`.
+	 * Ignores client-supplied `page_key`/`scope` and authorizes strictly against the stored DB row's `field_key`.
+	 */
+	public function can_edit_visual_string( \WP_REST_Request $request ): bool {
+		if ( ! is_user_logged_in() || ! Roles::can_translate() ) {
+			return false;
+		}
+		$body = $request->get_json_params();
+		if ( ! is_array( $body ) ) {
+			return false;
+		}
+		$id = absint( $body['id'] ?? 0 );
+		return $this->can_access_visual_string_record( $id );
+	}
+
+	/**
+	 * Object-level permission callback for `DELETE /visual-strings/{id}`.
+	 * Authorizes strictly against the stored DB row's `field_key`.
+	 */
+	public function can_delete_visual_string( \WP_REST_Request $request ): bool {
+		if ( ! is_user_logged_in() || ! Roles::can_translate() ) {
+			return false;
+		}
+		$id = absint( $request->get_param( 'id' ) );
+		return $this->can_access_visual_string_record( $id );
+	}
+
+	/**
+	 * Resolve human-readable label and optional Visual Editor launch URL for an authorized `visual_string` scope key.
+	 *
+	 * Verifies object-level authorization BEFORE reading titles, permalinks, terms, or term links.
+	 * Returns `null` for unauthorized, missing, or malformed scopes.
+	 *
+	 * @param string $page_key Scope key (`global`, `p12`, `t4`, `u<12-hex>`).
+	 * @return ?array{label: string, live_url: string}
+	 */
+	private function describe_visual_scope( string $page_key ): ?array {
+		$parsed = Roles::parse_visual_scope( $page_key, false );
+		if ( null === $parsed || ! Roles::can_manage_visual_scope( $parsed['scope'], false ) ) {
+			return null;
+		}
+
+		if ( 'global' === $parsed['type'] ) {
 			return array(
 				'label'    => 'Global (Semua Halaman)',
 				'live_url' => add_query_arg( 'mlbs_live_editor', '1', home_url( '/' ) ),
 			);
 		}
-		if ( 1 === preg_match( '/^p(\d+)$/', $page_key, $m ) ) {
-			$pid   = (int) $m[1];
+		if ( 'post' === $parsed['type'] ) {
+			$pid = (int) $parsed['object_id'];
+			if ( ! Roles::can_translate_post( $pid ) ) {
+				return null;
+			}
 			$title = get_the_title( $pid );
 			$link  = get_permalink( $pid );
 			return array(
@@ -1589,55 +1702,80 @@ final class RestController {
 				'live_url' => is_string( $link ) && '' !== $link ? add_query_arg( 'mlbs_live_editor', '1', $link ) : '',
 			);
 		}
-		if ( 1 === preg_match( '/^t(\d+)$/', $page_key, $m ) ) {
-			$tid  = (int) $m[1];
+		if ( 'term' === $parsed['type'] ) {
+			$tid = (int) $parsed['object_id'];
+			if ( ! Roles::can_translate_term( $tid ) ) {
+				return null;
+			}
 			$term = get_term( $tid );
-			$link = ( $term instanceof \WP_Term ) ? get_term_link( $term ) : '';
+			if ( ! ( $term instanceof \WP_Term ) ) {
+				return null;
+			}
+			$link = get_term_link( $term );
 			return array(
-				'label'    => ( $term instanceof \WP_Term ) ? (string) $term->name . " (Arsip #{$tid})" : "Arsip #{$tid}",
+				'label'    => (string) $term->name . " (Arsip #{$tid})",
 				'live_url' => is_string( $link ) && '' !== $link ? add_query_arg( 'mlbs_live_editor', '1', $link ) : '',
 			);
 		}
-		return array(
-			'label'    => 'Halaman (' . $page_key . ')',
-			'live_url' => add_query_arg( 'mlbs_live_editor', '1', home_url( '/' ) ),
-		);
+		if ( 'url_hash' === $parsed['type'] ) {
+			if ( ! Roles::can_manage() ) {
+				return null;
+			}
+			return array(
+				'label'    => 'Halaman (' . $parsed['scope'] . ')',
+				'live_url' => add_query_arg( 'mlbs_live_editor', '1', home_url( '/' ) ),
+			);
+		}
+		return null;
 	}
 
 	public function list_visual_strings( \WP_REST_Request $request ): \WP_REST_Response {
-		$locale   = sanitize_text_field( (string) ( $request->get_param( 'locale' ) ?: '' ) );
-		$search   = sanitize_text_field( (string) ( $request->get_param( 'search' ) ?: '' ) );
-		$scope    = sanitize_text_field( (string) ( $request->get_param( 'scope' ) ?: 'all' ) );
-		$page     = max( 1, absint( $request->get_param( 'page' ) ?: 1 ) );
-		$per_page = max( 10, min( 100, absint( $request->get_param( 'per_page' ) ?: 25 ) ) );
+		if ( ! $this->can_list_visual_strings( $request ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengakses cakupan string visual ini.' ), 403 );
+		}
+
+		$locale    = sanitize_text_field( (string) ( $request->get_param( 'locale' ) ?: '' ) );
+		$search    = sanitize_text_field( (string) ( $request->get_param( 'search' ) ?: '' ) );
+		$raw_scope = trim( (string) ( $request->get_param( 'scope' ) ?? 'all' ) );
+		$scope     = '' !== $raw_scope ? $raw_scope : 'all';
+		$page      = max( 1, absint( $request->get_param( 'page' ) ?: 1 ) );
+		$per_page  = max( 10, min( 100, absint( $request->get_param( 'per_page' ) ?: 25 ) ) );
 
 		$res = $this->plugin->translations()->list_visual_strings_paginated( $locale, $search, $scope, $page, $per_page );
 
 		$scope_cache = array();
-		foreach ( $res['items'] as &$item ) {
-			$pk = (string) ( $item['page_key'] ?? 'global' );
-			if ( ! isset( $scope_cache[ $pk ] ) ) {
+		$safe_items  = array();
+		foreach ( $res['items'] as $item ) {
+			$pk = (string) ( $item['page_key'] ?? '' );
+			if ( ! array_key_exists( $pk, $scope_cache ) ) {
 				$scope_cache[ $pk ] = $this->describe_visual_scope( $pk );
+			}
+			if ( null === $scope_cache[ $pk ] ) {
+				continue;
 			}
 			$item['scope_label']     = $scope_cache[ $pk ]['label'];
 			$item['live_editor_url'] = $scope_cache[ $pk ]['live_url'];
+			$safe_items[]            = $item;
 		}
-		unset( $item );
 
 		$scope_options = array();
 		foreach ( $res['scopes'] as $sk ) {
-			if ( ! isset( $scope_cache[ $sk ] ) ) {
-				$scope_cache[ $sk ] = $this->describe_visual_scope( $sk );
+			$sk_str = (string) $sk;
+			if ( ! array_key_exists( $sk_str, $scope_cache ) ) {
+				$scope_cache[ $sk_str ] = $this->describe_visual_scope( $sk_str );
+			}
+			if ( null === $scope_cache[ $sk_str ] ) {
+				continue;
 			}
 			$scope_options[] = array(
-				'key'   => $sk,
-				'label' => $scope_cache[ $sk ]['label'],
+				'key'   => $sk_str,
+				'label' => $scope_cache[ $sk_str ]['label'],
 			);
 		}
 
 		return rest_ensure_response(
 			array(
-				'items'  => $res['items'],
+				'items'  => $safe_items,
 				'total'  => $res['total'],
 				'pages'  => $res['pages'],
 				'page'   => $res['page'],
@@ -1648,12 +1786,18 @@ final class RestController {
 
 	public function save_visual_string( \WP_REST_Request $request ): \WP_REST_Response {
 		$body = $request->get_json_params();
+		if ( ! is_array( $body ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Format permintaan tidak valid.' ), 400 );
+		}
 		$id   = absint( $body['id'] ?? 0 );
 		$raw  = isset( $body['translated_text'] ) ? (string) $body['translated_text'] : '';
 		$text = wp_kses_post( $raw );
 
 		if ( $id <= 0 ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'ID string visual tidak valid.' ), 400 );
+		}
+		if ( ! $this->can_access_visual_string_record( $id ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengubah string visual ini.' ), 403 );
 		}
 		if ( '' === trim( $text ) ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Teks terjemahan tidak boleh kosong.' ), 400 );
@@ -1673,9 +1817,12 @@ final class RestController {
 		}
 
 		$ok = $this->plugin->translations()->update_visual_string_by_id( $id, $text );
+		if ( ! $ok ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Gagal memperbarui string visual atau akses ditolak.' ), 403 );
+		}
 		return rest_ensure_response(
 			array(
-				'ok'              => $ok,
+				'ok'              => true,
 				'id'              => $id,
 				'translated_text' => $text,
 			)
@@ -1687,10 +1834,16 @@ final class RestController {
 		if ( $id <= 0 ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'ID string visual tidak valid.' ), 400 );
 		}
+		if ( ! $this->can_access_visual_string_record( $id ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin menghapus string visual ini.' ), 403 );
+		}
 		$ok = $this->plugin->translations()->delete_visual_string_by_id( $id );
+		if ( ! $ok ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Gagal menghapus string visual atau akses ditolak.' ), 403 );
+		}
 		return rest_ensure_response(
 			array(
-				'ok' => $ok,
+				'ok' => true,
 				'id' => $id,
 			)
 		);
@@ -1754,7 +1907,7 @@ final class RestController {
 	}
 
 	public function save_manual_post_translation( \WP_REST_Request $request ): \WP_REST_Response {
-		$post_id = absint( $request->get_param( 'id' ) );
+		$post_id = $this->resolve_post_id( $request );
 		$body    = $request->get_json_params();
 		$locale  = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
 		$fields  = is_array( $body['translations'] ?? null ) ? $body['translations'] : array();
@@ -1779,7 +1932,7 @@ final class RestController {
 				continue;
 			}
 			$raw = (string) $fields[ $key ];
-			$val = 'text' === $meta['sanitize'] ? sanitize_text_field( $raw ) : wp_kses_post( $raw );
+			$val = 'text' === $meta['sanitize'] ? sanitize_text_field( $raw ) : OutputFilter::sanitize_secondary_html( $raw );
 			if ( '' === trim( $meta['src'] ) ) {
 				continue;
 			}
@@ -1809,9 +1962,10 @@ final class RestController {
 	 * Load side-by-side translation fields for non-post items (`term`, `comment`, `user`, `archive`).
 	 */
 	public function get_item_translations( \WP_REST_Request $request ): \WP_REST_Response {
-		$kind   = sanitize_key( (string) ( $request->get_param( 'kind' ) ?: '' ) );
-		$raw_id = trim( (string) ( $request->get_param( 'id' ) ?: '' ) );
-		$locale = sanitize_text_field( (string) ( $request->get_param( 'locale' ) ?: '' ) );
+		$resolved = $this->resolve_item_params( $request );
+		$kind     = $resolved['kind'];
+		$raw_id   = $resolved['raw_id'];
+		$locale   = sanitize_text_field( (string) ( $request->get_param( 'locale' ) ?: '' ) );
 
 		if ( '' === $kind || '' === $raw_id || '' === $locale ) {
 			return new \WP_REST_Response( array( 'message' => 'Parameter tidak lengkap.' ), 400 );
@@ -1911,29 +2065,117 @@ final class RestController {
 	}
 
 	/**
+	 * Resolve authoritative database source text map and perform object-level authorization for item types.
+	 *
+	 * @param string $kind   'term' | 'comment' | 'user' | 'archive'.
+	 * @param string $raw_id Object ID string or CPT archive slug.
+	 * @return array<string, string>|\WP_REST_Response Source field map on success, or REST error response.
+	 */
+	private function resolve_authoritative_item_source_map( string $kind, string $raw_id ) {
+		$obj_id = 'archive' === $kind ? 0 : absint( $raw_id );
+		if ( 'term' === $kind ) {
+			if ( ! Roles::can_translate_term( $obj_id ) ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengubah istilah ini.' ), 403 );
+			}
+			$term = get_term( $obj_id );
+			if ( ! ( $term instanceof \WP_Term ) ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Istilah tidak ditemukan.' ), 404 );
+			}
+			return array(
+				'name'        => (string) $term->name,
+				'description' => (string) $term->description,
+			);
+		}
+		if ( 'comment' === $kind ) {
+			if ( ! Roles::can_translate_comment( $obj_id ) ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengubah komentar ini.' ), 403 );
+			}
+			$comment = get_comment( $obj_id );
+			if ( ! ( $comment instanceof \WP_Comment ) ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Komentar tidak ditemukan.' ), 404 );
+			}
+			return array(
+				'comment_content' => (string) $comment->comment_content,
+			);
+		}
+		if ( 'user' === $kind ) {
+			if ( ! Roles::can_translate_user( $obj_id ) ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengubah profil ini.' ), 403 );
+			}
+			$user = get_userdata( $obj_id );
+			if ( ! ( $user instanceof \WP_User ) ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Pengguna tidak ditemukan.' ), 404 );
+			}
+			return array(
+				'description' => (string) get_user_meta( $obj_id, 'description', true ),
+			);
+		}
+
+		$slug = sanitize_key( $raw_id );
+		$pto  = '' !== $slug ? get_post_type_object( $slug ) : null;
+		if ( ! is_object( $pto ) || ! is_post_type_viewable( $pto ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Tipe arsip tidak valid atau tidak bersifat publik.' ), 400 );
+		}
+		return array(
+			$slug . ':label'       => (string) ( $pto->labels->name ?? $pto->label ?? $slug ),
+			$slug . ':description' => (string) ( $pto->description ?? '' ),
+		);
+	}
+
+	/**
+	 * Verify that an unattached visual `page_key` is well-formed and authorized for the current user.
+	 */
+	private function is_page_key_authorized( int $post_id, int $term_id, string $page_key ): bool {
+		if ( $post_id > 0 ) {
+			return Roles::can_translate_post( $post_id );
+		}
+		if ( $term_id > 0 ) {
+			return Roles::can_translate_term( $term_id );
+		}
+		$trimmed = trim( $page_key );
+		if ( '' === $trimmed ) {
+			return false;
+		}
+		if ( str_contains( $trimmed, '__' ) ) {
+			return Roles::can_manage_visual_scope( $trimmed, true );
+		}
+		return Roles::can_manage_visual_scope( $trimmed, false );
+	}
+
+	/**
 	 * Save manual side-by-side edits for `term`, `comment`, `user`, or `archive` (locked with `is_manual = 1`).
 	 */
 	public function save_item_translations( \WP_REST_Request $request ): \WP_REST_Response {
 		$body          = $request->get_json_params();
-		$kind          = sanitize_key( (string) ( $body['item_kind'] ?? '' ) );
-		$raw_id        = trim( (string) ( $body['item_id'] ?? '' ) );
+		$resolved      = $this->resolve_item_params( $request );
+		$kind          = $resolved['kind'];
+		$raw_id        = $resolved['raw_id'];
 		$locale        = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
 		$fields        = is_array( $body['fields'] ?? null ) ? $body['fields'] : array();
 		$source_locale = (string) $this->plugin->settings()->get( 'source_locale', 'id_ID' );
 
+		if ( ! Roles::can_translate() ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengubah item ini.' ), 403 );
+		}
 		if ( ! in_array( $kind, array( 'term', 'comment', 'user', 'archive' ), true ) || '' === $raw_id || '' === $locale ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Parameter tidak valid.' ), 400 );
 		}
 
-		$obj_id = 'archive' === $kind ? 0 : absint( $raw_id );
-		if ( 'term' === $kind && ! Roles::can_translate_term( $obj_id ) ) {
-			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengubah istilah ini.' ), 403 );
+		$obj_id     = 'archive' === $kind ? 0 : absint( $raw_id );
+		$source_map = $this->resolve_authoritative_item_source_map( $kind, $raw_id );
+		if ( $source_map instanceof \WP_REST_Response ) {
+			return $source_map;
 		}
-		if ( 'comment' === $kind && ! Roles::can_translate_comment( $obj_id ) ) {
-			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengubah komentar ini.' ), 403 );
-		}
-		if ( 'user' === $kind && ! Roles::can_translate_user( $obj_id ) ) {
-			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengubah profil ini.' ), 403 );
+
+		// Validate all supplied field keys strictly against the authoritative allowlist before writing.
+		foreach ( $fields as $f ) {
+			if ( ! is_array( $f ) || empty( $f['key'] ) ) {
+				continue;
+			}
+			$key = sanitize_text_field( (string) $f['key'] );
+			if ( ! array_key_exists( $key, $source_map ) ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Kunci field item tidak valid.' ), 400 );
+			}
 		}
 
 		foreach ( $fields as $f ) {
@@ -1941,9 +2183,9 @@ final class RestController {
 				continue;
 			}
 			$key = sanitize_text_field( (string) $f['key'] );
-			$src = (string) ( $f['source'] ?? '' );
+			$src = $source_map[ $key ];
 			$val = ! empty( $f['multiline'] ) ? wp_kses_post( (string) ( $f['translated'] ?? '' ) ) : sanitize_text_field( (string) ( $f['translated'] ?? '' ) );
-			if ( '' === trim( $src ) && '' === trim( $val ) ) {
+			if ( '' === trim( $src ) || '' === trim( $val ) ) {
 				continue;
 			}
 			$this->plugin->translations()->upsert(
@@ -1953,7 +2195,7 @@ final class RestController {
 					'field_key'       => $key,
 					'source_locale'   => $source_locale,
 					'target_locale'   => $locale,
-					'source_text'     => '' !== trim( $src ) ? $src : $val,
+					'source_text'     => $src,
 					'translated_text' => $val,
 					'status'          => 'published',
 					'is_manual'       => 1,
@@ -2016,24 +2258,14 @@ final class RestController {
 	}
 
 	/**
-	 * Permission callback for general Live Visual Page Translator helper endpoints (AI translate-string).
-	 * Strictly requires translator capability OR edit_post on the requested post_id (never bare edit_others_posts).
+	 * Permission callback for `/live-editor/translate-string` AI requests.
+	 *
+	 * Strictly restricted to administrators and explicitly delegated translator roles
+	 * (`Roles::can_translate()`) so authors/contributors without translator capability
+	 * cannot trigger billed AI API calls with the site administrator's API key.
 	 */
-	public function can_use_live_editor( ?\WP_REST_Request $request = null ): bool {
-		if ( ! is_user_logged_in() ) {
-			return false;
-		}
-		if ( Roles::can_translate() ) {
-			return true;
-		}
-		if ( $request instanceof \WP_REST_Request ) {
-			$body    = $request->get_json_params();
-			$post_id = absint( $request->get_param( 'post_id' ) ?: ( is_array( $body ) ? ( $body['post_id'] ?? 0 ) : 0 ) );
-			if ( $post_id > 0 ) {
-				return Roles::can_translate_post( $post_id );
-			}
-		}
-		return false;
+	public function can_use_live_editor(): bool {
+		return is_user_logged_in() && Roles::can_translate();
 	}
 
 	/**
@@ -2052,6 +2284,10 @@ final class RestController {
 		}
 		if ( $term_id > 0 ) {
 			return Roles::can_translate_term( $term_id );
+		}
+		$raw_page_key = trim( (string) ( $request->get_param( 'page_key' ) ?: '' ) );
+		if ( '' !== $raw_page_key ) {
+			return $this->is_page_key_authorized( 0, 0, $raw_page_key );
 		}
 
 		return Roles::can_translate();
@@ -2072,6 +2308,7 @@ final class RestController {
 		$kind      = sanitize_key( (string) ( $body['kind'] ?? 'visual_string' ) );
 		$post_id   = absint( $body['post_id'] ?? 0 );
 		$object_id = absint( $body['object_id'] ?? $post_id );
+		$page_key  = trim( (string) ( $body['page_key'] ?? '' ) );
 		$is_global = ! empty( $body['is_global'] );
 
 		if ( 'site' === $kind || $is_global ) {
@@ -2101,7 +2338,7 @@ final class RestController {
 			if ( $post_id > 0 ) {
 				return Roles::can_translate_post( $post_id );
 			}
-			return Roles::can_translate();
+			return $this->is_page_key_authorized( 0, 0, $page_key );
 		}
 
 		return false;
@@ -2114,21 +2351,30 @@ final class RestController {
 		$post_id  = absint( $request->get_param( 'post_id' ) ?: 0 );
 		$term_id  = absint( $request->get_param( 'term_id' ) ?: 0 );
 		$locale   = sanitize_text_field( (string) ( $request->get_param( 'locale' ) ?: '' ) );
-		$page_key = sanitize_key( (string) ( $request->get_param( 'page_key' ) ?: '' ) );
+		$page_key = trim( (string) ( $request->get_param( 'page_key' ) ?: '' ) );
 		$url      = esc_url_raw( (string) ( $request->get_param( 'url' ) ?: '' ) );
 
 		$is_full_editor = Roles::can_translate();
-		if ( $post_id > 0 && ! Roles::can_translate_post( $post_id ) ) {
-			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengedit halaman ini.' ), 403 );
-		}
-		if ( ! $is_full_editor ) {
-			if ( $post_id <= 0 || ! current_user_can( 'edit_post', $post_id ) ) {
+		if ( $post_id > 0 ) {
+			if ( ! Roles::can_translate_post( $post_id ) ) {
 				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengedit halaman ini.' ), 403 );
 			}
+			// Always bind canonical page_key to post_id so callers cannot inject arbitrary page_key overrides.
 			$term_id   = 0;
 			$post_link = get_permalink( $post_id );
 			$rel       = is_string( $post_link ) && '' !== $post_link ? $this->plugin->router()->get_canonical_relative_path( $post_link ) : '/';
 			$page_key  = \MultiBasa\Database\TranslationRepo::build_page_key( $rel, $post_id, 0 );
+		} elseif ( ! $is_full_editor ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengedit halaman ini.' ), 403 );
+		} elseif ( $term_id > 0 ) {
+			if ( ! Roles::can_translate_term( $term_id ) ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengedit arsip istilah ini.' ), 403 );
+			}
+			$term_link = get_term_link( $term_id );
+			$rel       = is_string( $term_link ) && '' !== $term_link ? $this->plugin->router()->get_canonical_relative_path( $term_link ) : '/';
+			$page_key  = \MultiBasa\Database\TranslationRepo::build_page_key( $rel, 0, $term_id );
+		} elseif ( '' !== $page_key && ! $this->is_page_key_authorized( 0, 0, $page_key ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengakses visual strings halaman target.' ), 403 );
 		}
 
 		if ( '' === $locale ) {
@@ -2219,7 +2465,8 @@ final class RestController {
 			);
 		}
 
-		$visual_bundle = $this->plugin->translations()->get_visual_strings( $locale, $page_key );
+		$effective_visual_key = $this->is_page_key_authorized( $post_id, $term_id, $page_key ) ? $page_key : 'global';
+		$visual_bundle        = $this->plugin->translations()->get_visual_strings( $locale, $effective_visual_key );
 
 		// Build deterministic reverse lookup map strictly from objects the current user is authorized to access.
 		$reverse_map = array();
@@ -2358,7 +2605,7 @@ final class RestController {
 		$locale        = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
 		$post_id       = absint( $body['post_id'] ?? 0 );
 		$object_id     = absint( $body['object_id'] ?? $post_id );
-		$page_key      = sanitize_key( (string) ( $body['page_key'] ?? '' ) );
+		$page_key      = trim( (string) ( $body['page_key'] ?? '' ) );
 		$field_key     = sanitize_text_field( (string) ( $body['field_key'] ?? '' ) );
 		$source_text   = (string) ( $body['source_text'] ?? '' );
 		$translated    = (string) ( $body['translated_text'] ?? '' );
@@ -2411,7 +2658,7 @@ final class RestController {
 			if ( ! in_array( $field_key, array( 'post_title', 'post_excerpt', 'post_content' ), true ) ) {
 				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Kolom konten tidak didukung.' ), 400 );
 			}
-			$clean = 'post_title' === $field_key ? sanitize_text_field( $translated ) : wp_kses_post( $translated );
+			$clean = 'post_title' === $field_key ? sanitize_text_field( $translated ) : OutputFilter::sanitize_secondary_html( $translated );
 			$src   = match ( $field_key ) {
 				'post_title'   => (string) $post->post_title,
 				'post_excerpt' => (string) $post->post_excerpt,
@@ -2436,15 +2683,18 @@ final class RestController {
 			return rest_ensure_response( array( 'ok' => true, 'translated_text' => $clean ) );
 		}
 
-		if ( in_array( $kind, array( 'term', 'comment', 'user', 'archive', 'widget' ), true ) && '' !== $field_key ) {
-			if ( 'term' === $kind && ! Roles::can_translate_term( $object_id ) ) {
-				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Akses ditolak.' ), 403 );
+		if ( in_array( $kind, array( 'term', 'comment', 'user', 'archive' ), true ) && '' !== $field_key ) {
+			$raw_id     = 'archive' === $kind ? explode( ':', $field_key, 2 )[0] : (string) $object_id;
+			$source_map = $this->resolve_authoritative_item_source_map( $kind, $raw_id );
+			if ( $source_map instanceof \WP_REST_Response ) {
+				return $source_map;
 			}
-			if ( 'comment' === $kind && ! Roles::can_translate_comment( $object_id ) ) {
-				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Akses ditolak.' ), 403 );
+			if ( ! array_key_exists( $field_key, $source_map ) ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Kolom item tidak valid.' ), 400 );
 			}
-			if ( 'user' === $kind && ! Roles::can_translate_user( $object_id ) ) {
-				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Akses ditolak.' ), 403 );
+			$auth_src = $source_map[ $field_key ];
+			if ( '' === trim( $auth_src ) ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Teks sumber tidak tersedia untuk item ini.' ), 400 );
 			}
 			$clean = in_array( $field_key, array( 'name', 'title' ), true )
 				? sanitize_text_field( $translated )
@@ -2452,11 +2702,38 @@ final class RestController {
 			$this->plugin->translations()->upsert(
 				array(
 					'object_type'     => $kind,
-					'object_id'       => in_array( $kind, array( 'archive', 'widget' ), true ) ? 0 : $object_id,
+					'object_id'       => 'archive' === $kind ? 0 : $object_id,
 					'field_key'       => $field_key,
 					'source_locale'   => $source_locale,
 					'target_locale'   => $locale,
-					'source_text'     => '' !== trim( $source_text ) ? $source_text : $clean,
+					'source_text'     => $auth_src,
+					'translated_text' => $clean,
+					'status'          => 'published',
+					'is_manual'       => 1,
+					'provider'        => 'manual',
+				),
+				true
+			);
+			return rest_ensure_response( array( 'ok' => true, 'translated_text' => $clean ) );
+		}
+
+		if ( 'widget' === $kind && '' !== $field_key ) {
+			if ( ! Roles::can_translate() ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Akses ditolak.' ), 403 );
+			}
+			$clean = 'title' === $field_key ? sanitize_text_field( $translated ) : wp_kses_post( $translated );
+			$src   = wp_kses_post( $source_text );
+			if ( '' === trim( $src ) ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Teks sumber tidak boleh kosong.' ), 400 );
+			}
+			$this->plugin->translations()->upsert(
+				array(
+					'object_type'     => 'widget',
+					'object_id'       => 0,
+					'field_key'       => $field_key,
+					'source_locale'   => $source_locale,
+					'target_locale'   => $locale,
+					'source_text'     => $src,
 					'translated_text' => $clean,
 					'status'          => 'published',
 					'is_manual'       => 1,
@@ -2488,16 +2765,22 @@ final class RestController {
 			return rest_ensure_response( array( 'ok' => true, 'translated_text' => $clean ) );
 		}
 
-		// Default: strict per-page `visual_string` (global only when explicitly checked by admin/translator).
+		if ( 'visual_string' === $kind && ! $is_global && $post_id > 0 ) {
+			$post_link = get_permalink( $post_id );
+			$rel       = is_string( $post_link ) && '' !== $post_link ? $this->plugin->router()->get_canonical_relative_path( $post_link ) : '/';
+			$page_key  = \MultiBasa\Database\TranslationRepo::build_page_key( $rel, $post_id, 0 );
+		}
+		if ( ! $is_global && ! $this->is_page_key_authorized( $post_id, 0, $page_key ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengubah visual strings pada target tersebut.' ), 403 );
+		}
 		$is_image = ! empty( $body['is_image'] );
 		$is_url   = ! empty( $body['is_url'] );
 		$is_html  = ! empty( $body['is_html'] );
 		if ( $is_image || $is_url ) {
-			$allowed_protocols = $is_image ? array( 'http', 'https' ) : array( 'http', 'https', 'mailto', 'tel' );
-			$clean_src         = esc_url_raw( trim( $source_text ), $allowed_protocols );
-			$clean_tr          = '' !== trim( $translated ) ? esc_url_raw( trim( $translated ), $allowed_protocols ) : '';
+			$clean_src = OutputFilter::validate_rest_visual_url( $source_text, $is_image );
+			$clean_tr  = '' !== trim( $translated ) ? OutputFilter::validate_rest_visual_url( $translated, $is_image ) : '';
 			if ( '' !== trim( $translated ) && '' === $clean_tr ) {
-				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'URL tujuan harus menggunakan protokol aman (http/https/mailto/tel).' ), 400 );
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'URL tujuan tidak valid atau mengandung karakter/protokol tidak aman.' ), 400 );
 			}
 		} elseif ( $is_html ) {
 			$clean_src = trim( wp_kses_post( $source_text ) );
@@ -3198,6 +3481,15 @@ final class RestController {
 	 * Instant 1-click AI translation for a single string/field inside the Live Visual Page Translator.
 	 */
 	public function translate_live_editor_string( \WP_REST_Request $request ): \WP_REST_Response {
+		$uid = function_exists( 'get_current_user_id' ) ? (int) get_current_user_id() : 0;
+		if ( $uid > 0 && function_exists( 'get_transient' ) && function_exists( 'set_transient' ) ) {
+			$rl_key = 'mlbs_live_ai_rl_' . $uid;
+			$hits   = (int) get_transient( $rl_key );
+			if ( $hits >= 60 ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Batas permintaan AI sementara tercapai. Tunggu satu menit.' ), 429 );
+			}
+			set_transient( $rl_key, $hits + 1, MINUTE_IN_SECONDS );
+		}
 		$body    = $request->get_json_params();
 		$text    = (string) ( $body['text'] ?? '' );
 		$locale  = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );

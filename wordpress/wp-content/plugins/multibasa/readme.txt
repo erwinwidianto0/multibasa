@@ -30,7 +30,7 @@ MultiBasa lets you translate your WordPress website into unlimited target langua
 * **Export / Import (JSON, CSV, XLIFF 1.2):** Export and import translation catalogs cleanly for offline review or backups.
 
 **Optional Companion Add-on Plugin:**
-MultiBasa does not lock free features behind a paywall. If you want additional automation and analytics modules — Yoast/Rank Math/AIOSEO SEO metadata & translated UTF-8 URL slugs + Multilingual XML Sitemaps, async background bulk queues with auto-translate on publish/update, cookieless local & realtime visitor analytics, or Agency White-Label & 1-click updates — those 4 modules are offered separately in an independent companion plugin (**MultiBasa Pro**, distributed separately at `https://multibasa.com/`).
+MultiBasa does not lock free features behind a paywall. If you want additional automation and analytics modules — Yoast/Rank Math/AIOSEO SEO metadata & translated UTF-8 URL slugs + Multilingual XML Sitemaps, async background bulk queues with auto-translate on publish/update, cookieless local & realtime visitor analytics, or Agency White-Label — those 4 modules are offered separately in an independent companion plugin (**MultiBasa Pro**, distributed separately via the Customer Portal at `https://multibasa.com/`).
 
 == Data Storage & File Protection ==
 

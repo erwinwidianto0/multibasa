@@ -123,7 +123,7 @@ export default function LicenseTab({ settings, uiLang = 'id', onUpdated, onLicen
 			<div className={ui.page} aria-busy="true">
 				<header className={ui.header}>
 					<div className={ui.headingGroup}>
-						<h2 className={ui.title}>{t('Lisensi dan pembaruan Pro', 'Pro license and updates')}</h2>
+						<h2 className={ui.title}>{t('Lisensi dan rilis Pro', 'Pro license and releases')}</h2>
 					</div>
 				</header>
 				<section className={ui.surfaceCard}>
@@ -146,11 +146,11 @@ export default function LicenseTab({ settings, uiLang = 'id', onUpdated, onLicen
 		<div className={ui.page}>
 			<header className={ui.header}>
 				<div className={ui.headingGroup}>
-					<h2 className={ui.title}>{t('Lisensi dan pembaruan Pro', 'Pro license and updates')}</h2>
+					<h2 className={ui.title}>{t('Lisensi dan rilis Pro', 'Pro license and releases')}</h2>
 					<p className={ui.subtitle}>
 						{t(
-							'Aktifkan License Key MultiBasa Pro untuk pembaruan 1-klik, dukungan prioritas, dan fitur Agency White-Label pada modul WooCommerce, Elementor, SEO & Slug, Antrean Massal, Tema & Plugin (.po/.mo), dan Analytics.',
-							'Activate your MultiBasa Pro License Key for 1-click updates, priority support, and Agency White-Label alongside WooCommerce, Elementor, SEO & Slugs, Bulk Queue, Theme & Plugin (.po/.mo), and Analytics modules.'
+							'Aktifkan License Key MultiBasa Pro untuk dukungan prioritas, pengunduhan rilis terbaru melalui Customer Portal multibasa.com, dan fitur Agency White-Label pada modul WooCommerce, Elementor, SEO & Slug, Antrean Massal, Tema & Plugin (.po/.mo), dan Analytics.',
+							'Activate your MultiBasa Pro License Key for priority support, official release downloads via the multibasa.com Customer Portal, and Agency White-Label alongside WooCommerce, Elementor, SEO & Slugs, Bulk Queue, Theme & Plugin (.po/.mo), and Analytics modules.'
 						)}
 					</p>
 				</div>

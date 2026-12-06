@@ -49,6 +49,7 @@ $mlbs_cleanup_site = static function (): void {
 	}
 	delete_transient( 'mlbs_storage_http_probe_v1' );
 	delete_transient( 'mlbs_legacy_storage_http_probe_v1' );
+	delete_transient( 'mlbs_telemetry_opt_out_backoff' );
 
 	// Safely remove compiled files strictly inside verified `uploads/multibasa` root only.
 	if ( file_exists( __DIR__ . '/src/Core/LanguageStorage.php' ) ) {
@@ -74,6 +75,7 @@ $mlbs_cleanup_site = static function (): void {
 
 	wp_clear_scheduled_hook( 'mlbs_prune_logs' );
 	wp_clear_scheduled_hook( 'mlbs_weekly_telemetry_ping' );
+	wp_clear_scheduled_hook( 'mlbs_telemetry_opt_out_retry' );
 };
 
 if ( is_multisite() ) {

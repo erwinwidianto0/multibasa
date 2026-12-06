@@ -68,7 +68,7 @@ final class AnalyticsTracker {
 			. '<p>' . esc_html__( 'MultiBasa never stores raw IP addresses, never sets tracking cookies, and never transmits visitor analytics to external servers. Visitor session distinction uses a non-reversible daily rotating HMAC hash and respects browser Do Not Track (DNT) and Global Privacy Control (GPC) signals.', 'multibasa' ) . '</p>'
 			. '<p>' . esc_html__( 'If the administrator optionally enables logged-in user identification, records linked to your account can be exported or anonymized through WordPress Personal Data Export and Erasure tools.', 'multibasa' ) . '</p>';
 
-		wp_add_privacy_policy_content( 'MultiBasa', wp_kses_post( $content ) );
+		wp_add_privacy_policy_content( 'MultiBasa Pro', wp_kses_post( $content ) );
 	}
 
 	/**
@@ -261,7 +261,7 @@ final class AnalyticsTracker {
 		wp_enqueue_script( 'mlbs-analytics', MLBS_PRO_URL . 'assets/frontend/analytics.js', array(), $ver, true );
 		wp_add_inline_script(
 			'mlbs-analytics',
-			'window.mlbsAnalyticsConfig = ' . wp_json_encode( $config ) . ';',
+			'window.mlbsAnalyticsConfig = ' . wp_json_encode( $config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) . ';',
 			'before'
 		);
 	}

@@ -293,7 +293,7 @@ final class OutputFilter {
 			return $content_str;
 		}
 
-		return wp_kses_post( $translated );
+		return self::sanitize_secondary_html( $translated );
 	}
 
 	public function filter_post_excerpt( mixed $excerpt, mixed $post = null ): string {
@@ -315,7 +315,7 @@ final class OutputFilter {
 		if ( '' !== trim( $source ) ) {
 			$translated = $this->lookup_post_field( $post_id, 'post_excerpt', $source );
 			if ( null !== $translated ) {
-				return wp_kses_post( $translated );
+				return self::sanitize_secondary_html( $translated );
 			}
 		}
 
@@ -1323,7 +1323,11 @@ final class OutputFilter {
 					if ( null !== $img_hit ) {
 						$safe_img = self::escape_visual_url( $img_hit );
 						if ( '' !== $safe_img ) {
-							$attrs = preg_replace( '/\b(src|data-src|data-lazy-src)=([\"\'])[\s\S]*?\2/i', '$1=$2' . $safe_img . '$2', $attrs ) ?? $attrs;
+							$attrs = preg_replace_callback(
+								'/\b(src|data-src|data-lazy-src)=([\"\'])[\s\S]*?\2/i',
+								static fn( array $im ): string => $im[1] . '=' . $im[2] . $safe_img . $im[2],
+								$attrs
+							) ?? $attrs;
 							$attrs = preg_replace( '/\s+\b(?:srcset|sizes)=([\"\'])[\s\S]*?\1/i', '', $attrs ) ?? $attrs;
 						}
 					}
@@ -1344,7 +1348,12 @@ final class OutputFilter {
 					if ( null !== $href_hit ) {
 						$safe_href = self::escape_visual_url( $href_hit );
 						if ( '' !== $safe_href ) {
-							$attrs = preg_replace( '/\bhref=([\"\'])[\s\S]*?\1/i', 'href=' . $hm[1] . $safe_href . $hm[1], $attrs, 1 ) ?? $attrs;
+							$attrs = preg_replace_callback(
+								'/\bhref=([\"\'])[\s\S]*?\1/i',
+								static fn( array $am ): string => 'href=' . $am[1] . $safe_href . $am[1],
+								$attrs,
+								1
+							) ?? $attrs;
 						}
 					}
 				}
@@ -1366,7 +1375,7 @@ final class OutputFilter {
 										return $bm[0];
 									}
 									$inner_q = ( '"' === $sm[1] ) ? "'" : '"';
-									$safe_bg = self::escape_visual_css_url( $hit );
+									$safe_bg = htmlspecialchars( self::escape_visual_css_url( $hit ), ENT_QUOTES, 'UTF-8' );
 									if ( '' === $safe_bg ) {
 										return $bm[0];
 									}
@@ -1797,6 +1806,9 @@ final class OutputFilter {
 		if ( $css_context && preg_match( '/^(?:mailto|tel):/i', $scheme_probe ) ) {
 			return '';
 		}
+		if ( $css_context && preg_match( '/["\'`<>]/', $trimmed ) ) {
+			return '';
+		}
 		// A backslash is escaped for CSS below; reject it in HTML attributes because
 		// browser URL parsers may treat it as a path separator.
 		if ( ! $css_context && str_contains( $trimmed, '\\' ) ) {
@@ -1806,5 +1818,252 @@ final class OutputFilter {
 			return '';
 		}
 		return $trimmed;
+	}
+
+	/**
+	 * Validate a translated image/link URL submitted via REST before database storage.
+	 * Rejects unsafe schemes (`javascript:`, `data:`, etc.), backslashes, encoded/raw
+	 * controls, and attribute/CSS break-out characters (`"`, `'`, `` ` ``, `<`, `>`).
+	 */
+	public static function validate_rest_visual_url( string $raw_url, bool $image_only = false ): string {
+		$trimmed = self::validate_visual_url( $raw_url, false );
+		if ( '' === $trimmed || preg_match( '/["\'`<>]/', $trimmed ) ) {
+			return '';
+		}
+		if ( $image_only ) {
+			$scheme_probe = strtolower( rawurldecode( preg_replace( '/[\x00-\x20\x7f]+/', '', $trimmed ) ?? '' ) );
+			if ( preg_match( '/^(?:mailto|tel):/i', $scheme_probe ) ) {
+				return '';
+			}
+		}
+		return function_exists( 'esc_url_raw' )
+			? (string) esc_url_raw( $trimmed, $image_only ? array( 'http', 'https' ) : array( 'http', 'https', 'mailto', 'tel' ) )
+			: $trimmed;
+	}
+
+	/**
+	 * Sanitize secondary-language post content, post excerpts, and `[mlbs_lang]` shortcodes
+	 * using an explicit expanded `wp_kses()` allowlist (`https://` iframes, HTML forms, and
+	 * safe geometric SVG elements) instead of bypassing `wp_kses` via `unfiltered_html`.
+	 *
+	 * Security decision: Because translated content may be supplied by external AI APIs or
+	 * delegated translators without `unfiltered_html`, unconditionally enforcing an explicit
+	 * tag/attribute allowlist prevents Stored XSS (`<script>`, `<style>`, `on*`, `srcdoc`,
+	 * `<foreignObject>`) while keeping embeds, forms, and SVG icons functional on secondary
+	 * languages. Never used for Gettext catalogs or visual string replacements.
+	 *
+	 * @param string $html Raw translated post/shortcode HTML.
+	 * @return string Sanitized HTML safe for secondary-language storage and output.
+	 */
+	public static function sanitize_secondary_html( string $html ): string {
+		if ( '' === $html ) {
+			return '';
+		}
+		if ( ! function_exists( 'wp_kses' ) || ! function_exists( 'wp_kses_allowed_html' ) ) {
+			return function_exists( 'wp_kses_post' )
+				? wp_kses_post( $html )
+				: strip_tags( $html ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- Pre-WP unit test fallback only.
+		}
+
+		$allowed = wp_kses_allowed_html( 'post' );
+
+		// Safe embedded frames: strictly https:// sources verified below (never srcdoc or event handlers).
+		$allowed['iframe'] = array(
+			'src'             => true,
+			'width'           => true,
+			'height'          => true,
+			'title'           => true,
+			'name'            => true,
+			'id'              => true,
+			'class'           => true,
+			'frameborder'     => true,
+			'allow'           => true,
+			'allowfullscreen' => true,
+			'loading'         => true,
+			'referrerpolicy'  => true,
+			'sandbox'         => true,
+		);
+
+		// Safe HTML form controls without inline event handlers or `formaction` URL overrides.
+		$form_common       = array(
+			'id'           => true,
+			'class'        => true,
+			'name'         => true,
+			'disabled'     => true,
+			'required'     => true,
+			'readonly'     => true,
+			'aria-label'   => true,
+			'aria-hidden'  => true,
+			'data-*'       => true,
+		);
+		$allowed['form']     = array_merge(
+			$form_common,
+			array(
+				'action'     => true,
+				'method'     => true,
+				'enctype'    => true,
+				'target'     => true,
+				'novalidate' => true,
+				'role'       => true,
+			)
+		);
+		$allowed['label']    = array_merge( $form_common, array( 'for' => true ) );
+		$allowed['input']    = array_merge(
+			$form_common,
+			array(
+				'type'         => true,
+				'value'        => true,
+				'placeholder'  => true,
+				'checked'      => true,
+				'min'          => true,
+				'max'          => true,
+				'step'         => true,
+				'minlength'    => true,
+				'maxlength'    => true,
+				'pattern'      => true,
+				'autocomplete' => true,
+				'size'         => true,
+				'multiple'     => true,
+				'accept'       => true,
+			)
+		);
+		$allowed['textarea'] = array_merge(
+			$form_common,
+			array(
+				'rows'        => true,
+				'cols'        => true,
+				'placeholder' => true,
+				'minlength'   => true,
+				'maxlength'   => true,
+				'wrap'        => true,
+			)
+		);
+		$allowed['select']   = array_merge(
+			$form_common,
+			array(
+				'multiple' => true,
+				'size'     => true,
+			)
+		);
+		$allowed['option']   = array(
+			'value'    => true,
+			'selected' => true,
+			'disabled' => true,
+			'label'    => true,
+		);
+		$allowed['optgroup'] = array(
+			'label'    => true,
+			'disabled' => true,
+		);
+		$allowed['button']   = array_merge(
+			$form_common,
+			array(
+				'type'  => true,
+				'value' => true,
+			)
+		);
+		$allowed['fieldset'] = $form_common;
+		$allowed['legend']   = array(
+			'id'    => true,
+			'class' => true,
+		);
+
+		// Basic geometric inline SVG tags (excludes <script>, <style>, <foreignObject>, and animation tags).
+		$svg_common = array(
+			'id'              => true,
+			'class'           => true,
+			'fill'            => true,
+			'fill-rule'       => true,
+			'clip-rule'       => true,
+			'stroke'          => true,
+			'stroke-width'    => true,
+			'stroke-linecap'  => true,
+			'stroke-linejoin' => true,
+			'opacity'         => true,
+			'transform'       => true,
+			'aria-hidden'     => true,
+			'aria-label'      => true,
+			'role'            => true,
+		);
+		$allowed['svg']      = array_merge(
+			$svg_common,
+			array(
+				'xmlns'               => true,
+				'viewbox'             => true,
+				'width'               => true,
+				'height'              => true,
+				'preserveaspectratio' => true,
+				'focusable'           => true,
+			)
+		);
+		$allowed['g']        = $svg_common;
+		$allowed['defs']     = array( 'id' => true );
+		$allowed['symbol']   = array(
+			'id'      => true,
+			'viewbox' => true,
+		);
+		$allowed['title']    = array( 'id' => true );
+		$allowed['desc']     = array( 'id' => true );
+		$allowed['path']     = array_merge( $svg_common, array( 'd' => true ) );
+		$allowed['circle']   = array_merge(
+			$svg_common,
+			array(
+				'cx' => true,
+				'cy' => true,
+				'r'  => true,
+			)
+		);
+		$allowed['ellipse']  = array_merge(
+			$svg_common,
+			array(
+				'cx' => true,
+				'cy' => true,
+				'rx' => true,
+				'ry' => true,
+			)
+		);
+		$allowed['rect']     = array_merge(
+			$svg_common,
+			array(
+				'x'      => true,
+				'y'      => true,
+				'rx'     => true,
+				'ry'     => true,
+				'width'  => true,
+				'height' => true,
+			)
+		);
+		$allowed['line']     = array_merge(
+			$svg_common,
+			array(
+				'x1' => true,
+				'y1' => true,
+				'x2' => true,
+				'y2' => true,
+			)
+		);
+		$allowed['polygon']  = array_merge( $svg_common, array( 'points' => true ) );
+		$allowed['polyline'] = array_merge( $svg_common, array( 'points' => true ) );
+
+		$cleaned = wp_kses( $html, $allowed, array( 'http', 'https', 'mailto', 'tel' ) );
+
+		// Strictly enforce HTTPS-only sources on <iframe> elements after WordPress attribute normalization.
+		if ( str_contains( strtolower( $cleaned ), '<iframe' ) ) {
+			$cleaned = preg_replace_callback(
+				'/<iframe\b([^>]*)>(?:[\s\S]*?<\/iframe>)?/i',
+				static function ( array $m ): string {
+					if ( 1 === preg_match( '/\bsrc\s*=\s*([\"\'])([\s\S]*?)\1/i', $m[1], $sm ) ) {
+						$src = html_entity_decode( trim( $sm[2] ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+						if ( 1 === preg_match( '/^https:\/\/[^\s"\'<>]+$/i', $src ) ) {
+							return $m[0];
+						}
+					}
+					return '';
+				},
+				$cleaned
+			) ?? $cleaned;
+		}
+
+		return $cleaned;
 	}
 }

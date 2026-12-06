@@ -60,6 +60,7 @@ final class Plugin {
 	private Switcher $switcher;
 	private LiveEditor $live_editor;
 	private TelemetryClient $telemetry;
+	private Privacy $privacy;
 	private AdminMenu $admin_menu;
 	private MetaBox $metabox;
 	private RestController $rest;
@@ -92,6 +93,7 @@ final class Plugin {
 		$this->switcher         = new Switcher( $this->settings, $this->router );
 		$this->live_editor      = new LiveEditor( $this );
 		$this->telemetry        = new TelemetryClient( $this->settings );
+		$this->privacy          = new Privacy( $this->translations );
 		$this->admin_menu       = new AdminMenu( $this );
 		$this->metabox          = new MetaBox( $this );
 		$this->rest             = new RestController( $this );
@@ -138,6 +140,7 @@ final class Plugin {
 		$this->switcher->register_hooks();
 		$this->live_editor->register_hooks();
 		$this->telemetry->register_hooks();
+		$this->privacy->register_hooks();
 
 		// Boot WP Admin SPA menu, per-post MetaBox, Site Health diagnostics, and authenticated REST API.
 		$this->admin_menu->register_hooks();

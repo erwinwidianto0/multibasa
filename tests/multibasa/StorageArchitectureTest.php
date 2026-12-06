@@ -84,6 +84,8 @@ final class StorageArchitectureTest {
 	public function test_canonical_storage_uses_plugin_slug_and_migrates_without_deletion(): void {
 		$orig_uploads = $GLOBALS['mlbs_test_uploads'];
 		$orig_url     = $GLOBALS['mlbs_test_uploads_url'] ?? 'https://example.com/wp-content/uploads';
+		$orig_docroot = $_SERVER['DOCUMENT_ROOT'] ?? null;
+		$_SERVER['DOCUMENT_ROOT'] = (string) ( realpath( sys_get_temp_dir() ) ?: sys_get_temp_dir() );
 		$uploads      = sys_get_temp_dir() . '/mlbs-default-' . bin2hex( random_bytes( 4 ) );
 		mkdir( $uploads, 0755, true );
 		$GLOBALS['mlbs_test_uploads']     = $uploads;
@@ -145,24 +147,46 @@ final class StorageArchitectureTest {
 		} finally {
 			$GLOBALS['mlbs_test_uploads']     = $orig_uploads;
 			$GLOBALS['mlbs_test_uploads_url'] = $orig_url;
+			if ( null === $orig_docroot ) {
+				unset( $_SERVER['DOCUMENT_ROOT'] );
+			} else {
+				$_SERVER['DOCUMENT_ROOT'] = $orig_docroot;
+			}
 		}
 	}
 
 	public function test_explicit_test_directory_is_allowed_but_php_and_traversal_are_rejected(): void {
-		$compiler = new MoCompiler();
-		$tmp      = sys_get_temp_dir() . '/mlbs-storage-test-' . bin2hex( random_bytes( 4 ) );
+		$orig_uploads = $GLOBALS['mlbs_test_uploads'];
+		$orig_docroot = $_SERVER['DOCUMENT_ROOT'] ?? null;
+		$tmp          = sys_get_temp_dir() . '/mlbs-storage-test-' . bin2hex( random_bytes( 4 ) );
 		mkdir( $tmp, 0755, true );
-		$this->assertTrue( $compiler->write_override_file( 'demo-id_ID.json', '{}', $tmp ), 'Explicit test storage write failed.' );
-		$this->assertTrue( ! $compiler->write_override_file( 'demo.php', '<?php evil();', $tmp ), 'PHP output must be rejected.' );
-		$this->assertTrue( ! $compiler->write_override_file( 'demo-id_ID.l10n.php', '<?php return [];', $tmp ), 'Executable .l10n.php output must be rejected.' );
-		$this->assertTrue( ! $compiler->write_override_file( '../escape.mo', 'x', $tmp ), 'Path traversal must be rejected.' );
-		$this->assertTrue( '' === $compiler->resolve_override_file( '../escape.mo', $tmp ), 'Reader must reject traversal.' );
-		unlink( $tmp . '/demo-id_ID.json' );
-		rmdir( $tmp );
+		$GLOBALS['mlbs_test_uploads']    = $tmp;
+		$GLOBALS['mlbs_test_transients'] = array();
+		$_SERVER['DOCUMENT_ROOT']        = (string) ( realpath( sys_get_temp_dir() ) ?: sys_get_temp_dir() );
+		$storage                         = new LanguageStorage( static fn(): array => array( 'status' => 'blocked', 'code' => 403 ) );
+		$compiler                        = new MoCompiler( $storage );
+		try {
+			$this->assertTrue( $compiler->write_override_file( 'demo-id_ID.json', '{}' ), 'Verified canonical storage write failed.' );
+			$this->assertTrue( ! $compiler->write_override_file( 'demo.php', '<?php evil();' ), 'PHP output must be rejected.' );
+			$this->assertTrue( ! $compiler->write_override_file( 'demo-id_ID.l10n.php', '<?php return [];' ), 'Executable .l10n.php output must be rejected.' );
+			$this->assertTrue( ! $compiler->write_override_file( '../escape.mo', 'x' ), 'Path traversal must be rejected.' );
+			$this->assertTrue( '' === $compiler->resolve_override_file( '../escape.mo' ), 'Reader must reject traversal.' );
+		} finally {
+			$storage->uninstall_cleanup_storage();
+			@rmdir( $tmp );
+			$GLOBALS['mlbs_test_uploads'] = $orig_uploads;
+			if ( null === $orig_docroot ) {
+				unset( $_SERVER['DOCUMENT_ROOT'] );
+			} else {
+				$_SERVER['DOCUMENT_ROOT'] = $orig_docroot;
+			}
+		}
 	}
 
 	public function test_non_writable_directory_and_protection_failure_refuse_writing_private_data(): void {
 		$orig_uploads                    = $GLOBALS['mlbs_test_uploads'];
+		$orig_docroot                    = $_SERVER['DOCUMENT_ROOT'] ?? null;
+		$_SERVER['DOCUMENT_ROOT']        = (string) ( realpath( sys_get_temp_dir() ) ?: sys_get_temp_dir() );
 		$uploads                         = sys_get_temp_dir() . '/mlbs-ro-' . bin2hex( random_bytes( 4 ) );
 		$GLOBALS['mlbs_test_uploads']    = $uploads;
 		$GLOBALS['mlbs_test_transients'] = array();
@@ -190,6 +214,11 @@ final class StorageArchitectureTest {
 			@chmod( $uploads . '/multibasa/languages/.htaccess', 0644 );
 			@chmod( $uploads . '/multibasa/languages', 0755 );
 			$GLOBALS['mlbs_test_uploads'] = $orig_uploads;
+			if ( null === $orig_docroot ) {
+				unset( $_SERVER['DOCUMENT_ROOT'] );
+			} else {
+				$_SERVER['DOCUMENT_ROOT'] = $orig_docroot;
+			}
 		}
 	}
 
@@ -197,6 +226,8 @@ final class StorageArchitectureTest {
 		$orig_uploads = $GLOBALS['mlbs_test_uploads'];
 		$orig_url     = $GLOBALS['mlbs_test_uploads_url'] ?? 'https://example.com/wp-content/uploads';
 		$orig_server  = $_SERVER['SERVER_SOFTWARE'] ?? null;
+		$orig_docroot = $_SERVER['DOCUMENT_ROOT'] ?? null;
+		$_SERVER['DOCUMENT_ROOT'] = (string) ( realpath( sys_get_temp_dir() ) ?: sys_get_temp_dir() );
 
 		$assert_writers_blocked = function ( LanguageStorage $st, string $context ): void {
 			$compiler = new MoCompiler( $st );
@@ -266,11 +297,12 @@ final class StorageArchitectureTest {
 			// 4b. Defining MULTIBASA_NGINX_DENY_CONFIGURED without HTTP probe block must STILL fail closed!
 			$nginx_ack_cmd = escapeshellarg( PHP_BINARY ) . ' -r ' . escapeshellarg(
 				'define("ABSPATH", ' . var_export( ABSPATH, true ) . ');'
-				. 'define("MLBS_TESTING", true);'
 				. 'define("MULTIBASA_NGINX_DENY_CONFIGURED", true);'
+				. 'require ' . var_export( __DIR__ . '/fs-stub.php', true ) . ';'
 				. 'function wp_upload_dir(){ return ["basedir" => ' . var_export( $nginx_dir, true ) . ', "baseurl" => "https://example.com/wp-content/media/sites/3"]; }'
-				. 'require ABSPATH . "src/Core/LanguageStorage.php";'
+				. '$_SERVER["DOCUMENT_ROOT"] = sys_get_temp_dir();'
 				. '$_SERVER["SERVER_SOFTWARE"] = "nginx/1.26.2";'
+				. 'require ABSPATH . "src/Core/LanguageStorage.php";'
 				. '$st = (new MultiBasa\\Core\\LanguageStorage(fn() => ["status" => "inconclusive", "code" => 0]))->ensure_protected_storage(true, false);'
 				. 'echo (empty($st["ok"]) && empty($st["is_effectively_protected"])) ? "NGINX_ACK_BLOCKED" : "NGINX_ACK_BYPASS";'
 			);
@@ -379,11 +411,16 @@ final class StorageArchitectureTest {
 			$this->assertSame( 'failed', $rej_source['status'] ?? '', 'Arbitrary source directory must be rejected by migrate_legacy_files().' );
 			$this->assertTrue( ! file_exists( (string) $st_canon['dir'] . '/arb-id_ID.po' ), 'Canonical target must not ingest arbitrary source.' );
 
-			// 12c. LiteSpeed detection & HTTP probe TLS validation (sslverify=true, TLS failure fails closed, 404 non-WP allowed).
+			// 12c. Verify LanguageStorage uses WP_Filesystem exclusively and has zero MLBS_TESTING / raw FS bypasses.
 			$src_storage = (string) file_get_contents( ABSPATH . 'src/Core/LanguageStorage.php' );
 			$this->assertTrue(
 				str_contains( $src_storage, "'sslverify'   => true" ) && ! str_contains( $src_storage, "'sslverify'   => false" ) && ! str_contains( $src_storage, "'sslverify' => false" ),
 				'LanguageStorage HTTP probe must enforce sslverify => true.'
+			);
+			$this->assertTrue(
+				! str_contains( $src_storage, 'MLBS_TESTING' )
+				&& 0 === preg_match( '/(?<!->|::)\b(file_put_contents|file_get_contents|copy|rename|unlink|rmdir|mkdir|scandir)\s*\(/', $src_storage ),
+				'LanguageStorage must contain zero MLBS_TESTING branches or raw filesystem fallbacks.'
 			);
 
 			$_SERVER['SERVER_SOFTWARE']      = 'LiteSpeed';
@@ -407,8 +444,12 @@ final class StorageArchitectureTest {
 			$assert_writers_blocked( $tls_unverified, 'Unverified TLS' );
 
 			// 13. Outside document root uploads directory (safe even on Nginx / CLI without HTTP probe!).
-			$outside_dir                     = sys_get_temp_dir() . '/mlbs-outside-docroot-' . bin2hex( random_bytes( 4 ) );
+			$outside_root                    = sys_get_temp_dir() . '/mlbs-outside-parent-' . bin2hex( random_bytes( 4 ) );
+			$outside_dir                     = $outside_root . '/uploads-outside';
+			$doc_inside_dir                  = $outside_root . '/public_html';
 			mkdir( $outside_dir, 0755, true );
+			mkdir( $doc_inside_dir, 0755, true );
+			$_SERVER['DOCUMENT_ROOT']        = $doc_inside_dir;
 			$GLOBALS['mlbs_test_uploads']    = $outside_dir;
 			$GLOBALS['mlbs_test_transients'] = array();
 			$_SERVER['SERVER_SOFTWARE']      = 'nginx/1.26.2';
@@ -424,11 +465,18 @@ final class StorageArchitectureTest {
 			} else {
 				$_SERVER['SERVER_SOFTWARE'] = $orig_server;
 			}
+			if ( null === $orig_docroot ) {
+				unset( $_SERVER['DOCUMENT_ROOT'] );
+			} else {
+				$_SERVER['DOCUMENT_ROOT'] = $orig_docroot;
+			}
 		}
 	}
 
 	public function test_atomic_bundle_temp_cleanup_official_zip_filter_and_uninstall_scope(): void {
 		$orig_uploads                    = $GLOBALS['mlbs_test_uploads'];
+		$orig_docroot                    = $_SERVER['DOCUMENT_ROOT'] ?? null;
+		$_SERVER['DOCUMENT_ROOT']        = (string) ( realpath( sys_get_temp_dir() ) ?: sys_get_temp_dir() );
 		$base_tmp                        = sys_get_temp_dir() . '/mlbs-atomic-' . bin2hex( random_bytes( 4 ) );
 		$GLOBALS['mlbs_test_uploads']    = $base_tmp;
 		$GLOBALS['mlbs_test_transients'] = array();
@@ -494,14 +542,21 @@ final class StorageArchitectureTest {
 			$this->assertTrue( file_exists( $base_tmp . '/multibasa-languages/legacy.po' ), 'Uninstall cleanup must not delete outside uploads/multibasa.' );
 		} finally {
 			$GLOBALS['mlbs_test_uploads'] = $orig_uploads;
+			if ( null === $orig_docroot ) {
+				unset( $_SERVER['DOCUMENT_ROOT'] );
+			} else {
+				$_SERVER['DOCUMENT_ROOT'] = $orig_docroot;
+			}
 		}
 	}
 
 	public function test_legacy_storage_protection_conflicts_disk_full_symlinks_and_multisite(): void {
 		$orig_uploads = $GLOBALS['mlbs_test_uploads'];
 		$orig_url     = $GLOBALS['mlbs_test_uploads_url'] ?? 'https://example.com/wp-content/uploads';
+		$orig_docroot = $_SERVER['DOCUMENT_ROOT'] ?? null;
 		$root_tmp     = sys_get_temp_dir() . '/mlbs-t3-' . bin2hex( random_bytes( 4 ) );
 		mkdir( $root_tmp, 0755, true );
+		$_SERVER['DOCUMENT_ROOT'] = (string) ( realpath( $root_tmp ) ?: $root_tmp );
 
 		try {
 			// 1. Legacy directory absent -> not_needed & clean.
@@ -609,26 +664,14 @@ final class StorageArchitectureTest {
 
 			$orig_wp_fs = $GLOBALS['wp_filesystem'] ?? null;
 			file_put_contents( $u_mig_leg . '/diskfull-id_ID.po', "msgid \"Full\"\nmsgstr \"Penuh\"\n" );
-			$GLOBALS['wp_filesystem'] = new class() {
-				public function put_contents( string $p, string $c, int $m = 0644 ): bool {
-					return false !== file_put_contents( $p, $c );
-				}
-				public function get_contents( string $p ): string|false {
-					return file_get_contents( $p );
-				}
-				public function copy( string $s, string $d, bool $o = false, int $m = 0644 ): bool {
+			$GLOBALS['wp_filesystem'] = new class() extends \Mlbs_Test_WP_Filesystem {
+				public function copy( string $s, string $d, bool $overwrite = false, int|false $mode = false ): bool {
 					if ( str_contains( $s, 'diskfull-id_ID.po' ) ) {
 						// Simulate ENOSPC truncated write on stage.
 						file_put_contents( $d, 'PARTIAL' );
 						return true;
 					}
 					return copy( $s, $d );
-				}
-				public function move( string $s, string $d, bool $o = false ): bool {
-					return rename( $s, $d );
-				}
-				public function delete( string $p ): bool {
-					return is_file( $p ) ? unlink( $p ) : true;
 				}
 			};
 			$diskfull_res = $mig_storage->migrate_legacy_files( $u_mig_leg, (string) $first_res['dir'], true, false );
@@ -659,7 +702,7 @@ final class StorageArchitectureTest {
 				$this->assertSame( 'unsafe_path', $st_sym['legacy_protection']['status'] ?? '', 'Symlinked legacy directory must fail as unsafe_path.' );
 				@unlink( $u_sym . '/multibasa-languages' );
 			}
-			$spoof_dir = $root_tmp . '/mlbs-outside-docroot-' . bin2hex( random_bytes( 2 ) ) . '/../inside-docroot';
+			$spoof_dir = $root_tmp . '/outside-spoof-' . bin2hex( random_bytes( 2 ) ) . '/../inside-docroot';
 			mkdir( $root_tmp . '/inside-docroot', 0755, true );
 			$GLOBALS['mlbs_test_uploads']    = $spoof_dir;
 			$GLOBALS['mlbs_test_transients'] = array();
@@ -667,7 +710,8 @@ final class StorageArchitectureTest {
 			$this->assertTrue( empty( $st_spoof['outside_docroot'] ) && empty( $st_spoof['ok'] ), 'Traversal spoof inside-docroot must never pass outside_docroot check.' );
 
 			// 4. Outside document root legacy + destination migration.
-			$u_out_leg = $root_tmp . '/mlbs-outside-docroot-' . bin2hex( random_bytes( 3 ) );
+			$u_out_parent = sys_get_temp_dir() . '/mlbs-real-outside-' . bin2hex( random_bytes( 3 ) );
+			$u_out_leg    = $u_out_parent . '/uploads';
 			mkdir( $u_out_leg . '/multibasa-languages', 0755, true );
 			file_put_contents( $u_out_leg . '/multibasa-languages/out-id_ID.po', "msgid \"Out\"\nmsgstr \"Luar\"\n" );
 			$GLOBALS['mlbs_test_uploads']    = $u_out_leg;
@@ -695,6 +739,11 @@ final class StorageArchitectureTest {
 		} finally {
 			$GLOBALS['mlbs_test_uploads']     = $orig_uploads;
 			$GLOBALS['mlbs_test_uploads_url'] = $orig_url;
+			if ( null === $orig_docroot ) {
+				unset( $_SERVER['DOCUMENT_ROOT'] );
+			} else {
+				$_SERVER['DOCUMENT_ROOT'] = $orig_docroot;
+			}
 		}
 	}
 

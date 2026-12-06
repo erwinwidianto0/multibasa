@@ -159,9 +159,43 @@ final class SecurityReviewRegressionTest {
 		if ( '' === OutputFilter::escape_visual_url( '/wp-content/uploads/photo.jpg' ) || '' === OutputFilter::escape_visual_url( 'https://example.com/photo.jpg' ) ) {
 			throw new \RuntimeException( 'Valid relative or HTTPS HTML URL was rejected.' );
 		}
-		$css_url = OutputFilter::escape_visual_css_url( 'https://example.com/a"b)\\c.jpg' );
-		if ( ! str_contains( $css_url, '\\"' ) || ! str_contains( $css_url, '\\)' ) || ! str_contains( $css_url, '\\\\' ) ) {
-			throw new \RuntimeException( 'CSS quotes, parentheses, or backslashes were not escaped.' );
+		// CSS context must reject quotes/backticks/angle brackets cleanly while escaping valid parens/backslashes.
+		if (
+			'' !== OutputFilter::escape_visual_css_url( 'https://example.com/a"b)\\c.jpg' )
+			|| '' !== OutputFilter::escape_visual_css_url( "/a' onmouseover=alert`1`//" )
+			|| '' !== OutputFilter::escape_visual_css_url( '/a"><script>alert(1)</script>' )
+		) {
+			throw new \RuntimeException( 'CSS URL context must reject quotes, backticks, and angle brackets.' );
+		}
+		$css_url = OutputFilter::escape_visual_css_url( 'https://example.com/a(1)\\c.jpg' );
+		if ( ! str_contains( $css_url, '\\(' ) || ! str_contains( $css_url, '\\)' ) || ! str_contains( $css_url, '\\\\' ) ) {
+			throw new \RuntimeException( 'CSS parentheses or backslashes were not escaped: ' . $css_url );
+		}
+
+		// Audit PoCs + $1 backreference bug regression in OutputFilter::apply_visual_strings_to_html().
+		$poc_html = '<div id="bg" style="background-image:url(https://site.test/bg.jpg)"></div>'
+			. '<a id="lnk" href="https://site.test/go">Go</a>'
+			. '<img id="pic" src="https://site.test/pic.jpg" data-src="https://site.test/pic.jpg" alt="Pic">'
+			. '<img id="dlr" src="https://site.test/dlr.jpg" srcset="https://site.test/dlr-2x.jpg 2x">'
+			. '<a id="dlrlnk" href="https://site.test/dlr-go">Dollar</a>';
+		$poc_out  = OutputFilter::apply_visual_strings_to_html(
+			$poc_html,
+			array(
+				'https://site.test/bg.jpg'  => '/a" onmouseover=alert`1`//',
+				'https://site.test/go'      => 'JaVaScRiPt:alert(1)',
+				'https://site.test/pic.jpg' => '/x" onerror="alert(1)',
+				'https://site.test/dlr.jpg' => '/img/a$1.jpg',
+				'https://site.test/dlr-go'  => '/page/dir$1\\0',
+			)
+		);
+		if (
+			str_contains( $poc_out, 'onmouseover' )
+			|| str_contains( strtolower( $poc_out ), 'javascript:' )
+			|| ! str_contains( $poc_out, 'src="/img/a$1.jpg"' )
+			|| str_contains( $poc_out, '/img/asrc.jpg' )
+			|| ! str_contains( $poc_out, 'href="https://site.test/go"' )
+		) {
+			throw new \RuntimeException( 'Visual HTML XSS/backreference regression failed: ' . $poc_out );
 		}
 
 		$html = '<div style="background-image:url(\'https://example.com/original.jpg\')"><img src="/uploads/original.jpg"></div>';
@@ -351,6 +385,24 @@ final class SecurityReviewRegressionTest {
 			if ( ! str_contains( $rest_code, 'aes-256-gcm' ) || ! str_contains( $rest_code, 'db_has_more' ) || ! str_contains( $rest_code, '$hit_batch_cap' ) ) {
 				throw new \RuntimeException( 'Media pagination must use opaque encrypted cursors and preserve continuation when MEDIA_MAX_BATCHES is reached.' );
 			}
+			if (
+				! str_contains( $rest_code, 'private function resolve_post_id' )
+				|| ! str_contains( $rest_code, 'private function resolve_item_params' )
+				|| ! str_contains( $rest_code, 'is_post_type_viewable( $pto )' )
+				|| str_contains( $rest_code, '$f[\'source\']' )
+			) {
+				throw new \RuntimeException( 'RestController hardening checks failed (shared ID resolvers, viewable archive validation, or DB source text).' );
+			}
+		}
+
+		// Cleanliness checks: no enqueue_upgrade_menu_style, Get MultiBasa Pro, default upgrade menu true, or Pro-edition filler copy.
+		$admin_code = (string) file_get_contents( ABSPATH . 'src/Admin/AdminMenu.php' );
+		if (
+			str_contains( $admin_code, 'enqueue_upgrade_menu_style' )
+			|| str_contains( $admin_code, 'Get MultiBasa Pro' )
+			|| str_contains( $admin_code, "apply_filters( 'multibasa_show_upgrade_menu', true )" )
+		) {
+			throw new \RuntimeException( 'AdminMenu retains disallowed upgrade promo link/styling or default-true filter.' );
 		}
 	}
 }

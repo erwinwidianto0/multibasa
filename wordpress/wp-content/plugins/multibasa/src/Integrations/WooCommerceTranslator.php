@@ -2,8 +2,8 @@
 /**
  * WooCommerce Deep Sync Translator (HPOS Compatible).
  *
- * Included in BOTH Free and Pro editions. Translates product titles, descriptions,
- * short descriptions, categories, tags, attribute labels, and variation descriptions.
+ * Translates WooCommerce product titles, descriptions, short descriptions, categories,
+ * tags, attribute labels, and variation descriptions.
  * STRICTLY NEVER alters product prices, SKUs, stock quantities, or ?wc-api= payment webhooks.
  *
  * @package MultiBasa\Integrations

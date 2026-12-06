@@ -8,7 +8,7 @@
  * - Transmits only non-sensitive technical metadata (never API keys, PII, emails, or content).
  * - Opting out unschedules WP-Cron and permanently deletes the record on the remote server.
  *
- * Lives in src/Core/ so it operates identically in both Free and Pro editions.
+ * Handles opt-in diagnostic telemetry inside core Settings without bundling external keys.
  *
  * @package MultiBasa\Core
  */
@@ -23,8 +23,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class TelemetryClient {
 
-	public const CRON_HOOK    = 'mlbs_weekly_telemetry_ping';
-	public const STATE_OPTION = 'mlbs_telemetry_state';
+	public const CRON_HOOK            = 'mlbs_weekly_telemetry_ping';
+	public const OPT_OUT_RETRY_HOOK   = 'mlbs_telemetry_opt_out_retry';
+	public const OPT_OUT_BACKOFF_KEY  = 'mlbs_telemetry_opt_out_backoff';
+	public const STATE_OPTION         = 'mlbs_telemetry_state';
 
 	private Settings $settings;
 	private string $api_base_url;
@@ -59,20 +61,32 @@ final class TelemetryClient {
 		}
 
 		add_action( self::CRON_HOOK, array( $this, 'handle_weekly_cron' ) );
+		add_action( self::OPT_OUT_RETRY_HOOK, array( $this, 'retry_pending_opt_out' ) );
 
 		if ( $this->is_opted_in() ) {
 			if ( function_exists( 'wp_next_scheduled' ) && ! wp_next_scheduled( self::CRON_HOOK ) && function_exists( 'wp_schedule_event' ) ) {
 				wp_schedule_event( time() + DAY_IN_SECONDS, 'weekly', self::CRON_HOOK );
 			}
-		} elseif ( function_exists( 'wp_next_scheduled' ) && wp_next_scheduled( self::CRON_HOOK ) && function_exists( 'wp_clear_scheduled_hook' ) ) {
-			wp_clear_scheduled_hook( self::CRON_HOOK );
+			if ( function_exists( 'wp_next_scheduled' ) && wp_next_scheduled( self::OPT_OUT_RETRY_HOOK ) && function_exists( 'wp_clear_scheduled_hook' ) ) {
+				wp_clear_scheduled_hook( self::OPT_OUT_RETRY_HOOK );
+			}
+		} else {
+			if ( function_exists( 'wp_next_scheduled' ) && wp_next_scheduled( self::CRON_HOOK ) && function_exists( 'wp_clear_scheduled_hook' ) ) {
+				wp_clear_scheduled_hook( self::CRON_HOOK );
+			}
+			if ( $this->has_pending_deletion() ) {
+				add_action( 'admin_init', array( $this, 'maybe_retry_pending_opt_out' ) );
+			}
 		}
 	}
 
 	/**
-	 * Execute scheduled weekly heartbeat (strictly no-op if opted out).
+	 * Execute scheduled weekly heartbeat (strictly no-op if opted out or pending deletion).
 	 */
 	public function handle_weekly_cron(): void {
+		if ( ! $this->is_opted_in() || $this->has_pending_deletion() ) {
+			return;
+		}
 		$this->send_ping( 'active', true, 5 );
 	}
 
@@ -81,6 +95,12 @@ final class TelemetryClient {
 	 */
 	public function on_opt_in_changed( bool $was_opted_in, bool $is_opted_in ): void {
 		if ( ! $was_opted_in && $is_opted_in ) {
+			if ( function_exists( 'wp_clear_scheduled_hook' ) ) {
+				wp_clear_scheduled_hook( self::OPT_OUT_RETRY_HOOK );
+			}
+			if ( function_exists( 'delete_transient' ) ) {
+				delete_transient( self::OPT_OUT_BACKOFF_KEY );
+			}
 			if ( function_exists( 'wp_next_scheduled' ) && ! wp_next_scheduled( self::CRON_HOOK ) && function_exists( 'wp_schedule_event' ) ) {
 				wp_schedule_event( time() + DAY_IN_SECONDS, 'weekly', self::CRON_HOOK );
 			}
@@ -92,11 +112,79 @@ final class TelemetryClient {
 			if ( function_exists( 'wp_clear_scheduled_hook' ) ) {
 				wp_clear_scheduled_hook( self::CRON_HOOK );
 			}
+			$state = function_exists( 'get_option' ) ? get_option( self::STATE_OPTION, array() ) : array();
+			if ( ! is_array( $state ) ) {
+				$state = array();
+			}
+			$state['pending_deletion'] = true;
+			$state['opted_out_at']     = time();
+			if ( function_exists( 'update_option' ) ) {
+				update_option( self::STATE_OPTION, $state, false );
+			}
+
+			if ( $this->send_opt_out( true, 4 ) ) {
+				if ( function_exists( 'delete_option' ) ) {
+					delete_option( self::STATE_OPTION );
+				}
+				if ( function_exists( 'wp_clear_scheduled_hook' ) ) {
+					wp_clear_scheduled_hook( self::OPT_OUT_RETRY_HOOK );
+				}
+			} elseif ( function_exists( 'wp_next_scheduled' ) && ! wp_next_scheduled( self::OPT_OUT_RETRY_HOOK ) && function_exists( 'wp_schedule_single_event' ) ) {
+				wp_schedule_single_event( time() + 15 * MINUTE_IN_SECONDS, self::OPT_OUT_RETRY_HOOK );
+			}
+		}
+	}
+
+	/**
+	 * Check whether an opt-out remote deletion is still pending acknowledgment.
+	 */
+	public function has_pending_deletion(): bool {
+		if ( ! function_exists( 'get_option' ) ) {
+			return false;
+		}
+		$state = get_option( self::STATE_OPTION, array() );
+		return is_array( $state ) && ! empty( $state['pending_deletion'] );
+	}
+
+	/**
+	 * Throttled admin-request fallback retry for pending opt-out deletion.
+	 */
+	public function maybe_retry_pending_opt_out(): void {
+		if ( $this->is_opted_in() || ! $this->has_pending_deletion() ) {
+			return;
+		}
+		if ( function_exists( 'get_transient' ) && get_transient( self::OPT_OUT_BACKOFF_KEY ) ) {
+			return;
+		}
+		if ( function_exists( 'set_transient' ) ) {
+			set_transient( self::OPT_OUT_BACKOFF_KEY, 1, 5 * MINUTE_IN_SECONDS );
+		}
+		$this->retry_pending_opt_out();
+	}
+
+	/**
+	 * Retry remote opt-out record deletion until confirmed with HTTP 2xx.
+	 */
+	public function retry_pending_opt_out(): bool {
+		if ( $this->is_opted_in() || ! $this->has_pending_deletion() ) {
+			return false;
+		}
+		if ( $this->send_opt_out( true, 4 ) ) {
 			if ( function_exists( 'delete_option' ) ) {
 				delete_option( self::STATE_OPTION );
 			}
-			$this->send_opt_out( true, 4 );
+			if ( function_exists( 'wp_clear_scheduled_hook' ) ) {
+				wp_clear_scheduled_hook( self::OPT_OUT_RETRY_HOOK );
+			}
+			if ( function_exists( 'delete_transient' ) ) {
+				delete_transient( self::OPT_OUT_BACKOFF_KEY );
+			}
+			return true;
 		}
+		if ( function_exists( 'wp_next_scheduled' ) && ! wp_next_scheduled( self::OPT_OUT_RETRY_HOOK ) && function_exists( 'wp_schedule_single_event' ) ) {
+			wp_schedule_single_event( time() + 30 * MINUTE_IN_SECONDS, self::OPT_OUT_RETRY_HOOK );
+		}
+		return false;
 	}
 
 	/**

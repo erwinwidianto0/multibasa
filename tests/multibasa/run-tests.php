@@ -17,7 +17,8 @@ $mlbs_plugin_dir = dirname( __DIR__, 2 ) . '/wordpress/wp-content/plugins/multib
 if ( ! defined( 'ABSPATH' ) ) {
 	define( 'ABSPATH', $mlbs_plugin_dir );
 }
-define( 'MLBS_TESTING', true );
+
+require_once __DIR__ . '/fs-stub.php';
 
 if ( ! function_exists( 'wp_strip_all_tags' ) ) {
 	function wp_strip_all_tags( string $text, bool $remove_breaks = false ): string {

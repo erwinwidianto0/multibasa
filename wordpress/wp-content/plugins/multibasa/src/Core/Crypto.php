@@ -181,19 +181,39 @@ final class Crypto {
 
 	/**
 	 * Return safe status + masked previews for Admin UI / REST GET endpoints.
+	 * Flags `decrypt_failed` when non-empty ciphertext cannot be decrypted (e.g., WP salt rotation).
 	 *
-	 * @return array<string, array{has_key: bool, masked: string}>
+	 * @return array<string, array{has_key: bool, masked: string, decrypt_failed: bool}>
 	 */
 	public function get_masked_status(): array {
+		$all    = function_exists( 'get_option' ) ? get_option( self::KEYS_OPTION, array() ) : array();
 		$result = array();
 		foreach ( self::ALLOWED_PROVIDERS as $provider ) {
-			$plain               = $this->get_provider_key( $provider );
+			$raw_cipher     = is_array( $all ) && ! empty( $all[ $provider ] ) ? (string) $all[ $provider ] : '';
+			$plain          = '' !== $raw_cipher ? $this->decrypt( $raw_cipher ) : '';
+			$decrypt_failed = '' !== $raw_cipher && '' === $plain;
 			$result[ $provider ] = array(
-				'has_key' => '' !== $plain,
-				'masked'  => $this->mask( $plain ),
+				'has_key'        => '' !== $plain,
+				'masked'         => $this->mask( $plain ),
+				'decrypt_failed' => $decrypt_failed,
 			);
 		}
 		return $result;
+	}
+
+	/**
+	 * Return provider slugs whose stored encrypted API keys could no longer be decrypted.
+	 *
+	 * @return array<int, string>
+	 */
+	public function get_decryption_failed_providers(): array {
+		$failed = array();
+		foreach ( $this->get_masked_status() as $provider => $meta ) {
+			if ( ! empty( $meta['decrypt_failed'] ) ) {
+				$failed[] = $provider;
+			}
+		}
+		return $failed;
 	}
 
 	/**

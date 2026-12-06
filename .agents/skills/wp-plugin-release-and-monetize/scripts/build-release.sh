@@ -9,7 +9,7 @@ fi
 PLUGIN_DIR="$(cd "$1" && pwd)"
 OUT_DIR=""
 EDITION="pro"
-UPDATE_URI="https://license.example.com/"
+UPDATE_URI=""
 
 for arg in "${@:2}"; do
   case "$arg" in
@@ -79,7 +79,7 @@ build_one() {
 
   # CRITICAL WordPress.org anti-overwrite protection:
   # Free uses <slug>/<slug>.php (WordPress.org updates)
-  # Pro is a standalone Elementor-style companion add-on plugin (<slug>-pro/<slug>-pro.php) with Update URI header.
+  # Pro is a standalone companion add-on plugin (<slug>-pro/<slug>-pro.php) downloaded via Customer Portal.
   local dist_slug="$PLUGIN_SLUG"
   local src_dir="$PLUGIN_DIR"
   if [ "$ed" = "pro" ]; then
@@ -124,9 +124,8 @@ build_one() {
     if [ "$staged_main" != "$pro_main" ] && [ -f "$staged_main" ]; then
       mv "$staged_main" "$pro_main"
     fi
-    # Inject Update URI header (WP 5.8+ standard) without hardcoding "Pro" in Plugin Name
-    # so the all-in-one package displays cleanly as MultiBasa (Free) until a Pro license is activated.
-    python3 - "$pro_main" "$UPDATE_URI" <<'PY'
+    if [ -n "$UPDATE_URI" ]; then
+      python3 - "$pro_main" "$UPDATE_URI" <<'PY'
 import re, sys
 path, uri = sys.argv[1], sys.argv[2]
 txt = open(path, encoding="utf-8").read()
@@ -134,6 +133,7 @@ if not re.search(r'^\s*\*\s*Update URI:', txt, re.M):
     txt = re.sub(r'(^\s*\*\s*Text Domain:.*$)', r'\1\n * Update URI:        ' + uri, txt, count=1, flags=re.M)
 open(path, "w", encoding="utf-8").write(txt)
 PY
+    fi
   fi
 
   # Normalize release package permissions strictly: 0755 for directories, 0644 for files (never 0666/0777).

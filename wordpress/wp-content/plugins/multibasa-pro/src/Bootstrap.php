@@ -7,7 +7,7 @@
  * - SEO Meta (Yoast/Rank Math/AIOSEO), Translated UTF-8 URL Slugs & Multilingual XML Sitemaps
  * - Async Bulk Queue & Auto-Translate on Publish / Update
  * - Privacy-First Local & Realtime Translation Analytics
- * - Agency White-Label, License Manager & 1-Click Self-Hosted Auto-Updates
+ * - Agency White-Label & Customer Portal License Manager
  *
  * @package MultiBasa\Pro
  */
@@ -75,7 +75,7 @@ final class Bootstrap {
 	}
 
 	/**
-	 * Boot Pro companion modules, DB tables, REST routes, admin UI tabs, and auto-updater.
+	 * Boot Pro companion modules, DB tables, REST routes, and admin UI tabs.
 	 */
 	public function boot(): void {
 		if ( $this->booted ) {
@@ -122,6 +122,7 @@ final class Bootstrap {
 
 		// Boot all 4 Pro-only modules cleanly (including translated slug resolution).
 		$this->slug_router->register_hooks();
+		$this->queue->set_item_validator( array( $this, 'validate_queued_item_access' ) );
 		$this->queue->register_hooks();
 		$this->auto_hooks->register_queue_handlers( $this->queue );
 		$this->auto_hooks->register_auto_translate_hooks( $this->queue );
@@ -173,8 +174,6 @@ final class Bootstrap {
 			update_option( 'mlbs_slug_unicode_v2', 1, false );
 		}
 
-		$this->updater->register_hooks();
-
 		do_action( 'mlbs_pro_booted', $this );
 	}
 
@@ -208,6 +207,88 @@ final class Bootstrap {
 
 	public function slug_router(): SlugRouter {
 		return $this->slug_router;
+	}
+
+	/**
+	 * Re-validate object existence, publish/privacy status, and owner authorization
+	 * immediately before a queued background item executes.
+	 *
+	 * @param string $job_type   Queued job type.
+	 * @param mixed  $item       Item ID or archive/domain slug.
+	 * @param int    $created_by User ID that enqueued the job (0 for system/WP-CLI).
+	 * @return bool|string True if allowed, or error reason string to skip safely.
+	 */
+	public function validate_queued_item_access( string $job_type, mixed $item, int $created_by ): bool|string {
+		if ( $created_by > 0 ) {
+			if ( ! Roles::can_user_translate( $created_by ) ) {
+				return 'Pemilik antrean tidak lagi memiliki hak akses terjemahan.';
+			}
+			if ( in_array( $job_type, array( 'posts', 'woocommerce', 'seo', 'slugs', 'media', 'menus' ), true ) ) {
+				return Roles::can_user_translate_post( $created_by, absint( $item ) )
+					? true
+					: 'Konten tidak ditemukan, dihapus, atau berubah menjadi privat/dilindungi.';
+			}
+			if ( 'comments' === $job_type ) {
+				return Roles::can_user_translate_comment( $created_by, absint( $item ) )
+					? true
+					: 'Komentar tidak lagi disetujui atau konten induknya tidak dapat diakses.';
+			}
+			if ( 'terms' === $job_type ) {
+				return Roles::can_user_translate_term( $created_by, absint( $item ) )
+					? true
+					: 'Istilah taksonomi tidak valid atau tidak bersifat publik.';
+			}
+			if ( 'users' === $job_type ) {
+				return Roles::can_user_translate_user( $created_by, absint( $item ) )
+					? true
+					: 'Profil penulis tidak ditemukan atau tidak memiliki akses.';
+			}
+			if ( 'archives' === $job_type ) {
+				$slug = sanitize_key( (string) $item );
+				$pto  = '' !== $slug && function_exists( 'get_post_type_object' ) ? get_post_type_object( $slug ) : null;
+				return is_object( $pto ) && function_exists( 'is_post_type_viewable' ) && is_post_type_viewable( $pto )
+					? true
+					: 'Tipe arsip tidak valid atau tidak lagi bersifat publik.';
+			}
+			if ( in_array( $job_type, array( 'site', 'gettext' ), true ) ) {
+				return Roles::can_user_manage( $created_by )
+					? true
+					: 'Hanya Administrator yang dapat menjalankan antrean pengaturan situs/gettext.';
+			}
+			return 'Tipe antrean tidak dikenal.';
+		}
+
+		// System/WP-CLI jobs (`created_by === 0`): still reject deleted/trashed/spam/non-viewable targets.
+		if ( in_array( $job_type, array( 'posts', 'woocommerce', 'seo', 'slugs', 'media', 'menus' ), true ) ) {
+			$post = function_exists( 'get_post' ) ? get_post( absint( $item ) ) : null;
+			return ( $post instanceof \WP_Post ) && ! in_array( $post->post_status, array( 'trash', 'auto-draft' ), true )
+				? true
+				: 'Konten telah dihapus atau masuk ke tempat sampah.';
+		}
+		if ( 'comments' === $job_type ) {
+			$comment = function_exists( 'get_comment' ) ? get_comment( absint( $item ) ) : null;
+			return ( $comment instanceof \WP_Comment ) && ! in_array( (string) $comment->comment_approved, array( 'trash', 'spam', 'post-trashed' ), true )
+				? true
+				: 'Komentar telah dihapus atau ditandai spam.';
+		}
+		if ( 'terms' === $job_type ) {
+			return function_exists( 'get_term' ) && ( get_term( absint( $item ) ) instanceof \WP_Term )
+				? true
+				: 'Istilah taksonomi sudah dihapus.';
+		}
+		if ( 'users' === $job_type ) {
+			return function_exists( 'get_userdata' ) && ( get_userdata( absint( $item ) ) instanceof \WP_User )
+				? true
+				: 'Pengguna sudah dihapus.';
+		}
+		if ( 'archives' === $job_type ) {
+			$slug = sanitize_key( (string) $item );
+			$pto  = '' !== $slug && function_exists( 'get_post_type_object' ) ? get_post_type_object( $slug ) : null;
+			return is_object( $pto ) && function_exists( 'is_post_type_viewable' ) && is_post_type_viewable( $pto )
+				? true
+				: 'Tipe arsip tidak valid atau tidak bersifat publik.';
+		}
+		return in_array( $job_type, array( 'site', 'gettext' ), true );
 	}
 
 	/**

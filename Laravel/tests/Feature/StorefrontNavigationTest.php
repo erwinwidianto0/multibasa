@@ -712,6 +712,8 @@ class StorefrontNavigationTest extends TestCase
         $this->assertStringContainsString('MultiBasa Free (WordPress.org)', $termsId);
         $this->assertStringContainsString('MultiBasa Pro (Add-on Terpisah)', $termsId);
         $this->assertStringContainsString('tidak pernah menghapus hasil terjemahan', $termsId);
+        $this->assertStringContainsString('Customer Portal multibasa.com/dashboard', $termsId);
+        $this->assertStringNotContainsString('pembaruan otomatis langsung dari multibasa.com', $termsId);
 
         $termsEn = $this->get('/en/terms')->assertOk()->getContent();
         $this->assertStringContainsString('WooCommerce HPOS integration', $termsEn);
@@ -720,11 +722,15 @@ class StorefrontNavigationTest extends TestCase
         $this->assertStringContainsString('MultiBasa Free (WordPress.org)', $termsEn);
         $this->assertStringContainsString('MultiBasa Pro (Separate Add-on)', $termsEn);
         $this->assertStringContainsString('never deletes translations and never disables built-in Free features', $termsEn);
+        $this->assertStringContainsString('multibasa.com/dashboard Customer Portal', $termsEn);
+        $this->assertStringNotContainsString('self-hosted automatic updates', $termsEn);
 
         foreach (['/privacy', '/en/privacy'] as $privacyUrl) {
             $privacyHtml = $this->get($privacyUrl)->assertOk()->getContent();
             $this->assertStringContainsString('wp-content/uploads/multibasa/languages/', $privacyHtml);
-            $this->assertStringNotContainsString('multibasa-languages', $privacyHtml);
+            $this->assertStringContainsString('SHA-256', $privacyHtml);
+            $this->assertStringContainsString('AUTH_KEY', $privacyHtml);
+            $this->assertStringContainsString('pending-deletion', $privacyHtml);
         }
 
         $llms = $this->get('/llms.txt')->assertOk()->getContent();

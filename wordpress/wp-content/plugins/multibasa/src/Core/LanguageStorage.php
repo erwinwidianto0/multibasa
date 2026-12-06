@@ -476,15 +476,12 @@ final class LanguageStorage {
 	/**
 	 * Safely resolve an existing catalog file (.po, .mo, .json) through the single canonical storage boundary.
 	 */
-	public function resolve_override_file( string $filename, ?string $base_override = null ): string {
-		if ( null !== $base_override && ( ! defined( 'MLBS_TESTING' ) || ! MLBS_TESTING ) ) {
-			return '';
-		}
+	public function resolve_override_file( string $filename ): string {
 		if ( ! $this->is_valid_catalog_filename( $filename ) ) {
 			return '';
 		}
 
-		$dir = null !== $base_override ? rtrim( $base_override, '/\\' ) : $this->resolve_read_base_dir();
+		$dir = $this->resolve_read_base_dir();
 		if ( '' === $dir ) {
 			return '';
 		}
@@ -542,10 +539,7 @@ final class LanguageStorage {
 	 * private storage directory. Rejects executable PHP extensions, symlinks, traversal, and
 	 * unprotected/non-writable storage directories.
 	 */
-	public function write_override_file( string $filename, string $contents, ?string $base_override = null ): bool {
-		if ( null !== $base_override && ( ! defined( 'MLBS_TESTING' ) || ! MLBS_TESTING ) ) {
-			return false;
-		}
+	public function write_override_file( string $filename, string $contents ): bool {
 		if ( ! $this->is_valid_catalog_filename( $filename ) ) {
 			return false;
 		}
@@ -557,12 +551,8 @@ final class LanguageStorage {
 			return false;
 		}
 
-		if ( null !== $base_override ) {
-			$base_dir = rtrim( $base_override, '/\\' );
-		} else {
-			$storage  = $this->ensure_writable_storage( false, true );
-			$base_dir = $this->is_status_writable_and_protected( $storage ) ? (string) $storage['dir'] : '';
-		}
+		$storage  = $this->ensure_writable_storage( false, true );
+		$base_dir = $this->is_status_writable_and_protected( $storage ) ? (string) $storage['dir'] : '';
 		if ( '' === $base_dir ) {
 			return false;
 		}
@@ -588,19 +578,10 @@ final class LanguageStorage {
 	 * Atomically write multiple catalog files (e.g. .po + .mo + .json) together using
 	 * staging files inside the verified private storage directory.
 	 *
-	 * @param array<string, string> $file_map      Map of filename => contents.
-	 * @param ?string               $base_override Optional isolated unit-test directory.
+	 * @param array<string, string> $file_map Map of filename => contents.
 	 * @return array{ok: bool, files: array<int, string>, error: string, status: array<string, mixed>|null}
 	 */
-	public function write_catalog_bundle_atomically( array $file_map, ?string $base_override = null ): array {
-		if ( null !== $base_override && ( ! defined( 'MLBS_TESTING' ) || ! MLBS_TESTING ) ) {
-			return array(
-				'ok'     => false,
-				'files'  => array(),
-				'error'  => 'Custom storage override rejected outside tests.',
-				'status' => $this->last_status,
-			);
-		}
+	public function write_catalog_bundle_atomically( array $file_map ): array {
 		if ( empty( $file_map ) ) {
 			return array(
 				'ok'     => true,
@@ -610,28 +591,16 @@ final class LanguageStorage {
 			);
 		}
 
-		if ( null === $base_override ) {
-			$storage = $this->ensure_writable_storage( false, true );
-			if ( ! $this->is_status_writable_and_protected( $storage ) ) {
-				return array(
-					'ok'     => false,
-					'files'  => array(),
-					'error'  => ! empty( $storage['errors'] ) ? implode( ' ', $storage['errors'] ) : 'Storage protection or write verification failed.',
-					'status' => $storage,
-				);
-			}
-			$base_dir = (string) $storage['dir'];
-		} else {
-			$base_dir = rtrim( $base_override, '/\\' );
-			if ( ! is_dir( $base_dir ) && ! $this->ensure_directory( $base_dir ) ) {
-				return array(
-					'ok'     => false,
-					'files'  => array(),
-					'error'  => 'Test directory could not be created.',
-					'status' => null,
-				);
-			}
+		$storage = $this->ensure_writable_storage( false, true );
+		if ( ! $this->is_status_writable_and_protected( $storage ) ) {
+			return array(
+				'ok'     => false,
+				'files'  => array(),
+				'error'  => ! empty( $storage['errors'] ) ? implode( ' ', $storage['errors'] ) : 'Storage protection or write verification failed.',
+				'status' => $storage,
+			);
 		}
+		$base_dir = (string) $storage['dir'];
 
 		$real_base = realpath( $base_dir );
 		if ( false === $real_base || is_link( $base_dir ) || ! $this->is_dir_writable( $real_base ) ) {
@@ -1567,16 +1536,6 @@ final class LanguageStorage {
 		if ( is_link( $path ) || is_link( $uploads_base ) || str_contains( $path, '..' ) || str_contains( $uploads_base, '..' ) ) {
 			return false;
 		}
-		if ( defined( 'MLBS_TESTING' ) && MLBS_TESTING ) {
-			$real_test = realpath( $path );
-			if ( false === $real_test ) {
-				$real_test = realpath( $uploads_base );
-			}
-			$outside = is_string( $real_test ) && str_contains( rtrim( str_replace( '\\', '/', $real_test ), '/' ) . '/', 'mlbs-outside-docroot-' );
-			return function_exists( 'apply_filters' )
-				? (bool) apply_filters( 'multibasa_storage_outside_docroot', $outside, is_string( $real_test ) ? $real_test : $path, defined( 'ABSPATH' ) ? ABSPATH : '' )
-				: $outside;
-		}
 		if ( ! defined( 'ABSPATH' ) ) {
 			return false;
 		}
@@ -1638,20 +1597,39 @@ final class LanguageStorage {
 		if ( function_exists( 'wp_mkdir_p' ) ) {
 			return wp_mkdir_p( $dir ) && is_dir( $dir ) && ! is_link( $dir );
 		}
-		if ( defined( 'MLBS_TESTING' ) && MLBS_TESTING ) {
-			return mkdir( $dir, 0755, true ) && is_dir( $dir ) && ! is_link( $dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Explicit isolated unit-test directory only.
+		$fs = $this->get_wp_filesystem();
+		if ( ! is_object( $fs ) || ! method_exists( $fs, 'mkdir' ) ) {
+			return false;
 		}
-		return false;
+		$stack   = array();
+		$current = $dir;
+		while ( '' !== $current && ! is_dir( $current ) ) {
+			$stack[] = $current;
+			$parent  = dirname( $current );
+			if ( $parent === $current ) {
+				break;
+			}
+			$current = $parent;
+		}
+		$mode = defined( 'FS_CHMOD_DIR' ) ? FS_CHMOD_DIR : 0755;
+		while ( ! empty( $stack ) ) {
+			$next = array_pop( $stack );
+			if ( ! is_string( $next ) || ! $fs->mkdir( $next, $mode ) ) {
+				return false;
+			}
+		}
+		return is_dir( $dir ) && ! is_link( $dir );
 	}
 
 	private function is_dir_writable( string $dir ): bool {
 		if ( ! is_dir( $dir ) || is_link( $dir ) ) {
 			return false;
 		}
-		if ( function_exists( 'wp_is_writable' ) ) {
-			return wp_is_writable( $dir );
+		$fs = $this->get_wp_filesystem();
+		if ( is_object( $fs ) && method_exists( $fs, 'is_writable' ) ) {
+			return (bool) $fs->is_writable( $dir );
 		}
-		return is_writable( $dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- Pre-WP unit test fallback only.
+		return function_exists( 'wp_is_writable' ) && wp_is_writable( $dir );
 	}
 
 	private function atomic_write_staged_file( string $real_base, string $target, string $safe_name, string $contents ): bool {
@@ -1686,11 +1664,14 @@ final class LanguageStorage {
 		if ( ! defined( 'ABSPATH' ) ) {
 			return null;
 		}
+		global $wp_filesystem;
+		if ( is_object( $wp_filesystem ) && method_exists( $wp_filesystem, 'put_contents' ) ) {
+			return $wp_filesystem;
+		}
 		if ( ! function_exists( 'WP_Filesystem' ) && file_exists( ABSPATH . 'wp-admin/includes/file.php' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/file.php';
 		}
-		global $wp_filesystem;
-		if ( ! is_object( $wp_filesystem ) && function_exists( 'WP_Filesystem' ) ) {
+		if ( function_exists( 'WP_Filesystem' ) ) {
 			WP_Filesystem();
 		}
 		if ( is_object( $wp_filesystem ) && method_exists( $wp_filesystem, 'put_contents' ) ) {
@@ -1710,22 +1691,18 @@ final class LanguageStorage {
 	}
 
 	private function put_file_bytes( string $path, string $contents ): bool {
-		if ( ! $this->is_dir_writable( dirname( $path ) ) || ( file_exists( $path ) && ( is_link( $path ) || ! is_writable( $path ) ) ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- Pre-flight write check before WP_Filesystem write.
+		$fs = $this->get_wp_filesystem();
+		if ( ! is_object( $fs ) || ! method_exists( $fs, 'put_contents' ) ) {
+			return false;
+		}
+		if ( ! $this->is_dir_writable( dirname( $path ) ) || is_link( $path ) ) {
+			return false;
+		}
+		if ( file_exists( $path ) && method_exists( $fs, 'is_writable' ) && ! $fs->is_writable( $path ) ) {
 			return false;
 		}
 		$mode = defined( 'FS_CHMOD_FILE' ) ? FS_CHMOD_FILE : 0644;
-		$fs   = $this->get_wp_filesystem();
-		if ( is_object( $fs ) && method_exists( $fs, 'put_contents' ) ) {
-			return (bool) $fs->put_contents( $path, $contents, $mode );
-		}
-		if ( defined( 'MLBS_TESTING' ) && MLBS_TESTING ) {
-			$ok = false !== file_put_contents( $path, $contents ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Explicit isolated unit-test directory only.
-			if ( $ok ) {
-				@chmod( $path, $mode ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod,WordPress.PHP.NoSilencedErrors.Discouraged -- Enforce 0644 inside isolated unit test only.
-			}
-			return $ok;
-		}
-		return false;
+		return (bool) $fs->put_contents( $path, $contents, $mode );
 	}
 
 	private function read_file_bytes( string $path ): ?string {
@@ -1737,8 +1714,7 @@ final class LanguageStorage {
 			$res = $fs->get_contents( $path );
 			return is_string( $res ) ? $res : null;
 		}
-		$raw = file_get_contents( $path );
-		return is_string( $raw ) ? $raw : null;
+		return null;
 	}
 
 	private function copy_file( string $source, string $target ): bool {
@@ -1749,9 +1725,6 @@ final class LanguageStorage {
 		$fs   = $this->get_wp_filesystem();
 		if ( is_object( $fs ) && method_exists( $fs, 'copy' ) ) {
 			return (bool) $fs->copy( $source, $target, true, $mode );
-		}
-		if ( defined( 'MLBS_TESTING' ) && MLBS_TESTING ) {
-			return copy( $source, $target ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_copy -- Explicit isolated unit-test migration only.
 		}
 		return false;
 	}
@@ -1764,9 +1737,6 @@ final class LanguageStorage {
 		if ( is_object( $fs ) && method_exists( $fs, 'move' ) ) {
 			return (bool) $fs->move( $source, $target, true );
 		}
-		if ( defined( 'MLBS_TESTING' ) && MLBS_TESTING ) {
-			return rename( $source, $target ); // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename,WordPress.WP.AlternativeFunctions.file_system_operations_rename -- Explicit isolated unit-test atomic promote only.
-		}
 		return false;
 	}
 
@@ -1774,17 +1744,13 @@ final class LanguageStorage {
 		if ( is_link( $path ) ) {
 			return;
 		}
-		if ( function_exists( 'wp_delete_file' ) ) {
-			wp_delete_file( $path );
-			return;
-		}
 		$fs = $this->get_wp_filesystem();
 		if ( is_object( $fs ) && method_exists( $fs, 'delete' ) ) {
 			$fs->delete( $path, false, 'f' );
 			return;
 		}
-		if ( defined( 'MLBS_TESTING' ) && MLBS_TESTING && file_exists( $path ) ) {
-			unlink( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink,WordPress.WP.AlternativeFunctions.file_system_operations_unlink -- Explicit isolated unit-test cleanup only.
+		if ( function_exists( 'wp_delete_file' ) ) {
+			wp_delete_file( $path );
 		}
 	}
 
@@ -1800,15 +1766,21 @@ final class LanguageStorage {
 			return;
 		}
 
-		$entries = scandir( $real );
+		$fs = $this->get_wp_filesystem();
+		if ( ! is_object( $fs ) || ! method_exists( $fs, 'dirlist' ) || ! method_exists( $fs, 'rmdir' ) ) {
+			return;
+		}
+
+		$entries = $fs->dirlist( $real, true, false );
 		if ( is_array( $entries ) ) {
-			foreach ( $entries as $entry ) {
-				if ( '.' === $entry || '..' === $entry ) {
+			foreach ( $entries as $entry_name => $entry_meta ) {
+				$entry = (string) $entry_name;
+				if ( '' === $entry || '.' === $entry || '..' === $entry ) {
 					continue;
 				}
 				$child = $real . DIRECTORY_SEPARATOR . $entry;
 				// Never traverse or unlink symlinks outside the MultiBasa root.
-				if ( is_link( $child ) ) {
+				if ( is_link( $child ) || ( is_array( $entry_meta ) && 'l' === ( $entry_meta['type'] ?? '' ) ) ) {
 					continue;
 				}
 				if ( is_dir( $child ) ) {
@@ -1819,15 +1791,7 @@ final class LanguageStorage {
 			}
 		}
 
-		$fs = $this->get_wp_filesystem();
-		if ( is_object( $fs ) && method_exists( $fs, 'rmdir' ) ) {
-			$fs->rmdir( $real, false );
-			return;
-		}
-
-		if ( defined( 'MLBS_TESTING' ) && MLBS_TESTING ) {
-			rmdir( $real ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Explicit isolated unit-test cleanup only.
-		}
+		$fs->rmdir( $real, false );
 	}
 
 	/**

@@ -43,7 +43,7 @@ final class ElementorSwitcherWidget extends Widget_Base {
 	}
 
 	/**
-	 * Available in Elementor Free & Pro under the standard General category.
+	 * Registered in Elementor under the standard General category.
 	 *
 	 * @return array<int, string>
 	 */

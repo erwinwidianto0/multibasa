@@ -29,9 +29,10 @@ final class JobRepo {
 	 * @param string               $target_locale Target locale.
 	 * @param array<string, mixed> $payload       Serialized queue payload (item IDs, options).
 	 * @param int                  $total_items   Total item count.
+	 * @param int                  $created_by    WordPress user ID that enqueued the job (0 for system/CLI).
 	 * @return int Inserted Job ID, or 0 on failure.
 	 */
-	public function create( string $job_type, string $target_locale, array $payload, int $total_items ): int {
+	public function create( string $job_type, string $target_locale, array $payload, int $total_items, int $created_by = 0 ): int {
 		global $wpdb;
 		$table = ProSchema::jobs_table();
 
@@ -39,6 +40,7 @@ final class JobRepo {
 		$ok = $wpdb->insert(
 			$table,
 			array(
+				'created_by'      => max( 0, $created_by ),
 				'job_type'        => substr( sanitize_key( $job_type ), 0, 32 ),
 				'target_locale'   => substr( sanitize_text_field( $target_locale ), 0, 16 ),
 				'total_items'     => max( 0, $total_items ),
@@ -49,7 +51,7 @@ final class JobRepo {
 				'retry_count'     => 0,
 				'next_run_at'     => current_time( 'mysql', true ),
 			),
-			array( '%s', '%s', '%d', '%d', '%d', '%s', '%s', '%d', '%s' )
+			array( '%d', '%s', '%s', '%d', '%d', '%d', '%s', '%s', '%d', '%s' )
 		);
 
 		return false !== $ok ? (int) $wpdb->insert_id : 0;
@@ -77,18 +79,25 @@ final class JobRepo {
 	/**
 	 * List recent jobs for the Dashboard & Bulk Translator tabs.
 	 *
-	 * @param int $limit Max jobs to return.
+	 * @param int  $limit      Max jobs to return.
+	 * @param ?int $created_by Optional creator user ID filter (null returns all jobs for admins).
 	 * @return array<int, array<string, mixed>>
 	 */
-	public function list_recent( int $limit = 20 ): array {
+	public function list_recent( int $limit = 20, ?int $created_by = null ): array {
 		global $wpdb;
-		$table = ProSchema::jobs_table();
+		$table     = ProSchema::jobs_table();
+		$safe_lim  = max( 1, min( 100, $limit ) );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$rows = $wpdb->get_results(
-			$wpdb->prepare( 'SELECT * FROM %i ORDER BY id DESC LIMIT %d', $table, max( 1, min( 100, $limit ) ) ),
-			ARRAY_A
-		);
+		$rows = null !== $created_by
+			? $wpdb->get_results(
+				$wpdb->prepare( 'SELECT * FROM %i WHERE created_by = %d ORDER BY id DESC LIMIT %d', $table, max( 0, $created_by ), $safe_lim ),
+				ARRAY_A
+			)
+			: $wpdb->get_results(
+				$wpdb->prepare( 'SELECT * FROM %i ORDER BY id DESC LIMIT %d', $table, $safe_lim ),
+				ARRAY_A
+			);
 
 		if ( ! is_array( $rows ) ) {
 			return array();
@@ -218,13 +227,14 @@ final class JobRepo {
 	 * @return array<string, mixed>
 	 */
 	private function hydrate( array $row ): array {
-		$decoded               = json_decode( (string) ( $row['payload'] ?? '' ), true );
-		$row['id']             = (int) ( $row['id'] ?? 0 );
-		$row['total_items']    = (int) ( $row['total_items'] ?? 0 );
+		$decoded                = json_decode( (string) ( $row['payload'] ?? '' ), true );
+		$row['id']              = (int) ( $row['id'] ?? 0 );
+		$row['created_by']      = (int) ( $row['created_by'] ?? 0 );
+		$row['total_items']     = (int) ( $row['total_items'] ?? 0 );
 		$row['processed_items'] = (int) ( $row['processed_items'] ?? 0 );
-		$row['failed_items']   = (int) ( $row['failed_items'] ?? 0 );
-		$row['retry_count']    = (int) ( $row['retry_count'] ?? 0 );
-		$row['payload']        = is_array( $decoded ) ? $decoded : array();
+		$row['failed_items']    = (int) ( $row['failed_items'] ?? 0 );
+		$row['retry_count']     = (int) ( $row['retry_count'] ?? 0 );
+		$row['payload']         = is_array( $decoded ) ? $decoded : array();
 		return $row;
 	}
 }

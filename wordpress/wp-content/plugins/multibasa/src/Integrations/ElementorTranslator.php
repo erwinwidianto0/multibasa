@@ -2,8 +2,6 @@
 /**
  * Elementor v3 (Classic) & Elementor v4 (Atomic) Non-Destructive JSON Translator.
  *
- * Included in BOTH Free and Pro editions.
- *
  * Architecture guarantees ZERO Elementor style corruption:
  * 1. NEVER mutates `_elementor_data` in wp_postmeta and NEVER deletes `_elementor_css` or clears Elementor CSS files.
  * 2. NEVER hooks `get_post_metadata('_elementor_data')` (which would interfere with Elementor CSS/Atomic style builders).

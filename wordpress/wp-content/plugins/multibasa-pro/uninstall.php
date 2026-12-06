@@ -16,8 +16,8 @@ $mlbs_pro_cleanup = static function (): void {
 	if ( is_array( $settings ) && ! empty( $settings['delete_data_on_uninstall'] ) ) {
 		global $wpdb;
 		foreach ( array( $wpdb->prefix . 'mlbs_jobs', $wpdb->prefix . 'mlbs_analytics' ) as $table ) {
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
-			$wpdb->query( "DROP TABLE IF EXISTS {$table}" );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange
+			$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table ) );
 		}
 		delete_option( 'mlbs_pro_db_version' );
 		delete_option( 'mlbs_license_state' );
