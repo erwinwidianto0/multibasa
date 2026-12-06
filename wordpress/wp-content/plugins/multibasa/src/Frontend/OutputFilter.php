@@ -1095,11 +1095,11 @@ final class OutputFilter {
 		$tr  = (string) ( $translation ?? '' );
 		$src = trim( (string) ( $text ?? '' ) );
 		if ( '' !== $src && isset( $this->active_visual_map[ $src ] ) ) {
-			return TranslationRepo::sanitize_translation_text( 'visual_string', '', $src, (string) $this->active_visual_map[ $src ] );
+			return \MultiBasa\Integrations\GettextTranslator::sanitize_gettext_value( (string) $this->active_visual_map[ $src ], $src );
 		}
 		$tr_trim = trim( $tr );
 		if ( '' !== $tr_trim && isset( $this->active_visual_map[ $tr_trim ] ) ) {
-			return TranslationRepo::sanitize_translation_text( 'visual_string', '', $src, (string) $this->active_visual_map[ $tr_trim ] );
+			return \MultiBasa\Integrations\GettextTranslator::sanitize_gettext_value( (string) $this->active_visual_map[ $tr_trim ], $src );
 		}
 		return $tr;
 	}
@@ -1654,7 +1654,7 @@ final class OutputFilter {
 						continue;
 					}
 					$img_src = trim( html_entity_decode( $sm[1], ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
-					if ( '' === $img_src || str_contains( $out, $img_src ) ) {
+					if ( '' === $img_src || '' === self::validate_visual_url( $img_src, false ) || str_contains( $out, $img_src ) ) {
 						continue;
 					}
 
@@ -1691,7 +1691,7 @@ final class OutputFilter {
 				if (
 					'' === $href_raw ||
 					'#' === $href_raw ||
-					str_starts_with( $href_raw, 'javascript:' ) ||
+					'' === self::validate_visual_url( $href_raw, false ) ||
 					str_contains( $out, $href_raw ) ||
 					( '' !== $href_dec && str_contains( $out, $href_dec ) )
 				) {

@@ -659,16 +659,18 @@ final class RestController {
 		$targets = array_values( (array) ( $settings['target_locales'] ?? array() ) );
 
 		// Compute per-language coverage matrix across all published public posts, pages & CPTs.
-		$public_types  = ContentTranslator::get_public_post_types();
-		$published_ids = get_posts(
-			array(
-				'post_type'      => $public_types,
-				'post_status'    => 'publish',
-				'posts_per_page' => 250,
-				'fields'         => 'ids',
-				'no_found_rows'  => true,
-			)
+		$public_types     = ContentTranslator::get_public_post_types();
+		$stats_query_args = array(
+			'post_type'      => $public_types,
+			'post_status'    => 'publish',
+			'posts_per_page' => 250,
+			'fields'         => 'ids',
+			'no_found_rows'  => true,
 		);
+		if ( ! current_user_can( 'edit_others_posts' ) ) {
+			$stats_query_args['has_password'] = false;
+		}
+		$published_ids = get_posts( $stats_query_args );
 		$published_ids = array_values( array_map( 'intval', is_array( $published_ids ) ? $published_ids : array() ) );
 		$total_posts   = count( $published_ids );
 
@@ -1602,7 +1604,10 @@ final class RestController {
 			return rest_ensure_response( array( 'ok' => true, 'translated_title' => $val, 'is_manual' => true ) );
 		}
 
-		// Media attachment Alt Text & Caption.
+		// Media attachment Alt Text & Caption (defense-in-depth parity with can_edit_menu_or_media).
+		if ( 'attachment' !== $post->post_type || ! $this->can_read_live_editor_attachment( $post ) || ! Roles::can_translate_post( $id ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengedit media ini.' ), 403 );
+		}
 		$src_alt     = (string) get_post_meta( $id, '_wp_attachment_image_alt', true );
 		$src_caption = (string) $post->post_excerpt;
 
@@ -2484,6 +2489,9 @@ final class RestController {
 		if ( $post_id > 0 ) {
 			return Roles::can_translate_post( $post_id );
 		}
+		if ( ! Roles::can_translate() ) {
+			return false;
+		}
 		if ( $term_id > 0 ) {
 			return Roles::can_translate_term( $term_id );
 		}
@@ -2492,7 +2500,7 @@ final class RestController {
 			return $this->is_page_key_authorized( 0, 0, $raw_page_key );
 		}
 
-		return Roles::can_translate();
+		return true;
 	}
 
 	/**
@@ -2525,13 +2533,13 @@ final class RestController {
 			return $target_post_id > 0 && Roles::can_translate_post( $target_post_id );
 		}
 		if ( 'term' === $kind ) {
-			return $object_id > 0 && Roles::can_translate_term( $object_id );
+			return Roles::can_translate() && $object_id > 0 && Roles::can_translate_term( $object_id );
 		}
 		if ( 'comment' === $kind ) {
-			return $object_id > 0 && Roles::can_translate_comment( $object_id );
+			return Roles::can_translate() && $object_id > 0 && Roles::can_translate_comment( $object_id );
 		}
 		if ( 'user' === $kind ) {
-			return $object_id > 0 && Roles::can_translate_user( $object_id );
+			return Roles::can_translate() && $object_id > 0 && Roles::can_translate_user( $object_id );
 		}
 		if ( 'archive' === $kind ) {
 			if ( ! Roles::can_translate() ) {
@@ -2552,7 +2560,7 @@ final class RestController {
 			if ( $post_id > 0 ) {
 				return Roles::can_translate_post( $post_id );
 			}
-			return $this->is_page_key_authorized( 0, 0, $page_key );
+			return Roles::can_translate() && $this->is_page_key_authorized( 0, 0, $page_key );
 		}
 
 		return false;

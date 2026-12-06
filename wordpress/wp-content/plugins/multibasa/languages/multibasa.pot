@@ -3,7 +3,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: multibasa\n"
-"POT-Creation-Date: 2026-12-06 15:33+0000\n"
+"POT-Creation-Date: 2026-12-06 15:50+0000\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -56,7 +56,7 @@ msgid "Deleted translated MultiBasa author biography entries for this user."
 msgstr ""
 
 #: src/Frontend/Switcher.php:85
-#: src/Frontend/Switcher.php:523
+#: src/Frontend/Switcher.php:526
 msgid "MultiBasa Language Switcher"
 msgstr ""
 
@@ -72,36 +72,36 @@ msgstr ""
 msgid "Tambahkan ke Menu"
 msgstr ""
 
-#: src/Frontend/Switcher.php:392
+#: src/Frontend/Switcher.php:395
 msgid "MultiBasa — Visibilitas Bahasa"
 msgstr ""
 
-#: src/Frontend/Switcher.php:394
+#: src/Frontend/Switcher.php:397
 msgid "Tampilkan di semua bahasa"
 msgstr ""
 
-#: src/Frontend/Switcher.php:395
+#: src/Frontend/Switcher.php:398
 msgid "Hanya tampil di bahasa terpilih"
 msgstr ""
 
-#: src/Frontend/Switcher.php:396
+#: src/Frontend/Switcher.php:399
 msgid "Sembunyikan di bahasa terpilih"
 msgstr ""
 
-#: src/Frontend/Switcher.php:499
+#: src/Frontend/Switcher.php:502
 msgid "Language Suggestion"
 msgstr ""
 
-#: src/Frontend/Switcher.php:500
+#: src/Frontend/Switcher.php:503
 msgid "Dismiss"
 msgstr ""
 
-#: src/Frontend/Switcher.php:736
-#: src/Frontend/Switcher.php:773
+#: src/Frontend/Switcher.php:739
+#: src/Frontend/Switcher.php:776
 msgid "Language Switcher"
 msgstr ""
 
-#: src/Frontend/LiveEditor.php:113
+#: src/Frontend/LiveEditor.php:116
 msgid "Buka Live Visual Page Translator MultiBasa untuk halaman ini"
 msgstr ""
 

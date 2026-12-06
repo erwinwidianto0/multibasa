@@ -268,18 +268,18 @@ try {
 	);
 
 	// 1d. Render layer visitor-independence: anonymous visitor vs admin renders identical safe output (never widens by visitor cap).
+	// Also verify [mlbs_lang] fails closed to wp_kses_post() whenever no post author can be verified ($author_id === 0).
 	wp_set_current_user( 0 );
 	$anon_rendered = OutputFilter::sanitize_secondary_html( $adm_body );
-	$sc_rendered   = $plugin->switcher()->conditional_lang_shortcode( array(), $admin_payload );
+	$sc_no_post    = $plugin->switcher()->conditional_lang_shortcode( array(), $admin_payload );
 	wp_set_current_user( $users['admin'] );
 	$admin_rendered = OutputFilter::sanitize_secondary_html( $adm_body );
 	$assert( $anon_rendered === $admin_rendered, 'T-01: Render sanitizer output is 100% visitor-cap independent' );
 	$assert(
-		str_contains( $sc_rendered, 'sandbox="allow-scripts allow-popups allow-forms"' )
-		&& ! str_contains( $sc_rendered, 'allow-same-origin' )
-		&& ! str_contains( $sc_rendered, 'http://insecure.example' )
-		&& ! str_contains( strtolower( $sc_rendered ), '<script' ),
-		'T-01: [mlbs_lang] shortcode render enforces https + safe sandbox + strips script without visitor cap check'
+		str_contains( $sc_no_post, 'Admin embed' )
+		&& ! str_contains( strtolower( $sc_no_post ), '<iframe' )
+		&& ! str_contains( strtolower( $sc_no_post ), '<script' ),
+		'T-01: [mlbs_lang] without verifiable post author fails closed via wp_kses_post (strips <iframe> and <script>)'
 	);
 
 	// 1e. External AI path ALWAYS uses wp_kses_post() even when triggered by Administrator!
@@ -1096,13 +1096,114 @@ try {
 	}
 
 	// 8. Switcher::allowed_switcher_html() preserves valid switcher UI while stripping XSS attributes/tags.
+	$orig_target_locales = $plugin->settings()->get( 'target_locales', array() );
+	if ( empty( $orig_target_locales ) ) {
+		$src_loc      = (string) $plugin->settings()->get( 'source_locale', 'id_ID' );
+		$dummy_target = 'en_US' === $src_loc ? 'id_ID' : 'en_US';
+		$plugin->settings()->update( array( 'target_locales' => array( $dummy_target ) ) );
+	}
 	$sw_html = $plugin->switcher()->render( array( 'style' => 'dropdown', 'show_flags' => true ) );
+	if ( empty( $orig_target_locales ) ) {
+		$plugin->settings()->update( array( 'target_locales' => array() ) );
+	}
 	$sw_kses = wp_kses( $sw_html . '<script>alert(1)</script><a href="https://example.com" onmouseover="alert(2)">X</a>', \MultiBasa\Frontend\Switcher::allowed_switcher_html() );
 	$assert(
 		str_contains( $sw_kses, 'aria-expanded=' )
 		&& ! str_contains( strtolower( $sw_kses ), '<script' )
 		&& ! str_contains( strtolower( $sw_kses ), 'onmouseover' ),
 		'T-10: Switcher::allowed_switcher_html() preserves accessible switcher markup and strips script/event handlers'
+	);
+
+	// 9. T-11 Red-Team RBAC & Sanitization Parity Checks:
+	// (a) Subscriber cannot satisfy Roles::can_translate_user() for themselves (no WP core edit_user self bypass)
+	//     and receives 403 directly from permission_callback on POST /live-editor/save kind=user.
+	$rest_ctrl = new \MultiBasa\Admin\RestController( $plugin );
+	wp_set_current_user( $users['subscriber'] );
+	$assert( false === Roles::can_translate_user( $users['subscriber'] ), 'T-11: Subscriber cannot satisfy Roles::can_translate_user() for own user ID' );
+	$sub_user_req = new \WP_REST_Request( 'POST', '/multibasa/v1/live-editor/save' );
+	$sub_user_req->set_header( 'Content-Type', 'application/json' );
+	$sub_user_req->set_body(
+		(string) wp_json_encode(
+			array(
+				'kind'            => 'user',
+				'object_id'       => $users['subscriber'],
+				'field_key'       => 'description',
+				'locale'          => $test_locale,
+				'translated_text' => 'Subscriber Bio Injection',
+			)
+		)
+	);
+	$assert( false === $rest_ctrl->can_save_live_editor_item( $sub_user_req ), 'T-11: Subscriber rejected directly at can_save_live_editor_item() permission_callback for kind=user' );
+
+	// (b) Non-translator Author rejected directly at permission_callback for kind=comment on own post's comment.
+	wp_set_current_user( $users['author'] );
+	$auth_cmt_req = new \WP_REST_Request( 'POST', '/multibasa/v1/live-editor/save' );
+	$auth_cmt_req->set_header( 'Content-Type', 'application/json' );
+	$auth_cmt_req->set_body(
+		(string) wp_json_encode(
+			array(
+				'kind'            => 'comment',
+				'object_id'       => $cmt_id,
+				'field_key'       => 'comment_content',
+				'locale'          => $test_locale,
+				'translated_text' => 'Author Comment Bypass',
+			)
+		)
+	);
+	$assert( false === $rest_ctrl->can_save_live_editor_item( $auth_cmt_req ), 'T-11: Non-translator Author rejected directly at can_save_live_editor_item() for kind=comment' );
+
+	// (c) Non-translator Editor rejected directly at permission_callback for kind=term and GET /live-editor/context?term_id=...
+	wp_set_current_user( $users['editor'] );
+	$ed_term_save_req = new \WP_REST_Request( 'POST', '/multibasa/v1/live-editor/save' );
+	$ed_term_save_req->set_header( 'Content-Type', 'application/json' );
+	$ed_term_save_req->set_body(
+		(string) wp_json_encode(
+			array(
+				'kind'            => 'term',
+				'object_id'       => $term_id,
+				'field_key'       => 'name',
+				'locale'          => $test_locale,
+				'translated_text' => 'Editor Term Bypass',
+			)
+		)
+	);
+	$assert( false === $rest_ctrl->can_save_live_editor_item( $ed_term_save_req ), 'T-11: Non-translator Editor rejected directly at can_save_live_editor_item() for kind=term' );
+	$ed_term_ctx_req = new \WP_REST_Request( 'GET', '/multibasa/v1/live-editor/context' );
+	$ed_term_ctx_req->set_param( 'term_id', $term_id );
+	$ed_term_ctx_req->set_param( 'locale', $test_locale );
+	$assert( false === $rest_ctrl->can_view_live_editor_context( $ed_term_ctx_req ), 'T-11: Non-translator Editor rejected directly at can_view_live_editor_context() for term_id' );
+
+	// (d) OutputFilter::preserve_new_source_media_and_links rejects case-insensitive JAVASCRIPT:/vbscript:/data: links & images.
+	$mixed_src = '<p><strong><a href="JAVASCRIPT:alert(1)">Click</a></strong><img src="data:image/svg+xml,<svg onload=alert(1)>"></p>';
+	$mixed_tr  = '<p><strong>Klik</strong></p>';
+	$preserved = OutputFilter::preserve_new_source_media_and_links( $mixed_src, $mixed_tr );
+	$assert(
+		! str_contains( strtolower( $preserved ), 'javascript:' )
+		&& ! str_contains( strtolower( $preserved ), 'data:image' ),
+		'T-11: preserve_new_source_media_and_links() rejects uppercase JAVASCRIPT: href and data: img src'
+	);
+
+	// (e) OutputFilter::filter_visual_gettext enforces strict GettextTranslator sanitization (strips <style>, style="", <script>).
+	$gt_ref = new \ReflectionProperty( OutputFilter::class, 'active_visual_map' );
+	$gt_ref->setAccessible( true );
+	$prev_vmap = $gt_ref->getValue( $plugin->output() );
+	$gt_ref->setValue(
+		$plugin->output(),
+		array(
+			'Click <a href="%s">here</a>' => '<style>body{display:none}</style><a href="https://example.com" style="color:red" onclick="alert(1)">disini</a>',
+			'Plain label'                 => '<script>alert(1)</script><b>Label Baru</b>',
+		)
+	);
+	$gt_html_out  = $plugin->output()->filter_visual_gettext( 'Click <a href="%s">here</a>', 'Click <a href="%s">here</a>', 'default' );
+	$gt_plain_out = $plugin->output()->filter_visual_gettext( 'Plain label', 'Plain label', 'default' );
+	$gt_ref->setValue( $plugin->output(), $prev_vmap );
+	$assert(
+		! str_contains( strtolower( $gt_html_out ), '<style' )
+		&& ! str_contains( strtolower( $gt_html_out ), 'style=' )
+		&& ! str_contains( strtolower( $gt_html_out ), 'onclick=' )
+		&& str_contains( $gt_html_out, 'href="https://example.com"' )
+		&& 'Label Baru' === $gt_plain_out,
+		'T-11: filter_visual_gettext() strips <style>, inline style=, onclick=, and HTML tags on plain gettext sources'
 	);
 
 	$debug_log_end   = file_exists( $debug_log_path ) ? (int) filesize( $debug_log_path ) : 0;

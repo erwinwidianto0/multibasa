@@ -330,7 +330,10 @@ final class Switcher {
 		if ( $author_id > 0 ) {
 			return OutputFilter::sanitize_secondary_html_for_user( $rendered, $author_id );
 		}
-		return OutputFilter::sanitize_secondary_html( $rendered );
+		// Fail closed whenever no post author can be verified (never grant expanded iframe/form/svg allowlist).
+		return function_exists( 'wp_kses_post' )
+			? wp_kses_post( $rendered )
+			: strip_tags( $rendered ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- Pre-WP unit test fallback only.
 	}
 
 	/**

@@ -735,13 +735,19 @@ final class GettextTranslator {
 	}
 
 	/**
-	 * Strictly sanitize gettext translation entries before compiling into runtime catalogs
-	 * to prevent arbitrary JavaScript, CSS, or unsafe HTML injection.
+	 * Strictly sanitize a single gettext translation string against PHP, JS, CSS, and unsafe HTML.
 	 *
-	 * @param array<int, array<string, mixed>> $entries Raw entries payload.
-	 * @return array<int, array<string, mixed>>
+	 * Plain-text source strings are stripped to plain text; source strings that themselves contain
+	 * inline HTML are filtered through a narrow inline allowlist with zero `style` or `on*` attributes.
+	 *
+	 * @param string $val        Raw translation string.
+	 * @param string $source_ref Original msgid reference string.
+	 * @return string
 	 */
-	public static function sanitize_gettext_entries( array $entries ): array {
+	public static function sanitize_gettext_value( string $val, string $source_ref = '' ): string {
+		if ( '' === $val ) {
+			return '';
+		}
 		$allowed_html = array(
 			'a'      => array(
 				'href'   => true,
@@ -761,28 +767,34 @@ final class GettextTranslator {
 			'abbr'   => array( 'title' => true ),
 		);
 
-		$clean_value = static function ( string $val, string $source_ref ) use ( $allowed_html ): string {
-			if ( '' === $val ) {
-				return '';
-			}
-			// Always strip PHP tags and <script> / <style> blocks completely first (never permit arbitrary PHP/JS/CSS).
-			$val = (string) preg_replace( '/<\?(?:php|=)?.*?\?>/is', '', $val );
-			$val = str_ireplace( array( '<?php', '<?=', '<?' ), '', $val );
-			$val = (string) preg_replace( '#<(script|style)\b[^>]*>.*?</\1>#is', '', $val );
-			$has_source_html = (bool) preg_match( '/<[a-z][^>]*>/i', $source_ref );
-			if ( ! $has_source_html ) {
-				return function_exists( 'wp_strip_all_tags' )
-					? wp_strip_all_tags( $val )
-					: strip_tags( $val ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
-			}
-			if ( function_exists( 'wp_kses' ) ) {
-				return wp_kses( $val, $allowed_html, array( 'http', 'https', 'mailto' ) );
-			}
-			$stripped = strip_tags( $val, '<a><strong><b><em><i><span><br><code><small><abbr>' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
-			$stripped = (string) preg_replace( '/\s(?:on[a-z]+|style)\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $stripped );
-			$stripped = (string) preg_replace( '/\b(href|src)\s*=\s*(["\'])\s*(?:javascript|vbscript|data):[^"\']*\2/i', '$1=$2#$2', $stripped );
-			return $stripped;
-		};
+		// Always strip PHP tags and <script> / <style> blocks completely first (never permit arbitrary PHP/JS/CSS).
+		$val             = (string) preg_replace( '/<\?(?:php|=)?.*?\?>/is', '', $val );
+		$val             = str_ireplace( array( '<?php', '<?=', '<?' ), '', $val );
+		$val             = (string) preg_replace( '#<(script|style)\b[^>]*>.*?</\1>#is', '', $val );
+		$has_source_html = (bool) preg_match( '/<[a-z][^>]*>/i', $source_ref );
+		if ( ! $has_source_html ) {
+			return function_exists( 'wp_strip_all_tags' )
+				? wp_strip_all_tags( $val )
+				: strip_tags( $val ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
+		}
+		if ( function_exists( 'wp_kses' ) ) {
+			return wp_kses( $val, $allowed_html, array( 'http', 'https', 'mailto' ) );
+		}
+		$stripped = strip_tags( $val, '<a><strong><b><em><i><span><br><code><small><abbr>' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
+		$stripped = (string) preg_replace( '/\s(?:on[a-z]+|style)\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $stripped );
+		$stripped = (string) preg_replace( '/\b(href|src)\s*=\s*(["\'])\s*(?:javascript|vbscript|data):[^"\']*\2/i', '$1=$2#$2', $stripped );
+		return $stripped;
+	}
+
+	/**
+	 * Strictly sanitize gettext translation entries before compiling into runtime catalogs
+	 * to prevent arbitrary JavaScript, CSS, or unsafe HTML injection.
+	 *
+	 * @param array<int, array<string, mixed>> $entries Raw entries payload.
+	 * @return array<int, array<string, mixed>>
+	 */
+	public static function sanitize_gettext_entries( array $entries ): array {
+		$clean_value = static fn( string $val, string $source_ref ): string => self::sanitize_gettext_value( $val, $source_ref );
 
 		$sanitized = array();
 		foreach ( $entries as $entry ) {

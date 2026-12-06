@@ -507,12 +507,12 @@ final class Plugin {
 		if ( 'product' !== $post_type ) {
 			return $response;
 		}
-		if ( taxonomy_exists( 'product_cat' ) ) {
+		if ( taxonomy_exists( 'product_cat' ) && Roles::is_viewable_taxonomy( 'product_cat' ) ) {
 			$product_cats = array();
 			$raw_cats     = get_terms( array( 'taxonomy' => 'product_cat', 'hide_empty' => false ) );
 			if ( is_array( $raw_cats ) ) {
 				foreach ( $raw_cats as $t ) {
-					if ( $t instanceof \WP_Term ) {
+					if ( $t instanceof \WP_Term && Roles::can_translate_term( (int) $t->term_id ) ) {
 						$product_cats[] = array(
 							'id'   => (int) $t->term_id,
 							'name' => (string) $t->name,

@@ -323,7 +323,7 @@ final class Roles {
 		if ( ! ( get_userdata( $target_user_id ) instanceof \WP_User ) ) {
 			return false;
 		}
-		if ( self::user_has_cap( $actor_id, 'manage_options' ) || self::user_has_cap( $actor_id, 'edit_user', $target_user_id ) ) {
+		if ( self::user_has_cap( $actor_id, 'manage_options' ) || self::user_has_cap( $actor_id, 'edit_users' ) ) {
 			return true;
 		}
 		$can_tr = $actor_id > 0 ? self::can_user_translate( $actor_id ) : self::can_translate();
