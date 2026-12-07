@@ -51,13 +51,15 @@ class StorefrontNavigationTest extends TestCase
             ->assertDontSee('avatar-1.svg', false)
             ->assertDontSee('1. Tombol ganti bahasa');
 
-        // Default Video Sitemap & Sitemap Index remain valid XML endpoints
+        // Sitemap Index excludes /video-sitemap.xml when no published guides embed video players,
+        // while /video-sitemap.xml itself remains a valid XML endpoint.
         $this->get(route('seo.sitemap-index'))
             ->assertOk()
-            ->assertSee('/video-sitemap.xml', false);
+            ->assertDontSee('/video-sitemap.xml', false);
         $this->get(route('seo.video-sitemap'))
             ->assertOk()
-            ->assertSee('<urlset', false);
+            ->assertSee('<urlset', false)
+            ->assertDontSee('<video:video>', false);
 
         // 2. Features Page (ID at /id/fitur & EN default at /features)
         $this->get(lroute('features', [], 'id'))

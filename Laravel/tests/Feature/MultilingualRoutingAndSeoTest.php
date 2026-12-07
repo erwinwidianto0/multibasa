@@ -586,4 +586,92 @@ class MultilingualRoutingAndSeoTest extends TestCase
         $this->assertStringContainsString('<script data-cfasync="false">window.__mlbsI18n =', $adminHtml);
         $this->assertStringNotContainsString('<script>window.__mlbsI18n =', $adminHtml);
     }
+
+    public function test_subpages_emit_breadcrumbs_software_app_ids_are_distinct_and_video_sitemap_tracks_real_embeds(): void
+    {
+        $this->seed(\Database\Seeders\PlanSeeder::class);
+        $this->seed(\Database\Seeders\GuideSeeder::class);
+        $this->seed(\Database\Seeders\MultilingualContentSeeder::class);
+
+        // 1. Homepage / (EN) and /id (ID) emit distinct SoftwareApplication @id values, retain FAQPage, omit Product, and omit BreadcrumbList
+        $enHomeSchemas = collect($this->extractJsonLdSchemas((string) $this->get('/')->assertOk()->getContent()));
+        $idHomeSchemas = collect($this->extractJsonLdSchemas((string) $this->get('/id')->assertOk()->getContent()));
+
+        $enSw = $enHomeSchemas->firstWhere('@type', 'SoftwareApplication');
+        $idSw = $idHomeSchemas->firstWhere('@type', 'SoftwareApplication');
+        $this->assertIsArray($enSw);
+        $this->assertIsArray($idSw);
+        $this->assertStringNotContainsString('/id/#software', (string) ($enSw['@id'] ?? ''));
+        $this->assertStringEndsWith('/#software', (string) ($enSw['@id'] ?? ''));
+        $this->assertStringEndsWith('/id/#software', (string) ($idSw['@id'] ?? ''));
+        $this->assertNotSame($enSw['@id'], $idSw['@id']);
+
+        $this->assertNull($enHomeSchemas->firstWhere('@type', 'Product'));
+        $this->assertNull($enHomeSchemas->firstWhere('@type', 'BreadcrumbList'));
+        $this->assertNotNull($enHomeSchemas->firstWhere('@type', 'FAQPage'));
+        $this->assertNull($idHomeSchemas->firstWhere('@type', 'BreadcrumbList'));
+        $this->assertNotNull($idHomeSchemas->firstWhere('@type', 'FAQPage'));
+
+        // 2. All 7 storefront subpages in EN and ID emit exactly 1 valid 2-level BreadcrumbList
+        $subpages = [
+            '/features' => 'Features',
+            '/pricing' => 'Pricing',
+            '/about' => 'About',
+            '/docs' => 'Docs',
+            '/contact' => 'Contact',
+            '/terms' => 'Terms of Service',
+            '/privacy' => 'Privacy Policy',
+            '/id/fitur' => 'Fitur',
+            '/id/harga' => 'Harga',
+            '/id/tentang' => 'Tentang',
+            '/id/panduan' => 'Panduan',
+            '/id/kontak' => 'Kontak',
+            '/id/terms' => 'Syarat & Ketentuan Layanan',
+            '/id/privacy' => 'Kebijakan Privasi',
+        ];
+        foreach ($subpages as $url => $expectedLabel) {
+            $schemas = collect($this->extractJsonLdSchemas((string) $this->get($url)->assertOk()->getContent()));
+            $breadcrumbs = $schemas->where('@type', 'BreadcrumbList')->values();
+            $this->assertCount(1, $breadcrumbs, "Expected exactly 1 BreadcrumbList on {$url}");
+            $items = $breadcrumbs->first()['itemListElement'] ?? [];
+            $this->assertCount(2, $items, "Expected 2-level BreadcrumbList on {$url}");
+            $this->assertSame(1, $items[0]['position'] ?? null);
+            $this->assertSame(2, $items[1]['position'] ?? null);
+            $this->assertSame($expectedLabel, $items[1]['name'] ?? null);
+            $this->assertStringEndsWith($url, (string) ($items[1]['item'] ?? ''));
+        }
+
+        // 3. Pricing keeps pure SoftwareApplication + FAQPage + BreadcrumbList (no Product schema)
+        $pricingSchemas = collect($this->extractJsonLdSchemas((string) $this->get('/pricing')->assertOk()->getContent()));
+        $this->assertNotNull($pricingSchemas->firstWhere('@type', 'SoftwareApplication'));
+        $this->assertNotNull($pricingSchemas->firstWhere('@type', 'FAQPage'));
+        $this->assertNull($pricingSchemas->firstWhere('@type', 'Product'));
+
+        // 4. Single guide and HTML sitemap emit exactly 1 BreadcrumbList (no duplicates)
+        $singleGuideSchemas = collect($this->extractJsonLdSchemas((string) $this->get('/docs/installation-quickstart')->assertOk()->getContent()));
+        $this->assertCount(1, $singleGuideSchemas->where('@type', 'BreadcrumbList'));
+        $sitemapSchemas = collect($this->extractJsonLdSchemas((string) $this->get('/sitemap')->assertOk()->getContent()));
+        $this->assertCount(1, $sitemapSchemas->where('@type', 'BreadcrumbList'));
+
+        // 5. Video sitemap excludes stale homepage YouTube entries and only activates when a published guide embeds a real video iframe
+        $this->get('/sitemap_index.xml')->assertOk()->assertDontSee('/video-sitemap.xml', false);
+        $emptyVideoXml = (string) $this->get('/video-sitemap.xml')->assertOk()->getContent();
+        $this->assertStringNotContainsString('<video:video>', $emptyVideoXml);
+
+        $videoGuide = Guide::query()->create([
+            'title' => 'Tutorial Video Demo MultiBasa',
+            'slug' => 'tutorial-video-demo-multibasa',
+            'excerpt' => 'Panduan dengan embed video YouTube nyata.',
+            'content_html' => '<p>Tonton demo:</p><iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe>',
+            'status' => Guide::STATUS_PUBLISHED,
+            'read_time' => 3,
+            'published_at' => now()->subMinute(),
+        ]);
+
+        $this->get('/sitemap_index.xml')->assertOk()->assertSee('/video-sitemap.xml', false);
+        $populatedVideoXml = (string) $this->get('/video-sitemap.xml')->assertOk()->getContent();
+        $this->assertStringContainsString($videoGuide->slug, $populatedVideoXml);
+        $this->assertStringContainsString('https://www.youtube.com/embed/dQw4w9WgXcQ', $populatedVideoXml);
+        $this->assertStringNotContainsString('5wClgjI6qvo', $populatedVideoXml);
+    }
 }

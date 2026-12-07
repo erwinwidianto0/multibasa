@@ -1068,7 +1068,7 @@ class SeoSettingsService
         if ($canonicalPageUrl === '') {
             if ($baseRoute === 'home') {
                 $canonicalPageUrl = $isDefault ? $base . '/' : $base . $homeRelPath;
-            } elseif (in_array($baseRoute, ['pricing', 'contact', 'docs', 'about', 'features', 'seo.html-sitemap'], true)) {
+            } elseif (in_array($baseRoute, ['pricing', 'contact', 'docs', 'about', 'features', 'terms', 'privacy', 'seo.html-sitemap'], true)) {
                 $canonicalPageUrl = $base . $localeMgr->route($baseRoute, [], $targetLocale, false);
             } else {
                 $canonicalPageUrl = $localizedHomeUrl;
@@ -1266,7 +1266,7 @@ class SeoSettingsService
                 'free' => $freeFormatted,
                 'min' => $minFormatted,
             ], $targetLocale));
-            $softwareId = ($isId ? $base : $localizedHomeUrl) . '/#software';
+            $softwareId = ($isDefault ? $base : $localizedHomeUrl) . '/#software';
             $screenshotUrl = $this->normalizeCanonicalUrlScheme(
                 ! empty($settings['og_image_url'])
                     ? (string) $settings['og_image_url']
@@ -1313,6 +1313,46 @@ class SeoSettingsService
             );
             if ($faqSchema !== null) {
                 $schemas[] = $faqSchema;
+            }
+        }
+
+        // Page-level BreadcrumbList Schema for 7 storefront subpages across all 15 locales
+        // (docs.show and seo.html-sitemap emit their own dedicated BreadcrumbList schemas).
+        $breadcrumbLabelKeys = [
+            'features' => 'nav.features',
+            'pricing' => 'nav.pricing',
+            'about' => 'nav.about',
+            'docs' => 'nav.docs',
+            'contact' => 'nav.contact',
+            'terms' => 'legal.terms_title',
+            'privacy' => 'legal.privacy_title',
+        ];
+        if (isset($breadcrumbLabelKeys[$baseRoute])) {
+            $breadcrumbCfg = $this->breadcrumbConfig($settings, $targetLocale);
+            if ($breadcrumbCfg['enabled']) {
+                $homeItemUrl = $isDefault ? $base . '/' : $base . $homeRelPath;
+                $pageLabel = trim((string) __($breadcrumbLabelKeys[$baseRoute], [], $targetLocale));
+                if ($pageLabel !== '') {
+                    $schemas[] = [
+                        '@context' => 'https://schema.org',
+                        '@type' => 'BreadcrumbList',
+                        '@id' => $canonicalPageUrl . '#breadcrumb',
+                        'itemListElement' => [
+                            [
+                                '@type' => 'ListItem',
+                                'position' => 1,
+                                'name' => $breadcrumbCfg['home_label'],
+                                'item' => $homeItemUrl,
+                            ],
+                            [
+                                '@type' => 'ListItem',
+                                'position' => 2,
+                                'name' => $pageLabel,
+                                'item' => $canonicalPageUrl,
+                            ],
+                        ],
+                    ];
+                }
             }
         }
 
@@ -2201,15 +2241,11 @@ XSL;
             $entries[] = ['loc' => $base.'/category-sitemap.xml', 'lastmod' => $maxAtom([$catMax])];
         }
         if ($this->isModuleEnabled('seo_mod_video_sitemap', $all) && $this->countVideoGuides($all) > 0) {
-            $homeViewMtime = @filemtime(resource_path('views/storefront/home.blade.php')) ?: null;
-            $videoDates = $homeViewMtime ? [\Illuminate\Support\Carbon::createFromTimestamp($homeViewMtime)] : [];
             $videoMax = $this->indexablePublishedGuides($excluded)
                 ->get(['content_html', 'updated_at', 'published_at'])
                 ->filter(static fn (Guide $g): bool => preg_match('/<iframe[^>]+src=["\'][^"\']*(youtube\.com|youtu\.be|youtube-nocookie\.com|vimeo\.com)/i', (string) ($g->content_html ?? '')) === 1)
                 ->max('updated_at');
-            if ($videoMax) {
-                $videoDates[] = $videoMax;
-            }
+            $videoDates = $videoMax ? [$videoMax] : [];
             $entries[] = ['loc' => $base.'/video-sitemap.xml', 'lastmod' => $maxAtom($videoDates)];
         }
         if ($this->isModuleEnabled('seo_mod_news_sitemap', $all)) {
@@ -2495,36 +2531,8 @@ XSL;
         $xml .= "<?xml-stylesheet type=\"text/css\" href=\"/sitemap.css?v=5\"?>\n";
         $xml .= "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:video=\"http://www.google.com/schemas/sitemap-video/1.1\">\n";
 
-        $homeViewMtime = @filemtime(resource_path('views/storefront/home.blade.php'));
-        $homeLastMod = ($homeViewMtime ? \Illuminate\Support\Carbon::createFromTimestamp($homeViewMtime) : now())->toAtomString();
         $localeMgr = locale_manager();
         $defaultCode = $localeMgr->defaultLocale();
-        $videoHomeUrls = [$defaultCode => $base.'/'];
-        foreach ($localeMgr->prefixedLocales() as $prefCode) {
-            $videoHomeUrls[$prefCode] = $base.'/'.$prefCode;
-        }
-        foreach ($videoHomeUrls as $locCode => $pageUrl) {
-            $hv = $this->heroVideoMetadata($locCode, $all);
-            $loc = htmlspecialchars($pageUrl, ENT_XML1 | ENT_COMPAT, 'UTF-8');
-            $title = htmlspecialchars((string) $hv['title'], ENT_XML1 | ENT_COMPAT, 'UTF-8');
-            $desc = htmlspecialchars(substr((string) $hv['description'], 0, 2048), ENT_XML1 | ENT_COMPAT, 'UTF-8');
-            $thumb = htmlspecialchars((string) ($hv['thumbnail_urls'][0] ?? ''), ENT_XML1 | ENT_COMPAT, 'UTF-8');
-            $player = htmlspecialchars((string) $hv['embed_url'], ENT_XML1 | ENT_COMPAT, 'UTF-8');
-            $pub = htmlspecialchars((string) $hv['upload_date'], ENT_XML1 | ENT_COMPAT, 'UTF-8');
-            $dur = (int) $hv['duration_seconds'];
-
-            $xml .= "  <url>\n    <loc>{$loc}</loc>\n    <lastmod>{$homeLastMod}</lastmod>\n";
-            $xml .= "    <video:video>\n";
-            $xml .= "      <video:thumbnail_loc>{$thumb}</video:thumbnail_loc>\n";
-            $xml .= "      <video:title>{$title}</video:title>\n";
-            $xml .= "      <video:description>{$desc}</video:description>\n";
-            $xml .= "      <video:player_loc>{$player}</video:player_loc>\n";
-            $xml .= "      <video:duration>{$dur}</video:duration>\n";
-            $xml .= "      <video:publication_date>{$pub}</video:publication_date>\n";
-            $xml .= "      <video:family_friendly>yes</video:family_friendly>\n";
-            $xml .= "      <video:live>no</video:live>\n";
-            $xml .= "    </video:video>\n  </url>\n";
-        }
 
         foreach ($guides as $guide) {
             preg_match_all('/<iframe[^>]+src=["\']([^"\']+)["\'][^>]*>/i', (string) $guide->content_html, $matches);
@@ -3015,7 +3023,7 @@ XSL;
     {
         $all = $settings ?? $this->allSettings();
         $excluded = $this->excludedSlugs($all);
-        $count = 1; // Homepage interactive YouTube showcase video (/)
+        $count = 0;
 
         foreach ($this->indexablePublishedGuides($excluded)->get(['content_html']) as $guide) {
             if (preg_match('/<iframe[^>]+src=["\'][^"\']*(youtube\.com|youtu\.be|youtube-nocookie\.com|vimeo\.com)/i', (string) ($guide->content_html ?? '')) === 1) {

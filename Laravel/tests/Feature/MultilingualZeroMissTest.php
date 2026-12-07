@@ -667,8 +667,9 @@ class MultilingualZeroMissTest extends TestCase
         $this->assertStringContainsString('hreflang="zh-Hans"', $pageSitemap);
 
         $videoSitemap = $this->get('/video-sitemap.xml')->assertOk()->getContent();
-        $this->assertStringContainsString('/ja</loc>', $videoSitemap);
-        $this->assertStringContainsString('/ar</loc>', $videoSitemap);
+        $this->assertStringNotContainsString('/ja</loc>', $videoSitemap);
+        $this->assertStringNotContainsString('/ar</loc>', $videoSitemap);
+        $this->assertStringNotContainsString('<video:video>', $videoSitemap);
 
         $jaFeed = $this->get('/ja/feed.xml')->assertOk()->getContent();
         $this->assertStringContainsString('<language>ja-JP</language>', $jaFeed);
