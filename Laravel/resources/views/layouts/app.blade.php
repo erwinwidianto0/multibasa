@@ -276,7 +276,7 @@
     @if($scriptsEnabled && !empty($seoSettings['custom_head_code']))
         {!! $seoSettings['custom_head_code'] !!}
     @endif
-    <script>window.__mlbsI18n = @json($mlbsJsI18n);</script>
+    <script data-cfasync="false">window.__mlbsI18n = @json($mlbsJsI18n);</script>
     <script data-cfasync="false">
         (function() {
             try {
@@ -562,7 +562,7 @@
             </div>
         </div>
     </header>
-    <script>(function(){var h=document.getElementById('siteHeader');if(!h)return;var t=parseInt(h.dataset.scrollThreshold||'1',10);var u=function(){if((window.scrollY||document.documentElement.scrollTop||0)>t)h.dataset.scrolled='true';else delete h.dataset.scrolled;};u();window.addEventListener('scroll',u,{passive:true});window.addEventListener('scrollend',u,{passive:true});})();</script>
+    <script data-cfasync="false">(function(){var h=document.getElementById('siteHeader');if(!h)return;var t=parseInt(h.dataset.scrollThreshold||'1',10);var u=function(){if((window.scrollY||document.documentElement.scrollTop||0)>t)h.dataset.scrolled='true';else delete h.dataset.scrolled;};u();window.addEventListener('scroll',u,{passive:true});window.addEventListener('scrollend',u,{passive:true});})();</script>
 
     @if($suggestedBannerLocale)
         @php

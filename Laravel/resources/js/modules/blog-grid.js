@@ -42,7 +42,7 @@ export function initArcBlogGrid() {
     const readerBreadcrumbCat = readerEl ? readerEl.querySelector('.arc-breadcrumb-category') : null;
     const readerUpdatedSep = readerEl ? readerEl.querySelector('.arc-blog-meta-updated-sep') : null;
     const readerUpdated = readerEl ? readerEl.querySelector('.arc-blog-meta-updated') : null;
-    const defaultDocsTitle = getMlbsI18n().docsDefaultTitle || 'Panduan Instalasi dan Dokumentasi Teknis: MultiBasa';
+    const defaultDocsTitle = getMlbsI18n().docsDefaultTitle || 'Installation & Usage Guides: MultiBasa';
 
     // Reader UX Enhancements: Feedback Widget & Image Lightbox
     const feedbackRoot = readerEl ? readerEl.querySelector('[data-feedback-root]') : null;
@@ -100,12 +100,28 @@ export function initArcBlogGrid() {
     const relatedDesc = relatedSection ? relatedSection.querySelector('.arc-related-description') : null;
     const troubleshootingSection = document.getElementById('troubleshooting-section');
 
-    const allCategoryLabel = getMlbsI18n().allCategory || 'Semua';
+    const allFilterBtn = indexEl
+        ? (indexEl.querySelector('.arc-blog-filter[data-filter-all="true"]')
+            || indexEl.querySelector('.arc-blog-filter:not([data-category-slug])'))
+        : null;
+    const resolveAllCategoryLabel = () => (
+        (allFilterBtn ? allFilterBtn.getAttribute('data-category') : '')
+        || getMlbsI18n().allCategory
+        || 'All'
+    ).trim();
+    const isAllFilterElement = (btn) => Boolean(
+        btn && (
+            btn === allFilterBtn
+            || btn.getAttribute('data-filter-all') === 'true'
+            || !btn.hasAttribute('data-category-slug')
+        )
+    );
     const urlParams = new URLSearchParams(window.location.search);
     const activePressedFilter = indexEl ? indexEl.querySelector('.arc-blog-filter[aria-pressed="true"]') : null;
+    let isAllCategory = !activePressedFilter || isAllFilterElement(activePressedFilter);
     let currentCategory = activePressedFilter
-        ? (activePressedFilter.getAttribute('data-category') || allCategoryLabel)
-        : allCategoryLabel;
+        ? (activePressedFilter.getAttribute('data-category') || resolveAllCategoryLabel())
+        : resolveAllCategoryLabel();
     let searchQuery = (urlParams.get('q') || '').trim().toLowerCase();
     let currentPage = 1;
     const pageSize = 6;
@@ -117,9 +133,9 @@ export function initArcBlogGrid() {
         try {
             return new URL(docsBaseUrl, window.location.origin).pathname;
         } catch {
-            return '/panduan';
+            return '/docs';
         }
-    })()).replace(/\/+$/, '') || '/panduan';
+    })()).replace(/\/+$/, '') || '/docs';
 
     let parsedIndexSwitchMap = {
         id: (root.getAttribute('data-index-switch-id') || '').trim(),
@@ -141,7 +157,7 @@ export function initArcBlogGrid() {
         alternateUrls: {
             id: (root.getAttribute('data-index-alt-id') || '').trim(),
             en: (root.getAttribute('data-index-alt-en') || '').trim(),
-            'x-default': (root.getAttribute('data-index-alt-id') || '').trim(),
+            'x-default': (root.getAttribute('data-index-alt-en') || root.getAttribute('data-index-alt-id') || '').trim(),
         },
     };
 
@@ -170,7 +186,7 @@ export function initArcBlogGrid() {
                     <div class="arc-blog-byline">
                         <img class="arc-blog-avatar" src="${escapeHtml(post.author.avatar)}" alt="" width="26" height="26" loading="lazy">
                         <span class="arc-blog-author-name">${escapeHtml(post.author.name)}</span>
-                        <span class="arc-blog-read-time">${escapeHtml(post.readTime)} ${escapeHtml(getMlbsI18n().minRead || 'min baca')}</span>
+                        <span class="arc-blog-read-time">${escapeHtml(post.readTime)} ${escapeHtml(getMlbsI18n().minRead || 'min read')}</span>
                     </div>
                 </div>
             </a>
@@ -186,9 +202,11 @@ export function initArcBlogGrid() {
     function updateView() {
         if (!indexEl || !gridContainer || !featuredContainer || !emptyEl) return;
         const sorted = [...posts].sort((a, b) => b.date.localeCompare(a.date));
-        let filtered = currentCategory === allCategoryLabel
+        const allLabel = resolveAllCategoryLabel();
+        const showingAll = isAllCategory || currentCategory.trim().toLowerCase() === allLabel.toLowerCase();
+        let filtered = showingAll
             ? sorted
-            : sorted.filter(p => p.category.toLowerCase() === currentCategory.toLowerCase());
+            : sorted.filter(p => String(p.category || '').toLowerCase() === currentCategory.toLowerCase());
         if (searchQuery) {
             filtered = filtered.filter(p =>
                 `${p.title || ''} ${p.excerpt || ''} ${p.category || ''}`.toLowerCase().includes(searchQuery)
@@ -222,7 +240,7 @@ export function initArcBlogGrid() {
             gridContainer.innerHTML = '';
             gridContainer.style.display = 'none';
             const tpl = getMlbsI18n().docsEmptyCategory || '';
-            const label = currentCategory === allCategoryLabel ? '' : currentCategory;
+            const label = showingAll ? '' : currentCategory;
             emptyEl.textContent = tpl ? tpl.replace(':category', label).replace(/\s{2,}/g, ' ').trim() : '';
             emptyEl.hidden = emptyEl.textContent === '';
             emptyEl.style.display = emptyEl.hidden ? 'none' : 'block';
@@ -1159,7 +1177,8 @@ export function initArcBlogGrid() {
                 b.setAttribute('aria-pressed', 'false');
             });
             btn.setAttribute('aria-pressed', 'true');
-            currentCategory = btn.getAttribute('data-category');
+            isAllCategory = isAllFilterElement(btn);
+            currentCategory = btn.getAttribute('data-category') || resolveAllCategoryLabel();
             currentPage = 1;
             updateView();
         });

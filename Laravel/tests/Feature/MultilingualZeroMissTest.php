@@ -145,7 +145,7 @@ class MultilingualZeroMissTest extends TestCase
             $this->assertStringNotContainsString('&lt;code&gt;', $html, "Escaped <code> literal detected on {$url}");
             $htmlWithoutCodeTags = (string) preg_replace('/<code\b[^>]*>.*?<\/code>/is', '', $html);
             $this->assertStringNotContainsString('&lt;strong&gt;', $htmlWithoutCodeTags, "Escaped <strong> literal detected on {$url}");
-            $visibleHtml = (string) preg_replace('/<script>window\.__mlbsI18n\s*=.*?<\/script>/s', '', $html);
+            $visibleHtml = (string) preg_replace('/<script\b[^>]*>window\.__mlbsI18n\s*=.*?<\/script>/s', '', $html);
             $this->assertDoesNotMatchRegularExpression('/(?<![a-z0-9_]):(?:version|domains|count|email|plan|order)\b/', $visibleHtml, "Unreplaced placeholder detected on {$url}");
 
             foreach ($indonesianLeakSignatures as $idPhrase) {

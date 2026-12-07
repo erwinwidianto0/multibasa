@@ -32,7 +32,7 @@
             'themeToLight' => __('js.theme_to_light'),
         ];
     @endphp
-    <script>window.__mlbsI18n = @json($mlbsPortalI18n);</script>
+    <script data-cfasync="false">window.__mlbsI18n = @json($mlbsPortalI18n);</script>
     <script data-cfasync="false">
         (function() {
             try {

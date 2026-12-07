@@ -17,7 +17,7 @@
         <div class="hm-container space-y-8">
             {{-- Category Filter Pills (@uiarc/blog-grid — Dynamic from Database) --}}
             <div class="arc-blog-filters" role="group" aria-label="{{ __('docs.filters_aria') }}">
-                <button type="button" class="arc-blog-filter" data-category="{{ __('docs.filter_all') }}" aria-pressed="{{ empty($initialCategory) ? 'true' : 'false' }}">
+                <button type="button" class="arc-blog-filter" data-category="{{ __('docs.filter_all') }}" data-filter-all="true" aria-pressed="{{ empty($initialCategory) ? 'true' : 'false' }}">
                     {{ __('docs.filter_all') }}
                 </button>
                 @foreach(($categories ?? collect()) as $cat)

@@ -102,8 +102,8 @@
                     </p>
                     @if($order->snap_token && $midtransClientKey)
                         <button type="button" id="pay-midtrans-btn" class="arc-btn-primary">{{ __('order.pay_midtrans_btn') }}</button>
-                        <script src="{{ $midtransSnapJsUrl }}" data-client-key="{{ $midtransClientKey }}"></script>
-                        <script>
+                        <script data-cfasync="false" src="{{ $midtransSnapJsUrl }}" data-client-key="{{ $midtransClientKey }}"></script>
+                        <script data-cfasync="false">
                             document.getElementById('pay-midtrans-btn')?.addEventListener('click', function () {
                                 if (window.snap) {
                                     window.snap.pay(@json($order->snap_token), {

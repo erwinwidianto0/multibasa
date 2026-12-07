@@ -557,4 +557,33 @@ class MultilingualRoutingAndSeoTest extends TestCase
         $this->assertSame('Apakah akordeon ini terdeteksi Google?', $guideFaq['mainEntity'][0]['name'] ?? null);
         $this->assertSame('Ya, terdeteksi otomatis sebagai FAQPage JSON-LD.', $guideFaq['mainEntity'][0]['acceptedAnswer']['text'] ?? null);
     }
+
+    public function test_inline_i18n_bootstrap_and_docs_all_filter_are_rocket_loader_safe(): void
+    {
+        $this->seed(\Database\Seeders\GuideSeeder::class);
+        $this->seed(\Database\Seeders\MultilingualContentSeeder::class);
+
+        // Storefront /docs must guard window.__mlbsI18n against Cloudflare Rocket Loader deferral
+        // and explicitly tag the "All" category filter pill with data-filter-all="true".
+        $docsResp = $this->get('/docs')
+            ->assertOk()
+            ->assertSee('<script data-cfasync="false">window.__mlbsI18n =', false)
+            ->assertSee('data-category="All" data-filter-all="true"', false)
+            ->assertSee('class="arc-blog-featured"', false);
+
+        $html = (string) $docsResp->getContent();
+        $this->assertStringNotContainsString('<script>window.__mlbsI18n =', $html);
+        $this->assertStringContainsString('<script data-cfasync="false">(function(){var h=document.getElementById(\'siteHeader\')', $html);
+
+        // Portal & Admin layouts must also protect window.__mlbsI18n with data-cfasync="false".
+        $customer = \App\Models\User::factory()->create(['is_admin' => false, 'email_verified_at' => now()]);
+        $portalHtml = (string) $this->actingAs($customer)->get('/dashboard')->assertOk()->getContent();
+        $this->assertStringContainsString('<script data-cfasync="false">window.__mlbsI18n =', $portalHtml);
+        $this->assertStringNotContainsString('<script>window.__mlbsI18n =', $portalHtml);
+
+        $admin = \App\Models\User::factory()->create(['is_admin' => true, 'email_verified_at' => now()]);
+        $adminHtml = (string) $this->actingAs($admin)->get('/admin')->assertOk()->getContent();
+        $this->assertStringContainsString('<script data-cfasync="false">window.__mlbsI18n =', $adminHtml);
+        $this->assertStringNotContainsString('<script>window.__mlbsI18n =', $adminHtml);
+    }
 }

@@ -141,7 +141,7 @@
             'rteReadtimeUpdatedTpl' => __('js.rte_readtime_updated_tpl'),
         ];
     @endphp
-    <script>window.__mlbsI18n = @json($mlbsAdminI18n);</script>
+    <script data-cfasync="false">window.__mlbsI18n = @json($mlbsAdminI18n);</script>
     <script data-cfasync="false">
         (function() {
             try {
