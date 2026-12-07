@@ -592,6 +592,15 @@ class StorefrontNavigationTest extends TestCase
         $this->assertStringContainsString('<svg class="hm-hub-svg" viewBox="0 0 1000 360" preserveAspectRatio="none" aria-hidden="true">', $html);
         $this->assertStringContainsString('<div class="hm-hub-center" aria-hidden="true">', $html);
         $this->assertSame(15, substr_count($html, 'class="arc-locale-item '));
+        $this->assertSame(15, substr_count($html, 'class="arc-locale-flag"'));
+        $this->assertStringContainsString('class="arc-locale-trigger-flag"', $html);
+        $this->assertStringContainsString('/images/flags/en.svg', $html);
+        foreach (locale_manager()->allMeta() as $locMeta) {
+            $flag = (string) ($locMeta['flag'] ?? '');
+            $this->assertNotSame('', $flag);
+            $this->assertFileExists(public_path("images/flags/{$flag}.svg"));
+            $this->assertStringContainsString("/images/flags/{$flag}.svg", $html);
+        }
         $this->assertStringContainsString('id="footerLocaleMenuPanel"', $html);
         $this->assertStringContainsString('data-clone-from="siteHeaderLocaleMenu"', $html);
         $this->assertSame(2, substr_count($html, 'aria-hidden="true"') > 0 ? preg_match_all('/class="arc-locale-panel[^"]*"[^>]*aria-hidden="true"/s', $html) : 0);

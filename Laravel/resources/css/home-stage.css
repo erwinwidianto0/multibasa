@@ -597,15 +597,14 @@ body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-locale-item:focus
 }
 
 body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-locale-badge {
-    background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(255, 255, 255, 0.12);
-    color: rgba(255, 255, 255, 0.78);
+    background: transparent;
+    border-color: rgba(255, 255, 255, 0.18);
 }
 
 body:is(.arc-home-stage-page, .arc-storefront-stage-page) .arc-locale-item.is-active .arc-locale-badge {
-    background: rgba(82, 229, 171, 0.18);
-    border-color: rgba(82, 229, 171, 0.35);
-    color: #7eedc2;
+    background: transparent;
+    border-color: rgba(82, 229, 171, 0.55);
+    box-shadow: 0 0 0 1px rgba(82, 229, 171, 0.28);
 }
 
 /* ---------- Shared Fluid Silk Aurora Backdrop ---------- */
