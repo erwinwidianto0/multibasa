@@ -61,7 +61,7 @@
                             <td class="py-3 pr-3">
                                 <input type="hidden" name="guides[{{ $idx }}][id]" value="{{ $g->id }}">
                                 <div class="font-medium text-slate-900 dark:text-white leading-snug">{{ $g->localizedTitle(current_locale()) }}</div>
-                                <div class="text-[11px] font-mono-clean text-slate-400 mt-0.5">/panduan/{{ $g->slug }}</div>
+                                <div class="text-[11px] font-mono-clean text-slate-400 mt-0.5">/id/panduan/{{ $g->slug }}</div>
                                 <div class="mt-1.5 flex items-center gap-2">
                                     <span class="arc-badge {{ $badgeCls }} !text-[10px] tabular-nums">{{ __('admin_seo.blk_score_badge', ['score' => $s]) }}</span>
                                     <a href="{{ lroute('admin.guides.edit', $g) }}" class="text-[11px] text-teal-700 dark:text-teal-400 hover:underline">{{ __('admin_seo.blk_open_editor') }} &rarr;</a>

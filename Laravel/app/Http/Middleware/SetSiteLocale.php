@@ -18,15 +18,16 @@ class SetSiteLocale
 
     public function handle(Request $request, Closure $next): Response
     {
+        $defaultLocale = $this->localeManager->defaultLocale();
         $firstSegment = strtolower((string) ($request->segment(1) ?? ''));
-        $pathLocale = ($firstSegment !== '' && $firstSegment !== 'id' && $this->localeManager->isSupported($firstSegment))
+        $pathLocale = ($firstSegment !== '' && $firstSegment !== $defaultLocale && $this->localeManager->isSupported($firstSegment))
             ? $firstSegment
-            : 'id';
+            : $defaultLocale;
 
         // Auto-sync unprefixed App Shell & Auth GET requests (/admin*, /dashboard*, /login, /register, /forgot-password)
-        // when the visitor has an explicit saved language cookie (mlbs_web_lang != id)
+        // when the visitor has an explicit saved language cookie (mlbs_web_lang != default)
         if (
-            $pathLocale === 'id'
+            $pathLocale === $defaultLocale
             && in_array($request->method(), ['GET', 'HEAD'], true)
             && ! $this->localeManager->isSearchBot($request->userAgent())
         ) {
@@ -41,7 +42,7 @@ class SetSiteLocale
                 $cookieLocale = $request->cookie($this->localeManager->cookieName());
                 if (is_string($cookieLocale) && $this->localeManager->isSupported($cookieLocale)) {
                     $preferred = $this->localeManager->normalize($cookieLocale);
-                    if ($preferred !== 'id') {
+                    if ($preferred !== $defaultLocale) {
                         $target = '/' . $preferred . '/' . $trimmedPath;
                         $query = $request->getQueryString();
                         if ($query !== null && $query !== '') {
@@ -74,10 +75,10 @@ class SetSiteLocale
                 } elseif ($this->localeManager->autoDetectMode() === 'auto_redirect') {
                     $preferred = $this->localeManager->detectPreferredLocaleFromRequest($request);
                 } else {
-                    $preferred = 'id';
+                    $preferred = $defaultLocale;
                 }
 
-                if ($preferred !== 'id' && \Illuminate\Support\Facades\Route::has($preferred . '.home')) {
+                if ($preferred !== $defaultLocale && \Illuminate\Support\Facades\Route::has($preferred . '.home')) {
                     $response = redirect()->route($preferred . '.home', [], 302);
                     $response->headers->set('Vary', 'Accept-Language, CF-IPCountry');
                     $response->headers->set('Cache-Control', 'private, no-store, max-age=0');

@@ -236,18 +236,19 @@ class McpServerIntegrationTest extends TestCase
         $this->assertGreaterThan(0, McpAuditLog::query()->where('tool_name', 'create_guide')->count());
 
         // 3. Immediately live on public website (ID, EN, Docs Index, and XML Sitemap)
-        $this->get('/panduan/panduan-abc-mcp')
+        $this->get('/id/panduan/panduan-abc-mcp')
             ->assertOk()
             ->assertSee('Panduan Integrasi ABC MultiBasa via MCP')
             ->assertSee('Pengenalan Panduan ABC');
 
-        $this->get('/en/docs/abc-guide-mcp')
+        $this->get('/docs/abc-guide-mcp')
             ->assertOk()
             ->assertSee('Complete ABC Guide via MultiBasa MCP');
 
         $this->get('/guide-sitemap.xml')
             ->assertOk()
-            ->assertSee('/panduan/panduan-abc-mcp', false);
+            ->assertSee('/id/panduan/panduan-abc-mcp', false)
+            ->assertSee('/docs/abc-guide-mcp', false);
 
         // 4. Update guide & save additional translation via MCP tools
         $jaResp = $this->withHeaders($headers)->postJson('/api/mcp', [
@@ -307,7 +308,7 @@ class McpServerIntegrationTest extends TestCase
         $draftPayload = json_decode((string) $draftResp->json('result.content.0.text'), true, 512, JSON_THROW_ON_ERROR);
         $this->assertSame(Guide::STATUS_DRAFT, $draftPayload['guide']['status']);
         $this->assertNotEmpty($draftPayload['policy_note']);
-        $this->get('/panduan/panduan-review-draft')->assertNotFound();
+        $this->get('/id/panduan/panduan-review-draft')->assertNotFound();
 
         // 7. Create category, update published guide (creates 301 redirect), toggle status, and soft-delete when enabled
         SiteSetting::set('mcp_allow_publish', '1');
@@ -340,7 +341,7 @@ class McpServerIntegrationTest extends TestCase
             ],
         ])->assertOk()->assertJsonPath('result.isError', false);
 
-        $this->get('/panduan/panduan-abc-mcp')->assertRedirect('/panduan/panduan-abc-mcp-v2');
+        $this->get('/id/panduan/panduan-abc-mcp')->assertRedirect('/id/panduan/panduan-abc-mcp-v2');
 
         $this->withHeaders($headers)->postJson('/api/mcp', [
             'jsonrpc' => '2.0',

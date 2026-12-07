@@ -96,7 +96,7 @@ class SeoSuiteWaveTwoTest extends TestCase
         $this->assertGreaterThan(60, (int) $guide->seo_score);
         $this->assertSame('HowTo', $guide->schema_type);
 
-        $response = $this->get('/panduan/cara-translate-wordpress-cepat');
+        $response = $this->get('/id/panduan/cara-translate-wordpress-cepat');
         $response->assertOk();
         $response->assertSee('content="noindex, follow"', false);
         $response->assertSee('property="og:title" content="Judul OG Khusus Translate WordPress"', false);
@@ -130,9 +130,9 @@ class SeoSuiteWaveTwoTest extends TestCase
             'status' => Guide::STATUS_PUBLISHED,
         ])->assertRedirect();
 
-        $this->get('/panduan/panduan-slug-lama')
+        $this->get('/id/panduan/panduan-slug-lama')
             ->assertStatus(301)
-            ->assertRedirect('/panduan/panduan-slug-baru');
+            ->assertRedirect('/id/panduan/panduan-slug-baru');
 
         // Anti-loop & protected path guard
         $this->actingAs($admin)->post(route('admin.seo.redirects.store'), [
@@ -414,21 +414,25 @@ class SeoSuiteWaveTwoTest extends TestCase
         $this->assertStringNotContainsString('<image:title>', $guideXml);
         $this->assertStringContainsString('<image:loc>', $guideXml);
 
-        // 3b. Clickable HTML Sitemap (/sitemap) lists indexable pages & guides, excludes noindex, and respects admin toggle
-        $htmlSitemap = $this->get(route('seo.html-sitemap'));
+        // 3b. Clickable HTML Sitemap (/sitemap EN & /id/sitemap ID) lists indexable pages & guides, excludes noindex, and respects admin toggle
+        $htmlSitemap = $this->get(lroute('seo.html-sitemap', [], 'id'));
         $htmlSitemap->assertOk()
             ->assertSee('Peta Situs', false)
-            ->assertSee('href="/fitur"', false)
-            ->assertSee('href="/panduan/quickstart-instalasi"', false)
+            ->assertSee('href="/id/fitur"', false)
+            ->assertSee('href="/id/panduan/quickstart-instalasi"', false)
             ->assertDontSee($hiddenGuide->slug, false);
 
         SiteSetting::set('seo_sitemap_html_enabled', '0');
         $this->get(route('seo.html-sitemap'))->assertNotFound();
         SiteSetting::set('seo_sitemap_html_enabled', '1');
 
-        $llmsTxt = $this->get(route('seo.llms-txt'))->assertOk()->getContent();
+        $llmsTxt = $this->get(lroute('seo.llms-txt', [], 'id'))->assertOk()->getContent();
         $this->assertStringNotContainsString($hiddenGuide->slug, $llmsTxt);
         $this->assertStringContainsString('## Paket & Lisensi', $llmsTxt);
+
+        $llmsTxtEn = $this->get(route('seo.llms-txt'))->assertOk()->getContent();
+        $this->assertStringNotContainsString($hiddenGuide->slug, $llmsTxtEn);
+        $this->assertStringContainsString('## Plans & Licensing', $llmsTxtEn);
 
         // 4. Custom Guide Title Template + Breadcrumb customization + HowTo JSON-LD + Real GD OG PNG
         SiteSetting::set('seo_title_separator', '|');
@@ -448,7 +452,7 @@ class SeoSuiteWaveTwoTest extends TestCase
             'schema_type' => 'HowTo',
         ]);
 
-        $docResp = $this->get('/panduan/tutorial-pasang-multibasa')->assertOk();
+        $docResp = $this->get('/id/panduan/tutorial-pasang-multibasa')->assertOk();
         $docResp->assertSee('<title>Tutorial Pasang MultiBasa | Docs MultiBasa</title>', false);
         $docResp->assertSee('>Utama</a>', false);
         $docResp->assertSee('»', false);

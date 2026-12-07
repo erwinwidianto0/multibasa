@@ -109,7 +109,7 @@
                 @csrf
                 <div>
                     <label for="indexnow_urls" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{{ __('admin_seo.wm_bulk_urls') }}</label>
-                    <textarea id="indexnow_urls" name="urls" rows="3" placeholder="{{ $canonicalBase }}/panduan/quickstart-instalasi" class="arc-input font-mono-clean !text-xs"></textarea>
+                    <textarea id="indexnow_urls" name="urls" rows="3" placeholder="{{ $canonicalBase }}/docs/installation-quickstart" class="arc-input font-mono-clean !text-xs"></textarea>
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <button type="submit" name="mode" value="custom" class="arc-btn-primary !py-2 !px-4 !text-xs">{{ __('admin_seo.wm_custom_btn') }}</button>

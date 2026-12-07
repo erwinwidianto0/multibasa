@@ -96,13 +96,13 @@ class AiTranslatorFeatureTest extends TestCase
         $page->assertDontSee($rawKey);
         $page->assertSee('AIza****************3210');
 
-        // English admin AI settings renders cleanly with zero key leaks
-        $enPage = $this->actingAs($this->admin)
-            ->get('/en/admin/settings/ai-translator')
+        // Indonesian admin AI settings (/id/admin/settings/ai-translator) renders cleanly with zero key leaks
+        $idPage = $this->actingAs($this->admin)
+            ->get('/id/admin/settings/ai-translator')
             ->assertOk()
             ->getContent();
-        $this->assertStringNotContainsString('admin_ai.', $enPage);
-        $this->assertStringNotContainsString($rawKey, $enPage);
+        $this->assertStringNotContainsString('admin_ai.', $idPage);
+        $this->assertStringNotContainsString($rawKey, $idPage);
 
         // Saving again with blank api_key preserves existing encrypted key
         $this->actingAs($this->admin)
@@ -324,8 +324,8 @@ class AiTranslatorFeatureTest extends TestCase
 
         // Immediately live in /guide-sitemap.xml with localized slugs & hreflang alternates!
         $sitemap = $this->get('/guide-sitemap.xml')->assertOk()->getContent();
-        $this->assertStringContainsString('/panduan/panduan-ai-auto-translate-terbaru', $sitemap);
-        $this->assertStringContainsString('/en/docs/latest-ai-auto-translate-guide', $sitemap);
+        $this->assertStringContainsString('/id/panduan/panduan-ai-auto-translate-terbaru', $sitemap);
+        $this->assertStringContainsString('/docs/latest-ai-auto-translate-guide', $sitemap);
         $this->assertStringContainsString('latest-ai-auto-translate-guide-ja', $sitemap);
         $this->assertStringContainsString('latest-ai-auto-translate-guide-ar', $sitemap);
 
@@ -911,12 +911,12 @@ class AiTranslatorFeatureTest extends TestCase
 
         $this->artisan('multibasa:auto-translate-guides', [
             '--guide' => $guide->id,
-            '--limit' => count(locale_manager()->prefixedLocales()),
+            '--limit' => count(locale_manager()->translationTargetLocales()),
         ])
             ->assertExitCode(0);
 
         $guide->load('translations');
-        foreach (locale_manager()->prefixedLocales() as $loc) {
+        foreach (locale_manager()->translationTargetLocales() as $loc) {
             $this->assertTrue($guide->hasCompleteTranslation($loc), "Expected {$loc} to be auto-translated in background");
             $tr = $guide->translation($loc);
             $this->assertNotNull($tr);
@@ -926,7 +926,7 @@ class AiTranslatorFeatureTest extends TestCase
 
         // Verify newly background-translated guide appears in /guide-sitemap.xml
         $sitemap = $this->get('/guide-sitemap.xml')->assertOk()->getContent();
-        $this->assertStringContainsString('/panduan/panduan-baru-belum-diterjemahkan', $sitemap);
+        $this->assertStringContainsString('/id/panduan/panduan-baru-belum-diterjemahkan', $sitemap);
         $this->assertStringContainsString('translated-guide-slug', $sitemap);
     }
 
@@ -1089,7 +1089,7 @@ class AiTranslatorFeatureTest extends TestCase
             'name' => 'API & Webhook Integration',
         ]);
 
-        $totalTargets = count(locale_manager()->prefixedLocales());
+        $totalTargets = count(locale_manager()->translationTargetLocales());
 
         // 2. All-locales auto-translate (skips already-translated EN, translates remaining target locales)
         $this->actingAs($this->admin)
@@ -1377,7 +1377,7 @@ class AiTranslatorFeatureTest extends TestCase
         ]);
 
         // 5. All-locales call finishes remaining missing locales (skipping already-valid JA)
-        $totalTargets = count(locale_manager()->prefixedLocales());
+        $totalTargets = count(locale_manager()->translationTargetLocales());
         $allResp = $this->actingAs($this->admin)
             ->postJson('/admin/guides/' . $guide->id . '/auto-translate-all', [
                 'target_locale' => 'all',

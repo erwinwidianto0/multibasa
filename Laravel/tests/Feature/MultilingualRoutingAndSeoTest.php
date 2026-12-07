@@ -29,32 +29,18 @@ class MultilingualRoutingAndSeoTest extends TestCase
     public function test_all_bilingual_public_pages_render_with_reciprocal_hreflang_canonical_and_schema(): void
     {
         $pairs = [
-            ['id' => '/', 'en' => '/en'],
-            ['id' => '/fitur', 'en' => '/en/features'],
-            ['id' => '/harga', 'en' => '/en/pricing'],
-            ['id' => '/tentang', 'en' => '/en/about'],
-            ['id' => '/panduan', 'en' => '/en/docs'],
-            ['id' => '/kontak', 'en' => '/en/contact'],
-            ['id' => '/sitemap', 'en' => '/en/sitemap'],
+            ['en' => '/', 'id' => '/id'],
+            ['en' => '/features', 'id' => '/id/fitur'],
+            ['en' => '/pricing', 'id' => '/id/harga'],
+            ['en' => '/about', 'id' => '/id/tentang'],
+            ['en' => '/docs', 'id' => '/id/panduan'],
+            ['en' => '/contact', 'id' => '/id/kontak'],
+            ['en' => '/sitemap', 'id' => '/id/sitemap'],
         ];
 
         foreach ($pairs as $pair) {
-            $idCanonical = 'https://multibasa.com' . $pair['id'];
             $enCanonical = 'https://multibasa.com' . $pair['en'];
-
-            $idResp = $this->get($pair['id'], [
-                'User-Agent' => self::HUMAN_BROWSER_UA,
-                'Accept-Language' => 'id-ID,id;q=0.9',
-            ]);
-
-            $idResp->assertOk()
-                ->assertSee('<html lang="id" dir="ltr">', false)
-                ->assertSee('<link rel="canonical" href="' . $idCanonical . '">', false)
-                ->assertSee('<link rel="alternate" hreflang="id" href="' . $idCanonical . '">', false)
-                ->assertSee('<link rel="alternate" hreflang="en" href="' . $enCanonical . '">', false)
-                ->assertSee('<link rel="alternate" hreflang="x-default" href="' . $idCanonical . '">', false)
-                ->assertSee('<meta property="og:locale" content="id_ID">', false)
-                ->assertSee('<meta property="og:locale:alternate" content="en_US">', false);
+            $idCanonical = 'https://multibasa.com' . $pair['id'];
 
             $enResp = $this->get($pair['en'], [
                 'User-Agent' => self::HUMAN_BROWSER_UA,
@@ -64,48 +50,94 @@ class MultilingualRoutingAndSeoTest extends TestCase
             $enResp->assertOk()
                 ->assertSee('<html lang="en" dir="ltr">', false)
                 ->assertSee('<link rel="canonical" href="' . $enCanonical . '">', false)
-                ->assertSee('<link rel="alternate" hreflang="id" href="' . $idCanonical . '">', false)
                 ->assertSee('<link rel="alternate" hreflang="en" href="' . $enCanonical . '">', false)
-                ->assertSee('<link rel="alternate" hreflang="x-default" href="' . $idCanonical . '">', false)
+                ->assertSee('<link rel="alternate" hreflang="id" href="' . $idCanonical . '">', false)
+                ->assertSee('<link rel="alternate" hreflang="x-default" href="' . $enCanonical . '">', false)
                 ->assertSee('<meta property="og:locale" content="en_US">', false)
                 ->assertSee('<meta property="og:locale:alternate" content="id_ID">', false);
+
+            $idResp = $this->get($pair['id'], [
+                'User-Agent' => self::HUMAN_BROWSER_UA,
+                'Accept-Language' => 'id-ID,id;q=0.9',
+            ]);
+
+            $idResp->assertOk()
+                ->assertSee('<html lang="id" dir="ltr">', false)
+                ->assertSee('<link rel="canonical" href="' . $idCanonical . '">', false)
+                ->assertSee('<link rel="alternate" hreflang="en" href="' . $enCanonical . '">', false)
+                ->assertSee('<link rel="alternate" hreflang="id" href="' . $idCanonical . '">', false)
+                ->assertSee('<link rel="alternate" hreflang="x-default" href="' . $enCanonical . '">', false)
+                ->assertSee('<meta property="og:locale" content="id_ID">', false)
+                ->assertSee('<meta property="og:locale:alternate" content="en_US">', false);
         }
 
         // Verify JSON-LD language tag switches dynamically
-        $this->get('/')->assertOk()->assertSee('"inLanguage":"id-ID"', false);
-        $this->get('/en')->assertOk()->assertSee('"inLanguage":"en-US"', false);
+        $this->get('/')->assertOk()->assertSee('"inLanguage":"en-US"', false);
+        $this->get('/id')->assertOk()->assertSee('"inLanguage":"id-ID"', false);
     }
 
-    public function test_auto_detection_redirects_english_humans_exempts_crawlers_and_honors_cookie(): void
+    public function test_legacy_en_and_indonesian_urls_permanently_redirect_301_without_open_redirects(): void
+    {
+        // Legacy /en/* URLs (including WP.org plugin links) -> 301 to canonical English root
+        $this->get('/en')->assertRedirect('/')->assertStatus(301);
+        $this->get('/en?utm_source=wporg')->assertRedirect('/?utm_source=wporg')->assertStatus(301);
+        $this->get('/en/features')->assertRedirect('/features')->assertStatus(301);
+        $this->get('/en/docs')->assertRedirect('/docs')->assertStatus(301);
+        $this->get('/en/docs/installation-quickstart')->assertRedirect('/docs/installation-quickstart')->assertStatus(301);
+        $this->get('/en/pricing')->assertRedirect('/pricing')->assertStatus(301);
+        $this->get('/en/about')->assertRedirect('/about')->assertStatus(301);
+        $this->get('/en/contact')->assertRedirect('/contact')->assertStatus(301);
+        $this->get('/en/terms')->assertRedirect('/terms')->assertStatus(301);
+        $this->get('/en/privacy')->assertRedirect('/privacy')->assertStatus(301);
+        $this->get('/en/daftar')->assertRedirect('/register')->assertStatus(301);
+        $this->get('/en/masuk')->assertRedirect('/login')->assertStatus(301);
+
+        // Open-redirect guard on /en/{path}: extra leading slashes collapse to single leading slash
+        $evil = $this->get('/en//evil.com/phish');
+        $evil->assertStatus(301);
+        $this->assertStringNotContainsString('//evil.com', (string) $evil->headers->get('Location'));
+
+        // Legacy unprefixed Indonesian URLs -> 301 to /id/*
+        $this->get('/fitur')->assertRedirect('/id/fitur')->assertStatus(301);
+        $this->get('/harga')->assertRedirect('/id/harga')->assertStatus(301);
+        $this->get('/tentang')->assertRedirect('/id/tentang')->assertStatus(301);
+        $this->get('/panduan')->assertRedirect('/id/panduan')->assertStatus(301);
+        $this->get('/panduan/quickstart-instalasi')->assertRedirect('/id/panduan/quickstart-instalasi')->assertStatus(301);
+        $this->get('/kontak')->assertRedirect('/id/kontak')->assertStatus(301);
+        $this->get('/ketentuan')->assertRedirect('/id/terms')->assertStatus(301);
+        $this->get('/privasi')->assertRedirect('/id/privacy')->assertStatus(301);
+    }
+
+    public function test_auto_detection_redirects_indonesian_humans_exempts_crawlers_and_honors_cookie(): void
     {
         SiteSetting::set('seo_auto_detect_locale_mode', 'auto_redirect');
 
-        // 1. Human visitor in UK/US with English Accept-Language -> 302 to /en + Vary header
-        $respEn = $this->get('/', [
-            'User-Agent' => self::HUMAN_BROWSER_UA,
-            'Accept-Language' => 'en-GB,en;q=0.9',
-        ]);
-
-        $respEn->assertRedirect(route('en.home'));
-        $this->assertStringContainsString('Accept-Language', (string) $respEn->headers->get('Vary'));
-        $this->assertStringContainsString('CF-IPCountry', (string) $respEn->headers->get('Vary'));
-
-        // 2. Human visitor with CF-IPCountry fallback (US) when Accept-Language absent -> 302 to /en
-        $respGeoUs = $this->get('/', [
-            'User-Agent' => self::HUMAN_BROWSER_UA,
-            'Accept-Language' => '',
-            'CF-IPCountry' => 'US',
-        ]);
-        $respGeoUs->assertRedirect(route('en.home'));
-
-        // 3. Human visitor with Indonesian Accept-Language stays on /
+        // 1. Human visitor in Indonesia with Indonesian Accept-Language -> 302 to /id + Vary header
         $respId = $this->get('/', [
             'User-Agent' => self::HUMAN_BROWSER_UA,
             'Accept-Language' => 'id-ID,id;q=0.9,en;q=0.8',
         ]);
-        $respId->assertOk()->assertSee('<html lang="id" dir="ltr">', false);
 
-        // 4. Search bots MUST NEVER receive auto-redirects even with Accept-Language: en-US
+        $respId->assertRedirect(route('id.home'));
+        $this->assertStringContainsString('Accept-Language', (string) $respId->headers->get('Vary'));
+        $this->assertStringContainsString('CF-IPCountry', (string) $respId->headers->get('Vary'));
+
+        // 2. Human visitor with CF-IPCountry fallback (ID) when Accept-Language absent -> 302 to /id
+        $respGeoId = $this->get('/', [
+            'User-Agent' => self::HUMAN_BROWSER_UA,
+            'Accept-Language' => '',
+            'CF-IPCountry' => 'ID',
+        ]);
+        $respGeoId->assertRedirect(route('id.home'));
+
+        // 3. Human visitor with English Accept-Language stays on English root /
+        $respEn = $this->get('/', [
+            'User-Agent' => self::HUMAN_BROWSER_UA,
+            'Accept-Language' => 'en-GB,en;q=0.9',
+        ]);
+        $respEn->assertOk()->assertSee('<html lang="en" dir="ltr">', false);
+
+        // 4. Search bots MUST NEVER receive auto-redirects even with Accept-Language: id-ID / CF-IPCountry: ID
         $crawlers = [
             'Googlebot/2.1 (+http://www.google.com/bot.html)',
             'Mozilla/5.0 (compatible; Bingbot/2.0; +http://www.bing.com/bingbot.htm)',
@@ -114,70 +146,70 @@ class MultilingualRoutingAndSeoTest extends TestCase
         foreach ($crawlers as $botUa) {
             $botResp = $this->get('/', [
                 'User-Agent' => $botUa,
-                'Accept-Language' => 'en-US,en;q=0.9',
-                'CF-IPCountry' => 'US',
+                'Accept-Language' => 'id-ID,id;q=0.9',
+                'CF-IPCountry' => 'ID',
             ]);
 
-            $botResp->assertOk()->assertSee('<html lang="id" dir="ltr">', false);
+            $botResp->assertOk()->assertSee('<html lang="en" dir="ltr">', false);
         }
 
-        // 5. Banner mode suggests English without auto-redirect (before cookie is persisted)
+        // 5. Banner mode suggests Indonesian without auto-redirect (before cookie is persisted)
         SiteSetting::set('seo_auto_detect_locale_mode', 'banner');
         $bannerResp = $this->get('/', [
             'User-Agent' => self::HUMAN_BROWSER_UA,
-            'Accept-Language' => 'en-US,en;q=0.9',
+            'Accept-Language' => 'id-ID,id;q=0.9',
         ]);
         $bannerResp->assertOk()
-            ->assertSee('/lang/en', false)
-            ->assertSee('Switch to English (/en)');
+            ->assertSee('/lang/id', false)
+            ->assertSee('Switch to Indonesian (/id)');
 
         // 6. Off mode neither redirects nor renders banner
         SiteSetting::set('seo_auto_detect_locale_mode', 'off');
         $offResp = $this->get('/', [
             'User-Agent' => self::HUMAN_BROWSER_UA,
-            'Accept-Language' => 'en-US,en;q=0.9',
+            'Accept-Language' => 'id-ID,id;q=0.9',
         ]);
-        $offResp->assertOk()->assertDontSee('Switch to English (/en)');
+        $offResp->assertOk()->assertDontSee('Switch to Indonesian (/id)');
 
         // 7. Explicit language switch sets cookie & protects against open redirect
         SiteSetting::set('seo_auto_detect_locale_mode', 'auto_redirect');
-        $switchId = $this->get('/lang/id?redirect=/fitur');
-        $switchId->assertRedirect('/fitur');
+        $switchId = $this->get('/lang/id?redirect=/id/fitur');
+        $switchId->assertRedirect('/id/fitur');
         $switchId->assertCookie('mlbs_web_lang', 'id');
 
         // Explicit open redirect attempt stays strictly on local path
         $evilSwitch = $this->get('/lang/en?redirect=https://evil.com/phishing');
-        $evilSwitch->assertRedirect('/en');
+        $evilSwitch->assertRedirect('/');
 
-        // Human with explicit id cookie and en-US Accept-Language stays on Indonesian root '/'
-        $respWithCookie = $this->withCookie('mlbs_web_lang', 'id')->get('/', [
+        // Human with explicit en cookie and id-ID Accept-Language stays on English root '/'
+        $respWithCookie = $this->withCookie('mlbs_web_lang', 'en')->get('/', [
             'User-Agent' => self::HUMAN_BROWSER_UA,
-            'Accept-Language' => 'en-US,en;q=0.9',
+            'Accept-Language' => 'id-ID,id;q=0.9',
         ]);
-        $respWithCookie->assertOk()->assertSee('<html lang="id" dir="ltr">', false);
+        $respWithCookie->assertOk()->assertSee('<html lang="en" dir="ltr">', false);
     }
 
     public function test_guide_slug_pairing_canonical_redirects_and_untranslated_exclusion(): void
     {
-        // 1. Seeded bilingual guide renders properly on both locales with reciprocal hreflang
-        $enGuide = $this->get('/en/docs/installation-quickstart');
+        // 1. Seeded bilingual guide renders properly on both locales with reciprocal hreflang (x-default = English root)
+        $enGuide = $this->get('/docs/installation-quickstart');
         $enGuide->assertOk()
             ->assertSee('<html lang="en" dir="ltr">', false)
-            ->assertSee('<link rel="canonical" href="https://multibasa.com/en/docs/installation-quickstart">', false)
-            ->assertSee('<link rel="alternate" hreflang="id" href="https://multibasa.com/panduan/quickstart-instalasi">', false)
-            ->assertSee('<link rel="alternate" hreflang="en" href="https://multibasa.com/en/docs/installation-quickstart">', false)
-            ->assertSee('<link rel="alternate" hreflang="x-default" href="https://multibasa.com/panduan/quickstart-instalasi">', false);
+            ->assertSee('<link rel="canonical" href="https://multibasa.com/docs/installation-quickstart">', false)
+            ->assertSee('<link rel="alternate" hreflang="en" href="https://multibasa.com/docs/installation-quickstart">', false)
+            ->assertSee('<link rel="alternate" hreflang="id" href="https://multibasa.com/id/panduan/quickstart-instalasi">', false)
+            ->assertSee('<link rel="alternate" hreflang="x-default" href="https://multibasa.com/docs/installation-quickstart">', false);
 
         // 2. Cross-locale slug canonicalization -> 301 to canonical localized route
-        $this->get('/en/docs/quickstart-instalasi')
-            ->assertRedirect(route('en.docs.show', ['slug' => 'installation-quickstart']))
+        $this->get('/docs/quickstart-instalasi')
+            ->assertRedirect(route('docs.show', ['slug' => 'installation-quickstart']))
             ->assertStatus(301);
 
-        $this->get('/panduan/installation-quickstart')
-            ->assertRedirect(route('en.docs.show', ['slug' => 'installation-quickstart']))
+        $this->get('/id/panduan/installation-quickstart')
+            ->assertRedirect(route('id.docs.show', ['slug' => 'quickstart-instalasi']))
             ->assertStatus(301);
 
-        // 3. Untranslated published Indonesian guide is excluded cleanly from /en/docs & EN sitemap
+        // 3. Untranslated published Indonesian guide is excluded cleanly from /docs & EN sitemap
         $untranslated = Guide::query()->create([
             'title' => 'Panduan Khusus Bahasa Indonesia Saja',
             'slug' => 'panduan-khusus-indonesia',
@@ -189,27 +221,28 @@ class MultilingualRoutingAndSeoTest extends TestCase
         ]);
 
         // Accessing untranslated guide in English returns 404 (prevents broken/mixed-language index)
-        $this->get('/en/docs/' . $untranslated->slug)->assertNotFound();
+        $this->get('/docs/' . $untranslated->slug)->assertNotFound();
 
-        // /en/docs directory omits untranslated guide
-        $this->get('/en/docs')
+        // /docs directory omits untranslated guide
+        $this->get('/docs')
             ->assertOk()
             ->assertSee('3-Step Quickstart: Install MultiBasa & Launch a Multilingual WordPress Site')
             ->assertDontSee('Panduan Khusus Bahasa Indonesia Saja');
 
         // Indonesian guide page emits self + x-default ONLY (omits non-existent EN <link rel="alternate" hreflang="en">)
-        $idOnlyPage = $this->get('/panduan/panduan-khusus-indonesia');
+        $idOnlyPage = $this->get('/id/panduan/panduan-khusus-indonesia');
         $idOnlyPage->assertOk()
-            ->assertSee('<link rel="alternate" hreflang="id" href="https://multibasa.com/panduan/panduan-khusus-indonesia">', false)
+            ->assertSee('<link rel="alternate" hreflang="id" href="https://multibasa.com/id/panduan/panduan-khusus-indonesia">', false)
+            ->assertSee('<link rel="alternate" hreflang="x-default" href="https://multibasa.com/id/panduan/panduan-khusus-indonesia">', false)
             ->assertDontSee('<link rel="alternate" hreflang="en"', false);
 
         // Guide XML sitemap includes xmlns:xhtml, translates bilingual articles, and omits untranslated EN URL
         $guideSitemap = $this->get('/guide-sitemap.xml')->assertOk()->getContent();
         $this->assertStringContainsString('xmlns:xhtml="http://www.w3.org/1999/xhtml"', $guideSitemap);
-        $this->assertStringContainsString('<loc>https://multibasa.com/en/docs/installation-quickstart</loc>', $guideSitemap);
-        $this->assertStringContainsString('hreflang="en" href="https://multibasa.com/en/docs/installation-quickstart"', $guideSitemap);
-        $this->assertStringContainsString('<loc>https://multibasa.com/panduan/panduan-khusus-indonesia</loc>', $guideSitemap);
-        $this->assertStringNotContainsString('/en/docs/panduan-khusus-indonesia', $guideSitemap);
+        $this->assertStringContainsString('<loc>https://multibasa.com/docs/installation-quickstart</loc>', $guideSitemap);
+        $this->assertStringContainsString('hreflang="en" href="https://multibasa.com/docs/installation-quickstart"', $guideSitemap);
+        $this->assertStringContainsString('<loc>https://multibasa.com/id/panduan/panduan-khusus-indonesia</loc>', $guideSitemap);
+        $this->assertStringNotContainsString('/docs/panduan-khusus-indonesia', $guideSitemap);
     }
 
     public function test_multilingual_xml_page_sitemap_rss_feeds_and_llms_txt(): void
@@ -217,19 +250,24 @@ class MultilingualRoutingAndSeoTest extends TestCase
         $pageSitemap = $this->get('/page-sitemap.xml')->assertOk()->getContent();
         $this->assertStringContainsString('xmlns:xhtml="http://www.w3.org/1999/xhtml"', $pageSitemap);
         $this->assertStringContainsString('<loc>https://multibasa.com/</loc>', $pageSitemap);
-        $this->assertStringContainsString('<loc>https://multibasa.com/en</loc>', $pageSitemap);
-        $this->assertStringContainsString('hreflang="en" href="https://multibasa.com/en/features"', $pageSitemap);
+        $this->assertStringContainsString('<loc>https://multibasa.com/id</loc>', $pageSitemap);
+        $this->assertStringContainsString('hreflang="en" href="https://multibasa.com/features"', $pageSitemap);
+        $this->assertStringContainsString('hreflang="id" href="https://multibasa.com/id/fitur"', $pageSitemap);
+        $this->assertStringContainsString('hreflang="x-default" href="https://multibasa.com/features"', $pageSitemap);
 
-        $enFeed = $this->get('/en/feed.xml')->assertOk()->getContent();
+        $enFeed = $this->get('/feed.xml')->assertOk()->getContent();
         $this->assertStringContainsString('<language>en-us</language>', strtolower($enFeed));
-        $this->assertStringContainsString('/en/docs/installation-quickstart', $enFeed);
+        $this->assertStringContainsString('/docs/installation-quickstart', $enFeed);
 
-        $idFeed = $this->get('/feed.xml')->assertOk()->getContent();
+        $idFeed = $this->get('/id/feed.xml')->assertOk()->getContent();
         $this->assertStringContainsString('<language>id-id</language>', strtolower($idFeed));
-        $this->assertStringContainsString('/panduan/quickstart-instalasi', $idFeed);
+        $this->assertStringContainsString('/id/panduan/quickstart-instalasi', $idFeed);
 
-        $enLlms = $this->get('/en/llms.txt')->assertOk()->getContent();
-        $this->assertStringContainsString('/en/docs/installation-quickstart', $enLlms);
+        $enLlms = $this->get('/llms.txt')->assertOk()->getContent();
+        $this->assertStringContainsString('/docs/installation-quickstart', $enLlms);
+
+        $idLlms = $this->get('/id/llms.txt')->assertOk()->getContent();
+        $this->assertStringContainsString('/id/panduan/quickstart-instalasi', $idLlms);
     }
 
     public function test_admin_can_manage_bilingual_guide_category_and_auto_detect_settings(): void
@@ -284,7 +322,7 @@ class MultilingualRoutingAndSeoTest extends TestCase
         $guide = Guide::query()->where('slug', 'panduan-uji-integrasi')->firstOrFail();
         $this->assertTrue($guide->hasCompleteTranslation('en'));
 
-        $this->get('/en/docs/integration-testing-guide')
+        $this->get('/docs/integration-testing-guide')
             ->assertOk()
             ->assertSee('Integration Testing Guide')
             ->assertSee('Complete English guide content.')
@@ -294,48 +332,48 @@ class MultilingualRoutingAndSeoTest extends TestCase
     public function test_single_guide_language_switching_and_blog_payload_stay_on_equivalent_article(): void
     {
         // 1. Both ID and EN collection pages embed complete switchUrls per article for SPA card navigation
-        foreach (['/panduan' => 'seo-hreflang-sitemaps', '/en/docs' => 'international-seo-hreflang-sitemaps'] as $indexUri => $expectedId) {
+        foreach (['/id/panduan' => 'seo-hreflang-sitemaps', '/docs' => 'international-seo-hreflang-sitemaps'] as $indexUri => $expectedId) {
             $resp = $this->get($indexUri)->assertOk();
             $html = (string) $resp->getContent();
 
-            $this->assertMatchesRegularExpression('/data-docs-base-path="\/(?:panduan|en\/docs)"/', $html);
-            $this->assertStringContainsString('data-index-switch-id="/lang/id?redirect=%2Fpanduan"', $html);
-            $this->assertStringContainsString('data-index-switch-en="/lang/en?redirect=%2Fen%2Fdocs"', $html);
+            $this->assertMatchesRegularExpression('/data-docs-base-path="\/(?:id\/panduan|docs)"/', $html);
+            $this->assertStringContainsString('data-index-switch-id="/lang/id?redirect=%2Fid%2Fpanduan"', $html);
+            $this->assertStringContainsString('data-index-switch-en="/lang/en?redirect=%2Fdocs"', $html);
 
             preg_match('/<script type="application\/json" id="arcBlogPostsData">(.*?)<\/script>/s', $html, $m);
             $this->assertNotEmpty($m[1] ?? '', "Missing arcBlogPostsData JSON on {$indexUri}");
             $posts = json_decode((string) $m[1], true, 512, JSON_THROW_ON_ERROR);
             $targetPost = collect($posts)->firstWhere('id', $expectedId);
             $this->assertNotNull($targetPost, "Expected guide [{$expectedId}] missing in payload on {$indexUri}");
-            $this->assertSame('/lang/id?redirect=%2Fpanduan%2Fseo-hreflang-sitemaps', $targetPost['switchUrls']['id'] ?? null);
-            $this->assertSame('/lang/en?redirect=%2Fen%2Fdocs%2Finternational-seo-hreflang-sitemaps', $targetPost['switchUrls']['en'] ?? null);
-            $this->assertSame('https://multibasa.com/panduan/seo-hreflang-sitemaps', $targetPost['alternateUrls']['id'] ?? null);
-            $this->assertSame('https://multibasa.com/en/docs/international-seo-hreflang-sitemaps', $targetPost['alternateUrls']['en'] ?? null);
+            $this->assertSame('/lang/id?redirect=%2Fid%2Fpanduan%2Fseo-hreflang-sitemaps', $targetPost['switchUrls']['id'] ?? null);
+            $this->assertSame('/lang/en?redirect=%2Fdocs%2Finternational-seo-hreflang-sitemaps', $targetPost['switchUrls']['en'] ?? null);
+            $this->assertSame('https://multibasa.com/id/panduan/seo-hreflang-sitemaps', $targetPost['alternateUrls']['id'] ?? null);
+            $this->assertSame('https://multibasa.com/docs/international-seo-hreflang-sitemaps', $targetPost['alternateUrls']['en'] ?? null);
         }
 
-        // 2. Switching ID -> EN from a single post stays on the equivalent English single post (never bounces to /en/docs)
-        $idSingle = $this->get('/panduan/seo-hreflang-sitemaps')->assertOk();
-        $idSingle->assertSee('href="/lang/en?redirect=%2Fen%2Fdocs%2Finternational-seo-hreflang-sitemaps"', false);
+        // 2. Switching ID -> EN from a single post stays on the equivalent English single post (never bounces to /docs)
+        $idSingle = $this->get('/id/panduan/seo-hreflang-sitemaps')->assertOk();
+        $idSingle->assertSee('href="/lang/en?redirect=%2Fdocs%2Finternational-seo-hreflang-sitemaps"', false);
 
-        $switchToEn = $this->get('/lang/en?redirect=%2Fen%2Fdocs%2Finternational-seo-hreflang-sitemaps');
-        $switchToEn->assertRedirect('/en/docs/international-seo-hreflang-sitemaps');
+        $switchToEn = $this->get('/lang/en?redirect=%2Fdocs%2Finternational-seo-hreflang-sitemaps');
+        $switchToEn->assertRedirect('/docs/international-seo-hreflang-sitemaps');
         $switchToEn->assertCookie('mlbs_web_lang', 'en');
 
-        // 3. Switching EN -> ID from an English single post stays on the Indonesian single post (never bounces to /panduan)
-        $enSingle = $this->withCookie('mlbs_web_lang', 'en')->get('/en/docs/international-seo-hreflang-sitemaps')->assertOk();
-        $enSingle->assertSee('href="/lang/id?redirect=%2Fpanduan%2Fseo-hreflang-sitemaps"', false);
+        // 3. Switching EN -> ID from an English single post stays on the Indonesian single post (never bounces to /id/panduan)
+        $enSingle = $this->withCookie('mlbs_web_lang', 'en')->get('/docs/international-seo-hreflang-sitemaps')->assertOk();
+        $enSingle->assertSee('href="/lang/id?redirect=%2Fid%2Fpanduan%2Fseo-hreflang-sitemaps"', false);
 
-        $switchToId = $this->withCookie('mlbs_web_lang', 'en')->get('/lang/id?redirect=%2Fpanduan%2Fseo-hreflang-sitemaps');
-        $switchToId->assertRedirect('/panduan/seo-hreflang-sitemaps');
+        $switchToId = $this->withCookie('mlbs_web_lang', 'en')->get('/lang/id?redirect=%2Fid%2Fpanduan%2Fseo-hreflang-sitemaps');
+        $switchToId->assertRedirect('/id/panduan/seo-hreflang-sitemaps');
         $switchToId->assertCookie('mlbs_web_lang', 'id');
 
         // 4. Following ID single post even with an EN cookie stays on the Indonesian single post cleanly
         $this->withCookie('mlbs_web_lang', 'en')
-            ->get('/panduan/seo-hreflang-sitemaps')
+            ->get('/id/panduan/seo-hreflang-sitemaps')
             ->assertOk()
             ->assertSee('<html lang="id" dir="ltr">', false);
 
-        // 5. Untranslated Indonesian-only guide safely directs EN switchUrl to /en/docs instead of a 404 slug
+        // 5. Untranslated Indonesian-only guide safely directs EN switchUrl to /docs instead of a 404 slug
         $idOnlyGuide = Guide::query()->create([
             'title' => 'Panduan Khusus Switcher',
             'slug' => 'panduan-khusus-switcher',
@@ -346,13 +384,13 @@ class MultilingualRoutingAndSeoTest extends TestCase
             'published_at' => now()->subMinute(),
         ]);
 
-        $idIndexHtml = (string) $this->get('/panduan')->assertOk()->getContent();
+        $idIndexHtml = (string) $this->get('/id/panduan')->assertOk()->getContent();
         preg_match('/<script type="application\/json" id="arcBlogPostsData">(.*?)<\/script>/s', $idIndexHtml, $m2);
         $posts2 = json_decode((string) ($m2[1] ?? '[]'), true, 512, JSON_THROW_ON_ERROR);
         $idOnlyPayload = collect($posts2)->firstWhere('id', $idOnlyGuide->slug);
         $this->assertNotNull($idOnlyPayload);
-        $this->assertSame('/lang/id?redirect=%2Fpanduan%2Fpanduan-khusus-switcher', $idOnlyPayload['switchUrls']['id'] ?? null);
-        $this->assertSame('/lang/en?redirect=%2Fen%2Fdocs', $idOnlyPayload['switchUrls']['en'] ?? null);
+        $this->assertSame('/lang/id?redirect=%2Fid%2Fpanduan%2Fpanduan-khusus-switcher', $idOnlyPayload['switchUrls']['id'] ?? null);
+        $this->assertSame('/lang/en?redirect=%2Fdocs', $idOnlyPayload['switchUrls']['en'] ?? null);
     }
 
     /**
@@ -427,10 +465,10 @@ class MultilingualRoutingAndSeoTest extends TestCase
             }
         }
 
-        // 1b. Homepage (/, /en, /ja, /hi) FAQPage JSON-LD (6 Q&As) matches accessible DOM panels verbatim
+        // 1b. Homepage (/, /id, /ja, /hi) FAQPage JSON-LD (6 Q&As) matches accessible DOM panels verbatim
         foreach ([
-            '/' => ['loc' => 'id', 'bcp47' => 'id-ID'],
-            '/en' => ['loc' => 'en', 'bcp47' => 'en-US'],
+            '/' => ['loc' => 'en', 'bcp47' => 'en-US'],
+            '/id' => ['loc' => 'id', 'bcp47' => 'id-ID'],
             '/ja' => ['loc' => 'ja', 'bcp47' => 'ja-JP'],
             '/hi' => ['loc' => 'hi', 'bcp47' => 'hi-IN'],
         ] as $url => $meta) {
@@ -454,8 +492,8 @@ class MultilingualRoutingAndSeoTest extends TestCase
             }
         }
 
-        // 2. Pricing (/harga & /en/pricing) emits FAQPage JSON-LD (6 Q&As) with #faq landmark
-        foreach (['/harga' => 'id-ID', '/en/pricing' => 'en-US'] as $url => $bcp47) {
+        // 2. Pricing (/pricing & /id/harga) emits FAQPage JSON-LD (6 Q&As) with #faq landmark
+        foreach (['/pricing' => 'en-US', '/id/harga' => 'id-ID'] as $url => $bcp47) {
             $resp = $this->get($url)->assertOk()->assertSee('id="faq"', false);
             $faqSchema = collect($this->extractJsonLdSchemas((string) $resp->getContent()))->firstWhere('@type', 'FAQPage');
 
@@ -482,8 +520,8 @@ class MultilingualRoutingAndSeoTest extends TestCase
             }
         }
 
-        // 4. Docs index (/panduan & /en/docs) Troubleshooting answers are stripped of raw HTML tags
-        foreach (['/panduan' => 'id-ID', '/en/docs' => 'en-US'] as $url => $bcp47) {
+        // 4. Docs index (/docs & /id/panduan) Troubleshooting answers are stripped of raw HTML tags
+        foreach (['/docs' => 'en-US', '/id/panduan' => 'id-ID'] as $url => $bcp47) {
             $resp = $this->get($url)->assertOk()->assertSee('id="docs-faq-title"', false);
             $faqSchema = collect($this->extractJsonLdSchemas((string) $resp->getContent()))->firstWhere('@type', 'FAQPage');
 
@@ -495,7 +533,7 @@ class MultilingualRoutingAndSeoTest extends TestCase
         }
 
         // 5. Regular single guide MUST NOT inherit hidden catalog troubleshooting FAQPage
-        $regularGuideHtml = (string) $this->get('/panduan/seo-hreflang-sitemaps')->assertOk()->getContent();
+        $regularGuideHtml = (string) $this->get('/id/panduan/seo-hreflang-sitemaps')->assertOk()->getContent();
         $regularFaq = collect($this->extractJsonLdSchemas($regularGuideHtml))->firstWhere('@type', 'FAQPage');
         $this->assertNull($regularFaq, 'Single guide without <details>/FAQPage schema_type must not leak catalog troubleshooting FAQ.');
 
@@ -511,7 +549,7 @@ class MultilingualRoutingAndSeoTest extends TestCase
             'published_at' => now()->subMinute(),
         ]);
 
-        $guideHtml = (string) $this->get('/panduan/'.$accordionGuide->slug)->assertOk()->getContent();
+        $guideHtml = (string) $this->get('/id/panduan/'.$accordionGuide->slug)->assertOk()->getContent();
         $guideSchemas = collect($this->extractJsonLdSchemas($guideHtml));
         $this->assertNotNull($guideSchemas->firstWhere('@type', 'TechArticle'));
         $guideFaq = $guideSchemas->firstWhere('@type', 'FAQPage');

@@ -60,7 +60,7 @@ class AdminSmtpSettingsTest extends TestCase
     {
         $admin = User::factory()->create(['is_admin' => true]);
 
-        $response = $this->actingAs($admin)->get(route('admin.smtp'));
+        $response = $this->actingAs($admin)->get(lroute('admin.smtp', [], 'id'));
         $response->assertOk();
         $response->assertSee('Pengaturan SMTP Mailer', false);
         $response->assertSee('Driver &amp; Server Koneksi', false);
@@ -73,7 +73,7 @@ class AdminSmtpSettingsTest extends TestCase
     {
         $admin = User::factory()->create(['is_admin' => true]);
 
-        $response = $this->actingAs($admin)->post(route('admin.smtp.update'), [
+        $response = $this->actingAs($admin)->post(lroute('admin.smtp.update', [], 'id'), [
             'mail_mailer' => 'smtp',
             'mail_host' => 'smtp.mailtrap.io',
             'mail_port' => 2525,
@@ -84,7 +84,7 @@ class AdminSmtpSettingsTest extends TestCase
             'mail_from_name' => 'MultiBasa Notifications',
         ]);
 
-        $response->assertRedirect(route('admin.smtp'));
+        $response->assertRedirect(lroute('admin.smtp', [], 'id'));
         $response->assertSessionHas('status', 'Konfigurasi SMTP berhasil disimpan.');
 
         $this->assertEquals('smtp', SiteSetting::get('mail_mailer'));

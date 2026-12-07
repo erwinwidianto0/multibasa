@@ -253,7 +253,7 @@ class AuthController extends Controller
         }
 
         $lang = (string) $request->query('lang', '');
-        $targetLocale = in_array($lang, ['id', 'en'], true) ? $lang : null;
+        $targetLocale = in_array($lang, config('locales.supported', ['en', 'id']), true) ? $lang : null;
 
         if (Auth::check()) {
             return redirect()->to(lroute('dashboard', [], $targetLocale))->with('status', __('auth.verify_success_logged_in', [], $targetLocale));
@@ -323,9 +323,10 @@ class AuthController extends Controller
 
     public function handleGoogleCallback(Request $request, GoogleOAuthLoginService $googleAuth): RedirectResponse
     {
-        $targetLocale = (string) $request->session()->pull('auth_google_locale', 'id');
-        if (! in_array($targetLocale, config('locales.supported', ['id', 'en']), true)) {
-            $targetLocale = 'id';
+        $defaultLocale = locale_manager()->defaultLocale();
+        $targetLocale = (string) $request->session()->pull('auth_google_locale', $defaultLocale);
+        if (! in_array($targetLocale, config('locales.supported', ['en', 'id']), true)) {
+            $targetLocale = $defaultLocale;
         }
 
         $mode = (string) $request->session()->pull('auth_google_mode', 'login');

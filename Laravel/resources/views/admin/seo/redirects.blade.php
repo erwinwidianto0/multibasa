@@ -233,7 +233,7 @@
                                     <option value="302">302</option>
                                     <option value="410">410</option>
                                 </select>
-                                <input type="text" name="destination_url" placeholder="/panduan" class="arc-input !py-1 !px-2 !text-[11px] font-mono-clean w-36">
+                                <input type="text" name="destination_url" placeholder="/docs" class="arc-input !py-1 !px-2 !text-[11px] font-mono-clean w-36">
                                 <button type="submit" class="arc-btn-primary !py-1 !px-2.5 !text-[11px]">{{ __('admin_seo.rd_404_convert') }}</button>
                             </form>
                             <form method="POST" action="{{ lroute('admin.seo.redirects.404.delete', $log) }}" class="inline ml-1.5">

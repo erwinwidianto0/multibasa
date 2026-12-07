@@ -16,26 +16,26 @@ use Illuminate\Support\Facades\Route;
 
 require_once __DIR__ . '/../app/Support/LocaleHelper.php';
 
-// Public Storefront & 1-Page Checkout
+// Public Storefront & 1-Page Checkout (Default Root Locale: English)
 Route::get('/', [StorefrontController::class, 'home'])->name('home');
-Route::get('/fitur', [StorefrontController::class, 'features'])->name('features');
-Route::get('/harga', [StorefrontController::class, 'pricing'])->name('pricing');
-Route::get('/tentang', [StorefrontController::class, 'about'])->name('about');
-Route::get('/panduan', [StorefrontController::class, 'docs'])->name('docs');
-Route::get('/panduan/{slug}', [StorefrontController::class, 'showDoc'])
+Route::get('/features', [StorefrontController::class, 'features'])->name('features');
+Route::get('/pricing', [StorefrontController::class, 'pricing'])->name('pricing');
+Route::get('/about', [StorefrontController::class, 'about'])->name('about');
+Route::get('/docs', [StorefrontController::class, 'docs'])->name('docs');
+Route::get('/docs/{slug}', [StorefrontController::class, 'showDoc'])
     ->where('slug', '[^/\s?#]+')
     ->name('docs.show');
 Route::get('/media/guides/{filename}', [StorefrontController::class, 'guideMedia'])
     ->where('filename', '(?:guide_media:)?[a-zA-Z0-9._-]+')
     ->name('media.guides');
-Route::get('/kontak', [StorefrontController::class, 'contact'])->name('contact');
-Route::post('/kontak', [StorefrontController::class, 'submitContact'])
+Route::get('/contact', [StorefrontController::class, 'contact'])->name('contact');
+Route::post('/contact', [StorefrontController::class, 'submitContact'])
     ->middleware('throttle:contact-form')
     ->name('contact.submit');
 Route::get('/terms', [StorefrontController::class, 'terms'])->name('terms');
 Route::get('/privacy', [StorefrontController::class, 'privacy'])->name('privacy');
-Route::redirect('/ketentuan', '/terms', 301);
-Route::redirect('/privasi', '/privacy', 301);
+Route::redirect('/ketentuan', '/id/terms', 301);
+Route::redirect('/privasi', '/id/privacy', 301);
 Route::get('/sitemap', [SeoPublicController::class, 'htmlSitemap'])->name('seo.html-sitemap');
 
 // Dynamic Rank Math-parity Public SEO Endpoints (stateless: zero Set-Cookie overhead for crawlers/CDNs)
@@ -65,23 +65,43 @@ Route::withoutMiddleware([
         ->name('seo.og-image');
 });
 
-// Canonical English & Indonesian URL aliases
-Route::redirect('/features', '/fitur');
-Route::redirect('/pricing', '/harga');
-Route::redirect('/about', '/tentang');
-Route::redirect('/docs', '/panduan');
-Route::redirect('/contact', '/kontak');
+// Legacy Permanent 301 Redirects (Zero 404s for previous /en/* and unprefixed Indonesian routes)
+Route::redirect('/fitur', '/id/fitur', 301);
+Route::redirect('/harga', '/id/harga', 301);
+Route::redirect('/tentang', '/id/tentang', 301);
+Route::redirect('/panduan', '/id/panduan', 301);
+Route::get('/panduan/{slug}', static fn (string $slug) => redirect()->to(
+    '/id/panduan/' . rawurlencode($slug),
+    301
+))->where('slug', '[^/\s?#]+');
+Route::redirect('/kontak', '/id/kontak', 301);
 Route::redirect('/daftar', '/register', 301);
 Route::redirect('/masuk', '/login', 301);
-Route::redirect('/en/daftar', '/en/register', 301);
-Route::redirect('/en/masuk', '/en/login', 301);
+Route::redirect('/id/daftar', '/id/register', 301);
+Route::redirect('/id/masuk', '/id/login', 301);
+Route::redirect('/id/ketentuan', '/id/terms', 301);
+Route::redirect('/id/privasi', '/id/privacy', 301);
+Route::redirect('/en/daftar', '/register', 301);
+Route::redirect('/en/masuk', '/login', 301);
+Route::get('/en', static function (\Illuminate\Http\Request $request) {
+    $qs = $request->getQueryString();
+
+    return redirect()->to('/' . ($qs !== null && $qs !== '' ? '?' . $qs : ''), 301);
+});
+Route::get('/en/{path}', static function (\Illuminate\Http\Request $request, string $path) {
+    $clean = ltrim($path, '/');
+    $target = $clean === '' ? '/' : '/' . $clean;
+    $qs = $request->getQueryString();
+
+    return redirect()->to($target . ($qs !== null && $qs !== '' ? '?' . $qs : ''), 301);
+})->where('path', '.+');
 
 // Language Switcher (sets explicit visitor preference cookie)
 Route::get('/lang/{locale}', \App\Http\Controllers\LocaleSwitchController::class)
-    ->whereIn('locale', config('locales.supported', ['id', 'en']))
+    ->whereIn('locale', config('locales.supported', ['en', 'id']))
     ->name('lang.switch');
 
-// Admin route definition shared cleanly across root (/admin/*) and English mirror (/en/admin/*)
+// Admin route definition shared cleanly across root (/admin/*) and prefixed locales (/id/admin/*, etc.)
 $registerAdminRoutes = static function (): void {
     Route::get('/', [AdminPanelController::class, 'index'])->name('index');
 
@@ -289,12 +309,12 @@ $registerAdminRoutes = static function (): void {
     });
 };
 
-// Multilingual Prefixed Subdirectory Routes (/en/*, /ja/*, /ar/*, /es/*, /zh/*, /de/*, /fr/*, /pt/*, /ko/*, /hi/*, /ru/*, /it/*, /tr/*, /th/*)
+// Multilingual Prefixed Subdirectory Routes (/id/*, /ja/*, /ar/*, /es/*, /zh/*, /de/*, /fr/*, /pt/*, /ko/*, /hi/*, /ru/*, /it/*, /tr/*, /th/*)
 $prefixedLocales = array_values(array_diff(
-    (array) config('locales.supported', ['id', 'en']),
-    [(string) config('locales.default', 'id')]
+    (array) config('locales.supported', ['en', 'id']),
+    [(string) config('locales.default', 'en')]
 ));
-$adminLocales = (array) config('locales.admin_locales', ['id', 'en']);
+$adminLocales = (array) config('locales.admin_locales', ['en', 'id']);
 
 foreach ($prefixedLocales as $localePrefix) {
     /** @var array<string, string> $locSlugs */

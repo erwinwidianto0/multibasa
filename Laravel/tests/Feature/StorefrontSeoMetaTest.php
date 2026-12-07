@@ -119,10 +119,14 @@ class StorefrontSeoMetaTest extends TestCase
 
     public function test_homepage_uses_requested_positioning_copy(): void
     {
-        $html = (string) $this->get(route('home'))->assertOk()->getContent();
-        $this->assertStringContainsString('<title>MultiBasa - Download Plugin WordPress Multibahasa Gratis</title>', $html);
-        $this->assertStringContainsString('Plugin WordPress Multibahasa Gratis dengan AI Translation dan SEO', $html);
-        $this->assertStringContainsString('AI BYOK, Custom Translate, Live Editor', $html);
+        $enHtml = (string) $this->get(route('home'))->assertOk()->getContent();
+        $this->assertStringContainsString('<title>MultiBasa - Free WordPress Multilingual Plugin Download</title>', $enHtml);
+        $this->assertStringContainsString('AI BYOK, Custom Translate, Live Editor', $enHtml);
+
+        $idHtml = (string) $this->get(lroute('home', [], 'id'))->assertOk()->getContent();
+        $this->assertStringContainsString('<title>MultiBasa - Download Plugin WordPress Multibahasa Gratis</title>', $idHtml);
+        $this->assertStringContainsString('Plugin WordPress Multibahasa Gratis dengan AI Translation dan SEO', $idHtml);
+        $this->assertStringContainsString('AI BYOK, Custom Translate, Live Editor', $idHtml);
     }
 
     public function test_features_page_lists_eleven_official_feature_names_in_order(): void

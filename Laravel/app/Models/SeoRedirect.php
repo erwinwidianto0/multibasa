@@ -145,7 +145,18 @@ class SeoRedirect extends Model
     public static function isProtectedPath(string $path): bool
     {
         $norm = self::normalizePath($path);
-        foreach (['/admin', '/en/admin', '/api', '/dashboard', '/en/dashboard', '/login', '/en/login', '/register', '/en/register', '/build', '/images', '/media', '/notifications', '/up'] as $prefix) {
+        $prefixes = ['/admin', '/api', '/dashboard', '/login', '/register', '/build', '/images', '/media', '/notifications', '/up'];
+        foreach ((array) config('locales.supported', ['en', 'id']) as $loc) {
+            $code = strtolower(trim((string) $loc));
+            if ($code === '') {
+                continue;
+            }
+            $prefixes[] = '/' . $code . '/admin';
+            $prefixes[] = '/' . $code . '/dashboard';
+            $prefixes[] = '/' . $code . '/login';
+            $prefixes[] = '/' . $code . '/register';
+        }
+        foreach ($prefixes as $prefix) {
             if ($norm === $prefix || str_starts_with($norm, $prefix.'/')) {
                 return true;
             }

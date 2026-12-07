@@ -52,7 +52,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 return response()->json(['message' => 'CSRF token mismatch or session expired.'], 419);
             }
 
-            $loc = function_exists('locale_manager') ? locale_manager()->resolveRequestLocale($request) : 'id';
+            $loc = function_exists('locale_manager') ? locale_manager()->resolveRequestLocale($request) : 'en';
 
             return redirect()->to(lroute('login', [], $loc))
                 ->withInput($request->except('password', 'password_confirmation', '_token'))
@@ -65,7 +65,7 @@ return Application::configure(basePath: dirname(__DIR__))
                     return response()->json(['message' => 'CSRF token mismatch or session expired.'], 419);
                 }
 
-                $loc = function_exists('locale_manager') ? locale_manager()->resolveRequestLocale($request) : 'id';
+                $loc = function_exists('locale_manager') ? locale_manager()->resolveRequestLocale($request) : 'en';
 
                 return redirect()->to(lroute('login', [], $loc))
                     ->withInput($request->except('password', 'password_confirmation', '_token'))

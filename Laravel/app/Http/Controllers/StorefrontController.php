@@ -231,11 +231,7 @@ class StorefrontController extends Controller
                 return redirect()->to(lroute('docs.show', ['slug' => $locSlug], $locale), 301);
             }
         } elseif (! $isPreview && $slug !== $guide->slug) {
-            if ($guide->hasCompleteTranslation('en')) {
-                return redirect()->to(lroute('docs.show', ['slug' => $guide->localizedSlug('en')], 'en'), 301);
-            }
-
-            return redirect()->to(route('docs.show', ['slug' => $guide->slug]), 301);
+            return redirect()->to(lroute('docs.show', ['slug' => $guide->slug], 'id'), 301);
         }
 
         $request->attributes->set('mlbs_current_guide', $guide);

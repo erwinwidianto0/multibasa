@@ -103,15 +103,16 @@ class NotificationController extends Controller
 
         $referer = (string) $request->headers->get('referer', '');
         if ($referer !== '') {
+            $defaultLocale = $localeMgr->defaultLocale();
             $path = trim((string) parse_url($referer, PHP_URL_PATH), '/');
             $firstSegment = $path !== '' ? strtolower(explode('/', $path, 2)[0]) : '';
-            if ($firstSegment !== '' && $firstSegment !== 'id' && $localeMgr->isSupported($firstSegment)) {
+            if ($firstSegment !== '' && $firstSegment !== $defaultLocale && $localeMgr->isSupported($firstSegment)) {
                 app()->setLocale($localeMgr->normalize($firstSegment));
 
                 return;
             }
             if ($path !== '') {
-                app()->setLocale('id');
+                app()->setLocale($defaultLocale);
 
                 return;
             }

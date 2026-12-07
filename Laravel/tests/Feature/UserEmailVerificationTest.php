@@ -62,7 +62,7 @@ class UserEmailVerificationTest extends TestCase
 
         $response = $this->actingAs($user)->get($verificationUrl);
         $response->assertRedirect(route('dashboard'));
-        $response->assertSessionHas('status', 'Alamat email Anda berhasil diverifikasi. Terima kasih!');
+        $response->assertSessionHas('status', __('auth.verify_success_logged_in', [], 'en'));
 
         $this->assertTrue($user->fresh()->hasVerifiedEmail());
     }
@@ -84,7 +84,7 @@ class UserEmailVerificationTest extends TestCase
 
         $response = $this->get($verificationUrl);
         $response->assertRedirect(route('login'));
-        $response->assertSessionHas('status', 'Alamat email Anda berhasil diverifikasi. Silakan masuk ke akun Anda.');
+        $response->assertSessionHas('status', __('auth.verify_success_guest', [], 'en'));
 
         $this->assertTrue($user->fresh()->hasVerifiedEmail());
     }
@@ -127,21 +127,21 @@ class UserEmailVerificationTest extends TestCase
             'email_verified_at' => null,
         ]);
 
-        $response = $this->actingAs($user)->get(route('dashboard'));
+        $response = $this->actingAs($user)->get(lroute('dashboard', [], 'id'));
         $response->assertOk();
         $response->assertSee('Email belum diverifikasi (' . $user->email . ').', false);
         $response->assertSee('Kirim Ulang Email', false);
 
-        $securityResponse = $this->actingAs($user)->get(route('portal.security'));
+        $securityResponse = $this->actingAs($user)->get(lroute('portal.security', [], 'id'));
         $securityResponse->assertOk();
         $securityResponse->assertSee('Belum Verifikasi', false);
 
         // When verified, banner disappears on dashboard and security shows Terverifikasi
         $user->markEmailAsVerified();
-        $verifiedResponse = $this->actingAs($user)->get(route('dashboard'));
+        $verifiedResponse = $this->actingAs($user)->get(lroute('dashboard', [], 'id'));
         $verifiedResponse->assertDontSee('Email belum diverifikasi', false);
 
-        $verifiedSecurityResponse = $this->actingAs($user)->get(route('portal.security'));
+        $verifiedSecurityResponse = $this->actingAs($user)->get(lroute('portal.security', [], 'id'));
         $verifiedSecurityResponse->assertSee('Terverifikasi', false);
         $verifiedSecurityResponse->assertDontSee('Belum Verifikasi', false);
     }

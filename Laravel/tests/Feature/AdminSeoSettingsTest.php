@@ -47,16 +47,16 @@ class AdminSeoSettingsTest extends TestCase
     {
         $admin = User::factory()->create(['is_admin' => true]);
 
-        $response = $this->actingAs($admin)->get(route('admin.seo'));
+        $response = $this->actingAs($admin)->get(lroute('admin.seo', [], 'id'));
         $response->assertOk();
         $response->assertSee('Dashboard Modul SEO', false);
         $response->assertSee('Modul SEO Rank Math-Style', false);
 
-        $this->actingAs($admin)->get(route('admin.seo.meta'))
+        $this->actingAs($admin)->get(lroute('admin.seo.meta', [], 'id'))
             ->assertOk()
             ->assertSee('Meta Tag &amp; Judul', false);
 
-        $this->actingAs($admin)->get(route('admin.seo.scripts'))
+        $this->actingAs($admin)->get(lroute('admin.seo.scripts', [], 'id'))
             ->assertOk()
             ->assertSee('Injeksi Kode Header &amp; Footer', false);
     }
@@ -77,8 +77,8 @@ class AdminSeoSettingsTest extends TestCase
             'custom_footer_code' => '<script>console.log("footer chat widget");</script>',
         ];
 
-        $response = $this->actingAs($admin)->post(route('admin.seo.update'), $payload);
-        $response->assertRedirect(route('admin.seo'));
+        $response = $this->actingAs($admin)->post(lroute('admin.seo.update', [], 'id'), $payload);
+        $response->assertRedirect(lroute('admin.seo', [], 'id'));
         $response->assertSessionHas('status', 'Konfigurasi SEO dan skrip web berhasil disimpan.');
 
         $this->assertDatabaseHas('site_settings', [
@@ -108,13 +108,13 @@ class AdminSeoSettingsTest extends TestCase
         SiteSetting::set('custom_body_open_code', '<div id="gtm-body-wrapper">GTM</div>');
         SiteSetting::set('custom_footer_code', '<div id="custom-footer-chat">CHAT</div>');
 
-        $response = $this->get(route('home'));
+        $response = $this->get(lroute('home', [], 'id'));
         $response->assertOk();
 
         // Verify Meta Tags & Open Graph
         $response->assertSee('<meta name="description" content="Deskripsi unik untuk pengujian SEO storefront.">', false);
         $response->assertSee('<meta name="robots" content="noindex, follow">', false);
-        $response->assertSee('<link rel="canonical" href="https://multibasa.com/">', false);
+        $response->assertSee('<link rel="canonical" href="https://multibasa.com/id">', false);
         $response->assertSee('<meta property="og:image" content="https://multibasa.com/images/custom-og.png">', false);
 
         // Verify Injected Custom Codes
@@ -131,7 +131,7 @@ class AdminSeoSettingsTest extends TestCase
         // Visiting /login should never throw a 500 QueryException even if site_settings table is missing
         $loginResponse = $this->get(route('login'));
         $loginResponse->assertOk();
-        $loginResponse->assertSee('Masuk ke portal', false);
+        $loginResponse->assertSee('Sign In to Customer Portal', false);
 
         // Visiting home should also render with standard fallback SEO values
         $homeResponse = $this->get(route('home'));
@@ -143,7 +143,7 @@ class AdminSeoSettingsTest extends TestCase
     {
         $admin = User::factory()->create(['is_admin' => true]);
 
-        $response = $this->actingAs($admin)->get(route('admin.index'));
+        $response = $this->actingAs($admin)->get(lroute('admin.index', [], 'id'));
         $response->assertOk();
         $response->assertSee('Ringkasan Admin', false);
         $response->assertSee('Pengaturan', false);

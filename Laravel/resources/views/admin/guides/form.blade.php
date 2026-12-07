@@ -470,7 +470,7 @@
 
             {{-- Multi-Language Translations Card (9 Target Languages) --}}
             @php
-                $targetLocs = $targetLocales ?? locale_manager()->allMeta(locale_manager()->prefixedLocales());
+                $targetLocs = $targetLocales ?? locale_manager()->allMeta(locale_manager()->translationTargetLocales());
                 $transMap = $translationsByLocale ?? [];
                 $readyCount = 0;
                 $localeReadyMap = [];

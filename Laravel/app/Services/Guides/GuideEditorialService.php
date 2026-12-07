@@ -188,8 +188,8 @@ class GuideEditorialService
             && $this->seo->isModuleEnabled('seo_mod_auto_redirect_slug')
             && SeoRedirect::ensureTableExists()
         ) {
-            $oldPath = '/panduan/' . ltrim($oldSlug, '/');
-            $newPath = '/panduan/' . ltrim($slug, '/');
+            $oldPath = '/id/panduan/' . ltrim($oldSlug, '/');
+            $newPath = '/id/panduan/' . ltrim($slug, '/');
             SeoRedirect::upsertSlugRedirect($oldPath, $newPath, 'Auto-Redirect saat slug Panduan #' . $guide->id . ' berubah');
         }
 
@@ -220,7 +220,7 @@ class GuideEditorialService
             return;
         }
 
-        $prefixedLocales = locale_manager()->prefixedLocales();
+        $prefixedLocales = locale_manager()->translationTargetLocales();
 
         foreach ($prefixedLocales as $locale) {
             $row = is_array($submittedMap[$locale] ?? null) ? $submittedMap[$locale] : [];
@@ -401,7 +401,7 @@ class GuideEditorialService
             }
 
             $missing = false;
-            foreach (locale_manager()->prefixedLocales() as $loc) {
+            foreach (locale_manager()->translationTargetLocales() as $loc) {
                 if (! $guide->hasCompleteTranslation($loc)) {
                     $missing = true;
                     break;

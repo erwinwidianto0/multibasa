@@ -3,37 +3,19 @@
 declare(strict_types=1);
 
 return [
-    'default' => 'id',
+    'default' => 'en',
 
-    'supported' => ['id', 'en', 'ja', 'ar', 'es', 'zh', 'de', 'fr', 'pt', 'ko', 'hi', 'ru', 'it', 'tr', 'th'],
+    'content_source' => 'id',
 
-    'admin_locales' => ['id', 'en', 'ja', 'ar', 'es', 'zh', 'de', 'fr', 'pt', 'ko', 'hi', 'ru', 'it', 'tr', 'th'],
+    'supported' => ['en', 'id', 'ja', 'ar', 'es', 'zh', 'de', 'fr', 'pt', 'ko', 'hi', 'ru', 'it', 'tr', 'th'],
+
+    'admin_locales' => ['en', 'id', 'ja', 'ar', 'es', 'zh', 'de', 'fr', 'pt', 'ko', 'hi', 'ru', 'it', 'tr', 'th'],
 
     'cookie_name' => 'mlbs_web_lang',
 
     'cookie_minutes' => 60 * 24 * 365,
 
     'locales' => [
-        'id' => [
-            'code' => 'id',
-            'name' => 'Indonesia',
-            'native_name' => 'Indonesia',
-            'short_label' => 'ID',
-            'hreflang' => 'id',
-            'og_locale' => 'id_ID',
-            'bcp47' => 'id-ID',
-            'dir' => 'ltr',
-            'currency' => 'IDR',
-            'prefix' => '',
-            'slugs' => [
-                'features' => 'fitur',
-                'pricing' => 'harga',
-                'about' => 'tentang',
-                'docs' => 'panduan',
-                'contact' => 'kontak',
-                'sitemap' => 'sitemap',
-            ],
-        ],
         'en' => [
             'code' => 'en',
             'name' => 'English',
@@ -44,13 +26,33 @@ return [
             'bcp47' => 'en-US',
             'dir' => 'ltr',
             'currency' => 'USD',
-            'prefix' => 'en',
+            'prefix' => '',
             'slugs' => [
                 'features' => 'features',
                 'pricing' => 'pricing',
                 'about' => 'about',
                 'docs' => 'docs',
                 'contact' => 'contact',
+                'sitemap' => 'sitemap',
+            ],
+        ],
+        'id' => [
+            'code' => 'id',
+            'name' => 'Indonesia',
+            'native_name' => 'Indonesia',
+            'short_label' => 'ID',
+            'hreflang' => 'id',
+            'og_locale' => 'id_ID',
+            'bcp47' => 'id-ID',
+            'dir' => 'ltr',
+            'currency' => 'IDR',
+            'prefix' => 'id',
+            'slugs' => [
+                'features' => 'fitur',
+                'pricing' => 'harga',
+                'about' => 'tentang',
+                'docs' => 'panduan',
+                'contact' => 'kontak',
                 'sitemap' => 'sitemap',
             ],
         ],
@@ -420,6 +422,7 @@ return [
 
     'private_route_prefixes' => [
         'admin',
+        'id/admin',
         'en/admin',
         'api',
         'notifications',

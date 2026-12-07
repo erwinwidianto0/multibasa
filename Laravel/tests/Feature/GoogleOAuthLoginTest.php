@@ -49,15 +49,15 @@ class GoogleOAuthLoginTest extends TestCase
 
         auth()->logout();
 
-        $this->get('/login')
+        $this->get('/id/login')
             ->assertOk()
             ->assertSee('Lanjutkan dengan Google')
-            ->assertSee('/auth/google');
+            ->assertSee('/id/auth/google');
 
-        $this->get('/en/register')
+        $this->get('/register')
             ->assertOk()
             ->assertSee('Continue with Google')
-            ->assertSee('/en/auth/google');
+            ->assertSee('/auth/google');
     }
 
     public function test_google_oauth_rejects_invalid_state_and_unverified_email(): void
@@ -71,7 +71,7 @@ class GoogleOAuthLoginTest extends TestCase
         auth()->logout();
 
         // 1. Redirect sets CSRF state & targets Google OpenID OAuth
-        $redirect = $this->get('/en/auth/google');
+        $redirect = $this->get('/auth/google');
         $redirect->assertRedirect();
         $location = (string) $redirect->headers->get('Location');
         $this->assertStringStartsWith('https://accounts.google.com/o/oauth2/v2/auth?', $location);
@@ -80,7 +80,7 @@ class GoogleOAuthLoginTest extends TestCase
         // 2. Reject invalid state
         $this->withSession(['auth_google_oauth_state' => 'expected-state', 'auth_google_locale' => 'en'])
             ->get('/auth/google/callback?state=wrong&code=abc')
-            ->assertRedirect('/en/login')
+            ->assertRedirect('/login')
             ->assertSessionHasErrors('email');
 
         // 3. Reject unverified Google email
@@ -99,7 +99,7 @@ class GoogleOAuthLoginTest extends TestCase
 
         $this->withSession(['auth_google_oauth_state' => 'valid-state', 'auth_google_locale' => 'id'])
             ->get('/auth/google/callback?state=valid-state&code=code-1')
-            ->assertRedirect('/login')
+            ->assertRedirect('/id/login')
             ->assertSessionHasErrors('email');
         $this->assertDatabaseMissing('users', ['email' => 'unverified@gmail.com']);
     }
@@ -130,7 +130,7 @@ class GoogleOAuthLoginTest extends TestCase
 
         $this->withSession(['auth_google_oauth_state' => 'valid-state-2', 'auth_google_locale' => 'en'])
             ->get('/auth/google/callback?state=valid-state-2&code=code-2')
-            ->assertRedirect('/en/dashboard')
+            ->assertRedirect('/dashboard')
             ->assertSessionHas('status');
 
         $newUser = User::query()->where('email', 'budisantoso@gmail.com')->firstOrFail();
@@ -142,7 +142,7 @@ class GoogleOAuthLoginTest extends TestCase
         auth()->logout();
         $this->withSession(['auth_google_oauth_state' => 'valid-state-3', 'auth_google_locale' => 'id'])
             ->get('/auth/google/callback?state=valid-state-3&code=code-3')
-            ->assertRedirect('/dashboard');
+            ->assertRedirect('/id/dashboard');
 
         $this->assertSame(1, User::query()->where('email', 'budisantoso@gmail.com')->count());
         $this->assertAuthenticatedAs($newUser);
@@ -166,13 +166,13 @@ class GoogleOAuthLoginTest extends TestCase
 
         // 1. Account Settings shows Connect Google button when not linked
         $this->actingAs($customer)
-            ->get('/dashboard/profile')
+            ->get('/id/dashboard/profile')
             ->assertOk()
             ->assertSee('Hubungkan Akun Google')
-            ->assertSee('/dashboard/profile/google/connect');
+            ->assertSee('/id/dashboard/profile/google/connect');
 
         // 2. Starting connect sets link-mode session and targets shared Google callback URI
-        $connectResp = $this->actingAs($customer)->get('/en/dashboard/profile/google/connect');
+        $connectResp = $this->actingAs($customer)->get('/dashboard/profile/google/connect');
         $connectResp->assertRedirect();
         $connectResp->assertSessionHas('auth_google_mode', 'link');
         $connectResp->assertSessionHas('auth_google_link_user_id', $customer->id);
@@ -201,7 +201,7 @@ class GoogleOAuthLoginTest extends TestCase
                 'auth_google_link_user_id' => $customer->id,
             ])
             ->get('/auth/google/callback?state=' . $state . '&code=link-code-1')
-            ->assertRedirect('/en/dashboard/profile')
+            ->assertRedirect('/dashboard/profile')
             ->assertSessionHas('status');
 
         $customer->refresh();
@@ -211,7 +211,7 @@ class GoogleOAuthLoginTest extends TestCase
 
         // 4. Profile page & Admin users table show linked Google email
         $this->actingAs($customer)
-            ->get('/dashboard/profile')
+            ->get('/id/dashboard/profile')
             ->assertOk()
             ->assertSee('andi.gmail@gmail.com')
             ->assertSee('Putuskan Koneksi');
@@ -236,7 +236,7 @@ class GoogleOAuthLoginTest extends TestCase
             'auth_google_mode' => 'login',
         ])
             ->get('/auth/google/callback?state=login-after-link&code=login-code-2')
-            ->assertRedirect('/dashboard');
+            ->assertRedirect('/id/dashboard');
         $this->assertAuthenticatedAs($customer);
         $this->assertDatabaseMissing('users', ['email' => 'andi.gmail@gmail.com']);
 
@@ -292,7 +292,7 @@ class GoogleOAuthLoginTest extends TestCase
                 'auth_google_link_user_id' => $secondUser->id,
             ])
             ->get('/auth/google/callback?state=conflict-state&code=conflict-code')
-            ->assertRedirect('/dashboard/profile')
+            ->assertRedirect('/id/dashboard/profile')
             ->assertSessionHasErrors('google');
 
         $secondUser->refresh();
@@ -306,10 +306,10 @@ class GoogleOAuthLoginTest extends TestCase
         SiteSetting::set('seo_gsc_client_secret', \Illuminate\Support\Facades\Crypt::encryptString('GOCSPX-seo-shared'));
 
         $this->actingAs($this->admin)
-            ->get('/admin/users')
+            ->get('/id/admin/users')
             ->assertOk()
             ->assertSee('Pakai Kredensial SEO')
-            ->assertSee('/admin/users/google-login-import-seo');
+            ->assertSee('/id/admin/users/google-login-import-seo');
 
         $this->actingAs($this->admin)
             ->post('/admin/users/google-login-import-seo')
@@ -320,13 +320,13 @@ class GoogleOAuthLoginTest extends TestCase
 
         $this->get('/login')
             ->assertOk()
-            ->assertSee('Lanjutkan dengan Google')
+            ->assertSee('Continue with Google')
             ->assertSee('/auth/google');
 
-        $this->get('/register')
+        $this->get('/id/register')
             ->assertOk()
             ->assertSee('Lanjutkan dengan Google')
-            ->assertSee('/auth/google');
+            ->assertSee('/id/auth/google');
     }
 
     public function test_missing_google_columns_are_auto_healed_on_oauth_login_and_profile(): void
@@ -372,7 +372,7 @@ class GoogleOAuthLoginTest extends TestCase
 
         $this->withSession([
             'auth_google_oauth_state' => 'autoheal-state',
-            'auth_google_locale' => 'id',
+            'auth_google_locale' => 'en',
             'auth_google_mode' => 'login',
         ])
             ->get('/auth/google/callback?state=autoheal-state&code=autoheal-code')
@@ -386,7 +386,7 @@ class GoogleOAuthLoginTest extends TestCase
         $this->assertSame('websitegarut@gmail.com', $existingUser->google_email);
 
         $this->actingAs($existingUser)
-            ->get('/dashboard/profile')
+            ->get('/id/dashboard/profile')
             ->assertOk()
             ->assertSee('Terhubung')
             ->assertDontSee('Belum Terhubung')
@@ -416,12 +416,12 @@ class GoogleOAuthLoginTest extends TestCase
             ->post('/admin/users/my-google/disconnect')
             ->assertForbidden();
 
-        // 2. Super Admin visits /admin/users and sees Connect Super Admin Gmail button
+        // 2. Super Admin visits /id/admin/users and sees Connect Super Admin Gmail button
         $this->actingAs($this->admin)
-            ->get('/admin/users')
+            ->get('/id/admin/users')
             ->assertOk()
             ->assertSee('Hubungkan Gmail Super Admin')
-            ->assertSee('/admin/users/my-google/connect');
+            ->assertSee('/id/admin/users/my-google/connect');
 
         $connectResp = $this->actingAs($this->admin)->get('/admin/users/my-google/connect');
         $connectResp->assertRedirect();
@@ -446,7 +446,7 @@ class GoogleOAuthLoginTest extends TestCase
         $this->actingAs($this->admin)
             ->withSession([
                 'auth_google_oauth_state' => $state,
-                'auth_google_locale' => 'id',
+                'auth_google_locale' => 'en',
                 'auth_google_mode' => 'admin_link',
                 'auth_google_link_user_id' => $this->admin->id,
             ])
@@ -460,7 +460,7 @@ class GoogleOAuthLoginTest extends TestCase
         $this->assertSame('owner.multibasa@gmail.com', $this->admin->google_email);
 
         $this->actingAs($this->admin)
-            ->get('/admin/users')
+            ->get('/id/admin/users')
             ->assertOk()
             ->assertSee('owner.multibasa@gmail.com')
             ->assertSee('Putuskan Koneksi');
@@ -469,7 +469,7 @@ class GoogleOAuthLoginTest extends TestCase
         auth()->logout();
         $this->withSession([
             'auth_google_oauth_state' => 'admin-login-state',
-            'auth_google_locale' => 'id',
+            'auth_google_locale' => 'en',
             'auth_google_mode' => 'login',
         ])
             ->get('/auth/google/callback?state=admin-login-state&code=admin-login-code')

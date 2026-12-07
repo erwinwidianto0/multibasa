@@ -366,7 +366,7 @@
 
                                             @php
                                                 $readyTransCodes = [];
-                                                foreach (locale_manager()->prefixedLocales() as $pLoc) {
+                                                foreach (locale_manager()->translationTargetLocales() as $pLoc) {
                                                     if ($guide->hasCompleteTranslation($pLoc)) {
                                                         $readyTransCodes[] = strtoupper($pLoc);
                                                     }

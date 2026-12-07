@@ -64,7 +64,7 @@ class TranslateMissingGuideLocalesJob implements ShouldQueue
             }
 
             $guides = $query->get();
-            $targetLocales = locale_manager()->prefixedLocales();
+            $targetLocales = locale_manager()->translationTargetLocales();
 
             foreach ($guides as $guide) {
                 if (! $guide->hasCompleteTranslation('id')) {

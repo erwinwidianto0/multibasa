@@ -33,8 +33,8 @@ class StorefrontNavigationTest extends TestCase
 
     public function test_all_six_storefront_pages_return_successful_response(): void
     {
-        // 1. Home Page
-        $this->get(route('home'))
+        // 1. Home Page (English default at /, Indonesian at /id)
+        $this->get(lroute('home', [], 'id'))
             ->assertOk()
             ->assertSee('Plugin WordPress Multibahasa Gratis dengan AI Translation dan SEO', false)
             ->assertSee('Download gratis')
@@ -59,8 +59,8 @@ class StorefrontNavigationTest extends TestCase
             ->assertOk()
             ->assertSee('<urlset', false);
 
-        // 2. Features Page (ID & EN)
-        $this->get(route('features'))
+        // 2. Features Page (ID at /id/fitur & EN default at /features)
+        $this->get(lroute('features', [], 'id'))
             ->assertOk()
             ->assertSee('Bahasa tanpa batas di Free, modul lanjutan di add-on Pro')
             ->assertSee('Bebas pilih AI sendiri &amp; kunci API aman', false)
@@ -80,7 +80,7 @@ class StorefrontNavigationTest extends TestCase
             ->assertDontSee('Zero middleman proxy', false)
             ->assertDontSee('hm-subpage-closing', false);
 
-        $this->get('/en/features')
+        $this->get('/features')
             ->assertOk()
             ->assertSee('11 MultiBasa feature modules: Free Core &amp; Pro Add-on', false)
             ->assertSee('Free Core')
@@ -91,15 +91,15 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee('Translated URL Slugs', false)
             ->assertSee('Translator Team Roles (RBAC), Site Health &amp; WP-CLI', false);
 
-        // 3. Pricing Page
-        $this->get(route('pricing'))
+        // 3. Pricing Page (ID at /id/harga)
+        $this->get(lroute('pricing', [], 'id'))
             ->assertOk()
             ->assertSee('Gratis dengan bahasa tanpa batas, tambah add-on Pro saat butuh modul lanjutan')
             ->assertSee('Personal')
             ->assertSee('Download Gratis (.zip)')
             ->assertSee('Pilih Personal')
             ->assertSee(route('download.free'), false)
-            ->assertSee('/checkout/personal', false)
+            ->assertSee('/id/checkout/personal', false)
             ->assertSee('#komparasi-lengkap')
             ->assertSee('Perbandingan lengkap 23 fitur: Free vs Pro')
             ->assertSee('Analytics Pengunjung &amp; Realtime Lokal (Add-on Pro)', false)
@@ -108,8 +108,8 @@ class StorefrontNavigationTest extends TestCase
             ->assertDontSee('Kedaulatan Data')
             ->assertDontSee('Domain hidup');
 
-        // 4. About Page (ID & EN)
-        $this->get(route('about'))
+        // 4. About Page (ID at /id/tentang & EN at /about)
+        $this->get(lroute('about', [], 'id'))
             ->assertOk()
             ->assertSee('Plugin multibahasa WordPress yang bekerja dari server Anda sendiri')
             ->assertSee('Apa kegunaan MultiBasa untuk situs Anda')
@@ -122,7 +122,7 @@ class StorefrontNavigationTest extends TestCase
             ->assertDontSee('avatar-1.svg', false)
             ->assertDontSee('hm-subpage-closing', false);
 
-        $this->get('/en/about')
+        $this->get('/about')
             ->assertOk()
             ->assertSee('A WordPress multilingual plugin built to run from your own server')
             ->assertSee('What MultiBasa does on your site')
@@ -133,7 +133,7 @@ class StorefrontNavigationTest extends TestCase
             ->assertDontSee('hm-subpage-closing', false);
 
         // 5. Docs Page (Archive Index: strictly NO hidden article reader, feedback, TOC, or related-guides DOM)
-        $this->get(route('docs'))
+        $this->get(lroute('docs', [], 'id'))
             ->assertOk()
             ->assertSee('Panduan praktis memasang dan memaksimalkan MultiBasa')
             ->assertSee('Panduan cepat 3 langkah')
@@ -145,7 +145,7 @@ class StorefrontNavigationTest extends TestCase
             ->assertDontSee('hm-subpage-closing', false);
 
         // 6. Contact Page
-        $this->get(route('contact'))
+        $this->get(lroute('contact', [], 'id'))
             ->assertOk()
             ->assertSee('Ada pertanyaan sebelum memilih paket? Tim kami siap membantu')
             ->assertSee('Portal pelanggan MultiBasa')
@@ -155,7 +155,7 @@ class StorefrontNavigationTest extends TestCase
             ->assertDontSee('Repositori GitHub');
 
         // HTML Sitemap renders actual numeric counters and clean jargon-free page card copy
-        $sitemapHtml = $this->get('/sitemap')->assertOk()->getContent();
+        $sitemapHtml = $this->get('/id/sitemap')->assertOk()->getContent();
         $this->assertMatchesRegularExpression('/\d+\s+Tautan Aktif/', $sitemapHtml);
         $this->assertMatchesRegularExpression('/\d+\s+Halaman Utama/', $sitemapHtml);
         $this->assertMatchesRegularExpression('/\d+\s+Artikel Panduan/', $sitemapHtml);
@@ -171,12 +171,12 @@ class StorefrontNavigationTest extends TestCase
             $this->assertStringNotContainsString('#EF4444', $svgRaw, "Fake macOS red dot in {$svgFile}");
         }
 
-        // English Pricing Page also renders direct Download & Checkout CTAs cleanly
-        $this->get('/en/pricing')
+        // English Pricing Page (default root /pricing) also renders direct Download & Checkout CTAs cleanly
+        $this->get('/pricing')
             ->assertOk()
             ->assertSee('Download Free (.zip)')
             ->assertSee('Get Personal')
-            ->assertSee('/en/checkout/personal', false)
+            ->assertSee('/checkout/personal', false)
             ->assertSee('Compare all 23 features')
             ->assertSee('Full 23-feature comparison: Free vs Pro')
             ->assertSee('Cookieless Local &amp; Realtime Visitor Analytics (Pro Add-on)', false)
@@ -186,12 +186,12 @@ class StorefrontNavigationTest extends TestCase
         $this->get('/')
             ->assertOk()
             ->assertDontSee('github.com', false)
-            ->assertDontSee('Repositori GitHub');
+            ->assertDontSee('GitHub Repository');
 
-        $this->get('/en')
+        $this->get('/id')
             ->assertOk()
             ->assertDontSee('github.com', false)
-            ->assertDontSee('GitHub Repository');
+            ->assertDontSee('Repositori GitHub');
     }
 
     public function test_public_copy_has_zero_em_dashes_and_admin_views_have_no_duplicate_flash_alerts(): void
@@ -261,24 +261,27 @@ class StorefrontNavigationTest extends TestCase
 
     public function test_canonical_english_url_aliases_redirect_properly(): void
     {
-        $this->get('/features')->assertRedirect('/fitur');
-        $this->get('/pricing')->assertRedirect('/harga');
-        $this->get('/about')->assertRedirect('/tentang');
-        $this->get('/docs')->assertRedirect('/panduan');
-        $this->get('/contact')->assertRedirect('/kontak');
-        $this->get('/daftar')->assertRedirect('/register');
-        $this->get('/masuk')->assertRedirect('/login');
-        $this->get('/en/daftar')->assertRedirect('/en/register');
-        $this->get('/en/masuk')->assertRedirect('/en/login');
+        $this->get('/fitur')->assertRedirect('/id/fitur')->assertStatus(301);
+        $this->get('/harga')->assertRedirect('/id/harga')->assertStatus(301);
+        $this->get('/tentang')->assertRedirect('/id/tentang')->assertStatus(301);
+        $this->get('/panduan')->assertRedirect('/id/panduan')->assertStatus(301);
+        $this->get('/kontak')->assertRedirect('/id/kontak')->assertStatus(301);
+        $this->get('/daftar')->assertRedirect('/register')->assertStatus(301);
+        $this->get('/masuk')->assertRedirect('/login')->assertStatus(301);
+        $this->get('/id/daftar')->assertRedirect('/id/register')->assertStatus(301);
+        $this->get('/id/masuk')->assertRedirect('/id/login')->assertStatus(301);
+        $this->get('/en/daftar')->assertRedirect('/register')->assertStatus(301);
+        $this->get('/en/masuk')->assertRedirect('/login')->assertStatus(301);
+        $this->get('/en/features')->assertRedirect('/features')->assertStatus(301);
 
         // Locked single no-trailing-slash URL convention with HTTP 301 across app middleware & .htaccess
         $kernel = $this->app->make(\Illuminate\Contracts\Http\Kernel::class);
         foreach ([
-            '/en/' => 'http://localhost/en',
-            '/en///' => 'http://localhost/en',
-            '/fitur/' => 'http://localhost/fitur',
-            '/en/features/' => 'http://localhost/en/features',
-            '/en/?utm_source=audit' => 'http://localhost/en?utm_source=audit',
+            '/id/' => 'http://localhost/id',
+            '/id///' => 'http://localhost/id',
+            '/features/' => 'http://localhost/features',
+            '/id/fitur/' => 'http://localhost/id/fitur',
+            '/id/?utm_source=audit' => 'http://localhost/id?utm_source=audit',
         ] as $rawUri => $expectedLocation) {
             $resp = $kernel->handle(\Illuminate\Http\Request::create($rawUri, 'GET'));
             $this->assertSame(301, $resp->getStatusCode(), "Expected 301 for {$rawUri}");
@@ -302,8 +305,11 @@ class StorefrontNavigationTest extends TestCase
     {
         $response = $this->get(route('features'));
         $response->assertOk();
-        // In features route, features nav link has text-teal-800 font-medium
-        $this->assertStringContainsString('Fitur</a>', $response->getContent());
+        $this->assertStringContainsString('Features</a>', $response->getContent());
+
+        $idResponse = $this->get(lroute('features', [], 'id'));
+        $idResponse->assertOk();
+        $this->assertStringContainsString('Fitur</a>', $idResponse->getContent());
     }
 
     public function test_download_free_redirects_when_no_release_exists(): void
@@ -353,8 +359,8 @@ class StorefrontNavigationTest extends TestCase
         $secondGuide = $guides->get(1);
         $lastGuide = $guides->last();
 
-        // 1. First guide: no previous guide, next is second guide, archive & troubleshooting DOM absent
-        $resFirst = $this->get(route('docs.show', $firstGuide->slug));
+        // 1. First guide (Indonesian /id/panduan/{slug}): no previous guide, next is second guide, archive & troubleshooting DOM absent
+        $resFirst = $this->get(lroute('docs.show', ['slug' => $firstGuide->slug], 'id'));
         $resFirst->assertOk();
         $resFirst->assertSee($firstGuide->title);
         $resFirst->assertSee('Tidak ada panduan sebelumnya');
@@ -363,7 +369,7 @@ class StorefrontNavigationTest extends TestCase
         $resFirst->assertDontSee('class="arc-blog-index"', false);
 
         // 2. Second guide: previous is first guide, next is third guide
-        $resSecond = $this->get(route('docs.show', $secondGuide->slug));
+        $resSecond = $this->get(lroute('docs.show', ['slug' => $secondGuide->slug], 'id'));
         $resSecond->assertOk();
         $resSecond->assertSee($secondGuide->title);
         $resSecond->assertSee($firstGuide->title);
@@ -373,7 +379,7 @@ class StorefrontNavigationTest extends TestCase
         }
 
         // 3. Last guide: previous is second-to-last, no next guide
-        $resLast = $this->get(route('docs.show', $lastGuide->slug));
+        $resLast = $this->get(lroute('docs.show', ['slug' => $lastGuide->slug], 'id'));
         $resLast->assertOk();
         $resLast->assertSee($lastGuide->title);
         $resLast->assertSee('Tidak ada panduan berikutnya');
@@ -419,9 +425,9 @@ class StorefrontNavigationTest extends TestCase
             'published_at' => now()->subDays(10),
         ]);
         $freshGuide->forceFill(['updated_at' => now()->subDays(1)])->saveQuietly();
-        $this->get(route('docs.show', $freshGuide->slug))
+        $this->get(lroute('docs.show', ['slug' => $freshGuide->slug], 'id'))
             ->assertOk()
-            ->assertSee('Diperbarui ' . $freshGuide->formattedUpdatedDate());
+            ->assertSee('Diperbarui ' . $freshGuide->formattedUpdatedDate('id'));
 
         // 6. Auto-Hide TOC when article has 0 headings
         $noTocGuide = \App\Models\Guide::query()->create([
@@ -432,7 +438,7 @@ class StorefrontNavigationTest extends TestCase
             'status' => \App\Models\Guide::STATUS_PUBLISHED,
             'read_time' => 1,
         ]);
-        $resNoToc = $this->get(route('docs.show', $noTocGuide->slug));
+        $resNoToc = $this->get(lroute('docs.show', ['slug' => $noTocGuide->slug], 'id'));
         $resNoToc->assertOk();
         $resNoToc->assertDontSee('class="arc-blog-reader has-toc"', false);
         $resNoToc->assertDontSee('class="arc-blog-toc"', false);
@@ -462,17 +468,22 @@ class StorefrontNavigationTest extends TestCase
         $pageResp = $this->get(route('seo.page-sitemap'))->assertOk();
         $this->assertStringContainsString('application/xml', (string) $pageResp->headers->get('content-type'));
         $this->assertNotFalse(@simplexml_load_string($pageResp->getContent()), 'Page sitemap must be valid XML');
-        $this->assertStringContainsString('/fitur', $pageResp->getContent());
+        $this->assertStringContainsString('/features', $pageResp->getContent());
+        $this->assertStringContainsString('/id/fitur', $pageResp->getContent());
 
         $guideResp = $this->get(route('seo.guide-sitemap'))->assertOk();
         $this->assertNotFalse(@simplexml_load_string($guideResp->getContent()), 'Guide sitemap must be valid XML');
-        $this->assertStringContainsString('/panduan/quickstart-instalasi', $guideResp->getContent());
+        $this->assertStringContainsString('/id/panduan/quickstart-instalasi', $guideResp->getContent());
         $this->assertStringNotContainsString($draft->slug, $guideResp->getContent());
 
-        // Human-readable clickable HTML Sitemap (/sitemap) lists published pages & guides and excludes drafts
+        // Human-readable clickable HTML Sitemap (/sitemap & /id/sitemap) lists published pages & guides and excludes drafts
         $htmlResp = $this->get(route('seo.html-sitemap'))->assertOk();
-        $htmlResp->assertSee('href="/fitur"', false)
-            ->assertSee('href="/panduan/quickstart-instalasi"', false)
+        $htmlResp->assertSee('href="/features"', false)
+            ->assertDontSee($draft->slug, false);
+
+        $idHtmlResp = $this->get(lroute('seo.html-sitemap', [], 'id'))->assertOk();
+        $idHtmlResp->assertSee('href="/id/fitur"', false)
+            ->assertSee('href="/id/panduan/quickstart-instalasi"', false)
             ->assertDontSee($draft->slug, false);
     }
 
@@ -484,7 +495,7 @@ class StorefrontNavigationTest extends TestCase
             'is_admin' => false,
         ]);
 
-        $customerResponse = $this->actingAs($customer)->get(route('home'));
+        $customerResponse = $this->actingAs($customer)->get(lroute('home', [], 'id'));
         $customerResponse->assertOk()
             ->assertSee('id="siteHeaderUserBtn"', false)
             ->assertSee('id="siteHeaderUserMenu"', false)
@@ -505,7 +516,7 @@ class StorefrontNavigationTest extends TestCase
             'is_admin' => true,
         ]);
 
-        $adminResponse = $this->actingAs($admin)->get(route('home'));
+        $adminResponse = $this->actingAs($admin)->get(lroute('home', [], 'id'));
         $adminResponse->assertOk()
             ->assertSee('id="siteHeaderUserBtn"', false)
             ->assertSee('EW')
@@ -529,12 +540,7 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee('hm-ref-menu-list', false)
             ->assertDontSee('arc-sheet-preferences', false)
             ->assertSee('class="arc-site-header-action primary arc-site-header-wide-only"', false)
-            ->assertDontSee('arc-sheet-lang-segments', false);
-
-        // English storefront header keeps guest locale dropdown + ghost theme toggle; portal & admin keep clean 3-item topbar
-        $this->get('/en')
-            ->assertOk()
-            ->assertSee('id="siteHeaderThemeBtn"', false)
+            ->assertDontSee('arc-sheet-lang-segments', false)
             ->assertSee('Switch to dark mode', false)
             ->assertSee('Choose website language', false);
 
@@ -548,16 +554,17 @@ class StorefrontNavigationTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.index'))
             ->assertOk()
+            ->assertSee('<html lang="en"', false)
             ->assertSee('id="adminLocaleMenuBtn"', false)
             ->assertSee('id="adminNotificationBtn"', false)
+            ->assertSee('Orders &amp; Verification', false)
             ->assertDontSee('id="adminThemeToggleBtn"', false);
 
         $this->actingAs($admin)
-            ->get('/en/admin')
+            ->get('/id/admin')
             ->assertOk()
-            ->assertSee('<html lang="en"', false)
+            ->assertSee('<html lang="id"', false)
             ->assertSee('id="adminLocaleMenuBtn"', false)
-            ->assertSee('Orders &amp; Verification', false)
             ->assertDontSee('id="adminThemeToggleBtn"', false);
     }
 
@@ -604,12 +611,12 @@ class StorefrontNavigationTest extends TestCase
     public function test_auth_pages_use_aurora_jade_stage_and_preserve_noindex(): void
     {
         $routes = [
-            route('login') => 'hm-auth-mode-tabs',
-            route('register') => 'hm-auth-mode-tabs',
+            route('login') => 'Sign In',
+            route('register') => 'Create Account',
             route('password.request') => 'hm-auth-stage',
             route('password.reset', ['token' => 'sample-token']) => 'hm-auth-stage',
-            route('en.login') => 'Sign In',
-            route('en.register') => 'Create Account',
+            route('id.login') => 'hm-auth-mode-tabs',
+            route('id.register') => 'hm-auth-mode-tabs',
         ];
 
         foreach ($routes as $url => $expectedMarker) {
@@ -650,7 +657,7 @@ class StorefrontNavigationTest extends TestCase
     {
         $checkoutRoutes = [
             route('checkout.show', ['plan' => 'personal']),
-            route('en.checkout.show', ['plan' => 'personal']),
+            route('id.checkout.show', ['plan' => 'personal']),
         ];
 
         foreach ($checkoutRoutes as $url) {
@@ -692,7 +699,7 @@ class StorefrontNavigationTest extends TestCase
 
         foreach ([
             route('orders.show', ['orderNumber' => $order->order_number]),
-            route('en.orders.show', ['orderNumber' => $order->order_number]),
+            route('id.orders.show', ['orderNumber' => $order->order_number]),
         ] as $orderUrl) {
             $orderHtml = $this->get($orderUrl)->assertOk()->getContent();
             $this->assertStringContainsString('arc-storefront-stage-page', $orderHtml);
@@ -705,7 +712,7 @@ class StorefrontNavigationTest extends TestCase
 
     public function test_terms_privacy_and_llms_accurately_reflect_free_features_and_canonical_storage(): void
     {
-        $termsId = $this->get('/terms')->assertOk()->getContent();
+        $termsId = $this->get('/id/terms')->assertOk()->getContent();
         $this->assertStringContainsString('WooCommerce HPOS', $termsId);
         $this->assertStringContainsString('Elementor v3/v4 Atomic', $termsId);
         $this->assertStringContainsString('.po/.mo/.json', $termsId);
@@ -715,7 +722,7 @@ class StorefrontNavigationTest extends TestCase
         $this->assertStringContainsString('Customer Portal multibasa.com/dashboard', $termsId);
         $this->assertStringNotContainsString('pembaruan otomatis langsung dari multibasa.com', $termsId);
 
-        $termsEn = $this->get('/en/terms')->assertOk()->getContent();
+        $termsEn = $this->get('/terms')->assertOk()->getContent();
         $this->assertStringContainsString('WooCommerce HPOS integration', $termsEn);
         $this->assertStringContainsString('Elementor v3/v4 Atomic', $termsEn);
         $this->assertStringContainsString('.po/.mo/.json', $termsEn);
@@ -725,7 +732,7 @@ class StorefrontNavigationTest extends TestCase
         $this->assertStringContainsString('multibasa.com/dashboard Customer Portal', $termsEn);
         $this->assertStringNotContainsString('self-hosted automatic updates', $termsEn);
 
-        foreach (['/privacy', '/en/privacy'] as $privacyUrl) {
+        foreach (['/privacy', '/id/privacy'] as $privacyUrl) {
             $privacyHtml = $this->get($privacyUrl)->assertOk()->getContent();
             $this->assertStringContainsString('wp-content/uploads/multibasa/languages/', $privacyHtml);
             $this->assertStringContainsString('SHA-256', $privacyHtml);

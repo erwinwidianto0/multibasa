@@ -124,7 +124,7 @@ class SeoSuiteWaveOneTest extends TestCase
             'seo_indexnow_key' => 'Abcd1234Efgh5678',
         ])->assertRedirect(route('admin.seo.webmaster'));
 
-        $pricing = $this->get(route('pricing'));
+        $pricing = $this->get(lroute('pricing', [], 'id'));
         $pricing->assertOk()
             ->assertSee('<title>Harga Resmi MultiBasa PRO</title>', false)
             ->assertSee('Paket lisensi transparan tanpa langganan bulanan.', false)
@@ -237,10 +237,14 @@ class SeoSuiteWaveOneTest extends TestCase
             'read_time' => 1,
         ]);
 
-        $llms = $this->get(route('seo.llms-txt'))->assertOk()->getContent();
+        $llms = $this->get(lroute('seo.llms-txt', [], 'id'))->assertOk()->getContent();
         $this->assertStringContainsString('# MultiBasa', $llms);
         $this->assertStringContainsString('panduan-video-youtube-terbaru', $llms);
         $this->assertStringNotContainsString($draft->slug, $llms);
+
+        $llmsEn = $this->get(route('seo.llms-txt'))->assertOk()->getContent();
+        $this->assertStringContainsString('# MultiBasa', $llmsEn);
+        $this->assertStringNotContainsString($draft->slug, $llmsEn);
 
         $llmsFull = $this->get(route('seo.llms-full-txt'))->assertOk()->getContent();
         $this->assertStringContainsString('Complete Documentation Corpus', $llmsFull);

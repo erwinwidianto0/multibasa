@@ -144,7 +144,7 @@ class SeoController extends Controller
         $settings = $this->seo->allSettings();
         $overrides = json_decode((string) ($settings['seo_page_overrides_json'] ?? ''), true);
         $metaTranslations = $this->seo->metaTranslations($settings);
-        $targetLocales = array_values(locale_manager()->prefixedLocales());
+        $targetLocales = array_values(locale_manager()->translationTargetLocales());
         $translatedLocales = array_values(array_filter(
             $targetLocales,
             static fn (string $code): bool => ! empty($metaTranslations[$code])
@@ -262,7 +262,7 @@ class SeoController extends Controller
             ], 422);
         }
 
-        $targetLocales = array_values(locale_manager()->prefixedLocales());
+        $targetLocales = array_values(locale_manager()->translationTargetLocales());
 
         $requestedTarget = trim((string) $request->input('target_locale', 'all'));
         $targetsToRun = $requestedTarget === 'all' || $requestedTarget === ''

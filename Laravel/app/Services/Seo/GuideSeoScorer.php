@@ -126,7 +126,7 @@ class GuideSeoScorer
             'key' => 'has_internal_link',
             'passed' => $hasInternalLink,
             'label' => 'Memiliki tautan internal',
-            'detail' => 'Tautkan ke panduan atau halaman /fitur /harga terkait.',
+            'detail' => 'Tautkan ke panduan atau halaman /features /pricing (/id/fitur /id/harga) terkait.',
         ];
 
         $checks[] = [
@@ -169,7 +169,7 @@ class GuideSeoScorer
 
         $scored = [];
         foreach ($candidates as $cand) {
-            if (str_contains($currentHtml, '/panduan/'.$cand->slug)) {
+            if (str_contains($currentHtml, '/id/panduan/'.$cand->slug) || str_contains($currentHtml, '/panduan/'.$cand->slug)) {
                 continue;
             }
 
@@ -198,7 +198,7 @@ class GuideSeoScorer
                 'item' => [
                     'id' => (int) $cand->id,
                     'title' => (string) $cand->title,
-                    'url' => '/panduan/'.$cand->slug,
+                    'url' => '/id/panduan/'.$cand->slug,
                     'reason' => implode(' · ', array_unique($reasons)),
                 ],
             ];

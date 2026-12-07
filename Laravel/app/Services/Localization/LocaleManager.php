@@ -12,7 +12,9 @@ use Illuminate\Support\Facades\Route;
 
 class LocaleManager
 {
-    public const DEFAULT_LOCALE = 'id';
+    public const DEFAULT_LOCALE = 'en';
+
+    public const CONTENT_SOURCE_LOCALE = 'id';
 
     /**
      * Return list of supported locale codes.
@@ -22,13 +24,13 @@ class LocaleManager
     public function supportedLocales(): array
     {
         /** @var array<int, string> $supported */
-        $supported = config('locales.supported', ['id', 'en']);
+        $supported = config('locales.supported', ['en', 'id']);
 
         return array_values(array_filter(array_map('strval', $supported)));
     }
 
     /**
-     * Return list of non-default prefixed locale codes.
+     * Return list of non-default URL-prefixed locale codes (e.g. id, ja, ar, ... when default is en).
      *
      * @return list<string>
      */
@@ -39,6 +41,29 @@ class LocaleManager
         return array_values(array_filter(
             $this->supportedLocales(),
             static fn (string $code): bool => $code !== $default
+        ));
+    }
+
+    /**
+     * Return the canonical CMS database authoring source locale (base columns on guides, plans, categories).
+     */
+    public function contentSourceLocale(): string
+    {
+        return (string) config('locales.content_source', self::CONTENT_SOURCE_LOCALE);
+    }
+
+    /**
+     * Return all locale codes stored in *_translations tables (all supported locales except contentSourceLocale).
+     *
+     * @return list<string>
+     */
+    public function translationTargetLocales(): array
+    {
+        $source = $this->contentSourceLocale();
+
+        return array_values(array_filter(
+            $this->supportedLocales(),
+            static fn (string $code): bool => $code !== $source
         ));
     }
 
@@ -75,7 +100,7 @@ class LocaleManager
 
     public function currency(?string $locale = null): string
     {
-        return (string) ($this->meta($locale)['currency'] ?? 'IDR');
+        return (string) ($this->meta($locale)['currency'] ?? 'USD');
     }
 
     public function direction(?string $locale = null): string
@@ -133,22 +158,22 @@ class LocaleManager
         return is_array($locales[$target] ?? null)
             ? $locales[$target]
             : [
-                'code' => 'id',
-                'name' => 'Indonesia',
-                'native_name' => 'Indonesia',
-                'short_label' => 'ID',
-                'hreflang' => 'id',
-                'og_locale' => 'id_ID',
-                'bcp47' => 'id-ID',
+                'code' => 'en',
+                'name' => 'English',
+                'native_name' => 'English',
+                'short_label' => 'EN',
+                'hreflang' => 'en',
+                'og_locale' => 'en_US',
+                'bcp47' => 'en-US',
                 'dir' => 'ltr',
-                'currency' => 'IDR',
+                'currency' => 'USD',
                 'prefix' => '',
             ];
     }
 
     public function ogLocale(?string $locale = null): string
     {
-        return (string) ($this->meta($locale)['og_locale'] ?? 'id_ID');
+        return (string) ($this->meta($locale)['og_locale'] ?? 'en_US');
     }
 
     public function alternateOgLocales(?string $locale = null): array
@@ -168,7 +193,7 @@ class LocaleManager
 
     public function bcp47(?string $locale = null): string
     {
-        return (string) ($this->meta($locale)['bcp47'] ?? 'id-ID');
+        return (string) ($this->meta($locale)['bcp47'] ?? 'en-US');
     }
 
     public function isEnglish(?string $locale = null): bool
@@ -283,8 +308,9 @@ class LocaleManager
 
     public function resolveRequestLocale(Request $request): string
     {
+        $default = $this->defaultLocale();
         $firstSegment = strtolower((string) ($request->segment(1) ?? ''));
-        if ($firstSegment !== '' && $firstSegment !== 'id' && $this->isSupported($firstSegment)) {
+        if ($firstSegment !== '' && $firstSegment !== $default && $this->isSupported($firstSegment)) {
             return $firstSegment;
         }
 
@@ -293,7 +319,7 @@ class LocaleManager
             return $this->normalize($cookieLocale);
         }
 
-        return $this->defaultLocale();
+        return $default;
     }
 
     public function isBypassedPath(Request $request): bool
@@ -544,33 +570,36 @@ class LocaleManager
                 return [];
             }
 
-            $idPath = route('docs.show', ['slug' => $resolvedGuide->slug], false);
-            $idUrl = $seoBase . ($idPath === '/' ? '/' : $idPath);
-
-            $urls = [
-                'id' => $idUrl,
-            ];
+            $sourceLocale = $this->contentSourceLocale();
+            $urls = [];
 
             // Google Search Central rule: emit hreflang ONLY for locales with genuine native translations
             // (never advertise English fallback duplicates under foreign hreflang tags).
-            foreach ($this->prefixedLocales() as $code) {
-                if (! $resolvedGuide->hasCompleteTranslation($code)) {
+            foreach ($this->supportedLocales() as $code) {
+                if ($code !== $sourceLocale && ! $resolvedGuide->hasCompleteTranslation($code)) {
                     continue;
                 }
-                $locPath = $this->route('docs.show', ['slug' => $resolvedGuide->localizedSlug($code)], $code, false);
+                $slugForCode = $code === $sourceLocale
+                    ? (string) $resolvedGuide->slug
+                    : $resolvedGuide->localizedSlug($code);
+                $locPath = $this->route('docs.show', ['slug' => $slugForCode], $code, false);
                 $hreflang = (string) ($this->meta($code)['hreflang'] ?? $code);
                 $urls[$hreflang] = $seoBase . $locPath;
             }
 
-            $urls['x-default'] = $idUrl;
+            $defaultHreflang = (string) ($this->meta($this->defaultLocale())['hreflang'] ?? $this->defaultLocale());
+            $sourceHreflang = (string) ($this->meta($sourceLocale)['hreflang'] ?? $sourceLocale);
+            $urls['x-default'] = $urls[$defaultHreflang] ?? $urls[$sourceHreflang] ?? reset($urls);
 
             return $urls;
         }
 
-        $idPath = route($base, [], false);
-        $idUrl = $seoBase . ($idPath === '/' ? '/' : $idPath);
+        $defaultLocale = $this->defaultLocale();
+        $defaultPath = route($base, [], false);
+        $defaultUrl = $seoBase . ($defaultPath === '/' ? '/' : $defaultPath);
+        $defaultHreflang = (string) ($this->meta($defaultLocale)['hreflang'] ?? $defaultLocale);
         $urls = [
-            'id' => $idUrl,
+            $defaultHreflang => $defaultUrl,
         ];
 
         foreach ($this->prefixedLocales() as $code) {
@@ -585,7 +614,7 @@ class LocaleManager
             }
         }
 
-        $urls['x-default'] = $idUrl;
+        $urls['x-default'] = $defaultUrl;
 
         return $urls;
     }

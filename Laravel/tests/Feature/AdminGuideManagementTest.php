@@ -62,8 +62,8 @@ class AdminGuideManagementTest extends TestCase
     {
         $this->assertSame(0, Guide::query()->count());
 
-        // First visit to /panduan auto-seeds 5 categories & 7 default guides
-        $this->get(route('docs'))
+        // First visit to /docs auto-seeds 5 categories & 7 default guides
+        $this->get(lroute('docs', [], 'id'))
             ->assertOk()
             ->assertSee('Panduan cepat 3 langkah')
             ->assertSee('Cara mendapatkan API key gratis');
@@ -72,7 +72,7 @@ class AdminGuideManagementTest extends TestCase
         $this->assertSame(7, Guide::query()->count());
         $this->assertSame('1', SiteSetting::get(Guide::SEED_FLAG_KEY));
 
-        // If Admin permanently deletes all guides, visiting /panduan must NOT resurrect them
+        // If Admin permanently deletes all guides, visiting /docs must NOT resurrect them
         Guide::withTrashed()->forceDelete();
         $this->assertSame(0, Guide::withTrashed()->count());
 
@@ -83,19 +83,19 @@ class AdminGuideManagementTest extends TestCase
     public function test_admin_can_view_guides_index_with_filters_and_search(): void
     {
         $this->actingAs($this->admin)
-            ->get(route('admin.guides.index'))
+            ->get(lroute('admin.guides.index', [], 'id'))
             ->assertOk()
             ->assertSee('Panduan dan dokumentasi')
             ->assertSee('Panduan cepat 3 langkah');
 
         $this->actingAs($this->admin)
-            ->get(route('admin.guides.index', ['search' => 'WooCommerce']))
+            ->get(lroute('admin.guides.index', ['search' => 'WooCommerce'], 'id'))
             ->assertOk()
             ->assertSee('Cara Membuat Toko Online WooCommerce Multibahasa Tanpa Menggandakan Stok Produk')
             ->assertDontSee('Cara Menerjemahkan Teks Tema');
 
         $this->actingAs($this->admin)
-            ->get(route('admin.guides.index', ['status' => 'draft']))
+            ->get(lroute('admin.guides.index', ['status' => 'draft'], 'id'))
             ->assertOk()
             ->assertSee('Belum ada panduan di sini');
     }
@@ -475,13 +475,13 @@ class AdminGuideManagementTest extends TestCase
         ]);
 
         // Index shows published only
-        $this->get(route('docs'))
+        $this->get(lroute('docs', [], 'id'))
             ->assertOk()
             ->assertSee('Panduan Publik Terbit')
             ->assertDontSee('Rahasia Draf Belum Terbit');
 
         // Published permalink renders SEO meta & JSON-LD TechArticle
-        $this->get(route('docs.show', ['slug' => $published->slug]))
+        $this->get(lroute('docs.show', ['slug' => $published->slug], 'id'))
             ->assertOk()
             ->assertSee('Judul SEO Kustom Panduan: MultiBasa', false)
             ->assertSee('Deskripsi SEO kustom yang akurat.', false)
@@ -489,15 +489,15 @@ class AdminGuideManagementTest extends TestCase
             ->assertSee('data-active-slug="panduan-publik-terbit"', false);
 
         // Guest & regular customer get 404 on draft (even with ?preview=1)
-        $this->get(route('docs.show', ['slug' => $draft->slug]))->assertNotFound();
-        $this->get(route('docs.show', ['slug' => $draft->slug, 'preview' => 1]))->assertNotFound();
+        $this->get(lroute('docs.show', ['slug' => $draft->slug], 'id'))->assertNotFound();
+        $this->get(lroute('docs.show', ['slug' => $draft->slug, 'preview' => 1], 'id'))->assertNotFound();
         $this->actingAs($this->customer)
-            ->get(route('docs.show', ['slug' => $draft->slug, 'preview' => 1]))
+            ->get(lroute('docs.show', ['slug' => $draft->slug, 'preview' => 1], 'id'))
             ->assertNotFound();
 
         // Admin can preview draft on real storefront
         $this->actingAs($this->admin)
-            ->get(route('docs.show', ['slug' => $draft->slug, 'preview' => 1]))
+            ->get(lroute('docs.show', ['slug' => $draft->slug, 'preview' => 1], 'id'))
             ->assertOk()
             ->assertSee('Pratinjau draf')
             ->assertSee('Rahasia Draf Belum Terbit')

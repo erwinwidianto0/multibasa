@@ -109,19 +109,19 @@ class MultilingualZeroMissTest extends TestCase
         $rawKeyRegex = '/(?<!data-sidebar-badge=")\b(?:(?:nav|home|features|pricing|about|docs|contact|footer|checkout|order|auth|components|mail|faq|js)\.[a-z0-9_]+|portal\.(?!licenses"|domains"|orders"|security")[a-z0-9_]+|sitemap\.(?!xml\b|xsl\b)[a-z0-9_]+)\b/';
 
         $publicEnUrls = [
-            '/en',
-            '/en/about',
-            '/en/features',
-            '/en/pricing',
-            '/en/docs',
-            '/en/docs/installation-quickstart',
-            '/en/contact',
-            '/en/sitemap',
-            '/en/login',
-            '/en/register',
-            '/en/forgot-password',
-            '/en/checkout/business',
-            '/en/orders/' . $order->order_number,
+            '/',
+            '/about',
+            '/features',
+            '/pricing',
+            '/docs',
+            '/docs/installation-quickstart',
+            '/contact',
+            '/sitemap',
+            '/login',
+            '/register',
+            '/forgot-password',
+            '/checkout/business',
+            '/orders/' . $order->order_number,
         ];
 
         $indonesianLeakSignatures = [
@@ -153,13 +153,13 @@ class MultilingualZeroMissTest extends TestCase
             }
         }
 
-        // Portal EN routes
+        // Portal EN routes (default root)
         $portalEnUrls = [
-            '/en/dashboard',
-            '/en/dashboard/licenses',
-            '/en/dashboard/domains',
-            '/en/dashboard/orders',
-            '/en/dashboard/security',
+            '/dashboard',
+            '/dashboard/licenses',
+            '/dashboard/domains',
+            '/dashboard/orders',
+            '/dashboard/security',
         ];
 
         foreach ($portalEnUrls as $url) {
@@ -170,8 +170,8 @@ class MultilingualZeroMissTest extends TestCase
 
         auth('web')->logout();
 
-        // Indonesian public URLs also must never leak raw translation keys or escaped HTML tags
-        foreach (['/', '/fitur', '/harga', '/tentang', '/panduan', '/kontak', '/sitemap', '/login', '/register'] as $idUrl) {
+        // Indonesian public URLs (/id/*) also must never leak raw translation keys or escaped HTML tags
+        foreach (['/id', '/id/fitur', '/id/harga', '/id/tentang', '/id/panduan', '/id/kontak', '/id/sitemap', '/id/login', '/id/register'] as $idUrl) {
             $html = $this->get($idUrl)->assertOk()->getContent();
             $this->assertDoesNotMatchRegularExpression($rawKeyRegex, $html, "Raw translation key leaked on {$idUrl}");
             $htmlWithoutCodeTags = (string) preg_replace('/<code\b[^>]*>.*?<\/code>/is', '', $html);
@@ -183,18 +183,18 @@ class MultilingualZeroMissTest extends TestCase
 
     public function test_english_pricing_checkout_and_order_display_usd_with_idr_settlement_notice(): void
     {
-        $enPricing = $this->get('/en/pricing')->assertOk();
+        $enPricing = $this->get('/pricing')->assertOk();
         $enPricing->assertSee('$19', false)
             ->assertSee('$49', false)
             ->assertSee('$99', false);
 
-        $enCheckout = $this->get('/en/checkout/business')->assertOk();
+        $enCheckout = $this->get('/checkout/business')->assertOk();
         $enCheckout->assertSee('$49', false)
             ->assertSee('Indonesian Rupiah (IDR)', false);
 
         $bank = BankAccount::query()->where('is_active', true)->firstOrFail();
 
-        $postRes = $this->post('/en/checkout/business', [
+        $postRes = $this->post('/checkout/business', [
             'customer_name' => 'Alice International',
             'customer_email' => 'alice@globalagency.com',
             'gateway' => Order::GATEWAY_MANUAL_BANK,
@@ -202,27 +202,28 @@ class MultilingualZeroMissTest extends TestCase
         ]);
 
         $order = Order::query()->where('customer_email', 'alice@globalagency.com')->firstOrFail();
-        $postRes->assertRedirect(route('en.orders.show', ['orderNumber' => $order->order_number]));
+        $postRes->assertRedirect(route('orders.show', ['orderNumber' => $order->order_number]));
 
-        $orderHtml = $this->get('/en/orders/' . $order->order_number)->assertOk()->getContent();
+        $orderHtml = $this->get('/orders/' . $order->order_number)->assertOk()->getContent();
         $this->assertStringContainsString('Settled in IDR', $orderHtml);
         $this->assertStringContainsString('Manual Bank Transfer', $orderHtml);
     }
 
     public function test_english_auth_portal_validation_and_mailables_operate_cleanly_in_english(): void
     {
-        // Guest visiting /en/dashboard redirects cleanly to /en/login (NOT /login)
-        $this->get('/en/dashboard')->assertRedirect(route('en.login'));
+        // Guest visiting /dashboard redirects cleanly to /login, and /id/dashboard redirects to /id/login
+        $this->get('/dashboard')->assertRedirect(route('login'));
+        $this->get('/id/dashboard')->assertRedirect(route('id.login'));
 
         // English validation error uses lang/en/validation.php
-        $regRes = $this->from('/en/register')->post('/en/register', [
+        $regRes = $this->from('/register')->post('/register', [
             'name' => '',
             'email' => 'not-an-email',
             'password' => '123',
             'password_confirmation' => '456',
         ]);
 
-        $regRes->assertRedirect('/en/register');
+        $regRes->assertRedirect('/register');
         $regRes->assertSessionHasErrors(['name', 'email', 'password']);
 
         // Verify all 5 localized Mailables render in both English & Indonesian cleanly
@@ -338,39 +339,39 @@ class MultilingualZeroMissTest extends TestCase
         ];
 
         $enAdminUrls = [
-            '/en/admin' => '/admin',
-            '/en/admin/orders' => '/admin/orders',
-            '/en/admin/messages' => '/admin/messages',
-            '/en/admin/messages/'.$contactMessage->id => '/admin/messages/'.$contactMessage->id,
-            '/en/admin/bank-accounts' => '/admin/bank-accounts',
-            '/en/admin/licenses' => '/admin/licenses',
-            '/en/admin/licenses?tab=free' => '/admin/licenses?tab=free',
-            '/en/admin/releases' => '/admin/releases',
-            '/en/admin/coupons' => '/admin/coupons',
-            '/en/admin/webhooks' => '/admin/webhooks',
-            '/en/admin/settings/smtp' => '/admin/settings/smtp',
-            '/en/admin/settings/mcp' => '/admin/settings/mcp',
-            '/en/admin/settings/cache' => '/admin/settings/cache',
-            '/en/admin/users' => '/admin/users',
-            '/en/admin/users/create' => '/admin/users/create',
-            '/en/admin/users/'.$customer->id.'/edit' => '/admin/users/'.$customer->id.'/edit',
-            '/en/admin/guides' => '/admin/guides',
-            '/en/admin/guides/create' => '/admin/guides/create',
-            '/en/admin/guides/categories' => '/admin/guides/categories',
-            '/en/admin/guides/'.$guide->id.'/edit' => '/admin/guides/'.$guide->id.'/edit',
-            '/en/admin/seo' => '/admin/seo',
-            '/en/admin/seo/meta' => '/admin/seo/meta',
-            '/en/admin/seo/social' => '/admin/seo/social',
-            '/en/admin/seo/scripts' => '/admin/seo/scripts',
-            '/en/admin/seo/webmaster' => '/admin/seo/webmaster',
-            '/en/admin/seo/schema' => '/admin/seo/schema',
-            '/en/admin/seo/sitemap' => '/admin/seo/sitemap',
-            '/en/admin/seo/robots' => '/admin/seo/robots',
-            '/en/admin/seo/llms' => '/admin/seo/llms',
-            '/en/admin/seo/links-images' => '/admin/seo/links-images',
-            '/en/admin/seo/redirects' => '/admin/seo/redirects',
-            '/en/admin/seo/bulk-editor' => '/admin/seo/bulk-editor',
-            '/en/admin/seo/analyzer' => '/admin/seo/analyzer',
+            '/admin' => '/id/admin',
+            '/admin/orders' => '/id/admin/orders',
+            '/admin/messages' => '/id/admin/messages',
+            '/admin/messages/'.$contactMessage->id => '/id/admin/messages/'.$contactMessage->id,
+            '/admin/bank-accounts' => '/id/admin/bank-accounts',
+            '/admin/licenses' => '/id/admin/licenses',
+            '/admin/licenses?tab=free' => '/id/admin/licenses?tab=free',
+            '/admin/releases' => '/id/admin/releases',
+            '/admin/coupons' => '/id/admin/coupons',
+            '/admin/webhooks' => '/id/admin/webhooks',
+            '/admin/settings/smtp' => '/id/admin/settings/smtp',
+            '/admin/settings/mcp' => '/id/admin/settings/mcp',
+            '/admin/settings/cache' => '/id/admin/settings/cache',
+            '/admin/users' => '/id/admin/users',
+            '/admin/users/create' => '/id/admin/users/create',
+            '/admin/users/'.$customer->id.'/edit' => '/id/admin/users/'.$customer->id.'/edit',
+            '/admin/guides' => '/id/admin/guides',
+            '/admin/guides/create' => '/id/admin/guides/create',
+            '/admin/guides/categories' => '/id/admin/guides/categories',
+            '/admin/guides/'.$guide->id.'/edit' => '/id/admin/guides/'.$guide->id.'/edit',
+            '/admin/seo' => '/id/admin/seo',
+            '/admin/seo/meta' => '/id/admin/seo/meta',
+            '/admin/seo/social' => '/id/admin/seo/social',
+            '/admin/seo/scripts' => '/id/admin/seo/scripts',
+            '/admin/seo/webmaster' => '/id/admin/seo/webmaster',
+            '/admin/seo/schema' => '/id/admin/seo/schema',
+            '/admin/seo/sitemap' => '/id/admin/seo/sitemap',
+            '/admin/seo/robots' => '/id/admin/seo/robots',
+            '/admin/seo/llms' => '/id/admin/seo/llms',
+            '/admin/seo/links-images' => '/id/admin/seo/links-images',
+            '/admin/seo/redirects' => '/id/admin/seo/redirects',
+            '/admin/seo/bulk-editor' => '/id/admin/seo/bulk-editor',
+            '/admin/seo/analyzer' => '/id/admin/seo/analyzer',
         ];
 
         foreach ($enAdminUrls as $enUrl => $idEquivalentPath) {
@@ -393,11 +394,11 @@ class MultilingualZeroMissTest extends TestCase
             }
         }
 
-        // Indonesian admin routes also never leak raw translation keys and switch cleanly to /en/admin/*
-        foreach (['/admin', '/admin/guides/'.$guide->id.'/edit', '/admin/seo/analyzer'] as $idAdminUrl) {
+        // Indonesian admin routes (/id/admin/*) also never leak raw translation keys and switch cleanly to /admin/*
+        foreach (['/id/admin' => '/admin', '/id/admin/guides/'.$guide->id.'/edit' => '/admin/guides/'.$guide->id.'/edit', '/id/admin/seo/analyzer' => '/admin/seo/analyzer'] as $idAdminUrl => $enAdminPath) {
             $idHtml = $this->actingAs($admin)->get($idAdminUrl)->assertOk()->getContent();
             $this->assertStringContainsString('<html lang="id"', $idHtml);
-            $this->assertStringContainsString('/lang/en?redirect='.rawurlencode('/en'.$idAdminUrl), $idHtml);
+            $this->assertStringContainsString('/lang/en?redirect='.rawurlencode($enAdminPath), $idHtml);
             $idCleanHtml = (string) preg_replace('/data-sidebar-badge="[^"]+"|"sidebar_badges":\{(?:[^{}]|\{[^}]*\})*\}/s', '', $idHtml);
             $this->assertDoesNotMatchRegularExpression($rawKeyRegex, $idCleanHtml, "Raw translation key leaked on {$idAdminUrl}");
         }
@@ -411,7 +412,7 @@ class MultilingualZeroMissTest extends TestCase
         $this->assertNotEmpty($notifJson['items']);
         $this->assertSame('New user registered', $notifJson['items'][0]['title']);
         $this->assertSame('Manage users', $notifJson['items'][0]['action_label']);
-        $this->assertStringContainsString('/en/admin/users', (string) $notifJson['items'][0]['action_url']);
+        $this->assertStringContainsString('/admin/users', (string) $notifJson['items'][0]['action_url']);
     }
 
     public function test_admin_login_switcher_and_post_redirects_preserve_english_locale(): void
@@ -423,30 +424,30 @@ class MultilingualZeroMissTest extends TestCase
             'is_admin' => true,
         ]);
 
-        // Logging in via /en/login routes admin straight to /en/admin
-        $this->post('/en/login', [
+        // Logging in via /login routes admin straight to /admin (English default)
+        $this->post('/login', [
             'email' => $admin->email,
             'password' => 'SecretPass123!',
-        ])->assertRedirect(route('en.admin.index'));
+        ])->assertRedirect(route('admin.index'));
 
         Guide::ensureBootstrapped();
         $guide = Guide::query()->firstOrFail();
 
-        // Switching from parameterized /admin/guides/{id}/edit renders & follows exact switcher URL
+        // Switching from parameterized /admin/guides/{id}/edit -> /id/admin/guides/{id}/edit renders & follows exact switcher URL
         $editPageHtml = $this->actingAs($admin)
             ->get('/admin/guides/'.$guide->id.'/edit')
             ->assertOk()
             ->getContent();
-        $expectedSwitchUrl = '/lang/en?redirect='.rawurlencode('/en/admin/guides/'.$guide->id.'/edit');
+        $expectedSwitchUrl = '/lang/id?redirect='.rawurlencode('/id/admin/guides/'.$guide->id.'/edit');
         $this->assertStringContainsString($expectedSwitchUrl, $editPageHtml);
 
         $this->actingAs($admin)
             ->get($expectedSwitchUrl)
-            ->assertRedirect('/en/admin/guides/'.$guide->id.'/edit');
+            ->assertRedirect('/id/admin/guides/'.$guide->id.'/edit');
 
-        // POST action inside /en/admin redirects back into /en/admin with English flash copy
+        // POST action inside /admin redirects back into /admin with English flash copy
         $couponRes = $this->actingAs($admin)
-            ->post('/en/admin/coupons', [
+            ->post('/admin/coupons', [
                 'code' => 'GLOBAL50',
                 'discount_type' => 'percent',
                 'discount_value' => 50,
@@ -455,17 +456,17 @@ class MultilingualZeroMissTest extends TestCase
         $couponRes->assertSessionHas('status', 'Promo coupon created successfully.');
 
         $seoRes = $this->actingAs($admin)
-            ->post('/en/admin/seo/meta', [
+            ->post('/admin/seo/meta', [
                 'meta_title' => 'Global Test Title',
             ]);
-        $seoRes->assertRedirect(route('en.admin.seo.meta'));
+        $seoRes->assertRedirect(route('admin.seo.meta'));
         $seoRes->assertSessionHas('status', 'Meta Tags, Per-Page Overrides, Breadcrumbs & X-Robots-Tag settings saved.');
     }
 
     public function test_all_fifteen_global_languages_have_exact_key_parity_rtl_and_live_routes(): void
     {
         $supported = locale_manager()->supportedLocales();
-        $this->assertSame(['id', 'en', 'ja', 'ar', 'es', 'zh', 'de', 'fr', 'pt', 'ko', 'hi', 'ru', 'it', 'tr', 'th'], $supported);
+        $this->assertSame(['en', 'id', 'ja', 'ar', 'es', 'zh', 'de', 'fr', 'pt', 'ko', 'hi', 'ru', 'it', 'tr', 'th'], $supported);
 
         $enMap = json_decode((string) file_get_contents(lang_path('en.json')), true, 512, JSON_THROW_ON_ERROR);
         $enKeys = array_keys($enMap);
@@ -597,26 +598,36 @@ class MultilingualZeroMissTest extends TestCase
                 ->assertRedirect('/' . $code . '/admin/orders?status=pending');
         }
 
-        // Explicit 'id' cookie stays on unprefixed Indonesian routes cleanly
+        // Explicit 'en' cookie stays on unprefixed English routes cleanly; 'id' cookie syncs to /id/*
         $browserHeaders = ['User-Agent' => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36'];
         $this->actingAs($admin)
-            ->withCookie('mlbs_web_lang', 'id')
+            ->withCookie('mlbs_web_lang', 'en')
             ->get('/admin', $browserHeaders)
             ->assertOk();
         $this->actingAs($customer)
-            ->withCookie('mlbs_web_lang', 'id')
+            ->withCookie('mlbs_web_lang', 'en')
             ->get('/dashboard', $browserHeaders)
             ->assertOk();
+        $this->actingAs($admin)
+            ->withCookie('mlbs_web_lang', 'id')
+            ->get('/admin', $browserHeaders)
+            ->assertRedirect('/id/admin');
+        $this->actingAs($customer)
+            ->withCookie('mlbs_web_lang', 'id')
+            ->get('/dashboard', $browserHeaders)
+            ->assertRedirect('/id/dashboard');
     }
 
     public function test_international_seo_compliance_canonical_hreflang_schema_sitemaps_and_duplicate_shield(): void
     {
-        // 1. Googlebot never gets auto-redirected on root '/' even with Japanese Accept-Language
+        // 1. Googlebot never gets auto-redirected on root '/' even with Japanese or Indonesian Accept-Language
         $this->get('/', [
             'User-Agent' => 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
-            'Accept-Language' => 'ja,en;q=0.8',
+            'Accept-Language' => 'ja,id;q=0.8',
         ])->assertOk()
-            ->assertHeader('Content-Language', 'id-ID')
+            ->assertHeader('Content-Language', 'en-US')
+            ->assertSee('hreflang="en"', false)
+            ->assertSee('hreflang="id"', false)
             ->assertSee('hreflang="ja"', false)
             ->assertSee('hreflang="zh-Hans"', false)
             ->assertSee('hreflang="x-default"', false);
@@ -646,7 +657,7 @@ class MultilingualZeroMissTest extends TestCase
         $jaGuideHtml = $this->get($jaFallbackGuidePath)->assertOk()->getContent();
         $this->assertStringContainsString('<meta name="robots" content="noindex, follow">', $jaGuideHtml);
         $this->assertStringContainsString('<link rel="canonical" href="', $jaGuideHtml);
-        $this->assertStringContainsString('/en/docs/installation-quickstart">', $jaGuideHtml);
+        $this->assertStringContainsString('/docs/installation-quickstart">', $jaGuideHtml);
         $this->assertStringNotContainsString('<link rel="alternate" hreflang="ja"', $jaGuideHtml, 'Fallback English guide must not emit fake <link rel="alternate" hreflang="ja">');
 
         // 4. XML Sitemaps, Video Sitemap, RSS Feed, and HTML Sitemap reflect 10-language localized permalinks & reciprocity
@@ -698,14 +709,14 @@ class MultilingualZeroMissTest extends TestCase
 
         // Immediately visible in XML Sitemap (/guide-sitemap.xml) with reciprocal hreflang
         $xml = $this->get('/guide-sitemap.xml')->assertOk()->getContent();
-        $this->assertStringContainsString('/panduan/panduan-auto-sitemap-baru</loc>', $xml);
+        $this->assertStringContainsString('/id/panduan/panduan-auto-sitemap-baru</loc>', $xml);
         $this->assertStringContainsString($jaGuidePath . '</loc>', $xml);
         $this->assertStringContainsString('hreflang="ja" href="', $xml);
 
-        // Immediately visible in HTML Sitemap (both /sitemap and /ja/サイトマップ)
-        $this->get('/sitemap')->assertOk()
+        // Immediately visible in HTML Sitemap (both /id/sitemap and /ja/サイトマップ)
+        $this->get('/id/sitemap')->assertOk()
             ->assertSee('Panduan Auto Sitemap Baru', false)
-            ->assertSee('/panduan/panduan-auto-sitemap-baru', false);
+            ->assertSee('/id/panduan/panduan-auto-sitemap-baru', false);
         $this->get($jaHtmlSitemapPath)->assertOk()
             ->assertSee('自動サイトマップ更新ガイド', false)
             ->assertSee(rawurldecode($jaGuidePath), false);
@@ -717,23 +728,23 @@ class MultilingualZeroMissTest extends TestCase
         ]);
 
         $xmlAfterUpdate = $this->get('/guide-sitemap.xml')->assertOk()->getContent();
-        $this->assertStringContainsString('/panduan/panduan-auto-sitemap-diperbarui</loc>', $xmlAfterUpdate);
-        $this->assertStringNotContainsString('/panduan/panduan-auto-sitemap-baru</loc>', $xmlAfterUpdate);
-        $this->get('/sitemap')->assertOk()
+        $this->assertStringContainsString('/id/panduan/panduan-auto-sitemap-diperbarui</loc>', $xmlAfterUpdate);
+        $this->assertStringNotContainsString('/id/panduan/panduan-auto-sitemap-baru</loc>', $xmlAfterUpdate);
+        $this->get('/id/sitemap')->assertOk()
             ->assertSee('Panduan Auto Sitemap Diperbarui', false)
             ->assertDontSee('Panduan Auto Sitemap Baru', false);
 
         // 3. Switching to Draft immediately removes it from both XML and HTML sitemaps
         $guide->update(['status' => Guide::STATUS_DRAFT]);
-        $this->assertStringNotContainsString('/panduan/panduan-auto-sitemap-diperbarui</loc>', $this->get('/guide-sitemap.xml')->assertOk()->getContent());
-        $this->get('/sitemap')->assertOk()->assertDontSee('Panduan Auto Sitemap Diperbarui', false);
+        $this->assertStringNotContainsString('/id/panduan/panduan-auto-sitemap-diperbarui</loc>', $this->get('/guide-sitemap.xml')->assertOk()->getContent());
+        $this->get('/id/sitemap')->assertOk()->assertDontSee('Panduan Auto Sitemap Diperbarui', false);
 
         // 4. Publishing again and soft-deleting (Trash) removes it cleanly
         $guide->update(['status' => Guide::STATUS_PUBLISHED]);
-        $this->assertStringContainsString('/panduan/panduan-auto-sitemap-diperbarui</loc>', $this->get('/guide-sitemap.xml')->assertOk()->getContent());
+        $this->assertStringContainsString('/id/panduan/panduan-auto-sitemap-diperbarui</loc>', $this->get('/guide-sitemap.xml')->assertOk()->getContent());
 
         $guide->delete();
-        $this->assertStringNotContainsString('/panduan/panduan-auto-sitemap-diperbarui</loc>', $this->get('/guide-sitemap.xml')->assertOk()->getContent());
-        $this->get('/sitemap')->assertOk()->assertDontSee('Panduan Auto Sitemap Diperbarui', false);
+        $this->assertStringNotContainsString('/id/panduan/panduan-auto-sitemap-diperbarui</loc>', $this->get('/guide-sitemap.xml')->assertOk()->getContent());
+        $this->get('/id/sitemap')->assertOk()->assertDontSee('Panduan Auto Sitemap Diperbarui', false);
     }
 }

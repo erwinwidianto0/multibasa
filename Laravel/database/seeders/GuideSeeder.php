@@ -85,7 +85,7 @@ class GuideSeeder extends Seeder
                 'content_html' => '<p>Membuat website WordPress menjadi dua bahasa atau lebih seharusnya tidak rumit dan tidak memaksa Anda membayar sewa bulanan per kata. Dengan MultiBasa, semua halaman terjemahan disimpan langsung di hosting WordPress Anda sendiri, sehingga tetap cepat dibuka pengunjung dan tetap aktif selamanya.</p>'
                     .'<p>Sebelum mulai, pastikan website Anda memakai WordPress 6.4 ke atas, PHP 8.0 ke atas, dan pengaturan <strong>Permalink</strong> sudah aktif (bukan format Plain). Jika sudah siap, ikuti tiga langkah berikut.</p>'
                     .'<h3>Langkah 1: Mengunggah Plugin ke WordPress</h3>'
-                    .'<p>Unduh terlebih dahulu file <code>multibasa.zip</code> dari halaman <a href="/harga">Harga &amp; Download</a> (atau file Pro dari Portal Pelanggan jika Anda sudah membeli lisensi). Setelah itu:</p>'
+                    .'<p>Unduh terlebih dahulu file <code>multibasa.zip</code> dari halaman <a href="/id/harga">Harga &amp; Download</a> (atau file Pro dari Portal Pelanggan jika Anda sudah membeli lisensi). Setelah itu:</p>'
                     .'<ol>'
                     .'<li>Masuk ke dashboard WordPress Anda, lalu buka menu <strong>Plugins &rarr; Add New Plugin</strong>.</li>'
                     .'<li>Klik tombol <strong>Upload Plugin</strong> di bagian atas, pilih file <code>.zip</code> yang sudah diunduh, lalu klik <strong>Install Now</strong>.</li>'
@@ -97,7 +97,7 @@ class GuideSeeder extends Seeder
                     .'<ol>'
                     .'<li><strong>Status Edisi:</strong> Langsung pakai MultiBasa Free (bahasa target tanpa batas, WooCommerce HPOS, Elementor v3/v4 Atomic, editor .po/.mo, &amp; fitur inti WordPress gratis) atau pasang plugin add-on MultiBasa Pro untuk SEO Meta/Slug UTF-8 + XML Sitemap, Bulk Queue &amp; Analytics.</li>'
                     .'<li><strong>Pilih Bahasa:</strong> Tentukan bahasa utama website Anda saat ini (misalnya Bahasa Indonesia) dan bahasa tujuan yang ingin ditambahkan (misalnya Inggris, Arab, atau Jepang).</li>'
-                    .'<li><strong>Sambungkan Kunci AI:</strong> Pilih layanan AI seperti Google Gemini, DeepL, atau OpenAI, tempel kunci API Anda, lalu klik tombol uji koneksi. Belum punya kunci API? Ikuti <a href="/panduan/byok-konfigurasi-ai">panduan membuat kunci API gratis di sini</a>.</li>'
+                    .'<li><strong>Sambungkan Kunci AI:</strong> Pilih layanan AI seperti Google Gemini, DeepL, atau OpenAI, tempel kunci API Anda, lalu klik tombol uji koneksi. Belum punya kunci API? Ikuti <a href="/id/panduan/byok-konfigurasi-ai">panduan membuat kunci API gratis di sini</a>.</li>'
                     .'<li><strong>Atur Tombol Ganti Bahasa:</strong> Pilih tampilan tombol bahasa yang paling cocok dengan desain website Anda, baik di menu atas, sudut layar melayang, maupun widget Elementor.</li>'
                     .'<li><strong>Cek Daftar Konten:</strong> MultiBasa otomatis menghitung seluruh halaman, artikel, produk WooCommerce, dan teks tema yang siap diterjemahkan.</li>'
                     .'</ol>'
@@ -159,7 +159,7 @@ class GuideSeeder extends Seeder
                     .'<p>Batas laju (RPM, TPM, RPD) bergantung pada model, project, dan usage tier masing-masing penyedia (lihat <code>ai.google.dev/gemini-api/docs/rate-limits</code>). Saat menerima HTTP 429 atau 503, MultiBasa menerapkan jeda ulang otomatis sesuai header respons. Selain Google Gemini, MultiBasa mendukung <strong>DeepL API</strong> (Free <code>:fx</code> &amp; Pro), <strong>OpenAI / OpenRouter / Groq</strong>, dan <strong>LibreTranslate (Self-Hosted)</strong>.</p>'
                     .'<h3>Keamanan API Key di WordPress</h3>'
                     .'<p>API Key Anda disimpan secara terenkripsi (AES-256-GCM) di database WordPress. Kunci tersebut tidak disimpan di server MultiBasa dan digunakan oleh server WordPress untuk mengautentikasi permintaan ke provider AI pilihan Anda. Teks yang diproses akan dikirim langsung ke provider AI tersebut.</p>'
-                    .'<div class="arc-blog-reader-callout"><div><strong>Tips Hemat Kuota:</strong> Isi daftar merek di menu <strong>Glosarium</strong> dan pasang paket bahasa resmi WordPress terlebih dahulu di <a href="/panduan/gettext-theme-plugin">Teks Tema &amp; Plugin</a> agar kuota AI hanya dipakai untuk konten unik situs Anda.</div></div>',
+                    .'<div class="arc-blog-reader-callout"><div><strong>Tips Hemat Kuota:</strong> Isi daftar merek di menu <strong>Glosarium</strong> dan pasang paket bahasa resmi WordPress terlebih dahulu di <a href="/id/panduan/gettext-theme-plugin">Teks Tema &amp; Plugin</a> agar kuota AI hanya dipakai untuk konten unik situs Anda.</div></div>',
             ],
             [
                 'slug' => 'seo-hreflang-sitemaps',
@@ -199,7 +199,7 @@ class GuideSeeder extends Seeder
                     .'<li>Masuk ke menu <strong>Sitemaps</strong> di bilah kiri.</li>'
                     .'<li>Masukkan alamat <code>wp-sitemap.xml</code> lalu klik <strong>Submit</strong>.</li>'
                     .'</ol>'
-                    .'<div class="arc-blog-reader-callout"><div><strong>Checklist Praktis SEO:</strong> Setelah menerjemahkan halaman penting seperti Beranda dan produk unggulan, sempatkan meninjau ulang judul SEO dan deskripsi meta di editor MultiBasa agar kata kuncinya sesuai dengan cara orang luar negeri mencari produk Anda. Lanjutkan ke <a href="/panduan/woocommerce-hpos">panduan WooCommerce multibahasa</a> bila Anda mengelola toko online.</div></div>',
+                    .'<div class="arc-blog-reader-callout"><div><strong>Checklist Praktis SEO:</strong> Setelah menerjemahkan halaman penting seperti Beranda dan produk unggulan, sempatkan meninjau ulang judul SEO dan deskripsi meta di editor MultiBasa agar kata kuncinya sesuai dengan cara orang luar negeri mencari produk Anda. Lanjutkan ke <a href="/id/panduan/woocommerce-hpos">panduan WooCommerce multibahasa</a> bila Anda mengelola toko online.</div></div>',
             ],
             [
                 'slug' => 'woocommerce-hpos',
@@ -235,7 +235,7 @@ class GuideSeeder extends Seeder
                     .'<li>Masuk ke <strong>MultiBasa &rarr; Terjemah Massal</strong>, pilih tipe konten <strong>Produk WooCommerce</strong> dan <strong>Kategori Produk</strong>, lalu klik <strong>Terjemahkan Semua</strong>.</li>'
                     .'<li>Buka halaman produk dari jendela samaran (Incognito), coba pindah bahasa, lalu tes menambahkan produk ke keranjang untuk memastikan alur belanja terasa mulus.</li>'
                     .'</ol>'
-                    .'<div class="arc-blog-reader-callout"><div><strong>Pakai Elementor untuk halaman produk?</strong> Baca <a href="/panduan/elementor-zero-breakage">panduan Elementor multibahasa</a> untuk melihat cara menjaga desain halaman toko Anda tetap terjaga rapi.</div></div>',
+                    .'<div class="arc-blog-reader-callout"><div><strong>Pakai Elementor untuk halaman produk?</strong> Baca <a href="/id/panduan/elementor-zero-breakage">panduan Elementor multibahasa</a> untuk melihat cara menjaga desain halaman toko Anda tetap terjaga rapi.</div></div>',
             ],
             [
                 'slug' => 'elementor-zero-breakage',
@@ -326,7 +326,7 @@ class GuideSeeder extends Seeder
                     .'<ul>'
                     .'<li><strong>LiteSpeed Cache, WP Rocket, atau W3 Total Cache:</strong> Karena setiap bahasa punya alamat URL berbeda (<code>/en/</code>, <code>/ja/</code>, <code>/ar/</code>), plugin cache otomatis menyimpan halaman per bahasa dengan rapi tanpa bentrok.</li>'
                     .'<li><strong>Bersihkan Cache Setelah Terjemahan Massal:</strong> Setiap kali selesai menerjemahkan halaman baru dalam jumlah besar, klik <em>Purge All Cache</em> satu kali agar pengunjung langsung melihat pembaruan tercepat.</li>'
-                    .'<li><strong>Gunakan Paket Bahasa Resmi Terlebih Dahulu:</strong> Untuk teks standar WordPress dan WooCommerce, selalu jalankan <a href="/panduan/gettext-theme-plugin">paket bahasa resmi 1-klik</a> agar dimuat dengan format super cepat WordPress 6.5+.</li>'
+                    .'<li><strong>Gunakan Paket Bahasa Resmi Terlebih Dahulu:</strong> Untuk teks standar WordPress dan WooCommerce, selalu jalankan <a href="/id/panduan/gettext-theme-plugin">paket bahasa resmi 1-klik</a> agar dimuat dengan format super cepat WordPress 6.5+.</li>'
                     .'</ul>',
             ],
         ];

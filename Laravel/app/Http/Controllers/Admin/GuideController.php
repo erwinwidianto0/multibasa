@@ -139,7 +139,7 @@ class GuideController extends Controller
         ]);
 
         $scorer = app(GuideSeoScorer::class);
-        $targetLocales = locale_manager()->allMeta(locale_manager()->prefixedLocales());
+        $targetLocales = locale_manager()->allMeta(locale_manager()->translationTargetLocales());
         $translationsByLocale = [];
         foreach (array_keys($targetLocales) as $loc) {
             $translationsByLocale[$loc] = new GuideTranslation(['locale' => $loc]);
@@ -200,7 +200,7 @@ class GuideController extends Controller
         }
 
         $scorer = app(GuideSeoScorer::class);
-        $targetLocales = locale_manager()->allMeta(locale_manager()->prefixedLocales());
+        $targetLocales = locale_manager()->allMeta(locale_manager()->translationTargetLocales());
         $translationsByLocale = [];
         foreach (array_keys($targetLocales) as $loc) {
             $translationsByLocale[$loc] = $guide->translation($loc) ?? new GuideTranslation(['locale' => $loc]);
@@ -253,7 +253,7 @@ class GuideController extends Controller
         // Long guides are translated in several AI requests; never let PHP's default 30s limit kill the JSON response.
         @set_time_limit(300);
 
-        $allowedLocales = locale_manager()->prefixedLocales();
+        $allowedLocales = locale_manager()->translationTargetLocales();
 
         $data = $request->validate([
             'target_locale' => ['required', 'string', Rule::in($allowedLocales)],
@@ -364,7 +364,7 @@ class GuideController extends Controller
             $query->whereIn('id', $selectedIds);
         }
 
-        $targetLocales = locale_manager()->prefixedLocales();
+        $targetLocales = locale_manager()->translationTargetLocales();
         $guides = $query->get();
         $items = [];
 
@@ -415,7 +415,7 @@ class GuideController extends Controller
     ): JsonResponse {
         @set_time_limit(300);
 
-        $allowedTargets = array_merge(['all'], locale_manager()->prefixedLocales());
+        $allowedTargets = array_merge(['all'], locale_manager()->translationTargetLocales());
         $data = $request->validate([
             'target_locale' => ['required', 'string', Rule::in($allowedTargets)],
             'force' => ['nullable', 'boolean'],
@@ -441,7 +441,7 @@ class GuideController extends Controller
         }
 
         $targetParam = (string) $data['target_locale'];
-        $targets = $targetParam === 'all' ? locale_manager()->prefixedLocales() : [$targetParam];
+        $targets = $targetParam === 'all' ? locale_manager()->translationTargetLocales() : [$targetParam];
         $force = $targetParam === 'all'
             ? $request->boolean('force', false)
             : $request->boolean('force', true);
@@ -521,7 +521,7 @@ class GuideController extends Controller
         }
 
         $readyCodes = [];
-        foreach (locale_manager()->prefixedLocales() as $pLoc) {
+        foreach (locale_manager()->translationTargetLocales() as $pLoc) {
             if ($guide->hasCompleteTranslation($pLoc)) {
                 $readyCodes[] = strtoupper($pLoc);
             }
@@ -545,7 +545,7 @@ class GuideController extends Controller
             'errors' => $errors,
             'translated_count' => count($translated),
             'coverage_done' => count($readyCodes),
-            'coverage_total' => count(locale_manager()->prefixedLocales()),
+            'coverage_total' => count(locale_manager()->translationTargetLocales()),
             'ready_codes' => $readyCodes,
             'provider' => $lastProvider,
             'model' => $lastModel,
@@ -770,7 +770,7 @@ class GuideController extends Controller
             ->get();
 
         $ai = app(AiTranslatorService::class);
-        $targetLocales = locale_manager()->allMeta(locale_manager()->prefixedLocales());
+        $targetLocales = locale_manager()->allMeta(locale_manager()->translationTargetLocales());
 
         return view('admin.guides.categories', [
             'categories' => $categories,
@@ -878,7 +878,7 @@ class GuideController extends Controller
     {
         @set_time_limit(240);
 
-        $allowedTargets = array_merge(['all'], locale_manager()->prefixedLocales());
+        $allowedTargets = array_merge(['all'], locale_manager()->translationTargetLocales());
         $data = $request->validate([
             'target_locale' => ['required', 'string', Rule::in($allowedTargets)],
             'force' => ['nullable', 'boolean'],
@@ -901,7 +901,7 @@ class GuideController extends Controller
         }
 
         $targetParam = (string) $data['target_locale'];
-        $targets = $targetParam === 'all' ? locale_manager()->prefixedLocales() : [$targetParam];
+        $targets = $targetParam === 'all' ? locale_manager()->translationTargetLocales() : [$targetParam];
         $force = $targetParam === 'all' ? $request->boolean('force', false) : true;
 
         $sourceFields = [
@@ -956,7 +956,7 @@ class GuideController extends Controller
             }
         }
 
-        $totalLocales = count(locale_manager()->prefixedLocales());
+        $totalLocales = count(locale_manager()->translationTargetLocales());
         $doneLocales = $category->translations()->where('name', '!=', '')->count();
 
         if ($translated === [] && $errors !== []) {
@@ -1126,7 +1126,7 @@ class GuideController extends Controller
             return;
         }
 
-        $prefixedLocales = locale_manager()->prefixedLocales();
+        $prefixedLocales = locale_manager()->translationTargetLocales();
         $translationsInput = is_array($data['translations'] ?? null) ? $data['translations'] : [];
 
         // Backward compatibility for legacy en_name / en_slug / en_description fields.

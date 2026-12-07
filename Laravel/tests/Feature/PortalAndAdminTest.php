@@ -174,7 +174,7 @@ class PortalAndAdminTest extends TestCase
 
         // 1. Admin views coupons page successfully without route error
         $this->actingAs($admin)
-            ->get(route('admin.coupons'))
+            ->get(lroute('admin.coupons', [], 'id'))
             ->assertOk()
             ->assertSee('Daftar kupon promo aktif');
 
@@ -247,7 +247,7 @@ class PortalAndAdminTest extends TestCase
     {
         $owner = User::factory()->create();
 
-        $response = $this->actingAs($owner)->get(route('dashboard'));
+        $response = $this->actingAs($owner)->get(lroute('dashboard', [], 'id'));
 
         $response->assertOk()
             ->assertSee('MultiBasa Portal')
@@ -290,7 +290,7 @@ class PortalAndAdminTest extends TestCase
         ];
 
         foreach ($portalRoutes as $routeName => $expectedHeading) {
-            $response = $this->actingAs($owner)->get(route($routeName));
+            $response = $this->actingAs($owner)->get(lroute($routeName, [], 'id'));
             $response->assertOk()
                 ->assertSee('MultiBasa Portal')
                 ->assertSee($expectedHeading, false);
@@ -329,7 +329,7 @@ class PortalAndAdminTest extends TestCase
         $this->assertEquals(302, $response->getStatusCode());
         $this->assertTrue($response->isRedirect());
         $this->assertEquals(
-            'Sesi login Anda telah diperbarui karena lama tidak aktif. Silakan masukkan kembali kata sandi Anda.',
+            __('auth.csrf_expired', [], 'en'),
             $session->get('status')
         );
     }

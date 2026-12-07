@@ -791,7 +791,7 @@ class MultilingualContentSeeder extends Seeder
 <p>Before starting, confirm that your site runs WordPress 6.4 or newer, PHP 8.0 or newer, and uses pretty <strong>Permalinks</strong> (anything other than Plain). Then follow these three quick steps.</p>
 
 <h2 id="upload-activate">Step 1: Upload and Activate the Plugin</h2>
-<p>Download <code>multibasa.zip</code> from our <a href="/en/pricing">Pricing &amp; Download page</a> (or download the Pro package from your Customer Portal if you already purchased a license):</p>
+<p>Download <code>multibasa.zip</code> from our <a href="/pricing">Pricing &amp; Download page</a> (or download the Pro package from your Customer Portal if you already purchased a license):</p>
 <ol>
   <li>Open your WordPress Admin dashboard and go to <strong>Plugins &rarr; Add New Plugin</strong>.</li>
   <li>Click <strong>Upload Plugin</strong> at the top, select the <code>.zip</code> file, and click <strong>Install Now</strong>.</li>
@@ -804,7 +804,7 @@ class MultilingualContentSeeder extends Seeder
 <ol>
   <li><strong>Choose Edition:</strong> Continue immediately with MultiBasa Free (unlimited target languages, WooCommerce HPOS, Elementor v3/v4 Atomic, .po/.mo editor &amp; core WordPress translation) or install the separate MultiBasa Pro companion add-on for SEO Meta/UTF-8 Slugs + XML Sitemaps, Bulk Queue &amp; Analytics.</li>
   <li><strong>Select Languages:</strong> Pick your site's original language and choose the target languages you want to offer visitors (such as English, Spanish, Japanese, or Arabic).</li>
-  <li><strong>Connect Your AI Key:</strong> Choose Google Gemini, DeepL, or OpenAI, paste your API key, and click Test Connection. Need a free key first? Follow our <a href="/en/docs/byok-ai-provider-setup">free Google AI Studio API key guide</a>.</li>
+  <li><strong>Connect Your AI Key:</strong> Choose Google Gemini, DeepL, or OpenAI, paste your API key, and click Test Connection. Need a free key first? Follow our <a href="/docs/byok-ai-provider-setup">free Google AI Studio API key guide</a>.</li>
   <li><strong>Preview Your Language Switcher:</strong> Choose where visitors switch languages, whether in your top menu, floating in a corner, or inside an Elementor header widget.</li>
   <li><strong>Review Site Content:</strong> MultiBasa scans your pages, blog posts, WooCommerce products, and theme text so you can see everything ready to translate.</li>
 </ol>
@@ -850,7 +850,7 @@ HTML,
 
 <h2 id="api-key-security">How MultiBasa Keeps Your API Key Safe</h2>
 <p>The moment you save your key, MultiBasa encrypts it inside your WordPress database using strong AES-256-GCM encryption. Your plain key is never exposed in frontend HTML, never shared with MultiBasa servers, and never visible to site visitors.</p>
-<blockquote>Cost-saving tip: Register your brand names in <strong>Glossary</strong> first and install official WordPress language packs under <a href="/en/docs/gettext-themes-plugins-l10n">Themes &amp; Plugins</a> so your AI quota goes strictly toward your unique business copy.</blockquote>
+<blockquote>Cost-saving tip: Register your brand names in <strong>Glossary</strong> first and install official WordPress language packs under <a href="/docs/gettext-themes-plugins-l10n">Themes &amp; Plugins</a> so your AI quota goes strictly toward your unique business copy.</blockquote>
 HTML,
             ],
 
@@ -889,7 +889,7 @@ HTML,
   <li>Click <strong>Sitemaps</strong> in the left sidebar.</li>
   <li>Enter <code>wp-sitemap.xml</code> and click <strong>Submit</strong>.</li>
 </ol>
-<blockquote>SEO checklist: After bulk-translating key landing pages or best-selling products, spend two minutes reviewing translated SEO titles and meta descriptions so they match how overseas shoppers search. Running an online store? Continue to our <a href="/en/docs/woocommerce-hpos-multilingual">WooCommerce multilingual guide</a>.</blockquote>
+<blockquote>SEO checklist: After bulk-translating key landing pages or best-selling products, spend two minutes reviewing translated SEO titles and meta descriptions so they match how overseas shoppers search. Running an online store? Continue to our <a href="/docs/woocommerce-hpos-multilingual">WooCommerce multilingual guide</a>.</blockquote>
 HTML,
             ],
 
@@ -924,7 +924,7 @@ HTML,
   <li>Open <strong>MultiBasa &rarr; Bulk Translate</strong>, select <strong>WooCommerce Products</strong> and <strong>Product Categories</strong>, and click <strong>Translate All</strong>.</li>
   <li>Open a product page in an incognito window, switch languages, and test adding an item to your cart to confirm the complete buying journey feels natural.</li>
 </ol>
-<blockquote>Using Elementor for product or landing pages? Read our <a href="/en/docs/elementor-zero-style-breakage">Elementor multilingual guide</a> next to see how your styling stays 100% intact.</blockquote>
+<blockquote>Using Elementor for product or landing pages? Read our <a href="/docs/elementor-zero-style-breakage">Elementor multilingual guide</a> next to see how your styling stays 100% intact.</blockquote>
 HTML,
             ],
 
@@ -1011,7 +1011,7 @@ HTML,
 <ul>
   <li><strong>LiteSpeed Cache, WP Rocket, or W3 Total Cache:</strong> Because every language lives on its own folder URL (<code>/en/</code>, <code>/ja/</code>, <code>/ar/</code>), page caching plugins automatically cache each language cleanly with zero cross-language mixups.</li>
   <li><strong>Clear Page Cache After Bulk Runs:</strong> After translating a large batch of pages or products, run <em>Purge All Cache</em> once so visitors immediately see the newest cached pages.</li>
-  <li><strong>Use Official Language Packs First:</strong> For built-in WordPress and WooCommerce labels, install <a href="/en/docs/gettext-themes-plugins-l10n">official 1-click language packs</a> so they load via WordPress 6.5+ fast translation catalogs.</li>
+  <li><strong>Use Official Language Packs First:</strong> For built-in WordPress and WooCommerce labels, install <a href="/docs/gettext-themes-plugins-l10n">official 1-click language packs</a> so they load via WordPress 6.5+ fast translation catalogs.</li>
 </ul>
 HTML,
             ],

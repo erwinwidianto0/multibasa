@@ -30,15 +30,15 @@ class ContactFormAndInboxTest extends TestCase
 
     public function test_contact_pages_render_contact_form_in_id_and_en(): void
     {
-        $this->get('/kontak')
+        $this->get('/id/kontak')
             ->assertOk()
             ->assertSee('Kirim pesan langsung ke tim kami')
-            ->assertSee('action="' . url('/kontak') . '"', false);
+            ->assertSee('action="' . url('/id/kontak') . '"', false);
 
-        $this->get('/en/contact')
+        $this->get('/contact')
             ->assertOk()
             ->assertSee('Send a message directly to our team')
-            ->assertSee('action="' . url('/en/contact') . '"', false);
+            ->assertSee('action="' . url('/contact') . '"', false);
     }
 
     public function test_submitting_contact_form_sends_to_smtp_admin_email_saves_db_and_notifies_admin(): void
@@ -56,7 +56,7 @@ class ContactFormAndInboxTest extends TestCase
         SiteSetting::set('mail_from_address', 'noreply@multibasa.com');
         SiteSetting::set('contact_recipient_email', 'inbox-admin@multibasa.com');
 
-        $response = $this->post('/kontak', [
+        $response = $this->post('/id/kontak', [
             'name' => 'Budi Santoso',
             'email' => 'budi@client.co.id',
             'whatsapp' => '+6281234567890',
@@ -66,7 +66,7 @@ class ContactFormAndInboxTest extends TestCase
             'website' => '',
         ]);
 
-        $response->assertRedirect(route('contact'));
+        $response->assertRedirect(route('id.contact'));
         $response->assertSessionHas('status');
 
         $record = ContactMessage::query()->first();
@@ -134,7 +134,7 @@ class ContactFormAndInboxTest extends TestCase
         Mail::fake();
 
         // Honeypot spam must not create DB records or dispatch emails
-        $spamRes = $this->post('/en/contact', [
+        $spamRes = $this->post('/contact', [
             'name' => 'Spam Bot',
             'email' => 'bot@spam.invalid',
             'category' => 'general',
@@ -143,12 +143,12 @@ class ContactFormAndInboxTest extends TestCase
             'website' => 'https://spam.invalid',
         ]);
 
-        $spamRes->assertRedirect('/en/contact');
+        $spamRes->assertRedirect('/contact');
         $this->assertSame(0, ContactMessage::query()->count());
         Mail::assertNothingSent();
 
         // Legitimate English submission
-        $okRes = $this->post('/en/contact', [
+        $okRes = $this->post('/contact', [
             'name' => 'Oliver Grant',
             'email' => 'oliver@londonagency.co.uk',
             'category' => 'sales',
@@ -156,7 +156,7 @@ class ContactFormAndInboxTest extends TestCase
             'message' => 'Hello, does the Agency lifetime tier cover client staging domains in the UK?',
         ]);
 
-        $okRes->assertRedirect('/en/contact');
+        $okRes->assertRedirect('/contact');
         $msg = ContactMessage::query()->firstOrFail();
         $this->assertSame('en', $msg->locale);
         $this->assertTrue($msg->mail_sent);
@@ -164,16 +164,16 @@ class ContactFormAndInboxTest extends TestCase
 
         // Rate limit: 4 more allowed (total 5 real hits from IP 127.0.0.1), 6th hits 429
         for ($i = 0; $i < 3; $i++) {
-            $this->post('/en/contact', [
+            $this->post('/contact', [
                 'name' => 'Oliver Grant',
                 'email' => 'oliver@londonagency.co.uk',
                 'category' => 'sales',
                 'subject' => 'Follow up #' . $i,
                 'message' => 'Quick follow-up question regarding agency licensing terms #' . $i,
-            ])->assertRedirect('/en/contact');
+            ])->assertRedirect('/contact');
         }
 
-        $this->post('/en/contact', [
+        $this->post('/contact', [
             'name' => 'Oliver Grant',
             'email' => 'oliver@londonagency.co.uk',
             'category' => 'sales',
@@ -193,7 +193,7 @@ class ContactFormAndInboxTest extends TestCase
         SiteSetting::set('mail_encryption', 'none');
         SiteSetting::set('contact_recipient_email', 'admin@multibasa.com');
 
-        $response = $this->post('/kontak', [
+        $response = $this->post('/id/kontak', [
             'name' => 'Sari Wijaya',
             'email' => 'sari@toko.id',
             'category' => 'billing',
@@ -201,7 +201,7 @@ class ContactFormAndInboxTest extends TestCase
             'message' => 'Saya sudah melakukan transfer bank dan ingin memastikan status aktivasi lisensi.',
         ]);
 
-        $response->assertRedirect(route('contact'));
+        $response->assertRedirect(route('id.contact'));
 
         $record = ContactMessage::query()->firstOrFail();
         $this->assertFalse($record->mail_sent);
@@ -210,7 +210,7 @@ class ContactFormAndInboxTest extends TestCase
 
         // Admin can still read full message & see SMTP error in Inbox UI
         $this->actingAs($admin)
-            ->get('/admin/messages/' . $record->id)
+            ->get('/id/admin/messages/' . $record->id)
             ->assertOk()
             ->assertSee('Sari Wijaya')
             ->assertSee('Konfirmasi Invoice')
@@ -249,16 +249,16 @@ class ContactFormAndInboxTest extends TestCase
         $badgesBefore = app(NotificationService::class)->getAdminSidebarBadges($admin);
         $this->assertSame(1, $badgesBefore['admin.messages']['count']);
 
-        // Admin inbox list in ID and EN
+        // Admin inbox list in EN (default root /admin/messages)
         $this->actingAs($admin)
-            ->get('/en/admin/messages')
+            ->get('/admin/messages')
             ->assertOk()
             ->assertSee('Claire Bennett')
             ->assertSee('RTL switcher alignment query');
 
         // Opening message auto-marks it read
         $this->actingAs($admin)
-            ->get('/en/admin/messages/' . $msg->id)
+            ->get('/admin/messages/' . $msg->id)
             ->assertOk()
             ->assertSee('We noticed a small spacing nuance on RTL mobile menus.');
 
@@ -271,20 +271,20 @@ class ContactFormAndInboxTest extends TestCase
 
         // Admin saves internal status + note
         $this->actingAs($admin)
-            ->post('/en/admin/messages/' . $msg->id . '/status', [
+            ->post('/admin/messages/' . $msg->id . '/status', [
                 'status' => ContactMessage::STATUS_READ,
                 'admin_notes' => 'Reproduced on iPhone SE viewport.',
             ])
-            ->assertRedirect('/en/admin/messages/' . $msg->id);
+            ->assertRedirect('/admin/messages/' . $msg->id);
 
         $this->assertSame('Reproduced on iPhone SE viewport.', $msg->fresh()->admin_notes);
 
         // Admin sends reply via SMTP -> uses message's locale ('en')
         $this->actingAs($admin)
-            ->post('/en/admin/messages/' . $msg->id . '/reply', [
+            ->post('/admin/messages/' . $msg->id . '/reply', [
                 'reply_body' => 'Thank you Claire! We have patched the RTL spacing in the latest release.',
             ])
-            ->assertRedirect('/en/admin/messages/' . $msg->id);
+            ->assertRedirect('/admin/messages/' . $msg->id);
 
         $msg->refresh();
         $this->assertSame(ContactMessage::STATUS_REPLIED, $msg->status);
@@ -299,8 +299,8 @@ class ContactFormAndInboxTest extends TestCase
 
         // Admin deletes message cleanly
         $this->actingAs($admin)
-            ->delete('/en/admin/messages/' . $msg->id)
-            ->assertRedirect('/en/admin/messages');
+            ->delete('/admin/messages/' . $msg->id)
+            ->assertRedirect('/admin/messages');
 
         $this->assertNull(ContactMessage::query()->find($msg->id));
     }

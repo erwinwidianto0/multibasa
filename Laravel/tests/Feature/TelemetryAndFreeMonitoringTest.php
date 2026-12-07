@@ -254,21 +254,21 @@ class TelemetryAndFreeMonitoringTest extends TestCase
 
         // Pro tab renders cleanly.
         $this->actingAs($admin)
-            ->get('/admin/licenses?tab=pro')
+            ->get('/id/admin/licenses?tab=pro')
             ->assertOk()
             ->assertSee('Lisensi Pro (Berbayar)')
             ->assertSee('Terbitkan lisensi manual');
 
         // Free tab displays both entries + filters accurately.
         $this->actingAs($admin)
-            ->get('/admin/licenses?tab=free')
+            ->get('/id/admin/licenses?tab=free')
             ->assertOk()
             ->assertSee('Instalasi Gratis (Free Opt-In)')
             ->assertSee('bisnis-produk.id')
             ->assertSee('staging.local');
 
         $this->actingAs($admin)
-            ->get('/admin/licenses?tab=free&fenv=production&fstatus=active&fq=bisnis&fversion=1.0.0')
+            ->get('/id/admin/licenses?tab=free&fenv=production&fstatus=active&fq=bisnis&fversion=1.0.0')
             ->assertOk()
             ->assertSee('bisnis-produk.id')
             ->assertDontSee('staging.local');

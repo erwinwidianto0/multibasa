@@ -46,7 +46,7 @@ class AdminCacheSettingsTest extends TestCase
     {
         $admin = User::factory()->create(['is_admin' => true]);
 
-        $response = $this->actingAs($admin)->get(route('admin.cache'));
+        $response = $this->actingAs($admin)->get(lroute('admin.cache', [], 'id'));
 
         $response->assertOk();
         $response->assertSee('Manajemen Cache Sistem', false);

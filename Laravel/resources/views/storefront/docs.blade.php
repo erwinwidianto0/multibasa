@@ -12,7 +12,7 @@
     $docLocaleMgr = locale_manager();
     $docSiteSettings = $docSeoSvc->allSettings();
     $docCanonicalBase = $docSeoSvc->canonicalBase($docSiteSettings);
-    $docsIndexIdPath = route('docs', [], false);
+    $docsIndexIdPath = $docLocaleMgr->route('docs', [], 'id', false);
     $docsIndexEnPath = $docLocaleMgr->route('docs', [], 'en', false);
     $docsIndexPath = $docLocaleMgr->route('docs', [], $docLocale, false);
     $docsIndexSwitchId = $docLocaleMgr->switchUrlForRelativePath(request(), 'id', $docsIndexIdPath);

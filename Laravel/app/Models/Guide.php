@@ -669,25 +669,26 @@ class Guide extends Model
 
         $localeMgr = locale_manager();
         $req = request();
+        $sourceLocale = $localeMgr->contentSourceLocale();
         $hasEn = $this->hasCompleteTranslation('en');
-        $idPath = route('docs.show', ['slug' => $this->slug], false);
         $seoBase = $localeMgr->resolveCanonicalBase();
+        $idPath = $localeMgr->route('docs.show', ['slug' => $this->slug], $sourceLocale, false);
 
-        $alternateUrls = [
-            'id' => $seoBase . $idPath,
-        ];
-        $switchUrls = [
-            'id' => $localeMgr->switchUrlForRelativePath($req, 'id', $idPath),
-        ];
+        $alternateUrls = [];
+        $switchUrls = [];
 
         $targetPath = $idPath;
-        $targetHasDoc = $target === 'id';
+        $targetHasDoc = $target === $sourceLocale;
 
-        foreach ($localeMgr->prefixedLocales() as $code) {
-            $hasNativeCode = $this->hasCompleteTranslation($code);
-            $hasCodeDoc = $code === 'en' ? $hasEn : ($hasNativeCode || $hasEn);
+        foreach ($localeMgr->supportedLocales() as $code) {
+            $isSource = $code === $sourceLocale;
+            $hasNativeCode = $isSource || $this->hasCompleteTranslation($code);
+            $hasCodeDoc = $isSource
+                ? true
+                : ($code === 'en' ? $hasEn : ($hasNativeCode || $hasEn));
+            $codeSlug = $isSource ? (string) $this->slug : $this->localizedSlug($code);
             $codeDocPath = $hasCodeDoc
-                ? $localeMgr->route('docs.show', ['slug' => $this->localizedSlug($code)], $code, false)
+                ? $localeMgr->route('docs.show', ['slug' => $codeSlug], $code, false)
                 : null;
             $codeSwitchPath = $codeDocPath ?? $localeMgr->route('docs', [], $code, false);
 
@@ -701,23 +702,26 @@ class Guide extends Model
                 $targetHasDoc = true;
             }
         }
-        $alternateUrls['x-default'] = $seoBase . $idPath;
+
+        $defaultHreflang = (string) ($localeMgr->meta($localeMgr->defaultLocale())['hreflang'] ?? $localeMgr->defaultLocale());
+        $sourceHreflang = (string) ($localeMgr->meta($sourceLocale)['hreflang'] ?? $sourceLocale);
+        $alternateUrls['x-default'] = $alternateUrls[$defaultHreflang] ?? $alternateUrls[$sourceHreflang] ?? ($seoBase . $idPath);
 
         $canonicalUrl = trim((string) ($this->canonical_url ?? ''));
         if ($canonicalUrl === '') {
             $targetHreflang = (string) ($localeMgr->meta($target)['hreflang'] ?? $target);
             if (isset($alternateUrls[$targetHreflang])) {
                 $canonicalUrl = $alternateUrls[$targetHreflang];
-            } elseif ($target !== 'id' && isset($alternateUrls['en'])) {
+            } elseif ($target !== $sourceLocale && isset($alternateUrls['en'])) {
                 $canonicalUrl = $alternateUrls['en'];
             } else {
                 $canonicalUrl = $seoBase . $targetPath;
             }
         }
 
-        $url = ($target !== 'id' && $targetHasDoc)
+        $url = $targetHasDoc
             ? lroute('docs.show', ['slug' => $slug], $target)
-            : route('docs.show', ['slug' => $this->slug]);
+            : lroute('docs.show', ['slug' => $this->slug], $sourceLocale);
         $path = $targetPath;
 
         return [

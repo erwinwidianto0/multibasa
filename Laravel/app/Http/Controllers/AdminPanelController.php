@@ -1296,7 +1296,9 @@ class AdminPanelController extends Controller
             MailConfigService::apply();
             $replyTo = MailConfigService::resolveAdminRecipient();
             $senderName = (string) config('mail.from.name', 'MultiBasa');
-            $targetLocale = in_array($contactMessage->locale, ['id', 'en'], true) ? $contactMessage->locale : 'id';
+            $targetLocale = in_array($contactMessage->locale, config('locales.supported', ['en', 'id']), true)
+                ? $contactMessage->locale
+                : locale_manager()->defaultLocale();
 
             Mail::to($contactMessage->email)
                 ->locale($targetLocale)

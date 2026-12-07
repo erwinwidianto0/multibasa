@@ -278,7 +278,7 @@ class BacklogCompletionTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->get(route('admin.webhooks'))
+            ->get(lroute('admin.webhooks', [], 'id'))
             ->assertOk()
             ->assertSee('Lihat Payload JSON')
             ->assertSee('MB-TEST-JSON');

@@ -58,13 +58,17 @@ class AutoHealMissingTranslationsSchemaTest extends TestCase
         $this->assertTrue(Schema::hasTable('contact_messages'));
         $this->assertGreaterThan(0, PlanTranslation::query()->where('locale', 'en')->count());
 
-        // Subsequent EN & portal & admin pages also render 200 cleanly
-        $this->get('/en')->assertOk();
-        $this->get('/en/pricing')->assertOk();
-        $this->get('/en/docs')->assertOk();
+        // Subsequent EN & ID & portal pages also render 200 cleanly
+        $this->get('/')->assertOk();
+        $this->get('/pricing')->assertOk();
+        $this->get('/docs')->assertOk();
+        $this->get('/id')->assertOk();
+        $this->get('/id/harga')->assertOk();
+        $this->get('/id/panduan')->assertOk();
 
         $user = User::factory()->create();
-        $this->actingAs($user)->get('/en/dashboard')->assertOk();
+        $this->actingAs($user)->get('/dashboard')->assertOk();
+        $this->actingAs($user)->get('/id/dashboard')->assertOk();
     }
 
     public function test_controllers_never_crash_even_if_plan_translations_table_remains_absent(): void
@@ -81,7 +85,8 @@ class AutoHealMissingTranslationsSchemaTest extends TestCase
 
         // Must render 200 cleanly using base plans without throwing QueryException 1146
         $this->get('/')->assertOk();
-        $this->get('/harga')->assertOk();
+        $this->get('/pricing')->assertOk();
+        $this->get('/id/harga')->assertOk();
 
         $user = User::factory()->create();
         $this->actingAs($user)->get('/dashboard')->assertOk();

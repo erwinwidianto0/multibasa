@@ -57,7 +57,7 @@ class AdminUserManagementTest extends TestCase
         $admin = User::factory()->create(['is_admin' => true, 'name' => 'Super Erwin']);
         $customer = User::factory()->create(['is_admin' => false, 'name' => 'Klien Hebat', 'email' => 'klien@hebat.com']);
 
-        $response = $this->actingAs($admin)->get(route('admin.users'));
+        $response = $this->actingAs($admin)->get(lroute('admin.users', [], 'id'));
         $response->assertOk();
         $response->assertSee('Manajemen Pengguna &amp; Hak Akses', false);
         $response->assertSee('Super Erwin');
@@ -205,7 +205,7 @@ class AdminUserManagementTest extends TestCase
         ]);
 
         // Can access profile / security page
-        $this->actingAs($customer)->get(route('portal.profile'))->assertOk()->assertSee('Editor Profil Pelanggan');
+        $this->actingAs($customer)->get(lroute('portal.profile', [], 'id'))->assertOk()->assertSee('Editor Profil Pelanggan');
 
         // Can update profile
         $response = $this->actingAs($customer)->post(route('portal.profile.update'), [

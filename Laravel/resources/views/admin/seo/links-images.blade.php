@@ -174,7 +174,7 @@
                     <tr>
                         <td class="py-2.5 pr-4">
                             <div class="font-medium text-slate-900 dark:text-white">{{ $row['title'] }}</div>
-                            <div class="text-[11px] text-slate-400 font-mono-clean">/panduan/{{ $row['slug'] }}</div>
+                            <div class="text-[11px] text-slate-400 font-mono-clean">/id/panduan/{{ $row['slug'] }}</div>
                         </td>
                         <td class="py-2.5 px-3 text-center tabular-nums text-slate-700 dark:text-slate-300">{{ $row['internal_out'] }}</td>
                         <td class="py-2.5 px-3 text-center tabular-nums text-slate-700 dark:text-slate-300">{{ $row['external_out'] }}</td>

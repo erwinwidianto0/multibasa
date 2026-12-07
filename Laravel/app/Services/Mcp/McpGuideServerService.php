@@ -111,7 +111,7 @@ class McpGuideServerService
     {
         $cfg = $this->settings->getPublicConfig();
         $schemaTypes = ['TechArticle', 'Article', 'HowTo', 'FAQPage', 'VideoObject'];
-        $targetLocales = locale_manager()->prefixedLocales();
+        $targetLocales = locale_manager()->translationTargetLocales();
 
         $tools = [
             [
@@ -171,7 +171,7 @@ class McpGuideServerService
                         'schema_type' => ['type' => 'string', 'enum' => $schemaTypes, 'description' => 'JSON-LD schema type (default: TechArticle).'],
                         'translations' => [
                             'type' => 'object',
-                            'description' => 'Optional map keyed by locale (' . implode(', ', $targetLocales) . ') containing {title, slug, excerpt, content_html, meta_title, meta_description, focus_keywords}. Providing en makes /en/docs/... immediately live.',
+                            'description' => 'Optional map keyed by locale (' . implode(', ', $targetLocales) . ') containing {title, slug, excerpt, content_html, meta_title, meta_description, focus_keywords}. Providing en makes /docs/... immediately live.',
                         ],
                         'auto_translate' => ['type' => 'boolean', 'description' => 'Allow background AI Translator job for any missing non-default locales when configured.'],
                     ],
@@ -217,7 +217,7 @@ class McpGuideServerService
             ],
             [
                 'name' => 'save_guide_translations',
-                'description' => 'Save localized translations (' . implode(', ', $targetLocales) . ') directly for an existing MultiBasa Guide so localized /en/docs/... and other language routes go live immediately.',
+                'description' => 'Save localized translations (' . implode(', ', $targetLocales) . ') directly for an existing MultiBasa Guide so localized /docs/... and other language routes go live immediately.',
                 'inputSchema' => [
                     'type' => 'object',
                     'required' => ['translations'],
@@ -278,7 +278,7 @@ class McpGuideServerService
         $instructions = 'You are connected to MultiBasa Documentation & Guides CMS MCP Server. '
             . 'When asked to write or publish a guide: '
             . '1) Call list_guide_categories first to obtain valid category IDs, preset cover images, and existing slug conventions. '
-            . '2) Optionally call list_guides to discover existing /panduan/{slug} links you can reference as internal links. '
+            . '2) Optionally call list_guides to discover existing /id/panduan/{slug} and /docs/{slug} links you can reference as internal links. '
             . '3) Call create_guide with well-structured Indonesian semantic HTML (h2, h3, p, ul, ol, pre/code, div.arc-blog-reader-callout), concise meta_title, meta_description, focus_keywords, and optionally pass translations.en (plus other locales) so English and multilingual /docs pages publish immediately.';
 
         return [
@@ -429,7 +429,7 @@ class McpGuideServerService
                 'preset_images' => Guide::PRESET_IMAGES,
                 'preset_avatars' => Guide::PRESET_AVATARS,
                 'schema_types' => ['TechArticle', 'Article', 'HowTo', 'FAQPage', 'VideoObject'],
-                'supported_locales' => locale_manager()->prefixedLocales(),
+                'supported_locales' => locale_manager()->translationTargetLocales(),
             ],
         ];
     }
@@ -753,7 +753,7 @@ class McpGuideServerService
             Guide::ensureBootstrapped();
         }
 
-        $allowed = locale_manager()->prefixedLocales();
+        $allowed = locale_manager()->translationTargetLocales();
         $savedLocales = [];
         $skippedLocales = [];
 
@@ -844,7 +844,7 @@ class McpGuideServerService
         ]);
 
         if (is_array($args['translations'] ?? null) && Schema::hasTable('guide_category_translations')) {
-            foreach (locale_manager()->prefixedLocales() as $loc) {
+            foreach (locale_manager()->translationTargetLocales() as $loc) {
                 $row = $args['translations'][$loc] ?? null;
                 if (! is_array($row) || trim((string) ($row['name'] ?? '')) === '') {
                     continue;

@@ -171,7 +171,7 @@
 
             <form method="POST" action="{{ lroute('admin.seo.analytics.inspect') }}" class="flex flex-col sm:flex-row gap-2">
                 @csrf
-                <input type="url" name="inspection_url" required placeholder="https://multibasa.com/fitur" class="arc-input !text-xs font-mono-clean flex-1">
+                <input type="url" name="inspection_url" required placeholder="https://multibasa.com/features" class="arc-input !text-xs font-mono-clean flex-1">
                 <button type="submit" class="arc-btn-primary !py-2 !px-3.5 !text-xs shrink-0" @if(empty($gsc['is_connected'])) disabled @endif>
                     {{ __('admin_seo.gsc_inspect_btn') }}
                 </button>
@@ -242,7 +242,7 @@
                         <label for="bingIndexUrls" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                             {{ __('admin_seo.wm_bulk_urls') }}
                         </label>
-                        <textarea id="bingIndexUrls" name="urls" rows="2" placeholder="{{ $canonicalBase ?? 'https://multibasa.com' }}/fitur" class="arc-input font-mono-clean !text-xs"></textarea>
+                        <textarea id="bingIndexUrls" name="urls" rows="2" placeholder="{{ $canonicalBase ?? 'https://multibasa.com' }}/features" class="arc-input font-mono-clean !text-xs"></textarea>
                     </div>
                     <div class="flex flex-wrap items-center gap-2.5">
                         <button type="submit" name="mode" value="all_published" class="arc-btn-primary !py-2 !px-4 !text-xs" @if(empty($indexNowKey)) disabled @endif>
@@ -293,7 +293,7 @@
                 <input type="text" name="keyword" required maxlength="255" placeholder="{{ __('admin_seo.gsc_kw_ph') }}" class="arc-input !text-xs">
             </div>
             <div class="md:col-span-4">
-                <input type="url" name="target_url" maxlength="500" placeholder="https://multibasa.com/fitur" class="arc-input !text-xs font-mono-clean">
+                <input type="url" name="target_url" maxlength="500" placeholder="https://multibasa.com/features" class="arc-input !text-xs font-mono-clean">
             </div>
             <div class="md:col-span-2">
                 <select name="locale" class="arc-input !text-xs">

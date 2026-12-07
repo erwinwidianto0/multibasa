@@ -212,7 +212,8 @@ class SeoSuiteWaveThreeTest extends TestCase
 
         $joined = implode("\n", $capturedBingUrls);
         $this->assertNotEmpty($capturedBingUrls);
-        $this->assertStringContainsString('/en/features', $joined);
+        $this->assertStringContainsString('/features', $joined);
+        $this->assertStringContainsString('/id/fitur', $joined);
         $this->assertStringContainsString('/ja', $joined);
         $this->assertStringContainsString('/ar', $joined);
     }

@@ -33,27 +33,28 @@ class WebsiteAuditRegressionTest extends TestCase
 
     public function test_docs_index_server_renders_article_cards_without_raw_category_placeholder(): void
     {
-        $guide = Guide::query()->where('status', Guide::STATUS_PUBLISHED)->firstOrFail();
+        $guide = Guide::query()->where('status', Guide::STATUS_PUBLISHED)->with(Guide::translationRelations())->firstOrFail();
+        $enSlug = $guide->localizedSlug('en');
 
-        foreach ([route('docs'), lroute('docs', [], 'en'), lroute('docs.show', ['slug' => $guide->slug])] as $url) {
+        foreach ([route('docs'), lroute('docs', [], 'id'), lroute('docs.show', ['slug' => $enSlug], 'en'), lroute('docs.show', ['slug' => $guide->slug], 'id')] as $url) {
             $html = $this->get($url)->assertOk()->getContent();
             $visible = $this->visibleHtml((string) $html);
 
             $this->assertStringNotContainsString(':category', $visible, "Raw :category placeholder leaked on {$url}");
-            if ($url !== lroute('docs.show', ['slug' => $guide->slug])) {
+            if (! str_contains($url, $enSlug) && ! str_contains($url, $guide->slug)) {
                 $this->assertStringContainsString('class="arc-blog-empty" role="status" aria-live="polite" hidden', $visible);
             }
         }
 
         $index = $this->visibleHtml((string) $this->get(route('docs'))->getContent());
-        $this->assertMatchesRegularExpression('#<a class="arc-blog-(featured|card)" href="[^"]*/panduan/[^"]+"#', $index, 'Docs index must server-render crawlable guide links');
+        $this->assertMatchesRegularExpression('#<a class="arc-blog-(featured|card)" href="[^"]*/docs/[^"]+"#', $index, 'Docs index must server-render crawlable guide links');
     }
 
     public function test_reverted_slug_redirect_loop_serves_live_page_and_self_heals(): void
     {
         $guide = Guide::query()->where('status', Guide::STATUS_PUBLISHED)->firstOrFail();
-        $live = '/panduan/'.$guide->slug;
-        $old = '/panduan/'.$guide->slug.'-lama';
+        $live = '/id/panduan/'.$guide->slug;
+        $old = '/id/panduan/'.$guide->slug.'-lama';
 
         // Legacy broken state: A->B and B->A both active (what production had for 8 translated guides).
         SeoRedirect::ensureTableExists();
@@ -169,10 +170,10 @@ class WebsiteAuditRegressionTest extends TestCase
         $this->assertStringNotContainsString('id="arcImageLightbox"', $archiveHtml);
 
         // SearchAction ?q= filtering works cleanly on archive.
-        $this->get(route('docs', ['q' => 'API']))->assertOk()->assertSee('Hasil pencarian panduan');
+        $this->get(route('docs', ['q' => 'API']))->assertOk()->assertSee(__('docs.search_active_label', [], 'en'));
 
         // Single article detail MUST NOT render archive grid, troubleshooting FAQ, or arcBlogPostsData JSON.
-        $detailRaw = (string) $this->get(route('docs.show', ['slug' => $guide->slug]))->assertOk()->getContent();
+        $detailRaw = (string) $this->get(lroute('docs.show', ['slug' => $guide->localizedSlug('en')], 'en'))->assertOk()->getContent();
         $detailHtml = $this->visibleHtml($detailRaw);
         $this->assertStringContainsString('class="arc-blog-reader', $detailHtml);
         $this->assertStringContainsString('class="arc-blog-feedback"', $detailHtml);
@@ -202,17 +203,17 @@ class WebsiteAuditRegressionTest extends TestCase
 
     public function test_v3_sitemap_and_storefront_use_realistic_synchronized_claims(): void
     {
-        $sitemapHtml = (string) $this->get('/sitemap')->assertOk()->getContent();
+        $sitemapHtml = (string) $this->get('/id/sitemap')->assertOk()->getContent();
         $this->assertStringContainsString('Peta situs halaman produk, informasi, dan panduan MultiBasa.', $sitemapHtml);
         $this->assertStringContainsString(__('home.meta_description', [], 'id'), $sitemapHtml);
-        $this->assertStringContainsString('href="/privacy"', $sitemapHtml);
-        $this->assertStringContainsString('href="/terms"', $sitemapHtml);
-        $this->assertStringNotContainsString('href="/login"', $sitemapHtml);
-        $this->assertStringNotContainsString('href="/register"', $sitemapHtml);
+        $this->assertStringContainsString('href="/id/privacy"', $sitemapHtml);
+        $this->assertStringContainsString('href="/id/terms"', $sitemapHtml);
+        $this->assertStringNotContainsString('href="/id/login"', $sitemapHtml);
+        $this->assertStringNotContainsString('href="/id/register"', $sitemapHtml);
         $this->assertStringNotContainsString('Semua Fitur Premium', $sitemapHtml);
         $this->assertStringNotContainsString('siap diindeks Google', $sitemapHtml);
 
-        foreach ([route('home'), route('features'), route('pricing'), route('about'), route('docs')] as $url) {
+        foreach ([lroute('home', [], 'id'), lroute('features', [], 'id'), lroute('pricing', [], 'id'), lroute('about', [], 'id'), lroute('docs', [], 'id')] as $url) {
             $html = (string) $this->get($url)->assertOk()->getContent();
             $this->assertStringNotContainsString('Semua Fitur Premium', $html, "Stale claim on {$url}");
             $this->assertStringNotContainsString('Universal WordPress Compatibility', $html, "Universal claim on {$url}");
@@ -222,13 +223,13 @@ class WebsiteAuditRegressionTest extends TestCase
         }
 
         // Transparent calculator breakdown & pricing disclaimer
-        $pricingHtml = (string) $this->get(route('pricing'))->assertOk()->getContent();
+        $pricingHtml = (string) $this->get(lroute('pricing', [], 'id'))->assertOk()->getContent();
         $this->assertStringContainsString('gemini-3.5-flash-lite', $pricingHtml);
         $this->assertStringContainsString('https://ai.google.dev/gemini-api/docs/pricing', $pricingHtml);
         $this->assertStringContainsString('4 Desember 2026', $pricingHtml);
 
         // Verified WordPress compatibility matrix & honest untested disclosure
-        $featuresHtml = (string) $this->get(route('features'))->assertOk()->getContent();
+        $featuresHtml = (string) $this->get(lroute('features', [], 'id'))->assertOk()->getContent();
         $this->assertStringContainsString('id="compatibility-matrix"', $featuresHtml);
         $this->assertStringContainsString('Belum diuji internal', $featuresHtml);
         $this->assertStringContainsString('Desember 2026', $featuresHtml);

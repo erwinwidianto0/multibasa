@@ -250,7 +250,7 @@ class AiTranslatorService
      */
     public function getMissingTranslationsStats(): array
     {
-        $locales = locale_manager()->prefixedLocales();
+        $locales = locale_manager()->translationTargetLocales();
         $perGuide = count($locales);
         if ($perGuide === 0 || ! \App\Models\Guide::hasTranslationsTable()) {
             return ['guides_total' => 0, 'total_pairs' => 0, 'completed_pairs' => 0, 'missing_pairs' => 0];

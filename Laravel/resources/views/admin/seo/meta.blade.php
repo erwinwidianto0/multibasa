@@ -162,7 +162,7 @@
                     @php $ov = $pageOverrides[$pageKey] ?? []; @endphp
                     <details class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/30 p-3.5" @if($loop->first) open @endif>
                         <summary class="cursor-pointer flex items-center justify-between gap-2 text-xs font-medium text-slate-900 dark:text-white">
-                            <span>{{ $pageInfo['label'] }} <code class="ml-1 text-[11px] font-mono-clean text-slate-500 dark:text-slate-400">{{ current_locale() === 'en' ? ($pageInfo['en_path'] ?? $pageInfo['path']) : $pageInfo['path'] }}</code></span>
+                            <span>{{ $pageInfo['label'] }} <code class="ml-1 text-[11px] font-mono-clean text-slate-500 dark:text-slate-400">{{ lroute($pageKey, [], current_locale(), false) }}</code></span>
                             @if(!empty($ov['title']) || !empty($ov['description']) || !empty($ov['robots']) || !empty($ov['en_title']) || !empty($ov['en_description']))
                                 <span class="arc-badge arc-badge-ok !text-[10px]">{{ __('admin_seo.meta_ov_active') }}</span>
                             @else

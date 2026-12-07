@@ -26,7 +26,7 @@ class AiTranslatorController extends Controller
             'missingStats' => $this->ai->getMissingTranslationsStats(),
             'providers' => AiTranslatorService::providers(),
             'tones' => AiTranslatorService::tones(),
-            'targetLocales' => locale_manager()->allMeta(locale_manager()->prefixedLocales()),
+            'targetLocales' => locale_manager()->allMeta(locale_manager()->translationTargetLocales()),
         ]);
     }
 
