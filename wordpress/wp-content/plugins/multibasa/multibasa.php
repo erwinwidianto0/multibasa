@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name:       MultiBasa
- * Plugin URI:        https://multibasa.com/en/features
+ * Plugin Name:       MultiBasa – AI Multilingual & Translator
+ * Plugin URI:        https://multibasa.com/features
  * Description:       BYOK AI multilingual plugin for WordPress with unlimited target languages, Live Visual Editor, Theme & Plugin .po/.mo editor, hreflang & RTL, and WooCommerce HPOS & Elementor compatibility.
- * Version:           1.0.0
+ * Version:           1.0.1
  * Requires at least: 6.4
  * Requires PHP:      8.0
  * Author:            MultiBasa
@@ -29,7 +29,7 @@ if ( defined( 'MLBS_LOADED' ) ) {
 }
 define( 'MLBS_LOADED', true );
 
-define( 'MLBS_VERSION', '1.0.0' );
+define( 'MLBS_VERSION', '1.0.1' );
 define( 'MLBS_DB_VERSION', '1.1.0' );
 define( 'MLBS_FILE', __FILE__ );
 define( 'MLBS_BASENAME', $mlbs_current_basename );

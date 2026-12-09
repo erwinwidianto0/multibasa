@@ -1,14 +1,14 @@
-=== MultiBasa ===
+=== MultiBasa – AI Multilingual & Translator ===
 Contributors: multibasa
-Tags: translate, multilingual, woocommerce, elementor, ai translator
+Tags: translate, multilingual, translation, woocommerce, elementor
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-BYOK AI multilingual plugin with unlimited languages, Live Visual Editor, .po/.mo editor, hreflang & RTL, and WooCommerce HPOS & Elementor support.
+Translate your site into unlimited languages with BYOK AI, Live Visual Editor, .po/.mo editor, hreflang & RTL, WooCommerce HPOS & Elementor.
 
 == Description ==
 
@@ -101,6 +101,9 @@ By default, your translation tables and language catalogs are kept safe on unins
 5. Live Visual Page Translator and zero-jQuery local SVG language switcher.
 
 == Changelog ==
+
+= 1.0.1 =
+* Updated plugin display name to "MultiBasa – AI Multilingual & Translator", refined short description and directory tags for clearer search discovery, and updated Plugin URI to the canonical features page.
 
 = 1.0.0 =
 * Initial release with unlimited target languages, WooCommerce HPOS, Elementor v3/v4 Atomic + switcher widget, fail-closed Theme/Plugin/Core `.po`/`.mo`/`.json` editor (`uploads/multibasa/languages/` with copy-verified legacy migration), BYOK multi-provider AI engine, HTML/Shortcode Shield, hreflang & RTL routing, Live Visual Page Translator, Gutenberg editor sidebar, glossary & team roles, and zero-jQuery SVG switcher.

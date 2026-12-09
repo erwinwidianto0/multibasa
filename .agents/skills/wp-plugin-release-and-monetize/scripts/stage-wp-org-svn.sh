@@ -18,6 +18,7 @@ ASSETS_DIR="${REPO_ROOT}/dist/wp-org-assets"
 ZIP_PATH=""
 ASSETS_ONLY=0
 SKIP_ASSETS=0
+SKIP_UPDATE=0
 DRY_RUN=0
 FORCE_RETAG=0
 ALLOW_DIRTY=0
@@ -26,10 +27,10 @@ usage() {
   cat <<EOF
 Usage:
   # Full plugin release (trunk + tags/<VERSION> + WordPress.org assets):
-  $0 <path/to/multibasa-X.Y.Z.zip> [--skip-assets] [--dry-run] [--force-retag] [--allow-dirty] [--svn-dir=PATH] [--assets-dir=PATH]
+  $0 <path/to/multibasa-X.Y.Z.zip> [--skip-assets] [--skip-update] [--dry-run] [--force-retag] [--allow-dirty] [--svn-dir=PATH] [--assets-dir=PATH]
 
   # Directory assets-only update (icons, PNG banners, screenshots — skips trunk/tags):
-  $0 --assets-only [--dry-run] [--allow-dirty] [--svn-dir=PATH] [--assets-dir=PATH]
+  $0 --assets-only [--skip-update] [--dry-run] [--allow-dirty] [--svn-dir=PATH] [--assets-dir=PATH]
 
 Defaults:
   --svn-dir     ${SVN_DIR}
@@ -46,6 +47,7 @@ for arg in "$@"; do
   case "$arg" in
     --assets-only) ASSETS_ONLY=1 ;;
     --skip-assets) SKIP_ASSETS=1 ;;
+    --skip-update) SKIP_UPDATE=1 ;;
     --dry-run)     DRY_RUN=1 ;;
     --force-retag) FORCE_RETAG=1 ;;
     --allow-dirty) ALLOW_DIRTY=1 ;;
@@ -102,8 +104,16 @@ fi
 SVN_DIR="$(cd "$SVN_DIR" && pwd)"
 
 if [ "$DRY_RUN" -eq 0 ]; then
-  echo "=== Step 1: Updating SVN working copy (${SVN_DIR}) ==="
-  svn update "$SVN_DIR"
+  if [ "$SKIP_UPDATE" -eq 1 ]; then
+    echo "=== Step 1: Skipping remote svn update (--skip-update; user will run svn up before svn ci) ==="
+  else
+    echo "=== Step 1: Updating SVN working copy (${SVN_DIR}) ==="
+    if ! svn update --non-interactive "$SVN_DIR"; then
+      echo "WARNING: Non-interactive svn update could not verify remote TLS/network in this shell." >&2
+      echo "Proceeding locally — make sure to run 'svn up' before 'svn ci' in your interactive terminal." >&2
+      SKIP_UPDATE=1
+    fi
+  fi
 else
   echo "=== [DRY-RUN] Verified SVN working copy (${SVN_DIR} -> ${ACTUAL_SVN_URL}) ==="
 fi
@@ -291,13 +301,18 @@ if [ "$ASSETS_ONLY" -eq 0 ]; then
   COMMIT_MSG="Release ${VERSION}"
 fi
 
+COMMIT_CMD="svn ci -m \"${COMMIT_MSG}\" --username ${SVN_USERNAME}"
+if [ "$SKIP_UPDATE" -eq 1 ]; then
+  COMMIT_CMD="svn up && ${COMMIT_CMD}"
+fi
+
 cat <<EOF
 
 ====================================================================
 STAGED CLEANLY IN: ${SVN_DIR}
 Run this single command in your terminal (enter your SVN Password):
 
-  cd "${SVN_DIR}" && svn ci -m "${COMMIT_MSG}" --username ${SVN_USERNAME}
+  cd "${SVN_DIR}" && ${COMMIT_CMD}
 
 Never paste your SVN password in chat.
 ====================================================================
