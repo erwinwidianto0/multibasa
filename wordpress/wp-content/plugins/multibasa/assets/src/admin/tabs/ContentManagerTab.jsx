@@ -5,6 +5,7 @@ import { pickText } from '../i18n/ui';
 import { Badge } from '../components/arc/badge/badge';
 import { Button } from '../components/arc/button/button';
 import { EmptyState } from '../components/arc/empty-state/empty-state';
+import { SearchField } from '../components/arc/search-field/search-field';
 import SegmentedControl from '../components/arc/segmented-control/segmented-control';
 import { Skeleton } from '../components/arc/skeleton/skeleton';
 import ui from '../styles/ArcPage.module.css';
@@ -372,11 +373,10 @@ export default function ContentManagerTab({
 					{canManage && (
 						<Button
 							variant="primary"
-							size="sm"
 							disabled={allRunning || targets.length === 0}
 							onClick={openTranslateAllModal}
 						>
-							<Sparkles size={14} strokeWidth={1.75} aria-hidden="true" />
+							<Sparkles size={15} strokeWidth={1.75} aria-hidden="true" />
 							{allRunning
 								? t('Menerjemahkan...', 'Translating...')
 								: t(`Terjemahkan semua (${targets.length})`, `Translate all (${targets.length})`)}
@@ -384,6 +384,7 @@ export default function ContentManagerTab({
 					)}
 					<select
 						className={ui.select}
+						style={{ width: 'auto', maxWidth: '260px' }}
 						aria-label={t('Pilih bahasa target', 'Select target language')}
 						value={targetLocale}
 						onChange={(e) => setTargetLocale(e.target.value)}
@@ -445,62 +446,66 @@ export default function ContentManagerTab({
 
 			{mode === 'posts' && (
 				<section className={ui.surfaceCard} aria-label={t('Daftar konten WordPress', 'WordPress content list')}>
-					<div className={`${ui.surfaceBody} mlbs-filter-bar`}>
-						<select
-							className={ui.select}
-							style={{ maxWidth: '210px' }}
-							value={postType}
-							onChange={(e) => setPostType(e.target.value)}
-						>
-							<optgroup label={t('Tipe Konten (Post / Page / CPT)', 'Post Types')}>
-								{postTypes.map((pt) => (
-									<option key={pt} value={pt}>
-										{pt}
-									</option>
-								))}
-							</optgroup>
-							<optgroup label={t('Taksonomi', 'Taxonomies')}>
-								{taxonomies.map((tx) => (
-									<option key={tx.slug} value={`tax:${tx.slug}`}>
-										{tx.label}
-									</option>
-								))}
-							</optgroup>
-							<optgroup label={t('Lainnya', 'Other')}>
-								<option value="comments">{t('Komentar Disetujui', 'Approved Comments')}</option>
-								<option value="users">{t('Biografi Penulis (Users)', 'Author Biographies (Users)')}</option>
-								<option value="archives">{t('Judul Arsip CPT', 'CPT Archive Titles')}</option>
-							</optgroup>
-						</select>
+					<div className={ui.toolbar}>
+						<div className={ui.toolbarGroup}>
+							<select
+								className={ui.select}
+								style={{ maxWidth: '210px' }}
+								aria-label={t('Pilih tipe konten', 'Select content type')}
+								value={postType}
+								onChange={(e) => setPostType(e.target.value)}
+							>
+								<optgroup label={t('Tipe Konten (Post / Page / CPT)', 'Post Types')}>
+									{postTypes.map((pt) => (
+										<option key={pt} value={pt}>
+											{pt}
+										</option>
+									))}
+								</optgroup>
+								<optgroup label={t('Taksonomi', 'Taxonomies')}>
+									{taxonomies.map((tx) => (
+										<option key={tx.slug} value={`tax:${tx.slug}`}>
+											{tx.label}
+										</option>
+									))}
+								</optgroup>
+								<optgroup label={t('Lainnya', 'Other')}>
+									<option value="comments">{t('Komentar Disetujui', 'Approved Comments')}</option>
+									<option value="users">{t('Biografi Penulis (Users)', 'Author Biographies (Users)')}</option>
+									<option value="archives">{t('Judul Arsip CPT', 'CPT Archive Titles')}</option>
+								</optgroup>
+							</select>
 
-						<select
-							className={ui.select}
-							style={{ maxWidth: '190px' }}
-							value={transStatus}
-							onChange={(e) => setTransStatus(e.target.value)}
-						>
-							<option value="all">{t('Semua status', 'All statuses')}</option>
-							<option value="untranslated">{t('Belum diterjemahkan', 'Untranslated')}</option>
-							<option value="translated">{t('Sudah diterjemahkan', 'Translated')}</option>
-							<option value="manual">{t('Edit manual', 'Manual')}</option>
-							<option value="outdated">{t('Perlu diperbarui', 'Outdated')}</option>
-						</select>
+							<select
+								className={ui.select}
+								style={{ maxWidth: '185px' }}
+								aria-label={t('Filter status terjemahan', 'Filter translation status')}
+								value={transStatus}
+								onChange={(e) => setTransStatus(e.target.value)}
+							>
+								<option value="all">{t('Semua status', 'All statuses')}</option>
+								<option value="untranslated">{t('Belum diterjemahkan', 'Untranslated')}</option>
+								<option value="translated">{t('Sudah diterjemahkan', 'Translated')}</option>
+								<option value="manual">{t('Edit manual', 'Manual')}</option>
+								<option value="outdated">{t('Perlu diperbarui', 'Outdated')}</option>
+							</select>
 
-						<input
-							type="search"
-							className="mlbs-input"
-							style={{ maxWidth: '260px' }}
-							placeholder={t('Cari judul konten...', 'Search title...')}
-							value={search}
-							onChange={(e) => setSearch(e.target.value)}
-							onKeyDown={(e) => {
-								if (e.key === 'Enter') loadPosts(1);
-							}}
-						/>
-						<Button variant="secondary" onClick={() => loadPosts(1)}>
-							{t('Cari', 'Search')}
-						</Button>
-						<span className={ui.surfaceMeta} style={{ marginLeft: 'auto' }}>
+							<div className={`${ui.searchWrap} ${ui.toolbarSearchWrap}`}>
+								<SearchField
+									label={t('Cari judul konten', 'Search content')}
+									placeholder={t('Cari judul konten...', 'Search title...')}
+									value={search}
+									onValueChange={setSearch}
+									onKeyDown={(e) => {
+										if (e.key === 'Enter') loadPosts(1);
+									}}
+								/>
+							</div>
+							<Button variant="secondary" style={{ flexShrink: 0 }} onClick={() => loadPosts(1)}>
+								{t('Cari', 'Search')}
+							</Button>
+						</div>
+						<span className={ui.surfaceMeta}>
 							{total} {t('item', 'items')}
 						</span>
 					</div>
@@ -518,8 +523,9 @@ export default function ContentManagerTab({
 							/>
 						</div>
 					) : (
-						<div className="mlbs-table-wrap">
-							<table className="mlbs-table">
+						<div className={ui.tableBody}>
+							<div className="mlbs-table-wrap">
+								<table className="mlbs-table">
 								<thead>
 									<tr>
 										<th style={{ width: '44%' }}>{t('Konten', 'Content')}</th>
@@ -587,6 +593,7 @@ export default function ContentManagerTab({
 									})}
 								</tbody>
 							</table>
+							</div>
 						</div>
 					)}
 

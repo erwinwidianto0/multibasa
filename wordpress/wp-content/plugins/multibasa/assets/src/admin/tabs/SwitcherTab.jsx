@@ -75,6 +75,7 @@ export default function SwitcherTab({
 	const [importJson, setImportJson] = useState('');
 	const [importing, setImporting] = useState(false);
 	const [copiedCode, setCopiedCode] = useState('');
+	const [subTab, setSubTab] = useState('switcher');
 
 	useEffect(() => {
 		if (purgeSummary) {
@@ -430,6 +431,13 @@ export default function SwitcherTab({
 			});
 	};
 
+	const tabOptions = [
+		{ value: 'switcher', label: t('Tampilan Switcher', 'Switcher Display') },
+		{ value: 'integrations', label: t('Integrasi & WooCommerce', 'Integrations & WooCommerce') },
+		{ value: 'system', label: t('Tim, Privasi & Sistem', 'Team, Privacy & System') },
+		{ value: 'backup', label: t('Hapus Data & Cadangan', 'Purge & Backup') },
+	];
+
 	const floatingPosOptions = [
 		{ value: 'bottom-end', label: t('Pojok kanan bawah', 'Bottom end') },
 		{ value: 'bottom-start', label: t('Pojok kiri bawah', 'Bottom start') },
@@ -469,8 +477,18 @@ export default function SwitcherTab({
 				</div>
 			</header>
 
-			<section className={ui.surfaceCard} aria-label={t('Pratinjau dan tampilan switcher', 'Switcher preview and display')}>
-				<div className={ui.surfaceBody}>
+			<div style={{ marginBottom: '4px' }}>
+				<SegmentedControl
+					label={t('Kategori pengaturan', 'Settings section')}
+					options={tabOptions}
+					value={subTab}
+					onValueChange={setSubTab}
+				/>
+			</div>
+
+			{subTab === 'switcher' && (
+				<section className={ui.surfaceCard} aria-label={t('Pratinjau dan tampilan switcher', 'Switcher preview and display')}>
+					<div className={ui.surfaceBody}>
 					<SwitcherPreview
 						locales={previewLocales}
 						catalog={catalog}
@@ -654,8 +672,19 @@ export default function SwitcherTab({
 						</div>
 					</div>
 				</div>
+				<div className={`${ui.surfaceFooter} ${ui.surfaceFooterEnd}`}>
+					<Button loading={saving} onClick={save}>
+						{saved && <Check size={15} strokeWidth={1.75} aria-hidden="true" />}
+						{saved
+							? t('Tersimpan', 'Saved')
+							: t('Simpan pengaturan tampilan', 'Save display settings')}
+					</Button>
+				</div>
 			</section>
+			)}
 
+			{subTab === 'integrations' && (
+				<>
 			<section className={ui.surfaceCard} aria-labelledby={`${id}-integrations`}>
 				<div className={ui.surfaceHead}>
 					<div className={ui.surfaceTitleGroup}>
@@ -766,7 +795,7 @@ export default function SwitcherTab({
 						{saved && <Check size={15} strokeWidth={1.75} aria-hidden="true" />}
 						{saved
 							? t('Tersimpan', 'Saved')
-							: t('Simpan pengaturan switcher dan sistem', 'Save switcher and system settings')}
+							: t('Simpan pengaturan integrasi', 'Save integration settings')}
 					</Button>
 				</div>
 			</section>
@@ -959,18 +988,11 @@ export default function SwitcherTab({
 					</div>
 				</section>
 			)}
+				</>
+			)}
 
-			{renderExtensionSlots(extensions, 'generalSettings', {
-				form,
-				patchForm,
-				saving,
-				saved,
-				onSave: save,
-				uiLang,
-				settings,
-				onNotify,
-			})}
-
+			{subTab === 'system' && (
+				<>
 			<section className={ui.surfaceCard} aria-labelledby={`${id}-system`}>
 				<div className={ui.surfaceHead}>
 					<div className={ui.surfaceTitleGroup}>
@@ -1076,200 +1098,25 @@ export default function SwitcherTab({
 						{saved && <Check size={15} strokeWidth={1.75} aria-hidden="true" />}
 						{saved
 							? t('Tersimpan', 'Saved')
-							: t('Simpan pengaturan switcher dan sistem', 'Save switcher and system settings')}
+							: t('Simpan pengaturan tim & sistem', 'Save team & system settings')}
 					</Button>
 				</div>
 			</section>
 
-			{form.enable_woocommerce !== false && form.enable_wc_locale_pricing !== false && (
-				<section className={ui.surfaceCard} aria-labelledby={`${id}-wc-currencies`}>
-					<div className={ui.surfaceHead}>
-						<div className={ui.surfaceTitleGroup}>
-							<h3 id={`${id}-wc-currencies`} className={ui.surfaceTitle}>
-								{t('Mata uang & gateway WooCommerce per bahasa', 'Per-language WooCommerce currencies & gateways')}
-							</h3>
-							<p className={ui.surfaceMeta}>
-								{t(
-									'Petakan mata uang untuk tiap bahasa aktif agar kolom harga manual muncul di editor produk WooCommerce. Produk tanpa harga manual tetap memakai mata uang & harga dasar toko tanpa konversi kurs otomatis.',
-									'Assign a WooCommerce currency per active language to enable manual product price fields. Unpriced products safely keep your base store price and currency with zero external rate lookups.'
-								)}
-							</p>
-						</div>
-					</div>
-					{!localWcContext?.woocommerce_active ? (
-						<div className={ui.rowList}>
-							<div className={ui.settingRowCompact}>
-								<div className={ui.settingCopy}>
-									<span className={ui.settingTitle}>
-										{t('WooCommerce belum aktif di situs ini', 'WooCommerce is not active on this site')}
-									</span>
-									<p className={ui.settingHint}>
-										{t(
-											'Aktifkan plugin WooCommerce untuk memilih mata uang per bahasa (IDR, USD, JPY, dll) serta menyaring metode pembayaran berdasarkan mata uang checkout.',
-											'Activate WooCommerce to assign currencies per language (IDR, USD, JPY, etc.) and filter checkout payment gateways by currency.'
-										)}
-									</p>
-								</div>
-							</div>
-						</div>
-					) : (
-						<div className={ui.rowList}>
-							<div className={ui.settingRowCompact}>
-								<div className={ui.settingCopy}>
-									<span className={ui.settingTitle}>
-										{t('Bahasa utama (mata uang dasar toko)', 'Primary language (base store currency)')}
-									</span>
-									<p className={ui.settingHint}>
-										{(() => {
-											const src = settings.source_locale || 'id_ID';
-											const meta = catalog?.[src] || {};
-											return `${uiLang === 'id' ? meta.name_id || meta.name || src : meta.name || src} (${src})`;
-										})()}
-									</p>
-								</div>
-								<Badge tone="neutral" size="md">
-									{localWcContext.default_currency} · {localWcContext.default_currency_symbol}
-								</Badge>
-							</div>
-
-							{activeTargetCurrencyRows.length === 0 ? (
-								<div className={ui.settingRowCompact}>
-									<p className={ui.settingHint}>
-										{t(
-											'Tambahkan minimal 1 bahasa target di tab Bahasa & Wilayah terlebih dahulu untuk memetakan mata uangnya.',
-											'Enable at least one target language in Languages & Regions first to assign a currency to it.'
-										)}
-									</p>
-								</div>
-							) : (
-								activeTargetCurrencyRows.map((row) => (
-									<div key={`wc-cur-${row.locale}`} className={ui.settingRow}>
-										<div className={ui.settingCopy}>
-											<label htmlFor={`${id}-cur-${row.locale}`} className={ui.settingTitle}>
-												{row.label} ({row.native})
-											</label>
-											<p className={ui.settingHint}>
-												{t(
-													'Jika produk dibiarkan kosong pada bahasa ini, tampilan & checkout aman memakai harga dasar toko.',
-													'If left blank on a product for this language, catalog display and checkout safely use the base store price.'
-												)}
-											</p>
-										</div>
-										<div className={ui.settingControl}>
-											<select
-												id={`${id}-cur-${row.locale}`}
-												className={ui.select}
-												value={row.currency}
-												onChange={(e) => setLocaleCurrency(row.locale, e.target.value)}
-											>
-												<option value="">
-													{t('— Ikuti mata uang & harga dasar toko —', '— Use base store currency & price —')}
-												</option>
-												{(localWcContext.currencies || []).map((c) => (
-													<option key={`cur-opt-${row.locale}-${c.code}`} value={c.code}>
-														{c.code} ({c.symbol}) — {c.label}
-													</option>
-												))}
-											</select>
-										</div>
-									</div>
-								))
-							)}
-
-							{activeForeignCurrencies.length > 0 && Array.isArray(localWcContext.gateways) && localWcContext.gateways.length > 0 && (
-								<div className={ui.settingRow}>
-									<div className={ui.settingCopy}>
-										<span className={ui.settingTitle}>
-											{t('Metode pembayaran per mata uang checkout', 'Payment gateways per checkout currency')}
-										</span>
-										<p className={ui.settingHint}>
-											{t(
-												'Centang gateway yang diizinkan untuk tiap mata uang (mis. Midtrans hanya IDR, Stripe/PayPal hanya USD). Biarkan kosong agar semua metode aktif tampil.',
-												'Select allowed gateways per currency (e.g. local gateways for IDR, Stripe/PayPal for USD). Leave all unchecked to keep every active gateway available.'
-											)}
-										</p>
-									</div>
-									<div className={ui.settingControl} style={{ width: '100%' }}>
-										<div style={{ display: 'grid', gap: '12px', width: '100%' }}>
-											{activeForeignCurrencies.map((curCode) => {
-												const selectedList = Array.isArray(form.wc_currency_gateways?.[curCode])
-													? form.wc_currency_gateways[curCode]
-													: [];
-												return (
-													<div
-														key={`gw-group-${curCode}`}
-														style={{
-															padding: '10px 12px',
-															border: '1px solid var(--border)',
-															borderRadius: 'var(--radius-control)',
-															background: 'var(--surface-muted)',
-														}}
-													>
-														<div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-															<Badge tone={curCode === localWcContext.default_currency ? 'neutral' : 'success'} size="sm">
-																{curCode}
-															</Badge>
-															<span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-																{selectedList.length === 0
-																	? t('Semua gateway aktif diizinkan', 'All active gateways allowed')
-																	: t(`${selectedList.length} gateway dipilih`, `${selectedList.length} gateway(s) allowed`)}
-															</span>
-														</div>
-														<div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-															{localWcContext.gateways.map((gw) => {
-																const checked = selectedList.includes(gw.id);
-																return (
-																	<label
-																		key={`gw-${curCode}-${gw.id}`}
-																		style={{
-																			display: 'inline-flex',
-																			alignItems: 'center',
-																			gap: '6px',
-																			padding: '5px 10px',
-																			borderRadius: 'var(--radius-control)',
-																			border: checked ? '1px solid var(--accent-border)' : '1px solid var(--border)',
-																			background: checked ? 'var(--accent-subtle)' : 'var(--surface)',
-																			color: 'var(--foreground)',
-																			fontSize: '12px',
-																			fontWeight: checked ? 600 : 500,
-																			cursor: 'pointer',
-																		}}
-																	>
-																		<input
-																			type="checkbox"
-																			checked={checked}
-																			onChange={(e) => toggleGatewayForCurrency(curCode, gw.id, e.target.checked)}
-																		/>
-																		<span>{gw.title}</span>
-																		{!gw.enabled && (
-																			<span style={{ opacity: 0.65, fontSize: '11px' }}>
-																				({t('nonaktif', 'off')})
-																			</span>
-																		)}
-																	</label>
-																);
-															})}
-														</div>
-													</div>
-												);
-											})}
-										</div>
-									</div>
-								</div>
-							)}
-						</div>
-					)}
-					<div className={`${ui.surfaceFooter} ${ui.surfaceFooterEnd}`}>
-						<Button loading={saving} onClick={save}>
-							{saved && <Check size={15} strokeWidth={1.75} aria-hidden="true" />}
-							{saved
-								? t('Tersimpan', 'Saved')
-								: t('Simpan pengaturan mata uang & gateway', 'Save currency & gateway settings')}
-						</Button>
-					</div>
-				</section>
+			{renderExtensionSlots(extensions, 'generalSettings', {
+				form,
+				patchForm,
+				saving,
+				saved,
+				onSave: save,
+				uiLang,
+				settings,
+				onNotify,
+			})}
+				</>
 			)}
 
+			{subTab === 'backup' && (
 			<section className={ui.surfaceCard} aria-labelledby={`${id}-maintenance`}>
 				<div className={ui.surfaceHead}>
 					<div className={ui.surfaceTitleGroup}>
@@ -1480,6 +1327,7 @@ export default function SwitcherTab({
 					</div>
 				</div>
 			</section>
+			)}
 		</div>
 	);
 }
