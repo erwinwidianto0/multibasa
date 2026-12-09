@@ -68,14 +68,6 @@ This plugin connects to external AI translation APIs **only** when explicitly tr
 
 No website content is sent to MultiBasa servers. All translations remain strictly inside your WordPress database.
 
-== Source Code ==
-
-The unminified source code for all compiled JavaScript and CSS assets (`assets/build/admin/*`, `assets/build/editor/*`, and `assets/build/blocks/*`) is publicly available in the plugin's official repository:
-
-* Source repository: https://github.com/erwinwidianto0/multibasa (see `wordpress/wp-content/plugins/multibasa/assets/src/` and `package.json`)
-* Human-readable frontend and editor scripts (`assets/frontend/switcher.js`, `assets/frontend/dynamic-dom.js`, `assets/live-editor/live-editor.js`, `assets/live-editor/live-preview-bridge.js`) are shipped unminified directly inside the plugin package.
-* Build toolchain: `@wordpress/scripts` (`npm install && npm run build`)
-
 == Installation ==
 
 1. Upload the `multibasa` folder to `/wp-content/plugins/` or install via the WordPress Plugins screen.
@@ -145,3 +137,7 @@ By default, your translation tables and language catalogs are kept safe on unins
 * Migration note: A one-time batched migration re-sanitizes existing stored translations containing embeds, forms, or SVG with `wp_kses_post()`. Existing embeds or forms in translations must be re-entered by a user with `unfiltered_html`.
 * Security hardening: Site-level translation writes (site identity, widgets, and glossary create/delete/CSV import/lock-term) now require `manage_options`.
 * Bug fix: Clearing a translation field in the side-by-side item editor now deletes the stored translation row so the frontend falls back to the source text.
+
+== Source Code ==
+
+Unminified source code for compiled JS/CSS assets (built with `@wordpress/scripts` via `npm install && npm run build`) is publicly available at https://github.com/erwinwidianto0/multibasa. Standalone frontend and Live Visual Editor scripts are shipped unminified inside this plugin package.
