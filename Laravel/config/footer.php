@@ -17,7 +17,12 @@ return [
         ['route' => 'home', 'label' => 'nav.home'],
         ['route' => 'features', 'label' => 'footer.tech_features'],
         ['route' => 'pricing', 'label' => 'footer.license_plans'],
-        ['raw_route' => 'download.free', 'label' => 'footer.download_free'],
+        [
+            'config_url' => 'services.multibasa.wp_org_url',
+            'fallback_url' => 'https://wordpress.org/plugins/multibasa/',
+            'label' => 'footer.download_free',
+            'external' => true,
+        ],
         ['route' => 'pricing', 'fragment' => 'agency', 'label' => 'footer.agency_lifetime'],
     ],
 

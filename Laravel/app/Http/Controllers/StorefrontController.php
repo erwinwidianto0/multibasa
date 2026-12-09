@@ -424,21 +424,14 @@ class StorefrontController extends Controller
     }
 
     /**
-     * Public 1-click download of the all-in-one MultiBasa plugin .zip.
-     * Runs strictly in Free Edition (max 1 target language, no White-Label) until a verified Pro License Key is activated.
+     * Public Free Edition download route (/download).
+     * Records anonymous hit metrics and redirects to the official WordPress.org Plugin Directory page.
      */
-    public function downloadFree(): StreamedResponse|RedirectResponse
+    public function downloadFree(): RedirectResponse
     {
-        $this->releaseSync->syncFromMonorepoDist();
-
-        $release = PluginRelease::latestPublished(
-            (string) config('services.multibasa.plugin_slug', 'multibasa-pro')
-        );
-
-        if ($release === null || ! Storage::disk('releases')->exists($release->zip_path)) {
-            return redirect()
-                ->to(lroute('home'))
-                ->withErrors(['download' => __('checkout.download_unavailable')]);
+        $wpOrgUrl = trim((string) config('services.multibasa.wp_org_url', ''));
+        if ($wpOrgUrl === '' || ! str_starts_with($wpOrgUrl, 'https://')) {
+            $wpOrgUrl = 'https://wordpress.org/plugins/multibasa/';
         }
 
         try {
@@ -446,17 +439,10 @@ class StorefrontController extends Controller
             SiteSetting::set('free_downloads_total', (string) ($downloadsTotal + 1));
             SiteSetting::set('free_downloads_last_at', now()->toIso8601String());
         } catch (\Throwable) {
-            // Anonymous download counter failure must never block downloads.
+            // Anonymous download counter failure must never block redirects.
         }
 
-        $filename = 'multibasa-'.$release->version.'.zip';
-
-        return Storage::disk('releases')->download($release->zip_path, $filename, [
-            'Content-Type' => 'application/zip',
-            'X-Checksum-SHA256' => $release->sha256,
-            'Cache-Control' => 'private, no-store, no-cache, must-revalidate',
-            'Pragma' => 'no-cache',
-        ]);
+        return redirect()->away($wpOrgUrl);
     }
 
     public function checkout(Plan $plan): View

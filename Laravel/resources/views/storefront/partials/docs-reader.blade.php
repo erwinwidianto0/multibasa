@@ -215,7 +215,7 @@
                             <p class="arc-toc-cta-title">{{ __('docs.toc_cta_title') }}</p>
                             <p class="arc-toc-cta-desc">{{ __('docs.toc_cta_desc') }}</p>
                             <div class="arc-toc-cta-actions">
-                                <a href="{{ route('download.free') }}" class="arc-btn-primary arc-toc-cta-primary">{{ __('docs.toc_cta_download') }}</a>
+                                <a href="{{ config('services.multibasa.wp_org_url', 'https://wordpress.org/plugins/multibasa/') }}" target="_blank" rel="noopener noreferrer" class="arc-btn-primary arc-toc-cta-primary">{{ __('docs.toc_cta_download') }}</a>
                                 <a href="{{ lroute('pricing') }}" class="arc-toc-cta-link">{{ __('docs.toc_cta_pricing') }} &rarr;</a>
                             </div>
                         </div>

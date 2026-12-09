@@ -28,7 +28,7 @@
             {{ __('pricing.hero_subtitle') }}
         </p>
         <div class="hm-subpage-actions hm-hero-enter-d2">
-            <a href="{{ route('download.free') }}" class="hm-pill-white">
+            <a href="{{ config('services.multibasa.wp_org_url', 'https://wordpress.org/plugins/multibasa/') }}" target="_blank" rel="noopener noreferrer" class="hm-pill-white">
                 <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
                 <span>{{ __('pricing.btn_download_free') }}</span>
             </a>
@@ -95,7 +95,7 @@
             </ul>
 
             <div class="arc-pricing-card-cta">
-                <a href="{{ route('download.free') }}"
+                <a href="{{ config('services.multibasa.wp_org_url', 'https://wordpress.org/plugins/multibasa/') }}" target="_blank" rel="noopener noreferrer"
                    class="arc-btn-secondary w-full !text-xs sm:!text-sm text-center inline-flex items-center justify-center gap-1.5">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
                     <span>{{ __('pricing.btn_download_free') }}</span>
@@ -360,7 +360,7 @@
                                 </div>
                             </div>
                             <div class="mt-5">
-                                <a href="{{ route('download.free') }}" class="arc-btn-secondary !text-xs w-full text-center whitespace-nowrap">
+                                <a href="{{ config('services.multibasa.wp_org_url', 'https://wordpress.org/plugins/multibasa/') }}" target="_blank" rel="noopener noreferrer" class="arc-btn-secondary !text-xs w-full text-center whitespace-nowrap">
                                     {{ __('pricing.btn_download_free') }}
                                 </a>
                             </div>
@@ -1136,7 +1136,7 @@
                         </div>
 
                         <div class="arc-plan-foot-cell" role="cell" data-col="free">
-                            <a href="{{ route('download.free') }}" class="arc-btn-secondary !text-xs w-full text-center whitespace-nowrap">
+                            <a href="{{ config('services.multibasa.wp_org_url', 'https://wordpress.org/plugins/multibasa/') }}" target="_blank" rel="noopener noreferrer" class="arc-btn-secondary !text-xs w-full text-center whitespace-nowrap">
                                 {{ __('pricing.btn_download_free') }}
                             </a>
                         </div>

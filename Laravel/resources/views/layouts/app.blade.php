@@ -649,11 +649,30 @@
                         <ul>
                             @foreach($footerProductLinks as $item)
                                 @php
-                                    $itemHref = isset($item['raw_route'])
-                                        ? route($item['raw_route'])
-                                        : lroute($item['route']) . (!empty($item['fragment']) ? '#' . $item['fragment'] : '');
+                                    $isExternalProduct = !empty($item['external']);
+                                    if (!empty($item['config_url'])) {
+                                        $configuredUrl = trim((string) config($item['config_url'], ''));
+                                        $itemHref = ($configuredUrl !== '' && str_starts_with($configuredUrl, 'https://'))
+                                            ? $configuredUrl
+                                            : (string) ($item['fallback_url'] ?? 'https://wordpress.org/plugins/multibasa/');
+                                    } elseif (!empty($item['url'])) {
+                                        $itemHref = (string) $item['url'];
+                                    } elseif (isset($item['raw_route'])) {
+                                        $itemHref = route($item['raw_route']);
+                                    } else {
+                                        $itemHref = lroute($item['route']) . (!empty($item['fragment']) ? '#' . $item['fragment'] : '');
+                                    }
                                 @endphp
-                                <li><a href="{{ $itemHref }}" class="arc-footer-link">{{ __($item['label']) }}</a></li>
+                                <li>
+                                    @if($isExternalProduct)
+                                        <a href="{{ $itemHref }}" target="_blank" rel="noopener noreferrer" class="arc-footer-link">
+                                            <span>{{ __($item['label']) }}</span>
+                                            <svg class="arc-footer-external" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
+                                        </a>
+                                    @else
+                                        <a href="{{ $itemHref }}" class="arc-footer-link">{{ __($item['label']) }}</a>
+                                    @endif
+                                </li>
                             @endforeach
                         </ul>
                     </div>
@@ -718,7 +737,7 @@
                                 </a>
                             </li>
                             <li>
-                                <a href="https://wordpress.org/plugins/" target="_blank" rel="noopener noreferrer" class="arc-footer-link">
+                                <a href="{{ config('services.multibasa.wp_org_support_url', 'https://wordpress.org/support/plugin/multibasa/') }}" target="_blank" rel="noopener noreferrer" class="arc-footer-link">
                                     <span>{{ __('footer.wp_forum') }}</span>
                                     <svg class="arc-footer-external" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
                                 </a>
@@ -759,7 +778,7 @@
                 <div class="arc-footer-bottom-end">
                     <ul class="arc-footer-socials" aria-label="{{ __('footer.col_community') }}">
                         <li>
-                            <a href="https://wordpress.org/plugins/" target="_blank" rel="noopener noreferrer" class="arc-footer-social-link" aria-label="{{ __('footer.wp_forum') }}" title="{{ __('footer.wp_forum') }}">
+                            <a href="{{ config('services.multibasa.wp_org_support_url', 'https://wordpress.org/support/plugin/multibasa/') }}" target="_blank" rel="noopener noreferrer" class="arc-footer-social-link" aria-label="{{ __('footer.wp_forum') }}" title="{{ __('footer.wp_forum') }}">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10A10.011 10.011 0 0 0 12 2Zm-8.5 10c0-1.23.26-2.4.73-3.46l4.02 11.02A8.504 8.504 0 0 1 3.5 12Zm8.5 8.5a8.47 8.47 0 0 1-2.4-.35l2.55-7.4 2.61 7.15c.02.04.04.08.06.11a8.457 8.457 0 0 1-2.82.49Zm1.17-12.48c.51-.03.97-.08.97-.08.46-.05.4-.73-.06-.7-.01 0-1.39.11-2.29.11-.84 0-2.25-.11-2.25-.11-.46-.03-.52.67-.06.7 0 0 .44.05.9.08l1.33 3.65-1.87 5.61L6.76 8.02c.51-.03.97-.08.97-.08.46-.05.4-.73-.06-.7-.01 0-1.39.11-2.29.11-.16 0-.35 0-.55-.01a8.49 8.49 0 0 1 12.9-1.91c-.05 0-.1-.01-.15-.01-.84 0-1.44.73-1.44 1.52 0 .7.4 1.3.83 2 .32.57.7 1.3.7 2.35 0 .73-.28 1.57-.65 2.75l-.85 2.85-3.11-9.25Zm5.51.72a8.467 8.467 0 0 1-3.17 10.97l2.57-7.43c.48-1.2.64-2.16.64-3.01 0-.18-.01-.36-.04-.53Z"/></svg>
                             </a>
                         </li>

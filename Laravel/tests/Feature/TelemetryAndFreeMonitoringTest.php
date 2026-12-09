@@ -209,8 +209,8 @@ class TelemetryAndFreeMonitoringTest extends TestCase
 
         $this->assertSame('0', (string) SiteSetting::get('free_downloads_total', '0'));
 
-        $this->get('/download')->assertOk();
-        $this->get('/download')->assertOk();
+        $this->get('/download')->assertRedirect('https://wordpress.org/plugins/multibasa/');
+        $this->get('/download')->assertRedirect('https://wordpress.org/plugins/multibasa/');
 
         $this->assertSame('2', (string) SiteSetting::get('free_downloads_total', '0'));
         $this->assertNotNull(SiteSetting::get('free_downloads_last_at'));

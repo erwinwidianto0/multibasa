@@ -98,9 +98,10 @@ class StorefrontNavigationTest extends TestCase
             ->assertOk()
             ->assertSee('Gratis dengan bahasa tanpa batas, tambah add-on Pro saat butuh modul lanjutan')
             ->assertSee('Personal')
-            ->assertSee('Download Gratis (.zip)')
+            ->assertSee('Download Gratis')
             ->assertSee('Pilih Personal')
-            ->assertSee(route('download.free'), false)
+            ->assertSee('https://wordpress.org/plugins/multibasa/', false)
+            ->assertSee('https://wordpress.org/support/plugin/multibasa/', false)
             ->assertSee('/id/checkout/personal', false)
             ->assertSee('#komparasi-lengkap')
             ->assertSee('Perbandingan lengkap 23 fitur: Free vs Pro')
@@ -176,7 +177,8 @@ class StorefrontNavigationTest extends TestCase
         // English Pricing Page (default root /pricing) also renders direct Download & Checkout CTAs cleanly
         $this->get('/pricing')
             ->assertOk()
-            ->assertSee('Download Free (.zip)')
+            ->assertSee('Download Free')
+            ->assertSee('https://wordpress.org/plugins/multibasa/', false)
             ->assertSee('Get Personal')
             ->assertSee('/checkout/personal', false)
             ->assertSee('Compare all 23 features')
@@ -314,15 +316,12 @@ class StorefrontNavigationTest extends TestCase
         $this->assertStringContainsString('Fitur</a>', $idResponse->getContent());
     }
 
-    public function test_download_free_redirects_when_no_release_exists(): void
+    public function test_download_free_redirects_to_official_wordpress_org_listing(): void
     {
         $response = $this->get(route('download.free'));
-        $response->assertRedirect(route('home'));
-        $response->assertSessionHasErrors('download');
-    }
+        $response->assertRedirect('https://wordpress.org/plugins/multibasa/');
 
-    public function test_download_free_serves_zip_when_release_is_present(): void
-    {
+        // Even when a Pro release archive exists locally, /download strictly redirects to WordPress.org
         $fakeZipContent = 'PKtestzipcontent';
         \Illuminate\Support\Facades\Storage::disk('releases')->put('multibasa-pro-1.0.0.zip', $fakeZipContent);
 
@@ -339,10 +338,13 @@ class StorefrontNavigationTest extends TestCase
             'published_at' => now(),
         ]);
 
-        $response = $this->get(route('download.free'));
-        $response->assertOk();
-        $this->assertEquals('application/zip', $response->headers->get('content-type'));
-        $this->assertStringContainsString('multibasa-1.0.0.zip', (string) $response->headers->get('content-disposition'));
+        $this->get(route('download.free'))
+            ->assertRedirect('https://wordpress.org/plugins/multibasa/');
+
+        // Non-HTTPS or empty config falls back safely to the official WordPress.org URL
+        config(['services.multibasa.wp_org_url' => 'javascript:alert(1)']);
+        $this->get(route('download.free'))
+            ->assertRedirect('https://wordpress.org/plugins/multibasa/');
     }
 
     public function test_single_doc_renders_ssr_content_and_correct_adjacent_guide_navigation(): void

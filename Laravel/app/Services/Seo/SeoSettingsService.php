@@ -1184,6 +1184,11 @@ class SeoSettingsService
             $pluginVersion = '1.0.0';
             $freeName = trim((string) __('seo_schema.offer_free_name', [], $targetLocale)) ?: 'Free Edition';
             $freeDesc = trim((string) __('home.free_desc', [], $targetLocale));
+            $wpOrgUrl = trim((string) config('services.multibasa.wp_org_url', ''));
+            if ($wpOrgUrl === '' || ! str_starts_with($wpOrgUrl, 'https://')) {
+                $wpOrgUrl = 'https://wordpress.org/plugins/multibasa/';
+            }
+
             $individualOffers = [
                 [
                     '@type' => 'Offer',
@@ -1192,7 +1197,7 @@ class SeoSettingsService
                     'price' => '0',
                     'priceCurrency' => $currencyCode,
                     'availability' => 'https://schema.org/InStock',
-                    'url' => $base . '/download',
+                    'url' => $wpOrgUrl,
                 ],
             ];
 
@@ -1285,7 +1290,7 @@ class SeoSettingsService
                 'inLanguage' => $inLanguage,
                 'softwareVersion' => $pluginVersion,
                 'url' => $localizedHomeUrl,
-                'downloadUrl' => $base . '/download',
+                'downloadUrl' => $wpOrgUrl,
                 'screenshot' => $screenshotUrl,
                 'publisher' => ['@id' => $base . '/#organization'],
                 'offers' => [

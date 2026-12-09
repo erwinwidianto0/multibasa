@@ -317,7 +317,7 @@
         <div class="mt-10 hm-card p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <p class="text-sm sm:text-base text-[var(--foreground)] leading-relaxed max-w-2xl">{{ __('features.modules_cta_title') }}</p>
             <div class="flex flex-wrap gap-3 shrink-0">
-                <a href="{{ route('download.free') }}" class="arc-btn-primary !px-5 !py-2.5 !text-sm">{{ __('features.modules_cta_download') }}</a>
+                <a href="{{ config('services.multibasa.wp_org_url', 'https://wordpress.org/plugins/multibasa/') }}" target="_blank" rel="noopener noreferrer" class="arc-btn-primary !px-5 !py-2.5 !text-sm">{{ __('features.modules_cta_download') }}</a>
                 <a href="{{ lroute('pricing') }}" class="arc-btn-secondary !px-5 !py-2.5 !text-sm">{{ __('features.modules_cta_pricing') }}</a>
             </div>
         </div>

@@ -145,6 +145,7 @@ class StorefrontSeoMetaTest extends TestCase
         // Every single one of the 11 feature cards renders its real plugin screenshot
         $this->assertSame(11, preg_match_all('/images\/plugin-screens\/[a-z0-9-]+\.png/', $html), 'All 11 feature module cards must render a real screenshot.');
         $this->assertStringNotContainsString('Custom Bahasa', $html);
-        $this->assertStringContainsString(route('download.free'), $html);
+        $this->assertStringContainsString('https://wordpress.org/plugins/multibasa/', $html);
+        $this->assertStringContainsString('"downloadUrl":"https://wordpress.org/plugins/multibasa/"', $html);
     }
 }

@@ -44,6 +44,8 @@ return [
 
     'multibasa' => [
         'plugin_slug' => env('MULTIBASA_PRO_SLUG', 'multibasa-pro'),
+        'wp_org_url' => env('MULTIBASA_WP_ORG_URL', 'https://wordpress.org/plugins/multibasa/'),
+        'wp_org_support_url' => env('MULTIBASA_WP_ORG_SUPPORT_URL', 'https://wordpress.org/support/plugin/multibasa/'),
         'license_hmac_secret' => env('MULTIBASA_LICENSE_HMAC_SECRET', ''),
         'admin_email' => env('MULTIBASA_ADMIN_EMAIL', 'info@multibasa.com'),
         'whatsapp_support' => env('MULTIBASA_WHATSAPP_SUPPORT', '6285314934782'),

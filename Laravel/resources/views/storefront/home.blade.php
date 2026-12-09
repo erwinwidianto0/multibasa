@@ -101,7 +101,7 @@
             </p>
 
             <div class="hm-hero-actions">
-                <a href="{{ route('download.free') }}" class="hm-pill-white">
+                <a href="{{ config('services.multibasa.wp_org_url', 'https://wordpress.org/plugins/multibasa/') }}" target="_blank" rel="noopener noreferrer" class="hm-pill-white">
                     <span>{{ __('home.hero_btn_free') }}{{ $latestRelease ? ' · v'.$latestRelease->version : '' }}</span>
                     <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -609,7 +609,7 @@
                                 <span class="hm-price-num">{{ $freePriceLabel }}</span>
                                 <span class="hm-price-cycle">{{ __('home.free_cycle_note') }}</span>
                             </div>
-                            <a href="{{ route('download.free') }}" class="hm-price-cta">
+                            <a href="{{ config('services.multibasa.wp_org_url', 'https://wordpress.org/plugins/multibasa/') }}" target="_blank" rel="noopener noreferrer" class="hm-price-cta">
                                 <span>{{ __('home.download_free_btn') }}</span>
                                 <span aria-hidden="true">&rarr;</span>
                             </a>
@@ -801,7 +801,7 @@
                     {{ __('home.cta_desc') }}
                 </p>
                 <div class="hm-hero-actions">
-                    <a href="{{ route('download.free') }}" class="hm-pill-white">
+                    <a href="{{ config('services.multibasa.wp_org_url', 'https://wordpress.org/plugins/multibasa/') }}" target="_blank" rel="noopener noreferrer" class="hm-pill-white">
                         <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                         </svg>
