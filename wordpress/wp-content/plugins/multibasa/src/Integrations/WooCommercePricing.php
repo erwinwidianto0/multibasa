@@ -609,7 +609,7 @@ final class WooCommercePricing {
 	 */
 	public function get_manual_locale_entry( object $product, string $locale ): array {
 		$map = $this->read_product_prices_map( $product );
-		if ( empty( $map[ $locale ]['regular_price'] ) ) {
+		if ( ! isset( $map[ $locale ]['regular_price'] ) || '' === (string) $map[ $locale ]['regular_price'] ) {
 			return array(
 				'regular_price' => '',
 				'sale_price'    => '',
@@ -1236,7 +1236,7 @@ final class WooCommercePricing {
 			return false;
 		}
 		$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
-		if ( '' !== $request_uri && ( str_contains( $request_uri, '/wc/v' ) || str_contains( $request_uri, '/multibasa/v1/' ) ) ) {
+		if ( '' !== $request_uri && ( 1 === preg_match( '#/(?:wc/v[0-9]+|wc-analytics|multibasa/v1)/#', $request_uri ) ) ) {
 			return false;
 		}
 
@@ -1503,15 +1503,24 @@ final class WooCommercePricing {
 		}
 		try {
 			if ( method_exists( $product, 'is_type' ) && $product->is_type( 'variable' ) && function_exists( 'wc_format_price_range' ) && function_exists( 'wc_price' ) ) {
-				$min = method_exists( $product, 'get_variation_price' ) ? $product->get_variation_price( 'min', true ) : '';
-				$max = method_exists( $product, 'get_variation_price' ) ? $product->get_variation_price( 'max', true ) : '';
+				$min     = method_exists( $product, 'get_variation_price' ) ? $product->get_variation_price( 'min', true ) : '';
+				$max     = method_exists( $product, 'get_variation_price' ) ? $product->get_variation_price( 'max', true ) : '';
+				$min_reg = method_exists( $product, 'get_variation_regular_price' ) ? $product->get_variation_regular_price( 'min', true ) : '';
+				$max_reg = method_exists( $product, 'get_variation_regular_price' ) ? $product->get_variation_regular_price( 'max', true ) : '';
 				if ( '' === (string) $min && '' === (string) $max ) {
 					return '';
 				}
+				$suffix = method_exists( $product, 'get_price_suffix' ) ? (string) $product->get_price_suffix() : '';
 				if ( $min !== $max ) {
-					return wc_format_price_range( $min, $max ) . ( method_exists( $product, 'get_price_suffix' ) ? (string) $product->get_price_suffix() : '' );
+					return wc_format_price_range( $min, $max ) . $suffix;
 				}
-				return wc_price( $min, array( 'currency' => $currency ) ) . ( method_exists( $product, 'get_price_suffix' ) ? (string) $product->get_price_suffix() : '' );
+				if ( $min_reg === $max_reg && '' !== (string) $min_reg && (float) $min < (float) $min_reg && function_exists( 'wc_format_sale_price' ) ) {
+					return wc_format_sale_price(
+						wc_price( $min_reg, array( 'currency' => $currency ) ),
+						wc_price( $min, array( 'currency' => $currency ) )
+					) . $suffix;
+				}
+				return wc_price( $min, array( 'currency' => $currency ) ) . $suffix;
 			}
 
 			if ( ! method_exists( $product, 'get_price' ) || ! function_exists( 'wc_price' ) ) {

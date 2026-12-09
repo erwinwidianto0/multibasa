@@ -170,6 +170,22 @@ final class WooCommercePricingTest {
 			if ( $pricing->get_manual_locale_entry( $product, 'en_US' )['has_price'] ) {
 				throw new \RuntimeException( 'Expected empty meta after deleting manual price map.' );
 			}
+
+			// Explicit 0 giveaway price MUST count as set (`has_price = true`), never treated as blank.
+			$free_product = $this->make_mock_product( 103, '10000' );
+			$pricing->write_product_prices_map(
+				$free_product,
+				array(
+					'en_US' => array(
+						'regular_price' => '0',
+						'sale_price'    => '',
+					),
+				)
+			);
+			$zero_entry = $pricing->get_manual_locale_entry( $free_product, 'en_US' );
+			if ( ! $zero_entry['has_price'] || '0' !== $zero_entry['active_price'] ) {
+				throw new \RuntimeException( 'Explicit 0 price must remain set: ' . json_encode( $zero_entry ) );
+			}
 		} finally {
 			$GLOBALS['mlbs_test_options'] = $backup;
 		}

@@ -321,10 +321,39 @@ export default function SwitcherTab({
 			setImporting(true);
 			api.importSettings(parsed)
 				.then((res) => {
-					onUpdated(res.settings);
+					const nextSettings = res.settings || {};
+					onUpdated(nextSettings);
+					setForm((prev) => ({
+						...prev,
+						admin_language: nextSettings.admin_language || 'auto',
+						switcher_style: nextSettings.switcher_style || 'dropdown',
+						switcher_theme: nextSettings.switcher_theme || 'clean_light',
+						switcher_show_flags: Boolean(nextSettings.switcher_show_flags),
+						switcher_show_native: Boolean(nextSettings.switcher_show_native),
+						switcher_floating: Boolean(nextSettings.switcher_floating),
+						switcher_floating_pos: nextSettings.switcher_floating_pos || 'bottom-end',
+						auto_detect_banner: Boolean(nextSettings.auto_detect_banner),
+						delete_data_on_uninstall: Boolean(nextSettings.delete_data_on_uninstall),
+						enable_woocommerce: nextSettings.enable_woocommerce !== false,
+						enable_wc_locale_pricing: nextSettings.enable_wc_locale_pricing !== false,
+						wc_locale_currencies:
+							nextSettings.wc_locale_currencies && typeof nextSettings.wc_locale_currencies === 'object'
+								? nextSettings.wc_locale_currencies
+								: {},
+						wc_currency_gateways:
+							nextSettings.wc_currency_gateways && typeof nextSettings.wc_currency_gateways === 'object'
+								? nextSettings.wc_currency_gateways
+								: {},
+						enable_elementor: nextSettings.enable_elementor !== false,
+						enable_gettext: nextSettings.enable_gettext !== false,
+					}));
 					if (res.purge_summary) {
 						setLocalPurgeSummary(res.purge_summary);
 						onPurgeSummaryUpdated?.(res.purge_summary);
+					}
+					if (res.wc_context) {
+						setLocalWcContext(res.wc_context);
+						onWcContextUpdated?.(res.wc_context);
 					}
 					setImportJson('');
 					onNotify(t('Pengaturan berhasil diimpor.', 'Settings imported successfully.'));

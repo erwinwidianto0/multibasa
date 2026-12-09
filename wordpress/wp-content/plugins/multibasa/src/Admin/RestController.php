@@ -900,6 +900,7 @@ final class RestController {
 				'ok'            => true,
 				'settings'      => $saved,
 				'purge_summary' => $this->build_purge_summary( $saved ),
+				'wc_context'    => $this->plugin->woocommerce_pricing()->get_admin_wc_context(),
 			)
 		);
 	}
