@@ -4,7 +4,7 @@ Tags: translate, multilingual, translation, woocommerce, elementor
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.0.1
+Stable tag: 1.0.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -117,6 +117,10 @@ By default, your translation tables and language catalogs are kept safe on unins
 5. Live Visual Page Translator and zero-jQuery local SVG language switcher.
 
 == Changelog ==
+
+= 1.0.2 =
+* Added a dismissible, non-intrusive "Optional Add-ons" informational card inside the MultiBasa Overview screen outlining external MultiBasa Pro companion modules (SEO Meta, Translated UTF-8 Slugs, Multilingual XML Sitemaps, Async Bulk Queue & Auto-Translate, Cookieless Analytics, and Agency White-Label) while keeping all Free core features 100% unlocked.
+* Expanded readme documentation and FAQ covering all Free Core capabilities (102 locales, 6 RTL scripts, Dynamic AJAX DOM, 10x10 SVG switcher designs, Glossary CSV, XLIFF 1.2 export/import, and WP-CLI) alongside optional companion add-on modules.
 
 = 1.0.1 =
 * Updated plugin display name to "MultiBasa – AI Multilingual & Translator", refined short description and directory tags for clearer search discovery, and updated Plugin URI to the canonical features page.

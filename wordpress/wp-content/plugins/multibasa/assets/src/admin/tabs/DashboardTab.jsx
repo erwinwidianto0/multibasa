@@ -28,6 +28,53 @@ const PROVIDER_LABELS = {
 	libretranslate: 'LibreTranslate',
 };
 
+const ADDONS_DISMISS_KEY = 'mlbs_optional_addons_dismissed_v1';
+
+const OPTIONAL_ADDONS = [
+	{
+		id: 'seo-meta',
+		titleId: 'SEO Meta (Yoast, Rank Math, AIOSEO & SEOPress)',
+		titleEn: 'SEO Meta (Yoast, Rank Math, AIOSEO & SEOPress)',
+		descId: 'Terjemahan judul SEO, meta description, focus keyword, tag OpenGraph/Twitter, dan meta WordPress inti.',
+		descEn: 'Translate SEO titles, meta descriptions, focus keywords, OpenGraph/Twitter tags, and fallback meta.',
+	},
+	{
+		id: 'utf8-slugs',
+		titleId: 'Translated UTF-8 URL Slugs',
+		titleEn: 'Translated UTF-8 URL Slugs',
+		descId: 'Slug URL Unicode per bahasa untuk Post, Halaman, Produk WooCommerce, dan CPT beserta routing anti-404.',
+		descEn: 'Localized Unicode URL slugs for posts, pages, WooCommerce products, and CPTs with anti-404 routing.',
+	},
+	{
+		id: 'xml-sitemaps',
+		titleId: 'Multilingual XML Sitemaps',
+		titleEn: 'Multilingual XML Sitemaps',
+		descId: 'Mendaftarkan sitemap XML terpisah per bahasa di wp-sitemap.xml lengkap dengan permalink slug terjemahan.',
+		descEn: 'Registers per-language XML sitemap providers inside wp-sitemap.xml including localized slugs.',
+	},
+	{
+		id: 'bulk-auto',
+		titleId: 'Async Bulk Queue & Auto-Translate',
+		titleEn: 'Async Bulk Queue & Auto-Translate',
+		descId: 'Antrean latar belakang Action Scheduler/WP-Cron, terjemahan seluruh situs 1 klik, dan otomatis saat publish/update.',
+		descEn: 'Background Action Scheduler/WP-Cron queues, 1-click full-site sync, and publish/update triggers.',
+	},
+	{
+		id: 'analytics',
+		titleId: 'Cookieless Local & Realtime Analytics',
+		titleEn: 'Cookieless Local & Realtime Analytics',
+		descId: 'Statistik kunjungan dan perpindahan bahasa lokal tanpa cookie atau IP mentah, menghormati DNT/GPC, plus ekspor CSV.',
+		descEn: 'Cookie-free local traffic and language-switch stats with zero raw IPs, DNT/GPC respect, and CSV export.',
+	},
+	{
+		id: 'agency-branding',
+		titleId: 'Agency White-Label',
+		titleEn: 'Agency White-Label',
+		descId: 'Penyesuaian nama plugin dan label menu WP Admin untuk proyek situs klien agensi.',
+		descEn: 'Custom plugin display name and WP Admin menu label customization for client agency websites.',
+	},
+];
+
 export default function DashboardTab({
 	settings,
 	flagsUrl = '',
@@ -50,6 +97,13 @@ export default function DashboardTab({
 	const [testingAi, setTestingAi] = useState(false);
 	const [flushingPerma, setFlushingPerma] = useState(false);
 	const [activityTab, setActivityTab] = useState(null);
+	const [addonsDismissed, setAddonsDismissed] = useState(() => {
+		try {
+			return typeof window !== 'undefined' && window.localStorage?.getItem(ADDONS_DISMISS_KEY) === '1';
+		} catch (_e) {
+			return false;
+		}
+	});
 
 	const load = (silent = false) => {
 		if (silent && stats) {
@@ -86,6 +140,15 @@ export default function DashboardTab({
 				setStats((prev) => (prev ? { ...prev, onboarding: { ...prev.onboarding, dismissed: true } } : prev));
 			})
 			.catch((e) => onNotify(e.message || t('Gagal menyimpan status panduan.', 'Failed to dismiss onboarding.'), 'err'));
+	};
+
+	const dismissOptionalAddons = () => {
+		setAddonsDismissed(true);
+		try {
+			window.localStorage?.setItem(ADDONS_DISMISS_KEY, '1');
+		} catch (_e) {
+			// Ignore storage failures in strict private-browsing contexts.
+		}
 	};
 
 	const runQuickAiTest = () => {
@@ -762,6 +825,47 @@ export default function DashboardTab({
 
 				{currentActivityTab.render()}
 			</section>
+
+			{canManage && extensions.length === 0 && !addonsDismissed && (
+				<section className={styles.surfaceCard} aria-labelledby="mlbs-addons-heading">
+					<div className={styles.surfaceHead}>
+						<div className={styles.surfaceTitleGroup}>
+							<h3 id="mlbs-addons-heading" className={styles.surfaceTitle}>
+								{t('Add-on Opsional', 'Optional Add-ons')}
+							</h3>
+							<p className={styles.surfaceMeta}>
+								{t(
+									'Semua fitur inti terbuka penuh tanpa batas bahasa. Untuk kebutuhan otomasi SEO lanjutan dan analitik, tersedia plugin pendamping terpisah (MultiBasa Pro) di luar WordPress.org.',
+									'All core features are unlocked with unlimited languages. Additional SEO automation and analytics modules are available separately as a standalone companion plugin (MultiBasa Pro) outside WordPress.org.'
+								)}
+							</p>
+						</div>
+						<div className={styles.surfaceTools}>
+							<a
+								href="https://multibasa.com/"
+								target="_blank"
+								rel="noopener noreferrer"
+								className={styles.actionLink}
+							>
+								<span>{t('Kunjungi multibasa.com', 'Visit multibasa.com')}</span>
+								<ExternalLink size={14} strokeWidth={1.75} aria-hidden="true" />
+							</a>
+							<Button variant="ghost" size="sm" onClick={dismissOptionalAddons}>
+								{t('Tutup', 'Dismiss')}
+							</Button>
+						</div>
+					</div>
+
+					<dl className={styles.addonsGrid}>
+						{OPTIONAL_ADDONS.map((addon) => (
+							<div key={addon.id} className={styles.addonItem}>
+								<dt className={styles.addonTitle}>{t(addon.titleId, addon.titleEn)}</dt>
+								<dd className={styles.addonDesc}>{t(addon.descId, addon.descEn)}</dd>
+							</div>
+						))}
+					</dl>
+				</section>
+			)}
 		</div>
 	);
 }
