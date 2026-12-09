@@ -120,6 +120,7 @@ export default function App({ config }) {
 	const [keys, setKeys] = useState({});
 	const [assignableRoles, setAssignableRoles] = useState([]);
 	const [purgeSummary, setPurgeSummary] = useState(null);
+	const [wcContext, setWcContext] = useState(null);
 	const [catalog, setCatalog] = useState(config.catalog || {});
 	const [refreshTick, setRefreshTick] = useState(0);
 	const [toast, setToast] = useState(null);
@@ -189,6 +190,7 @@ export default function App({ config }) {
 				setKeys(res.keys || {});
 				if (Array.isArray(res.assignable_roles)) setAssignableRoles(res.assignable_roles);
 				if (res.purge_summary) setPurgeSummary(res.purge_summary);
+				if (res.wc_context) setWcContext(res.wc_context);
 				if (res.catalog) setCatalog(res.catalog);
 			})
 			.catch((e) => notify(e.message || 'Gagal memuat konfigurasi MultiBasa.', 'err'));
@@ -406,7 +408,9 @@ export default function App({ config }) {
 										wpAdminLocale={wpAdminLocale}
 										assignableRoles={assignableRoles}
 										purgeSummary={purgeSummary}
+										wcContext={wcContext}
 										onPurgeSummaryUpdated={setPurgeSummary}
+										onWcContextUpdated={setWcContext}
 										onUpdated={setSettings}
 										onRolesUpdated={setAssignableRoles}
 										onNotify={notify}

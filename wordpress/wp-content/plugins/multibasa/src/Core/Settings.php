@@ -64,6 +64,9 @@ final class Settings {
 			'enable_dynamic_dom'         => true,
 			'enable_multilingual_search' => true,
 			'enable_woocommerce'         => true,
+			'enable_wc_locale_pricing'   => true,
+			'wc_locale_currencies'       => array(),
+			'wc_currency_gateways'       => array(),
 			'enable_elementor'           => true,
 			'enable_gettext'             => true,
 			'excluded_paths'             => array(),
@@ -457,6 +460,14 @@ final class Settings {
 			? Roles::sanitize_role_list( $raw['translator_roles'] )
 			: array();
 
+		$wc_locale_currencies = array_key_exists( 'wc_locale_currencies', $raw )
+			? $this->clean_locale_currency_map( $raw['wc_locale_currencies'], $source_locale, $catalog )
+			: array();
+
+		$wc_currency_gateways = array_key_exists( 'wc_currency_gateways', $raw )
+			? $this->clean_currency_gateway_map( $raw['wc_currency_gateways'] )
+			: array();
+
 		$sanitized = array(
 			'source_locale'              => $source_locale,
 			'target_locales'             => $targets,
@@ -480,6 +491,9 @@ final class Settings {
 			'enable_dynamic_dom'         => ! array_key_exists( 'enable_dynamic_dom', $raw ) || ! empty( $raw['enable_dynamic_dom'] ),
 			'enable_multilingual_search' => ! array_key_exists( 'enable_multilingual_search', $raw ) || ! empty( $raw['enable_multilingual_search'] ),
 			'enable_woocommerce'         => ! array_key_exists( 'enable_woocommerce', $raw ) || ! empty( $raw['enable_woocommerce'] ),
+			'enable_wc_locale_pricing'   => ! array_key_exists( 'enable_wc_locale_pricing', $raw ) || ! empty( $raw['enable_wc_locale_pricing'] ),
+			'wc_locale_currencies'       => $wc_locale_currencies,
+			'wc_currency_gateways'       => $wc_currency_gateways,
 			'enable_elementor'           => ! array_key_exists( 'enable_elementor', $raw ) || ! empty( $raw['enable_elementor'] ),
 			'enable_gettext'             => ! array_key_exists( 'enable_gettext', $raw ) || ! empty( $raw['enable_gettext'] ),
 			'excluded_paths'             => $excluded_paths,
@@ -670,6 +684,65 @@ final class Settings {
 				if ( count( $out ) >= 60 ) {
 					break;
 				}
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Sanitize target-locale => WooCommerce 3-letter ISO currency mapping.
+	 *
+	 * @param mixed                $raw           Raw input map.
+	 * @param string               $source_locale Store default source locale.
+	 * @param array<string, mixed> $catalog       Supported locale catalog.
+	 * @return array<string, string>
+	 */
+	private function clean_locale_currency_map( mixed $raw, string $source_locale, array $catalog ): array {
+		if ( ! is_array( $raw ) ) {
+			return array();
+		}
+		$out = array();
+		foreach ( $raw as $loc => $curr ) {
+			$clean_loc = $this->clean_locale( (string) $loc );
+			if ( '' === $clean_loc || $clean_loc === $source_locale || ! isset( $catalog[ $clean_loc ] ) ) {
+				continue;
+			}
+			$code = strtoupper( trim( (string) ( $curr ?? '' ) ) );
+			if ( 1 !== preg_match( '/^[A-Z]{3}$/', $code ) ) {
+				continue;
+			}
+			$out[ $clean_loc ] = $code;
+		}
+		return $out;
+	}
+
+	/**
+	 * Sanitize currency => payment gateway ID allowlist map.
+	 *
+	 * @param mixed $raw Raw gateway allowlists keyed by 3-letter ISO currency.
+	 * @return array<string, array<int, string>>
+	 */
+	private function clean_currency_gateway_map( mixed $raw ): array {
+		if ( ! is_array( $raw ) ) {
+			return array();
+		}
+		$out = array();
+		foreach ( $raw as $currency => $gateways ) {
+			$code = strtoupper( trim( (string) $currency ) );
+			if ( 1 !== preg_match( '/^[A-Z]{3}$/', $code ) || ! is_array( $gateways ) ) {
+				continue;
+			}
+			$clean_ids = array();
+			foreach ( $gateways as $gw ) {
+				$id = function_exists( 'sanitize_key' )
+					? sanitize_key( (string) $gw )
+					: ( (string) preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $gw ) ) );
+				if ( '' !== $id && ! in_array( $id, $clean_ids, true ) ) {
+					$clean_ids[] = $id;
+				}
+			}
+			if ( ! empty( $clean_ids ) ) {
+				$out[ $code ] = $clean_ids;
 			}
 		}
 		return $out;

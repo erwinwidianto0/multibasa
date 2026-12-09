@@ -937,7 +937,7 @@ class SeoSettingsService
             if ($plans->isNotEmpty()) {
                 $md .= $isIntl ? "\n## Plans & Licensing\n\n" : "\n## Paket & Lisensi\n\n";
                 if ($isIntl) {
-                    $md .= "- **Free Edition ($0 / Free Forever):** Unlimited target languages, Posts/Pages/CPTs/Gutenberg/Menus/Widgets, WooCommerce HPOS, Elementor v3/v4 Atomic, Theme/Plugin/Core .po/.mo/.json Gettext Editor, Live Visual Editor, Custom Translate, BYOK AI + Failover, Glossary, Switcher < 5 KB, Team RBAC, Export/Import, WP-CLI, and core hreflang/RTL SEO.\n";
+                    $md .= "- **Free Edition ($0 / Free Forever):** Unlimited target languages, Posts/Pages/CPTs/Gutenberg/Menus/Widgets, WooCommerce HPOS & Multi-Currency Manual Pricing per Language (Simple, Variations, Cart/Checkout/Order Currency & Gateway Filtering), Elementor v3/v4 Atomic, Theme/Plugin/Core .po/.mo/.json Gettext Editor, Live Visual Editor, Custom Translate, BYOK AI + Failover, Glossary, Switcher < 5 KB, Team RBAC, Export/Import, WP-CLI, and core hreflang/RTL SEO.\n";
                     foreach ($plans as $plan) {
                         $price = $plan->formattedPriceUsd();
                         $cycle = $plan->billing_cycle === 'lifetime' ? 'One-time (Lifetime)' : 'Per year';
@@ -945,7 +945,7 @@ class SeoSettingsService
                         $md .= "- **{$plan->localizedName($targetLocale)} ({$price}, {$cycle}):** {$sites}, Pro companion add-on (SEO Meta & UTF-8 Slugs + XML Sitemaps, Async Bulk Queue & Auto-Translate, Cookieless Local Analytics, Agency White-Label), Customer Portal `.zip` updates.\n";
                     }
                 } else {
-                    $md .= "- **Free Edition (Rp 0 / Gratis Selamanya):** Bahasa target tanpa batas, Post/Halaman/CPT/Gutenberg/Menu/Widget, WooCommerce HPOS, Elementor v3/v4 Atomic, Editor .po/.mo/.json Tema/Plugin/WP Core, Live Visual Editor, Custom Translate, AI BYOK + Failover, Glosarium, Switcher < 5 KB, RBAC Tim, Ekspor/Impor, WP-CLI, dan SEO inti hreflang/RTL.\n";
+                    $md .= "- **Free Edition (Rp 0 / Gratis Selamanya):** Bahasa target tanpa batas, Post/Halaman/CPT/Gutenberg/Menu/Widget, WooCommerce HPOS & Harga Manual Multi-Mata Uang per Bahasa (Simple, Variasi, Cart/Checkout/Order & Filter Gateway), Elementor v3/v4 Atomic, Editor .po/.mo/.json Tema/Plugin/WP Core, Live Visual Editor, Custom Translate, AI BYOK + Failover, Glosarium, Switcher < 5 KB, RBAC Tim, Ekspor/Impor, WP-CLI, dan SEO inti hreflang/RTL.\n";
                     foreach ($plans as $plan) {
                         $price = 'Rp '.number_format((int) $plan->price_idr, 0, ',', '.');
                         $cycle = $plan->billing_cycle === 'lifetime' ? 'Sekali bayar (Lifetime)' : 'Per tahun';

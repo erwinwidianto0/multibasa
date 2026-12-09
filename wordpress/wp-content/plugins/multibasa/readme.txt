@@ -8,7 +8,7 @@ Stable tag: 1.0.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-AI translator and multilingual plugin to translate unlimited languages via BYOK AI, Live Editor, .po/.mo, hreflang, RTL, WooCommerce, Elementor.
+BYOK AI WordPress translator: unlimited languages, WooCommerce multi-currency pricing, Live Editor, .po/.mo, hreflang, RTL, Elementor.
 
 == Description ==
 
@@ -22,7 +22,7 @@ Built for speed, clean URLs, and 100% hosting-owned data, MultiBasa translates p
 * **1-Click On-Demand AI Translation (BYOK), Failover & Smart Cache:** Connect **Google Gemini**, **DeepL Free (`:fx`) / Pro**, **OpenAI**, **OpenRouter**, **Groq**, or **self-hosted/managed LibreTranslate** with custom model IDs, automatic **backup failover provider** switching, **6 Brand Voice presets**, custom AI instructions, SHA-256 source-hash caching (zero duplicate token spend), 30-day API logs, and **AES-256-GCM** encrypted key storage.
 * **Complete WordPress Content Coverage:** Translate Posts, Pages, Custom Post Types (CPTs), Gutenberg blocks, Navigation Menus, Widgets, Categories/Tags & custom taxonomies, Media attachments (Alt, Title, Caption & localized images), Site Title & Tagline, approved Comments, Author Biographies, and CPT Archives.
 * **Multiple Workspaces & Editor Integration:** Configure easily via the **Setup Wizard**, translate right inside the **Gutenberg Editor Sidebar** or **Posts/Pages/Products list quick modal**, edit side-by-side with `is_manual` human edit locks, and manage Visual Strings or Menus & Media in the WordPress Admin SPA.
-* **WooCommerce Multilingual (HPOS Compatible):** Official High-Performance Order Storage (HPOS) compatibility for products, variations, attributes, categories/tags, Shop archive routing, Cart, Checkout, My Account endpoints, and localized customer order emails without modifying prices, SKUs, stock, or payment webhooks.
+* **WooCommerce Multilingual, Multi-Currency & Manual Per-Language Pricing (HPOS Compatible):** Official High-Performance Order Storage (HPOS) compatibility for products, variations, attributes, categories/tags, Shop archive routing, Cart, Checkout, My Account endpoints, and localized customer order emails. Optionally map a WooCommerce currency per target language (for example `IDR` on Indonesian and `USD` on English), enter manual **Regular Price & Sale Price per language** on both Simple products and individual Variations right inside Product Data, sync Cart, Mini-Cart, Checkout, and saved Order currency (`HPOS wc_orders`), filter available payment gateways per checkout currency (such as local gateways for `IDR` and global gateways for `USD`), and keep unpriced products safely on your base store price and currency with zero external exchange-rate API calls.
 * **Elementor v3 & v4 Atomic Integration:** Non-destructive render-time text overlay for Classic, Pro, and v4 Atomic widgets keeping CSS and layouts 100% intact, plus a dedicated **Elementor Language Switcher Widget**.
 * **Live Visual Page Translator & Dynamic AJAX DOM:** Hover and click any frontend text, link, image, CSS background, or shared header/footer element to edit manually or translate via 1-click AI (with media upload & `is_manual` lock), paired with a lightweight **Dynamic DOM** observer that translates AJAX popups, cart drawers, and dynamic UI blocks in real time from cached visual translations.
 * **Theme, Plugin & WordPress Core `.po`/`.mo`/`.json` Editor:** Scan, edit, and compile sanitized `.po`, `.mo`, and Jed `.json` catalogs in verified fail-closed `uploads/multibasa/languages/` storage, install official WordPress.org Core language packs in 1 click, and translate missing UI strings with AI on demand.
@@ -105,6 +105,9 @@ Catalogs are stored inside `wp-content/uploads/multibasa/languages/` (using `wp_
 = Will my translations stay intact if I edit them manually? =
 Yes. Any manual change saved from the Side-by-Side Editor or Live Visual Editor sets an `is_manual` lock so automated translation runs never overwrite your human edits.
 
+= Can I set manual WooCommerce prices and currencies per language (such as IDR & USD)? =
+Yes, 100% free with unlimited languages, currencies, and products. Map each target language to a WooCommerce currency under **MultiBasa → Display & Routing** (and optionally choose allowed payment gateways per currency), then enter manual **Regular Price** and **Sale Price** values directly below standard prices on Simple and Variable products. Products left blank for a language safely remain in your base store price and currency without calling any external exchange-rate APIs, while Cart, Checkout, Mini-Cart fragments, and WooCommerce Orders synchronize cleanly to the active currency (and `?wc-api=` webhooks remain protected).
+
 = Does MultiBasa remove my data on uninstall? =
 By default, your translation tables and language catalogs are kept safe on uninstall. If you opt in via **MultiBasa → Switcher & Settings → Delete data on uninstall**, MultiBasa removes its database tables, plugin options/transients, and the `wp-content/uploads/multibasa/` catalog folder (while never deleting symlinks, unrelated upload folders, or preserved legacy `multibasa-languages/` files).
 
@@ -119,8 +122,10 @@ By default, your translation tables and language catalogs are kept safe on unins
 == Changelog ==
 
 = 1.0.2 =
+* Added unlimited manual per-language WooCommerce pricing & multi-currency support to the Free Core plugin: map WooCommerce currencies per target language (for example IDR for Indonesian and USD for English) and optionally restrict available payment gateways per checkout currency under MultiBasa → Display & Routing.
+* Added native HPOS-compatible Regular Price & Sale Price per-language inputs below standard WooCommerce pricing fields on both Simple products and individual Variations, complete with locale-aware decimal formatting, Cart & Mini-Cart hash recalculation, mixed-cart base currency fallback protection, Classic & Block Store API checkout order currency persistence, and Order Email multi-currency decimal formatting.
 * Added a dismissible, non-intrusive "Optional Add-ons" informational card inside the MultiBasa Overview screen outlining external MultiBasa Pro companion modules (SEO Meta, Translated UTF-8 Slugs, Multilingual XML Sitemaps, Async Bulk Queue & Auto-Translate, Cookieless Analytics, and Agency White-Label) while keeping all Free core features 100% unlocked.
-* Expanded readme documentation and FAQ covering all Free Core capabilities (102 locales, 6 RTL scripts, Dynamic AJAX DOM, 10x10 SVG switcher designs, Glossary CSV, XLIFF 1.2 export/import, and WP-CLI) alongside optional companion add-on modules.
+* Expanded readme documentation and FAQ covering all Free Core capabilities (102 locales, 6 RTL scripts, WooCommerce per-language pricing, Dynamic AJAX DOM, 10x10 SVG switcher designs, Glossary CSV, XLIFF 1.2 export/import, and WP-CLI) alongside optional companion add-on modules.
 
 = 1.0.1 =
 * Updated plugin display name to "MultiBasa – AI Multilingual & Translator", refined short description and directory tags for clearer search discovery, and updated Plugin URI to the canonical features page.

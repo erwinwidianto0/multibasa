@@ -29,6 +29,7 @@ use MultiBasa\Integrations\ElementorSwitcherWidget;
 use MultiBasa\Integrations\ElementorTranslator;
 use MultiBasa\Integrations\GettextAiBatch;
 use MultiBasa\Integrations\GettextTranslator;
+use MultiBasa\Integrations\WooCommercePricing;
 use MultiBasa\Integrations\WooCommerceTranslator;
 use MultiBasa\Providers\ProviderFactory;
 
@@ -55,6 +56,7 @@ final class Plugin {
 	private ContentTranslator $content;
 	private ElementorTranslator $elementor;
 	private WooCommerceTranslator $woocommerce;
+	private WooCommercePricing $woocommerce_pricing;
 	private GettextTranslator $gettext;
 	private GettextAiBatch $gettext_ai;
 	private Switcher $switcher;
@@ -86,9 +88,10 @@ final class Plugin {
 		$this->router           = new Router( $this->settings, $this->translations );
 		$this->output_filter    = new OutputFilter( $this->router, $this->translations );
 		$this->content          = new ContentTranslator( $this->settings, $this->translations, $this->translator );
-		$this->elementor        = new ElementorTranslator( $this->settings, $this->translations, $this->translator, $this->router );
-		$this->woocommerce      = new WooCommerceTranslator( $this->settings, $this->translations, $this->translator, $this->content, $this->router );
-		$this->gettext          = new GettextTranslator( $this->settings );
+		$this->elementor           = new ElementorTranslator( $this->settings, $this->translations, $this->translator, $this->router );
+		$this->woocommerce         = new WooCommerceTranslator( $this->settings, $this->translations, $this->translator, $this->content, $this->router );
+		$this->woocommerce_pricing = new WooCommercePricing( $this->settings, $this->router );
+		$this->gettext             = new GettextTranslator( $this->settings );
 		$this->gettext_ai       = new GettextAiBatch( $this->gettext, $this->translator );
 		$this->switcher         = new Switcher( $this->settings, $this->router );
 		$this->live_editor      = new LiveEditor( $this );
@@ -130,9 +133,10 @@ final class Plugin {
 		// Boot frontend translation output filter (no-op on default language).
 		$this->output_filter->register_hooks();
 
-		// Boot built-in ecosystem integrations (WooCommerce HPOS, Elementor v3/v4 Atomic, Gettext .po/.mo).
+		// Boot built-in ecosystem integrations (WooCommerce HPOS + Pricing, Elementor v3/v4 Atomic, Gettext .po/.mo).
 		$this->elementor->register_hooks();
 		$this->woocommerce->register_hooks();
+		$this->woocommerce_pricing->register_hooks();
 		$this->gettext->register_hooks();
 		$this->register_integration_hooks();
 
@@ -259,6 +263,10 @@ final class Plugin {
 
 	public function woocommerce(): WooCommerceTranslator {
 		return $this->woocommerce;
+	}
+
+	public function woocommerce_pricing(): WooCommercePricing {
+		return $this->woocommerce_pricing;
 	}
 
 	public function gettext(): GettextTranslator {

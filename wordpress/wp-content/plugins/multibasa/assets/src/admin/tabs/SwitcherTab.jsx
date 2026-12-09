@@ -27,7 +27,9 @@ export default function SwitcherTab({
 	wpAdminLocale = 'en_US',
 	assignableRoles = [],
 	purgeSummary = null,
+	wcContext = null,
 	onPurgeSummaryUpdated,
+	onWcContextUpdated,
 	onUpdated,
 	onRolesUpdated,
 	onNotify,
@@ -48,10 +50,20 @@ export default function SwitcherTab({
 		telemetry_opt_in: Boolean(settings.telemetry_opt_in),
 		delete_data_on_uninstall: Boolean(settings.delete_data_on_uninstall),
 		enable_woocommerce: settings.enable_woocommerce !== false,
+		enable_wc_locale_pricing: settings.enable_wc_locale_pricing !== false,
+		wc_locale_currencies:
+			settings.wc_locale_currencies && typeof settings.wc_locale_currencies === 'object'
+				? settings.wc_locale_currencies
+				: {},
+		wc_currency_gateways:
+			settings.wc_currency_gateways && typeof settings.wc_currency_gateways === 'object'
+				? settings.wc_currency_gateways
+				: {},
 		enable_elementor: settings.enable_elementor !== false,
 		enable_gettext: settings.enable_gettext !== false,
 		...getExtensionDefaults(extensions, 'generalSettings', settings),
 	});
+	const [localWcContext, setLocalWcContext] = useState(wcContext);
 	const [saving, setSaving] = useState(false);
 	const [saved, setSaved] = useState(false);
 
@@ -70,12 +82,24 @@ export default function SwitcherTab({
 	}, [purgeSummary]);
 
 	useEffect(() => {
+		if (wcContext) {
+			setLocalWcContext(wcContext);
+		}
+	}, [wcContext]);
+
+	useEffect(() => {
 		let active = true;
 		api.getSettings()
 			.then((res) => {
-				if (!active || !res?.purge_summary) return;
-				setLocalPurgeSummary(res.purge_summary);
-				onPurgeSummaryUpdated?.(res.purge_summary);
+				if (!active) return;
+				if (res?.purge_summary) {
+					setLocalPurgeSummary(res.purge_summary);
+					onPurgeSummaryUpdated?.(res.purge_summary);
+				}
+				if (res?.wc_context) {
+					setLocalWcContext(res.wc_context);
+					onWcContextUpdated?.(res.wc_context);
+				}
 			})
 			.catch(() => {});
 		return () => {
@@ -168,6 +192,70 @@ export default function SwitcherTab({
 		setForm((prev) => ({ ...prev, ...patch }));
 	};
 
+	const setLocaleCurrency = (locale, currencyCode) => {
+		setSaved(false);
+		setForm((prev) => {
+			const next = { ...(prev.wc_locale_currencies || {}) };
+			const code = String(currencyCode || '').trim().toUpperCase();
+			if (code) {
+				next[locale] = code;
+			} else {
+				delete next[locale];
+			}
+			return { ...prev, wc_locale_currencies: next };
+		});
+	};
+
+	const toggleGatewayForCurrency = (currencyCode, gatewayId, checked) => {
+		setSaved(false);
+		setForm((prev) => {
+			const next = { ...(prev.wc_currency_gateways || {}) };
+			const cur = Array.isArray(next[currencyCode]) ? next[currencyCode] : [];
+			const updated = checked
+				? Array.from(new Set([...cur, gatewayId]))
+				: cur.filter((idVal) => idVal !== gatewayId);
+			if (updated.length > 0) {
+				next[currencyCode] = updated;
+			} else {
+				delete next[currencyCode];
+			}
+			return { ...prev, wc_currency_gateways: next };
+		});
+	};
+
+	const activeTargetCurrencyRows = useMemo(() => {
+		const srcLoc = settings.source_locale || 'id_ID';
+		const targets = Array.isArray(settings.target_locales) ? settings.target_locales : [];
+		return targets
+			.filter((loc) => loc && loc !== srcLoc)
+			.map((loc) => {
+				const meta = catalog?.[loc] || {};
+				const label = uiLang === 'id' ? meta.name_id || meta.name || loc : meta.name || loc;
+				return {
+					locale: loc,
+					label,
+					native: meta.native || loc,
+					code: meta.code || loc,
+					currency: (form.wc_locale_currencies && form.wc_locale_currencies[loc]) || '',
+				};
+			});
+	}, [settings.source_locale, settings.target_locales, catalog, uiLang, form.wc_locale_currencies]);
+
+	const activeForeignCurrencies = useMemo(() => {
+		const seen = new Set();
+		const list = [];
+		activeTargetCurrencyRows.forEach((row) => {
+			if (row.currency && !seen.has(row.currency)) {
+				seen.add(row.currency);
+				list.push(row.currency);
+			}
+		});
+		if (localWcContext?.default_currency && list.length > 0 && !seen.has(localWcContext.default_currency)) {
+			list.unshift(localWcContext.default_currency);
+		}
+		return list;
+	}, [activeTargetCurrencyRows, localWcContext?.default_currency]);
+
 	const previewLocales = Array.from(new Set([settings.source_locale || 'id_ID', ...(settings.target_locales || ['en_US'])]));
 	const wpLocaleIsId = String(wpAdminLocale || '').toLowerCase().startsWith('id') || String(wpAdminLocale || '').toLowerCase().startsWith('ms');
 	const detectedWpLabel = wpLocaleIsId ? `Bahasa Indonesia (${wpAdminLocale})` : `English (${wpAdminLocale})`;
@@ -196,6 +284,10 @@ export default function SwitcherTab({
 				if (res.purge_summary) {
 					setLocalPurgeSummary(res.purge_summary);
 					onPurgeSummaryUpdated?.(res.purge_summary);
+				}
+				if (res.wc_context) {
+					setLocalWcContext(res.wc_context);
+					onWcContextUpdated?.(res.wc_context);
 				}
 				setSaved(true);
 				onNotify(t('Pengaturan switcher dan sistem tersimpan.', 'Switcher and system settings saved.'));
@@ -562,6 +654,28 @@ export default function SwitcherTab({
 						/>
 					</div>
 
+					{form.enable_woocommerce !== false && (
+						<div className={ui.settingRowCompact}>
+							<div className={ui.settingCopy}>
+								<span id={`${id}-woo-pricing`} className={ui.settingTitle}>
+									{t('Harga & mata uang WooCommerce per bahasa', 'Per-language WooCommerce pricing & currencies')}
+								</span>
+								<p id={`${id}-woo-pricing-hint`} className={ui.settingHint}>
+									{t(
+										'Tambahkan isian harga manual per bahasa di editor produk WooCommerce (Simple & Variasi), sesuaikan mata uang Cart & Checkout, serta atur gateway per mata uang.',
+										'Adds manual per-language price fields in the WooCommerce product editor (Simple & Variations), syncs Cart & Checkout currency, and filters gateways by currency.'
+									)}
+								</p>
+							</div>
+							<Switch
+								aria-labelledby={`${id}-woo-pricing`}
+								aria-describedby={`${id}-woo-pricing-hint`}
+								checked={form.enable_wc_locale_pricing !== false}
+								onCheckedChange={(enable_wc_locale_pricing) => patchForm({ enable_wc_locale_pricing })}
+							/>
+						</div>
+					)}
+
 					<div className={ui.settingRowCompact}>
 						<div className={ui.settingCopy}>
 							<span id={`${id}-el`} className={ui.settingTitle}>
@@ -605,6 +719,195 @@ export default function SwitcherTab({
 					</Button>
 				</div>
 			</section>
+
+			{form.enable_woocommerce !== false && form.enable_wc_locale_pricing !== false && (
+				<section className={ui.surfaceCard} aria-labelledby={`${id}-wc-currencies`}>
+					<div className={ui.surfaceHead}>
+						<div className={ui.surfaceTitleGroup}>
+							<h3 id={`${id}-wc-currencies`} className={ui.surfaceTitle}>
+								{t('Mata uang & gateway WooCommerce per bahasa', 'Per-language WooCommerce currencies & gateways')}
+							</h3>
+							<p className={ui.surfaceMeta}>
+								{t(
+									'Petakan mata uang untuk tiap bahasa aktif agar kolom harga manual muncul di editor produk WooCommerce. Produk tanpa harga manual tetap memakai mata uang & harga dasar toko tanpa konversi kurs otomatis.',
+									'Assign a WooCommerce currency per active language to enable manual product price fields. Unpriced products safely keep your base store price and currency with zero external rate lookups.'
+								)}
+							</p>
+						</div>
+					</div>
+					{!localWcContext?.woocommerce_active ? (
+						<div className={ui.rowList}>
+							<div className={ui.settingRowCompact}>
+								<div className={ui.settingCopy}>
+									<span className={ui.settingTitle}>
+										{t('WooCommerce belum aktif di situs ini', 'WooCommerce is not active on this site')}
+									</span>
+									<p className={ui.settingHint}>
+										{t(
+											'Aktifkan plugin WooCommerce untuk memilih mata uang per bahasa (IDR, USD, JPY, dll) serta menyaring metode pembayaran berdasarkan mata uang checkout.',
+											'Activate WooCommerce to assign currencies per language (IDR, USD, JPY, etc.) and filter checkout payment gateways by currency.'
+										)}
+									</p>
+								</div>
+							</div>
+						</div>
+					) : (
+						<div className={ui.rowList}>
+							<div className={ui.settingRowCompact}>
+								<div className={ui.settingCopy}>
+									<span className={ui.settingTitle}>
+										{t('Bahasa utama (mata uang dasar toko)', 'Primary language (base store currency)')}
+									</span>
+									<p className={ui.settingHint}>
+										{(() => {
+											const src = settings.source_locale || 'id_ID';
+											const meta = catalog?.[src] || {};
+											return `${uiLang === 'id' ? meta.name_id || meta.name || src : meta.name || src} (${src})`;
+										})()}
+									</p>
+								</div>
+								<Badge tone="neutral" size="md">
+									{localWcContext.default_currency} · {localWcContext.default_currency_symbol}
+								</Badge>
+							</div>
+
+							{activeTargetCurrencyRows.length === 0 ? (
+								<div className={ui.settingRowCompact}>
+									<p className={ui.settingHint}>
+										{t(
+											'Tambahkan minimal 1 bahasa target di tab Bahasa & Wilayah terlebih dahulu untuk memetakan mata uangnya.',
+											'Enable at least one target language in Languages & Regions first to assign a currency to it.'
+										)}
+									</p>
+								</div>
+							) : (
+								activeTargetCurrencyRows.map((row) => (
+									<div key={`wc-cur-${row.locale}`} className={ui.settingRow}>
+										<div className={ui.settingCopy}>
+											<label htmlFor={`${id}-cur-${row.locale}`} className={ui.settingTitle}>
+												{row.label} ({row.native})
+											</label>
+											<p className={ui.settingHint}>
+												{t(
+													'Jika produk dibiarkan kosong pada bahasa ini, tampilan & checkout aman memakai harga dasar toko.',
+													'If left blank on a product for this language, catalog display and checkout safely use the base store price.'
+												)}
+											</p>
+										</div>
+										<div className={ui.settingControl}>
+											<select
+												id={`${id}-cur-${row.locale}`}
+												className={ui.select}
+												value={row.currency}
+												onChange={(e) => setLocaleCurrency(row.locale, e.target.value)}
+											>
+												<option value="">
+													{t('— Ikuti mata uang & harga dasar toko —', '— Use base store currency & price —')}
+												</option>
+												{(localWcContext.currencies || []).map((c) => (
+													<option key={`cur-opt-${row.locale}-${c.code}`} value={c.code}>
+														{c.code} ({c.symbol}) — {c.label}
+													</option>
+												))}
+											</select>
+										</div>
+									</div>
+								))
+							)}
+
+							{activeForeignCurrencies.length > 0 && Array.isArray(localWcContext.gateways) && localWcContext.gateways.length > 0 && (
+								<div className={ui.settingRow}>
+									<div className={ui.settingCopy}>
+										<span className={ui.settingTitle}>
+											{t('Metode pembayaran per mata uang checkout', 'Payment gateways per checkout currency')}
+										</span>
+										<p className={ui.settingHint}>
+											{t(
+												'Centang gateway yang diizinkan untuk tiap mata uang (mis. Midtrans hanya IDR, Stripe/PayPal hanya USD). Biarkan kosong agar semua metode aktif tampil.',
+												'Select allowed gateways per currency (e.g. local gateways for IDR, Stripe/PayPal for USD). Leave all unchecked to keep every active gateway available.'
+											)}
+										</p>
+									</div>
+									<div className={ui.settingControl} style={{ width: '100%' }}>
+										<div style={{ display: 'grid', gap: '12px', width: '100%' }}>
+											{activeForeignCurrencies.map((curCode) => {
+												const selectedList = Array.isArray(form.wc_currency_gateways?.[curCode])
+													? form.wc_currency_gateways[curCode]
+													: [];
+												return (
+													<div
+														key={`gw-group-${curCode}`}
+														style={{
+															padding: '10px 12px',
+															border: '1px solid var(--border)',
+															borderRadius: 'var(--radius-control)',
+															background: 'var(--surface-muted)',
+														}}
+													>
+														<div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+															<Badge tone={curCode === localWcContext.default_currency ? 'neutral' : 'success'} size="sm">
+																{curCode}
+															</Badge>
+															<span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+																{selectedList.length === 0
+																	? t('Semua gateway aktif diizinkan', 'All active gateways allowed')
+																	: t(`${selectedList.length} gateway dipilih`, `${selectedList.length} gateway(s) allowed`)}
+															</span>
+														</div>
+														<div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+															{localWcContext.gateways.map((gw) => {
+																const checked = selectedList.includes(gw.id);
+																return (
+																	<label
+																		key={`gw-${curCode}-${gw.id}`}
+																		style={{
+																			display: 'inline-flex',
+																			alignItems: 'center',
+																			gap: '6px',
+																			padding: '5px 10px',
+																			borderRadius: 'var(--radius-control)',
+																			border: checked ? '1px solid var(--accent-border)' : '1px solid var(--border)',
+																			background: checked ? 'var(--accent-subtle)' : 'var(--surface)',
+																			color: 'var(--foreground)',
+																			fontSize: '12px',
+																			fontWeight: checked ? 600 : 500,
+																			cursor: 'pointer',
+																		}}
+																	>
+																		<input
+																			type="checkbox"
+																			checked={checked}
+																			onChange={(e) => toggleGatewayForCurrency(curCode, gw.id, e.target.checked)}
+																		/>
+																		<span>{gw.title}</span>
+																		{!gw.enabled && (
+																			<span style={{ opacity: 0.65, fontSize: '11px' }}>
+																				({t('nonaktif', 'off')})
+																			</span>
+																		)}
+																	</label>
+																);
+															})}
+														</div>
+													</div>
+												);
+											})}
+										</div>
+									</div>
+								</div>
+							)}
+						</div>
+					)}
+					<div className={`${ui.surfaceFooter} ${ui.surfaceFooterEnd}`}>
+						<Button loading={saving} onClick={save}>
+							{saved && <Check size={15} strokeWidth={1.75} aria-hidden="true" />}
+							{saved
+								? t('Tersimpan', 'Saved')
+								: t('Simpan pengaturan mata uang & gateway', 'Save currency & gateway settings')}
+						</Button>
+					</div>
+				</section>
+			)}
 
 			{renderExtensionSlots(extensions, 'generalSettings', {
 				form,
@@ -726,6 +1029,195 @@ export default function SwitcherTab({
 					</Button>
 				</div>
 			</section>
+
+			{form.enable_woocommerce !== false && form.enable_wc_locale_pricing !== false && (
+				<section className={ui.surfaceCard} aria-labelledby={`${id}-wc-currencies`}>
+					<div className={ui.surfaceHead}>
+						<div className={ui.surfaceTitleGroup}>
+							<h3 id={`${id}-wc-currencies`} className={ui.surfaceTitle}>
+								{t('Mata uang & gateway WooCommerce per bahasa', 'Per-language WooCommerce currencies & gateways')}
+							</h3>
+							<p className={ui.surfaceMeta}>
+								{t(
+									'Petakan mata uang untuk tiap bahasa aktif agar kolom harga manual muncul di editor produk WooCommerce. Produk tanpa harga manual tetap memakai mata uang & harga dasar toko tanpa konversi kurs otomatis.',
+									'Assign a WooCommerce currency per active language to enable manual product price fields. Unpriced products safely keep your base store price and currency with zero external rate lookups.'
+								)}
+							</p>
+						</div>
+					</div>
+					{!localWcContext?.woocommerce_active ? (
+						<div className={ui.rowList}>
+							<div className={ui.settingRowCompact}>
+								<div className={ui.settingCopy}>
+									<span className={ui.settingTitle}>
+										{t('WooCommerce belum aktif di situs ini', 'WooCommerce is not active on this site')}
+									</span>
+									<p className={ui.settingHint}>
+										{t(
+											'Aktifkan plugin WooCommerce untuk memilih mata uang per bahasa (IDR, USD, JPY, dll) serta menyaring metode pembayaran berdasarkan mata uang checkout.',
+											'Activate WooCommerce to assign currencies per language (IDR, USD, JPY, etc.) and filter checkout payment gateways by currency.'
+										)}
+									</p>
+								</div>
+							</div>
+						</div>
+					) : (
+						<div className={ui.rowList}>
+							<div className={ui.settingRowCompact}>
+								<div className={ui.settingCopy}>
+									<span className={ui.settingTitle}>
+										{t('Bahasa utama (mata uang dasar toko)', 'Primary language (base store currency)')}
+									</span>
+									<p className={ui.settingHint}>
+										{(() => {
+											const src = settings.source_locale || 'id_ID';
+											const meta = catalog?.[src] || {};
+											return `${uiLang === 'id' ? meta.name_id || meta.name || src : meta.name || src} (${src})`;
+										})()}
+									</p>
+								</div>
+								<Badge tone="neutral" size="md">
+									{localWcContext.default_currency} · {localWcContext.default_currency_symbol}
+								</Badge>
+							</div>
+
+							{activeTargetCurrencyRows.length === 0 ? (
+								<div className={ui.settingRowCompact}>
+									<p className={ui.settingHint}>
+										{t(
+											'Tambahkan minimal 1 bahasa target di tab Bahasa & Wilayah terlebih dahulu untuk memetakan mata uangnya.',
+											'Enable at least one target language in Languages & Regions first to assign a currency to it.'
+										)}
+									</p>
+								</div>
+							) : (
+								activeTargetCurrencyRows.map((row) => (
+									<div key={`wc-cur-${row.locale}`} className={ui.settingRow}>
+										<div className={ui.settingCopy}>
+											<label htmlFor={`${id}-cur-${row.locale}`} className={ui.settingTitle}>
+												{row.label} ({row.native})
+											</label>
+											<p className={ui.settingHint}>
+												{t(
+													'Jika produk dibiarkan kosong pada bahasa ini, tampilan & checkout aman memakai harga dasar toko.',
+													'If left blank on a product for this language, catalog display and checkout safely use the base store price.'
+												)}
+											</p>
+										</div>
+										<div className={ui.settingControl}>
+											<select
+												id={`${id}-cur-${row.locale}`}
+												className={ui.select}
+												value={row.currency}
+												onChange={(e) => setLocaleCurrency(row.locale, e.target.value)}
+											>
+												<option value="">
+													{t('— Ikuti mata uang & harga dasar toko —', '— Use base store currency & price —')}
+												</option>
+												{(localWcContext.currencies || []).map((c) => (
+													<option key={`cur-opt-${row.locale}-${c.code}`} value={c.code}>
+														{c.code} ({c.symbol}) — {c.label}
+													</option>
+												))}
+											</select>
+										</div>
+									</div>
+								))
+							)}
+
+							{activeForeignCurrencies.length > 0 && Array.isArray(localWcContext.gateways) && localWcContext.gateways.length > 0 && (
+								<div className={ui.settingRow}>
+									<div className={ui.settingCopy}>
+										<span className={ui.settingTitle}>
+											{t('Metode pembayaran per mata uang checkout', 'Payment gateways per checkout currency')}
+										</span>
+										<p className={ui.settingHint}>
+											{t(
+												'Centang gateway yang diizinkan untuk tiap mata uang (mis. Midtrans hanya IDR, Stripe/PayPal hanya USD). Biarkan kosong agar semua metode aktif tampil.',
+												'Select allowed gateways per currency (e.g. local gateways for IDR, Stripe/PayPal for USD). Leave all unchecked to keep every active gateway available.'
+											)}
+										</p>
+									</div>
+									<div className={ui.settingControl} style={{ width: '100%' }}>
+										<div style={{ display: 'grid', gap: '12px', width: '100%' }}>
+											{activeForeignCurrencies.map((curCode) => {
+												const selectedList = Array.isArray(form.wc_currency_gateways?.[curCode])
+													? form.wc_currency_gateways[curCode]
+													: [];
+												return (
+													<div
+														key={`gw-group-${curCode}`}
+														style={{
+															padding: '10px 12px',
+															border: '1px solid var(--border)',
+															borderRadius: 'var(--radius-control)',
+															background: 'var(--surface-muted)',
+														}}
+													>
+														<div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+															<Badge tone={curCode === localWcContext.default_currency ? 'neutral' : 'success'} size="sm">
+																{curCode}
+															</Badge>
+															<span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+																{selectedList.length === 0
+																	? t('Semua gateway aktif diizinkan', 'All active gateways allowed')
+																	: t(`${selectedList.length} gateway dipilih`, `${selectedList.length} gateway(s) allowed`)}
+															</span>
+														</div>
+														<div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+															{localWcContext.gateways.map((gw) => {
+																const checked = selectedList.includes(gw.id);
+																return (
+																	<label
+																		key={`gw-${curCode}-${gw.id}`}
+																		style={{
+																			display: 'inline-flex',
+																			alignItems: 'center',
+																			gap: '6px',
+																			padding: '5px 10px',
+																			borderRadius: 'var(--radius-control)',
+																			border: checked ? '1px solid var(--accent-border)' : '1px solid var(--border)',
+																			background: checked ? 'var(--accent-subtle)' : 'var(--surface)',
+																			color: 'var(--foreground)',
+																			fontSize: '12px',
+																			fontWeight: checked ? 600 : 500,
+																			cursor: 'pointer',
+																		}}
+																	>
+																		<input
+																			type="checkbox"
+																			checked={checked}
+																			onChange={(e) => toggleGatewayForCurrency(curCode, gw.id, e.target.checked)}
+																		/>
+																		<span>{gw.title}</span>
+																		{!gw.enabled && (
+																			<span style={{ opacity: 0.65, fontSize: '11px' }}>
+																				({t('nonaktif', 'off')})
+																			</span>
+																		)}
+																	</label>
+																);
+															})}
+														</div>
+													</div>
+												);
+											})}
+										</div>
+									</div>
+								</div>
+							)}
+						</div>
+					)}
+					<div className={`${ui.surfaceFooter} ${ui.surfaceFooterEnd}`}>
+						<Button loading={saving} onClick={save}>
+							{saved && <Check size={15} strokeWidth={1.75} aria-hidden="true" />}
+							{saved
+								? t('Tersimpan', 'Saved')
+								: t('Simpan pengaturan mata uang & gateway', 'Save currency & gateway settings')}
+						</Button>
+					</div>
+				</section>
+			)}
 
 			<section className={ui.surfaceCard} aria-labelledby={`${id}-maintenance`}>
 				<div className={ui.surfaceHead}>

@@ -825,14 +825,15 @@ final class RestController {
 
 		if ( ! $can_manage ) {
 			$safe_settings = array(
-				'source_locale'         => $all['source_locale'] ?? 'id_ID',
-				'target_locales'        => $all['target_locales'] ?? array(),
-				'url_mode'              => $all['url_mode'] ?? 'subdirectory',
-				'prefix_default_locale' => ! empty( $all['prefix_default_locale'] ),
-				'admin_language'        => $all['admin_language'] ?? 'auto',
-				'enable_woocommerce'    => ! empty( $all['enable_woocommerce'] ),
-				'enable_elementor'      => ! empty( $all['enable_elementor'] ),
-				'enable_gettext'        => ! empty( $all['enable_gettext'] ),
+				'source_locale'            => $all['source_locale'] ?? 'id_ID',
+				'target_locales'           => $all['target_locales'] ?? array(),
+				'url_mode'                 => $all['url_mode'] ?? 'subdirectory',
+				'prefix_default_locale'    => ! empty( $all['prefix_default_locale'] ),
+				'admin_language'           => $all['admin_language'] ?? 'auto',
+				'enable_woocommerce'       => ! empty( $all['enable_woocommerce'] ),
+				'enable_wc_locale_pricing' => ! empty( $all['enable_wc_locale_pricing'] ),
+				'enable_elementor'         => ! empty( $all['enable_elementor'] ),
+				'enable_gettext'           => ! empty( $all['enable_gettext'] ),
 			);
 			return rest_ensure_response(
 				array(
@@ -853,6 +854,7 @@ final class RestController {
 				'can_manage'       => true,
 				'assignable_roles' => Roles::get_assignable_roles( (array) ( $all['translator_roles'] ?? array() ) ),
 				'purge_summary'    => $this->build_purge_summary( $all ),
+				'wc_context'       => $this->plugin->woocommerce_pricing()->get_admin_wc_context(),
 			)
 		);
 	}
@@ -874,6 +876,7 @@ final class RestController {
 				'settings'         => $saved,
 				'assignable_roles' => Roles::get_assignable_roles( (array) ( $saved['translator_roles'] ?? array() ) ),
 				'purge_summary'    => $this->build_purge_summary( $saved ),
+				'wc_context'       => $this->plugin->woocommerce_pricing()->get_admin_wc_context(),
 			)
 		);
 	}

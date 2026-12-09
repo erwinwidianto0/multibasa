@@ -4,7 +4,8 @@
  *
  * Translates WooCommerce product titles, descriptions, short descriptions, categories,
  * tags, attribute labels, and variation descriptions.
- * STRICTLY NEVER alters product prices, SKUs, stock quantities, or ?wc-api= payment webhooks.
+ * Keeps SKUs, stock quantities, and ?wc-api= payment webhooks untouched (manual per-language
+ * pricing and currency rules are managed separately by WooCommercePricing).
  *
  * @package MultiBasa\Integrations
  */
@@ -79,7 +80,8 @@ final class WooCommerceTranslator {
 		add_action( 'woocommerce_email_footer', array( $this, 'restore_email_locale' ), 999 );
 		add_filter( 'woocommerce_order_item_name', array( $this, 'filter_order_item_name' ), 20, 3 );
 
-		if ( $this->router->is_secondary_language() && ! is_admin() ) {
+		$is_frontend_ajax = function_exists( 'wp_doing_ajax' ) && wp_doing_ajax();
+		if ( $this->router->is_secondary_language() && ( ! is_admin() || $is_frontend_ajax ) ) {
 			add_filter( 'woocommerce_product_get_name', array( $this, 'filter_product_name' ), 20, 2 );
 			add_filter( 'woocommerce_product_variation_get_name', array( $this, 'filter_variation_name' ), 20, 2 );
 			add_filter( 'woocommerce_product_get_description', array( $this, 'filter_product_description' ), 20, 2 );

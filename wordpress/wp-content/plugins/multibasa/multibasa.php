@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       MultiBasa – AI Multilingual & Translator
  * Plugin URI:        https://multibasa.com/features
- * Description:       BYOK AI multilingual plugin for WordPress with unlimited target languages, Live Visual Editor, Theme & Plugin .po/.mo editor, hreflang & RTL, and WooCommerce HPOS & Elementor compatibility.
+ * Description:       BYOK AI multilingual plugin for WordPress with unlimited target languages, manual per-language WooCommerce pricing & currencies, Live Visual Editor, .po/.mo editor, hreflang & RTL, and Elementor compatibility.
  * Version:           1.0.2
  * Requires at least: 6.4
  * Requires PHP:      8.0

@@ -104,7 +104,8 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee('https://wordpress.org/support/plugin/multibasa/', false)
             ->assertSee('/id/checkout/personal', false)
             ->assertSee('#komparasi-lengkap')
-            ->assertSee('Perbandingan lengkap 23 fitur: Free vs Pro')
+            ->assertSee('Perbandingan lengkap 24 fitur: Free vs Pro')
+            ->assertSee('WooCommerce Multi-Currency &amp; Harga Manual per Bahasa', false)
             ->assertSee('Analytics Pengunjung &amp; Realtime Lokal (Add-on Pro)', false)
             ->assertSee('Peran Tim Penerjemah (RBAC), WordPress Site Health &amp; WP-CLI', false)
             ->assertSee('Hitung sendiri penghematan Anda dibanding plugin sewa bulanan')
@@ -181,8 +182,9 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee('https://wordpress.org/plugins/multibasa/', false)
             ->assertSee('Get Personal')
             ->assertSee('/checkout/personal', false)
-            ->assertSee('Compare all 23 features')
-            ->assertSee('Full 23-feature comparison: Free vs Pro')
+            ->assertSee('Compare all 24 features')
+            ->assertSee('Full 24-feature comparison: Free vs Pro')
+            ->assertSee('WooCommerce Multi-Currency &amp; Manual Pricing per Language', false)
             ->assertSee('Cookieless Local &amp; Realtime Visitor Analytics (Pro Add-on)', false)
             ->assertSee('Translator Team Roles (RBAC), WordPress Site Health &amp; WP-CLI', false);
 
@@ -754,7 +756,7 @@ class StorefrontNavigationTest extends TestCase
         }
 
         $llms = $this->get('/llms.txt')->assertOk()->getContent();
-        $this->assertStringContainsString('WooCommerce HPOS', $llms);
+        $this->assertStringContainsString('WooCommerce HPOS & Multi-Currency Manual Pricing per Language', $llms);
         $this->assertStringContainsString('Elementor v3/v4 Atomic', $llms);
         $this->assertStringContainsString('.po/.mo/.json', $llms);
         $this->assertStringNotContainsString('multibasa-languages', $llms);
