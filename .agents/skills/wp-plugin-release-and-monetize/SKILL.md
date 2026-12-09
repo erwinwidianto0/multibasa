@@ -3,8 +3,9 @@ name: wp-plugin-release-and-monetize
 description: >-
   Use this skill when separating Free vs Pro features for WordPress.org
   compliance, wiring the self-hosted Laravel license client and Pro
-  auto-updater, generating .pot catalogs, or packaging clean dual-edition
-  (Free & Pro) production .zip releases with release-manifest.json.
+  auto-updater, generating .pot catalogs, packaging clean dual-edition
+  (Free & Pro) production .zip releases with release-manifest.json, or
+  staging and releasing WordPress.org SVN updates in ~/multibasa-svn.
 ---
 
 # WordPress Plugin Release, Compliance & Self-Hosted Licensing
@@ -37,13 +38,15 @@ WordPress.org reviewers strictly reject **trialware / crippleware** (shipping lo
 
 | Feature | Free (WordPress.org) | Personal (1 Site) | Business (5 Sites) | Agency (Unlimited) |
 | :--- | :---: | :---: | :---: | :---: |
-| BYOK AI Providers (Gemini, DeepL, OpenAI) | Yes | Yes | Yes | Yes |
+| BYOK AI Providers (Gemini, DeepL, OpenAI, LibreTranslate) | Yes | Yes | Yes | Yes |
 | Local DB Caching + `is_manual` Lock | Yes | Yes | Yes | Yes |
-| Single Post/Page Translate + Manual Editor | Yes | Yes | Yes | Yes |
-| Target Languages | Up to 2 | Unlimited | Unlimited | Unlimited |
-| Async Bulk Queue, WooCommerce, Elementor, SEO & Slugs | — | Yes | Yes | Yes |
-| `.po`/`.mo`/`.l10n.php` 1-Click AI Auto-Translate | Manual Editor | Yes | Yes | Yes |
-| Glossary & Brand Voice CSV Import/Export | Up to 10 Terms | Unlimited | Unlimited | Unlimited |
+| Single Post/Page Translate, Side-by-Side & Live Visual Editor | Yes | Yes | Yes | Yes |
+| Target Languages & Automatic RTL / `hreflang` Routing | **Unlimited** | Unlimited | Unlimited | Unlimited |
+| WooCommerce HPOS & Elementor v3/v4 Atomic + Widget | Yes | Yes | Yes | Yes |
+| Theme / Plugin / Core `.po`/`.mo`/`.json` Manual Editor | Yes | Yes | Yes | Yes |
+| Glossary & Brand Voice CSV Import/Export | Yes | Yes | Yes | Yes |
+| Async Bulk Queue, Translated UTF-8 Slugs, Yoast/Rank Math SEO Meta, XML Sitemaps & Analytics | — | Yes | Yes | Yes |
+| `.po`/`.mo` 1-Click AI Auto-Translate | — | Yes | Yes | Yes |
 | Localhost / Staging Domain Whitelist | N/A | Yes | Yes | Yes |
 | 1-Click Pro Auto-Updates via Laravel Signed URLs | WP.org | Yes | Yes | Yes |
 | **Agency White-Label** (Custom Brand Name & Icon) | — | — | — | **Yes** |
@@ -63,11 +66,65 @@ WordPress.org reviewers strictly reject **trialware / crippleware** (shipping lo
 
 ```bash
 # Build Free .zip only (WordPress.org ready — src/Pro/ stripped)
-bash .agents/skills/wp-plugin-release-and-monetize/scripts/build-release.sh plugin dist --edition=free
+bash .agents/skills/wp-plugin-release-and-monetize/scripts/build-release.sh wordpress/wp-content/plugins/multibasa dist --edition=free
 
 # Build Pro .zip + dist/release-manifest.json (for Laravel License Server upload)
-bash .agents/skills/wp-plugin-release-and-monetize/scripts/build-release.sh plugin dist --edition=pro
+bash .agents/skills/wp-plugin-release-and-monetize/scripts/build-release.sh wordpress/wp-content/plugins/multibasa dist --edition=pro
 
 # Build BOTH editions in one pass
-bash .agents/skills/wp-plugin-release-and-monetize/scripts/build-release.sh plugin dist --edition=both
+bash .agents/skills/wp-plugin-release-and-monetize/scripts/build-release.sh wordpress/wp-content/plugins/multibasa dist --edition=both
 ```
+
+---
+
+## 5. WordPress.org Official SVN Update Workflow (`~/multibasa-svn`)
+
+MultiBasa Free Edition is live on WordPress.org. Always use this exact SVN coordinates & staging workflow whenever the user asks to update the plugin or directory assets on WordPress.org:
+
+- **Local SVN Working Copy:** `/Users/sfstore09/multibasa-svn` (`~/multibasa-svn`)
+- **Official SVN Repository URL:** `https://plugins.svn.wordpress.org/multibasa`
+- **Public Plugin Page:** `https://wordpress.org/plugins/multibasa/`
+- **SVN Username:** `multibasa` *(case-sensitive — never use email)*
+- **SVN Password Setup / Reset:** `https://profiles.wordpress.org/me/profile/edit/group/3/?screen=svn-password`
+- **Source Directory Assets:** `dist/wp-org-assets/` *(allowlist ONLY: `icon.svg`, `icon-128x128.png`, `icon-256x256.png`, `banner-772x250.png`, `banner-1544x500.png`, `screenshot-*.png` — **NEVER** upload `banner.svg` or `.DS_Store`)*
+
+### A. Releasing a New Plugin Version (e.g. `1.0.1`, `1.1.0`)
+1. **Bump version in all required files:**
+   - `Version:` header + version constant (if any) in `wordpress/wp-content/plugins/multibasa/multibasa.php`
+   - `Stable tag:` and add `= X.Y.Z =` entry under `== Changelog ==` in `wordpress/wp-content/plugins/multibasa/readme.txt`
+2. **Audit, test & build clean Free `.zip`:**
+   ```bash
+   bash .agents/skills/wp-plugin-release-and-monetize/scripts/build-release.sh wordpress/wp-content/plugins/multibasa dist --edition=free
+   ```
+   *(If Pro companion also changed, pass `--edition=both` so `dist/multibasa-pro-X.Y.Z.zip` & `Laravel/` stay in sync.)*
+3. **Stage into `~/multibasa-svn` via the automated staging script:**
+   ```bash
+   # Preview first (optional dry-run)
+   bash .agents/skills/wp-plugin-release-and-monetize/scripts/stage-wp-org-svn.sh dist/multibasa-X.Y.Z.zip --dry-run
+
+   # Stage trunk/, tags/X.Y.Z/, and allowlisted assets/ (with svn up, diff verification, svn add/rm, MIME types)
+   bash .agents/skills/wp-plugin-release-and-monetize/scripts/stage-wp-org-svn.sh dist/multibasa-X.Y.Z.zip
+   ```
+   *(Pass `--skip-assets` if `dist/wp-org-assets/` did not change.)*
+4. **Hand off the single final commit command to the user** *(NEVER ask for or store the user's SVN password)*:
+   ```bash
+   cd ~/multibasa-svn && svn ci -m "Release X.Y.Z" --username multibasa
+   ```
+5. **Also push Git repos** (`git push origin main`, and `git subtree push --prefix=Laravel laravel-deploy main` if `Laravel/` changed).
+
+### B. Updating Directory Assets Only (Banners, Icons, or Screenshots — No Version Bump)
+1. Update the PNG/SVG files inside `dist/wp-org-assets/`.
+2. Stage assets only into `~/multibasa-svn/assets/`:
+   ```bash
+   bash .agents/skills/wp-plugin-release-and-monetize/scripts/stage-wp-org-svn.sh --assets-only
+   ```
+3. Instruct the user to run:
+   ```bash
+   cd ~/multibasa-svn && svn ci -m "Update WordPress.org directory assets" --username multibasa
+   ```
+
+### C. Mandatory SVN Safety Guardrails
+- **Never nest `trunk/multibasa/`:** `trunk/multibasa.php` and `tags/X.Y.Z/multibasa.php` must live directly at the root of `trunk/` and `tags/X.Y.Z/`.
+- **Never overwrite an already-published tag** (`tags/1.0.0`, etc.) — always bump `Version` & `Stable tag` for code changes (`stage-wp-org-svn.sh` blocks re-tagging by default).
+- **Never commit `banner.svg`, `.DS_Store`, `src/Pro/`, or `node_modules/`** into WordPress.org SVN.
+- **If `~/multibasa-svn` is missing on a fresh machine:** restore with `svn co https://plugins.svn.wordpress.org/multibasa ~/multibasa-svn`.

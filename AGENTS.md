@@ -12,13 +12,17 @@ These rules are **always active** for every conversation in this workspace, rega
 2. **Dilarang Klaim Selesai Tanpa Bukti Kode Nyata (Zero Hallucination):** Jangan pernah mencentang `[x]` di roadmap atau mengklaim fitur sudah ada jika baru ada di setting/komentar tanpa UI, route, controller, dan test nyata. Fitur yang baru sebagian atau belum dibangun **WAJIB** ditulis jujur sebagai `[ ]` di `.agents/ROADMAP-A-TO-Z.md` dan disinkronkan ke `roadmap.html`.
 3. **Verifikasi Integrasi Lintas Aplikasi End-to-End (WordPress ↔ Laravel):** Setiap fitur/perbaikan yang menyentuh koneksi antara `wordpress/wp-content/plugins/multibasa/` dan `Laravel/` **WAJIB** diverifikasi sampai lapisan UI di **ketiga titik** (WP Admin SPA — yang melakukan validasi live saat tab `Lisensi & Pro` dibuka, Laravel Customer Portal `/dashboard`, DAN Laravel Admin Panel `/admin/*`), termasuk memastikan counter kuota aktivasi (`activations_used / max_activations`) dan copywriting Storefront konsisten 1:1 di seluruh layar.
 4. **Verifikasi Aset, Keamanan & Runtime Nyata:** Pastikan tidak ada berkas dev/skeleton tertinggal (`Laravel/public/hot`, `welcome.blade.php` CDN font), seluruh aset build (`npm run build` di WP & Vite di Laravel + dual `.zip` di `dist/` bila mengubah plugin) terkompilasi bersih (`HTTP 200`), dan jalankan ulang seluruh audit & test suite sebelum melapor selesai.
-5. **Disiplin Git Dual-Repository (WordPress Monorepo vs Laravel Standalone):**
+5. **Disiplin Git Dual-Repository & WordPress.org SVN (Monorepo, Laravel Standalone & WP.org Official SVN):**
    - **WordPress Plugin & Monorepo Root:** Seluruh perubahan WordPress plugin (`wordpress/wp-content/plugins/multibasa/`), `.agents/`, `roadmap.html`, `dist/`, dan file monorepo di-commit dan di-push ke remote `origin`: **`https://github.com/erwinwidianto0/multibasa`** (`git push origin main`).
    - **Laravel License Server & Storefront:** Setiap perubahan pada direktori `Laravel/` (controller, views, routes, migrations, `Laravel/dist/`, build asset Vite, config, dll) **WAJIB** di-push ke repositori standalone Laravel remote `laravel-deploy`: **`https://github.com/erwinwidianto0/multibasa-laravel`** menggunakan perintah subtree push:
      ```bash
      git subtree push --prefix=Laravel laravel-deploy main
      ```
      Hal ini memastikan instalasi production cPanel (`/home/sasanali/multibasa-laravel`) yang di-clone dari repo standalone tersebut dapat langsung menerima pembaruan secara utuh via `git pull origin main`.
+   - **WordPress.org Official Plugin SVN (Free Edition Releases & Directory Assets):** Ketika pengguna meminta merilis pembaruan versi plugin Free (mis. `1.0.1`, `1.1.0`) atau mengganti aset direktori WordPress.org (`dist/wp-org-assets/`), gunakan working copy lokal resmi **`/Users/sfstore09/multibasa-svn`** (`~/multibasa-svn` -> `https://plugins.svn.wordpress.org/multibasa`, username `multibasa`):
+     1. Untuk update kode: naikkan `Version:` di `wordpress/wp-content/plugins/multibasa/multibasa.php` + `Stable tag:` & `== Changelog ==` di `readme.txt`, lalu build Free `.zip` via `bash .agents/skills/wp-plugin-release-and-monetize/scripts/build-release.sh wordpress/wp-content/plugins/multibasa dist --edition=free`.
+     2. Stage ke SVN secara otomatis & aman menggunakan `bash .agents/skills/wp-plugin-release-and-monetize/scripts/stage-wp-org-svn.sh dist/multibasa-<VERSION>.zip` (atau `--assets-only` bila hanya mengganti icon/banner/screenshot di `dist/wp-org-assets/`). Script ini melakukan `svn update`, validasi `Version == Stable tag`, anti-timpa tag lama, anti-`src/Pro/`, mirror `trunk/` & `tags/<VERSION>/` tanpa folder dobel, salin 10 aset allowlist tanpa `banner.svg`/`.DS_Store`, `svn add`/`svn rm`, dan set `svn:mime-type`.
+     3. **DILARANG** meminta atau menyimpan SVN Password pengguna; selalu serahkan 1 perintah akhir kepada pengguna untuk dijalankan interaktif di terminalnya: `cd ~/multibasa-svn && svn ci -m "Release <VERSION>" --username multibasa`.
 6. **Sinkronisasi Otomatis Perubahan Fitur Plugin → Landing Page Storefront Laravel (MANDATORY PLUGIN-TO-STOREFRONT SYNC):**
    - **SETIAP KALI** ada penambahan fitur baru, perubahan perilaku fitur, pemindahan menu/pengaturan, atau pembaruan spesifikasi pada plugin WordPress (`wordpress/wp-content/plugins/multibasa/`), AI agent **WAJIB langsung memperbarui Landing Page / Storefront Laravel secara otomatis** tanpa menunggu instruksi manual dari pengguna agar informasi di landing page selalu 100% akurat dan sinkron dengan plugin saat ini.
    - **Cakupan sinkronisasi wajib (Bilingual ID & EN 1:1):**
@@ -37,13 +41,16 @@ This workspace houses **two distinct PHP applications** sharing one strict API c
 /Applications/XAMPP/xamppfiles/htdocs/ide/
 ├── wordpress/                           # Local WordPress 6.x installation (plugin lives in wp-content/plugins/<slug>/)
 ├── Laravel/                             # Laravel 11/12 Storefront, License API, Customer Portal & Pro Auto-Updater
-├── dist/                                # Built Free .zip, Pro .zip & release-manifest.json
+├── dist/                                # Built Free .zip, Pro .zip, wp-org-assets/ & release-manifest.json
 └── roadmap.html                         # Live auto-synced A–Z progress tracker (http://localhost/ide/roadmap.html)
+
+/Users/sfstore09/multibasa-svn/          # Official WordPress.org SVN working copy (trunk/, tags/, assets/)
 ```
 
-### Git Remotes Contract
+### Git Remotes & WordPress.org SVN Contract
 - **Monorepo / WordPress:** `origin` -> `https://github.com/erwinwidianto0/multibasa.git` (Push: `git push origin main`)
 - **Laravel Standalone:** `laravel-deploy` -> `https://github.com/erwinwidianto0/multibasa-laravel.git` (Push: `git subtree push --prefix=Laravel laravel-deploy main`)
+- **WordPress.org Official SVN (Free Edition):** `/Users/sfstore09/multibasa-svn` -> `https://plugins.svn.wordpress.org/multibasa` (Public: `https://wordpress.org/plugins/multibasa/`, Username: `multibasa`, Stage: `bash .agents/skills/wp-plugin-release-and-monetize/scripts/stage-wp-org-svn.sh ...`, User Commit: `cd ~/multibasa-svn && svn ci -m "Release <VERSION>" --username multibasa`)
 
 > **CRITICAL SCOPE SEPARATION:**
 > * Apply **Section 3 (WordPress Rules)** strictly to our custom plugin files under `wordpress/wp-content/plugins/<slug>/` (never modify WordPress core files in `wp-admin/` or `wp-includes/`).
@@ -57,7 +64,7 @@ This workspace houses **two distinct PHP applications** sharing one strict API c
 - **PHP Runtime:** `/Applications/XAMPP/xamppfiles/bin/php` (PHP 8.2.4 NTS — supports both WordPress 6.4–6.8+ and Laravel 11/12). Always verify with `php -l` and `error_reporting(E_ALL)`.
 - **Node / npm & Composer:** Node v24 (`node`, `npm`) and `composer` available.
 - **macOS Shell Gotcha:** Bare `head` on this machine may resolve to Perl LWP `head`. Always use `/usr/bin/head` (or `jq`/`python3`).
-- **Safety Boundary:** Never modify `wp-config.php`, production `.env`, live databases, or unrelated folders outside this workspace without explicit user consent.
+- **Safety Boundary:** Never modify `wp-config.php`, production `.env`, live databases, or unrelated folders outside this workspace without explicit user consent. Exception: `/Users/sfstore09/multibasa-svn` is the sanctioned WordPress.org SVN working copy — AI may stage verified Free releases or allowlisted directory assets there via `stage-wp-org-svn.sh` when the user instructs a WordPress.org plugin/asset update, while leaving the final interactive `svn ci` (with SVN Password) to the user.
 
 All PHP code across **both** our WordPress plugin (`wordpress/wp-content/plugins/<slug>/`) and `Laravel/` must emit **zero warnings and zero `E_DEPRECATED` notices** on PHP 8.2, 8.3, and 8.4+ (with the WordPress plugin also keeping `Requires PHP: 8.0` syntax compatibility):
 1. **Explicit Property Declarations (PHP 8.2+):** Never create dynamic properties. Declare every property with visibility and type.
@@ -294,6 +301,10 @@ Applies to **both** our WordPress plugin (`wordpress/wp-content/plugins/<slug>/`
 | WordPress plugin core, DB schema, BYOK AI adapters, HTML tokenizer, Elementor/WooCommerce/SEO/`.po`-`.mo`-`.l10n.php` | `wp-ai-translator-builder` |
 | WordPress Admin React SPA, License & White-Label tab, Gutenberg switcher block, vanilla JS floating switcher | `wp-admin-ui-react` |
 | Unit tests, PHP 8.0–8.4+ compatibility verification, security audit, local WordPress E2E testing | `wp-plugin-qa-and-testing` |
-| Free vs Pro separation, WordPress.org compliance, `self-hosted-license-client`, dual-edition `.zip` & `release-manifest.json` | `wp-plugin-release-and-monetize` |
+| Free vs Pro separation, WordPress.org compliance, `self-hosted-license-client`, dual-edition `.zip`, `release-manifest.json` & **WordPress.org SVN release/asset updates (`~/multibasa-svn`)** | `wp-plugin-release-and-monetize` |
+| WordPress.org 18 Plugin Directory guidelines, GPL compatibility, trademark/naming, trialware check & Plugin Check (PCP) findings review | `wp-plugin-directory-guidelines` |
+| WordPress backend performance diagnostics (DB queries, autoloaded options, object caching, cron, HTTP API, Server-Timing / Query Monitor) | `wp-performance` |
 | Laravel 12 License Server (`Laravel/`), Storefront, **Midtrans** (QRIS/VA/E-Wallet) + **Manual Bank Transfer**, Customer Portal & Signed Pro Auto-Updater | `laravel-license-server` |
 | UI redesign, React dashboard/settings/table/chart/form components, atau peningkatan tampilan anti-AI-slop menggunakan **Arc UI (`uiarc.dev`)** | `arc` |
+
+> **Skill Precedence:** Project rules in `AGENTS.md` (including PHP 8.0–8.4+, `Requires at least: 6.4`, `LanguageStorage`, `OutputFilter`, RBAC, and `multibasa` Free vs `multibasa-pro` separation) always override generic WordPress 7.0+ guidance inside imported upstream skills.
