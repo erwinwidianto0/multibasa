@@ -94,21 +94,21 @@
     <!-- Crisp Divider -->
     <line x1="56" y1="284" x2="700" y2="284" stroke="#D5E4DD" stroke-width="1"/>
 
-    <!-- Clean 2x3 High-Scannability Module Checklist (Including Auto Translate, Matching multibasa.com/fitur) -->
+    <!-- Clean 2x3 High-Scannability Module Checklist (100% Free Edition Features) -->
     <g font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Inter, sans-serif" font-size="15" fill="#1E293B">
       <!-- Column 1 -->
       <g transform="translate(56, 310)">
         <circle cx="8" cy="7.5" r="8" fill="#E6F6F0"/>
         <path d="M4.5 7.7 L7 10.2 L11.8 5" fill="none" stroke="#0F766E" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-        <text x="25" y="12.5" font-weight="600" fill="#0F172A">Auto Translate (1-Click AI)</text>
-        <text x="25" y="30.5" font-size="12.5" fill="#64748B">Full-site wizard &amp; background bulk queue</text>
+        <text x="25" y="12.5" font-weight="600" fill="#0F172A">Unlimited Target Languages</text>
+        <text x="25" y="30.5" font-size="12.5" fill="#64748B">Setup wizard, RTL support &amp; URL folders</text>
       </g>
 
       <g transform="translate(56, 368)">
         <circle cx="8" cy="7.5" r="8" fill="#E6F6F0"/>
         <path d="M4.5 7.7 L7 10.2 L11.8 5" fill="none" stroke="#0F766E" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
         <text x="25" y="12.5" font-weight="600" fill="#0F172A">Live Visual Editor</text>
-        <text x="25" y="30.5" font-size="12.5" fill="#64748B">Click &amp; edit text, links, images &amp; meta</text>
+        <text x="25" y="30.5" font-size="12.5" fill="#64748B">Click &amp; edit text, links, images &amp; menus</text>
       </g>
 
       <g transform="translate(56, 426)">
@@ -122,8 +122,8 @@
       <g transform="translate(392, 310)">
         <circle cx="8" cy="7.5" r="8" fill="#E6F6F0"/>
         <path d="M4.5 7.7 L7 10.2 L11.8 5" fill="none" stroke="#0F766E" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-        <text x="25" y="12.5" font-weight="600" fill="#0F172A">Multilingual SEO &amp; UTF-8 Slugs</text>
-        <text x="25" y="30.5" font-size="12.5" fill="#64748B">hreflang, sitemaps, Yoast &amp; Rank Math</text>
+        <text x="25" y="12.5" font-weight="600" fill="#0F172A">Core Multilingual SEO &amp; RTL</text>
+        <text x="25" y="30.5" font-size="12.5" fill="#64748B">hreflang tags, canonicals &amp; clean URLs</text>
       </g>
 
       <g transform="translate(392, 368)">
@@ -136,7 +136,7 @@
       <g transform="translate(392, 426)">
         <circle cx="8" cy="7.5" r="8" fill="#E6F6F0"/>
         <path d="M4.5 7.7 L7 10.2 L11.8 5" fill="none" stroke="#0F766E" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-        <text x="25" y="12.5" font-weight="600" fill="#0F172A">Glossary, Locks &amp; Analytics</text>
+        <text x="25" y="12.5" font-weight="600" fill="#0F172A">Glossary, Roles &amp; Security</text>
         <text x="25" y="30.5" font-size="12.5" fill="#64748B">AES-256-GCM keys · 100% local MySQL</text>
       </g>
     </g>
@@ -167,15 +167,15 @@
       <text x="943" y="49" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Inter, sans-serif" font-size="12" font-weight="700" fill="#0F172A">MultiBasa</text>
       <text x="943" y="62" font-family="-apple-system, sans-serif" font-size="8.8" fill="#64748B">BYOK WordPress AI translation, zero per-word fees</text>
 
-      <!-- Real Top-Right Header Pills: Setup Wizard + Bilingual v1.0.0 -->
+      <!-- Real Top-Right Header Pills: Setup Wizard + MultiBasa v1.0.0 -->
       <rect x="1302" y="39" width="90" height="24" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
       <circle cx="1316" cy="51" r="4.5" fill="none" stroke="#475569" stroke-width="1.2"/>
       <polygon points="1318.2,48.8 1316.8,52.2 1313.8,53.2 1315.2,49.8" fill="#475569"/>
       <text x="1326" y="54.5" font-family="-apple-system, sans-serif" font-size="9.5" font-weight="600" fill="#334155">Setup Wizard</text>
 
-      <rect x="1398" y="39" width="100" height="24" rx="12" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="1"/>
+      <rect x="1398" y="39" width="102" height="24" rx="12" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="1"/>
       <circle cx="1410" cy="51" r="2.6" fill="#0F766E"/>
-      <text x="1418" y="54.5" font-family="-apple-system, sans-serif" font-size="9.5" font-weight="600" fill="#334155">Bilingual v1.0.0</text>
+      <text x="1418" y="54.5" font-family="-apple-system, sans-serif" font-size="9.5" font-weight="600" fill="#334155">MultiBasa v1.0.0</text>
 
       <!-- Real Left Vertical Sidebar Nav Card inside Admin SPA -->
       <rect x="902" y="80" width="128" height="146" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
