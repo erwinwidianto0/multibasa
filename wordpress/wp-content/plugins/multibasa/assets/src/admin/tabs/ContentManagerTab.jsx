@@ -445,7 +445,7 @@ export default function ContentManagerTab({
 
 			{mode === 'posts' && (
 				<section className={ui.surfaceCard} aria-label={t('Daftar konten WordPress', 'WordPress content list')}>
-					<div className={ui.surfaceBody} style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+					<div className={`${ui.surfaceBody} mlbs-filter-bar`}>
 						<select
 							className={ui.select}
 							style={{ maxWidth: '210px' }}
@@ -475,7 +475,7 @@ export default function ContentManagerTab({
 
 						<select
 							className={ui.select}
-							style={{ maxWidth: '170px' }}
+							style={{ maxWidth: '190px' }}
 							value={transStatus}
 							onChange={(e) => setTransStatus(e.target.value)}
 						>
@@ -489,7 +489,7 @@ export default function ContentManagerTab({
 						<input
 							type="search"
 							className="mlbs-input"
-							style={{ maxWidth: '240px' }}
+							style={{ maxWidth: '260px' }}
 							placeholder={t('Cari judul konten...', 'Search title...')}
 							value={search}
 							onChange={(e) => setSearch(e.target.value)}
@@ -497,7 +497,7 @@ export default function ContentManagerTab({
 								if (e.key === 'Enter') loadPosts(1);
 							}}
 						/>
-						<Button variant="secondary" size="sm" onClick={() => loadPosts(1)}>
+						<Button variant="secondary" onClick={() => loadPosts(1)}>
 							{t('Cari', 'Search')}
 						</Button>
 						<span className={ui.surfaceMeta} style={{ marginLeft: 'auto' }}>
@@ -775,7 +775,7 @@ export default function ContentManagerTab({
 						<div className="mlbs-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
 							<div>
 								<label className="mlbs-label">{t('Judul', 'Title')}</label>
-								<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+								<div className="mlbs-split">
 									<input type="text" className="mlbs-input" value={editorData.source?.post_title || ''} readOnly />
 									<input
 										type="text"
@@ -792,7 +792,7 @@ export default function ContentManagerTab({
 							</div>
 							<div>
 								<label className="mlbs-label">{t('Slug URL (UTF-8)', 'URL Slug (UTF-8)')}</label>
-								<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+								<div className="mlbs-split">
 									<input className="mlbs-input mlbs-mono" value={editorData.source?.slug || ''} readOnly />
 									<input
 										className="mlbs-input mlbs-mono"
@@ -809,7 +809,7 @@ export default function ContentManagerTab({
 							</div>
 							<div>
 								<label className="mlbs-label">{t('Ringkasan (Excerpt)', 'Excerpt')}</label>
-								<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+								<div className="mlbs-split">
 									<textarea className="mlbs-textarea" rows={3} value={editorData.source?.post_excerpt || ''} readOnly />
 									<textarea
 										className="mlbs-textarea"
@@ -826,7 +826,7 @@ export default function ContentManagerTab({
 							</div>
 							<div>
 								<label className="mlbs-label">{t('Konten', 'Content')}</label>
-								<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+								<div className="mlbs-split">
 									<textarea className="mlbs-textarea" rows={8} value={editorData.source?.post_content || ''} readOnly />
 									<textarea
 										className="mlbs-textarea"
@@ -843,7 +843,7 @@ export default function ContentManagerTab({
 							</div>
 							<div>
 								<label className="mlbs-label">{t('SEO Title (Yoast / Rank Math / AIOSEO / SEOPress / Core)', 'SEO Title (Yoast / Rank Math / AIOSEO / SEOPress / Core)')}</label>
-								<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+								<div className="mlbs-split">
 									<input className="mlbs-input" value={editorData.source?.seo_title || ''} readOnly />
 									<input
 										className="mlbs-input"
@@ -859,7 +859,7 @@ export default function ContentManagerTab({
 							</div>
 							<div>
 								<label className="mlbs-label">{t('SEO Meta Deskripsi', 'SEO Meta Description')}</label>
-								<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+								<div className="mlbs-split">
 									<textarea className="mlbs-textarea" rows={2} value={editorData.source?.meta_description || ''} readOnly />
 									<textarea
 										className="mlbs-textarea"
@@ -876,7 +876,7 @@ export default function ContentManagerTab({
 							</div>
 							<div>
 								<label className="mlbs-label">Focus Keyword</label>
-								<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+								<div className="mlbs-split">
 									<input className="mlbs-input" value={editorData.source?.focus_keyword || ''} readOnly />
 									<input
 										className="mlbs-input"
@@ -918,7 +918,7 @@ export default function ContentManagerTab({
 							{(itemEditorData.fields || []).map((f, idx) => (
 								<div key={f.key}>
 									<label className="mlbs-label">{f.label}</label>
-									<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+									<div className="mlbs-split">
 										{f.multiline ? (
 											<>
 												<textarea className="mlbs-textarea" rows={4} value={f.source || ''} readOnly />

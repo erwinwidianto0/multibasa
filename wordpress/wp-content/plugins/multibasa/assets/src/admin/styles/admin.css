@@ -91,22 +91,17 @@
 .mlbs-admin input[type="email"],
 .mlbs-admin input[type="number"],
 .mlbs-admin input[type="search"].mlbs-input {
-	min-height: var(--control-height-sm);
-	padding: 0 var(--space-3);
-}
-
-.mlbs-admin input[type="text"]:not(.mlbs-input),
-.mlbs-admin input[type="password"]:not(.mlbs-input),
-.mlbs-admin input[type="url"]:not(.mlbs-input),
-.mlbs-admin input[type="email"]:not(.mlbs-input) {
+	height: var(--control-height-md);
 	min-height: var(--control-height-md);
+	padding: 0 var(--space-3);
 }
 
 .wp-core-ui .mlbs-admin select,
 .mlbs-admin select {
 	appearance: none;
 	-webkit-appearance: none;
-	height: auto;
+	height: var(--control-height-md);
+	min-height: var(--control-height-md);
 	padding: 0 var(--space-8) 0 var(--space-3);
 	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23666666' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 	background-repeat: no-repeat;
@@ -117,9 +112,10 @@
 
 .wp-core-ui .mlbs-admin select.mlbs-select,
 .mlbs-admin select.mlbs-select {
-	min-height: var(--control-height-sm);
-	max-width: none;
-	font-size: var(--text-sm);
+	height: var(--control-height-md);
+	min-height: var(--control-height-md);
+	max-width: var(--field-max-width, 520px);
+	font-size: var(--text-field);
 }
 
 .mlbs-admin textarea {
@@ -493,9 +489,8 @@
 .mlbs-select,
 .mlbs-textarea {
 	width: 100%;
-	max-width: 480px;
+	max-width: var(--field-max-width, 520px);
 	box-sizing: border-box;
-	padding: 8px 12px;
 	border: 1px solid var(--border-strong);
 	border-radius: var(--radius-control);
 	font-family: var(--font-body);
@@ -506,10 +501,51 @@
 	transition: border-color var(--duration-fast) var(--ease-standard);
 }
 
+.mlbs-input,
+.mlbs-select {
+	height: var(--control-height-md);
+	min-height: var(--control-height-md);
+}
+
+.mlbs-input {
+	padding: 0 var(--space-3);
+}
+
 .mlbs-textarea {
 	min-height: 92px;
+	padding: var(--space-3);
 	line-height: 1.5;
 	resize: vertical;
+}
+
+.mlbs-filter-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.mlbs-filter-bar .mlbs-select,
+.mlbs-filter-bar select.mlbs-select {
+	width: auto;
+	min-width: 170px;
+	max-width: 220px;
+}
+
+.mlbs-filter-bar .mlbs-input {
+	width: 100%;
+	max-width: 260px;
+}
+
+.mlbs-table .mlbs-input,
+.mlbs-table .mlbs-select,
+.wp-core-ui .mlbs-admin .mlbs-table select.mlbs-select {
+	width: 100%;
+	max-width: 100%;
+	height: var(--control-height-sm);
+	min-height: var(--control-height-sm);
+	border-radius: calc(var(--radius-control) - 2px);
+	font-size: var(--text-sm);
 }
 
 .mlbs-input:focus,
@@ -523,7 +559,7 @@
 .mlbs-field {
 	display: flex;
 	flex-direction: column;
-	gap: 6px;
+	gap: var(--space-2);
 	min-width: 0;
 }
 
@@ -531,7 +567,7 @@
 .mlbs-admin .mlbs-field .mlbs-input,
 .mlbs-admin .mlbs-field .mlbs-select,
 .mlbs-admin .mlbs-field .mlbs-textarea {
-	max-width: 560px;
+	max-width: var(--field-max-width, 520px);
 }
 
 .mlbs-label {
@@ -540,9 +576,9 @@
 	gap: 6px;
 	margin: 0;
 	font-size: var(--text-sm);
-	font-weight: 600;
+	font-weight: 500;
 	color: var(--foreground);
-	line-height: 1.35;
+	line-height: var(--leading-body);
 }
 
 .mlbs-muted {
@@ -603,12 +639,14 @@
 	align-items: center;
 	justify-content: center;
 	gap: var(--space-2);
-	min-height: var(--control-height-sm);
+	min-height: var(--control-height-md);
 	padding: 0 var(--space-4);
 	border-radius: var(--radius-control);
 	font-family: var(--font-body);
 	font-size: var(--text-sm);
 	font-weight: 500;
+	line-height: var(--leading-body);
+	white-space: nowrap;
 	cursor: pointer;
 	border: 1px solid var(--border);
 	background: var(--surface);
@@ -882,10 +920,11 @@
 
 .mlbs-modal-body .mlbs-input,
 .mlbs-modal-body .mlbs-select,
-.mlbs-modal-body .mlbs-textarea {
+.mlbs-modal-body .mlbs-textarea,
+.wp-core-ui .mlbs-admin .mlbs-modal-body select.mlbs-select {
 	max-width: 100%;
 	width: 100%;
-	border-radius: 10px;
+	border-radius: var(--radius-control);
 	box-sizing: border-box;
 }
 

@@ -291,19 +291,24 @@ export default function GlossaryTab({ settings, catalog, uiLang = 'id', onNotify
 						</div>
 						<div className={ui.settingControl} style={{ width: '100%' }}>
 							<div className={ui.fieldRow}>
-								<select
-									id={`${id}-loc`}
-									className={`${ui.select} ${ui.selectCompact}`}
-									value={form.target_locale}
-									onChange={(e) => setForm({ ...form, target_locale: e.target.value })}
-								>
-									<option value="*">{t('Semua bahasa (*)', 'All languages (*)')}</option>
-									{targets.map((loc) => (
-										<option key={loc} value={loc}>
-											{catalog?.[loc]?.native || loc} ({loc})
-										</option>
-									))}
-								</select>
+								<div className="mlbs-field" style={{ flex: '0 1 210px' }}>
+									<label htmlFor={`${id}-loc`} className="mlbs-label">
+										{t('Target bahasa', 'Target language')}
+									</label>
+									<select
+										id={`${id}-loc`}
+										className={ui.select}
+										value={form.target_locale}
+										onChange={(e) => setForm({ ...form, target_locale: e.target.value })}
+									>
+										<option value="*">{t('Semua bahasa (*)', 'All languages (*)')}</option>
+										{targets.map((loc) => (
+											<option key={loc} value={loc}>
+												{catalog?.[loc]?.native || loc} ({loc})
+											</option>
+										))}
+									</select>
+								</div>
 								<div className={ui.fieldGrow}>
 									<Input
 										label={t('Catatan singkat (opsional)', 'Short note (optional)')}
@@ -336,7 +341,7 @@ export default function GlossaryTab({ settings, catalog, uiLang = 'id', onNotify
 						</p>
 					</div>
 					<div className={ui.toolbarGroup}>
-						<div className={ui.searchWrap}>
+						<div className={`${ui.searchWrap} ${ui.toolbarSearchWrap}`}>
 							<SearchField
 								label={t('Cari istilah', 'Search terms')}
 								placeholder={t('Cari istilah...', 'Search terms...')}
@@ -350,7 +355,7 @@ export default function GlossaryTab({ settings, catalog, uiLang = 'id', onNotify
 								}}
 							/>
 						</div>
-						<Button variant="secondary" size="sm" onClick={() => loadTerms(search)}>
+						<Button variant="secondary" onClick={() => loadTerms(search)}>
 							{t('Cari', 'Search')}
 						</Button>
 					</div>

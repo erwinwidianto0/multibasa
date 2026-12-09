@@ -1058,7 +1058,7 @@ final class OutputFilter {
 		}
 
 		$ver = defined( 'MLBS_VERSION' ) ? MLBS_VERSION : '1.0.0';
-		wp_enqueue_script( 'mlbs-dynamic-dom', MLBS_URL . 'assets/frontend/dynamic-dom.js', array(), $ver, true );
+		wp_enqueue_script( 'mlbs-dynamic-dom', MLBS_URL . 'assets/frontend/dynamic-dom.js', array(), $ver, array( 'in_footer' => true, 'strategy' => 'defer' ) );
 		$dyn_cfg = array(
 			'map'               => $plain_map,
 			'excludedSelectors' => $this->router->get_excluded_selectors(),

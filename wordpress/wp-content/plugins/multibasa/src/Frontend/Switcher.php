@@ -70,7 +70,7 @@ final class Switcher {
 		}
 		$ver = defined( 'MLBS_VERSION' ) ? MLBS_VERSION : '1.0.0';
 		wp_register_style( 'mlbs-switcher', MLBS_URL . 'assets/frontend/switcher.css', array(), $ver );
-		wp_register_script( 'mlbs-switcher', MLBS_URL . 'assets/frontend/switcher.js', array(), $ver, true );
+		wp_register_script( 'mlbs-switcher', MLBS_URL . 'assets/frontend/switcher.js', array(), $ver, array( 'in_footer' => true, 'strategy' => 'defer' ) );
 	}
 
 	/**
@@ -793,7 +793,7 @@ final class Switcher {
 		$ver                   = defined( 'MLBS_VERSION' ) ? MLBS_VERSION : '1.0.0';
 
 		wp_enqueue_style( 'mlbs-switcher', MLBS_URL . 'assets/frontend/switcher.css', array(), $ver );
-		wp_enqueue_script( 'mlbs-switcher', MLBS_URL . 'assets/frontend/switcher.js', array(), $ver, true );
+		wp_enqueue_script( 'mlbs-switcher', MLBS_URL . 'assets/frontend/switcher.js', array(), $ver, array( 'in_footer' => true, 'strategy' => 'defer' ) );
 	}
 
 	/**

@@ -513,10 +513,10 @@ export function VisualStringsPanel({ targetLocale, catalog, uiLang = 'id', onNot
 				<span className="mlbs-badge mlbs-num">Total: {total} {t('string', 'strings')}</span>
 			</div>
 
-			<div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '14px', alignItems: 'center' }}>
+			<div className="mlbs-filter-bar" style={{ marginBottom: '14px' }}>
 				<select
 					className="mlbs-select"
-					style={{ maxWidth: '240px' }}
+					style={{ maxWidth: '220px' }}
 					aria-label={t('Filter cakupan halaman', 'Filter page scope')}
 					value={scope}
 					onChange={(e) => {
@@ -545,7 +545,7 @@ export function VisualStringsPanel({ targetLocale, catalog, uiLang = 'id', onNot
 					onChange={(e) => setSearch(e.target.value)}
 					onKeyDown={(e) => e.key === 'Enter' && load(1)}
 				/>
-				<button type="button" className="mlbs-btn mlbs-btn-sm" onClick={() => load(1)}>
+				<button type="button" className="mlbs-btn" onClick={() => load(1)}>
 					{t('Cari', 'Search')}
 				</button>
 			</div>
@@ -563,7 +563,7 @@ export function VisualStringsPanel({ targetLocale, catalog, uiLang = 'id', onNot
 				</div>
 			) : (
 				<>
-					<div style={{ overflowX: 'auto' }}>
+					<div className="mlbs-table-wrap">
 						<table className="mlbs-table">
 							<thead>
 								<tr>
@@ -1060,7 +1060,7 @@ export function SlugsPanel({ targetLocale, settings, catalog, uiLang = 'id', onN
 			<div className="mlbs-filter-bar" style={{ marginBottom: '14px' }}>
 				<select
 					className="mlbs-select"
-					style={{ maxWidth: '180px' }}
+					style={{ maxWidth: '210px' }}
 					value={postType}
 					onChange={(e) => {
 						setPostType(e.target.value);
@@ -1077,7 +1077,7 @@ export function SlugsPanel({ targetLocale, settings, catalog, uiLang = 'id', onN
 				<input
 					type="search"
 					className="mlbs-input"
-					style={{ maxWidth: '220px' }}
+					style={{ maxWidth: '260px' }}
 					placeholder={t('Cari judul atau slug...', 'Search title or slug...')}
 					value={search}
 					onChange={(e) => setSearch(e.target.value)}
@@ -1085,7 +1085,7 @@ export function SlugsPanel({ targetLocale, settings, catalog, uiLang = 'id', onN
 				<button type="button" className="mlbs-btn" onClick={() => load(1)}>
 					{t('Cari', 'Search')}
 				</button>
-				<span className="mlbs-badge mlbs-num">
+				<span className="mlbs-badge mlbs-num" style={{ marginLeft: 'auto' }}>
 					{total} {t('item', 'items')}
 				</span>
 			</div>
@@ -1330,7 +1330,7 @@ export function SeoMetaPanel({ targetLocale, catalog, uiLang = 'id', onNotify })
 			<div className="mlbs-filter-bar" style={{ marginBottom: '14px' }}>
 				<select
 					className="mlbs-select"
-					style={{ maxWidth: '180px' }}
+					style={{ maxWidth: '210px' }}
 					value={postType}
 					onChange={(e) => {
 						setPostType(e.target.value);
@@ -1346,7 +1346,7 @@ export function SeoMetaPanel({ targetLocale, catalog, uiLang = 'id', onNotify })
 				<input
 					type="search"
 					className="mlbs-input"
-					style={{ maxWidth: '220px' }}
+					style={{ maxWidth: '260px' }}
 					placeholder={t('Cari judul konten...', 'Search content title...')}
 					value={search}
 					onChange={(e) => setSearch(e.target.value)}
@@ -1373,7 +1373,7 @@ export function SeoMetaPanel({ targetLocale, catalog, uiLang = 'id', onNotify })
 										border: '1px solid var(--ui-border)',
 										borderRadius: '10px',
 										padding: '14px',
-										background: 'var(--ui-surface-subtle, #f8fafc)',
+										background: 'var(--ui-canvas)',
 										display: 'flex',
 										flexDirection: 'column',
 										gap: '10px',

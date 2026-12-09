@@ -280,8 +280,9 @@ final class WooCommercePricing {
 			'.mlbs-wc-pricing-group{border-top:1px solid #e5e7eb;margin-top:10px;padding-top:10px;}'
 			. '.mlbs-wc-pricing-head{margin:0 0 8px!important;padding:5px 12px!important;font-weight:600;color:#1e293b;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}'
 			. '.mlbs-wc-pricing-badge{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;}'
-			. '.mlbs-wc-var-pricing{border-top:1px dashed #dcdcde;margin-top:8px;padding-top:8px;clear:both;}'
-			. '.mlbs-wc-var-pricing-title{margin:0 0 6px;font-size:12px;font-weight:600;color:#1e293b;}'
+			. '.mlbs-wc-var-pricing{border-top:1px dashed #dcdcde;margin-top:8px;padding-top:10px;clear:both;overflow:hidden;}'
+			. '.mlbs-wc-var-pricing-title{margin:0 0 8px;font-size:12px;font-weight:600;color:#1e293b;}'
+			. '.mlbs-wc-var-pricing .form-row input.mlbs-wc-price-input{width:100%;max-width:100%;float:none;box-sizing:border-box;}'
 			. '.mlbs-wc-pricing-note{margin:4px 12px 10px!important;padding:8px 10px!important;background:#f8fafc;border-left:3px solid #059669;color:#475569;font-size:12px;}'
 		);
 	}

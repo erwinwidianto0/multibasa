@@ -480,7 +480,7 @@ export default function GettextTab({ settings, catalog, uiLang = 'id', canManage
 						/>
 					</div>
 
-					<div className={ui.searchWrap}>
+					<div className={`${ui.searchWrap} ${ui.toolbarSearchWrap}`}>
 						<SearchField
 							label={t('Cari teks string', 'Search strings')}
 							placeholder={t('Cari teks string...', 'Search strings...')}
