@@ -28,6 +28,7 @@ import LanguagesTab from './tabs/LanguagesTab';
 import ProvidersTab from './tabs/ProvidersTab';
 import SetupWizard from './tabs/SetupWizard';
 import SwitcherTab from './tabs/SwitcherTab';
+import AddonsTab from './tabs/AddonsTab';
 
 const NAV_ICONS = {
 	dashboard: LayoutGrid,
@@ -38,6 +39,7 @@ const NAV_ICONS = {
 	gettext: Languages,
 	glossary: BookOpen,
 	switcher: SlidersHorizontal,
+	addons: Puzzle,
 };
 
 function NavIcon({ name, icon: CustomIcon }) {
@@ -54,6 +56,7 @@ const DEFAULT_TAB_SLUGS = {
 	gettext: 'multibasa-gettext',
 	glossary: 'multibasa-glossary',
 	switcher: 'multibasa-switcher',
+	addons: 'multibasa-addons',
 };
 
 function mergeNavExtensions(baseItems, extensionTabs) {
@@ -221,6 +224,7 @@ export default function App({ config }) {
 				{ id: 'gettext', label: navLabels.gettext },
 				{ id: 'glossary', label: navLabels.glossary },
 				{ id: 'switcher', label: navLabels.switcher },
+				{ id: 'addons', label: navLabels.addons },
 			]
 		: [
 				{ id: 'dashboard', label: navLabels.dashboard },
@@ -416,6 +420,7 @@ export default function App({ config }) {
 										onNotify={notify}
 									/>
 								)}
+								{canManage && tab === 'addons' && <AddonsTab uiLang={uiLang} />}
 								{activeExtensionTab &&
 									activeExtensionTab.render({
 										settings,

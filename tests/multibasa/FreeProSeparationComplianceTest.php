@@ -151,6 +151,16 @@ final class FreeProSeparationComplianceTest {
 			throw new \RuntimeException( 'UpgradeTab.jsx must not exist in Free plugin sources.' );
 		}
 
+		if ( ! file_exists( ABSPATH . 'assets/src/admin/tabs/AddonsTab.jsx' ) ) {
+			throw new \RuntimeException( 'AddonsTab.jsx must exist as the informational companion directory.' );
+		}
+		$addons_jsx = (string) file_get_contents( ABSPATH . 'assets/src/admin/tabs/AddonsTab.jsx' );
+		foreach ( array( '<Switch', 'type="checkbox"', 'fetch(', '<iframe' ) as $disallowed_ui ) {
+			if ( str_contains( $addons_jsx, $disallowed_ui ) ) {
+				throw new \RuntimeException( "AddonsTab.jsx must remain purely informational without {$disallowed_ui}." );
+			}
+		}
+
 		// Verify neutral extension hook files retain documented integration points.
 		$hook_expectations = array(
 			'src/Frontend/Router.php'           => array( 'multibasa_request_query_vars', 'multibasa_excluded_query_vars', 'multibasa_localized_post_url', 'multibasa_localized_internal_url' ),

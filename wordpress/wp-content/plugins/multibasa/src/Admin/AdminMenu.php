@@ -46,6 +46,7 @@ final class AdminMenu {
 		'gettext'   => 'multibasa-gettext',
 		'glossary'  => 'multibasa-glossary',
 		'switcher'  => 'multibasa-switcher',
+		'addons'    => 'multibasa-addons',
 	);
 
 	public function __construct( Plugin $plugin ) {
@@ -208,7 +209,7 @@ final class AdminMenu {
 		if ( ! defined( 'MLBS_BASENAME' ) || $file !== MLBS_BASENAME ) {
 			return $out;
 		}
-		$out[] = '<a href="' . esc_url( 'https://multibasa.com/en/docs' ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Docs & FAQs', 'multibasa' ) . '</a>';
+		$out[] = '<a href="' . esc_url( 'https://multibasa.com/docs' ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Docs & FAQs', 'multibasa' ) . '</a>';
 		return $out;
 	}
 
@@ -242,6 +243,7 @@ final class AdminMenu {
 				'gettext'   => 'Theme & Plugins',
 				'glossary'  => 'Glossary',
 				'switcher'  => 'Switcher & Settings',
+				'addons'    => 'Add-ons',
 			)
 			: array(
 				'dashboard' => 'Ringkasan',
@@ -252,6 +254,7 @@ final class AdminMenu {
 				'gettext'   => 'Tema & Plugin',
 				'glossary'  => 'Glosarium',
 				'switcher'  => 'Switcher & Sistem',
+				'addons'    => 'Add-ons',
 			);
 		$submenus  = (array) apply_filters( 'multibasa_admin_submenus', $submenus, $admin_lang );
 		$tab_slugs = (array) apply_filters( 'multibasa_admin_tab_slugs', self::TAB_SLUGS );

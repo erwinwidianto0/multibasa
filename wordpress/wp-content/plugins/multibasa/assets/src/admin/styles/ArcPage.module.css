@@ -700,7 +700,62 @@ select.selectCompact {
 	color: #ffffff;
 }
 
+.addonsGrid {
+	margin: 0;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.addonItem {
+	margin: 0;
+	padding: var(--space-4) var(--space-6);
+	border-bottom: 1px solid var(--border-subtle);
+	border-right: 1px solid var(--border-subtle);
+	display: grid;
+	gap: var(--space-1);
+	align-content: start;
+}
+
+.addonItem:nth-child(2n) {
+	border-right: 0;
+}
+
+.addonItem:nth-last-child(-n + 2) {
+	border-bottom: 0;
+}
+
+.addonTitle {
+	font-size: var(--text-sm);
+	font-weight: 600;
+	line-height: var(--leading-body);
+	color: var(--foreground);
+}
+
+.addonDesc {
+	margin: 0;
+	font-size: var(--text-xs);
+	line-height: var(--leading-body);
+	color: var(--text-secondary);
+}
+
 @media (max-width: 860px) {
+	.addonsGrid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.addonItem {
+		padding: var(--space-4);
+		border-right: 0;
+	}
+
+	.addonItem:nth-last-child(-n + 2) {
+		border-bottom: 1px solid var(--border-subtle);
+	}
+
+	.addonItem:last-child {
+		border-bottom: 0;
+	}
+
 	.settingRow {
 		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-3);

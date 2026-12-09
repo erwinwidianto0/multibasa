@@ -316,7 +316,7 @@ final class WooCommercePricing {
 					: 'No currencies are mapped to your target languages yet. Map each language to a currency (e.g. English -> USD) in '
 			);
 			echo '<a href="' . esc_url( $settings_url ) . '">';
-			echo esc_html( $is_id ? 'MultiBasa → Tampilan & Routing' : 'MultiBasa → Display & Routing' );
+			echo esc_html( $is_id ? 'MultiBasa → Switcher & Sistem → Integrasi & WooCommerce' : 'MultiBasa → Switcher & Settings → Integrations & WooCommerce' );
 			echo '</a>.</p></div>';
 			return;
 		}
@@ -382,7 +382,7 @@ final class WooCommercePricing {
 					: 'Other active target languages do not have a mapped currency yet (using base store price). Configure in '
 			);
 			echo '<a href="' . esc_url( $settings_url ) . '">';
-			echo esc_html( $is_id ? 'MultiBasa → Tampilan & Routing' : 'MultiBasa → Display & Routing' );
+			echo esc_html( $is_id ? 'MultiBasa → Switcher & Sistem → Integrasi & WooCommerce' : 'MultiBasa → Switcher & Settings → Integrations & WooCommerce' );
 			echo '</a>.</p>';
 		}
 

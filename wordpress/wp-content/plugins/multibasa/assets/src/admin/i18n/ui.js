@@ -20,6 +20,7 @@ export const NAV_LABELS = {
 		gettext: 'Tema & Plugin',
 		glossary: 'Glosarium',
 		switcher: 'Switcher & Sistem',
+		addons: 'Add-ons',
 	},
 	en: {
 		dashboard: 'Overview',
@@ -30,6 +31,7 @@ export const NAV_LABELS = {
 		gettext: 'Theme & Plugins',
 		glossary: 'Glossary',
 		switcher: 'Switcher & Settings',
+		addons: 'Add-ons',
 	},
 };
 

@@ -122,8 +122,8 @@
       <g transform="translate(392, 310)">
         <circle cx="8" cy="7.5" r="8" fill="#E6F6F0"/>
         <path d="M4.5 7.7 L7 10.2 L11.8 5" fill="none" stroke="#0F766E" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-        <text x="25" y="12.5" font-weight="600" fill="#0F172A">Core Multilingual SEO &amp; RTL</text>
-        <text x="25" y="30.5" font-size="12.5" fill="#64748B">hreflang tags, canonicals &amp; clean URLs</text>
+        <text x="25" y="12.5" font-weight="600" fill="#0F172A">SEO Meta, Slugs &amp; Sitemaps</text>
+        <text x="25" y="30.5" font-size="12.5" fill="#64748B">Yoast/Rank Math, UTF-8 slugs &amp; hreflang</text>
       </g>
 
       <g transform="translate(392, 368)">
@@ -175,7 +175,7 @@
 
       <rect x="1398" y="39" width="102" height="24" rx="12" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="1"/>
       <circle cx="1410" cy="51" r="2.6" fill="#0F766E"/>
-      <text x="1418" y="54.5" font-family="-apple-system, sans-serif" font-size="9.5" font-weight="600" fill="#334155">MultiBasa v1.0.0</text>
+      <text x="1418" y="54.5" font-family="-apple-system, sans-serif" font-size="9.5" font-weight="600" fill="#334155">MultiBasa v1.1.0</text>
 
       <!-- Real Left Vertical Sidebar Nav Card inside Admin SPA -->
       <rect x="902" y="80" width="128" height="146" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>

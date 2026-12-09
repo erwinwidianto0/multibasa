@@ -28,39 +28,6 @@ const PROVIDER_LABELS = {
 	libretranslate: 'LibreTranslate',
 };
 
-const ADDONS_DISMISS_KEY = 'mlbs_optional_addons_dismissed_v1';
-
-const OPTIONAL_ADDONS = [
-	{
-		id: 'bulk-queue',
-		titleId: 'Async Background Bulk Queue (WP-Cron / Action Scheduler)',
-		titleEn: 'Async Background Bulk Queue (WP-Cron / Action Scheduler)',
-		descId: 'Antrean terjemahan massal di latar belakang server yang tetap berjalan otomatis saat tab browser ditutup.',
-		descEn: 'Server-side Action Scheduler / WP-Cron background bulk queue that keeps translating even after you close the browser tab.',
-	},
-	{
-		id: 'auto-translate',
-		titleId: 'Auto-Translate on Publish & Update',
-		titleEn: 'Auto-Translate on Publish & Update',
-		descId: 'Memicu antrean terjemahan latar belakang secara otomatis setiap kali artikel, halaman, atau produk baru diterbitkan atau diperbarui.',
-		descEn: 'Automatically queues background translations whenever posts, pages, or products are published or updated.',
-	},
-	{
-		id: 'analytics',
-		titleId: 'Cookieless Local & Realtime Analytics',
-		titleEn: 'Cookieless Local & Realtime Analytics',
-		descId: 'Statistik kunjungan dan perpindahan bahasa lokal tanpa cookie atau IP mentah, menghormati DNT/GPC, plus ekspor CSV.',
-		descEn: 'Cookie-free local traffic and language-switch stats with zero raw IPs, DNT/GPC respect, and CSV export.',
-	},
-	{
-		id: 'agency-branding',
-		titleId: 'Agency White-Label & Pro Updater',
-		titleEn: 'Agency White-Label & Pro Updater',
-		descId: 'Penyesuaian nama plugin dan label menu WP Admin untuk proyek situs klien agensi plus updater terintegrasi.',
-		descEn: 'Custom plugin branding and WP Admin menu labels for client agency sites with built-in updates.',
-	},
-];
-
 export default function DashboardTab({
 	settings,
 	flagsUrl = '',
@@ -83,13 +50,6 @@ export default function DashboardTab({
 	const [testingAi, setTestingAi] = useState(false);
 	const [flushingPerma, setFlushingPerma] = useState(false);
 	const [activityTab, setActivityTab] = useState(null);
-	const [addonsDismissed, setAddonsDismissed] = useState(() => {
-		try {
-			return typeof window !== 'undefined' && window.localStorage?.getItem(ADDONS_DISMISS_KEY) === '1';
-		} catch (_e) {
-			return false;
-		}
-	});
 
 	const load = (silent = false) => {
 		if (silent && stats) {
@@ -126,15 +86,6 @@ export default function DashboardTab({
 				setStats((prev) => (prev ? { ...prev, onboarding: { ...prev.onboarding, dismissed: true } } : prev));
 			})
 			.catch((e) => onNotify(e.message || t('Gagal menyimpan status panduan.', 'Failed to dismiss onboarding.'), 'err'));
-	};
-
-	const dismissOptionalAddons = () => {
-		setAddonsDismissed(true);
-		try {
-			window.localStorage?.setItem(ADDONS_DISMISS_KEY, '1');
-		} catch (_e) {
-			// Ignore storage failures in strict private-browsing contexts.
-		}
 	};
 
 	const runQuickAiTest = () => {
@@ -811,47 +762,6 @@ export default function DashboardTab({
 
 				{currentActivityTab.render()}
 			</section>
-
-			{canManage && extensions.length === 0 && !addonsDismissed && (
-				<section className={styles.surfaceCard} aria-labelledby="mlbs-addons-heading">
-					<div className={styles.surfaceHead}>
-						<div className={styles.surfaceTitleGroup}>
-							<h3 id="mlbs-addons-heading" className={styles.surfaceTitle}>
-								{t('Add-on Opsional', 'Optional Add-ons')}
-							</h3>
-							<p className={styles.surfaceMeta}>
-								{t(
-									'Semua fitur inti (termasuk SEO, Slug URL, XML Sitemap, dan Terjemahkan Semua) terbuka penuh tanpa batas bahasa. Untuk antrean latar belakang WP-Cron, auto-translate publish/update, analitik, dan white-label, tersedia plugin pendamping terpisah (MultiBasa Pro) di luar WordPress.org.',
-									'All core features (including SEO, URL Slugs, XML Sitemaps, and interactive Translate All) are unlocked with unlimited languages. Server-side WP-Cron bulk queues, publish/update auto-translate, analytics, and white-label branding are available via the standalone companion plugin (MultiBasa Pro).'
-								)}
-							</p>
-						</div>
-						<div className={styles.surfaceTools}>
-							<a
-								href="https://multibasa.com/"
-								target="_blank"
-								rel="noopener noreferrer"
-								className={styles.actionLink}
-							>
-								<span>{t('Kunjungi multibasa.com', 'Visit multibasa.com')}</span>
-								<ExternalLink size={14} strokeWidth={1.75} aria-hidden="true" />
-							</a>
-							<Button variant="ghost" size="sm" onClick={dismissOptionalAddons}>
-								{t('Tutup', 'Dismiss')}
-							</Button>
-						</div>
-					</div>
-
-					<dl className={styles.addonsGrid}>
-						{OPTIONAL_ADDONS.map((addon) => (
-							<div key={addon.id} className={styles.addonItem}>
-								<dt className={styles.addonTitle}>{t(addon.titleId, addon.titleEn)}</dt>
-								<dd className={styles.addonDesc}>{t(addon.descId, addon.descEn)}</dd>
-							</div>
-						))}
-					</dl>
-				</section>
-			)}
 		</div>
 	);
 }
