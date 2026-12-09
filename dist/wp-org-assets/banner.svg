@@ -175,7 +175,7 @@
 
       <rect x="1398" y="39" width="102" height="24" rx="12" fill="#F1F5F9" stroke="#E2E8F0" stroke-width="1"/>
       <circle cx="1410" cy="51" r="2.6" fill="#0F766E"/>
-      <text x="1418" y="54.5" font-family="-apple-system, sans-serif" font-size="9.5" font-weight="600" fill="#334155">MultiBasa v1.1.0</text>
+      <text x="1418" y="54.5" font-family="-apple-system, sans-serif" font-size="9.5" font-weight="600" fill="#334155">MultiBasa v1.1.1</text>
 
       <!-- Real Left Vertical Sidebar Nav Card inside Admin SPA -->
       <rect x="902" y="80" width="128" height="146" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>

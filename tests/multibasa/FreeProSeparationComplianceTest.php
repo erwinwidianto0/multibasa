@@ -186,7 +186,8 @@ final class FreeProSeparationComplianceTest {
 	 * and zero Pro/gating tokens in shipped PHP/JS/CSS.
 	 */
 	public function test_built_free_zip_has_zero_bundled_pro_files_or_gating(): void {
-		$zip_path = dirname( ABSPATH, 4 ) . '/dist/multibasa-1.1.0.zip';
+		$zip_ver  = defined( 'MLBS_VERSION' ) ? MLBS_VERSION : '1.1.1';
+		$zip_path = dirname( ABSPATH, 4 ) . '/dist/multibasa-' . $zip_ver . '.zip';
 		if ( ! file_exists( $zip_path ) || ! class_exists( '\\ZipArchive' ) ) {
 			return;
 		}

@@ -4,7 +4,7 @@ Tags: translate, multilingual, translation, woocommerce, elementor
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -106,7 +106,7 @@ By default, your translation tables and language catalogs are kept safe on unins
 
 == Screenshots ==
 
-1. MultiBasa Overview dashboard (`v1.1.0`) with live translation coverage, active language progress, and system health.
+1. MultiBasa Overview dashboard with live translation coverage, active language progress, and system health.
 2. Unlimited Language (102 locales) & URL Routing settings with automatic RTL support.
 3. BYOK AI Provider configuration with AES-256-GCM encryption, model selection, and backup failover.
 4. Content Translations workspace with Content & CPTs, URL Slugs, SEO & Meta tabs, and interactive Translate All.
@@ -115,6 +115,10 @@ By default, your translation tables and language catalogs are kept safe on unins
 7. Language Switcher builder (10 styles x 10 themes) organized in clean sub-tabs with Integrations, Privacy & Backup.
 
 == Changelog ==
+
+= 1.1.1 =
+* Added a permanently dismissible WordPress.org honest review invitation card (`review_notice_dismissed`) strictly inside the MultiBasa Overview screen for Administrators after active translation milestones.
+* Added settings sanitization and unit test coverage for `review_notice_dismissed`.
 
 = 1.1.0 =
 * Moved full Multilingual SEO Meta support to Free Core: translate SEO titles, meta descriptions, focus keywords, OpenGraph (Facebook), and Twitter metadata for Yoast SEO, Rank Math, AIOSEO, SEOPress, and WordPress Core fallback, including a dedicated SEO & Meta tab in Content translations, SERP length limits (65 / 160 chars), localized canonicals, Live Visual Editor inline SEO fields, Side-by-Side/Post List SEO toggles, and JSON/CSV/XLIFF SEO export/import.

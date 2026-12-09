@@ -75,6 +75,7 @@ final class Settings {
 			'excluded_selectors'         => array( '.notranslate', '[data-no-translation]' ),
 			'translator_roles'           => array(),
 			'onboarding_dismissed'       => false,
+			'review_notice_dismissed'    => false,
 			'telemetry_opt_in'           => false,
 			'delete_data_on_uninstall'   => false,
 		);
@@ -504,6 +505,7 @@ final class Settings {
 			'excluded_selectors'         => $excluded_selectors,
 			'translator_roles'           => $translator_roles,
 			'onboarding_dismissed'       => ! empty( $raw['onboarding_dismissed'] ),
+			'review_notice_dismissed'    => ! empty( $raw['review_notice_dismissed'] ),
 			'telemetry_opt_in'           => ! empty( $raw['telemetry_opt_in'] ),
 			'delete_data_on_uninstall'   => ! empty( $raw['delete_data_on_uninstall'] ),
 		);

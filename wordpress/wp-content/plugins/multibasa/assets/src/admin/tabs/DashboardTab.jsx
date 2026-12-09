@@ -50,6 +50,7 @@ export default function DashboardTab({
 	const [testingAi, setTestingAi] = useState(false);
 	const [flushingPerma, setFlushingPerma] = useState(false);
 	const [activityTab, setActivityTab] = useState(null);
+	const [reviewDismissed, setReviewDismissed] = useState(() => Boolean(settings?.review_notice_dismissed));
 
 	const load = (silent = false) => {
 		if (silent && stats) {
@@ -86,6 +87,21 @@ export default function DashboardTab({
 				setStats((prev) => (prev ? { ...prev, onboarding: { ...prev.onboarding, dismissed: true } } : prev));
 			})
 			.catch((e) => onNotify(e.message || t('Gagal menyimpan status panduan.', 'Failed to dismiss onboarding.'), 'err'));
+	};
+
+	const dismissReviewNotice = () => {
+		setReviewDismissed(true);
+		api.saveSettings({ review_notice_dismissed: true })
+			.then((res) => {
+				if (res?.settings) {
+					onSettingsUpdated?.(res.settings);
+				}
+				setStats((prev) => (prev ? { ...prev, review_notice: { dismissed: true } } : prev));
+			})
+			.catch((e) => {
+				setReviewDismissed(false);
+				onNotify(e.message || t('Gagal menyimpan status pemberitahuan.', 'Failed to dismiss notice.'), 'err');
+			});
 	};
 
 	const runQuickAiTest = () => {
@@ -342,6 +358,14 @@ export default function DashboardTab({
 
 	const ob = stats.onboarding || {};
 	const showOnboarding = !ob.dismissed && !(ob.step_languages && ob.step_provider && ob.step_translation);
+	const showReviewInvite =
+		canManage &&
+		!showOnboarding &&
+		!reviewDismissed &&
+		!settings?.review_notice_dismissed &&
+		!stats.review_notice?.dismissed &&
+		(Number(stats.translations?.translated_objects || 0) >= 3 ||
+			Number(stats.translations?.total_entries || 0) >= 10);
 	const health = stats.system_health || {};
 	const outdatedTotal = Number(stats.outdated_total || 0);
 	const providerName = PROVIDER_LABELS[health.provider] || health.provider || 'AI';
@@ -762,6 +786,48 @@ export default function DashboardTab({
 
 				{currentActivityTab.render()}
 			</section>
+
+			{showReviewInvite && (
+				<section className={styles.surfaceCard} aria-labelledby="mlbs-review-invite-heading">
+					<div className={styles.surfaceHead} style={{ borderBottom: 0 }}>
+						<div className={styles.surfaceTitleGroup}>
+							<h3 id="mlbs-review-invite-heading" className={styles.surfaceTitle}>
+								{t('Merasa terbantu dengan MultiBasa?', 'Finding MultiBasa useful?')}
+							</h3>
+							<p className={styles.surfaceMeta}>
+								{t(
+									'Jika MultiBasa membantu mengelola situs multibahasa Anda, berbagi ulasan jujur di WordPress.org sangat membantu pengembangan selanjutnya. Jika mengalami kendala, forum dukungan kami selalu terbuka.',
+									'If MultiBasa makes managing your multilingual site easier, sharing an honest review on WordPress.org helps other WordPress users discover it. Need help first? Our support forum is always open.'
+								)}
+							</p>
+						</div>
+						<div className={styles.surfaceTools}>
+							<a
+								href="https://wordpress.org/support/plugin/multibasa/reviews/#new-post"
+								target="_blank"
+								rel="noopener noreferrer"
+								className={styles.actionLink}
+								onClick={dismissReviewNotice}
+							>
+								<span>{t('Tulis ulasan jujur', 'Leave an honest review')}</span>
+								<ExternalLink size={14} strokeWidth={1.75} aria-hidden="true" />
+							</a>
+							<a
+								href="https://wordpress.org/support/plugin/multibasa/"
+								target="_blank"
+								rel="noopener noreferrer"
+								className={styles.actionLink}
+							>
+								<span>{t('Forum dukungan', 'Support forum')}</span>
+								<ExternalLink size={14} strokeWidth={1.75} aria-hidden="true" />
+							</a>
+							<Button variant="ghost" size="sm" onClick={dismissReviewNotice}>
+								{t('Tutup', 'Dismiss')}
+							</Button>
+						</div>
+					</div>
+				</section>
+			)}
 		</div>
 	);
 }

@@ -266,5 +266,13 @@ final class SettingsTest {
 		if ( 'deepl' !== $valid['fallback_provider'] ) {
 			throw new \RuntimeException( 'Valid distinct fallback_provider should persist, got: ' . $valid['fallback_provider'] );
 		}
+
+		if ( false !== ( $defaults['review_notice_dismissed'] ?? null ) ) {
+			throw new \RuntimeException( 'review_notice_dismissed must default to false.' );
+		}
+		$dismissed_clean = $settings->sanitize( array( 'review_notice_dismissed' => '1' ) );
+		if ( true !== $dismissed_clean['review_notice_dismissed'] ) {
+			throw new \RuntimeException( 'review_notice_dismissed must sanitize truthy input to true.' );
+		}
 	}
 }

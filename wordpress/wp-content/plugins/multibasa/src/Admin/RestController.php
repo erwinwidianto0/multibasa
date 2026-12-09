@@ -876,6 +876,9 @@ final class RestController {
 			'system_health'     => $system_health,
 			'recent_logs'       => $recent_logs,
 			'onboarding'        => $onboarding,
+			'review_notice'     => array(
+				'dismissed' => ! empty( $settings['review_notice_dismissed'] ),
+			),
 		);
 
 		return rest_ensure_response( (array) apply_filters( 'multibasa_admin_stats', $stats_payload ) );
