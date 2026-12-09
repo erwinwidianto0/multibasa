@@ -72,12 +72,14 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee('Gratis (Core)')
             ->assertSee('Add-on Pro')
             ->assertSee('Analytics Pengunjung &amp; Realtime Lokal (Tanpa Cookie)', false)
-            ->assertSee('Antrean Bulk Massal &amp; Auto-Translate Saat Publish (Add-on Pro)', false)
+            ->assertSee('Antrean Bulk Latar Belakang &amp; Auto-Translate Saat Publish (Add-on Pro)', false)
             ->assertSee('Pilihan model resmi Google AI Studio terbaru + opsi Model Kustom manual', false)
             ->assertSee('Ekspor &amp; impor terjemahan format JSON, CSV, dan XLIFF 1.2 untuk agensi/CAT tools', false)
             ->assertSee('Live Editor', false)
             ->assertSee('Translated URL Slugs', false)
+            ->assertSee('Translate All', false)
             ->assertSee('Akses Tim Penerjemah (RBAC), Site Health &amp; WP-CLI', false)
+            ->assertDontSee('Gratis + Pro', false)
             ->assertDontSee('SourceStringExtractor :: token_get_all()', false)
             ->assertDontSee('Zero middleman proxy', false)
             ->assertDontSee('hm-subpage-closing', false);
@@ -88,10 +90,12 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee('Free Core')
             ->assertSee('Pro Add-on')
             ->assertSee('Cookieless Local &amp; Realtime Visitor Analytics', false)
-            ->assertSee('Async Bulk Queue &amp; Auto-Translate on Publish (Pro Add-on)', false)
+            ->assertSee('Async Background Bulk Queue &amp; Auto-Translate on Publish (Pro Add-on)', false)
             ->assertSee('Live Editor', false)
             ->assertSee('Translated URL Slugs', false)
-            ->assertSee('Translator Team Roles (RBAC), Site Health &amp; WP-CLI', false);
+            ->assertSee('Translate All', false)
+            ->assertSee('Translator Team Roles (RBAC), Site Health &amp; WP-CLI', false)
+            ->assertDontSee('Free + Pro', false);
 
         // 3. Pricing Page (ID at /id/harga)
         $this->get(lroute('pricing', [], 'id'))
@@ -106,6 +110,8 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee('#komparasi-lengkap')
             ->assertSee('Perbandingan lengkap 24 fitur: Free vs Pro')
             ->assertSee('WooCommerce Multi-Currency &amp; Harga Manual per Bahasa', false)
+            ->assertSee('SEO Meta, Slug URL UTF-8 &amp; XML Sitemap', false)
+            ->assertSee('Translate All', false)
             ->assertSee('Analytics Pengunjung &amp; Realtime Lokal (Add-on Pro)', false)
             ->assertSee('Peran Tim Penerjemah (RBAC), WordPress Site Health &amp; WP-CLI', false)
             ->assertSee('Hitung sendiri penghematan Anda dibanding plugin sewa bulanan')
@@ -185,6 +191,8 @@ class StorefrontNavigationTest extends TestCase
             ->assertSee('Compare all 24 features')
             ->assertSee('Full 24-feature comparison: Free vs Pro')
             ->assertSee('WooCommerce Multi-Currency &amp; Manual Pricing per Language', false)
+            ->assertSee('SEO Meta, UTF-8 URL Slugs &amp; XML Sitemaps', false)
+            ->assertSee('Translate All', false)
             ->assertSee('Cookieless Local &amp; Realtime Visitor Analytics (Pro Add-on)', false)
             ->assertSee('Translator Team Roles (RBAC), WordPress Site Health &amp; WP-CLI', false);
 
@@ -731,6 +739,7 @@ class StorefrontNavigationTest extends TestCase
         $this->assertStringContainsString('WooCommerce HPOS', $termsId);
         $this->assertStringContainsString('Elementor v3/v4 Atomic', $termsId);
         $this->assertStringContainsString('.po/.mo/.json', $termsId);
+        $this->assertStringContainsString('Slug URL UTF-8', $termsId);
         $this->assertStringContainsString('MultiBasa Free (WordPress.org)', $termsId);
         $this->assertStringContainsString('MultiBasa Pro (Add-on Terpisah)', $termsId);
         $this->assertStringContainsString('tidak pernah menghapus hasil terjemahan', $termsId);
@@ -741,6 +750,8 @@ class StorefrontNavigationTest extends TestCase
         $this->assertStringContainsString('WooCommerce HPOS integration', $termsEn);
         $this->assertStringContainsString('Elementor v3/v4 Atomic', $termsEn);
         $this->assertStringContainsString('.po/.mo/.json', $termsEn);
+        $this->assertStringContainsString('UTF-8 URL Slugs', $termsEn);
+        $this->assertStringContainsString('interactive browser Translate All', $termsEn);
         $this->assertStringContainsString('MultiBasa Free (WordPress.org)', $termsEn);
         $this->assertStringContainsString('MultiBasa Pro (Separate Add-on)', $termsEn);
         $this->assertStringContainsString('never deletes translations and never disables built-in Free features', $termsEn);
@@ -757,8 +768,12 @@ class StorefrontNavigationTest extends TestCase
 
         $llms = $this->get('/llms.txt')->assertOk()->getContent();
         $this->assertStringContainsString('WooCommerce HPOS & Multi-Currency Manual Pricing per Language', $llms);
+        $this->assertStringContainsString('Translated UTF-8 URL Slugs', $llms);
+        $this->assertStringContainsString('Multilingual XML Sitemaps', $llms);
+        $this->assertStringContainsString('Interactive Browser Translate All', $llms);
         $this->assertStringContainsString('Elementor v3/v4 Atomic', $llms);
         $this->assertStringContainsString('.po/.mo/.json', $llms);
         $this->assertStringNotContainsString('multibasa-languages', $llms);
+        $this->assertStringNotContainsString('Pro companion add-on (SEO Meta', $llms);
     }
 }

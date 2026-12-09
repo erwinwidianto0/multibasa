@@ -1,23 +1,20 @@
 <?php
 /**
- * Multilingual SEO Metadata (Yoast SEO, Rank Math, AIOSEO),
+ * Multilingual SEO Metadata (Yoast SEO, Rank Math, AIOSEO, SEOPress & WP Core),
  * Translated URL Slugs, and Multilingual XML Sitemaps.
  *
- * Strictly included in MultiBasa Pro companion add-on.
- *
- * @package MultiBasa\Pro\Integrations
+ * @package MultiBasa\Integrations
  */
 
 declare(strict_types=1);
 
-namespace MultiBasa\Pro\Integrations;
+namespace MultiBasa\Integrations;
 
 use MultiBasa\Core\Settings;
 use MultiBasa\Database\TranslationRepo;
-use MultiBasa\Pro\Engine\QueueWorker;
-use MultiBasa\Pro\Frontend\SlugRouter;
 use MultiBasa\Engine\TranslationService;
 use MultiBasa\Frontend\Router;
+use MultiBasa\Frontend\SlugRouter;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -127,38 +124,34 @@ final class SeoTranslator {
 		}
 	}
 
-	public function on_after_translate_post( \WP_Post $post, string $target_locale, bool $overwrite_manual ): void {
-		$this->translate_post_seo( $post, $target_locale, $overwrite_manual );
-	}
+	/**
+	 * Optional per-request flags allowing `/translate/post` callers to suppress automatic SEO or slug pass.
+	 *
+	 * @var bool
+	 */
+	private bool $suppress_post_seo_hook = false;
 
 	/**
-	 * Register dedicated async queue handlers for standalone URL Slugs and SEO Metadata bulk runs.
-	 *
-	 * @param QueueWorker $queue Queue worker instance.
-	 * @return void
+	 * @var bool
 	 */
-	public function register_queue_handlers( QueueWorker $queue ): void {
-		$queue->register_handler(
-			'slugs',
-			function ( mixed $post_id, string $target_locale, array $options ): void {
-				$this->translate_post_slug(
-					(int) $post_id,
-					$target_locale,
-					! empty( $options['overwrite_manual'] )
-				);
-			}
-		);
+	private bool $suppress_post_slug_hook = false;
 
-		$queue->register_handler(
-			'seo',
-			function ( mixed $post_id, string $target_locale, array $options ): void {
-				$this->translate_post_seo_full(
-					(int) $post_id,
-					$target_locale,
-					! empty( $options['overwrite_manual'] )
-				);
-			}
-		);
+	/**
+	 * Temporarily suppress automatic SEO or slug translation inside `mlbs_after_translate_post`.
+	 */
+	public function set_post_hook_suppression( bool $suppress_seo, bool $suppress_slug ): void {
+		$this->suppress_post_seo_hook  = $suppress_seo;
+		$this->suppress_post_slug_hook = $suppress_slug;
+	}
+
+	public function on_after_translate_post( \WP_Post $post, string $target_locale, bool $overwrite_manual ): void {
+		$post_id = (int) $post->ID;
+		if ( ! $this->suppress_post_slug_hook && ! empty( $this->settings->get( 'auto_translate_slugs', true ) ) ) {
+			$this->translate_post_slug( $post_id, $target_locale, $overwrite_manual );
+		}
+		if ( ! $this->suppress_post_seo_hook && ! empty( $this->settings->get( 'enable_seo', true ) ) ) {
+			$this->translate_post_seo_full( $post_id, $target_locale, $overwrite_manual );
+		}
 	}
 
 	/**
@@ -171,7 +164,7 @@ final class SeoTranslator {
 	 */
 	public function translate_post_slug( int $post_id, string $target_locale, bool $overwrite_manual = false ): bool {
 		$post = get_post( $post_id );
-		if ( ! ( $post instanceof \WP_Post ) || '' === trim( (string) $post->post_name ) ) {
+		if ( ! ( $post instanceof \WP_Post ) || '' === trim( (string) $post->post_name ) || $this->router->is_post_excluded( $post_id ) ) {
 			return false;
 		}
 
@@ -237,7 +230,7 @@ final class SeoTranslator {
 	 */
 	public function translate_post_seo_full( int $post_id, string $target_locale, bool $overwrite_manual = false ): bool {
 		$post = get_post( $post_id );
-		if ( ! ( $post instanceof \WP_Post ) ) {
+		if ( ! ( $post instanceof \WP_Post ) || $this->router->is_post_excluded( $post_id ) ) {
 			return false;
 		}
 

@@ -49,8 +49,6 @@ final class SecurityReviewRegressionTest {
 			'src/Database/AnalyticsRepo.php',
 			'src/Engine/QueueWorker.php',
 			'src/Frontend/AnalyticsTracker.php',
-			'src/Frontend/MultilingualSitemapProvider.php',
-			'src/Integrations/SeoTranslator.php',
 			'src/LicenseClient.php',
 			'src/SelfHostedUpdater.php',
 			'assets/frontend/analytics.js',
@@ -61,8 +59,11 @@ final class SecurityReviewRegressionTest {
 			}
 		}
 
-		// Verify Free plugin includes core WooCommerce, Elementor, and hardened Gettext modules.
+		// Verify Free plugin includes core WooCommerce, Elementor, SEO/Slugs/Sitemaps, and hardened Gettext modules.
 		$required_free_files = array(
+			'src/Frontend/SlugRouter.php',
+			'src/Frontend/MultilingualSitemapProvider.php',
+			'src/Integrations/SeoTranslator.php',
 			'src/Integrations/WooCommerceTranslator.php',
 			'src/Integrations/ElementorTranslator.php',
 			'src/Integrations/ElementorSwitcherWidget.php',
@@ -403,6 +404,43 @@ final class SecurityReviewRegressionTest {
 			|| str_contains( $admin_code, "apply_filters( 'multibasa_show_upgrade_menu', true )" )
 		) {
 			throw new \RuntimeException( 'AdminMenu retains disallowed upgrade promo link/styling or default-true filter.' );
+		}
+	}
+
+	public function test_new_free_slug_seo_and_translate_all_endpoints_enforce_rbac_and_sanitization(): void {
+		$rest_code   = (string) file_get_contents( ABSPATH . 'src/Admin/RestController.php' );
+		$plugin_code = (string) file_get_contents( ABSPATH . 'src/Core/Plugin.php' );
+
+		// 1. /translate/site-inventory must be restricted to manage_options ($admin_perm).
+		if ( ! preg_match( "/'\/translate\/site-inventory'.*?'permission_callback'\s*=>\s*\\\$admin_perm/s", $rest_code ) ) {
+			throw new \RuntimeException( '/translate/site-inventory must require Administrator ($admin_perm).' );
+		}
+
+		// 2. /translate/item/ai must use object-level can_access_requested_item + authoritative DB sources.
+		if ( ! preg_match( "/'\/translate\/item\/ai'.*?'permission_callback'\s*=>\s*array\(\s*\\\$this,\s*'can_access_requested_item'\s*\)/s", $rest_code ) ) {
+			throw new \RuntimeException( '/translate/item/ai must enforce can_access_requested_item.' );
+		}
+
+		// 3. /slugs/save & /seo-meta/save must enforce can_ai_translate_requested_post + post access checks.
+		foreach ( array( "'/slugs/save'", "'/seo-meta/save'" ) as $route ) {
+			if ( ! preg_match( '/' . preg_quote( $route, '/' ) . ".*?'permission_callback'\s*=>\s*array\(\s*\\\$this,\s*'can_ai_translate_requested_post'\s*\)/s", $rest_code ) ) {
+				throw new \RuntimeException( "{$route} must enforce can_ai_translate_requested_post." );
+			}
+		}
+
+		// 4. TranslationRepo boundary must sanitize slugs and SEO meta rows unconditionally.
+		$dirty_slug = TranslationRepo::sanitize_translation_text( 'post', 'slug', 'original-post', '%d9%85%d8%b1%d8%ad%d8%a8%d8%a7<script>alert(1)</script>' );
+		if ( str_contains( $dirty_slug, '%' ) || str_contains( $dirty_slug, '<' ) || str_contains( strtolower( $dirty_slug ), 'script' ) ) {
+			throw new \RuntimeException( 'Slug sanitization leaked unsafe/percent-encoded characters: ' . $dirty_slug );
+		}
+		$dirty_seo = TranslationRepo::sanitize_translation_text( 'seo', '_mlbs_seo_title', 'Home', '<script>x()</script>Optimized Title' );
+		if ( str_contains( $dirty_seo, '<' ) || str_contains( strtolower( $dirty_seo ), 'script' ) ) {
+			throw new \RuntimeException( 'SEO sanitization retained HTML/script tags: ' . $dirty_seo );
+		}
+
+		// 5. Plugin::filter_live_editor_save_extra must enforce strict key allowlist on SEO saves.
+		if ( ! str_contains( $plugin_code, '$keys    = $key_map[ $field_key ] ?? null;' ) ) {
+			throw new \RuntimeException( 'Plugin Live Editor SEO save must enforce strict key allowlist.' );
 		}
 	}
 }

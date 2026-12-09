@@ -1,7 +1,6 @@
 import apiFetch from '@wordpress/api-fetch';
 import { BarChart3, Layers, ShieldCheck } from 'lucide-react';
 import LicenseTab from './LicenseTab';
-import ProLanguageSettings from './ProLanguageSettings';
 import ProSettingsPanel from './ProSettingsPanel';
 import { ProHealthRows, buildProDashboardActivityTab } from './ProDashboardAddon';
 import ProQueueShell from './components/ProQueueShell';
@@ -53,17 +52,8 @@ const extension = {
 	id: 'multibasa-pro',
 	exportExcludeKeys: ['enable_analytics', 'analytics_identify_users', 'analytics_respect_dnt'],
 	slotHandlers: {
-		languagesSettings: {
-			getDefaults: (settings) => ({
-				auto_translate_slugs: Boolean(settings?.auto_translate_slugs ?? true),
-			}),
-			getSavePayload: (form) => ({
-				auto_translate_slugs: Boolean(form?.auto_translate_slugs),
-			}),
-		},
 		generalSettings: {
 			getDefaults: (settings) => ({
-				enable_seo: settings?.enable_seo !== false,
 				enable_analytics: Boolean(settings?.enable_analytics),
 				analytics_exclude_admins:
 					settings?.analytics_exclude_admins !== undefined ? Boolean(settings.analytics_exclude_admins) : true,
@@ -75,7 +65,6 @@ const extension = {
 	},
 	slots: {
 		shellBanner: (ctx) => <ProQueueShell settings={ctx.settings} uiLang={ctx.uiLang} onNotify={ctx.onNotify} />,
-		languagesSettings: (ctx) => <ProLanguageSettings {...ctx} />,
 		generalSettings: (ctx) => <ProSettingsPanel {...ctx} />,
 		dashboardHealthRows: (ctx) => <ProHealthRows {...ctx} />,
 		dashboardActivityTabs: (ctx) => [buildProDashboardActivityTab(ctx)],
@@ -106,7 +95,7 @@ const extension = {
 			translatorAllowed: true,
 			slug: 'multibasa-bulk',
 			icon: Layers,
-			label: { id: 'Massal & SEO', en: 'Bulk & SEO' },
+			label: { id: 'Antrean Massal', en: 'Bulk Queue' },
 			render: (ctx) => <BulkTranslateTabWrapper {...ctx} />,
 		},
 		{

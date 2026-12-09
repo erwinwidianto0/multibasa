@@ -28,36 +28,6 @@
 		},
 	};
 
-	// Map Pro SEO & Translated URL Slug fields delivered via generic `ctx.extra_fields`.
-	api.registerItemSource(function (ctx, list, sharedState) {
-		var extras = (ctx && Array.isArray(ctx.extra_fields)) ? ctx.extra_fields : [];
-		extras.forEach(function (ef) {
-			if (!ef || (!String(ef.source || '').trim() && !String(ef.translated || '').trim())) return;
-			var isSlug = Boolean(ef.isSlug);
-			list.push({
-				uid: ef.uid || ('extra:' + ef.key),
-				kind: ef.kind || 'seo',
-				objectId: (sharedState.pageContext && sharedState.pageContext.postId) || 0,
-				fieldKey: ef.key,
-				region: ef.region || 'meta',
-				typeLabel: ef.typeLabel || ef.label || ef.key,
-				source: ef.source || '',
-				translated: ef.translated || '',
-				multiline: Boolean(ef.multiline),
-				disableLockTerm: isSlug,
-				extraMeta: { isSlug: isSlug },
-				isManual: Boolean(ef.is_manual),
-			});
-		});
-	});
-
-	api.registerTranslatePayload(function (item) {
-		if (item && item.extraMeta && item.extraMeta.isSlug) {
-			return { is_slug: true };
-		}
-		return {};
-	});
-
 	function runAutoTranslateBuilder() {
 		if (localState.autoRunning) return;
 		var sharedState = api.getState();

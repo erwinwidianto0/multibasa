@@ -9,7 +9,6 @@ import SegmentedControl from '../../../../multibasa/assets/src/admin/components/
 import { Skeleton } from '../../../../multibasa/assets/src/admin/components/arc/skeleton/skeleton';
 import { Switch } from '../../../../multibasa/assets/src/admin/components/arc/switch/switch';
 import ui from '../../../../multibasa/assets/src/admin/styles/ArcPage.module.css';
-import { ImportExportPanel, MenusMediaPanel, SeoMetaPanel, SlugsPanel, VisualStringsPanel } from './BulkExtraTabs';
 
 export default function BulkTranslateTab({
 	settings,
@@ -386,11 +385,11 @@ export default function BulkTranslateTab({
 		<div className={ui.page}>
 			<header className={ui.header}>
 				<div className={ui.headingGroup}>
-					<h2 className={ui.title}>{t('Terjemahan massal', 'Bulk translate')}</h2>
+					<h2 className={ui.title}>{t('Antrean massal & auto-translate', 'Background bulk queue & auto-translate')}</h2>
 					<p className={ui.subtitle}>
 						{t(
-							'Kelola terjemahan konten, produk WooCommerce, slug URL UTF-8, metadata SEO, menu, media, dan kategori dalam satu ruang kerja.',
-							'Manage content, WooCommerce products, native UTF-8 URL slugs, SEO metadata, menus, media, and taxonomy translations in one workspace.'
+							'Jalankan antrean terjemahan massal di latar belakang (WP-Cron / Action Scheduler) dan aktifkan terjemahan otomatis saat Publish atau Update.',
+							'Run server-side background translation queues (WP-Cron / Action Scheduler) and enable automatic translations on Publish or Update.'
 						)}
 					</p>
 				</div>
@@ -398,15 +397,10 @@ export default function BulkTranslateTab({
 
 			<div className="mlbs-bulk-toolbar">
 				<SegmentedControl
-					label={t('Pilih cakupan terjemahan', 'Select translation scope')}
+					label={t('Pilih cakupan antrean latar belakang', 'Select background queue scope')}
 					options={[
 						{ value: 'posts', label: t('Konten dan produk', 'Content and products') },
-						{ value: 'slugs', label: t('Slug URL', 'URL slugs') },
-						{ value: 'seo', label: t('SEO dan meta', 'SEO and meta') },
-						{ value: 'menus_media', label: t('Menu dan media', 'Menus and media') },
 						{ value: 'taxonomies', label: t('Kategori dan situs', 'Terms and site') },
-						{ value: 'visual_strings', label: t('String visual', 'Visual strings') },
-						{ value: 'import_export', label: t('Ekspor & impor', 'Export & import') },
 					]}
 					value={mode}
 					onValueChange={setMode}
@@ -431,65 +425,26 @@ export default function BulkTranslateTab({
 						(fullSiteRunning ? (
 							<Button variant="danger" size="sm" onClick={onStopFullSiteAll}>
 								<Square size={14} strokeWidth={1.75} aria-hidden="true" />
-								{t('Hentikan Auto ALL', 'Stop Auto ALL')}
+								{t('Hentikan Antrean ALL', 'Stop Background ALL')}
 							</Button>
 						) : (
 							<Button
 								size="sm"
 								disabled={targets.length === 0}
 								title={t(
-									'Pilih cakupan yang ingin diterjemahkan otomatis (Konten dan produk, Slug URL, SEO dan meta, Menu dan media, Kategori dan situs).',
-									'Choose scopes to auto-translate (Content and products, URL slugs, SEO and meta, Menus and media, Terms and site).'
+									'Antrekan terjemahan latar belakang untuk seluruh situs (Konten dan produk, Slug URL, SEO dan meta, Menu dan media, Kategori dan situs).',
+									'Queue server-side background translations across your site (Content and products, URL slugs, SEO and meta, Menus and media, Terms and site).'
 								)}
 								onClick={openAllModal}
 							>
 								<Globe size={14} strokeWidth={1.75} aria-hidden="true" />
-								{t(`Terjemahkan semua (${targets.length})`, `Auto translate all (${targets.length})`)}
+								{t(`Antrean Semua (${targets.length})`, `Queue All (${targets.length})`)}
 							</Button>
 						))}
 				</div>
 			</div>
 
-			{mode === 'import_export' ? (
-				<ImportExportPanel
-					targetLocale={targetLocale}
-					targets={targets}
-					catalog={catalog}
-					uiLang={uiLang}
-					onNotify={onNotify}
-				/>
-			) : mode === 'visual_strings' ? (
-				<VisualStringsPanel
-					targetLocale={targetLocale}
-					catalog={catalog}
-					uiLang={uiLang}
-					onNotify={onNotify}
-				/>
-			) : mode === 'slugs' ? (
-				<SlugsPanel
-					targetLocale={targetLocale}
-					catalog={catalog}
-					uiLang={uiLang}
-					onLocalProgress={onLocalProgress}
-					onNotify={onNotify}
-				/>
-			) : mode === 'seo' ? (
-				<SeoMetaPanel
-					targetLocale={targetLocale}
-					catalog={catalog}
-					uiLang={uiLang}
-					onLocalProgress={onLocalProgress}
-					onNotify={onNotify}
-				/>
-			) : mode === 'menus_media' ? (
-				<MenusMediaPanel
-					targetLocale={targetLocale}
-					catalog={catalog}
-					uiLang={uiLang}
-					onLocalProgress={onLocalProgress}
-					onNotify={onNotify}
-				/>
-			) : mode === 'posts' ? (
+			{mode === 'posts' ? (
 				<>
 				{canManage && (
 				<div className="mlbs-card" style={{ marginBottom: '14px' }}>
@@ -1218,9 +1173,7 @@ export default function BulkTranslateTab({
 										),
 										count: allInventory?.counts
 											? (allInventory.counts.posts || 0) +
-												(allInventory.counts.pages || 0) +
 												(allInventory.counts.products || 0) +
-												(allInventory.counts.other_cpts || 0) +
 												(allInventory.counts.comments || 0) +
 												(allInventory.counts.users || 0) +
 												(allInventory.counts.archives || 0)
@@ -1234,24 +1187,18 @@ export default function BulkTranslateTab({
 											'Clean UTF-8 permalinks for all Posts, Pages, CPTs & Products.'
 										),
 										count: allInventory?.counts
-											? (allInventory.counts.posts || 0) +
-												(allInventory.counts.pages || 0) +
-												(allInventory.counts.products || 0) +
-												(allInventory.counts.other_cpts || 0)
+											? (allInventory.counts.posts || 0) + (allInventory.counts.products || 0)
 											: null,
 									},
 									{
 										key: 'seo',
 										title: t('SEO & Meta', 'SEO & Meta'),
 										desc: t(
-											'SEO Title, Meta Description, Focus Keyword & OpenGraph (Yoast/Rank Math/AIOSEO/Core).',
-											'SEO Title, Meta Description, Focus Keyword & OpenGraph (Yoast/Rank Math/AIOSEO/Core).'
+											'SEO Title, Meta Description, Focus Keyword & OpenGraph (Yoast/Rank Math/AIOSEO/SEOPress/Core).',
+											'SEO Title, Meta Description, Focus Keyword & OpenGraph (Yoast/Rank Math/AIOSEO/SEOPress/Core).'
 										),
 										count: allInventory?.counts
-											? (allInventory.counts.posts || 0) +
-												(allInventory.counts.pages || 0) +
-												(allInventory.counts.products || 0) +
-												(allInventory.counts.other_cpts || 0)
+											? (allInventory.counts.posts || 0) + (allInventory.counts.products || 0)
 											: null,
 									},
 									{

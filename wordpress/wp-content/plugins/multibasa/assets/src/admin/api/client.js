@@ -41,8 +41,24 @@ export const api = {
 		apiFetch({ path: `${BASE}/translate/site`, method: 'POST', data: { target_locale, overwrite_manual } }),
 	saveManualSiteIdentity: (locale, blogname, blogdescription) =>
 		apiFetch({ path: `${BASE}/translate/site/manual`, method: 'POST', data: { locale, blogname, blogdescription } }),
-	translatePost: (post_id, target_locale, overwrite_manual = false) =>
-		apiFetch({ path: `${BASE}/translate/post`, method: 'POST', data: { post_id, target_locale, overwrite_manual } }),
+	translatePost: (post_id, target_locale, overwrite_manual = false, options = {}) =>
+		apiFetch({
+			path: `${BASE}/translate/post`,
+			method: 'POST',
+			data: { post_id, target_locale, overwrite_manual, ...options },
+		}),
+	getSiteInventory: () => apiFetch({ path: `${BASE}/translate/site-inventory` }),
+	translateItemAi: (data) => apiFetch({ path: `${BASE}/translate/item/ai`, method: 'POST', data }),
+	listSlugs: (params = {}) => {
+		const qs = new URLSearchParams(params).toString();
+		return apiFetch({ path: `${BASE}/slugs${qs ? `?${qs}` : ''}` });
+	},
+	saveSlug: (data) => apiFetch({ path: `${BASE}/slugs/save`, method: 'POST', data }),
+	listSeoMeta: (params = {}) => {
+		const qs = new URLSearchParams(params).toString();
+		return apiFetch({ path: `${BASE}/seo-meta${qs ? `?${qs}` : ''}` });
+	},
+	saveSeoMeta: (data) => apiFetch({ path: `${BASE}/seo-meta/save`, method: 'POST', data }),
 	getPostTranslations: (id, locale) =>
 		apiFetch({ path: `${BASE}/translate/post/${id}?locale=${encodeURIComponent(locale)}` }),
 	saveManualPostTranslation: (id, locale, translations, elementor_fields = {}) =>

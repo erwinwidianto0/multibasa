@@ -83,8 +83,8 @@
                                     </tr>
                                     <tr>
                                         <td class="px-4 py-2.5 font-medium">{{ __('legal.matrix_r5_label') }}</td>
-                                        <td class="px-4 py-2.5">{{ __('legal.matrix_core_only') }}</td>
-                                        <td class="px-4 py-2.5">{{ __('legal.matrix_pro_addon') }}</td>
+                                        <td class="px-4 py-2.5">{{ __('legal.matrix_included') }}</td>
+                                        <td class="px-4 py-2.5">{{ __('legal.matrix_included') }}</td>
                                     </tr>
                                     <tr>
                                         <td class="px-4 py-2.5 font-medium">{{ __('legal.matrix_r6_label') }}</td>

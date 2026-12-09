@@ -32,6 +32,7 @@ export default function LanguagesTab({
 		target_locales: Array.isArray(settings.target_locales) ? settings.target_locales : [],
 		url_mode: settings.url_mode || 'subdirectory',
 		prefix_default_locale: Boolean(settings.prefix_default_locale),
+		auto_translate_slugs: settings.auto_translate_slugs !== false,
 		...getExtensionDefaults(extensions, 'languagesSettings', settings),
 		enable_multilingual_search: settings.enable_multilingual_search !== false,
 		excluded_paths_text: Array.isArray(settings.excluded_paths) ? settings.excluded_paths.join('\n') : '',
@@ -65,6 +66,7 @@ export default function LanguagesTab({
 			target_locales: form.target_locales,
 			url_mode: form.url_mode,
 			prefix_default_locale: form.prefix_default_locale,
+			auto_translate_slugs: form.auto_translate_slugs,
 			...getExtensionSavePayload(extensions, 'languagesSettings', form),
 			enable_multilingual_search: form.enable_multilingual_search,
 			excluded_paths: String(form.excluded_paths_text || '')
@@ -210,6 +212,26 @@ export default function LanguagesTab({
 						catalog,
 						onNotify,
 					})}
+
+					<div className={ui.settingRowCompact}>
+						<div className={ui.settingCopy}>
+							<span id={`${id}-slugs`} className={ui.settingTitle}>
+								{t('Terjemahkan URL slug otomatis (UTF-8 bersih)', 'Auto-translate URL slugs (Clean UTF-8)')}
+							</span>
+							<p id={`${id}-slugs-hint`} className={ui.settingHint}>
+								{t(
+									'Menulis ulang slug permalink artikel, halaman, produk, dan CPT ke bahasa terjemahan dalam Unicode bersih dengan resolusi anti-404 otomatis.',
+									'Rewrites post, page, product, and CPT permalinks with clean Unicode translated slugs and automatic anti-404 resolution.'
+								)}
+							</p>
+						</div>
+						<Switch
+							aria-labelledby={`${id}-slugs`}
+							aria-describedby={`${id}-slugs-hint`}
+							checked={form.auto_translate_slugs}
+							onCheckedChange={(checked) => patchForm((prev) => ({ ...prev, auto_translate_slugs: checked }))}
+						/>
+					</div>
 
 					<div className={ui.settingRowCompact}>
 						<div className={ui.settingCopy}>

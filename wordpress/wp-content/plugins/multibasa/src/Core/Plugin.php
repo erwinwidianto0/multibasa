@@ -21,14 +21,17 @@ use MultiBasa\Engine\HtmlTokenizer;
 use MultiBasa\Engine\PromptBuilder;
 use MultiBasa\Engine\TranslationService;
 use MultiBasa\Frontend\LiveEditor;
+use MultiBasa\Frontend\MultilingualSitemapProvider;
 use MultiBasa\Frontend\OutputFilter;
 use MultiBasa\Frontend\Router;
+use MultiBasa\Frontend\SlugRouter;
 use MultiBasa\Frontend\Switcher;
 use MultiBasa\Integrations\ContentTranslator;
 use MultiBasa\Integrations\ElementorSwitcherWidget;
 use MultiBasa\Integrations\ElementorTranslator;
 use MultiBasa\Integrations\GettextAiBatch;
 use MultiBasa\Integrations\GettextTranslator;
+use MultiBasa\Integrations\SeoTranslator;
 use MultiBasa\Integrations\WooCommercePricing;
 use MultiBasa\Integrations\WooCommerceTranslator;
 use MultiBasa\Providers\ProviderFactory;
@@ -57,6 +60,8 @@ final class Plugin {
 	private ElementorTranslator $elementor;
 	private WooCommerceTranslator $woocommerce;
 	private WooCommercePricing $woocommerce_pricing;
+	private SlugRouter $slug_router;
+	private SeoTranslator $seo;
 	private GettextTranslator $gettext;
 	private GettextAiBatch $gettext_ai;
 	private Switcher $switcher;
@@ -91,6 +96,8 @@ final class Plugin {
 		$this->elementor           = new ElementorTranslator( $this->settings, $this->translations, $this->translator, $this->router );
 		$this->woocommerce         = new WooCommerceTranslator( $this->settings, $this->translations, $this->translator, $this->content, $this->router );
 		$this->woocommerce_pricing = new WooCommercePricing( $this->settings, $this->router );
+		$this->slug_router         = new SlugRouter( $this->settings, $this->translations, $this->router );
+		$this->seo                 = new SeoTranslator( $this->settings, $this->translations, $this->translator, $this->router, $this->slug_router );
 		$this->gettext             = new GettextTranslator( $this->settings );
 		$this->gettext_ai       = new GettextAiBatch( $this->gettext, $this->translator );
 		$this->switcher         = new Switcher( $this->settings, $this->router );
@@ -127,8 +134,12 @@ final class Plugin {
 		// Auto-run versioned DB schema migrations after plugin upgrades.
 		Schema::maybe_upgrade();
 
-		// Boot multilingual URL router, locale switching, RTL & SEO hreflang early.
+		// Boot multilingual URL router, translated URL slugs, locale switching, RTL & SEO hreflang early.
 		$this->router->register_hooks();
+		$this->slug_router->register_hooks();
+		$this->seo->register_hooks();
+		add_action( 'init', array( $this, 'register_multilingual_sitemap' ), 25 );
+		add_action( 'admin_init', array( $this, 'maybe_backfill_unicode_slugs' ), 20 );
 
 		// Boot frontend translation output filter (no-op on default language).
 		$this->output_filter->register_hooks();
@@ -267,6 +278,14 @@ final class Plugin {
 
 	public function woocommerce_pricing(): WooCommercePricing {
 		return $this->woocommerce_pricing;
+	}
+
+	public function slug_router(): SlugRouter {
+		return $this->slug_router;
+	}
+
+	public function seo(): SeoTranslator {
+		return $this->seo;
 	}
 
 	public function gettext(): GettextTranslator {
@@ -534,6 +553,50 @@ final class Plugin {
 	}
 
 	/**
+	 * Register per-language XML sitemap provider (`/wp-sitemap.xml` -> `/wp-sitemap-multibasa-{lang}-1.xml`).
+	 */
+	public function register_multilingual_sitemap(): void {
+		if ( empty( $this->settings->get( 'enable_seo', true ) ) ) {
+			return;
+		}
+		if ( ! function_exists( 'wp_register_sitemap_provider' ) || ! class_exists( '\WP_Sitemaps_Provider' ) ) {
+			return;
+		}
+		if ( did_action( 'wp_sitemaps_init' ) ) {
+			wp_register_sitemap_provider(
+				'multibasa',
+				new MultilingualSitemapProvider( $this->settings, $this->translations, $this->router )
+			);
+			return;
+		}
+		add_action(
+			'wp_sitemaps_init',
+			function ( mixed $sitemaps ): void {
+				if ( is_object( $sitemaps ) && isset( $sitemaps->registry ) && method_exists( $sitemaps->registry, 'add_provider' ) ) {
+					$sitemaps->registry->add_provider(
+						'multibasa',
+						new MultilingualSitemapProvider( $this->settings, $this->translations, $this->router )
+					);
+				}
+			}
+		);
+	}
+
+	/**
+	 * Normalize legacy percent-encoded `%xx` slugs to clean UTF-8 once after upgrade.
+	 */
+	public function maybe_backfill_unicode_slugs(): void {
+		if ( function_exists( 'wp_installing' ) && wp_installing() ) {
+			return;
+		}
+		if ( '2' === (string) get_option( 'mlbs_slug_unicode_v2', '' ) ) {
+			return;
+		}
+		$this->slug_router->normalize_and_backfill_unicode_slugs( ! empty( $this->settings->get( 'auto_translate_slugs', true ) ) );
+		update_option( 'mlbs_slug_unicode_v2', '2', true );
+	}
+
+	/**
 	 * @param array<string, mixed> $payload Editor payload.
 	 * @return array<string, mixed>
 	 */
@@ -542,6 +605,94 @@ final class Plugin {
 		$is_elementor                = 'builder' === (string) get_post_meta( $pid, '_elementor_edit_mode', true );
 		$payload['is_elementor']     = $is_elementor;
 		$payload['elementor_fields'] = $is_elementor ? $this->elementor->get_editor_fields( $pid, $locale ) : array();
+
+		$post_rows = '' !== $locale ? $this->translations->get_for_object( 'post', $pid, $locale ) : array();
+		$seo_rows  = '' !== $locale ? $this->translations->get_for_object( 'seo', $pid, $locale ) : array();
+		$raw_slug  = rawurldecode( (string) $post->post_name );
+
+		$raw_seo_title = (string) ( get_post_meta( $pid, '_yoast_wpseo_title', true )
+			?: get_post_meta( $pid, 'rank_math_title', true )
+			?: get_post_meta( $pid, '_aioseo_title', true )
+			?: get_post_meta( $pid, '_seopress_titles_title', true )
+			?: '' );
+		$src_seo_title = SeoTranslator::resolve_seo_source_title( $raw_seo_title, (string) $post->post_title );
+		$raw_meta_desc = (string) ( get_post_meta( $pid, '_yoast_wpseo_metadesc', true )
+			?: get_post_meta( $pid, 'rank_math_description', true )
+			?: get_post_meta( $pid, '_aioseo_description', true )
+			?: get_post_meta( $pid, '_seopress_titles_desc', true )
+			?: ( '' !== trim( (string) $post->post_excerpt ) ? $post->post_excerpt : wp_trim_words( wp_strip_all_tags( strip_shortcodes( (string) $post->post_content ) ), 24, '' ) ) );
+		$src_meta_desc = SeoTranslator::trim_seo_length( wp_strip_all_tags( strip_shortcodes( $raw_meta_desc ) ), SeoTranslator::SEO_DESC_MAX_CHARS );
+		$src_focus_kw  = trim(
+			(string) ( get_post_meta( $pid, '_yoast_wpseo_focuskw', true )
+				?: get_post_meta( $pid, 'rank_math_focus_keyword', true )
+				?: '' )
+		);
+
+		$tr_slug       = (string) ( $post_rows['slug']['translated_text'] ?? '' );
+		$tr_seo_title  = (string) ( $seo_rows['_mlbs_seo_title']['translated_text'] ?? $seo_rows['_yoast_wpseo_title']['translated_text'] ?? $seo_rows['rank_math_title']['translated_text'] ?? $seo_rows['_aioseo_title']['translated_text'] ?? $seo_rows['_seopress_titles_title']['translated_text'] ?? '' );
+		$tr_meta_desc  = (string) ( $seo_rows['_mlbs_meta_desc']['translated_text'] ?? $seo_rows['_yoast_wpseo_metadesc']['translated_text'] ?? $seo_rows['rank_math_description']['translated_text'] ?? $seo_rows['_aioseo_description']['translated_text'] ?? $seo_rows['_seopress_titles_desc']['translated_text'] ?? '' );
+		$tr_focus_kw   = (string) ( $seo_rows['_mlbs_focus_kw']['translated_text'] ?? $seo_rows['_yoast_wpseo_focuskw']['translated_text'] ?? $seo_rows['rank_math_focus_keyword']['translated_text'] ?? '' );
+
+		$payload['source']             = is_array( $payload['source'] ?? null ) ? $payload['source'] : array();
+		$payload['translations']       = is_array( $payload['translations'] ?? null ) ? $payload['translations'] : array();
+		$payload['is_manual']          = is_array( $payload['is_manual'] ?? null ) ? $payload['is_manual'] : array();
+		$payload['source']['slug']     = $raw_slug;
+		$payload['source']['seo_title']        = $src_seo_title;
+		$payload['source']['meta_description'] = $src_meta_desc;
+		$payload['source']['focus_keyword']    = $src_focus_kw;
+
+		$payload['translations']['slug']             = $tr_slug;
+		$payload['translations']['seo_title']        = $tr_seo_title;
+		$payload['translations']['meta_description'] = $tr_meta_desc;
+		$payload['translations']['focus_keyword']    = $tr_focus_kw;
+
+		$payload['is_manual']['slug']             = 1 === (int) ( $post_rows['slug']['is_manual'] ?? 0 );
+		$payload['is_manual']['seo_title']        = 1 === (int) ( $seo_rows['_mlbs_seo_title']['is_manual'] ?? $seo_rows['_yoast_wpseo_title']['is_manual'] ?? 0 );
+		$payload['is_manual']['meta_description'] = 1 === (int) ( $seo_rows['_mlbs_meta_desc']['is_manual'] ?? $seo_rows['_yoast_wpseo_metadesc']['is_manual'] ?? 0 );
+		$payload['is_manual']['focus_keyword']    = 1 === (int) ( $seo_rows['_mlbs_focus_kw']['is_manual'] ?? $seo_rows['_yoast_wpseo_focuskw']['is_manual'] ?? 0 );
+
+		$payload['seo'] = array(
+			'slug'             => $tr_slug,
+			'title'            => $tr_seo_title,
+			'meta_description' => $tr_meta_desc,
+			'focus_keyword'    => $tr_focus_kw,
+		);
+
+		$payload['extra_fields'] = array(
+			array(
+				'key'        => 'slug',
+				'label'      => 'URL Slug',
+				'multiline'  => false,
+				'source'     => $raw_slug,
+				'translated' => $tr_slug,
+				'is_manual'  => $payload['is_manual']['slug'],
+			),
+			array(
+				'key'        => 'seo_title',
+				'label'      => 'SEO Title',
+				'multiline'  => false,
+				'source'     => $src_seo_title,
+				'translated' => $tr_seo_title,
+				'is_manual'  => $payload['is_manual']['seo_title'],
+			),
+			array(
+				'key'        => 'meta_description',
+				'label'      => 'Meta Description',
+				'multiline'  => true,
+				'source'     => $src_meta_desc,
+				'translated' => $tr_meta_desc,
+				'is_manual'  => $payload['is_manual']['meta_description'],
+			),
+			array(
+				'key'        => 'focus_keyword',
+				'label'      => 'Focus Keyword',
+				'multiline'  => false,
+				'source'     => $src_focus_kw,
+				'translated' => $tr_focus_kw,
+				'is_manual'  => $payload['is_manual']['focus_keyword'],
+			),
+		);
+
 		return $payload;
 	}
 
@@ -552,6 +703,112 @@ final class Plugin {
 		$el_edits = is_array( $body['elementor_fields'] ?? null ) ? $body['elementor_fields'] : array();
 		if ( ! empty( $el_edits ) ) {
 			$this->elementor->save_manual_fields( $post_id, $locale, $el_edits );
+		}
+
+		$post = get_post( $post_id );
+		if ( ! ( $post instanceof \WP_Post ) ) {
+			return;
+		}
+
+		$tr_fields = is_array( $body['translations'] ?? null ) ? $body['translations'] : array();
+		if ( array_key_exists( 'slug', $tr_fields ) || array_key_exists( 'slug', $body ) ) {
+			$raw_slug   = (string) ( $tr_fields['slug'] ?? $body['slug'] ?? '' );
+			$clean_slug = SlugRouter::sanitize_unicode_slug( $raw_slug );
+			if ( '' === $clean_slug ) {
+				$this->translations->delete_field_for_object( 'post', $post_id, 'slug', $locale );
+			} else {
+				$collision = $this->slug_router->find_object_by_slug( $clean_slug, $locale, 'post' );
+				if ( null !== $collision && $collision !== $post_id ) {
+					$clean_slug .= '-' . $post_id;
+				}
+				$this->translations->upsert(
+					array(
+						'object_type'     => 'post',
+						'object_id'       => $post_id,
+						'field_key'       => 'slug',
+						'source_locale'   => $source_locale,
+						'target_locale'   => $locale,
+						'source_text'     => (string) $post->post_name,
+						'translated_text' => $clean_slug,
+						'status'          => 'published',
+						'is_manual'       => 1,
+						'provider'        => 'manual',
+					),
+					true
+				);
+			}
+		}
+
+		$seo_input = is_array( $body['seo'] ?? null ) ? $body['seo'] : array();
+		$seo_map   = array(
+			'seo_title'        => array(
+				'val'      => $seo_input['title'] ?? $tr_fields['seo_title'] ?? null,
+				'keys'     => array( '_mlbs_seo_title', '_yoast_wpseo_title', 'rank_math_title', '_aioseo_title', '_seopress_titles_title' ),
+				'max_len'  => SeoTranslator::SEO_TITLE_MAX_CHARS,
+				'is_desc'  => false,
+				'src'      => SeoTranslator::resolve_seo_source_title(
+					(string) ( get_post_meta( $post_id, '_yoast_wpseo_title', true )
+						?: get_post_meta( $post_id, 'rank_math_title', true )
+						?: get_post_meta( $post_id, '_aioseo_title', true )
+						?: get_post_meta( $post_id, '_seopress_titles_title', true )
+						?: '' ),
+					(string) $post->post_title
+				),
+			),
+			'meta_description' => array(
+				'val'      => $seo_input['meta_description'] ?? $tr_fields['meta_description'] ?? null,
+				'keys'     => array( '_mlbs_meta_desc', '_yoast_wpseo_metadesc', 'rank_math_description', '_aioseo_description', '_seopress_titles_desc' ),
+				'max_len'  => SeoTranslator::SEO_DESC_MAX_CHARS,
+				'is_desc'  => true,
+				'src'      => (string) ( get_post_meta( $post_id, '_yoast_wpseo_metadesc', true )
+					?: get_post_meta( $post_id, 'rank_math_description', true )
+					?: get_post_meta( $post_id, '_aioseo_description', true )
+					?: get_post_meta( $post_id, '_seopress_titles_desc', true )
+					?: $post->post_excerpt
+					?: wp_trim_words( wp_strip_all_tags( strip_shortcodes( (string) $post->post_content ) ), 24, '' ) ),
+			),
+			'focus_keyword'    => array(
+				'val'      => $seo_input['focus_keyword'] ?? $tr_fields['focus_keyword'] ?? null,
+				'keys'     => array( '_mlbs_focus_kw', '_yoast_wpseo_focuskw', 'rank_math_focus_keyword' ),
+				'max_len'  => 0,
+				'is_desc'  => false,
+				'src'      => (string) ( get_post_meta( $post_id, '_yoast_wpseo_focuskw', true )
+					?: get_post_meta( $post_id, 'rank_math_focus_keyword', true )
+					?: '' ),
+			),
+		);
+
+		foreach ( $seo_map as $meta ) {
+			if ( null === $meta['val'] ) {
+				continue;
+			}
+			$clean = $meta['is_desc']
+				? sanitize_textarea_field( (string) $meta['val'] )
+				: sanitize_text_field( (string) $meta['val'] );
+			if ( $meta['max_len'] > 0 && '' !== $clean ) {
+				$clean = SeoTranslator::trim_seo_length( $clean, $meta['max_len'] );
+			}
+			foreach ( $meta['keys'] as $fk ) {
+				if ( '' === trim( $clean ) ) {
+					$this->translations->delete_field_for_object( 'seo', $post_id, $fk, $locale );
+					continue;
+				}
+				$this->translations->upsert(
+					array(
+						'object_type'     => 'seo',
+						'object_id'       => $post_id,
+						'field_key'       => $fk,
+						'source_locale'   => $source_locale,
+						'target_locale'   => $locale,
+						'source_text'     => '' !== trim( $meta['src'] ) ? $meta['src'] : $clean,
+						'translated_text' => $clean,
+						'status'          => 'published',
+						'is_manual'       => 1,
+						'provider'        => 'manual',
+					),
+					true
+				);
+			}
 		}
 	}
 
@@ -617,7 +874,101 @@ final class Plugin {
 			}
 		}
 
+		$extra_fields = is_array( $extra['extra_fields'] ?? null ) ? $extra['extra_fields'] : array();
+		$post         = get_post( $post_id );
+		if ( $post instanceof \WP_Post ) {
+			$post_rows = $this->translations->get_for_object( 'post', $post_id, $locale );
+			$seo_rows  = $this->translations->get_for_object( 'seo', $post_id, $locale );
+
+			if ( ! empty( $this->settings->get( 'auto_translate_slugs', true ) ) && '' !== trim( (string) $post->post_name ) ) {
+				$extra_fields[] = array(
+					'kind'       => 'post_field',
+					'key'        => 'slug',
+					'label'      => 'URL Slug (UTF-8)',
+					'multiline'  => false,
+					'isSlug'     => true,
+					'source'     => rawurldecode( (string) $post->post_name ),
+					'translated' => (string) ( $post_rows['slug']['translated_text'] ?? '' ),
+					'is_manual'  => 1 === (int) ( $post_rows['slug']['is_manual'] ?? 0 ),
+				);
+			}
+
+			if ( ! empty( $this->settings->get( 'enable_seo', true ) ) ) {
+				$raw_seo_title = (string) ( get_post_meta( $post_id, '_yoast_wpseo_title', true )
+					?: get_post_meta( $post_id, 'rank_math_title', true )
+					?: get_post_meta( $post_id, '_aioseo_title', true )
+					?: get_post_meta( $post_id, '_seopress_titles_title', true )
+					?: '' );
+				$src_title     = SeoTranslator::resolve_seo_source_title( $raw_seo_title, (string) $post->post_title );
+				$raw_desc      = (string) ( get_post_meta( $post_id, '_yoast_wpseo_metadesc', true )
+					?: get_post_meta( $post_id, 'rank_math_description', true )
+					?: get_post_meta( $post_id, '_aioseo_description', true )
+					?: get_post_meta( $post_id, '_seopress_titles_desc', true )
+					?: ( '' !== trim( (string) $post->post_excerpt ) ? $post->post_excerpt : wp_trim_words( wp_strip_all_tags( strip_shortcodes( (string) $post->post_content ) ), 24, '' ) ) );
+				$src_desc      = SeoTranslator::trim_seo_length( wp_strip_all_tags( strip_shortcodes( $raw_desc ) ), SeoTranslator::SEO_DESC_MAX_CHARS );
+				$src_kw        = trim( (string) ( get_post_meta( $post_id, '_yoast_wpseo_focuskw', true ) ?: get_post_meta( $post_id, 'rank_math_focus_keyword', true ) ?: '' ) );
+
+				$tr_title = (string) ( $seo_rows['_mlbs_seo_title']['translated_text'] ?? $seo_rows['_yoast_wpseo_title']['translated_text'] ?? $seo_rows['rank_math_title']['translated_text'] ?? $seo_rows['_aioseo_title']['translated_text'] ?? $seo_rows['_seopress_titles_title']['translated_text'] ?? '' );
+				$tr_desc  = (string) ( $seo_rows['_mlbs_meta_desc']['translated_text'] ?? $seo_rows['_yoast_wpseo_metadesc']['translated_text'] ?? $seo_rows['rank_math_description']['translated_text'] ?? $seo_rows['_aioseo_description']['translated_text'] ?? $seo_rows['_seopress_titles_desc']['translated_text'] ?? '' );
+				$tr_kw    = (string) ( $seo_rows['_mlbs_focus_kw']['translated_text'] ?? $seo_rows['_yoast_wpseo_focuskw']['translated_text'] ?? $seo_rows['rank_math_focus_keyword']['translated_text'] ?? '' );
+
+				$extra_fields[] = array(
+					'kind'       => 'seo',
+					'key'        => 'seo_title',
+					'label'      => 'SEO Title',
+					'multiline'  => false,
+					'source'     => $src_title,
+					'translated' => $tr_title,
+					'is_manual'  => 1 === (int) ( $seo_rows['_mlbs_seo_title']['is_manual'] ?? $seo_rows['_yoast_wpseo_title']['is_manual'] ?? 0 ),
+				);
+				$extra_fields[] = array(
+					'kind'       => 'seo',
+					'key'        => 'meta_description',
+					'label'      => 'SEO Meta Description',
+					'multiline'  => true,
+					'source'     => $src_desc,
+					'translated' => $tr_desc,
+					'is_manual'  => 1 === (int) ( $seo_rows['_mlbs_meta_desc']['is_manual'] ?? $seo_rows['_yoast_wpseo_metadesc']['is_manual'] ?? 0 ),
+				);
+				if ( '' !== $src_kw || '' !== $tr_kw ) {
+					$extra_fields[] = array(
+						'kind'       => 'seo',
+						'key'        => 'focus_keyword',
+						'label'      => 'Focus Keyword',
+						'multiline'  => false,
+						'source'     => $src_kw,
+						'translated' => $tr_kw,
+						'is_manual'  => 1 === (int) ( $seo_rows['_mlbs_focus_kw']['is_manual'] ?? $seo_rows['_yoast_wpseo_focuskw']['is_manual'] ?? 0 ),
+					);
+				}
+
+				if ( '' !== trim( $tr_title ) && '' !== trim( $src_title ) ) {
+					$rev_entries[] = array(
+						'source'     => $src_title,
+						'translated' => $tr_title,
+						'kind'       => 'seo',
+						'object_id'  => $post_id,
+						'field_key'  => 'seo_title',
+						'is_manual'  => 1 === (int) ( $seo_rows['_mlbs_seo_title']['is_manual'] ?? 0 ),
+						'is_global'  => false,
+					);
+				}
+				if ( '' !== trim( $tr_desc ) && '' !== trim( $src_desc ) ) {
+					$rev_entries[] = array(
+						'source'     => $src_desc,
+						'translated' => $tr_desc,
+						'kind'       => 'seo',
+						'object_id'  => $post_id,
+						'field_key'  => 'meta_description',
+						'is_manual'  => 1 === (int) ( $seo_rows['_mlbs_meta_desc']['is_manual'] ?? 0 ),
+						'is_global'  => false,
+					);
+				}
+			}
+		}
+
 		$extra['elementor_fields'] = $elementor_fields;
+		$extra['extra_fields']     = $extra_fields;
 		$extra['reverse_entries']  = $rev_entries;
 		return $extra;
 	}
@@ -632,25 +983,115 @@ final class Plugin {
 	 * @return mixed
 	 */
 	public function filter_live_editor_save_extra( mixed $response, string $kind, array $body, string $source_locale ): mixed {
-		if ( $response instanceof \WP_REST_Response || 'elementor' !== $kind ) {
+		if ( $response instanceof \WP_REST_Response ) {
 			return $response;
 		}
-		$locale     = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
-		$post_id    = absint( $body['post_id'] ?? 0 );
-		$object_id  = absint( $body['object_id'] ?? $post_id );
-		$target_id  = $object_id > 0 ? $object_id : $post_id;
-		$field_key  = sanitize_text_field( (string) ( $body['field_key'] ?? '' ) );
-		$translated = (string) ( $body['translated_text'] ?? '' );
+		$locale      = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
+		$post_id     = absint( $body['post_id'] ?? 0 );
+		$object_id   = absint( $body['object_id'] ?? $post_id );
+		$target_id   = $object_id > 0 ? $object_id : $post_id;
+		$field_key   = sanitize_text_field( (string) ( $body['field_key'] ?? '' ) );
+		$source_text = (string) ( $body['source_text'] ?? '' );
+		$translated  = (string) ( $body['translated_text'] ?? '' );
 
-		if ( $target_id <= 0 || '' === $field_key ) {
-			return $response;
+		if ( 'elementor' === $kind ) {
+			if ( $target_id <= 0 || '' === $field_key ) {
+				return $response;
+			}
+			if ( ! Roles::can_translate_post( $target_id ) ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Akses ditolak.' ), 403 );
+			}
+			$clean = wp_kses_post( $translated );
+			$this->elementor->save_manual_fields( $target_id, $locale, array( $field_key => $clean ) );
+			return rest_ensure_response( array( 'ok' => true, 'translated_text' => $clean ) );
 		}
-		if ( ! Roles::can_translate_post( $target_id ) ) {
-			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Akses ditolak.' ), 403 );
+
+		if ( 'post_field' === $kind && 'slug' === $field_key ) {
+			if ( $target_id <= 0 ) {
+				return $response;
+			}
+			if ( ! Roles::can_translate_post( $target_id ) ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengubah slug konten ini.' ), 403 );
+			}
+			$clean = SlugRouter::sanitize_unicode_slug( $translated );
+			if ( '' === $clean ) {
+				$this->translations->delete_field_for_object( 'post', $target_id, 'slug', $locale );
+				return rest_ensure_response( array( 'ok' => true, 'translated_text' => '' ) );
+			}
+			$collision = $this->slug_router->find_object_by_slug( $clean, $locale, 'post' );
+			if ( null !== $collision && $collision !== $target_id ) {
+				$clean .= '-' . $target_id;
+			}
+			$post = get_post( $target_id );
+			$src  = $post instanceof \WP_Post ? (string) $post->post_name : $source_text;
+			$this->translations->upsert(
+				array(
+					'object_type'     => 'post',
+					'object_id'       => $target_id,
+					'field_key'       => 'slug',
+					'source_locale'   => $source_locale,
+					'target_locale'   => $locale,
+					'source_text'     => '' !== trim( $src ) ? $src : $clean,
+					'translated_text' => $clean,
+					'status'          => 'published',
+					'is_manual'       => 1,
+					'provider'        => 'manual',
+				),
+				true
+			);
+			return rest_ensure_response( array( 'ok' => true, 'translated_text' => $clean ) );
 		}
-		$clean = wp_kses_post( $translated );
-		$this->elementor->save_manual_fields( $target_id, $locale, array( $field_key => $clean ) );
-		return rest_ensure_response( array( 'ok' => true, 'translated_text' => $clean ) );
+
+		if ( 'seo' === $kind ) {
+			if ( $target_id <= 0 || '' === $field_key ) {
+				return $response;
+			}
+			if ( ! Roles::can_translate_post( $target_id ) ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengedit SEO konten ini.' ), 403 );
+			}
+			$clean   = 'meta_description' === $field_key ? sanitize_textarea_field( $translated ) : sanitize_text_field( $translated );
+			$max_len = match ( $field_key ) {
+				'seo_title'        => SeoTranslator::SEO_TITLE_MAX_CHARS,
+				'meta_description' => SeoTranslator::SEO_DESC_MAX_CHARS,
+				default            => 0,
+			};
+			if ( $max_len > 0 && '' !== $clean ) {
+				$clean = SeoTranslator::trim_seo_length( $clean, $max_len );
+			}
+			$key_map = array(
+				'seo_title'        => array( '_mlbs_seo_title', '_yoast_wpseo_title', 'rank_math_title', '_aioseo_title', '_seopress_titles_title' ),
+				'meta_description' => array( '_mlbs_meta_desc', '_yoast_wpseo_metadesc', 'rank_math_description', '_aioseo_description', '_seopress_titles_desc' ),
+				'focus_keyword'    => array( '_mlbs_focus_kw', '_yoast_wpseo_focuskw', 'rank_math_focus_keyword' ),
+			);
+			$keys    = $key_map[ $field_key ] ?? null;
+			if ( null === $keys ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Kolom SEO tidak valid.' ), 400 );
+			}
+			foreach ( $keys as $fk ) {
+				if ( '' === trim( $clean ) ) {
+					$this->translations->delete_field_for_object( 'seo', $target_id, $fk, $locale );
+					continue;
+				}
+				$this->translations->upsert(
+					array(
+						'object_type'     => 'seo',
+						'object_id'       => $target_id,
+						'field_key'       => $fk,
+						'source_locale'   => $source_locale,
+						'target_locale'   => $locale,
+						'source_text'     => '' !== trim( $source_text ) ? $source_text : $clean,
+						'translated_text' => $clean,
+						'status'          => 'published',
+						'is_manual'       => 1,
+						'provider'        => 'manual',
+					),
+					true
+				);
+			}
+			return rest_ensure_response( array( 'ok' => true, 'translated_text' => $clean ) );
+		}
+
+		return $response;
 	}
 
 	/**

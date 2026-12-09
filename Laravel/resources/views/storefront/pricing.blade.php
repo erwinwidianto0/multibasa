@@ -705,14 +705,17 @@
                             </div>
                         </div>
 
-                        {{-- Row 10: SEO Multibahasa (Core URL/hreflang/RTL in Free; SEO Meta, UTF-8 Slugs & XML Sitemaps in Pro) --}}
-                        <div class="arc-plan-row" role="row" data-differs="true">
+                        {{-- Row 10: SEO Multibahasa, SEO Meta, UTF-8 Slugs & XML Sitemaps (Included in Free & Pro) --}}
+                        <div class="arc-plan-row" role="row" data-differs="false">
                             <div class="arc-plan-feature" role="rowheader">
                                 <span>{{ __('pricing.r10_title') }}</span>
                                 <span class="arc-plan-hint">{{ __('pricing.r10_hint') }}</span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="free">
-                                <span class="arc-plan-val-text text-xs text-[var(--text-muted)] font-normal">{{ __('pricing.seo_core_only') }}</span>
+                                <span class="arc-plan-mark-wrap">
+                                    <svg class="arc-plan-check" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" /><path d="M6.6 11.3l3 3 5.9-6.4" /></svg>
+                                    <span class="sr-only">{{ __('pricing.included') }}</span>
+                                </span>
                             </div>
                             <div class="arc-plan-cell" role="cell" data-col="personal">
                                 <span class="arc-plan-mark-wrap">

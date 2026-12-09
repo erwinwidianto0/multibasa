@@ -61,6 +61,7 @@ export default function SwitcherTab({
 				: {},
 		enable_elementor: settings.enable_elementor !== false,
 		enable_gettext: settings.enable_gettext !== false,
+		enable_seo: settings.enable_seo !== false,
 		...getExtensionDefaults(extensions, 'generalSettings', settings),
 	});
 	const [localWcContext, setLocalWcContext] = useState(wcContext);
@@ -346,6 +347,7 @@ export default function SwitcherTab({
 								: {},
 						enable_elementor: nextSettings.enable_elementor !== false,
 						enable_gettext: nextSettings.enable_gettext !== false,
+						enable_seo: nextSettings.enable_seo !== false,
 					}));
 					if (res.purge_summary) {
 						setLocalPurgeSummary(res.purge_summary);
@@ -719,6 +721,26 @@ export default function SwitcherTab({
 							aria-describedby={`${id}-el-hint`}
 							checked={form.enable_elementor !== false}
 							onCheckedChange={(enable_elementor) => patchForm({ enable_elementor })}
+						/>
+					</div>
+
+					<div className={ui.settingRowCompact}>
+						<div className={ui.settingCopy}>
+							<span id={`${id}-seo`} className={ui.settingTitle}>
+								{t('SEO Multibahasa & XML Sitemap (Yoast, Rank Math, AIOSEO, SEOPress)', 'Multilingual SEO & XML Sitemaps (Yoast, Rank Math, AIOSEO, SEOPress)')}
+							</span>
+							<p id={`${id}-seo-hint`} className={ui.settingHint}>
+								{t(
+									'Terjemahkan SEO Title, Meta Deskripsi, Focus Keyword, tag OpenGraph/Twitter, URL kanonis, serta daftarkan sitemap XML per bahasa di wp-sitemap.xml.',
+									'Translate SEO titles, meta descriptions, focus keywords, OpenGraph/Twitter tags, canonical URLs, and register per-language XML sitemaps in wp-sitemap.xml.'
+								)}
+							</p>
+						</div>
+						<Switch
+							aria-labelledby={`${id}-seo`}
+							aria-describedby={`${id}-seo-hint`}
+							checked={form.enable_seo !== false}
+							onCheckedChange={(enable_seo) => patchForm({ enable_seo })}
 						/>
 					</div>
 

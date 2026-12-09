@@ -358,6 +358,19 @@ final class TranslationRepo {
 		if ( '' === $translated_text ) {
 			return $translated_text;
 		}
+		if ( 'post' === $object_type && 'slug' === $field_key ) {
+			return \MultiBasa\Frontend\SlugRouter::sanitize_unicode_slug( $translated_text );
+		}
+		if ( 'seo' === $object_type ) {
+			if ( str_contains( $field_key, 'desc' ) ) {
+				return function_exists( 'sanitize_textarea_field' )
+					? sanitize_textarea_field( $translated_text )
+					: strip_tags( $translated_text ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
+			}
+			return function_exists( 'sanitize_text_field' )
+				? sanitize_text_field( $translated_text )
+				: strip_tags( $translated_text ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
+		}
 		if ( 'elementor' === $object_type ) {
 			if ( 'strings_map' === $field_key ) {
 				$decoded = json_decode( $translated_text, true );
@@ -374,6 +387,7 @@ final class TranslationRepo {
 					}
 					return function_exists( 'wp_json_encode' )
 						? (string) wp_json_encode( $sanitized_map, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES )
+						// phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Pure-PHP fallback outside WP runtime.
 						: (string) json_encode( $sanitized_map, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 				}
 			}
@@ -1350,6 +1364,7 @@ final class TranslationRepo {
 
 		$obj_filter = match ( $scope_key ) {
 			'posts'          => 'post',
+			'seo'            => 'seo',
 			'visual_strings' => 'visual_string',
 			default          => '',
 		};
@@ -1484,6 +1499,7 @@ final class TranslationRepo {
 		);
 		$json    = function_exists( 'wp_json_encode' )
 			? (string) wp_json_encode( $payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES )
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Pure-PHP fallback outside WP runtime.
 			: (string) json_encode( $payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 
 		return array(
@@ -1702,7 +1718,7 @@ final class TranslationRepo {
 	): array {
 		$allowed_types = array(
 			'post', 'term', 'elementor', 'media', 'menu', 'site', 'widget',
-			'comment', 'user', 'archive', 'post_meta', 'wc_attr', 'wc_variation', 'visual_string', 'string',
+			'comment', 'user', 'archive', 'post_meta', 'wc_attr', 'wc_variation', 'seo', 'visual_string', 'string',
 		);
 		if ( function_exists( 'apply_filters' ) ) {
 			$allowed_types = (array) apply_filters( 'multibasa_import_allowed_object_types', $allowed_types );
@@ -1748,6 +1764,13 @@ final class TranslationRepo {
 				continue;
 			}
 
+			if ( 'post' === $otype && 'slug' === $fkey ) {
+				$tr = \MultiBasa\Frontend\SlugRouter::sanitize_unicode_slug( $tr );
+				if ( '' === $tr ) {
+					++$skipped;
+					continue;
+				}
+			}
 			$filtered_tr = function_exists( 'apply_filters' )
 				? apply_filters( 'multibasa_import_translated_text', null, $tr, $otype, $fkey, $entry )
 				: null;

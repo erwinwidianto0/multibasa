@@ -470,9 +470,9 @@ class SeoSettingsService
                 'path' => '/id/fitur',
                 'en_path' => '/features',
                 'default_title' => 'Fitur MultiBasa: Free Core & Add-on Pro WordPress',
-                'default_desc' => 'Fitur MultiBasa Free (bahasa tanpa batas, WooCommerce, Elementor, .po/.mo, AI BYOK) & Pro (SEO Meta, Slug UTF-8, Bulk Auto-Translate & Analytics).',
+                'default_desc' => 'MultiBasa Free: bahasa tanpa batas, SEO Meta, Slug UTF-8, Sitemap, Translate All, WooCommerce, Elementor & .po/.mo. Add-on Pro untuk Bulk & Analytics.',
                 'default_en_title' => 'MultiBasa Features: Free Core & Pro Add-on for WordPress',
-                'default_en_desc' => 'MultiBasa Free (unlimited languages, WooCommerce, Elementor, .po/.mo, BYOK AI) plus Pro (SEO Meta, UTF-8 Slugs, Bulk Auto-Translate & Analytics).',
+                'default_en_desc' => 'MultiBasa Free: unlimited languages, SEO Meta, UTF-8 slugs, XML sitemaps, Translate All, WooCommerce & Elementor. Pro adds Async Queue & Analytics.',
             ],
             'pricing' => [
                 'label' => __('seo_svc.page_pricing'),
@@ -480,9 +480,9 @@ class SeoSettingsService
                 'path' => '/id/harga',
                 'en_path' => '/pricing',
                 'default_title' => 'Harga MultiBasa: Edisi Gratis & Add-on Pro WordPress',
-                'default_desc' => 'Bandingkan MultiBasa Free (bahasa tanpa batas, WooCommerce, Elementor, .po/.mo) dengan add-on Pro untuk SEO Meta/Slug, Bulk Queue & Analytics.',
+                'default_desc' => 'Bandingkan MultiBasa Free (unlimited bahasa, SEO Meta, Slug UTF-8, XML Sitemap, Translate All) dengan add-on Pro Bulk Queue, Analytics & White-Label.',
                 'default_en_title' => 'MultiBasa Pricing: Free Core & Pro Add-on Plans',
-                'default_en_desc' => 'Compare MultiBasa Free (unlimited languages, WooCommerce, Elementor, .po/.mo) with Pro plans for SEO Meta/Slugs, Bulk Queue, Analytics & White-Label.',
+                'default_en_desc' => 'Compare MultiBasa Free (unlimited languages, SEO Meta, UTF-8 slugs, sitemaps, Translate All) with Pro for Background Bulk Queue, Analytics & White-Label.',
             ],
             'docs' => [
                 'label' => __('seo_svc.page_docs'),
@@ -937,20 +937,20 @@ class SeoSettingsService
             if ($plans->isNotEmpty()) {
                 $md .= $isIntl ? "\n## Plans & Licensing\n\n" : "\n## Paket & Lisensi\n\n";
                 if ($isIntl) {
-                    $md .= "- **Free Edition ($0 / Free Forever):** Unlimited target languages, Posts/Pages/CPTs/Gutenberg/Menus/Widgets, WooCommerce HPOS & Multi-Currency Manual Pricing per Language (Simple, Variations, Cart/Checkout/Order Currency & Gateway Filtering), Elementor v3/v4 Atomic, Theme/Plugin/Core .po/.mo/.json Gettext Editor, Live Visual Editor, Custom Translate, BYOK AI + Failover, Glossary, Switcher < 5 KB, Team RBAC, Export/Import, WP-CLI, and core hreflang/RTL SEO.\n";
+                    $md .= "- **Free Edition ($0 / Free Forever):** Unlimited target languages, Posts/Pages/CPTs/Gutenberg/Menus/Widgets, SEO Meta (Yoast SEO, Rank Math, AIOSEO, SEOPress & Core), Translated UTF-8 URL Slugs (Slug URL tab), Multilingual XML Sitemaps, Interactive Browser Translate All, WooCommerce HPOS & Multi-Currency Manual Pricing per Language (Simple, Variations, Cart/Checkout/Order Currency & Gateway Filtering), Elementor v3/v4 Atomic, Theme/Plugin/Core .po/.mo/.json Gettext Editor, Live Visual Editor, Custom Translate, BYOK AI + Failover, Glossary, Switcher < 5 KB, Team RBAC, Export/Import, WP-CLI, and hreflang/RTL SEO.\n";
                     foreach ($plans as $plan) {
                         $price = $plan->formattedPriceUsd();
                         $cycle = $plan->billing_cycle === 'lifetime' ? 'One-time (Lifetime)' : 'Per year';
                         $sites = (int) $plan->max_activations === 0 ? 'Unlimited domains' : ((int) $plan->max_activations.' domain(s)');
-                        $md .= "- **{$plan->localizedName($targetLocale)} ({$price}, {$cycle}):** {$sites}, Pro companion add-on (SEO Meta & UTF-8 Slugs + XML Sitemaps, Async Bulk Queue & Auto-Translate, Cookieless Local Analytics, Agency White-Label), Customer Portal `.zip` updates.\n";
+                        $md .= "- **{$plan->localizedName($targetLocale)} ({$price}, {$cycle}):** {$sites}, Pro companion add-on (Async Background Bulk Queue via Action Scheduler / WP-Cron, Auto-Translate on Publish/Update + Live Editor Auto-Page, Cookieless Local & Realtime Analytics, Agency White-Label), Customer Portal `.zip` releases.\n";
                     }
                 } else {
-                    $md .= "- **Free Edition (Rp 0 / Gratis Selamanya):** Bahasa target tanpa batas, Post/Halaman/CPT/Gutenberg/Menu/Widget, WooCommerce HPOS & Harga Manual Multi-Mata Uang per Bahasa (Simple, Variasi, Cart/Checkout/Order & Filter Gateway), Elementor v3/v4 Atomic, Editor .po/.mo/.json Tema/Plugin/WP Core, Live Visual Editor, Custom Translate, AI BYOK + Failover, Glosarium, Switcher < 5 KB, RBAC Tim, Ekspor/Impor, WP-CLI, dan SEO inti hreflang/RTL.\n";
+                    $md .= "- **Free Edition (Rp 0 / Gratis Selamanya):** Bahasa target tanpa batas, Post/Halaman/CPT/Gutenberg/Menu/Widget, SEO Meta (Yoast SEO, Rank Math, AIOSEO, SEOPress & Core), Slug URL UTF-8 Terjemahan (tab Slug URL), XML Sitemap Multibahasa, Translate All Interaktif (Browser), WooCommerce HPOS & Harga Manual Multi-Mata Uang per Bahasa (Simple, Variasi, Cart/Checkout/Order & Filter Gateway), Elementor v3/v4 Atomic, Editor .po/.mo/.json Tema/Plugin/WP Core, Live Visual Editor, Custom Translate, AI BYOK + Failover, Glosarium, Switcher < 5 KB, RBAC Tim, Ekspor/Impor, WP-CLI, dan hreflang/RTL.\n";
                     foreach ($plans as $plan) {
                         $price = 'Rp '.number_format((int) $plan->price_idr, 0, ',', '.');
                         $cycle = $plan->billing_cycle === 'lifetime' ? 'Sekali bayar (Lifetime)' : 'Per tahun';
                         $sites = (int) $plan->max_activations === 0 ? 'Unlimited domain' : ((int) $plan->max_activations.' domain');
-                        $md .= "- **{$plan->name} ({$price}, {$cycle}):** {$sites}, add-on Pro (SEO Meta & Slug UTF-8 + XML Sitemap, Antrean Bulk & Auto-Translate, Analytics Lokal Tanpa Cookie, Agency White-Label), unduhan rilis via Customer Portal.\n";
+                        $md .= "- **{$plan->name} ({$price}, {$cycle}):** {$sites}, add-on Pro (Antrean Bulk Latar Belakang Action Scheduler / WP-Cron, Auto-Translate Publish/Update + Live Editor Auto-Page, Analytics Lokal Tanpa Cookie & Realtime, Agency White-Label), rilis `.zip` via Customer Portal.\n";
                     }
                 }
             }

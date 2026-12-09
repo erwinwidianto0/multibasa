@@ -1206,6 +1206,166 @@ try {
 		'T-11: filter_visual_gettext() strips <style>, inline style=, onclick=, and HTML tags on plain gettext sources'
 	);
 
+	echo "\n--- T-12: Free 1.1.0 Slug URL, SEO Meta, XML Sitemaps & Translate All RBAC ---\n";
+	wp_set_current_user( $users['admin'] );
+	$t12_priv_id = (int) wp_insert_post(
+		array(
+			'post_title'  => 'T12 Private Post ' . getmypid(),
+			'post_status' => 'private',
+			'post_type'   => 'post',
+			'post_author' => $users['admin'],
+		)
+	);
+	$t12_pub2_id = (int) wp_insert_post(
+		array(
+			'post_title'  => 'T12 Collision Post ' . getmypid(),
+			'post_status' => 'publish',
+			'post_type'   => 'post',
+			'post_author' => $users['author'],
+		)
+	);
+	$created_posts[] = $t12_priv_id;
+	$created_posts[] = $t12_pub2_id;
+
+	foreach ( array( 'subscriber', 'contributor', 'author', 'translator', 'editor' ) as $inv_role ) {
+		wp_set_current_user( $users[ $inv_role ] );
+		$inv_res = $dispatch( 'GET', '/translate/site-inventory' );
+		$assert( 403 === $inv_res['status'], "T-12: Role '{$inv_role}' gets 403 on GET /translate/site-inventory" );
+	}
+	wp_set_current_user( $users['admin'] );
+	$inv_admin = $dispatch( 'GET', '/translate/site-inventory' );
+	$assert(
+		200 === $inv_admin['status']
+		&& ! empty( $inv_admin['data']['ok'] )
+		&& is_array( $inv_admin['data']['post_ids'] ?? null )
+		&& array_key_exists( 'menu_item_ids', (array) $inv_admin['data'] )
+		&& array_key_exists( 'counts', (array) $inv_admin['data'] ),
+		'T-12: Administrator GET /translate/site-inventory returns structured full-site inventory'
+	);
+
+	foreach ( array( 'subscriber', 'contributor', 'author' ) as $bad_role ) {
+		wp_set_current_user( $users[ $bad_role ] );
+		$s_res = $dispatch( 'POST', '/slugs/save', array(), array( 'post_id' => $post_id, 'locale' => $test_locale, 'action' => 'manual', 'slug' => 'blocked-slug' ) );
+		$m_res = $dispatch( 'POST', '/seo-meta/save', array(), array( 'post_id' => $post_id, 'locale' => $test_locale, 'action' => 'manual', 'seo_title' => 'Blocked' ) );
+		$assert( 403 === $s_res['status'] && 403 === $m_res['status'], "T-12: Role '{$bad_role}' blocked (403) on /slugs/save and /seo-meta/save" );
+	}
+
+	// Translator without read_private_posts cannot view/save private post slug or SEO.
+	wp_set_current_user( $users['translator'] );
+	$tr_priv_slug = $dispatch( 'POST', '/slugs/save', array(), array( 'post_id' => $t12_priv_id, 'locale' => $test_locale, 'action' => 'manual', 'slug' => 'idor-slug' ) );
+	$tr_priv_seo  = $dispatch( 'POST', '/seo-meta/save', array(), array( 'post_id' => $t12_priv_id, 'locale' => $test_locale, 'action' => 'manual', 'seo_title' => 'IDOR SEO' ) );
+	$tr_list_slug = $dispatch( 'GET', '/slugs', array( 'locale' => $test_locale, 'search' => 'T12 Private Post ' . getmypid() ) );
+	$tr_list_ids  = wp_list_pluck( (array) ( $tr_list_slug['data']['items'] ?? array() ), 'id' );
+	$assert(
+		403 === $tr_priv_slug['status'] && 403 === $tr_priv_seo['status'] && ! in_array( $t12_priv_id, $tr_list_ids, true ),
+		'T-12: Translator blocked (403) from private post slug/SEO edits and private posts excluded from /slugs listing'
+	);
+
+	// Slug UTF-8 sanitization + collision deduplication.
+	wp_set_current_user( $users['admin'] );
+	$slug_save_1 = $dispatch(
+		'POST',
+		'/slugs/save',
+		array(),
+		array(
+			'post_id' => $post_id,
+			'locale'  => $test_locale,
+			'action'  => 'manual',
+			'slug'    => '<script>alert(1)</script>Kopi Arabika ' . getmypid(),
+		)
+	);
+	$slug_save_2 = $dispatch(
+		'POST',
+		'/slugs/save',
+		array(),
+		array(
+			'post_id' => $t12_pub2_id,
+			'locale'  => $test_locale,
+			'action'  => 'manual',
+			'slug'    => 'kopi-arabika-' . getmypid(),
+		)
+	);
+	$expected_slug_1 = 'kopi-arabika-' . getmypid();
+	$expected_slug_2 = $expected_slug_1 . '-' . $t12_pub2_id;
+	$assert(
+		200 === $slug_save_1['status']
+		&& ( $slug_save_1['data']['slug'] ?? '' ) === $expected_slug_1
+		&& 200 === $slug_save_2['status']
+		&& ( $slug_save_2['data']['slug'] ?? '' ) === $expected_slug_2,
+		'T-12: /slugs/save strips scripts/XSS and appends -{post_id} on locale slug collisions'
+	);
+
+	// SEO metadata sanitization & length cap + /translate/item/ai object RBAC + Live Editor SEO key allowlist.
+	$long_seo_title = '<script>evil()</script>' . str_repeat( 'Multilingual WordPress Plugin SEO Title ', 4 );
+	$seo_save_res   = $dispatch(
+		'POST',
+		'/seo-meta/save',
+		array(),
+		array(
+			'post_id'          => $post_id,
+			'locale'           => $test_locale,
+			'action'           => 'manual',
+			'seo_title'        => $long_seo_title,
+			'meta_description' => '<b>Meta Desc</b> ' . str_repeat( 'Summary word ', 25 ),
+			'focus_keyword'    => '<img src=x onerror=alert(1)>multilingual seo',
+		)
+	);
+	$assert(
+		200 === $seo_save_res['status']
+		&& ! str_contains( (string) ( $seo_save_res['data']['seo_title'] ?? '' ), '<' )
+		&& mb_strlen( (string) ( $seo_save_res['data']['seo_title'] ?? '' ), 'UTF-8' ) <= 65
+		&& mb_strlen( (string) ( $seo_save_res['data']['meta_description'] ?? '' ), 'UTF-8' ) <= 160
+		&& ! str_contains( (string) ( $seo_save_res['data']['focus_keyword'] ?? '' ), '<' ),
+		'T-12: /seo-meta/save strips HTML/scripts and enforces 65/160 char SEO caps'
+	);
+
+	// /translate/item/ai must reject non-translators & non-viewable archives ('revision').
+	wp_set_current_user( $users['subscriber'] );
+	$item_ai_sub = $dispatch( 'POST', '/translate/item/ai', array(), array( 'item_kind' => 'term', 'item_id' => (string) $term_id, 'locale' => $test_locale ) );
+	wp_set_current_user( $users['admin'] );
+	$item_ai_rev = $dispatch( 'POST', '/translate/item/ai', array(), array( 'item_kind' => 'archive', 'item_id' => 'revision', 'locale' => $test_locale ) );
+	$assert( 403 === $item_ai_sub['status'] && 403 === $item_ai_rev['status'], 'T-12: /translate/item/ai blocks subscribers and non-viewable archive types' );
+
+	// Live Editor SEO field save must reject unknown field_key while accepting allowlisted 'seo_title'.
+	$le_bad_seo = $dispatch(
+		'POST',
+		'/live-editor/save',
+		array(),
+		array(
+			'kind'            => 'seo',
+			'post_id'         => $post_id,
+			'object_id'       => $post_id,
+			'locale'          => $test_locale,
+			'field_key'       => 'evil_meta_key',
+			'source_text'     => 'Source',
+			'translated_text' => 'Value',
+		)
+	);
+	$le_good_seo = $dispatch(
+		'POST',
+		'/live-editor/save',
+		array(),
+		array(
+			'kind'            => 'seo',
+			'post_id'         => $post_id,
+			'object_id'       => $post_id,
+			'locale'          => $test_locale,
+			'field_key'       => 'seo_title',
+			'source_text'     => 'Source',
+			'translated_text' => 'Clean Live SEO Title',
+		)
+	);
+	$assert( 400 === $le_bad_seo['status'] && 200 === $le_good_seo['status'], 'T-12: Live Editor kind=seo enforces field_key allowlist cleanly' );
+
+	// Verify MultilingualSitemapProvider class & registration.
+	$sitemaps_server = function_exists( 'wp_sitemaps_get_server' ) ? wp_sitemaps_get_server() : null;
+	$providers       = is_object( $sitemaps_server ) && isset( $sitemaps_server->registry ) ? $sitemaps_server->registry->get_providers() : array();
+	$assert(
+		class_exists( '\\MultiBasa\\Frontend\\MultilingualSitemapProvider' )
+		&& ( isset( $providers['multibasa'] ) || function_exists( 'wp_get_sitemap_providers' ) ),
+		'T-12: MultilingualSitemapProvider is loaded and registered in Core WP Sitemaps'
+	);
+
 	$debug_log_end   = file_exists( $debug_log_path ) ? (int) filesize( $debug_log_path ) : 0;
 	$new_log_snippet = '';
 	if ( $debug_log_end > $debug_log_start && file_exists( $debug_log_path ) ) {

@@ -10,7 +10,7 @@ declare(strict_types=1);
 use MultiBasa\Core\Settings;
 use MultiBasa\Database\TranslationRepo;
 use MultiBasa\Frontend\Router;
-use MultiBasa\Pro\Frontend\SlugRouter;
+use MultiBasa\Frontend\SlugRouter;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -280,7 +280,7 @@ final class RouterTest {
 			throw new \RuntimeException( 'Tracking parameter stripping failed: ' . $cleaned );
 		}
 
-		// SEO Unicode slug cap <= 80 characters (handled in Pro companion SlugRouter).
+		// SEO Unicode slug cap <= 80 characters (handled in Free core SlugRouter).
 		$long_slug = SlugRouter::sanitize_unicode_slug( str_repeat( '日本語テスト-', 25 ) );
 		if ( mb_strlen( $long_slug, 'UTF-8' ) > 80 ) {
 			throw new \RuntimeException( 'SEO slug exceeded 80-character limit: ' . mb_strlen( $long_slug, 'UTF-8' ) );

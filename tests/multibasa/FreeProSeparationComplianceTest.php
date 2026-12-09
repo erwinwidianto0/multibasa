@@ -33,11 +33,7 @@ final class FreeProSeparationComplianceTest {
 			'isProActive',
 			'auto-translate-page',
 			'seo_fields',
-			'include_seo',
-			'includeSeo',
-			'opt-seo',
 			'multibasa_enable_translated_slugs',
-			'find_object_by_slug',
 			'ProAnalyticsTab',
 			'ProBulkTranslateTab',
 			'ProLicenseTab',
@@ -47,8 +43,6 @@ final class FreeProSeparationComplianceTest {
 			'mlbsProComponents',
 			'MLBS_PRO_LOADED',
 			'white_label',
-			'auto_translate_slugs',
-			'enable_seo',
 			'enable_analytics',
 			'analytics_identify_users',
 			'analytics_respect_dnt',
@@ -105,11 +99,16 @@ final class FreeProSeparationComplianceTest {
 			}
 		}
 
-		// Verify Free RestController does not register Pro-only REST routes.
+		// Verify Free RestController does not register Pro-only REST routes (while owning SEO/Slug/Sync inventory routes).
 		$rest_php = (string) file_get_contents( ABSPATH . 'src/Admin/RestController.php' );
-		foreach ( array( "'/analytics'", "'/jobs'", "'/slugs'", "'/seo-meta'", "'/license'", "'/live-editor/auto-translate-page'" ) as $pro_route ) {
+		foreach ( array( "'/analytics'", "'/jobs'", "'/license'", "'/live-editor/auto-translate-page'" ) as $pro_route ) {
 			if ( str_contains( $rest_php, $pro_route ) ) {
 				throw new \RuntimeException( "Pro REST route {$pro_route} must not be registered in Free RestController." );
+			}
+		}
+		foreach ( array( "'/slugs'", "'/slugs/save'", "'/seo-meta'", "'/seo-meta/save'", "'/translate/site-inventory'", "'/translate/item/ai'" ) as $free_route ) {
+			if ( ! str_contains( $rest_php, $free_route ) ) {
+				throw new \RuntimeException( "Required Free 1.1.0 REST route {$free_route} missing from RestController." );
 			}
 		}
 	}
@@ -177,7 +176,7 @@ final class FreeProSeparationComplianceTest {
 	 * and zero Pro/gating tokens in shipped PHP/JS/CSS.
 	 */
 	public function test_built_free_zip_has_zero_bundled_pro_files_or_gating(): void {
-		$zip_path = dirname( ABSPATH, 4 ) . '/dist/multibasa-1.0.0.zip';
+		$zip_path = dirname( ABSPATH, 4 ) . '/dist/multibasa-1.1.0.zip';
 		if ( ! file_exists( $zip_path ) || ! class_exists( '\\ZipArchive' ) ) {
 			return;
 		}
@@ -196,8 +195,6 @@ final class FreeProSeparationComplianceTest {
 				'multibasa/src/Database/AnalyticsRepo.php',
 				'multibasa/src/Engine/QueueWorker.php',
 				'multibasa/src/Frontend/AnalyticsTracker.php',
-				'multibasa/src/Frontend/MultilingualSitemapProvider.php',
-				'multibasa/src/Integrations/SeoTranslator.php',
 				'multibasa/src/LicenseClient.php',
 				'multibasa/src/SelfHostedUpdater.php',
 				'multibasa/assets/frontend/analytics.js',
@@ -213,7 +210,6 @@ final class FreeProSeparationComplianceTest {
 				'auto-translate-page',
 				'seo_fields',
 				'multibasa_enable_translated_slugs',
-				'find_object_by_slug',
 				'MLBS_PRO_LOADED',
 				'UpgradeTab',
 				'resolve_brand_label',

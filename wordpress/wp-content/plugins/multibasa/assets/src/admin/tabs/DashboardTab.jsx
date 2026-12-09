@@ -32,32 +32,18 @@ const ADDONS_DISMISS_KEY = 'mlbs_optional_addons_dismissed_v1';
 
 const OPTIONAL_ADDONS = [
 	{
-		id: 'seo-meta',
-		titleId: 'SEO Meta (Yoast, Rank Math, AIOSEO & SEOPress)',
-		titleEn: 'SEO Meta (Yoast, Rank Math, AIOSEO & SEOPress)',
-		descId: 'Terjemahan judul SEO, meta description, focus keyword, tag OpenGraph/Twitter, dan meta WordPress inti.',
-		descEn: 'Translate SEO titles, meta descriptions, focus keywords, OpenGraph/Twitter tags, and fallback meta.',
+		id: 'bulk-queue',
+		titleId: 'Async Background Bulk Queue (WP-Cron / Action Scheduler)',
+		titleEn: 'Async Background Bulk Queue (WP-Cron / Action Scheduler)',
+		descId: 'Antrean terjemahan massal di latar belakang server yang tetap berjalan otomatis saat tab browser ditutup.',
+		descEn: 'Server-side Action Scheduler / WP-Cron background bulk queue that keeps translating even after you close the browser tab.',
 	},
 	{
-		id: 'utf8-slugs',
-		titleId: 'Translated UTF-8 URL Slugs',
-		titleEn: 'Translated UTF-8 URL Slugs',
-		descId: 'Slug URL Unicode per bahasa untuk Post, Halaman, Produk WooCommerce, dan CPT beserta routing anti-404.',
-		descEn: 'Localized Unicode URL slugs for posts, pages, WooCommerce products, and CPTs with anti-404 routing.',
-	},
-	{
-		id: 'xml-sitemaps',
-		titleId: 'Multilingual XML Sitemaps',
-		titleEn: 'Multilingual XML Sitemaps',
-		descId: 'Mendaftarkan sitemap XML terpisah per bahasa di wp-sitemap.xml lengkap dengan permalink slug terjemahan.',
-		descEn: 'Registers per-language XML sitemap providers inside wp-sitemap.xml including localized slugs.',
-	},
-	{
-		id: 'bulk-auto',
-		titleId: 'Async Bulk Queue & Auto-Translate',
-		titleEn: 'Async Bulk Queue & Auto-Translate',
-		descId: 'Antrean latar belakang Action Scheduler/WP-Cron, terjemahan seluruh situs 1 klik, dan otomatis saat publish/update.',
-		descEn: 'Background Action Scheduler/WP-Cron queues, 1-click full-site sync, and publish/update triggers.',
+		id: 'auto-translate',
+		titleId: 'Auto-Translate on Publish & Update',
+		titleEn: 'Auto-Translate on Publish & Update',
+		descId: 'Memicu antrean terjemahan latar belakang secara otomatis setiap kali artikel, halaman, atau produk baru diterbitkan atau diperbarui.',
+		descEn: 'Automatically queues background translations whenever posts, pages, or products are published or updated.',
 	},
 	{
 		id: 'analytics',
@@ -68,10 +54,10 @@ const OPTIONAL_ADDONS = [
 	},
 	{
 		id: 'agency-branding',
-		titleId: 'Agency White-Label',
-		titleEn: 'Agency White-Label',
-		descId: 'Penyesuaian nama plugin dan label menu WP Admin untuk proyek situs klien agensi.',
-		descEn: 'Custom plugin display name and WP Admin menu label customization for client agency websites.',
+		titleId: 'Agency White-Label & Pro Updater',
+		titleEn: 'Agency White-Label & Pro Updater',
+		descId: 'Penyesuaian nama plugin dan label menu WP Admin untuk proyek situs klien agensi plus updater terintegrasi.',
+		descEn: 'Custom plugin branding and WP Admin menu labels for client agency sites with built-in updates.',
 	},
 ];
 
@@ -835,8 +821,8 @@ export default function DashboardTab({
 							</h3>
 							<p className={styles.surfaceMeta}>
 								{t(
-									'Semua fitur inti terbuka penuh tanpa batas bahasa. Untuk kebutuhan otomasi SEO lanjutan dan analitik, tersedia plugin pendamping terpisah (MultiBasa Pro) di luar WordPress.org.',
-									'All core features are unlocked with unlimited languages. Additional SEO automation and analytics modules are available separately as a standalone companion plugin (MultiBasa Pro) outside WordPress.org.'
+									'Semua fitur inti (termasuk SEO, Slug URL, XML Sitemap, dan Terjemahkan Semua) terbuka penuh tanpa batas bahasa. Untuk antrean latar belakang WP-Cron, auto-translate publish/update, analitik, dan white-label, tersedia plugin pendamping terpisah (MultiBasa Pro) di luar WordPress.org.',
+									'All core features (including SEO, URL Slugs, XML Sitemaps, and interactive Translate All) are unlocked with unlimited languages. Server-side WP-Cron bulk queues, publish/update auto-translate, analytics, and white-label branding are available via the standalone companion plugin (MultiBasa Pro).'
 								)}
 							</p>
 						</div>

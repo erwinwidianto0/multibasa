@@ -8,8 +8,8 @@
 declare(strict_types=1);
 
 use MultiBasa\Core\Settings;
-use MultiBasa\Pro\Frontend\SlugRouter;
-use MultiBasa\Pro\Integrations\SeoTranslator;
+use MultiBasa\Frontend\SlugRouter;
+use MultiBasa\Integrations\SeoTranslator;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;

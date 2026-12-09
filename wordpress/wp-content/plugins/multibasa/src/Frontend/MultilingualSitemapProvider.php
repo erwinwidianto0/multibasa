@@ -10,9 +10,7 @@
 
 declare(strict_types=1);
 
-namespace MultiBasa\Pro\Frontend;
-
-use MultiBasa\Frontend\Router;
+namespace MultiBasa\Frontend;
 
 use MultiBasa\Core\Settings;
 use MultiBasa\Database\TranslationRepo;
@@ -96,6 +94,7 @@ final class MultilingualSitemapProvider extends \WP_Sitemaps_Provider {
 			array(
 				'post_type'              => $post_types,
 				'post_status'            => 'publish',
+				'has_password'           => false,
 				'posts_per_page'         => $per_page,
 				'paged'                  => $page_num,
 				'orderby'                => 'ID',
@@ -110,6 +109,10 @@ final class MultilingualSitemapProvider extends \WP_Sitemaps_Provider {
 
 		foreach ( $query->posts as $post ) {
 			if ( ! ( $post instanceof \WP_Post ) ) {
+				continue;
+			}
+			// Skip password-protected, excluded, or front-page duplicate items cleanly.
+			if ( '' !== (string) $post->post_password || $this->router->is_post_excluded( (int) $post->ID ) ) {
 				continue;
 			}
 			// Avoid duplicating the static front page already emitted as the localized homepage.
@@ -157,6 +160,7 @@ final class MultilingualSitemapProvider extends \WP_Sitemaps_Provider {
 			array(
 				'post_type'      => $post_types,
 				'post_status'    => 'publish',
+				'has_password'   => false,
 				'posts_per_page' => 1,
 				'fields'         => 'ids',
 			)

@@ -1,5 +1,5 @@
-import { useEffect, useState } from '@wordpress/element';
-import { ExternalLink, FileText, Globe, Sparkles } from 'lucide-react';
+import { useEffect, useRef, useState } from '@wordpress/element';
+import { ExternalLink, FileText, Globe, Sparkles, Square } from 'lucide-react';
 import { api } from '../api/client';
 import { pickText } from '../i18n/ui';
 import { Badge } from '../components/arc/badge/badge';
@@ -8,7 +8,14 @@ import { EmptyState } from '../components/arc/empty-state/empty-state';
 import SegmentedControl from '../components/arc/segmented-control/segmented-control';
 import { Skeleton } from '../components/arc/skeleton/skeleton';
 import ui from '../styles/ArcPage.module.css';
-import { ImportExportPanel, MenusMediaPanel, VisualStringsPanel } from './ContentExtraPanels';
+import { buildSyncTranslationSummary, runSyncFullSiteTranslation } from '../utils/syncFullSiteTranslator';
+import {
+	ImportExportPanel,
+	MenusMediaPanel,
+	SeoMetaPanel,
+	SlugsPanel,
+	VisualStringsPanel,
+} from './ContentExtraPanels';
 
 export default function ContentManagerTab({
 	settings,
@@ -53,6 +60,101 @@ export default function ContentManagerTab({
 	const [editorData, setEditorData] = useState(null);
 	const [itemEditorData, setItemEditorData] = useState(null);
 	const [savingEdit, setSavingEdit] = useState(false);
+
+	// Interactive "Translate All" (browser-paced, synchronous REST batches — zero cron dependency)
+	const [allModalOpen, setAllModalOpen] = useState(false);
+	const [inventory, setInventory] = useState(null);
+	const [loadingInv, setLoadingInv] = useState(false);
+	const [allScopes, setAllScopes] = useState({
+		content: true,
+		slugs: true,
+		seo: true,
+		menusMedia: true,
+		termsSite: true,
+	});
+	const [allLangMode, setAllLangMode] = useState('all'); // all | current
+	const [allOverwrite, setAllOverwrite] = useState(false);
+	const [allRunning, setAllRunning] = useState(false);
+	const [allProgress, setAllProgress] = useState(null);
+	const abortTranslateAllRef = useRef(false);
+
+	const openTranslateAllModal = () => {
+		setAllModalOpen(true);
+		setLoadingInv(true);
+		api.getSiteInventory()
+			.then((res) => setInventory(res))
+			.catch((e) => onNotify(e.message || t('Gagal memindai inventaris situs.', 'Failed to scan site inventory.'), 'err'))
+			.finally(() => setLoadingInv(false));
+	};
+
+	const startTranslateAll = async () => {
+		const locs = allLangMode === 'all' ? targets : [targetLocale].filter(Boolean);
+		if (locs.length === 0) {
+			onNotify(t('Pilih minimal satu bahasa target.', 'Select at least one target language.'), 'err');
+			return;
+		}
+		if (!Object.values(allScopes).some(Boolean)) {
+			onNotify(t('Pilih minimal satu cakupan terjemahan.', 'Select at least one translation scope.'), 'err');
+			return;
+		}
+		setAllModalOpen(false);
+		abortTranslateAllRef.current = false;
+		setAllRunning(true);
+		setAllProgress({
+			completed: 0,
+			total: 1,
+			pct: 0,
+			label: t('Memulai proses Terjemahkan Semua...', 'Starting Translate All...'),
+		});
+		try {
+			const result = await runSyncFullSiteTranslation({
+				inventory,
+				locales: locs,
+				scopes: allScopes,
+				overwriteManual: allOverwrite,
+				onProgress: (prog) => setAllProgress(prog),
+				shouldAbort: () => abortTranslateAllRef.current,
+				t,
+			});
+			if (result.aborted) {
+				onNotify(
+					t(
+						`Terjemahkan Semua dihentikan (${result.completed}/${result.total} tugas selesai).`,
+						`Translate All stopped (${result.completed}/${result.total} tasks completed).`
+					),
+					'warn'
+				);
+			} else if (result.errors.length > 0) {
+				onNotify(
+					t(
+						`Selesai dengan ${result.errors.length} catatan. Contoh: ${result.errors[0]}`,
+						`Finished with ${result.errors.length} notice(s). Example: ${result.errors[0]}`
+					),
+					'warn'
+				);
+			} else {
+				onNotify(
+					t(
+						`Terjemahkan Semua selesai (${result.completed} tugas berhasil diproses).`,
+						`Translate All completed (${result.completed} tasks processed successfully).`
+					)
+				);
+			}
+			if (mode === 'posts') loadPosts(page);
+		} catch (err) {
+			onNotify(err?.message || t('Gagal menjalankan Terjemahkan Semua.', 'Translate All failed.'), 'err');
+		} finally {
+			setAllRunning(false);
+		}
+	};
+
+	const stopTranslateAll = () => {
+		abortTranslateAllRef.current = true;
+		setAllProgress((prev) => ({
+			...(prev || {}),
+			label: t('Menghentikan setelah langkah saat ini...', 'Stopping after current step...'),
+		}));
+	};
 
 	const loadPosts = (targetPage = page) => {
 		setLoading(true);
@@ -214,11 +316,21 @@ export default function ContentManagerTab({
 
 	const modeOptions = [
 		{ value: 'posts', label: t('Konten & CPT', 'Content & CPTs') },
+		{ value: 'slugs', label: t('Slug URL', 'URL Slugs') },
+		{ value: 'seo', label: t('SEO & Meta', 'SEO & Meta') },
 		{ value: 'taxonomies', label: t('Situs & Taksonomi', 'Site & Taxonomies') },
 		{ value: 'menus', label: t('Menu & Media', 'Menus & Media') },
 		{ value: 'visual', label: t('String Visual', 'Visual Strings') },
 		...(canManage ? [{ value: 'io', label: t('Ekspor / Impor', 'Export / Import') }] : []),
 	];
+
+	const activeAllLocales = allLangMode === 'all' ? targets : [targetLocale].filter(Boolean);
+	const syncSummary = buildSyncTranslationSummary({
+		inventory,
+		locales: activeAllLocales,
+		scopes: allScopes,
+		t,
+	});
 
 	if (targets.length === 0) {
 		return (
@@ -251,12 +363,25 @@ export default function ContentManagerTab({
 					<h2 className={ui.title}>{t('Terjemahan konten', 'Content translations')}</h2>
 					<p className={ui.subtitle}>
 						{t(
-							'Terjemahkan artikel, halaman, CPT, menu, widget, taksonomi, dan string visual secara instan memakai API AI Anda atau edit manual side-by-side.',
-							'Translate posts, pages, CPTs, menus, widgets, taxonomies, and visual strings directly with your BYOK AI key or side-by-side manual editing.'
+							'Terjemahkan artikel, halaman, CPT, Slug URL, SEO Meta, menu, widget, taksonomi, dan string visual memakai API AI Anda atau edit manual side-by-side.',
+							'Translate posts, pages, CPTs, URL slugs, SEO metadata, menus, widgets, taxonomies, and visual strings with your BYOK AI key or side-by-side manual editing.'
 						)}
 					</p>
 				</div>
 				<div className={ui.headerActions}>
+					{canManage && (
+						<Button
+							variant="primary"
+							size="sm"
+							disabled={allRunning || targets.length === 0}
+							onClick={openTranslateAllModal}
+						>
+							<Sparkles size={14} strokeWidth={1.75} aria-hidden="true" />
+							{allRunning
+								? t('Menerjemahkan...', 'Translating...')
+								: t(`Terjemahkan semua (${targets.length})`, `Translate all (${targets.length})`)}
+						</Button>
+					)}
 					<select
 						className={ui.select}
 						aria-label={t('Pilih bahasa target', 'Select target language')}
@@ -271,6 +396,43 @@ export default function ContentManagerTab({
 					</select>
 				</div>
 			</header>
+
+			{allRunning && allProgress && (
+				<section className="mlbs-card" style={{ marginBottom: '14px', borderColor: 'var(--ui-accent, #10b981)' }}>
+					<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+						<div>
+							<strong style={{ display: 'block', fontSize: '13.5px' }}>
+								{t('Menjalankan Terjemahkan Semua (Sesi Browser Aktif)', 'Running Translate All (Active Browser Session)')}
+							</strong>
+							<span className="mlbs-num" style={{ fontSize: '12.5px', color: 'var(--ui-ink-muted)' }}>
+								{allProgress.completed} / {allProgress.total} ({allProgress.pct}%) · {allProgress.label}
+							</span>
+						</div>
+						<Button variant="secondary" size="sm" onClick={stopTranslateAll}>
+							<Square size={12} strokeWidth={2} aria-hidden="true" />
+							{t('Hentikan', 'Stop')}
+						</Button>
+					</div>
+					<div
+						style={{
+							marginTop: '10px',
+							height: '8px',
+							borderRadius: '999px',
+							background: 'var(--ui-border, #e2e8f0)',
+							overflow: 'hidden',
+						}}
+					>
+						<div
+							style={{
+								height: '100%',
+								width: `${Math.min(100, Math.max(0, Number(allProgress.pct || 0)))}%`,
+								background: 'var(--ui-accent, #10b981)',
+								transition: 'width 0.2s ease',
+							}}
+						/>
+					</div>
+				</section>
+			)}
 
 			<div style={{ marginBottom: '4px' }}>
 				<SegmentedControl
@@ -562,6 +724,25 @@ export default function ContentManagerTab({
 				</div>
 			)}
 
+			{mode === 'slugs' && (
+				<SlugsPanel
+					targetLocale={targetLocale}
+					settings={settings}
+					catalog={catalog}
+					uiLang={uiLang}
+					onNotify={onNotify}
+				/>
+			)}
+
+			{mode === 'seo' && (
+				<SeoMetaPanel
+					targetLocale={targetLocale}
+					catalog={catalog}
+					uiLang={uiLang}
+					onNotify={onNotify}
+				/>
+			)}
+
 			{mode === 'menus' && (
 				<MenusMediaPanel targetLocale={targetLocale} catalog={catalog} uiLang={uiLang} onNotify={onNotify} />
 			)}
@@ -610,6 +791,23 @@ export default function ContentManagerTab({
 								</div>
 							</div>
 							<div>
+								<label className="mlbs-label">{t('Slug URL (UTF-8)', 'URL Slug (UTF-8)')}</label>
+								<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+									<input className="mlbs-input mlbs-mono" value={editorData.source?.slug || ''} readOnly />
+									<input
+										className="mlbs-input mlbs-mono"
+										placeholder={t('slug-url-terjemahan', 'translated-url-slug')}
+										value={editorData.translations?.slug || ''}
+										onChange={(e) =>
+											setEditorData((prev) => ({
+												...prev,
+												translations: { ...prev.translations, slug: e.target.value },
+											}))
+										}
+									/>
+								</div>
+							</div>
+							<div>
 								<label className="mlbs-label">{t('Ringkasan (Excerpt)', 'Excerpt')}</label>
 								<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
 									<textarea className="mlbs-textarea" rows={3} value={editorData.source?.post_excerpt || ''} readOnly />
@@ -638,6 +836,55 @@ export default function ContentManagerTab({
 											setEditorData((prev) => ({
 												...prev,
 												translations: { ...prev.translations, post_content: e.target.value },
+											}))
+										}
+									/>
+								</div>
+							</div>
+							<div>
+								<label className="mlbs-label">{t('SEO Title (Yoast / Rank Math / AIOSEO / SEOPress / Core)', 'SEO Title (Yoast / Rank Math / AIOSEO / SEOPress / Core)')}</label>
+								<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+									<input className="mlbs-input" value={editorData.source?.seo_title || ''} readOnly />
+									<input
+										className="mlbs-input"
+										value={editorData.translations?.seo_title || ''}
+										onChange={(e) =>
+											setEditorData((prev) => ({
+												...prev,
+												translations: { ...prev.translations, seo_title: e.target.value },
+											}))
+										}
+									/>
+								</div>
+							</div>
+							<div>
+								<label className="mlbs-label">{t('SEO Meta Deskripsi', 'SEO Meta Description')}</label>
+								<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+									<textarea className="mlbs-textarea" rows={2} value={editorData.source?.meta_description || ''} readOnly />
+									<textarea
+										className="mlbs-textarea"
+										rows={2}
+										value={editorData.translations?.meta_description || ''}
+										onChange={(e) =>
+											setEditorData((prev) => ({
+												...prev,
+												translations: { ...prev.translations, meta_description: e.target.value },
+											}))
+										}
+									/>
+								</div>
+							</div>
+							<div>
+								<label className="mlbs-label">Focus Keyword</label>
+								<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+									<input className="mlbs-input" value={editorData.source?.focus_keyword || ''} readOnly />
+									<input
+										className="mlbs-input"
+										value={editorData.translations?.focus_keyword || ''}
+										onChange={(e) =>
+											setEditorData((prev) => ({
+												...prev,
+												translations: { ...prev.translations, focus_keyword: e.target.value },
 											}))
 										}
 									/>
@@ -715,6 +962,133 @@ export default function ContentManagerTab({
 							</Button>
 							<Button loading={savingEdit} onClick={saveItemManualEdit}>
 								{t('Simpan & Kunci Manual', 'Save & Lock Manual')}
+							</Button>
+						</div>
+					</div>
+				</div>
+			)}
+
+			{allModalOpen && (
+				<div
+					className="mlbs-modal-backdrop"
+					role="dialog"
+					aria-modal="true"
+					onClick={(e) => e.target === e.currentTarget && setAllModalOpen(false)}
+				>
+					<div className="mlbs-modal mlbs-modal-sm" style={{ maxWidth: '580px', width: '94vw' }}>
+						<div className="mlbs-modal-head">
+							<div>
+								<h3>{t('Terjemahkan Semua Konten Situs', 'Translate All Site Content')}</h3>
+								<div className="mlbs-row-sub">
+									{t(
+										'Dijalankan interaktif langsung dari sesi browser Anda (biarkan tab tetap terbuka hingga selesai).',
+										'Runs interactively from your current browser session (keep this tab open until finished).'
+									)}
+								</div>
+							</div>
+							<Button variant="ghost" size="sm" onClick={() => setAllModalOpen(false)}>
+								✕
+							</Button>
+						</div>
+
+						<div className="mlbs-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+							<div>
+								<div style={{ fontWeight: 600, marginBottom: '8px' }}>
+									{t('Pilih cakupan terjemahan', 'Select translation scopes')}
+								</div>
+								<div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+									<label style={{ display: 'flex', gap: '8px', alignItems: 'center', cursor: 'pointer' }}>
+										<input
+											type="checkbox"
+											checked={allScopes.content}
+											onChange={(e) => setAllScopes((s) => ({ ...s, content: e.target.checked }))}
+										/>
+										<span>{t('Konten & Produk (Pos, Halaman, CPT, WooCommerce, Komentar, Penulis, Arsip)', 'Content & Products (Posts, Pages, CPTs, WooCommerce, Comments, Authors, Archives)')}</span>
+									</label>
+									<label style={{ display: 'flex', gap: '8px', alignItems: 'center', cursor: 'pointer' }}>
+										<input
+											type="checkbox"
+											checked={allScopes.slugs}
+											onChange={(e) => setAllScopes((s) => ({ ...s, slugs: e.target.checked }))}
+										/>
+										<span>{t('Slug URL (UTF-8 bersih & routing Anti-404)', 'URL Slugs (Clean UTF-8 & Anti-404 routing)')}</span>
+									</label>
+									<label style={{ display: 'flex', gap: '8px', alignItems: 'center', cursor: 'pointer' }}>
+										<input
+											type="checkbox"
+											checked={allScopes.seo}
+											onChange={(e) => setAllScopes((s) => ({ ...s, seo: e.target.checked }))}
+										/>
+										<span>{t('SEO & Meta (SEO Title, Meta Description, Focus Keyword, OpenGraph)', 'SEO & Meta (SEO Title, Meta Description, Focus Keyword, OpenGraph)')}</span>
+									</label>
+									<label style={{ display: 'flex', gap: '8px', alignItems: 'center', cursor: 'pointer' }}>
+										<input
+											type="checkbox"
+											checked={allScopes.menusMedia}
+											onChange={(e) => setAllScopes((s) => ({ ...s, menusMedia: e.target.checked }))}
+										/>
+										<span>{t('Menu Navigasi & Media Library (Alt Text + Caption)', 'Navigation Menus & Media Library (Alt Text + Captions)')}</span>
+									</label>
+									<label style={{ display: 'flex', gap: '8px', alignItems: 'center', cursor: 'pointer' }}>
+										<input
+											type="checkbox"
+											checked={allScopes.termsSite}
+											onChange={(e) => setAllScopes((s) => ({ ...s, termsSite: e.target.checked }))}
+										/>
+										<span>{t('Kategori/Tag, Identitas Situs, Widget, Paket Bahasa WP & .po/.mo', 'Categories/Tags, Site Identity, Widgets, WP Language Packs & .po/.mo')}</span>
+									</label>
+								</div>
+							</div>
+
+							<div>
+								<div style={{ fontWeight: 600, marginBottom: '6px' }}>{t('Target Bahasa', 'Target Languages')}</div>
+								<div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
+									<label style={{ display: 'inline-flex', gap: '6px', alignItems: 'center', cursor: 'pointer' }}>
+										<input
+											type="radio"
+											name="mlbs_all_lang"
+											checked={allLangMode === 'all'}
+											onChange={() => setAllLangMode('all')}
+										/>
+										<span>{t(`Semua Bahasa (${targets.length})`, `All Languages (${targets.length})`)}</span>
+									</label>
+									<label style={{ display: 'inline-flex', gap: '6px', alignItems: 'center', cursor: 'pointer' }}>
+										<input
+											type="radio"
+											name="mlbs_all_lang"
+											checked={allLangMode === 'current'}
+											onChange={() => setAllLangMode('current')}
+										/>
+										<span>{t(`Bahasa Dipilih Saja (${targetLocale})`, `Selected Language Only (${targetLocale})`)}</span>
+									</label>
+								</div>
+							</div>
+
+							<label style={{ display: 'flex', gap: '8px', alignItems: 'center', cursor: 'pointer' }}>
+								<input
+									type="checkbox"
+									checked={allOverwrite}
+									onChange={(e) => setAllOverwrite(e.target.checked)}
+								/>
+								<span>{t('Timpa terjemahan yang sudah dikunci manual', 'Overwrite manually locked translations')}</span>
+							</label>
+
+							<div className="mlbs-source-box" style={{ fontSize: '12.5px' }}>
+								{loadingInv ? t('Memindai inventaris situs...', 'Scanning site inventory...') : syncSummary.summaryText}
+							</div>
+						</div>
+
+						<div className="mlbs-modal-foot">
+							<Button variant="secondary" onClick={() => setAllModalOpen(false)}>
+								{t('Batal', 'Cancel')}
+							</Button>
+							<Button
+								variant="primary"
+								disabled={loadingInv || !inventory}
+								onClick={startTranslateAll}
+							>
+								<Sparkles size={14} strokeWidth={1.75} aria-hidden="true" />
+								{t('Mulai Terjemahkan Sekarang', 'Start Translating Now')}
 							</Button>
 						</div>
 					</div>

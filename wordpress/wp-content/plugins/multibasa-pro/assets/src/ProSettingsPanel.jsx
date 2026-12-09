@@ -10,14 +10,6 @@ export default function ProSettingsPanel({ form, patchForm, saving, saved, onSav
 	const id = useId();
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
 
-	const integrationRows = [
-		{
-			key: 'enable_seo',
-			title: t('SEO metadata, slug URL, dan sitemap XML', 'SEO metadata, URL slugs, and XML sitemaps'),
-			hint: t('Yoast, Rank Math, AIOSEO, slug UTF-8, dan XML sitemap per bahasa.', 'Yoast, Rank Math, AIOSEO, UTF-8 slugs, and per-language XML sitemaps.'),
-		},
-	];
-
 	return (
 		<>
 			<section className={ui.surfaceCard} aria-labelledby={`${id}-analytics`}>
@@ -138,47 +130,6 @@ export default function ProSettingsPanel({ form, patchForm, saving, saved, onSav
 							/>
 						</div>
 					</div>
-				</div>
-				<div className={`${ui.surfaceFooter} ${ui.surfaceFooterEnd}`}>
-					<Button loading={saving} onClick={onSave}>
-						{saved && <Check size={15} strokeWidth={1.75} aria-hidden="true" />}
-						{saved
-							? t('Tersimpan', 'Saved')
-							: t('Simpan pengaturan switcher dan sistem', 'Save switcher and system settings')}
-					</Button>
-				</div>
-			</section>
-
-			<section className={ui.surfaceCard} aria-labelledby={`${id}-pro-integrations`}>
-				<div className={ui.surfaceHead}>
-					<div className={ui.surfaceTitleGroup}>
-						<h3 id={`${id}-pro-integrations`} className={ui.surfaceTitle}>
-							{t('Integrasi modul Pro', 'Pro module integrations')}
-						</h3>
-						<p className={ui.surfaceMeta}>
-							{t('Aktifkan integrasi otomatis MultiBasa Pro untuk ekosistem WordPress Anda', 'Enable MultiBasa Pro integrations for your WordPress stack')}
-						</p>
-					</div>
-				</div>
-				<div className={ui.rowList}>
-					{integrationRows.map((item) => (
-						<div key={item.key} className={ui.settingRowCompact}>
-							<div className={ui.settingCopy}>
-								<span id={`${id}-${item.key}`} className={ui.settingTitle}>
-									{item.title}
-								</span>
-								<p id={`${id}-${item.key}-hint`} className={ui.settingHint}>
-									{item.hint}
-								</p>
-							</div>
-							<Switch
-								aria-labelledby={`${id}-${item.key}`}
-								aria-describedby={`${id}-${item.key}-hint`}
-								checked={form[item.key] !== false}
-								onCheckedChange={(val) => patchForm({ [item.key]: val })}
-							/>
-						</div>
-					))}
 				</div>
 				<div className={`${ui.surfaceFooter} ${ui.surfaceFooterEnd}`}>
 					<Button loading={saving} onClick={onSave}>

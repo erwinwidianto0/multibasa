@@ -1,21 +1,17 @@
 <?php
 /**
- * Translated UTF-8 URL Slug Resolver, Reverse-Lookup Repository Helper & Permalink Rewriter (Pro).
+ * Translated UTF-8 URL Slug Resolver, Reverse-Lookup Repository Helper & Permalink Rewriter.
  *
- * Moved cleanly out of the Free core plugin so WordPress.org distributes zero
- * built-in translated-slug or SEO metadata implementation.
- *
- * @package MultiBasa\Pro\Frontend
+ * @package MultiBasa\Frontend
  */
 
 declare(strict_types=1);
 
-namespace MultiBasa\Pro\Frontend;
+namespace MultiBasa\Frontend;
 
 use MultiBasa\Core\Settings;
 use MultiBasa\Database\Schema;
 use MultiBasa\Database\TranslationRepo;
-use MultiBasa\Frontend\Router;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -497,7 +493,8 @@ final class SlugRouter {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$native_id = $wpdb->get_var(
 				$wpdb->prepare(
-					"SELECT ID FROM {$wpdb->posts} WHERE (post_name = %s OR post_name = %s) AND post_status = 'publish' AND post_type NOT IN ('revision','nav_menu_item','attachment') LIMIT 1",
+					"SELECT ID FROM %i WHERE (post_name = %s OR post_name = %s) AND post_status = 'publish' AND post_type NOT IN ('revision','nav_menu_item','attachment') LIMIT 1",
+					$wpdb->posts,
 					$last_seg,
 					$raw_encoded
 				)
@@ -615,7 +612,8 @@ final class SlugRouter {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$exists = $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT ID FROM {$wpdb->posts} WHERE post_name = %s AND post_status = 'publish' LIMIT 1",
+				"SELECT ID FROM %i WHERE post_name = %s AND post_status = 'publish' LIMIT 1",
+				$wpdb->posts,
 				$slug
 			)
 		);

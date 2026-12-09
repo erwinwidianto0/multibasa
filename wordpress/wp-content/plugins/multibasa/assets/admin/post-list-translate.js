@@ -108,6 +108,7 @@
 		statuses: {}, // { [locale]: { status } } for single post
 		selectedLocales: {},
 		extraOptions: {},
+		includeSeo: true,
 		includeComments: true,
 		overwriteManual: false,
 		running: false,
@@ -210,7 +211,12 @@
 		}
 
 		var chosenCount = getSelectedLocalesList().length;
+		var seenAddonKeys = {};
 		var addonOptHtml = (addons.options || []).map(function (opt) {
+			if (!opt || opt.key === 'include_seo' || opt.key === 'include_slugs' || seenAddonKeys[opt.key]) {
+				return '';
+			}
+			seenAddonKeys[opt.key] = true;
 			var curVal = Object.prototype.hasOwnProperty.call(state.extraOptions, opt.key)
 				? Boolean(state.extraOptions[opt.key])
 				: Boolean(opt.defaultValue);
@@ -253,6 +259,7 @@
 					rowsHtml +
 					'<div class="mlbs-pl-options">' +
 						addonOptHtml +
+						'<label><input type="checkbox" data-action="opt-seo" ' + (state.includeSeo ? 'checked' : '') + ' ' + (state.running ? 'disabled' : '') + ' /> ' + escHtml(t('Sertakan Slug URL (UTF-8) & SEO Meta', 'Include URL Slug (UTF-8) & SEO Meta')) + '</label>' +
 						'<label><input type="checkbox" data-action="opt-comments" ' + (state.includeComments ? 'checked' : '') + ' ' + (state.running ? 'disabled' : '') + ' /> ' + escHtml(t('Sertakan Komentar / Ulasan', 'Include Comments / Reviews')) + '</label>' +
 						'<label><input type="checkbox" data-action="opt-overwrite" ' + (state.overwriteManual ? 'checked' : '') + ' ' + (state.running ? 'disabled' : '') + ' /> ' + escHtml(t('Timpa Edit Manual', 'Overwrite Manual Edits')) + '</label>' +
 					'</div>' +
@@ -284,12 +291,25 @@
 
 		var fieldLabels = {
 			post_title: t('Judul', 'Title'),
+			slug: t('Slug URL (UTF-8)', 'URL Slug (UTF-8)'),
 			post_excerpt: t('Ringkasan (Excerpt)', 'Excerpt'),
 			post_content: t('Konten Utama', 'Main Content'),
+			seo_title: 'SEO Title',
+			meta_description: t('SEO Meta Deskripsi', 'SEO Meta Description'),
+			focus_keyword: 'Focus Keyword',
 		};
 
+		if (ed.source && Object.prototype.hasOwnProperty.call(ed.source, 'slug')) {
+			baseFields.splice(1, 0, 'slug');
+		}
+		['seo_title', 'meta_description', 'focus_keyword'].forEach(function (sf) {
+			if (ed.source && Object.prototype.hasOwnProperty.call(ed.source, sf)) {
+				baseFields.push(sf);
+			}
+		});
+
 		(addons.extraEditorFields || []).forEach(function (ef) {
-			if (ef && ef.key && ed.source && Object.prototype.hasOwnProperty.call(ed.source, ef.key)) {
+			if (ef && ef.key && baseFields.indexOf(ef.key) === -1 && ed.source && Object.prototype.hasOwnProperty.call(ed.source, ef.key)) {
 				var idx = ef.afterKey ? baseFields.indexOf(ef.afterKey) : -1;
 				if (idx >= 0) {
 					baseFields.splice(idx + 1, 0, ef.key);
@@ -303,7 +323,7 @@
 		var fieldsHtml = baseFields.map(function (fk) {
 			var srcVal = (ed.source && ed.source[fk]) || '';
 			var trVal = (ed.translations && ed.translations[fk]) || '';
-			var isArea = fk === 'post_content' || fk === 'post_excerpt';
+			var isArea = fk === 'post_content' || fk === 'post_excerpt' || fk === 'meta_description';
 			return (
 				'<div class="mlbs-pl-field">' +
 					'<div class="mlbs-pl-field-label">' + escHtml(fieldLabels[fk] || fk) + '</div>' +
@@ -375,6 +395,8 @@
 					} else if (action === 'opt-addon') {
 						var optKey = el.getAttribute('data-opt-key');
 						if (optKey) state.extraOptions[optKey] = el.checked;
+					} else if (action === 'opt-seo') {
+						state.includeSeo = el.checked;
 					} else if (action === 'opt-comments') {
 						state.includeComments = el.checked;
 					} else if (action === 'opt-overwrite') {
@@ -498,6 +520,8 @@
 					post_id: cur.post.id,
 					target_locale: cur.locale,
 					overwrite_manual: state.overwriteManual,
+					include_seo: state.includeSeo,
+					include_slugs: state.includeSeo,
 					include_comments: state.includeComments,
 				},
 				state.extraOptions || {}

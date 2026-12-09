@@ -285,7 +285,31 @@
 			});
 		});
 
-		// 3. Companion Add-on Item Sources
+		// 3. Built-in SEO Metadata & Translated URL Slug fields (`ctx.extra_fields`)
+		(ctx.extra_fields || []).forEach(function (ef) {
+			if (!ef || !ef.key) return;
+			var itemKind = ef.kind === 'seo' ? 'seo' : 'post_field';
+			var uid = (itemKind === 'seo' ? 'seo:' : 'post:') + ef.key;
+			if (list.some(function (existing) { return existing.uid === uid; })) return;
+			var isSlug = Boolean(ef.isSlug || ef.key === 'slug');
+			if (isSlug && !String(ef.source || '').trim()) return;
+			if (!isSlug && !String(ef.source || '').trim() && !String(ef.translated || '').trim()) return;
+			list.push({
+				uid: uid,
+				kind: itemKind,
+				objectId: state.pageContext.postId || 0,
+				fieldKey: ef.key,
+				region: isSlug ? 'content' : 'seo',
+				typeLabel: ef.label || (isSlug ? 'URL Slug (UTF-8)' : ef.key),
+				source: ef.source || '',
+				translated: ef.translated || '',
+				multiline: Boolean(ef.multiline),
+				isManual: Boolean(ef.is_manual),
+				isSlug: isSlug,
+			});
+		});
+
+		// 4. Companion Add-on Item Sources
 		(addons.itemSources || []).forEach(function (fn) {
 			if (typeof fn === 'function') {
 				try {
@@ -684,6 +708,9 @@
 			locale: state.editLocale,
 			is_html: Boolean(item.isHtml),
 		};
+		if (item && item.isSlug) {
+			payloadBody.is_slug = true;
+		}
 		(addons.translatePayloadMappers || []).forEach(function (fn) {
 			if (typeof fn === 'function') {
 				try {

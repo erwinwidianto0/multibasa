@@ -15,17 +15,7 @@ export const api = {
 		return apiFetch({ path: `${BASE}/analytics/export-csv${qs ? `?${qs}` : ''}` });
 	},
 	clearAnalytics: () => apiFetch({ path: `${BASE}/analytics/clear`, method: 'POST' }),
-	getWizardInventory: () => apiFetch({ path: `${BASE}/wizard/site-inventory` }),
-	listSlugs: (params = {}) => {
-		const qs = new URLSearchParams(params).toString();
-		return apiFetch({ path: `${BASE}/slugs${qs ? `?${qs}` : ''}` });
-	},
-	saveSlug: (data) => apiFetch({ path: `${BASE}/slugs/save`, method: 'POST', data }),
-	listSeoMeta: (params = {}) => {
-		const qs = new URLSearchParams(params).toString();
-		return apiFetch({ path: `${BASE}/seo-meta${qs ? `?${qs}` : ''}` });
-	},
-	saveSeoMeta: (data) => apiFetch({ path: `${BASE}/seo-meta/save`, method: 'POST', data }),
+	getWizardInventory: () => apiFetch({ path: `${BASE}/translate/site-inventory` }),
 	listJobs: () => apiFetch({ path: `${BASE}/jobs` }),
 	startJob: (data) => apiFetch({ path: `${BASE}/jobs/start`, method: 'POST', data }),
 	getJob: (id) => apiFetch({ path: `${BASE}/jobs/${id}` }),
