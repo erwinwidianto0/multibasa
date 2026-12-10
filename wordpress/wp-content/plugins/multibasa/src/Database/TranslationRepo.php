@@ -830,8 +830,8 @@ final class TranslationRepo {
 			}
 		}
 
-		// Per-page overrides always win over any optional global visual string.
-		$merged = array_merge( $global_map, $page_map );
+		// Per-page overrides always win over any optional global visual string (use array union `+` so numeric string keys like "2" are never renumbered).
+		$merged = $page_map + $global_map;
 		$out    = array(
 			'map'  => $merged,
 			'rows' => $clean_rows,

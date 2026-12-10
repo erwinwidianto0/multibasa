@@ -1163,32 +1163,41 @@ final class OutputFilter {
 			return $html;
 		}
 
-		// Build normalized lookup table (trim + collapse internal spaces for resilient matching).
+		// Build normalized lookup table (strip ASCII + NBSP/zero-width edges, collapse internal spaces).
+		$trim_unicode = static function ( string $val ): string {
+			$cleaned = preg_replace( '/^[\s\x{00A0}\x{200B}-\x{200D}\x{FEFF}]+|[\s\x{00A0}\x{200B}-\x{200D}\x{FEFF}]+$/u', '', $val );
+			return is_string( $cleaned ) ? $cleaned : trim( $val );
+		};
+		$norm_spaces = static function ( string $val ) use ( $trim_unicode ): string {
+			$norm = preg_replace( '/[\s\x{00A0}\x{200B}-\x{200D}\x{FEFF}]+/u', ' ', $val );
+			return $trim_unicode( is_string( $norm ) ? $norm : $val );
+		};
+
 		$exact_map = array();
 		$norm_map  = array();
 		foreach ( $map as $src => $tr ) {
-			$src_t = trim( (string) $src );
+			$src_t = $trim_unicode( (string) $src );
 			$tr_s  = (string) $tr;
-			if ( '' === $src_t || '' === trim( $tr_s ) || $src_t === trim( $tr_s ) ) {
+			if ( '' === $src_t || '' === $trim_unicode( $tr_s ) || $src_t === $trim_unicode( $tr_s ) ) {
 				continue;
 			}
 			$exact_map[ $src_t ]   = $tr_s;
-			$norm_key              = preg_replace( '/\s+/u', ' ', $src_t ) ?? $src_t;
+			$norm_key              = $norm_spaces( $src_t );
 			$norm_map[ $norm_key ] = $tr_s;
 		}
 		if ( empty( $exact_map ) ) {
 			return $html;
 		}
 
-		$lookup = static function ( string $candidate ) use ( $exact_map, $norm_map ): ?string {
-			$trimmed = trim( $candidate );
+		$lookup = static function ( string $candidate ) use ( $exact_map, $norm_map, $trim_unicode, $norm_spaces ): ?string {
+			$trimmed = $trim_unicode( $candidate );
 			if ( '' === $trimmed ) {
 				return null;
 			}
 			if ( isset( $exact_map[ $trimmed ] ) ) {
 				return $exact_map[ $trimmed ];
 			}
-			$norm = preg_replace( '/\s+/u', ' ', $trimmed ) ?? $trimmed;
+			$norm = $norm_spaces( $trimmed );
 			return $norm_map[ $norm ] ?? null;
 		};
 
@@ -1251,7 +1260,7 @@ final class OutputFilter {
 		// 3.5. Translate merged inline HTML blocks (<p>, <li>, <h1>-<h6>, <blockquote>) BEFORE attribute/text-node rewrites.
 		$has_html_keys = false;
 		foreach ( $exact_map as $k => $_v ) {
-			if ( str_contains( $k, '<' ) ) {
+			if ( str_contains( (string) $k, '<' ) ) {
 				$has_html_keys = true;
 				break;
 			}

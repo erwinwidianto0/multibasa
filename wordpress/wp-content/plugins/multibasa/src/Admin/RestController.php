@@ -1471,9 +1471,17 @@ final class RestController {
 			return new \WP_REST_Response(
 				array(
 					'ok'      => false,
-					'message' => $e->getMessage(),
+					'message' => wp_strip_all_tags( $e->getMessage() ),
 				),
 				$e->get_http_status() >= 400 ? $e->get_http_status() : 502
+			);
+		} catch ( \Throwable $e ) {
+			return new \WP_REST_Response(
+				array(
+					'ok'      => false,
+					'message' => wp_strip_all_tags( $e->getMessage() ),
+				),
+				500
 			);
 		}
 	}
@@ -1813,9 +1821,17 @@ final class RestController {
 			return new \WP_REST_Response(
 				array(
 					'ok'      => false,
-					'message' => $e->getMessage(),
+					'message' => wp_strip_all_tags( $e->getMessage() ),
 				),
 				$e->get_http_status() >= 400 ? $e->get_http_status() : 502
+			);
+		} catch ( \Throwable $e ) {
+			return new \WP_REST_Response(
+				array(
+					'ok'      => false,
+					'message' => wp_strip_all_tags( $e->getMessage() ),
+				),
+				500
 			);
 		}
 	}
@@ -2772,28 +2788,102 @@ final class RestController {
 		$visual_bundle        = $this->plugin->translations()->get_visual_strings( $locale, $effective_visual_key );
 
 		// Build deterministic reverse lookup map strictly from objects the current user is authorized to access.
+		// Insert in strict descending priority (first entry wins via !isset) so active page overrides are never hijacked
+		// by older or unrelated-post translations sharing the same translated string.
 		$reverse_map = array();
-		$add_rev     = static function ( string $translated_val, array $entry ) use ( &$reverse_map ): void {
-			$tr_plain = trim( wp_strip_all_tags( $translated_val ) );
-			if ( '' === $tr_plain || '' === trim( (string) ( $entry['source'] ?? '' ) ) ) {
+		$trim_rev    = static function ( string $val ): string {
+			$clean = preg_replace( '/^[\s\x{00A0}\x{200B}-\x{200D}\x{FEFF}]+|[\s\x{00A0}\x{200B}-\x{200D}\x{FEFF}]+$/u', '', $val );
+			return is_string( $clean ) ? $clean : trim( $val );
+		};
+		$add_rev = static function ( string $translated_val, array $entry ) use ( &$reverse_map, $trim_rev ): void {
+			$tr_plain = $trim_rev( html_entity_decode( wp_strip_all_tags( $translated_val ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+			if ( '' === $tr_plain || '' === $trim_rev( (string) ( $entry['source'] ?? '' ) ) ) {
 				return;
 			}
-			$reverse_map[ $tr_plain ] = $entry;
-			$norm                     = preg_replace( '/\s+/u', ' ', $tr_plain ) ?? $tr_plain;
-			if ( $norm !== $tr_plain && ! isset( $reverse_map[ $norm ] ) ) {
+			if ( ! isset( $reverse_map[ $tr_plain ] ) ) {
+				$reverse_map[ $tr_plain ] = $entry;
+			}
+			$norm = $trim_rev( preg_replace( '/[\s\x{00A0}\x{200B}-\x{200D}\x{FEFF}]+/u', ' ', $tr_plain ) ?? $tr_plain );
+			if ( '' !== $norm && ! isset( $reverse_map[ $norm ] ) ) {
 				$reverse_map[ $norm ] = $entry;
 			}
 		};
 
+		// 1. Per-page (and opt-in global) visual_string rows for this exact page (highest priority).
+		foreach ( $visual_bundle['rows'] as $vr ) {
+			$add_rev(
+				(string) $vr['translated_text'],
+				array(
+					'source'     => (string) $vr['source_text'],
+					'translated' => (string) $vr['translated_text'],
+					'kind'       => 'visual_string',
+					'object_id'  => 0,
+					'field_key'  => (string) $vr['field_key'],
+					'is_manual'  => ! empty( $vr['is_manual'] ),
+					'is_global'  => ! empty( $vr['is_global'] ),
+				)
+			);
+		}
+
+		// 2. Add-on reverse lookup entries for the active object (e.g., Elementor blocks).
+		if ( is_array( $extra['reverse_entries'] ?? null ) ) {
+			foreach ( $extra['reverse_entries'] as $rev ) {
+				if ( is_array( $rev ) && ! empty( $rev['translated'] ) && ! empty( $rev['source'] ) ) {
+					$add_rev( (string) $rev['translated'], $rev );
+				}
+			}
+		}
+
+		// 3. Active post / site structured fields so current-page entries win before broad DB fallback.
+		foreach ( $post_fields as $pf ) {
+			$pf_src = $trim_rev( html_entity_decode( wp_strip_all_tags( (string) ( $pf['source'] ?? '' ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+			$pf_tr  = $trim_rev( html_entity_decode( wp_strip_all_tags( (string) ( $pf['translated'] ?? '' ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+			if ( '' !== $pf_src && '' !== $pf_tr && mb_strlen( $pf_tr, 'UTF-8' ) <= 500 ) {
+				$add_rev(
+					$pf_tr,
+					array(
+						'source'     => $pf_src,
+						'translated' => $pf_tr,
+						'kind'       => 'post_field',
+						'object_id'  => $post_id,
+						'field_key'  => (string) ( $pf['key'] ?? '' ),
+						'is_manual'  => ! empty( $pf['is_manual'] ),
+						'is_global'  => false,
+					)
+				);
+			}
+		}
+		foreach ( $site_fields as $sf ) {
+			$sf_src = $trim_rev( html_entity_decode( wp_strip_all_tags( (string) ( $sf['source'] ?? '' ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+			$sf_tr  = $trim_rev( html_entity_decode( wp_strip_all_tags( (string) ( $sf['translated'] ?? '' ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+			if ( '' !== $sf_src && '' !== $sf_tr && mb_strlen( $sf_tr, 'UTF-8' ) <= 500 ) {
+				$add_rev(
+					$sf_tr,
+					array(
+						'source'     => $sf_src,
+						'translated' => $sf_tr,
+						'kind'       => 'site',
+						'object_id'  => 0,
+						'field_key'  => (string) ( $sf['key'] ?? '' ),
+						'is_manual'  => ! empty( $sf['is_manual'] ),
+						'is_global'  => false,
+					)
+				);
+			}
+		}
+
+		// 4. Broad authorized DB lookup rows (prioritizing active page/term rows, then manual, then newest).
 		global $wpdb;
-		$t_table = \MultiBasa\Database\Schema::translations_table();
+		$t_table  = \MultiBasa\Database\Schema::translations_table();
+		$focus_id = $post_id > 0 ? $post_id : $term_id;
 		if ( $is_full_editor ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$db_rows = $wpdb->get_results(
 				$wpdb->prepare(
-					"SELECT object_type, object_id, field_key, source_text, translated_text, is_manual FROM %i WHERE target_locale = %s AND status = 'published' AND object_type IN ('post','term','comment','user','archive','site','widget','seo') ORDER BY is_manual DESC, id DESC LIMIT 1500",
+					"SELECT object_type, object_id, field_key, source_text, translated_text, is_manual FROM %i WHERE target_locale = %s AND status = 'published' AND object_type IN ('post','media','term','comment','user','archive','site','widget','seo') ORDER BY (object_id = %d) DESC, is_manual DESC, id DESC LIMIT 1500",
 					$t_table,
-					$locale
+					$locale,
+					$focus_id
 				),
 				ARRAY_A
 			);
@@ -2818,7 +2908,7 @@ final class RestController {
 				if ( in_array( $otype, array( 'site', 'widget' ), true ) && ! Roles::can_manage() ) {
 					continue;
 				}
-				if ( in_array( $otype, array( 'post', 'seo' ), true ) && ( $oid <= 0 || ! Roles::can_translate_post( $oid ) ) ) {
+				if ( in_array( $otype, array( 'post', 'media', 'seo' ), true ) && ( $oid <= 0 || ! Roles::can_translate_post( $oid ) ) ) {
 					continue;
 				}
 				if ( 'comment' === $otype && ( $oid <= 0 || ! Roles::can_translate_comment( $oid ) ) ) {
@@ -2837,8 +2927,8 @@ final class RestController {
 						continue;
 					}
 				}
-				$src_plain = trim( wp_strip_all_tags( (string) ( $r['source_text'] ?? '' ) ) );
-				$tr_plain  = trim( wp_strip_all_tags( (string) ( $r['translated_text'] ?? '' ) ) );
+				$src_plain = $trim_rev( html_entity_decode( wp_strip_all_tags( (string) ( $r['source_text'] ?? '' ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+				$tr_plain  = $trim_rev( html_entity_decode( wp_strip_all_tags( (string) ( $r['translated_text'] ?? '' ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
 				if ( '' === $src_plain || '' === $tr_plain || mb_strlen( $tr_plain, 'UTF-8' ) > 500 ) {
 					continue;
 				}
@@ -2860,31 +2950,6 @@ final class RestController {
 					)
 				);
 			}
-		}
-
-		// Add-on reverse lookup entries (e.g., Elementor blocks).
-		if ( is_array( $extra['reverse_entries'] ?? null ) ) {
-			foreach ( $extra['reverse_entries'] as $rev ) {
-				if ( is_array( $rev ) && ! empty( $rev['translated'] ) && ! empty( $rev['source'] ) ) {
-					$add_rev( (string) $rev['translated'], $rev );
-				}
-			}
-		}
-
-		// Per-page (and opt-in global) visual_string rows for this exact page (highest priority).
-		foreach ( $visual_bundle['rows'] as $vr ) {
-			$add_rev(
-				(string) $vr['translated_text'],
-				array(
-					'source'     => (string) $vr['source_text'],
-					'translated' => (string) $vr['translated_text'],
-					'kind'       => 'visual_string',
-					'object_id'  => 0,
-					'field_key'  => (string) $vr['field_key'],
-					'is_manual'  => ! empty( $vr['is_manual'] ),
-					'is_global'  => ! empty( $vr['is_global'] ),
-				)
-			);
 		}
 
 		return rest_ensure_response(
@@ -3833,10 +3898,11 @@ final class RestController {
 			}
 			set_transient( $rl_key, $hits + 1, MINUTE_IN_SECONDS );
 		}
-		$body    = $request->get_json_params();
-		$text    = (string) ( $body['text'] ?? '' );
-		$locale  = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
-		$is_html = ! empty( $body['is_html'] );
+		$raw_body = $request->get_json_params();
+		$body     = is_array( $raw_body ) ? $raw_body : array();
+		$text     = (string) ( $body['text'] ?? '' );
+		$locale   = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
+		$is_html  = ! empty( $body['is_html'] );
 
 		if ( '' === trim( $text ) || '' === $locale ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Teks dan bahasa target wajib diisi.' ), 400 );
@@ -3868,9 +3934,17 @@ final class RestController {
 			return new \WP_REST_Response(
 				array(
 					'ok'      => false,
-					'message' => $e->getMessage(),
+					'message' => wp_strip_all_tags( $e->getMessage() ),
 				),
 				$e->get_http_status() >= 400 ? $e->get_http_status() : 502
+			);
+		} catch ( \Throwable $e ) {
+			return new \WP_REST_Response(
+				array(
+					'ok'      => false,
+					'message' => wp_strip_all_tags( $e->getMessage() ),
+				),
+				500
 			);
 		}
 	}
@@ -4101,9 +4175,17 @@ final class RestController {
 			return new \WP_REST_Response(
 				array(
 					'ok'      => false,
-					'message' => $e->getMessage(),
+					'message' => wp_strip_all_tags( $e->getMessage() ),
 				),
 				$e->get_http_status() >= 400 ? $e->get_http_status() : 502
+			);
+		} catch ( \Throwable $e ) {
+			return new \WP_REST_Response(
+				array(
+					'ok'      => false,
+					'message' => wp_strip_all_tags( $e->getMessage() ),
+				),
+				500
 			);
 		}
 	}
@@ -4324,9 +4406,17 @@ final class RestController {
 			return new \WP_REST_Response(
 				array(
 					'ok'      => false,
-					'message' => $e->getMessage(),
+					'message' => wp_strip_all_tags( $e->getMessage() ),
 				),
 				$e->get_http_status() >= 400 ? $e->get_http_status() : 502
+			);
+		} catch ( \Throwable $e ) {
+			return new \WP_REST_Response(
+				array(
+					'ok'      => false,
+					'message' => wp_strip_all_tags( $e->getMessage() ),
+				),
+				500
 			);
 		}
 	}

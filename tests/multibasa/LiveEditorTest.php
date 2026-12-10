@@ -180,6 +180,39 @@ final class LiveEditorTest {
 		$this->assertTrue( str_contains( $excl_out, '<div class="notranslate"><span>Selamat Datang</span></div>' ), 'Nested .notranslate block must stay verbatim.' );
 		$this->assertTrue( str_contains( $excl_out, '<div data-no-translation>Selamat Datang</div>' ), '[data-no-translation] element must stay verbatim.' );
 		$this->assertTrue( str_contains( $excl_out, '<span class="sku-code">Selamat Datang</span>' ), 'Custom excluded selector .sku-code must stay verbatim.' );
+
+		// NBSP & zero-width whitespace normalization parity with Live Editor JS
+		$nbsp_html = "<p>\u{00A0}Nama\u{200B}</p>";
+		$nbsp_out  = OutputFilter::apply_visual_strings_to_html( $nbsp_html, array( 'Nama' => 'Full Name' ) );
+		$this->assertTrue( str_contains( $nbsp_out, 'Full Name' ), 'OutputFilter must trim NBSP and zero-width chars identically to Live Editor JS.' );
+
+		// Numeric-string visual keys ("2", "3") must not throw PHP 8 TypeError on str_contains(int)
+		$num_html = '<div><span>2</span><p>Nama Baru</p></div>';
+		$num_out  = OutputFilter::apply_visual_strings_to_html(
+			$num_html,
+			array(
+				'2'         => '2',
+				'Nama Baru' => 'New Full Name',
+			)
+		);
+		$this->assertTrue( str_contains( $num_out, '<p>New Full Name</p>' ), 'Numeric visual string keys must never abort OutputFilter page translations.' );
+
+		// Live Editor selector accuracy & source-resolution safeguards
+		$this->assertTrue( str_contains( $bridge, 'itemsByEl' ), 'Bridge must track all entries per DOM element in itemsByEl instead of dropping siblings.' );
+		$this->assertTrue( str_contains( $bridge, 'textNodeContainsPoint' ), 'Bridge must verify caretRangeFromPoint coordinates fall inside the textNode rects.' );
+		$this->assertTrue( str_contains( $bridge, 'isElementVisibleForPointer' ), 'Bridge pointer hit-testing must exclude hidden or zero-rect elements.' );
+		$this->assertTrue( str_contains( $bridge, 'origSourceByNode' ), 'Bridge must preserve original source strings across live preview patches and rescans.' );
+		$this->assertTrue( str_contains( $bridge, 'registerDynamicItem(target, e)' ), 'Dynamic fallback must resolve descendants near the pointer coordinates.' );
+		$this->assertTrue( ! str_contains( $bridge, 'bestDist <= 180' ), 'Bridge must never jump up to 180px to an unrelated sibling widget.' );
+
+		$this->assertTrue( str_contains( $editor_js, 'extractDefaultSnapshotData' ), 'Live Editor must use deterministic structural domPath snapshot anchoring.' );
+		$this->assertTrue( str_contains( $editor_js, 'revHijackedByOtherObj' ), 'Live Editor must prevent unrelated posts from hijacking identical-to-default strings.' );
+		$this->assertTrue( str_contains( $editor_js, 'domResolvedById' ), 'Live Editor must retain per-domId metadata across duplicate element clicks.' );
+		$this->assertTrue( str_contains( $editor_js, 'stripHtmlErrorText' ), 'Live Editor fetch handlers must strip raw HTML error payloads cleanly.' );
+		$this->assertTrue( ! str_contains( $editor_js, 'defBucket[bIdx]' ), 'Live Editor must not use drifting flat defBucket[bIdx] positional replacement.' );
+
+		$rest_php = (string) file_get_contents( ABSPATH . 'src/Admin/RestController.php' );
+		$this->assertTrue( str_contains( $rest_php, 'ORDER BY (object_id = %d) DESC, is_manual DESC, id DESC LIMIT 1500' ), 'Live Editor context reverse_map query must prioritize active page rows.' );
 	}
 
 	private function assertTrue( bool $cond, string $msg ): void {

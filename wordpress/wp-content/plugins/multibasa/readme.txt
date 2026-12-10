@@ -4,7 +4,7 @@ Tags: translate, multilingual, translation, woocommerce, elementor
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.1.1
+Stable tag: 1.1.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -115,6 +115,11 @@ By default, your translation tables and language catalogs are kept safe on unins
 7. Language Switcher builder (10 styles x 10 themes) organized in clean sub-tabs with Integrations, Privacy & Backup.
 
 == Changelog ==
+
+= 1.1.2 =
+* Fixed Live Visual Page Translator pointer hit-testing inside multi-text containers, hidden/zero-rect elements, and overlaid blocks: switched element indexing from single-entry to per-element textNode coordinate verification (`caretRangeFromPoint` client-rect containment, multi-text `Range` bounding-box matching, visible-element filtering, and 12px tight fallback without jumping to neighboring strings).
+* Fixed secondary-language source text resolution accuracy: replaced unstable positional snapshot arrays (`defBucket`) with structural `domPath` + parent signature anchoring, excluded double `<option>` scanning, prioritized active-page rows in `/live-editor/context` `reverse_map`, preserved original source strings in `WeakMap` across live DOM patching/rescans, and prevented unrelated post translations from hijacking untranslated elements.
+* Improved Live Visual Translator UX and resilience: added live detected string snippets in the hover pill, kept same-page `#hash` anchor clicks smooth in Browse mode, stripped HTML tags from error notices, and normalized non-breaking/zero-width spaces in `OutputFilter::apply_visual_strings_to_html()`.
 
 = 1.1.1 =
 * Added a permanently dismissible WordPress.org honest review invitation card (`review_notice_dismissed`) strictly inside the MultiBasa Overview screen for Administrators after active translation milestones.

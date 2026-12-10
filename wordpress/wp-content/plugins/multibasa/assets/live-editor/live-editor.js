@@ -38,6 +38,33 @@
 		close: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>'
 	};
 
+	function normalizeTextStr(str) {
+		return String(str == null ? '' : str)
+			.replace(/[\s\u00a0\u200b-\u200d\ufeff]+/g, ' ')
+			.trim();
+	}
+
+	function stripHtmlErrorText(rawMsg, status) {
+		var s = String(rawMsg == null ? '' : rawMsg)
+			.replace(/<[^>]*>/g, ' ')
+			.replace(/\s+/g, ' ')
+			.trim();
+		return s || ('HTTP ' + status);
+	}
+
+	function resolveFromMap(mapObj, key) {
+		if (!mapObj || typeof mapObj !== 'object') return undefined;
+		var k = String(key == null ? '' : key);
+		if (Object.prototype.hasOwnProperty.call(mapObj, k)) {
+			return mapObj[k];
+		}
+		var nk = normalizeTextStr(k);
+		if (nk && Object.prototype.hasOwnProperty.call(mapObj, nk)) {
+			return mapObj[nk];
+		}
+		return undefined;
+	}
+
 	function apiFetch(path, opts) {
 		opts = opts || {};
 		var headers = { 'X-WP-Nonce': cfg.nonce || '' };
@@ -54,7 +81,7 @@
 				return {};
 			}).then(function (data) {
 				if (!res.ok) {
-					throw new Error(data.message || ('HTTP ' + res.status));
+					throw new Error(stripHtmlErrorText(data && data.message, res.status));
 				}
 				return data;
 			});
@@ -89,7 +116,9 @@
 			reverse_map: {},
 		},
 		domItems: [],
-		defaultDomBuckets: {}, // { 'region|attr': [text1, text2, ...] } from default-language page HTML
+		defaultDomBuckets: {}, // kept for snapshot presence tracking
+		defaultDomPaths: {}, // { domPath: defaultSourceText }
+		defaultParentSigs: {}, // { parentDomPath: tag:children:texts }
 		defaultSnapshotUrl: '',
 		selected: null, // unified editable item
 		unmergedBackup: null,
@@ -136,10 +165,16 @@
 		return 'content';
 	}
 
-	function extractDefaultDomBuckets(htmlStr) {
+	var domResolvedById = Object.create(null);
+
+	function extractDefaultSnapshotData(htmlStr) {
 		var buckets = {};
+		var paths = Object.create(null);
+		var parentSigs = Object.create(null);
+		var skipTags = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, CODE: 1, PRE: 1, SVG: 1, IFRAME: 1, TEMPLATE: 1 };
+
 		function isMeaningfulStr(str) {
-			var s = String(str || '').replace(/\s+/g, ' ').trim();
+			var s = normalizeTextStr(str);
 			if (!s) return false;
 			try {
 				if (/[\p{L}\p{N}]/u.test(s)) return true;
@@ -148,45 +183,151 @@
 			}
 			return s.length >= 2 && !/^[\s.,:;!?@#$%^&*()_+=\-\/\\|<>~`'"•·–—[\]{}]+$/.test(s);
 		}
-		function pushBucket(region, attr, val) {
-			var s = String(val || '').replace(/\s+/g, ' ').trim();
+		function isStructExcluded(el) {
+			if (!el || el.nodeType !== 1) return true;
+			if (skipTags[el.tagName]) return true;
+			if (el.id === 'wpadminbar') return true;
+			if (el.classList && (
+				el.classList.contains('mlbs-switcher') ||
+				el.classList.contains('mlbs-le-hover-box') ||
+				el.classList.contains('mlbs-le-selected-box') ||
+				el.classList.contains('elementor-sticky--active')
+			)) {
+				return true;
+			}
+			return false;
+		}
+		function getDocElDomPath(el, docBody) {
+			if (!el || el.nodeType !== 1) return '';
+			var parts = [];
+			var cur = el;
+			while (cur && cur.nodeType === 1 && cur !== docBody && parts.length < 18) {
+				var tag = cur.tagName.toLowerCase();
+				var dataId = cur.getAttribute ? (cur.getAttribute('data-id') || '').trim() : '';
+				if (dataId && /^[a-zA-Z0-9_-]{4,32}$/.test(dataId)) {
+					parts.unshift('[data-id="' + dataId + '"]');
+					break;
+				}
+				var elId = (cur.id || '').trim();
+				if (elId && !/^\d+$/.test(elId) && /^[a-zA-Z][a-zA-Z0-9_-]{1,48}$/.test(elId) && !/(?:^mlbs-|-\d{6,}$)/.test(elId)) {
+					parts.unshift('#' + elId);
+					break;
+				}
+				var idx = 0;
+				var sib = cur.previousElementSibling;
+				while (sib) {
+					if (sib.tagName === cur.tagName && !isStructExcluded(sib)) {
+						idx++;
+					}
+					sib = sib.previousElementSibling;
+				}
+				parts.unshift(tag + '[' + idx + ']');
+				cur = cur.parentElement;
+			}
+			if (cur === docBody) {
+				parts.unshift('body');
+			}
+			return parts.join('>');
+		}
+		function getDocParentSig(el) {
+			var p = el && el.parentElement ? el.parentElement : null;
+			if (!p || p.nodeType !== 1) return '';
+			var cc = 0;
+			for (var i = 0; i < p.children.length; i++) {
+				if (!isStructExcluded(p.children[i])) cc++;
+			}
+			var tc = 0;
+			for (var j = 0; j < p.childNodes.length; j++) {
+				if (p.childNodes[j].nodeType === 3 && normalizeTextStr(p.childNodes[j].nodeValue)) tc++;
+			}
+			return p.tagName.toLowerCase() + ':' + cc + ':' + tc;
+		}
+		function getDocTextOrd(parentEl, tNode) {
+			if (!parentEl || !tNode) return 0;
+			var ord = 0;
+			for (var i = 0; i < parentEl.childNodes.length; i++) {
+				var ch = parentEl.childNodes[i];
+				if (ch === tNode) return ord;
+				if (ch.nodeType === 3 && isMeaningfulStr(ch.nodeValue)) ord++;
+			}
+			return ord;
+		}
+		function pushEntry(region, attr, val, domPath, parentPath, parentSig) {
+			var s = normalizeTextStr(val);
 			if (!isMeaningfulStr(s)) return;
 			var key = region + '|' + attr;
 			if (!buckets[key]) buckets[key] = [];
 			buckets[key].push(s);
+			if (domPath && paths[domPath] === undefined) {
+				paths[domPath] = s;
+			}
+			if (parentPath && parentSig && parentSigs[parentPath] === undefined) {
+				parentSigs[parentPath] = parentSig;
+			}
 		}
 		try {
 			var doc = new DOMParser().parseFromString(htmlStr, 'text/html');
-			if (doc.title) pushBucket('meta', 'document_title', doc.title);
-			['meta[name="description"]', 'meta[name="keywords"]', 'meta[property="og:title"]', 'meta[property="og:description"]', 'meta[property="og:site_name"]', 'meta[name="twitter:title"], meta[property="twitter:title"]', 'meta[name="twitter:description"], meta[property="twitter:description"]'].forEach(function (sel) {
-				var m = doc.querySelector(sel);
-				if (m && m.getAttribute('content')) pushBucket('meta', 'content', m.getAttribute('content'));
+			if (doc.title) pushEntry('meta', 'document_title', doc.title, 'head>document_title', '', '');
+			[
+				{ sel: 'meta[name="description"]', path: 'head>meta[description]' },
+				{ sel: 'meta[name="keywords"]', path: 'head>meta[keywords]' },
+				{ sel: 'meta[property="og:title"]', path: 'head>meta[og:title]' },
+				{ sel: 'meta[property="og:description"]', path: 'head>meta[og:description]' },
+				{ sel: 'meta[property="og:site_name"]', path: 'head>meta[og:site_name]' },
+				{ sel: 'meta[name="twitter:title"], meta[property="twitter:title"]', path: 'head>meta[twitter:title]' },
+				{ sel: 'meta[name="twitter:description"], meta[property="twitter:description"]', path: 'head>meta[twitter:description]' },
+			].forEach(function (ms) {
+				var m = doc.querySelector(ms.sel);
+				if (m && m.getAttribute('content')) pushEntry('meta', 'content', m.getAttribute('content'), ms.path, '', '');
 			});
 			if (doc.body) {
-				var skipTags = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, CODE: 1, PRE: 1, SVG: 1, IFRAME: 1, TEMPLATE: 1 };
 				var walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT, {
 					acceptNode: function (node) {
 						var p = node.parentElement;
-						if (!p || skipTags[p.tagName]) return NodeFilter.FILTER_REJECT;
-						if (p.closest('#wpadminbar, .mlbs-switcher')) return NodeFilter.FILTER_REJECT;
+						if (!p || p.tagName === 'OPTION' || skipTags[p.tagName]) return NodeFilter.FILTER_REJECT;
+						if (p.closest('#wpadminbar, .mlbs-switcher, .notranslate, [data-no-translation], [translate="no"]')) return NodeFilter.FILTER_REJECT;
 						if (!isMeaningfulStr(node.nodeValue)) return NodeFilter.FILTER_REJECT;
 						return NodeFilter.FILTER_ACCEPT;
 					},
 				});
 				var tn;
 				while ((tn = walker.nextNode())) {
-					pushBucket(detectRegionOnNode(tn.parentElement), 'text', tn.nodeValue);
+					var pe = tn.parentElement;
+					var tPath = getDocElDomPath(pe, doc.body) + ':t' + getDocTextOrd(pe, tn);
+					var pPath = pe.parentElement ? getDocElDomPath(pe.parentElement, doc.body) : '';
+					pushEntry(detectRegionOnNode(pe), 'text', tn.nodeValue, tPath, pPath, getDocParentSig(pe));
 				}
-				doc.body.querySelectorAll('img, a[href], input, textarea, button, select, option, [aria-label], [title]').forEach(function (el) {
-					if (el.closest('#wpadminbar, .mlbs-switcher')) return;
+				doc.body.querySelectorAll('*').forEach(function (el) {
+					if (skipTags[el.tagName] || el.closest('#wpadminbar, .mlbs-switcher, .notranslate, [data-no-translation], [translate="no"]')) return;
 					var tag = el.tagName.toLowerCase();
 					var reg = detectRegionOnNode(el);
+					var elPath = getDocElDomPath(el, doc.body);
+					var pPath = el.parentElement ? getDocElDomPath(el.parentElement, doc.body) : '';
+					var pSig = getDocParentSig(el);
 					if (tag === 'img') {
 						var dImg = (el.getAttribute('data-orig-src') || el.getAttribute('data-litespeed-src') || el.getAttribute('data-lazy-src') || el.getAttribute('data-src') || el.getAttribute('src') || '').trim();
-						if (dImg && dImg.indexOf('data:image/svg+xml') !== 0) pushBucket('media', 'src', dImg);
-						if (el.getAttribute('alt')) pushBucket('media', 'alt', el.getAttribute('alt'));
-						if (el.getAttribute('title')) pushBucket('media', 'title', el.getAttribute('title'));
-					} else if (tag === 'a') {
+						if (dImg && dImg.indexOf('data:image/svg+xml') !== 0) pushEntry('media', 'src', dImg, elPath + '@src', pPath, pSig);
+						if (el.getAttribute('alt')) pushEntry('media', 'alt', el.getAttribute('alt'), elPath + '@alt', pPath, pSig);
+						if (el.getAttribute('title')) pushEntry('media', 'title', el.getAttribute('title'), elPath + '@title', pPath, pSig);
+						return;
+					}
+					if (tag === 'option') {
+						if (el.textContent) pushEntry('media', 'text', el.textContent, elPath + '@text', pPath, pSig);
+						return;
+					}
+					if (tag === 'optgroup' && el.getAttribute('label')) {
+						pushEntry('media', 'label', el.getAttribute('label'), elPath + '@label', pPath, pSig);
+					}
+					if (el.getAttribute('data-placeholder')) {
+						pushEntry('media', 'data-placeholder', el.getAttribute('data-placeholder'), elPath + '@data-placeholder', pPath, pSig);
+					}
+					if (tag === 'input' || tag === 'textarea') {
+						if (el.getAttribute('placeholder')) pushEntry('media', 'placeholder', el.getAttribute('placeholder'), elPath + '@placeholder', pPath, pSig);
+						if (tag === 'input' && ['submit', 'button', 'reset'].indexOf((el.type || '').toLowerCase()) !== -1 && el.value) {
+							pushEntry(reg === 'header' || reg === 'footer' ? reg : 'media', 'value', el.value, elPath + '@value', pPath, pSig);
+						}
+					}
+					if (tag === 'a') {
 						var dHref = (el.getAttribute('href') || '').trim();
 						if (dHref && dHref !== '#' && dHref.indexOf('javascript:') !== 0) {
 							try {
@@ -195,35 +336,56 @@
 								du.searchParams.delete('mlbs_live_editor');
 								dHref = du.toString();
 							} catch (_e) {}
-							pushBucket(reg === 'header' || reg === 'footer' ? reg : 'content', 'href', dHref);
-						}
-					} else if (tag === 'option') {
-						if (el.textContent) pushBucket('media', 'text', el.textContent);
-					} else if (tag === 'input' || tag === 'textarea') {
-						if (el.getAttribute('placeholder')) pushBucket('media', 'placeholder', el.getAttribute('placeholder'));
-						if (tag === 'input' && ['submit', 'button', 'reset'].indexOf((el.type || '').toLowerCase()) !== -1 && el.value) {
-							pushBucket(reg === 'header' || reg === 'footer' ? reg : 'media', 'value', el.value);
+							pushEntry(reg === 'header' || reg === 'footer' ? reg : 'content', 'href', dHref, elPath + '@href', pPath, pSig);
 						}
 					}
-					if (el.getAttribute('aria-label')) {
-						pushBucket(reg === 'header' || reg === 'footer' ? reg : 'media', 'aria-label', el.getAttribute('aria-label'));
+					var aria = normalizeTextStr(el.getAttribute('aria-label') || '');
+					if (aria && normalizeTextStr(el.textContent || '') !== aria) {
+						pushEntry(reg === 'header' || reg === 'footer' ? reg : 'media', 'aria-label', aria, elPath + '@aria-label', pPath, pSig);
 					}
-					if (tag !== 'img' && el.getAttribute('title')) {
-						pushBucket(reg === 'header' || reg === 'footer' ? reg : 'media', 'title', el.getAttribute('title'));
+					if (tag !== 'img') {
+						var inlineBg = el.style && el.style.backgroundImage ? String(el.style.backgroundImage).trim() : '';
+						if (inlineBg && inlineBg !== 'none') {
+							var bgMatch = inlineBg.match(/url\(\s*['"]?([^'")]+)['"]?\s*\)/i);
+							if (bgMatch && bgMatch[1] && String(bgMatch[1]).indexOf('data:image/svg+xml') !== 0) {
+								pushEntry('media', 'bg_image', bgMatch[1], elPath + '@bg_image', pPath, pSig);
+							}
+						}
+						var titleAttr = normalizeTextStr(el.getAttribute('title') || '');
+						if (titleAttr && normalizeTextStr(el.textContent || '') !== titleAttr) {
+							pushEntry(reg === 'header' || reg === 'footer' ? reg : 'media', 'title', titleAttr, elPath + '@title', pPath, pSig);
+						}
 					}
 				});
 			}
 		} catch (_e) {}
-		return buckets;
+		return { buckets: buckets, paths: paths, parentSigs: parentSigs };
 	}
 
 	function refreshSelectedFromFreshItems() {
 		if (!state.selected) return;
 		var items = buildUnifiedItems();
-		var updated = items.find(function (it) { return it.uid === state.selected.uid; });
+		if (state.selected.isHtml && state.selected.source && state.contextData) {
+			var blockTr = resolveFromMap(state.contextData.visual_map, state.selected.source);
+			if (blockTr !== undefined) {
+				var wasBlockPristine = state.draftText === (state.selected.translated || '');
+				state.selected = Object.assign({}, state.selected, { translated: blockTr });
+				if (wasBlockPristine) {
+					state.draftText = blockTr;
+				}
+			}
+			return;
+		}
+		var updated = (state.selected.domId && domResolvedById[state.selected.domId]) ||
+			items.find(function (it) { return it.uid === state.selected.uid; });
 		if (updated) {
 			var wasPristine = state.draftText === (state.selected.translated || '');
-			state.selected = Object.assign({}, state.selected, updated);
+			var preservedDomId = state.selected.domId || updated.domId || '';
+			var preservedLink = state.selected.linkHref || updated.linkHref || '';
+			state.selected = Object.assign({}, state.selected, updated, {
+				domId: preservedDomId,
+				linkHref: preservedLink,
+			});
 			if (wasPristine && updated.translated) {
 				state.draftText = updated.translated;
 			}
@@ -233,6 +395,9 @@
 	function loadDefaultLanguageSnapshot(defaultUrl) {
 		if (!defaultUrl || defaultUrl === state.defaultSnapshotUrl) return;
 		state.defaultSnapshotUrl = defaultUrl;
+		state.defaultDomBuckets = {};
+		state.defaultDomPaths = {};
+		state.defaultParentSigs = {};
 		var clean = new URL(defaultUrl, ORIGIN);
 		clean.searchParams.delete('mlbs_live_editor');
 		clean.searchParams.delete('mlbs_live_preview');
@@ -240,7 +405,10 @@
 			.then(function (r) { return r.ok ? r.text() : ''; })
 			.then(function (html) {
 				if (html) {
-					state.defaultDomBuckets = extractDefaultDomBuckets(html);
+					var snap = extractDefaultSnapshotData(html);
+					state.defaultDomBuckets = snap.buckets;
+					state.defaultDomPaths = snap.paths;
+					state.defaultParentSigs = snap.parentSigs;
 					refreshSelectedFromFreshItems();
 					renderSidebar();
 				}
@@ -335,26 +503,31 @@
 			});
 		});
 
-		// 5. ALL Scanned Rendered DOM Elements: ALWAYS resolved back to true Default Language (`source_locale`)!
+		// 5. ALL Scanned Rendered DOM Elements: ALWAYS resolved deterministically back to true Default Language (`source_locale`)!
 		var visualMap = ctx.visual_map || {};
 		var reverseMap = ctx.reverse_map || {};
 		var gettextRev = (state.pageContext && state.pageContext.gettextReverse) || {};
 		var seenDomKeys = {};
-		var bucketCursor = {};
+		var activeDefLocale = (ctx && ctx.default_locale) || cfg.defaultLocale || 'id_ID';
+		var isViewingDefault = state.editLocale === activeDefLocale;
+		var activeObjId = Number((state.pageContext && (state.pageContext.postId || state.pageContext.termId)) || 0);
+		domResolvedById = Object.create(null);
 
 		(state.domItems || []).forEach(function (d) {
-			var rendered = String(d.source || '').replace(/\s+/g, ' ').trim();
+			var rendered = normalizeTextStr(d.source || '');
 			if (!rendered) return;
 
-			var bKey = (d.region || 'content') + '|' + (d.attr || 'text');
-			var bIdx = bucketCursor[bKey] || 0;
-			bucketCursor[bKey] = bIdx + 1;
+			// Exact structural default-language anchor from SSR snapshot (zero positional array drift!)
+			var pathDefVal = '';
+			if (!isViewingDefault && d.domPath && state.defaultDomPaths && Object.prototype.hasOwnProperty.call(state.defaultDomPaths, d.domPath)) {
+				var sigMatches = d.attr === 'document_title' || d.region === 'meta' ||
+					(d.parentPath && d.parentSig && state.defaultParentSigs && state.defaultParentSigs[d.parentPath] === d.parentSig);
+				if (sigMatches) {
+					pathDefVal = state.defaultDomPaths[d.domPath] || '';
+				}
+			}
 
-			var dedupeKey = d.region + '|' + d.attr + '|' + rendered;
-			if (seenDomKeys[dedupeKey]) return;
-			seenDomKeys[dedupeKey] = true;
-
-			// 3-Layer Source Resolution (strictly pulls original text from Default Language, NEVER the active target locale!)
+			// 3-Layer Source Resolution (strictly pulls original text from Default Language, NEVER unrelated sibling text!)
 			var trueSource = rendered;
 			var currentTr = '';
 			var resolvedKind = 'visual_string';
@@ -363,9 +536,25 @@
 			var isGlobal = false;
 			var isManual = false;
 
-			// Layer 1: Exact DB reverse lookup (Posts, Products, Terms, Comments, Elementor, Site, saved visual_string)
-			var revHit = reverseMap[rendered];
-			if (revHit && revHit.source) {
+			var visDirect = resolveFromMap(visualMap, rendered);
+			var revHit = resolveFromMap(reverseMap, rendered);
+
+			// Protect untouched identical-to-default DOM nodes from unrelated other-post DB rows in reverse_map
+			var revHijackedByOtherObj = Boolean(
+				revHit &&
+				revHit.kind !== 'visual_string' &&
+				revHit.kind !== 'site' &&
+				revHit.kind !== 'widget' &&
+				Number(revHit.object_id || 0) > 0 &&
+				activeObjId > 0 &&
+				Number(revHit.object_id) !== activeObjId &&
+				pathDefVal &&
+				pathDefVal === rendered &&
+				visDirect === undefined
+			);
+
+			if (!revHijackedByOtherObj && revHit && revHit.source) {
+				// Layer 1: Exact prioritized reverse lookup (this page's visual_string -> active post/Elementor/site -> DB)
 				trueSource = revHit.source;
 				currentTr = revHit.translated || rendered;
 				resolvedKind = revHit.kind || 'visual_string';
@@ -373,32 +562,38 @@
 				resolvedFieldKey = revHit.field_key || '';
 				isGlobal = Boolean(revHit.is_global);
 				isManual = Boolean(revHit.is_manual);
-			} else if (gettextRev[rendered]) {
-				// Layer 2: WP Core / WooCommerce / Theme / Plugin `.mo` gettext reverse map
-				trueSource = gettextRev[rendered];
-				currentTr = visualMap[trueSource] || rendered;
-				isManual = Boolean(visualMap[trueSource]);
-			} else if (visualMap[rendered]) {
-				// Already matched as default source text with a saved visual translation
-				trueSource = rendered;
-				currentTr = visualMap[rendered];
-				isManual = true;
 			} else {
-				// Layer 3: Structural pair against the rendered Default Language (`source_locale`) page snapshot
-				var defBucket = state.defaultDomBuckets[bKey] || [];
-				if (d.attr === 'src' || d.attr === 'href') {
-					trueSource = defBucket[bIdx] || rendered;
-					currentTr = visualMap[trueSource] || visualMap[rendered] || '';
-					isManual = Boolean(currentTr);
-				} else if (defBucket[bIdx] && defBucket[bIdx] !== rendered) {
-					trueSource = defBucket[bIdx];
-					currentTr = visualMap[trueSource] || rendered;
-					isManual = Boolean(visualMap[trueSource]);
+				var gettextSrc = resolveFromMap(gettextRev, rendered);
+				if (gettextSrc) {
+					// Layer 2: WP Core / WooCommerce / Theme / Plugin `.mo` gettext reverse map
+					trueSource = gettextSrc;
+					var gtVis = resolveFromMap(visualMap, trueSource);
+					currentTr = gtVis !== undefined ? gtVis : rendered;
+					isManual = gtVis !== undefined;
+				} else if (visDirect !== undefined) {
+					// Matched directly as default source text with a saved visual translation
+					trueSource = rendered;
+					currentTr = visDirect;
+					isManual = true;
+				} else if (pathDefVal) {
+					// Layer 3: Structurally path-locked pair against Default Language snapshot (never shifts siblings!)
+					if (d.attr === 'src' || d.attr === 'href') {
+						trueSource = pathDefVal;
+						var vmSrc = resolveFromMap(visualMap, trueSource);
+						var vmRen = resolveFromMap(visualMap, rendered);
+						currentTr = vmSrc !== undefined ? vmSrc : (vmRen !== undefined ? vmRen : (pathDefVal !== rendered ? rendered : ''));
+						isManual = Boolean(vmSrc !== undefined || vmRen !== undefined);
+					} else if (pathDefVal !== rendered) {
+						trueSource = pathDefVal;
+						var vmDef = resolveFromMap(visualMap, trueSource);
+						currentTr = vmDef !== undefined ? vmDef : rendered;
+						isManual = vmDef !== undefined;
+					}
 				}
 			}
 
 			var mappedRegion = d.region === 'sidebar' ? 'footer' : d.region;
-			list.push({
+			var resolvedEntry = {
 				uid: 'dom:' + d.id,
 				domId: d.id,
 				kind: resolvedKind,
@@ -413,24 +608,44 @@
 				multiline: trueSource.length > 90,
 				isGlobal: isGlobal,
 				isManual: isManual,
-			});
+			};
+
+			// Store per-domId lookup BEFORE region|attr|rendered deduplication so every distinct DOM node stays exact!
+			domResolvedById[d.id] = resolvedEntry;
+
+			var dedupeKey = d.region + '|' + d.attr + '|' + rendered;
+			if (seenDomKeys[dedupeKey]) return;
+			seenDomKeys[dedupeKey] = true;
+
+			list.push(resolvedEntry);
 		});
 
-		// Link structured items (el:*, post:*, site:*) to their rendered domId so clicking them in "Semua elemen" highlights & live-patches the preview
+		// Link structured items (el:*, post:*, site:*) to their rendered domId (region-aware before generic fallback)
 		var domByText = {};
+		var domByRegionText = {};
 		list.forEach(function (it) {
 			if (!it.domId) return;
-			if (it.source && !domByText[it.source]) domByText[it.source] = it.domId;
-			if (it.renderedText && !domByText[it.renderedText]) domByText[it.renderedText] = it.domId;
+			var srcNorm = normalizeTextStr(it.source || '');
+			var renNorm = normalizeTextStr(it.renderedText || '');
+			if (srcNorm) {
+				var rkSrc = it.region + '|' + srcNorm;
+				if (!domByRegionText[rkSrc]) domByRegionText[rkSrc] = it.domId;
+				if (!domByText[srcNorm]) domByText[srcNorm] = it.domId;
+			}
+			if (renNorm) {
+				var rkRen = it.region + '|' + renNorm;
+				if (!domByRegionText[rkRen]) domByRegionText[rkRen] = it.domId;
+				if (!domByText[renNorm]) domByText[renNorm] = it.domId;
+			}
 		});
 		list.forEach(function (it) {
 			if (it.domId) return;
-			var plainSrc = String(it.source || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-			var plainTr = String(it.translated || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-			if (plainTr && domByText[plainTr]) {
-				it.domId = domByText[plainTr];
-			} else if (plainSrc && domByText[plainSrc]) {
-				it.domId = domByText[plainSrc];
+			var plainSrc = normalizeTextStr(String(it.source || '').replace(/<[^>]*>/g, ' '));
+			var plainTr = normalizeTextStr(String(it.translated || '').replace(/<[^>]*>/g, ' '));
+			if (plainTr && (domByRegionText[it.region + '|' + plainTr] || domByText[plainTr])) {
+				it.domId = domByRegionText[it.region + '|' + plainTr] || domByText[plainTr];
+			} else if (plainSrc && (domByRegionText[it.region + '|' + plainSrc] || domByText[plainSrc])) {
+				it.domId = domByRegionText[it.region + '|' + plainSrc] || domByText[plainSrc];
 			}
 		});
 
@@ -495,7 +710,7 @@
 		})
 			.then(function (res) {
 				return res.json().catch(function () { return {}; }).then(function (data) {
-					if (!res.ok) throw new Error(data.message || ('HTTP ' + res.status));
+					if (!res.ok) throw new Error(stripHtmlErrorText(data && data.message, res.status));
 					return data;
 				});
 			})
@@ -814,8 +1029,22 @@
 			var item = state.selected;
 			if (!item || !item.parentBlockHtml) return;
 			state.unmergedBackup = item;
-			var blockSrc = item.parentBlockHtml;
-			var existingTr = (state.contextData.visual_map && state.contextData.visual_map[blockSrc]) || '';
+			var blockHtmlRendered = item.parentBlockHtml;
+			var visualMap = (state.contextData && state.contextData.visual_map) || {};
+			var blockSrc = blockHtmlRendered;
+			var existingTr = resolveFromMap(visualMap, blockSrc);
+			if (existingTr === undefined) {
+				var normRendered = normalizeTextStr(blockHtmlRendered);
+				var vKeys = Object.keys(visualMap);
+				for (var vk = 0; vk < vKeys.length; vk++) {
+					if (normalizeTextStr(visualMap[vKeys[vk]]) === normRendered) {
+						blockSrc = vKeys[vk];
+						existingTr = visualMap[vKeys[vk]];
+						break;
+					}
+				}
+			}
+			existingTr = existingTr || '';
 			state.selected = {
 				uid: 'block:' + (item.domId || Date.now()),
 				domId: item.domId,
@@ -1489,12 +1718,14 @@
 		} else if (msg.type === 'mlbs:element-selected' && msg.item) {
 			var all = buildUnifiedItems();
 			var clicked = msg.item;
-			var matched = all.find(function (it) { return it.domId === clicked.id; });
+			var matched = domResolvedById[clicked.id] || all.find(function (it) { return it.domId === clicked.id; });
 			if (!matched) {
 				var clickedRegion = clicked.region === 'sidebar' ? 'footer' : (clicked.region || 'content');
-				var clickedNorm = String(clicked.source || '').replace(/\s+/g, ' ').trim();
+				var clickedNorm = normalizeTextStr(clicked.source || '');
 				var dupMatch = all.find(function (it) {
-					return it.renderedText === clickedNorm && it.region === clickedRegion;
+					return it.renderedText === clickedNorm && it.region === clickedRegion && it.attr === (clicked.attr || 'text');
+				}) || all.find(function (it) {
+					return it.renderedText === clickedNorm && it.attr === (clicked.attr || 'text');
 				}) || all.find(function (it) {
 					return it.renderedText === clickedNorm;
 				});
@@ -1510,7 +1741,7 @@
 				}
 			} else {
 				matched = Object.assign({}, matched, {
-					linkHref: matched.linkHref || clicked.linkHref || '',
+					linkHref: clicked.linkHref || matched.linkHref || '',
 					hasInlineSiblings: Boolean(clicked.hasInlineSiblings),
 					parentBlockTag: clicked.parentBlockTag || '',
 					parentBlockHtml: clicked.parentBlockHtml || '',
@@ -1518,6 +1749,7 @@
 				});
 			}
 			if (!matched) {
+				var rawSrc = normalizeTextStr(clicked.source || '');
 				matched = {
 					uid: 'dom:' + clicked.id,
 					domId: clicked.id,
@@ -1526,14 +1758,14 @@
 					region: clicked.region || 'content',
 					typeLabel: clicked.typeLabel || 'Teks Halaman',
 					attr: clicked.attr || 'text',
-					source: clicked.source || '',
-					translated: (state.contextData.visual_map && state.contextData.visual_map[clicked.source]) || '',
+					source: rawSrc,
+					translated: resolveFromMap(state.contextData && state.contextData.visual_map, rawSrc) || '',
 					linkHref: clicked.linkHref || '',
 					hasInlineSiblings: Boolean(clicked.hasInlineSiblings),
 					parentBlockTag: clicked.parentBlockTag || '',
 					parentBlockHtml: clicked.parentBlockHtml || '',
 					parentBlockText: clicked.parentBlockText || '',
-					multiline: String(clicked.source || '').length > 90,
+					multiline: rawSrc.length > 90,
 					isGlobal: false,
 				};
 			}
