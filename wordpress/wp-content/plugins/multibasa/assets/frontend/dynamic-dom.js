@@ -10,14 +10,20 @@
 	var normMap = Object.create(null);
 	var hasEntries = false;
 
+	function normalizeSpaces(raw) {
+		return String(raw == null ? '' : raw)
+			.replace(/[\s\u00a0\u200b-\u200d\ufeff]+/g, ' ')
+			.trim();
+	}
+
 	Object.keys(cfg.map).forEach(function (src) {
 		var tr = String(cfg.map[src] == null ? '' : cfg.map[src]);
-		var s = String(src || '').trim();
+		var s = String(src || '').replace(/^[\s\u00a0\u200b-\u200d\ufeff]+|[\s\u00a0\u200b-\u200d\ufeff]+$/g, '');
 		if (!s || !tr.trim() || s === tr.trim() || s.indexOf('<') !== -1) {
 			return;
 		}
 		exactMap[s] = tr;
-		normMap[s.replace(/\s+/g, ' ')] = tr;
+		normMap[normalizeSpaces(s)] = tr;
 		hasEntries = true;
 	});
 
@@ -32,17 +38,17 @@
 		CODE: 1,
 		PRE: 1,
 		SVG: 1,
-		TEXTAREA: 1,
+		IFRAME: 1,
 		TEMPLATE: 1
 	};
 
 	function lookup(raw) {
-		var s = String(raw || '').trim();
+		var s = String(raw || '').replace(/^[\s\u00a0\u200b-\u200d\ufeff]+|[\s\u00a0\u200b-\u200d\ufeff]+$/g, '');
 		if (!s) return null;
 		if (Object.prototype.hasOwnProperty.call(exactMap, s)) {
 			return exactMap[s];
 		}
-		var n = s.replace(/\s+/g, ' ');
+		var n = normalizeSpaces(s);
 		return Object.prototype.hasOwnProperty.call(normMap, n) ? normMap[n] : null;
 	}
 
@@ -51,7 +57,7 @@
 	function isIgnored(el) {
 		if (!el || el.nodeType !== 1) return false;
 		if (SKIP_TAGS[el.tagName]) return true;
-		if (el.closest && el.closest('#wpadminbar, .mlbs-switcher, .notranslate, [data-no-translation], [translate="no"]')) {
+		if (el.closest && el.closest('script, style, noscript, code, pre, svg, iframe, template, #wpadminbar, .mlbs-switcher, .notranslate, [data-no-translation], [translate="no"]')) {
 			return true;
 		}
 		if (el.closest && extraSelectors.length) {
@@ -71,7 +77,7 @@
 	function translateNode(root) {
 		if (!root) return;
 		if (root.nodeType === 3) {
-			if (root.parentElement && !isIgnored(root.parentElement)) {
+			if (root.parentElement && root.parentElement.tagName !== 'TEXTAREA' && !isIgnored(root.parentElement)) {
 				var hit = lookup(root.nodeValue);
 				if (hit !== null) {
 					var raw = root.nodeValue || '';
@@ -89,7 +95,7 @@
 		var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
 			acceptNode: function (node) {
 				var p = node.parentElement;
-				if (!p || isIgnored(p)) return NodeFilter.FILTER_REJECT;
+				if (!p || p.tagName === 'TEXTAREA' || isIgnored(p)) return NodeFilter.FILTER_REJECT;
 				return String(node.nodeValue || '').trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
 			}
 		});
@@ -126,9 +132,19 @@
 					if (ah !== null) el.setAttribute(attrs[a], ah);
 				}
 			}
-			if (el.tagName === 'INPUT' && ['submit', 'button', 'reset'].indexOf((el.type || '').toLowerCase()) !== -1 && el.value) {
-				var vh = lookup(el.value);
-				if (vh !== null) el.value = vh;
+			if (el.tagName === 'OPTGROUP' && el.getAttribute('label')) {
+				var ogh = lookup(el.getAttribute('label'));
+				if (ogh !== null) el.setAttribute('label', ogh);
+			}
+			if (el.tagName === 'INPUT') {
+				var inpType = (el.type || '').toLowerCase();
+				if (['submit', 'button', 'reset'].indexOf(inpType) !== -1 && el.value) {
+					var vh = lookup(el.value);
+					if (vh !== null) el.value = vh;
+				} else if (inpType === 'image' && el.getAttribute('alt')) {
+					var iah = lookup(el.getAttribute('alt'));
+					if (iah !== null) el.setAttribute('alt', iah);
+				}
 			}
 		}
 	}

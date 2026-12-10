@@ -153,10 +153,10 @@
 
 	function detectRegionOnNode(el) {
 		if (!el || el.nodeType !== 1) return 'content';
-		if (el.closest('header, [role="banner"], .site-header, .ast-above-header-bar, .ast-primary-header-bar, .elementor-location-header, nav, .main-navigation')) {
+		if (el.closest('header, [role="banner"], #masthead, #site-header, .site-header, .theme-header, .ast-above-header-bar, .ast-primary-header-bar, .elementor-location-header, .ehf-header, nav, .main-navigation')) {
 			return 'header';
 		}
-		if (el.closest('footer, [role="contentinfo"], .site-footer, .ast-footer-overlay, .elementor-location-footer')) {
+		if (el.closest('footer, [role="contentinfo"], #colophon, #site-footer, .site-footer, .theme-footer, .ast-footer-overlay, .elementor-location-footer, .ehf-footer, .site-info')) {
 			return 'footer';
 		}
 		if (el.closest('aside, [role="complementary"], .widget-area, .sidebar, .widget')) {
@@ -172,6 +172,7 @@
 		var paths = Object.create(null);
 		var parentSigs = Object.create(null);
 		var skipTags = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, CODE: 1, PRE: 1, SVG: 1, IFRAME: 1, TEMPLATE: 1 };
+		var ignoredClosestSel = 'script, style, noscript, code, pre, svg, iframe, template, #wpadminbar, .mlbs-switcher, .elementor-sticky__spacer, .notranslate, [data-no-translation], [translate="no"]';
 
 		function isMeaningfulStr(str) {
 			var s = normalizeTextStr(str);
@@ -191,7 +192,9 @@
 				el.classList.contains('mlbs-switcher') ||
 				el.classList.contains('mlbs-le-hover-box') ||
 				el.classList.contains('mlbs-le-selected-box') ||
-				el.classList.contains('elementor-sticky--active')
+				el.classList.contains('elementor-sticky--active') ||
+				el.classList.contains('elementor-sticky__spacer') ||
+				el.classList.contains('notranslate')
 			)) {
 				return true;
 			}
@@ -284,8 +287,8 @@
 				var walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT, {
 					acceptNode: function (node) {
 						var p = node.parentElement;
-						if (!p || p.tagName === 'OPTION' || skipTags[p.tagName]) return NodeFilter.FILTER_REJECT;
-						if (p.closest('#wpadminbar, .mlbs-switcher, .notranslate, [data-no-translation], [translate="no"]')) return NodeFilter.FILTER_REJECT;
+						if (!p || p.tagName === 'OPTION' || p.tagName === 'TEXTAREA' || skipTags[p.tagName]) return NodeFilter.FILTER_REJECT;
+						if (p.closest(ignoredClosestSel)) return NodeFilter.FILTER_REJECT;
 						if (!isMeaningfulStr(node.nodeValue)) return NodeFilter.FILTER_REJECT;
 						return NodeFilter.FILTER_ACCEPT;
 					},
@@ -298,7 +301,7 @@
 					pushEntry(detectRegionOnNode(pe), 'text', tn.nodeValue, tPath, pPath, getDocParentSig(pe));
 				}
 				doc.body.querySelectorAll('*').forEach(function (el) {
-					if (skipTags[el.tagName] || el.closest('#wpadminbar, .mlbs-switcher, .notranslate, [data-no-translation], [translate="no"]')) return;
+					if (skipTags[el.tagName] || el.closest(ignoredClosestSel)) return;
 					var tag = el.tagName.toLowerCase();
 					var reg = detectRegionOnNode(el);
 					var elPath = getDocElDomPath(el, doc.body);
@@ -312,19 +315,23 @@
 						return;
 					}
 					if (tag === 'option') {
-						if (el.textContent) pushEntry('media', 'text', el.textContent, elPath + '@text', pPath, pSig);
+						if (el.textContent) pushEntry((reg === 'header' || reg === 'footer') ? reg : 'media', 'text', el.textContent, elPath + '@text', pPath, pSig);
 						return;
 					}
 					if (tag === 'optgroup' && el.getAttribute('label')) {
-						pushEntry('media', 'label', el.getAttribute('label'), elPath + '@label', pPath, pSig);
+						pushEntry((reg === 'header' || reg === 'footer') ? reg : 'media', 'label', el.getAttribute('label'), elPath + '@label', pPath, pSig);
 					}
 					if (el.getAttribute('data-placeholder')) {
 						pushEntry('media', 'data-placeholder', el.getAttribute('data-placeholder'), elPath + '@data-placeholder', pPath, pSig);
 					}
 					if (tag === 'input' || tag === 'textarea') {
 						if (el.getAttribute('placeholder')) pushEntry('media', 'placeholder', el.getAttribute('placeholder'), elPath + '@placeholder', pPath, pSig);
-						if (tag === 'input' && ['submit', 'button', 'reset'].indexOf((el.type || '').toLowerCase()) !== -1 && el.value) {
+						var dInType = tag === 'input' ? (el.type || '').toLowerCase() : '';
+						if (tag === 'input' && ['submit', 'button', 'reset'].indexOf(dInType) !== -1 && el.value) {
 							pushEntry(reg === 'header' || reg === 'footer' ? reg : 'media', 'value', el.value, elPath + '@value', pPath, pSig);
+						}
+						if (tag === 'input' && dInType === 'image' && el.getAttribute('alt')) {
+							pushEntry(reg === 'header' || reg === 'footer' ? reg : 'media', 'alt', el.getAttribute('alt'), elPath + '@alt', pPath, pSig);
 						}
 					}
 					if (tag === 'a') {

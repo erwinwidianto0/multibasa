@@ -193,9 +193,10 @@ final class ProRestController {
 		if ( ! Roles::can_translate() ) {
 			return false;
 		}
-		$body     = $request->get_json_params();
-		$job_type = sanitize_key( (string) ( is_array( $body ) ? ( $body['job_type'] ?? 'posts' ) : 'posts' ) );
-		$raw_ids  = is_array( $body ) && is_array( $body['ids'] ?? null ) ? $body['ids'] : array();
+		$raw_body = $request->get_json_params();
+		$body     = is_array( $raw_body ) ? $raw_body : array();
+		$job_type = sanitize_key( (string) ( $body['job_type'] ?? 'posts' ) );
+		$raw_ids  = is_array( $body['ids'] ?? null ) ? $body['ids'] : array();
 		if ( empty( $raw_ids ) ) {
 			return false;
 		}
@@ -297,10 +298,11 @@ final class ProRestController {
 		if ( ! is_user_logged_in() ) {
 			return false;
 		}
-		$body     = $request->get_json_params();
-		$post_id  = absint( is_array( $body ) ? ( $body['post_id'] ?? 0 ) : 0 );
-		$term_id  = absint( is_array( $body ) ? ( $body['term_id'] ?? 0 ) : 0 );
-		$page_key = sanitize_key( (string) ( is_array( $body ) ? ( $body['page_key'] ?? '' ) : '' ) );
+		$raw_body = $request->get_json_params();
+		$body     = is_array( $raw_body ) ? $raw_body : array();
+		$post_id  = absint( $body['post_id'] ?? 0 );
+		$term_id  = absint( $body['term_id'] ?? 0 );
+		$page_key = sanitize_key( (string) ( $body['page_key'] ?? '' ) );
 		if ( Roles::can_manage() ) {
 			return true;
 		}
@@ -406,7 +408,8 @@ final class ProRestController {
 	}
 
 	public function start_job( \WP_REST_Request $request ): \WP_REST_Response {
-		$body             = $request->get_json_params();
+		$raw_body         = $request->get_json_params();
+		$body             = is_array( $raw_body ) ? $raw_body : array();
 		$job_type         = sanitize_key( (string) ( $body['job_type'] ?? 'posts' ) );
 		$target_locale    = sanitize_text_field( (string) ( $body['target_locale'] ?? '' ) );
 		$raw_ids          = is_array( $body['ids'] ?? null ) ? $body['ids'] : array();
@@ -452,8 +455,9 @@ final class ProRestController {
 	}
 
 	public function control_job( \WP_REST_Request $request ): \WP_REST_Response {
-		$body   = $request->get_json_params();
-		$action = sanitize_key( (string) ( $body['action'] ?? '' ) );
+		$raw_body = $request->get_json_params();
+		$body     = is_array( $raw_body ) ? $raw_body : array();
+		$action   = sanitize_key( (string) ( $body['action'] ?? '' ) );
 		$id     = absint( $request->get_param( 'id' ) );
 		$ok     = $this->pro->queue()->control( $id, $action );
 
@@ -519,9 +523,13 @@ final class ProRestController {
 		$overwrite_manual      = ! empty( $body['overwrite_manual'] );
 		$global_shared_ui      = ! empty( $body['global_shared_ui'] ) && Roles::can_translate();
 		$shared_visual_strings = is_array( $body['shared_visual_strings'] ?? null ) ? $body['shared_visual_strings'] : array();
+		$trim_unicode          = static function ( string $val ): string {
+			$cleaned = preg_replace( '/^[\s\x{00A0}\x{200B}-\x{200D}\x{FEFF}]+|[\s\x{00A0}\x{200B}-\x{200D}\x{FEFF}]+$/u', '', $val );
+			return is_string( $cleaned ) ? $cleaned : trim( $val );
+		};
 		$shared_lookup         = array();
 		foreach ( $shared_visual_strings as $svs ) {
-			$c_svs = trim( wp_strip_all_tags( (string) $svs ) );
+			$c_svs = $trim_unicode( wp_strip_all_tags( (string) $svs ) );
 			if ( '' !== $c_svs ) {
 				$shared_lookup[ $c_svs ] = true;
 			}
@@ -620,7 +628,7 @@ final class ProRestController {
 				$idx          = 0;
 
 				foreach ( $visual_strings as $raw_str ) {
-					$clean = trim( wp_strip_all_tags( (string) $raw_str ) );
+					$clean = $trim_unicode( wp_strip_all_tags( (string) $raw_str ) );
 					if ( '' === $clean || mb_strlen( $clean, 'UTF-8' ) > 4000 ) {
 						continue;
 					}
@@ -673,10 +681,11 @@ final class ProRestController {
 				)
 			);
 		} catch ( ProviderException $e ) {
+			$prov_msg = trim( wp_strip_all_tags( $e->getMessage() ) );
 			return new \WP_REST_Response(
 				array(
 					'ok'      => false,
-					'message' => $e->getMessage(),
+					'message' => '' !== $prov_msg ? $prov_msg : 'Gagal menghubungi penyedia AI terjemahan.',
 				),
 				$e->get_http_status() >= 400 ? $e->get_http_status() : 502
 			);

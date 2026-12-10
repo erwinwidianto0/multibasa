@@ -306,8 +306,9 @@ final class Bootstrap {
 		if ( ! Roles::can_manage() ) {
 			return $result;
 		}
-		$body   = $request->get_json_params();
-		$domain = preg_replace( '/[^a-zA-Z0-9._-]/', '', (string) ( $body['domain'] ?? '' ) ) ?? '';
+		$raw_body = $request->get_json_params();
+		$body     = is_array( $raw_body ) ? $raw_body : array();
+		$domain   = preg_replace( '/[^a-zA-Z0-9._-]/', '', (string) ( $body['domain'] ?? '' ) ) ?? '';
 		$locale = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
 		if ( '' === $domain || ! isset( \MultiBasa\Core\Settings::locale_catalog()[ $locale ] ) ) {
 			return $result;
@@ -702,8 +703,9 @@ final class Bootstrap {
 	}
 
 	public function activate_license( \WP_REST_Request $request ): \WP_REST_Response {
-		$body = $request->get_json_params();
-		$key  = sanitize_text_field( (string) ( $body['license_key'] ?? '' ) );
+		$raw_body = $request->get_json_params();
+		$body     = is_array( $raw_body ) ? $raw_body : array();
+		$key      = sanitize_text_field( (string) ( $body['license_key'] ?? '' ) );
 		$res  = $this->license->activate( $key );
 		return rest_ensure_response( $res );
 	}

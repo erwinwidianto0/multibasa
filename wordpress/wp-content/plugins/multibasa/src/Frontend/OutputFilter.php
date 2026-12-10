@@ -1060,7 +1060,7 @@ final class OutputFilter {
 		$ver = defined( 'MLBS_VERSION' ) ? MLBS_VERSION : '1.0.0';
 		wp_enqueue_script( 'mlbs-dynamic-dom', MLBS_URL . 'assets/frontend/dynamic-dom.js', array(), $ver, array( 'in_footer' => true, 'strategy' => 'defer' ) );
 		$dyn_cfg = array(
-			'map'               => $plain_map,
+			'map'               => (object) $plain_map,
 			'excludedSelectors' => $this->router->get_excluded_selectors(),
 		);
 		wp_add_inline_script(
@@ -1201,28 +1201,37 @@ final class OutputFilter {
 			return $norm_map[ $norm ] ?? null;
 		};
 
-		// 1. Protect raw blocks (scripts, styles, SVGs, code, pre, textarea, noscript, template, wpadminbar, mlbs-switcher)
-		//    in ONE combined regex to completely eliminate token nesting or HTML structure corruption.
+		// 1. Protect raw blocks (scripts, styles, SVGs, code, pre, noscript, template)
+		//    and preserve opening <textarea ...> attributes while shielding textarea inner text
+		//    so placeholder/aria-label/title attributes still translate cleanly in Step 4.
 		$tokens           = array();
 		$token_idx        = 0;
-		$combined_pattern = '/(<script\b[^>]*>[\s\S]*?<\/script>|<style\b[^>]*>[\s\S]*?<\/style>|<svg\b[^>]*>[\s\S]*?<\/svg>|<code\b[^>]*>[\s\S]*?<\/code>|<pre\b[^>]*>[\s\S]*?<\/pre>|<textarea\b[^>]*>[\s\S]*?<\/textarea>|<noscript\b[^>]*>[\s\S]*?<\/noscript>|<template\b[^>]*>[\s\S]*?<\/template>|<div\b[^>]*id=[\"\']wpadminbar[\"\'][^>]*>[\s\S]*?<\/div>|<(?:nav|div)\b[^>]*class=[\"\'][^\"\']*mlbs-switcher[^\"\']*[\"\'][^>]*>[\s\S]*?<\/(?:nav|div)>)/i';
+		$combined_pattern = '/(<script\b[^>]*>[\s\S]*?<\/script>|<style\b[^>]*>[\s\S]*?<\/style>|<svg\b[^>]*>[\s\S]*?<\/svg>|<code\b[^>]*>[\s\S]*?<\/code>|<pre\b[^>]*>[\s\S]*?<\/pre>|<textarea\b[^>]*>[\s\S]*?<\/textarea>|<noscript\b[^>]*>[\s\S]*?<\/noscript>|<template\b[^>]*>[\s\S]*?<\/template>)/i';
 
 		$html = preg_replace_callback(
 			$combined_pattern,
 			function ( array $m ) use ( &$tokens, &$token_idx ): string {
-				$placeholder           = '<!--__MLBS_PROT_' . ( $token_idx++ ) . '__-->';
+				if ( 0 === stripos( $m[0], '<textarea' ) && 1 === preg_match( '/^(<textarea\b[^>]*>)([\s\S]*?)(<\/textarea>)$/is', $m[0], $ta ) ) {
+					if ( '' === trim( $ta[2] ) ) {
+						return $m[0];
+					}
+					$ta_placeholder            = '<!--__MLBS_PROT_' . ( $token_idx++ ) . '__-->';
+					$tokens[ $ta_placeholder ] = $ta[2];
+					return $ta[1] . $ta_placeholder . $ta[3];
+				}
+				$placeholder            = '<!--__MLBS_PROT_' . ( $token_idx++ ) . '__-->';
 				$tokens[ $placeholder ] = $m[0];
 				return $placeholder;
 			},
 			$html
 		) ?? $html;
 
-		// 1.5. Losslessly shield elements matching built-in `.notranslate` / `[data-no-translation]` / `[translate="no"]`
-		//      and any user-configured CSS exclusion selectors (balanced tag scan, never mutates HTML5 structure).
+		// 1.5. Losslessly shield `#wpadminbar`, `.mlbs-switcher`, `.notranslate`, `[data-no-translation]`, `[translate="no"]`
+		//      and any user-configured CSS exclusion selectors using balanced tag depth scanning.
 		$effective_selectors = array_values(
 			array_unique(
 				array_merge(
-					array( '.notranslate', '[data-no-translation]', '[translate="no"]' ),
+					array( '#wpadminbar', '.mlbs-switcher', '.notranslate', '[data-no-translation]', '[translate="no"]' ),
 					array_filter( array_map( static fn( $s ): string => trim( (string) $s ), $excluded_selectors ) )
 				)
 			)
@@ -1323,10 +1332,10 @@ final class OutputFilter {
 					) ?? $attrs;
 				}
 
-				// For <img>: replace localized src / data-src / data-lazy-src and strip original srcset/sizes.
+				// For <img>: replace localized src / data-orig-src / data-litespeed-src / data-lazy-src / data-src and strip original srcset/sizes.
 				if ( 'img' === $tag_name ) {
 					$img_hit = null;
-					foreach ( array( 'data-src', 'data-lazy-src', 'src' ) as $src_attr ) {
+					foreach ( array( 'data-orig-src', 'data-litespeed-src', 'data-lazy-src', 'data-src', 'src' ) as $src_attr ) {
 						if ( preg_match( '/\b' . preg_quote( $src_attr, '/' ) . '=([\"\'])([\s\S]*?)\1/i', $attrs, $sm ) ) {
 							$cand = html_entity_decode( $sm[2], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 							$hit  = $lookup( $cand );
@@ -1343,7 +1352,7 @@ final class OutputFilter {
 						$safe_img = self::escape_visual_url( $img_hit );
 						if ( '' !== $safe_img ) {
 							$attrs = preg_replace_callback(
-								'/\b(src|data-src|data-lazy-src)=([\"\'])[\s\S]*?\2/i',
+								'/\b(src|data-src|data-lazy-src|data-orig-src|data-litespeed-src)=([\"\'])[\s\S]*?\2/i',
 								static fn( array $im ): string => $im[1] . '=' . $im[2] . $safe_img . $im[2],
 								$attrs
 							) ?? $attrs;

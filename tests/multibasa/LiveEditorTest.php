@@ -197,13 +197,52 @@ final class LiveEditorTest {
 		);
 		$this->assertTrue( str_contains( $num_out, '<p>New Full Name</p>' ), 'Numeric visual string keys must never abort OutputFilter page translations.' );
 
+		// Textarea form attributes (placeholder/aria-label/title) must translate while textarea body text stays verbatim
+		$ta_html = '<form><textarea placeholder="Tulis pesan Anda" aria-label="Kolom Pesan">Isi default tetap < Nama Baru</textarea><input type="submit" value="Kirim Formulir"></form>';
+		$ta_out  = OutputFilter::apply_visual_strings_to_html(
+			$ta_html,
+			array(
+				'Tulis pesan Anda'    => 'Write your message',
+				'Kolom Pesan'         => 'Message Field',
+				'Isi default tetap'   => 'SHOULD_NOT_TRANSLATE',
+				'Kirim Formulir'      => 'Submit Form',
+			)
+		);
+		$this->assertTrue( str_contains( $ta_out, 'placeholder="Write your message"' ), 'Textarea placeholder attribute must be translated.' );
+		$this->assertTrue( str_contains( $ta_out, 'aria-label="Message Field"' ), 'Textarea aria-label attribute must be translated.' );
+		$this->assertTrue( str_contains( $ta_out, '>Isi default tetap < Nama Baru</textarea>' ), 'Textarea inner default value must remain untouched.' );
+		$this->assertTrue( str_contains( $ta_out, 'value="Submit Form"' ), 'Submit button value attribute must be translated.' );
+
+		// Embedded syntax-highlighted code blocks, inline SVGs, and nested switcher divs stay untouched
+		$embed_html = '<div><p>Nama Baru</p><pre><code><span class="tok">Nama Baru</span></code></pre><svg><g><text>Nama Baru</text></g></svg><div class="mlbs-switcher"><div class="inner"><span>Nama Baru</span></div></div></div>';
+		$embed_out  = OutputFilter::apply_visual_strings_to_html( $embed_html, array( 'Nama Baru' => 'New Full Name' ) );
+		$this->assertTrue( str_contains( $embed_out, '<p>New Full Name</p>' ), 'Normal paragraph outside embeds must translate.' );
+		$this->assertTrue( str_contains( $embed_out, '<pre><code><span class="tok">Nama Baru</span></code></pre>' ), 'Syntax-highlighted pre/code embed must remain verbatim.' );
+		$this->assertTrue( str_contains( $embed_out, '<svg><g><text>Nama Baru</text></g></svg>' ), 'Inline SVG text must remain verbatim.' );
+		$this->assertTrue( str_contains( $embed_out, '<div class="mlbs-switcher"><div class="inner"><span>Nama Baru</span></div></div>' ), 'Nested divs inside .mlbs-switcher must remain verbatim.' );
+
+		// Lazy image data-orig-src / data-litespeed-src must localize alongside src
+		$lazy_out = OutputFilter::apply_visual_strings_to_html(
+			'<img data-orig-src="https://example.com/id-hero.png" data-litespeed-src="https://example.com/id-hero.png" src="https://example.com/placeholder.png">',
+			array( 'https://example.com/id-hero.png' => 'https://example.com/en-hero.png' )
+		);
+		$this->assertTrue( str_contains( $lazy_out, 'data-orig-src="https://example.com/en-hero.png"' ), 'data-orig-src attribute must localize.' );
+		$this->assertTrue( str_contains( $lazy_out, 'data-litespeed-src="https://example.com/en-hero.png"' ), 'data-litespeed-src attribute must localize.' );
+
 		// Live Editor selector accuracy & source-resolution safeguards
 		$this->assertTrue( str_contains( $bridge, 'itemsByEl' ), 'Bridge must track all entries per DOM element in itemsByEl instead of dropping siblings.' );
+		$this->assertTrue( str_contains( $bridge, 'IGNORED_ANCESTOR_SEL' ), 'Bridge must skip nested children inside code/pre/svg/template containers.' );
+		$this->assertTrue( str_contains( $bridge, 'pickEntryForSelect' ), 'Bridge must resolve native <select> clicks to active <option>.' );
+		$this->assertTrue( str_contains( $bridge, 'normalizePointerTarget' ), 'Bridge must normalize SVG icon clicks up to enclosing button/link.' );
+		$this->assertTrue( str_contains( $bridge, 'resolveVisualRectElement' ), 'Bridge must anchor <option> selection highlight on its enclosing <select>.' );
 		$this->assertTrue( str_contains( $bridge, 'textNodeContainsPoint' ), 'Bridge must verify caretRangeFromPoint coordinates fall inside the textNode rects.' );
 		$this->assertTrue( str_contains( $bridge, 'isElementVisibleForPointer' ), 'Bridge pointer hit-testing must exclude hidden or zero-rect elements.' );
 		$this->assertTrue( str_contains( $bridge, 'origSourceByNode' ), 'Bridge must preserve original source strings across live preview patches and rescans.' );
 		$this->assertTrue( str_contains( $bridge, 'registerDynamicItem(target, e)' ), 'Dynamic fallback must resolve descendants near the pointer coordinates.' );
 		$this->assertTrue( ! str_contains( $bridge, 'bestDist <= 180' ), 'Bridge must never jump up to 180px to an unrelated sibling widget.' );
+
+		$dyn_dom_js = (string) file_get_contents( ABSPATH . 'assets/frontend/dynamic-dom.js' );
+		$this->assertTrue( str_contains( $dyn_dom_js, 'p.tagName === \'TEXTAREA\'' ) && str_contains( $dyn_dom_js, 'OPTGROUP' ), 'Dynamic DOM script must protect textarea values while translating dynamic textarea attrs and optgroups.' );
 
 		$this->assertTrue( str_contains( $editor_js, 'extractDefaultSnapshotData' ), 'Live Editor must use deterministic structural domPath snapshot anchoring.' );
 		$this->assertTrue( str_contains( $editor_js, 'revHijackedByOtherObj' ), 'Live Editor must prevent unrelated posts from hijacking identical-to-default strings.' );

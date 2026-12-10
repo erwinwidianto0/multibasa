@@ -3,7 +3,7 @@
  * Plugin Name:       MultiBasa Pro
  * Plugin URI:        https://multibasa.com/
  * Description:       Companion Pro add-on for MultiBasa: Async Bulk Queue (WP-Cron/Action Scheduler) & Auto-Translate on Publish/Update, Live Editor Auto-Page, Cookieless Local & Realtime Analytics, and Agency White-Label. Requires MultiBasa (Free).
- * Version:           1.1.1
+ * Version:           1.1.2
  * Requires at least: 6.4
  * Requires PHP:      8.0
  * Requires Plugins:  multibasa
@@ -29,7 +29,7 @@ if ( defined( 'MLBS_PRO_LOADED' ) ) {
 }
 define( 'MLBS_PRO_LOADED', true );
 
-define( 'MLBS_PRO_VERSION', '1.1.1' );
+define( 'MLBS_PRO_VERSION', '1.1.2' );
 define( 'MLBS_PRO_FILE', __FILE__ );
 define( 'MLBS_PRO_BASENAME', plugin_basename( __FILE__ ) );
 define( 'MLBS_PRO_DIR', plugin_dir_path( __FILE__ ) );

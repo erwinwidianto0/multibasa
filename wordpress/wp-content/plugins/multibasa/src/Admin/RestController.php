@@ -15,6 +15,7 @@ namespace MultiBasa\Admin;
 use MultiBasa\Core\Plugin;
 use MultiBasa\Core\Roles;
 use MultiBasa\Core\Settings;
+use MultiBasa\Engine\HtmlTokenizer;
 use MultiBasa\Frontend\OutputFilter;
 use MultiBasa\Frontend\SlugRouter;
 use MultiBasa\Integrations\ContentTranslator;
@@ -2872,6 +2873,49 @@ final class RestController {
 			}
 		}
 
+		// 3b. Extract aligned inner text segments from active translated HTML post fields (`post_content`, `post_excerpt`)
+		// so individual translated headings/spans resolve back to their default-language source immediately (`0ms`).
+		$post_html_tokenizer = null;
+		foreach ( $post_fields as $pf ) {
+			$pf_key    = (string) ( $pf['key'] ?? '' );
+			$pf_src_h  = (string) ( $pf['source'] ?? '' );
+			$pf_tr_h   = (string) ( $pf['translated'] ?? '' );
+			if ( ! in_array( $pf_key, array( 'post_content', 'post_excerpt' ), true ) || '' === trim( $pf_tr_h ) || $pf_src_h === $pf_tr_h ) {
+				continue;
+			}
+			if ( null === $post_html_tokenizer ) {
+				$post_html_tokenizer = new HtmlTokenizer();
+			}
+			if ( ! $post_html_tokenizer->contains_html( $pf_src_h ) || ! $post_html_tokenizer->contains_html( $pf_tr_h ) ) {
+				continue;
+			}
+			$src_parsed = $post_html_tokenizer->parse_html_segments( $pf_src_h );
+			$tr_parsed  = $post_html_tokenizer->parse_html_segments( $pf_tr_h );
+			$src_segs   = array_values( $src_parsed['segments'] );
+			$tr_segs    = array_values( $tr_parsed['segments'] );
+			$seg_count  = count( $src_segs );
+			if ( $seg_count > 0 && $seg_count <= 300 && $seg_count === count( $tr_segs ) ) {
+				for ( $si = 0; $si < $seg_count; ++$si ) {
+					$s_txt = $trim_rev( html_entity_decode( wp_strip_all_tags( (string) ( $src_segs[ $si ]['text'] ?? '' ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+					$t_txt = $trim_rev( html_entity_decode( wp_strip_all_tags( (string) ( $tr_segs[ $si ]['text'] ?? '' ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+					if ( '' !== $s_txt && '' !== $t_txt && $s_txt !== $t_txt && mb_strlen( $t_txt, 'UTF-8' ) <= 500 ) {
+						$add_rev(
+							$t_txt,
+							array(
+								'source'     => $s_txt,
+								'translated' => $t_txt,
+								'kind'       => 'visual_string',
+								'object_id'  => 0,
+								'field_key'  => '',
+								'is_manual'  => false,
+								'is_global'  => false,
+							)
+						);
+					}
+				}
+			}
+		}
+
 		// 4. Broad authorized DB lookup rows (prioritizing active page/term rows, then manual, then newest).
 		global $wpdb;
 		$t_table  = \MultiBasa\Database\Schema::translations_table();
@@ -2978,7 +3022,8 @@ final class RestController {
 	 * AND strict per-page `visual_string` (plus companion add-on handlers via `multibasa_live_editor_save_extra`).
 	 */
 	public function save_live_editor_item( \WP_REST_Request $request ): \WP_REST_Response {
-		$body          = $request->get_json_params();
+		$raw_body      = $request->get_json_params();
+		$body          = is_array( $raw_body ) ? $raw_body : array();
 		$kind          = sanitize_key( (string) ( $body['kind'] ?? 'visual_string' ) );
 		$locale        = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
 		$post_id       = absint( $body['post_id'] ?? 0 );
@@ -3188,7 +3233,9 @@ final class RestController {
 			$clean_src = trim( wp_kses_post( $source_text ) );
 			$clean_tr  = trim( wp_kses_post( $translated ) );
 		} else {
-			$clean_src = trim( wp_strip_all_tags( $source_text ) );
+			$raw_plain = wp_strip_all_tags( $source_text );
+			$clean_src = preg_replace( '/^[\s\x{00A0}\x{200B}-\x{200D}\x{FEFF}]+|[\s\x{00A0}\x{200B}-\x{200D}\x{FEFF}]+$/u', '', $raw_plain );
+			$clean_src = is_string( $clean_src ) ? $clean_src : trim( $raw_plain );
 			$clean_tr  = sanitize_textarea_field( $translated );
 		}
 		if ( '' === $clean_src ) {
