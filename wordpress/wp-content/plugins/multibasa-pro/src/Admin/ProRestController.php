@@ -16,7 +16,8 @@ namespace MultiBasa\Pro\Admin;
 
 use MultiBasa\Core\Plugin;
 use MultiBasa\Core\Roles;
-use MultiBasa\Integrations\ContentTranslator;
+use MultiBasa\Core\Settings;
+use MultiBasa\Database\TranslationRepo;
 use MultiBasa\Pro\Bootstrap;
 use MultiBasa\Providers\ProviderException;
 
@@ -504,15 +505,16 @@ final class ProRestController {
 	}
 
 	public function auto_translate_live_page( \WP_REST_Request $request ): \WP_REST_Response {
-		$body                  = $request->get_json_params();
+		$raw_body              = $request->get_json_params();
+		$body                  = is_array( $raw_body ) ? $raw_body : array();
 		$post_id               = absint( $body['post_id'] ?? 0 );
 		$term_id               = absint( $body['term_id'] ?? 0 );
 		$page_key              = sanitize_key( (string) ( $body['page_key'] ?? '' ) );
 		$target_locale         = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
-		$include_content       = ! array_key_exists( 'include_content', is_array( $body ) ? $body : array() ) || ! empty( $body['include_content'] );
-		$include_seo           = ! array_key_exists( 'include_seo', is_array( $body ) ? $body : array() ) || ! empty( $body['include_seo'] );
+		$include_content       = ! array_key_exists( 'include_content', $body ) || ! empty( $body['include_content'] );
+		$include_seo           = ! array_key_exists( 'include_seo', $body ) || ! empty( $body['include_seo'] );
 		$include_comments      = ! empty( $body['include_comments'] );
-		$include_visual        = ! array_key_exists( 'include_visual', is_array( $body ) ? $body : array() ) || ! empty( $body['include_visual'] );
+		$include_visual        = ! array_key_exists( 'include_visual', $body ) || ! empty( $body['include_visual'] );
 		$include_site          = ! empty( $body['include_site'] ) && Roles::can_manage();
 		$overwrite_manual      = ! empty( $body['overwrite_manual'] );
 		$global_shared_ui      = ! empty( $body['global_shared_ui'] ) && Roles::can_translate();
@@ -568,10 +570,15 @@ final class ProRestController {
 				$post = get_post( $post_id );
 				if ( $post instanceof \WP_Post ) {
 					if ( $include_content ) {
-						if ( 'product' === $post->post_type && class_exists( 'WooCommerce' ) ) {
-							$this->plugin->woocommerce()->translate_product( $post_id, $target_locale, $overwrite_manual );
-						} else {
-							$this->plugin->content()->translate_post( $post_id, $target_locale, $overwrite_manual );
+						$this->plugin->seo()->set_post_hook_suppression( true, true );
+						try {
+							if ( 'product' === $post->post_type && class_exists( 'WooCommerce' ) ) {
+								$this->plugin->woocommerce()->translate_product( $post_id, $target_locale, $overwrite_manual );
+							} else {
+								$this->plugin->content()->translate_post( $post_id, $target_locale, $overwrite_manual );
+							}
+						} finally {
+							$this->plugin->seo()->set_post_hook_suppression( false, false );
 						}
 						$summary['content_translated'] = true;
 					}
@@ -620,7 +627,7 @@ final class ProRestController {
 					if ( ! $overwrite_manual && isset( $exist_map[ $clean ] ) && '' !== trim( (string) $exist_map[ $clean ] ) ) {
 						continue;
 					}
-					$k                  = 'v_' . $idx++;
+					$k                  = 'v_' . ( $idx++ );
 					$to_translate[ $k ] = $clean;
 					if ( count( $to_translate ) >= 400 ) {
 						break;
@@ -672,6 +679,15 @@ final class ProRestController {
 					'message' => $e->getMessage(),
 				),
 				$e->get_http_status() >= 400 ? $e->get_http_status() : 502
+			);
+		} catch ( \Throwable $e ) {
+			$clean_msg = trim( wp_strip_all_tags( $e->getMessage() ) );
+			return new \WP_REST_Response(
+				array(
+					'ok'      => false,
+					'message' => '' !== $clean_msg ? $clean_msg : 'Terjadi kesalahan internal saat menerjemahkan halaman.',
+				),
+				500
 			);
 		}
 	}

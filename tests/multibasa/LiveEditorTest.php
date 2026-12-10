@@ -127,10 +127,16 @@ final class LiveEditorTest {
 
 		$pro_editor_js = (string) file_get_contents( dirname( ABSPATH ) . '/multibasa-pro/assets/live-editor/live-editor-pro.js' );
 		$this->assertTrue( str_contains( $pro_editor_js, 'visualChunks' ), 'Pro Live Editor Auto Translate must chunk large Elementor pages safely.' );
+		$this->assertTrue( str_contains( $pro_editor_js, 'localeSteps' ), 'Pro Live Editor Auto Translate must isolate heavy scopes before chunked visual batches.' );
+		$this->assertTrue( str_contains( $pro_editor_js, 'stripHtmlText' ), 'Pro Live Editor Auto Translate must strip HTML error tags before rendering notice.' );
 		$this->assertTrue( str_contains( $pro_editor_js, '!localState.autoScopes.overwrite' ), 'Pro Auto Translate visual filter must honor overwrite_manual toggle.' );
 
 		$pro_rest = (string) file_get_contents( dirname( ABSPATH ) . '/multibasa-pro/src/Admin/ProRestController.php' );
 		$this->assertTrue( str_contains( $pro_rest, 'count( $to_translate ) >= 400' ), 'Pro REST auto-translate-page must not truncate at 60 strings.' );
+		$this->assertTrue( str_contains( $pro_rest, 'use MultiBasa\\Database\\TranslationRepo;' ), 'ProRestController must import TranslationRepo for auto_translate_live_page().' );
+		$this->assertTrue( str_contains( $pro_rest, 'use MultiBasa\\Core\\Settings;' ), 'ProRestController must import Settings for analytics endpoints.' );
+		$this->assertTrue( str_contains( $pro_rest, 'catch ( \\Throwable $e )' ), 'ProRestController auto_translate_live_page() must catch unexpected Throwables cleanly as JSON.' );
+		$this->assertTrue( str_contains( $pro_rest, 'set_post_hook_suppression( true, true )' ), 'ProRestController must suppress duplicate SEO/Slug post-save hook passes.' );
 
 		// HTML5 wptexturize entities (&rsquo;, &ndash;) must match plain UTF-8 visual strings
 		$tex_html = '<p>Toko&rsquo;s Best &ndash; Coffee</p>';

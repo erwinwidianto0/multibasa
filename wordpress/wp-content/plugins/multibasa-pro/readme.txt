@@ -4,7 +4,7 @@ Tags: translate, multilingual, seo, analytics, white-label
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -26,6 +26,10 @@ MultiBasa Pro is a separate companion add-on plugin (`Requires Plugins: multibas
 3. Open **MultiBasa → License & Pro** to activate your License Key and enable Agency White-Label. New Pro `.zip` releases can be downloaded anytime from your **Customer Portal** at `multibasa.com/dashboard`.
 
 == Changelog ==
+
+= 1.1.1 =
+* Fix critical PHP fatal error in `ProRestController::auto_translate_live_page()` and analytics endpoints caused by missing `TranslationRepo` and `Settings` namespace imports in v1.1.0.
+* Isolate core Post/Elementor/SEO scopes into a dedicated initial step before chunked 40-string Live Visual Editor AI batches, suppress redundant SEO hook passes, and return sanitized JSON errors.
 
 = 1.1.0 =
 * Refactored companion modules after promoting SEO Metadata, UTF-8 URL Slugs, XML Sitemaps, and interactive browser Translate All into MultiBasa (Free) core.

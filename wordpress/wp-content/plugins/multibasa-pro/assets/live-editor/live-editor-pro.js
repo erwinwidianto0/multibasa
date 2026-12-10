@@ -28,6 +28,13 @@
 		},
 	};
 
+	function stripHtmlText(raw) {
+		return String(raw == null ? '' : raw)
+			.replace(/<[^>]*>/g, ' ')
+			.replace(/\s+/g, ' ')
+			.trim();
+	}
+
 	function runAutoTranslateBuilder() {
 		if (localState.autoRunning) return;
 		var sharedState = api.getState();
@@ -54,13 +61,49 @@
 				.map(function (it) { return it.source; })
 			: [];
 
-		// Split visual strings into safe 60-item batches so even huge Elementor pages translate 100% without timeouts
+		// Split visual strings into safe 40-item batches and isolate heavy post/Elementor/SEO scopes first to avoid timeouts on large pages.
 		var visualChunks = [];
-		for (var vc = 0; vc < visualList.length; vc += 60) {
-			visualChunks.push(visualList.slice(vc, vc + 60));
+		for (var vc = 0; vc < visualList.length; vc += 40) {
+			visualChunks.push(visualList.slice(vc, vc + 40));
 		}
-		if (visualChunks.length === 0) {
-			visualChunks.push([]);
+
+		var hasCoreScopes = Boolean(
+			localState.autoScopes.content ||
+			localState.autoScopes.seo ||
+			localState.autoScopes.comments ||
+			localState.autoScopes.site
+		);
+
+		var localeSteps = [];
+		if (hasCoreScopes) {
+			localeSteps.push({
+				includeContent: Boolean(localState.autoScopes.content),
+				includeSeo: Boolean(localState.autoScopes.seo),
+				includeComments: Boolean(localState.autoScopes.comments),
+				includeSite: Boolean(localState.autoScopes.site),
+				includeVisual: false,
+				visualStrings: [],
+			});
+		}
+		for (var ci = 0; ci < visualChunks.length; ci += 1) {
+			localeSteps.push({
+				includeContent: false,
+				includeSeo: false,
+				includeComments: false,
+				includeSite: false,
+				includeVisual: true,
+				visualStrings: visualChunks[ci],
+			});
+		}
+		if (localeSteps.length === 0) {
+			localeSteps.push({
+				includeContent: false,
+				includeSeo: false,
+				includeComments: false,
+				includeSite: false,
+				includeVisual: false,
+				visualStrings: [],
+			});
 		}
 
 		localState.autoRunning = true;
@@ -68,12 +111,13 @@
 		api.setState({ notice: null });
 		api.renderSidebar();
 
-		var totalSteps = targetLocales.length * visualChunks.length;
+		var totalSteps = targetLocales.length * localeSteps.length;
 		var completedSteps = 0;
 		var idx = 0;
-		var chunkIdx = 0;
+		var stepIdx = 0;
 		var okCount = 0;
 		var errMsgs = [];
+		var seenErrs = {};
 
 		function nextStep() {
 			var curShared = api.getState();
@@ -99,8 +143,8 @@
 
 			var loc = targetLocales[idx];
 			var nativeName = (cfg.catalog && cfg.catalog[loc] && cfg.catalog[loc].native) || loc;
-			var isFirstChunk = chunkIdx === 0;
-			var chunkPayload = visualChunks[chunkIdx] || [];
+			var step = localeSteps[stepIdx] || localeSteps[0];
+			var chunkPayload = step.visualStrings || [];
 
 			localState.autoProgressText = t('Menerjemahkan seluruh halaman → ', 'Translating full page → ') + nativeName + ' (' + (completedSteps + 1) + '/' + totalSteps + ')...';
 			localState.autoProgressPct = Math.max(10, Math.round((completedSteps / Math.max(1, totalSteps)) * 100));
@@ -113,11 +157,11 @@
 					term_id: (curShared.pageContext && curShared.pageContext.termId) || 0,
 					page_key: (curShared.pageContext && curShared.pageContext.pageKey) || '',
 					locale: loc,
-					include_content: isFirstChunk ? localState.autoScopes.content : false,
-					include_seo: isFirstChunk ? localState.autoScopes.seo : false,
-					include_visual: localState.autoScopes.visual && chunkPayload.length > 0,
-					include_comments: isFirstChunk ? localState.autoScopes.comments : false,
-					include_site: isFirstChunk ? localState.autoScopes.site : false,
+					include_content: step.includeContent,
+					include_seo: step.includeSeo,
+					include_visual: step.includeVisual && chunkPayload.length > 0,
+					include_comments: step.includeComments,
+					include_site: step.includeSite,
 					overwrite_manual: localState.autoScopes.overwrite,
 					global_shared_ui: Boolean(localState.autoScopes.globalSharedUi),
 					shared_visual_strings: localState.autoScopes.globalSharedUi
@@ -127,18 +171,23 @@
 				},
 			})
 				.then(function () {
-					if (chunkIdx === visualChunks.length - 1) {
+					if (stepIdx === localeSteps.length - 1) {
 						okCount += 1;
 					}
 				})
 				.catch(function (err) {
-					errMsgs.push(nativeName + ': ' + (err.message || 'Gagal'));
+					var cleanErr = stripHtmlText((err && err.message) || '') || t('Terjadi kesalahan saat memproses terjemahan.', 'Translation request failed.');
+					var line = nativeName + ': ' + cleanErr;
+					if (!seenErrs[line]) {
+						seenErrs[line] = true;
+						errMsgs.push(line);
+					}
 				})
 				.finally(function () {
 					completedSteps += 1;
-					chunkIdx += 1;
-					if (chunkIdx >= visualChunks.length) {
-						chunkIdx = 0;
+					stepIdx += 1;
+					if (stepIdx >= localeSteps.length) {
+						stepIdx = 0;
 						idx += 1;
 					}
 					nextStep();
