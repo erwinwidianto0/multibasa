@@ -18,6 +18,23 @@ final class Settings {
 	public const OPTION_KEY = 'mlbs_settings';
 
 	/**
+	 * Default extra safe translatable HTML attributes (`aria-*` / `data-*`).
+	 *
+	 * @var array<int, string>
+	 */
+	public const DEFAULT_EXTRA_TRANSLATABLE_ATTRIBUTES = array(
+		'aria-description',
+		'aria-roledescription',
+		'aria-valuetext',
+		'data-tooltip',
+		'data-tippy-content',
+		'data-original-title',
+		'data-bs-original-title',
+		'data-title',
+		'data-caption',
+	);
+
+	/**
 	 * Cached settings array for current request.
 	 *
 	 * @var ?array<string, mixed>
@@ -71,9 +88,10 @@ final class Settings {
 			'enable_gettext'             => true,
 			'auto_translate_slugs'       => true,
 			'enable_seo'                 => true,
-			'excluded_paths'             => array(),
-			'excluded_selectors'         => array( '.notranslate', '[data-no-translation]' ),
-			'translator_roles'           => array(),
+			'excluded_paths'                => array(),
+			'excluded_selectors'            => array( '.notranslate', '[data-no-translation]' ),
+			'extra_translatable_attributes' => self::DEFAULT_EXTRA_TRANSLATABLE_ATTRIBUTES,
+			'translator_roles'              => array(),
 			'onboarding_dismissed'       => false,
 			'review_notice_dismissed'    => false,
 			'telemetry_opt_in'           => false,
@@ -459,6 +477,10 @@ final class Settings {
 			? $this->clean_selector_list( $raw['excluded_selectors'] )
 			: $defaults['excluded_selectors'];
 
+		$extra_translatable_attributes = array_key_exists( 'extra_translatable_attributes', $raw )
+			? self::clean_attribute_list( $raw['extra_translatable_attributes'] )
+			: $defaults['extra_translatable_attributes'];
+
 		$translator_roles = array_key_exists( 'translator_roles', $raw )
 			? Roles::sanitize_role_list( $raw['translator_roles'] )
 			: array();
@@ -501,9 +523,10 @@ final class Settings {
 			'enable_gettext'             => ! array_key_exists( 'enable_gettext', $raw ) || ! empty( $raw['enable_gettext'] ),
 			'auto_translate_slugs'       => ! array_key_exists( 'auto_translate_slugs', $raw ) || ! empty( $raw['auto_translate_slugs'] ),
 			'enable_seo'                 => ! array_key_exists( 'enable_seo', $raw ) || ! empty( $raw['enable_seo'] ),
-			'excluded_paths'             => $excluded_paths,
-			'excluded_selectors'         => $excluded_selectors,
-			'translator_roles'           => $translator_roles,
+			'excluded_paths'                => $excluded_paths,
+			'excluded_selectors'            => $excluded_selectors,
+			'extra_translatable_attributes' => $extra_translatable_attributes,
+			'translator_roles'              => $translator_roles,
 			'onboarding_dismissed'       => ! empty( $raw['onboarding_dismissed'] ),
 			'review_notice_dismissed'    => ! empty( $raw['review_notice_dismissed'] ),
 			'telemetry_opt_in'           => ! empty( $raw['telemetry_opt_in'] ),
@@ -688,6 +711,95 @@ final class Settings {
 			if ( ! in_array( $sel, $out, true ) ) {
 				$out[] = $sel;
 				if ( count( $out ) >= 60 ) {
+					break;
+				}
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Sanitize list of extra translatable HTML attributes (`aria-*` / `data-*` only, blocking XSS/URL/ID/JSON vectors).
+	 *
+	 * @param mixed $raw Array or newline/comma-separated string.
+	 * @return array<int, string>
+	 */
+	public static function clean_attribute_list( mixed $raw ): array {
+		$items = is_array( $raw ) ? $raw : ( preg_split( '/[\r\n,]+/', (string) ( $raw ?? '' ) ) ?: array() );
+
+		$exact_denylist = array(
+			'style',
+			'href',
+			'src',
+			'srcset',
+			'action',
+			'formaction',
+			'value',
+			'name',
+			'id',
+			'class',
+			'for',
+			'type',
+			'content',
+			'aria-labelledby',
+			'aria-describedby',
+			'aria-controls',
+			'aria-owns',
+			'aria-activedescendant',
+			'aria-details',
+			'aria-errormessage',
+			'aria-flowto',
+		);
+
+		$segment_denylist = array(
+			'url',
+			'src',
+			'href',
+			'link',
+			'json',
+			'settings',
+			'config',
+			'options',
+			'props',
+			'state',
+			'payload',
+			'nonce',
+			'token',
+			'key',
+			'id',
+			'uid',
+			'slug',
+		);
+
+		$out = array();
+		foreach ( $items as $item ) {
+			$attr = strtolower( trim( (string) $item ) );
+			if ( '' === $attr || strlen( $attr ) > 48 ) {
+				continue;
+			}
+			if ( in_array( $attr, $exact_denylist, true ) ) {
+				continue;
+			}
+			if ( 1 !== preg_match( '/^(?:aria-[a-z]+|data-[a-z0-9]+(?:-[a-z0-9]+)*)$/', $attr ) ) {
+				continue;
+			}
+			$segments = explode( '-', $attr );
+			$blocked  = false;
+			foreach ( $segments as $idx => $seg ) {
+				if ( 0 === $idx ) {
+					continue;
+				}
+				if ( str_starts_with( $seg, 'on' ) || in_array( $seg, $segment_denylist, true ) ) {
+					$blocked = true;
+					break;
+				}
+			}
+			if ( $blocked ) {
+				continue;
+			}
+			if ( ! in_array( $attr, $out, true ) ) {
+				$out[] = $attr;
+				if ( count( $out ) >= 24 ) {
 					break;
 				}
 			}

@@ -12,6 +12,8 @@ declare(strict_types=1);
 
 namespace MultiBasa\Frontend;
 
+use MultiBasa\Compat\CompatRegistry;
+use MultiBasa\Core\Settings;
 use MultiBasa\Database\TranslationRepo;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -20,16 +22,33 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class OutputFilter {
 
+	/**
+	 * Built-in safe translatable HTML attributes always enabled alongside configured extras.
+	 *
+	 * @var array<int, string>
+	 */
+	public const BASE_TRANSLATABLE_ATTRIBUTES = array(
+		'alt',
+		'title',
+		'placeholder',
+		'aria-label',
+		'data-placeholder',
+	);
+
 	private Router $router;
 	private TranslationRepo $translations;
+	private ?CompatRegistry $compat;
 	private bool $filtering                    = false;
 	private bool $redirect_detected            = false;
 	private bool $core_enhancement_buffer_used = false;
 	private bool $component_fallback_hooked    = false;
 	private bool $applying_visual_buffer       = false;
 
-	/** @var array<string, string> */
+	/** @var array<int, string> */
 	private array $active_excluded_selectors = array();
+
+	/** @var array<int, string> */
+	private array $active_translatable_attributes = array();
 
 	/**
 	 * Active per-page visual string overrides (`source_text => translated_text`) for the current request.
@@ -38,9 +57,10 @@ final class OutputFilter {
 	 */
 	private array $active_visual_map = array();
 
-	public function __construct( Router $router, TranslationRepo $translations ) {
+	public function __construct( Router $router, TranslationRepo $translations, ?CompatRegistry $compat = null ) {
 		$this->router       = $router;
 		$this->translations = $translations;
+		$this->compat       = $compat;
 	}
 
 	/**
@@ -675,10 +695,11 @@ final class OutputFilter {
 			return;
 		}
 
-		$map                             = $bundle['map'];
-		$excluded_selectors              = $this->router->get_excluded_selectors();
-		$this->active_visual_map         = $map;
-		$this->active_excluded_selectors = $excluded_selectors;
+		$map                                  = $bundle['map'];
+		$excluded_selectors                   = $this->router->get_excluded_selectors();
+		$this->active_visual_map              = $map;
+		$this->active_excluded_selectors      = $excluded_selectors;
+		$this->active_translatable_attributes = $this->get_active_translatable_attributes();
 
 		// Also override WP Core / WooCommerce / Theme `.mo` gettext calls on this exact page so manual
 		// per-page edits of gettext strings (e.g., "Showing the single result") always win cleanly!
@@ -926,7 +947,12 @@ final class OutputFilter {
 
 		$this->applying_visual_buffer = true;
 		try {
-			return self::apply_visual_strings_to_html( $html, $this->active_visual_map, $this->active_excluded_selectors );
+			return self::apply_visual_strings_to_html(
+				$html,
+				$this->active_visual_map,
+				$this->active_excluded_selectors,
+				$this->active_translatable_attributes
+			);
 		} catch ( \Throwable $e ) {
 			return $html;
 		} finally {
@@ -1026,6 +1052,114 @@ final class OutputFilter {
 	}
 
 	/**
+	 * Filter an attribute list down to built-in base attributes plus valid `aria-*`/`data-*` extras.
+	 *
+	 * @param array<int, mixed> $raw Raw attribute names.
+	 * @return array<int, string>
+	 */
+	public static function sanitize_effective_attributes( array $raw ): array {
+		$out    = array();
+		$extras = array();
+		foreach ( $raw as $item ) {
+			$attr = strtolower( trim( (string) $item ) );
+			if ( '' === $attr ) {
+				continue;
+			}
+			if ( in_array( $attr, self::BASE_TRANSLATABLE_ATTRIBUTES, true ) ) {
+				if ( ! in_array( $attr, $out, true ) ) {
+					$out[] = $attr;
+				}
+				continue;
+			}
+			$extras[] = $attr;
+		}
+		foreach ( Settings::clean_attribute_list( $extras ) as $safe_extra ) {
+			if ( ! in_array( $safe_extra, $out, true ) ) {
+				$out[] = $safe_extra;
+				if ( count( $out ) >= 36 ) {
+					break;
+				}
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Resolve the canonical PHP registry of safe translatable HTML attributes
+	 * (base defaults + admin settings + compatibility profile extras, re-sanitized after filter).
+	 *
+	 * @param array<int, string> $compat_attributes Optional extra attributes from active compatibility profiles.
+	 * @return array<int, string>
+	 */
+	public static function get_translatable_attributes( array $compat_attributes = array() ): array {
+		$extras = Settings::DEFAULT_EXTRA_TRANSLATABLE_ATTRIBUTES;
+		if ( function_exists( 'get_option' ) ) {
+			$stored = get_option( Settings::OPTION_KEY, null );
+			if ( is_array( $stored ) && array_key_exists( 'extra_translatable_attributes', $stored ) ) {
+				$extras = $stored['extra_translatable_attributes'];
+			}
+		}
+
+		$merged = array_merge(
+			self::BASE_TRANSLATABLE_ATTRIBUTES,
+			Settings::clean_attribute_list( $extras ),
+			Settings::clean_attribute_list( $compat_attributes )
+		);
+
+		if ( function_exists( 'apply_filters' ) ) {
+			$filtered = apply_filters( 'multibasa_translatable_attributes', $merged );
+			$merged   = is_array( $filtered ) ? $filtered : $merged;
+		}
+
+		return self::sanitize_effective_attributes( $merged );
+	}
+
+	/**
+	 * Return the active translatable attributes list for the current request.
+	 *
+	 * @param array<int, string> $compat_attributes Optional extra attributes from active compatibility profiles.
+	 * @return array<int, string>
+	 */
+	public function get_active_translatable_attributes( array $compat_attributes = array() ): array {
+		if ( ! empty( $this->active_translatable_attributes ) && empty( $compat_attributes ) ) {
+			return $this->active_translatable_attributes;
+		}
+		$extra = ! empty( $compat_attributes )
+			? $compat_attributes
+			: ( null !== $this->compat ? $this->compat->extra_attributes() : array() );
+		return self::get_translatable_attributes( $extra );
+	}
+
+	/**
+	 * Register the shared `assets/shared/dom-rules.js` script handle once cleanly.
+	 *
+	 * @param bool $defer Whether to use WordPress 6.3+ `defer` strategy (true for frontend runtime).
+	 * @return string Script handle name.
+	 */
+	public static function register_dom_rules_script( bool $defer = false ): string {
+		$handle = 'mlbs-dom-rules';
+		if ( ! defined( 'MLBS_URL' ) || ! function_exists( 'wp_register_script' ) ) {
+			return $handle;
+		}
+		if ( function_exists( 'wp_script_is' ) && wp_script_is( $handle, 'registered' ) ) {
+			return $handle;
+		}
+		$ver  = defined( 'MLBS_VERSION' ) ? MLBS_VERSION : '1.0.0';
+		$path = defined( 'MLBS_DIR' ) ? MLBS_DIR . 'assets/shared/dom-rules.js' : '';
+		if ( '' !== $path && file_exists( $path ) ) {
+			$ver .= '.' . (string) filemtime( $path );
+		}
+		$args = $defer
+			? array(
+				'in_footer' => true,
+				'strategy'  => 'defer',
+			)
+			: true;
+		wp_register_script( $handle, MLBS_URL . 'assets/shared/dom-rules.js', array(), $ver, $args );
+		return $handle;
+	}
+
+	/**
 	 * Enqueue the lightweight (<2 KB) Dynamic DOM MutationObserver strictly on secondary-language
 	 * pages that have active visual string overrides (translates JS/AJAX-injected form & modal messages).
 	 */
@@ -1057,11 +1191,23 @@ final class OutputFilter {
 			return;
 		}
 
-		$ver = defined( 'MLBS_VERSION' ) ? MLBS_VERSION : '1.0.0';
-		wp_enqueue_script( 'mlbs-dynamic-dom', MLBS_URL . 'assets/frontend/dynamic-dom.js', array(), $ver, array( 'in_footer' => true, 'strategy' => 'defer' ) );
+		$ver       = defined( 'MLBS_VERSION' ) ? MLBS_VERSION : '1.0.0';
+		$rules_dep = self::register_dom_rules_script( true );
+		$dyn_ver   = $ver . '.' . (string) filemtime( MLBS_DIR . 'assets/frontend/dynamic-dom.js' );
+		wp_enqueue_script(
+			'mlbs-dynamic-dom',
+			MLBS_URL . 'assets/frontend/dynamic-dom.js',
+			array( $rules_dep ),
+			$dyn_ver,
+			array(
+				'in_footer' => true,
+				'strategy'  => 'defer',
+			)
+		);
 		$dyn_cfg = array(
 			'map'               => (object) $plain_map,
 			'excludedSelectors' => $this->router->get_excluded_selectors(),
+			'attributes'        => $this->get_active_translatable_attributes(),
 		);
 		wp_add_inline_script(
 			'mlbs-dynamic-dom',
@@ -1156,9 +1302,10 @@ final class OutputFilter {
 	 * @param string                $html               Full rendered HTML document.
 	 * @param array<string, string> $map                Exact source text => translated text map.
 	 * @param array<int, string>    $excluded_selectors Optional CSS selectors whose HTML blocks must stay untouched.
+	 * @param array<int, string>    $attributes         Optional explicit translatable attributes registry override.
 	 * @return string Transformed HTML.
 	 */
-	public static function apply_visual_strings_to_html( string $html, array $map, array $excluded_selectors = array() ): string {
+	public static function apply_visual_strings_to_html( string $html, array $map, array $excluded_selectors = array(), array $attributes = array() ): string {
 		if ( '' === trim( $html ) || empty( $map ) ) {
 			return $html;
 		}
@@ -1201,12 +1348,12 @@ final class OutputFilter {
 			return $norm_map[ $norm ] ?? null;
 		};
 
-		// 1. Protect raw blocks (scripts, styles, SVGs, code, pre, noscript, template)
+		// 1. Protect raw blocks (scripts, styles, SVGs, code, pre, noscript, template, canvas)
 		//    and preserve opening <textarea ...> attributes while shielding textarea inner text
 		//    so placeholder/aria-label/title attributes still translate cleanly in Step 4.
 		$tokens           = array();
 		$token_idx        = 0;
-		$combined_pattern = '/(<script\b[^>]*>[\s\S]*?<\/script>|<style\b[^>]*>[\s\S]*?<\/style>|<svg\b[^>]*>[\s\S]*?<\/svg>|<code\b[^>]*>[\s\S]*?<\/code>|<pre\b[^>]*>[\s\S]*?<\/pre>|<textarea\b[^>]*>[\s\S]*?<\/textarea>|<noscript\b[^>]*>[\s\S]*?<\/noscript>|<template\b[^>]*>[\s\S]*?<\/template>)/i';
+		$combined_pattern = '/(<script\b[^>]*>[\s\S]*?<\/script>|<style\b[^>]*>[\s\S]*?<\/style>|<svg\b[^>]*>[\s\S]*?<\/svg>|<code\b[^>]*>[\s\S]*?<\/code>|<pre\b[^>]*>[\s\S]*?<\/pre>|<textarea\b[^>]*>[\s\S]*?<\/textarea>|<noscript\b[^>]*>[\s\S]*?<\/noscript>|<template\b[^>]*>[\s\S]*?<\/template>|<canvas\b[^>]*>[\s\S]*?<\/canvas>)/i';
 
 		$html = preg_replace_callback(
 			$combined_pattern,
@@ -1301,23 +1448,36 @@ final class OutputFilter {
 			) ?? $html;
 		}
 
-		// 4. Translate safe HTML attributes in tags (`alt`, `title`, `placeholder`, `aria-label`, submit/button `value`).
+		// 4. Translate safe registered HTML attributes (`alt`, `title`, `placeholder`, `aria-label`, `data-placeholder`, plus configured `aria-*`/`data-*` extras).
+		$target_attrs = ! empty( $attributes )
+			? self::sanitize_effective_attributes( $attributes )
+			: self::get_translatable_attributes();
+		usort(
+			$target_attrs,
+			static fn( string $a, string $b ): int => strlen( $b ) <=> strlen( $a )
+		);
+		$attr_pattern = ! empty( $target_attrs )
+			? '/(?<![\w:-])(' . implode( '|', array_map( static fn( string $a ): string => preg_quote( $a, '/' ), $target_attrs ) ) . ')=([\"\'])([\s\S]*?)\2/i'
+			: '';
+
 		$html = preg_replace_callback(
 			'/<([a-zA-Z0-9\-]+)(\s+[^>]*)>/i',
-			function ( array $m ) use ( $lookup ): string {
+			function ( array $m ) use ( $lookup, $attr_pattern ): string {
 				$tag_name = strtolower( $m[1] );
 				$attrs    = $m[2];
 
-				// Target attributes: alt, title, placeholder, aria-label, data-placeholder
-				$attrs = preg_replace_callback(
-					'/\b(alt|title|placeholder|aria-label|data-placeholder)=([\"\'])([\s\S]*?)\2/i',
-					function ( array $am ) use ( $lookup ): string {
-						$raw_val = html_entity_decode( $am[3], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-						$hit     = $lookup( $raw_val );
-						return null !== $hit ? $am[1] . '=' . $am[2] . self::escape_attr_display( $hit ) . $am[2] : $am[0];
-					},
-					$attrs
-				) ?? $attrs;
+				// Translate strictly registered attributes with exact boundary check (prevents `data-foo-title` matching `title`).
+				if ( '' !== $attr_pattern ) {
+					$attrs = preg_replace_callback(
+						$attr_pattern,
+						function ( array $am ) use ( $lookup ): string {
+							$raw_val = html_entity_decode( $am[3], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+							$hit     = $lookup( $raw_val );
+							return null !== $hit ? $am[1] . '=' . $am[2] . self::escape_attr_display( $hit ) . $am[2] : $am[0];
+						},
+						$attrs
+					) ?? $attrs;
+				}
 
 				// For <optgroup label="...">: translate group label attribute
 				if ( 'optgroup' === $tag_name ) {

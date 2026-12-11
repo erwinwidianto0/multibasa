@@ -17,6 +17,7 @@ import {
 	SlugsPanel,
 	VisualStringsPanel,
 } from './ContentExtraPanels';
+import AdminTextsPanel from './AdminTextsPanel';
 
 export default function ContentManagerTab({
 	settings,
@@ -27,7 +28,22 @@ export default function ContentManagerTab({
 }) {
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
 	const targets = settings.target_locales || [];
-	const [mode, setMode] = useState('posts'); // posts | taxonomies | menus | visual | io
+	const initialSubtab = (() => {
+		try {
+			const sp = new URLSearchParams(window.location.search || '');
+			const sub = sp.get('subtab') || '';
+			if (['posts', 'slugs', 'seo', 'taxonomies', 'admin-texts', 'menus', 'visual', 'io'].includes(sub)) {
+				if ((sub === 'admin-texts' || sub === 'io') && !canManage) {
+					return 'posts';
+				}
+				return sub;
+			}
+		} catch (_) {
+			// Ignore malformed query string.
+		}
+		return 'posts';
+	})();
+	const [mode, setMode] = useState(initialSubtab); // posts | slugs | seo | taxonomies | admin-texts | menus | visual | io
 	const [postType, setPostType] = useState('post');
 	const [targetLocale, setTargetLocale] = useState(targets[0] || 'en_US');
 	const [transStatus, setTransStatus] = useState('all');
@@ -320,6 +336,7 @@ export default function ContentManagerTab({
 		{ value: 'slugs', label: t('Slug URL', 'URL Slugs') },
 		{ value: 'seo', label: t('SEO & Meta', 'SEO & Meta') },
 		{ value: 'taxonomies', label: t('Situs & Taksonomi', 'Site & Taxonomies') },
+		...(canManage ? [{ value: 'admin-texts', label: t('Opsi Tema & Plugin', 'Theme & Plugin Options') }] : []),
 		{ value: 'menus', label: t('Menu & Media', 'Menus & Media') },
 		{ value: 'visual', label: t('String Visual', 'Visual Strings') },
 		...(canManage ? [{ value: 'io', label: t('Ekspor / Impor', 'Export / Import') }] : []),
@@ -748,6 +765,10 @@ export default function ContentManagerTab({
 					uiLang={uiLang}
 					onNotify={onNotify}
 				/>
+			)}
+
+			{canManage && mode === 'admin-texts' && (
+				<AdminTextsPanel targetLocale={targetLocale} catalog={catalog} uiLang={uiLang} onNotify={onNotify} />
 			)}
 
 			{mode === 'menus' && (

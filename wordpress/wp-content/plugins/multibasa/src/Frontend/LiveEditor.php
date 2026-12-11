@@ -185,10 +185,13 @@ final class LiveEditor {
 		if ( defined( 'MLBS_URL' ) ) {
 			$b_css_ver = $ver . ( defined( 'MLBS_DIR' ) && file_exists( MLBS_DIR . 'assets/live-editor/live-preview-bridge.css' ) ? '.' . (string) filemtime( MLBS_DIR . 'assets/live-editor/live-preview-bridge.css' ) : '' );
 			$b_js_ver  = $ver . ( defined( 'MLBS_DIR' ) && file_exists( MLBS_DIR . 'assets/live-editor/live-preview-bridge.js' ) ? '.' . (string) filemtime( MLBS_DIR . 'assets/live-editor/live-preview-bridge.js' ) : '' );
+			$rules_dep = OutputFilter::register_dom_rules_script( false );
 			wp_enqueue_style( 'mlbs-live-preview-bridge', MLBS_URL . 'assets/live-editor/live-preview-bridge.css', array(), $b_css_ver );
-			wp_enqueue_script( 'mlbs-live-preview-bridge', MLBS_URL . 'assets/live-editor/live-preview-bridge.js', array(), $b_js_ver, true );
+			wp_enqueue_script( 'mlbs-live-preview-bridge', MLBS_URL . 'assets/live-editor/live-preview-bridge.js', array( $rules_dep ), $b_js_ver, true );
 			$bridge_cfg = array(
 				'excludedSelectors' => $this->plugin->router()->get_excluded_selectors(),
+				'attributes'        => $this->plugin->output()->get_active_translatable_attributes(),
+				'compat'            => $this->plugin->compat()->bridge_config( $this->plugin->settings()->resolve_admin_language() ),
 			);
 			wp_add_inline_script(
 				'mlbs-live-preview-bridge',
@@ -299,19 +302,24 @@ final class LiveEditor {
 		$flags_url      = ( defined( 'MLBS_URL' ) ? MLBS_URL : '' ) . 'assets/flags/';
 
 		$boot_config = array(
-			'restUrl'       => esc_url_raw( rest_url( RestController::NAMESPACE ) ),
-			'nonce'         => wp_create_nonce( 'wp_rest' ),
-			'logoUrl'       => esc_url_raw( $logo_url ),
-			'flagsUrl'      => esc_url_raw( $flags_url ),
-			'uiLang'        => $settings->resolve_admin_language(),
-			'defaultLocale' => $default_loc,
-			'editLocale'    => $edit_locale,
-			'targetLocales' => $targets,
-			'catalog'       => $catalog,
-			'languageUrls'  => $lang_urls_map,
-			'previewUrl'    => esc_url_raw( $preview_url ),
-			'exitUrl'       => esc_url_raw( $exit_url ),
-			'pageContext'   => $ctx,
+			'restUrl'                => esc_url_raw( rest_url( RestController::NAMESPACE ) ),
+			'nonce'                  => wp_create_nonce( 'wp_rest' ),
+			'logoUrl'                => esc_url_raw( $logo_url ),
+			'flagsUrl'               => esc_url_raw( $flags_url ),
+			'uiLang'                 => $settings->resolve_admin_language(),
+			'defaultLocale'          => $default_loc,
+			'editLocale'             => $edit_locale,
+			'targetLocales'          => $targets,
+			'catalog'                => $catalog,
+			'languageUrls'           => $lang_urls_map,
+			'previewUrl'             => esc_url_raw( $preview_url ),
+			'exitUrl'                => esc_url_raw( $exit_url ),
+			'pageContext'            => $ctx,
+			'translatableAttributes' => $this->plugin->output()->get_active_translatable_attributes(),
+			'compat'                 => $this->plugin->compat()->bridge_config( $settings->resolve_admin_language() ),
+			'adminGettextUrl'        => esc_url_raw( admin_url( 'admin.php?page=multibasa-gettext' ) ),
+			'adminTextsUrl'          => esc_url_raw( admin_url( 'admin.php?page=multibasa-content&subtab=admin-texts' ) ),
+			'adminTextsIndex'        => Roles::can_manage() ? $this->plugin->admin_texts()->build_live_editor_index( 500 ) : array(),
 		);
 		$boot_config = (array) apply_filters( 'multibasa_live_editor_config', $boot_config, $post_id );
 
@@ -323,7 +331,8 @@ final class LiveEditor {
 		wp_register_style( 'mlbs-live-editor-shell', $css_url, $style_handles, $css_ver );
 		$style_handles[] = 'mlbs-live-editor-shell';
 
-		wp_register_script( 'mlbs-live-editor-shell', $js_url, array(), $js_ver, true );
+		$rules_dep = OutputFilter::register_dom_rules_script( false );
+		wp_register_script( 'mlbs-live-editor-shell', $js_url, array( $rules_dep ), $js_ver, true );
 		wp_add_inline_script(
 			'mlbs-live-editor-shell',
 			'window.mlbsLiveEditorConfig = ' . wp_json_encode( $boot_config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) . ';',

@@ -752,6 +752,109 @@ export default function DashboardTab({
 				</section>
 			</div>
 
+			{stats.compatibility && (
+				<section className={styles.surfaceCard} aria-labelledby="mlbs-compat-heading" data-mlbs-compat-card="1">
+					<div className={styles.surfaceHead}>
+						<div>
+							<h3 id="mlbs-compat-heading" className={styles.surfaceTitle}>
+								{t('Kompatibilitas', 'Compatibility')}
+							</h3>
+							<p className={styles.statusDetail} style={{ marginTop: '2px' }}>
+								{t(
+									'Profil deteksi aktif untuk tema/plugin populer serta pembacaan file konfigurasi bahasa (wpml-config.xml).',
+									'Active detection profiles for popular themes/plugins and language configuration files (wpml-config.xml).'
+								)}
+							</p>
+						</div>
+						{canManage && (stats.compatibility.language_config?.admin_texts_count || 0) > 0 && (
+							<Button
+								variant="secondary"
+								size="sm"
+								onClick={() => {
+									try {
+										const u = new URL(window.location.href);
+										u.searchParams.set('page', 'multibasa-content');
+										u.searchParams.set('subtab', 'admin-texts');
+										window.location.href = u.toString();
+									} catch (_) {
+										onNavigate('content');
+									}
+								}}
+							>
+								{t('Kelola Opsi Tema & Plugin', 'Manage Theme & Plugin Options')}
+							</Button>
+						)}
+					</div>
+
+					{Array.isArray(stats.compatibility.conflicts) && stats.compatibility.conflicts.length > 0 && (
+						<div style={{ marginBottom: '14px' }} data-mlbs-conflict-alert="1">
+							<Alert
+								variant="warning"
+								title={t('Terdeteksi plugin multibahasa lain yang aktif', 'Another multilingual plugin is active')}
+							>
+								{t(
+									`Plugin berikut aktif bersamaan dengan MultiBasa: ${stats.compatibility.conflicts.map((c) => c.name + (c.version ? ' ' + c.version : '')).join(', ')}. Menjalankan dua plugin terjemahan sekaligus dapat menimbulkan konflik URL, hreflang, dan gettext. Nonaktifkan salah satu plugin multibahasa agar situs stabil.`,
+									`The following multilingual plugin(s) are active alongside MultiBasa: ${stats.compatibility.conflicts.map((c) => c.name + (c.version ? ' ' + c.version : '')).join(', ')}. Running multiple translation plugins simultaneously may cause URL routing, hreflang, and gettext conflicts. Keep only one multilingual plugin active.`
+								)}
+							</Alert>
+						</div>
+					)}
+
+					<dl className={styles.statusList}>
+						<div className={styles.statusRow}>
+							<dt className={styles.statusTerm}>
+								<span className={styles.statusLabel}>{t('Profil kompatibilitas aktif', 'Active compatibility profiles')}</span>
+								<span className={styles.statusDetail}>
+									{t('Region header/footer, toggle menu mobile, pengecualian harga/counter, dan klon slider.', 'Header/footer regions, mobile menu toggles, price/counter exclusions, and slider clones.')}
+								</span>
+							</dt>
+							<dd className={styles.statusDesc}>
+								<div className={styles.integrationBadges} style={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+									{Array.isArray(stats.compatibility.active_profiles) && stats.compatibility.active_profiles.length > 0 ? (
+										stats.compatibility.active_profiles.map((prof) => (
+											<Badge key={prof.id} tone="success" size="sm" dot>
+												{prof.label}
+											</Badge>
+										))
+									) : (
+										<Badge tone="neutral" size="sm">
+											{t('Mode deteksi generik aktif', 'Generic detection active')}
+										</Badge>
+									)}
+								</div>
+							</dd>
+						</div>
+
+						<div className={styles.statusRow}>
+							<dt className={styles.statusTerm}>
+								<span className={styles.statusLabel}>{t('Konfigurasi bahasa (wpml-config.xml)', 'Language configuration (wpml-config.xml)')}</span>
+								<span className={styles.statusDetail}>
+									{stats.compatibility.language_config?.files_count
+										? t(
+												`${stats.compatibility.language_config.files_count} file terbaca · ${stats.compatibility.language_config.admin_texts_count || 0} teks opsi · ${stats.compatibility.language_config.custom_fields_count || 0} custom field`,
+												`${stats.compatibility.language_config.files_count} file(s) loaded · ${stats.compatibility.language_config.admin_texts_count || 0} option keys · ${stats.compatibility.language_config.custom_fields_count || 0} custom fields`
+											)
+										: t('Tema/plugin aktif belum menyertakan wpml-config.xml.', 'Active theme/plugins do not ship wpml-config.xml.')}
+								</span>
+							</dt>
+							<dd className={styles.statusDesc}>
+								<div className={styles.integrationBadges} style={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+									{Array.isArray(stats.compatibility.language_config?.files) && stats.compatibility.language_config.files.length > 0 ? (
+										stats.compatibility.language_config.files.map((cf) => (
+											<Badge key={cf.slug} tone="neutral" size="sm">
+												{cf.label} ({cf.admin_texts_count || 0})
+											</Badge>
+										))
+									) : (
+										<Badge tone="neutral" size="sm">0</Badge>
+									)}
+								</div>
+							</dd>
+						</div>
+					</dl>
+				</section>
+			)}
+
 			<section className={styles.surfaceCard} aria-labelledby="mlbs-activity-heading">
 				<div className={styles.surfaceHead}>
 					<div className={styles.activityHeaderLeft}>

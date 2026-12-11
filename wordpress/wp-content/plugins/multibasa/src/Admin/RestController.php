@@ -531,6 +531,33 @@ final class RestController {
 				'permission_callback' => $admin_perm,
 			)
 		);
+		register_rest_route(
+			self::NAMESPACE,
+			'/admin-texts',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'list_admin_texts' ),
+				'permission_callback' => array( $this, 'can_read_admin_texts' ),
+			)
+		);
+		register_rest_route(
+			self::NAMESPACE,
+			'/admin-texts/save',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'save_admin_text' ),
+				'permission_callback' => array( $this, 'can_write_admin_texts' ),
+			)
+		);
+		register_rest_route(
+			self::NAMESPACE,
+			'/admin-texts/ai',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'ai_translate_admin_texts' ),
+				'permission_callback' => array( $this, 'can_write_admin_texts' ),
+			)
+		);
 
 		// Allow companion add-on plugins to register additional REST routes cleanly.
 		do_action( 'multibasa_register_rest_routes', self::NAMESPACE, $admin_perm, $translate_perm, $this );
@@ -542,6 +569,20 @@ final class RestController {
 
 	public function can_translate(): bool {
 		return Roles::can_translate();
+	}
+
+	/**
+	 * Dedicated GET permission callback for theme/plugin admin-texts (Administrator only).
+	 */
+	public function can_read_admin_texts(): bool {
+		return Roles::can_manage();
+	}
+
+	/**
+	 * Dedicated POST permission callback for theme/plugin admin-texts writes/AI (Administrator only).
+	 */
+	public function can_write_admin_texts(): bool {
+		return Roles::can_manage();
 	}
 
 	/**
@@ -869,12 +910,16 @@ final class RestController {
 			'step_translation' => $trans['total_entries'] > 0,
 		);
 
+		$compat_summary                    = $this->plugin->compat()->summary();
+		$compat_summary['language_config'] = $this->plugin->lang_config()->summary();
+
 		$stats_payload = array(
 			'translations'      => $trans,
 			'usage'             => $usage,
 			'outdated_total'    => $outdated_total,
 			'language_coverage' => $language_coverage,
 			'system_health'     => $system_health,
+			'compatibility'     => $compat_summary,
 			'recent_logs'       => $recent_logs,
 			'onboarding'        => $onboarding,
 			'review_notice'     => array(
@@ -4818,6 +4863,193 @@ final class RestController {
 				'meta_description' => $desc,
 				'focus_keyword'    => $kw,
 				'is_manual'        => true,
+			)
+		);
+	}
+
+	/**
+	 * List live theme/plugin option strings declared in active `wpml-config.xml` files.
+	 */
+	public function list_admin_texts( \WP_REST_Request $request ): \WP_REST_Response {
+		$targets = array_values( (array) $this->plugin->settings()->get( 'target_locales', array() ) );
+		$catalog = Settings::locale_catalog();
+		$locale  = sanitize_text_field( (string) $request->get_param( 'locale' ) );
+		if ( '' === $locale ) {
+			$locale = (string) ( $targets[0] ?? 'en_US' );
+		}
+		if ( '' === $locale || ! isset( $catalog[ $locale ] ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Bahasa target tidak valid.' ), 400 );
+		}
+
+		$search   = sanitize_text_field( (string) $request->get_param( 'search' ) );
+		$page     = max( 1, absint( $request->get_param( 'page' ) ?: 1 ) );
+		$per_page = max( 1, min( 50, absint( $request->get_param( 'per_page' ) ?: 50 ) ) );
+
+		$result          = $this->plugin->admin_texts()->list_entries( $locale, $search, $page, $per_page );
+		$result['files'] = $this->plugin->lang_config()->summary()['files'];
+
+		return rest_ensure_response( $result );
+	}
+
+	/**
+	 * Save (or clear) a manual translation for one `wpml-config.xml` admin-text option key.
+	 *
+	 * Security invariants:
+	 * - Strictly Administrator-only (`can_write_admin_texts()`).
+	 * - `field_key` must exist in the active `wpml-config.xml` index with a live option string (otherwise HTTP 400).
+	 * - Canonical `source_text` is ALWAYS read server-side from `wp_options`; any client `source_text` is ignored.
+	 */
+	public function save_admin_text( \WP_REST_Request $request ): \WP_REST_Response {
+		$raw_body   = $request->get_json_params();
+		$body       = is_array( $raw_body ) ? $raw_body : array();
+		$field_key  = trim( (string) ( $body['field_key'] ?? '' ) );
+		$locale     = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
+		$translated = (string) ( $body['translated_text'] ?? '' );
+		$catalog    = Settings::locale_catalog();
+
+		if ( '' === $locale || ! isset( $catalog[ $locale ] ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Bahasa target tidak valid.' ), 400 );
+		}
+
+		$auth = $this->plugin->admin_texts()->resolve_authoritative_entry( $field_key );
+		if ( null === $auth ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Kunci opsi tema/plugin tidak ditemukan dalam indeks konfigurasi aktif.' ), 400 );
+		}
+
+		if ( '' === trim( $translated ) ) {
+			$this->plugin->translations()->delete_field_for_object( 'option', 0, $auth['field_key'], $locale );
+			$this->plugin->admin_texts()->reset_runtime_cache();
+			return rest_ensure_response(
+				array(
+					'ok'              => true,
+					'field_key'       => $auth['field_key'],
+					'source_text'     => $auth['source_text'],
+					'translated_text' => '',
+					'status'          => 'untranslated',
+					'deleted'         => true,
+				)
+			);
+		}
+
+		$clean = \MultiBasa\Compat\AdminTextTranslator::sanitize_option_translation( $auth['source_text'], $translated );
+		if ( '' === trim( $clean ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Nilai terjemahan tidak valid untuk tipe opsi ini.' ), 400 );
+		}
+
+		$source_locale = (string) $this->plugin->settings()->get( 'source_locale', 'id_ID' );
+		$saved         = $this->plugin->translations()->upsert(
+			array(
+				'object_type'     => 'option',
+				'object_id'       => 0,
+				'field_key'       => $auth['field_key'],
+				'source_locale'   => $source_locale,
+				'target_locale'   => $locale,
+				'source_text'     => $auth['source_text'],
+				'translated_text' => $clean,
+				'status'          => 'published',
+				'is_manual'       => 1,
+				'provider'        => 'manual',
+			),
+			true
+		);
+		$this->plugin->admin_texts()->reset_runtime_cache();
+
+		if ( ! $saved ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Gagal menyimpan terjemahan opsi.' ), 500 );
+		}
+
+		return rest_ensure_response(
+			array(
+				'ok'              => true,
+				'field_key'       => $auth['field_key'],
+				'source_text'     => $auth['source_text'],
+				'translated_text' => $clean,
+				'status'          => 'translated',
+				'is_manual'       => true,
+			)
+		);
+	}
+
+	/**
+	 * Translate selected or untranslated `wpml-config.xml` admin-text options via user-triggered BYOK AI.
+	 */
+	public function ai_translate_admin_texts( \WP_REST_Request $request ): \WP_REST_Response {
+		$raw_body         = $request->get_json_params();
+		$body             = is_array( $raw_body ) ? $raw_body : array();
+		$locale           = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
+		$overwrite_manual = ! empty( $body['overwrite_manual'] );
+		$catalog          = Settings::locale_catalog();
+
+		if ( '' === $locale || ! isset( $catalog[ $locale ] ) ) {
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Bahasa target tidak valid.' ), 400 );
+		}
+
+		$all_entries = $this->plugin->admin_texts()->collect_configured_entries();
+		$stored_map  = $this->plugin->translations()->get_options_for_locale( $locale );
+		$req_keys    = is_array( $body['field_keys'] ?? null ) ? $body['field_keys'] : array();
+		$explicit    = ! empty( $req_keys );
+		$queue       = array();
+
+		if ( $explicit ) {
+			foreach ( array_slice( $req_keys, 0, 30 ) as $rk ) {
+				$k = trim( (string) $rk );
+				if ( '' !== $k && isset( $all_entries[ $k ] ) ) {
+					$queue[ $k ] = $all_entries[ $k ];
+				}
+			}
+		} else {
+			foreach ( $all_entries as $k => $entry ) {
+				if ( count( $queue ) >= 25 ) {
+					break;
+				}
+				if ( $entry['is_url'] ) {
+					continue;
+				}
+				$hash = $this->plugin->translations()->hash_text( $entry['source_text'] );
+				$row  = $stored_map[ $k ][ $hash ] ?? null;
+				if ( is_array( $row ) && '' !== trim( (string) ( $row['translated_text'] ?? '' ) ) ) {
+					continue;
+				}
+				$queue[ $k ] = $entry;
+			}
+		}
+
+		$translated_count = 0;
+		$skipped          = 0;
+		$errors           = array();
+		$updated_items    = array();
+
+		foreach ( $queue as $fk => $entry ) {
+			if ( $entry['is_url'] && ! $explicit ) {
+				++$skipped;
+				continue;
+			}
+			$res = $this->plugin->translator()->translate_field(
+				$entry['source_text'],
+				$locale,
+				'option',
+				0,
+				$fk,
+				$overwrite_manual,
+				$entry['is_html']
+			);
+			if ( is_wp_error( $res ) ) {
+				$errors[] = $entry['label'] . ': ' . $res->get_error_message();
+				continue;
+			}
+			++$translated_count;
+			$updated_items[ $fk ] = (string) $res;
+		}
+
+		$this->plugin->admin_texts()->reset_runtime_cache();
+
+		return rest_ensure_response(
+			array(
+				'ok'         => empty( $errors ) || $translated_count > 0,
+				'translated' => $translated_count,
+				'skipped'    => $skipped,
+				'errors'     => $errors,
+				'items'      => $updated_items,
 			)
 		);
 	}

@@ -17,6 +17,9 @@ use MultiBasa\Database\GlossaryRepo;
 use MultiBasa\Database\LogRepo;
 use MultiBasa\Database\Schema;
 use MultiBasa\Database\TranslationRepo;
+use MultiBasa\Compat\AdminTextTranslator;
+use MultiBasa\Compat\CompatRegistry;
+use MultiBasa\Compat\LanguageConfigReader;
 use MultiBasa\Engine\HtmlTokenizer;
 use MultiBasa\Engine\PromptBuilder;
 use MultiBasa\Engine\TranslationService;
@@ -54,7 +57,10 @@ final class Plugin {
 	private PromptBuilder $prompts;
 	private ProviderFactory $provider_factory;
 	private TranslationService $translator;
+	private CompatRegistry $compat;
+	private LanguageConfigReader $lang_config;
 	private Router $router;
+	private AdminTextTranslator $admin_texts;
 	private OutputFilter $output_filter;
 	private ContentTranslator $content;
 	private ElementorTranslator $elementor;
@@ -90,8 +96,11 @@ final class Plugin {
 			$this->tokenizer,
 			$this->provider_factory
 		);
-		$this->router           = new Router( $this->settings, $this->translations );
-		$this->output_filter    = new OutputFilter( $this->router, $this->translations );
+		$this->compat           = new CompatRegistry();
+		$this->lang_config      = new LanguageConfigReader();
+		$this->router           = new Router( $this->settings, $this->translations, $this->compat );
+		$this->admin_texts      = new AdminTextTranslator( $this->translations, $this->router, $this->lang_config, $this->settings );
+		$this->output_filter    = new OutputFilter( $this->router, $this->translations, $this->compat );
 		$this->content          = new ContentTranslator( $this->settings, $this->translations, $this->translator );
 		$this->elementor           = new ElementorTranslator( $this->settings, $this->translations, $this->translator, $this->router );
 		$this->woocommerce         = new WooCommerceTranslator( $this->settings, $this->translations, $this->translator, $this->content, $this->router );
@@ -141,8 +150,11 @@ final class Plugin {
 		add_action( 'init', array( $this, 'register_multilingual_sitemap' ), 25 );
 		add_action( 'admin_init', array( $this, 'maybe_backfill_unicode_slugs' ), 20 );
 
-		// Boot frontend translation output filter (no-op on default language).
+		// Boot frontend translation output filter and theme/plugin language config layers.
+		$this->lang_config->register_hooks();
+		$this->admin_texts->register_hooks();
 		$this->output_filter->register_hooks();
+		add_filter( 'mlbs_translatable_post_meta_keys', array( $this, 'merge_lang_config_post_meta_keys' ), 10, 1 );
 
 		// Boot built-in ecosystem integrations (WooCommerce HPOS + Pricing, Elementor v3/v4 Atomic, Gettext .po/.mo).
 		$this->elementor->register_hooks();
@@ -258,6 +270,36 @@ final class Plugin {
 
 	public function router(): Router {
 		return $this->router;
+	}
+
+	public function compat(): CompatRegistry {
+		return $this->compat;
+	}
+
+	public function lang_config(): LanguageConfigReader {
+		return $this->lang_config;
+	}
+
+	public function admin_texts(): AdminTextTranslator {
+		return $this->admin_texts;
+	}
+
+	/**
+	 * Merge `wpml-config.xml` `<custom-field action="translate">` keys into translatable post meta keys,
+	 * skipping `_`-prefixed internal keys and SEO plugin keys already managed by `SeoTranslator`.
+	 *
+	 * @param mixed $keys Existing meta key list.
+	 * @return array<int, string>
+	 */
+	public function merge_lang_config_post_meta_keys( mixed $keys ): array {
+		$list = is_array( $keys ) ? array_values( array_filter( array_map( 'strval', $keys ) ) ) : array();
+		foreach ( $this->lang_config->get_custom_field_keys() as $cf_key ) {
+			if ( '' === $cf_key || str_starts_with( $cf_key, '_' ) || str_starts_with( $cf_key, 'rank_math_' ) || str_contains( $cf_key, '*' ) ) {
+				continue;
+			}
+			$list[] = $cf_key;
+		}
+		return array_values( array_unique( $list ) );
 	}
 
 	public function output(): OutputFilter {

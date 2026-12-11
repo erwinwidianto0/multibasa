@@ -118,6 +118,12 @@ export const api = {
 			path: `${BASE}/gettext/strings?domain=${encodeURIComponent(domain)}&locale=${encodeURIComponent(locale)}${rescan ? '&rescan=1' : ''}`,
 		}),
 	saveGettextStrings: (data) => apiFetch({ path: `${BASE}/gettext/save`, method: 'POST', data }),
+	listAdminTexts: (params = {}) => {
+		const qs = new URLSearchParams(params).toString();
+		return apiFetch({ path: `${BASE}/admin-texts${qs ? `?${qs}` : ''}` });
+	},
+	saveAdminText: (data) => apiFetch({ path: `${BASE}/admin-texts/save`, method: 'POST', data }),
+	aiTranslateAdminTexts: (data) => apiFetch({ path: `${BASE}/admin-texts/ai`, method: 'POST', data }),
 	startGettextAiBatch: (domain, locale) =>
 		apiFetch({ path: `${BASE}/gettext/ai-batch`, method: 'POST', data: { domain, locale } }),
 	installCoreLanguagePacks: (locales = []) =>

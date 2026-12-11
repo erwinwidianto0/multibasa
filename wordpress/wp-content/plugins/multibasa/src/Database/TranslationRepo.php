@@ -129,6 +129,63 @@ final class TranslationRepo {
 	}
 
 	/**
+	 * Fetch all stored `object_type = 'option'` translations for one locale in a single query.
+	 *
+	 * Indexed as `[field_key][source_hash] => row` for O(1) exact-source lookup during frontend requests.
+	 *
+	 * @param string $target_locale Target locale (e.g., 'en_US').
+	 * @return array<string, array<string, array<string, mixed>>>
+	 */
+	public function get_options_for_locale( string $target_locale ): array {
+		$clean_loc = substr( trim( $target_locale ), 0, 16 );
+		if ( '' === $clean_loc ) {
+			return array();
+		}
+
+		$cache_key = 'options_map_' . $clean_loc;
+		$cached    = wp_cache_get( $cache_key, self::CACHE_GROUP );
+		if ( is_array( $cached ) ) {
+			return $cached;
+		}
+
+		global $wpdb;
+		if ( ! is_object( $wpdb ) ) {
+			return array();
+		}
+		$table = Schema::translations_table();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT field_key, source_hash, translated_text, is_manual, status, updated_at
+				FROM %i
+				WHERE object_type = 'option' AND object_id = 0 AND target_locale = %s
+				ORDER BY id DESC",
+				$table,
+				$clean_loc
+			),
+			ARRAY_A
+		);
+
+		$indexed = array();
+		if ( is_array( $rows ) ) {
+			foreach ( $rows as $row ) {
+				$fk   = (string) ( $row['field_key'] ?? '' );
+				$hash = (string) ( $row['source_hash'] ?? '' );
+				if ( '' === $fk || '' === $hash ) {
+					continue;
+				}
+				if ( ! isset( $indexed[ $fk ][ $hash ] ) ) {
+					$indexed[ $fk ][ $hash ] = $row;
+				}
+			}
+		}
+
+		wp_cache_set( $cache_key, $indexed, self::CACHE_GROUP, self::CACHE_TTL );
+		return $indexed;
+	}
+
+	/**
 	 * Delete a specific field translation for an object and optional locale.
 	 *
 	 * @param string  $object_type   Object type.
@@ -142,7 +199,9 @@ final class TranslationRepo {
 		$table       = Schema::translations_table();
 		$clean_type  = sanitize_key( $object_type );
 		$clean_id    = absint( $object_id );
-		$clean_field = substr( (string) ( preg_replace( '/[^a-z0-9_:\-]/', '', strtolower( $field_key ) ) ?? '' ), 0, 100 );
+		$clean_field = 'option' === $clean_type
+			? substr( (string) ( preg_replace( '/[^a-zA-Z0-9_:|.\-]/', '', trim( $field_key ) ) ?? '' ), 0, 100 )
+			: substr( (string) ( preg_replace( '/[^a-z0-9_:\-]/', '', strtolower( $field_key ) ) ?? '' ), 0, 100 );
 
 		if ( '' === $clean_type || '' === $clean_field ) {
 			return 0;
@@ -198,8 +257,10 @@ final class TranslationRepo {
 		$object_id     = absint( $data['object_id'] ?? 0 );
 		$raw_field_key = (string) ( $data['field_key'] ?? '' );
 		// Preserve ':' delimiter for archive field keys (`{slug}:label` / `{slug}:description`),
-		// which WordPress `sanitize_key()` would otherwise strip.
-		$field_key       = substr( (string) ( preg_replace( '/[^a-z0-9_:\-]/', '', strtolower( $raw_field_key ) ) ?? '' ), 0, 100 );
+		// and preserve case + '|' + '.' for `object_type = 'option'` keys (`CookieLawInfo-0.9|notify_message`).
+		$field_key       = 'option' === $object_type
+			? substr( (string) ( preg_replace( '/[^a-zA-Z0-9_:|.\-]/', '', trim( $raw_field_key ) ) ?? '' ), 0, 100 )
+			: substr( (string) ( preg_replace( '/[^a-z0-9_:\-]/', '', strtolower( $raw_field_key ) ) ?? '' ), 0, 100 );
 		$source_locale   = substr( (string) ( $data['source_locale'] ?? 'id_ID' ), 0, 16 );
 		$target_locale   = substr( (string) ( $data['target_locale'] ?? '' ), 0, 16 );
 		$source_text     = (string) ( $data['source_text'] ?? '' );
@@ -284,6 +345,9 @@ final class TranslationRepo {
 
 			$this->invalidate_cache_entry( (string) $existing['source_hash'], $target_locale, $object_type, $object_id, $field_key );
 			$this->invalidate_cache_entry( $source_hash, $target_locale, $object_type, $object_id, $field_key );
+			if ( 'option' === $object_type ) {
+				wp_cache_delete( 'options_map_' . $target_locale, self::CACHE_GROUP );
+			}
 
 			return false !== $updated;
 		}
@@ -331,6 +395,9 @@ final class TranslationRepo {
 		);
 
 		$this->invalidate_cache_entry( $source_hash, $target_locale, $object_type, $object_id, $field_key );
+		if ( 'option' === $object_type ) {
+			wp_cache_delete( 'options_map_' . $target_locale, self::CACHE_GROUP );
+		}
 
 		return false !== $inserted;
 	}
@@ -357,6 +424,9 @@ final class TranslationRepo {
 	): string {
 		if ( '' === $translated_text ) {
 			return $translated_text;
+		}
+		if ( 'option' === $object_type ) {
+			return \MultiBasa\Compat\AdminTextTranslator::sanitize_option_translation( $source_text, $translated_text );
 		}
 		if ( 'post' === $object_type && 'slug' === $field_key ) {
 			return \MultiBasa\Frontend\SlugRouter::sanitize_unicode_slug( $translated_text );
@@ -1625,10 +1695,16 @@ final class TranslationRepo {
 				foreach ( $file_node->body->{'trans-unit'} as $unit ) {
 					$uid   = (string) ( $unit['id'] ?? '' );
 					$parts = explode( '|', $uid );
+					$p_cnt = count( $parts );
 					$otype = (string) ( $parts[0] ?? 'string' );
 					$oid   = isset( $parts[1] ) && is_numeric( $parts[1] ) ? (int) $parts[1] : 0;
-					$fkey  = (string) ( $parts[2] ?? '' );
-					$uloc  = isset( $parts[3] ) && '' !== trim( $parts[3] ) ? trim( $parts[3] ) : $file_tgt;
+					if ( $p_cnt > 5 ) {
+						$fkey = implode( '|', array_slice( $parts, 2, $p_cnt - 4 ) );
+						$uloc = '' !== trim( (string) $parts[ $p_cnt - 2 ] ) ? trim( (string) $parts[ $p_cnt - 2 ] ) : $file_tgt;
+					} else {
+						$fkey = (string) ( $parts[2] ?? '' );
+						$uloc = isset( $parts[3] ) && '' !== trim( $parts[3] ) ? trim( $parts[3] ) : $file_tgt;
+					}
 
 					$entries[] = array(
 						'object_type'     => $otype,
@@ -1718,7 +1794,7 @@ final class TranslationRepo {
 	): array {
 		$allowed_types = array(
 			'post', 'term', 'elementor', 'media', 'menu', 'site', 'widget',
-			'comment', 'user', 'archive', 'post_meta', 'wc_attr', 'wc_variation', 'seo', 'visual_string', 'string',
+			'comment', 'user', 'archive', 'post_meta', 'wc_attr', 'wc_variation', 'seo', 'visual_string', 'option', 'string',
 		);
 		if ( function_exists( 'apply_filters' ) ) {
 			$allowed_types = (array) apply_filters( 'multibasa_import_allowed_object_types', $allowed_types );
@@ -1739,7 +1815,9 @@ final class TranslationRepo {
 				continue;
 			}
 			$oid   = max( 0, (int) ( $entry['object_id'] ?? 0 ) );
-			$fkey  = substr( preg_replace( '/[^a-zA-Z0-9_.:-]/', '', trim( (string) ( $entry['field_key'] ?? '' ) ) ) ?? '', 0, 100 );
+			$fkey  = 'option' === $otype
+				? substr( preg_replace( '/[^a-zA-Z0-9_:|.\-]/', '', trim( (string) ( $entry['field_key'] ?? '' ) ) ) ?? '', 0, 100 )
+				: substr( preg_replace( '/[^a-zA-Z0-9_.:-]/', '', trim( (string) ( $entry['field_key'] ?? '' ) ) ) ?? '', 0, 100 );
 			$sloc  = str_replace( '-', '_', trim( (string) ( $entry['source_locale'] ?? '' ) ) );
 			$tloc  = str_replace( '-', '_', trim( (string) ( $entry['target_locale'] ?? '' ) ) );
 			$sloc  = '' !== $sloc ? $sloc : $default_source_locale;

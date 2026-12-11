@@ -46,6 +46,7 @@ $mlbs_cleanup_site = static function (): void {
 		'mlbs_legacy_html_sanitized_version',
 		'mlbs_legacy_html_sanitized_cursor',
 		'mlbs_slug_unicode_v2',
+		'mlbs_lang_config_cache',
 	);
 	foreach ( $options as $opt ) {
 		delete_option( $opt );

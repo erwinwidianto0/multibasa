@@ -18,6 +18,7 @@ declare(strict_types=1);
 
 namespace MultiBasa\Frontend;
 
+use MultiBasa\Compat\CompatRegistry;
 use MultiBasa\Core\Settings;
 use MultiBasa\Database\TranslationRepo;
 
@@ -31,6 +32,7 @@ final class Router {
 
 	private Settings $settings;
 	private TranslationRepo $translations;
+	private ?CompatRegistry $compat;
 	private string $current_locale;
 	private string $default_locale;
 	private bool $is_secondary = false;
@@ -45,9 +47,10 @@ final class Router {
 		'woff', 'woff2', 'ttf', 'eot', 'pdf', 'zip', 'xml', 'txt', 'json', 'mp4', 'webm',
 	);
 
-	public function __construct( Settings $settings, TranslationRepo $translations ) {
+	public function __construct( Settings $settings, TranslationRepo $translations, ?CompatRegistry $compat = null ) {
 		$this->settings       = $settings;
 		$this->translations   = $translations;
+		$this->compat         = $compat;
 		$this->default_locale = (string) $this->settings->get( 'source_locale', 'id_ID' );
 		$this->current_locale = $this->default_locale;
 	}
@@ -254,7 +257,14 @@ final class Router {
 				$out[] = $s;
 			}
 		}
-		return $out;
+		if ( null !== $this->compat ) {
+			foreach ( $this->compat->excluded_selectors() as $csel ) {
+				if ( '' !== $csel && ! in_array( $csel, $out, true ) ) {
+					$out[] = $csel;
+				}
+			}
+		}
+		return array_slice( $out, 0, 80 );
 	}
 
 	/**

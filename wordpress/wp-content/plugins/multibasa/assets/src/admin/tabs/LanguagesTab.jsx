@@ -39,6 +39,9 @@ export default function LanguagesTab({
 		excluded_selectors_text: Array.isArray(settings.excluded_selectors)
 			? settings.excluded_selectors.join('\n')
 			: '.notranslate\n[data-no-translation]',
+		extra_attrs_text: Array.isArray(settings.extra_translatable_attributes)
+			? settings.extra_translatable_attributes.join('\n')
+			: 'aria-description\naria-roledescription\naria-valuetext\ndata-tooltip\ndata-tippy-content\ndata-original-title\ndata-bs-original-title\ndata-title\ndata-caption',
 	});
 	const [saving, setSaving] = useState(false);
 	const [saved, setSaved] = useState(false);
@@ -77,6 +80,10 @@ export default function LanguagesTab({
 				.split(/\r?\n/)
 				.map((s) => s.trim())
 				.filter(Boolean),
+			extra_translatable_attributes: String(form.extra_attrs_text || '')
+				.split(/\r?\n/)
+				.map((s) => s.trim())
+				.filter(Boolean),
 		};
 		api.saveSettings(payload)
 			.then((res) => {
@@ -89,6 +96,9 @@ export default function LanguagesTab({
 					excluded_selectors_text: Array.isArray(res.settings?.excluded_selectors)
 						? res.settings.excluded_selectors.join('\n')
 						: prev.excluded_selectors_text,
+					extra_attrs_text: Array.isArray(res.settings?.extra_translatable_attributes)
+						? res.settings.extra_translatable_attributes.join('\n')
+						: prev.extra_attrs_text,
 				}));
 				setSaved(true);
 				onNotify(t('Pengaturan bahasa, pencarian, dan pengecualian tersimpan.', 'Language, search, and exclusion settings saved.'));
@@ -299,6 +309,31 @@ export default function LanguagesTab({
 								placeholder={'.notranslate\n[data-no-translation]\n.sku-code'}
 								value={form.excluded_selectors_text}
 								onChange={(e) => patchForm((prev) => ({ ...prev, excluded_selectors_text: e.target.value }))}
+							/>
+						</div>
+					</div>
+
+					<div className={ui.settingRow}>
+						<div className={ui.settingCopy}>
+							<label htmlFor={`${id}-extra-attrs`} className={ui.settingTitle}>
+								{t('Atribut tambahan yang diterjemahkan', 'Extra translatable attributes')}
+							</label>
+							<p className={ui.settingHint}>
+								{t(
+									'Atribut aria-* atau data-* tambahan (mis. tooltip/caption) di luar alt, title, placeholder, aria-label, dan data-placeholder. Satu atribut per baris; atribut on*, href, src, style, URL, ID, dan JSON selalu ditolak demi keamanan.',
+									'Additional aria-* or data-* attributes (e.g., tooltips/captions) alongside alt, title, placeholder, aria-label, and data-placeholder. One attribute per line; on*, href, src, style, URL, ID, and JSON attributes are always rejected for security.'
+								)}
+							</p>
+						</div>
+						<div className={ui.settingControl} style={{ width: '100%' }}>
+							<textarea
+								id={`${id}-extra-attrs`}
+								className="mlbs-textarea"
+								rows={4}
+								style={{ width: '100%', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: '12.5px' }}
+								placeholder={'data-tooltip\ndata-tippy-content\ndata-bs-original-title\naria-description'}
+								value={form.extra_attrs_text}
+								onChange={(e) => patchForm((prev) => ({ ...prev, extra_attrs_text: e.target.value }))}
 							/>
 						</div>
 					</div>
