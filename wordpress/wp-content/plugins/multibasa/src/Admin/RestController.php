@@ -1200,8 +1200,10 @@ final class RestController {
 			'post_type'      => $post_type,
 			'post_status'    => $query_statuses,
 			's'              => $search,
-			'orderby'        => 'modified',
-			'order'          => 'DESC',
+			'orderby'        => array(
+				'modified' => 'DESC',
+				'ID'       => 'DESC',
+			),
 			'posts_per_page' => 'all' === $trans_status ? $per_page : 250,
 			'paged'          => 'all' === $trans_status ? $page : 1,
 		);
@@ -1628,8 +1630,10 @@ final class RestController {
 				'post_mime_type'         => 'image',
 				'post_status'            => 'inherit',
 				'posts_per_page'         => 40,
-				'orderby'                => 'date',
-				'order'                  => 'DESC',
+				'orderby'                => array(
+					'date' => 'DESC',
+					'ID'   => 'DESC',
+				),
 				'no_found_rows'          => true,
 				'update_post_term_cache' => false,
 				'update_post_meta_cache' => true,
@@ -4536,8 +4540,10 @@ final class RestController {
 			'post_type'      => $post_type,
 			'post_status'    => $query_statuses,
 			's'              => $search,
-			'orderby'        => 'modified',
-			'order'          => 'DESC',
+			'orderby'        => array(
+				'modified' => 'DESC',
+				'ID'       => 'DESC',
+			),
 			'posts_per_page' => $per_page,
 			'paged'          => $page,
 		);
@@ -4576,8 +4582,10 @@ final class RestController {
 			'post_type'      => $query_types,
 			'post_status'    => $statuses,
 			's'              => $search,
-			'orderby'        => 'modified',
-			'order'          => 'DESC',
+			'orderby'        => array(
+				'modified' => 'DESC',
+				'ID'       => 'DESC',
+			),
 			'posts_per_page' => $per_page,
 			'paged'          => $page,
 		);

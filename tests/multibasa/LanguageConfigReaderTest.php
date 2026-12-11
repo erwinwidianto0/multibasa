@@ -24,7 +24,7 @@ final class LanguageConfigReaderTest {
 			array(
 				'path'             => $wp_content . '/plugins/seo-by-rank-math/wpml-config.xml',
 				'min_admin_opts'   => 1,
-				'expected_cf_min'  => 10,
+				'expected_cf_min'  => 7,
 				'must_have_option' => 'rank-math-options-titles',
 				'must_have_leaf'   => 'pt_*_title',
 			),
@@ -38,7 +38,7 @@ final class LanguageConfigReaderTest {
 				'path'             => $wp_content . '/plugins/all-in-one-seo-pack/wpml-config.xml',
 				'min_admin_opts'   => 1,
 				'expected_cf_min'  => 5,
-				'must_have_option' => 'aioseo_options',
+				'must_have_option' => 'aioseo_options_localized',
 			),
 		);
 

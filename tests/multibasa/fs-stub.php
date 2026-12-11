@@ -121,7 +121,9 @@ if ( ! function_exists( 'wp_unslash' ) ) {
 }
 if ( ! function_exists( 'sanitize_text_field' ) ) {
 	function sanitize_text_field( string $str ): string {
-		return trim( strip_tags( $str ) );
+		$clean = preg_replace( '@<(script|style)[^>]*?>.*?</\1>@si', '', $str ) ?? '';
+		$clean = preg_replace( '/[\r\n\t ]+/', ' ', strip_tags( $clean ) ) ?? '';
+		return trim( $clean );
 	}
 }
 if ( ! function_exists( 'wp_upload_dir' ) ) {

@@ -259,6 +259,14 @@ select.selectCompact {
 	min-width: 0;
 }
 
+.toolbarEnd {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+	margin-inline-start: auto;
+}
+
 .tableBody {
 	padding: var(--space-3);
 }
@@ -700,60 +708,155 @@ select.selectCompact {
 	color: #ffffff;
 }
 
-.addonsGrid {
-	margin: 0;
+.addonSection {
 	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--space-3);
 }
 
-.addonItem {
+.addonSectionHeading {
 	margin: 0;
-	padding: var(--space-4) var(--space-6);
-	border-bottom: 1px solid var(--border-subtle);
-	border-right: 1px solid var(--border-subtle);
-	display: grid;
-	gap: var(--space-1);
-	align-content: start;
-}
-
-.addonItem:nth-child(2n) {
-	border-right: 0;
-}
-
-.addonItem:nth-last-child(-n + 2) {
-	border-bottom: 0;
-}
-
-.addonTitle {
 	font-size: var(--text-sm);
 	font-weight: 600;
 	line-height: var(--leading-body);
 	color: var(--foreground);
 }
 
-.addonDesc {
-	margin: 0;
-	font-size: var(--text-xs);
-	line-height: var(--leading-body);
+.addonCardsGrid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--space-4);
+}
+
+.addonCard {
+	display: flex;
+	flex-direction: column;
+	padding: 20px;
+	border: 1px solid var(--border);
+	border-radius: 14px;
+	background: var(--surface);
+	box-shadow: var(--shadow-resting);
+	transition: border-color 150ms var(--ease-standard), transform 150ms var(--ease-standard);
+}
+
+.addonCard:hover {
+	border-color: var(--border-strong);
+	transform: translateY(-2px);
+}
+
+.addonCardIcon {
+	display: inline-flex;
+	align-items: center;
+	color: var(--text-muted);
+	margin-bottom: 14px;
+}
+
+.addonCardTitle {
+	margin: 0 0 8px;
+	font-size: 15px;
+	font-weight: 600;
+	line-height: 1.35;
+	letter-spacing: -0.01em;
+	color: var(--foreground);
+}
+
+.addonCardDesc {
+	margin: 0 0 14px;
+	font-size: 13px;
+	line-height: 1.6;
 	color: var(--text-secondary);
 }
 
+.addonCardFit {
+	margin: 0 0 16px;
+	font-size: 12px;
+	line-height: 1.45;
+	color: var(--text-muted);
+}
+
+.addonCardFoot {
+	margin-top: auto;
+	padding-top: 14px;
+	border-top: 1px solid var(--border-subtle);
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-3);
+}
+
+.addonCardTag {
+	font-size: 11.5px;
+	font-weight: 500;
+	color: var(--text-muted);
+}
+
+.addonCardLink {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	font-size: 12.5px;
+	font-weight: 500;
+	color: var(--foreground);
+	text-decoration: none;
+	transition: color 150ms var(--ease-standard);
+}
+
+.addonCardLink:hover {
+	color: var(--accent-strong);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.coreIncludedList {
+	list-style: none;
+	margin: 0;
+	padding: 20px var(--space-6);
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px 28px;
+}
+
+.coreIncludedItem {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	margin: 0;
+	font-size: 13.5px;
+	line-height: 1.5;
+	color: var(--foreground);
+}
+
+.coreIncludedCheck {
+	flex-shrink: 0;
+	margin-top: 3px;
+	color: var(--accent);
+}
+
+.addonsFootnote {
+	margin: 0;
+	font-size: 12.5px;
+	line-height: 1.5;
+	color: var(--text-muted);
+}
+
 @media (max-width: 860px) {
-	.addonsGrid {
+	.addonCardsGrid {
 		grid-template-columns: minmax(0, 1fr);
 	}
 
-	.addonItem {
+	.toolbarEnd {
+		width: 100%;
+		margin-inline-start: 0;
+		justify-content: space-between;
+	}
+
+	.toolbarEnd > button {
+		width: 100%;
+		justify-content: center;
+	}
+
+	.coreIncludedList {
+		grid-template-columns: minmax(0, 1fr);
 		padding: var(--space-4);
-		border-right: 0;
-	}
-
-	.addonItem:nth-last-child(-n + 2) {
-		border-bottom: 1px solid var(--border-subtle);
-	}
-
-	.addonItem:last-child {
-		border-bottom: 0;
 	}
 
 	.settingRow {
@@ -777,7 +880,13 @@ select.selectCompact {
 
 @media (prefers-reduced-motion: reduce) {
 	.select,
-	.langTile {
+	.langTile,
+	.addonCard,
+	.addonCardLink {
 		transition: none;
+	}
+
+	.addonCard:hover {
+		transform: none;
 	}
 }

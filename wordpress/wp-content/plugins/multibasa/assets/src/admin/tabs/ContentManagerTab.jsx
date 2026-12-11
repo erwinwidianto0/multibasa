@@ -9,6 +9,7 @@ import { SearchField } from '../components/arc/search-field/search-field';
 import SegmentedControl from '../components/arc/segmented-control/segmented-control';
 import { Skeleton } from '../components/arc/skeleton/skeleton';
 import ui from '../styles/ArcPage.module.css';
+import { buildBulkListTasks, collectListIds, runBulkListTranslation } from '../utils/bulkListTranslator';
 import { buildSyncTranslationSummary, runSyncFullSiteTranslation } from '../utils/syncFullSiteTranslator';
 import {
 	ImportExportPanel,
@@ -95,6 +96,165 @@ export default function ContentManagerTab({
 	const [allProgress, setAllProgress] = useState(null);
 	const abortTranslateAllRef = useRef(false);
 
+	// Per-list bulk translate modal state (Content & CPTs toolbar)
+	const [bulkModalOpen, setBulkModalOpen] = useState(false);
+	const [bulkScanning, setBulkScanning] = useState(false);
+	const [bulkScanData, setBulkScanData] = useState(null);
+	const [bulkLangMode, setBulkLangMode] = useState('current'); // current | all
+	const [bulkOverwrite, setBulkOverwrite] = useState(false);
+	const bulkScanAbortRef = useRef(false);
+
+	const getSelectedTypeLabel = () => {
+		if (postType === 'post') return t('post', 'posts');
+		if (postType === 'page') return t('page', 'pages');
+		if (postType === 'product') return t('produk', 'products');
+		if (postType.startsWith('tax:')) {
+			const slug = postType.slice(4);
+			const found = taxonomies.find((tx) => tx.slug === slug);
+			return found?.label || slug;
+		}
+		if (postType === 'comments') return t('komentar', 'comments');
+		if (postType === 'users') return t('bio penulis', 'author bios');
+		if (postType === 'archives') return t('arsip CPT', 'CPT archives');
+		return postType;
+	};
+
+	const closeBulkListModal = () => {
+		bulkScanAbortRef.current = true;
+		setBulkModalOpen(false);
+	};
+
+	useEffect(() => {
+		if (!bulkModalOpen) return undefined;
+		const onKeyDown = (e) => {
+			if (e.key === 'Escape') {
+				closeBulkListModal();
+			}
+		};
+		window.addEventListener('keydown', onKeyDown);
+		return () => window.removeEventListener('keydown', onKeyDown);
+	}, [bulkModalOpen]);
+
+	const openBulkListModal = () => {
+		if (allRunning || total === 0 || targets.length === 0) return;
+		bulkScanAbortRef.current = false;
+		setBulkLangMode('current');
+		setBulkOverwrite(false);
+		setBulkScanData(null);
+		setBulkModalOpen(true);
+		setBulkScanning(true);
+
+		collectListIds({
+			postType,
+			search,
+			transStatus,
+			locale: targetLocale,
+			shouldAbort: () => bulkScanAbortRef.current,
+		})
+			.then((res) => {
+				if (!res.aborted) {
+					setBulkScanData(res);
+				}
+			})
+			.catch((e) => {
+				if (!bulkScanAbortRef.current) {
+					setBulkModalOpen(false);
+					onNotify(e?.message || t('Gagal menghitung item yang akan diterjemahkan.', 'Failed to count items to translate.'), 'err');
+				}
+			})
+			.finally(() => {
+				if (!bulkScanAbortRef.current) {
+					setBulkScanning(false);
+				}
+			});
+	};
+
+	const startBulkListTranslate = async () => {
+		const locs = bulkLangMode === 'all' ? targets : [targetLocale].filter(Boolean);
+		if (locs.length === 0) {
+			onNotify(t('Pilih minimal satu bahasa target.', 'Select at least one target language.'), 'err');
+			return;
+		}
+		const { tasks } = buildBulkListTasks({
+			items: bulkScanData?.items || [],
+			locales: locs,
+			transStatus,
+			overwriteManual: bulkOverwrite,
+		});
+		if (tasks.length === 0) {
+			onNotify(t('Tidak ada item yang perlu diterjemahkan untuk pilihan ini.', 'No items need translation for this selection.'), 'warn');
+			return;
+		}
+
+		const typeLabel = getSelectedTypeLabel();
+		setBulkModalOpen(false);
+		abortTranslateAllRef.current = false;
+		setAllRunning(true);
+		setAllProgress({
+			heading: t(`Menerjemahkan ${typeLabel} (0/${tasks.length})`, `Translating ${typeLabel} (0/${tasks.length})`),
+			completed: 0,
+			total: tasks.length,
+			pct: 0,
+			label: t('Menyiapkan terjemahan...', 'Preparing translation...'),
+		});
+
+		try {
+			const result = await runBulkListTranslation({
+				tasks,
+				overwriteManual: bulkOverwrite,
+				onProgress: (prog) =>
+					setAllProgress({
+						...prog,
+						heading: t(
+							`Menerjemahkan ${typeLabel} (${prog.completed}/${prog.total})`,
+							`Translating ${typeLabel} (${prog.completed}/${prog.total})`
+						),
+					}),
+				onBatchRefresh: () => loadPosts(page, true),
+				shouldAbort: () => abortTranslateAllRef.current,
+				t,
+			});
+
+			if (result.blocked) {
+				onNotify(
+					t(
+						`Dihentikan: ${result.blockedReason} Buka Penyedia AI untuk memeriksa konfigurasi.`,
+						`Stopped: ${result.blockedReason} Open AI Providers to check your configuration.`
+					),
+					'err'
+				);
+			} else if (result.aborted) {
+				onNotify(
+					t(
+						`Proses dihentikan (${result.succeeded}/${result.total} ${typeLabel} selesai).`,
+						`Stopped (${result.succeeded}/${result.total} ${typeLabel} completed).`
+					),
+					'warn'
+				);
+			} else if (result.failed > 0) {
+				onNotify(
+					t(
+						`${result.succeeded} berhasil, ${result.failed} gagal. Contoh: ${result.errors[0] || ''}`,
+						`${result.succeeded} succeeded, ${result.failed} failed. Example: ${result.errors[0] || ''}`
+					),
+					'warn'
+				);
+			} else {
+				onNotify(
+					t(
+						`${result.succeeded} ${typeLabel} selesai diterjemahkan.`,
+						`${result.succeeded} ${typeLabel} translated.`
+					)
+				);
+			}
+			loadPosts(page, true);
+		} catch (err) {
+			onNotify(err?.message || t('Gagal menerjemahkan daftar konten.', 'Bulk list translation failed.'), 'err');
+		} finally {
+			setAllRunning(false);
+		}
+	};
+
 	const openTranslateAllModal = () => {
 		setAllModalOpen(true);
 		setLoadingInv(true);
@@ -173,8 +333,10 @@ export default function ContentManagerTab({
 		}));
 	};
 
-	const loadPosts = (targetPage = page) => {
-		setLoading(true);
+	const loadPosts = (targetPage = page, silent = false) => {
+		if (!silent) {
+			setLoading(true);
+		}
 		api.listPosts({
 			post_type: postType,
 			search,
@@ -192,7 +354,11 @@ export default function ContentManagerTab({
 				setItemKind(res.item_kind || 'post');
 			})
 			.catch((e) => onNotify(e.message || t('Gagal memuat daftar konten.', 'Failed to load content list.'), 'err'))
-			.finally(() => setLoading(false));
+			.finally(() => {
+				if (!silent) {
+					setLoading(false);
+				}
+			});
 	};
 
 	const loadTaxonomies = () => {
@@ -349,6 +515,15 @@ export default function ContentManagerTab({
 		scopes: allScopes,
 		t,
 	});
+	const selectedTypeLabel = getSelectedTypeLabel();
+	const selectedLocaleLabel = catalog?.[targetLocale]?.native || targetLocale;
+	const bulkActiveLocales = bulkLangMode === 'all' ? targets : [targetLocale].filter(Boolean);
+	const bulkSummary = buildBulkListTasks({
+		items: bulkScanData?.items || [],
+		locales: bulkActiveLocales,
+		transStatus,
+		overwriteManual: bulkOverwrite,
+	});
 
 	if (targets.length === 0) {
 		return (
@@ -420,7 +595,7 @@ export default function ContentManagerTab({
 					<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
 						<div>
 							<strong style={{ display: 'block', fontSize: '13.5px' }}>
-								{t('Menjalankan Terjemahkan Semua (Sesi Browser Aktif)', 'Running Translate All (Active Browser Session)')}
+								{allProgress.heading || t('Menjalankan Terjemahkan Semua (Sesi Browser Aktif)', 'Running Translate All (Active Browser Session)')}
 							</strong>
 							<span className="mlbs-num" style={{ fontSize: '12.5px', color: 'var(--ui-ink-muted)' }}>
 								{allProgress.completed} / {allProgress.total} ({allProgress.pct}%) · {allProgress.label}
@@ -522,9 +697,21 @@ export default function ContentManagerTab({
 								{t('Cari', 'Search')}
 							</Button>
 						</div>
-						<span className={ui.surfaceMeta}>
-							{total} {t('item', 'items')}
-						</span>
+						<div className={ui.toolbarEnd}>
+							<span className={ui.surfaceMeta}>
+								{total} {t('item', 'items')}
+							</span>
+							<Button
+								variant="primary"
+								size="sm"
+								data-testid="mlbs-bulk-list-btn"
+								disabled={loading || total === 0 || allRunning || targets.length === 0}
+								onClick={openBulkListModal}
+							>
+								<Sparkles size={14} strokeWidth={1.75} aria-hidden="true" />
+								{t(`Terjemahkan semua ${selectedTypeLabel}`, `Translate all ${selectedTypeLabel}`)}
+							</Button>
+						</div>
 					</div>
 
 					{loading ? (
@@ -1117,6 +1304,148 @@ export default function ContentManagerTab({
 							>
 								<Sparkles size={14} strokeWidth={1.75} aria-hidden="true" />
 								{t('Mulai Terjemahkan Sekarang', 'Start Translating Now')}
+							</Button>
+						</div>
+					</div>
+				</div>
+			)}
+
+			{bulkModalOpen && (
+				<div
+					className="mlbs-modal-backdrop"
+					role="dialog"
+					aria-modal="true"
+					aria-labelledby="mlbs-bulk-list-modal-title"
+					onClick={(e) => e.target === e.currentTarget && closeBulkListModal()}
+				>
+					<div className="mlbs-modal mlbs-modal-sm" style={{ maxWidth: '520px', width: '94vw' }}>
+						<div className="mlbs-modal-head">
+							<div>
+								<h3 id="mlbs-bulk-list-modal-title">
+									{t(`Terjemahkan semua ${selectedTypeLabel}`, `Translate all ${selectedTypeLabel}`)}
+								</h3>
+								<div className="mlbs-row-sub">
+									{t(
+										'Mengikuti filter aktif dan menelusuri semua halaman daftar. Biarkan tab terbuka sampai selesai.',
+										'Follows the active filter across every page in the list. Keep this tab open until finished.'
+									)}
+								</div>
+							</div>
+							<Button variant="ghost" size="sm" aria-label={t('Tutup', 'Close')} onClick={closeBulkListModal}>
+								✕
+							</Button>
+						</div>
+
+						<div className="mlbs-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+							<div className="mlbs-source-box" data-testid="mlbs-bulk-list-summary" style={{ fontSize: '13px', lineHeight: 1.55 }}>
+								{bulkScanning ? (
+									<span>{t('Menghitung...', 'Counting...')}</span>
+								) : bulkSummary.tasks.length > 0 ? (
+									<div>
+										<strong>
+											{bulkLangMode === 'all' && bulkActiveLocales.length > 1
+												? t(
+														`Ada ${bulkSummary.tasks.length} tugas terjemahan ${selectedTypeLabel} di ${bulkActiveLocales.length} bahasa.`,
+														`${bulkSummary.tasks.length} ${selectedTypeLabel} translation tasks across ${bulkActiveLocales.length} languages.`
+													)
+												: transStatus === 'all' && !bulkOverwrite
+													? t(
+															`Ada ${bulkSummary.tasks.length} ${selectedTypeLabel} yang belum diterjemahkan atau perlu diperbarui.`,
+															`${bulkSummary.tasks.length} ${selectedTypeLabel} are untranslated or outdated.`
+														)
+													: t(
+															`Ada ${bulkSummary.tasks.length} ${selectedTypeLabel} yang siap diterjemahkan ke ${selectedLocaleLabel}.`,
+															`${bulkSummary.tasks.length} ${selectedTypeLabel} ready to translate to ${selectedLocaleLabel}.`
+														)}
+										</strong>
+										{(bulkScanData?.excludedCount > 0 || bulkSummary.skippedManual > 0 || bulkSummary.skippedTranslated > 0) && (
+											<div style={{ marginTop: '4px', fontSize: '12px', color: 'var(--ui-ink-muted)' }}>
+												{[
+													bulkSummary.skippedTranslated > 0
+														? t(`${bulkSummary.skippedTranslated} sudah diterjemahkan`, `${bulkSummary.skippedTranslated} already translated`)
+														: null,
+													bulkSummary.skippedManual > 0
+														? t(`${bulkSummary.skippedManual} manual dilewati`, `${bulkSummary.skippedManual} manual skipped`)
+														: null,
+													bulkScanData?.excludedCount > 0
+														? t(`${bulkScanData.excludedCount} dikecualikan`, `${bulkScanData.excludedCount} excluded`)
+														: null,
+												]
+													.filter(Boolean)
+													.join(' · ')}
+											</div>
+										)}
+										{bulkScanData?.truncated && (
+											<div style={{ marginTop: '4px', fontSize: '12px', color: 'var(--ui-warning)' }}>
+												{t('Dibatasi maksimal 5.000 item per sesi.', 'Capped at 5,000 items per session.')}
+											</div>
+										)}
+									</div>
+								) : bulkSummary.skippedManual > 0 && !bulkOverwrite ? (
+									<span>
+										{t(
+											`Ada ${bulkSummary.skippedManual} item manual yang dilewati. Centang "Timpa terjemahan manual" di bawah jika ingin menerjemahkannya ulang.`,
+											`${bulkSummary.skippedManual} manually locked items are skipped. Check "Overwrite manually locked translations" below to re-translate them.`
+										)}
+									</span>
+								) : (
+									<span>
+										{t(
+											`Semua ${selectedTypeLabel} pada filter ini sudah diterjemahkan.`,
+											`All ${selectedTypeLabel} matching this filter are already translated.`
+										)}
+									</span>
+								)}
+							</div>
+
+							<div>
+								<div style={{ fontWeight: 600, marginBottom: '6px' }}>{t('Target bahasa', 'Target languages')}</div>
+								<div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
+									<label style={{ display: 'inline-flex', gap: '6px', alignItems: 'center', cursor: 'pointer' }}>
+										<input
+											type="radio"
+											name="mlbs_bulk_list_lang"
+											checked={bulkLangMode === 'current'}
+											onChange={() => setBulkLangMode('current')}
+										/>
+										<span>{t(`${selectedLocaleLabel} saja`, `${selectedLocaleLabel} only`)}</span>
+									</label>
+									{targets.length > 1 && (
+										<label style={{ display: 'inline-flex', gap: '6px', alignItems: 'center', cursor: 'pointer' }}>
+											<input
+												type="radio"
+												name="mlbs_bulk_list_lang"
+												checked={bulkLangMode === 'all'}
+												onChange={() => setBulkLangMode('all')}
+											/>
+											<span>{t(`Semua bahasa (${targets.length})`, `All languages (${targets.length})`)}</span>
+										</label>
+									)}
+								</div>
+							</div>
+
+							<label style={{ display: 'flex', gap: '8px', alignItems: 'center', cursor: 'pointer' }}>
+								<input
+									type="checkbox"
+									checked={bulkOverwrite}
+									onChange={(e) => setBulkOverwrite(e.target.checked)}
+								/>
+								<span>{t('Timpa terjemahan manual', 'Overwrite manually locked translations')}</span>
+							</label>
+						</div>
+
+						<div className="mlbs-modal-foot">
+							<Button variant="secondary" onClick={closeBulkListModal}>
+								{t('Batal', 'Cancel')}
+							</Button>
+							<Button
+								variant="primary"
+								data-testid="mlbs-bulk-list-confirm"
+								disabled={bulkScanning || bulkSummary.tasks.length === 0}
+								onClick={startBulkListTranslate}
+							>
+								<Sparkles size={14} strokeWidth={1.75} aria-hidden="true" />
+								{t('Mulai terjemahkan', 'Start translating')}
 							</Button>
 						</div>
 					</div>
