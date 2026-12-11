@@ -2,7 +2,7 @@
 Contributors: multibasa
 Tags: translate, multilingual, translation, woocommerce, elementor
 Requires at least: 6.4
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.0
 Stable tag: 1.1.2
 License: GPLv2 or later

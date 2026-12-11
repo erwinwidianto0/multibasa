@@ -69,6 +69,7 @@ fi
 VERSION="$(grep -m1 -iE '^\s*\*\s*Version:' "$MAIN_FILE" | awk -F':' '{print $2}' | tr -d '[:space:]' || echo '1.0.0')"
 REQ_WP="$(grep -m1 -iE '^\s*\*\s*Requires at least:' "$MAIN_FILE" | awk -F':' '{print $2}' | tr -d '[:space:]' || echo '6.4')"
 REQ_PHP="$(grep -m1 -iE '^\s*\*\s*Requires PHP:' "$MAIN_FILE" | awk -F':' '{print $2}' | tr -d '[:space:]' || echo '8.0')"
+TESTED_WP="$(grep -m1 -iE '^Tested up to:' "$PLUGIN_DIR/readme.txt" 2>/dev/null | awk -F':' '{print $2}' | tr -d '[:space:]' || echo '7.2')"
 mkdir -p "$OUT_DIR"
 OUT_DIR="$(cd "$OUT_DIR" && pwd)"
 
@@ -188,6 +189,7 @@ PY
       --arg zip_file "$zip_name" \
       --arg sha256 "$sha256" \
       --arg req_wp "$REQ_WP" \
+      --arg tested_wp "$TESTED_WP" \
       --arg req_php "$REQ_PHP" \
       --arg built_at "$(date -u +"%Y-%m-%dT%H:%M:%SZ")" \
       '{
@@ -198,6 +200,7 @@ PY
         zip_file: $zip_file,
         sha256: $sha256,
         requires_wp: $req_wp,
+        tested_up_to: $tested_wp,
         requires_php: $req_php,
         built_at: $built_at
       }' > "${OUT_DIR%/}/release-manifest.json"

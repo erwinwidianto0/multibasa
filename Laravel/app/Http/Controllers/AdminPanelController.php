@@ -502,7 +502,7 @@ class AdminPanelController extends Controller
                 'zip_path' => $storedPath,
                 'sha256' => $sha256,
                 'requires_wp' => (string) (($data['requires_wp'] ?? null) ?: ($manifest['requires_wp'] ?? '6.4')),
-                'tested_up_to' => (string) (($data['tested_up_to'] ?? null) ?: ($manifest['tested_up_to'] ?? '6.8')),
+                'tested_up_to' => (string) (($data['tested_up_to'] ?? null) ?: ($manifest['tested_up_to'] ?? '7.2')),
                 'requires_php' => (string) (($data['requires_php'] ?? null) ?: ($manifest['requires_php'] ?? '8.0')),
                 'changelog_html' => (string) $data['changelog_html'],
                 'is_published' => $publish,

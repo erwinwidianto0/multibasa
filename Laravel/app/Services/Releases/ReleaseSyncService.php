@@ -101,6 +101,7 @@ class ReleaseSyncService
 
         $requiresWp = (string) ($manifest['requires_wp'] ?? '6.4');
         $requiresPhp = (string) ($manifest['requires_php'] ?? '8.0');
+        $testedUpTo = (string) ($manifest['tested_up_to'] ?? '7.2');
 
         if ($existing !== null) {
             if (
@@ -108,12 +109,14 @@ class ReleaseSyncService
                 || $existing->zip_path !== $targetRelPath
                 || $existing->requires_wp !== $requiresWp
                 || $existing->requires_php !== $requiresPhp
+                || $existing->tested_up_to !== $testedUpTo
                 || ! $existing->is_published
             ) {
                 $existing->forceFill([
                     'zip_path' => $targetRelPath,
                     'sha256' => $actualSha,
                     'requires_wp' => $requiresWp,
+                    'tested_up_to' => $testedUpTo,
                     'requires_php' => $requiresPhp,
                     'is_published' => true,
                     'published_at' => now(),
@@ -129,7 +132,7 @@ class ReleaseSyncService
             'zip_path' => $targetRelPath,
             'sha256' => $actualSha,
             'requires_wp' => $requiresWp,
-            'tested_up_to' => '6.8',
+            'tested_up_to' => $testedUpTo,
             'requires_php' => $requiresPhp,
             'changelog_html' => '<ul><li>Rilis otomatis tersinkronisasi dari build MultiBasa Pro terbaru.</li></ul>',
             'is_published' => true,
