@@ -443,20 +443,45 @@ final class StorageArchitectureTest {
 			$this->assertTrue( empty( $st_tls_fail['ok'] ) && empty( $st_tls_fail['is_effectively_protected'] ), 'Unverified TLS response must never grant storage access.' );
 			$assert_writers_blocked( $tls_unverified, 'Unverified TLS' );
 
-			// 13. Outside document root uploads directory (safe even on Nginx / CLI without HTTP probe!).
+			// 13. Truly non-public outside document root uploads directory (verified DOCUMENT_ROOT + no public URL mapping).
 			$outside_root                    = sys_get_temp_dir() . '/mlbs-outside-parent-' . bin2hex( random_bytes( 4 ) );
 			$outside_dir                     = $outside_root . '/uploads-outside';
 			$doc_inside_dir                  = $outside_root . '/public_html';
 			mkdir( $outside_dir, 0755, true );
 			mkdir( $doc_inside_dir, 0755, true );
-			$_SERVER['DOCUMENT_ROOT']        = $doc_inside_dir;
-			$GLOBALS['mlbs_test_uploads']    = $outside_dir;
-			$GLOBALS['mlbs_test_transients'] = array();
-			$_SERVER['SERVER_SOFTWARE']      = 'nginx/1.26.2';
-			$out_storage                     = new LanguageStorage();
-			$st_out                          = $out_storage->ensure_protected_storage( false, false );
-			$this->assertTrue( ! empty( $st_out['ok'] ) && ! empty( $st_out['outside_docroot'] ) && ! empty( $st_out['is_effectively_protected'] ), 'Outside-docroot uploads must be recognized as protected.' );
+			$_SERVER['DOCUMENT_ROOT']         = $doc_inside_dir;
+			$GLOBALS['mlbs_test_uploads']     = $outside_dir;
+			$GLOBALS['mlbs_test_uploads_url'] = '';
+			$GLOBALS['mlbs_test_transients']  = array();
+			$_SERVER['SERVER_SOFTWARE']       = 'nginx/1.26.2';
+			$out_storage                      = new LanguageStorage();
+			$st_out                           = $out_storage->ensure_protected_storage( false, false );
+			$this->assertTrue( ! empty( $st_out['ok'] ) && ! empty( $st_out['outside_docroot'] ) && ! empty( $st_out['is_effectively_protected'] ), 'Unmapped outside-docroot uploads must be recognized as protected.' );
 			$this->assertTrue( $out_storage->write_override_file( 'outside-id_ID.po', "msgid \"Out\"\nmsgstr \"Luar\"\n" ), 'Outside-docroot storage must allow verified writes.' );
+
+			// 14a. Outside DOCUMENT_ROOT WITH a public baseurl (e.g. Bedrock / Nginx alias) MUST NOT bypass HTTP probing!
+			$GLOBALS['mlbs_test_uploads_url'] = 'https://example.com/custom-uploads';
+			$GLOBALS['mlbs_test_transients']  = array();
+			$alias_unverified                 = new LanguageStorage( static fn(): array => array( 'status' => 'inconclusive', 'code' => 0 ) );
+			$st_alias                         = $alias_unverified->ensure_protected_storage( true, false );
+			$this->assertTrue( empty( $st_alias['outside_docroot'] ) && empty( $st_alias['ok'] ) && empty( $st_alias['is_effectively_protected'] ), 'Publicly URL-mapped uploads outside DOCUMENT_ROOT must require verified HTTP denial.' );
+
+			// 14b. Missing DOCUMENT_ROOT (even when uploads are outside ABSPATH) MUST NEVER infer HTTP privacy from ABSPATH!
+			unset( $_SERVER['DOCUMENT_ROOT'] );
+			$GLOBALS['mlbs_test_uploads']     = $outside_dir;
+			$GLOBALS['mlbs_test_uploads_url'] = 'https://example.com/app/uploads';
+			$GLOBALS['mlbs_test_transients']  = array();
+			$no_docroot                       = new LanguageStorage( static fn(): array => array( 'status' => 'inconclusive', 'code' => 0 ) );
+			$st_nodoc                         = $no_docroot->ensure_protected_storage( true, false );
+			$this->assertTrue( empty( $st_nodoc['outside_docroot'] ) && empty( $st_nodoc['ok'] ) && empty( $st_nodoc['is_effectively_protected'] ), 'Missing DOCUMENT_ROOT must never infer HTTP privacy from ABSPATH.' );
+			$assert_writers_blocked( $no_docroot, 'Missing DOCUMENT_ROOT' );
+
+			// 14c. Static guard: zero ABSPATH privacy heuristics in LanguageStorage and zero WP_PLUGIN_DIR / literal wp-content/plugins in resolvers.
+			$this->assertTrue( ! str_contains( $src_storage, 'realpath( ABSPATH )' ), 'LanguageStorage must never call realpath( ABSPATH ).' );
+			$lcr_src = (string) file_get_contents( ABSPATH . 'src/Compat/LanguageConfigReader.php' );
+			$this->assertTrue( ! str_contains( $lcr_src, 'WP_PLUGIN_DIR' ), 'LanguageConfigReader must resolve plugins via plugin_dir_path(), not WP_PLUGIN_DIR.' );
+			$gt_src = (string) file_get_contents( ABSPATH . 'src/Integrations/GettextTranslator.php' );
+			$this->assertTrue( ! str_contains( $gt_src, "ABSPATH . 'wp-content/plugins'" ), 'GettextTranslator must not hardcode ABSPATH wp-content/plugins.' );
 		} finally {
 			$GLOBALS['mlbs_test_uploads']     = $orig_uploads;
 			$GLOBALS['mlbs_test_uploads_url'] = $orig_url;
@@ -709,13 +734,14 @@ final class StorageArchitectureTest {
 			$st_spoof                        = ( new LanguageStorage( static fn(): array => array( 'status' => 'inconclusive', 'code' => 0 ) ) )->ensure_protected_storage( true, false );
 			$this->assertTrue( empty( $st_spoof['outside_docroot'] ) && empty( $st_spoof['ok'] ), 'Traversal spoof inside-docroot must never pass outside_docroot check.' );
 
-			// 4. Outside document root legacy + destination migration.
+			// 4. Truly non-public outside document root legacy + destination migration.
 			$u_out_parent = sys_get_temp_dir() . '/mlbs-real-outside-' . bin2hex( random_bytes( 3 ) );
 			$u_out_leg    = $u_out_parent . '/uploads';
 			mkdir( $u_out_leg . '/multibasa-languages', 0755, true );
 			file_put_contents( $u_out_leg . '/multibasa-languages/out-id_ID.po', "msgid \"Out\"\nmsgstr \"Luar\"\n" );
-			$GLOBALS['mlbs_test_uploads']    = $u_out_leg;
-			$GLOBALS['mlbs_test_transients'] = array();
+			$GLOBALS['mlbs_test_uploads']     = $u_out_leg;
+			$GLOBALS['mlbs_test_uploads_url'] = '';
+			$GLOBALS['mlbs_test_transients']  = array();
 			if ( function_exists( 'delete_option' ) ) {
 				delete_option( LanguageStorage::MIGRATION_OPTION );
 			}

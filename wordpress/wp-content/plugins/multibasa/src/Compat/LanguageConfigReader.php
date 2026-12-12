@@ -4,7 +4,7 @@
  *
  * Reads only `custom-fields/custom-field[@action="translate"]` and `admin-texts/key`
  * trees from active themes and active plugins (plus the `multibasa_language_config_files`
- * filter, strictly validated to reside inside `get_theme_root()` or `WP_PLUGIN_DIR`).
+ * filter, strictly validated to reside inside `get_theme_root()` or the plugins root resolved via `plugin_dir_path()`).
  *
  * Hardened against XXE (`<!DOCTYPE`/`<!ENTITY` rejected, `LIBXML_NONET | LIBXML_NOCDATA`,
  * never `LIBXML_NOENT`), oversized files (> 512 KB), excessive key counts (> 2,000),
@@ -510,17 +510,31 @@ final class LanguageConfigReader {
 	}
 
 	/**
+	 * Resolve the plugins root directory via the WordPress `plugin_dir_path()` API.
+	 */
+	private function resolve_plugins_root_dir(): string {
+		if ( defined( 'MLBS_FILE' ) && function_exists( 'plugin_dir_path' ) ) {
+			return dirname( rtrim( (string) plugin_dir_path( MLBS_FILE ), '/\\' ) );
+		}
+		if ( defined( 'MLBS_DIR' ) ) {
+			return dirname( rtrim( (string) MLBS_DIR, '/\\' ) );
+		}
+		return '';
+	}
+
+	/**
 	 * Discover validated `wpml-config.xml` files from active themes, active plugins, and filter.
 	 *
 	 * @return array<int, array{path: string, slug: string, label: string, is_parent_theme: bool}>
 	 */
 	private function discover_files(): array {
 		$allowed_roots = array();
+		$plugins_root  = $this->resolve_plugins_root_dir();
 		if ( function_exists( 'get_theme_root' ) ) {
 			$allowed_roots[] = (string) get_theme_root();
 		}
-		if ( defined( 'WP_PLUGIN_DIR' ) ) {
-			$allowed_roots[] = (string) WP_PLUGIN_DIR;
+		if ( '' !== $plugins_root ) {
+			$allowed_roots[] = $plugins_root;
 		}
 		if ( empty( $allowed_roots ) ) {
 			return array();
@@ -577,13 +591,13 @@ final class LanguageConfigReader {
 			}
 		}
 
-		if ( defined( 'WP_PLUGIN_DIR' ) ) {
+		if ( '' !== $plugins_root ) {
 			foreach ( $plugin_files as $pf ) {
 				$dir = dirname( $pf );
 				if ( '' === $dir || '.' === $dir ) {
 					continue;
 				}
-				$plugin_dir      = rtrim( (string) WP_PLUGIN_DIR, '/\\' ) . '/' . $dir;
+				$plugin_dir      = rtrim( $plugins_root, '/\\' ) . '/' . $dir;
 				$allowed_roots[] = $plugin_dir;
 				$candidates[]    = array(
 					'path'            => $plugin_dir . '/wpml-config.xml',

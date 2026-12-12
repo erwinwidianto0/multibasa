@@ -166,22 +166,17 @@ final class LanguageStorage {
 		$lang_url   = '' !== $uploads_url ? $uploads_url . '/multibasa/languages' : '';
 		$legacy_url = '' !== $uploads_url ? $uploads_url . '/multibasa-languages' : '';
 
-		$display_path = 'wp-content/uploads/multibasa/languages/';
-		if ( defined( 'ABSPATH' ) ) {
-			$real_abs = realpath( ABSPATH );
-			$real_up  = realpath( $uploads_base );
-			if ( is_string( $real_abs ) && is_string( $real_up ) ) {
-				$abs_norm = rtrim( $real_abs, '/\\' ) . DIRECTORY_SEPARATOR;
-				if ( str_starts_with( $real_up . DIRECTORY_SEPARATOR, $abs_norm ) ) {
-					$rel          = str_replace( '\\', '/', substr( $real_up, strlen( $abs_norm ) ) );
-					$display_path = rtrim( $rel, '/' ) . '/multibasa/languages/';
-				} elseif ( '' === $lang_url ) {
-					$display_path = '[outside-docroot]/multibasa/languages/';
-				}
-			}
+		$outside_docroot = $this->is_path_outside_docroot( $lang_dir, $uploads_base, $lang_url );
+		$url_path        = '' !== $uploads_url && function_exists( 'wp_parse_url' )
+			? trim( (string) ( wp_parse_url( $uploads_url, PHP_URL_PATH ) ?? '' ), '/' )
+			: '';
+		if ( '' !== $url_path ) {
+			$display_path = $url_path . '/multibasa/languages/';
+		} elseif ( $outside_docroot ) {
+			$display_path = '[outside-docroot]/multibasa/languages/';
+		} else {
+			$display_path = 'uploads/multibasa/languages/';
 		}
-
-		$outside_docroot = $this->is_path_outside_docroot( $lang_dir, $uploads_base );
 
 		return array(
 			'ok'              => true,
@@ -291,7 +286,7 @@ final class LanguageStorage {
 
 		$status['parent_dir']      = $real_root;
 		$status['dir']             = $real_lang;
-		$status['outside_docroot'] = $this->is_path_outside_docroot( $real_lang, (string) $paths['uploads_basedir'] );
+		$status['outside_docroot'] = $this->is_path_outside_docroot( $real_lang, (string) $paths['uploads_basedir'], (string) $paths['lang_url'] );
 		$status['writable']        = $this->is_dir_writable( $real_root ) && $this->is_dir_writable( $real_lang );
 
 		if ( ! $status['writable'] ) {
@@ -1527,7 +1522,7 @@ final class LanguageStorage {
 			return $base;
 		}
 
-		$base['outside_docroot'] = $this->is_path_outside_docroot( $real_legacy, $uploads_base );
+		$base['outside_docroot'] = $this->is_path_outside_docroot( $real_legacy, $uploads_base, $legacy_url );
 
 		if ( $this->is_dir_writable( $real_legacy ) ) {
 			$prot                     = $this->protect_directory( $real_legacy );
@@ -1760,39 +1755,40 @@ final class LanguageStorage {
 		return $result;
 	}
 
-	private function is_path_outside_docroot( string $path, string $uploads_base ): bool {
+	private function is_path_outside_docroot( string $path, string $uploads_base, string $public_url = '' ): bool {
 		if ( is_link( $path ) || is_link( $uploads_base ) || str_contains( $path, '..' ) || str_contains( $uploads_base, '..' ) ) {
 			return false;
 		}
-		if ( ! defined( 'ABSPATH' ) ) {
+
+		// Never infer HTTP privacy from ABSPATH. Require a verifiable DOCUMENT_ROOT and no public URL mapping;
+		// whenever a public URL is configured or DOCUMENT_ROOT is unavailable, fail closed so live HTTP probing
+		// must confirm direct access denial.
+		if ( empty( $_SERVER['DOCUMENT_ROOT'] ) || ! function_exists( 'wp_unslash' ) || ! function_exists( 'sanitize_text_field' ) ) {
 			return false;
 		}
-		$real_abs = realpath( ABSPATH );
-		$real_dir = realpath( $path );
+
+		$raw_docroot  = trim( (string) sanitize_text_field( wp_unslash( $_SERVER['DOCUMENT_ROOT'] ) ) );
+		$real_docroot = '' !== $raw_docroot ? realpath( $raw_docroot ) : false;
+		$real_dir     = realpath( $path );
 		if ( false === $real_dir ) {
 			$real_dir = realpath( $uploads_base );
 		}
-		if ( ! is_string( $real_abs ) || ! is_string( $real_dir ) ) {
+		if ( ! is_string( $real_docroot ) || ! is_string( $real_dir ) ) {
 			return false;
 		}
-		$abs_norm = rtrim( $real_abs, '/\\' ) . DIRECTORY_SEPARATOR;
-		$dir_norm = rtrim( $real_dir, '/\\' ) . DIRECTORY_SEPARATOR;
-		$outside  = ! str_starts_with( $dir_norm, $abs_norm );
 
-		// Guard subdirectory installs: uploads outside ABSPATH may still sit inside DOCUMENT_ROOT.
-		if ( $outside && ! empty( $_SERVER['DOCUMENT_ROOT'] ) && function_exists( 'wp_unslash' ) && function_exists( 'sanitize_text_field' ) ) {
-			$raw_docroot  = (string) sanitize_text_field( wp_unslash( $_SERVER['DOCUMENT_ROOT'] ) );
-			$real_docroot = '' !== trim( $raw_docroot ) ? realpath( trim( $raw_docroot ) ) : false;
-			if ( is_string( $real_docroot ) ) {
-				$doc_norm = rtrim( $real_docroot, '/\\' ) . DIRECTORY_SEPARATOR;
-				if ( str_starts_with( $dir_norm, $doc_norm ) ) {
-					$outside = false;
-				}
-			}
+		$doc_norm = rtrim( $real_docroot, '/\\' ) . DIRECTORY_SEPARATOR;
+		$dir_norm = rtrim( $real_dir, '/\\' ) . DIRECTORY_SEPARATOR;
+		$outside  = ! str_starts_with( $dir_norm, $doc_norm );
+
+		// If WordPress exposes a public URL for uploads (e.g. Bedrock / custom alias outside DOCUMENT_ROOT),
+		// do not skip live HTTP access verification.
+		if ( $outside && '' !== trim( $public_url ) ) {
+			$outside = false;
 		}
 
 		return function_exists( 'apply_filters' )
-			? (bool) apply_filters( 'multibasa_storage_outside_docroot', $outside, $real_dir, $real_abs )
+			? (bool) apply_filters( 'multibasa_storage_outside_docroot', $outside, $real_dir, $real_docroot )
 			: $outside;
 	}
 

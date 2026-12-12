@@ -4,7 +4,7 @@ Tags: translate, multilingual, translation, woocommerce, elementor
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 1.1.2
+Stable tag: 1.1.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -128,6 +128,11 @@ By default, your translation tables and language catalogs are kept safe on unins
 7. Language Switcher builder (10 styles x 10 themes) organized in clean sub-tabs with Integrations, Privacy & Backup.
 
 == Changelog ==
+
+= 1.1.3 =
+* Security & WordPress directory hardening: removed all `ABSPATH`-based HTTP privacy inference from `LanguageStorage::is_path_outside_docroot()` and `resolve_storage_paths()` so custom uploads directories with public URLs or unavailable `DOCUMENT_ROOT` always fail closed until live HTTP access verification confirms access denial.
+* Standardized plugin directory resolution in `LanguageConfigReader` and `GettextTranslator` onto WordPress's `plugin_dir_path()` API without relying on hardcoded `WP_PLUGIN_DIR` or literal directory path fallbacks.
+* Verified full compatibility with WordPress 7.2 (`Tested up to: 7.2`) and PHP 8.0–8.4+.
 
 = 1.1.2 =
 * Fixed Live Visual Page Translator pointer hit-testing inside multi-text containers, hidden/zero-rect elements, and overlaid blocks: switched element indexing from single-entry to per-element textNode coordinate verification (`caretRangeFromPoint` client-rect containment, multi-text `Range` bounding-box matching, visible-element filtering, and 12px tight fallback without jumping to neighboring strings).

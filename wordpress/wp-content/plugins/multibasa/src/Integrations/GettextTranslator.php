@@ -182,7 +182,7 @@ final class GettextTranslator {
 		// 0. WordPress Core System (`default` text domain).
 		$core_pos = $this->compiler->storage()->list_directory_files( WP_LANG_DIR, '.po' );
 		$core_src = ! empty( $core_pos ) ? (string) $core_pos[0] : '';
-		$wpinc    = defined( 'WPINC' ) ? ABSPATH . WPINC : ABSPATH . 'wp-includes';
+		$wpinc    = defined( 'WPINC' ) ? ABSPATH . WPINC : '';
 		$items[]  = array(
 			'type'        => 'core',
 			'name'        => 'WordPress Core (Sistem)',
@@ -1141,18 +1141,21 @@ final class GettextTranslator {
 	}
 
 	/**
-	 * Resolve WordPress plugins root directory relative to this plugin's own `MLBS_DIR` without relying on `WP_PLUGIN_DIR`.
+	 * Resolve WordPress plugins root directory via `plugin_dir_path()` without hardcoding `WP_PLUGIN_DIR`.
 	 */
 	private function resolve_plugins_root_dir(): string {
-		return defined( 'MLBS_DIR' ) ? dirname( rtrim( (string) MLBS_DIR, '/\\' ) ) : ABSPATH . 'wp-content/plugins';
+		if ( defined( 'MLBS_FILE' ) && function_exists( 'plugin_dir_path' ) ) {
+			return dirname( rtrim( (string) plugin_dir_path( MLBS_FILE ), '/\\' ) );
+		}
+		return defined( 'MLBS_DIR' ) ? dirname( rtrim( (string) MLBS_DIR, '/\\' ) ) : '';
 	}
 
 	/**
-	 * Resolve WordPress mu-plugins directory relative to `wp-content/`.
+	 * Resolve WordPress mu-plugins directory relative to the parent of plugins root.
 	 */
 	private function resolve_mu_plugins_root_dir(): string {
 		$plugins_root = $this->resolve_plugins_root_dir();
-		return dirname( $plugins_root ) . '/mu-plugins';
+		return '' !== $plugins_root ? dirname( $plugins_root ) . '/mu-plugins' : '';
 	}
 
 	/**
@@ -1163,15 +1166,16 @@ final class GettextTranslator {
 		if ( false === $real ) {
 			return false;
 		}
-		$wpinc    = defined( 'WPINC' ) ? ABSPATH . WPINC : ABSPATH . 'wp-includes';
-		$mu_root  = $this->resolve_mu_plugins_root_dir();
-		$roots    = array(
-			realpath( $this->resolve_plugins_root_dir() ),
+		$wpinc        = defined( 'WPINC' ) ? ABSPATH . WPINC : '';
+		$plugins_root = $this->resolve_plugins_root_dir();
+		$mu_root      = $this->resolve_mu_plugins_root_dir();
+		$roots        = array(
+			'' !== $plugins_root ? realpath( $plugins_root ) : false,
 			realpath( get_theme_root() ),
 			realpath( WP_LANG_DIR ),
 			realpath( $this->get_read_dir() ),
-			realpath( $wpinc ),
-			is_dir( $mu_root ) ? realpath( $mu_root ) : false,
+			'' !== $wpinc ? realpath( $wpinc ) : false,
+			( '' !== $mu_root && is_dir( $mu_root ) ) ? realpath( $mu_root ) : false,
 		);
 		$allowed_roots = array_filter( $roots );
 		foreach ( $allowed_roots as $root ) {
