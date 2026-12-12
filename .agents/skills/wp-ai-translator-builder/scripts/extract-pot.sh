@@ -109,6 +109,68 @@ foreach ($it as $file) {
 
 $escape = static fn(string $s): string => str_replace(["\\", "\"", "\n", "\r", "\t"], ["\\\\", "\\\"", "\\n", "\\r", "\\t"], $s);
 
+// Sort deterministically so identical source trees always produce identical catalogs.
+ksort($entries, SORT_STRING);
+foreach ($entries as &$entry) {
+    $entry["refs"] = array_values(array_unique($entry["refs"]));
+    sort($entry["refs"], SORT_STRING);
+}
+unset($entry);
+
+$build_blocks = static function (array $items) use ($escape): array {
+    $blocks = [];
+    foreach ($items as $e) {
+        $block = "";
+        foreach ($e["refs"] as $ref) {
+            $block .= "#: {$ref}\n";
+        }
+        if (!empty($e["msgctxt"])) {
+            $block .= "msgctxt \"" . $escape($e["msgctxt"]) . "\"\n";
+        }
+        $block .= "msgid \"" . $escape($e["msgid"]) . "\"\n";
+        if (!empty($e["msgid_plural"])) {
+            $block .= "msgid_plural \"" . $escape($e["msgid_plural"]) . "\"\n";
+            $block .= "msgstr[0] \"\"\nmsgstr[1] \"\"\n";
+        } else {
+            $block .= "msgstr \"\"\n";
+        }
+        $blocks[] = trim($block);
+    }
+    sort($blocks, SORT_STRING);
+    return $blocks;
+};
+
+// Preserve existing .pot byte-for-byte (including POT-Creation-Date) whenever the catalog strings
+// and source references are unchanged, preventing spurious file-hash drift against WordPress.org.
+if (is_file($out)) {
+    $existing_raw = (string) file_get_contents($out);
+    $parts        = preg_split("/\r?\n\r?\n/", trim($existing_raw));
+    if (is_array($parts) && count($parts) >= 2) {
+        $existing_blocks = array_slice($parts, 1);
+        $existing_blocks = array_values(array_filter(array_map(static function (string $b): string {
+            $lines = preg_split("/\r?\n/", trim($b));
+            if (!is_array($lines)) return trim($b);
+            $refs = [];
+            $rest = [];
+            foreach ($lines as $ln) {
+                if (str_starts_with($ln, "#: ")) {
+                    $refs[] = $ln;
+                } else {
+                    $rest[] = $ln;
+                }
+            }
+            sort($refs, SORT_STRING);
+            return implode("\n", array_merge($refs, $rest));
+        }, $existing_blocks), static fn(string $b): bool => $b !== ""));
+        sort($existing_blocks, SORT_STRING);
+
+        if ($existing_blocks === $build_blocks($entries)) {
+            echo "Unchanged {$out} (" . count($entries) . " strings; preserved existing POT-Creation-Date)\n";
+            exit(0);
+        }
+    }
+}
+
 $date = gmdate("Y-m-d H:i+0000");
 $pot  = "# Copyright (C) " . gmdate("Y") . "\n";
 $pot .= "# This file is distributed under the GPL-2.0-or-later.\n";
@@ -121,7 +183,7 @@ $pot .= "\"Content-Transfer-Encoding: 8bit\\n\"\n";
 $pot .= "\"X-Domain: {$domain}\\n\"\n\n";
 
 foreach ($entries as $e) {
-    foreach (array_unique($e["refs"]) as $ref) {
+    foreach ($e["refs"] as $ref) {
         $pot .= "#: {$ref}\n";
     }
     if (!empty($e["msgctxt"])) {
