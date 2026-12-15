@@ -80,10 +80,31 @@ No website content is sent to MultiBasa servers. All translations remain strictl
 
 == Installation ==
 
-1. Upload the `multibasa` folder to `/wp-content/plugins/` or install directly via **Plugins → Add Plugin** in WordPress.
-2. Activate the plugin through the **Plugins** menu in WordPress.
-3. Open **MultiBasa** in WP Admin to run the **Setup Wizard**, choose your target languages, and connect your own AI API key (Google Gemini, DeepL, OpenAI, OpenRouter, Groq, or LibreTranslate).
-4. *(Optional — Nginx servers)* If you use the Theme/Plugin/Core `.po`/`.mo` catalog editor on an **Nginx** server with `uploads/` inside the public web root, open **MultiBasa → Theme & Plugins** (or **Tools → Site Health**) and add the displayed Nginx `location` deny rule to your server block, or relocate WordPress `UPLOADS` outside the web document root.
+= 1. Install and Activate =
+
+1. In your WordPress dashboard, go to **Plugins → Add Plugin**, search for **MultiBasa**, and click **Install Now** (or upload the `multibasa` folder to `/wp-content/plugins/`).
+2. Click **Activate** to enable the plugin.
+
+= 2. Run the 4-Step Quick Setup Wizard =
+
+Open **MultiBasa → Setup Wizard** in WP Admin to finish initial configuration in under two minutes:
+
+1. **Step 1 — Languages & URLs (See Screenshot 8):** Choose your site's primary (source) language, pick as many target languages as you need from 102 built-in locales (RTL languages such as Arabic, Hebrew, Persian, and Urdu enable `dir="rtl"` automatically), and choose either **Subdirectory** (`/en/`, `/ja/`, `/ar/`) or **Query Parameter** (`?lang=en`) URLs.
+2. **Step 2 — AI Provider (See Screenshot 9):** Select your preferred AI provider (**Google Gemini**, **DeepL Free/Pro**, **OpenAI / OpenRouter / Groq**, or **self-hosted LibreTranslate**), follow the built-in official guide link to create your API key, paste the key (stored encrypted with AES-256-GCM in your database), choose a model and Brand Voice preset, and click **Save & Test Connection**.
+3. **Step 3 — Switcher & Privacy (See Screenshot 10):** Preview and select from **10 language switcher layouts** and **10 color themes** with bundled local SVG flags, choose your floating switcher placement and optional browser-language suggestion banner, and review optional diagnostic telemetry (disabled by default).
+4. **Step 4 — Finish & Activate (See Screenshot 11):** Review your summary (primary language, target languages, AI provider, and URL format) and click **Save & Activate MultiBasa** to apply settings and flush WordPress rewrite rules automatically.
+
+= 3. Start Translating Your Site =
+
+* **Translate in Bulk from Your Browser (See Screenshot 4):** Open **MultiBasa → Content Translations** and click **Translate all** (or **Translate all {type}** inside **Content & CPTs**) to translate posts, pages, WooCommerce products, URL slugs, SEO metadata, menus, media, and taxonomies with a live progress bar.
+* **Edit Side-by-Side or Visually (See Screenshots 5 & 6):** Click **Manual Edit** on any item for side-by-side editing with automatic `is_manual` edit locks, or click **Open Live Visual Page Editor** to hover and click any visible text, link, image, header, or footer element directly on your live site.
+* **Place Your Switcher:** Use the floating switcher from Step 3, add the **MultiBasa Language Switcher** Gutenberg block or Elementor widget, insert `[mlbs_switcher]`, or attach it to a WordPress Navigation Menu under **MultiBasa → Switcher & Settings**.
+
+= 4. Optional: Nginx Storage Rule for `.po`/`.mo` Editing =
+
+*(Optional — Nginx servers only)* If you use **MultiBasa → Theme & Plugins** to compile `.po`/`.mo` catalogs on an **Nginx** server where `uploads/` is inside the public web root, open **MultiBasa → Theme & Plugins** (or **Tools → Site Health**) and copy the generated Nginx `location` deny rule into your server block, or relocate WordPress `UPLOADS` outside the web document root. Apache/LiteSpeed and IIS protection files are written automatically.
+
+For additional walkthroughs and provider key guides, see https://multibasa.com/guides.
 
 == Frequently Asked Questions ==
 
@@ -126,6 +147,10 @@ By default, your translation tables and language catalogs are kept safe on unins
 5. Side-by-Side Translation Editor modal with translated URL slug, SEO fields, and manual edit lock.
 6. Live Visual Page Translator and zero-jQuery local SVG language switcher on the frontend.
 7. Language Switcher builder (10 styles x 10 themes) organized in clean sub-tabs with Integrations, Privacy & Backup.
+8. Quick Setup Wizard — Step 1: Select primary language, unlimited target languages across 102 locales, and URL routing format.
+9. Quick Setup Wizard — Step 2: Connect your own AI API key (Gemini, DeepL, OpenAI/OpenRouter/Groq, or LibreTranslate) with model & Brand Voice presets.
+10. Quick Setup Wizard — Step 3: Live 1:1 switcher preview across 10 display templates, 10 color themes, floating placement, and privacy preferences.
+11. Quick Setup Wizard — Step 4: Review configuration summary, activate MultiBasa, and jump straight into Content Translations or the Live Visual Editor.
 
 == Changelog ==
 
