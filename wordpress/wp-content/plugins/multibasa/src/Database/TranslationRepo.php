@@ -209,6 +209,18 @@ final class TranslationRepo {
 
 		if ( null !== $target_locale && '' !== $target_locale ) {
 			$clean_locale = substr( trim( $target_locale ), 0, 16 );
+			// Capture matching source hashes before deleting so per-hash object cache entries are evicted too.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$hashes = $wpdb->get_col(
+				$wpdb->prepare(
+					'SELECT source_hash FROM %i WHERE object_type = %s AND object_id = %d AND field_key = %s AND target_locale = %s',
+					$table,
+					$clean_type,
+					$clean_id,
+					$clean_field,
+					$clean_locale
+				)
+			);
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$deleted = $wpdb->query(
 				$wpdb->prepare(
@@ -220,7 +232,27 @@ final class TranslationRepo {
 					$clean_locale
 				)
 			);
+			if ( is_array( $hashes ) ) {
+				foreach ( $hashes as $h ) {
+					wp_cache_delete( $this->make_cache_key( (string) $h, $clean_locale, $clean_type, $clean_id, $clean_field ), self::CACHE_GROUP );
+				}
+			}
+			wp_cache_delete( "obj_{$clean_type}_{$clean_id}_{$clean_locale}", self::CACHE_GROUP );
+			if ( 'option' === $clean_type ) {
+				wp_cache_delete( 'options_map_' . $clean_locale, self::CACHE_GROUP );
+			}
 		} else {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$existing_rows = $wpdb->get_results(
+				$wpdb->prepare(
+					'SELECT source_hash, target_locale FROM %i WHERE object_type = %s AND object_id = %d AND field_key = %s',
+					$table,
+					$clean_type,
+					$clean_id,
+					$clean_field
+				),
+				ARRAY_A
+			);
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$deleted = $wpdb->query(
 				$wpdb->prepare(
@@ -231,8 +263,68 @@ final class TranslationRepo {
 					$clean_field
 				)
 			);
+			if ( is_array( $existing_rows ) ) {
+				foreach ( $existing_rows as $er ) {
+					$loc = (string) ( $er['target_locale'] ?? '' );
+					wp_cache_delete( $this->make_cache_key( (string) ( $er['source_hash'] ?? '' ), $loc, $clean_type, $clean_id, $clean_field ), self::CACHE_GROUP );
+					wp_cache_delete( "obj_{$clean_type}_{$clean_id}_{$loc}", self::CACHE_GROUP );
+					if ( 'option' === $clean_type && '' !== $loc ) {
+						wp_cache_delete( 'options_map_' . $loc, self::CACHE_GROUP );
+					}
+				}
+			}
 		}
 
+		if ( function_exists( 'wp_cache_flush_group' ) ) {
+			wp_cache_flush_group( self::CACHE_GROUP );
+		}
+		return is_int( $deleted ) ? $deleted : 0;
+	}
+
+	/**
+	 * Delete a translation row matched by exact source text hash (used by `site` and `widget` clear operations).
+	 *
+	 * @param string $source_text   Original source text.
+	 * @param string $target_locale Target WP locale.
+	 * @param string $object_type   Object type (`site`, `widget`, etc.).
+	 * @param int    $object_id     Object ID.
+	 * @param string $field_key     Field key.
+	 * @return int Deleted row count.
+	 */
+	public function delete_by_source(
+		string $source_text,
+		string $target_locale,
+		string $object_type,
+		int $object_id,
+		string $field_key
+	): int {
+		global $wpdb;
+		$table        = Schema::translations_table();
+		$clean_type   = sanitize_key( $object_type );
+		$clean_id     = absint( $object_id );
+		$clean_locale = substr( trim( $target_locale ), 0, 16 );
+		$clean_field  = 'option' === $clean_type
+			? substr( (string) ( preg_replace( '/[^a-zA-Z0-9_:|.\-]/', '', trim( $field_key ) ) ?? '' ), 0, 100 )
+			: substr( (string) ( preg_replace( '/[^a-z0-9_:\-]/', '', strtolower( $field_key ) ) ?? '' ), 0, 100 );
+
+		if ( '' === $clean_type || '' === $clean_field || '' === $clean_locale || '' === trim( $source_text ) ) {
+			return 0;
+		}
+		$hash = $this->hash_text( $source_text );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$deleted = $wpdb->query(
+			$wpdb->prepare(
+				'DELETE FROM %i WHERE source_hash = %s AND target_locale = %s AND object_type = %s AND object_id = %d AND field_key = %s',
+				$table,
+				$hash,
+				$clean_locale,
+				$clean_type,
+				$clean_id,
+				$clean_field
+			)
+		);
+		wp_cache_delete( $this->make_cache_key( $hash, $clean_locale, $clean_type, $clean_id, $clean_field ), self::CACHE_GROUP );
+		wp_cache_delete( "obj_{$clean_type}_{$clean_id}_{$clean_locale}", self::CACHE_GROUP );
 		if ( function_exists( 'wp_cache_flush_group' ) ) {
 			wp_cache_flush_group( self::CACHE_GROUP );
 		}
@@ -450,10 +542,16 @@ final class TranslationRepo {
 						if ( ! is_scalar( $val ) ) {
 							continue;
 						}
-						$str_val                        = (string) $val;
-						$sanitized_map[ (string) $path ] = function_exists( 'wp_kses_post' )
-							? wp_kses_post( $str_val )
-							: strip_tags( $str_val ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
+						$str_val = (string) $val;
+						if ( str_contains( $str_val, '<' ) ) {
+							$sanitized_map[ (string) $path ] = function_exists( 'wp_kses_post' )
+								? wp_kses_post( $str_val )
+								: strip_tags( $str_val ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
+						} else {
+							$sanitized_map[ (string) $path ] = function_exists( 'sanitize_textarea_field' )
+								? sanitize_textarea_field( $str_val )
+								: trim( $str_val );
+						}
 					}
 					return function_exists( 'wp_json_encode' )
 						? (string) wp_json_encode( $sanitized_map, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES )
@@ -461,9 +559,14 @@ final class TranslationRepo {
 						: (string) json_encode( $sanitized_map, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 				}
 			}
-			return function_exists( 'wp_kses_post' )
-				? wp_kses_post( $translated_text )
-				: strip_tags( $translated_text ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
+			if ( str_contains( $translated_text, '<' ) || (bool) preg_match( '/<\/?[a-z][^>]*>/i', $source_text ) ) {
+				return function_exists( 'wp_kses_post' )
+					? wp_kses_post( $translated_text )
+					: strip_tags( $translated_text ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
+			}
+			return function_exists( 'sanitize_textarea_field' )
+				? sanitize_textarea_field( $translated_text )
+				: trim( $translated_text );
 		}
 
 		$html_fields = array(
@@ -478,17 +581,19 @@ final class TranslationRepo {
 				? wp_kses_post( $translated_text )
 				: strip_tags( $translated_text ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
 		}
-		$is_html = in_array( $field_key, $html_fields, true )
-			|| 'post_meta' === $object_type
-			|| ( 'visual_string' === $object_type && (bool) preg_match( '/<\/?[a-z][^>]*>/i', $source_text ) );
+		$source_has_html = (bool) preg_match( '/<\/?[a-z][^>]*>/i', $source_text );
+		$is_html         = in_array( $field_key, $html_fields, true )
+			|| ( 'post_meta' === $object_type && ( $source_has_html || str_contains( $translated_text, '<' ) ) )
+			|| ( 'visual_string' === $object_type && $source_has_html );
 
 		if ( $is_html ) {
 			return function_exists( 'wp_kses_post' ) ? wp_kses_post( $translated_text ) : strip_tags( $translated_text ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
 		}
 
-		return function_exists( 'wp_strip_all_tags' )
+		$plain = function_exists( 'wp_strip_all_tags' )
 			? wp_strip_all_tags( $translated_text )
 			: strip_tags( $translated_text ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
+		return function_exists( 'sanitize_textarea_field' ) ? sanitize_textarea_field( $plain ) : $plain;
 	}
 
 	/**
@@ -925,7 +1030,7 @@ final class TranslationRepo {
 		bool $force_overwrite = true
 	): bool {
 		$src = trim( $source_text );
-		if ( '' === $src || '' === $target_locale ) {
+		if ( '' === $src || '' === $target_locale || '' === trim( $translated_text ) ) {
 			return false;
 		}
 		$safe_scope = $is_global ? 'global' : ( preg_replace( '/[^a-zA-Z0-9_-]/', '', $page_key ) ?? 'u0' );
@@ -957,6 +1062,38 @@ final class TranslationRepo {
 			wp_cache_flush_group( self::CACHE_GROUP );
 		}
 		return $ok;
+	}
+
+	/**
+	 * Delete a visual string override by exact source text and scope (`page_key` or `global`).
+	 *
+	 * @param string $source_text   Original source text.
+	 * @param string $target_locale Target WP locale.
+	 * @param string $page_key      Page key (ignored when `$is_global` is true).
+	 * @param bool   $is_global     Whether to delete the global scope row.
+	 * @return int Deleted row count.
+	 */
+	public function delete_visual_string_by_source(
+		string $source_text,
+		string $target_locale,
+		string $page_key,
+		bool $is_global = false
+	): int {
+		$src = trim( $source_text );
+		if ( '' === $src || '' === $target_locale ) {
+			return 0;
+		}
+		$safe_scope = $is_global ? 'global' : ( preg_replace( '/[^a-zA-Z0-9_-]/', '', $page_key ) ?? 'u0' );
+		$field_key  = strtolower( $safe_scope ) . '__' . substr( $this->hash_text( $src ), 0, 24 );
+		$deleted    = $this->delete_field_for_object( 'visual_string', 0, $field_key, $target_locale );
+
+		$safe_page = preg_replace( '/[^a-zA-Z0-9_-]/', '', $page_key ) ?? 'u0';
+		$ver       = (string) wp_cache_get( 'vs_ver_' . $target_locale, self::CACHE_GROUP );
+		wp_cache_delete( 'vs_' . md5( $target_locale . '|' . $safe_page . '|' . $ver ), self::CACHE_GROUP );
+		if ( $is_global ) {
+			wp_cache_set( 'vs_ver_' . $target_locale, (string) microtime( true ), self::CACHE_GROUP, self::CACHE_TTL );
+		}
+		return $deleted;
 	}
 
 	/**

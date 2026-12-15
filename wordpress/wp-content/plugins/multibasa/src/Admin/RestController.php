@@ -1125,7 +1125,8 @@ final class RestController {
 	}
 
 	public function save_provider_key( \WP_REST_Request $request ): \WP_REST_Response {
-		$body     = $request->get_json_params();
+		$raw_body = $request->get_json_params();
+		$body     = is_array( $raw_body ) ? $raw_body : array();
 		$provider = sanitize_key( (string) ( $body['provider'] ?? '' ) );
 		$api_key  = (string) ( $body['api_key'] ?? '' );
 
@@ -1142,7 +1143,8 @@ final class RestController {
 	}
 
 	public function test_provider( \WP_REST_Request $request ): \WP_REST_Response {
-		$body     = $request->get_json_params();
+		$raw_body = $request->get_json_params();
+		$body     = is_array( $raw_body ) ? $raw_body : array();
 		$provider = sanitize_key( (string) ( $body['provider'] ?? '' ) );
 		$adapter  = $this->plugin->provider_factory()->make( '' !== $provider ? $provider : null );
 		$result   = $adapter->test_connection();
@@ -1364,7 +1366,7 @@ final class RestController {
 					'taxonomy'   => $tax,
 					'hide_empty' => false,
 					'search'     => $search,
-					'number'     => 250,
+					'number'     => 1000,
 				)
 			) : array();
 			if ( is_array( $raw_terms ) ) {
@@ -1393,7 +1395,7 @@ final class RestController {
 				array(
 					'status' => 'approve',
 					'search' => $search,
-					'number' => 250,
+					'number' => 1000,
 				)
 			);
 			if ( is_array( $raw_comments ) ) {
@@ -1420,7 +1422,7 @@ final class RestController {
 		} elseif ( 'users' === $raw_type ) {
 			$item_kind      = 'user';
 			$can_list_users = current_user_can( 'list_users' );
-			$args           = array( 'number' => 200 );
+			$args           = array( 'number' => 1000 );
 			if ( ! $can_list_users ) {
 				$args['has_published_posts'] = ! empty( $allowed_post_types ) ? $allowed_post_types : array( 'post', 'page' );
 			}
@@ -1562,7 +1564,8 @@ final class RestController {
 	}
 
 	public function translate_site_and_widgets( \WP_REST_Request $request ): \WP_REST_Response {
-		$body             = $request->get_json_params();
+		$raw_body         = $request->get_json_params();
+		$body             = is_array( $raw_body ) ? $raw_body : array();
 		$target_locale    = sanitize_text_field( (string) ( $body['target_locale'] ?? '' ) );
 		$overwrite_manual = ! empty( $body['overwrite_manual'] );
 
@@ -1599,7 +1602,8 @@ final class RestController {
 	}
 
 	public function save_manual_site_identity( \WP_REST_Request $request ): \WP_REST_Response {
-		$body          = $request->get_json_params();
+		$raw_body      = $request->get_json_params();
+		$body          = is_array( $raw_body ) ? $raw_body : array();
 		$locale        = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
 		$source_locale = (string) $this->plugin->settings()->get( 'source_locale', 'id_ID' );
 
@@ -1620,6 +1624,10 @@ final class RestController {
 
 		foreach ( $pairs as $field_key => $item ) {
 			if ( '' === trim( $item['src'] ) ) {
+				continue;
+			}
+			if ( '' === trim( $item['val'] ) ) {
+				$this->plugin->translations()->delete_field_for_object( 'site', 0, $field_key, $locale );
 				continue;
 			}
 			$this->plugin->translations()->upsert(
@@ -1741,7 +1749,8 @@ final class RestController {
 	 * Save manual translation or 1-click AI-translate a Nav Menu item or Media Library image Alt/Caption.
 	 */
 	public function save_or_translate_menu_media( \WP_REST_Request $request ): \WP_REST_Response {
-		$body   = $request->get_json_params();
+		$raw_body = $request->get_json_params();
+		$body     = is_array( $raw_body ) ? $raw_body : array();
 		$kind   = sanitize_key( (string) ( $body['kind'] ?? 'menu' ) );
 		$id     = absint( $body['id'] ?? 0 );
 		$locale = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
@@ -1780,6 +1789,10 @@ final class RestController {
 			}
 
 			$val = sanitize_text_field( (string) ( $body['translated_title'] ?? '' ) );
+			if ( '' === trim( $val ) ) {
+				$this->plugin->translations()->delete_field_for_object( 'post', $id, 'post_title', $locale );
+				return rest_ensure_response( array( 'ok' => true, 'translated_title' => '', 'is_manual' => false, 'deleted' => true ) );
+			}
 			$this->plugin->translations()->upsert(
 				array(
 					'object_type'     => 'post',
@@ -1834,7 +1847,10 @@ final class RestController {
 			$is_manual  = true;
 		}
 
-		if ( '' !== trim( $tr_alt ) || ( $is_manual && '' !== trim( $src_alt ) ) ) {
+		if ( $is_manual && '' === trim( $tr_alt ) ) {
+			$this->plugin->translations()->delete_field_for_object( 'post', $id, '_wp_attachment_image_alt', $locale );
+			$this->plugin->translations()->delete_field_for_object( 'media', $id, 'alt', $locale );
+		} elseif ( '' !== trim( $tr_alt ) ) {
 			$this->plugin->translations()->upsert(
 				array(
 					'object_type'     => 'post',
@@ -1851,7 +1867,9 @@ final class RestController {
 				$is_manual || $overwrite_manual
 			);
 		}
-		if ( '' !== trim( $tr_caption ) || ( $is_manual && '' !== trim( $src_caption ) ) ) {
+		if ( $is_manual && '' === trim( $tr_caption ) ) {
+			$this->plugin->translations()->delete_field_for_object( 'post', $id, 'post_excerpt', $locale );
+		} elseif ( '' !== trim( $tr_caption ) ) {
 			$this->plugin->translations()->upsert(
 				array(
 					'object_type'     => 'post',
@@ -2000,7 +2018,8 @@ final class RestController {
 		if ( ( ! Roles::can_manage() && ! current_user_can( 'edit_post', $post_id ) ) || ! Roles::can_translate_post( $post_id ) ) {
 			return new \WP_REST_Response( array( 'message' => 'Anda tidak memiliki izin mengubah konten ini.' ), 403 );
 		}
-		$body     = $request->get_json_params();
+		$raw_body = $request->get_json_params();
+		$body     = is_array( $raw_body ) ? $raw_body : array();
 		$excluded = ! empty( $body['excluded'] );
 		if ( $excluded ) {
 			update_post_meta( $post_id, \MultiBasa\Frontend\Router::EXCLUDE_POST_META_KEY, '1' );
@@ -2197,16 +2216,18 @@ final class RestController {
 		if ( ! is_array( $body ) ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Format permintaan tidak valid.' ), 400 );
 		}
-		$id   = absint( $body['id'] ?? 0 );
-		$raw  = isset( $body['translated_text'] ) ? (string) $body['translated_text'] : '';
-		$text = wp_kses_post( $raw );
-
+		$id           = absint( $body['id'] ?? 0 );
+		$raw          = isset( $body['translated_text'] ) ? (string) $body['translated_text'] : '';
 		if ( $id <= 0 ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'ID string visual tidak valid.' ), 400 );
 		}
 		if ( ! $this->can_access_visual_string_record( $id ) ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengubah string visual ini.' ), 403 );
 		}
+		$existing_row = $this->plugin->translations()->get_visual_string_by_id( $id );
+		$existing_src = trim( (string) ( $existing_row['source_text'] ?? '' ) );
+		$src_is_html  = (bool) preg_match( '/<\/?[a-z][^>]*>/i', $existing_src );
+		$text         = $src_is_html ? wp_kses_post( $raw ) : sanitize_textarea_field( wp_strip_all_tags( $raw ) );
 		if ( '' === trim( $text ) ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Teks terjemahan tidak boleh kosong.' ), 400 );
 		}
@@ -2223,8 +2244,6 @@ final class RestController {
 		if ( 1 === preg_match( '/^(?:javascript|vbscript|data|file|filesystem|blob):/i', $scheme_probe ) ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Protokol URL tidak diperbolehkan.' ), 400 );
 		}
-		$existing_row = $this->plugin->translations()->get_visual_string_by_id( $id );
-		$existing_src = trim( (string) ( $existing_row['source_text'] ?? '' ) );
 		if ( 1 === preg_match( '#^(?:https?:|/|\./|\.\./)#i', $existing_src ) ) {
 			$clean_url = OutputFilter::validate_rest_visual_url( $raw );
 			if ( '' === $clean_url ) {
@@ -2286,7 +2305,8 @@ final class RestController {
 	}
 
 	public function import_translations( \WP_REST_Request $request ): \WP_REST_Response {
-		$body        = $request->get_json_params();
+		$raw_body    = $request->get_json_params();
+		$body        = is_array( $raw_body ) ? $raw_body : array();
 		$content     = isset( $body['content'] ) ? (string) $body['content'] : '';
 		$format      = sanitize_key( (string) ( $body['format'] ?? 'auto' ) );
 		$locale      = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
@@ -2325,9 +2345,10 @@ final class RestController {
 
 	public function save_manual_post_translation( \WP_REST_Request $request ): \WP_REST_Response {
 		$post_id = $this->resolve_post_id( $request );
-		$body    = $request->get_json_params();
-		$locale  = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
-		$fields  = is_array( $body['translations'] ?? null ) ? $body['translations'] : array();
+		$raw_body = $request->get_json_params();
+		$body     = is_array( $raw_body ) ? $raw_body : array();
+		$locale   = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
+		$fields   = is_array( $body['translations'] ?? null ) ? $body['translations'] : array();
 		$post    = get_post( $post_id );
 
 		if ( ! ( $post instanceof \WP_Post ) || '' === $locale ) {
@@ -2569,7 +2590,8 @@ final class RestController {
 	 * Save manual side-by-side edits for `term`, `comment`, `user`, or `archive` (locked with `is_manual = 1`).
 	 */
 	public function save_item_translations( \WP_REST_Request $request ): \WP_REST_Response {
-		$body          = $request->get_json_params();
+		$raw_body      = $request->get_json_params();
+		$body          = is_array( $raw_body ) ? $raw_body : array();
 		$resolved      = $this->resolve_item_params( $request );
 		$kind          = $resolved['kind'];
 		$raw_id        = $resolved['raw_id'];
@@ -2678,8 +2700,9 @@ final class RestController {
 	}
 
 	public function import_glossary_csv( \WP_REST_Request $request ): \WP_REST_Response {
-		$body  = $request->get_json_params();
-		$csv   = (string) ( $body['csv'] ?? '' );
+		$raw_body = $request->get_json_params();
+		$body     = is_array( $raw_body ) ? $raw_body : array();
+		$csv      = (string) ( $body['csv'] ?? '' );
 		$count = $this->plugin->glossary()->import_csv( $csv );
 		return rest_ensure_response( array( 'ok' => true, 'imported' => $count ) );
 	}
@@ -2748,7 +2771,7 @@ final class RestController {
 		if ( is_bool( $addon_perm ) ) {
 			return $addon_perm;
 		}
-		if ( in_array( $kind, array( 'post_field', 'elementor', 'seo', 'slug' ), true ) ) {
+		if ( in_array( $kind, array( 'post_field', 'elementor', 'seo', 'slug', 'media' ), true ) ) {
 			$target_post_id = $object_id > 0 ? $object_id : $post_id;
 			return $target_post_id > 0 && Roles::can_translate_post( $target_post_id );
 		}
@@ -2932,12 +2955,26 @@ final class RestController {
 			}
 		};
 
-		// 1. Per-page (and opt-in global) visual_string rows for this exact page (highest priority).
-		foreach ( $visual_bundle['rows'] as $vr ) {
+		// 1. Per-page (prioritized strictly ahead of global, newest first) visual_string rows for this exact page.
+		$ordered_visual_rows = is_array( $visual_bundle['rows'] ?? null ) ? $visual_bundle['rows'] : array();
+		usort(
+			$ordered_visual_rows,
+			static function ( array $a, array $b ): int {
+				$ga = ! empty( $a['is_global'] ) ? 1 : 0;
+				$gb = ! empty( $b['is_global'] ) ? 1 : 0;
+				if ( $ga !== $gb ) {
+					return $ga <=> $gb;
+				}
+				return (int) ( $b['id'] ?? 0 ) <=> (int) ( $a['id'] ?? 0 );
+			}
+		);
+		foreach ( $ordered_visual_rows as $vr ) {
+			$vr_src = (string) ( $vr['source_text'] ?? '' );
+			$vr_src = str_contains( $vr_src, '<' ) ? $vr_src : html_entity_decode( $vr_src, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 			$add_rev(
 				(string) $vr['translated_text'],
 				array(
-					'source'     => (string) $vr['source_text'],
+					'source'     => $vr_src,
 					'translated' => (string) $vr['translated_text'],
 					'kind'       => 'visual_string',
 					'object_id'  => 0,
@@ -3046,7 +3083,7 @@ final class RestController {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$db_rows = $wpdb->get_results(
 				$wpdb->prepare(
-					"SELECT object_type, object_id, field_key, source_text, translated_text, is_manual FROM %i WHERE target_locale = %s AND status = 'published' AND object_type IN ('post','media','term','comment','user','archive','site','widget','seo') ORDER BY (object_id = %d) DESC, is_manual DESC, id DESC LIMIT 1500",
+					"SELECT object_type, object_id, field_key, source_text, translated_text, is_manual FROM %i WHERE target_locale = %s AND status = 'published' AND object_type IN ('post','media','term','comment','user','archive','site','widget','seo','option') ORDER BY (object_id = %d) DESC, is_manual DESC, id DESC LIMIT 1500",
 					$t_table,
 					$locale,
 					$focus_id
@@ -3071,7 +3108,7 @@ final class RestController {
 				$oid   = (int) ( $r['object_id'] ?? 0 );
 				$fk    = (string) ( $r['field_key'] ?? '' );
 				// Enforce strict fail-closed per-object access checks so inaccessible or malformed rows never leak.
-				if ( in_array( $otype, array( 'site', 'widget' ), true ) && ! Roles::can_manage() ) {
+				if ( in_array( $otype, array( 'site', 'widget', 'option' ), true ) && ! Roles::can_manage() ) {
 					continue;
 				}
 				if ( in_array( $otype, array( 'post', 'media', 'seo' ), true ) && ( $oid <= 0 || ! Roles::can_translate_post( $oid ) ) ) {
@@ -3174,7 +3211,7 @@ final class RestController {
 				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengedit konten ini.' ), 403 );
 			}
 			if ( true !== $addon_auth ) {
-				$target_post_id = in_array( $kind, array( 'post_field', 'elementor', 'seo', 'slug' ), true ) && $object_id > 0 ? $object_id : $post_id;
+				$target_post_id = in_array( $kind, array( 'post_field', 'elementor', 'seo', 'slug', 'media' ), true ) && $object_id > 0 ? $object_id : $post_id;
 				if ( $target_post_id <= 0 || ! Roles::can_translate_post( $target_post_id ) ) {
 					return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengedit konten ini.' ), 403 );
 				}
@@ -3186,10 +3223,60 @@ final class RestController {
 			}
 		}
 
+		$finish_live_save = function ( array $payload ) use ( $kind, $locale, $post_id, $object_id, $page_key ): \WP_REST_Response {
+			$target_pid = $object_id > 0 ? $object_id : $post_id;
+			$this->purge_page_caches_for_post( $target_pid );
+			if ( function_exists( 'do_action' ) ) {
+				do_action( 'multibasa_after_save_translation', $kind, $locale, $target_pid, $page_key );
+			}
+			return rest_ensure_response( $payload );
+		};
+
 		// Allow companion add-ons (e.g., Elementor) to handle extended field kinds cleanly.
 		$addon_response = apply_filters( 'multibasa_live_editor_save_extra', null, $kind, is_array( $body ) ? $body : array(), $source_locale );
 		if ( $addon_response instanceof \WP_REST_Response ) {
+			if ( $addon_response->get_status() < 400 ) {
+				$target_pid = $object_id > 0 ? $object_id : $post_id;
+				$this->purge_page_caches_for_post( $target_pid );
+				if ( function_exists( 'do_action' ) ) {
+					do_action( 'multibasa_after_save_translation', $kind, $locale, $target_pid, $page_key );
+				}
+			}
 			return $addon_response;
+		}
+
+		if ( 'media' === $kind ) {
+			$target_att_id = $object_id > 0 ? $object_id : $post_id;
+			if ( $target_att_id <= 0 ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'ID media wajib diisi.' ), 400 );
+			}
+			$att_post = get_post( $target_att_id );
+			if ( ! ( $att_post instanceof \WP_Post ) || 'attachment' !== $att_post->post_type || ! $this->can_read_live_editor_attachment( $att_post ) || ! Roles::can_translate_post( $target_att_id ) ) {
+				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Anda tidak memiliki izin mengedit media ini.' ), 403 );
+			}
+			$clean = sanitize_text_field( $translated );
+			if ( '' === trim( $clean ) ) {
+				$this->plugin->translations()->delete_field_for_object( 'media', $target_att_id, 'alt', $locale );
+				$this->plugin->translations()->delete_field_for_object( 'post', $target_att_id, '_wp_attachment_image_alt', $locale );
+				return $finish_live_save( array( 'ok' => true, 'translated_text' => '', 'deleted' => true ) );
+			}
+			$src_alt = (string) get_post_meta( $target_att_id, '_wp_attachment_image_alt', true );
+			$this->plugin->translations()->upsert(
+				array(
+					'object_type'     => 'post',
+					'object_id'       => $target_att_id,
+					'field_key'       => '_wp_attachment_image_alt',
+					'source_locale'   => $source_locale,
+					'target_locale'   => $locale,
+					'source_text'     => '' !== trim( $src_alt ) ? $src_alt : ( '' !== trim( $source_text ) ? $source_text : (string) $att_post->post_title ),
+					'translated_text' => $clean,
+					'status'          => 'published',
+					'is_manual'       => 1,
+					'provider'        => 'manual',
+				),
+				true
+			);
+			return $finish_live_save( array( 'ok' => true, 'translated_text' => $clean, 'deleted' => false ) );
 		}
 
 		if ( 'post_field' === $kind ) {
@@ -3204,16 +3291,56 @@ final class RestController {
 			if ( ! ( $post instanceof \WP_Post ) ) {
 				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Konten tidak ditemukan.' ), 404 );
 			}
-			if ( ! in_array( $field_key, array( 'post_title', 'post_excerpt', 'post_content' ), true ) ) {
+			if ( ! in_array( $field_key, array( 'post_title', 'post_excerpt', 'post_content', '_wp_attachment_image_alt' ), true ) ) {
 				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Kolom konten tidak didukung.' ), 400 );
 			}
-			$clean = 'post_title' === $field_key ? sanitize_text_field( $translated ) : OutputFilter::sanitize_secondary_html_for_user( $translated );
-			$src   = match ( $field_key ) {
-				'post_title'   => (string) $post->post_title,
-				'post_excerpt' => (string) $post->post_excerpt,
-				'post_content' => (string) $post->post_content,
-				default        => $source_text,
+			$clean = in_array( $field_key, array( 'post_title', '_wp_attachment_image_alt' ), true )
+				? sanitize_text_field( $translated )
+				: OutputFilter::sanitize_secondary_html_for_user( $translated );
+			if ( '' === trim( $clean ) ) {
+				$this->plugin->translations()->delete_field_for_object( 'post', $target_post_id, $field_key, $locale );
+				if ( '_wp_attachment_image_alt' === $field_key ) {
+					$this->plugin->translations()->delete_field_for_object( 'media', $target_post_id, 'alt', $locale );
+				}
+				$fallback_text = '';
+				if ( 'post_title' === $field_key ) {
+					$title_plain = trim( html_entity_decode( wp_strip_all_tags( (string) $post->post_title ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+					if ( '' !== $title_plain ) {
+						$title_link = get_permalink( $target_post_id );
+						$title_rel  = is_string( $title_link ) && '' !== $title_link ? $this->plugin->router()->get_canonical_relative_path( $title_link ) : '/';
+						$title_pk   = \MultiBasa\Database\TranslationRepo::build_page_key( $title_rel, $target_post_id, 0 );
+						$this->plugin->translations()->delete_visual_string_by_source( $title_plain, $locale, $title_pk, false );
+						$after_bundle  = $this->plugin->translations()->get_visual_strings( $locale, $title_pk );
+						$fallback_text = (string) ( $after_bundle['map'][ $title_plain ] ?? '' );
+					}
+				}
+				return $finish_live_save(
+					array(
+						'ok'              => true,
+						'translated_text' => '',
+						'deleted'         => true,
+						'fallback_global' => '' !== trim( $fallback_text ),
+						'fallback_text'   => $fallback_text,
+					)
+				);
+			}
+			$src = match ( $field_key ) {
+				'post_title'               => (string) $post->post_title,
+				'post_excerpt'             => (string) $post->post_excerpt,
+				'post_content'             => (string) $post->post_content,
+				'_wp_attachment_image_alt' => (string) get_post_meta( $target_post_id, '_wp_attachment_image_alt', true ),
+				default                    => $source_text,
 			};
+			if ( 'post_title' === $field_key && '' === trim( $src ) && 'nav_menu_item' === $post->post_type ) {
+				$m_obj_type = (string) get_post_meta( $target_post_id, '_menu_item_type', true );
+				$m_obj_id   = (int) get_post_meta( $target_post_id, '_menu_item_object_id', true );
+				if ( 'post_type' === $m_obj_type && $m_obj_id > 0 ) {
+					$src = (string) get_the_title( $m_obj_id );
+				} elseif ( 'taxonomy' === $m_obj_type && $m_obj_id > 0 ) {
+					$m_term = get_term( $m_obj_id );
+					$src    = ( $m_term instanceof \WP_Term ) ? (string) $m_term->name : '';
+				}
+			}
 			$this->plugin->translations()->upsert(
 				array(
 					'object_type'     => 'post',
@@ -3229,7 +3356,7 @@ final class RestController {
 				),
 				true
 			);
-			return rest_ensure_response( array( 'ok' => true, 'translated_text' => $clean ) );
+			return $finish_live_save( array( 'ok' => true, 'translated_text' => $clean, 'deleted' => false ) );
 		}
 
 		if ( in_array( $kind, array( 'term', 'comment', 'user', 'archive' ), true ) ) {
@@ -3248,13 +3375,20 @@ final class RestController {
 			if ( '' === trim( $auth_src ) ) {
 				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Teks sumber tidak tersedia untuk item ini.' ), 400 );
 			}
-			$clean = in_array( $field_key, array( 'name', 'title' ), true )
+			$is_plain_item = in_array( $field_key, array( 'name', 'title' ), true )
+				|| ( 'archive' === $kind && str_ends_with( $field_key, ':label' ) );
+			$clean         = $is_plain_item
 				? sanitize_text_field( $translated )
 				: wp_kses_post( $translated );
+			$target_oid    = 'archive' === $kind ? 0 : $object_id;
+			if ( '' === trim( $clean ) ) {
+				$this->plugin->translations()->delete_field_for_object( $kind, $target_oid, $field_key, $locale );
+				return $finish_live_save( array( 'ok' => true, 'translated_text' => '', 'deleted' => true ) );
+			}
 			$this->plugin->translations()->upsert(
 				array(
 					'object_type'     => $kind,
-					'object_id'       => 'archive' === $kind ? 0 : $object_id,
+					'object_id'       => $target_oid,
 					'field_key'       => $field_key,
 					'source_locale'   => $source_locale,
 					'target_locale'   => $locale,
@@ -3266,7 +3400,7 @@ final class RestController {
 				),
 				true
 			);
-			return rest_ensure_response( array( 'ok' => true, 'translated_text' => $clean ) );
+			return $finish_live_save( array( 'ok' => true, 'translated_text' => $clean, 'deleted' => false ) );
 		}
 
 		if ( 'widget' === $kind ) {
@@ -3277,9 +3411,13 @@ final class RestController {
 				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Kolom widget tidak didukung.' ), 400 );
 			}
 			$clean = 'title' === $field_key ? sanitize_text_field( $translated ) : wp_kses_post( $translated );
-			$src   = wp_kses_post( $source_text );
+			$src   = 'title' === $field_key ? sanitize_text_field( $source_text ) : wp_kses_post( $source_text );
 			if ( '' === trim( $src ) ) {
 				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Teks sumber tidak boleh kosong.' ), 400 );
+			}
+			if ( '' === trim( $clean ) ) {
+				$this->plugin->translations()->delete_by_source( $src, $locale, 'widget', 0, $field_key );
+				return $finish_live_save( array( 'ok' => true, 'translated_text' => '', 'deleted' => true ) );
 			}
 			$this->plugin->translations()->upsert(
 				array(
@@ -3296,7 +3434,7 @@ final class RestController {
 				),
 				true
 			);
-			return rest_ensure_response( array( 'ok' => true, 'translated_text' => $clean ) );
+			return $finish_live_save( array( 'ok' => true, 'translated_text' => $clean, 'deleted' => false ) );
 		}
 
 		if ( 'site' === $kind ) {
@@ -3307,7 +3445,11 @@ final class RestController {
 				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Kolom identitas situs tidak didukung.' ), 400 );
 			}
 			$clean = sanitize_text_field( $translated );
-			$src   = (string) get_option( $field_key, $source_text );
+			if ( '' === trim( $clean ) ) {
+				$this->plugin->translations()->delete_field_for_object( 'site', 0, $field_key, $locale );
+				return $finish_live_save( array( 'ok' => true, 'translated_text' => '', 'deleted' => true ) );
+			}
+			$src = (string) get_option( $field_key, $source_text );
 			$this->plugin->translations()->upsert(
 				array(
 					'object_type'     => 'site',
@@ -3323,7 +3465,7 @@ final class RestController {
 				),
 				true
 			);
-			return rest_ensure_response( array( 'ok' => true, 'translated_text' => $clean ) );
+			return $finish_live_save( array( 'ok' => true, 'translated_text' => $clean, 'deleted' => false ) );
 		}
 
 		if ( 'visual_string' !== $kind ) {
@@ -3355,16 +3497,68 @@ final class RestController {
 			$clean_src = trim( wp_kses_post( $source_text ) );
 			$clean_tr  = trim( wp_kses_post( $translated ) );
 		} else {
-			$raw_plain = wp_strip_all_tags( $source_text );
+			$raw_plain = html_entity_decode( wp_strip_all_tags( $source_text ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 			$clean_src = preg_replace( '/^[\s\x{00A0}\x{200B}-\x{200D}\x{FEFF}]+|[\s\x{00A0}\x{200B}-\x{200D}\x{FEFF}]+$/u', '', $raw_plain );
 			$clean_src = is_string( $clean_src ) ? $clean_src : trim( $raw_plain );
-			$clean_tr  = sanitize_textarea_field( $translated );
+			$clean_tr  = sanitize_textarea_field( wp_strip_all_tags( $translated ) );
 		}
 		if ( '' === $clean_src ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Teks atau URL sumber tidak boleh kosong.' ), 400 );
 		}
 		if ( '' === $page_key ) {
 			$page_key = \MultiBasa\Database\TranslationRepo::build_page_key( '/', $post_id, 0 );
+		}
+
+		$rendered_text = (string) ( $body['rendered_text'] ?? '' );
+		$item_region   = sanitize_key( (string) ( $body['region'] ?? '' ) );
+		$allow_post_html_patch = ! $is_global
+			&& $post_id > 0
+			&& ! $is_image
+			&& ! $is_url
+			&& ! $is_html
+			&& ( '' === $item_region || 'content' === $item_region )
+			&& Roles::can_translate_post( $post_id );
+
+		if ( '' === trim( $clean_tr ) ) {
+			$this->plugin->translations()->delete_visual_string_by_source( $clean_src, $locale, $page_key, $is_global );
+			$patched_post = false;
+			if ( $allow_post_html_patch ) {
+				$patched_post = $this->patch_post_html_field_segments( $post_id, $locale, $source_locale, $clean_src, '', true, $rendered_text );
+			}
+			$fallback_text = '';
+			if ( ! $is_global ) {
+				$after_bundle  = $this->plugin->translations()->get_visual_strings( $locale, $page_key );
+				$fallback_text = (string) ( $after_bundle['map'][ $clean_src ] ?? '' );
+			}
+			return $finish_live_save(
+				array(
+					'ok'                 => true,
+					'translated_text'    => '',
+					'deleted'            => true,
+					'patched_post_field' => $patched_post,
+					'fallback_global'    => '' !== trim( $fallback_text ),
+					'fallback_text'      => $fallback_text,
+					'page_key'           => $page_key,
+					'is_global'          => $is_global,
+				)
+			);
+		}
+
+		if ( $allow_post_html_patch ) {
+			$patched_post = $this->patch_post_html_field_segments( $post_id, $locale, $source_locale, $clean_src, $clean_tr, false, $rendered_text );
+			if ( $patched_post ) {
+				$this->plugin->translations()->delete_visual_string_by_source( $clean_src, $locale, $page_key, false );
+				return $finish_live_save(
+					array(
+						'ok'                 => true,
+						'translated_text'    => $clean_tr,
+						'deleted'            => false,
+						'patched_post_field' => true,
+						'page_key'           => $page_key,
+						'is_global'          => false,
+					)
+				);
+			}
 		}
 
 		$this->plugin->translations()->upsert_visual_string(
@@ -3379,14 +3573,206 @@ final class RestController {
 			true
 		);
 
-		return rest_ensure_response(
+		return $finish_live_save(
 			array(
 				'ok'              => true,
 				'translated_text' => $clean_tr,
+				'deleted'         => false,
 				'page_key'        => $page_key,
 				'is_global'       => $is_global,
 			)
 		);
+	}
+
+	/**
+	 * Patch or revert a matching inner text/attribute segment inside a translated post HTML field
+	 * (`post_content`, `post_excerpt`) so Live Visual Editor edits and clears persist across reloads.
+	 *
+	 * @param int    $post_id           Target post ID.
+	 * @param string $locale            Target locale.
+	 * @param string $source_locale     Source locale.
+	 * @param string $source_plain      Original default-language plain text.
+	 * @param string $replacement_plain New manual plain-text translation (ignored when `$revert_to_source` is true).
+	 * @param bool   $revert_to_source  Whether to revert the matched segment back to its original default-language text.
+	 * @param string $rendered_plain    Optional currently rendered text fallback when HTML segment counts drifted.
+	 * @return bool True if at least one `post_content` or `post_excerpt` translation row was updated/deleted.
+	 */
+	private function patch_post_html_field_segments(
+		int $post_id,
+		string $locale,
+		string $source_locale,
+		string $source_plain,
+		string $replacement_plain,
+		bool $revert_to_source = false,
+		string $rendered_plain = ''
+	): bool {
+		if ( $post_id <= 0 || ! Roles::can_translate_post( $post_id ) ) {
+			return false;
+		}
+		$post = get_post( $post_id );
+		if ( ! ( $post instanceof \WP_Post ) ) {
+			return false;
+		}
+		$rows = $this->plugin->translations()->get_for_object( 'post', $post_id, $locale );
+		if ( empty( $rows ) ) {
+			return false;
+		}
+
+		$norm = static function ( string $s ): string {
+			$decoded = html_entity_decode( wp_strip_all_tags( $s ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+			$clean   = preg_replace( '/[\s\x{00A0}\x{200B}-\x{200D}\x{FEFF}]+/u', ' ', $decoded );
+			return trim( is_string( $clean ) ? $clean : $decoded );
+		};
+
+		$needle_src = $norm( $source_plain );
+		$needle_ren = $norm( $rendered_plain );
+		if ( '' === $needle_src && '' === $needle_ren ) {
+			return false;
+		}
+
+		$tokenizer = new HtmlTokenizer();
+		$changed   = false;
+
+		foreach ( array( 'post_content', 'post_excerpt' ) as $field ) {
+			$tr_row   = $rows[ $field ] ?? null;
+			$tr_html  = is_array( $tr_row ) ? (string) ( $tr_row['translated_text'] ?? '' ) : '';
+			$src_html = 'post_content' === $field ? (string) $post->post_content : (string) $post->post_excerpt;
+			if ( '' === trim( $tr_html ) || '' === trim( $src_html ) ) {
+				continue;
+			}
+
+			if ( ! $tokenizer->contains_html( $tr_html ) ) {
+				if ( ( '' !== $needle_src && $norm( $src_html ) === $needle_src ) || ( '' !== $needle_ren && $norm( $tr_html ) === $needle_ren ) ) {
+					if ( $revert_to_source ) {
+						$this->plugin->translations()->delete_field_for_object( 'post', $post_id, $field, $locale );
+					} else {
+						$this->plugin->translations()->upsert(
+							array(
+								'object_type'     => 'post',
+								'object_id'       => $post_id,
+								'field_key'       => $field,
+								'source_locale'   => $source_locale,
+								'target_locale'   => $locale,
+								'source_text'     => $src_html,
+								'translated_text' => sanitize_textarea_field( wp_strip_all_tags( $replacement_plain ) ),
+								'status'          => 'published',
+								'is_manual'       => 1,
+								'provider'        => 'manual',
+							),
+							true
+						);
+					}
+					$changed = true;
+				}
+				continue;
+			}
+
+			$src_parsed = $tokenizer->parse_html_segments( $src_html );
+			$tr_parsed  = $tokenizer->parse_html_segments( $tr_html );
+			$src_list   = array_values( $src_parsed['segments'] );
+			$tr_keys    = array_keys( $tr_parsed['segments'] );
+			$tr_list    = array_values( $tr_parsed['segments'] );
+			$patches    = array();
+
+			if ( count( $src_list ) > 0 && count( $src_list ) === count( $tr_list ) ) {
+				$seg_total = count( $src_list );
+				for ( $i = 0; $i < $seg_total; ++$i ) {
+					$s_raw  = (string) ( $src_list[ $i ]['text'] ?? '' );
+					$t_raw  = (string) ( $tr_list[ $i ]['text'] ?? '' );
+					$s_norm = $norm( $s_raw );
+					$t_norm = $norm( $t_raw );
+					if ( '' !== $needle_src && $s_norm === $needle_src ) {
+						$target_val = $revert_to_source ? $s_raw : $replacement_plain;
+						if ( $norm( $target_val ) !== $t_norm ) {
+							$patches[ $tr_keys[ $i ] ] = $target_val;
+						}
+					}
+				}
+			} elseif ( '' !== $needle_ren ) {
+				$orig_seg_raw = '';
+				if ( '' !== $needle_src ) {
+					foreach ( $src_list as $src_seg ) {
+						$cand = (string) ( $src_seg['text'] ?? '' );
+						if ( $norm( $cand ) === $needle_src ) {
+							$orig_seg_raw = $cand;
+							break;
+						}
+					}
+				}
+				$tr_total = count( $tr_list );
+				for ( $i = 0; $i < $tr_total; ++$i ) {
+					$t_norm = $norm( (string) ( $tr_list[ $i ]['text'] ?? '' ) );
+					if ( $t_norm === $needle_ren ) {
+						$patches[ $tr_keys[ $i ] ] = $revert_to_source
+							? ( '' !== $orig_seg_raw ? $orig_seg_raw : $source_plain )
+							: $replacement_plain;
+					}
+				}
+			}
+
+			if ( empty( $patches ) ) {
+				continue;
+			}
+
+			$updated_html = $tokenizer->apply_and_serialize( $tr_parsed['dom'], $tr_parsed['segments'], $patches );
+			$updated_html = OutputFilter::sanitize_secondary_html_for_user( $updated_html );
+			if ( '' === trim( $updated_html ) ) {
+				continue;
+			}
+
+			$this->plugin->translations()->upsert(
+				array(
+					'object_type'     => 'post',
+					'object_id'       => $post_id,
+					'field_key'       => $field,
+					'source_locale'   => $source_locale,
+					'target_locale'   => $locale,
+					'source_text'     => $src_html,
+					'translated_text' => $updated_html,
+					'status'          => 'published',
+					'is_manual'       => $revert_to_source ? (int) ( $tr_row['is_manual'] ?? 0 ) : 1,
+					'provider'        => $revert_to_source ? (string) ( $tr_row['provider'] ?? 'manual' ) : 'manual',
+				),
+				true
+			);
+			$changed = true;
+		}
+
+		return $changed;
+	}
+
+	/**
+	 * Safely purge popular WordPress page caches for a post/homepage after manual translation edits.
+	 *
+	 * @param int $post_id Optional post ID (`0` purges site/home cache when supported).
+	 */
+	private function purge_page_caches_for_post( int $post_id = 0 ): void {
+		if ( $post_id > 0 && function_exists( 'clean_post_cache' ) ) {
+			clean_post_cache( $post_id );
+		}
+		if ( function_exists( 'do_action' ) ) {
+			if ( $post_id > 0 ) {
+				// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Official LiteSpeed Cache purge hook.
+				do_action( 'litespeed_purge_post', $post_id );
+			} else {
+				// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Official LiteSpeed Cache purge hook.
+				do_action( 'litespeed_purge_all' );
+			}
+		}
+		if ( $post_id > 0 && function_exists( 'rocket_clean_post' ) ) {
+			rocket_clean_post( $post_id );
+		} elseif ( function_exists( 'rocket_clean_domain' ) ) {
+			rocket_clean_domain();
+		}
+		if ( $post_id > 0 && function_exists( 'w3tc_flush_post' ) ) {
+			w3tc_flush_post( $post_id );
+		}
+		if ( $post_id > 0 && function_exists( 'wp_cache_post_change' ) ) {
+			wp_cache_post_change( $post_id );
+		}
+		if ( function_exists( 'sg_cachepress_purge_cache' ) ) {
+			sg_cachepress_purge_cache();
+		}
 	}
 
 	/**
@@ -4149,7 +4535,8 @@ final class RestController {
 	 * Lock a term/phrase from Live Translate so Auto AI never translates it (saved to Glossary + current page).
 	 */
 	public function lock_live_editor_term( \WP_REST_Request $request ): \WP_REST_Response {
-		$body          = $request->get_json_params();
+		$raw_body      = $request->get_json_params();
+		$body          = is_array( $raw_body ) ? $raw_body : array();
 		$source_text   = trim( wp_strip_all_tags( (string) ( $body['source_text'] ?? '' ) ) );
 		$locale        = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
 		$post_id       = absint( $body['post_id'] ?? 0 );
@@ -4272,8 +4659,9 @@ final class RestController {
 	}
 
 	public function install_core_language_packs( \WP_REST_Request $request ): \WP_REST_Response {
-		$body    = $request->get_json_params();
-		$locales = is_array( $body['locales'] ?? null ) ? array_map( 'strval', $body['locales'] ) : array();
+		$raw_body = $request->get_json_params();
+		$body     = is_array( $raw_body ) ? $raw_body : array();
+		$locales  = is_array( $body['locales'] ?? null ) ? array_map( 'strval', $body['locales'] ) : array();
 		if ( empty( $locales ) ) {
 			$locales = array_values(
 				array_unique(
@@ -4306,9 +4694,10 @@ final class RestController {
 	}
 
 	public function save_gettext_strings( \WP_REST_Request $request ): \WP_REST_Response {
-		$body    = $request->get_json_params();
-		$domain  = sanitize_key( (string) ( $body['domain'] ?? '' ) );
-		$locale  = sanitize_text_field( (string) ( $body['locale'] ?? 'id_ID' ) );
+		$raw_body = $request->get_json_params();
+		$body     = is_array( $raw_body ) ? $raw_body : array();
+		$domain   = sanitize_key( (string) ( $body['domain'] ?? '' ) );
+		$locale   = sanitize_text_field( (string) ( $body['locale'] ?? 'id_ID' ) );
 		$entries = is_array( $body['entries'] ?? null ) ? $body['entries'] : array();
 		$headers = is_array( $body['headers'] ?? null ) ? $body['headers'] : array();
 
@@ -4326,9 +4715,10 @@ final class RestController {
 	}
 
 	public function start_gettext_ai_batch( \WP_REST_Request $request ): \WP_REST_Response {
-		$body   = $request->get_json_params();
-		$domain = sanitize_key( (string) ( $body['domain'] ?? '' ) );
-		$locale = sanitize_text_field( (string) ( $body['locale'] ?? 'id_ID' ) );
+		$raw_body = $request->get_json_params();
+		$body     = is_array( $raw_body ) ? $raw_body : array();
+		$domain   = sanitize_key( (string) ( $body['domain'] ?? '' ) );
+		$locale   = sanitize_text_field( (string) ( $body['locale'] ?? 'id_ID' ) );
 
 		if ( '' === $domain || '' === $locale ) {
 			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Domain dan bahasa target wajib dipilih.' ), 400 );
@@ -4535,7 +4925,8 @@ final class RestController {
 	 * Synchronous 1-item AI translation for Taxonomies, Comments, Users & Archives (used by Translate All & items).
 	 */
 	public function translate_item_ai( \WP_REST_Request $request ): \WP_REST_Response {
-		$body             = $request->get_json_params();
+		$raw_body         = $request->get_json_params();
+		$body             = is_array( $raw_body ) ? $raw_body : array();
 		$resolved         = $this->resolve_item_params( $request );
 		$kind             = $resolved['kind'];
 		$raw_id           = $resolved['raw_id'];
@@ -4705,9 +5096,10 @@ final class RestController {
 	 * Save manual or AI-generated UTF-8 URL slug translation for one post.
 	 */
 	public function save_or_translate_slug( \WP_REST_Request $request ): \WP_REST_Response {
-		$body    = $request->get_json_params();
-		$post_id = absint( $body['post_id'] ?? 0 );
-		$locale  = sanitize_text_field( (string) ( $body['locale'] ?? $body['target_locale'] ?? '' ) );
+		$raw_body = $request->get_json_params();
+		$body     = is_array( $raw_body ) ? $raw_body : array();
+		$post_id  = absint( $body['post_id'] ?? 0 );
+		$locale   = sanitize_text_field( (string) ( $body['locale'] ?? $body['target_locale'] ?? '' ) );
 		$action  = sanitize_key( (string) ( $body['action'] ?? 'manual' ) );
 		$post    = get_post( $post_id );
 
@@ -4845,9 +5237,10 @@ final class RestController {
 	 * Save manual or AI-generated SEO Title, Meta Description & Focus Keyword for one post.
 	 */
 	public function save_or_translate_seo_meta( \WP_REST_Request $request ): \WP_REST_Response {
-		$body    = $request->get_json_params();
-		$post_id = absint( $body['post_id'] ?? 0 );
-		$locale  = sanitize_text_field( (string) ( $body['locale'] ?? $body['target_locale'] ?? '' ) );
+		$raw_body = $request->get_json_params();
+		$body     = is_array( $raw_body ) ? $raw_body : array();
+		$post_id  = absint( $body['post_id'] ?? 0 );
+		$locale   = sanitize_text_field( (string) ( $body['locale'] ?? $body['target_locale'] ?? '' ) );
 		$action  = sanitize_key( (string) ( $body['action'] ?? 'manual' ) );
 		$post    = get_post( $post_id );
 

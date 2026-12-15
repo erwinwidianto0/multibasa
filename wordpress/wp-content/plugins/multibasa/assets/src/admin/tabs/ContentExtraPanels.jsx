@@ -1363,9 +1363,15 @@ export function SeoMetaPanel({ targetLocale, catalog, uiLang = 'id', onNotify })
 							className="mlbs-badge is-ok mlbs-mono"
 							style={{ textDecoration: 'none' }}
 						>
-							/{sm.code}/ ↗
+							{sm.label || `/${sm.code}/`} ↗
 						</a>
 					))}
+					{sitemapInfo.mode === 'inline' && (sitemapInfo.languages || []).length > 0 && (
+						<span style={{ color: 'var(--ui-ink-muted)' }}>
+							{t('Bahasa aktif inline:', 'Inline languages:')}{' '}
+							{(sitemapInfo.languages || []).map((l) => `/${l.code}/`).join(', ')}
+						</span>
+					)}
 				</div>
 			)}
 

@@ -760,8 +760,8 @@ export default function SwitcherTab({
 							</span>
 							<p id={`${id}-seo-hint`} className={ui.settingHint}>
 								{t(
-									'Terjemahkan SEO Title, Meta Deskripsi, Focus Keyword, tag OpenGraph/Twitter, URL kanonis, serta daftarkan sitemap XML per bahasa di wp-sitemap.xml.',
-									'Translate SEO titles, meta descriptions, focus keywords, OpenGraph/Twitter tags, canonical URLs, and register per-language XML sitemaps in wp-sitemap.xml.'
+									'Terjemahkan SEO Title, Meta Deskripsi, Focus Keyword, tag OpenGraph/Twitter, URL kanonis, serta integrasikan URL semua bahasa & hreflang ke XML Sitemap (Yoast, Rank Math, AIOSEO, SEOPress, WordPress Core).',
+									'Translate SEO titles, meta descriptions, focus keywords, OpenGraph/Twitter tags, canonical URLs, and include all target languages & hreflang annotations in XML Sitemaps (Yoast, Rank Math, AIOSEO, SEOPress, WordPress Core).'
 								)}
 							</p>
 						</div>

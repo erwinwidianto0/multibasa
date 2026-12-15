@@ -236,6 +236,9 @@
 		if (writtenText && writtenText.get(el) === combined) {
 			return true;
 		}
+		if (writtenText && writtenText.has(el) && Object.prototype.hasOwnProperty.call(translatedSet, combined)) {
+			return true;
+		}
 		var hit = lookup(combined);
 		if (hit === null) {
 			return false;
@@ -317,8 +320,27 @@
 		}
 	}
 
+	function isFrameExcluded(frame) {
+		if (!frame || frame.nodeType !== 1) {
+			return true;
+		}
+		if (frame.closest && frame.closest('#wpadminbar, .mlbs-switcher, .notranslate, [data-no-translation], [translate="no"]')) {
+			return true;
+		}
+		for (var i = 0; i < extraSelectors.length; i++) {
+			var sel = String(extraSelectors[i] || '').trim();
+			if (!sel) continue;
+			try {
+				if (frame.closest && frame.closest(sel)) return true;
+			} catch (_e) {
+				// Ignore malformed selector safely.
+			}
+		}
+		return false;
+	}
+
 	function handleIframe(frame) {
-		if (!frame || frame.tagName !== 'IFRAME') {
+		if (!frame || frame.tagName !== 'IFRAME' || isFrameExcluded(frame)) {
 			return;
 		}
 		var doc = sameOriginDoc(frame);
@@ -518,9 +540,15 @@
 		});
 	}
 
+	var didInitialLightPass = false;
+
 	function runShadowAndFramePass() {
 		if (!document.body) {
 			return;
+		}
+		if (!didInitialLightPass) {
+			didInitialLightPass = true;
+			translateRoot(document.body, document);
 		}
 		if (rules && typeof rules.forEachOpenShadowRoot === 'function') {
 			rules.forEachOpenShadowRoot(document.body, function (sr) {
@@ -533,7 +561,7 @@
 			handleIframe(frames[i]);
 		}
 		// Also handle any initial client-rendered split-letter containers cleanly.
-		var candidates = document.body.querySelectorAll('h1, h2, h3, h4, h5, h6, p, div, span');
+		var candidates = document.body.querySelectorAll('h1, h2, h3, h4, h5, h6, p, div, span, a, button, li, label');
 		var lim = Math.min(candidates.length, 4000);
 		for (var k = 0; k < lim; k++) {
 			if (candidates[k].children && candidates[k].children.length >= 3) {

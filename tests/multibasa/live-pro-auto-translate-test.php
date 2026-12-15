@@ -266,8 +266,8 @@ try {
 		'Pro Auto-Translate Page honors include_seo=false without running duplicate/unwanted SEO hooks'
 	);
 
-	// 3. Non-singular fallback (`post_id = 0`, `term_id = 0`, `page_key = ''`)
-	$res_non_sing = $dispatch(
+	// 3. Empty target (`post_id = 0`, `term_id = 0`, `page_key = ''`) returns HTTP 400; explicit non-singular `page_key` succeeds HTTP 200.
+	$res_empty_target = $dispatch(
 		'POST',
 		'/live-editor/auto-translate-page',
 		array(),
@@ -280,9 +280,22 @@ try {
 			'visual_strings' => array( 'Beranda Non-Singular' ),
 		)
 	);
+	$res_non_sing = $dispatch(
+		'POST',
+		'/live-editor/auto-translate-page',
+		array(),
+		array(
+			'post_id'        => 0,
+			'term_id'        => 0,
+			'page_key'       => \MultiBasa\Database\TranslationRepo::build_page_key( '/', 0, 0 ),
+			'locale'         => $test_locale,
+			'include_visual' => true,
+			'visual_strings' => array( 'Beranda Non-Singular' ),
+		)
+	);
 	$assert(
-		200 === $res_non_sing['status'] && (int) ( $res_non_sing['data']['summary']['visual_count'] ?? 0 ) >= 1,
-		'Pro Auto-Translate handles empty post_id/term_id/page_key cleanly via TranslationRepo::build_page_key()'
+		400 === $res_empty_target['status'] && 200 === $res_non_sing['status'] && (int) ( $res_non_sing['data']['summary']['visual_count'] ?? 0 ) >= 1,
+		'Pro Auto-Translate rejects empty target (400) and handles explicit non-singular page_key cleanly (200)'
 	);
 
 	// 4. Clean JSON 500 error (instead of raw HTML fatal) on runtime Throwable

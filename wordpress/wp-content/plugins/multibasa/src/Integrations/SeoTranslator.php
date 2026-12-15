@@ -88,7 +88,18 @@ final class SeoTranslator {
 		}
 
 		add_action( 'mlbs_after_translate_post', array( $this, 'on_after_translate_post' ), 15, 3 );
-		add_filter( 'wp_sitemaps_posts_entry', array( $this, 'filter_core_sitemap_entry' ), 20, 3 );
+
+		$prefix_default = ! empty( $this->settings->get( 'prefix_default_locale', false ) );
+		if ( ! is_admin() && ( $this->router->is_secondary_language() || $prefix_default ) ) {
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Official Yoast SEO canonical filter.
+			add_filter( 'wpseo_canonical', array( $this, 'filter_external_canonical' ), 20 );
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Official Rank Math canonical filter.
+			add_filter( 'rank_math/frontend/canonical', array( $this, 'filter_external_canonical' ), 20 );
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Official AIOSEO canonical filter.
+			add_filter( 'aioseo_canonical_url', array( $this, 'filter_external_canonical' ), 20 );
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Official SEOPress canonical filter.
+			add_filter( 'seopress_titles_canonical', array( $this, 'filter_external_canonical' ), 20 );
+		}
 
 		if ( $this->router->is_secondary_language() && ! is_admin() ) {
 			add_filter( 'wpseo_title', fn( mixed $v ): mixed => $this->filter_seo_field( '_yoast_wpseo_title', $v ), 20 );
@@ -98,22 +109,18 @@ final class SeoTranslator {
 			add_filter( 'wpseo_twitter_title', fn( mixed $v ): mixed => $this->filter_seo_field( '_yoast_wpseo_twitter-title', $v ), 20 );
 			add_filter( 'wpseo_twitter_description', fn( mixed $v ): mixed => $this->filter_seo_field( '_yoast_wpseo_twitter-description', $v ), 20 );
 			add_filter( 'wpseo_locale', fn(): string => Router::locale_to_og_locale( $this->router->get_current_locale() ), 20 );
-			add_filter( 'wpseo_canonical', array( $this, 'filter_external_canonical' ), 20 );
 
 			add_filter( 'rank_math/frontend/title', fn( mixed $v ): mixed => $this->filter_seo_field( 'rank_math_title', $v ), 20 );
 			add_filter( 'rank_math/frontend/description', fn( mixed $v ): mixed => $this->filter_seo_field( 'rank_math_description', $v ), 20 );
 			add_filter( 'rank_math/opengraph/facebook/og_locale', fn(): string => Router::locale_to_og_locale( $this->router->get_current_locale() ), 20 );
 			add_filter( 'rank_math/opengraph/twitter/title', fn( mixed $v ): mixed => $this->filter_seo_field( 'rank_math_twitter_title', $v ), 20 );
 			add_filter( 'rank_math/opengraph/twitter/description', fn( mixed $v ): mixed => $this->filter_seo_field( 'rank_math_twitter_description', $v ), 20 );
-			add_filter( 'rank_math/frontend/canonical', array( $this, 'filter_external_canonical' ), 20 );
 
 			add_filter( 'aioseo_title', fn( mixed $v ): mixed => $this->filter_seo_field( '_aioseo_title', $v ), 20 );
 			add_filter( 'aioseo_description', fn( mixed $v ): mixed => $this->filter_seo_field( '_aioseo_description', $v ), 20 );
-			add_filter( 'aioseo_canonical_url', array( $this, 'filter_external_canonical' ), 20 );
 
 			add_filter( 'seopress_titles_title', fn( mixed $v ): mixed => $this->filter_seo_field( '_seopress_titles_title', $v ), 20 );
 			add_filter( 'seopress_titles_desc', fn( mixed $v ): mixed => $this->filter_seo_field( '_seopress_titles_desc', $v ), 20 );
-			add_filter( 'seopress_titles_canonical', array( $this, 'filter_external_canonical' ), 20 );
 
 			add_filter( 'document_title_parts', array( $this, 'filter_core_seo_title' ), 25 );
 			add_action( 'wp_head', array( $this, 'output_core_meta_description' ), 6 );
@@ -531,28 +538,16 @@ final class SeoTranslator {
 	}
 
 	public function filter_external_canonical( mixed $canonical ): mixed {
-		if ( ! is_string( $canonical ) || '' === trim( $canonical ) || ! $this->router->is_secondary_language() ) {
+		$prefix_default = ! empty( $this->settings->get( 'prefix_default_locale', false ) );
+		if ( ! is_string( $canonical ) || '' === trim( $canonical ) || ( ! $this->router->is_secondary_language() && ! $prefix_default ) ) {
+			return $canonical;
+		}
+		if ( str_ends_with( strtolower( (string) ( wp_parse_url( $canonical, PHP_URL_PATH ) ?? '' ) ), '.xml' ) ) {
 			return $canonical;
 		}
 		return Router::strip_tracking_params(
 			$this->router->localize_internal_url( $canonical, $this->router->get_current_locale() )
 		);
-	}
-
-	/**
-	 * Ensure Core WP XML sitemap entries expose localized alternates cleanly.
-	 *
-	 * @param array<string, mixed> $entry     Sitemap entry.
-	 * @param \WP_Post             $post      Post object.
-	 * @param string               $post_type Post type slug.
-	 * @return array<string, mixed>
-	 */
-	public function filter_core_sitemap_entry( array $entry, \WP_Post $post, string $post_type ): array {
-		if ( empty( $entry['loc'] ) || ! $this->router->is_secondary_language() ) {
-			return $entry;
-		}
-		$entry['loc'] = $this->router->get_url_for_locale( (string) $entry['loc'], $this->router->get_current_locale() );
-		return $entry;
 	}
 
 	private function filter_seo_field( string $meta_key, mixed $current_val ): mixed {
@@ -633,9 +628,6 @@ final class SeoTranslator {
 		if ( '' === $slug || $slug === rawurldecode( $orig_slug ) || ! SlugRouter::is_clean_unicode_slug( $slug ) ) {
 			return $url;
 		}
-		$wire_slug = rawurlencode( $slug );
-		$pattern   = '#/' . preg_quote( $orig_slug, '#' ) . '(?=/|$|\?|\#)#';
-		$updated   = preg_replace( $pattern, '/' . $wire_slug, $url, 1 );
-		return is_string( $updated ) ? $updated : $url;
+		return SlugRouter::replace_slug_segment_in_url( $url, $orig_slug, $slug );
 	}
 }

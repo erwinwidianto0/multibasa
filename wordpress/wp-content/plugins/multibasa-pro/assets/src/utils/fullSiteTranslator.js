@@ -317,7 +317,18 @@ export async function runFullSiteTranslation({
 				const dType = dom.type === 'core' ? 'WP Core' : dom.type === 'theme' ? 'Tema' : 'Plugin';
 				const label = `${prefix} · ${dType}: ${dom.name}`;
 				emit(loc, label);
-				const gRes = await api.startGettextAiBatch(dom.domain, loc).catch(() => null);
+				let gErr = null;
+				const gRes = await api.startGettextAiBatch(dom.domain, loc).catch((err) => {
+					gErr = err;
+					return null;
+				});
+				if (gErr || (gRes && gRes.ok === false && gRes.message)) {
+					errCount += 1;
+					onNotify?.(
+						`${nativeName} · ${dom.name}: ${gErr?.message || gRes?.message || 'Gagal memulai terjemahan katalog.'}`,
+						'err'
+					);
+				}
 				const gJobId = gRes?.job?.id || gRes?.job_id || 0;
 				if (gJobId > 0) {
 					await runJobIdToCompletion({

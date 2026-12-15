@@ -129,7 +129,7 @@ final class LiveEditorTest {
 		$this->assertTrue( str_contains( $pro_editor_js, 'visualChunks' ), 'Pro Live Editor Auto Translate must chunk large Elementor pages safely.' );
 		$this->assertTrue( str_contains( $pro_editor_js, 'localeSteps' ), 'Pro Live Editor Auto Translate must isolate heavy scopes before chunked visual batches.' );
 		$this->assertTrue( str_contains( $pro_editor_js, 'stripHtmlText' ), 'Pro Live Editor Auto Translate must strip HTML error tags before rendering notice.' );
-		$this->assertTrue( str_contains( $pro_editor_js, '!localState.autoScopes.overwrite' ), 'Pro Auto Translate visual filter must honor overwrite_manual toggle.' );
+		$this->assertTrue( str_contains( $pro_editor_js, 'lockedScopes.overwrite' ), 'Pro Auto Translate visual filter must honor locked overwrite_manual snapshot toggle.' );
 
 		$pro_rest = (string) file_get_contents( dirname( ABSPATH ) . '/multibasa-pro/src/Admin/ProRestController.php' );
 		$this->assertTrue( str_contains( $pro_rest, 'count( $to_translate ) >= 400' ), 'Pro REST auto-translate-page must not truncate at 60 strings.' );

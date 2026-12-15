@@ -388,6 +388,7 @@ final class QueueWorker {
 					$job_id,
 					array(
 						'failed_items' => $failed,
+						'retry_count'  => 0,
 						'payload'      => $payload,
 						'last_error'   => $e->getMessage(),
 					)

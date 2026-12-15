@@ -182,11 +182,12 @@ export default function ContentManagerTab({
 	}, [bulkModalOpen]);
 
 	const openBulkListModal = () => {
-		if (allRunning || total === 0 || targets.length === 0) return;
-		setBulkLangMode('current');
+		if (allRunning || targets.length === 0 || (total === 0 && targets.length <= 1)) return;
+		const defaultMode = total === 0 && targets.length > 1 ? 'all' : 'current';
+		setBulkLangMode(defaultMode);
 		setBulkOverwrite(false);
 		setBulkModalOpen(true);
-		runBulkScanForMode('current');
+		runBulkScanForMode(defaultMode);
 	};
 
 	const startBulkListTranslate = async () => {
@@ -734,7 +735,7 @@ export default function ContentManagerTab({
 								variant="primary"
 								size="sm"
 								data-testid="mlbs-bulk-list-btn"
-								disabled={loading || total === 0 || allRunning || targets.length === 0}
+								disabled={loading || allRunning || targets.length === 0 || (total === 0 && targets.length <= 1)}
 								onClick={openBulkListModal}
 							>
 								<Sparkles size={14} strokeWidth={1.75} aria-hidden="true" />

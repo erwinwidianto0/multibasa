@@ -382,10 +382,11 @@ final class SiteHealth {
 				'xml_sitemap'      => array(
 					'label' => __( 'XML Sitemap Multibahasa', 'multibasa' ),
 					'value' => sprintf(
-						'%s (%s, %d bahasa target)',
+						'%s [%s] (%s, %d bahasa target)',
 						(string) ( $sitemap['label'] ?? 'WordPress Core' ),
+						(string) ( $sitemap['mode'] ?? 'child' ),
 						(string) ( $sitemap['index_url'] ?? '' ),
-						count( (array) ( $sitemap['language_sitemaps'] ?? array() ) )
+						count( (array) ( $sitemap['languages'] ?? $sitemap['language_sitemaps'] ?? array() ) )
 					),
 				),
 			),

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from '@wordpress/element';
+import { useEffect, useRef, useState } from '@wordpress/element';
 import { api as proApi } from '../api/proClient';
 import { pickText } from '../../../../multibasa/assets/src/admin/i18n/ui';
 import ActiveProgressCard from './ActiveProgressCard';
@@ -15,13 +15,16 @@ import {
 
 export default function ProQueueShell({ settings, uiLang = 'id', onNotify }) {
 	const queue = useQueueStore();
+	const [pollTick, setPollTick] = useState(0);
 	const uiLangRef = useRef(uiLang);
 	const notifyRef = useRef(onNotify);
+	const activeJobRef = useRef(queue.activeJob);
 	const pollRef = useRef(null);
 	const countdownRef = useRef(null);
 
 	uiLangRef.current = uiLang;
 	notifyRef.current = onNotify;
+	activeJobRef.current = queue.activeJob;
 
 	useEffect(() => {
 		const refreshLiveJob = () => {
@@ -32,7 +35,7 @@ export default function ProQueueShell({ settings, uiLang = 'id', onNotify }) {
 					const live = list.find((j) => ['queued', 'running', 'paused'].includes(j.status));
 					if (live) {
 						updateQueueStoreState({ activeJob: live });
-					} else {
+					} else if (activeJobRef.current?.status !== 'failed') {
 						updateQueueStoreState({ activeJob: null, waitSeconds: 0, remainingLocales: 0 });
 					}
 				})
@@ -114,6 +117,13 @@ export default function ProQueueShell({ settings, uiLang = 'id', onNotify }) {
 							updateQueueStoreState({ waitSeconds: Number(res.wait_seconds) });
 							return;
 						}
+						if (res.locked && ['queued', 'running'].includes(res.job.status)) {
+							setPollTick((n) => n + 1);
+							return;
+						}
+						if (['queued', 'running'].includes(res.job.status)) {
+							setPollTick((n) => n + 1);
+						}
 						if (res.job.status === 'completed') {
 							updateQueueStoreState({ waitSeconds: 0 });
 							const multi = getMultiQueueState();
@@ -179,6 +189,7 @@ export default function ProQueueShell({ settings, uiLang = 'id', onNotify }) {
 		activeJob?.retry_count,
 		activeJob?.updated_at,
 		queue.waitSeconds,
+		pollTick,
 	]);
 
 	return (

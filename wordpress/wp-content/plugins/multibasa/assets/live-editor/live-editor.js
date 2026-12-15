@@ -38,6 +38,18 @@
 		close: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>'
 	};
 
+	var entityDecoderEl = null;
+	function decodeHtmlEntities(str) {
+		var s = String(str == null ? '' : str);
+		if (!s || s.indexOf('&') === -1) return s;
+		if (!entityDecoderEl && typeof document !== 'undefined') {
+			entityDecoderEl = document.createElement('textarea');
+		}
+		if (!entityDecoderEl) return s;
+		entityDecoderEl.innerHTML = s;
+		return entityDecoderEl.value;
+	}
+
 	function normalizeTextStr(str) {
 		return String(str == null ? '' : str)
 			.replace(/[\s\u00a0\u200b-\u200d\ufeff]+/g, ' ')
@@ -45,11 +57,10 @@
 	}
 
 	function stripHtmlErrorText(rawMsg, status) {
-		var s = String(rawMsg == null ? '' : rawMsg)
-			.replace(/<[^>]*>/g, ' ')
+		var s = decodeHtmlEntities(String(rawMsg == null ? '' : rawMsg).replace(/<[^>]*>/g, ' '))
 			.replace(/\s+/g, ' ')
 			.trim();
-		return s || ('HTTP ' + status);
+		return s || (status ? ('HTTP ' + status) : '');
 	}
 
 	function resolveFromMap(mapObj, key) {
@@ -62,7 +73,19 @@
 		if (nk && Object.prototype.hasOwnProperty.call(mapObj, nk)) {
 			return mapObj[nk];
 		}
+		var dk = decodeHtmlEntities(nk);
+		if (dk && dk !== nk && Object.prototype.hasOwnProperty.call(mapObj, dk)) {
+			return mapObj[dk];
+		}
 		return undefined;
+	}
+
+	function refreshNonceFromResponse(res) {
+		if (!res || !res.headers || typeof res.headers.get !== 'function') return;
+		var freshNonce = res.headers.get('X-WP-Nonce');
+		if (freshNonce) {
+			cfg.nonce = freshNonce;
+		}
 	}
 
 	function apiFetch(path, opts) {
@@ -77,10 +100,14 @@
 			headers: headers,
 			body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
 		}).then(function (res) {
+			refreshNonceFromResponse(res);
 			return res.json().catch(function () {
 				return {};
 			}).then(function (data) {
 				if (!res.ok) {
+					if (res.status === 401 || (res.status === 403 && data && data.code === 'rest_cookie_invalid_nonce')) {
+						throw new Error(t('Sesi WordPress kadaluarsa. Muat ulang halaman ini atau login kembali untuk melanjutkan.', 'WordPress session expired. Refresh this page or log in again to continue.'));
+					}
 					throw new Error(stripHtmlErrorText(data && data.message, res.status));
 				}
 				return data;
@@ -153,8 +180,84 @@
 	var ADMIN_TEXTS_INDEX = Array.isArray(cfg.adminTextsIndex) ? cfg.adminTextsIndex : [];
 
 	var mediaSearchTimer = null;
+	var contextReqSeq = 0;
+	var snapshotReqSeq = 0;
+	var mediaReqSeq = 0;
+	var pendingBackgroundRender = false;
+	var isRestoringFocus = false;
 
 	var iframeEl = null;
+
+	function isUserTypingInDraft() {
+		var ae = document.activeElement;
+		if (!ae) return false;
+		return ae.id === 'mlbs-le-draft' || ae.id === 'mlbs-le-link-draft';
+	}
+
+	function isDraftDirty() {
+		if (!state.selected) return false;
+		var curText = String(state.draftText || '');
+		var origText = String(state.selected.translated || '');
+		if (curText !== origText) return true;
+		if (state.selected.linkHref) {
+			var resLink = resolveLinkHrefState(state.selected.linkHref);
+			if (String(state.draftLinkUrl || '').trim() !== String(resLink.draftUrl || '').trim()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	function revertPreviewForSelected() {
+		var sel = state.selected;
+		if (!sel || !sel.domId) return;
+		if (sel.isHtml) {
+			postToFrame({ type: 'mlbs:restore-block-html', id: sel.domId });
+			return;
+		}
+		postToFrame({
+			type: 'mlbs:patch-item',
+			id: sel.domId,
+			value: sel.translated || '',
+			fallbackSource: sel.source || '',
+			matchSource: sel.renderedText || sel.source || '',
+			attr: sel.attr || 'text',
+			isHtml: false,
+		});
+	}
+
+	function syncDomItemRendered(domId, prevRendered, newRendered, attrName) {
+		var nextClean = normalizeTextStr(newRendered || '');
+		var prevClean = normalizeTextStr(prevRendered || '');
+		var targetAttr = attrName || 'text';
+		if (!nextClean || !Array.isArray(state.domItems)) return;
+		for (var i = 0; i < state.domItems.length; i++) {
+			var di = state.domItems[i];
+			if (!di) continue;
+			var isExact = domId && di.id === domId;
+			var isSameText = prevClean && (di.attr || 'text') === targetAttr && (normalizeTextStr(di.source) === prevClean || normalizeTextStr(di.current) === prevClean);
+			if (isExact || isSameText) {
+				di.source = nextClean;
+				di.current = nextClean;
+			}
+		}
+	}
+
+	function autoGrowTextarea(el) {
+		if (!el || el.tagName !== 'TEXTAREA') return;
+		el.style.height = 'auto';
+		var nextH = Math.min(360, Math.max(62, el.scrollHeight + 2));
+		el.style.height = nextH + 'px';
+	}
+
+	function scheduleSidebarRender(force) {
+		if (!force && isUserTypingInDraft()) {
+			pendingBackgroundRender = true;
+			return;
+		}
+		pendingBackgroundRender = false;
+		renderSidebar();
+	}
 
 	function postToFrame(payload) {
 		if (iframeEl && iframeEl.contentWindow) {
@@ -215,19 +318,38 @@
 			}
 			return false;
 		}
-		function getDocElDomPath(el, docBody) {
+		function isUniqueDocAnchor(docObj, kind, val, cacheObj) {
+			if (!docObj || !val) return false;
+			if (Object.prototype.hasOwnProperty.call(cacheObj, val)) {
+				return cacheObj[val];
+			}
+			var isUniq = false;
+			try {
+				var sel = kind === 'id'
+					? ('[id="' + val.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"]')
+					: ('[data-id="' + val.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"]');
+				isUniq = docObj.querySelectorAll(sel).length === 1;
+			} catch (_e) {
+				isUniq = false;
+			}
+			cacheObj[val] = isUniq;
+			return isUniq;
+		}
+		var docUniqueIdCache = Object.create(null);
+		var docUniqueDataIdCache = Object.create(null);
+		function getDocElDomPath(el, docBody, docObj) {
 			if (!el || el.nodeType !== 1) return '';
 			var parts = [];
 			var cur = el;
-			while (cur && cur.nodeType === 1 && cur !== docBody && parts.length < 18) {
+			while (cur && cur.nodeType === 1 && cur !== docBody) {
 				var tag = cur.tagName.toLowerCase();
 				var dataId = cur.getAttribute ? (cur.getAttribute('data-id') || '').trim() : '';
-				if (dataId && /^[a-zA-Z0-9_-]{4,32}$/.test(dataId)) {
+				if (dataId && /^[a-zA-Z0-9_-]{4,32}$/.test(dataId) && isUniqueDocAnchor(docObj, 'data-id', dataId, docUniqueDataIdCache)) {
 					parts.unshift('[data-id="' + dataId + '"]');
 					break;
 				}
 				var elId = (cur.id || '').trim();
-				if (elId && !/^\d+$/.test(elId) && /^[a-zA-Z][a-zA-Z0-9_-]{1,48}$/.test(elId) && !/(?:^mlbs-|-\d{6,}$)/.test(elId)) {
+				if (elId && !/^\d+$/.test(elId) && /^[a-zA-Z][a-zA-Z0-9_-]{1,48}$/.test(elId) && !/(?:^mlbs-|-\d{6,}$)/.test(elId) && isUniqueDocAnchor(docObj, 'id', elId, docUniqueIdCache)) {
 					parts.unshift('#' + elId);
 					break;
 				}
@@ -311,16 +433,16 @@
 				var tn;
 				while ((tn = walker.nextNode())) {
 					var pe = tn.parentElement;
-					var tPath = getDocElDomPath(pe, doc.body) + ':t' + getDocTextOrd(pe, tn);
-					var pPath = pe.parentElement ? getDocElDomPath(pe.parentElement, doc.body) : '';
+					var tPath = getDocElDomPath(pe, doc.body, doc) + ':t' + getDocTextOrd(pe, tn);
+					var pPath = pe.parentElement ? getDocElDomPath(pe.parentElement, doc.body, doc) : '';
 					pushEntry(detectRegionOnNode(pe), 'text', tn.nodeValue, tPath, pPath, getDocParentSig(pe));
 				}
 				doc.body.querySelectorAll('*').forEach(function (el) {
 					if (skipTags[el.tagName] || el.closest(ignoredClosestSel)) return;
 					var tag = el.tagName.toLowerCase();
 					var reg = detectRegionOnNode(el);
-					var elPath = getDocElDomPath(el, doc.body);
-					var pPath = el.parentElement ? getDocElDomPath(el.parentElement, doc.body) : '';
+					var elPath = getDocElDomPath(el, doc.body, doc);
+					var pPath = el.parentElement ? getDocElDomPath(el.parentElement, doc.body, doc) : '';
 					var pSig = getDocParentSig(el);
 					if (tag === 'img') {
 						var dImg = (el.getAttribute('data-orig-src') || el.getAttribute('data-litespeed-src') || el.getAttribute('data-lazy-src') || el.getAttribute('data-src') || el.getAttribute('src') || '').trim();
@@ -352,12 +474,14 @@
 					if (tag === 'a') {
 						var dHref = (el.getAttribute('href') || '').trim();
 						if (dHref && dHref !== '#' && dHref.indexOf('javascript:') !== 0) {
-							try {
-								var du = new URL(dHref, ORIGIN);
-								du.searchParams.delete('mlbs_live_preview');
-								du.searchParams.delete('mlbs_live_editor');
-								dHref = du.toString();
-							} catch (_e) {}
+							if (dHref.indexOf('mlbs_live_preview') !== -1 || dHref.indexOf('mlbs_live_editor') !== -1) {
+								try {
+									var du = new URL(dHref, ORIGIN);
+									du.searchParams.delete('mlbs_live_preview');
+									du.searchParams.delete('mlbs_live_editor');
+									dHref = du.toString();
+								} catch (_e) {}
+							}
 							pushEntry(reg === 'header' || reg === 'footer' ? reg : 'content', 'href', dHref, elPath + '@href', pPath, pSig);
 						}
 					}
@@ -398,12 +522,11 @@
 		var items = buildUnifiedItems();
 		if (state.selected.isHtml && state.selected.source && state.contextData) {
 			var blockTr = resolveFromMap(state.contextData.visual_map, state.selected.source);
-			if (blockTr !== undefined) {
-				var wasBlockPristine = state.draftText === (state.selected.translated || '');
-				state.selected = Object.assign({}, state.selected, { translated: blockTr });
-				if (wasBlockPristine) {
-					state.draftText = blockTr;
-				}
+			var wasBlockPristine = state.draftText === (state.selected.translated || '');
+			var nextBlockTr = blockTr !== undefined ? blockTr : '';
+			state.selected = Object.assign({}, state.selected, { translated: nextBlockTr });
+			if (wasBlockPristine) {
+				state.draftText = nextBlockTr;
 			}
 			return;
 		}
@@ -417,14 +540,15 @@
 				domId: preservedDomId,
 				linkHref: preservedLink,
 			});
-			if (wasPristine && updated.translated) {
-				state.draftText = updated.translated;
+			if (wasPristine) {
+				state.draftText = updated.translated || '';
 			}
 		}
 	}
 
 	function loadDefaultLanguageSnapshot(defaultUrl) {
 		if (!defaultUrl || defaultUrl === state.defaultSnapshotUrl) return;
+		var reqSeq = ++snapshotReqSeq;
 		state.defaultSnapshotUrl = defaultUrl;
 		state.defaultDomBuckets = {};
 		state.defaultDomPaths = {};
@@ -435,13 +559,14 @@
 		fetch(clean.toString(), { credentials: 'same-origin' })
 			.then(function (r) { return r.ok ? r.text() : ''; })
 			.then(function (html) {
+				if (reqSeq !== snapshotReqSeq) return;
 				if (html) {
 					var snap = extractDefaultSnapshotData(html);
 					state.defaultDomBuckets = snap.buckets;
 					state.defaultDomPaths = snap.paths;
 					state.defaultParentSigs = snap.parentSigs;
 					refreshSelectedFromFreshItems();
-					renderSidebar();
+					scheduleSidebarRender(false);
 				}
 			})
 			.catch(function () {});
@@ -451,9 +576,15 @@
 		var list = [];
 		var ctx = state.contextData || {};
 
+		function cleanPlainDisplay(raw, isHtmlField) {
+			var s = String(raw == null ? '' : raw);
+			return isHtmlField ? s : decodeHtmlEntities(s);
+		}
+
 		// 1. Structured Post / Page / Product Fields
 		(ctx.post_fields || []).forEach(function (f) {
 			if (!String(f.source || '').trim() && !String(f.translated || '').trim()) return;
+			var isHtmlPost = f.key === 'post_content' || f.key === 'post_excerpt';
 			list.push({
 				uid: 'post:' + f.key,
 				kind: 'post_field',
@@ -461,8 +592,8 @@
 				fieldKey: f.key,
 				region: 'content',
 				typeLabel: f.label || f.key,
-				source: f.source || '',
-				translated: f.translated || '',
+				source: cleanPlainDisplay(f.source || '', isHtmlPost),
+				translated: cleanPlainDisplay(f.translated || '', isHtmlPost),
 				multiline: Boolean(f.multiline),
 				isManual: Boolean(f.is_manual),
 			});
@@ -470,6 +601,7 @@
 
 		// 2. Elementor v3/v4 Blocks
 		(ctx.elementor_fields || []).forEach(function (ef) {
+			var isHtmlEl = String(ef.source || '').indexOf('<') !== -1;
 			list.push({
 				uid: 'el:' + ef.path,
 				kind: 'elementor',
@@ -477,8 +609,8 @@
 				fieldKey: ef.path,
 				region: 'content',
 				typeLabel: ef.label || 'Blok Elementor',
-				source: ef.source || '',
-				translated: ef.translated || '',
+				source: cleanPlainDisplay(ef.source || '', isHtmlEl),
+				translated: cleanPlainDisplay(ef.translated || '', isHtmlEl),
 				multiline: true,
 				isManual: false,
 			});
@@ -500,8 +632,8 @@
 				fieldKey: ef.key,
 				region: isSlug ? 'content' : 'seo',
 				typeLabel: ef.label || (isSlug ? 'URL Slug (UTF-8)' : ef.key),
-				source: ef.source || '',
-				translated: ef.translated || '',
+				source: cleanPlainDisplay(ef.source || '', false),
+				translated: cleanPlainDisplay(ef.translated || '', false),
 				multiline: Boolean(ef.multiline),
 				isManual: Boolean(ef.is_manual),
 				isSlug: isSlug,
@@ -527,8 +659,8 @@
 				fieldKey: stf.key,
 				region: 'header',
 				typeLabel: 'Header · ' + (stf.label || stf.key),
-				source: stf.source || '',
-				translated: stf.translated || '',
+				source: cleanPlainDisplay(stf.source || '', false),
+				translated: cleanPlainDisplay(stf.translated || '', false),
 				multiline: false,
 				isManual: Boolean(stf.is_manual),
 			});
@@ -543,6 +675,8 @@
 		var isViewingDefault = state.editLocale === activeDefLocale;
 		var activeObjId = Number((state.pageContext && (state.pageContext.postId || state.pageContext.termId)) || 0);
 		domResolvedById = Object.create(null);
+		var domByH1Text = {};
+		var domEntryById = {};
 
 		(state.domItems || []).forEach(function (d) {
 			var rendered = normalizeTextStr(d.source || '');
@@ -585,14 +719,27 @@
 			);
 
 			if (!revHijackedByOtherObj && revHit && revHit.source) {
-				// Layer 1: Exact prioritized reverse lookup (this page's visual_string -> active post/Elementor/site -> DB)
+				// Layer 1: Exact prioritized reverse lookup (this page's visual_string -> active post/Elementor/site -> DB).
+				// Guard: do not bind a body subheading/paragraph (<h2>, <h3>, <p>, etc.) to `post_title` when its text
+				// happens to duplicate the post title — keep it editable/clearable independently as a body segment.
+				var isPostTitleHit = revHit.kind === 'post_field' && revHit.field_key === 'post_title';
+				var domTypeStr = String(d.typeLabel || '');
+				var isNonTitleBodyTag = /<(?:h[2-6]|p|li|td|th|blockquote|figcaption|summary|label|button|a|span)>$/i.test(domTypeStr);
 				trueSource = revHit.source;
 				currentTr = revHit.translated || rendered;
-				resolvedKind = revHit.kind || 'visual_string';
-				resolvedObjId = Number(revHit.object_id || 0);
-				resolvedFieldKey = revHit.field_key || '';
-				isGlobal = Boolean(revHit.is_global);
-				isManual = Boolean(revHit.is_manual);
+				if (isPostTitleHit && isNonTitleBodyTag) {
+					resolvedKind = 'visual_string';
+					resolvedObjId = 0;
+					resolvedFieldKey = '';
+					isGlobal = false;
+					isManual = false;
+				} else {
+					resolvedKind = revHit.kind || 'visual_string';
+					resolvedObjId = Number(revHit.object_id || 0);
+					resolvedFieldKey = revHit.field_key || '';
+					isGlobal = Boolean(revHit.is_global);
+					isManual = Boolean(revHit.is_manual);
+				}
 			} else {
 				var gettextSrc = resolveFromMap(gettextRev, rendered);
 				if (gettextSrc) {
@@ -623,6 +770,9 @@
 				}
 			}
 
+			var isNonHtmlDom = true;
+			var cleanTrueSource = cleanPlainDisplay(trueSource, !isNonHtmlDom);
+			var cleanCurrentTr = cleanPlainDisplay(currentTr, !isNonHtmlDom);
 			var mappedRegion = d.region === 'sidebar' ? 'footer' : d.region;
 			var resolvedEntry = {
 				uid: 'dom:' + d.id,
@@ -634,17 +784,25 @@
 				typeLabel: d.typeLabel || 'Teks Halaman',
 				attr: d.attr || 'text',
 				renderedText: rendered,
-				source: trueSource,
-				translated: currentTr,
-				multiline: trueSource.length > 90,
+				source: cleanTrueSource,
+				translated: cleanCurrentTr,
+				multiline: cleanTrueSource.length > 90,
 				isGlobal: isGlobal,
 				isManual: isManual,
 				hidden: Boolean(d.hidden),
 				scope: d.scope || 'light',
 			};
 
-			// Store per-domId lookup BEFORE region|attr|rendered deduplication so every distinct DOM node stays exact!
+			// Store per-domId lookup & H1 title index BEFORE region|attr|rendered deduplication so a nav link in <header>
+			// sharing the page title text can never hide the page's <h1> from `post:post_title` linking!
 			domResolvedById[d.id] = resolvedEntry;
+			domEntryById[d.id] = resolvedEntry;
+			if ((resolvedEntry.attr || 'text') === 'text' && /<h1>$/i.test(String(resolvedEntry.typeLabel || ''))) {
+				var h1SrcNorm = normalizeTextStr(decodeHtmlEntities(resolvedEntry.source || ''));
+				var h1RenNorm = normalizeTextStr(decodeHtmlEntities(resolvedEntry.renderedText || ''));
+				if (h1SrcNorm && !domByH1Text[h1SrcNorm]) domByH1Text[h1SrcNorm] = d.id;
+				if (h1RenNorm && !domByH1Text[h1RenNorm]) domByH1Text[h1RenNorm] = d.id;
+			}
 
 			var dedupeKey = d.region + '|' + d.attr + '|' + rendered;
 			if (seenDomKeys[dedupeKey]) return;
@@ -653,13 +811,14 @@
 			list.push(resolvedEntry);
 		});
 
-		// Link structured items (el:*, post:*, site:*) to their rendered domId (region-aware before generic fallback)
+		// Link structured items (el:*, post:*, site:*) to their rendered domId and remove duplicate dom:* entries to prevent double-counting.
 		var domByText = {};
 		var domByRegionText = {};
 		list.forEach(function (it) {
 			if (!it.domId) return;
-			var srcNorm = normalizeTextStr(it.source || '');
-			var renNorm = normalizeTextStr(it.renderedText || '');
+			domEntryById[it.domId] = it;
+			var srcNorm = normalizeTextStr(decodeHtmlEntities(it.source || ''));
+			var renNorm = normalizeTextStr(decodeHtmlEntities(it.renderedText || ''));
 			if (srcNorm) {
 				var rkSrc = it.region + '|' + srcNorm;
 				if (!domByRegionText[rkSrc]) domByRegionText[rkSrc] = it.domId;
@@ -671,29 +830,78 @@
 				if (!domByText[renNorm]) domByText[renNorm] = it.domId;
 			}
 		});
+		var claimedDomIds = Object.create(null);
 		list.forEach(function (it) {
 			if (it.domId) return;
-			var plainSrc = normalizeTextStr(String(it.source || '').replace(/<[^>]*>/g, ' '));
-			var plainTr = normalizeTextStr(String(it.translated || '').replace(/<[^>]*>/g, ' '));
-			if (plainTr && (domByRegionText[it.region + '|' + plainTr] || domByText[plainTr])) {
-				it.domId = domByRegionText[it.region + '|' + plainTr] || domByText[plainTr];
-			} else if (plainSrc && (domByRegionText[it.region + '|' + plainSrc] || domByText[plainSrc])) {
-				it.domId = domByRegionText[it.region + '|' + plainSrc] || domByText[plainSrc];
+			var plainSrc = normalizeTextStr(decodeHtmlEntities(String(it.source || '').replace(/<[^>]*>/g, ' ')));
+			var plainTr = normalizeTextStr(decodeHtmlEntities(String(it.translated || '').replace(/<[^>]*>/g, ' ')));
+			var isPostTitleField = it.kind === 'post_field' && it.fieldKey === 'post_title';
+			var linkedId = '';
+			if (isPostTitleField) {
+				// Prefer the rendered <h1> (even when wrapped inside theme <header class="entry-header"> after nav links) over any body <h2>.
+				if (plainTr && domByH1Text[plainTr]) {
+					linkedId = domByH1Text[plainTr];
+				} else if (plainSrc && domByH1Text[plainSrc]) {
+					linkedId = domByH1Text[plainSrc];
+				}
+			}
+			if (!linkedId && plainTr && (domByRegionText[it.region + '|' + plainTr] || domByText[plainTr])) {
+				linkedId = domByRegionText[it.region + '|' + plainTr] || domByText[plainTr];
+			} else if (!linkedId && plainSrc && (domByRegionText[it.region + '|' + plainSrc] || domByText[plainSrc])) {
+				linkedId = domByRegionText[it.region + '|' + plainSrc] || domByText[plainSrc];
+			}
+			// Never let `post:post_title` hijack a body subheading/paragraph/link (<h2>, <p>, <a>, etc.) inside post_content!
+			if (isPostTitleField && linkedId && domEntryById[linkedId]) {
+				var candType = String(domEntryById[linkedId].typeLabel || '');
+				if (/<(?:h[2-6]|p|li|td|th|blockquote|figcaption|summary|label|button|a|span)>$/i.test(candType)) {
+					linkedId = '';
+				}
+			}
+			if (linkedId) {
+				it.domId = linkedId;
+				var matchedDom = domEntryById[linkedId];
+				if (matchedDom && matchedDom.uid && matchedDom.uid.indexOf('dom:') === 0 && (matchedDom.attr || 'text') === 'text') {
+					var matchedPlainSrc = normalizeTextStr(decodeHtmlEntities(matchedDom.source || ''));
+					var matchedPlainRen = normalizeTextStr(decodeHtmlEntities(matchedDom.renderedText || ''));
+					// Claim duplicate dom:* item when it represents the exact same structured field (not a multi-paragraph post_content body).
+					if ((plainSrc && (matchedPlainSrc === plainSrc || matchedPlainRen === plainSrc)) ||
+						(plainTr && (matchedPlainSrc === plainTr || matchedPlainRen === plainTr))) {
+						claimedDomIds[linkedId] = true;
+						if (!it.renderedText && matchedDom.renderedText) {
+							it.renderedText = matchedDom.renderedText;
+						}
+						domResolvedById[linkedId] = it;
+					}
+				}
 			}
 		});
+
+		if (Object.keys(claimedDomIds).length > 0) {
+			list = list.filter(function (it) {
+				return !(it.uid && it.uid.indexOf('dom:') === 0 && claimedDomIds[it.domId]);
+			});
+		}
 
 		return list;
 	}
 
 	function loadMediaLibrary() {
-		var wasSearchFocused = document.activeElement && document.activeElement.id === 'mlbs-le-media-search';
+		var seBefore = document.activeElement && document.activeElement.id === 'mlbs-le-media-search' ? document.activeElement : null;
+		var selStart = seBefore && typeof seBefore.selectionStart === 'number' ? seBefore.selectionStart : null;
+		var selEnd = seBefore && typeof seBefore.selectionEnd === 'number' ? seBefore.selectionEnd : null;
+		var reqSeq = ++mediaReqSeq;
 		var reqPage = Math.max(1, Number(state.mediaPage || 1));
 		var pageCursor = (reqPage > 1 && state.mediaCursors && state.mediaCursors[reqPage]) ? state.mediaCursors[reqPage] : '';
 		state.mediaLoading = true;
 		renderSidebar();
-		if (wasSearchFocused) {
+		if (seBefore) {
 			var se = document.getElementById('mlbs-le-media-search');
-			if (se) { se.focus(); se.setSelectionRange(se.value.length, se.value.length); }
+			if (se) {
+				se.focus();
+				var posS = selStart !== null ? selStart : se.value.length;
+				var posE = selEnd !== null ? selEnd : posS;
+				try { se.setSelectionRange(posS, posE); } catch (_e) {}
+			}
 		}
 		var queryObj = {
 			search: state.mediaSearch || '',
@@ -706,7 +914,10 @@
 		var qs = new URLSearchParams(queryObj).toString();
 		apiFetch('/live-editor/media?' + qs)
 			.then(function (res) {
-				var stillFocused = document.activeElement && document.activeElement.id === 'mlbs-le-media-search';
+				if (reqSeq !== mediaReqSeq) return;
+				var activeSearch = document.activeElement && document.activeElement.id === 'mlbs-le-media-search' ? document.activeElement : null;
+				var sStart2 = activeSearch && typeof activeSearch.selectionStart === 'number' ? activeSearch.selectionStart : null;
+				var sEnd2 = activeSearch && typeof activeSearch.selectionEnd === 'number' ? activeSearch.selectionEnd : null;
 				state.mediaLoading = false;
 				state.mediaItems = Array.isArray(res.items) ? res.items : [];
 				state.mediaHasMore = Boolean(res.has_more);
@@ -717,12 +928,18 @@
 					delete state.mediaCursors[reqPage + 1];
 				}
 				renderSidebar();
-				if (stillFocused) {
+				if (activeSearch) {
 					var se2 = document.getElementById('mlbs-le-media-search');
-					if (se2) { se2.focus(); se2.setSelectionRange(se2.value.length, se2.value.length); }
+					if (se2) {
+						se2.focus();
+						var pS2 = sStart2 !== null ? sStart2 : se2.value.length;
+						var pE2 = sEnd2 !== null ? sEnd2 : pS2;
+						try { se2.setSelectionRange(pS2, pE2); } catch (_e) {}
+					}
 				}
 			})
 			.catch(function (err) {
+				if (reqSeq !== mediaReqSeq) return;
 				state.mediaLoading = false;
 				state.notice = { type: 'err', text: err.message || t('Gagal memuat Media Library.', 'Failed to load Media Library.') };
 				renderSidebar();
@@ -731,6 +948,7 @@
 
 	function uploadMediaFile(file) {
 		if (!file || state.mediaUploading) return;
+		var reqUid = state.selected ? state.selected.uid : '';
 		state.mediaUploading = true;
 		renderSidebar();
 		var fd = new FormData();
@@ -742,6 +960,7 @@
 			body: fd,
 		})
 			.then(function (res) {
+				refreshNonceFromResponse(res);
 				return res.json().catch(function () { return {}; }).then(function (data) {
 					if (!res.ok) throw new Error(stripHtmlErrorText(data && data.message, res.status));
 					return data;
@@ -749,11 +968,18 @@
 			})
 			.then(function (res) {
 				state.mediaUploading = false;
-				if (res.item && res.item.url && state.selected) {
+				if (res.item && res.item.url && state.selected && state.selected.uid === reqUid) {
 					state.draftText = res.item.url;
 					state.mediaOpen = false;
 					if (state.selected.domId) {
-						postToFrame({ type: 'mlbs:patch-item', id: state.selected.domId, value: res.item.url, matchSource: state.selected.source });
+						postToFrame({
+							type: 'mlbs:patch-item',
+							id: state.selected.domId,
+							value: res.item.url,
+							fallbackSource: state.selected.source,
+							matchSource: state.selected.renderedText || state.selected.source,
+							attr: state.selected.attr || 'src',
+						});
 					}
 					state.notice = { type: 'ok', text: t('Gambar diunggah! Klik "Simpan gambar" untuk menyimpan permanen.', 'Image uploaded! Click "Save image" to persist.') };
 				}
@@ -804,6 +1030,9 @@
 			renderSidebar();
 			return;
 		}
+		var reqLocale = state.editLocale;
+		var reqSel = state.selected;
+		var prevRendered = reqSel ? (reqSel.renderedText || reqSel.source || '') : '';
 		state.savingAdminText = true;
 		state.notice = null;
 		renderSidebar();
@@ -811,18 +1040,35 @@
 			method: 'POST',
 			body: {
 				field_key: entry.fieldKey,
-				locale: state.editLocale,
+				locale: reqLocale,
 				translated_text: val,
 			},
 		})
 			.then(function (res) {
+				if (state.editLocale !== reqLocale) return;
+				var savedOpt = (res && res.translated_text) || val;
 				state.notice = { type: 'ok', text: t('Tersimpan sebagai terjemahan opsi tema global (' + entry.label + ').', 'Saved as global theme option translation (' + entry.label + ').') };
-				if (state.selected && state.selected.domId) {
-					postToFrame({ type: 'mlbs:patch-item', id: state.selected.domId, value: (res && res.translated_text) || val, matchSource: state.selected.source });
+				if (reqSel && state.selected && state.selected.uid === reqSel.uid) {
+					reqSel.translated = savedOpt;
+					reqSel.renderedText = savedOpt;
+					state.draftText = savedOpt;
+				}
+				if (reqSel && reqSel.domId) {
+					syncDomItemRendered(reqSel.domId, prevRendered, savedOpt, reqSel.attr || 'text');
+					postToFrame({
+						type: 'mlbs:patch-item',
+						id: reqSel.domId,
+						value: savedOpt,
+						fallbackSource: reqSel.source || '',
+						commitRendered: true,
+						matchSource: prevRendered,
+						attr: reqSel.attr || 'text',
+					});
 				}
 				loadContext();
 			})
 			.catch(function (err) {
+				if (state.editLocale !== reqLocale) return;
 				state.notice = { type: 'err', text: stripHtmlErrorText(err && err.message) || t('Gagal menyimpan opsi tema.', 'Failed to save theme option.') };
 			})
 			.finally(function () {
@@ -848,7 +1094,15 @@
 		postToFrame({ type: 'mlbs:coverage-scan', includePseudo: Boolean(state.coverageIncludePseudo) });
 	}
 
-	function selectItem(item) {
+	function selectItem(item, opts) {
+		opts = opts || {};
+		if (state.selected && (!item || item.uid !== state.selected.uid) && !opts.skipDirtyCheck && isDraftDirty()) {
+			var discardOk = window.confirm(t('Ada perubahan yang belum disimpan. Buang perubahan dan lanjutkan?', 'You have unsaved changes. Discard them and continue?'));
+			if (!discardOk) {
+				return;
+			}
+			revertPreviewForSelected();
+		}
 		if (item && item.linkHref) {
 			var resolvedLink = resolveLinkHrefState(item.linkHref);
 			item = Object.assign({}, item, { linkHref: resolvedLink.origHref });
@@ -858,7 +1112,7 @@
 		}
 		state.selected = item;
 		state.unsupportedInfo = null;
-		state.hiddenHighlightNotice = Boolean(item && item.hidden);
+		state.hiddenHighlightNotice = Boolean(item && item.hidden && !isMetaRegionItem(item));
 		state.unmergedBackup = null;
 		state.draftText = item ? (item.translated || '') : '';
 		state.draftGlobal = Boolean(item && item.isGlobal);
@@ -866,41 +1120,56 @@
 		state.notice = null;
 		renderSidebar();
 		if (item && item.domId) {
-			postToFrame({ type: 'mlbs:highlight-item', id: item.domId });
+			postToFrame({ type: 'mlbs:highlight-item', id: item.domId, noScroll: Boolean(opts.fromPreview) });
 		}
 	}
 
 	function loadContext() {
+		var reqSeq = ++contextReqSeq;
+		var reqLocale = state.editLocale;
 		var p = state.pageContext || {};
 		var qs = new URLSearchParams({
 			post_id: String(p.postId || 0),
 			term_id: String(p.termId || 0),
 			page_key: String(p.pageKey || ''),
-			locale: state.editLocale,
+			locale: reqLocale,
 			url: p.currentUrl || '',
 		}).toString();
 
 		apiFetch('/live-editor/context?' + qs)
 			.then(function (res) {
+				if (reqSeq !== contextReqSeq || state.editLocale !== reqLocale) return;
 				state.contextData = res || {};
 				if (res.page_key) {
 					state.pageContext.pageKey = res.page_key;
 				}
 				refreshSelectedFromFreshItems();
-				renderSidebar();
+				scheduleSidebarRender(false);
 			})
 			.catch(function (err) {
+				if (reqSeq !== contextReqSeq || state.editLocale !== reqLocale) return;
 				state.notice = { type: 'err', text: err.message || t('Gagal memuat data halaman.', 'Failed to load page context.') };
-				renderSidebar();
+				scheduleSidebarRender(false);
 			});
 	}
 
 	function switchLocale(nextLocale) {
 		if (!nextLocale || nextLocale === state.editLocale) return;
+		if (isDraftDirty()) {
+			var discardOk = window.confirm(t('Ada perubahan yang belum disimpan. Buang perubahan dan ganti bahasa?', 'You have unsaved changes. Discard them and switch language?'));
+			if (!discardOk) {
+				var selEl = document.getElementById('mlbs-le-lang-sel');
+				if (selEl) selEl.value = state.editLocale;
+				return;
+			}
+			revertPreviewForSelected();
+		}
 		state.editLocale = nextLocale;
 		state.selected = null;
+		state.unmergedBackup = null;
 		state.notice = null;
-		var baseUrl = (cfg.languageUrls && cfg.languageUrls[nextLocale]) || cfg.exitUrl || window.location.href;
+		var pageLangUrls = (state.pageContext && state.pageContext.languageUrls) || cfg.languageUrls || {};
+		var baseUrl = pageLangUrls[nextLocale] || (cfg.languageUrls && cfg.languageUrls[nextLocale]) || cfg.exitUrl || window.location.href;
 		var nextPreview = new URL(baseUrl, ORIGIN);
 		nextPreview.searchParams.set('mlbs_live_preview', '1');
 		state.previewUrl = nextPreview.toString();
@@ -915,9 +1184,70 @@
 		renderSidebar();
 	}
 
+	function updateLocalContextAfterSave(item, savedVal, isDeleted) {
+		var ctx = state.contextData;
+		if (!ctx) return;
+		if (item.kind === 'visual_string' && item.source) {
+			ctx.visual_map = ctx.visual_map || {};
+			if (isDeleted || String(savedVal).trim() === '') {
+				delete ctx.visual_map[item.source];
+			} else {
+				ctx.visual_map[item.source] = savedVal;
+			}
+			if (ctx.reverse_map && item.renderedText && ctx.reverse_map[item.renderedText]) {
+				delete ctx.reverse_map[item.renderedText];
+			}
+			if (!isDeleted && String(savedVal).trim() !== '') {
+				ctx.reverse_map = ctx.reverse_map || {};
+				ctx.reverse_map[savedVal] = {
+					kind: 'visual_string',
+					object_id: 0,
+					field_key: '',
+					source: item.source,
+					translated: savedVal,
+					is_global: Boolean(state.draftGlobal),
+					is_manual: true,
+				};
+			}
+		} else if (item.kind === 'post_field' && Array.isArray(ctx.post_fields)) {
+			ctx.post_fields.forEach(function (f) {
+				if (f.key === item.fieldKey) {
+					f.translated = isDeleted ? '' : savedVal;
+					f.is_manual = !isDeleted;
+				}
+			});
+			if (ctx.reverse_map && item.renderedText && isDeleted && ctx.reverse_map[item.renderedText]) {
+				delete ctx.reverse_map[item.renderedText];
+			}
+		} else if (item.kind === 'elementor' && Array.isArray(ctx.elementor_fields)) {
+			ctx.elementor_fields.forEach(function (ef) {
+				if (ef.path === item.fieldKey) {
+					ef.translated = isDeleted ? '' : savedVal;
+				}
+			});
+		} else if (item.kind === 'seo' && Array.isArray(ctx.extra_fields)) {
+			ctx.extra_fields.forEach(function (ef) {
+				if (ef.key === item.fieldKey) {
+					ef.translated = isDeleted ? '' : savedVal;
+				}
+			});
+		} else if (item.kind === 'site' && Array.isArray(ctx.site_fields)) {
+			ctx.site_fields.forEach(function (sf) {
+				if (sf.key === item.fieldKey) {
+					sf.translated = isDeleted ? '' : savedVal;
+				}
+			});
+		}
+	}
+
 	function saveSelectedItem() {
 		if (!state.selected || state.saving) return;
 		var item = state.selected;
+		var reqUid = item.uid;
+		var reqLocale = state.editLocale;
+		var prevRendered = item.renderedText || item.source || '';
+		var submittedText = state.draftText;
+		var submittedGlobal = item.kind === 'visual_string' && cfg.canGlobal !== false ? Boolean(state.draftGlobal) : false;
 		state.saving = true;
 		state.notice = null;
 		renderSidebar();
@@ -926,43 +1256,75 @@
 			method: 'POST',
 			body: {
 				kind: item.kind,
-				locale: state.editLocale,
+				locale: reqLocale,
 				post_id: state.pageContext.postId || 0,
 				object_id: item.objectId || state.pageContext.postId || 0,
 				page_key: state.pageContext.pageKey || '',
 				field_key: item.fieldKey || '',
 				source_text: item.source || '',
-				translated_text: state.draftText,
+				translated_text: submittedText,
+				rendered_text: prevRendered,
+				region: item.region || '',
 				is_image: item.attr === 'src' || item.attr === 'bg_image',
 				is_url: item.attr === 'href',
 				is_html: Boolean(item.isHtml),
-				is_global: item.kind === 'visual_string' ? Boolean(state.draftGlobal) : false,
+				is_global: submittedGlobal,
 			},
 		})
 			.then(function (res) {
 				state.saving = false;
-				var savedVal = res.translated_text != null ? res.translated_text : state.draftText;
+				if (state.editLocale !== reqLocale) return;
+				var isDeleted = Boolean(res.deleted) || String(res.translated_text != null ? res.translated_text : submittedText).trim() === '';
+				var hasGlobalFallback = Boolean(res.fallback_global && res.fallback_text);
+				var savedVal = hasGlobalFallback
+					? String(res.fallback_text)
+					: (isDeleted ? '' : String(res.translated_text != null ? res.translated_text : submittedText));
+				var displayVal = savedVal !== '' ? savedVal : String(item.source || '');
+
 				item.translated = savedVal;
-				state.draftText = savedVal;
-				if (item.kind === 'visual_string' && item.source && state.contextData) {
-					state.contextData.visual_map = state.contextData.visual_map || {};
-					if (String(savedVal).trim() === '') {
-						delete state.contextData.visual_map[item.source];
-					} else {
-						state.contextData.visual_map[item.source] = savedVal;
-					}
+				item.renderedText = displayVal;
+				item.isGlobal = hasGlobalFallback ? true : (isDeleted ? false : submittedGlobal);
+				if (state.selected && state.selected.uid === reqUid) {
+					state.draftText = savedVal;
+					state.draftGlobal = item.isGlobal;
 				}
+				updateLocalContextAfterSave(item, savedVal, isDeleted && !hasGlobalFallback);
+				syncDomItemRendered(item.domId, prevRendered, displayVal, item.attr || 'text');
+
 				if (item.domId) {
-					postToFrame({ type: 'mlbs:patch-item', id: item.domId, value: savedVal, matchSource: item.renderedText || item.source, isHtml: Boolean(item.isHtml) });
+					postToFrame({
+						type: 'mlbs:patch-item',
+						id: item.domId,
+						value: savedVal,
+						fallbackSource: displayVal,
+						commitRendered: true,
+						matchSource: prevRendered,
+						attr: item.attr || 'text',
+						isHtml: Boolean(item.isHtml),
+					});
 				}
-				state.notice = {
-					type: 'ok',
-					text: t('Terjemahan tersimpan & dikunci manual untuk halaman ini.', 'Translation saved & locked manually for this page.'),
-				};
+				if (hasGlobalFallback) {
+					state.notice = {
+						type: 'ok',
+						text: t('Override halaman dihapus. Versi Global masih berlaku (centang Global lalu simpan kosong untuk kembali ke teks asli).', 'Page override removed. The Global translation is still active (check Global and save empty to revert to original text).'),
+					};
+				} else if (isDeleted) {
+					state.notice = {
+						type: 'ok',
+						text: t('Terjemahan dihapus — teks dikembalikan ke bahasa asli.', 'Translation removed — reverted to original text.'),
+					};
+				} else {
+					state.notice = {
+						type: 'ok',
+						text: t('Terjemahan tersimpan & dikunci manual untuk halaman ini.', 'Translation saved & locked manually for this page.'),
+					};
+				}
+				renderSidebar();
 				loadContext();
 			})
 			.catch(function (err) {
 				state.saving = false;
+				if (state.editLocale !== reqLocale) return;
 				state.notice = { type: 'err', text: err.message || t('Gagal menyimpan.', 'Failed to save.') };
 				renderSidebar();
 			});
@@ -970,6 +1332,8 @@
 
 	function saveLinkUrl() {
 		if (!state.selected || !state.selected.linkHref || state.savingLink) return;
+		var reqUid = state.selected.uid;
+		var reqLocale = state.editLocale;
 		var origHref = state.selected.linkHref;
 		var prevHref = (state.contextData && state.contextData.visual_map && state.contextData.visual_map[origHref]) || '';
 		var nextHref = String(state.draftLinkUrl || '').trim();
@@ -981,22 +1345,27 @@
 			method: 'POST',
 			body: {
 				kind: 'visual_string',
-				locale: state.editLocale,
+				locale: reqLocale,
 				post_id: state.pageContext.postId || 0,
 				page_key: state.pageContext.pageKey || '',
 				source_text: origHref,
 				translated_text: nextHref,
 				is_url: true,
-				is_global: Boolean(state.draftGlobal),
+				is_global: cfg.canGlobal !== false ? Boolean(state.draftGlobal) : false,
 			},
 		})
 			.then(function (res) {
 				state.savingLink = false;
-				var savedHref = res.translated_text != null ? res.translated_text : nextHref;
-				state.draftLinkUrl = savedHref;
+				if (state.editLocale !== reqLocale) return;
+				var isDeleted = Boolean(res.deleted) || String(res.translated_text != null ? res.translated_text : nextHref).trim() === '';
+				var hasGlobalFallback = Boolean(res.fallback_global && res.fallback_text);
+				var savedHref = hasGlobalFallback ? String(res.fallback_text) : (isDeleted ? '' : String(res.translated_text != null ? res.translated_text : nextHref));
+				if (state.selected && state.selected.uid === reqUid) {
+					state.draftLinkUrl = savedHref;
+				}
 				if (state.contextData) {
 					state.contextData.visual_map = state.contextData.visual_map || {};
-					if (String(savedHref).trim() === '') {
+					if (savedHref === '') {
 						delete state.contextData.visual_map[origHref];
 					} else {
 						state.contextData.visual_map[origHref] = savedHref;
@@ -1005,12 +1374,16 @@
 				postToFrame({ type: 'mlbs:patch-link', origHref: origHref, prevVal: prevHref, value: savedHref });
 				state.notice = {
 					type: 'ok',
-					text: t('URL Link tersimpan untuk bahasa ini.', 'Link URL saved for this language.'),
+					text: isDeleted && !hasGlobalFallback
+						? t('Override URL Link dihapus — kembali ke URL asli.', 'Link URL override removed — reverted to original URL.')
+						: t('URL Link tersimpan untuk bahasa ini.', 'Link URL saved for this language.'),
 				};
+				renderSidebar();
 				loadContext();
 			})
 			.catch(function (err) {
 				state.savingLink = false;
+				if (state.editLocale !== reqLocale) return;
 				state.notice = { type: 'err', text: err.message || t('Gagal menyimpan URL link.', 'Failed to save link URL.') };
 				renderSidebar();
 			});
@@ -1020,13 +1393,15 @@
 		if (!state.selected || state.aiBusy) return;
 		var item = state.selected;
 		if (!String(item.source || '').trim()) return;
+		var reqUid = item.uid;
+		var reqLocale = state.editLocale;
 		state.aiBusy = true;
 		state.notice = null;
 		renderSidebar();
 
 		var payloadBody = {
 			text: item.source,
-			locale: state.editLocale,
+			locale: reqLocale,
 			is_html: Boolean(item.isHtml),
 		};
 		if (item && item.isSlug) {
@@ -1046,10 +1421,22 @@
 		})
 			.then(function (res) {
 				state.aiBusy = false;
+				if (state.editLocale !== reqLocale || !state.selected || state.selected.uid !== reqUid) {
+					renderSidebar();
+					return;
+				}
 				if (res.translated_text) {
 					state.draftText = res.translated_text;
 					if (item.domId) {
-						postToFrame({ type: 'mlbs:patch-item', id: item.domId, value: res.translated_text, matchSource: item.source, isHtml: Boolean(item.isHtml) });
+						postToFrame({
+							type: 'mlbs:patch-item',
+							id: item.domId,
+							value: res.translated_text,
+							fallbackSource: item.source,
+							matchSource: item.renderedText || item.source,
+							attr: item.attr || 'text',
+							isHtml: Boolean(item.isHtml),
+						});
 					}
 					state.notice = { type: 'ok', text: t('Hasil AI dimuat ke editor. Klik Simpan untuk mengunci perubahan.', 'AI suggestion loaded. Click Save to persist.') };
 				}
@@ -1057,6 +1444,7 @@
 			})
 			.catch(function (err) {
 				state.aiBusy = false;
+				if (state.editLocale !== reqLocale) return;
 				state.notice = { type: 'err', text: err.message || t('Gagal menerjemahkan via AI.', 'AI translation failed.') };
 				renderSidebar();
 			});
@@ -1067,6 +1455,9 @@
 		var item = state.selected;
 		var srcText = String(item.source || '').trim();
 		if (!srcText) return;
+		var reqUid = item.uid;
+		var reqLocale = state.editLocale;
+		var prevRendered = item.renderedText || srcText;
 		state.locking = true;
 		state.notice = null;
 		renderSidebar();
@@ -1075,32 +1466,47 @@
 			method: 'POST',
 			body: {
 				source_text: srcText,
-				locale: state.editLocale,
+				locale: reqLocale,
 				post_id: state.pageContext.postId || 0,
 				page_key: state.pageContext.pageKey || '',
-				is_global: Boolean(state.draftGlobal),
+				is_global: cfg.canGlobal !== false ? Boolean(state.draftGlobal) : false,
 			},
 		})
 			.then(function (res) {
 				state.locking = false;
+				if (state.editLocale !== reqLocale) return;
 				var lockedVal = res.translated_text || srcText;
 				item.translated = lockedVal;
-				state.draftText = lockedVal;
+				item.renderedText = lockedVal;
+				if (state.selected && state.selected.uid === reqUid) {
+					state.draftText = lockedVal;
+				}
 				if (state.contextData) {
 					state.contextData.visual_map = state.contextData.visual_map || {};
 					state.contextData.visual_map[srcText] = lockedVal;
 				}
+				syncDomItemRendered(item.domId, prevRendered, lockedVal, item.attr || 'text');
 				if (item.domId) {
-					postToFrame({ type: 'mlbs:patch-item', id: item.domId, value: lockedVal, matchSource: item.renderedText || srcText });
+					postToFrame({
+						type: 'mlbs:patch-item',
+						id: item.domId,
+						value: lockedVal,
+						fallbackSource: srcText,
+						commitRendered: true,
+						matchSource: prevRendered,
+						attr: item.attr || 'text',
+					});
 				}
 				state.notice = {
 					type: 'ok',
 					text: t('Teks dikunci asli & masuk Glosarium agar Auto AI tidak mengubahnya.', 'Locked original text & added to Glossary so Auto AI skips it.'),
 				};
+				renderSidebar();
 				loadContext();
 			})
 			.catch(function (err) {
 				state.locking = false;
+				if (state.editLocale !== reqLocale) return;
 				state.notice = { type: 'err', text: err.message || t('Gagal mengunci teks.', 'Failed to lock term.') };
 				renderSidebar();
 			});
@@ -1174,7 +1580,10 @@
 			state.notice = null;
 			renderSidebar();
 		} else if (state.unmergedBackup) {
-			selectItem(state.unmergedBackup);
+			if (state.selected && state.selected.isHtml && state.selected.domId) {
+				postToFrame({ type: 'mlbs:restore-block-html', id: state.selected.domId });
+			}
+			selectItem(state.unmergedBackup, { skipDirtyCheck: true });
 		}
 	}
 
@@ -1187,7 +1596,8 @@
 
 	function reloadPreviewIframe() {
 		if (!iframeEl) return;
-		var reloadUrl = new URL(safeHttpOrRelUrl(iframeEl.src) || safeHttpOrRelUrl(state.previewUrl) || '/', ORIGIN);
+		var targetBase = safeHttpOrRelUrl(state.previewUrl) || safeHttpOrRelUrl(state.pageContext && state.pageContext.currentUrl) || safeHttpOrRelUrl(iframeEl.src) || '/';
+		var reloadUrl = new URL(targetBase, ORIGIN);
 		reloadUrl.searchParams.set('mlbs_live_preview', '1');
 		reloadUrl.searchParams.set('_mlbs_r', String(Date.now()));
 		iframeEl.src = reloadUrl.toString();
@@ -1248,12 +1658,7 @@
 		var reloadBtn = document.getElementById('mlbs-le-reload');
 		if (reloadBtn) {
 			reloadBtn.addEventListener('click', function () {
-				if (iframeEl) {
-					var u = new URL(iframeEl.src || state.previewUrl, ORIGIN);
-					u.searchParams.set('mlbs_live_preview', '1');
-					u.searchParams.set('_mlbs_r', String(Date.now()));
-					iframeEl.src = u.toString();
-				}
+				reloadPreviewIframe();
 			});
 		}
 	}
@@ -1261,6 +1666,13 @@
 	function renderSidebar() {
 		var sb = document.getElementById('mlbs-le-sidebar');
 		if (!sb) return;
+
+		var prevScrollEl = sb.querySelector('.mlbs-le-scroll');
+		var prevScrollTop = prevScrollEl ? prevScrollEl.scrollTop : 0;
+		var prevActive = document.activeElement;
+		var prevActiveId = (prevActive && sb.contains(prevActive) && prevActive.id) ? prevActive.id : '';
+		var prevSelStart = (prevActiveId && typeof prevActive.selectionStart === 'number') ? prevActive.selectionStart : null;
+		var prevSelEnd = (prevActiveId && typeof prevActive.selectionEnd === 'number') ? prevActive.selectionEnd : null;
 
 		var targets = Array.isArray(cfg.targetLocales) ? cfg.targetLocales : [];
 		var items = buildUnifiedItems();
@@ -1510,10 +1922,12 @@
 								'<div class="mlbs-le-label" style="margin-bottom:4px;"><span>' + esc(t('URL Gambar (' + (curMeta.native || state.editLocale) + ')', 'Image URL (' + (curMeta.native || state.editLocale) + ')')) + '</span></div>' +
 								'<input id="mlbs-le-draft" type="url" class="mlbs-le-input" value="' + esc(state.draftText) + '" placeholder="' + esc(sel.source) + '" />' +
 							'</div>' +
-							'<label class="mlbs-le-check">' +
-								'<input type="checkbox" data-act="toggle-global" ' + (state.draftGlobal ? 'checked' : '') + ' />' +
-								'<span>' + esc(t('Terapkan gambar ini ke seluruh situs (global)', 'Apply this image site-wide (global)')) + '</span>' +
-							'</label>' +
+							(cfg.canGlobal !== false
+								? '<label class="mlbs-le-check">' +
+									'<input type="checkbox" data-act="toggle-global" ' + (state.draftGlobal ? 'checked' : '') + ' />' +
+									'<span>' + esc(t('Terapkan gambar ini ke seluruh situs (global)', 'Apply this image site-wide (global)')) + '</span>' +
+								  '</label>'
+								: '') +
 							'<div style="display:flex;gap:8px;justify-content:flex-end;">' +
 								'<button type="button" class="mlbs-le-btn" data-act="clear-sel">' + esc(t('Tutup item', 'Clear')) + '</button>' +
 								'<button type="button" class="mlbs-le-btn mlbs-le-btn-primary" data-act="save-item" ' + (state.saving ? 'disabled' : '') + '>' +
@@ -1538,10 +1952,12 @@
 								'<div class="mlbs-le-label" style="margin-bottom:4px;"><span>' + esc(t('URL Link (' + (curMeta.native || state.editLocale) + ')', 'Link URL (' + (curMeta.native || state.editLocale) + ')')) + '</span></div>' +
 								'<input id="mlbs-le-draft" type="url" class="mlbs-le-input" value="' + esc(state.draftText) + '" placeholder="' + esc(sel.source) + '" />' +
 							'</div>' +
-							'<label class="mlbs-le-check">' +
-								'<input type="checkbox" data-act="toggle-global" ' + (state.draftGlobal ? 'checked' : '') + ' />' +
-								'<span>' + esc(t('Terapkan URL link ini ke seluruh situs (global)', 'Apply this link URL site-wide (global)')) + '</span>' +
-							'</label>' +
+							(cfg.canGlobal !== false
+								? '<label class="mlbs-le-check">' +
+									'<input type="checkbox" data-act="toggle-global" ' + (state.draftGlobal ? 'checked' : '') + ' />' +
+									'<span>' + esc(t('Terapkan URL link ini ke seluruh situs (global)', 'Apply this link URL site-wide (global)')) + '</span>' +
+								  '</label>'
+								: '') +
 							'<div style="display:flex;gap:8px;justify-content:flex-end;">' +
 								'<button type="button" class="mlbs-le-btn" data-act="clear-sel">' + esc(t('Tutup item', 'Clear')) + '</button>' +
 								'<button type="button" class="mlbs-le-btn mlbs-le-btn-primary" data-act="save-item" ' + (state.saving ? 'disabled' : '') + '>' +
@@ -1579,19 +1995,19 @@
 										ICONS.sparkles + '<span>' + esc(state.aiBusy ? t('Memproses...', 'Translating...') : t('Auto AI', 'Auto AI')) + '</span>' +
 									'</button>' +
 								'</div>' +
-								(sel.multiline
-									? '<textarea id="mlbs-le-draft" class="mlbs-le-textarea" rows="5" dir="' + dir + '" placeholder="' + esc(t('Ketik terjemahan custom manual di sini...', 'Type custom manual translation here...')) + '">' + esc(state.draftText) + '</textarea>'
-									: '<input id="mlbs-le-draft" type="text" class="mlbs-le-input" dir="' + dir + '" value="' + esc(state.draftText) + '" placeholder="' + esc(t('Ketik terjemahan custom manual di sini...', 'Type custom manual translation here...')) + '" />') +
+								(sel.isSlug
+									? '<input id="mlbs-le-draft" type="text" class="mlbs-le-input" dir="' + dir + '" value="' + esc(state.draftText) + '" placeholder="' + esc(t('Ketik slug URL terjemahan...', 'Type translated URL slug...')) + '" />'
+									: '<textarea id="mlbs-le-draft" class="mlbs-le-textarea is-autogrow" rows="' + (sel.multiline ? '4' : '2') + '" dir="' + dir + '" placeholder="' + esc(t('Ketik terjemahan manual (kosongkan & simpan untuk kembali ke teks asli)...', 'Type manual translation (clear & save to revert to original)...')) + '">' + esc(state.draftText) + '</textarea>') +
 							'</div>' +
-							(sel.kind === 'visual_string'
+							(sel.kind === 'visual_string' && cfg.canGlobal !== false
 								? '<label class="mlbs-le-check">' +
 									'<input type="checkbox" data-act="toggle-global" ' + (state.draftGlobal ? 'checked' : '') + ' />' +
 									'<span>' + esc(t('Terapkan ke seluruh situs (global) - biarkan tidak dicentang agar khusus halaman ini saja', 'Apply site-wide (global) - leave unchecked to scope strictly to this page')) + '</span>' +
 								  '</label>'
 								: '') +
-							'<div class="mlbs-le-help" style="margin:0;font-size:11px;">' + esc(t('Tip: Alt/Option + klik untuk memilih presisi elemen tepat di bawah kursor.', 'Tip: Hold Alt/Option + click for exact precision picking under the cursor.')) + '</div>' +
+							'<div class="mlbs-le-help" style="margin:0;font-size:11px;">' + esc(t('Tip: Alt/Option + klik untuk memilih presisi elemen tepat di bawah kursor. Kosongkan lalu Simpan untuk kembali ke teks asli.', 'Tip: Hold Alt/Option + click for exact precision picking. Clear and Save to revert to original text.')) + '</div>' +
 							'<div style="display:flex;gap:6px;justify-content:space-between;flex-wrap:wrap;align-items:center;">' +
-								(!sel.isHtml && !sel.disableLockTerm
+								(!sel.isHtml && !sel.disableLockTerm && cfg.canLockTerm !== false
 									? '<button type="button" class="mlbs-le-btn mlbs-le-btn-sm" data-act="lock-term" ' + (state.locking ? 'disabled' : '') + ' title="' + esc(t('Simpan teks asli & tambahkan ke Glosarium agar Auto AI tidak menerjemahkannya', 'Keep original & add to Glossary so Auto AI never translates it')) + '">' + esc(state.locking ? t('Mengunci...', 'Locking...') : t('Kunci Asli', 'Lock Term')) + '</button>'
 									: '<span></span>') +
 								'<div style="display:flex;gap:6px;">' +
@@ -1735,9 +2151,13 @@
 				var trackable = contentItems.filter(function (it) { return it.attr !== 'src' && it.attr !== 'href' && it.attr !== 'bg_image'; });
 				var doneCount = trackable.filter(function (it) { return String(it.translated || '').trim() !== ''; }).length;
 				var pct = trackable.length > 0 ? Math.round((doneCount / trackable.length) * 100) : 0;
+				var extraMediaCount = Math.max(0, contentItems.length - trackable.length);
+				var progressLabel = extraMediaCount > 0
+					? t('Progres teks (+' + extraMediaCount + ' link/gambar)', 'Text progress (+' + extraMediaCount + ' links/images)')
+					: t('Progres halaman', 'Page progress');
 				return '<div style="padding:6px 14px 4px;border-bottom:1px solid var(--border);background:var(--surface-muted);">' +
 					'<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-secondary);margin-bottom:4px;">' +
-						'<span>' + esc(t('Progres halaman', 'Page progress')) + '</span>' +
+						'<span>' + esc(progressLabel) + '</span>' +
 						'<strong style="color:var(--foreground);font-variant-numeric:tabular-nums;">' + doneCount + '/' + trackable.length + ' (' + pct + '%)</strong>' +
 					'</div>' +
 					'<div class="mlbs-le-bar" style="height:4px;"><div class="mlbs-le-bar-fill" style="width:' + pct + '%"></div></div>' +
@@ -1791,6 +2211,28 @@
 				: '');
 
 		bindSidebarEvents(items);
+
+		var nextScrollEl = sb.querySelector('.mlbs-le-scroll');
+		if (nextScrollEl && prevScrollTop > 0) {
+			nextScrollEl.scrollTop = prevScrollTop;
+		}
+		if (prevActiveId) {
+			var restoredEl = document.getElementById(prevActiveId);
+			if (restoredEl && typeof restoredEl.focus === 'function') {
+				isRestoringFocus = true;
+				try {
+					restoredEl.focus({ preventScroll: true });
+				} catch (_e) {
+					restoredEl.focus();
+				}
+				if (prevSelStart !== null && typeof restoredEl.setSelectionRange === 'function') {
+					try {
+						restoredEl.setSelectionRange(prevSelStart, prevSelEnd !== null ? prevSelEnd : prevSelStart);
+					} catch (_e2) {}
+				}
+				isRestoringFocus = false;
+			}
+		}
 	}
 
 	function bindSidebarEvents(items) {
@@ -1809,20 +2251,36 @@
 			draftLinkEl.addEventListener('input', function () {
 				state.draftLinkUrl = draftLinkEl.value;
 			});
+			draftLinkEl.addEventListener('blur', function () {
+				if (!isRestoringFocus && pendingBackgroundRender) {
+					pendingBackgroundRender = false;
+					renderSidebar();
+				}
+			});
 		}
 
 		var draftEl = document.getElementById('mlbs-le-draft');
 		if (draftEl) {
+			autoGrowTextarea(draftEl);
 			draftEl.addEventListener('input', function () {
 				state.draftText = draftEl.value;
+				autoGrowTextarea(draftEl);
 				if (state.selected && state.selected.domId) {
 					postToFrame({
 						type: 'mlbs:patch-item',
 						id: state.selected.domId,
 						value: state.draftText,
-						matchSource: state.selected.source,
+						fallbackSource: state.selected.source || '',
+						matchSource: state.selected.renderedText || state.selected.source || '',
+						attr: state.selected.attr || 'text',
 						isHtml: Boolean(state.selected.isHtml),
 					});
+				}
+			});
+			draftEl.addEventListener('blur', function () {
+				if (!isRestoringFocus && pendingBackgroundRender) {
+					pendingBackgroundRender = false;
+					renderSidebar();
 				}
 			});
 		}
@@ -1830,12 +2288,24 @@
 		var searchEl = document.getElementById('mlbs-le-search');
 		if (searchEl) {
 			searchEl.addEventListener('input', function () {
+				var curStart = typeof searchEl.selectionStart === 'number' ? searchEl.selectionStart : searchEl.value.length;
+				var curEnd = typeof searchEl.selectionEnd === 'number' ? searchEl.selectionEnd : curStart;
 				state.search = searchEl.value;
 				renderSidebar();
 				var re = document.getElementById('mlbs-le-search');
 				if (re) {
 					re.focus();
-					re.setSelectionRange(re.value.length, re.value.length);
+					try { re.setSelectionRange(curStart, curEnd); } catch (_e) {}
+				}
+			});
+		}
+
+		var modalEl = document.getElementById('mlbs-le-media-modal');
+		if (modalEl) {
+			modalEl.addEventListener('click', function (ev) {
+				if (ev.target === modalEl) {
+					state.mediaOpen = false;
+					renderSidebar();
 				}
 			});
 		}
@@ -1937,7 +2407,14 @@
 				} else if (act === 'reset-image' && state.selected) {
 					state.draftText = '';
 					if (state.selected.domId) {
-						postToFrame({ type: 'mlbs:patch-item', id: state.selected.domId, value: state.selected.source, matchSource: state.selected.source });
+						postToFrame({
+							type: 'mlbs:patch-item',
+							id: state.selected.domId,
+							value: '',
+							fallbackSource: state.selected.source,
+							matchSource: state.selected.renderedText || state.selected.source,
+							attr: state.selected.attr || 'src',
+						});
 					}
 					renderSidebar();
 				} else if (act === 'mode-inspect') {
@@ -1995,10 +2472,14 @@
 				} else if (act === 'split-block') {
 					toggleMergeBlock(false);
 				} else if (act === 'clear-sel') {
+					if (isDraftDirty()) {
+						revertPreviewForSelected();
+					}
 					state.selected = null;
 					state.unsupportedInfo = null;
 					state.hiddenHighlightNotice = false;
 					state.unmergedBackup = null;
+					postToFrame({ type: 'mlbs:clear-selection' });
 					renderSidebar();
 				}
 			});
@@ -2029,14 +2510,40 @@
 		var msg = e.data;
 		if (msg.type === 'mlbs:scan-result') {
 			state.domItems = Array.isArray(msg.items) ? msg.items : [];
+			if (msg.selectedId && state.selected) {
+				state.selected.domId = String(msg.selectedId);
+			}
+			if (msg.url) {
+				var safePreview = safeHttpOrRelUrl(msg.url);
+				if (safePreview) {
+					try {
+						var pu = new URL(safePreview, ORIGIN);
+						pu.searchParams.set('mlbs_live_preview', '1');
+						state.previewUrl = pu.toString();
+					} catch (_e) {
+						state.previewUrl = safePreview;
+					}
+				}
+			}
 			if (msg.pageContext) {
 				var changedPage = msg.pageContext.pageKey && msg.pageContext.pageKey !== state.pageContext.pageKey;
+				var changedLocale = false;
+				var frameLoc = String(msg.pageContext.currentLocale || '');
+				var targetsArr = Array.isArray(cfg.targetLocales) ? cfg.targetLocales : [];
+				if (frameLoc && frameLoc !== state.editLocale && targetsArr.indexOf(frameLoc) !== -1) {
+					state.editLocale = frameLoc;
+					changedLocale = true;
+				}
 				state.pageContext = msg.pageContext;
 				if (msg.pageContext.languageUrls && typeof msg.pageContext.languageUrls === 'object') {
 					cfg.languageUrls = msg.pageContext.languageUrls;
 				}
 				if (msg.pageContext.currentUrl) {
 					cfg.exitUrl = msg.pageContext.currentUrl;
+					var exitLinkEl = document.getElementById('mlbs-le-exit-link');
+					if (exitLinkEl) {
+						exitLinkEl.href = safeHttpOrRelUrl(msg.pageContext.currentUrl) || '/';
+					}
 				}
 				var pill = document.getElementById('mlbs-le-url-pill');
 				if (pill && msg.pageContext.currentUrl) {
@@ -2046,18 +2553,24 @@
 				if (defUrl) {
 					loadDefaultLanguageSnapshot(defUrl);
 				}
-				if (changedPage) {
+				if (changedPage || changedLocale) {
 					state.selected = null;
+					state.unmergedBackup = null;
+					state.coverage = null;
 					loadContext();
 				}
 			}
 			postToFrame({ type: 'mlbs:set-mode', mode: state.mode });
-			renderSidebar();
+			scheduleSidebarRender(false);
+		} else if (msg.type === 'mlbs:shortcut-save') {
+			if (state.selected && !state.saving) {
+				saveSelectedItem();
+			}
 		} else if (msg.type === 'mlbs:dynamic-item-added' && msg.item) {
 			var exists = state.domItems.some(function (it) { return it.id === msg.item.id; });
 			if (!exists) {
 				state.domItems.push(msg.item);
-				renderSidebar();
+				scheduleSidebarRender(false);
 			}
 		} else if (msg.type === 'mlbs:element-selected' && msg.item) {
 			var all = buildUnifiedItems();
@@ -2133,7 +2646,7 @@
 					isGlobal: false,
 				};
 			}
-			selectItem(matched);
+			selectItem(matched, { fromPreview: true });
 		} else if (msg.type === 'mlbs:element-unsupported') {
 			state.unsupportedInfo = {
 				reason: msg.reason || 'no-text',
@@ -2144,8 +2657,8 @@
 			state.tab = 'editor';
 			renderSidebar();
 		} else if (msg.type === 'mlbs:highlight-result') {
-			state.hiddenHighlightNotice = !msg.visible;
-			renderSidebar();
+			state.hiddenHighlightNotice = !msg.visible && !msg.isMeta;
+			scheduleSidebarRender(false);
 		} else if (msg.type === 'mlbs:coverage-result') {
 			state.coverage = msg;
 			state.coverageLoading = false;
@@ -2158,10 +2671,19 @@
 		}
 	});
 
-	// Cmd+S / Ctrl+S shortcut for instant manual save
+	// Cmd+S / Ctrl+S shortcut for instant manual save, plus Escape to close Media Modal
 	document.addEventListener('keydown', function (e) {
-		if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
-			if (state.selected && !state.saving) {
+		if (e.key === 'Escape' && state.mediaOpen) {
+			e.preventDefault();
+			state.mediaOpen = false;
+			renderSidebar();
+			return;
+		}
+		if ((e.metaKey || e.ctrlKey) && String(e.key || '').toLowerCase() === 's') {
+			if (document.activeElement && document.activeElement.id === 'mlbs-le-link-draft' && state.selected && state.selected.linkHref && !state.savingLink) {
+				e.preventDefault();
+				saveLinkUrl();
+			} else if (state.selected && !state.saving) {
 				e.preventDefault();
 				saveSelectedItem();
 			}

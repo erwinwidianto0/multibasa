@@ -73,31 +73,35 @@ $cleanup_users = array();
 try {
 	wp_set_current_user( 1 );
 
-	// 1. Live Multilingual XML Sitemap (Yoast SEO active on local WP)
+	// 1. Live Multilingual XML Sitemap (Yoast SEO active on local WP — inline multilingual URLs!)
 	$idx = mlbs_r114_http_get( 'http://localhost/ide/wordpress/sitemap_index.xml' );
 	mlbs_r114_assert( 200 === $idx['code'], 'Sitemap index HTTP 200', "code={$idx['code']} err={$idx['err']}" );
-	$targets = $plugin->sitemap_engine()->get_target_languages();
+	$targets    = $plugin->sitemap_engine()->get_target_languages();
 	$first_code = array_key_first( $targets );
 	mlbs_r114_assert( is_string( $first_code ) && '' !== $first_code, 'Active target language exists for sitemap' );
 	if ( is_string( $first_code ) ) {
-		$expected_child = "multibasa-{$first_code}-sitemap.xml";
-		mlbs_r114_assert( str_contains( $idx['body'], $expected_child ), "Sitemap index lists {$expected_child}" );
+		$legacy_child = "multibasa-{$first_code}-sitemap.xml";
+		mlbs_r114_assert( ! str_contains( $idx['body'], $legacy_child ), "Yoast sitemap index has zero duplicate {$legacy_child}" );
 
-		$child = mlbs_r114_http_get( "http://localhost/ide/wordpress/{$expected_child}" );
-		mlbs_r114_assert( 200 === $child['code'], "Child sitemap {$expected_child} HTTP 200", "code={$child['code']}" );
-		$xml_ok = false !== @simplexml_load_string( $child['body'] );
-		mlbs_r114_assert( $xml_ok, "Child sitemap {$expected_child} is valid well-formed XML" );
+		$post_sm = mlbs_r114_http_get( 'http://localhost/ide/wordpress/post-sitemap.xml' );
+		mlbs_r114_assert( 200 === $post_sm['code'], 'Yoast post-sitemap.xml HTTP 200', "code={$post_sm['code']}" );
+		$xml_ok = false !== @simplexml_load_string( $post_sm['body'] );
+		mlbs_r114_assert( $xml_ok, 'Yoast post-sitemap.xml is valid well-formed XML' );
 		mlbs_r114_assert(
-			str_contains( $child['body'], 'xmlns:xhtml="http://www.w3.org/1999/xhtml"' ),
-			'Child sitemap declares xmlns:xhtml namespace'
+			str_contains( $post_sm['body'], 'xmlns:xhtml="http://www.w3.org/1999/xhtml"' ),
+			'Yoast post-sitemap.xml declares xmlns:xhtml namespace'
 		);
 		mlbs_r114_assert(
-			str_contains( $child['body'], "<loc>http://localhost/ide/wordpress/{$first_code}/</loc>" ),
-			"Child sitemap contains localized homepage /{$first_code}/"
+			str_contains( $post_sm['body'], "<loc>http://localhost/ide/wordpress/{$first_code}/</loc>" ),
+			"Yoast post-sitemap.xml contains inline localized homepage /{$first_code}/"
 		);
 		mlbs_r114_assert(
-			str_contains( $child['body'], 'rel="alternate" hreflang="x-default"' ),
-			'Child sitemap emits bidirectional xhtml:link hreflang + x-default'
+			str_contains( $post_sm['body'], 'rel="alternate" hreflang="x-default"' ),
+			'Yoast post-sitemap.xml emits reciprocal xhtml:link hreflang + x-default'
+		);
+		mlbs_r114_assert(
+			! str_contains( $post_sm['body'], 'assets/flags/' ),
+			'Yoast post-sitemap.xml contains zero flag SVG image pollution'
 		);
 	}
 

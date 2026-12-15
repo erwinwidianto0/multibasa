@@ -315,7 +315,7 @@ final class ContentTranslator {
 			$l    = (string) $loc;
 			$rows = $this->translations->get_for_object( 'comment', (int) $comment->comment_ID, $l );
 			$row  = $rows['comment_content'] ?? null;
-			if ( ! is_array( $row ) ) {
+			if ( ! is_array( $row ) || '' === trim( (string) ( $row['translated_text'] ?? '' ) ) ) {
 				$out[ $l ] = array( 'status' => 'untranslated', 'is_manual' => false );
 				continue;
 			}
@@ -374,7 +374,7 @@ final class ContentTranslator {
 			$l    = (string) $loc;
 			$rows = $this->translations->get_for_object( 'archive', 0, $l );
 			$row  = $rows[ $key ] ?? null;
-			if ( ! is_array( $row ) ) {
+			if ( ! is_array( $row ) || '' === trim( (string) ( $row['translated_text'] ?? '' ) ) ) {
 				$out[ $l ] = array( 'status' => 'untranslated', 'is_manual' => false );
 				continue;
 			}
@@ -451,7 +451,7 @@ final class ContentTranslator {
 					$this->service->translate_field( (string) $instance['title'], $target_locale, 'widget', 0, 'title', $overwrite_manual, true );
 					++$count;
 				}
-				if ( ! empty( $instance['text'] ) && '' !== trim( (string) $instance['text'] ) ) {
+				if ( ! empty( $instance['text'] ) && '' !== trim( (string) $instance['text'] ) && ! \MultiBasa\Frontend\OutputFilter::is_pure_embed_html( (string) $instance['text'] ) ) {
 					$this->service->translate_field( (string) $instance['text'], $target_locale, 'widget', 0, 'content', $overwrite_manual, true );
 					++$count;
 				}
@@ -461,7 +461,7 @@ final class ContentTranslator {
 		$block_widgets = get_option( 'widget_block', array() );
 		if ( is_array( $block_widgets ) ) {
 			foreach ( $block_widgets as $instance ) {
-				if ( is_array( $instance ) && ! empty( $instance['content'] ) && '' !== trim( (string) $instance['content'] ) ) {
+				if ( is_array( $instance ) && ! empty( $instance['content'] ) && '' !== trim( (string) $instance['content'] ) && ! \MultiBasa\Frontend\OutputFilter::is_pure_embed_html( (string) $instance['content'] ) ) {
 					$this->service->translate_field( (string) $instance['content'], $target_locale, 'widget', 0, 'content', $overwrite_manual, true );
 					++$count;
 				}
@@ -487,7 +487,7 @@ final class ContentTranslator {
 			$rows = $this->translations->get_for_object( 'term', (int) $term->term_id, $loc );
 			$row  = $rows['name'] ?? null;
 
-			if ( ! is_array( $row ) ) {
+			if ( ! is_array( $row ) || '' === trim( (string) ( $row['translated_text'] ?? '' ) ) ) {
 				$statuses[ $loc ] = array( 'status' => 'untranslated', 'is_manual' => false );
 				continue;
 			}
@@ -539,8 +539,19 @@ final class ContentTranslator {
 				continue;
 			}
 
-			$title_row   = $rows['post_title'] ?? null;
-			$content_row = $rows['post_content'] ?? null;
+			$title_row   = isset( $rows['post_title'] ) && '' !== trim( (string) ( $rows['post_title']['translated_text'] ?? '' ) ) ? $rows['post_title'] : null;
+			$content_row = isset( $rows['post_content'] ) && '' !== trim( (string) ( $rows['post_content']['translated_text'] ?? '' ) ) ? $rows['post_content'] : null;
+			if ( null === $title_row && null === $content_row ) {
+				$entry            = array(
+					'status'     => 'untranslated',
+					'updated_at' => null,
+					'is_manual'  => false,
+				);
+				$statuses[ $loc ] = function_exists( 'apply_filters' )
+					? (array) apply_filters( 'multibasa_post_locale_status', $entry, $post, $loc )
+					: $entry;
+				continue;
+			}
 
 			$is_manual = ( is_array( $title_row ) && 1 === (int) $title_row['is_manual'] )
 				|| ( is_array( $content_row ) && 1 === (int) $content_row['is_manual'] );
@@ -599,7 +610,6 @@ final class ContentTranslator {
 			if ( ! is_string( $raw_val ) || '' === trim( $raw_val ) ) {
 				continue;
 			}
-			$is_html = str_contains( $raw_val, '<' );
 			$this->service->translate_field(
 				$raw_val,
 				$target_locale,
@@ -607,7 +617,7 @@ final class ContentTranslator {
 				$post_id,
 				$meta_key,
 				$overwrite_manual,
-				$is_html
+				true
 			);
 		}
 	}

@@ -805,7 +805,7 @@ final class WooCommercePricing {
 		if ( '' === $fallback ) {
 			$fallback = 'USD';
 		}
-		if ( $this->reading_base_currency || ! $this->should_apply_frontend_context() ) {
+		if ( $this->reading_base_currency || ! $this->is_safe_frontend_pricing_request() ) {
 			return $fallback;
 		}
 		if ( ! empty( $this->currency_override_stack ) ) {
@@ -815,6 +815,10 @@ final class WooCommercePricing {
 		$order_pay_currency = $this->resolve_order_pay_endpoint_currency();
 		if ( '' !== $order_pay_currency ) {
 			return $order_pay_currency;
+		}
+
+		if ( ! $this->should_apply_frontend_context() ) {
+			return $fallback;
 		}
 
 		if ( $this->in_cart_price_context() ) {

@@ -69,7 +69,8 @@ final class OutputFilter {
 	 * @return void
 	 */
 	public function register_hooks(): void {
-		if ( ! $this->router->is_secondary_language() || is_admin() ) {
+		$is_frontend_ajax = function_exists( 'wp_doing_ajax' ) && wp_doing_ajax();
+		if ( ! $this->router->is_secondary_language() || ( is_admin() && ! $is_frontend_ajax ) ) {
 			return;
 		}
 
@@ -107,6 +108,10 @@ final class OutputFilter {
 		add_filter( 'wp_redirect', array( $this, 'on_wp_redirect' ), 1, 1 );
 		add_action( 'template_redirect', array( $this, 'maybe_start_visual_string_buffer' ), 2 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_dynamic_dom_script' ), 99 );
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Official WooCommerce AJAX fragments filter.
+		add_filter( 'woocommerce_add_to_cart_fragments', array( $this, 'filter_wc_ajax_fragments' ), 99, 1 );
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Official WooCommerce checkout fragments filter.
+		add_filter( 'woocommerce_update_order_review_fragments', array( $this, 'filter_wc_ajax_fragments' ), 99, 1 );
 	}
 
 	public function filter_post_title( mixed $title, mixed $post_id = 0 ): string {
@@ -246,7 +251,7 @@ final class OutputFilter {
 				}
 
 				$rewritten = preg_replace_callback(
-					'/\bhref\s*=\s*(["\'])([^"\']+)\1/i',
+					'/(?<![\w:-])href\s*=\s*(["\'])([^"\']+)\1/i',
 					function ( array $href_match ) use ( $locale ): string {
 						$quote   = $href_match[1];
 						$raw_url = html_entity_decode( $href_match[2], ENT_QUOTES, 'UTF-8' );
@@ -313,7 +318,8 @@ final class OutputFilter {
 			return $content_str;
 		}
 
-		return self::sanitize_secondary_html( $translated );
+		$sanitized = self::sanitize_secondary_html( $translated );
+		return self::restore_source_embeds( (string) $post->post_content, $sanitized, (int) $post->post_author );
 	}
 
 	public function filter_post_excerpt( mixed $excerpt, mixed $post = null ): string {
@@ -496,8 +502,15 @@ final class OutputFilter {
 		if ( ! is_string( $content ) || '' === trim( $content ) ) {
 			return $content;
 		}
+		if ( self::is_pure_embed_html( $content ) ) {
+			return $content;
+		}
 		$row = $this->translations->find_by_source( $content, $this->router->get_current_locale(), 'widget', 0, 'content' );
-		return is_array( $row ) && '' !== (string) $row['translated_text'] ? wp_kses_post( (string) $row['translated_text'] ) : $content;
+		if ( ! is_array( $row ) || '' === trim( (string) ( $row['translated_text'] ?? '' ) ) ) {
+			return $content;
+		}
+		$clean = wp_kses_post( (string) $row['translated_text'] );
+		return self::restore_source_embeds( $content, $clean, null );
 	}
 
 	/**
@@ -929,7 +942,60 @@ final class OutputFilter {
 				$attr[ $key ] = $this->apply_visual_plain_text_safely( $attr[ $key ], false );
 			}
 		}
+		if ( isset( $attr['src'] ) && is_string( $attr['src'] ) && '' !== trim( $attr['src'] ) ) {
+			$raw_src = html_entity_decode( trim( $attr['src'] ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+			$hit     = $this->active_visual_map[ $raw_src ] ?? null;
+			if ( null === $hit && str_contains( $raw_src, '?' ) ) {
+				$hit = $this->active_visual_map[ (string) strtok( $raw_src, '?' ) ] ?? null;
+			}
+			if ( is_string( $hit ) && '' !== trim( $hit ) ) {
+				$safe_img = self::escape_visual_url( $hit );
+				if ( '' !== $safe_img ) {
+					$attr['src'] = $safe_img;
+					unset( $attr['srcset'], $attr['sizes'] );
+				}
+			}
+		}
 		return $attr;
+	}
+
+	/**
+	 * Apply active global/page visual string overrides to WooCommerce AJAX cart & checkout fragments.
+	 *
+	 * @param mixed $fragments Map of CSS selector => HTML fragment.
+	 * @return mixed
+	 */
+	public function filter_wc_ajax_fragments( mixed $fragments ): mixed {
+		if ( ! is_array( $fragments ) || empty( $fragments ) ) {
+			return $fragments;
+		}
+		$locale = $this->router->get_current_locale();
+		$map    = $this->active_visual_map;
+		if ( empty( $map ) ) {
+			$ref_key = 'global';
+			if ( isset( $_SERVER['HTTP_REFERER'] ) ) {
+				$ref_url = esc_url_raw( wp_unslash( $_SERVER['HTTP_REFERER'] ) );
+				if ( '' !== $ref_url ) {
+					$ref_rel = $this->router->get_canonical_relative_path( $ref_url );
+					$ref_key = TranslationRepo::build_page_key( $ref_rel, 0, 0 );
+				}
+			}
+			$bundle = $this->translations->get_visual_strings( $locale, $ref_key );
+			$map    = is_array( $bundle['map'] ?? null ) ? $bundle['map'] : array();
+		}
+		if ( empty( $map ) ) {
+			return $fragments;
+		}
+		$excluded = ! empty( $this->active_excluded_selectors )
+			? $this->active_excluded_selectors
+			: $this->router->get_excluded_selectors();
+		$attrs    = $this->get_active_translatable_attributes();
+		foreach ( $fragments as $sel => $frag_html ) {
+			if ( is_string( $frag_html ) && str_contains( $frag_html, '<' ) ) {
+				$fragments[ $sel ] = self::apply_visual_strings_to_html( $frag_html, $map, $excluded, $attrs );
+			}
+		}
+		return $fragments;
 	}
 
 	private function apply_visual_buffer_safely( mixed $html ): mixed {
@@ -1185,6 +1251,10 @@ final class OutputFilter {
 			$tr_s  = (string) $tr;
 			if ( '' !== $src_s && '' !== trim( $tr_s ) && $src_s !== trim( $tr_s ) && ! str_contains( $src_s, '<' ) ) {
 				$plain_map[ $src_s ] = $tr_s;
+				$src_dec             = html_entity_decode( $src_s, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+				if ( '' !== $src_dec && $src_dec !== $src_s ) {
+					$plain_map[ $src_dec ] = $tr_s;
+				}
 			}
 		}
 		if ( empty( $plain_map ) ) {
@@ -1242,12 +1312,16 @@ final class OutputFilter {
 	public function filter_visual_gettext( mixed $translation, mixed $text, mixed $domain = 'default' ): string {
 		$tr  = (string) ( $translation ?? '' );
 		$src = trim( (string) ( $text ?? '' ) );
-		if ( '' !== $src && isset( $this->active_visual_map[ $src ] ) ) {
-			return \MultiBasa\Integrations\GettextTranslator::sanitize_gettext_value( (string) $this->active_visual_map[ $src ], $src );
+		foreach ( array( $src, html_entity_decode( $src, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) as $cand ) {
+			if ( '' !== $cand && isset( $this->active_visual_map[ $cand ] ) && '' !== trim( (string) $this->active_visual_map[ $cand ] ) ) {
+				return \MultiBasa\Integrations\GettextTranslator::sanitize_gettext_value( (string) $this->active_visual_map[ $cand ], $src );
+			}
 		}
 		$tr_trim = trim( $tr );
-		if ( '' !== $tr_trim && isset( $this->active_visual_map[ $tr_trim ] ) ) {
-			return \MultiBasa\Integrations\GettextTranslator::sanitize_gettext_value( (string) $this->active_visual_map[ $tr_trim ], $src );
+		foreach ( array( $tr_trim, html_entity_decode( $tr_trim, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) as $cand ) {
+			if ( '' !== $cand && isset( $this->active_visual_map[ $cand ] ) && '' !== trim( (string) $this->active_visual_map[ $cand ] ) ) {
+				return \MultiBasa\Integrations\GettextTranslator::sanitize_gettext_value( (string) $this->active_visual_map[ $cand ], $src );
+			}
 		}
 		return $tr;
 	}
@@ -1330,9 +1404,13 @@ final class OutputFilter {
 			if ( '' === $src_t || '' === $trim_unicode( $tr_s ) || $src_t === $trim_unicode( $tr_s ) ) {
 				continue;
 			}
-			$exact_map[ $src_t ]   = $tr_s;
-			$norm_key              = $norm_spaces( $src_t );
-			$norm_map[ $norm_key ] = $tr_s;
+			$exact_map[ $src_t ]             = $tr_s;
+			$norm_map[ $norm_spaces( $src_t ) ] = $tr_s;
+			$src_dec                         = $trim_unicode( html_entity_decode( $src_t, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+			if ( '' !== $src_dec && $src_dec !== $src_t ) {
+				$exact_map[ $src_dec ]                = $tr_s;
+				$norm_map[ $norm_spaces( $src_dec ) ] = $tr_s;
+			}
 		}
 		if ( empty( $exact_map ) ) {
 			return $html;
@@ -1350,27 +1428,29 @@ final class OutputFilter {
 			return $norm_map[ $norm ] ?? null;
 		};
 
-		// 1. Protect raw blocks (scripts, styles, SVGs, code, pre, noscript, template, canvas)
-		//    and preserve opening <textarea ...> attributes while shielding textarea inner text
-		//    so placeholder/aria-label/title attributes still translate cleanly in Step 4.
+		// 1. Protect raw blocks (scripts, styles, SVGs, iframes, objects, code, pre, noscript, template, canvas)
+		//    with a per-call random token prefix so untrusted HTML can never collide with or spoof placeholders.
 		$tokens           = array();
 		$token_idx        = 0;
-		$combined_pattern = '/(<script\b[^>]*>[\s\S]*?<\/script>|<style\b[^>]*>[\s\S]*?<\/style>|<svg\b[^>]*>[\s\S]*?<\/svg>|<code\b[^>]*>[\s\S]*?<\/code>|<pre\b[^>]*>[\s\S]*?<\/pre>|<textarea\b[^>]*>[\s\S]*?<\/textarea>|<noscript\b[^>]*>[\s\S]*?<\/noscript>|<template\b[^>]*>[\s\S]*?<\/template>|<canvas\b[^>]*>[\s\S]*?<\/canvas>)/i';
+		$token_nonce      = bin2hex( random_bytes( 6 ) );
+		$token_prefix     = '<!--__MLBS_PROT_' . $token_nonce . '_';
+		$make_token       = static function ( string $block ) use ( &$tokens, &$token_idx, $token_prefix ): string {
+			$placeholder            = $token_prefix . ( $token_idx++ ) . '__-->';
+			$tokens[ $placeholder ] = $block;
+			return $placeholder;
+		};
+		$combined_pattern = '/(<script\b[^>]*>[\s\S]*?<\/script>|<style\b[^>]*>[\s\S]*?<\/style>|<svg\b[^>]*>[\s\S]*?<\/svg>|<iframe\b[^>]*>[\s\S]*?<\/iframe>|<object\b[^>]*>[\s\S]*?<\/object>|<code\b[^>]*>[\s\S]*?<\/code>|<pre\b[^>]*>[\s\S]*?<\/pre>|<textarea\b[^>]*>[\s\S]*?<\/textarea>|<noscript\b[^>]*>[\s\S]*?<\/noscript>|<template\b[^>]*>[\s\S]*?<\/template>|<canvas\b[^>]*>[\s\S]*?<\/canvas>)/i';
 
 		$html = preg_replace_callback(
 			$combined_pattern,
-			function ( array $m ) use ( &$tokens, &$token_idx ): string {
+			static function ( array $m ) use ( $make_token ): string {
 				if ( 0 === stripos( $m[0], '<textarea' ) && 1 === preg_match( '/^(<textarea\b[^>]*>)([\s\S]*?)(<\/textarea>)$/is', $m[0], $ta ) ) {
 					if ( '' === trim( $ta[2] ) ) {
 						return $m[0];
 					}
-					$ta_placeholder            = '<!--__MLBS_PROT_' . ( $token_idx++ ) . '__-->';
-					$tokens[ $ta_placeholder ] = $ta[2];
-					return $ta[1] . $ta_placeholder . $ta[3];
+					return $ta[1] . $make_token( $ta[2] ) . $ta[3];
 				}
-				$placeholder            = '<!--__MLBS_PROT_' . ( $token_idx++ ) . '__-->';
-				$tokens[ $placeholder ] = $m[0];
-				return $placeholder;
+				return $make_token( $m[0] );
 			},
 			$html
 		) ?? $html;
@@ -1385,7 +1465,19 @@ final class OutputFilter {
 				)
 			)
 		);
-		$html = self::shield_excluded_html_elements( $html, $effective_selectors, $tokens, $token_idx );
+		$html = self::shield_excluded_html_elements( $html, $effective_selectors, $tokens, $token_idx, $token_prefix );
+
+		// 1.6. Shield remaining HTML comments (excluding our own nonce-scoped placeholders) so comment text is never translated.
+		$html = preg_replace_callback(
+			'/<!--[\s\S]*?-->/',
+			static function ( array $cm ) use ( $make_token, $token_prefix ): string {
+				if ( str_starts_with( $cm[0], $token_prefix ) ) {
+					return $cm[0];
+				}
+				return $make_token( $cm[0] );
+			},
+			$html
+		) ?? $html;
 
 		// 2. Translate `<head>` `<title>` (decode WP wptexturize / esc_html entities like &#8211; &amp; first).
 		$html = preg_replace_callback(
@@ -1398,13 +1490,13 @@ final class OutputFilter {
 		) ?? $html;
 
 		// 3. Translate SEO `<meta>` tags (description, keywords, og:*, twitter:*).
-		$meta_regex = '/<meta\s+[^>]*\b(?:name|property)=[\"\'](description|keywords|og:title|og:description|og:site_name|twitter:title|twitter:description)[\"\'][^>]*>/i';
+		$meta_regex = '/<meta\s+(?:[^>"\']|"[^"]*"|\'[^\']*\')*(?<![\w:-])(?:name|property)=[\"\'](description|keywords|og:title|og:description|og:site_name|twitter:title|twitter:description)[\"\'](?:[^>"\']|"[^"]*"|\'[^\']*\')*>/i';
 		$html       = preg_replace_callback(
 			$meta_regex,
 			function ( array $m ) use ( $lookup ): string {
 				$tag = $m[0];
 				return preg_replace_callback(
-					'/\bcontent=([\"\'])([\s\S]*?)\1/i',
+					'/(?<![\w:-])content=([\"\'])([\s\S]*?)\1/i',
 					function ( array $cm ) use ( $lookup ): string {
 						$hit = $lookup( html_entity_decode( $cm[2], ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
 						return null !== $hit ? 'content=' . $cm[1] . self::escape_attr_display( $hit ) . $cm[1] : $cm[0];
@@ -1415,7 +1507,8 @@ final class OutputFilter {
 			$html
 		) ?? $html;
 
-		// 3.5. Translate merged inline HTML blocks (<p>, <li>, <h1>-<h6>, <blockquote>) BEFORE attribute/text-node rewrites.
+		// 3.5. Translate merged inline HTML blocks (<p>, <li>, <h1>-<h6>, <blockquote>) BEFORE attribute/text-node rewrites,
+		//      shielding replaced blocks immediately so Steps 4 & 5 never double-translate them.
 		$has_html_keys = false;
 		foreach ( $exact_map as $k => $_v ) {
 			if ( str_contains( (string) $k, '<' ) ) {
@@ -1425,10 +1518,10 @@ final class OutputFilter {
 		}
 		if ( $has_html_keys ) {
 			$html = preg_replace_callback(
-				'/<(p|li|h[1-6]|blockquote)\b([^>]*)>([\s\S]*?)<\/\1>/iu',
-				function ( array $bm ) use ( $lookup ): string {
+				'/<(p|li|h[1-6]|blockquote)\b((?:[^>"\']|"[^"]*"|\'[^\']*\')*)>((?:(?!<\1\b)[\s\S])*?)<\/\1>/iu',
+				function ( array $bm ) use ( $lookup, $make_token ): string {
 					$inner = $bm[3];
-					if ( ! str_contains( $inner, '<' ) || false !== stripos( $inner, '<' . $bm[1] ) ) {
+					if ( ! str_contains( $inner, '<' ) ) {
 						return $bm[0];
 					}
 					$hit = $lookup( $inner );
@@ -1440,9 +1533,12 @@ final class OutputFilter {
 						) ?? $inner;
 						$hit = $lookup( $decoded_text );
 					}
+					if ( null === $hit && function_exists( 'wp_kses_post' ) ) {
+						$hit = $lookup( wp_kses_post( $inner ) );
+					}
 					if ( null !== $hit ) {
 						$safe_hit = function_exists( 'wp_kses_post' ) ? wp_kses_post( $hit ) : self::escape_plain_display( strip_tags( $hit ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
-						return '<' . $bm[1] . $bm[2] . '>' . $safe_hit . '</' . $bm[1] . '>';
+						return $make_token( '<' . $bm[1] . $bm[2] . '>' . $safe_hit . '</' . $bm[1] . '>' );
 					}
 					return $bm[0];
 				},
@@ -1463,7 +1559,7 @@ final class OutputFilter {
 			: '';
 
 		$html = preg_replace_callback(
-			'/<([a-zA-Z0-9\-]+)(\s+[^>]*)>/i',
+			'/<([a-zA-Z0-9\-]+)(\s+(?:[^>"\']|"[^"]*"|\'[^\']*\')*)>/i',
 			function ( array $m ) use ( $lookup, $attr_pattern ): string {
 				$tag_name = strtolower( $m[1] );
 				$attrs    = $m[2];
@@ -1484,7 +1580,7 @@ final class OutputFilter {
 				// For <optgroup label="...">: translate group label attribute
 				if ( 'optgroup' === $tag_name ) {
 					$attrs = preg_replace_callback(
-						'/\blabel=([\"\'])([\s\S]*?)\1/i',
+						'/(?<![\w:-])label=([\"\'])([\s\S]*?)\1/i',
 						function ( array $lm ) use ( $lookup ): string {
 							$raw_val = html_entity_decode( $lm[2], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 							$hit     = $lookup( $raw_val );
@@ -1498,7 +1594,7 @@ final class OutputFilter {
 				if ( 'img' === $tag_name ) {
 					$img_hit = null;
 					foreach ( array( 'data-orig-src', 'data-litespeed-src', 'data-lazy-src', 'data-src', 'src' ) as $src_attr ) {
-						if ( preg_match( '/\b' . preg_quote( $src_attr, '/' ) . '=([\"\'])([\s\S]*?)\1/i', $attrs, $sm ) ) {
+						if ( preg_match( '/(?<![\w:-])' . preg_quote( $src_attr, '/' ) . '=([\"\'])([\s\S]*?)\1/i', $attrs, $sm ) ) {
 							$cand = html_entity_decode( $sm[2], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 							$hit  = $lookup( $cand );
 							if ( null === $hit && str_contains( $cand, '?' ) ) {
@@ -1514,17 +1610,17 @@ final class OutputFilter {
 						$safe_img = self::escape_visual_url( $img_hit );
 						if ( '' !== $safe_img ) {
 							$attrs = preg_replace_callback(
-								'/\b(src|data-src|data-lazy-src|data-orig-src|data-litespeed-src)=([\"\'])[\s\S]*?\2/i',
+								'/(?<![\w:-])(src|data-src|data-lazy-src|data-orig-src|data-litespeed-src)=([\"\'])[\s\S]*?\2/i',
 								static fn( array $im ): string => $im[1] . '=' . $im[2] . $safe_img . $im[2],
 								$attrs
 							) ?? $attrs;
-							$attrs = preg_replace( '/\s+\b(?:srcset|sizes)=([\"\'])[\s\S]*?\1/i', '', $attrs ) ?? $attrs;
+							$attrs = preg_replace( '/\s+(?<![\w:-])(?:srcset|sizes)=([\"\'])[\s\S]*?\1/i', '', $attrs ) ?? $attrs;
 						}
 					}
 				}
 
 				// For <a>: replace localized href if a visual link override exists (strictly enforcing URL protocol escaping).
-				if ( 'a' === $tag_name && preg_match( '/\bhref=([\"\'])([\s\S]*?)\1/i', $attrs, $hm ) ) {
+				if ( 'a' === $tag_name && preg_match( '/(?<![\w:-])href=([\"\'])([\s\S]*?)\1/i', $attrs, $hm ) ) {
 					$raw_href = html_entity_decode( $hm[2], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 					$href_hit = $lookup( $raw_href );
 					if ( null === $href_hit && ( str_contains( $raw_href, 'mlbs_live_preview' ) || str_contains( $raw_href, 'mlbs_live_editor' ) ) ) {
@@ -1539,7 +1635,7 @@ final class OutputFilter {
 						$safe_href = self::escape_visual_url( $href_hit );
 						if ( '' !== $safe_href ) {
 							$attrs = preg_replace_callback(
-								'/\bhref=([\"\'])[\s\S]*?\1/i',
+								'/(?<![\w:-])href=([\"\'])[\s\S]*?\1/i',
 								static fn( array $am ): string => 'href=' . $am[1] . $safe_href . $am[1],
 								$attrs,
 								1
@@ -1551,7 +1647,7 @@ final class OutputFilter {
 				// For elements with inline CSS background / background-image: url(...): localize background image URL.
 				if ( stripos( $attrs, 'url(' ) !== false ) {
 					$attrs = preg_replace_callback(
-						'/\bstyle=([\"\'])([\s\S]*?)\1/i',
+						'/(?<![\w:-])style=([\"\'])([\s\S]*?)\1/i',
 						function ( array $sm ) use ( $lookup ): string {
 							$style_val = preg_replace_callback(
 								'/(background(?:-image)?\s*:[^;]*?\burl\(\s*)([\"\']?)([^)\"\']+)\2(\s*\))/i',
@@ -1580,9 +1676,9 @@ final class OutputFilter {
 				}
 
 				// For input submit/button/reset: translate value attribute
-				if ( 'input' === $tag_name && preg_match( '/\btype=[\"\'](submit|button|reset)[\"\']/i', $attrs ) ) {
+				if ( 'input' === $tag_name && preg_match( '/(?<![\w:-])type=[\"\'](submit|button|reset)[\"\']/i', $attrs ) ) {
 					$attrs = preg_replace_callback(
-						'/\bvalue=([\"\'])([\s\S]*?)\1/i',
+						'/(?<![\w:-])value=([\"\'])([\s\S]*?)\1/i',
 						function ( array $vm ) use ( $lookup ): string {
 							$raw_val = html_entity_decode( $vm[2], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 							$hit     = $lookup( $raw_val );
@@ -1597,9 +1693,9 @@ final class OutputFilter {
 			$html
 		) ?? $html;
 
-		// 5. Translate text nodes between HTML tags.
+		// 5. Translate text nodes between HTML tags (including leading/trailing fragments).
 		$html = preg_replace_callback(
-			'/(>)([^<]+)(<)/u',
+			'/(>|^)([^<]+)(<|$)/u',
 			function ( array $m ) use ( $lookup ): string {
 				$raw = $m[2];
 				if ( '' === trim( $raw ) ) {
@@ -1618,9 +1714,16 @@ final class OutputFilter {
 			$html
 		) ?? $html;
 
-		// 6. Restore protected blocks cleanly without touching their content.
+		// 6. Multi-pass restore of protected blocks so nested `<svg>`/`<script>` tokens inside
+		//    `#wpadminbar`, `.mlbs-switcher`, `.notranslate`, or user-excluded wrappers are 100% restored.
 		if ( ! empty( $tokens ) ) {
-			$html = strtr( $html, $tokens );
+			for ( $pass = 0; $pass < 6 && str_contains( $html, $token_prefix ); ++$pass ) {
+				$next = strtr( $html, $tokens );
+				if ( $next === $html ) {
+					break;
+				}
+				$html = $next;
+			}
 		}
 
 		return $html;
@@ -1630,13 +1733,14 @@ final class OutputFilter {
 	 * Losslessly shield HTML elements matching simple CSS selectors (`.class`, `#id`, `[attr]`, `[attr="val"]`, `tag.class`)
 	 * using balanced tag scanning without ever re-serializing HTML5 via DOMDocument.
 	 *
-	 * @param string                $html      Document HTML.
-	 * @param array<int, string>    $selectors CSS selector patterns.
-	 * @param array<string, string> $tokens    Token map (by reference).
-	 * @param int                   $token_idx Running token counter (by reference).
+	 * @param string                $html         Document HTML.
+	 * @param array<int, string>    $selectors    CSS selector patterns.
+	 * @param array<string, string> $tokens       Token map (by reference).
+	 * @param int                   $token_idx    Running token counter (by reference).
+	 * @param string                $token_prefix Nonce-scoped token prefix.
 	 * @return string
 	 */
-	private static function shield_excluded_html_elements( string $html, array $selectors, array &$tokens, int &$token_idx ): string {
+	private static function shield_excluded_html_elements( string $html, array $selectors, array &$tokens, int &$token_idx, string $token_prefix = '<!--__MLBS_PROT_' ): string {
 		if ( empty( $selectors ) || ! str_contains( $html, '<' ) ) {
 			return $html;
 		}
@@ -1678,7 +1782,7 @@ final class OutputFilter {
 		$cursor    = 0;
 		$len       = strlen( $html );
 
-		while ( $cursor < $len && preg_match( '/<([a-zA-Z][a-zA-Z0-9:-]*)(\s+[^>]*)?>/s', $html, $tm, PREG_OFFSET_CAPTURE, $cursor ) ) {
+		while ( $cursor < $len && preg_match( '/<([a-zA-Z][a-zA-Z0-9:-]*)(\s+(?:[^>"\']|"[^"]*"|\'[^\']*\')*)?>/s', $html, $tm, PREG_OFFSET_CAPTURE, $cursor ) ) {
 			$tag_start = (int) $tm[0][1];
 			$tag_full  = (string) $tm[0][0];
 			$tag_name  = strtolower( (string) $tm[1][0] );
@@ -1692,7 +1796,7 @@ final class OutputFilter {
 						continue;
 					}
 					if ( 'class' === $rule['kind'] ) {
-						if ( 1 === preg_match( '/\bclass\s*=\s*[\"\']([^\"\']*)[\"\']/i', $attrs, $cm ) ) {
+						if ( 1 === preg_match( '/(?<![\w:-])class\s*=\s*[\"\']([^\"\']*)[\"\']/i', $attrs, $cm ) ) {
 							$cls_list = preg_split( '/\s+/', trim( $cm[1] ) ) ?: array();
 							if ( in_array( $rule['val'], $cls_list, true ) ) {
 								$matched = true;
@@ -1700,18 +1804,18 @@ final class OutputFilter {
 							}
 						}
 					} elseif ( 'id' === $rule['kind'] ) {
-						if ( 1 === preg_match( '/\bid\s*=\s*[\"\']' . preg_quote( (string) $rule['val'], '/' ) . '[\"\']/i', $attrs ) ) {
+						if ( 1 === preg_match( '/(?<![\w:-])id\s*=\s*[\"\']' . preg_quote( (string) $rule['val'], '/' ) . '[\"\']/i', $attrs ) ) {
 							$matched = true;
 							break;
 						}
 					} elseif ( 'attr' === $rule['kind'] ) {
 						$an = preg_quote( (string) $rule['name'], '/' );
 						if ( null === $rule['val'] ) {
-							if ( 1 === preg_match( '/\b' . $an . '(?:\s*=|\s|$)/i', $attrs ) ) {
+							if ( 1 === preg_match( '/(?<![\w:-])' . $an . '(?:\s*=|\s|$)/i', $attrs ) ) {
 								$matched = true;
 								break;
 							}
-						} elseif ( 1 === preg_match( '/\b' . $an . '\s*=\s*[\"\']?' . preg_quote( (string) $rule['val'], '/' ) . '[\"\']?(?:\s|$)/i', $attrs ) ) {
+						} elseif ( 1 === preg_match( '/(?<![\w:-])' . $an . '\s*=\s*[\"\']?' . preg_quote( (string) $rule['val'], '/' ) . '[\"\']?(?:\s|$)/i', $attrs ) ) {
 							$matched = true;
 							break;
 						}
@@ -1729,7 +1833,7 @@ final class OutputFilter {
 
 			// Self-closing or void element: shield only this single tag.
 			if ( in_array( $tag_name, $void_tags, true ) || str_ends_with( rtrim( $tag_full ), '/>' ) ) {
-				$placeholder            = '<!--__MLBS_PROT_' . ( $token_idx++ ) . '__-->';
+				$placeholder            = $token_prefix . ( $token_idx++ ) . '__-->';
 				$tokens[ $placeholder ] = $tag_full;
 				$out                   .= $placeholder;
 				$cursor                 = $after_tag;
@@ -1741,7 +1845,7 @@ final class OutputFilter {
 			$pos     = $after_tag;
 			$end_pos = $after_tag;
 			$qtag    = preg_quote( $tag_name, '/' );
-			while ( $depth > 0 && preg_match( '/<(\/?)' . $qtag . '(?:\s[^>]*|\/)?>/is', $html, $nm, PREG_OFFSET_CAPTURE, $pos ) ) {
+			while ( $depth > 0 && preg_match( '/<(\/?)' . $qtag . '(?:\s(?:[^>"\']|"[^"]*"|\'[^\']*\')*|\/)?>/is', $html, $nm, PREG_OFFSET_CAPTURE, $pos ) ) {
 				$n_full = (string) $nm[0][0];
 				$n_off  = (int) $nm[0][1];
 				$pos    = $n_off + strlen( $n_full );
@@ -1756,7 +1860,7 @@ final class OutputFilter {
 			}
 
 			$block                  = substr( $html, $tag_start, $end_pos - $tag_start );
-			$placeholder            = '<!--__MLBS_PROT_' . ( $token_idx++ ) . '__-->';
+			$placeholder            = $token_prefix . ( $token_idx++ ) . '__-->';
 			$tokens[ $placeholder ] = $block;
 			$out                   .= $placeholder;
 			$cursor                 = $end_pos;
@@ -1830,7 +1934,7 @@ final class OutputFilter {
 				foreach ( $matches[0] as $match ) {
 					$block_html = $match[0];
 					$offset     = (int) $match[1];
-					if ( ! preg_match( '/\bsrc=[\"\']([^\"\']+)[\"\']/i', $block_html, $sm ) ) {
+					if ( ! preg_match( '/(?<![\w:-])src=[\"\']([^\"\']+)[\"\']/i', $block_html, $sm ) ) {
 						continue;
 					}
 					$img_src = trim( html_entity_decode( $sm[1], ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
@@ -1864,7 +1968,7 @@ final class OutputFilter {
 		}
 
 		// 2. Sync newly added <a href="..."> links (e.g. <strong><a href="...">...</a></strong>) that are missing in `$out`.
-		if ( str_contains( $source_html, '<a ' ) && preg_match_all( '/(<(strong|b|em|i)\b[^>]*>\s*)?(<a\b[^>]*\bhref=([\"\'])([^\"\']+)\4[^>]*>)([\s\S]*?)(<\/a>)(\s*<\/\2>)?/i', $source_html, $link_matches, PREG_OFFSET_CAPTURE | PREG_SET_ORDER ) ) {
+		if ( str_contains( $source_html, '<a ' ) && preg_match_all( '/(<(strong|b|em|i)\b[^>]*>\s*)?(<a\b[^>]*?(?<![\w:-])href=([\"\'])([^\"\']+)\4[^>]*>)([\s\S]*?)(<\/a>)(\s*<\/\2>)?/i', $source_html, $link_matches, PREG_OFFSET_CAPTURE | PREG_SET_ORDER ) ) {
 			foreach ( $link_matches as $lm ) {
 				$href_raw = trim( html_entity_decode( (string) $lm[5][0], ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
 				$href_dec = rawurldecode( $href_raw );
@@ -1917,6 +2021,239 @@ final class OutputFilter {
 						}
 					}
 				}
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Detect whether an HTML fragment consists purely of non-translatable embed/code tags
+	 * (such as Google Maps `<iframe>`, YouTube `<iframe>`, `<script>`, `<embed>`, `<object>`, `<style>`)
+	 * with zero meaningful human prose outside them.
+	 *
+	 * @param string $html Raw HTML fragment.
+	 * @return bool
+	 */
+	public static function is_pure_embed_html( string $html ): bool {
+		if ( '' === trim( $html ) || 1 !== preg_match( '/<(?:iframe|embed|object|script|style)\b/i', $html ) ) {
+			return false;
+		}
+		$stripped = preg_replace(
+			array(
+				'/<!--[\s\S]*?-->/',
+				'/<script\b[^>]*>[\s\S]*?<\/script>/i',
+				'/<style\b[^>]*>[\s\S]*?<\/style>/i',
+				'/<iframe\b[^>]*>[\s\S]*?<\/iframe>/i',
+				'/<object\b[^>]*>[\s\S]*?<\/object>/i',
+				'/<embed\b[^>]*\/?>/i',
+				'/<noscript\b[^>]*>[\s\S]*?<\/noscript>/i',
+			),
+			'',
+			$html
+		) ?? $html;
+		$text = trim( function_exists( 'wp_strip_all_tags' ) ? wp_strip_all_tags( $stripped ) : strip_tags( $stripped ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
+		return '' === $text;
+	}
+
+	/**
+	 * Extract verbatim source embed blocks (`<!-- wp:html -->` with embeds, `<!-- wp:embed -->`,
+	 * standalone `<iframe>`, `<embed>`, `<object>`) and replace each with an inert slot comment
+	 * `<!-- mlbs:src-embed:N -->` before sending HTML through AI + `wp_kses_post()`.
+	 *
+	 * Guarantees AI/translator/import DB rows still store ZERO `<iframe>`/`<script>` tags (100% T-01),
+	 * while allowing render-time verbatim restoration strictly from WordPress's own source content.
+	 *
+	 * @param string $source_html Original WordPress post/widget HTML.
+	 * @return array{html: string, embeds: array<int, string>}
+	 */
+	public static function replace_source_embeds_with_slots( string $source_html ): array {
+		$embeds = array();
+		if ( '' === trim( $source_html ) || ! str_contains( $source_html, '<' ) ) {
+			return array(
+				'html'   => $source_html,
+				'embeds' => $embeds,
+			);
+		}
+
+		$pattern = '/<!--\s*wp:html\b[^>]*-->[\s\S]*?<!--\s*\/wp:html\s*-->|<!--\s*wp:embed\b[^>]*-->[\s\S]*?<!--\s*\/wp:embed\s*-->|<iframe\b[^>]*>[\s\S]*?<\/iframe>|<object\b[^>]*>[\s\S]*?<\/object>|<embed\b[^>]*\/?>/i';
+
+		$slotted = preg_replace_callback(
+			$pattern,
+			static function ( array $m ) use ( &$embeds ): string {
+				$block = (string) $m[0];
+				// Keep prose-only `<!-- wp:html -->` blocks translatable; slot ONLY embed/code-bearing ones.
+				if (
+					1 === preg_match( '/^<!--\s*wp:html\b/i', $block )
+					&& 1 !== preg_match( '/<(?:iframe|script|style|embed|object|svg|form|video|audio)\b/i', $block )
+				) {
+					return $block;
+				}
+				$idx            = count( $embeds );
+				$embeds[ $idx ] = $block;
+				return '<!-- mlbs:src-embed:' . $idx . ' -->';
+			},
+			$source_html
+		) ?? $source_html;
+
+		return array(
+			'html'   => $slotted,
+			'embeds' => $embeds,
+		);
+	}
+
+	/**
+	 * Restore verbatim trusted embed blocks (`<!-- wp:html -->`, `<!-- wp:embed -->`, `<iframe>`,
+	 * `<embed>`, `<object>`) strictly from WordPress's original `$source_html` into `$translated_html`
+	 * after translation sanitization.
+	 *
+	 * Security invariants:
+	 * - Never injects markup originating from AI, translators, or imports; EVERY restored byte comes
+	 *   verbatim from `$source_html` (WordPress's own `wp_posts.post_content`, Elementor source, or admin widget).
+	 * - For post/Elementor sources (`null !== $post_author_id`), requires `user_can_unfiltered_html( $post_author_id )`
+	 *   (single-site Admin/Editor, Multisite Super Admin) and fails closed otherwise.
+	 * - Auto-heals BOTH new translations (`<!-- mlbs:src-embed:N -->` slots) AND previously translated
+	 *   posts whose Google Maps / YouTube embeds were stripped by `wp_kses_post()` or broken by opaque-origin `sandbox`.
+	 *
+	 * @param string $source_html    Original WordPress source HTML.
+	 * @param string $translated_html Sanitized translated HTML.
+	 * @param ?int   $post_author_id Post author ID for `unfiltered_html` gate (`null` for admin-only widgets).
+	 * @return string
+	 */
+	public static function restore_source_embeds( string $source_html, string $translated_html, ?int $post_author_id = null ): string {
+		if ( '' === trim( $source_html ) || '' === trim( $translated_html ) ) {
+			return $translated_html;
+		}
+		if ( null !== $post_author_id && ! self::user_can_unfiltered_html( $post_author_id ) ) {
+			return $translated_html;
+		}
+
+		$extracted = self::replace_source_embeds_with_slots( $source_html );
+		$embeds    = $extracted['embeds'];
+		if ( empty( $embeds ) ) {
+			return $translated_html;
+		}
+
+		$out      = $translated_html;
+		$restored = array();
+
+		// 1. Exact slot replacement (`<!-- mlbs:src-embed:N -->`) produced by TranslationService.
+		if ( str_contains( $out, 'mlbs:src-embed:' ) ) {
+			$out = preg_replace_callback(
+				'/<!--\s*mlbs:src-embed:(\d+)\s*-->/',
+				static function ( array $m ) use ( $embeds, &$restored ): string {
+					$idx = (int) $m[1];
+					if ( isset( $embeds[ $idx ] ) ) {
+						$restored[ $idx ] = true;
+						return $embeds[ $idx ];
+					}
+					return '';
+				},
+				$out
+			) ?? $out;
+		}
+
+		// 2. Auto-heal existing ALREADY-translated posts where `wp_kses_post()` emptied `<!-- wp:html -->...<!-- /wp:html -->`.
+		$src_wp_html_blocks = array();
+		foreach ( $embeds as $idx => $eb ) {
+			if ( empty( $restored[ $idx ] ) && 1 === preg_match( '/^<!--\s*wp:html\b/i', $eb ) ) {
+				$src_wp_html_blocks[] = array(
+					'idx'   => $idx,
+					'block' => $eb,
+				);
+			}
+		}
+		if ( ! empty( $src_wp_html_blocks ) && str_contains( strtolower( $out ), 'wp:html' ) ) {
+			$wp_html_cursor = 0;
+			$out            = preg_replace_callback(
+				'/<!--\s*wp:html\b[^>]*-->([\s\S]*?)<!--\s*\/wp:html\s*-->/i',
+				static function ( array $hm ) use ( $src_wp_html_blocks, &$wp_html_cursor, &$restored ): string {
+					if ( ! isset( $src_wp_html_blocks[ $wp_html_cursor ] ) ) {
+						return $hm[0];
+					}
+					$inner = (string) $hm[1];
+					if ( '' === trim( $inner ) || 1 !== preg_match( '/<(?:iframe|script|style|embed|object|svg|form|video|audio)\b/i', $inner ) ) {
+						$pick                   = $src_wp_html_blocks[ $wp_html_cursor++ ];
+						$restored[ $pick['idx'] ] = true;
+						return $pick['block'];
+					}
+					++$wp_html_cursor;
+					return $hm[0];
+				},
+				$out
+			) ?? $out;
+		}
+
+		// 3. Upgrade any sandbox-restricted `<iframe>` in `$out` back to its verbatim original `<iframe ...>`
+		//    STRICTLY when that exact `src` URL exists verbatim in `$source_html` (fixes Google Maps Embed opaque-origin errors
+		//    while leaving newly added manual iframes strictly sandboxed per T-01).
+		$src_iframes_by_url = array();
+		if ( preg_match_all( '/<iframe\b[^>]*>[\s\S]*?<\/iframe>/i', $source_html, $src_if_matches ) ) {
+			foreach ( $src_if_matches[0] as $src_iframe ) {
+				if ( 1 === preg_match( '/(?<![\w:-])src\s*=\s*(?:"([^"]*)"|\'([^\']*)\')/i', $src_iframe, $sm ) ) {
+					$u = trim( html_entity_decode( (string) ( '' !== $sm[1] ? $sm[1] : $sm[2] ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+					if ( '' !== $u && ! isset( $src_iframes_by_url[ $u ] ) ) {
+						$src_iframes_by_url[ $u ] = $src_iframe;
+					}
+				}
+			}
+		}
+		if ( ! empty( $src_iframes_by_url ) && str_contains( strtolower( $out ), '<iframe' ) ) {
+			$out = preg_replace_callback(
+				'/<iframe\b[^>]*>[\s\S]*?<\/iframe>/i',
+				static function ( array $im ) use ( $src_iframes_by_url ): string {
+					if ( 1 === preg_match( '/(?<![\w:-])src\s*=\s*(?:"([^"]*)"|\'([^\']*)\')/i', $im[0], $sm ) ) {
+						$u = trim( html_entity_decode( (string) ( '' !== $sm[1] ? $sm[1] : $sm[2] ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+						if ( isset( $src_iframes_by_url[ $u ] ) ) {
+							return $src_iframes_by_url[ $u ];
+						}
+					}
+					return $im[0];
+				},
+				$out
+			) ?? $out;
+		}
+
+		// 4. Proportional fallback insertion for any remaining source embeds completely stripped from `$out`
+		//    (covers Classic Editor or previously translated posts without empty `wp:html` wrappers).
+		$total_src_len = max( 1, strlen( $source_html ) );
+		foreach ( $embeds as $idx => $embed_block ) {
+			if ( ! empty( $restored[ $idx ] ) ) {
+				continue;
+			}
+			// Skip if already present verbatim or by matching iframe/embed `src`.
+			if ( str_contains( $out, $embed_block ) ) {
+				continue;
+			}
+			if ( 1 === preg_match( '/(?<![\w:-])src\s*=\s*(?:"([^"]*)"|\'([^\']*)\')/i', $embed_block, $esm ) ) {
+				$raw_u = trim( (string) ( '' !== $esm[1] ? $esm[1] : $esm[2] ) );
+				$dec_u = trim( html_entity_decode( $raw_u, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+				if ( ( '' !== $raw_u && str_contains( $out, $raw_u ) ) || ( '' !== $dec_u && str_contains( $out, $dec_u ) ) ) {
+					continue;
+				}
+			}
+
+			$src_pos    = strpos( $source_html, $embed_block );
+			$ratio      = false !== $src_pos ? ( $src_pos / $total_src_len ) : 1.0;
+			$target_pos = (int) round( $ratio * strlen( $out ) );
+			$insert_at  = null;
+
+			if ( preg_match_all( '/(?:<\/(?:p|h[1-6]|figure|div|ul|ol|blockquote|section)>|<!--\s*\/wp:[^>]+-->)/i', $out, $ends, PREG_OFFSET_CAPTURE ) && ! empty( $ends[0] ) ) {
+				$best_diff = PHP_INT_MAX;
+				foreach ( $ends[0] as $em ) {
+					$end_pos = (int) $em[1] + strlen( $em[0] );
+					$diff    = abs( $end_pos - $target_pos );
+					if ( $diff < $best_diff ) {
+						$best_diff = $diff;
+						$insert_at = $end_pos;
+					}
+				}
+			}
+
+			if ( null !== $insert_at ) {
+				$out = substr( $out, 0, $insert_at ) . "\n\n" . $embed_block . "\n\n" . substr( $out, $insert_at );
+			} else {
+				$out .= "\n\n" . $embed_block;
 			}
 		}
 
@@ -2348,7 +2685,7 @@ final class OutputFilter {
 				: $updated;
 		}
 
-		if ( 1 !== preg_match( '/\bsrc\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'=<>`]+))/i', $attrs, $sm, PREG_UNMATCHED_AS_NULL ) ) {
+		if ( 1 !== preg_match( '/(?<![\w:-])src\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'=<>`]+))/i', $attrs, $sm, PREG_UNMATCHED_AS_NULL ) ) {
 			return '';
 		}
 		$raw_src = (string) ( $sm[1] ?? $sm[2] ?? $sm[3] ?? '' );

@@ -144,16 +144,27 @@ final class TranslationService {
 		$used_prov   = $provider->get_id();
 		$intact      = true;
 
-		if ( $this->tokenizer->contains_html( $source_text ) ) {
-			$result     = $this->translate_html_content( $source_text, $source_locale, $target_locale, $provider );
+		$source_for_ai = $source_text;
+		if (
+			( 'post' === $object_type && in_array( $field_key, array( 'post_content', 'post_excerpt' ), true ) )
+			|| ( 'widget' === $object_type && 'content' === $field_key )
+		) {
+			$slotted       = \MultiBasa\Frontend\OutputFilter::replace_source_embeds_with_slots( $source_text );
+			$source_for_ai = $slotted['html'];
+		}
+
+		if ( $this->tokenizer->contains_html( $source_for_ai ) ) {
+			$result     = $this->translate_html_content( $source_for_ai, $source_locale, $target_locale, $provider );
 			$translated = $result['text'];
 			$intact     = $result['intact'];
 			$used_prov  = (string) ( $result['provider'] ?? $used_prov );
-		} else {
-			$batch      = $this->translate_shielded_map( array( 's0' => $source_text ), $source_locale, $target_locale, $provider );
-			$translated = $batch['translations']['s0'] ?? $source_text;
+		} elseif ( '' !== trim( preg_replace( '/<!--\s*mlbs:src-embed:\d+\s*-->/', '', $source_for_ai ) ?? '' ) ) {
+			$batch      = $this->translate_shielded_map( array( 's0' => $source_for_ai ), $source_locale, $target_locale, $provider );
+			$translated = $batch['translations']['s0'] ?? $source_for_ai;
 			$intact     = $batch['intact'];
 			$used_prov  = (string) ( $batch['provider'] ?? $used_prov );
+		} else {
+			$translated = $source_for_ai;
 		}
 
 		// 2b. External AI API output MUST ALWAYS be sanitized with wp_kses_post()/plain rules

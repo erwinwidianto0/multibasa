@@ -273,6 +273,12 @@ body.mlbs-le-body {
 	padding: var(--space-3);
 }
 
+.mlbs-le-textarea.is-autogrow {
+	min-height: 62px;
+	max-height: 360px;
+	overflow-y: auto;
+}
+
 /* ==========================================================================
    Arc UI Buttons
    ========================================================================== */
@@ -401,7 +407,7 @@ body.mlbs-le-body {
 	flex: 1 1 0;
 	min-width: 0;
 	appearance: none;
-	border: none;
+	border: 0;
 	border-bottom: 2px solid transparent;
 	background: transparent;
 	display: inline-flex;
@@ -416,6 +422,17 @@ body.mlbs-le-body {
 	white-space: nowrap;
 	text-align: center;
 	cursor: pointer;
+	transition: color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard);
+}
+
+.mlbs-le-tab:hover:not(.is-active) {
+	color: var(--foreground);
+}
+
+.mlbs-le-tab.is-active {
+	color: var(--foreground);
+	border-bottom-color: var(--foreground);
+	background: transparent;
 }
 
 .mlbs-le-tab-count {
@@ -569,34 +586,6 @@ body.mlbs-le-body {
 	border-top: 1px solid var(--border);
 	font-size: 12px;
 	color: var(--text-secondary);
-}
-
-.mlbs-le-tab {
-	appearance: none;
-	flex: 1;
-	padding: 9px 8px;
-	border: 0;
-	border-bottom: 2px solid transparent;
-	background: transparent;
-	font-size: 12px;
-	font-weight: 600;
-	color: var(--text-secondary);
-	cursor: pointer;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	gap: 6px;
-	transition: color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard);
-}
-
-.mlbs-le-tab:hover:not(.is-active) {
-	color: var(--foreground);
-}
-
-.mlbs-le-tab.is-active {
-	color: var(--foreground);
-	border-bottom-color: var(--foreground);
-	background: transparent;
 }
 
 .mlbs-le-scroll {
@@ -901,7 +890,7 @@ body.mlbs-le-body {
 .mlbs-le-frame-wrap {
 	flex: 1;
 	display: flex;
-	justify-content: center;
+	justify-content: flex-start;
 	align-items: stretch;
 	padding: 0;
 	overflow: auto;
@@ -922,6 +911,8 @@ body.mlbs-le-body {
 
 .mlbs-le-frame-wrap.is-tablet .mlbs-le-iframe {
 	width: 768px;
+	flex-shrink: 0;
+	margin: 0 auto;
 	border-radius: var(--radius-surface);
 	border: 1px solid var(--border);
 	box-shadow: var(--shadow-raised);
@@ -929,6 +920,8 @@ body.mlbs-le-body {
 
 .mlbs-le-frame-wrap.is-mobile .mlbs-le-iframe {
 	width: 390px;
+	flex-shrink: 0;
+	margin: 0 auto;
 	border-radius: var(--radius-surface);
 	border: 1px solid var(--border);
 	box-shadow: var(--shadow-floating);

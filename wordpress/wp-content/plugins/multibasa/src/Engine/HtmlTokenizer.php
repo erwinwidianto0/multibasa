@@ -24,7 +24,10 @@ final class HtmlTokenizer {
 	 *
 	 * @var array<int, string>
 	 */
-	private const SKIP_TAGS = array( 'script', 'style', 'code', 'pre', 'svg', 'noscript', 'textarea' );
+	private const SKIP_TAGS = array(
+		'script', 'style', 'code', 'pre', 'svg', 'noscript', 'textarea',
+		'iframe', 'embed', 'object', 'video', 'audio', 'source', 'canvas', 'template',
+	);
 
 	/**
 	 * HTML attributes containing human-readable copy.
@@ -219,7 +222,20 @@ final class HtmlTokenizer {
 			$output .= (string) $dom->saveHTML( $child );
 		}
 
-		return html_entity_decode( $output, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		// Decode ONLY non-ASCII numeric entities (>= 0x80) that parse_html_segments() encoded via
+		// mb_encode_numericentity(), preserving HTML/XML syntax entities (&amp;, &quot;, &lt;, &gt;)
+		// so Google Maps embed URLs and Gutenberg/Greenshift JSON block comments stay 100% intact.
+		return (string) preg_replace_callback(
+			'/&#(?:x([0-9a-fA-F]+)|([0-9]+));/',
+			static function ( array $m ): string {
+				$cp = '' !== $m[1] ? hexdec( $m[1] ) : (int) $m[2];
+				if ( $cp < 0x80 || $cp > 0x10FFFF || ( $cp >= 0xD800 && $cp <= 0xDFFF ) ) {
+					return $m[0];
+				}
+				return html_entity_decode( '&#' . (int) $cp . ';', ENT_NOQUOTES | ENT_HTML5, 'UTF-8' );
+			},
+			$output
+		);
 	}
 
 	/**

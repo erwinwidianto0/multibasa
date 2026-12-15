@@ -70,7 +70,7 @@
 		if (/^[\[{]/.test(s) && /[\]}]$/.test(s)) {
 			return true;
 		}
-		if (/^(?:https?:|\/\/|\/[^\s]*|#|data:|mailto:|tel:|javascript:)/i.test(s)) {
+		if (/^(?:https?:|\/\/|data:|mailto:|tel:|javascript:)/i.test(s) || (/^\/[^\s]*$/.test(s) && !/^\/\s/.test(s)) || (/^#[^\s]*$/.test(s) && !/^#\d+\b/.test(s))) {
 			return true;
 		}
 		if (/^[\d\s.,:%+\-\/()]+$/.test(s)) {

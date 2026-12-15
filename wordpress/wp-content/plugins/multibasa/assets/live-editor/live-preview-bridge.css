@@ -50,6 +50,16 @@ html.mlbs-le-inspect-on body {
 	border-radius: 0 6px 6px 6px;
 }
 
+.mlbs-le-hover-pill.is-right {
+	left: auto;
+	right: -2px;
+	border-radius: 6px 6px 0 6px;
+}
+
+.mlbs-le-hover-pill.is-below.is-right {
+	border-radius: 6px 0 6px 6px;
+}
+
 .mlbs-le-selected-box {
 	position: fixed;
 	pointer-events: none;

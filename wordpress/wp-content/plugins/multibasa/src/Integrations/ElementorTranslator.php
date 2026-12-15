@@ -309,7 +309,15 @@ final class ElementorTranslator {
 			return $data;
 		}
 
-		return $this->apply_translations( $data, $map );
+		$post_author_id = 0;
+		if ( function_exists( 'get_post' ) ) {
+			$doc_post = get_post( $id );
+			if ( $doc_post instanceof \WP_Post ) {
+				$post_author_id = (int) $doc_post->post_author;
+			}
+		}
+
+		return $this->apply_translations( $data, $map, $post_author_id );
 	}
 
 	/**
@@ -400,14 +408,35 @@ final class ElementorTranslator {
 			}
 		}
 
+		$changed = false;
 		foreach ( $edits as $path => $val ) {
 			$path_str = (string) $path;
 			if ( ! array_key_exists( $path_str, $allowed_paths ) ) {
 				continue;
 			}
-			$str_val          = (string) $val;
-			$is_html          = str_contains( $allowed_paths[ $path_str ], '<' ) && str_contains( $allowed_paths[ $path_str ], '>' );
-			$map[ $path_str ] = $is_html ? wp_kses_post( $str_val ) : sanitize_textarea_field( $str_val );
+			$str_val = (string) $val;
+			$is_html = str_contains( $allowed_paths[ $path_str ], '<' ) && str_contains( $allowed_paths[ $path_str ], '>' );
+			$clean   = $is_html ? wp_kses_post( $str_val ) : sanitize_textarea_field( $str_val );
+			if ( '' === trim( $clean ) ) {
+				if ( array_key_exists( $path_str, $map ) ) {
+					unset( $map[ $path_str ] );
+					$changed = true;
+				}
+				continue;
+			}
+			if ( ( $map[ $path_str ] ?? null ) !== $clean ) {
+				$map[ $path_str ] = $clean;
+				$changed          = true;
+			}
+		}
+
+		if ( ! $changed ) {
+			return true;
+		}
+
+		if ( empty( $map ) ) {
+			$this->translations->delete_field_for_object( 'elementor', $post_id, 'strings_map', $locale );
+			return true;
 		}
 
 		$encoded_map = (string) wp_json_encode( $map, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
@@ -448,8 +477,8 @@ final class ElementorTranslator {
 	 * @param array<string, string> $translations Map of dot-path => translated text.
 	 * @return array<int, mixed>
 	 */
-	public function apply_translations( array $elements, array $translations ): array {
-		$this->walk_apply( $elements, '', $translations );
+	public function apply_translations( array $elements, array $translations, int $post_author_id = 0 ): array {
+		$this->walk_apply( $elements, '', $translations, $post_author_id );
 		return $elements;
 	}
 
@@ -490,6 +519,9 @@ final class ElementorTranslator {
 	private function is_translatable_text_value( string $val ): bool {
 		$trimmed = trim( $val );
 		if ( '' === $trimmed || is_numeric( $trimmed ) ) {
+			return false;
+		}
+		if ( \MultiBasa\Frontend\OutputFilter::is_pure_embed_html( $trimmed ) ) {
 			return false;
 		}
 		if ( in_array( strtolower( $trimmed ), self::NON_TEXT_TOKENS, true ) ) {
@@ -555,7 +587,7 @@ final class ElementorTranslator {
 		}
 	}
 
-	private function walk_apply( array &$elements, string $prefix, array $translations ): void {
+	private function walk_apply( array &$elements, string $prefix, array $translations, int $post_author_id = 0 ): void {
 		foreach ( $elements as $idx => &$el ) {
 			if ( ! is_array( $el ) ) {
 				continue;
@@ -563,16 +595,16 @@ final class ElementorTranslator {
 			$node_path = '' === $prefix ? (string) $idx : $prefix . '.' . $idx;
 
 			if ( isset( $el['settings'] ) && is_array( $el['settings'] ) ) {
-				$this->apply_settings( $el['settings'], $node_path . '.settings', $translations );
+				$this->apply_settings( $el['settings'], $node_path . '.settings', $translations, $post_author_id );
 			}
 			if ( isset( $el['elements'] ) && is_array( $el['elements'] ) ) {
-				$this->walk_apply( $el['elements'], $node_path . '.elements', $translations );
+				$this->walk_apply( $el['elements'], $node_path . '.elements', $translations, $post_author_id );
 			}
 		}
 		unset( $el );
 	}
 
-	private function apply_settings( array &$settings, string $path, array $translations ): void {
+	private function apply_settings( array &$settings, string $path, array $translations, int $post_author_id = 0 ): void {
 		foreach ( $settings as $key => &$val ) {
 			$key_str = (string) $key;
 			if ( in_array( $key_str, self::FORBIDDEN_KEYS, true ) ) {
@@ -582,7 +614,9 @@ final class ElementorTranslator {
 			$full_path = $path . '.' . $key_str;
 
 			if ( is_string( $val ) && isset( $translations[ $full_path ] ) && is_string( $translations[ $full_path ] ) ) {
-				$val = self::sanitize_rendered_value( $translations[ $full_path ], $val );
+				if ( '' !== trim( $translations[ $full_path ] ) && ! \MultiBasa\Frontend\OutputFilter::is_pure_embed_html( $val ) ) {
+					$val = self::sanitize_rendered_value( $translations[ $full_path ], $val, false, $post_author_id );
+				}
 				continue;
 			}
 
@@ -593,11 +627,16 @@ final class ElementorTranslator {
 			if ( isset( $val['$$type'] ) && is_string( $val['$$type'] ) && array_key_exists( 'value', $val ) ) {
 				$val_path     = $full_path . '.value';
 				$content_path = $full_path . '.value.content';
+				$is_atomic    = in_array( (string) $val['$$type'], self::ATOMIC_HTML_TYPES, true );
 
 				if ( is_string( $val['value'] ) && isset( $translations[ $val_path ] ) && is_string( $translations[ $val_path ] ) ) {
-					$val['value'] = self::sanitize_rendered_value( $translations[ $val_path ], $val['value'], in_array( (string) $val['$$type'], self::ATOMIC_HTML_TYPES, true ) );
+					if ( '' !== trim( $translations[ $val_path ] ) && ! \MultiBasa\Frontend\OutputFilter::is_pure_embed_html( $val['value'] ) ) {
+						$val['value'] = self::sanitize_rendered_value( $translations[ $val_path ], $val['value'], $is_atomic, $post_author_id );
+					}
 				} elseif ( is_array( $val['value'] ) && isset( $val['value']['content'] ) && is_string( $val['value']['content'] ) && isset( $translations[ $content_path ] ) && is_string( $translations[ $content_path ] ) ) {
-					$val['value']['content'] = self::sanitize_rendered_value( $translations[ $content_path ], $val['value']['content'], in_array( (string) $val['$$type'], self::ATOMIC_HTML_TYPES, true ) );
+					if ( '' !== trim( $translations[ $content_path ] ) && ! \MultiBasa\Frontend\OutputFilter::is_pure_embed_html( $val['value']['content'] ) ) {
+						$val['value']['content'] = self::sanitize_rendered_value( $translations[ $content_path ], $val['value']['content'], $is_atomic, $post_author_id );
+					}
 				}
 				continue;
 			}
@@ -605,7 +644,7 @@ final class ElementorTranslator {
 			if ( $this->is_repeater_array( $key_str, $val ) ) {
 				foreach ( $val as $r_idx => &$item ) {
 					if ( is_array( $item ) ) {
-						$this->apply_settings( $item, $full_path . '.' . $r_idx, $translations );
+						$this->apply_settings( $item, $full_path . '.' . $r_idx, $translations, $post_author_id );
 					}
 				}
 				unset( $item );
@@ -614,10 +653,14 @@ final class ElementorTranslator {
 		unset( $val );
 	}
 
-	private static function sanitize_rendered_value( string $translated, string $source, bool $allow_html = false ): string {
+	private static function sanitize_rendered_value( string $translated, string $source, bool $allow_html = false, int $post_author_id = 0 ): string {
 		$allow_html = $allow_html || (bool) preg_match( '/<\/?[a-z][^>]*>/i', $source );
 		if ( $allow_html ) {
-			return function_exists( 'wp_kses_post' ) ? wp_kses_post( $translated ) : strip_tags( $translated ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
+			$clean = function_exists( 'wp_kses_post' ) ? wp_kses_post( $translated ) : strip_tags( $translated ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
+			if ( $post_author_id > 0 && '' !== $clean ) {
+				$clean = \MultiBasa\Frontend\OutputFilter::restore_source_embeds( $source, $clean, $post_author_id );
+			}
+			return $clean;
 		}
 		return function_exists( 'sanitize_textarea_field' ) ? sanitize_textarea_field( $translated ) : strip_tags( $translated ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
 	}

@@ -265,8 +265,22 @@ final class ProRestController {
 			return true;
 		}
 		foreach ( $raw_ids as $raw_id ) {
-			if ( in_array( $job_type, array( 'posts', 'woocommerce', 'seo', 'slugs', 'media', 'menus' ), true ) ) {
+			if ( in_array( $job_type, array( 'posts', 'woocommerce', 'seo', 'slugs', 'media' ), true ) ) {
 				if ( ! Roles::can_translate_post( absint( $raw_id ) ) ) {
+					return false;
+				}
+			} elseif ( 'menus' === $job_type ) {
+				$mid   = absint( $raw_id );
+				$mpost = $mid > 0 ? get_post( $mid ) : null;
+				if ( ! ( $mpost instanceof \WP_Post ) || 'nav_menu_item' !== $mpost->post_type || ! Roles::can_translate() ) {
+					return false;
+				}
+				$mtype = (string) get_post_meta( $mid, '_menu_item_type', true );
+				$mobj  = absint( get_post_meta( $mid, '_menu_item_object_id', true ) );
+				if ( 'post_type' === $mtype && $mobj > 0 && ! Roles::can_translate_post( $mobj ) ) {
+					return false;
+				}
+				if ( 'taxonomy' === $mtype && $mobj > 0 && ! Roles::can_translate_term( $mobj ) ) {
 					return false;
 				}
 			} elseif ( 'comments' === $job_type ) {
@@ -553,7 +567,7 @@ final class ProRestController {
 			$rel       = is_string( $term_link ) && '' !== $term_link ? $this->plugin->router()->get_canonical_relative_path( $term_link ) : '/';
 			$page_key  = TranslationRepo::build_page_key( $rel, 0, $term_id );
 		} elseif ( '' === $page_key ) {
-			$page_key = TranslationRepo::build_page_key( '/', 0, 0 );
+			return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Target halaman (post_id, term_id, atau page_key) wajib diisi.' ), 400 );
 		}
 
 		$summary = array(
@@ -650,7 +664,10 @@ final class ProRestController {
 								continue;
 							}
 							$is_shared_global = $global_shared_ui && isset( $shared_lookup[ $src_text ] );
-							$this->plugin->translations()->upsert_visual_string(
+							if ( $is_shared_global && $overwrite_manual && '' !== $page_key && method_exists( $this->plugin->translations(), 'delete_visual_string_by_source' ) ) {
+								$this->plugin->translations()->delete_visual_string_by_source( $src_text, $target_locale, $page_key, false );
+							}
+							$saved = $this->plugin->translations()->upsert_visual_string(
 								$src_text,
 								$tr_text,
 								$target_locale,
@@ -661,7 +678,9 @@ final class ProRestController {
 								$provider,
 								$overwrite_manual
 							);
-							++$summary['visual_count'];
+							if ( $saved ) {
+								++$summary['visual_count'];
+							}
 						}
 					}
 				}

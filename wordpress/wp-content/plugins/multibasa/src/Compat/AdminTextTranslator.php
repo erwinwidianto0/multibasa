@@ -453,6 +453,7 @@ final class AdminTextTranslator {
 			$plain = $e['is_html']
 				? trim( preg_replace( '/\s+/', ' ', function_exists( 'wp_strip_all_tags' ) ? wp_strip_all_tags( $e['source_text'] ) : strip_tags( $e['source_text'] ) ) ?? '' ) // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
 				: trim( preg_replace( '/\s+/', ' ', $e['source_text'] ) ?? '' );
+			$plain = html_entity_decode( $plain, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 			if ( '' === $plain || strlen( $plain ) > 300 ) {
 				continue;
 			}

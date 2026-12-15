@@ -322,15 +322,18 @@ final class Bootstrap {
 		}
 
 		// Pre-check protected language storage readiness before enqueuing a background job.
-		$storage = $this->plugin->gettext()->get_storage_status( false, true );
-		if ( empty( $storage['protected'] ) || empty( $storage['writable'] ) ) {
-			$err_msg = trim( (string) ( $storage['message'] ?? '' ) );
+		$storage_mgr = $this->plugin->gettext()->compiler()->storage();
+		$storage     = $storage_mgr->ensure_writable_storage( false, true );
+		if ( ! $storage_mgr->is_status_writable_and_protected( $storage ) ) {
+			$errors  = is_array( $storage['errors'] ?? null ) ? $storage['errors'] : array();
+			$err_msg = trim( (string) ( $errors[0] ?? '' ) );
 			return new \WP_REST_Response(
 				array(
 					'ok'      => false,
 					'mode'    => 'async',
 					'job_id'  => 0,
 					'job'     => null,
+					'storage' => $storage,
 					'message' => '' !== $err_msg ? $err_msg : 'Direktori penyimpanan bahasa MultiBasa belum terlindungi atau tidak dapat ditulis.',
 				),
 				400

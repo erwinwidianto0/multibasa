@@ -301,7 +301,7 @@ final class Release114RegressionTest {
 		if ( ! str_contains( $pro_rest, 'Roles::can_manage_visual_scope( $page_key, false )' ) ) {
 			throw new \RuntimeException( 'Pro H3 regression: can_auto_translate_live_page must delegate fail-closed to Roles::can_manage_visual_scope.' );
 		}
-		if ( ! str_contains( $pro_boot, 'get_storage_status( false, true )' ) || ! str_contains( $pro_queue, 'if ( false === $res )' ) ) {
+		if ( ! str_contains( $pro_boot, 'ensure_writable_storage( false, true )' ) || ! str_contains( $pro_boot, 'is_status_writable_and_protected(' ) || ! str_contains( $pro_queue, 'if ( false === $res )' ) ) {
 			throw new \RuntimeException( 'Pro H4 regression: gettext storage pre-check or QueueWorker false-return failure handling missing.' );
 		}
 		if ( ! str_contains( $pro_jobs, 'function claim_for_tick(' ) || ! str_contains( $pro_queue, 'claim_for_tick(' ) || ! str_contains( $pro_idx, '!getQueueState().fullSiteRunning' ) ) {

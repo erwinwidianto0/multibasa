@@ -75,7 +75,9 @@ final class LiveEditor {
 				return Roles::can_translate_term( (int) $queried->term_id );
 			}
 		}
-		return true;
+		// Non-singular / non-term pages resolve to a `u<12hex>` URL-hash visual scope,
+		// which is restricted to Administrators (`Roles::can_manage()`) per RBAC parity.
+		return Roles::can_manage();
 	}
 
 	/**
@@ -126,10 +128,12 @@ final class LiveEditor {
 		if ( ! is_admin_bar_showing() || ! $this->can_use_editor( $this->detect_queried_post_id() ) ) {
 			return;
 		}
-		$css = '#wpadminbar #wp-admin-bar-mlbs-live-translate-page > .ab-item{display:inline-flex!important;align-items:center!important;gap:6px!important;background:#0f766e!important;color:#ffffff!important;font-weight:600!important;padding:0 11px!important;}'
-			. '#wpadminbar #wp-admin-bar-mlbs-live-translate-page > .ab-item:hover{background:#115e59!important;color:#ffffff!important;}'
-			. '#wpadminbar #wp-admin-bar-mlbs-live-translate-page .mlbs-ab-icon{display:inline-flex;align-items:center;line-height:1;}'
-			. '#wpadminbar #wp-admin-bar-mlbs-live-translate-page svg{width:14px;height:14px;display:block;}';
+		$css = '#wpadminbar #wp-admin-bar-mlbs-live-translate-page > .ab-item{display:flex!important;align-items:center!important;gap:6px!important;height:var(--wp-admin--admin-bar--height,32px)!important;line-height:var(--wp-admin--admin-bar--height,32px)!important;box-sizing:border-box!important;margin:0!important;padding:0 11px!important;border-radius:0!important;background:#0f766e!important;color:#ffffff!important;font-weight:600!important;}'
+			. '#wpadminbar #wp-admin-bar-mlbs-live-translate-page > .ab-item:hover,#wpadminbar #wp-admin-bar-mlbs-live-translate-page > .ab-item:focus{background:#115e59!important;color:#ffffff!important;}'
+			. '#wpadminbar #wp-admin-bar-mlbs-live-translate-page .mlbs-ab-icon{display:inline-flex!important;align-items:center!important;justify-content:center!important;width:14px!important;height:14px!important;line-height:1!important;flex:0 0 14px!important;}'
+			. '#wpadminbar #wp-admin-bar-mlbs-live-translate-page .mlbs-ab-label{display:inline-block!important;line-height:1!important;color:#ffffff!important;}'
+			. '#wpadminbar #wp-admin-bar-mlbs-live-translate-page svg{width:14px!important;height:14px!important;display:block!important;flex:none!important;stroke:currentColor!important;fill:none!important;}'
+			. '@media screen and (max-width:782px){#wpadminbar #wp-admin-bar-mlbs-live-translate-page > .ab-item{height:46px!important;line-height:46px!important;}}';
 		wp_add_inline_style( 'admin-bar', $css );
 	}
 
@@ -237,8 +241,8 @@ final class LiveEditor {
 		if ( count( $this->preview_gettext_reverse ) >= 600 ) {
 			return;
 		}
-		$tr_clean  = trim( wp_strip_all_tags( $translated ) );
-		$src_clean = trim( wp_strip_all_tags( $original ) );
+		$tr_clean  = html_entity_decode( trim( wp_strip_all_tags( $translated ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		$src_clean = html_entity_decode( trim( wp_strip_all_tags( $original ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 		if ( '' === $tr_clean || '' === $src_clean || $tr_clean === $src_clean ) {
 			return;
 		}
@@ -320,6 +324,8 @@ final class LiveEditor {
 			'adminGettextUrl'        => esc_url_raw( admin_url( 'admin.php?page=multibasa-gettext' ) ),
 			'adminTextsUrl'          => esc_url_raw( admin_url( 'admin.php?page=multibasa-content&subtab=admin-texts' ) ),
 			'adminTextsIndex'        => Roles::can_manage() ? $this->plugin->admin_texts()->build_live_editor_index( 500 ) : array(),
+			'canLockTerm'            => Roles::can_manage(),
+			'canGlobal'              => Roles::can_translate(),
 		);
 		$boot_config = (array) apply_filters( 'multibasa_live_editor_config', $boot_config, $post_id );
 
@@ -420,7 +426,7 @@ final class LiveEditor {
 			'postType'      => $post_type,
 			'termId'        => $term_id,
 			'pageKey'       => $page_key,
-			'pageTitle'     => $title,
+			'pageTitle'     => html_entity_decode( $title, ENT_QUOTES | ENT_HTML5, 'UTF-8' ),
 			'currentUrl'    => $clean_url,
 			'defaultUrl'    => $default_url,
 			'languageUrls'  => $lang_urls,

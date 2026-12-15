@@ -439,7 +439,7 @@ final class SecurityReviewRegressionTest {
 		}
 
 		// 5. Plugin::filter_live_editor_save_extra must enforce strict key allowlist on SEO saves.
-		if ( ! str_contains( $plugin_code, '$keys    = $key_map[ $field_key ] ?? null;' ) ) {
+		if ( ! str_contains( $plugin_code, '$keys    = $key_map[ $norm_key ] ?? null;' ) ) {
 			throw new \RuntimeException( 'Plugin Live Editor SEO save must enforce strict key allowlist.' );
 		}
 	}
