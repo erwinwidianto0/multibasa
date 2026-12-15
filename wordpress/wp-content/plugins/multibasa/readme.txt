@@ -80,10 +80,10 @@ No website content is sent to MultiBasa servers. All translations remain strictl
 
 == Installation ==
 
-1. Upload the `multibasa` folder to `/wp-content/plugins/` or install via the WordPress Plugins screen.
+1. Upload the `multibasa` folder to `/wp-content/plugins/` or install directly via **Plugins → Add Plugin** in WordPress.
 2. Activate the plugin through the **Plugins** menu in WordPress.
-3. Open **MultiBasa** in WP Admin, select your target languages, and enter your BYOK API key.
-4. If you use the Theme/Plugin/Core `.po`/`.mo` catalog editor on an **Nginx** server with `uploads/` inside the public web root, open **MultiBasa → Theme & Plugins** (or **Tools → Site Health**) and add the displayed Nginx `location` deny rule to your server block, or relocate WordPress `UPLOADS` outside the web document root.
+3. Open **MultiBasa** in WP Admin to run the **Setup Wizard**, choose your target languages, and connect your own AI API key (Google Gemini, DeepL, OpenAI, OpenRouter, Groq, or LibreTranslate).
+4. *(Optional — Nginx servers)* If you use the Theme/Plugin/Core `.po`/`.mo` catalog editor on an **Nginx** server with `uploads/` inside the public web root, open **MultiBasa → Theme & Plugins** (or **Tools → Site Health**) and add the displayed Nginx `location` deny rule to your server block, or relocate WordPress `UPLOADS` outside the web document root.
 
 == Frequently Asked Questions ==
 
