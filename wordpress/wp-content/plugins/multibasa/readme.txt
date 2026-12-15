@@ -8,7 +8,7 @@ Stable tag: 1.1.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-BYOK AI WordPress translator: unlimited languages, WooCommerce pricing, SEO, URL slugs, sitemaps, Elementor, Live Editor & .po/.mo.
+Translate your WordPress site into unlimited languages with your own AI key. Live visual editor, multilingual SEO, WooCommerce, and Elementor ready.
 
 == Description ==
 
