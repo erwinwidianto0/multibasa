@@ -3,97 +3,202 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: multibasa\n"
-"POT-Creation-Date: 2026-12-11 02:07+0000\n"
+"POT-Creation-Date: 2026-12-15 15:45+0000\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Domain: multibasa\n"
 
-#: src/Core/Privacy.php:51
-msgid "MultiBasa stores website translations, glossaries, settings, and compiled .po/.mo/.json catalogs locally inside your WordPress database and protected uploads/multibasa/languages/ directory."
+#: src/Admin/SiteHealth.php:254
+msgid " Catatan: kunci tersimpan untuk (%s) gagal didekripsi dan perlu disimpan ulang."
 msgstr ""
 
-#: src/Core/Privacy.php:52
-msgid "Translated user author biographies (stored as object_type = \"user\") remain inside your site database and are included in WordPress Personal Data Export and Erasure tools."
+#: src/Admin/SiteHealth.php:250
+msgid " Failover otomatis aktif ke provider cadangan (%s)."
 msgstr ""
 
-#: src/Core/Privacy.php:53
-msgid "Your Bring-Your-Own-Key (BYOK) AI API credentials are encrypted at rest (AES-256-GCM with AES-256-CBC/HMAC-SHA256 fallback derived from WordPress security salts; changing WordPress salts requires re-saving API keys). When AI translation is triggered, selected content is sent directly from your server to your configured AI provider (Google Gemini, DeepL, OpenAI/OpenRouter/Groq, or LibreTranslate)."
+#: src/Admin/SiteHealth.php:274
+msgid "API key Provider AI MultiBasa belum diatur"
 msgstr ""
 
-#: src/Core/Privacy.php:54
-msgid "Optional diagnostic telemetry is disabled by default. When explicitly enabled by a site administrator, the plugin sends site_hash, site domain, plugin edition/version, WordPress/PHP version, default locale, target language count, and active AI provider name to multibasa.com, and requests permanent server-side deletion upon opt-out."
+#: src/Admin/SiteHealth.php:228
+msgid "API key Provider AI MultiBasa tidak dapat didekripsi"
 msgstr ""
 
-#: src/Core/Privacy.php:70
-#: src/Core/Privacy.php:99
-#: src/Core/Privacy.php:143
-msgid "MultiBasa Author Biography Translations"
+#: src/Admin/AdminMenu.php:285
+msgid "Anda tidak memiliki izin mengakses halaman ini."
 msgstr ""
 
-#: src/Core/Privacy.php:103
-msgid "Field"
+#: src/Admin/MetaBox.php:365
+msgid "Atur Bahasa"
 msgstr ""
 
-#: src/Core/Privacy.php:107
-msgid "Source Language"
-msgstr ""
-
-#: src/Core/Privacy.php:111
-msgid "Target Language"
-msgstr ""
-
-#: src/Core/Privacy.php:115
-msgid "Translated Biography"
-msgstr ""
-
-#: src/Core/Privacy.php:119
-msgid "Updated (UTC)"
-msgstr ""
-
-#: src/Core/Privacy.php:172
-msgid "Deleted translated MultiBasa author biography entries for this user."
-msgstr ""
-
-#: src/Frontend/Switcher.php:85
-#: src/Frontend/Switcher.php:526
-msgid "MultiBasa Language Switcher"
-msgstr ""
-
-#: src/Frontend/Switcher.php:104
-msgid "Pemilih Bahasa (Otomatis)"
+#: src/Admin/SiteHealth.php:281
+msgid "Atur Provider AI MultiBasa"
 msgstr ""
 
 #: src/Frontend/Switcher.php:107
 msgid "Bahasa"
 msgstr ""
 
-#: src/Frontend/Switcher.php:114
-msgid "Tambahkan ke Menu"
+#: src/Admin/SiteHealth.php:327
+msgid "Bahasa Aktif"
 msgstr ""
 
-#: src/Frontend/Switcher.php:395
-msgid "MultiBasa — Visibilitas Bahasa"
+#: src/Integrations/ElementorSwitcherWidget.php:110
+msgid "Baris Teks (Inline)"
 msgstr ""
 
-#: src/Frontend/Switcher.php:397
-msgid "Tampilkan di semua bahasa"
+#: src/Admin/MetaBox.php:399
+msgid "Belum"
+msgstr ""
+
+#: src/Admin/MetaBox.php:363
+msgid "Belum ada bahasa target aktif."
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:111
+msgid "Bendera Minimalis"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:159
+msgid "Blokir akses HTTP ke wp-content/uploads/multibasa-languages/, migrasikan berkas ke multibasa/languages/ yang terlindungi (atau pindahkan UPLOADS ke luar document root), lalu hapus direktori lama bila tidak lagi dibutuhkan."
+msgstr ""
+
+#: src/Admin/AdminMenu.php:136
+msgid "Buka Instruksi & Verifikasi"
+msgstr ""
+
+#: src/Frontend/LiveEditor.php:116
+msgid "Buka Live Visual Page Translator MultiBasa untuk halaman ini"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:99
+msgid "Buka Pengaturan Permalink"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:124
+msgid "Buka Pengelola Katalog Bahasa"
+msgstr ""
+
+#: src/Admin/MetaBox.php:424
+msgid "Buka Visual Editor"
+msgstr ""
+
+#: src/Core/Privacy.php:172
+msgid "Deleted translated MultiBasa author biography entries for this user."
+msgstr ""
+
+#: src/Admin/SiteHealth.php:371
+msgid "Direktori Katalog Bahasa"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:117
+msgid "Direktori katalog bahasa MultiBasa dapat diakses publik via HTTP"
+msgstr ""
+
+#: src/Admin/AdminMenu.php:141
+msgid "Direktori lama wp-content/uploads/multibasa-languages/ masih terdeteksi belum terlindungi dari akses HTTP langsung. Terapkan aturan blokir HTTP atau migrasikan berkas ke direktori terlindungi dan hapus salinan lama yang terbuka."
+msgstr ""
+
+#: src/Admin/SiteHealth.php:166
+msgid "Direktori legacy multibasa-languages/ MultiBasa belum terverifikasi aman"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:165
+msgid "Direktori legacy multibasa-languages/ MultiBasa berisiko terpapar HTTP"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:157
+msgid "Direktori legacy multibasa-languages/ belum terbukti aman dari akses HTTP langsung."
+msgstr ""
+
+#: src/Admin/SiteHealth.php:132
+msgid "Direktori penyimpanan belum terbukti terlindungi dari akses HTTP langsung atau tidak dapat ditulis."
+msgstr ""
+
+#: src/Frontend/Switcher.php:503
+msgid "Dismiss"
+msgstr ""
+
+#: src/Admin/AdminMenu.php:212
+msgid "Docs & FAQs"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:109
+msgid "Dropdown Pill (Ringkas)"
+msgstr ""
+
+#: src/Admin/MetaBox.php:397
+msgid "Edit Manual"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:345
+msgid "Entri Terjemahan Tersimpan"
+msgstr ""
+
+#: src/Core/Privacy.php:103
+msgid "Field"
+msgstr ""
+
+#: src/Admin/MetaBox.php:114
+msgid "Gagal menerjemahkan."
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:104
+msgid "Gaya Tampilan"
+msgstr ""
+
+#: src/Admin/AdminMenu.php:293
+msgid "Hanya Administrator yang dapat mengakses pengaturan ini."
 msgstr ""
 
 #: src/Frontend/Switcher.php:398
 msgid "Hanya tampil di bahasa terpilih"
 msgstr ""
 
-#: src/Frontend/Switcher.php:399
-msgid "Sembunyikan di bahasa terpilih"
+#: src/Integrations/ElementorSwitcherWidget.php:108
+msgid "Ikuti Pengaturan MultiBasa"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:353
+msgid "Integrasi Aktif"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:187
+msgid "Jalankan Verifikasi Ulang Migrasi"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:158
+msgid "Kanan"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:202
+msgid "Katalog .po/.mo/.json tersimpan di %1$s (%2$s, status proteksi: %3$s)."
+msgstr ""
+
+#: src/Admin/MetaBox.php:388
+msgid "Kecualikan halaman ini dari terjemahan MultiBasa"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:150
+msgid "Kiri"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:134
+msgid "Kode"
+msgstr ""
+
+#: src/Admin/AdminMenu.php:135
+msgid "Konfigurasikan aturan deny server web atau pindahkan UPLOADS ke luar document root lalu uji ulang."
+msgstr ""
+
+#: src/Admin/SiteHealth.php:237
+msgid "Kunci terenkripsi untuk provider (%s) gagal didekripsi karena AUTH_KEY/SALT WordPress berubah atau ekstensi OpenSSL tidak tersedia. Simpan ulang API key Anda di menu Provider AI."
 msgstr ""
 
 #: src/Frontend/Switcher.php:502
 msgid "Language Suggestion"
-msgstr ""
-
-#: src/Frontend/Switcher.php:503
-msgid "Dismiss"
 msgstr ""
 
 #: src/Frontend/Switcher.php:739
@@ -101,133 +206,67 @@ msgstr ""
 msgid "Language Switcher"
 msgstr ""
 
-#: src/Frontend/LiveEditor.php:116
-msgid "Buka Live Visual Page Translator MultiBasa untuk halaman ini"
-msgstr ""
-
 #: src/Admin/MetaBox.php:111
 msgid "Memproses..."
 msgstr ""
 
-#: src/Admin/MetaBox.php:112
-#: src/Admin/MetaBox.php:415
-msgid "Terjemahkan"
+#: src/Integrations/ElementorSwitcherWidget.php:296
+msgid "Menu Dropdown"
 msgstr ""
 
-#: src/Admin/MetaBox.php:113
-msgid "Terjemahan selesai disimpan."
+#: src/Admin/SiteHealth.php:180
+msgid "Migrasi katalog bahasa lama MultiBasa perlu ditinjau"
 msgstr ""
 
-#: src/Admin/MetaBox.php:114
-msgid "Gagal menerjemahkan."
+#: src/Admin/SiteHealth.php:323
+msgid "Mode Routing URL"
 msgstr ""
 
-#: src/Admin/MetaBox.php:348
-msgid "MultiBasa — Status Terjemahan"
+#: src/Admin/SiteHealth.php:92
+msgid "Mode URL subdirektori MultiBasa membutuhkan Pretty Permalinks"
 msgstr ""
 
-#: src/Admin/MetaBox.php:363
-msgid "Belum ada bahasa target aktif."
-msgstr ""
-
-#: src/Admin/MetaBox.php:365
-msgid "Atur Bahasa"
-msgstr ""
-
-#: src/Admin/MetaBox.php:388
-msgid "Kecualikan halaman ini dari terjemahan MultiBasa"
-msgstr ""
-
-#: src/Admin/MetaBox.php:396
-msgid "Tersimpan (AI)"
-msgstr ""
-
-#: src/Admin/MetaBox.php:397
-msgid "Edit Manual"
-msgstr ""
-
-#: src/Admin/MetaBox.php:398
-msgid "Perlu Update"
-msgstr ""
-
-#: src/Admin/MetaBox.php:399
-msgid "Belum"
-msgstr ""
-
-#: src/Admin/MetaBox.php:424
-msgid "Buka Visual Editor"
-msgstr ""
-
-#: src/Admin/AdminMenu.php:125
-msgid "MultiBasa Keamanan Penyimpanan: Direktori katalog bahasa merespons HTTP publik. Penulisan katalog dihentikan sampai aturan deny server web (atau UPLOADS di luar document root) aktif."
-msgstr ""
-
-#: src/Admin/AdminMenu.php:126
-msgid "Periksa Tema & Plugin"
-msgstr ""
-
-#: src/Admin/AdminMenu.php:130
-msgid "Proteksi HTTP langsung pada direktori katalog bahasa belum terverifikasi, sehingga penulisan katalog dihentikan."
-msgstr ""
-
-#: src/Admin/AdminMenu.php:132
-msgid "MultiBasa Keamanan Penyimpanan: "
-msgstr ""
-
-#: src/Admin/AdminMenu.php:135
-msgid "Konfigurasikan aturan deny server web atau pindahkan UPLOADS ke luar document root lalu uji ulang."
-msgstr ""
-
-#: src/Admin/AdminMenu.php:136
-msgid "Buka Instruksi & Verifikasi"
-msgstr ""
-
-#: src/Admin/AdminMenu.php:141
-msgid "Direktori lama wp-content/uploads/multibasa-languages/ masih terdeteksi belum terlindungi dari akses HTTP langsung. Terapkan aturan blokir HTTP atau migrasikan berkas ke direktori terlindungi dan hapus salinan lama yang terbuka."
+#: src/Core/Privacy.php:143
+#: src/Core/Privacy.php:70
+#: src/Core/Privacy.php:99
+msgid "MultiBasa Author Biography Translations"
 msgstr ""
 
 #: src/Admin/AdminMenu.php:143
 msgid "MultiBasa Direktori Legacy: "
 msgstr ""
 
-#: src/Admin/AdminMenu.php:145
-msgid "Tinjau & Migrasikan"
+#: src/Admin/AdminMenu.php:177
+msgid "MultiBasa Keamanan API Key: Kunci terenkripsi untuk provider (%s) tidak dapat didekripsi (kemungkinan AUTH_KEY/SALT WordPress berubah atau ekstensi OpenSSL tidak aktif). Silakan simpan ulang API key Anda di pengaturan Provider AI."
+msgstr ""
+
+#: src/Admin/AdminMenu.php:132
+msgid "MultiBasa Keamanan Penyimpanan: "
+msgstr ""
+
+#: src/Admin/AdminMenu.php:125
+msgid "MultiBasa Keamanan Penyimpanan: Direktori katalog bahasa merespons HTTP publik. Penulisan katalog dihentikan sampai aturan deny server web (atau UPLOADS di luar document root) aktif."
+msgstr ""
+
+#: src/Frontend/Switcher.php:526
+#: src/Frontend/Switcher.php:85
+msgid "MultiBasa Language Switcher"
 msgstr ""
 
 #: src/Admin/AdminMenu.php:153
 msgid "MultiBasa Migrasi Penyimpanan: %d berkas di folder lama multibasa-languages/ memerlukan verifikasi sebelum/saat disalin ke multibasa/languages/. Berkas lama tetap aman dan tidak dihapus."
 msgstr ""
 
-#: src/Admin/AdminMenu.php:157
-msgid "Verifikasi Ulang"
+#: src/Admin/SiteHealth.php:134
+msgid "MultiBasa menerapkan kebijakan fail-closed: penulisan katalog dan migrasi dihentikan hingga UPLOADS berada di luar document root atau server web terbukti memblokir akses HTTP langsung (HTTP 403/401/410)."
 msgstr ""
 
-#: src/Admin/AdminMenu.php:177
-msgid "MultiBasa Keamanan API Key: Kunci terenkripsi untuk provider (%s) tidak dapat didekripsi (kemungkinan AUTH_KEY/SALT WordPress berubah atau ekstensi OpenSSL tidak aktif). Silakan simpan ulang API key Anda di pengaturan Provider AI."
+#: src/Admin/SiteHealth.php:98
+msgid "MultiBasa menggunakan mode URL subdirektori (/en/, /ja/), tetapi WordPress masih menggunakan struktur permalink Plain (?p=123). Aktifkan struktur Post name atau ubah MultiBasa ke mode parameter ?lang=."
 msgstr ""
 
-#: src/Admin/AdminMenu.php:181
-msgid "Perbarui API Key"
-msgstr ""
-
-#: src/Admin/AdminMenu.php:192
-msgid "Settings"
-msgstr ""
-
-#: src/Admin/AdminMenu.php:212
-msgid "Docs & FAQs"
-msgstr ""
-
-#: src/Admin/AdminMenu.php:285
-msgid "Anda tidak memiliki izin mengakses halaman ini."
-msgstr ""
-
-#: src/Admin/AdminMenu.php:293
-msgid "Hanya Administrator yang dapat mengakses pengaturan ini."
-msgstr ""
-
-#: src/Admin/SiteHealth.php:51
-msgid "MultiBasa — Permalink & URL Routing"
+#: src/Core/Privacy.php:51
+msgid "MultiBasa stores website translations, glossaries, settings, and compiled .po/.mo/.json catalogs locally inside your WordPress database and protected uploads/multibasa/languages/ directory."
 msgstr ""
 
 #: src/Admin/SiteHealth.php:55
@@ -238,116 +277,76 @@ msgstr ""
 msgid "MultiBasa — Konfigurasi Provider AI BYOK"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:78
-msgid "Routing URL multibahasa MultiBasa siap digunakan"
+#: src/Admin/SiteHealth.php:51
+msgid "MultiBasa — Permalink & URL Routing"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:84
-msgid "Struktur permalink WordPress sesuai dengan mode routing bahasa MultiBasa aktif."
+#: src/Admin/MetaBox.php:348
+msgid "MultiBasa — Status Terjemahan"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:92
-msgid "Mode URL subdirektori MultiBasa membutuhkan Pretty Permalinks"
+#: src/Frontend/Switcher.php:395
+msgid "MultiBasa — Visibilitas Bahasa"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:98
-msgid "MultiBasa menggunakan mode URL subdirektori (/en/, /ja/), tetapi WordPress masih menggunakan struktur permalink Plain (?p=123). Aktifkan struktur Post name atau ubah MultiBasa ke mode parameter ?lang=."
+#: src/Core/Privacy.php:54
+msgid "Optional diagnostic telemetry is disabled by default. When explicitly enabled by a site administrator, the plugin sends site_hash, site domain, plugin edition/version, WordPress/PHP version, default locale, target language count, and active AI provider name to multibasa.com, and requests permanent server-side deletion upon opt-out."
 msgstr ""
 
-#: src/Admin/SiteHealth.php:99
-msgid "Buka Pengaturan Permalink"
+#: src/Integrations/ElementorSwitcherWidget.php:255
+msgid "Padding"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:117
-msgid "Direktori katalog bahasa MultiBasa dapat diakses publik via HTTP"
+#: src/Frontend/Switcher.php:104
+msgid "Pemilih Bahasa (Otomatis)"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:123
-msgid "Uji HTTP langsung berhasil membaca berkas uji dari direktori katalog bahasa. Server Anda tidak menerapkan aturan blokir .htaccess/web.config (mis. Nginx atau AllowOverride None), sehingga MultiBasa menolak penulisan katalog baru hingga akses langsung diblokir."
-msgstr ""
-
-#: src/Admin/SiteHealth.php:124
-msgid "Buka Pengelola Katalog Bahasa"
-msgstr ""
-
-#: src/Admin/SiteHealth.php:132
-msgid "Direktori penyimpanan belum terbukti terlindungi dari akses HTTP langsung atau tidak dapat ditulis."
-msgstr ""
-
-#: src/Admin/SiteHealth.php:134
-msgid "MultiBasa menerapkan kebijakan fail-closed: penulisan katalog dan migrasi dihentikan hingga UPLOADS berada di luar document root atau server web terbukti memblokir akses HTTP langsung (HTTP 403/401/410)."
+#: src/Integrations/ElementorSwitcherWidget.php:96
+msgid "Pengaturan Pemilih Bahasa"
 msgstr ""
 
 #: src/Admin/SiteHealth.php:139
 msgid "Penyimpanan katalog bahasa MultiBasa belum terverifikasi aman (penulisan dihentikan)"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:146
-msgid "Periksa Status Penyimpanan"
-msgstr ""
-
-#: src/Admin/SiteHealth.php:157
-msgid "Direktori legacy multibasa-languages/ belum terbukti aman dari akses HTTP langsung."
-msgstr ""
-
-#: src/Admin/SiteHealth.php:159
-msgid "Blokir akses HTTP ke wp-content/uploads/multibasa-languages/, migrasikan berkas ke multibasa/languages/ yang terlindungi (atau pindahkan UPLOADS ke luar document root), lalu hapus direktori lama bila tidak lagi dibutuhkan."
-msgstr ""
-
-#: src/Admin/SiteHealth.php:165
-msgid "Direktori legacy multibasa-languages/ MultiBasa berisiko terpapar HTTP"
-msgstr ""
-
-#: src/Admin/SiteHealth.php:166
-msgid "Direktori legacy multibasa-languages/ MultiBasa belum terverifikasi aman"
-msgstr ""
-
-#: src/Admin/SiteHealth.php:173
-msgid "Tinjau & Migrasikan Penyimpanan Legacy"
-msgstr ""
-
-#: src/Admin/SiteHealth.php:180
-msgid "Migrasi katalog bahasa lama MultiBasa perlu ditinjau"
-msgstr ""
-
-#: src/Admin/SiteHealth.php:186
-msgid "Sebagian berkas di folder lama multibasa-languages/ gagal disalin atau diverifikasi ke multibasa/languages/. Berkas lama tetap dipertahankan tanpa dihapus."
-msgstr ""
-
-#: src/Admin/SiteHealth.php:187
-msgid "Jalankan Verifikasi Ulang Migrasi"
-msgstr ""
-
 #: src/Admin/SiteHealth.php:193
 msgid "Penyimpanan katalog bahasa MultiBasa terlindungi dengan aman"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:202
-msgid "Katalog .po/.mo/.json tersimpan di %1$s (%2$s, status proteksi: %3$s)."
+#: src/Admin/SiteHealth.php:367
+msgid "Peran Tim Penerjemah"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:228
-msgid "API key Provider AI MultiBasa tidak dapat didekripsi"
+#: src/Integrations/ElementorSwitcherWidget.php:146
+msgid "Perataan"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:237
-msgid "Kunci terenkripsi untuk provider (%s) gagal didekripsi karena AUTH_KEY/SALT WordPress berubah atau ekstensi OpenSSL tidak tersedia. Simpan ulang API key Anda di menu Provider AI."
+#: src/Admin/AdminMenu.php:181
+msgid "Perbarui API Key"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:241
-msgid "Simpan Ulang API Key MultiBasa"
+#: src/Admin/SiteHealth.php:146
+msgid "Periksa Status Penyimpanan"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:250
-msgid " Failover otomatis aktif ke provider cadangan (%s)."
+#: src/Admin/AdminMenu.php:126
+msgid "Periksa Tema & Plugin"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:254
-msgid " Catatan: kunci tersimpan untuk (%s) gagal didekripsi dan perlu disimpan ulang."
+#: src/Admin/MetaBox.php:398
+msgid "Perlu Update"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:257
-msgid "Provider AI utama (%s) terenkripsi dan siap digunakan."
+#: src/Admin/SiteHealth.php:363
+msgid "Plugin Cache Terdeteksi"
+msgstr ""
+
+#: src/Admin/AdminMenu.php:130
+msgid "Proteksi HTTP langsung pada direktori katalog bahasa belum terverifikasi, sehingga penulisan katalog dihentikan."
+msgstr ""
+
+#: src/Admin/SiteHealth.php:336
+msgid "Provider AI & Failover"
 msgstr ""
 
 #: src/Admin/SiteHealth.php:259
@@ -358,84 +357,169 @@ msgstr ""
 msgid "Provider AI aktif (%s) belum memiliki API key atau endpoint. Terjemahan manual tetap berfungsi, namun terjemahan otomatis AI membutuhkan kredensial BYOK Anda."
 msgstr ""
 
-#: src/Admin/SiteHealth.php:274
-msgid "API key Provider AI MultiBasa belum diatur"
+#: src/Admin/SiteHealth.php:257
+msgid "Provider AI utama (%s) terenkripsi dan siap digunakan."
 msgstr ""
 
-#: src/Admin/SiteHealth.php:281
-msgid "Atur Provider AI MultiBasa"
+#: src/Integrations/ElementorSwitcherWidget.php:243
+msgid "Radius Sudut"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:314
-msgid "Versi Plugin"
+#: src/Admin/SiteHealth.php:78
+msgid "Routing URL multibahasa MultiBasa siap digunakan"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:318
-msgid "Versi Skema DB"
+#: src/Admin/SiteHealth.php:186
+msgid "Sebagian berkas di folder lama multibasa-languages/ gagal disalin atau diverifikasi ke multibasa/languages/. Berkas lama tetap dipertahankan tanpa dihapus."
 msgstr ""
 
-#: src/Admin/SiteHealth.php:322
-msgid "Mode Routing URL"
+#: src/Frontend/Switcher.php:399
+msgid "Sembunyikan di bahasa terpilih"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:326
-msgid "Bahasa Aktif"
+#: src/Admin/AdminMenu.php:192
+msgid "Settings"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:335
-msgid "Provider AI & Failover"
+#: src/Admin/SiteHealth.php:241
+msgid "Simpan Ulang API Key MultiBasa"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:344
-msgid "Entri Terjemahan Tersimpan"
+#: src/Core/Privacy.php:107
+msgid "Source Language"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:352
-msgid "Integrasi Aktif"
+#: src/Admin/SiteHealth.php:84
+msgid "Struktur permalink WordPress sesuai dengan mode routing bahasa MultiBasa aktif."
 msgstr ""
 
-#: src/Admin/SiteHealth.php:362
-msgid "Plugin Cache Terdeteksi"
+#: src/Frontend/Switcher.php:114
+msgid "Tambahkan ke Menu"
 msgstr ""
 
-#: src/Admin/SiteHealth.php:363
-msgid "Tidak ada"
-msgstr ""
-
-#: src/Admin/SiteHealth.php:366
-msgid "Peran Tim Penerjemah"
-msgstr ""
-
-#: src/Admin/SiteHealth.php:370
-msgid "Direktori Katalog Bahasa"
-msgstr ""
-
-#: src/Integrations/ElementorSwitcherWidget.php:96
-msgid "Pengaturan Pemilih Bahasa"
-msgstr ""
-
-#: src/Integrations/ElementorSwitcherWidget.php:104
-msgid "Gaya Tampilan"
-msgstr ""
-
-#: src/Integrations/ElementorSwitcherWidget.php:108
-msgid "Ikuti Pengaturan MultiBasa"
-msgstr ""
-
-#: src/Integrations/ElementorSwitcherWidget.php:109
-msgid "Dropdown Pill (Ringkas)"
-msgstr ""
-
-#: src/Integrations/ElementorSwitcherWidget.php:110
-msgid "Baris Teks (Inline)"
-msgstr ""
-
-#: src/Integrations/ElementorSwitcherWidget.php:111
-msgid "Bendera Minimalis"
+#: src/Integrations/ElementorSwitcherWidget.php:374
+msgid "Tambahkan minimal 1 bahasa target di MultiBasa → Bahasa & URL."
 msgstr ""
 
 #: src/Integrations/ElementorSwitcherWidget.php:119
 msgid "Tampilkan Bendera SVG"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:131
+msgid "Tampilkan Nama Bahasa"
+msgstr ""
+
+#: src/Frontend/Switcher.php:397
+msgid "Tampilkan di semua bahasa"
+msgstr ""
+
+#: src/Core/Privacy.php:111
+msgid "Target Language"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:154
+msgid "Tengah"
+msgstr ""
+
+#: src/Admin/MetaBox.php:113
+msgid "Terjemahan selesai disimpan."
+msgstr ""
+
+#: src/Admin/MetaBox.php:112
+#: src/Admin/MetaBox.php:415
+msgid "Terjemahkan"
+msgstr ""
+
+#: src/Admin/MetaBox.php:396
+msgid "Tersimpan (AI)"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:122
+msgid "Tidak"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:364
+msgid "Tidak ada"
+msgstr ""
+
+#: src/Admin/AdminMenu.php:145
+msgid "Tinjau & Migrasikan"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:173
+msgid "Tinjau & Migrasikan Penyimpanan Legacy"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:175
+msgid "Tombol & Item Bahasa"
+msgstr ""
+
+#: src/Core/Privacy.php:115
+msgid "Translated Biography"
+msgstr ""
+
+#: src/Core/Privacy.php:52
+msgid "Translated user author biographies (stored as object_type = \"user\") remain inside your site database and are included in WordPress Personal Data Export and Erasure tools."
+msgstr ""
+
+#: src/Admin/SiteHealth.php:123
+msgid "Uji HTTP langsung berhasil membaca berkas uji dari direktori katalog bahasa. Server Anda tidak menerapkan aturan blokir .htaccess/web.config (mis. Nginx atau AllowOverride None), sehingga MultiBasa menolak penulisan katalog baru hingga akses langsung diblokir."
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:267
+msgid "Ukuran Bendera (px)"
+msgstr ""
+
+#: src/Core/Privacy.php:119
+msgid "Updated (UTC)"
+msgstr ""
+
+#: src/Admin/AdminMenu.php:157
+msgid "Verifikasi Ulang"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:315
+msgid "Versi Plugin"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:319
+msgid "Versi Skema DB"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:326
+msgid "Warna Hover Item"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:202
+msgid "Warna Latar"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:224
+msgid "Warna Latar (Hover / Aktif)"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:304
+msgid "Warna Latar Dropdown"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:191
+msgid "Warna Teks"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:213
+msgid "Warna Teks (Hover / Aktif)"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:337
+msgid "Warna Teks Aktif"
+msgstr ""
+
+#: src/Integrations/ElementorSwitcherWidget.php:315
+msgid "Warna Teks Item"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:383
+msgid "XML Sitemap Multibahasa"
 msgstr ""
 
 #: src/Integrations/ElementorSwitcherWidget.php:121
@@ -443,87 +527,7 @@ msgstr ""
 msgid "Ya"
 msgstr ""
 
-#: src/Integrations/ElementorSwitcherWidget.php:122
-msgid "Tidak"
-msgstr ""
-
-#: src/Integrations/ElementorSwitcherWidget.php:131
-msgid "Tampilkan Nama Bahasa"
-msgstr ""
-
-#: src/Integrations/ElementorSwitcherWidget.php:134
-msgid "Kode"
-msgstr ""
-
-#: src/Integrations/ElementorSwitcherWidget.php:146
-msgid "Perataan"
-msgstr ""
-
-#: src/Integrations/ElementorSwitcherWidget.php:150
-msgid "Kiri"
-msgstr ""
-
-#: src/Integrations/ElementorSwitcherWidget.php:154
-msgid "Tengah"
-msgstr ""
-
-#: src/Integrations/ElementorSwitcherWidget.php:158
-msgid "Kanan"
-msgstr ""
-
-#: src/Integrations/ElementorSwitcherWidget.php:175
-msgid "Tombol & Item Bahasa"
-msgstr ""
-
-#: src/Integrations/ElementorSwitcherWidget.php:191
-msgid "Warna Teks"
-msgstr ""
-
-#: src/Integrations/ElementorSwitcherWidget.php:202
-msgid "Warna Latar"
-msgstr ""
-
-#: src/Integrations/ElementorSwitcherWidget.php:213
-msgid "Warna Teks (Hover / Aktif)"
-msgstr ""
-
-#: src/Integrations/ElementorSwitcherWidget.php:224
-msgid "Warna Latar (Hover / Aktif)"
-msgstr ""
-
-#: src/Integrations/ElementorSwitcherWidget.php:243
-msgid "Radius Sudut"
-msgstr ""
-
-#: src/Integrations/ElementorSwitcherWidget.php:255
-msgid "Padding"
-msgstr ""
-
-#: src/Integrations/ElementorSwitcherWidget.php:267
-msgid "Ukuran Bendera (px)"
-msgstr ""
-
-#: src/Integrations/ElementorSwitcherWidget.php:296
-msgid "Menu Dropdown"
-msgstr ""
-
-#: src/Integrations/ElementorSwitcherWidget.php:304
-msgid "Warna Latar Dropdown"
-msgstr ""
-
-#: src/Integrations/ElementorSwitcherWidget.php:315
-msgid "Warna Teks Item"
-msgstr ""
-
-#: src/Integrations/ElementorSwitcherWidget.php:326
-msgid "Warna Hover Item"
-msgstr ""
-
-#: src/Integrations/ElementorSwitcherWidget.php:337
-msgid "Warna Teks Aktif"
-msgstr ""
-
-#: src/Integrations/ElementorSwitcherWidget.php:374
-msgid "Tambahkan minimal 1 bahasa target di MultiBasa → Bahasa & URL."
+#: src/Core/Privacy.php:53
+msgid "Your Bring-Your-Own-Key (BYOK) AI API credentials are encrypted at rest (AES-256-GCM with AES-256-CBC/HMAC-SHA256 fallback derived from WordPress security salts; changing WordPress salts requires re-saving API keys). When AI translation is triggered, selected content is sent directly from your server to your configured AI provider (Google Gemini, DeepL, OpenAI/OpenRouter/Groq, or LibreTranslate)."
 msgstr ""
 

@@ -306,6 +306,7 @@ final class SiteHealth {
 		$seo_plugin    = self::detect_seo_plugin();
 		$storage       = $this->plugin->gettext()->get_storage_status( false, false );
 		$mig           = is_array( $storage['migration'] ?? null ) ? $storage['migration'] : array();
+		$sitemap       = $this->plugin->sitemap_engine()->get_active_sitemap_summary();
 
 		$info['multibasa'] = array(
 			'label'  => 'MultiBasa',
@@ -376,6 +377,15 @@ final class SiteHealth {
 						! empty( $storage['outside_docroot'] ) ? 'yes' : 'no',
 						(string) ( $storage['http_probe_status'] ?? 'not_checked' ),
 						(string) ( $mig['status'] ?? 'none' )
+					),
+				),
+				'xml_sitemap'      => array(
+					'label' => __( 'XML Sitemap Multibahasa', 'multibasa' ),
+					'value' => sprintf(
+						'%s (%s, %d bahasa target)',
+						(string) ( $sitemap['label'] ?? 'WordPress Core' ),
+						(string) ( $sitemap['index_url'] ?? '' ),
+						count( (array) ( $sitemap['language_sitemaps'] ?? array() ) )
 					),
 				),
 			),

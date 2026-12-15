@@ -2588,7 +2588,7 @@
     "home.stack3_answer": "Sí. Cada idioma utiliza subcarpetas limpias, slugs UTF-8 localizados, canónicas autorreferenciadas y hreflang recíproco en los sitemaps XML.",
     "home.stack3_cite1": "/en/wireless-headphones",
     "home.stack3_cite2": "/ja/ワイヤレス音響",
-    "home.stack3_cite3": "wp-sitemap-multibasa.xml",
+    "home.stack3_cite3": "multibasa-en-sitemap.xml",
     "home.stack3_desc": "Genera automáticamente carpetas /en, /ja, /ar, slugs UTF-8 legibles y traducidos, búsqueda multilingüe, hreflang recíproco, etiquetas canónicas y sitemaps XML.",
     "home.stack3_question": "¿Cómo apoya MultiBasa el SEO multilingüe en buscadores?",
     "home.stack3_title": "URL multilingües limpias y SEO técnico",

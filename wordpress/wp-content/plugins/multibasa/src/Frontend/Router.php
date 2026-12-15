@@ -35,7 +35,9 @@ final class Router {
 	private ?CompatRegistry $compat;
 	private string $current_locale;
 	private string $default_locale;
-	private bool $is_secondary = false;
+	private bool $is_secondary   = false;
+	private bool $has_url_prefix = false;
+	private bool $wp_parsed      = false;
 
 	/**
 	 * Static file extensions that must bypass language routing.
@@ -96,17 +98,35 @@ final class Router {
 		add_filter( 'request', array( $this, 'filter_request_query_vars' ), 10, 1 );
 		add_action( 'wp_head', array( $this, 'render_seo_head_tags' ), 2 );
 
-		// Rewrite internal generated links & reload WP Core locale cleanly when viewing a secondary language.
-		if ( $this->is_secondary ) {
-			add_action( 'init', array( $this, 'reload_core_locale' ), 1 );
+		$prefix_default_active = ! empty( $this->settings->get( 'prefix_default_locale', false ) );
+
+		// Rewrite internal generated links when viewing a secondary language OR when `prefix_default_locale`
+		// is enabled so default-language prefixed URLs (e.g. `/id/sample-page/`) resolve without 404.
+		if ( $this->is_secondary || $prefix_default_active ) {
+			add_action( 'parse_request', array( $this, 'mark_request_parsed' ), 1 );
 			add_filter( 'home_url', array( $this, 'filter_home_url' ), 20, 4 );
 			add_filter( 'post_link', array( $this, 'filter_permalink' ), 20, 1 );
 			add_filter( 'page_link', array( $this, 'filter_permalink' ), 20, 1 );
 			add_filter( 'post_type_link', array( $this, 'filter_permalink' ), 20, 1 );
 			add_filter( 'term_link', array( $this, 'filter_permalink' ), 20, 1 );
 			add_filter( 'redirect_canonical', array( $this, 'filter_redirect_canonical' ), 20, 2 );
+		}
+
+		// Reload WP Core locale & enable multilingual search SQL strictly on secondary languages.
+		if ( $this->is_secondary ) {
+			add_action( 'init', array( $this, 'reload_core_locale' ), 1 );
 			add_filter( 'posts_search', array( $this, 'filter_multilingual_search' ), 20, 2 );
 		}
+	}
+
+	/**
+	 * Record that WordPress has finished `WP::parse_request()` so post-parse links can safely
+	 * apply default-language prefixes even when the incoming request arrived unprefixed.
+	 *
+	 * @return void
+	 */
+	public function mark_request_parsed(): void {
+		$this->wp_parsed = true;
 	}
 
 	/**
@@ -504,14 +524,17 @@ final class Router {
 
 		$saved_loc            = $this->current_locale;
 		$saved_sec            = $this->is_secondary;
+		$saved_prefix         = $this->has_url_prefix;
 		$this->current_locale = $this->default_locale;
 		$this->is_secondary   = false;
+		$this->has_url_prefix = false;
 
 		$this->detect_active_locale( $referer_url );
 		$resolved = $this->current_locale;
 
 		$this->current_locale = $saved_loc;
 		$this->is_secondary   = $saved_sec;
+		$this->has_url_prefix = $saved_prefix;
 
 		return $resolved;
 	}
@@ -914,7 +937,8 @@ final class Router {
 	 * @return mixed
 	 */
 	public function filter_redirect_canonical( mixed $redirect_url, mixed $requested_url ): mixed {
-		if ( ! $this->is_secondary || ! is_string( $redirect_url ) || '' === $redirect_url ) {
+		$prefix_default = ! empty( $this->settings->get( 'prefix_default_locale', false ) );
+		if ( ( ! $this->is_secondary && ! $prefix_default ) || ! is_string( $redirect_url ) || '' === $redirect_url ) {
 			return $redirect_url;
 		}
 
@@ -1057,6 +1081,15 @@ final class Router {
 		if ( '' === $url_str || $this->should_bypass_request( $url_str ) ) {
 			return $url_str;
 		}
+		if (
+			'subdirectory' === (string) $this->settings->get( 'url_mode', 'subdirectory' ) &&
+			! $this->has_url_prefix &&
+			! $this->wp_parsed &&
+			function_exists( 'did_action' ) &&
+			0 === did_action( 'parse_request' )
+		) {
+			return $url_str;
+		}
 		return $this->sanitize_output_url( $this->get_url_for_locale( $url_str, $this->current_locale ) );
 	}
 
@@ -1107,6 +1140,7 @@ final class Router {
 		if ( preg_match( '#^/([a-z]{2,3}(?:-[a-z0-9]{2,4})?)(?:/|$)#', $rel_path, $m ) && isset( $lang_map[ $m[1] ] ) ) {
 			$this->current_locale = $lang_map[ $m[1] ];
 			$this->is_secondary   = ( $this->current_locale !== $this->default_locale );
+			$this->has_url_prefix = true;
 		}
 	}
 

@@ -298,30 +298,27 @@ final class ProRestController {
 		if ( ! is_user_logged_in() ) {
 			return false;
 		}
+		if ( Roles::can_manage() ) {
+			return true;
+		}
+		if ( ! Roles::can_translate() ) {
+			return false;
+		}
 		$raw_body = $request->get_json_params();
 		$body     = is_array( $raw_body ) ? $raw_body : array();
 		$post_id  = absint( $body['post_id'] ?? 0 );
 		$term_id  = absint( $body['term_id'] ?? 0 );
 		$page_key = sanitize_key( (string) ( $body['page_key'] ?? '' ) );
-		if ( Roles::can_manage() ) {
-			return true;
-		}
 		if ( $post_id > 0 ) {
 			return Roles::can_translate_post( $post_id );
 		}
 		if ( $term_id > 0 ) {
 			return Roles::can_translate_term( $term_id );
 		}
-		if ( ! Roles::can_translate() ) {
+		if ( '' === $page_key ) {
 			return false;
 		}
-		if ( preg_match( '/^p(\d+)(?:$|__)/i', $page_key, $m ) ) {
-			return Roles::can_translate_post( absint( $m[1] ) );
-		}
-		if ( preg_match( '/^t(\d+)(?:$|__)/i', $page_key, $m ) ) {
-			return Roles::can_translate_term( absint( $m[1] ) );
-		}
-		return true;
+		return Roles::can_manage_visual_scope( $page_key, false );
 	}
 
 	public function get_analytics( \WP_REST_Request $request ): \WP_REST_Response {
@@ -565,7 +562,7 @@ final class ProRestController {
 			'site_translated'    => false,
 			'comments_count'     => 0,
 			'visual_count'       => 0,
-			'visual_map'         => array(),
+			'visual_map'         => (object) array(),
 		);
 
 		try {
@@ -670,7 +667,7 @@ final class ProRestController {
 				}
 
 				$fresh                 = $this->plugin->translations()->get_visual_strings( $target_locale, $page_key );
-				$summary['visual_map'] = $fresh['map'];
+				$summary['visual_map'] = (object) $fresh['map'];
 			}
 
 			return rest_ensure_response(

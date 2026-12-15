@@ -832,53 +832,55 @@ export default function BulkTranslateTab({
 				</>
 			) : (
 				<>
-					<div className="mlbs-card">
-						<div className="mlbs-card-head">
-							<div>
-								<h2 className="mlbs-card-title">Identitas Situs &amp; Widget ({targetLocale})</h2>
-								<p className="mlbs-card-desc">
-									Terjemahkan Judul Situs (<code className="mlbs-mono">blogname</code>), Slogan (<code className="mlbs-mono">blogdescription</code>), serta seluruh Classic/Block Widget aktif.
-								</p>
+					{canManage && (
+						<div className="mlbs-card">
+							<div className="mlbs-card-head">
+								<div>
+									<h2 className="mlbs-card-title">Identitas Situs &amp; Widget ({targetLocale})</h2>
+									<p className="mlbs-card-desc">
+										Terjemahkan Judul Situs (<code className="mlbs-mono">blogname</code>), Slogan (<code className="mlbs-mono">blogdescription</code>), serta seluruh Classic/Block Widget aktif.
+									</p>
+								</div>
+								<button type="button" className="mlbs-btn" disabled={busySite} onClick={runTranslateSite}>
+									{busySite ? 'Memproses...' : 'Terjemahkan Situs & Widget via AI'}
+								</button>
 							</div>
-							<button type="button" className="mlbs-btn" disabled={busySite} onClick={runTranslateSite}>
-								{busySite ? 'Memproses...' : 'Terjemahkan Situs & Widget via AI'}
-							</button>
-						</div>
 
-						<div className="mlbs-row">
-							<div>
-								<div className="mlbs-row-label">Judul Situs</div>
-								<div className="mlbs-row-help">Asli: {siteData.source_blogname || '—'}</div>
+							<div className="mlbs-row">
+								<div>
+									<div className="mlbs-row-label">Judul Situs</div>
+									<div className="mlbs-row-help">Asli: {siteData.source_blogname || '—'}</div>
+								</div>
+								<input
+									type="text"
+									className="mlbs-input"
+									value={siteData.blogname || ''}
+									onChange={(e) => setSiteData({ ...siteData, blogname: e.target.value })}
+									placeholder="Terjemahan judul situs..."
+								/>
 							</div>
-							<input
-								type="text"
-								className="mlbs-input"
-								value={siteData.blogname || ''}
-								onChange={(e) => setSiteData({ ...siteData, blogname: e.target.value })}
-								placeholder="Terjemahan judul situs..."
-							/>
-						</div>
 
-						<div className="mlbs-row">
-							<div>
-								<div className="mlbs-row-label">Slogan Situs (Tagline)</div>
-								<div className="mlbs-row-help">Asli: {siteData.source_blogdescription || '—'}</div>
+							<div className="mlbs-row">
+								<div>
+									<div className="mlbs-row-label">Slogan Situs (Tagline)</div>
+									<div className="mlbs-row-help">Asli: {siteData.source_blogdescription || '—'}</div>
+								</div>
+								<input
+									type="text"
+									className="mlbs-input"
+									value={siteData.blogdescription || ''}
+									onChange={(e) => setSiteData({ ...siteData, blogdescription: e.target.value })}
+									placeholder="Terjemahan slogan situs..."
+								/>
 							</div>
-							<input
-								type="text"
-								className="mlbs-input"
-								value={siteData.blogdescription || ''}
-								onChange={(e) => setSiteData({ ...siteData, blogdescription: e.target.value })}
-								placeholder="Terjemahan slogan situs..."
-							/>
-						</div>
 
-						<div className="mlbs-actions">
-							<button type="button" className="mlbs-btn mlbs-btn-primary" disabled={busySite} onClick={runSaveSiteManual}>
-								Simpan &amp; Kunci Edit Manual Situs
-							</button>
+							<div className="mlbs-actions">
+								<button type="button" className="mlbs-btn mlbs-btn-primary" disabled={busySite} onClick={runSaveSiteManual}>
+									Simpan &amp; Kunci Edit Manual Situs
+								</button>
+							</div>
 						</div>
-					</div>
+					)}
 
 					<div className="mlbs-card">
 						<div className="mlbs-card-head">

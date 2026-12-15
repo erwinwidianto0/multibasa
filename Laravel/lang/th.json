@@ -2588,7 +2588,7 @@
     "home.stack3_answer": "ได้ ทุกภาษาใช้โฟลเดอร์ย่อยที่สะอาด, URL Slug ภาษา UTF-8, แท็ก Canonical ที่อ้างอิงตนเอง และ hreflang แบบตอบรับกันใน XML Sitemap",
     "home.stack3_cite1": "/en/wireless-headphones",
     "home.stack3_cite2": "/ja/ワイヤレス音響",
-    "home.stack3_cite3": "wp-sitemap-multibasa.xml",
+    "home.stack3_cite3": "multibasa-en-sitemap.xml",
     "home.stack3_desc": "สร้างโฟลเดอร์ /en, /ja, /ar, URL Slug ภาษา UTF-8 ที่อ่านง่าย, การค้นหาหลายภาษา, แท็ก hreflang แบบตอบรับกัน, Canonical และ XML Sitemap โดยอัตโนมัติ",
     "home.stack3_question": "MultiBasa สนับสนุน SEO หลายภาษาสำหรับเครื่องมือค้นหาอย่างไร?",
     "home.stack3_title": "URL หลายภาษาที่สะอาดตาและโครงสร้าง Technical SEO",

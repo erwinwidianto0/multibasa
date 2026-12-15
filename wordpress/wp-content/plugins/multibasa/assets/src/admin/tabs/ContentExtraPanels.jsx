@@ -1180,6 +1180,7 @@ export function SeoMetaPanel({ targetLocale, catalog, uiLang = 'id', onNotify })
 	const [postType, setPostType] = useState('post');
 	const [postTypes, setPostTypes] = useState(['post', 'page']);
 	const [seoPlugin, setSeoPlugin] = useState('core');
+	const [sitemapInfo, setSitemapInfo] = useState(null);
 	const [search, setSearch] = useState('');
 	const [page, setPage] = useState(1);
 	const [pages, setPages] = useState(1);
@@ -1202,6 +1203,7 @@ export function SeoMetaPanel({ targetLocale, catalog, uiLang = 'id', onNotify })
 				setPages(Number(res.pages || 1));
 				if (res.post_types?.length) setPostTypes(res.post_types);
 				if (res.seo_plugin) setSeoPlugin(res.seo_plugin);
+				if (res.sitemap) setSitemapInfo(res.sitemap);
 			})
 			.catch((e) => onNotify(e.message || t('Gagal memuat SEO Metadata.', 'Failed to load SEO Metadata.'), 'err'))
 			.finally(() => setLoading(false));
@@ -1326,6 +1328,46 @@ export function SeoMetaPanel({ targetLocale, catalog, uiLang = 'id', onNotify })
 					</button>
 				</div>
 			</div>
+
+			{sitemapInfo?.enabled && (
+				<div
+					style={{
+						display: 'flex',
+						flexWrap: 'wrap',
+						alignItems: 'center',
+						gap: '8px',
+						padding: '10px 12px',
+						marginBottom: '14px',
+						borderRadius: '8px',
+						border: '1px solid var(--ui-border)',
+						background: 'var(--ui-canvas)',
+						fontSize: '12px',
+					}}
+				>
+					<strong>{t('XML Sitemap Multibahasa', 'Multilingual XML Sitemaps')}:</strong>
+					<a
+						href={sitemapInfo.index_url}
+						target="_blank"
+						rel="noopener noreferrer"
+						className="mlbs-badge mlbs-mono"
+						style={{ textDecoration: 'none' }}
+					>
+						{sitemapInfo.label} Index ↗
+					</a>
+					{(sitemapInfo.language_sitemaps || []).map((sm) => (
+						<a
+							key={sm.code}
+							href={sm.url}
+							target="_blank"
+							rel="noopener noreferrer"
+							className="mlbs-badge is-ok mlbs-mono"
+							style={{ textDecoration: 'none' }}
+						>
+							/{sm.code}/ ↗
+						</a>
+					))}
+				</div>
+			)}
 
 			<div className="mlbs-filter-bar" style={{ marginBottom: '14px' }}>
 				<select

@@ -64,9 +64,9 @@ final class AnalyticsTracker {
 			return;
 		}
 
-		$content = '<p>' . esc_html__( 'When Local Language Analytics is enabled by the site administrator, MultiBasa records anonymous aggregate counts of viewed languages, page paths, language switcher interactions, browser language preferences, and simplified device/browser categories inside this website database only.', 'multibasa' ) . '</p>'
-			. '<p>' . esc_html__( 'MultiBasa never stores raw IP addresses, never sets tracking cookies, and never transmits visitor analytics to external servers. Visitor session distinction uses a non-reversible daily rotating HMAC hash and respects browser Do Not Track (DNT) and Global Privacy Control (GPC) signals.', 'multibasa' ) . '</p>'
-			. '<p>' . esc_html__( 'If the administrator optionally enables logged-in user identification, records linked to your account can be exported or anonymized through WordPress Personal Data Export and Erasure tools.', 'multibasa' ) . '</p>';
+		$content = '<p>' . esc_html__( 'When Local Language Analytics is enabled by the site administrator, MultiBasa records anonymous aggregate counts of viewed languages, page paths, language switcher interactions, browser language preferences, and simplified device/browser categories inside this website database only.', 'multibasa-pro' ) . '</p>'
+			. '<p>' . esc_html__( 'MultiBasa never stores raw IP addresses, never sets tracking cookies, and never transmits visitor analytics to external servers. Visitor session distinction uses a non-reversible daily rotating HMAC hash and respects browser Do Not Track (DNT) and Global Privacy Control (GPC) signals.', 'multibasa-pro' ) . '</p>'
+			. '<p>' . esc_html__( 'If the administrator optionally enables logged-in user identification, records linked to your account can be exported or anonymized through WordPress Personal Data Export and Erasure tools.', 'multibasa-pro' ) . '</p>';
 
 		wp_add_privacy_policy_content( 'MultiBasa Pro', wp_kses_post( $content ) );
 	}
@@ -82,7 +82,7 @@ final class AnalyticsTracker {
 			$exporters = array();
 		}
 		$exporters['multibasa-analytics'] = array(
-			'exporter_friendly_name' => __( 'MultiBasa Language Analytics', 'multibasa' ),
+			'exporter_friendly_name' => __( 'MultiBasa Language Analytics', 'multibasa-pro' ),
 			'callback'               => array( $this, 'export_personal_data' ),
 		);
 		return $exporters;
@@ -111,31 +111,31 @@ final class AnalyticsTracker {
 		foreach ( $rows as $row ) {
 			$export_items[] = array(
 				'group_id'    => 'multibasa-analytics',
-				'group_label' => __( 'MultiBasa Language Activity', 'multibasa' ),
+				'group_label' => __( 'MultiBasa Language Activity', 'multibasa-pro' ),
 				'item_id'     => 'mlbs-analytics-' . (int) ( $row['id'] ?? 0 ),
 				'data'        => array(
 					array(
-						'name'  => __( 'Event Type', 'multibasa' ),
+						'name'  => __( 'Event Type', 'multibasa-pro' ),
 						'value' => (string) ( $row['event_type'] ?? '' ),
 					),
 					array(
-						'name'  => __( 'Language', 'multibasa' ),
+						'name'  => __( 'Language', 'multibasa-pro' ),
 						'value' => (string) ( $row['locale'] ?? '' ),
 					),
 					array(
-						'name'  => __( 'From Language', 'multibasa' ),
+						'name'  => __( 'From Language', 'multibasa-pro' ),
 						'value' => (string) ( $row['from_locale'] ?? '' ),
 					),
 					array(
-						'name'  => __( 'Page Path', 'multibasa' ),
+						'name'  => __( 'Page Path', 'multibasa-pro' ),
 						'value' => (string) ( $row['page_path'] ?? '/' ),
 					),
 					array(
-						'name'  => __( 'Device / Browser', 'multibasa' ),
+						'name'  => __( 'Device / Browser', 'multibasa-pro' ),
 						'value' => trim( (string) ( $row['device_type'] ?? '' ) . ' / ' . (string) ( $row['browser_name'] ?? '' ) ),
 					),
 					array(
-						'name'  => __( 'Date (UTC)', 'multibasa' ),
+						'name'  => __( 'Date (UTC)', 'multibasa-pro' ),
 						'value' => (string) ( $row['created_at'] ?? '' ),
 					),
 				),
@@ -159,7 +159,7 @@ final class AnalyticsTracker {
 			$erasers = array();
 		}
 		$erasers['multibasa-analytics'] = array(
-			'eraser_friendly_name' => __( 'MultiBasa Language Analytics', 'multibasa' ),
+			'eraser_friendly_name' => __( 'MultiBasa Language Analytics', 'multibasa-pro' ),
 			'callback'             => array( $this, 'erase_personal_data' ),
 		);
 		return $erasers;
@@ -187,7 +187,7 @@ final class AnalyticsTracker {
 		return array(
 			'items_removed'  => $updated > 0,
 			'items_retained' => false,
-			'messages'       => $updated > 0 ? array( __( 'Removed user identity links from MultiBasa language analytics records.', 'multibasa' ) ) : array(),
+			'messages'       => $updated > 0 ? array( __( 'Removed user identity links from MultiBasa language analytics records.', 'multibasa-pro' ) ) : array(),
 			'done'           => true,
 		);
 	}
@@ -237,7 +237,7 @@ final class AnalyticsTracker {
 			return;
 		}
 
-		$ver       = defined( 'MLBS_VERSION' ) ? MLBS_VERSION : '1.0.0';
+		$ver       = defined( 'MLBS_PRO_VERSION' ) ? MLBS_PRO_VERSION : '1.0.0';
 		$req_uri   = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '/';
 		$home_path = self::resolve_home_path();
 		$object_id = function_exists( 'get_queried_object_id' ) ? absint( get_queried_object_id() ) : 0;

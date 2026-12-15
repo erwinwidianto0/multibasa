@@ -163,8 +163,15 @@ export function buildBulkListTasks({
 				skippedManual += 1;
 				continue;
 			}
-			if (transStatus === 'all' && !overwriteManual && status === 'translated') {
-				skippedTranslated += 1;
+			if (transStatus === 'all') {
+				if (!overwriteManual && status === 'translated') {
+					skippedTranslated += 1;
+					continue;
+				}
+			} else if (status !== transStatus) {
+				if (status === 'translated') {
+					skippedTranslated += 1;
+				}
 				continue;
 			}
 			tasks.push({

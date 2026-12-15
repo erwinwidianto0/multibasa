@@ -1282,13 +1282,21 @@ final class AnalyticsRepo {
 		$start_dt  = $bounds['start'];
 		$buckets   = $bounds['buckets'];
 
+		// Aggregate by UTC hour bucket in SQL (bounded to <= ~2,160 rows even for 90-day ranges with millions of events)
+		// before mapping each UTC hour into the site's configured timezone (`$tz`) for exact DST & offset alignment.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				'SELECT event_type, locale, created_at
+				"SELECT LEFT(created_at, 13) AS hour_bucket,
+					SUM(CASE WHEN event_type = 'switch' THEN 1 ELSE 0 END) AS switches,
+					SUM(CASE WHEN event_type <> 'switch' AND locale = %s THEN 1 ELSE 0 END) AS default_views,
+					SUM(CASE WHEN event_type <> 'switch' AND locale <> %s THEN 1 ELSE 0 END) AS secondary_views
 				FROM %i
 				WHERE created_at >= %s
-				ORDER BY id ASC',
+				GROUP BY hour_bucket
+				ORDER BY hour_bucket ASC",
+				$default_locale,
+				$default_locale,
 				$table,
 				$cutoff
 			),
@@ -1300,7 +1308,8 @@ final class AnalyticsRepo {
 
 		if ( is_array( $rows ) ) {
 			foreach ( $rows as $r ) {
-				$ts = strtotime( (string) ( $r['created_at'] ?? '' ) . ' UTC' );
+				$hour_str = trim( (string) ( $r['hour_bucket'] ?? '' ) );
+				$ts       = '' !== $hour_str ? strtotime( $hour_str . ':00:00 UTC' ) : false;
 				if ( false === $ts ) {
 					continue;
 				}
@@ -1313,15 +1322,9 @@ final class AnalyticsRepo {
 					);
 				}
 
-				$evt = (string) ( $r['event_type'] ?? 'view' );
-				$loc = (string) ( $r['locale'] ?? '' );
-				if ( 'switch' === $evt ) {
-					++$counts[ $bucket ]['switches'];
-				} elseif ( $loc === $default_locale ) {
-					++$counts[ $bucket ]['default_views'];
-				} else {
-					++$counts[ $bucket ]['secondary_views'];
-				}
+				$counts[ $bucket ]['switches']        += (int) ( $r['switches'] ?? 0 );
+				$counts[ $bucket ]['default_views']   += (int) ( $r['default_views'] ?? 0 );
+				$counts[ $bucket ]['secondary_views'] += (int) ( $r['secondary_views'] ?? 0 );
 			}
 		}
 

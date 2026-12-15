@@ -118,14 +118,20 @@
 	var observedRoots = typeof WeakSet !== 'undefined' ? new WeakSet() : null;
 	var boundFrames = typeof WeakSet !== 'undefined' ? new WeakSet() : null;
 
-	function consumeWriteBudget(node) {
+	function consumeWriteBudget(node, slot) {
 		if (!writeBudget || !node) {
 			return true;
 		}
 		var now = Date.now();
-		var rec = writeBudget.get(node);
+		var key = slot || 'text';
+		var bucket = writeBudget.get(node);
+		if (!bucket) {
+			bucket = Object.create(null);
+			writeBudget.set(node, bucket);
+		}
+		var rec = bucket[key];
 		if (!rec || (now - rec.start) > 10000) {
-			writeBudget.set(node, { count: 1, start: now });
+			bucket[key] = { count: 1, start: now };
 			return true;
 		}
 		if (rec.count >= 3) {
@@ -259,8 +265,8 @@
 				if (writtenAttr && writtenAttr.has(el) && Object.prototype.hasOwnProperty.call(translatedSet, normalizeSpaces(av))) {
 					continue;
 				}
-				if (!consumeWriteBudget(el)) {
-					break;
+				if (!consumeWriteBudget(el, 'attr:' + attrName)) {
+					continue;
 				}
 				rememberWrittenAttr(el, attrName, ah);
 				el.setAttribute(attrName, ah);
@@ -270,7 +276,7 @@
 			var ogLabel = el.getAttribute('label');
 			if (ogLabel && !alreadyWrittenAttr(el, 'label', ogLabel)) {
 				var ogh = lookup(ogLabel);
-				if (ogh !== null && ogh !== ogLabel && consumeWriteBudget(el)) {
+				if (ogh !== null && ogh !== ogLabel && consumeWriteBudget(el, 'attr:label')) {
 					rememberWrittenAttr(el, 'label', ogh);
 					el.setAttribute('label', ogh);
 				}
@@ -281,7 +287,7 @@
 			if (['submit', 'button', 'reset'].indexOf(inpType) !== -1 && el.value) {
 				if (!alreadyWrittenAttr(el, 'value', el.value)) {
 					var vh = lookup(el.value);
-					if (vh !== null && vh !== el.value && consumeWriteBudget(el)) {
+					if (vh !== null && vh !== el.value && consumeWriteBudget(el, 'attr:value')) {
 						rememberWrittenAttr(el, 'value', vh);
 						el.value = vh;
 					}
@@ -290,7 +296,7 @@
 				var imgAlt = el.getAttribute('alt');
 				if (imgAlt && !alreadyWrittenAttr(el, 'alt', imgAlt)) {
 					var iah = lookup(imgAlt);
-					if (iah !== null && iah !== imgAlt && consumeWriteBudget(el)) {
+					if (iah !== null && iah !== imgAlt && consumeWriteBudget(el, 'attr:alt')) {
 						rememberWrittenAttr(el, 'alt', iah);
 						el.setAttribute('alt', iah);
 					}

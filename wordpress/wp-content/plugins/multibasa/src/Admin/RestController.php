@@ -982,6 +982,7 @@ final class RestController {
 		$saved        = $this->plugin->settings()->update( $body );
 		$is_opted_in  = ! empty( $saved['telemetry_opt_in'] );
 		$this->plugin->telemetry()->on_opt_in_changed( $was_opted_in, $is_opted_in );
+		$this->plugin->sitemap_engine()->clear_third_party_sitemap_caches();
 
 		return rest_ensure_response(
 			array(
@@ -1196,65 +1197,128 @@ final class RestController {
 		if ( $can_read_private ) {
 			$query_statuses[] = 'private';
 		}
-		$query_args = array(
-			'post_type'      => $post_type,
-			'post_status'    => $query_statuses,
-			's'              => $search,
-			'orderby'        => array(
-				'modified' => 'DESC',
-				'ID'       => 'DESC',
-			),
-			'posts_per_page' => 'all' === $trans_status ? $per_page : 250,
-			'paged'          => 'all' === $trans_status ? $page : 1,
-		);
-		if ( ! $can_edit_others ) {
-			$query_args['has_password'] = false;
-		}
-		$query_args = (array) apply_filters( 'multibasa_list_posts_query_args', $query_args, $post_type, $request );
-
-		$query                = new \WP_Query( $query_args );
 		$items                = array();
 		$skipped_unauthorized = 0;
 
-		foreach ( $query->posts as $post ) {
-			if ( ! ( $post instanceof \WP_Post ) ) {
-				continue;
-			}
-			if ( ! Roles::can_translate_post( (int) $post->ID ) ) {
-				++$skipped_unauthorized;
-				continue;
-			}
-			$locales_map = $this->plugin->content()->get_post_status_map( (int) $post->ID );
-			if ( 'all' !== $trans_status && '' !== $filter_loc ) {
-				$cur_st = (string) ( $locales_map[ $filter_loc ]['status'] ?? 'untranslated' );
-				if ( $cur_st !== $trans_status ) {
-					continue;
-				}
-			}
-
-			$permalink = get_permalink( (int) $post->ID );
-			$item      = array(
-				'id'              => (int) $post->ID,
-				'title'           => (string) $post->post_title,
-				'type'            => (string) $post->post_type,
-				'status'          => (string) $post->post_status,
-				'modified'        => (string) $post->post_modified,
-				'edit_link'       => current_user_can( 'edit_post', (int) $post->ID ) ? esc_url_raw( (string) get_edit_post_link( (int) $post->ID, 'raw' ) ) : '',
-				'live_editor_url' => ( 'publish' === $post->post_status && is_string( $permalink ) && '' !== $permalink )
-					? esc_url_raw( add_query_arg( 'mlbs_live_editor', '1', $permalink ) )
-					: '',
-				'excluded'        => $this->plugin->router()->is_post_excluded( (int) $post->ID ),
-				'locales'         => $locales_map,
-			);
-			$items[]   = (array) apply_filters( 'multibasa_list_posts_item', $item, $post, $request );
-		}
-
 		if ( 'all' !== $trans_status ) {
+			// Scan in bounded batches (up to 2,000 posts) when filtering by translation status so medium/large sites
+			// are not silently truncated at 250 items while keeping memory bounded.
+			$batch_size = 250;
+			$max_scan   = 2000;
+			$scanned    = 0;
+			$batch_page = 1;
+
+			while ( $scanned < $max_scan ) {
+				$batch_args = array(
+					'post_type'      => $post_type,
+					'post_status'    => $query_statuses,
+					's'              => $search,
+					'orderby'        => array(
+						'modified' => 'DESC',
+						'ID'       => 'DESC',
+					),
+					'posts_per_page' => $batch_size,
+					'paged'          => $batch_page,
+					'no_found_rows'  => true,
+				);
+				if ( ! $can_edit_others ) {
+					$batch_args['has_password'] = false;
+				}
+				$batch_args  = (array) apply_filters( 'multibasa_list_posts_query_args', $batch_args, $post_type, $request );
+				$batch_query = new \WP_Query( $batch_args );
+				$batch_posts = is_array( $batch_query->posts ) ? $batch_query->posts : array();
+				if ( empty( $batch_posts ) ) {
+					break;
+				}
+
+				foreach ( $batch_posts as $post ) {
+					++$scanned;
+					if ( ! ( $post instanceof \WP_Post ) ) {
+						continue;
+					}
+					if ( ! Roles::can_translate_post( (int) $post->ID ) ) {
+						++$skipped_unauthorized;
+						continue;
+					}
+					$locales_map = $this->plugin->content()->get_post_status_map( (int) $post->ID );
+					if ( '' !== $filter_loc ) {
+						$cur_st = (string) ( $locales_map[ $filter_loc ]['status'] ?? 'untranslated' );
+						if ( $cur_st !== $trans_status ) {
+							continue;
+						}
+					}
+
+					$permalink = get_permalink( (int) $post->ID );
+					$item      = array(
+						'id'              => (int) $post->ID,
+						'title'           => (string) $post->post_title,
+						'type'            => (string) $post->post_type,
+						'status'          => (string) $post->post_status,
+						'modified'        => (string) $post->post_modified,
+						'edit_link'       => current_user_can( 'edit_post', (int) $post->ID ) ? esc_url_raw( (string) get_edit_post_link( (int) $post->ID, 'raw' ) ) : '',
+						'live_editor_url' => ( 'publish' === $post->post_status && is_string( $permalink ) && '' !== $permalink )
+							? esc_url_raw( add_query_arg( 'mlbs_live_editor', '1', $permalink ) )
+							: '',
+						'excluded'        => $this->plugin->router()->is_post_excluded( (int) $post->ID ),
+						'locales'         => $locales_map,
+					);
+					$items[]   = (array) apply_filters( 'multibasa_list_posts_item', $item, $post, $request );
+				}
+
+				if ( count( $batch_posts ) < $batch_size ) {
+					break;
+				}
+				++$batch_page;
+			}
+
 			$total = count( $items );
 			$pages = max( 1, (int) ceil( $total / $per_page ) );
 			$page  = min( $page, $pages );
 			$items = array_slice( $items, ( $page - 1 ) * $per_page, $per_page );
 		} else {
+			$query_args = array(
+				'post_type'      => $post_type,
+				'post_status'    => $query_statuses,
+				's'              => $search,
+				'orderby'        => array(
+					'modified' => 'DESC',
+					'ID'       => 'DESC',
+				),
+				'posts_per_page' => $per_page,
+				'paged'          => $page,
+			);
+			if ( ! $can_edit_others ) {
+				$query_args['has_password'] = false;
+			}
+			$query_args = (array) apply_filters( 'multibasa_list_posts_query_args', $query_args, $post_type, $request );
+			$query      = new \WP_Query( $query_args );
+
+			foreach ( $query->posts as $post ) {
+				if ( ! ( $post instanceof \WP_Post ) ) {
+					continue;
+				}
+				if ( ! Roles::can_translate_post( (int) $post->ID ) ) {
+					++$skipped_unauthorized;
+					continue;
+				}
+				$locales_map = $this->plugin->content()->get_post_status_map( (int) $post->ID );
+				$permalink   = get_permalink( (int) $post->ID );
+				$item        = array(
+					'id'              => (int) $post->ID,
+					'title'           => (string) $post->post_title,
+					'type'            => (string) $post->post_type,
+					'status'          => (string) $post->post_status,
+					'modified'        => (string) $post->post_modified,
+					'edit_link'       => current_user_can( 'edit_post', (int) $post->ID ) ? esc_url_raw( (string) get_edit_post_link( (int) $post->ID, 'raw' ) ) : '',
+					'live_editor_url' => ( 'publish' === $post->post_status && is_string( $permalink ) && '' !== $permalink )
+						? esc_url_raw( add_query_arg( 'mlbs_live_editor', '1', $permalink ) )
+						: '',
+					'excluded'        => $this->plugin->router()->is_post_excluded( (int) $post->ID ),
+					'locales'         => $locales_map,
+				);
+				$items[]     = (array) apply_filters( 'multibasa_list_posts_item', $item, $post, $request );
+			}
+
 			$total = max( count( $items ), (int) $query->found_posts - $skipped_unauthorized );
 			$pages = max( 1, (int) ceil( max( 1, $total ) / $per_page ) );
 		}
@@ -2162,7 +2226,7 @@ final class RestController {
 		$existing_row = $this->plugin->translations()->get_visual_string_by_id( $id );
 		$existing_src = trim( (string) ( $existing_row['source_text'] ?? '' ) );
 		if ( 1 === preg_match( '#^(?:https?:|/|\./|\.\./)#i', $existing_src ) ) {
-			$clean_url = OutputFilter::validate_visual_url( $raw );
+			$clean_url = OutputFilter::validate_rest_visual_url( $raw );
 			if ( '' === $clean_url ) {
 				return new \WP_REST_Response( array( 'ok' => false, 'message' => 'Format atau protokol URL visual tidak valid.' ), 400 );
 			}
@@ -2280,6 +2344,8 @@ final class RestController {
 			'post_content' => array( 'src' => (string) $post->post_content, 'sanitize' => 'kses' ),
 		);
 
+		$existing_rows = $this->plugin->translations()->get_for_object( 'post', $post_id, $locale );
+
 		foreach ( $map as $key => $meta ) {
 			if ( ! array_key_exists( $key, $fields ) ) {
 				continue;
@@ -2287,6 +2353,13 @@ final class RestController {
 			$raw = (string) $fields[ $key ];
 			$val = 'text' === $meta['sanitize'] ? sanitize_text_field( $raw ) : OutputFilter::sanitize_secondary_html_for_user( $raw );
 			if ( '' === trim( $meta['src'] ) ) {
+				continue;
+			}
+			if ( '' === trim( $val ) ) {
+				// Never lock an empty string with `is_manual = 1`; only delete an existing row if intentionally cleared.
+				if ( isset( $existing_rows[ $key ] ) ) {
+					$this->plugin->translations()->delete_field_for_object( 'post', $post_id, $key, $locale );
+				}
 				continue;
 			}
 			$this->plugin->translations()->upsert(
@@ -4763,6 +4836,7 @@ final class RestController {
 				'pages'      => max( 1, (int) $query->max_num_pages ),
 				'post_types' => $allowed,
 				'seo_plugin' => $seo_plugin,
+				'sitemap'    => $this->plugin->sitemap_engine()->get_active_sitemap_summary(),
 			)
 		);
 	}
@@ -5032,21 +5106,31 @@ final class RestController {
 				++$skipped;
 				continue;
 			}
-			$res = $this->plugin->translator()->translate_field(
-				$entry['source_text'],
-				$locale,
-				'option',
-				0,
-				$fk,
-				$overwrite_manual,
-				$entry['is_html']
-			);
-			if ( is_wp_error( $res ) ) {
-				$errors[] = $entry['label'] . ': ' . $res->get_error_message();
+			try {
+				$res = $this->plugin->translator()->translate_field(
+					$entry['source_text'],
+					$locale,
+					'option',
+					0,
+					$fk,
+					$overwrite_manual,
+					true
+				);
+			} catch ( \MultiBasa\Providers\ProviderException $e ) {
+				$errors[] = $entry['label'] . ': ' . $e->getMessage();
+				continue;
+			} catch ( \Throwable $e ) {
+				$errors[] = $entry['label'] . ': ' . $e->getMessage();
+				continue;
+			}
+
+			$translated_text = (string) ( $res['text'] ?? '' );
+			if ( '' === trim( $translated_text ) ) {
+				$errors[] = $entry['label'] . ': Empty translation returned.';
 				continue;
 			}
 			++$translated_count;
-			$updated_items[ $fk ] = (string) $res;
+			$updated_items[ $fk ] = $translated_text;
 		}
 
 		$this->plugin->admin_texts()->reset_runtime_cache();

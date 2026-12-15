@@ -6,13 +6,19 @@ import { ProHealthRows, buildProDashboardActivityTab } from './ProDashboardAddon
 import ProQueueShell from './components/ProQueueShell';
 import AnalyticsTab from './tabs/AnalyticsTab';
 import BulkTranslateTab from './tabs/BulkTranslateTab';
-import { setLocalProgress, startFullSiteAll, stopFullSiteAll, trackJob, useQueueStore } from './utils/queueStore';
+import { getQueueState, setLocalProgress, startFullSiteAll, stopFullSiteAll, trackJob, useQueueStore } from './utils/queueStore';
 
 if (apiFetch && typeof apiFetch.use === 'function' && !window.__mlbsProApiMiddlewareRegistered) {
 	window.__mlbsProApiMiddlewareRegistered = true;
 	apiFetch.use((options, next) =>
 		next(options).then((res) => {
-			if (res && res.mode === 'async' && res.job && String(options?.path || '').includes('/gettext/ai-batch')) {
+			if (
+				res &&
+				res.mode === 'async' &&
+				res.job &&
+				String(options?.path || '').includes('/gettext/ai-batch') &&
+				!getQueueState().fullSiteRunning
+			) {
 				trackJob(res.job);
 			}
 			return res;

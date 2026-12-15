@@ -403,10 +403,15 @@ final class LiveEditor {
 		$page_key    = TranslationRepo::build_page_key( $rel_path, $post_id, $term_id );
 		$default_loc = $router->get_default_locale();
 		$default_url = $clean_url;
+		$lang_urls   = array();
 		foreach ( $router->get_language_urls() as $lu ) {
-			if ( (string) ( $lu['locale'] ?? '' ) === $default_loc && ! empty( $lu['url'] ) ) {
-				$default_url = Router::strip_tracking_params( (string) $lu['url'] );
-				break;
+			$loc_code = (string) ( $lu['locale'] ?? '' );
+			$lu_url   = ! empty( $lu['url'] ) ? Router::strip_tracking_params( (string) $lu['url'] ) : '';
+			if ( '' !== $loc_code && '' !== $lu_url ) {
+				$lang_urls[ $loc_code ] = $lu_url;
+			}
+			if ( $loc_code === $default_loc && '' !== $lu_url ) {
+				$default_url = $lu_url;
 			}
 		}
 
@@ -418,6 +423,7 @@ final class LiveEditor {
 			'pageTitle'     => $title,
 			'currentUrl'    => $clean_url,
 			'defaultUrl'    => $default_url,
+			'languageUrls'  => $lang_urls,
 			'canonicalPath' => $rel_path,
 			'currentLocale' => $router->get_current_locale(),
 			'defaultLocale' => $default_loc,

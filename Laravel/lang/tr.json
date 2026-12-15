@@ -2588,7 +2588,7 @@
     "home.stack3_answer": "Evet. Her dil; temiz alt klasörler, yerelleştirilmiş UTF-8 slug'lar, kendi kendine referans veren canonical'lar ve XML site haritalarında karşılıklı hreflang kullanır.",
     "home.stack3_cite1": "/en/wireless-headphones",
     "home.stack3_cite2": "/ja/ワイヤレス音響",
-    "home.stack3_cite3": "wp-sitemap-multibasa.xml",
+    "home.stack3_cite3": "multibasa-en-sitemap.xml",
     "home.stack3_desc": "Otomatik olarak /en, /ja, /ar klasörleri, okunabilir çevrilmiş UTF-8 slug'lar, çok dilli arama, karşılıklı hreflang, canonical etiketleri ve XML site haritaları oluşturur.",
     "home.stack3_question": "MultiBasa arama motorları için çok dilli SEO'yu nasıl destekler?",
     "home.stack3_title": "Temiz çok dilli URL'ler ve teknik SEO",

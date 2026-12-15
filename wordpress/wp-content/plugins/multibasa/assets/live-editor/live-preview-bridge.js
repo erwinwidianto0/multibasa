@@ -2341,7 +2341,7 @@
 				document.querySelectorAll('a[href]').forEach(function (aEl) {
 					if (isInsideIgnored(aEl)) return;
 					var curH = (aEl.getAttribute('href') || '').trim();
-					if (curH === msg.origHref || curH === msg.prevVal) {
+					if (curH === msg.origHref || (msg.prevVal && curH === msg.prevVal) || aEl.dataset.mlbsOrigHref === msg.origHref) {
 						if (!aEl.dataset.mlbsOrigHref) {
 							aEl.dataset.mlbsOrigHref = String(msg.origHref);
 						}

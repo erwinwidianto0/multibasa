@@ -76,6 +76,7 @@ export default function ContentManagerTab({
 
 	// Side-by-side manual edit modals
 	const [editorData, setEditorData] = useState(null);
+	const editInitialRef = useRef(null);
 	const [itemEditorData, setItemEditorData] = useState(null);
 	const [savingEdit, setSavingEdit] = useState(false);
 
@@ -103,6 +104,7 @@ export default function ContentManagerTab({
 	const [bulkLangMode, setBulkLangMode] = useState('current'); // current | all
 	const [bulkOverwrite, setBulkOverwrite] = useState(false);
 	const bulkScanAbortRef = useRef(false);
+	const bulkScanGenRef = useRef(0);
 
 	const getSelectedTypeLabel = () => {
 		if (postType === 'post') return t('post', 'posts');
@@ -120,8 +122,52 @@ export default function ContentManagerTab({
 	};
 
 	const closeBulkListModal = () => {
+		bulkScanGenRef.current += 1;
 		bulkScanAbortRef.current = true;
 		setBulkModalOpen(false);
+	};
+
+	const runBulkScanForMode = (langMode) => {
+		const gen = bulkScanGenRef.current + 1;
+		bulkScanGenRef.current = gen;
+		bulkScanAbortRef.current = false;
+		setBulkScanData(null);
+		setBulkScanning(true);
+
+		// When targeting "All languages" with an active status filter, fetch across all statuses so items
+		// untranslated in OTHER languages are discovered; buildBulkListTasks filters each locale accurately.
+		const scanTransStatus = langMode === 'all' && transStatus !== 'all' ? 'all' : transStatus;
+
+		collectListIds({
+			postType,
+			search,
+			transStatus: scanTransStatus,
+			locale: targetLocale,
+			shouldAbort: () => bulkScanAbortRef.current || bulkScanGenRef.current !== gen,
+		})
+			.then((res) => {
+				if (bulkScanGenRef.current === gen && !res.aborted) {
+					setBulkScanData(res);
+				}
+			})
+			.catch((e) => {
+				if (bulkScanGenRef.current === gen && !bulkScanAbortRef.current) {
+					setBulkModalOpen(false);
+					onNotify(e?.message || t('Gagal menghitung item yang akan diterjemahkan.', 'Failed to count items to translate.'), 'err');
+				}
+			})
+			.finally(() => {
+				if (bulkScanGenRef.current === gen && !bulkScanAbortRef.current) {
+					setBulkScanning(false);
+				}
+			});
+	};
+
+	const handleBulkLangModeChange = (nextMode) => {
+		setBulkLangMode(nextMode);
+		if (transStatus !== 'all') {
+			runBulkScanForMode(nextMode);
+		}
 	};
 
 	useEffect(() => {
@@ -137,36 +183,10 @@ export default function ContentManagerTab({
 
 	const openBulkListModal = () => {
 		if (allRunning || total === 0 || targets.length === 0) return;
-		bulkScanAbortRef.current = false;
 		setBulkLangMode('current');
 		setBulkOverwrite(false);
-		setBulkScanData(null);
 		setBulkModalOpen(true);
-		setBulkScanning(true);
-
-		collectListIds({
-			postType,
-			search,
-			transStatus,
-			locale: targetLocale,
-			shouldAbort: () => bulkScanAbortRef.current,
-		})
-			.then((res) => {
-				if (!res.aborted) {
-					setBulkScanData(res);
-				}
-			})
-			.catch((e) => {
-				if (!bulkScanAbortRef.current) {
-					setBulkModalOpen(false);
-					onNotify(e?.message || t('Gagal menghitung item yang akan diterjemahkan.', 'Failed to count items to translate.'), 'err');
-				}
-			})
-			.finally(() => {
-				if (!bulkScanAbortRef.current) {
-					setBulkScanning(false);
-				}
-			});
+		runBulkScanForMode('current');
 	};
 
 	const startBulkListTranslate = async () => {
@@ -437,7 +457,10 @@ export default function ContentManagerTab({
 		const kind = item?.item_kind || itemKind || 'post';
 		if (kind === 'post') {
 			api.getPostTranslations(item.id, targetLocale)
-				.then((data) => setEditorData(data))
+				.then((data) => {
+					editInitialRef.current = { ...(data?.translations || {}) };
+					setEditorData(data);
+				})
 				.catch((e) => onNotify(e.message || t('Gagal membuka editor.', 'Failed to open editor.'), 'err'));
 			return;
 		}
@@ -449,15 +472,21 @@ export default function ContentManagerTab({
 	const savePostManualEdit = () => {
 		if (!editorData) return;
 		setSavingEdit(true);
-		const elEdits = {};
-		if (Array.isArray(editorData.elementor_fields)) {
-			editorData.elementor_fields.forEach((f) => {
-				if (f.path) elEdits[f.path] = f.translated || '';
-			});
-		}
-		api.saveManualPostTranslation(editorData.post_id, editorData.locale, editorData.translations || {}, elEdits)
+		const initial = editInitialRef.current || {};
+		const current = editorData.translations || {};
+		const changedTranslations = {};
+		Object.keys(current).forEach((k) => {
+			const prevVal = String(initial[k] ?? '');
+			const nextVal = String(current[k] ?? '');
+			if (nextVal !== prevVal) {
+				changedTranslations[k] = nextVal;
+			}
+		});
+		// Never submit unrendered elementor_fields from this modal (prevents silently locking Elementor widgets).
+		api.saveManualPostTranslation(editorData.post_id, editorData.locale, changedTranslations, {})
 			.then(() => {
 				onNotify(t('Terjemahan manual tersimpan dan dikunci dari penimpaan AI.', 'Manual translation saved and locked from AI overwrite.'));
+				editInitialRef.current = null;
 				setEditorData(null);
 				loadPosts(page);
 			})
@@ -1406,7 +1435,7 @@ export default function ContentManagerTab({
 											type="radio"
 											name="mlbs_bulk_list_lang"
 											checked={bulkLangMode === 'current'}
-											onChange={() => setBulkLangMode('current')}
+											onChange={() => handleBulkLangModeChange('current')}
 										/>
 										<span>{t(`${selectedLocaleLabel} saja`, `${selectedLocaleLabel} only`)}</span>
 									</label>
@@ -1416,7 +1445,7 @@ export default function ContentManagerTab({
 												type="radio"
 												name="mlbs_bulk_list_lang"
 												checked={bulkLangMode === 'all'}
-												onChange={() => setBulkLangMode('all')}
+												onChange={() => handleBulkLangModeChange('all')}
 											/>
 											<span>{t(`Semua bahasa (${targets.length})`, `All languages (${targets.length})`)}</span>
 										</label>

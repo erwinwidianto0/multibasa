@@ -4,7 +4,7 @@ Tags: translate, multilingual, seo, analytics, white-label
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 1.1.2
+Stable tag: 1.1.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -26,6 +26,13 @@ MultiBasa Pro is a separate companion add-on plugin (`Requires Plugins: multibas
 3. Open **MultiBasa → License & Pro** to activate your License Key and enable Agency White-Label. New Pro `.zip` releases can be downloaded anytime from your **Customer Portal** at `multibasa.com/dashboard`.
 
 == Changelog ==
+
+= 1.1.4 =
+* Fixed background auto-translation for non-admin authors/editors (`AutoTranslateHooks` now enqueues system-owned jobs with explicit `$created_by = 0`), added atomic MySQL `JobRepo::claim_for_tick()` locking to eliminate duplicate WP-Cron/Heartbeat ticks, and prevented double-driver polling during Full-Site Gettext batches.
+* Registered `mlbs_track` in `multibasa_excluded_query_vars` at `plugins_loaded` priority 5 and flushed Free's early `Settings` cache immediately on Pro boot so Pro defaults (`white_label`, `enable_analytics`, `auto_translate_*`) are always active on the initial request.
+* Hardened RBAC & error visibility: fail-closed `can_auto_translate_live_page()` delegation to `Roles::can_manage_visual_scope()`, owner-scoped `recent_jobs` and admin-only license metadata in `filter_admin_stats()`, admin-only Site Identity card in `BulkTranslateTab`, pre-flight `LanguageStorage` readiness check on async Gettext batches, and explicit failure recording when a queue handler returns `false`.
+* Replaced unbounded raw-row hydration in `AnalyticsRepo::build_time_series()` with SQL UTC-hour `GROUP BY` aggregation (anti-OOM on high-traffic sites), improved `ProQueueShell` live white-label revert/version-label targeting (`[data-mlbs-version-label]`), terminal `failed`/`cancelled` multi-queue cleanup, and `mlbs:jobs-updated`/`mlbs:refresh` sync.
+* Cleaned up `uninstall.php` (preserved Free's `mlbs_slug_unicode_v2`, added `mlbs_rt_presence` transient cleanup and Action Scheduler unscheduling), updated `AnalyticsTracker` script version to `MLBS_PRO_VERSION` with `'multibasa-pro'` text domain, and ensured `(object)` JSON encoding for `visual_map`.
 
 = 1.1.2 =
 * Harden REST JSON payload guards (`is_array()`) in `ProRestController` and `Bootstrap`, normalize Unicode edge whitespace (`\u00A0` / zero-width characters) across `auto_translate_live_page()`, ensure `(object)` JSON encoding for `visual_map`, and verify full Live Visual Editor Auto-Translate parity with MultiBasa Core 1.1.2 (`<select>`/`<option>`, `<textarea placeholder>`, theme headers/footers, and embedded code blocks).

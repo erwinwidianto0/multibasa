@@ -2588,7 +2588,7 @@
     "home.stack3_answer": "はい。各言語が独立したサブディレクトリ、多言語 UTF-8 スラッグ、自己参照 canonical、XML サイトマップ内の相互 hreflang を備えています。",
     "home.stack3_cite1": "/en/wireless-headphones",
     "home.stack3_cite2": "/ja/ワイヤレス音響",
-    "home.stack3_cite3": "wp-sitemap-multibasa.xml",
+    "home.stack3_cite3": "multibasa-en-sitemap.xml",
     "home.stack3_desc": "/en、/ja、/ar などのディレクトリ構造、読みやすい多言語 UTF-8 スラッグ、多言語検索、相互 hreflang、canonical タグ、XML サイトマップを自動生成します。",
     "home.stack3_question": "MultiBasaは検索エンジン向け多言語SEOをどのように支援しますか？",
     "home.stack3_title": "整理された多言語 URL とテクニカル SEO 構造",

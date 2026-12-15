@@ -2588,7 +2588,7 @@
     "home.stack3_answer": "Yes. Each locale uses clean subfolders, localized UTF-8 slugs, self-referencing canonicals, and reciprocal hreflang in XML sitemaps.",
     "home.stack3_cite1": "/en/wireless-headphones",
     "home.stack3_cite2": "/ja/ワイヤレス音響",
-    "home.stack3_cite3": "wp-sitemap-multibasa.xml",
+    "home.stack3_cite3": "multibasa-en-sitemap.xml",
     "home.stack3_desc": "Automatically generates /en, /ja, /ar folders, readable translated UTF-8 slugs, multilingual search, reciprocal hreflang, canonical tags, and XML sitemaps.",
     "home.stack3_question": "How does MultiBasa support multilingual SEO for search engines?",
     "home.stack3_title": "Clean multilingual URLs & technical SEO",

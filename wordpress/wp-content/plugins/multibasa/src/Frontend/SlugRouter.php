@@ -255,10 +255,8 @@ final class SlugRouter {
 			$cur_rows = $this->translations->get_for_object( 'post', (int) $post->ID, $router->get_current_locale() );
 			$cur_slug = self::sanitize_unicode_slug( (string) ( $cur_rows['slug']['translated_text'] ?? '' ) );
 			if ( '' !== $cur_slug && $cur_slug !== rawurldecode( $orig_slug ) ) {
-				$decoded_base = rawurldecode( $base_url );
-				$pattern      = '#/' . preg_quote( $cur_slug, '#' ) . '(?=/|$|\?|\#)#u';
-				$restored     = preg_replace( $pattern, '/' . $orig_slug, $decoded_base, 1 );
-				if ( is_string( $restored ) ) {
+				$restored = self::replace_slug_segment_in_url( $base_url, $cur_slug, $orig_slug, $this->get_custom_endpoints() );
+				if ( $restored !== $base_url ) {
 					$base_url  = $restored;
 					$localized = $router->get_url_for_locale( $base_url, $target_locale );
 				}
@@ -274,9 +272,8 @@ final class SlugRouter {
 			$target_slug = self::sanitize_unicode_slug( (string) ( $target_rows['slug']['translated_text'] ?? '' ) );
 			if ( '' !== $target_slug && $target_slug !== rawurldecode( $orig_slug ) && self::is_clean_unicode_slug( $target_slug ) ) {
 				$wire_slug = rawurlencode( $target_slug );
-				$pattern   = '#/' . preg_quote( $orig_slug, '#' ) . '(?=/|$|\?|\#)#';
-				$swapped   = preg_replace( $pattern, '/' . $wire_slug, $localized, 1 );
-				if ( is_string( $swapped ) ) {
+				$swapped   = self::replace_slug_segment_in_url( $localized, $orig_slug, $wire_slug, $this->get_custom_endpoints() );
+				if ( $swapped !== $localized ) {
 					return $swapped;
 				}
 			}
@@ -317,9 +314,8 @@ final class SlugRouter {
 			$target_rows = $this->translations->get_for_object( 'post', $post_id, $target_locale );
 			$target_slug = self::sanitize_unicode_slug( (string) ( $target_rows['slug']['translated_text'] ?? '' ) );
 			if ( '' !== $target_slug && $target_slug !== rawurldecode( (string) $post->post_name ) && self::is_clean_unicode_slug( $target_slug ) ) {
-				$pattern = '#/' . preg_quote( (string) $post->post_name, '#' ) . '(?=/|$|\?|\#)#';
-				$swapped = preg_replace( $pattern, '/' . rawurlencode( $target_slug ), $rebuilt, 1 );
-				if ( is_string( $swapped ) ) {
+				$swapped = self::replace_slug_segment_in_url( $rebuilt, (string) $post->post_name, rawurlencode( $target_slug ), $this->get_custom_endpoints() );
+				if ( $swapped !== $rebuilt ) {
 					$rebuilt = $swapped;
 				}
 			}
@@ -412,25 +408,110 @@ final class SlugRouter {
 		return $query_vars;
 	}
 
+	/**
+	 * Replace ONLY the final slug path segment of `$url` (skipping trailing `/page/N` or custom WC endpoints),
+	 * matching encoded/decoded UTF-8 slugs case-insensitively on percent-hex bytes so CPT bases or subpath
+	 * install directories sharing the same word as the slug (e.g. `/product/product/` or `/blog/en/blog/`)
+	 * are never corrupted.
+	 *
+	 * @param string                $url              Absolute or relative URL.
+	 * @param string                $search_slug      Raw or percent-encoded slug to match.
+	 * @param string                $replace_slug     Replacement path segment (already encoded if needed).
+	 * @param array<string, string> $custom_endpoints Optional map of trailing custom endpoint slugs.
+	 * @return string
+	 */
+	public static function replace_slug_segment_in_url( string $url, string $search_slug, string $replace_slug, array $custom_endpoints = array() ): string {
+		if ( '' === $url || '' === $search_slug || '' === $replace_slug ) {
+			return $url;
+		}
+		$parsed = wp_parse_url( $url );
+		if ( ! is_array( $parsed ) || empty( $parsed['path'] ) ) {
+			return $url;
+		}
+
+		$raw_path      = (string) $parsed['path'];
+		$has_trailing  = str_ends_with( $raw_path, '/' );
+		$trimmed_path  = trim( $raw_path, '/' );
+		if ( '' === $trimmed_path ) {
+			return $url;
+		}
+
+		$segments = explode( '/', $trimmed_path );
+		$n        = count( $segments );
+		$idx      = $n - 1;
+
+		if ( $n >= 3 && 'page' === $segments[ $n - 2 ] && ctype_digit( (string) $segments[ $n - 1 ] ) ) {
+			$idx = $n - 3;
+		} elseif ( $n >= 2 && isset( $custom_endpoints[ $segments[ $n - 1 ] ] ) ) {
+			$idx = $n - 2;
+		} elseif ( $n >= 3 && isset( $custom_endpoints[ $segments[ $n - 2 ] ] ) ) {
+			$idx = $n - 3;
+		}
+
+		if ( $idx < 0 || ! isset( $segments[ $idx ] ) ) {
+			return $url;
+		}
+
+		$candidate    = (string) $segments[ $idx ];
+		$cand_decoded = rawurldecode( $candidate );
+		$srch_decoded = rawurldecode( $search_slug );
+		$matches      = (
+			$candidate === $search_slug ||
+			strtolower( $candidate ) === strtolower( $search_slug ) ||
+			$cand_decoded === $srch_decoded ||
+			strtolower( rawurlencode( $cand_decoded ) ) === strtolower( rawurlencode( $srch_decoded ) )
+		);
+
+		if ( ! $matches ) {
+			return $url;
+		}
+
+		$segments[ $idx ] = $replace_slug;
+		$new_path         = '/' . implode( '/', $segments ) . ( $has_trailing ? '/' : '' );
+
+		$rebuilt = '';
+		if ( ! empty( $parsed['scheme'] ) ) {
+			$rebuilt .= (string) $parsed['scheme'] . '://';
+		}
+		if ( ! empty( $parsed['user'] ) ) {
+			$rebuilt .= (string) $parsed['user'];
+			if ( ! empty( $parsed['pass'] ) ) {
+				$rebuilt .= ':' . (string) $parsed['pass'];
+			}
+			$rebuilt .= '@';
+		}
+		if ( ! empty( $parsed['host'] ) ) {
+			$rebuilt .= (string) $parsed['host'];
+		}
+		if ( isset( $parsed['port'] ) ) {
+			$rebuilt .= ':' . (int) $parsed['port'];
+		}
+		$rebuilt .= $new_path;
+		if ( isset( $parsed['query'] ) && '' !== (string) $parsed['query'] ) {
+			$rebuilt .= '?' . (string) $parsed['query'];
+		}
+		if ( isset( $parsed['fragment'] ) && '' !== (string) $parsed['fragment'] ) {
+			$rebuilt .= '#' . (string) $parsed['fragment'];
+		}
+
+		return $rebuilt;
+	}
+
 	private function restore_canonical_slug_in_url( string $abs_url, \WP_Post $post ): string {
 		$orig_slug = (string) $post->post_name;
 		if ( '' === $orig_slug ) {
 			return $abs_url;
 		}
-		$decoded = rawurldecode( $abs_url );
-		if ( str_contains( $decoded, '/' . $orig_slug ) ) {
-			return $abs_url;
-		}
 
-		$parsed = wp_parse_url( $decoded );
+		$parsed = wp_parse_url( $abs_url );
 		$path   = trim( (string) ( $parsed['path'] ?? '' ), '/' );
 		if ( '' === $path ) {
 			return $abs_url;
 		}
 		$parts   = explode( '/', $path );
-		$target  = (string) end( $parts );
 		$wc_eps  = $this->get_custom_endpoints();
 		$n_parts = count( $parts );
+		$target  = (string) end( $parts );
 		if ( $n_parts >= 2 && isset( $wc_eps[ $parts[ $n_parts - 1 ] ] ) ) {
 			$target = (string) $parts[ $n_parts - 2 ];
 		} elseif ( $n_parts >= 3 && isset( $wc_eps[ $parts[ $n_parts - 2 ] ] ) ) {
@@ -438,16 +519,88 @@ final class SlugRouter {
 		} elseif ( $n_parts >= 3 && 'page' === $parts[ $n_parts - 2 ] && ctype_digit( (string) $parts[ $n_parts - 1 ] ) ) {
 			$target = (string) $parts[ $n_parts - 3 ];
 		}
-		if ( '' !== $target && $target !== $orig_slug ) {
-			$u_flag   = ( function_exists( 'mb_check_encoding' ) && mb_check_encoding( $target, 'UTF-8' ) && mb_check_encoding( $decoded, 'UTF-8' ) ) ? 'u' : '';
-			$pattern  = '#/' . preg_quote( $target, '#' ) . '(?=/|$|\?|\#)#' . $u_flag;
-			$restored = preg_replace( $pattern, '/' . $orig_slug, $decoded, 1 );
-			if ( is_string( $restored ) ) {
-				return $restored;
+
+		if ( '' === $target || rawurldecode( $target ) === rawurldecode( $orig_slug ) ) {
+			return $abs_url;
+		}
+
+		return self::replace_slug_segment_in_url( $abs_url, $target, $orig_slug, $wc_eps );
+	}
+
+	/**
+	 * Determine whether a language-stripped relative path targets a taxonomy, author, search, feed,
+	 * or pure date archive so taxonomy/archive slugs are never mistaken for posts with the same slug.
+	 *
+	 * @param string $clean_rel Trimmed relative path (no leading/trailing slashes).
+	 * @return bool
+	 */
+	private function is_taxonomy_or_archive_path( string $clean_rel ): bool {
+		$parts = explode( '/', $clean_rel );
+		if ( count( $parts ) < 2 ) {
+			return false;
+		}
+
+		$first = strtolower( rawurldecode( (string) $parts[0] ) );
+		if ( in_array( $first, array( 'category', 'tag', 'author', 'search', 'feed', 'page', 'product-category', 'product-tag' ), true ) ) {
+			return true;
+		}
+
+		// Pure date archive paths (`/2026/12`, `/2026/12/15`, `/2026/page/2`).
+		if ( 1 === preg_match( '/^\d{4}$/', $first ) ) {
+			$all_archive_parts = true;
+			for ( $i = 1; $i < count( $parts ); $i++ ) {
+				$seg = strtolower( (string) $parts[ $i ] );
+				if ( ! ctype_digit( $seg ) && 'page' !== $seg ) {
+					$all_archive_parts = false;
+					break;
+				}
+			}
+			if ( $all_archive_parts ) {
+				return true;
 			}
 		}
 
-		return $abs_url;
+		$prefixes = array();
+		if ( function_exists( 'get_option' ) ) {
+			foreach ( array( 'category_base', 'tag_base' ) as $opt_key ) {
+				$base = trim( (string) get_option( $opt_key, '' ), '/' );
+				if ( '' !== $base ) {
+					$prefixes[] = strtolower( $base );
+				}
+			}
+			$wc_perms = get_option( 'woocommerce_permalinks', array() );
+			if ( is_array( $wc_perms ) ) {
+				foreach ( array( 'category_base', 'tag_base', 'attribute_base' ) as $wc_k ) {
+					$base = trim( (string) ( $wc_perms[ $wc_k ] ?? '' ), '/' );
+					if ( '' !== $base ) {
+						$prefixes[] = strtolower( $base );
+					}
+				}
+			}
+		}
+
+		if ( function_exists( 'get_taxonomies' ) ) {
+			$taxes = get_taxonomies( array( 'public' => true ), 'objects' );
+			if ( is_array( $taxes ) ) {
+				foreach ( $taxes as $tax_obj ) {
+					if ( is_object( $tax_obj ) && is_array( $tax_obj->rewrite ) && ! empty( $tax_obj->rewrite['slug'] ) ) {
+						$slug = trim( (string) $tax_obj->rewrite['slug'], '/' );
+						if ( '' !== $slug ) {
+							$prefixes[] = strtolower( $slug );
+						}
+					}
+				}
+			}
+		}
+
+		$lower_rel = strtolower( rawurldecode( $clean_rel ) );
+		foreach ( array_unique( $prefixes ) as $prefix ) {
+			if ( str_starts_with( $lower_rel, $prefix . '/' ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	private function resolve_post_id_from_path( string $path, string $home_path, Router $router ): int {
@@ -469,6 +622,11 @@ final class SlugRouter {
 
 		if ( array_key_exists( $clean_rel, $this->url_post_id_cache ) ) {
 			return $this->url_post_id_cache[ $clean_rel ];
+		}
+
+		if ( $this->is_taxonomy_or_archive_path( $clean_rel ) ) {
+			$this->url_post_id_cache[ $clean_rel ] = 0;
+			return 0;
 		}
 
 		$parts     = explode( '/', $clean_rel );

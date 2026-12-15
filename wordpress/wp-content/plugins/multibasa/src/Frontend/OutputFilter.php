@@ -1219,20 +1219,22 @@ final class OutputFilter {
 	/**
 	 * Overlay translated custom post meta / ACF text fields on secondary languages.
 	 *
-	 * @param mixed  $value     Null to let WP fetch normally, or non-null to short-circuit.
-	 * @param int    $object_id Post ID.
-	 * @param string $meta_key  Meta key.
-	 * @param bool   $single    Whether a single value was requested.
+	 * @param mixed $value     Null to let WP fetch normally, or non-null to short-circuit.
+	 * @param mixed $object_id Post ID.
+	 * @param mixed $meta_key  Meta key (may be null/empty when fetching all meta).
+	 * @param mixed $single    Whether a single value was requested.
 	 * @return mixed
 	 */
-	public function filter_custom_post_meta( mixed $value, int $object_id, string $meta_key, bool $single ): mixed {
-		if ( $this->filtering || ! $single || $object_id <= 0 || '' === $meta_key || str_starts_with( $meta_key, '_' ) ) {
+	public function filter_custom_post_meta( mixed $value, mixed $object_id, mixed $meta_key, mixed $single ): mixed {
+		$pid = (int) $object_id;
+		$key = is_string( $meta_key ) ? $meta_key : '';
+		if ( $this->filtering || ! $single || $pid <= 0 || '' === $key || str_starts_with( $key, '_' ) ) {
 			return $value;
 		}
 		$locale = $this->router->get_current_locale();
-		$rows   = $this->translations->get_for_object( 'post_meta', $object_id, $locale );
-		if ( isset( $rows[ $meta_key ]['translated_text'] ) && '' !== (string) $rows[ $meta_key ]['translated_text'] ) {
-			return TranslationRepo::sanitize_translation_text( 'post_meta', $meta_key, '', (string) $rows[ $meta_key ]['translated_text'] );
+		$rows   = $this->translations->get_for_object( 'post_meta', $pid, $locale );
+		if ( isset( $rows[ $key ]['translated_text'] ) && '' !== (string) $rows[ $key ]['translated_text'] ) {
+			return TranslationRepo::sanitize_translation_text( 'post_meta', $key, '', (string) $rows[ $key ]['translated_text'] );
 		}
 		return $value;
 	}

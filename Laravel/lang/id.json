@@ -2588,7 +2588,7 @@
     "home.stack3_answer": "Ya. Setiap bahasa memakai URL bersih, slug UTF-8 lokal, canonical terarah, dan tag hreflang timbal balik di XML Sitemap.",
     "home.stack3_cite1": "/en/wireless-headphones",
     "home.stack3_cite2": "/ja/ワイヤレス音響",
-    "home.stack3_cite3": "wp-sitemap-multibasa.xml",
+    "home.stack3_cite3": "multibasa-en-sitemap.xml",
     "home.stack3_desc": "Otomatis membuat folder bahasa (/en, /ja, /ar), slug UTF-8 yang ramah dibaca, pencarian multibahasa, tag hreflang dua arah, canonical, dan XML Sitemap.",
     "home.stack3_question": "Bagaimana MultiBasa mendukung SEO multibahasa di mesin pencari?",
     "home.stack3_title": "Struktur URL & SEO multilingual yang rapi",

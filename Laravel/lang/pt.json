@@ -2588,7 +2588,7 @@
     "home.stack3_answer": "Sim. Cada idioma usa subpastas limpas, slugs UTF-8 localizados, canônicas autorreferenciadas e hreflang recíproco nos sitemaps XML.",
     "home.stack3_cite1": "/en/wireless-headphones",
     "home.stack3_cite2": "/ja/ワイヤレス音響",
-    "home.stack3_cite3": "wp-sitemap-multibasa.xml",
+    "home.stack3_cite3": "multibasa-en-sitemap.xml",
     "home.stack3_desc": "Gera automaticamente pastas /en, /ja, /ar, slugs UTF-8 legíveis e traduzidos, busca multilíngue, hreflang recíproco, tags canônicas e sitemaps XML.",
     "home.stack3_question": "Como o MultiBasa apoia o SEO multilíngue em buscadores?",
     "home.stack3_title": "URLs multilíngues limpas e SEO técnico",

@@ -108,6 +108,7 @@ export async function startFullSiteAll({ settings, catalog, uiLang = 'id', onNot
 			onNotify,
 		});
 		window.dispatchEvent(new CustomEvent('mlbs:jobs-updated'));
+		window.dispatchEvent(new CustomEvent('mlbs:refresh'));
 	} catch (err) {
 		onNotify?.(err?.message || t('Gagal menjalankan Auto Translate ALL.', 'Failed to run Auto Translate ALL.'), 'err');
 	} finally {
@@ -117,6 +118,10 @@ export async function startFullSiteAll({ settings, catalog, uiLang = 'id', onNot
 
 export function stopFullSiteAll() {
 	fullSiteCancelRef.current = true;
+}
+
+export function getQueueState() {
+	return { ...store };
 }
 
 export function getMultiQueueState() {

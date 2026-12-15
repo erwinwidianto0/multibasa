@@ -2588,7 +2588,7 @@
     "home.stack3_answer": "نعم. تستخدم كل لغة مجلدات فرعية نظيفة ومسارات UTF-8 مترجمة وروابط أساسية ذاتية المرجع ووسوم hreflang متبادلة في خرائط XML.",
     "home.stack3_cite1": "/en/wireless-headphones",
     "home.stack3_cite2": "/ja/ワイヤレス音響",
-    "home.stack3_cite3": "wp-sitemap-multibasa.xml",
+    "home.stack3_cite3": "multibasa-en-sitemap.xml",
     "home.stack3_desc": "ينشئ تلقائياً مجلدات /en و/ja و/ar، ومسارات UTF-8 مقروءة ومترجمة، وبحثاً متعدد اللغات، ووسوم hreflang متبادلة، وروابط أساسية، وخرائط XML.",
     "home.stack3_question": "كيف يدعم MultiBasa تحسين محركات البحث متعدد اللغات؟",
     "home.stack3_title": "روابط متعددة اللغات منظّمة وتحسين SEO تقني",

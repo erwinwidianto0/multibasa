@@ -22,10 +22,13 @@ $mlbs_pro_cleanup = static function (): void {
 		delete_option( 'mlbs_pro_db_version' );
 		delete_option( 'mlbs_license_state' );
 		delete_option( 'mlbs_pro_license_key' );
-		delete_option( 'mlbs_slug_unicode_v2' );
+		delete_transient( 'mlbs_rt_presence' );
 	}
 	wp_clear_scheduled_hook( 'mlbs_process_queue' );
 	wp_clear_scheduled_hook( 'mlbs_daily_license_check' );
+	if ( function_exists( 'as_unschedule_all_actions' ) ) {
+		as_unschedule_all_actions( 'mlbs_process_queue', null, 'multibasa' );
+	}
 };
 
 if ( is_multisite() ) {

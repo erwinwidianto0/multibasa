@@ -24,6 +24,7 @@ use MultiBasa\Engine\HtmlTokenizer;
 use MultiBasa\Engine\PromptBuilder;
 use MultiBasa\Engine\TranslationService;
 use MultiBasa\Frontend\LiveEditor;
+use MultiBasa\Frontend\MultilingualSitemapEngine;
 use MultiBasa\Frontend\MultilingualSitemapProvider;
 use MultiBasa\Frontend\OutputFilter;
 use MultiBasa\Frontend\Router;
@@ -68,6 +69,7 @@ final class Plugin {
 	private WooCommercePricing $woocommerce_pricing;
 	private SlugRouter $slug_router;
 	private SeoTranslator $seo;
+	private MultilingualSitemapEngine $sitemap_engine;
 	private GettextTranslator $gettext;
 	private GettextAiBatch $gettext_ai;
 	private Switcher $switcher;
@@ -107,6 +109,7 @@ final class Plugin {
 		$this->woocommerce_pricing = new WooCommercePricing( $this->settings, $this->router );
 		$this->slug_router         = new SlugRouter( $this->settings, $this->translations, $this->router );
 		$this->seo                 = new SeoTranslator( $this->settings, $this->translations, $this->translator, $this->router, $this->slug_router );
+		$this->sitemap_engine      = new MultilingualSitemapEngine( $this->settings, $this->translations, $this->router );
 		$this->gettext             = new GettextTranslator( $this->settings );
 		$this->gettext_ai       = new GettextAiBatch( $this->gettext, $this->translator );
 		$this->switcher         = new Switcher( $this->settings, $this->router );
@@ -143,11 +146,11 @@ final class Plugin {
 		// Auto-run versioned DB schema migrations after plugin upgrades.
 		Schema::maybe_upgrade();
 
-		// Boot multilingual URL router, translated URL slugs, locale switching, RTL & SEO hreflang early.
+		// Boot multilingual URL router, translated URL slugs, locale switching, RTL, SEO hreflang & XML sitemaps early.
 		$this->router->register_hooks();
 		$this->slug_router->register_hooks();
 		$this->seo->register_hooks();
-		add_action( 'init', array( $this, 'register_multilingual_sitemap' ), 25 );
+		$this->sitemap_engine->register_hooks();
 		add_action( 'admin_init', array( $this, 'maybe_backfill_unicode_slugs' ), 20 );
 
 		// Boot frontend translation output filter and theme/plugin language config layers.
@@ -328,6 +331,10 @@ final class Plugin {
 
 	public function seo(): SeoTranslator {
 		return $this->seo;
+	}
+
+	public function sitemap_engine(): MultilingualSitemapEngine {
+		return $this->sitemap_engine;
 	}
 
 	public function gettext(): GettextTranslator {
@@ -598,30 +605,7 @@ final class Plugin {
 	 * Register per-language XML sitemap provider (`/wp-sitemap.xml` -> `/wp-sitemap-multibasa-{lang}-1.xml`).
 	 */
 	public function register_multilingual_sitemap(): void {
-		if ( empty( $this->settings->get( 'enable_seo', true ) ) ) {
-			return;
-		}
-		if ( ! function_exists( 'wp_register_sitemap_provider' ) || ! class_exists( '\WP_Sitemaps_Provider' ) ) {
-			return;
-		}
-		if ( did_action( 'wp_sitemaps_init' ) ) {
-			wp_register_sitemap_provider(
-				'multibasa',
-				new MultilingualSitemapProvider( $this->settings, $this->translations, $this->router )
-			);
-			return;
-		}
-		add_action(
-			'wp_sitemaps_init',
-			function ( mixed $sitemaps ): void {
-				if ( is_object( $sitemaps ) && isset( $sitemaps->registry ) && method_exists( $sitemaps->registry, 'add_provider' ) ) {
-					$sitemaps->registry->add_provider(
-						'multibasa',
-						new MultilingualSitemapProvider( $this->settings, $this->translations, $this->router )
-					);
-				}
-			}
-		);
+		$this->sitemap_engine->register_hooks();
 	}
 
 	/**

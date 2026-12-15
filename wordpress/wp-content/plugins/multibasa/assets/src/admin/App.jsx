@@ -268,7 +268,7 @@ export default function App({ config }) {
 						</a>
 					)}
 					<Badge tone="neutral" size="md" dot pill>
-						MultiBasa v{config.version || '1.0.0'}
+						<span data-mlbs-version-label="1">MultiBasa v{config.version || '1.0.0'}</span>
 					</Badge>
 				</div>
 			</header>

@@ -78,6 +78,9 @@ final class WooCommerceTranslator {
 			add_filter( 'woocommerce_email_recipient_' . $email_id, array( $this, 'maybe_switch_email_locale' ), 1, 2 );
 		}
 		add_action( 'woocommerce_email_footer', array( $this, 'restore_email_locale' ), 999 );
+		add_action( 'woocommerce_email_sent', array( $this, 'restore_email_locale' ), 999 );
+		add_action( 'wp_mail_succeeded', array( $this, 'restore_email_locale' ), 999 );
+		add_action( 'wp_mail_failed', array( $this, 'restore_email_locale' ), 999 );
 		add_filter( 'woocommerce_order_item_name', array( $this, 'filter_order_item_name' ), 20, 3 );
 
 		$is_frontend_ajax = function_exists( 'wp_doing_ajax' ) && wp_doing_ajax();
@@ -212,12 +215,19 @@ final class WooCommerceTranslator {
 	 * Switch WP locale to the customer's checkout locale (`_mlbs_locale`) before rendering WooCommerce order emails.
 	 */
 	public function maybe_switch_email_locale( mixed $recipient, mixed $order = null ): mixed {
+		if ( ! is_string( $recipient ) || '' === trim( $recipient ) ) {
+			return $recipient;
+		}
 		if ( ! is_object( $order ) || ! method_exists( $order, 'get_meta' ) ) {
 			return $recipient;
 		}
 		$order_locale = (string) $order->get_meta( '_mlbs_locale', true );
 		if ( '' === $order_locale || $order_locale === $this->router->get_default_locale() ) {
 			return $recipient;
+		}
+		// Ensure any un-restored prior switch is cleaned up before switching again.
+		if ( $this->email_locale_switched || '' !== $this->active_email_locale ) {
+			$this->restore_email_locale();
 		}
 		$this->active_email_locale = $order_locale;
 		if ( function_exists( 'switch_to_locale' ) ) {
@@ -418,12 +428,15 @@ final class WooCommerceTranslator {
 	/**
 	 * Filter variation description without touching variation prices, SKU, or stock.
 	 *
-	 * @param array<string, mixed> $data      Variation data array.
-	 * @param object               $product   Parent variable product.
-	 * @param object               $variation Variation object.
-	 * @return array<string, mixed>
+	 * @param mixed $data      Variation data array (or `false` when hidden by another plugin).
+	 * @param mixed $product   Parent variable product.
+	 * @param mixed $variation Variation object.
+	 * @return mixed
 	 */
-	public function filter_variation_data( array $data, object $product, object $variation ): array {
+	public function filter_variation_data( mixed $data, mixed $product, mixed $variation ): mixed {
+		if ( ! is_array( $data ) || ! is_object( $variation ) ) {
+			return $data;
+		}
 		$var_id = method_exists( $variation, 'get_id' ) ? (int) $variation->get_id() : 0;
 		if ( $var_id > 0 && ! empty( $data['variation_description'] ) ) {
 			$rows = $this->translations->get_for_object( 'wc_variation', $var_id, $this->router->get_current_locale() );

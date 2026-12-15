@@ -556,6 +556,13 @@ final class SeoTranslator {
 	}
 
 	private function filter_seo_field( string $meta_key, mixed $current_val ): mixed {
+		if (
+			function_exists( 'is_singular' ) &&
+			! is_singular() &&
+			! ( function_exists( 'get_queried_object' ) && get_queried_object() instanceof \WP_Post )
+		) {
+			return $current_val;
+		}
 		$post_id = (int) get_queried_object_id();
 		if ( $post_id <= 0 ) {
 			return $current_val;

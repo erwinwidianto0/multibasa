@@ -94,6 +94,9 @@ final class Bootstrap {
 		add_filter( 'multibasa_sanitize_settings', array( $this, 'filter_sanitize_settings' ), 10, 2 );
 		add_filter( 'multibasa_import_settings_guard', array( $this, 'filter_import_settings_guard' ), 10, 2 );
 		add_filter( 'multibasa_excluded_query_vars', array( $this, 'filter_excluded_query_vars' ) );
+		// Flush Free's early in-memory Settings cache (warmed at plugins_loaded priority 10)
+		// so Pro defaults (`white_label`, `enable_analytics`, `auto_translate_*`) are active immediately.
+		$this->plugin->settings()->flush_cache();
 
 		// Admin Shell & UI hooks (all WordPress Core or neutral extension points).
 		add_filter( 'all_plugins', array( $this, 'filter_all_plugins' ), 20 );
@@ -148,14 +151,18 @@ final class Bootstrap {
 			'gettext',
 			function ( mixed $item, string $target_locale ): bool {
 				if ( ! is_array( $item ) || empty( $item['domain'] ) || empty( $item['indices'] ) ) {
-					return false;
+					throw new \RuntimeException( 'Payload item gettext tidak valid.' );
 				}
 				$res = $this->plugin->gettext_ai()->translate_indices(
 					(string) $item['domain'],
 					$target_locale,
 					(array) $item['indices']
 				);
-				return ! empty( $res['ok'] );
+				if ( empty( $res['ok'] ) ) {
+					$err = trim( (string) ( $res['error'] ?? '' ) );
+					throw new \RuntimeException( '' !== $err ? $err : 'Gagal menyimpan katalog terjemahan .po/.mo.' );
+				}
+				return true;
 			}
 		);
 		add_filter( 'rest_pre_dispatch', array( $this, 'intercept_gettext_ai_batch_rest' ), 10, 3 );
@@ -312,6 +319,22 @@ final class Bootstrap {
 		$locale = sanitize_text_field( (string) ( $body['locale'] ?? '' ) );
 		if ( '' === $domain || ! isset( \MultiBasa\Core\Settings::locale_catalog()[ $locale ] ) ) {
 			return $result;
+		}
+
+		// Pre-check protected language storage readiness before enqueuing a background job.
+		$storage = $this->plugin->gettext()->get_storage_status( false, true );
+		if ( empty( $storage['protected'] ) || empty( $storage['writable'] ) ) {
+			$err_msg = trim( (string) ( $storage['message'] ?? '' ) );
+			return new \WP_REST_Response(
+				array(
+					'ok'      => false,
+					'mode'    => 'async',
+					'job_id'  => 0,
+					'job'     => null,
+					'message' => '' !== $err_msg ? $err_msg : 'Direktori penyimpanan bahasa MultiBasa belum terlindungi atau tidak dapat ditulis.',
+				),
+				400
+			);
 		}
 
 		$missing = $this->plugin->gettext_ai()->find_missing_indices( $domain, $locale, true );
@@ -653,10 +676,12 @@ final class Bootstrap {
 	 * @return array<string, mixed>
 	 */
 	public function filter_admin_stats( array $stats ): array {
-		$lic_state   = $this->license->get_state();
-		$catalog     = \MultiBasa\Core\Settings::locale_catalog();
-		$raw_jobs    = $this->jobs->list_recent( 10 );
-		$recent_jobs = array();
+		$can_manage   = Roles::can_manage();
+		$owner_filter = $can_manage ? null : ( function_exists( 'get_current_user_id' ) ? absint( get_current_user_id() ) : 0 );
+		$lic_state    = $can_manage ? $this->license->get_state() : array();
+		$catalog      = \MultiBasa\Core\Settings::locale_catalog();
+		$raw_jobs     = $this->jobs->list_recent( 10, $owner_filter );
+		$recent_jobs  = array();
 		foreach ( $raw_jobs as $j ) {
 			$items_list    = is_array( $j['payload']['items'] ?? null ) ? $j['payload']['items'] : array();
 			$j_status      = (string) ( $j['status'] ?? 'queued' );
@@ -677,14 +702,16 @@ final class Bootstrap {
 			);
 		}
 
-		$stats['is_pro_active']                       = $this->license->is_active();
-		$stats['has_pro_addon']                       = true;
-		$stats['recent_jobs']                         = $recent_jobs;
-		$stats['woocommerce']                         = class_exists( 'WooCommerce' );
-		$stats['elementor']                           = defined( 'ELEMENTOR_VERSION' );
-		$stats['system_health']['cron_engine']        = function_exists( 'as_enqueue_async_action' ) ? 'Action Scheduler' : 'WP-Cron';
-		$stats['system_health']['license_plan']       = (string) ( $lic_state['plan'] ?? '' );
-		$stats['system_health']['license_expires_at'] = $lic_state['expires_at'] ?? null;
+		$stats['is_pro_active']                = $this->license->is_active();
+		$stats['has_pro_addon']                = true;
+		$stats['recent_jobs']                  = $recent_jobs;
+		$stats['woocommerce']                  = class_exists( 'WooCommerce' );
+		$stats['elementor']                    = defined( 'ELEMENTOR_VERSION' );
+		$stats['system_health']['cron_engine'] = function_exists( 'as_enqueue_async_action' ) ? 'Action Scheduler' : 'WP-Cron';
+		if ( $can_manage ) {
+			$stats['system_health']['license_plan']       = (string) ( $lic_state['plan'] ?? '' );
+			$stats['system_health']['license_expires_at'] = $lic_state['expires_at'] ?? null;
+		}
 		return $stats;
 	}
 

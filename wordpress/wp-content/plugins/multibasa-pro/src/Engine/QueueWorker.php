@@ -206,7 +206,16 @@ final class QueueWorker {
 			);
 		}
 
-		$this->jobs->set_status( $job_id, 'running' );
+		if ( ! $this->jobs->claim_for_tick( $job_id, 120 ) ) {
+			return array(
+				'ok'     => true,
+				'locked' => true,
+				'job'    => $this->jobs->find( $job_id ) ?? $job,
+			);
+		}
+
+		// Reload authoritative row right after acquiring exclusive tick lock.
+		$job = $this->jobs->find( $job_id ) ?? $job;
 
 		$payload    = is_array( $job['payload'] ) ? $job['payload'] : array();
 		$items      = is_array( $payload['items'] ?? null ) ? $payload['items'] : array();
@@ -256,7 +265,10 @@ final class QueueWorker {
 			}
 
 			try {
-				$handler( $items[ $cursor ], $locale, $options );
+				$res = $handler( $items[ $cursor ], $locale, $options );
+				if ( false === $res ) {
+					throw new \RuntimeException( 'Item terjemahan gagal diproses oleh handler antrean.' );
+				}
 				++$cursor;
 				++$processed;
 				$retries = 0;

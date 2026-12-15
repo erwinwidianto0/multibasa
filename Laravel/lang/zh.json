@@ -2588,7 +2588,7 @@
     "home.stack3_answer": "可以。每种语言均采用整洁的子目录、本地化 UTF-8 别名、自引用 canonical 标签，并在 XML 站点地图中声明双向 hreflang。",
     "home.stack3_cite1": "/en/wireless-headphones",
     "home.stack3_cite2": "/ja/ワイヤレス音響",
-    "home.stack3_cite3": "wp-sitemap-multibasa.xml",
+    "home.stack3_cite3": "multibasa-en-sitemap.xml",
     "home.stack3_desc": "自动生成 /en、/ja、/ar 子目录、清晰可读的翻译 UTF-8 别名、多语言站内搜索、双向 hreflang、canonical 标签及 XML 站点地图。",
     "home.stack3_question": "MultiBasa 如何支持搜索引擎多语言 SEO？",
     "home.stack3_title": "清晰的多语言 URL 与技术 SEO 结构",

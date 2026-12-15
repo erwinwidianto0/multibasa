@@ -2588,7 +2588,7 @@
     "home.stack3_answer": "Да. Каждый язык использует чистые подкаталоги, локализованные UTF-8 слаги, самоссылающиеся canonical и взаимные hreflang в XML-картах сайта.",
     "home.stack3_cite1": "/en/wireless-headphones",
     "home.stack3_cite2": "/ja/ワイヤレス音響",
-    "home.stack3_cite3": "wp-sitemap-multibasa.xml",
+    "home.stack3_cite3": "multibasa-en-sitemap.xml",
     "home.stack3_desc": "Автоматически создаёт каталоги /en, /ja, /ar, читаемые переведённые UTF-8 слаги, мультиязычный поиск, взаимный hreflang, теги canonical и XML-карты сайта.",
     "home.stack3_question": "Как MultiBasa поддерживает мультиязычное SEO для поисковых систем?",
     "home.stack3_title": "Аккуратные мультиязычные URL и техническое SEO",

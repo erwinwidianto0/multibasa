@@ -971,6 +971,7 @@
 	function saveLinkUrl() {
 		if (!state.selected || !state.selected.linkHref || state.savingLink) return;
 		var origHref = state.selected.linkHref;
+		var prevHref = (state.contextData && state.contextData.visual_map && state.contextData.visual_map[origHref]) || '';
 		var nextHref = String(state.draftLinkUrl || '').trim();
 		state.savingLink = true;
 		state.notice = null;
@@ -1001,7 +1002,7 @@
 						state.contextData.visual_map[origHref] = savedHref;
 					}
 				}
-				postToFrame({ type: 'mlbs:patch-link', origHref: origHref, value: savedHref });
+				postToFrame({ type: 'mlbs:patch-link', origHref: origHref, prevVal: prevHref, value: savedHref });
 				state.notice = {
 					type: 'ok',
 					text: t('URL Link tersimpan untuk bahasa ini.', 'Link URL saved for this language.'),
@@ -1105,13 +1106,17 @@
 			});
 	}
 
+	function isMetaRegionItem(it) {
+		return Boolean(it && (it.region === 'meta' || it.region === 'seo'));
+	}
+
 	function jumpUntranslated(direction, allItems) {
-		var wantMeta = (state.selected && state.selected.region === 'meta') || state.tab === 'meta';
+		var wantMeta = (state.selected && isMetaRegionItem(state.selected)) || state.tab === 'meta';
 		var pool = (allItems || buildUnifiedItems()).filter(function (it) {
 			if (wantMeta) {
-				return it.region === 'meta' && String(it.translated || '').trim() === '';
+				return isMetaRegionItem(it) && String(it.translated || '').trim() === '';
 			}
-			return it.region !== 'meta' && it.attr !== 'src' && it.attr !== 'href' && it.attr !== 'bg_image' && String(it.translated || '').trim() === '';
+			return !isMetaRegionItem(it) && it.attr !== 'src' && it.attr !== 'href' && it.attr !== 'bg_image' && String(it.translated || '').trim() === '';
 		});
 		if (pool.length === 0) {
 			state.notice = { type: 'ok', text: t('Semua teks konten di halaman ini sudah diterjemahkan!', 'All content strings on this page are already translated!') };
@@ -1259,8 +1264,8 @@
 
 		var targets = Array.isArray(cfg.targetLocales) ? cfg.targetLocales : [];
 		var items = buildUnifiedItems();
-		var metaItems = items.filter(function (it) { return it.region === 'meta'; });
-		var contentItems = items.filter(function (it) { return it.region !== 'meta'; });
+		var metaItems = items.filter(function (it) { return isMetaRegionItem(it); });
+		var contentItems = items.filter(function (it) { return !isMetaRegionItem(it); });
 		var curMeta = (cfg.catalog && cfg.catalog[state.editLocale]) || { native: state.editLocale, dir: 'ltr' };
 		var defLocale = (state.contextData && state.contextData.default_locale) || cfg.defaultLocale || 'en_US';
 		var defMeta = (cfg.catalog && cfg.catalog[defLocale]) || { native: defLocale };
@@ -2027,6 +2032,12 @@
 			if (msg.pageContext) {
 				var changedPage = msg.pageContext.pageKey && msg.pageContext.pageKey !== state.pageContext.pageKey;
 				state.pageContext = msg.pageContext;
+				if (msg.pageContext.languageUrls && typeof msg.pageContext.languageUrls === 'object') {
+					cfg.languageUrls = msg.pageContext.languageUrls;
+				}
+				if (msg.pageContext.currentUrl) {
+					cfg.exitUrl = msg.pageContext.currentUrl;
+				}
 				var pill = document.getElementById('mlbs-le-url-pill');
 				if (pill && msg.pageContext.currentUrl) {
 					pill.textContent = msg.pageContext.currentUrl;

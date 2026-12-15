@@ -224,7 +224,8 @@ final class AutoTranslateHooks {
 				array(
 					'overwrite_manual' => false,
 					'trigger'          => 'publish' === $old_status ? 'auto_update' : 'auto_publish',
-				)
+				),
+				0
 			);
 			if ( $jid > 0 ) {
 				$job_ids[] = $jid;

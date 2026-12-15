@@ -2588,7 +2588,7 @@
     "home.stack3_answer": "Oui. Chaque langue utilise des sous-dossiers propres, des slugs UTF-8 localisés, des balises canoniques auto-référencées et des liens hreflang réciproques dans les sitemaps XML.",
     "home.stack3_cite1": "/en/wireless-headphones",
     "home.stack3_cite2": "/ja/ワイヤレス音響",
-    "home.stack3_cite3": "wp-sitemap-multibasa.xml",
+    "home.stack3_cite3": "multibasa-en-sitemap.xml",
     "home.stack3_desc": "Génère automatiquement les dossiers /en, /ja, /ar, des slugs UTF-8 lisibles et traduits, une recherche multilingue, des balises hreflang réciproques, des URL canoniques et des sitemaps XML.",
     "home.stack3_question": "Comment MultiBasa accompagne-t-il le SEO multilingue pour les moteurs de recherche ?",
     "home.stack3_title": "URL multilingues propres et SEO technique",

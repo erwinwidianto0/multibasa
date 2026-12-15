@@ -83,11 +83,12 @@ final class WooCommercePricing {
 	private Settings $settings;
 	private Router $router;
 
-	private bool $resolving_cart_currency = false;
-	private bool $reading_base_currency   = false;
-	private bool $in_price_lookup         = false;
-	private bool $in_cart_totals_calc     = false;
-	private bool $filtering_cart_display  = false;
+	private bool $resolving_cart_currency     = false;
+	private bool $reading_base_currency       = false;
+	private bool $in_price_lookup             = false;
+	private bool $in_cart_totals_calc         = false;
+	private bool $filtering_cart_display      = false;
+	private bool $rendering_explicit_currency = false;
 
 	/**
 	 * Stack of temporary explicit currency overrides (used when rendering unpriced base-fallback price HTML).
@@ -143,6 +144,23 @@ final class WooCommercePricing {
 		// Always format explicit multi-currency order/email amounts accurately in WP Admin, webhooks, & emails.
 		add_filter( 'wc_price_args', array( $this, 'filter_explicit_order_currency_args' ), 20, 1 );
 
+		if ( ! $this->is_safe_frontend_pricing_request() ) {
+			return;
+		}
+
+		// Always keep cart session currency, mini-cart fragment hash, and order-pay payment gateway rules
+		// synchronized across BOTH default and secondary languages so switching Secondary -> Default -> Secondary
+		// always recalculates cart totals and enforces `wc_currency_gateways` on default-language order-pay links.
+		add_action( 'woocommerce_cart_loaded_from_session', array( $this, 'on_cart_loaded_from_session' ), 20, 1 );
+		add_action( 'woocommerce_before_calculate_totals', array( $this, 'before_calculate_totals' ), 5, 1 );
+		add_action( 'woocommerce_after_calculate_totals', array( $this, 'after_calculate_totals' ), 999, 1 );
+		add_action( 'woocommerce_add_to_cart', array( $this, 'invalidate_cart_resolution' ), 20 );
+		add_action( 'woocommerce_cart_item_removed', array( $this, 'invalidate_cart_resolution' ), 20 );
+		add_action( 'woocommerce_cart_item_restored', array( $this, 'invalidate_cart_resolution' ), 20 );
+		add_action( 'woocommerce_after_cart_item_quantity_update', array( $this, 'invalidate_cart_resolution' ), 20 );
+		add_filter( 'woocommerce_cart_hash', array( $this, 'filter_cart_hash' ), 20, 2 );
+		add_filter( 'woocommerce_available_payment_gateways', array( $this, 'filter_available_payment_gateways' ), 20, 1 );
+
 		if ( ! $this->should_apply_frontend_context() ) {
 			return;
 		}
@@ -170,24 +188,16 @@ final class WooCommercePricing {
 		add_filter( 'woocommerce_get_price_html', array( $this, 'filter_product_price_html' ), 20, 2 );
 		add_filter( 'woocommerce_available_variation', array( $this, 'filter_available_variation_pricing' ), 25, 3 );
 
-		// Cart recalculation, mini-cart fragment hash invalidation & mixed-cart base safeguards.
-		add_action( 'woocommerce_cart_loaded_from_session', array( $this, 'on_cart_loaded_from_session' ), 20, 1 );
-		add_action( 'woocommerce_before_calculate_totals', array( $this, 'before_calculate_totals' ), 5, 1 );
-		add_action( 'woocommerce_after_calculate_totals', array( $this, 'after_calculate_totals' ), 999, 1 );
-		add_action( 'woocommerce_add_to_cart', array( $this, 'invalidate_cart_resolution' ), 20 );
-		add_action( 'woocommerce_cart_item_removed', array( $this, 'invalidate_cart_resolution' ), 20 );
-		add_action( 'woocommerce_cart_item_restored', array( $this, 'invalidate_cart_resolution' ), 20 );
-		add_action( 'woocommerce_after_cart_item_quantity_update', array( $this, 'invalidate_cart_resolution' ), 20 );
-		add_filter( 'woocommerce_cart_hash', array( $this, 'filter_cart_hash' ), 20, 2 );
+		// Store API `/wc/store/v1/products` unpriced fallback alignment & mixed-cart base display safeguards.
+		add_filter( 'rest_post_dispatch', array( $this, 'filter_store_api_product_prices' ), 20, 3 );
 		add_filter( 'woocommerce_cart_subtotal', array( $this, 'filter_cart_subtotal_fallback' ), 20, 3 );
 		add_filter( 'woocommerce_cart_contents_total', array( $this, 'filter_cart_total_fallback' ), 20, 1 );
 		add_action( 'woocommerce_before_cart', array( $this, 'maybe_render_fallback_currency_notice' ), 15 );
 		add_action( 'woocommerce_before_checkout_form', array( $this, 'maybe_render_fallback_currency_notice' ), 15 );
 
-		// Classic Checkout & Block Store API checkout final order currency + gateway filtering.
+		// Classic Checkout & Block Store API checkout final order currency sync.
 		add_action( 'woocommerce_checkout_create_order', array( $this, 'sync_checkout_order_currency' ), 15, 2 );
 		add_action( 'woocommerce_store_api_checkout_update_order_meta', array( $this, 'sync_checkout_order_currency' ), 15, 1 );
-		add_filter( 'woocommerce_available_payment_gateways', array( $this, 'filter_available_payment_gateways' ), 20, 1 );
 	}
 
 	/**
@@ -662,10 +672,11 @@ final class WooCommercePricing {
 			return '';
 		}
 
-		$spec     = $this->get_currency_format_spec( $currency );
-		$decimals = (int) $spec['decimals'];
-		$has_dot  = str_contains( $cleaned, '.' );
-		$has_com  = str_contains( $cleaned, ',' );
+		$spec         = $this->get_currency_format_spec( $currency );
+		$decimals     = (int) $spec['decimals'];
+		$thousand_sep = (string) $spec['thousand_separator'];
+		$has_dot      = str_contains( $cleaned, '.' );
+		$has_com      = str_contains( $cleaned, ',' );
 
 		if ( $has_dot && $has_com ) {
 			$last_dot = strrpos( $cleaned, '.' );
@@ -679,7 +690,8 @@ final class WooCommercePricing {
 				$cleaned = str_replace( ',', '', $cleaned );
 			}
 		} elseif ( $has_com ) {
-			if ( 0 === $decimals && 1 === preg_match( '/^\d{1,3}(,\d{3})+$/', $cleaned ) ) {
+			if ( 1 === preg_match( '/^\d{1,3}(,\d{3})+$/', $cleaned ) && ( 0 === $decimals || ',' === $thousand_sep ) ) {
+				// 1,500 USD / 10,000 JPY -> 1500 / 10000
 				$cleaned = str_replace( ',', '', $cleaned );
 			} else {
 				$parts = explode( ',', $cleaned );
@@ -690,8 +702,8 @@ final class WooCommercePricing {
 				}
 			}
 		} elseif ( $has_dot ) {
-			if ( 0 === $decimals && 1 === preg_match( '/^\d{1,3}(\.\d{3})+$/', $cleaned ) ) {
-				// 10.000 IDR/JPY -> 10000
+			if ( 1 === preg_match( '/^\d{1,3}(\.\d{3})+$/', $cleaned ) && ( 0 === $decimals || '.' === $thousand_sep ) ) {
+				// 10.000 IDR / 1.500 EUR -> 10000 / 1500
 				$cleaned = str_replace( '.', '', $cleaned );
 			} elseif ( substr_count( $cleaned, '.' ) > 1 ) {
 				$cleaned = str_replace( '.', '', $cleaned );
@@ -907,12 +919,13 @@ final class WooCommercePricing {
 		if ( ! is_array( $hash ) || ! $this->should_apply_frontend_context() ) {
 			return $hash;
 		}
-		$locale = $this->router->get_current_locale();
-		$mapped = $this->get_effective_target_currency_or_base();
-		$state  = is_object( $product ) ? $this->get_variable_manual_state( $product, $locale ) : 'none';
+		$locale   = $this->router->get_current_locale();
+		$currency = $this->resolve_current_context_currency();
+		$state    = is_object( $product ) ? $this->get_variable_manual_state( $product, $locale ) : 'none';
 
 		$hash['mlbs_locale']   = $locale;
-		$hash['mlbs_currency'] = $mapped;
+		$hash['mlbs_currency'] = $currency;
+		$hash['mlbs_decimals'] = function_exists( 'wc_get_price_decimals' ) ? (int) wc_get_price_decimals() : 2;
 		$hash['mlbs_state']    = $state;
 
 		if ( 'all' === $state && is_object( $product ) && method_exists( $product, 'get_visible_children' ) ) {
@@ -1029,9 +1042,14 @@ final class WooCommercePricing {
 		$resolved                    = $this->resolve_cart_currency_state();
 
 		if ( function_exists( 'WC' ) && is_object( WC() ) && isset( WC()->session ) && is_object( WC()->session ) && method_exists( WC()->session, 'get' ) && method_exists( WC()->session, 'set' ) ) {
-			$prev = (string) WC()->session->get( 'mlbs_cart_currency', '' );
-			if ( $prev !== $resolved['currency'] ) {
+			$prev            = (string) WC()->session->get( 'mlbs_cart_currency', '' );
+			$is_target_ctx   = $this->should_apply_frontend_context();
+			$changed         = $prev !== $resolved['currency'];
+			$should_recalc   = $changed && ( $is_target_ctx || '' !== $prev );
+			if ( $changed ) {
 				WC()->session->set( 'mlbs_cart_currency', $resolved['currency'] );
+			}
+			if ( $should_recalc ) {
 				$this->in_cart_totals_calc = true;
 				try {
 					$cart->calculate_totals();
@@ -1050,6 +1068,12 @@ final class WooCommercePricing {
 
 	public function after_calculate_totals( mixed $cart ): void {
 		$this->in_cart_totals_calc = false;
+		if ( function_exists( 'WC' ) && is_object( WC() ) && isset( WC()->session ) && is_object( WC()->session ) && method_exists( WC()->session, 'set' ) ) {
+			$resolved = $this->resolve_cart_currency_state();
+			if ( '' !== $resolved['currency'] ) {
+				WC()->session->set( 'mlbs_cart_currency', $resolved['currency'] );
+			}
+		}
 	}
 
 	public function invalidate_cart_resolution(): void {
@@ -1065,7 +1089,7 @@ final class WooCommercePricing {
 	 */
 	public function filter_cart_hash( mixed $hash, mixed $cart = array() ): string {
 		$hash_str = (string) ( $hash ?? '' );
-		if ( ! $this->should_apply_frontend_context() ) {
+		if ( ! $this->is_safe_frontend_pricing_request() ) {
 			return $hash_str;
 		}
 		$resolved = $this->resolve_cart_currency_state();
@@ -1181,7 +1205,7 @@ final class WooCommercePricing {
 	 * @return mixed
 	 */
 	public function filter_available_payment_gateways( mixed $gateways ): mixed {
-		if ( ! is_array( $gateways ) || empty( $gateways ) || ! $this->should_apply_frontend_context() ) {
+		if ( ! is_array( $gateways ) || empty( $gateways ) || ! $this->is_safe_frontend_pricing_request() ) {
 			return $gateways;
 		}
 		if ( function_exists( 'is_admin' ) && is_admin() && ! ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() ) ) {
@@ -1220,11 +1244,173 @@ final class WooCommercePricing {
 	}
 
 	/**
-	 * Determine whether localized WooCommerce pricing & currency rules should run on this request.
+	 * Safeguard WooCommerce Blocks Store API `/wc/store/v1/products` responses so products without
+	 * manual localized pricing expose accurate base-currency `prices` metadata and minor units
+	 * (preventing `$50,000.00` base-amount/target-currency mismatch in Blocks Product Grids).
+	 *
+	 * @param mixed $response WP_REST_Response or WP_HTTP_Response.
+	 * @param mixed $server   WP_REST_Server instance.
+	 * @param mixed $request  WP_REST_Request instance.
+	 * @return mixed
+	 */
+	public function filter_store_api_product_prices( mixed $response, mixed $server, mixed $request ): mixed {
+		unset( $server );
+		if (
+			! ( $response instanceof \WP_REST_Response ) ||
+			! ( $request instanceof \WP_REST_Request ) ||
+			! $this->should_apply_frontend_context()
+		) {
+			return $response;
+		}
+
+		$route = (string) $request->get_route();
+		if ( 1 !== preg_match( '#^/wc/store/(?:v[0-9]+/)?products(?:/[0-9]+)?$#i', $route ) ) {
+			return $response;
+		}
+
+		$base_currency = $this->get_base_currency();
+		$mapped        = $this->get_effective_target_currency_or_base();
+		if ( $mapped === $base_currency ) {
+			return $response;
+		}
+
+		$data = $response->get_data();
+		if ( ! is_array( $data ) ) {
+			return $response;
+		}
+
+		$locale = $this->router->get_current_locale();
+		if ( isset( $data['id'], $data['prices'] ) ) {
+			$data = $this->normalize_store_api_product_item( $data, $locale, $base_currency );
+			$response->set_data( $data );
+			return $response;
+		}
+
+		$changed = false;
+		foreach ( $data as $idx => $item ) {
+			if ( is_array( $item ) && isset( $item['id'], $item['prices'] ) ) {
+				$updated = $this->normalize_store_api_product_item( $item, $locale, $base_currency );
+				if ( $updated !== $item ) {
+					$data[ $idx ] = $updated;
+					$changed      = true;
+				}
+			}
+		}
+
+		if ( $changed ) {
+			$response->set_data( $data );
+		}
+
+		return $response;
+	}
+
+	/**
+	 * Rewrite one Store API product payload's `prices` object to store base currency when unpriced in `$locale`.
+	 *
+	 * @param array<string, mixed> $item          Store API product payload.
+	 * @param string               $locale        Active target locale.
+	 * @param string               $base_currency Store base ISO currency code.
+	 * @return array<string, mixed>
+	 */
+	private function normalize_store_api_product_item( array $item, string $locale, string $base_currency ): array {
+		$product_id = absint( $item['id'] ?? 0 );
+		if ( $product_id <= 0 || ! function_exists( 'wc_get_product' ) ) {
+			return $item;
+		}
+		$product = wc_get_product( $product_id );
+		if ( ! is_object( $product ) || $this->does_product_display_in_target_currency( $product, $locale ) ) {
+			return $item;
+		}
+
+		$prices_arr = is_object( $item['prices'] ) ? get_object_vars( $item['prices'] ) : ( is_array( $item['prices'] ) ? $item['prices'] : null );
+		if ( null === $prices_arr ) {
+			return $item;
+		}
+
+		$spec     = $this->get_currency_format_spec( $base_currency );
+		$decimals = (int) $spec['decimals'];
+		$symbol   = $this->read_currency_symbol( $base_currency );
+		$scale    = (int) pow( 10, $decimals );
+		$to_minor = static function ( mixed $amount ) use ( $scale ): string {
+			if ( '' === (string) ( $amount ?? '' ) || ! is_numeric( $amount ) ) {
+				return '';
+			}
+			return (string) (int) round( (float) $amount * $scale );
+		};
+
+		$this->currency_override_stack[] = $base_currency;
+		$this->in_price_lookup           = true;
+		try {
+			$tax_mode = function_exists( 'get_option' ) ? (string) get_option( 'woocommerce_tax_display_shop', 'excl' ) : 'excl';
+			$calc_fn  = 'incl' === $tax_mode && function_exists( 'wc_get_price_including_tax' )
+				? 'wc_get_price_including_tax'
+				: ( function_exists( 'wc_get_price_excluding_tax' ) ? 'wc_get_price_excluding_tax' : null );
+
+			if ( method_exists( $product, 'is_type' ) && $product->is_type( 'variable' ) && method_exists( $product, 'get_variation_prices' ) ) {
+				$vprices  = (array) $product->get_variation_prices( true );
+				$active_v = ! empty( $vprices['price'] ) ? min( $vprices['price'] ) : '';
+				$reg_v    = ! empty( $vprices['regular_price'] ) ? min( $vprices['regular_price'] ) : '';
+				$sale_v   = ! empty( $vprices['sale_price'] ) ? min( $vprices['sale_price'] ) : '';
+				$prices_arr['price']         = $to_minor( $active_v );
+				$prices_arr['regular_price'] = $to_minor( $reg_v );
+				$prices_arr['sale_price']    = $to_minor( $sale_v );
+				if ( ! empty( $vprices['price'] ) && min( $vprices['price'] ) !== max( $vprices['price'] ) ) {
+					$prices_arr['price_range'] = (object) array(
+						'min_amount' => $to_minor( min( $vprices['price'] ) ),
+						'max_amount' => $to_minor( max( $vprices['price'] ) ),
+					);
+				} else {
+					$prices_arr['price_range'] = null;
+				}
+			} elseif ( method_exists( $product, 'get_price' ) ) {
+				$raw_active = $product->get_price( 'edit' );
+				$raw_reg    = method_exists( $product, 'get_regular_price' ) ? $product->get_regular_price( 'edit' ) : $raw_active;
+				$raw_sale   = method_exists( $product, 'is_on_sale' ) && $product->is_on_sale() && method_exists( $product, 'get_sale_price' )
+					? $product->get_sale_price( 'edit' )
+					: '';
+				$prices_arr['price']         = $to_minor( null !== $calc_fn && '' !== (string) $raw_active ? $calc_fn( $product, array( 'price' => $raw_active ) ) : $raw_active );
+				$prices_arr['regular_price'] = $to_minor( null !== $calc_fn && '' !== (string) $raw_reg ? $calc_fn( $product, array( 'price' => $raw_reg ) ) : $raw_reg );
+				$prices_arr['sale_price']    = $to_minor( null !== $calc_fn && '' !== (string) $raw_sale ? $calc_fn( $product, array( 'price' => $raw_sale ) ) : $raw_sale );
+			}
+		} finally {
+			$this->in_price_lookup = false;
+			array_pop( $this->currency_override_stack );
+		}
+
+		$fmt    = (string) $spec['price_format'];
+		$prefix = '';
+		$suffix = '';
+		if ( '%1$s%2$s' === $fmt ) {
+			$prefix = $symbol;
+		} elseif ( '%1$s&nbsp;%2$s' === $fmt ) {
+			$prefix = $symbol . ' ';
+		} elseif ( '%2$s%1$s' === $fmt ) {
+			$suffix = $symbol;
+		} elseif ( '%2$s&nbsp;%1$s' === $fmt ) {
+			$suffix = ' ' . $symbol;
+		} else {
+			$prefix = $symbol;
+		}
+
+		$prices_arr['currency_code']               = $base_currency;
+		$prices_arr['currency_symbol']             = $symbol;
+		$prices_arr['currency_minor_unit']         = $decimals;
+		$prices_arr['currency_decimal_separator']  = (string) $spec['decimal_separator'];
+		$prices_arr['currency_thousand_separator'] = (string) $spec['thousand_separator'];
+		$prices_arr['currency_prefix']             = $prefix;
+		$prices_arr['currency_suffix']             = $suffix;
+
+		$item['prices'] = is_object( $item['prices'] ) ? (object) $prices_arr : $prices_arr;
+		return $item;
+	}
+
+	/**
+	 * Determine whether this request is a safe frontend WooCommerce storefront/cart/checkout/AJAX/Store-API
+	 * request (enabled settings, never cron, CLI, `?wc-api=` webhooks, REST `wc/v*`/`multibasa/v1`, or admin).
 	 *
 	 * @return bool
 	 */
-	public function should_apply_frontend_context(): bool {
+	public function is_safe_frontend_pricing_request(): bool {
 		if ( ! $this->settings->get( 'enable_woocommerce', true ) || ! $this->settings->get( 'enable_wc_locale_pricing', true ) ) {
 			return false;
 		}
@@ -1249,6 +1435,19 @@ final class WooCommercePricing {
 			if ( '' !== $ajax_action && in_array( $ajax_action, self::BLOCKED_ADMIN_AJAX_ACTIONS, true ) ) {
 				return false;
 			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Determine whether localized secondary-language WooCommerce pricing & currency rules should run on this request.
+	 *
+	 * @return bool
+	 */
+	public function should_apply_frontend_context(): bool {
+		if ( ! $this->is_safe_frontend_pricing_request() ) {
+			return false;
 		}
 
 		if ( ! $this->router->is_secondary_language() ) {
@@ -1306,9 +1505,16 @@ final class WooCommercePricing {
 		}
 
 		$locale        = $this->router->get_current_locale();
-		$mapped        = $this->get_effective_target_currency_or_base();
 		$base_currency = $this->get_base_currency();
+		if ( ! $this->should_apply_frontend_context() ) {
+			$this->cart_resolution_cache = array(
+				'currency'      => $base_currency,
+				'fallback_base' => false,
+			);
+			return $this->cart_resolution_cache;
+		}
 
+		$mapped = $this->get_effective_target_currency_or_base();
 		if ( $mapped === $base_currency ) {
 			$this->cart_resolution_cache = array(
 				'currency'      => $base_currency,
@@ -1414,7 +1620,7 @@ final class WooCommercePricing {
 		if ( $this->in_price_lookup || ! is_object( $product ) || ! $this->should_apply_frontend_context() ) {
 			return $price;
 		}
-		if ( $this->in_cart_price_context() ) {
+		if ( ! $this->rendering_explicit_currency && $this->in_cart_price_context() ) {
 			$cart_res = $this->resolve_cart_currency_state();
 			if ( ! empty( $cart_res['fallback_base'] ) ) {
 				return $price;
@@ -1433,6 +1639,12 @@ final class WooCommercePricing {
 	private function resolve_variation_range_prop( mixed $price, mixed $variation, mixed $parent, string $prop_key ): mixed {
 		if ( $this->in_price_lookup || ! is_object( $variation ) || ! is_object( $parent ) || ! $this->should_apply_frontend_context() ) {
 			return $price;
+		}
+		if ( ! $this->rendering_explicit_currency && $this->in_cart_price_context() ) {
+			$cart_res = $this->resolve_cart_currency_state();
+			if ( ! empty( $cart_res['fallback_base'] ) ) {
+				return $price;
+			}
 		}
 		$locale = $this->router->get_current_locale();
 		if ( 'all' !== $this->get_variable_manual_state( $parent, $locale ) ) {
@@ -1498,9 +1710,12 @@ final class WooCommercePricing {
 		$base_currency = $this->get_base_currency();
 		$use_base      = ( $currency === $base_currency );
 
+		$prev_explicit                   = $this->rendering_explicit_currency;
 		$this->currency_override_stack[] = $currency;
 		if ( $use_base ) {
 			$this->in_price_lookup = true;
+		} else {
+			$this->rendering_explicit_currency = true;
 		}
 		try {
 			if ( method_exists( $product, 'is_type' ) && $product->is_type( 'variable' ) && function_exists( 'wc_format_price_range' ) && function_exists( 'wc_price' ) ) {
@@ -1548,6 +1763,7 @@ final class WooCommercePricing {
 			if ( $use_base ) {
 				$this->in_price_lookup = false;
 			}
+			$this->rendering_explicit_currency = $prev_explicit;
 			array_pop( $this->currency_override_stack );
 		}
 	}
@@ -1587,7 +1803,7 @@ final class WooCommercePricing {
 			return true;
 		}
 		$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
-		if ( '' !== $request_uri && ( str_contains( $request_uri, '/wc/store/' ) ) ) {
+		if ( '' !== $request_uri && 1 === preg_match( '#/wc/store/(?:v[0-9]+/)?(?:cart|checkout)(?:/|$|\?)#i', $request_uri ) ) {
 			return true;
 		}
 		return false;

@@ -2588,7 +2588,7 @@
     "home.stack3_answer": "네. 각 언어마다 독립된 하위 폴더, 다국어 UTF-8 슬러그, 자기 참조 캐노니컬, XML 사이트맵 내 상호 hreflang 태그가 자동 적용됩니다.",
     "home.stack3_cite1": "/en/wireless-headphones",
     "home.stack3_cite2": "/ja/ワイヤレス音響",
-    "home.stack3_cite3": "wp-sitemap-multibasa.xml",
+    "home.stack3_cite3": "multibasa-en-sitemap.xml",
     "home.stack3_desc": "/en, /ja, /ar 폴더, 읽기 쉬운 UTF-8 번역 슬러그, 다국어 검색, 상호 hreflang, 캐노니컬 태그, XML 사이트맵을 자동 생성합니다.",
     "home.stack3_question": "MultiBasa는 검색엔진 다국어 SEO를 어떻게 지원하나요?",
     "home.stack3_title": "깔끔한 다국어 URL 및 테크니컬 SEO 구조",

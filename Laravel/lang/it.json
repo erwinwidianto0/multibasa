@@ -2588,7 +2588,7 @@
     "home.stack3_answer": "Sì. Ogni lingua usa sottocartelle pulite, slug UTF-8 localizzati, tag canonical autoreferenziali e hreflang reciproci nelle sitemap XML.",
     "home.stack3_cite1": "/en/wireless-headphones",
     "home.stack3_cite2": "/ja/ワイヤレス音響",
-    "home.stack3_cite3": "wp-sitemap-multibasa.xml",
+    "home.stack3_cite3": "multibasa-en-sitemap.xml",
     "home.stack3_desc": "Genera automaticamente cartelle /en, /ja, /ar, slug UTF-8 tradotti leggibili, ricerca multilingua, tag hreflang reciproci, canonical e sitemap XML.",
     "home.stack3_question": "Come supporta MultiBasa la SEO multilingua per i motori di ricerca?",
     "home.stack3_title": "URL multilingua puliti e SEO tecnica",

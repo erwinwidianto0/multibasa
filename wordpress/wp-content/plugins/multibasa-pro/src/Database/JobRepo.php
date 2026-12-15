@@ -180,6 +180,38 @@ final class JobRepo {
 	}
 
 	/**
+	 * Atomically claim a queued (or stale running) job for exclusive tick execution so concurrent
+	 * WP-Cron / Action Scheduler / Admin heartbeat workers never process the same item twice.
+	 *
+	 * Uses MySQL's own `NOW()` clock (matching `updated_at DATETIME ... ON UPDATE CURRENT_TIMESTAMP`)
+	 * so lock timeouts stay accurate across every server timezone.
+	 *
+	 * @param int $job_id        Job ID.
+	 * @param int $stale_seconds Stale running lock recovery timeout in seconds (default 120s).
+	 * @return bool True when this worker exclusively claimed the job; false if already running elsewhere.
+	 */
+	public function claim_for_tick( int $job_id, int $stale_seconds = 120 ): bool {
+		global $wpdb;
+		if ( ! ( $wpdb instanceof \wpdb ) ) {
+			return $this->set_status( $job_id, 'running' );
+		}
+		$table = ProSchema::jobs_table();
+		$stale = max( 15, $stale_seconds );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$affected = $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE %i SET status = 'running', updated_at = NOW() WHERE id = %d AND (status = 'queued' OR (status = 'running' AND updated_at < (NOW() - INTERVAL %d SECOND)))",
+				$table,
+				absint( $job_id ),
+				$stale
+			)
+		);
+
+		return is_int( $affected ) && $affected > 0;
+	}
+
+	/**
 	 * Transition a job status cleanly (pause, resume, cancel, etc.).
 	 *
 	 * @param int    $job_id Job ID.

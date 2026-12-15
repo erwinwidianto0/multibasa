@@ -2588,7 +2588,7 @@
     "home.stack3_answer": "Ja. Jede Sprache nutzt saubere Unterordner, lokalisierte UTF-8-Slugs, selbstreferenzierende Canonical-Tags und wechselseitige hreflang-Einträge in XML-Sitemaps.",
     "home.stack3_cite1": "/en/wireless-headphones",
     "home.stack3_cite2": "/ja/ワイヤレス音響",
-    "home.stack3_cite3": "wp-sitemap-multibasa.xml",
+    "home.stack3_cite3": "multibasa-en-sitemap.xml",
     "home.stack3_desc": "Erzeugt automatisch /en-, /ja- und /ar-Ordner, lesbare übersetzte UTF-8-Slugs, mehrsprachige Suche, wechselseitige hreflang-Tags, Canonical-Tags und XML-Sitemaps.",
     "home.stack3_question": "Wie unterstützt MultiBasa mehrsprachiges SEO für Suchmaschinen?",
     "home.stack3_title": "Saubere mehrsprachige URLs & technisches SEO",

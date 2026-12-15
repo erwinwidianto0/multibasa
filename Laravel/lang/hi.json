@@ -2588,7 +2588,7 @@
     "home.stack3_answer": "हाँ। प्रत्येक भाषा साफ़ सबफ़ोल्डर, स्थानीयकृत UTF-8 स्लग, स्व-संदर्भित कैनोनिकल और XML साइटमैप में पारस्परिक hreflang का उपयोग करती है।",
     "home.stack3_cite1": "/en/wireless-headphones",
     "home.stack3_cite2": "/ja/ワイヤレス音響",
-    "home.stack3_cite3": "wp-sitemap-multibasa.xml",
+    "home.stack3_cite3": "multibasa-en-sitemap.xml",
     "home.stack3_desc": "स्वचालित रूप से /en, /ja, /ar फ़ोल्डर, पठनीय अनूदित UTF-8 स्लग, बहुभाषी खोज, पारस्परिक hreflang, कैनोनिकल टैग और XML साइटमैप बनाता है।",
     "home.stack3_question": "MultiBasa सर्च इंजन के लिए बहुभाषी SEO का समर्थन कैसे करता है?",
     "home.stack3_title": "सुव्यवस्थित बहुभाषी URL और तकनीकी SEO",

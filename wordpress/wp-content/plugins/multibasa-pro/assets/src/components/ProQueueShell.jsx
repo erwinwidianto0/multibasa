@@ -24,26 +24,37 @@ export default function ProQueueShell({ settings, uiLang = 'id', onNotify }) {
 	notifyRef.current = onNotify;
 
 	useEffect(() => {
-		proApi
-			.listJobs()
-			.then((res) => {
-				const list = Array.isArray(res?.jobs) ? res.jobs : [];
-				const live = list.find((j) => ['queued', 'running', 'paused'].includes(j.status));
-				if (live) updateQueueStoreState({ activeJob: live });
-			})
-			.catch(() => {});
+		const refreshLiveJob = () => {
+			proApi
+				.listJobs()
+				.then((res) => {
+					const list = Array.isArray(res?.jobs) ? res.jobs : [];
+					const live = list.find((j) => ['queued', 'running', 'paused'].includes(j.status));
+					if (live) {
+						updateQueueStoreState({ activeJob: live });
+					} else {
+						updateQueueStoreState({ activeJob: null, waitSeconds: 0, remainingLocales: 0 });
+					}
+				})
+				.catch(() => {});
+		};
+		refreshLiveJob();
 
 		const onJobStarted = (e) => {
 			if (e?.detail?.job) {
 				trackJob(e.detail.job, e.detail.multiMeta || null);
 			}
 		};
+		const onJobsUpdated = () => refreshLiveJob();
 		const syncTopbarBranding = (badgeOverride) => {
 			const cfg = window.mlbsAdminConfig || {};
 			const wl = settings?.white_label;
-			const wlName =
-				(cfg.canWhiteLabel && wl?.enabled && String(wl?.menu_label || '').trim()) ||
-				String(cfg.whiteLabelName || '').trim();
+			const wlEnabled = Boolean(cfg.canWhiteLabel && wl && wl.enabled);
+			const wlName = wlEnabled
+				? String(wl.menu_label || '').trim()
+				: wl === undefined && cfg.canWhiteLabel
+					? String(cfg.whiteLabelName || '').trim()
+					: '';
 			const brandTitle = document.querySelector('.mlbs-brand h1');
 			const brandLogo = document.querySelector('.mlbs-brand-logo');
 			if (brandTitle && wlName) {
@@ -53,19 +64,21 @@ export default function ProQueueShell({ settings, uiLang = 'id', onNotify }) {
 				brandTitle.textContent = 'MultiBasa';
 				if (brandLogo) brandLogo.style.display = '';
 			}
-			const badgeTextEl = document.querySelector('.mlbs-topbar-tools [class*="badge"] span:last-child, .mlbs-topbar-tools span');
+			const badgeTextEl = document.querySelector('[data-mlbs-version-label]');
 			const label = badgeOverride || cfg.editionBadge || 'Pro Add-on';
 			const ver = cfg.proVersion || cfg.version || '1.0.0';
-			if (badgeTextEl && badgeTextEl.textContent && badgeTextEl.textContent.includes('v')) {
+			if (badgeTextEl) {
 				badgeTextEl.textContent = `${wlName || label} v${ver}`;
 			}
 		};
 		syncTopbarBranding();
 		const onEditionBadge = (e) => syncTopbarBranding(e?.detail?.label);
 		window.addEventListener('mlbs:job-started', onJobStarted);
+		window.addEventListener('mlbs:jobs-updated', onJobsUpdated);
 		window.addEventListener('mlbs:edition-badge', onEditionBadge);
 		return () => {
 			window.removeEventListener('mlbs:job-started', onJobStarted);
+			window.removeEventListener('mlbs:jobs-updated', onJobsUpdated);
 			window.removeEventListener('mlbs:edition-badge', onEditionBadge);
 		};
 	}, [settings?.white_label?.enabled, settings?.white_label?.menu_label]);
@@ -129,6 +142,23 @@ export default function ProQueueShell({ settings, uiLang = 'id', onNotify }) {
 									)
 								);
 							}
+						} else if (res.job.status === 'failed' || res.job.status === 'cancelled') {
+							const multi = getMultiQueueState();
+							multi.locales = [];
+							updateQueueStoreState({ waitSeconds: 0, remainingLocales: 0 });
+							window.dispatchEvent(new CustomEvent('mlbs:jobs-updated'));
+							window.dispatchEvent(new CustomEvent('mlbs:refresh'));
+							if (res.job.status === 'failed') {
+								notifyRef.current?.(
+									res.job.last_error ||
+										pickText(
+											uiLangRef.current,
+											`Antrean #${res.job.id} (${res.job.target_locale}) gagal.`,
+											`Queue #${res.job.id} (${res.job.target_locale}) failed.`
+										),
+									'err'
+								);
+							}
 						}
 					}
 				})
@@ -141,7 +171,15 @@ export default function ProQueueShell({ settings, uiLang = 'id', onNotify }) {
 			cancelled = true;
 			clearTimeout(pollRef.current);
 		};
-	}, [activeJob?.id, activeJob?.status, activeJob?.processed_items, activeJob?.retry_count, queue.waitSeconds]);
+	}, [
+		activeJob?.id,
+		activeJob?.status,
+		activeJob?.processed_items,
+		activeJob?.failed_items,
+		activeJob?.retry_count,
+		activeJob?.updated_at,
+		queue.waitSeconds,
+	]);
 
 	return (
 		<ActiveProgressCard
