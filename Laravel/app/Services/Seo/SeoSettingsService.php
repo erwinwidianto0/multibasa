@@ -1254,7 +1254,9 @@ class SeoSettingsService
                     ];
                 }
 
-                $latestVer = PluginRelease::query()->where('is_published', true)->orderByDesc('published_at')->value('version');
+                $latestVer = PluginRelease::latestPublished(
+                    (string) config('services.multibasa.plugin_slug', 'multibasa-pro')
+                )?->version;
                 if (is_string($latestVer) && trim($latestVer) !== '') {
                     $pluginVersion = trim($latestVer);
                 }

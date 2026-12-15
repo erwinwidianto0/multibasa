@@ -333,4 +333,54 @@ class PortalAndAdminTest extends TestCase
             $session->get('status')
         );
     }
+
+    public function test_admin_releases_syncs_from_dist_sorts_semver_and_busts_logo_cache(): void
+    {
+        Storage::fake('releases');
+        $admin = User::query()->where('is_admin', true)->firstOrFail();
+
+        // 1. Force-sync directly from dist/release-manifest.json and confirm draft toggle is preserved on unchanged SHA.
+        $sync = app(\App\Services\Releases\ReleaseSyncService::class);
+        $synced = $sync->syncFromMonorepoDist(true);
+        $this->assertNotNull($synced);
+        $this->assertSame('multibasa-pro', $synced->plugin_slug);
+        $this->assertTrue($synced->is_published);
+        Storage::disk('releases')->assertExists($synced->zip_path);
+
+        $synced->update(['is_published' => false]);
+        $resynced = $sync->syncFromMonorepoDist(true);
+        $this->assertNotNull($resynced);
+        $this->assertFalse($resynced->fresh()->is_published, 'Unchanged SHA resync must preserve manual Draft state');
+        $synced->update(['is_published' => true]);
+
+        // 2. Verify /admin/releases calls syncFromMonorepoDist() and sorts by semantic version descending.
+        PluginRelease::query()->create([
+            'plugin_slug' => 'multibasa-pro',
+            'version' => '1.0.9',
+            'zip_path' => 'multibasa-pro-1.0.9.zip',
+            'sha256' => str_repeat('a', 64),
+            'requires_wp' => '6.4',
+            'tested_up_to' => '7.2',
+            'requires_php' => '8.0',
+            'changelog_html' => '<ul><li>Old</li></ul>',
+            'is_published' => true,
+            'published_at' => now()->addMinute(),
+        ]);
+
+        $mockSync = $this->mock(\App\Services\Releases\ReleaseSyncService::class);
+        $mockSync->shouldReceive('syncFromMonorepoDist')->once()->andReturn($synced);
+
+        $response = $this->actingAs($admin)->get(route('admin.releases'))->assertOk();
+        $html = $response->getContent();
+        $posNewest = strpos($html, 'multibasa-pro v'.$synced->version);
+        $posOlder = strpos($html, 'multibasa-pro v1.0.9');
+        $this->assertNotFalse($posNewest);
+        $this->assertNotFalse($posOlder);
+        $this->assertLessThan($posOlder, $posNewest, 'Releases table must list highest semver first');
+
+        // 3. Verify asset_v() appends ?v=<mtime> on brand logo & favicon to bust Cloudflare 1-year edge cache.
+        $this->assertMatchesRegularExpression('/images\/multibasa-logo\.png\?v=\d+/', $html);
+        $this->assertMatchesRegularExpression('/favicon\.ico\?v=\d+/', $html);
+        $this->assertMatchesRegularExpression('/images\/favicon-32x32\.png\?v=\d+/', $html);
+    }
 }

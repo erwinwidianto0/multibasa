@@ -91,6 +91,8 @@ class StorefrontController extends Controller
 
     public function about(): View
     {
+        $this->releaseSync->syncFromMonorepoDist();
+
         $latestRelease = PluginRelease::latestPublished(
             (string) config('services.multibasa.plugin_slug', 'multibasa-pro')
         );

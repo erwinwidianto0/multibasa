@@ -104,23 +104,26 @@ class ReleaseSyncService
         $testedUpTo = (string) ($manifest['tested_up_to'] ?? '7.2');
 
         if ($existing !== null) {
+            $shaChanged = $existing->sha256 !== $actualSha;
             if (
-                $existing->sha256 !== $actualSha
+                $shaChanged
                 || $existing->zip_path !== $targetRelPath
                 || $existing->requires_wp !== $requiresWp
                 || $existing->requires_php !== $requiresPhp
                 || $existing->tested_up_to !== $testedUpTo
-                || ! $existing->is_published
             ) {
-                $existing->forceFill([
+                $updates = [
                     'zip_path' => $targetRelPath,
                     'sha256' => $actualSha,
                     'requires_wp' => $requiresWp,
                     'tested_up_to' => $testedUpTo,
                     'requires_php' => $requiresPhp,
-                    'is_published' => true,
-                    'published_at' => now(),
-                ])->save();
+                ];
+                if ($shaChanged) {
+                    $updates['is_published'] = true;
+                    $updates['published_at'] = now();
+                }
+                $existing->forceFill($updates)->save();
             }
 
             return $existing;

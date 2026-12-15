@@ -21,7 +21,7 @@
         </div>
         <div>
             <label class="block text-xs font-medium text-slate-700 mb-1">{{ __('admin_releases.field_version') }}</label>
-            <input type="text" name="version" value="{{ old('version') }}" placeholder="1.0.0" class="arc-input font-mono-clean">
+            <input type="text" name="version" value="{{ old('version') }}" placeholder="1.1.4" class="arc-input font-mono-clean">
         </div>
         <div>
             <label class="block text-xs font-medium text-slate-700 mb-1">{{ __('admin_releases.field_zip') }}</label>
@@ -38,7 +38,7 @@
             </div>
             <div>
                 <label class="block text-xs font-medium text-slate-700 mb-1">{{ __('admin_releases.field_tested') }}</label>
-                <input type="text" name="tested_up_to" value="{{ old('tested_up_to', '6.8') }}" class="arc-input font-mono-clean">
+                <input type="text" name="tested_up_to" value="{{ old('tested_up_to', '7.2') }}" class="arc-input font-mono-clean">
             </div>
             <div>
                 <label class="block text-xs font-medium text-slate-700 mb-1">{{ __('admin_releases.field_req_php') }}</label>

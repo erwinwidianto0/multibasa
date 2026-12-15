@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', __('portal.layout_title'))</title>
-    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/favicon-32x32.png') }}">
-    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
-    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('images/apple-touch-icon.png') }}">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset_v('images/favicon-32x32.png') }}">
+    <link rel="icon" href="{{ asset_v('favicon.ico') }}" sizes="any">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset_v('images/apple-touch-icon.png') }}">
     @php
         $mlbsPortalI18n = [
             'locale' => current_locale(),
@@ -76,7 +76,7 @@
         {{-- Sidebar Brand Header --}}
         <div class="arc-shell-brand-bar">
             <a href="{{ lroute('dashboard') }}" class="flex items-center gap-2.5 group min-w-0">
-                <img src="{{ asset('images/multibasa-logo.png') }}" alt="" aria-hidden="true" class="w-7 h-7 rounded-lg shrink-0 transition-transform group-hover:scale-105" width="28" height="28">
+                <img src="{{ asset_v('images/multibasa-logo.png') }}" alt="" aria-hidden="true" class="w-7 h-7 rounded-lg shrink-0 transition-transform group-hover:scale-105" width="28" height="28">
                 <div class="arc-shell-brand-text min-w-0 flex flex-col">
                     <span class="font-medium text-[13px] leading-tight tracking-tight truncate" style="color: var(--foreground)">MultiBasa Portal</span>
                     <span class="text-[11px] leading-tight font-mono-clean truncate" style="color: var(--accent)">{{ __('portal.customer_portal_sub') }}</span>

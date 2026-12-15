@@ -41,3 +41,23 @@ if (! function_exists('switch_locale_url')) {
         return locale_manager()->switchUrl(request(), $targetLocale);
     }
 }
+
+if (! function_exists('asset_v')) {
+    /**
+     * Generate a public asset URL with an automatic filemtime cache-buster (?v=...)
+     * so CDN edge caches (e.g., Cloudflare 1-year static cache) pick up updated logos/favicons immediately.
+     */
+    function asset_v(string $path): string
+    {
+        $url = asset($path);
+        $fullPath = public_path(ltrim($path, '/'));
+        if (is_file($fullPath)) {
+            $mtime = @filemtime($fullPath);
+            if (is_int($mtime) && $mtime > 0) {
+                return $url.(str_contains($url, '?') ? '&' : '?').'v='.$mtime;
+            }
+        }
+
+        return $url;
+    }
+}

@@ -26,6 +26,7 @@ use App\Services\Licensing\LicenseKeyGenerator;
 use App\Services\MailConfigService;
 use App\Services\NotificationService;
 use App\Services\Payments\ManualBankTransferService;
+use App\Services\Releases\ReleaseSyncService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -45,6 +46,7 @@ class AdminPanelController extends Controller
         private readonly ManualBankTransferService $manualBank,
         private readonly LicenseKeyGenerator $keyGenerator,
         private readonly NotificationService $notifications,
+        private readonly ReleaseSyncService $releaseSync,
     ) {}
 
     public function index(): View
@@ -436,8 +438,22 @@ class AdminPanelController extends Controller
 
     public function releases(): View
     {
+        $this->releaseSync->syncFromMonorepoDist();
+
+        $releases = PluginRelease::query()
+            ->get()
+            ->sort(static function (PluginRelease $a, PluginRelease $b): int {
+                $cmp = version_compare($b->version, $a->version);
+                if ($cmp !== 0) {
+                    return $cmp;
+                }
+
+                return ($b->created_at?->getTimestamp() ?? 0) <=> ($a->created_at?->getTimestamp() ?? 0);
+            })
+            ->values();
+
         return view('admin.releases', [
-            'releases' => PluginRelease::query()->latest()->get(),
+            'releases' => $releases,
             'defaultSlug' => (string) config('services.multibasa.plugin_slug', 'multibasa-pro'),
         ]);
     }

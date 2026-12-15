@@ -280,7 +280,7 @@
             </div>
             <div id="serpCard" class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 space-y-1.5 transition-all">
                 <div class="flex items-center gap-2">
-                    <img src="{{ asset('images/multibasa-logo.png') }}" alt="" class="w-4 h-4 rounded-sm">
+                    <img src="{{ asset_v('images/multibasa-logo.png') }}" alt="" class="w-4 h-4 rounded-sm">
                     <div class="min-w-0">
                         <div class="text-[11px] font-medium text-slate-700 dark:text-slate-300 leading-tight">MultiBasa</div>
                         <div class="text-[10px] text-slate-500 dark:text-slate-400 font-mono-clean truncate" id="previewUrl">{{ $canonicalBase }}</div>

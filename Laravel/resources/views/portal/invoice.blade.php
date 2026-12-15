@@ -4,8 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ __('portal.inv_page_title', ['order' => $order->order_number]) }}</title>
-    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/favicon-32x32.png') }}">
-    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset_v('images/favicon-32x32.png') }}">
+    <link rel="icon" href="{{ asset_v('favicon.ico') }}" sizes="any">
     @vite(['resources/css/app.css'])
     <style>
         @media print {
@@ -38,7 +38,7 @@
         {{-- Header & Meta --}}
         <div class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200/80 pb-6">
             <div class="flex items-center gap-3">
-                <img src="{{ asset('images/multibasa-logo.png') }}" alt="MultiBasa" class="w-10 h-10 rounded-lg shrink-0" width="40" height="40">
+                <img src="{{ asset_v('images/multibasa-logo.png') }}" alt="MultiBasa" class="w-10 h-10 rounded-lg shrink-0" width="40" height="40">
                 <div>
                     <div class="font-medium text-lg text-slate-900 leading-tight">MultiBasa</div>
                     <div class="text-xs text-slate-500 font-normal">PT MultiBasa Digital Nusantara · Indonesia</div>
