@@ -1,6 +1,6 @@
 === MultiBasa – AI Multilingual & Translator ===
 Contributors: multibasa
-Tags: translate, multilingual, translation, woocommerce, elementor
+Tags: multilingual, translate, translation, ai-translation, automatic-translation
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.0
