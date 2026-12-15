@@ -433,27 +433,58 @@ final class ContentTranslator {
 	}
 
 	/**
-	 * Translate active WordPress Classic Text Widgets & Block Widgets (`widget_text`, `widget_block`).
+	 * Collect all active translatable Classic Text, Custom HTML, and Block Widget field entries.
 	 *
-	 * @param string $target_locale    Target locale.
-	 * @param bool   $overwrite_manual Overwrite manual edits flag.
-	 * @return int Count of translated widget fragments.
+	 * @return array<int, array{field_key: string, source: string}>
 	 */
-	public function translate_widgets( string $target_locale, bool $overwrite_manual = false ): int {
-		$count       = 0;
+	public static function collect_translatable_widget_fields(): array {
+		$fields = array();
+		$seen   = array();
+
+		$add = static function ( string $field_key, string $raw ) use ( &$fields, &$seen ): void {
+			if ( '' === trim( $raw ) ) {
+				return;
+			}
+			if ( 'content' === $field_key && \MultiBasa\Frontend\OutputFilter::is_pure_embed_html( $raw ) ) {
+				return;
+			}
+			$sig = $field_key . '|' . $raw;
+			if ( isset( $seen[ $sig ] ) ) {
+				return;
+			}
+			$seen[ $sig ] = true;
+			$fields[]     = array(
+				'field_key' => $field_key,
+				'source'    => $raw,
+			);
+		};
+
 		$text_widgets = get_option( 'widget_text', array() );
 		if ( is_array( $text_widgets ) ) {
 			foreach ( $text_widgets as $instance ) {
 				if ( ! is_array( $instance ) ) {
 					continue;
 				}
-				if ( ! empty( $instance['title'] ) && '' !== trim( (string) $instance['title'] ) ) {
-					$this->service->translate_field( (string) $instance['title'], $target_locale, 'widget', 0, 'title', $overwrite_manual, true );
-					++$count;
+				if ( ! empty( $instance['title'] ) ) {
+					$add( 'title', (string) $instance['title'] );
 				}
-				if ( ! empty( $instance['text'] ) && '' !== trim( (string) $instance['text'] ) && ! \MultiBasa\Frontend\OutputFilter::is_pure_embed_html( (string) $instance['text'] ) ) {
-					$this->service->translate_field( (string) $instance['text'], $target_locale, 'widget', 0, 'content', $overwrite_manual, true );
-					++$count;
+				if ( ! empty( $instance['text'] ) ) {
+					$add( 'content', (string) $instance['text'] );
+				}
+			}
+		}
+
+		$html_widgets = get_option( 'widget_custom_html', array() );
+		if ( is_array( $html_widgets ) ) {
+			foreach ( $html_widgets as $instance ) {
+				if ( ! is_array( $instance ) ) {
+					continue;
+				}
+				if ( ! empty( $instance['title'] ) ) {
+					$add( 'title', (string) $instance['title'] );
+				}
+				if ( ! empty( $instance['content'] ) ) {
+					$add( 'content', (string) $instance['content'] );
 				}
 			}
 		}
@@ -461,11 +492,36 @@ final class ContentTranslator {
 		$block_widgets = get_option( 'widget_block', array() );
 		if ( is_array( $block_widgets ) ) {
 			foreach ( $block_widgets as $instance ) {
-				if ( is_array( $instance ) && ! empty( $instance['content'] ) && '' !== trim( (string) $instance['content'] ) && ! \MultiBasa\Frontend\OutputFilter::is_pure_embed_html( (string) $instance['content'] ) ) {
-					$this->service->translate_field( (string) $instance['content'], $target_locale, 'widget', 0, 'content', $overwrite_manual, true );
-					++$count;
+				if ( is_array( $instance ) && ! empty( $instance['content'] ) ) {
+					$add( 'content', (string) $instance['content'] );
 				}
 			}
+		}
+
+		return $fields;
+	}
+
+	/**
+	 * Translate active WordPress Classic Text Widgets, Custom HTML Widgets & Block Widgets.
+	 *
+	 * @param string $target_locale    Target locale.
+	 * @param bool   $overwrite_manual Overwrite manual edits flag.
+	 * @return int Count of translated widget fragments.
+	 */
+	public function translate_widgets( string $target_locale, bool $overwrite_manual = false ): int {
+		$count  = 0;
+		$fields = self::collect_translatable_widget_fields();
+		foreach ( $fields as $entry ) {
+			$this->service->translate_field(
+				$entry['source'],
+				$target_locale,
+				'widget',
+				0,
+				$entry['field_key'],
+				$overwrite_manual,
+				true
+			);
+			++$count;
 		}
 
 		return $count;
@@ -639,5 +695,90 @@ final class ContentTranslator {
 			$types['oembed_cache']
 		);
 		return array_values( $types );
+	}
+
+	/**
+	 * Return public content post types excluding internal builder templates (`elementor_library`),
+	 * used for URL Slugs, SEO Meta, and public content coverage metrics.
+	 *
+	 * @return array<int, string>
+	 */
+	public static function get_public_content_post_types(): array {
+		return array_values( array_diff( self::get_public_post_types(), array( 'elementor_library' ) ) );
+	}
+
+	/**
+	 * Return registered template, header/footer, synced-pattern, and theme-hook block post types.
+	 *
+	 * @return array<int, string>
+	 */
+	public static function get_template_block_post_types(): array {
+		$candidates = array(
+			'elementor_library',
+			'wp_template_part',
+			'wp_template',
+			'wp_block',
+			'ct_content_block',
+			'astra-advanced-hook',
+			'kadence_element',
+			'gp_elements',
+		);
+		$active     = array();
+		foreach ( $candidates as $slug ) {
+			if ( function_exists( 'post_type_exists' ) && post_type_exists( $slug ) ) {
+				$active[] = $slug;
+			}
+		}
+		return $active;
+	}
+
+	/**
+	 * Determine whether a post is explicitly excluded from MultiBasa translation.
+	 */
+	public static function is_excluded_post( int $post_id ): bool {
+		return $post_id > 0 && '1' === (string) get_post_meta( $post_id, Router::EXCLUDE_POST_META_KEY, true );
+	}
+
+	/**
+	 * Collect translatable template, header/footer, synced-pattern, and theme-hook block post IDs.
+	 * Excludes Elementor global `kit` documents and posts marked with `Router::EXCLUDE_POST_META_KEY`.
+	 *
+	 * @param bool $include_drafts Whether to include draft/private template posts.
+	 * @return array<int, int>
+	 */
+	public static function collect_template_block_ids( bool $include_drafts = false ): array {
+		$types = self::get_template_block_post_types();
+		if ( empty( $types ) ) {
+			return array();
+		}
+		$statuses = $include_drafts ? array( 'publish', 'draft', 'private' ) : array( 'publish' );
+		$raw_ids  = get_posts(
+			array(
+				'post_type'      => $types,
+				'post_status'    => $statuses,
+				'posts_per_page' => 500,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+			)
+		);
+		if ( ! is_array( $raw_ids ) ) {
+			return array();
+		}
+		$ids = array();
+		foreach ( $raw_ids as $raw_id ) {
+			$pid = (int) $raw_id;
+			if ( $pid <= 0 || self::is_excluded_post( $pid ) ) {
+				continue;
+			}
+			$ptype = (string) get_post_type( $pid );
+			if ( 'elementor_library' === $ptype ) {
+				$el_type = (string) get_post_meta( $pid, '_elementor_template_type', true );
+				if ( 'kit' === $el_type ) {
+					continue;
+				}
+			}
+			$ids[] = $pid;
+		}
+		return array_values( array_unique( $ids ) );
 	}
 }

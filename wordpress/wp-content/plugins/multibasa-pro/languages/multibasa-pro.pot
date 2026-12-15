@@ -3,9 +3,58 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: multibasa-pro\n"
-"POT-Creation-Date: 2026-12-10 18:28+0000\n"
+"POT-Creation-Date: 2026-12-15 18:58+0000\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Domain: multibasa-pro\n"
+
+#: src/Frontend/AnalyticsTracker.php:138
+msgid "Date (UTC)"
+msgstr ""
+
+#: src/Frontend/AnalyticsTracker.php:134
+msgid "Device / Browser"
+msgstr ""
+
+#: src/Frontend/AnalyticsTracker.php:118
+msgid "Event Type"
+msgstr ""
+
+#: src/Frontend/AnalyticsTracker.php:126
+msgid "From Language"
+msgstr ""
+
+#: src/Frontend/AnalyticsTracker.php:69
+msgid "If the administrator optionally enables logged-in user identification, records linked to your account can be exported or anonymized through WordPress Personal Data Export and Erasure tools."
+msgstr ""
+
+#: src/Frontend/AnalyticsTracker.php:122
+msgid "Language"
+msgstr ""
+
+#: src/Frontend/AnalyticsTracker.php:114
+msgid "MultiBasa Language Activity"
+msgstr ""
+
+#: src/Frontend/AnalyticsTracker.php:162
+#: src/Frontend/AnalyticsTracker.php:85
+msgid "MultiBasa Language Analytics"
+msgstr ""
+
+#: src/Frontend/AnalyticsTracker.php:68
+msgid "MultiBasa never stores raw IP addresses, never sets tracking cookies, and never transmits visitor analytics to external servers. Visitor session distinction uses a non-reversible daily rotating HMAC hash and respects browser Do Not Track (DNT) and Global Privacy Control (GPC) signals."
+msgstr ""
+
+#: src/Frontend/AnalyticsTracker.php:130
+msgid "Page Path"
+msgstr ""
+
+#: src/Frontend/AnalyticsTracker.php:190
+msgid "Removed user identity links from MultiBasa language analytics records."
+msgstr ""
+
+#: src/Frontend/AnalyticsTracker.php:67
+msgid "When Local Language Analytics is enabled by the site administrator, MultiBasa records anonymous aggregate counts of viewed languages, page paths, language switcher interactions, browser language preferences, and simplified device/browser categories inside this website database only."
+msgstr ""
 

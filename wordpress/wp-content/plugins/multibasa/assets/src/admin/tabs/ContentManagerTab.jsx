@@ -25,6 +25,7 @@ export default function ContentManagerTab({
 	catalog,
 	uiLang = 'id',
 	canManage = true,
+	launchIntent = null,
 	onNotify,
 }) {
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
@@ -86,12 +87,16 @@ export default function ContentManagerTab({
 	const [loadingInv, setLoadingInv] = useState(false);
 	const [allScopes, setAllScopes] = useState({
 		content: true,
+		templates: true,
 		slugs: true,
 		seo: true,
 		menusMedia: true,
 		termsSite: true,
+		optionsGettext: true,
 	});
 	const [allLangMode, setAllLangMode] = useState('all'); // all | current
+	const [allOnlyUntranslated, setAllOnlyUntranslated] = useState(true);
+	const [allIncludeDrafts, setAllIncludeDrafts] = useState(false);
 	const [allOverwrite, setAllOverwrite] = useState(false);
 	const [allRunning, setAllRunning] = useState(false);
 	const [allProgress, setAllProgress] = useState(null);
@@ -276,14 +281,37 @@ export default function ContentManagerTab({
 		}
 	};
 
-	const openTranslateAllModal = () => {
-		setAllModalOpen(true);
+	const fetchTranslateAllInventory = (includeDrafts = allIncludeDrafts) => {
 		setLoadingInv(true);
-		api.getSiteInventory()
+		api.getSiteInventory({ includeDrafts })
 			.then((res) => setInventory(res))
 			.catch((e) => onNotify(e.message || t('Gagal memindai inventaris situs.', 'Failed to scan site inventory.'), 'err'))
 			.finally(() => setLoadingInv(false));
 	};
+
+	const openTranslateAllModal = () => {
+		setAllModalOpen(true);
+		fetchTranslateAllInventory(allIncludeDrafts);
+	};
+
+	useEffect(() => {
+		if (!launchIntent || !launchIntent.nonce) return;
+		const validSubs = ['posts', 'slugs', 'seo', 'taxonomies', 'admin-texts', 'menus', 'visual', 'io'];
+		if (launchIntent.subtab && validSubs.includes(launchIntent.subtab)) {
+			if ((launchIntent.subtab !== 'admin-texts' && launchIntent.subtab !== 'io') || canManage) {
+				setMode(launchIntent.subtab);
+			}
+		}
+		if (launchIntent.locale && targets.includes(launchIntent.locale)) {
+			setTargetLocale(launchIntent.locale);
+		}
+		if (launchIntent.openTranslateAll && canManage) {
+			setAllLangMode(launchIntent.locale ? 'current' : 'all');
+			setAllOnlyUntranslated(true);
+			setAllModalOpen(true);
+			fetchTranslateAllInventory(false);
+		}
+	}, [launchIntent?.nonce]);
 
 	const startTranslateAll = async () => {
 		const locs = allLangMode === 'all' ? targets : [targetLocale].filter(Boolean);
@@ -309,6 +337,7 @@ export default function ContentManagerTab({
 				inventory,
 				locales: locs,
 				scopes: allScopes,
+				onlyUntranslated: allOnlyUntranslated,
 				overwriteManual: allOverwrite,
 				onProgress: (prog) => setAllProgress(prog),
 				shouldAbort: () => abortTranslateAllRef.current,
@@ -330,6 +359,13 @@ export default function ContentManagerTab({
 					),
 					'warn'
 				);
+			} else if (result.total === 0) {
+				onNotify(
+					t(
+						'Semua item pada cakupan yang dipilih sudah 100% diterjemahkan.',
+						'All items in the selected scopes are already 100% translated.'
+					)
+				);
 			} else {
 				onNotify(
 					t(
@@ -338,6 +374,7 @@ export default function ContentManagerTab({
 					)
 				);
 			}
+			window.dispatchEvent(new CustomEvent('mlbs:refresh'));
 			if (mode === 'posts') loadPosts(page);
 		} catch (err) {
 			onNotify(err?.message || t('Gagal menjalankan Terjemahkan Semua.', 'Translate All failed.'), 'err');
@@ -543,6 +580,8 @@ export default function ContentManagerTab({
 		inventory,
 		locales: activeAllLocales,
 		scopes: allScopes,
+		onlyUntranslated: allOnlyUntranslated,
+		overwriteManual: allOverwrite,
 		t,
 	});
 	const selectedTypeLabel = getSelectedTypeLabel();
@@ -1238,50 +1277,101 @@ export default function ContentManagerTab({
 
 						<div className="mlbs-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
 							<div>
-								<div style={{ fontWeight: 600, marginBottom: '8px' }}>
-									{t('Pilih cakupan terjemahan', 'Select translation scopes')}
+								<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+									<span style={{ fontWeight: 600 }}>
+										{t('Pilih cakupan terjemahan (7/7 lengkap)', 'Select translation scopes (all 7 scopes)')}
+									</span>
+									{!loadingInv && inventory?.site_coverage && (
+										<Badge tone={inventory.site_coverage.remaining_units === 0 ? 'success' : 'neutral'} size="sm" dot>
+											{t(
+												`Situs ${inventory.site_coverage.overall_percent}% selesai`,
+												`Site ${inventory.site_coverage.overall_percent}% complete`
+											)}
+										</Badge>
+									)}
 								</div>
 								<div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-									<label style={{ display: 'flex', gap: '8px', alignItems: 'center', cursor: 'pointer' }}>
-										<input
-											type="checkbox"
-											checked={allScopes.content}
-											onChange={(e) => setAllScopes((s) => ({ ...s, content: e.target.checked }))}
-										/>
-										<span>{t('Konten & Produk (Pos, Halaman, CPT, WooCommerce, Komentar, Penulis, Arsip)', 'Content & Products (Posts, Pages, CPTs, WooCommerce, Comments, Authors, Archives)')}</span>
-									</label>
-									<label style={{ display: 'flex', gap: '8px', alignItems: 'center', cursor: 'pointer' }}>
-										<input
-											type="checkbox"
-											checked={allScopes.slugs}
-											onChange={(e) => setAllScopes((s) => ({ ...s, slugs: e.target.checked }))}
-										/>
-										<span>{t('Slug URL (UTF-8 bersih & routing Anti-404)', 'URL Slugs (Clean UTF-8 & Anti-404 routing)')}</span>
-									</label>
-									<label style={{ display: 'flex', gap: '8px', alignItems: 'center', cursor: 'pointer' }}>
-										<input
-											type="checkbox"
-											checked={allScopes.seo}
-											onChange={(e) => setAllScopes((s) => ({ ...s, seo: e.target.checked }))}
-										/>
-										<span>{t('SEO & Meta (SEO Title, Meta Description, Focus Keyword, OpenGraph)', 'SEO & Meta (SEO Title, Meta Description, Focus Keyword, OpenGraph)')}</span>
-									</label>
-									<label style={{ display: 'flex', gap: '8px', alignItems: 'center', cursor: 'pointer' }}>
-										<input
-											type="checkbox"
-											checked={allScopes.menusMedia}
-											onChange={(e) => setAllScopes((s) => ({ ...s, menusMedia: e.target.checked }))}
-										/>
-										<span>{t('Menu Navigasi & Media Library (Alt Text + Caption)', 'Navigation Menus & Media Library (Alt Text + Captions)')}</span>
-									</label>
-									<label style={{ display: 'flex', gap: '8px', alignItems: 'center', cursor: 'pointer' }}>
-										<input
-											type="checkbox"
-											checked={allScopes.termsSite}
-											onChange={(e) => setAllScopes((s) => ({ ...s, termsSite: e.target.checked }))}
-										/>
-										<span>{t('Kategori/Tag, Identitas Situs, Widget, Paket Bahasa WP & .po/.mo', 'Categories/Tags, Site Identity, Widgets, WP Language Packs & .po/.mo')}</span>
-									</label>
+									{[
+										{
+											key: 'content',
+											label: t(
+												'Konten & Produk (Pos, Halaman, CPT, WooCommerce, Komentar, Penulis, Arsip)',
+												'Content & Products (Posts, Pages, CPTs, WooCommerce, Comments, Authors, Archives)'
+											),
+										},
+										{
+											key: 'templates',
+											label: t(
+												'Blok Template, Header & Footer (Elementor Library, Block Template Part, Synced Pattern, Content Block)',
+												'Templates, Headers & Footers (Elementor Library, Block Template Parts, Synced Patterns, Content Blocks)'
+											),
+										},
+										{
+											key: 'slugs',
+											label: t(
+												'Slug URL (UTF-8 bersih & routing Anti-404 — khusus konten publik)',
+												'URL Slugs (Clean UTF-8 & Anti-404 routing — public content only)'
+											),
+										},
+										{
+											key: 'seo',
+											label: t(
+												'SEO & Meta (SEO Title, Meta Description, Focus Keyword, OpenGraph — khusus konten publik)',
+												'SEO & Meta (SEO Title, Meta Description, Focus Keyword, OpenGraph — public content only)'
+											),
+										},
+										{
+											key: 'menusMedia',
+											label: t(
+												'Menu Navigasi & Media Library (Alt Text + Caption)',
+												'Navigation Menus & Media Library (Alt Text + Captions)'
+											),
+										},
+										{
+											key: 'termsSite',
+											label: t(
+												'Kategori/Tag, Identitas Situs & Widget (Text, Custom HTML & Block Widget)',
+												'Categories/Tags, Site Identity & Widgets (Text, Custom HTML & Block Widgets)'
+											),
+										},
+										{
+											key: 'optionsGettext',
+											label: t(
+												'Opsi Tema & Plugin (Theme/Plugin Options), Paket Bahasa Resmi WP + Plugin/Tema & Katalog .po/.mo',
+												'Theme & Plugin Options, Official WP Core + Plugin/Theme Packs & Active .po/.mo Catalogs'
+											),
+										},
+									].map((sc) => {
+										const rem = syncSummary.scopeRemaining?.[sc.key] ?? 0;
+										const tot = syncSummary.scopeTotals?.[sc.key] ?? 0;
+										return (
+											<label
+												key={sc.key}
+												style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', alignItems: 'flex-start', cursor: 'pointer' }}
+											>
+												<span style={{ display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
+													<input
+														type="checkbox"
+														style={{ marginTop: '3px' }}
+														checked={Boolean(allScopes[sc.key])}
+														onChange={(e) => setAllScopes((s) => ({ ...s, [sc.key]: e.target.checked }))}
+													/>
+													<span>{sc.label}</span>
+												</span>
+												{!loadingInv && inventory && (
+													<Badge tone={rem === 0 && tot > 0 ? 'success' : 'neutral'} size="sm">
+														{tot === 0
+															? '0'
+															: allOnlyUntranslated && !allOverwrite
+																? rem === 0
+																	? t('Selesai', 'Done')
+																	: t(`${rem} belum`, `${rem} left`)
+																: String(tot)}
+													</Badge>
+												)}
+											</label>
+										);
+									})}
 								</div>
 							</div>
 
@@ -1309,17 +1399,50 @@ export default function ContentManagerTab({
 								</div>
 							</div>
 
-							<label style={{ display: 'flex', gap: '8px', alignItems: 'center', cursor: 'pointer' }}>
-								<input
-									type="checkbox"
-									checked={allOverwrite}
-									onChange={(e) => setAllOverwrite(e.target.checked)}
-								/>
-								<span>{t('Timpa terjemahan yang sudah dikunci manual', 'Overwrite manually locked translations')}</span>
-							</label>
+							<div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+								<label style={{ display: 'flex', gap: '8px', alignItems: 'center', cursor: 'pointer' }}>
+									<input
+										type="checkbox"
+										checked={allOnlyUntranslated}
+										onChange={(e) => setAllOnlyUntranslated(e.target.checked)}
+									/>
+									<span>
+										{t(
+											'Hanya terjemahkan item yang belum diterjemahkan atau usang (lewati yang sudah selesai)',
+											'Only translate untranslated or outdated items (skip already translated)'
+										)}
+									</span>
+								</label>
+								<label style={{ display: 'flex', gap: '8px', alignItems: 'center', cursor: 'pointer' }}>
+									<input
+										type="checkbox"
+										checked={allIncludeDrafts}
+										onChange={(e) => {
+											const next = e.target.checked;
+											setAllIncludeDrafts(next);
+											fetchTranslateAllInventory(next);
+										}}
+									/>
+									<span>{t('Sertakan pos/halaman berstatus draf & privat', 'Include draft & private posts/pages')}</span>
+								</label>
+								<label style={{ display: 'flex', gap: '8px', alignItems: 'center', cursor: 'pointer' }}>
+									<input
+										type="checkbox"
+										checked={allOverwrite}
+										onChange={(e) => setAllOverwrite(e.target.checked)}
+									/>
+									<span>{t('Timpa terjemahan yang sudah dikunci manual', 'Overwrite manually locked translations')}</span>
+								</label>
+							</div>
 
 							<div className="mlbs-source-box" style={{ fontSize: '12.5px' }}>
 								{loadingInv ? t('Memindai inventaris situs...', 'Scanning site inventory...') : syncSummary.summaryText}
+							</div>
+							<div className="mlbs-row-sub" style={{ fontSize: '11.5px', lineHeight: 1.45 }}>
+								{t(
+									'Catatan: teks hardcoded langsung di file PHP tema tanpa __() atau injeksi JS pihak ketiga tidak tersimpan di database dan dapat diterjemahkan via Live Visual Editor.',
+									'Note: strings hardcoded in theme PHP templates without __() or injected by third-party JS are not stored in the database and can be translated via the Live Visual Editor.'
+								)}
 							</div>
 						</div>
 
@@ -1329,7 +1452,7 @@ export default function ContentManagerTab({
 							</Button>
 							<Button
 								variant="primary"
-								disabled={loadingInv || !inventory}
+								disabled={loadingInv || !inventory || (allOnlyUntranslated && !allOverwrite && syncSummary.totalSelectedItems === 0)}
 								onClick={startTranslateAll}
 							>
 								<Sparkles size={14} strokeWidth={1.75} aria-hidden="true" />

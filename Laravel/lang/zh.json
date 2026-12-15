@@ -2273,7 +2273,7 @@
     "features.mod5_tag": "主题与插件",
     "features.mod5_title": "翻译主题文案、按钮与插件界面文本",
     "features.mod6_batch": "队列：自动跳过",
-    "features.mod6_desc": "直接使用浏览器端交互式 Translate All 翻译整站（自由勾选正文、URL 别名、SEO 与元数据、菜单与媒体或分类与站点，并配备进度条与停止控制），也可在左右对照编辑器中搭配自动 is_manual 人工编辑锁定和术语表规则精细润色文案。",
+    "features.mod6_desc": "在概览面板实时掌握全站 10 大维度的精准翻译完成率，并通过 7 大范围的浏览器端交互式 Translate All 一键翻译整站（涵盖正文内容、模板/页眉/页脚、URL 别名、SEO 与元数据、菜单与媒体、分类与小工具，以及主题/插件选项与官方 .po/.mo 语言包，配有进度条和停止控制），或搭配自动 is_manual 人工锁定与术语表左右对照精细润色。",
     "features.mod6_edited": "状态：人工已锁定",
     "features.mod6_pt1": "交互式浏览器端 Translate All 按钮与范围弹窗 + 左右对照手动编辑器",
     "features.mod6_pt2": "术语表规则确保全站品牌名称与产品术语始终统一",

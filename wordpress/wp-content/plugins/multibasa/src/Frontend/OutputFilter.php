@@ -102,8 +102,13 @@ final class OutputFilter {
 		add_filter( 'widget_title', array( $this, 'filter_widget_title' ), 20, 1 );
 		add_filter( 'widget_text', array( $this, 'filter_widget_content' ), 20, 1 );
 		add_filter( 'widget_text', array( $this, 'rewrite_internal_links_in_html' ), 99 );
+		add_filter( 'widget_custom_html_content', array( $this, 'filter_widget_content' ), 20, 1 );
+		add_filter( 'widget_custom_html_content', array( $this, 'rewrite_internal_links_in_html' ), 99 );
 		add_filter( 'widget_block_content', array( $this, 'filter_widget_content' ), 20, 1 );
 		add_filter( 'widget_block_content', array( $this, 'rewrite_internal_links_in_html' ), 99 );
+		add_filter( 'get_block_templates', array( $this, 'filter_block_templates' ), 20, 1 );
+		add_filter( 'get_block_template', array( $this, 'filter_block_template' ), 20, 1 );
+		add_filter( 'render_block_core/block', array( $this, 'filter_reusable_block_output' ), 20, 2 );
 		add_filter( 'get_post_metadata', array( $this, 'filter_custom_post_meta' ), 20, 4 );
 		add_filter( 'wp_redirect', array( $this, 'on_wp_redirect' ), 1, 1 );
 		add_action( 'template_redirect', array( $this, 'maybe_start_visual_string_buffer' ), 2 );
@@ -496,7 +501,7 @@ final class OutputFilter {
 	}
 
 	/**
-	 * Filter classic text widget & block widget HTML content on secondary languages.
+	 * Filter classic text widget, custom HTML widget & block widget HTML content on secondary languages.
 	 */
 	public function filter_widget_content( mixed $content ): mixed {
 		if ( ! is_string( $content ) || '' === trim( $content ) ) {
@@ -511,6 +516,86 @@ final class OutputFilter {
 		}
 		$clean = wp_kses_post( (string) $row['translated_text'] );
 		return self::restore_source_embeds( $content, $clean, null );
+	}
+
+	/**
+	 * Filter database-backed FSE Block Templates & Template Parts (`wp_template`, `wp_template_part`)
+	 * on secondary languages while preserving author-verified embeds and `T-01` HTML boundaries.
+	 *
+	 * @param mixed $templates Array of `\WP_Block_Template` objects.
+	 * @return mixed
+	 */
+	public function filter_block_templates( mixed $templates ): mixed {
+		if ( $this->filtering || ! is_array( $templates ) ) {
+			return $templates;
+		}
+		foreach ( $templates as $idx => $tpl ) {
+			$templates[ $idx ] = $this->filter_block_template( $tpl );
+		}
+		return $templates;
+	}
+
+	/**
+	 * Filter a single database-backed `\WP_Block_Template` on secondary languages.
+	 *
+	 * @param mixed $tpl Block template object.
+	 * @return mixed
+	 */
+	public function filter_block_template( mixed $tpl ): mixed {
+		if ( $this->filtering || ! is_object( $tpl ) ) {
+			return $tpl;
+		}
+		$wp_id = isset( $tpl->wp_id ) ? (int) $tpl->wp_id : 0;
+		if ( $wp_id <= 0 || empty( $tpl->content ) || ! is_string( $tpl->content ) ) {
+			return $tpl;
+		}
+		$post = get_post( $wp_id );
+		if ( ! ( $post instanceof \WP_Post ) ) {
+			return $tpl;
+		}
+		$translated = $this->lookup_post_field( $wp_id, 'post_content', (string) $tpl->content );
+		if ( null === $translated || '' === trim( $translated ) ) {
+			return $tpl;
+		}
+		$sanitized    = self::sanitize_secondary_html_for_user( $translated, (int) $post->post_author );
+		$tpl->content = self::restore_source_embeds( (string) $tpl->content, $sanitized, (int) $post->post_author );
+		return $tpl;
+	}
+
+	/**
+	 * Filter synced patterns / reusable blocks (`core/block` -> `wp_block`) on secondary languages.
+	 *
+	 * @param mixed $block_content Rendered block HTML.
+	 * @param mixed $block         Parsed block array.
+	 * @return mixed
+	 */
+	public function filter_reusable_block_output( mixed $block_content, mixed $block = null ): mixed {
+		if ( $this->filtering || ! is_string( $block_content ) || ! is_array( $block ) ) {
+			return $block_content;
+		}
+		$ref = isset( $block['attrs']['ref'] ) ? (int) $block['attrs']['ref'] : 0;
+		if ( $ref <= 0 ) {
+			return $block_content;
+		}
+		$post = get_post( $ref );
+		if ( ! ( $post instanceof \WP_Post ) || 'wp_block' !== $post->post_type || '' === trim( (string) $post->post_content ) ) {
+			return $block_content;
+		}
+		$translated = $this->lookup_post_field( $ref, 'post_content', (string) $post->post_content );
+		if ( null === $translated || '' === trim( $translated ) ) {
+			return $block_content;
+		}
+		$sanitized = self::sanitize_secondary_html_for_user( $translated, (int) $post->post_author );
+		$restored  = self::restore_source_embeds( (string) $post->post_content, $sanitized, (int) $post->post_author );
+		if ( ! function_exists( 'do_blocks' ) ) {
+			return $restored;
+		}
+		$this->filtering = true;
+		try {
+			return do_blocks( $restored );
+		} finally {
+			$this->filtering = false;
+		}
 	}
 
 	/**
@@ -833,6 +918,7 @@ final class OutputFilter {
 		add_filter( 'the_excerpt', $apply_visual, 999 );
 		add_filter( 'render_block', array( $this, 'filter_block_visual_strings' ), 999, 2 );
 		add_filter( 'widget_text', $apply_visual, 999 );
+		add_filter( 'widget_custom_html_content', $apply_visual, 999 );
 		add_filter( 'widget_block_content', $apply_visual, 999 );
 		add_filter( 'wp_nav_menu', $apply_visual, 999 );
 		add_filter( 'elementor/frontend/the_content', array( $this, 'filter_visual_strings_in_fragment' ), 999 );

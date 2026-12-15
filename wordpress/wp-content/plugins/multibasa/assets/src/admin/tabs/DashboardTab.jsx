@@ -6,6 +6,7 @@ import {
 	Languages,
 	RefreshCw,
 	ScrollText,
+	Sparkles,
 } from 'lucide-react';
 import { api } from '../api/client';
 import { pickText } from '../i18n/ui';
@@ -38,6 +39,7 @@ export default function DashboardTab({
 	primaryLabel = '',
 	onSettingsUpdated,
 	onNavigate,
+	onOpenContent,
 	onNotify,
 }) {
 	const t = (idText, enText) => pickText(uiLang, idText, enText);
@@ -50,6 +52,7 @@ export default function DashboardTab({
 	const [testingAi, setTestingAi] = useState(false);
 	const [flushingPerma, setFlushingPerma] = useState(false);
 	const [activityTab, setActivityTab] = useState(null);
+	const [coverageLocale, setCoverageLocale] = useState('all');
 	const [reviewDismissed, setReviewDismissed] = useState(() => Boolean(settings?.review_notice_dismissed));
 
 	const load = (silent = false) => {
@@ -131,14 +134,53 @@ export default function DashboardTab({
 	};
 
 	const coverage = Array.isArray(stats?.language_coverage) ? stats.language_coverage : [];
+	const siteCoverage = stats?.site_coverage || null;
+	const siteScopes = Array.isArray(siteCoverage?.scopes) ? siteCoverage.scopes : [];
 	const recentLogs = Array.isArray(stats?.recent_logs) ? stats.recent_logs : [];
 	const reqErrors = Number(stats?.usage?.requests_error || 0);
 
 	const avgCoverage = useMemo(() => {
+		if (siteCoverage && typeof siteCoverage.overall_percent === 'number') {
+			return Math.max(0, Math.min(100, Number(siteCoverage.overall_percent)));
+		}
 		if (coverage.length === 0) return 0;
 		const sum = coverage.reduce((acc, item) => acc + Number(item.percent || 0), 0);
 		return Math.round(sum / coverage.length);
-	}, [coverage]);
+	}, [coverage, siteCoverage]);
+
+	const activeScopeSummary = useMemo(() => {
+		const useSingle = coverageLocale !== 'all' && coverage.some((c) => c.locale === coverageLocale);
+		const rows = siteScopes.map((sc) => {
+			const bucket = useSingle && sc.per_locale?.[coverageLocale] ? sc.per_locale[coverageLocale] : sc;
+			return {
+				key: sc.key,
+				label: uiLang === 'en' ? sc.label_en : sc.label_id,
+				tab: sc.tab || 'content',
+				subtab: sc.subtab || '',
+				total: Number(bucket.total || 0),
+				translated: Number(bucket.translated || 0),
+				outdated: Number(bucket.outdated || 0),
+				remaining: Number(bucket.remaining || 0),
+				percent: Number(bucket.percent ?? 100),
+			};
+		});
+		const total = rows.reduce((a, r) => a + r.total, 0);
+		const translated = rows.reduce((a, r) => a + r.translated, 0);
+		const outdated = rows.reduce((a, r) => a + r.outdated, 0);
+		const remaining = rows.reduce((a, r) => a + r.remaining, 0);
+		let percent = total > 0 ? Math.round((translated / total) * 100) : 100;
+		if (remaining > 0 && percent >= 100) percent = 99;
+		if (translated > 0 && percent <= 0) percent = 1;
+		return {
+			rows,
+			total,
+			translated,
+			outdated,
+			remaining,
+			percent,
+			selectedLocale: useSingle ? coverageLocale : 'all',
+		};
+	}, [siteScopes, coverage, coverageLocale, uiLang]);
 
 	const languageColumns = useMemo(
 		() => [
@@ -168,22 +210,35 @@ export default function DashboardTab({
 				label: t('Cakupan', 'Coverage'),
 				sortable: true,
 				width: '36%',
-				render: (_val, row) => (
-					<div className={styles.coverageCell}>
-						<Progress
-							value={Number(row.percent || 0)}
-							label={t(`${row.translated_posts}/${row.total_posts} konten`, `${row.translated_posts}/${row.total_posts} items`)}
-							showValue
-						/>
-						{Number(row.outdated_posts || 0) > 0 && (
+				render: (_val, row) => {
+					const hasSiteStats = typeof row.site_total === 'number' && row.site_total > 0;
+					const doneCount = hasSiteStats ? row.site_translated : row.translated_posts;
+					const totCount = hasSiteStats ? row.site_total : row.total_posts;
+					const remCount = hasSiteStats ? Number(row.site_remaining || 0) : Math.max(0, totCount - doneCount);
+					return (
+						<div className={styles.coverageCell}>
+							<Progress
+								value={Number(row.percent || 0)}
+								label={t(`${doneCount}/${totCount} item situs`, `${doneCount}/${totCount} site items`)}
+								showValue
+							/>
 							<div className={styles.coverageMeta}>
-								<span className={styles.warnText}>
-									{t(`${row.outdated_posts} perlu pembaruan`, `${row.outdated_posts} outdated`)}
-								</span>
+								{remCount > 0 ? (
+									<span className={styles.warnText}>
+										{t(`${remCount} belum diterjemahkan`, `${remCount} untranslated`)}
+										{Number(row.outdated_posts || 0) > 0
+											? t(` · ${row.outdated_posts} usang`, ` · ${row.outdated_posts} outdated`)
+											: ''}
+									</span>
+								) : (
+									<span className={styles.monoSub}>
+										{t('100% seluruh cakupan selesai', '100% all scopes complete')}
+									</span>
+								)}
 							</div>
-						)}
-					</div>
-				),
+						</div>
+					);
+				},
 			},
 			{
 				key: 'total_entries',
@@ -582,16 +637,163 @@ export default function DashboardTab({
 					context={t('Total masukan ke API dalam periode berjalan', 'Total API input in the current window')}
 				/>
 				<MetricCard
-					label={t('Cakupan rata-rata', 'Average coverage')}
+					label={t('Kelengkapan situs', 'Site completion')}
 					value={avgCoverage}
 					suffix="%"
-					change={t('Multibahasa', 'Multilingual')}
-					context={t(
-						`${coverage.length} bahasa target aktif`,
-						`${coverage.length} active target languages`
-					)}
+					change={
+						Number(siteCoverage?.remaining_units || 0) > 0
+							? t(`${Number(siteCoverage.remaining_units).toLocaleString(numLocale)} belum`, `${Number(siteCoverage.remaining_units).toLocaleString(numLocale)} left`)
+							: t('100% selesai', '100% done')
+					}
+					context={
+						siteCoverage && Number(siteCoverage.total_units || 0) > 0
+							? t(
+									`${Number(siteCoverage.translated_units || 0).toLocaleString(numLocale)}/${Number(siteCoverage.total_units || 0).toLocaleString(numLocale)} item di ${coverage.length} bahasa`,
+									`${Number(siteCoverage.translated_units || 0).toLocaleString(numLocale)}/${Number(siteCoverage.total_units || 0).toLocaleString(numLocale)} items across ${coverage.length} languages`
+								)
+							: t(
+									`${coverage.length} bahasa target aktif`,
+									`${coverage.length} active target languages`
+								)
+					}
 				/>
 			</section>
+
+			{coverage.length > 0 && activeScopeSummary.rows.length > 0 && (
+				<section className={styles.surfaceCard} aria-labelledby="mlbs-site-coverage-heading">
+					<div className={styles.surfaceHead}>
+						<div className={styles.surfaceTitleGroup}>
+							<h3 id="mlbs-site-coverage-heading" className={styles.surfaceTitle}>
+								{t('Kelengkapan terjemahan situs', 'Site translation coverage')}
+							</h3>
+							<p className={styles.surfaceMeta}>
+								{activeScopeSummary.remaining > 0
+									? t(
+											`${activeScopeSummary.percent}% selesai · ${activeScopeSummary.translated.toLocaleString(numLocale)}/${activeScopeSummary.total.toLocaleString(numLocale)} item sudah diterjemahkan, ${activeScopeSummary.remaining.toLocaleString(numLocale)} belum diterjemahkan${activeScopeSummary.outdated > 0 ? ` (${activeScopeSummary.outdated} usang)` : ''}`,
+											`${activeScopeSummary.percent}% complete · ${activeScopeSummary.translated.toLocaleString(numLocale)}/${activeScopeSummary.total.toLocaleString(numLocale)} items translated, ${activeScopeSummary.remaining.toLocaleString(numLocale)} untranslated${activeScopeSummary.outdated > 0 ? ` (${activeScopeSummary.outdated} outdated)` : ''}`
+										)
+									: t(
+											`100% selesai · seluruh ${activeScopeSummary.total.toLocaleString(numLocale)} item database & katalog telah diterjemahkan`,
+											`100% complete · all ${activeScopeSummary.total.toLocaleString(numLocale)} database & catalog items are translated`
+										)}
+							</p>
+						</div>
+						<div className={styles.surfaceTools}>
+							{coverage.length <= 4 ? (
+								<SegmentedControl
+									value={activeScopeSummary.selectedLocale}
+									onValueChange={(val) => setCoverageLocale(val)}
+									label={t('Filter bahasa cakupan', 'Filter coverage language')}
+									options={[
+										{ value: 'all', label: t(`Semua (${coverage.length})`, `All (${coverage.length})`) },
+										...coverage.map((c) => ({
+											value: c.locale,
+											label: String(c.code || c.locale).toUpperCase(),
+										})),
+									]}
+								/>
+							) : (
+								<select
+									className={styles.scopeLangSelect}
+									value={activeScopeSummary.selectedLocale}
+									onChange={(e) => setCoverageLocale(e.target.value)}
+									aria-label={t('Filter bahasa cakupan', 'Filter coverage language')}
+								>
+									<option value="all">{t(`Semua bahasa (${coverage.length})`, `All languages (${coverage.length})`)}</option>
+									{coverage.map((c) => (
+										<option key={c.locale} value={c.locale}>
+											{c.native} ({c.locale})
+										</option>
+									))}
+								</select>
+							)}
+							{canManage && activeScopeSummary.remaining > 0 ? (
+								<Button
+									size="sm"
+									onClick={() =>
+										onOpenContent
+											? onOpenContent({
+													tab: primaryTab,
+													openTranslateAll: true,
+													locale: activeScopeSummary.selectedLocale !== 'all' ? activeScopeSummary.selectedLocale : '',
+												})
+											: onNavigate(primaryTab)
+									}
+								>
+									<Sparkles size={14} strokeWidth={1.75} aria-hidden="true" />
+									{t(
+										`Terjemahkan ${activeScopeSummary.remaining.toLocaleString(numLocale)} belum`,
+										`Translate ${activeScopeSummary.remaining.toLocaleString(numLocale)} remaining`
+									)}
+								</Button>
+							) : (
+								<Badge tone="success" size="sm" dot>
+									{t('100% Lengkap', '100% Complete')}
+								</Badge>
+							)}
+						</div>
+					</div>
+
+					<div className={styles.scopeGrid}>
+						{activeScopeSummary.rows.map((row) => {
+							const isEmpty = row.total === 0;
+							const isComplete = !isEmpty && row.remaining === 0;
+							return (
+								<div key={row.key} className={styles.scopeRow}>
+									<div className={styles.scopeRowHead}>
+										<span className={styles.scopeRowTitle}>{row.label}</span>
+										<div className={styles.scopeRowRight}>
+											{isEmpty ? (
+												<Badge tone="neutral" size="sm">
+													{t('0 item', '0 items')}
+												</Badge>
+											) : isComplete ? (
+												<Badge tone="success" size="sm" dot>
+													{t('Selesai', 'Done')}
+												</Badge>
+											) : (
+												<Badge tone={row.outdated > 0 ? 'warning' : 'neutral'} size="sm" dot>
+													{t(`${row.remaining} belum`, `${row.remaining} left`)}
+												</Badge>
+											)}
+											<button
+												type="button"
+												className={styles.scopeActionLink}
+												onClick={() =>
+													onOpenContent
+														? onOpenContent({ tab: row.tab, subtab: row.subtab })
+														: onNavigate(row.tab)
+												}
+											>
+												{t('Kelola', 'Manage')}
+											</button>
+										</div>
+									</div>
+									<Progress
+										value={isEmpty ? 100 : row.percent}
+										label={
+											isEmpty
+												? t('Tidak ada item untuk diterjemahkan', 'No items to translate')
+												: t(
+														`${row.translated.toLocaleString(numLocale)}/${row.total.toLocaleString(numLocale)} selesai${row.outdated > 0 ? ` · ${row.outdated} usang` : ''}`,
+														`${row.translated.toLocaleString(numLocale)}/${row.total.toLocaleString(numLocale)} done${row.outdated > 0 ? ` · ${row.outdated} outdated` : ''}`
+													)
+										}
+										showValue={!isEmpty}
+									/>
+								</div>
+							);
+						})}
+					</div>
+
+					<div className={styles.scopeFootNote}>
+						{t(
+							'Catatan jujur: persentase di atas menghitung seluruh konten database, blok template, opsi tema/plugin, dan katalog .po/.mo aktif. Teks yang ditulis langsung (hardcoded) di file PHP tema tanpa fungsi __() atau disuntikkan JavaScript pihak ketiga dapat diterjemahkan melalui Live Visual Editor.',
+							'Transparent note: percentages above track all database content, template blocks, theme/plugin options, and active .po/.mo catalogs. Strings hardcoded directly inside theme PHP files without __() or injected by third-party JavaScript can be translated via the Live Visual Editor.'
+						)}
+					</div>
+				</section>
+			)}
 
 			<div className={styles.split}>
 				<section className={styles.surfaceCard} aria-labelledby="mlbs-languages-heading">

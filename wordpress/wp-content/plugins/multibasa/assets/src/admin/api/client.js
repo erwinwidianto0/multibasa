@@ -47,7 +47,13 @@ export const api = {
 			method: 'POST',
 			data: { post_id, target_locale, overwrite_manual, ...options },
 		}),
-	getSiteInventory: () => apiFetch({ path: `${BASE}/translate/site-inventory` }),
+	getSiteInventory: (params = {}) => {
+		const clean = {};
+		if (params?.includeDrafts) clean.include_drafts = '1';
+		if (params?.includeInactiveGettext) clean.include_inactive_gettext = '1';
+		const qs = new URLSearchParams(clean).toString();
+		return apiFetch({ path: `${BASE}/translate/site-inventory${qs ? `?${qs}` : ''}` });
+	},
 	translateItemAi: (data) => apiFetch({ path: `${BASE}/translate/item/ai`, method: 'POST', data }),
 	listSlugs: (params = {}) => {
 		const qs = new URLSearchParams(params).toString();
@@ -126,8 +132,15 @@ export const api = {
 	aiTranslateAdminTexts: (data) => apiFetch({ path: `${BASE}/admin-texts/ai`, method: 'POST', data }),
 	startGettextAiBatch: (domain, locale) =>
 		apiFetch({ path: `${BASE}/gettext/ai-batch`, method: 'POST', data: { domain, locale } }),
-	installCoreLanguagePacks: (locales = []) =>
-		apiFetch({ path: `${BASE}/gettext/install-core-packs`, method: 'POST', data: { locales } }),
+	installCoreLanguagePacks: (locales = [], opts = {}) =>
+		apiFetch({
+			path: `${BASE}/gettext/install-core-packs`,
+			method: 'POST',
+			data: {
+				locales,
+				include_plugins_themes: Boolean(opts?.includePluginsThemes),
+			},
+		}),
 	checkGettextStorage: (migrate_exposed_legacy = false) =>
 		apiFetch({
 			path: `${BASE}/gettext/storage/check`,

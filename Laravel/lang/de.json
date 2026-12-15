@@ -2273,7 +2273,7 @@
     "features.mod5_tag": "Themes & Plugins",
     "features.mod5_title": "Theme-Texte, Schaltflächen & Plugin-Beschriftungen übersetzen",
     "features.mod6_batch": "Warteschlange: Automatisch übersprungen",
-    "features.mod6_desc": "Übersetzen Sie Ihre gesamte Website interaktiv direkt im Browser mit Translate All (mit Auswahl für Inhalte, URL-Slugs, SEO & Meta, Menüs & Medien oder Taxonomien & Website samt Fortschrittsbalken & Stopp-Steuerung) oder verfeinern Sie Texte Side-by-Side mit automatischen is_manual-Bearbeitungssperren und Glossarregeln.",
+    "features.mod6_desc": "Verfolgen Sie die Website-Übersetzungsabdeckung über 10 Bereiche in der Übersicht und übersetzen Sie Ihre gesamte Website interaktiv im Browser mit 7-Bereiche-Translate All (Inhalte, Templates/Header/Footer, URL-Slugs, SEO & Meta, Menüs & Medien, Taxonomien & Widgets sowie Theme-/Plugin-Optionen & .po/.mo-Pakete mit Fortschrittsbalken & Stopp), oder verfeinern Sie Texte Side-by-Side mit automatischen is_manual-Sperren und Glossar.",
     "features.mod6_edited": "Status: Manuell gesperrt",
     "features.mod6_pt1": "Interaktiver Browser-Button Translate All & Bereichsauswahl + manueller Side-by-Side-Editor",
     "features.mod6_pt2": "Glossarregeln halten Markennamen und Produktbegriffe überall konsistent",

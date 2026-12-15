@@ -470,9 +470,98 @@ a.actionLink:focus,
 	padding: var(--space-6);
 }
 
+/* Full-site coverage breakdown panel */
+.scopeGrid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.scopeRow {
+	display: grid;
+	gap: var(--space-2);
+	padding: var(--space-4) var(--space-6);
+	border-bottom: 1px solid var(--border-subtle);
+	border-right: 1px solid var(--border-subtle);
+	min-width: 0;
+}
+
+.scopeRow:nth-child(2n) {
+	border-right: 0;
+}
+
+.scopeRowHead {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-2);
+	min-width: 0;
+}
+
+.scopeRowTitle {
+	font-size: var(--text-sm);
+	font-weight: 500;
+	color: var(--foreground);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.scopeRowRight {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2);
+	flex: none;
+}
+
+.scopeActionLink {
+	border: 0;
+	padding: 0;
+	background: transparent;
+	color: var(--accent-text, var(--accent));
+	font-family: var(--font-body);
+	font-size: var(--text-xs);
+	font-weight: 500;
+	cursor: pointer;
+	white-space: nowrap;
+}
+
+.scopeActionLink:hover {
+	text-decoration: underline;
+}
+
+.scopeFootNote {
+	padding: var(--space-3) var(--space-6);
+	border-top: 1px solid var(--border-subtle);
+	background: var(--surface-muted);
+	font-size: var(--text-xs);
+	color: var(--text-muted);
+	line-height: var(--leading-body);
+}
+
+.scopeLangSelect {
+	min-height: var(--control-height-sm);
+	padding: 0 var(--space-3);
+	border: 1px solid var(--border);
+	border-radius: calc(var(--radius-control) - 2px);
+	background: var(--surface);
+	color: var(--foreground);
+	font-family: var(--font-body);
+	font-size: var(--text-xs);
+}
+
 @media (max-width: 1080px) {
 	.split {
 		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+@media (max-width: 820px) {
+	.scopeGrid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.scopeRow {
+		border-right: 0;
 	}
 }
 
@@ -482,9 +571,14 @@ a.actionLink:focus,
 	}
 
 	.statusRow,
-	.stepRow {
+	.stepRow,
+	.scopeRow {
 		padding: var(--space-3) var(--space-4);
 		flex-wrap: wrap;
+	}
+
+	.scopeFootNote {
+		padding: var(--space-3) var(--space-4);
 	}
 
 	.tableBody {

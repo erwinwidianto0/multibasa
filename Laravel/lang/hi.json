@@ -2273,7 +2273,7 @@
     "features.mod5_tag": "थीम और प्लगइन",
     "features.mod5_title": "थीम टेक्स्ट, बटन और प्लगइन लेबल का अनुवाद करें",
     "features.mod6_batch": "कतार: स्वतः छोड़ा गया",
-    "features.mod6_desc": "Translate All के साथ सीधे ब्राउज़र से अपनी पूरी साइट का इंटरैक्टिव अनुवाद करें (प्रोग्रेस बार और Stop नियंत्रण के साथ Content, URL Slugs, SEO & Meta, Menus & Media, या Terms & Site चुनते हुए), या स्वचालित is_manual संपादन लॉक और शब्दावली नियमों के साथ अगल-बगल टेक्स्ट निखारें।",
+    "features.mod6_desc": "Overview डैशबोर्ड पर 10 क्षेत्रों में सटीक साइट अनुवाद पूर्णता ट्रैक करें और 7-स्कोप Translate All के साथ सीधे ब्राउज़र से पूरी साइट का अनुवाद करें (Content, Templates/Headers/Footers, URL Slugs, SEO & Meta, Menus & Media, Taxonomies & Widgets, तथा Theme/Plugin Options व .po/.mo पैक, प्रोग्रेस बार और Stop नियंत्रण के साथ), या स्वचालित is_manual लॉक और शब्दावली नियमों के साथ अगल-बगल संपादन करें।",
     "features.mod6_edited": "स्थिति: मैनुअल लॉक",
     "features.mod6_pt1": "इंटरैक्टिव ब्राउज़र Translate All बटन व स्कोप मोडल + साइड-बाई-साइड मैनुअल एडिटर",
     "features.mod6_pt2": "शब्दावली नियम हर जगह ब्रांड नाम और उत्पाद शब्दावली को एक समान रखते हैं",

@@ -2273,7 +2273,7 @@
     "features.mod5_tag": "Themes & plugins",
     "features.mod5_title": "Translate theme text, buttons & plugin labels",
     "features.mod6_batch": "Queue: Auto-Skipped",
-    "features.mod6_desc": "Translate your full site interactively straight from the browser with Translate All (choosing Content, URL Slugs, SEO & Meta, Menus & Media, or Terms & Site with progress bar & Stop control), or refine copy side-by-side with automatic is_manual edit locks and Glossary rules.",
+    "features.mod6_desc": "Track honest full-site translation completion across 10 scopes on the Overview dashboard and translate your entire site interactively from the browser with 7-scope Translate All (Content, Templates/Headers/Footers, URL Slugs, SEO & Meta, Menus & Media, Taxonomies & Widgets, plus Theme/Plugin Options & .po/.mo packs with progress bar & Stop), or refine copy side-by-side with automatic is_manual locks and Glossary rules.",
     "features.mod6_edited": "Status: Manual Locked",
     "features.mod6_pt1": "Interactive browser Translate All button & scope modal + side-by-side manual editor",
     "features.mod6_pt2": "Glossary rules keep brand names and product terms consistent everywhere",

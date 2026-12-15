@@ -127,6 +127,7 @@ export default function App({ config }) {
 	const [catalog, setCatalog] = useState(config.catalog || {});
 	const [refreshTick, setRefreshTick] = useState(0);
 	const [toast, setToast] = useState(null);
+	const [contentIntent, setContentIntent] = useState(null);
 
 	const wpAdminLocale = config.wpAdminLocale || config.siteLocale || 'en_US';
 	const uiLang = settings
@@ -180,6 +181,38 @@ export default function App({ config }) {
 		return () => window.removeEventListener('popstate', onPopState);
 	}, []);
 
+	const primaryTab = config.primaryTranslateTab || 'content';
+
+	const openContentTarget = (opts = {}) => {
+		const targetTab = opts.tab || primaryTab || 'content';
+		if (targetTab === 'content') {
+			setContentIntent({
+				subtab: opts.subtab || '',
+				openTranslateAll: Boolean(opts.openTranslateAll),
+				locale: opts.locale || '',
+				nonce: Date.now(),
+			});
+			navigateTab('content');
+			return;
+		}
+		if (opts.openTranslateAll) {
+			window.__mlbsPendingTranslateAll = {
+				locale: opts.locale || '',
+				ts: Date.now(),
+			};
+		}
+		navigateTab(targetTab);
+		if (opts.openTranslateAll) {
+			window.setTimeout(() => {
+				window.dispatchEvent(
+					new CustomEvent('mlbs:open-translate-all', {
+						detail: { locale: opts.locale || '' },
+					})
+				);
+			}, 60);
+		}
+	};
+
 	const notify = (text, type = 'ok') => {
 		setToast({ text, type });
 		window.clearTimeout(window.__mlbsToastTimer);
@@ -207,7 +240,6 @@ export default function App({ config }) {
 
 	const navLabels = NAV_LABELS[uiLang] || NAV_LABELS.en;
 	const brandName = 'MultiBasa';
-	const primaryTab = config.primaryTranslateTab || 'content';
 	const primaryLabel = config.primaryTranslateLabel || t('Terjemahkan konten', 'Translate content');
 
 	useEffect(() => {
@@ -357,6 +389,7 @@ export default function App({ config }) {
 										primaryLabel={primaryLabel}
 										onSettingsUpdated={setSettings}
 										onNavigate={navigateTab}
+										onOpenContent={openContentTarget}
 										onNotify={notify}
 									/>
 								)}
@@ -387,6 +420,7 @@ export default function App({ config }) {
 										catalog={catalog}
 										uiLang={uiLang}
 										canManage={canManage}
+										launchIntent={contentIntent}
 										onNotify={notify}
 									/>
 								)}

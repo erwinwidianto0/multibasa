@@ -165,6 +165,35 @@ final class Bootstrap {
 				return true;
 			}
 		);
+		$this->queue->register_handler(
+			'admin_texts',
+			function ( mixed $field_key, string $target_locale, array $options ): bool {
+				$fk = trim( (string) $field_key );
+				if ( '' === $fk ) {
+					return false;
+				}
+				$all_entries = $this->plugin->admin_texts()->collect_configured_entries();
+				if ( ! isset( $all_entries[ $fk ] ) ) {
+					return false;
+				}
+				$entry = $all_entries[ $fk ];
+				$src   = (string) ( $entry['source_text'] ?? '' );
+				if ( '' === trim( $src ) ) {
+					return false;
+				}
+				$this->plugin->translator()->translate_field(
+					$src,
+					$target_locale,
+					'option',
+					0,
+					$fk,
+					! empty( $options['overwrite_manual'] ),
+					true
+				);
+				$this->plugin->admin_texts()->reset_runtime_cache();
+				return true;
+			}
+		);
 		add_filter( 'rest_pre_dispatch', array( $this, 'intercept_gettext_ai_batch_rest' ), 10, 3 );
 
 		// Hook Live Editor Pro Auto-Translate toolbar builder assets.
@@ -256,10 +285,10 @@ final class Bootstrap {
 					? true
 					: 'Tipe arsip tidak valid atau tidak lagi bersifat publik.';
 			}
-			if ( in_array( $job_type, array( 'site', 'gettext' ), true ) ) {
+			if ( in_array( $job_type, array( 'site', 'gettext', 'admin_texts' ), true ) ) {
 				return Roles::can_user_manage( $created_by )
 					? true
-					: 'Hanya Administrator yang dapat menjalankan antrean pengaturan situs/gettext.';
+					: 'Hanya Administrator yang dapat menjalankan antrean pengaturan situs/opsi/gettext.';
 			}
 			return 'Tipe antrean tidak dikenal.';
 		}
@@ -294,7 +323,7 @@ final class Bootstrap {
 				? true
 				: 'Tipe arsip tidak valid atau tidak bersifat publik.';
 		}
-		return in_array( $job_type, array( 'site', 'gettext' ), true );
+		return in_array( $job_type, array( 'site', 'gettext', 'admin_texts' ), true );
 	}
 
 	/**

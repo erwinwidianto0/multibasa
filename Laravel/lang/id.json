@@ -2273,7 +2273,7 @@
     "features.mod5_tag": "Tema & plugin",
     "features.mod5_title": "Terjemahkan teks tema, tombol & plugin bawaan",
     "features.mod6_batch": "Antrean: Lewati Otomatis",
-    "features.mod6_desc": "Terjemahkan seluruh situs langsung dari browser lewat tombol Translate All (pilih cakupan Konten, Slug URL, SEO & Meta, Menu & Media, atau Taksonomi & Situs dengan progress bar & tombol Stop), atau sunting manual berdampingan dengan kunci revisi is_manual dan Glosarium.",
+    "features.mod6_desc": "Pantau persentase kelengkapan terjemahan situs secara akurat di 10 cakupan pada halaman Overview dan terjemahkan seluruh situs langsung dari browser lewat Translate All 7 cakupan (Konten, Template/Header/Footer, Slug URL, SEO & Meta, Menu & Media, Taksonomi & Widget, serta Opsi Tema/Plugin & paket .po/.mo lengkap dengan progress bar & tombol Stop), atau sunting berdampingan dengan kunci is_manual dan Glosarium.",
     "features.mod6_edited": "Status: Terkunci Manual",
     "features.mod6_pt1": "Tombol Translate All interaktif di browser + editor berdampingan (kiri asli, kanan terjemahan)",
     "features.mod6_pt2": "Glosarium otomatis menjaga nama merek dan istilah produk tetap konsisten",

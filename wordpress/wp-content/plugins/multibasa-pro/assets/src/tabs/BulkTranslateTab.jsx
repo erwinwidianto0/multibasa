@@ -102,27 +102,96 @@ export default function BulkTranslateTab({
 	// Auto Translate ALL scope checklist modal
 	const [allModalOpen, setAllModalOpen] = useState(false);
 	const [allInventory, setAllInventory] = useState(null);
+	const [allInventoryLoading, setAllInventoryLoading] = useState(false);
 	const [allLangMode, setAllLangMode] = useState('all'); // all | current
+	const [allOnlyUntranslated, setAllOnlyUntranslated] = useState(true);
+	const [allIncludeDrafts, setAllIncludeDrafts] = useState(false);
+	const [allOverwriteManual, setAllOverwriteManual] = useState(false);
 	const [allScopes, setAllScopes] = useState({
 		content: true,
+		templates: true,
 		slugs: true,
 		seo: true,
 		menusMedia: true,
 		termsSite: true,
+		optionsGettext: true,
 	});
 
-	const openAllModal = () => {
-		setAllModalOpen(true);
-		api.getWizardInventory()
+	const fetchAllInventory = (incDrafts = allIncludeDrafts) => {
+		setAllInventoryLoading(true);
+		api.getWizardInventory({ includeDrafts: Boolean(incDrafts) })
 			.then((res) => setAllInventory(res || null))
-			.catch(() => {});
+			.catch(() => {})
+			.finally(() => setAllInventoryLoading(false));
 	};
+
+	const openAllModal = (forcedLocale = '') => {
+		const loc = typeof forcedLocale === 'string' ? forcedLocale : '';
+		if (loc && targets.includes(loc)) {
+			setTargetLocale(loc);
+			setAllLangMode('current');
+		}
+		setAllModalOpen(true);
+		fetchAllInventory(allIncludeDrafts);
+	};
+
+	useEffect(() => {
+		const handleOpenEvent = (ev) => {
+			if (!canManage || fullSiteRunning) return;
+			const loc = ev?.detail?.locale || '';
+			window.__mlbsPendingTranslateAll = null;
+			openAllModal(loc);
+		};
+		window.addEventListener('mlbs:open-translate-all', handleOpenEvent);
+		const pending = window.__mlbsPendingTranslateAll;
+		if (pending && Date.now() - (pending.ts || 0) < 5000 && canManage && !fullSiteRunning) {
+			window.__mlbsPendingTranslateAll = null;
+			openAllModal(pending.locale || '');
+		}
+		return () => window.removeEventListener('mlbs:open-translate-all', handleOpenEvent);
+	}, [canManage, fullSiteRunning, targets.join(',')]);
 
 	const toggleAllScope = (key) => {
 		setAllScopes((prev) => ({ ...prev, [key]: !prev[key] }));
 	};
 
+	const handleToggleIncludeDrafts = (checked) => {
+		setAllIncludeDrafts(checked);
+		fetchAllInventory(checked);
+	};
+
 	const selectedScopeCount = Object.values(allScopes).filter(Boolean).length;
+	const activeModalLocales = allLangMode === 'current' && targetLocale ? [targetLocale] : targets;
+
+	const getScopePending = (scopeKey) => {
+		if (!allInventory?.pending_by_locale) return null;
+		let sum = 0;
+		activeModalLocales.forEach((loc) => {
+			const p = allInventory.pending_by_locale[loc];
+			if (!p) return;
+			if (scopeKey === 'content') {
+				sum +=
+					(p.post_ids?.length || 0) +
+					(p.product_ids?.length || 0) +
+					(p.comment_ids?.length || 0) +
+					(p.user_ids?.length || 0) +
+					(p.archive_slugs?.length || 0);
+			} else if (scopeKey === 'templates') {
+				sum += p.template_ids?.length || 0;
+			} else if (scopeKey === 'slugs') {
+				sum += p.slug_ids?.length || 0;
+			} else if (scopeKey === 'seo') {
+				sum += p.seo_ids?.length || 0;
+			} else if (scopeKey === 'menusMedia') {
+				sum += (p.menu_item_ids?.length || 0) + (p.media_ids?.length || 0);
+			} else if (scopeKey === 'termsSite') {
+				sum += (p.term_ids?.length || 0) + (p.site_widgets_needed ? 1 : 0);
+			} else if (scopeKey === 'optionsGettext') {
+				sum += (p.admin_text_keys?.length || 0) + (p.gettext_domains?.length || 0);
+			}
+		});
+		return sum;
+	};
 
 	const confirmStartAutoAll = () => {
 		if (selectedScopeCount === 0) {
@@ -131,7 +200,13 @@ export default function BulkTranslateTab({
 		}
 		const chosenLocales = allLangMode === 'current' && targetLocale ? [targetLocale] : targets;
 		setAllModalOpen(false);
-		onStartFullSiteAll?.({ scopes: { ...allScopes }, locales: chosenLocales });
+		onStartFullSiteAll?.({
+			scopes: { ...allScopes },
+			locales: chosenLocales,
+			onlyUntranslated: allOnlyUntranslated,
+			includeDrafts: allIncludeDrafts,
+			overwriteManual: allOverwriteManual,
+		});
 	};
 
 	const loadPosts = (targetPage = page) => {
@@ -1140,14 +1215,22 @@ export default function BulkTranslateTab({
 
 							<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
 								<span style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--ui-ink-sec)' }}>
-									{t(`Daftar Pilihan (${selectedScopeCount}/5 dipilih)`, `Checklist (${selectedScopeCount}/5 selected)`)}
+									{t(`Daftar Pilihan (${selectedScopeCount}/7 dipilih)`, `Checklist (${selectedScopeCount}/7 selected)`)}
 								</span>
 								<div style={{ display: 'flex', gap: '8px' }}>
 									<button
 										type="button"
 										className="mlbs-btn mlbs-btn-sm"
 										onClick={() =>
-											setAllScopes({ content: true, slugs: true, seo: true, menusMedia: true, termsSite: true })
+											setAllScopes({
+												content: true,
+												templates: true,
+												slugs: true,
+												seo: true,
+												menusMedia: true,
+												termsSite: true,
+												optionsGettext: true,
+											})
 										}
 									>
 										{t('Pilih Semua', 'Select All')}
@@ -1156,7 +1239,15 @@ export default function BulkTranslateTab({
 										type="button"
 										className="mlbs-btn mlbs-btn-sm"
 										onClick={() =>
-											setAllScopes({ content: false, slugs: false, seo: false, menusMedia: false, termsSite: false })
+											setAllScopes({
+												content: false,
+												templates: false,
+												slugs: false,
+												seo: false,
+												menusMedia: false,
+												termsSite: false,
+												optionsGettext: false,
+											})
 										}
 									>
 										{t('Kosongkan', 'Clear')}
@@ -1170,8 +1261,8 @@ export default function BulkTranslateTab({
 										key: 'content',
 										title: t('Konten & Produk', 'Content & Products'),
 										desc: t(
-											'Post, Halaman, CPT, Elementor, Produk WooCommerce, Komentar, User & Arsip.',
-											'Posts, Pages, CPTs, Elementor, WooCommerce Products, Comments, Users & Archives.'
+											'Post, Halaman, CPT, Elementor, Produk WooCommerce, Komentar, User & Arsip (post yang dikecualikan otomatis dilewati).',
+											'Posts, Pages, CPTs, Elementor, WooCommerce Products, Comments, Users & Archives (excluded posts skipped).'
 										),
 										count: allInventory?.counts
 											? (allInventory.counts.posts || 0) +
@@ -1180,17 +1271,29 @@ export default function BulkTranslateTab({
 												(allInventory.counts.users || 0) +
 												(allInventory.counts.archives || 0)
 											: null,
+										pending: getScopePending('content'),
+									},
+									{
+										key: 'templates',
+										title: t('Template, Header, Footer & Synced Blocks', 'Templates, Header, Footer & Synced Blocks'),
+										desc: t(
+											'Template Elementor (header/footer/section), Block Theme template parts, Synced Patterns & blok hook tema (Blocksy/Astra/Kadence/GP).',
+											'Elementor templates (header/footer/section), Block Theme template parts, Synced Patterns & theme hook blocks.'
+										),
+										count: allInventory?.counts ? allInventory.counts.templates || 0 : null,
+										pending: getScopePending('templates'),
 									},
 									{
 										key: 'slugs',
 										title: t('Slug URL', 'URL Slugs'),
 										desc: t(
-											'Permalink UTF-8 bersih untuk seluruh Post, Halaman, CPT & Produk.',
-											'Clean UTF-8 permalinks for all Posts, Pages, CPTs & Products.'
+											'Permalink UTF-8 bersih untuk seluruh Post, Halaman, CPT & Produk publik.',
+											'Clean UTF-8 permalinks for all public Posts, Pages, CPTs & Products.'
 										),
 										count: allInventory?.counts
 											? (allInventory.counts.posts || 0) + (allInventory.counts.products || 0)
 											: null,
+										pending: getScopePending('slugs'),
 									},
 									{
 										key: 'seo',
@@ -1202,6 +1305,7 @@ export default function BulkTranslateTab({
 										count: allInventory?.counts
 											? (allInventory.counts.posts || 0) + (allInventory.counts.products || 0)
 											: null,
+										pending: getScopePending('seo'),
 									},
 									{
 										key: 'menusMedia',
@@ -1213,17 +1317,31 @@ export default function BulkTranslateTab({
 										count: allInventory?.counts
 											? (allInventory.counts.menu_items || 0) + (allInventory.counts.media || 0)
 											: null,
+										pending: getScopePending('menusMedia'),
 									},
 									{
 										key: 'termsSite',
-										title: t('Kategori & Situs', 'Terms & Site'),
+										title: t('Kategori, Identitas Situs & Widget', 'Taxonomies, Site Identity & Widgets'),
 										desc: t(
-											'Kategori, Tag, Taksonomi, Identitas Situs, Widget & paket bahasa WP Core/Tema/Plugin.',
-											'Categories, Tags, Taxonomies, Site Identity, Widgets & WP Core/Theme/Plugin strings.'
+											'Kategori, Tag, Taksonomi kustom, Nama/Tagline situs & Widget (Text, Custom HTML & Block).',
+											'Categories, Tags, Custom Taxonomies, Site Title/Tagline & Widgets (Text, Custom HTML & Block).'
 										),
 										count: allInventory?.counts
-											? (allInventory.counts.terms || 0) + (allInventory.counts.gettext_domains || 0) + 1
+											? (allInventory.counts.terms || 0) + (allInventory.counts.site_widgets || 1)
 											: null,
+										pending: getScopePending('termsSite'),
+									},
+									{
+										key: 'optionsGettext',
+										title: t('Opsi Tema/Plugin & Paket Bahasa (.po/.mo)', 'Theme/Plugin Options & Language Packs (.po/.mo)'),
+										desc: t(
+											'Opsi teks tema/plugin (wpml-config.xml / admin_texts), paket bahasa resmi WordPress.org (Core, Tema & Plugin) serta string .po/.mo aktif.',
+											'Theme/plugin option texts (wpml-config.xml / admin_texts), official WordPress.org packs (Core, Themes & Plugins) & active .po/.mo strings.'
+										),
+										count: allInventory?.counts
+											? (allInventory.counts.admin_texts || 0) + (allInventory.counts.gettext_domains || 0)
+											: null,
+										pending: getScopePending('optionsGettext'),
 									},
 								].map((opt) => (
 									<label
@@ -1238,15 +1356,86 @@ export default function BulkTranslateTab({
 										<div className="mlbs-scope-item-body">
 											<div className="mlbs-scope-item-head">
 												<strong>{opt.title}</strong>
-												{opt.count !== null && (
-													<span className="mlbs-badge mlbs-num">{opt.count} item</span>
-												)}
+												<div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+													{allInventoryLoading ? (
+														<span className="mlbs-badge mlbs-num">...</span>
+													) : (
+														<>
+															{opt.pending !== null && (
+																<span
+																	className="mlbs-badge mlbs-num"
+																	style={
+																		opt.pending === 0
+																			? { background: '#ecfdf5', color: '#047857', borderColor: '#a7f3d0' }
+																			: undefined
+																	}
+																>
+																	{opt.pending === 0
+																		? t('100% selesai', '100% done')
+																		: t(`${opt.pending} belum`, `${opt.pending} left`)}
+																</span>
+															)}
+															{opt.count !== null && (
+																<span className="mlbs-badge mlbs-num">{opt.count} item</span>
+															)}
+														</>
+													)}
+												</div>
 											</div>
 											<div className="mlbs-scope-item-desc">{opt.desc}</div>
 										</div>
 									</label>
 								))}
 							</div>
+
+							<div style={{ display: 'grid', gap: '8px', padding: '10px 12px', borderRadius: '8px', background: 'var(--ui-bg-subtle, #f8fafc)', border: '1px solid var(--ui-border, #e2e8f0)' }}>
+								<label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', cursor: 'pointer' }}>
+									<input
+										type="checkbox"
+										checked={allOnlyUntranslated}
+										onChange={(e) => setAllOnlyUntranslated(e.target.checked)}
+									/>
+									<span>
+										{t(
+											'Hanya terjemahkan item yang belum diterjemahkan atau usang (hemat token API)',
+											'Only translate untranslated or outdated items (saves API tokens)'
+										)}
+									</span>
+								</label>
+								<label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', cursor: 'pointer' }}>
+									<input
+										type="checkbox"
+										checked={allIncludeDrafts}
+										onChange={(e) => handleToggleIncludeDrafts(e.target.checked)}
+									/>
+									<span>
+										{t(
+											'Sertakan pos/halaman/template berstatus draf & privat',
+											'Include draft & private posts, pages & templates'
+										)}
+									</span>
+								</label>
+								<label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', cursor: 'pointer' }}>
+									<input
+										type="checkbox"
+										checked={allOverwriteManual}
+										onChange={(e) => setAllOverwriteManual(e.target.checked)}
+									/>
+									<span>
+										{t(
+											'Timpa terjemahan yang dikunci secara manual',
+											'Overwrite manually locked translations'
+										)}
+									</span>
+								</label>
+							</div>
+
+							<p style={{ margin: 0, fontSize: '11.5px', color: 'var(--ui-ink-muted, #64748b)', lineHeight: 1.45 }}>
+								{t(
+									'Catatan: String tema yang ditulis langsung di kode PHP tanpa gettext (__()) atau teks dinamis yang disuntikkan skrip pihak ketiga di browser diterjemahkan lewat Live Visual Editor.',
+									'Note: Hardcoded PHP theme strings without gettext (__()) or dynamic client-side third-party JS injections are translated via the Live Visual Editor.'
+								)}
+							</p>
 
 							<div className="mlbs-actions" style={{ marginTop: '4px', justifyContent: 'flex-end' }}>
 								<button type="button" className="mlbs-btn" onClick={() => setAllModalOpen(false)}>
@@ -1255,7 +1444,7 @@ export default function BulkTranslateTab({
 								<button
 									type="button"
 									className="mlbs-btn mlbs-btn-primary"
-									disabled={selectedScopeCount === 0}
+									disabled={selectedScopeCount === 0 || allInventoryLoading}
 									onClick={confirmStartAutoAll}
 								>
 									{t(

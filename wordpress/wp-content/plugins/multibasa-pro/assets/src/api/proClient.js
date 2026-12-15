@@ -15,7 +15,7 @@ export const api = {
 		return apiFetch({ path: `${BASE}/analytics/export-csv${qs ? `?${qs}` : ''}` });
 	},
 	clearAnalytics: () => apiFetch({ path: `${BASE}/analytics/clear`, method: 'POST' }),
-	getWizardInventory: () => apiFetch({ path: `${BASE}/translate/site-inventory` }),
+	getWizardInventory: (params = {}) => coreApi.getSiteInventory(params),
 	listJobs: () => apiFetch({ path: `${BASE}/jobs` }),
 	startJob: (data) => apiFetch({ path: `${BASE}/jobs/start`, method: 'POST', data }),
 	getJob: (id) => apiFetch({ path: `${BASE}/jobs/${id}` }),

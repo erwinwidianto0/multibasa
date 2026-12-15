@@ -248,7 +248,7 @@ final class ProRestController {
 	 * @param array<int, mixed> $raw_ids  Candidate item IDs or slugs.
 	 */
 	private function are_job_items_authorized( string $job_type, array $raw_ids ): bool {
-		$known_types = array( 'posts', 'woocommerce', 'seo', 'slugs', 'media', 'menus', 'comments', 'terms', 'users', 'archives', 'site', 'gettext' );
+		$known_types = array( 'posts', 'woocommerce', 'seo', 'slugs', 'media', 'menus', 'comments', 'terms', 'users', 'archives', 'site', 'gettext', 'admin_texts' );
 		if ( ! in_array( $job_type, $known_types, true ) || empty( $raw_ids ) ) {
 			return false;
 		}
@@ -258,6 +258,14 @@ final class ProRestController {
 					$slug = sanitize_key( (string) $raw_slug );
 					$pto  = '' !== $slug && function_exists( 'get_post_type_object' ) ? get_post_type_object( $slug ) : null;
 					if ( ! is_object( $pto ) || ! is_post_type_viewable( $pto ) ) {
+						return false;
+					}
+				}
+			} elseif ( 'admin_texts' === $job_type ) {
+				$all_entries = $this->plugin->admin_texts()->collect_configured_entries();
+				foreach ( $raw_ids as $raw_key ) {
+					$k = trim( (string) $raw_key );
+					if ( '' === $k || ! isset( $all_entries[ $k ] ) ) {
 						return false;
 					}
 				}
@@ -424,9 +432,21 @@ final class ProRestController {
 		$job_type         = sanitize_key( (string) ( $body['job_type'] ?? 'posts' ) );
 		$target_locale    = sanitize_text_field( (string) ( $body['target_locale'] ?? '' ) );
 		$raw_ids          = is_array( $body['ids'] ?? null ) ? $body['ids'] : array();
-		$ids              = 'archives' === $job_type
-			? array_values( array_filter( array_map( static fn( mixed $v ): string => sanitize_key( (string) $v ), $raw_ids ) ) )
-			: array_values( array_filter( array_map( 'absint', $raw_ids ) ) );
+		if ( 'archives' === $job_type ) {
+			$ids = array_values( array_filter( array_map( static fn( mixed $v ): string => sanitize_key( (string) $v ), $raw_ids ) ) );
+		} elseif ( 'admin_texts' === $job_type ) {
+			$all_entries = $this->plugin->admin_texts()->collect_configured_entries();
+			$ids         = array();
+			foreach ( $raw_ids as $raw_key ) {
+				$k = trim( (string) $raw_key );
+				if ( '' !== $k && isset( $all_entries[ $k ] ) ) {
+					$ids[] = $k;
+				}
+			}
+			$ids = array_values( array_unique( $ids ) );
+		} else {
+			$ids = array_values( array_filter( array_map( 'absint', $raw_ids ) ) );
+		}
 		$overwrite_manual = ! empty( $body['overwrite_manual'] );
 
 		if ( '' === $target_locale || empty( $ids ) ) {

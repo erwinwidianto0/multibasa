@@ -2273,7 +2273,7 @@
     "features.mod5_tag": "Temalar ve eklentiler",
     "features.mod5_title": "Tema metinlerini, düğmeleri ve eklenti etiketlerini çevirin",
     "features.mod6_batch": "Kuyruk: Otomatik Atlanır",
-    "features.mod6_desc": "Tarayıcı üzerinden Translate All ile tüm sitenizi etkileşimli olarak çevirin (ilerleme çubuğu ve Durdur kontrolüyle İçerik, URL Slug'ları, SEO ve Meta, Menüler ve Medya veya Taksonomiler ve Site seçerek) ya da otomatik is_manual düzenleme kilitleri ve Sözlük kurallarıyla metinleri yan yana iyileştirin.",
+    "features.mod6_desc": "Genel Bakış panelinde 10 kapsamdaki gerçek site çeviri tamamlanma oranını takip edin ve 7 kapsamlı Translate All ile tüm sitenizi tarayıcıdan etkileşimli olarak çevirin (İçerik, Şablon/Üstbilgi/Altbilgi, URL Slug'ları, SEO ve Meta, Menüler ve Medya, Taksonomiler ve Bileşenler ile Tema/Eklenti Seçenekleri ve .po/.mo paketleri, ilerleme çubuğu ve Durdur kontrolüyle) ya da otomatik is_manual kilitleri ve Sözlük kurallarıyla yan yana düzenleyin.",
     "features.mod6_edited": "Durum: Manuel Kilitli",
     "features.mod6_pt1": "Tarayıcıda etkileşimli Translate All düğmesi ve kapsam seçimi + yan yana manuel düzenleyici",
     "features.mod6_pt2": "Sözlük kuralları marka adlarını ve ürün terimlerini her yerde tutarlı tutar",

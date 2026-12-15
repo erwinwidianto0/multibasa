@@ -760,65 +760,17 @@ final class RestController {
 			? '' !== trim( (string) ( $settings['libretranslate_url'] ?? '' ) )
 			: ! empty( $keys[ $active_provider ]['has_key'] );
 
-		$targets = array_values( (array) ( $settings['target_locales'] ?? array() ) );
+		$targets    = array_values( (array) ( $settings['target_locales'] ?? array() ) );
+		$can_manage = Roles::can_manage();
 
-		// Compute per-language coverage matrix across all published public posts, pages & CPTs.
-		$public_types     = ContentTranslator::get_public_post_types();
-		$stats_query_args = array(
-			'post_type'      => $public_types,
-			'post_status'    => 'publish',
-			'posts_per_page' => 250,
-			'fields'         => 'ids',
-			'no_found_rows'  => true,
-		);
-		if ( ! current_user_can( 'edit_others_posts' ) ) {
-			$stats_query_args['has_password'] = false;
-		}
-		$published_ids = get_posts( $stats_query_args );
-		$published_ids = array_values( array_map( 'intval', is_array( $published_ids ) ? $published_ids : array() ) );
-		$total_posts   = count( $published_ids );
-
-		$per_loc_counts = array();
-		foreach ( $targets as $tloc ) {
-			$per_loc_counts[ (string) $tloc ] = array(
-				'translated' => 0,
-				'outdated'   => 0,
-			);
-		}
-
-		$outdated_total = 0;
-		foreach ( $published_ids as $pid ) {
-			$status_map = $this->plugin->content()->get_post_status_map( $pid );
-			foreach ( $targets as $tloc ) {
-				$loc_str = (string) $tloc;
-				$st      = (string) ( $status_map[ $loc_str ]['status'] ?? 'untranslated' );
-				if ( in_array( $st, array( 'translated', 'manual' ), true ) ) {
-					++$per_loc_counts[ $loc_str ]['translated'];
-				} elseif ( 'outdated' === $st ) {
-					++$per_loc_counts[ $loc_str ]['outdated'];
-					++$outdated_total;
-				}
-			}
-		}
-
-		// Count manual entries per locale via prepared SQL.
-		global $wpdb;
-		$t_table       = \MultiBasa\Database\Schema::translations_table();
-		$manual_by_loc = array();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$manual_rows = $wpdb->get_results(
-			$wpdb->prepare(
-				'SELECT target_locale, COUNT(*) AS cnt FROM %i WHERE is_manual = %d GROUP BY target_locale',
-				$t_table,
-				1
-			),
-			ARRAY_A
-		);
-		if ( is_array( $manual_rows ) ) {
-			foreach ( $manual_rows as $mr ) {
-				$manual_by_loc[ (string) $mr['target_locale'] ] = (int) $mr['cnt'];
-			}
-		}
+		// Compute unified full-site translation coverage across ALL MultiBasa scopes (posts/products/CPTs,
+		// template blocks, URL slugs, SEO meta, taxonomies, menus/media, site/widgets, community, admin_texts, gettext).
+		$coverage_data  = $this->collect_site_coverage_and_inventory( false, false, $can_manage );
+		$site_coverage  = $coverage_data['site_coverage'];
+		$outdated_total = (int) ( $site_coverage['outdated_units'] ?? 0 );
+		$per_loc_site   = $coverage_data['per_locale_summary'];
+		$manual_by_loc  = $coverage_data['manual_by_locale'];
+		$total_posts    = count( $coverage_data['post_ids'] ) + count( $coverage_data['product_ids'] );
 
 		$home_raw          = (string) get_option( 'home', home_url( '/' ) );
 		$language_coverage = array();
@@ -831,9 +783,15 @@ final class RestController {
 				'flag'   => 'un',
 			);
 			$loc_url    = $this->plugin->router()->get_url_for_locale( trailingslashit( $home_raw ), $loc_str );
-			$tr_posts   = (int) ( $per_loc_counts[ $loc_str ]['translated'] ?? 0 );
-			$out_posts  = (int) ( $per_loc_counts[ $loc_str ]['outdated'] ?? 0 );
-			$pct        = $total_posts > 0 ? (int) round( ( $tr_posts / $total_posts ) * 100 ) : 0;
+			$loc_sum    = $per_loc_site[ $loc_str ] ?? array();
+			$tr_posts   = (int) ( $loc_sum['translated_posts'] ?? 0 );
+			$out_posts  = (int) ( $loc_sum['outdated_posts'] ?? 0 );
+			$post_pct   = $total_posts > 0 ? self::compute_honest_percent( $tr_posts, $total_posts ) : 100;
+			$site_tot   = (int) ( $loc_sum['total_units'] ?? 0 );
+			$site_tr    = (int) ( $loc_sum['translated_units'] ?? 0 );
+			$site_rem   = (int) ( $loc_sum['remaining_units'] ?? 0 );
+			$site_out   = (int) ( $loc_sum['outdated_units'] ?? 0 );
+			$site_pct   = (int) ( $loc_sum['percent'] ?? 0 );
 
 			$language_coverage[] = array(
 				'locale'           => $loc_str,
@@ -845,13 +803,17 @@ final class RestController {
 				'total_posts'      => $total_posts,
 				'translated_posts' => $tr_posts,
 				'outdated_posts'   => $out_posts,
+				'post_percent'     => $post_pct,
+				'site_total'       => $site_tot,
+				'site_translated'  => $site_tr,
+				'site_remaining'   => $site_rem,
+				'site_outdated'    => $site_out,
 				'manual_entries'   => (int) ( $manual_by_loc[ $loc_str ] ?? 0 ),
 				'total_entries'    => (int) ( $trans['by_locale'][ $loc_str ] ?? 0 ),
-				'percent'          => min( 100, max( 0, $pct ) ),
+				'percent'          => $site_pct,
 			);
 		}
 
-		$can_manage  = Roles::can_manage();
 		$recent_logs = array();
 		if ( $can_manage ) {
 			// Recent API logs & diagnostics (10 latest entries — never contains API keys; Administrator only).
@@ -918,6 +880,7 @@ final class RestController {
 			'usage'             => $usage,
 			'outdated_total'    => $outdated_total,
 			'language_coverage' => $language_coverage,
+			'site_coverage'     => $site_coverage,
 			'system_health'     => $system_health,
 			'compatibility'     => $compat_summary,
 			'recent_logs'       => $recent_logs,
@@ -4673,11 +4636,16 @@ final class RestController {
 			);
 		}
 
-		$results = $this->plugin->gettext()->install_core_language_packs( $locales );
+		$results              = $this->plugin->gettext()->install_core_language_packs( $locales );
+		$plugin_theme_results = array();
+		if ( ! empty( $body['include_plugins_themes'] ) ) {
+			$plugin_theme_results = $this->plugin->gettext()->install_official_plugin_theme_packs( $locales );
+		}
 		return rest_ensure_response(
 			array(
 				'ok'                     => true,
 				'results'                => $results,
+				'plugin_theme_results'   => $plugin_theme_results,
 				'installed_core_locales' => $this->plugin->gettext()->get_installed_core_locales(),
 			)
 		);
@@ -4750,60 +4718,129 @@ final class RestController {
 	}
 
 	/**
-	 * Full-site object inventory for interactive browser-paced "Translate All" runs.
+	 * Compute an honest integer percentage (`0..100`) that never rounds up to `100`
+	 * when at least one item remains untranslated or outdated.
 	 */
-	public function get_site_inventory(): \WP_REST_Response {
-		$all_types   = ContentTranslator::get_public_post_types();
-		$product_ids = array();
-		$post_ids    = array();
+	private static function compute_honest_percent( int $translated, int $total ): int {
+		if ( $total <= 0 ) {
+			return 100;
+		}
+		if ( $translated >= $total ) {
+			return 100;
+		}
+		if ( $translated <= 0 ) {
+			return 0;
+		}
+		$pct = (int) round( ( $translated / $total ) * 100 );
+		return min( 99, max( 1, $pct ) );
+	}
 
-		$non_product_types = array_values( array_diff( $all_types, array( 'product' ) ) );
+	/**
+	 * Single-source-of-truth site coverage & full-site inventory collector used by BOTH
+	 * `GET /stats` (Overview percentages) and `GET /translate/site-inventory` (Translate All).
+	 *
+	 * Runs lightweight SQL-aggregated lookups without N+1 per-post queries or arbitrary 250-post caps.
+	 *
+	 * @param bool $include_drafts           Include draft & private posts alongside published posts.
+	 * @param bool $include_inactive_gettext Include inactive themes & plugins in `.po/.mo` domain inventory.
+	 * @param bool $can_manage               Whether the current user is an Administrator (`manage_options`).
+	 * @return array<string, mixed>
+	 */
+	private function collect_site_coverage_and_inventory( bool $include_drafts, bool $include_inactive_gettext, bool $can_manage ): array {
+		$settings      = $this->plugin->settings()->all();
+		$targets       = array_values( array_filter( array_map( 'strval', (array) ( $settings['target_locales'] ?? array() ) ) ) );
+		$source_locale = (string) ( $settings['source_locale'] ?? 'id_ID' );
+		$statuses      = $include_drafts ? array( 'publish', 'draft', 'private' ) : array( 'publish' );
+		$hide_pw       = ! current_user_can( 'edit_others_posts' );
+		$can_wc        = class_exists( 'WooCommerce' ) && ! empty( $settings['enable_woocommerce'] );
+
+		// 1. Public content posts & products (excluding `_mlbs_excluded` and `elementor_library` templates).
+		$content_types     = ContentTranslator::get_public_content_post_types();
+		$non_product_types = array_values( array_diff( $content_types, array( 'product' ) ) );
+		$post_ids          = array();
+		$product_ids       = array();
+
 		if ( ! empty( $non_product_types ) ) {
-			$raw_posts = get_posts(
-				array(
-					'post_type'      => $non_product_types,
-					'post_status'    => array( 'publish', 'draft', 'private' ),
-					'posts_per_page' => 2500,
-					'fields'         => 'ids',
-					'no_found_rows'  => true,
-				)
+			$post_args = array(
+				'post_type'      => $non_product_types,
+				'post_status'    => $statuses,
+				'posts_per_page' => 2500,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
 			);
-			$post_ids  = array_values( array_map( 'intval', is_array( $raw_posts ) ? $raw_posts : array() ) );
+			if ( $hide_pw ) {
+				$post_args['has_password'] = false;
+			}
+			$raw_posts = get_posts( $post_args );
+			if ( is_array( $raw_posts ) ) {
+				foreach ( $raw_posts as $raw_pid ) {
+					$pid = (int) $raw_pid;
+					if ( $pid > 0 && ! ContentTranslator::is_excluded_post( $pid ) ) {
+						$post_ids[] = $pid;
+					}
+				}
+			}
 		}
 
-		if ( in_array( 'product', $all_types, true ) ) {
-			$raw_prods   = get_posts(
-				array(
-					'post_type'      => 'product',
-					'post_status'    => array( 'publish', 'draft', 'private' ),
-					'posts_per_page' => 2500,
-					'fields'         => 'ids',
-					'no_found_rows'  => true,
-				)
+		if ( in_array( 'product', $content_types, true ) ) {
+			$prod_args = array(
+				'post_type'      => 'product',
+				'post_status'    => $statuses,
+				'posts_per_page' => 2500,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
 			);
-			$product_ids = array_values( array_map( 'intval', is_array( $raw_prods ) ? $raw_prods : array() ) );
+			if ( $hide_pw ) {
+				$prod_args['has_password'] = false;
+			}
+			$raw_prods = get_posts( $prod_args );
+			if ( is_array( $raw_prods ) ) {
+				foreach ( $raw_prods as $raw_pid ) {
+					$pid = (int) $raw_pid;
+					if ( $pid > 0 && ! ContentTranslator::is_excluded_post( $pid ) ) {
+						$product_ids[] = $pid;
+					}
+				}
+			}
 		}
 
-		$tax_meta = ContentTranslator::get_public_taxonomies();
-		$term_ids = array();
+		$public_post_ids = array_values( array_unique( array_merge( $post_ids, $product_ids ) ) );
+
+		// 2. Template / Header / Footer / Synced Pattern / Theme Hook Blocks (Administrator-only visibility).
+		$template_ids = $can_manage ? ContentTranslator::collect_template_block_ids( $include_drafts ) : array();
+
+		// Prime post cache once for source hash comparison across posts, products & templates.
+		$all_post_obj_ids = array_values( array_unique( array_merge( $public_post_ids, $template_ids ) ) );
+		if ( ! empty( $all_post_obj_ids ) && function_exists( '_prime_post_caches' ) ) {
+			_prime_post_caches( $all_post_obj_ids, false, false );
+		}
+
+		// 3. Public Taxonomies.
+		$tax_meta     = ContentTranslator::get_public_taxonomies();
+		$term_ids     = array();
+		$term_hashes  = array();
 		foreach ( $tax_meta as $tx ) {
 			$slug  = (string) ( $tx['slug'] ?? '' );
 			$terms = '' !== $slug ? get_terms(
 				array(
 					'taxonomy'   => $slug,
 					'hide_empty' => false,
-					'fields'     => 'ids',
 					'number'     => 1000,
 				)
 			) : array();
 			if ( is_array( $terms ) ) {
-				foreach ( $terms as $tid ) {
-					$term_ids[] = (int) $tid;
+				foreach ( $terms as $term_obj ) {
+					if ( $term_obj instanceof \WP_Term && $term_obj->term_id > 0 ) {
+						$tid                 = (int) $term_obj->term_id;
+						$term_ids[]          = $tid;
+						$term_hashes[ $tid ] = $this->plugin->translations()->hash_text( (string) $term_obj->name );
+					}
 				}
 			}
 		}
-		$term_ids = array_values( array_unique( array_filter( $term_ids, static fn( int $id ): bool => $id > 0 ) ) );
+		$term_ids = array_values( array_unique( $term_ids ) );
 
+		// 4. Navigation Menu items & Media Library images.
 		$menu_item_ids = array();
 		$wp_menus      = function_exists( 'wp_get_nav_menus' ) ? wp_get_nav_menus() : array();
 		if ( is_array( $wp_menus ) ) {
@@ -4837,8 +4874,9 @@ final class RestController {
 				'no_found_rows'  => true,
 			)
 		);
-		$media_ids = array_values( array_map( 'intval', is_array( $raw_media ) ? $raw_media : array() ) );
+		$media_ids = array_values( array_filter( array_map( 'intval', is_array( $raw_media ) ? $raw_media : array() ), static fn( int $id ): bool => $id > 0 ) );
 
+		// 5. Comments, Author Bios & CPT Archives.
 		$raw_comments = get_comments(
 			array(
 				'status' => 'approve',
@@ -4846,7 +4884,7 @@ final class RestController {
 				'number' => 1000,
 			)
 		);
-		$comment_ids  = array_values( array_filter( array_map( 'intval', is_array( $raw_comments ) ? $raw_comments : array() ) ) );
+		$comment_ids  = array_values( array_filter( array_map( 'intval', is_array( $raw_comments ) ? $raw_comments : array() ), static fn( int $id ): bool => $id > 0 ) );
 
 		$user_ids  = array();
 		$raw_users = get_users(
@@ -4871,51 +4909,645 @@ final class RestController {
 			}
 		}
 
-		$domains         = $this->plugin->gettext()->scan_domains();
+		// 6. Site Identity & Active Widgets (`widget_text`, `widget_block`, `widget_custom_html`).
+		$site_fields = array();
+		$blogname    = (string) get_option( 'blogname', '' );
+		$blogdesc    = (string) get_option( 'blogdescription', '' );
+		if ( '' !== trim( $blogname ) ) {
+			$site_fields['blogname'] = $this->plugin->translations()->hash_text( $blogname );
+		}
+		if ( '' !== trim( $blogdesc ) ) {
+			$site_fields['blogdescription'] = $this->plugin->translations()->hash_text( $blogdesc );
+		}
+		$widget_fields = ContentTranslator::collect_translatable_widget_fields();
+		$widget_hashes = array();
+		foreach ( $widget_fields as $wf ) {
+			$widget_hashes[] = array(
+				'field_key' => $wf['field_key'],
+				'hash'      => $this->plugin->translations()->hash_text( $wf['source'] ),
+			);
+		}
+		$site_widgets_total = count( $site_fields ) + count( $widget_hashes );
+
+		// 7. Theme & Plugin Options (`admin_texts` / `wpml-config.xml` — non-URL entries, Administrator only).
+		$admin_text_entries = array();
+		$admin_text_keys    = array();
+		if ( $can_manage ) {
+			foreach ( $this->plugin->admin_texts()->collect_configured_entries() as $fk => $entry ) {
+				if ( ! empty( $entry['is_url'] ) || '' === trim( (string) ( $entry['source_text'] ?? '' ) ) ) {
+					continue;
+				}
+				$admin_text_keys[]         = (string) $fk;
+				$admin_text_entries[ $fk ] = $this->plugin->translations()->hash_text( (string) $entry['source_text'] );
+			}
+		}
+
+		// 8. Gettext `.po/.mo` Domains (prioritizing active domains by default).
+		$raw_domains     = $this->plugin->gettext()->scan_domains();
 		$gettext_domains = array();
-		if ( is_array( $domains ) ) {
-			foreach ( $domains as $d ) {
-				if ( is_array( $d ) && ! empty( $d['domain'] ) ) {
-					$gettext_domains[] = array(
-						'domain' => (string) $d['domain'],
-						'name'   => (string) ( $d['name'] ?? $d['domain'] ),
-						'type'   => (string) ( $d['type'] ?? 'plugin' ),
-					);
+		$active_domains  = array();
+		if ( is_array( $raw_domains ) ) {
+			foreach ( $raw_domains as $d ) {
+				if ( ! is_array( $d ) || empty( $d['domain'] ) ) {
+					continue;
+				}
+				$dom_item = array(
+					'domain'    => (string) $d['domain'],
+					'name'      => (string) ( $d['name'] ?? $d['domain'] ),
+					'type'      => (string) ( $d['type'] ?? 'plugin' ),
+					'slug'      => (string) ( $d['slug'] ?? $d['domain'] ),
+					'is_active' => ! empty( $d['is_active'] ),
+				);
+				if ( $dom_item['is_active'] ) {
+					$active_domains[] = $dom_item;
+				}
+				if ( $include_inactive_gettext || $dom_item['is_active'] ) {
+					$gettext_domains[] = $dom_item;
 				}
 			}
 		}
 
-		$targets       = array_values( (array) $this->plugin->settings()->get( 'target_locales', array() ) );
-		$source_locale = (string) $this->plugin->settings()->get( 'source_locale', 'id_ID' );
+		// Single fast SQL scan of all published non-empty translation metadata rows (no text blobs hydrated).
+		global $wpdb;
+		$t_table       = \MultiBasa\Database\Schema::translations_table();
+		$targets_set   = array_flip( $targets );
+		$manual_by_loc = array();
+		$idx_post      = array(); // [loc][pid][field_key] = source_hash
+		$idx_elementor = array(); // [loc][pid] = true
+		$idx_seo       = array(); // [loc][pid] = true
+		$idx_term      = array(); // [loc][tid] = source_hash
+		$idx_media     = array(); // [loc][aid] = true
+		$idx_comment   = array(); // [loc][cid] = true
+		$idx_user      = array(); // [loc][uid] = true
+		$idx_archive   = array(); // [loc][slug] = true
+		$idx_site      = array(); // [loc][field_key] = source_hash
+		$idx_widget    = array(); // [loc][field_key][source_hash] = true
+		$idx_option    = array(); // [loc][field_key][source_hash] = true
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$tr_rows = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT object_type, object_id, field_key, target_locale, source_hash, is_manual FROM %i WHERE status = %s AND translated_text <> %s',
+				$t_table,
+				'published',
+				''
+			),
+			ARRAY_A
+		);
+		if ( is_array( $tr_rows ) ) {
+			foreach ( $tr_rows as $r ) {
+				$loc = (string) ( $r['target_locale'] ?? '' );
+				if ( 1 === (int) ( $r['is_manual'] ?? 0 ) ) {
+					$manual_by_loc[ $loc ] = (int) ( $manual_by_loc[ $loc ] ?? 0 ) + 1;
+				}
+				if ( ! isset( $targets_set[ $loc ] ) ) {
+					continue;
+				}
+				$otype = (string) ( $r['object_type'] ?? '' );
+				$oid   = (int) ( $r['object_id'] ?? 0 );
+				$fk    = (string) ( $r['field_key'] ?? '' );
+				$sh    = (string) ( $r['source_hash'] ?? '' );
+
+				if ( 'post' === $otype && $oid > 0 ) {
+					$idx_post[ $loc ][ $oid ][ $fk ] = $sh;
+					if ( in_array( $fk, array( '_wp_attachment_image_alt', 'post_excerpt', 'post_title' ), true ) ) {
+						$idx_media[ $loc ][ $oid ] = true;
+					}
+				} elseif ( 'elementor' === $otype && $oid > 0 ) {
+					$idx_elementor[ $loc ][ $oid ] = true;
+				} elseif ( 'seo' === $otype && $oid > 0 ) {
+					$idx_seo[ $loc ][ $oid ] = true;
+				} elseif ( 'term' === $otype && $oid > 0 && 'name' === $fk ) {
+					$idx_term[ $loc ][ $oid ] = $sh;
+				} elseif ( 'media' === $otype && $oid > 0 ) {
+					$idx_media[ $loc ][ $oid ] = true;
+				} elseif ( 'comment' === $otype && $oid > 0 ) {
+					$idx_comment[ $loc ][ $oid ] = true;
+				} elseif ( 'user' === $otype && $oid > 0 ) {
+					$idx_user[ $loc ][ $oid ] = true;
+				} elseif ( 'archive' === $otype && '' !== $fk ) {
+					$arch_slug = explode( ':', $fk, 2 )[0];
+					if ( '' !== $arch_slug ) {
+						$idx_archive[ $loc ][ $arch_slug ] = true;
+					}
+				} elseif ( 'site' === $otype ) {
+					$idx_site[ $loc ][ $fk ] = $sh;
+				} elseif ( 'widget' === $otype ) {
+					$idx_widget[ $loc ][ $fk ][ $sh ] = true;
+				} elseif ( 'option' === $otype ) {
+					$idx_option[ $loc ][ $fk ][ $sh ] = true;
+				}
+			}
+		}
+
+		// Precompute post title/content hashes once for O(1) outdated detection across all target locales.
+		$post_hash_meta = array();
+		foreach ( $all_post_obj_ids as $pid ) {
+			$p_obj = get_post( $pid );
+			if ( ! ( $p_obj instanceof \WP_Post ) ) {
+				continue;
+			}
+			$post_hash_meta[ $pid ] = array(
+				'title_hash'   => $this->plugin->translations()->hash_text( (string) $p_obj->post_title ),
+				'content_hash' => '' !== trim( (string) $p_obj->post_content )
+					? $this->plugin->translations()->hash_text( (string) $p_obj->post_content )
+					: '',
+				'has_slug'     => '' !== trim( (string) $p_obj->post_name ),
+			);
+		}
+
+		// Fast `.mo` / official language pack lookup set for active Gettext domains.
+		$installed_core_set = array_flip( $this->plugin->gettext()->get_installed_core_locales() );
+		$official_packs     = get_option( 'mlbs_official_packs', array() );
+		if ( ! is_array( $official_packs ) ) {
+			$official_packs = array();
+		}
+		$storage     = $this->plugin->gettext()->compiler()->storage();
+		$mo_basenames = array();
+		$scan_mo_dirs = array_filter(
+			array(
+				$this->plugin->gettext()->get_read_dir(),
+				defined( 'WP_LANG_DIR' ) ? WP_LANG_DIR . '/plugins' : '',
+				defined( 'WP_LANG_DIR' ) ? WP_LANG_DIR . '/themes' : '',
+			)
+		);
+		foreach ( $scan_mo_dirs as $mo_dir ) {
+			foreach ( $storage->list_directory_files( $mo_dir, '.mo' ) as $mo_path ) {
+				$mo_basenames[ basename( (string) $mo_path ) ] = true;
+			}
+		}
+
+		$is_domain_translated = static function ( array $dom, string $loc ) use ( $installed_core_set, $official_packs, $mo_basenames ): bool {
+			if ( 'en_US' === $loc ) {
+				return true;
+			}
+			$domain = (string) ( $dom['domain'] ?? '' );
+			$slug   = (string) ( $dom['slug'] ?? $domain );
+			if ( 'default' === $domain ) {
+				return isset( $installed_core_set[ $loc ] ) || isset( $mo_basenames[ 'default-' . $loc . '.mo' ] );
+			}
+			if ( isset( $mo_basenames[ $domain . '-' . $loc . '.mo' ] ) ) {
+				return true;
+			}
+			if ( '' !== $slug && isset( $official_packs[ $slug . '-' . $loc ] ) ) {
+				return true;
+			}
+			return isset( $official_packs[ $domain . '-' . $loc ] );
+		};
+
+		// Evaluate every scope per locale cleanly.
+		$scope_defs = array(
+			'content'      => array(
+				'label_id' => 'Konten & Produk',
+				'label_en' => 'Content & Products',
+				'tab'      => 'content',
+				'subtab'   => 'posts',
+			),
+			'templates'    => array(
+				'label_id' => 'Blok Template, Header & Footer',
+				'label_en' => 'Templates, Headers & Footers',
+				'tab'      => 'content',
+				'subtab'   => 'posts',
+			),
+			'slugs'        => array(
+				'label_id' => 'Slug URL (UTF-8)',
+				'label_en' => 'URL Slugs (UTF-8)',
+				'tab'      => 'content',
+				'subtab'   => 'slugs',
+			),
+			'seo'          => array(
+				'label_id' => 'SEO & Meta',
+				'label_en' => 'SEO & Meta',
+				'tab'      => 'content',
+				'subtab'   => 'seo',
+			),
+			'taxonomies'   => array(
+				'label_id' => 'Kategori, Tag & Taksonomi',
+				'label_en' => 'Categories, Tags & Taxonomies',
+				'tab'      => 'content',
+				'subtab'   => 'taxonomies',
+			),
+			'menus_media'  => array(
+				'label_id' => 'Menu Navigasi & Media',
+				'label_en' => 'Menus & Media Library',
+				'tab'      => 'content',
+				'subtab'   => 'menus',
+			),
+			'site_widgets' => array(
+				'label_id' => 'Identitas Situs & Widget',
+				'label_en' => 'Site Identity & Widgets',
+				'tab'      => 'content',
+				'subtab'   => 'taxonomies',
+			),
+			'community'    => array(
+				'label_id' => 'Komentar, Penulis & Arsip',
+				'label_en' => 'Comments, Authors & Archives',
+				'tab'      => 'content',
+				'subtab'   => 'posts',
+			),
+			'admin_texts'  => array(
+				'label_id' => 'Opsi Tema & Plugin',
+				'label_en' => 'Theme & Plugin Options',
+				'tab'      => 'content',
+				'subtab'   => 'admin-texts',
+			),
+			'gettext'      => array(
+				'label_id' => 'Katalog .po/.mo Tema, Plugin & Core',
+				'label_en' => 'Theme, Plugin & Core .po/.mo',
+				'tab'      => 'gettext',
+				'subtab'   => '',
+			),
+		);
+
+		$scope_totals      = array();
+		$per_locale_summary = array();
+		$pending_by_locale = array();
+		$pending_counts    = array();
+
+		foreach ( $scope_defs as $skey => $sdef ) {
+			$scope_totals[ $skey ] = array(
+				'key'        => $skey,
+				'label_id'   => $sdef['label_id'],
+				'label_en'   => $sdef['label_en'],
+				'tab'        => $sdef['tab'],
+				'subtab'     => $sdef['subtab'],
+				'total'      => 0,
+				'translated' => 0,
+				'outdated'   => 0,
+				'remaining'  => 0,
+				'percent'    => 100,
+				'per_locale' => array(),
+			);
+		}
+
+		$eval_post_state = static function ( int $pid, string $loc ) use ( $idx_post, $idx_elementor, $post_hash_meta ): string {
+			$fields = $idx_post[ $loc ][ $pid ] ?? array();
+			$has_el = ! empty( $idx_elementor[ $loc ][ $pid ] );
+			$has_t  = isset( $fields['post_title'] );
+			$has_c  = isset( $fields['post_content'] );
+			if ( ! $has_t && ! $has_c && ! $has_el ) {
+				return 'untranslated';
+			}
+			$meta = $post_hash_meta[ $pid ] ?? null;
+			if ( is_array( $meta ) ) {
+				if ( $has_t && (string) $fields['post_title'] !== $meta['title_hash'] ) {
+					return 'outdated';
+				}
+				if ( '' !== $meta['content_hash'] && $has_c && (string) $fields['post_content'] !== $meta['content_hash'] ) {
+					return 'outdated';
+				}
+			}
+			return 'translated';
+		};
+
+		foreach ( $targets as $loc ) {
+			$pend = array(
+				'post_ids'            => array(),
+				'product_ids'         => array(),
+				'template_ids'        => array(),
+				'slug_ids'            => array(),
+				'seo_ids'             => array(),
+				'term_ids'            => array(),
+				'menu_item_ids'       => array(),
+				'media_ids'           => array(),
+				'comment_ids'         => array(),
+				'user_ids'            => array(),
+				'archive_slugs'       => array(),
+				'admin_text_keys'     => array(),
+				'site_widgets_needed' => false,
+				'gettext_domains'     => array(),
+			);
+
+			// Scope 1: content (posts + products)
+			$c_tr  = 0;
+			$c_out = 0;
+			foreach ( $post_ids as $pid ) {
+				$st = $eval_post_state( $pid, $loc );
+				if ( 'translated' === $st ) {
+					++$c_tr;
+				} else {
+					if ( 'outdated' === $st ) {
+						++$c_out;
+					}
+					$pend['post_ids'][] = $pid;
+				}
+			}
+			foreach ( $product_ids as $pid ) {
+				$st = $eval_post_state( $pid, $loc );
+				if ( 'translated' === $st ) {
+					++$c_tr;
+				} else {
+					if ( 'outdated' === $st ) {
+						++$c_out;
+					}
+					$pend['product_ids'][] = $pid;
+				}
+			}
+			$c_tot = count( $public_post_ids );
+
+			// Scope 2: templates (header/footer/synced patterns/content blocks)
+			$tpl_tr  = 0;
+			$tpl_out = 0;
+			foreach ( $template_ids as $pid ) {
+				$st = $eval_post_state( $pid, $loc );
+				if ( 'translated' === $st ) {
+					++$tpl_tr;
+				} else {
+					if ( 'outdated' === $st ) {
+						++$tpl_out;
+					}
+					$pend['template_ids'][] = $pid;
+				}
+			}
+			$tpl_tot = count( $template_ids );
+
+			// Scope 3: slugs (public posts & products only — never internal templates)
+			$sl_tot = 0;
+			$sl_tr  = 0;
+			foreach ( $public_post_ids as $pid ) {
+				if ( empty( $post_hash_meta[ $pid ]['has_slug'] ) ) {
+					continue;
+				}
+				++$sl_tot;
+				if ( isset( $idx_post[ $loc ][ $pid ]['slug'] ) ) {
+					++$sl_tr;
+				} else {
+					$pend['slug_ids'][] = $pid;
+				}
+			}
+
+			// Scope 4: seo (public posts & products only)
+			$seo_tot = count( $public_post_ids );
+			$seo_tr  = 0;
+			foreach ( $public_post_ids as $pid ) {
+				if ( ! empty( $idx_seo[ $loc ][ $pid ] ) ) {
+					++$seo_tr;
+				} else {
+					$pend['seo_ids'][] = $pid;
+				}
+			}
+
+			// Scope 5: taxonomies
+			$tx_tot = count( $term_ids );
+			$tx_tr  = 0;
+			$tx_out = 0;
+			foreach ( $term_ids as $tid ) {
+				if ( ! isset( $idx_term[ $loc ][ $tid ] ) ) {
+					$pend['term_ids'][] = $tid;
+				} elseif ( isset( $term_hashes[ $tid ] ) && $idx_term[ $loc ][ $tid ] !== $term_hashes[ $tid ] ) {
+					++$tx_out;
+					$pend['term_ids'][] = $tid;
+				} else {
+					++$tx_tr;
+				}
+			}
+
+			// Scope 6: menus & media
+			$mm_tot = count( $menu_item_ids ) + count( $media_ids );
+			$mm_tr  = 0;
+			foreach ( $menu_item_ids as $mid ) {
+				if ( isset( $idx_post[ $loc ][ $mid ]['post_title'] ) ) {
+					++$mm_tr;
+				} else {
+					$pend['menu_item_ids'][] = $mid;
+				}
+			}
+			foreach ( $media_ids as $aid ) {
+				if ( ! empty( $idx_media[ $loc ][ $aid ] ) ) {
+					++$mm_tr;
+				} else {
+					$pend['media_ids'][] = $aid;
+				}
+			}
+
+			// Scope 7: site identity & widgets
+			$sw_tot = $site_widgets_total;
+			$sw_tr  = 0;
+			foreach ( $site_fields as $sfk => $sh ) {
+				if ( isset( $idx_site[ $loc ][ $sfk ] ) && $idx_site[ $loc ][ $sfk ] === $sh ) {
+					++$sw_tr;
+				} else {
+					$pend['site_widgets_needed'] = true;
+				}
+			}
+			foreach ( $widget_hashes as $wh ) {
+				if ( ! empty( $idx_widget[ $loc ][ $wh['field_key'] ][ $wh['hash'] ] ) ) {
+					++$sw_tr;
+				} else {
+					$pend['site_widgets_needed'] = true;
+				}
+			}
+
+			// Scope 8: comments, author bios & CPT archives
+			$cm_tot = count( $comment_ids ) + count( $user_ids ) + count( $archive_slugs );
+			$cm_tr  = 0;
+			foreach ( $comment_ids as $cid ) {
+				if ( ! empty( $idx_comment[ $loc ][ $cid ] ) ) {
+					++$cm_tr;
+				} else {
+					$pend['comment_ids'][] = $cid;
+				}
+			}
+			foreach ( $user_ids as $uid ) {
+				if ( ! empty( $idx_user[ $loc ][ $uid ] ) ) {
+					++$cm_tr;
+				} else {
+					$pend['user_ids'][] = $uid;
+				}
+			}
+			foreach ( $archive_slugs as $as ) {
+				if ( ! empty( $idx_archive[ $loc ][ $as ] ) ) {
+					++$cm_tr;
+				} else {
+					$pend['archive_slugs'][] = $as;
+				}
+			}
+
+			// Scope 9: Theme & Plugin Options (`admin_texts`)
+			$at_tot = count( $admin_text_entries );
+			$at_tr  = 0;
+			foreach ( $admin_text_entries as $fk => $sh ) {
+				if ( ! empty( $idx_option[ $loc ][ $fk ][ $sh ] ) ) {
+					++$at_tr;
+				} else {
+					$pend['admin_text_keys'][] = (string) $fk;
+				}
+			}
+
+			// Scope 10: Active Gettext `.po/.mo` domains
+			$gt_tot = count( $active_domains );
+			$gt_tr  = 0;
+			foreach ( $active_domains as $dom ) {
+				if ( $is_domain_translated( $dom, $loc ) ) {
+					++$gt_tr;
+				} else {
+					$pend['gettext_domains'][] = $dom;
+				}
+			}
+
+			$loc_scopes = array(
+				'content'      => array( $c_tot, $c_tr, $c_out ),
+				'templates'    => array( $tpl_tot, $tpl_tr, $tpl_out ),
+				'slugs'        => array( $sl_tot, $sl_tr, 0 ),
+				'seo'          => array( $seo_tot, $seo_tr, 0 ),
+				'taxonomies'   => array( $tx_tot, $tx_tr, $tx_out ),
+				'menus_media'  => array( $mm_tot, $mm_tr, 0 ),
+				'site_widgets' => array( $sw_tot, $sw_tr, 0 ),
+				'community'    => array( $cm_tot, $cm_tr, 0 ),
+				'admin_texts'  => array( $at_tot, $at_tr, 0 ),
+				'gettext'      => array( $gt_tot, $gt_tr, 0 ),
+			);
+
+			$loc_tot_u = 0;
+			$loc_tr_u  = 0;
+			$loc_out_u = 0;
+			foreach ( $loc_scopes as $skey => $vals ) {
+				list( $st_tot, $st_tr, $st_out ) = $vals;
+				$st_rem                          = max( 0, $st_tot - $st_tr );
+				$scope_totals[ $skey ]['total']      += $st_tot;
+				$scope_totals[ $skey ]['translated'] += $st_tr;
+				$scope_totals[ $skey ]['outdated']   += $st_out;
+				$scope_totals[ $skey ]['remaining']  += $st_rem;
+				$scope_totals[ $skey ]['per_locale'][ $loc ] = array(
+					'total'      => $st_tot,
+					'translated' => $st_tr,
+					'outdated'   => $st_out,
+					'remaining'  => $st_rem,
+					'percent'    => self::compute_honest_percent( $st_tr, $st_tot ),
+				);
+				$loc_tot_u += $st_tot;
+				$loc_tr_u  += $st_tr;
+				$loc_out_u += $st_out;
+			}
+
+			$loc_rem_u = max( 0, $loc_tot_u - $loc_tr_u );
+			$per_locale_summary[ $loc ] = array(
+				'translated_posts' => $c_tr,
+				'outdated_posts'   => $c_out,
+				'total_units'      => $loc_tot_u,
+				'translated_units' => $loc_tr_u,
+				'remaining_units'  => $loc_rem_u,
+				'outdated_units'   => $loc_out_u,
+				'percent'          => self::compute_honest_percent( $loc_tr_u, $loc_tot_u ),
+			);
+
+			$pending_by_locale[ $loc ] = $pend;
+			$pending_counts[ $loc ]    = array(
+				'posts'           => count( $pend['post_ids'] ),
+				'products'        => count( $pend['product_ids'] ),
+				'templates'       => count( $pend['template_ids'] ),
+				'slugs'           => count( $pend['slug_ids'] ),
+				'seo'             => count( $pend['seo_ids'] ),
+				'terms'           => count( $pend['term_ids'] ),
+				'menus'           => count( $pend['menu_item_ids'] ),
+				'media'           => count( $pend['media_ids'] ),
+				'comments'        => count( $pend['comment_ids'] ),
+				'users'           => count( $pend['user_ids'] ),
+				'archives'        => count( $pend['archive_slugs'] ),
+				'site_widgets'    => $pend['site_widgets_needed'] ? max( 1, $sw_tot - $sw_tr ) : 0,
+				'admin_texts'     => count( $pend['admin_text_keys'] ),
+				'gettext_domains' => count( $pend['gettext_domains'] ),
+				'total_remaining' => $loc_rem_u,
+			);
+		}
+
+		$overall_total = 0;
+		$overall_tr    = 0;
+		$overall_out   = 0;
+		$scopes_list   = array();
+		foreach ( $scope_totals as $skey => $st ) {
+			if ( ! $can_manage && in_array( $skey, array( 'templates', 'admin_texts' ), true ) ) {
+				continue;
+			}
+			$st['percent']  = self::compute_honest_percent( (int) $st['translated'], (int) $st['total'] );
+			$overall_total += (int) $st['total'];
+			$overall_tr    += (int) $st['translated'];
+			$overall_out   += (int) $st['outdated'];
+			$scopes_list[]  = $st;
+		}
+		$overall_rem = max( 0, $overall_total - $overall_tr );
+
+		return array(
+			'source_locale'             => $source_locale,
+			'target_locales'            => $targets,
+			'can_translate_woocommerce' => $can_wc,
+			'post_types'                => $content_types,
+			'template_post_types'       => ContentTranslator::get_template_block_post_types(),
+			'taxonomies'                => $tax_meta,
+			'post_ids'                  => $post_ids,
+			'product_ids'               => $product_ids,
+			'template_ids'              => $template_ids,
+			'term_ids'                  => $term_ids,
+			'menu_item_ids'             => $menu_item_ids,
+			'media_ids'                 => $media_ids,
+			'comment_ids'               => $comment_ids,
+			'user_ids'                  => $user_ids,
+			'archive_slugs'             => $archive_slugs,
+			'admin_text_keys'           => $admin_text_keys,
+			'site_widgets_count'        => $site_widgets_total,
+			'gettext_domains'           => $gettext_domains,
+			'active_gettext_domains'    => $active_domains,
+			'pending_by_locale'         => $pending_by_locale,
+			'pending_counts'            => $pending_counts,
+			'per_locale_summary'        => $per_locale_summary,
+			'manual_by_locale'          => $manual_by_loc,
+			'site_coverage'             => array(
+				'overall_percent'  => self::compute_honest_percent( $overall_tr, $overall_total ),
+				'total_units'      => $overall_total,
+				'translated_units' => $overall_tr,
+				'remaining_units'  => $overall_rem,
+				'outdated_units'   => $overall_out,
+				'scopes'           => $scopes_list,
+			),
+		);
+	}
+
+	/**
+	 * Full-site object inventory for interactive browser-paced "Translate All" runs.
+	 */
+	public function get_site_inventory( ?\WP_REST_Request $request = null ): \WP_REST_Response {
+		$include_drafts           = $request instanceof \WP_REST_Request && ! empty( $request->get_param( 'include_drafts' ) );
+		$include_inactive_gettext = $request instanceof \WP_REST_Request && ! empty( $request->get_param( 'include_inactive_gettext' ) );
+		$data                     = $this->collect_site_coverage_and_inventory( $include_drafts, $include_inactive_gettext, Roles::can_manage() );
 
 		return rest_ensure_response(
 			array(
 				'ok'                        => true,
-				'source_locale'             => $source_locale,
-				'target_locales'            => $targets,
-				'can_translate_woocommerce' => class_exists( 'WooCommerce' ) && ! empty( $this->plugin->settings()->get( 'enable_woocommerce', true ) ),
-				'post_types'                => $all_types,
-				'taxonomies'                => $tax_meta,
-				'post_ids'                  => $post_ids,
-				'product_ids'               => $product_ids,
-				'term_ids'                  => $term_ids,
-				'menu_item_ids'             => $menu_item_ids,
-				'media_ids'                 => $media_ids,
-				'comment_ids'               => $comment_ids,
-				'user_ids'                  => $user_ids,
-				'archive_slugs'             => $archive_slugs,
-				'gettext_domains'           => $gettext_domains,
+				'include_drafts'            => $include_drafts,
+				'source_locale'             => $data['source_locale'],
+				'target_locales'            => $data['target_locales'],
+				'can_translate_woocommerce' => $data['can_translate_woocommerce'],
+				'post_types'                => $data['post_types'],
+				'template_post_types'       => $data['template_post_types'],
+				'taxonomies'                => $data['taxonomies'],
+				'post_ids'                  => $data['post_ids'],
+				'product_ids'               => $data['product_ids'],
+				'template_ids'              => $data['template_ids'],
+				'term_ids'                  => $data['term_ids'],
+				'menu_item_ids'             => $data['menu_item_ids'],
+				'media_ids'                 => $data['media_ids'],
+				'comment_ids'               => $data['comment_ids'],
+				'user_ids'                  => $data['user_ids'],
+				'archive_slugs'             => $data['archive_slugs'],
+				'admin_text_keys'           => $data['admin_text_keys'],
+				'gettext_domains'           => $data['gettext_domains'],
+				'pending_by_locale'         => $data['pending_by_locale'],
+				'pending_counts'            => $data['pending_counts'],
+				'site_coverage'             => $data['site_coverage'],
 				'counts'                    => array(
-					'posts'           => count( $post_ids ),
-					'products'        => count( $product_ids ),
-					'terms'           => count( $term_ids ),
-					'menus'           => count( $menu_item_ids ),
-					'menu_items'      => count( $menu_item_ids ),
-					'media'           => count( $media_ids ),
-					'comments'        => count( $comment_ids ),
-					'users'           => count( $user_ids ),
-					'archives'        => count( $archive_slugs ),
-					'gettext_domains' => count( $gettext_domains ),
+					'posts'           => count( $data['post_ids'] ),
+					'products'        => count( $data['product_ids'] ),
+					'templates'       => count( $data['template_ids'] ),
+					'terms'           => count( $data['term_ids'] ),
+					'menus'           => count( $data['menu_item_ids'] ),
+					'menu_items'      => count( $data['menu_item_ids'] ),
+					'media'           => count( $data['media_ids'] ),
+					'comments'        => count( $data['comment_ids'] ),
+					'users'           => count( $data['user_ids'] ),
+					'archives'        => count( $data['archive_slugs'] ),
+					'site_widgets'    => (int) $data['site_widgets_count'],
+					'admin_texts'     => count( $data['admin_text_keys'] ),
+					'gettext_domains' => count( $data['gettext_domains'] ),
 				),
 			)
 		);
@@ -5528,11 +6160,27 @@ final class RestController {
 
 		$this->plugin->admin_texts()->reset_runtime_cache();
 
+		// Recompute accurate remaining untranslated non-URL admin-text entries so callers can iterate until 0.
+		$remaining_count = 0;
+		$after_map       = $this->plugin->translations()->get_options_for_locale( $locale );
+		foreach ( $all_entries as $k => $entry ) {
+			if ( ! empty( $entry['is_url'] ) ) {
+				continue;
+			}
+			$hash = $this->plugin->translations()->hash_text( (string) ( $entry['source_text'] ?? '' ) );
+			$row  = $after_map[ $k ][ $hash ] ?? null;
+			if ( ! is_array( $row ) || '' === trim( (string) ( $row['translated_text'] ?? '' ) ) ) {
+				++$remaining_count;
+			}
+		}
+
 		return rest_ensure_response(
 			array(
 				'ok'         => empty( $errors ) || $translated_count > 0,
 				'translated' => $translated_count,
 				'skipped'    => $skipped,
+				'remaining'  => $remaining_count,
+				'done'       => 0 === $remaining_count,
 				'errors'     => $errors,
 				'items'      => $updated_items,
 			)

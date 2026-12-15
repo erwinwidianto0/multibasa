@@ -2273,7 +2273,7 @@
     "features.mod5_tag": "Temas e plugins",
     "features.mod5_title": "Traduza textos de temas, botões e rótulos de plugins",
     "features.mod6_batch": "Fila: Pulado automaticamente",
-    "features.mod6_desc": "Traduza todo o seu site de forma interativa direto no navegador com o Translate All (escolhendo Conteúdo, Slugs de URL, SEO e Meta, Menus e Mídia ou Termos e Site, com barra de progresso e botão Parar), ou refine os textos lado a lado com travas automáticas is_manual e regras do Glossário.",
+    "features.mod6_desc": "Acompanhe a porcentagem real de cobertura de tradução do site em 10 escopos no painel Overview e traduza todo o seu site direto no navegador com o Translate All em 7 escopos (Conteúdo, Templates/Cabeçalhos/Rodapés, Slugs de URL, SEO e Meta, Menus e Mídia, Taxonomias e Widgets, além de Opções de Tema/Plugin e pacotes .po/.mo com barra de progresso e botão Parar), ou refine os textos lado a lado com travas is_manual e Glossário.",
     "features.mod6_edited": "Status: Edição manual bloqueada",
     "features.mod6_pt1": "Botão interativo Translate All no navegador com seletor de escopo + editor manual lado a lado",
     "features.mod6_pt2": "Regras de glossário mantêm nomes de marcas e termos de produtos consistentes em todo o site",

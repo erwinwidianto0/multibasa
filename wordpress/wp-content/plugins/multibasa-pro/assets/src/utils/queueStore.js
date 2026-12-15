@@ -91,6 +91,9 @@ export async function startFullSiteAll({ settings, catalog, uiLang = 'id', onNot
 	const configuredLocales = settings?.target_locales || [];
 	const locales = options && Array.isArray(options.locales) && options.locales.length > 0 ? options.locales : configuredLocales;
 	const scopes = options && options.scopes ? options.scopes : null;
+	const onlyUntranslated = options && typeof options.onlyUntranslated === 'boolean' ? options.onlyUntranslated : true;
+	const includeDrafts = Boolean(options && options.includeDrafts);
+	const overwriteManual = Boolean(options && options.overwriteManual);
 	if (locales.length === 0) {
 		onNotify?.(t('Pilih minimal 1 bahasa target terlebih dahulu di tab Bahasa & URL.', 'Configure at least 1 target language first.'), 'err');
 		return;
@@ -103,6 +106,9 @@ export async function startFullSiteAll({ settings, catalog, uiLang = 'id', onNot
 			catalog,
 			uiLang,
 			scopes,
+			onlyUntranslated,
+			includeDrafts,
+			overwriteManual,
 			cancelRef: fullSiteCancelRef,
 			onProgress: (prog) => setState({ localProgress: prog }),
 			onNotify,
