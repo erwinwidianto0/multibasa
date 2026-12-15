@@ -456,7 +456,7 @@
 
                     <div class="hm-hub-center" aria-hidden="true">
                         <span class="hm-hub-ripple"></span>
-                        <img src="{{ asset('images/multibasa-logo.svg') }}" alt="" width="40" height="40">
+                        <img src="{{ asset('images/multibasa-logo.png') }}" alt="" width="40" height="40">
                     </div>
 
                     <ul class="hm-hub-nodes">

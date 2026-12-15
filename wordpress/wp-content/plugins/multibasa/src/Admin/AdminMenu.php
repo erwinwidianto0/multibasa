@@ -364,7 +364,7 @@ final class AdminMenu {
 					'restUrl'           => esc_url_raw( rest_url( RestController::NAMESPACE ) ),
 					'nonce'             => wp_create_nonce( 'wp_rest' ),
 					'flagsUrl'          => esc_url_raw( MLBS_URL . 'assets/flags/' ),
-					'logoUrl'           => esc_url_raw( MLBS_URL . 'assets/images/logo.svg' ),
+					'logoUrl'           => esc_url_raw( MLBS_URL . 'assets/images/logo.png' ),
 					'adminBaseUrl'      => esc_url_raw( admin_url( 'admin.php' ) ),
 					'profileUrl'        => esc_url_raw( admin_url( 'profile.php' ) ),
 					'initialTab'        => $initial_tab,

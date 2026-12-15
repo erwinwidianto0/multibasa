@@ -444,7 +444,8 @@ final class MultilingualSitemapEngine {
 					}
 					$lower = strtolower( $src );
 					return ! str_contains( $lower, '/multibasa/assets/flags/' )
-						&& ! str_contains( $lower, '/multibasa/assets/images/logo.svg' );
+						&& ! str_contains( $lower, '/multibasa/assets/images/logo.svg' )
+						&& ! str_contains( $lower, '/multibasa/assets/images/logo.png' );
 				}
 			)
 		);

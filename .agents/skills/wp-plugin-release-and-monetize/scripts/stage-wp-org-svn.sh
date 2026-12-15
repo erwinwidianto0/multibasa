@@ -232,6 +232,10 @@ if [ "$SKIP_ASSETS" -eq 0 ]; then
     for f in "${ALLOW_ASSETS[@]}"; do
       cp -f "$f" "${SVN_DIR}/assets/$(basename "$f")"
     done
+    # If icon.svg was intentionally removed from dist/wp-org-assets so WP.org serves PNG icons, remove legacy icon.svg too.
+    if [ ! -f "${ASSETS_DIR}/icon.svg" ] && [ -f "${SVN_DIR}/assets/icon.svg" ]; then
+      rm -f "${SVN_DIR}/assets/icon.svg"
+    fi
     rm -f "${SVN_DIR}/assets/banner.svg"
     find "${SVN_DIR}/assets" -name '.DS_Store' -delete
   else

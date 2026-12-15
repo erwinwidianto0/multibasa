@@ -269,8 +269,9 @@
 
     @stack('head')
 
-    <link rel="icon" type="image/svg+xml" href="{{ asset('images/multibasa-logo.svg') }}">
-    <link rel="apple-touch-icon" href="{{ asset('images/multibasa-logo.png') }}">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/favicon-32x32.png') }}">
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('images/apple-touch-icon.png') }}">
 
     {{-- Custom Head Code Injection (Google Analytics, GTM, Meta Verification, Custom CSS) --}}
     @if($scriptsEnabled && !empty($seoSettings['custom_head_code']))
@@ -322,7 +323,7 @@
                 {{-- Brand slot --}}
                 <div class="arc-site-header-brand-slot">
                     <a href="{{ lroute('home') }}" class="arc-site-header-brand group">
-                        <img src="{{ asset('images/multibasa-logo.svg') }}" alt="" aria-hidden="true" class="arc-site-header-brand-mark shrink-0 transition-transform group-hover:scale-105" width="36" height="36">
+                        <img src="{{ asset('images/multibasa-logo.png') }}" alt="" aria-hidden="true" class="arc-site-header-brand-mark shrink-0 transition-transform group-hover:scale-105" width="36" height="36">
                         <span class="arc-site-header-brand-text text-slate-900 dark:text-white">MultiBasa</span>
                         @if($isStorefrontStageRoute)
                             <span class="hm-brand-tagline">{{ __('nav.brand_tagline') }}</span>
@@ -629,7 +630,7 @@
                 {{-- Left: Brand Mark & Concise Product Positioning --}}
                 <div class="arc-footer-intro">
                     <a href="{{ lroute('home') }}" class="arc-footer-brand-row">
-                        <img src="{{ asset('images/multibasa-logo.svg') }}" alt="" aria-hidden="true" class="arc-footer-brand-mark" width="22" height="22">
+                        <img src="{{ asset('images/multibasa-logo.png') }}" alt="" aria-hidden="true" class="arc-footer-brand-mark" width="22" height="22">
                         <span class="arc-footer-brand">MultiBasa</span>
                     </a>
                     <p class="arc-footer-tagline">

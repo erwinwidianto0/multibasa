@@ -302,7 +302,7 @@ final class LiveEditor {
 			: '';
 		$css_url        = ( defined( 'MLBS_URL' ) ? MLBS_URL : '' ) . 'assets/live-editor/live-editor.css';
 		$js_url         = ( defined( 'MLBS_URL' ) ? MLBS_URL : '' ) . 'assets/live-editor/live-editor.js';
-		$logo_url       = ( defined( 'MLBS_URL' ) ? MLBS_URL : '' ) . 'assets/images/logo.svg';
+		$logo_url       = ( defined( 'MLBS_URL' ) ? MLBS_URL : '' ) . 'assets/images/logo.png';
 		$flags_url      = ( defined( 'MLBS_URL' ) ? MLBS_URL : '' ) . 'assets/flags/';
 
 		$boot_config = array(
